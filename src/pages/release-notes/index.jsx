@@ -1,6 +1,7 @@
 import { useSearchParams } from "react-router";
 import ProtectedRoute from "../../components/ProtectedRoute.jsx";
 import PageShell from "../../components/ui/PageShell";
+import DesktopNotice from "@/components/ui/DesktopNotice";
 import TabGroup from "../../components/ui/TabGroup";
 import ReleaseNotesSection from "../../components/release-notes/ReleaseNotesView";
 import { RELEASE, SECTIONS } from "../../components/release-notes/content";
@@ -25,10 +26,11 @@ export default function ReleaseNotesPage() {
             variant="underline"
             tabs={SECTIONS.map(({ key, label }) => ({ value: key, label }))}
             activeTab={section.key}
-            onChange={(value) => setSearchParams({ tab: value })}
+            onChange={(value) => setSearchParams((prev) => { const next = new URLSearchParams(prev); next.set("tab", value); return next; }, { replace: true })}
           />
         }
       >
+        <DesktopNotice className="mb-4">Demo screens are best on desktop.</DesktopNotice>
         <ReleaseNotesSection key={section.key} section={section} />
       </PageShell>
     </ProtectedRoute>

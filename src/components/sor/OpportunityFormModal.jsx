@@ -1,8 +1,10 @@
+import { manilaToday } from "@/lib/manilaDate.js";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import HRFormModal from "../hr/HRFormModal";
-import { TextField, SelectField } from "./SorField";
+import { TextField, SelectField, DateField } from "./SorField";
+import { useAuth } from "../../context/AuthContext";
 import OpportunityItemsEditor from "./OpportunityItemsEditor";
 import { employeeService } from "../../services/employeeService";
 import { opportunityService } from "../../services/opportunityService";
@@ -26,7 +28,7 @@ import { FieldBox } from "@/components/ui/FieldBox";
 const FORM_ID = "opportunity-form";
 
 const blankForm = () => ({
-  registration_date: new Date().toISOString().slice(0, 10),
+  registration_date: manilaToday(),
   lead_source: "",
   lead_source_detail: "",
   client_name: "",
@@ -66,10 +68,15 @@ const fromRecord = (o) => ({
 });
 
 const toRow = (item) => ({
+  // A stored line keeps its own id and its Odoo line id through an edit, so the save updates it in place (#677).
+  ...(item.id ? { id: item.id } : {}),
   product_name: item.product_name || "",
   unit: item.unit || "",
   quantity: item.quantity ?? 1,
   unit_price: item.unit_price ?? "",
+  odoo_product_id: item.odoo_product_id ?? null,
+  odoo_line_id: item.odoo_line_id ?? null,
+  removed_from_s0: item.removed_from_s0 ?? false,
 });
 
 export default function OpportunityFormModal({
@@ -104,8 +111,8 @@ export default function OpportunityFormModal({
 
   // Issue #36 — the Sale Type a deal is registered against decides which
   // Sales Flow it runs. The list is whatever the Operations Manager has drawn
-  // on the Flow Canvas, and is empty until she has drawn one; the field hides
-  // itself in that case rather than offering an empty picker.
+  // on the Flow Canvas. The field is required (#856), so it always shows, even
+  // while the list is loading or empty; Save then says why it cannot go on.
   const { data: saleTypes = [] } = useQuery({
     queryKey: ["saleTypes"],
     queryFn: () => salesFlowService.getSaleTypes(),
@@ -194,6 +201,18 @@ export default function OpportunityFormModal({
   const salesDirectorId =
     employees.find((e) => /sales\s*director/i.test(e.role || ""))?.id || "";
   const effectiveSalesDirectorId = form.sales_director_id || salesDirectorId;
+
+  // The registrant is the usual Deal Owner, so a new registration starts with
+  // them picked when they are on the employee list (the people who can own a
+  // deal). Seeded once per open form, and only while Deal Owner is still empty,
+  // so a choice the salesperson makes, or clears, is never overwritten.
+  const { user } = useAuth();
+  const registrantCanOwn = !!user?.id && employees.some((e) => e.id === user.id);
+  const [ownerSeedKey, setOwnerSeedKey] = useState("");
+  if (!isEdit && isOpen && registrantCanOwn && ownerSeedKey !== currentKey) {
+    setOwnerSeedKey(currentKey);
+    setForm((prev) => (prev.deal_owner_id ? prev : { ...prev, deal_owner_id: user.id }));
+  }
 
   const [fetchingOdoo, setFetchingOdoo] = useState(false);
 
@@ -354,6 +373,8 @@ export default function OpportunityFormModal({
   // rather than passed one prop at a time so the builder's inert equivalent
   // (SAMPLE_FIELD_CTX) is obviously the same shape.
   const fieldCtx = {
+    // Editing a SOR never writes the S0: it changes on the S0 card (#822).
+    s0ReadOnly: isEdit,
     form,
     set,
     odooFilled,
@@ -367,19 +388,34 @@ export default function OpportunityFormModal({
       setCustomValues((prev) => ({ ...prev, [fieldId]: value })),
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!isEdit && !form.sale_type_id) {
+      toast.error("Choose a Sale Type before saving.");
+      return;
+    }
+    // A date field is no longer a native input, so the browser cannot stop a
+    // blank required one. Check it here instead.
+    const blankDate = customFields.find(
+      (f) => f.isRequired && f.inputType === "date" && !customValues[f.id],
+    );
+    if (blankDate) {
+      toast.error(`${blankDate.label} is required.`);
+      return;
+    }
     const sales_reference = normalizeSalesReference(form.sales_reference);
     if (sales_reference && !isValidSalesReference(sales_reference)) {
       toast.error(SALES_REFERENCE_HINT);
       return;
     }
+    // Duplicates, Odoo and the product pull are checked when the SOR is registered
+    // (createOpportunity, #820). A refusal comes back as the error toast.
     const derivedType = deriveProjectType({
       supportSales1Id: form.support_sales_1_id,
       supportSales2Id: form.support_sales_2_id,
       currentProjectType: form.project_type,
     });
-    onSubmit({
+    const payload = {
       ...form,
       project_type: derivedType,
       sale_type_id: form.sale_type_id || null,
@@ -389,7 +425,10 @@ export default function OpportunityFormModal({
       // Only the custom fields still on this form — see the Sale Type switch
       // above. `createOpportunity` writes these to sor_form_values.
       formValues: customValues,
-    });
+    };
+    // Editing never sends the S0 (#822): it changes only through the S0 card's save step.
+    if (isEdit) delete payload.sales_reference;
+    onSubmit(payload);
   };
 
   return (
@@ -404,7 +443,7 @@ export default function OpportunityFormModal({
       badge="OPP"
       formId={FORM_ID}
       isPending={isPending}
-      submitLabel={isEdit ? "Save Changes" : "Register"}
+      submitLabel={isEdit ? "Save changes" : "Register"}
     >
       <form id={FORM_ID} onSubmit={handleSubmit} className="space-y-4 transition-[padding] duration-300 ease-in-out [&:has([data-state=open])]:pb-64">
         {!isEdit && (
@@ -423,10 +462,10 @@ export default function OpportunityFormModal({
             builder decides which fields appear below, their labels and their
             order. Left mid-form, the page visibly grew under the cursor of
             someone who had already started filling it in. */}
-        {!isEdit && saleTypes.length > 0 && (
+        {!isEdit && (
           <SelectField
-            label="Sale Type"
-            placeholder="Select sale type…"
+            label="Sale Type *"
+            placeholder={saleTypes.length > 0 ? "Select sale type…" : "No Sale Types yet"}
             options={saleTypeOptions}
             value={form.sale_type_id}
             onChange={set("sale_type_id")}
@@ -444,13 +483,11 @@ export default function OpportunityFormModal({
         )}
 
         {!isEdit && (
-          <TextField
+          <DateField
             label="Registration Date"
-            type="date"
             required
             disabled
             value={form.registration_date}
-            onChange={set("registration_date")}
           />
         )}
 
@@ -507,7 +544,7 @@ export default function OpportunityFormModal({
 
         <div className="pt-2 border-t border-border/50 space-y-3">
           <div className="flex items-center justify-between">
-            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
+            <p className="text-label font-bold text-muted-foreground uppercase tracking-widest">
               Ownership
             </p>
             {(!form.deal_owner_id || !effectiveSalesDirectorId || (form.project_type === "STRATEGIC" && !form.closing_sales_id)) && (

@@ -198,26 +198,26 @@ export const SECTIONS = [
   {
     key: "approvals",
     label: "Approvals & Leaves",
-    intro: "Filing leave, overtime and undertime, who approves it, and the forms HR prints. Then Task Approvals, HR Verifications and the Leaves Manager.",
+    intro: "Filing leave, overtime and undertime, who approves it, and the forms HR prints. Then Task Approvals, HR Verifications and the Time Off & Overtime page.",
     items: [
       {
         id: "leave-form",
         title: "One form for leave, overtime and undertime",
-        body: "Apply Leave / OT on My Requests opens one form with four tabs: Overtime, Offset, SIL and the new Undertime. Leave can cover several days at once, with the hours for each day. The form shows the hours you can still use after what is already waiting for approval, and takes off the 1-hour lunch break on days of 5 hours or more. HR can file for an employee from the Leaves Manager.",
+        body: "File Time Off / Overtime on My Requests opens one form with four tabs: Overtime, Offset, Leave and the new Undertime. Leave can cover several days at once, with the hours for each day. The form shows the hours you can still use after what is already waiting for approval, and takes off the 1-hour lunch break on days of 5 hours or more. HR can file for an employee from the Time Off & Overtime page.",
         who: ["Everyone"],
         sample: "leave-form",
       },
       {
         id: "request-stages",
         title: "Your department head approves first, then HR",
-        body: "Every request now goes to your department head before HR. The form picks your head from your department, and you can change it. My Requests is one list of everything you filed, and its Stage column says where each one is: waiting on your head, with HR, approved or printed. If your head declines, their note is there. Heads decide in Approvals, under Leave Approvals.",
+        body: "Every request now goes to your department head before HR. The form picks your head from your department, and you can change it. My Requests is one list of everything you filed, and its Stage column says where each one is: waiting on your head, with HR, approved or printed. If your head declines, their note is there. Heads decide in Approvals, under Time Off & Overtime.",
         who: ["Everyone", "Department heads"],
         sample: "request-stages",
       },
       {
         id: "hr-forms",
         title: "Printed forms with three signatures and a QR code",
-        body: "Approved requests print on new forms: TG-11 for leave, TG-12 for overtime and TG-13 for undertime. Each carries your signature, your head's and HR's, and a QR code anyone can scan to check the record is real and still approved. HR prints the forms from the Leaves Manager, two to a sheet.",
+        body: "Approved requests print on new forms: TG-11 for leave, TG-12 for overtime and TG-13 for undertime. Each carries your signature, your head's and HR's, and a QR code anyone can scan to check the record is real and still approved. HR prints the forms from Time Off & Overtime, two to a sheet.",
         who: ["Everyone", "HR"],
         sample: "hr-forms",
       },
@@ -231,13 +231,13 @@ export const SECTIONS = [
       {
         id: "approval-center",
         title: "Approvals: one table, decide at the side",
-        body: "Task Approvals, HR Verifications and Leave Approvals are one table each. Click a row to review it in a panel from the right and decide there, then step to the next one. Long queues come in pages, and every request has a link of its own you can share.",
+        body: "Task Approvals, HR Verifications and Time Off & Overtime approvals are one table each. Click a row to review it in a panel from the right and decide there, then step to the next one. Long queues come in pages, and every request has a link of its own you can share.",
         who: ["Approvers", "HR"],
         sample: "approval-center",
       },
       {
         id: "leaves-manager",
-        title: "Leaves Manager: tabs and Who's out",
+        title: "Time Off & Overtime: tabs and Who's out",
         body: "Its views are tabs across the top: Pending, Calendar, Request History, Document Center and Employee Balances. Who is out today and tomorrow is one button in the header. Click a request, or a person under Employee Balances, to open it in a side panel.",
         who: ["HR"],
         sample: "leaves-manager",
@@ -245,7 +245,7 @@ export const SECTIONS = [
       {
         id: "offset-hours",
         title: "Approve fewer offset hours than requested",
-        body: "When approving offset leave, HR can grant fewer hours than were asked for. It can never be more.",
+        body: "When approving an Offset, HR can grant fewer hours than were asked for. It can never be more.",
         who: ["HR"],
         sample: "offset-hours",
       },
@@ -432,8 +432,8 @@ export const SECTIONS = [
       {
         id: "purchasing-queue-retiring",
         kind: "next",
-        title: "The Purchasing Queue will be removed",
-        body: "It stays for now. Once the Purchasing modules below are all in use, it goes away and they take its place: Purchase Requests, IPAS, Costing Matrix, Canvass, Transmittal and TSR, and Order Monitoring.",
+        title: "The Procurement Queue will be removed",
+        body: "It stays for now. The IPAS is live. Once the Purchasing modules below are in use too, it goes away and they take its place: Purchase Requests, S0 Evaluation, Canvass, Transmittal and TSR, and Order Monitoring.",
         who: ["Purchasing", "Sales"],
       },
       {
@@ -446,12 +446,11 @@ export const SECTIONS = [
       {
         id: "printed-forms",
         kind: "next",
-        title: "IPAS, costing and the forms that go with them",
-        body: "Purchasing and Finance record, approve and file each purchase order as an IPAS. Bids get a Costing Matrix, suppliers are compared on a Canvass, and goods are handed over on a Transmittal and TSR. Each one prints like the paper form.",
+        title: "Costing, and the forms that go with it",
+        body: "The IPAS is live, and it prints like the paper form. Next, bids get an S0 Evaluation, suppliers are compared on a Canvass, and goods are handed over on a Transmittal and TSR. Each one will print like its paper form too.",
         who: ["Purchasing", "Finance", "Sales"],
         prototypes: [
-          { id: "printed-ipas", title: "IPAS", file: "/prototypes/printed-ipas.html" },
-          { id: "printed-costing-matrix", title: "Costing Matrix", file: "/prototypes/printed-costing-matrix.html" },
+          { id: "printed-costing-matrix", title: "S0 Evaluation", file: "/prototypes/printed-costing-matrix.html" },
           { id: "printed-canvass", title: "Canvass", file: "/prototypes/printed-canvass.html" },
           { id: "printed-transmittal-tsr", title: "Transmittal and TSR", file: "/prototypes/printed-transmittal-tsr.html" },
         ],

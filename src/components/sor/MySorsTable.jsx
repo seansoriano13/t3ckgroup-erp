@@ -1,4 +1,5 @@
 import {
+  SortHead,
   Table,
   TableBody,
   TableCell,
@@ -6,8 +7,10 @@ import {
   TableHeader,
   TableRow,
 } from "../ui/table";
+import { useTableSort } from "../../hooks/useTableSort";
 import { Tooltip } from "../ui/Tooltip";
 import StatusBadge from "../StatusBadge";
+import { SOURCE_DEAL_TEAM, SOURCE_MENTION } from "../../utils/mySorsFilters";
 
 /**
  * My SORs as a Register table: one row per SOR, showing its most recent
@@ -15,9 +18,11 @@ import StatusBadge from "../StatusBadge";
  * them, so "why can I see this" keeps every answer without a row each.
  */
 const VIA_LABEL = {
+  [SOURCE_DEAL_TEAM]: "Deal Team",
   action: "Task",
   assignment: "Assignment",
   purchase_request: "Purchase request",
+  [SOURCE_MENTION]: "Mention",
 };
 
 const formatSince = (iso) =>
@@ -30,22 +35,34 @@ const formatSince = (iso) =>
     : "—";
 
 const describeWindow = (w) =>
-  `${w.calledInAtStageName || "This deal"} · ${VIA_LABEL[w.source] || "—"} · sees ${w.reachLabel}${
+  `${w.calledInAtStageName || "This deal"} · ${VIA_LABEL[w.source] || "—"}${
+    w.mentionedBy ? ` by ${w.mentionedBy}` : ""
+  } · sees ${w.reachLabel}${
     w.closedAt ? " (closed)" : ""
   }`;
 
-export default function MySorsTable({ rows, onOpen }) {
+const MY_SORS_SORT = {
+  sor: (r) => r.salesReference || r.sorCode,
+  "now-on": (r) => r.currentStageName,
+  "called-in-at": (r) => r.windows[0]?.calledInAtStageName,
+  via: (r) => VIA_LABEL[r.windows[0]?.source],
+  access: (r) => r.windows[0]?.reachLabel,
+  since: (r) => (r.windows[0]?.createdAt ? new Date(r.windows[0].createdAt).getTime() : null),
+};
+
+export default function MySorsTable({ rows: unsortedRows, onOpen }) {
+  const { sorted: rows, sort, toggle } = useTableSort(unsortedRows, MY_SORS_SORT);
   return (
     <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-sm">
-      <Table className="min-w-[900px]">
+      <Table tableId="my-sors" className="min-w-[900px]">
         <TableHeader>
           <TableRow>
-            <TableHead>SOR</TableHead>
-            <TableHead>Now on</TableHead>
-            <TableHead>Called in at</TableHead>
-            <TableHead>Via</TableHead>
-            <TableHead>Access</TableHead>
-            <TableHead>Since</TableHead>
+            <SortHead id="sor" sortKey="sor" sort={sort} onSort={toggle}>SOR</SortHead>
+            <SortHead id="now-on" sortKey="now-on" sort={sort} onSort={toggle}>Now on</SortHead>
+            <SortHead id="called-in-at" sortKey="called-in-at" sort={sort} onSort={toggle}>Called in at</SortHead>
+            <SortHead id="via" sortKey="via" sort={sort} onSort={toggle}>Via</SortHead>
+            <SortHead id="access" sortKey="access" sort={sort} onSort={toggle}>Access</SortHead>
+            <SortHead id="since" sortKey="since" sort={sort} onSort={toggle}>Since</SortHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -65,8 +82,11 @@ export default function MySorsTable({ rows, onOpen }) {
                 className="group cursor-pointer"
               >
                 <TableCell>
-                  <div className="font-mono text-[13px] font-semibold text-foreground">
-                    {row.salesReference || "—"}
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-[13px] font-semibold text-foreground">
+                      {row.salesReference || row.sorCode || "—"}
+                    </span>
+                    {!row.isOpen && <StatusBadge theme="mauve" label="Access ended" />}
                   </div>
                   <div className="max-w-xs truncate text-muted-foreground">
                     {row.projectTitle || "Untitled"}
@@ -74,13 +94,16 @@ export default function MySorsTable({ rows, onOpen }) {
                 </TableCell>
                 <TableCell>
                   {row.currentStageName ? (
-                    <StatusBadge theme="blue" label={row.currentStageName} />
+                    <StatusBadge theme={row.currentStageColor || "mauve"} label={row.currentStageName} />
                   ) : (
                     "—"
                   )}
                 </TableCell>
                 <TableCell>{first?.calledInAtStageName || "—"}</TableCell>
-                <TableCell>{VIA_LABEL[first?.source] || "—"}</TableCell>
+                <TableCell>
+                  {VIA_LABEL[first?.source] || "—"}
+                  {first?.mentionedBy ? <span className="text-muted-foreground"> by {first.mentionedBy}</span> : null}
+                </TableCell>
                 <TableCell>
                   <span className="inline-flex items-center gap-2">
                     {first ? `Sees ${first.reachLabel}` : "—"}

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowUpCircle, Check, Flag, Octagon, Pencil, Tag, Trash2, X } from "lucide-react";
+import { ArrowUpCircle, Check, Flag, Octagon, ShoppingCart, Pencil, Tag, Trash2, X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import StageFieldManager from "./StageFieldManager";
 import StageAccessManager from "./StageAccessManager";
 import FollowUpCadenceEditor from "./FollowUpCadenceEditor";
 import { SelectField } from "@/components/ui/SelectField";
+import { TERMINAL_OUTCOME } from "@/constants/salesFlow";
 
 /**
  * Everything a single Stage is, opened beside the canvas.
@@ -55,6 +56,8 @@ export default function StageSettingsPanel({
   stage,
   isEntry,
   isWon,
+  isAward,
+  isContract,
   disabled,
   bracketOptions = [],
   activeTab = "settings",
@@ -65,8 +68,15 @@ export default function StageSettingsPanel({
   onBracketChange,
   onDelete,
   onToggleTerminal,
+  onToggleAutoMove,
+  onSetTerminalOutcome,
+  onToggleBuyingOpens,
+  // The value a Buying toggle is saving (true or false), while its write is in flight (#904).
+  buyingOpensPending = null,
   onSetEntry,
   onSetWon,
+  onSetAward,
+  onSetContract,
   outgoingMoves = [],
   moveTargets = [],
   onAddMove,
@@ -86,6 +96,8 @@ export default function StageSettingsPanel({
   const isEditingName = draft?.stageId === stage.id;
   const isEditingBracket = bracketDraft?.stageId === stage.id;
   const bracketValue = isEditingBracket ? bracketDraft.value : stage.bracket_label || "";
+  // While the Buying write is in flight, the button already shows the value it is saving (#904).
+  const buyingShown = buyingOpensPending ?? Boolean(stage.buying_opens_here);
 
   const handleSaveName = () => {
     const next = (draft?.value ?? "").trim();
@@ -121,7 +133,7 @@ export default function StageSettingsPanel({
     >
       <header className="flex items-start gap-3 border-b border-mauve-5 px-5 py-4">
         <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-black uppercase tracking-[0.18em] text-muted-foreground">
+          <p className="text-label font-black uppercase tracking-[0.18em] text-muted-foreground">
             Stage
           </p>
           {isEditingName && !disabled ? (
@@ -178,7 +190,7 @@ export default function StageSettingsPanel({
         {activeTab === "settings" && (
           <div className="space-y-5 p-5">
             <section className="space-y-2.5">
-              <h3 className="text-[10px] font-black uppercase tracking-[0.18em] text-muted-foreground">
+              <h3 className="text-label font-black uppercase tracking-[0.18em] text-muted-foreground">
                 Role in the flow
               </h3>
               <div className="grid grid-cols-2 gap-2">
@@ -212,6 +224,34 @@ export default function StageSettingsPanel({
 
                 <Button
                   variant="ghost"
+                  onClick={onSetAward}
+                  disabled={disabled}
+                  className={cn(
+                    ROLE_BUTTON,
+                    isAward
+                      ? "bg-gold-a3 text-gold-11 outline-gold-a6 hover:bg-gold-a3 hover:text-gold-11"
+                      : "text-foreground outline-mauve-6 hover:bg-mauve-a3",
+                  )}
+                >
+                  <Flag size={14} /> {isAward ? "Notice of Award is here" : "Make it the Notice of Award"}
+                </Button>
+
+                <Button
+                  variant="ghost"
+                  onClick={onSetContract}
+                  disabled={disabled}
+                  className={cn(
+                    ROLE_BUTTON,
+                    isContract
+                      ? "bg-gold-a3 text-gold-11 outline-gold-a6 hover:bg-gold-a3 hover:text-gold-11"
+                      : "text-foreground outline-mauve-6 hover:bg-mauve-a3",
+                  )}
+                >
+                  <Flag size={14} /> {isContract ? "The client's contract is here" : "Make it the contract"}
+                </Button>
+
+                <Button
+                  variant="ghost"
                   onClick={onToggleTerminal}
                   disabled={disabled}
                   className={cn(
@@ -223,6 +263,41 @@ export default function StageSettingsPanel({
                 >
                   {stage.is_terminal ? <Check size={14} /> : <Octagon size={14} />}
                   {stage.is_terminal ? "Deals end here" : "Make it terminal"}
+                </Button>
+
+                {onToggleBuyingOpens && (
+                  <Button
+                    variant="ghost"
+                    onClick={onToggleBuyingOpens}
+                    disabled={disabled || buyingOpensPending !== null}
+                    aria-busy={buyingOpensPending !== null || undefined}
+                    aria-pressed={buyingShown}
+                    className={cn(
+                      ROLE_BUTTON,
+                      buyingShown
+                        ? "bg-blue-a3 text-blue-11 outline-blue-a6 hover:bg-blue-a3 hover:text-blue-11"
+                        : "text-foreground outline-mauve-6 hover:bg-mauve-a3",
+                    )}
+                  >
+                    {buyingShown ? <Check size={14} /> : <ShoppingCart size={14} />}
+                    {buyingShown ? "Buying opens here" : "Buying opens here?"}
+                  </Button>
+                )}
+
+                <Button
+                  variant="ghost"
+                  onClick={onToggleAutoMove}
+                  disabled={disabled || !onToggleAutoMove || (!stage.auto_move && outgoingMoves.length !== 1)}
+                  title={outgoingMoves.length !== 1 ? "Needs exactly one next Stage" : undefined}
+                  className={cn(
+                    ROLE_BUTTON,
+                    stage.auto_move
+                      ? "bg-blue-a3 text-blue-11 outline-blue-a6 hover:bg-blue-a3 hover:text-blue-11"
+                      : "text-foreground outline-mauve-6 hover:bg-mauve-a3",
+                  )}
+                >
+                  {stage.auto_move ? <Check size={14} /> : <Flag size={14} />}
+                  {stage.auto_move ? "Moves on by itself" : "Auto-move"}
                 </Button>
 
                 <Button
@@ -240,11 +315,45 @@ export default function StageSettingsPanel({
               </div>
             </section>
 
+            {/* The Won Stage usually sits mid-flow, so the flow ends on Terminal
+                Stages like Closed Won and Closed Lost: each says which it is.
+                It decides whether a deal there counts as Realized or lost. */}
+            {stage.is_terminal && !isWon && onSetTerminalOutcome && (
+              <section className="space-y-2.5">
+                <h3 className="text-label font-black uppercase tracking-[0.18em] text-muted-foreground">
+                  Deals here end as
+                </h3>
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { outcome: TERMINAL_OUTCOME.WON, label: "Won", on: "bg-green-a3 text-green-11 outline-green-a6 hover:bg-green-a3 hover:text-green-11" },
+                    { outcome: TERMINAL_OUTCOME.LOST, label: "Lost", on: "bg-red-a3 text-red-11 outline-red-a6 hover:bg-red-a3 hover:text-red-11" },
+                  ].map(({ outcome, label, on }) => {
+                    const selected = (stage.terminal_outcome || TERMINAL_OUTCOME.LOST) === outcome;
+                    return (
+                      <Button
+                        key={outcome}
+                        variant="ghost"
+                        aria-pressed={selected}
+                        onClick={() => !selected && onSetTerminalOutcome(outcome)}
+                        disabled={disabled}
+                        className={cn(ROLE_BUTTON, selected ? on : "text-foreground outline-mauve-6 hover:bg-mauve-a3")}
+                      >
+                        {label}
+                      </Button>
+                    );
+                  })}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Won counts the deal as booked (Realized). Lost takes it out of the pipeline.
+                </p>
+              </section>
+            )}
+
             {/* The form twin of dragging a connection on the canvas, so a move can be
                 made (and read back) without a pointer. */}
             {onAddMove && (
               <section className="space-y-2.5">
-                <h3 className="text-[10px] font-black uppercase tracking-[0.18em] text-muted-foreground">
+                <h3 className="text-label font-black uppercase tracking-[0.18em] text-muted-foreground">
                   Deals can move to
                 </h3>
                 {outgoingMoves.length === 0 ? (
@@ -286,7 +395,7 @@ export default function StageSettingsPanel({
             )}
 
             <section className="space-y-2.5">
-              <h3 className="text-[10px] font-black uppercase tracking-[0.18em] text-muted-foreground">
+              <h3 className="text-label font-black uppercase tracking-[0.18em] text-muted-foreground">
                 Color
               </h3>
               <div className="flex flex-wrap gap-2">
@@ -312,7 +421,7 @@ export default function StageSettingsPanel({
             </section>
 
             <section className="space-y-2.5">
-              <h3 className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[0.18em] text-muted-foreground">
+              <h3 className="flex items-center gap-1.5 text-label font-black uppercase tracking-[0.18em] text-muted-foreground">
                 <Tag size={11} /> Bracket
               </h3>
               <p className="text-xs leading-relaxed text-muted-foreground">

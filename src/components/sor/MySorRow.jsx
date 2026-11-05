@@ -1,5 +1,6 @@
 import { Lock } from "lucide-react";
 import { Button } from "../ui/button";
+import { SOURCE_MENTION } from "../../utils/mySorsFilters";
 
 /**
  * One SOR the person was called into: which Stage it is on, why they can see
@@ -27,8 +28,8 @@ export default function MySorRow({ row, onOpen }) {
           {row.projectTitle || "Untitled"}
         </span>
         {!row.isOpen && (
-          <span className="inline-flex items-center gap-1 rounded-md bg-mauve-4 px-1.5 py-0.5 text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-            <Lock size={10} /> Closed
+          <span className="inline-flex items-center gap-1 rounded-md bg-mauve-4 px-1.5 py-0.5 text-label font-black uppercase tracking-widest text-muted-foreground">
+            <Lock size={10} /> Access ended
           </span>
         )}
       </div>
@@ -42,16 +43,19 @@ export default function MySorRow({ row, onOpen }) {
       <ul className="space-y-1">
         {row.windows.map((w) => (
           <li key={w.id} className="text-xs leading-relaxed text-muted-foreground">
-            {w.source === "mention" ? (
+            {w.source === SOURCE_MENTION ? (
               <>
-                Mentioned{w.mentionedBy ? <> by <span className="font-bold text-foreground">{w.mentionedBy}</span></> : ""} � sees {w.reachLabel}
+                Mentioned
+                {w.calledInAtStageName ? <> at <span className="font-bold text-foreground">{w.calledInAtStageName}</span></> : ""}
+                {w.mentionedBy ? <> by <span className="font-bold text-foreground">{w.mentionedBy}</span></> : ""} — sees{" "}
+                {w.reachLabel}
+                {w.closedAt ? " (window closed)" : ""}
               </>
             ) : (
               <>
-            Called in at{" "}
-            <span className="font-bold text-foreground">{w.calledInAtStageName || "this deal"}</span>
-            {SOURCE_LABEL[w.source] ? ` by ${SOURCE_LABEL[w.source]}` : ""} — sees {w.reachLabel}
-            {w.closedAt ? " (window closed)" : ""}
+                Called in at <span className="font-bold text-foreground">{w.calledInAtStageName || "this deal"}</span>
+                {SOURCE_LABEL[w.source] ? ` by ${SOURCE_LABEL[w.source]}` : ""} — sees {w.reachLabel}
+                {w.closedAt ? " (window closed)" : ""}
               </>
             )}
           </li>
