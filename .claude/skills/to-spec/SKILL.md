@@ -18,6 +18,8 @@ Check with the user that these seams match their expectations.
 
 3. Write the spec using the template below, then publish it to the project issue tracker. Apply the `ready-for-agent` triage label - no need for additional triage.
 
+4. After publishing, recommend breaking the spec into tickets with `/to-tickets`. Each ticket is published as a GitHub sub-issue of this spec, not just a ticket with a "Parent" line (see `docs/agents/issue-tracker.md`).
+
 <spec-template>
 
 ## Problem Statement
