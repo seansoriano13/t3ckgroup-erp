@@ -56,6 +56,7 @@ import { getPermissionContext } from "../../../utils/permissions";
 import { ipasErrorMessage, odooRefreshMoved } from "../../../utils/ipas";
 import { askLine, askPurposeLocks } from "../../../utils/ipasPaymentAsk";
 import IpasStatusControl from "../../../components/ipas/IpasStatusControl";
+import IpasStatusRemark from "../../../components/ipas/IpasStatusRemark";
 import IpasComplianceLine from "../../../components/ipas/IpasComplianceLine";
 import IpasPaymentStatusPill from "../../../components/ipas/IpasPaymentStatusPill";
 import AskForPaymentDialog from "../../../components/ipas/AskForPaymentDialog";
@@ -1198,6 +1199,7 @@ function IpasPage({ onClose }) {
                   </Button>
                 </p>
               )}
+              {ipas.status && <IpasStatusRemark key={ipas.status_remark ?? ""} ipas={ipas} canEdit={canSetStatusStep} />}
               {digest.figures.onHoldNote && (
                 <p className="text-xs text-muted-foreground" data-testid="ipas-record-on-hold-note">
                   {digest.figures.onHoldNote}
