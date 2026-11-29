@@ -165,6 +165,19 @@ export function useOpexReport(s0) {
       await refresh();
     },
     readAgain: () => readQuery.refetch(),
+    /** Deletes the whole report. True when it is gone; the list is re-read. */
+    async deleteReport() {
+      try {
+        await opexReportService.remove(reportId);
+      } catch {
+        toast.error("The OPEX report could not be deleted.");
+        return false;
+      }
+      queryClient.removeQueries({ queryKey: opexKeys.report(s0) });
+      await queryClient.invalidateQueries({ queryKey: opexKeys.list });
+      toast.success(`The OPEX report for ${s0} was deleted.`);
+      return true;
+    },
   };
 
   return { report, saved, edits, reportQuery, readQuery, read, view, summary, quick, settings, actions };

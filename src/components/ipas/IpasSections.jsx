@@ -916,6 +916,8 @@ function eventDetail(event) {
     case "compliance_file_added":
     case "compliance_file_removed":
       return [detail.kind, detail.file_name].filter(Boolean).join(" · ");
+    case "status_remark_changed":
+      return detail.to ? `“${detail.to}”` : "cleared";
     case "status_date_changed":
       return `${IPAS_STATUS_LABELS[detail.step] ?? detail.step}: ${detail.from ? `${formatDay(detail.from)} → ` : ""}${formatDay(detail.to)}`;
     case "direct_delivery_changed":
