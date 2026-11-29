@@ -127,7 +127,14 @@ export default function IpasRow({ row, onOpen, columns, search = "" }) {
             {row.state === IPAS_STATE.CANCELLED ? (
               <IpasStateBadge state={row.state} />
             ) : (
-              <IpasStatusControl ipas={row} figures={row.figures} />
+              <div className="flex max-w-56 flex-col items-start gap-0.5">
+                <IpasStatusControl ipas={row} figures={row.figures} />
+                {row.status_remark && (
+                  <span className="line-clamp-2 text-xs text-muted-foreground" title={row.status_remark} data-testid="ipas-row-status-remark">
+                    {row.status_remark}
+                  </span>
+                )}
+              </div>
             )}
           </TableCell>
         ),
