@@ -722,6 +722,7 @@ export const IPAS_EVENT_LABELS = {
   status_cleared: "Status cleared",
   status_changed: "Status changed",
   status_date_changed: "Status date changed",
+  status_remark_changed: "Status remark changed",
   actual_checking_stamped: "Actual Checking stamped",
   actual_checking_cleared: "Actual Checking cleared",
   item_location_changed: "Item Location changed",

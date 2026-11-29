@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FilePlus2, Plus, RefreshCw, TriangleAlert } from "lucide-react";
+import { FilePlus2, Plus, RefreshCw, Trash2, TriangleAlert } from "lucide-react";
 
 import ModalShell from "@/components/ui/ModalShell";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
@@ -47,6 +47,7 @@ export default function OpexReportWindow({ s0, onClose }) {
   const [deletingCost, setDeletingCost] = useState(null);
   const [removingP0, setRemovingP0] = useState(null);
   const [leaving, setLeaving] = useState(null);
+  const [deletingReport, setDeletingReport] = useState(false);
 
   const issues = opexIssues(view);
   // The part that needs Finance opens when Odoo's answer first arrives, once.
@@ -322,6 +323,7 @@ export default function OpexReportWindow({ s0, onClose }) {
               items={[
                 { key: "p0", label: "Add P0", icon: Plus, onSelect: () => setAddingP0(true) },
                 { key: "cost", label: "Add Typed cost", icon: FilePlus2, onSelect: () => setCost(null) },
+                { key: "delete", label: "Delete report", icon: Trash2, destructive: true, onSelect: () => setDeletingReport(true) },
               ]}
             />
           </span>
@@ -450,6 +452,18 @@ export default function OpexReportWindow({ s0, onClose }) {
           const id = removingP0.id;
           setRemovingP0(null);
           actions.removeP0(id);
+        }}
+      />
+      <ConfirmDialog
+        open={deletingReport}
+        onOpenChange={setDeletingReport}
+        title={`Delete the OPEX report for ${s0}?`}
+        description="It leaves the OPEX list with its typed figures, P0s, prices and Typed costs. Nothing changes in Odoo, and you can start it again later."
+        confirmLabel="Delete report"
+        tone="destructive"
+        onConfirm={async () => {
+          setDeletingReport(false);
+          if (await actions.deleteReport()) onClose();
         }}
       />
       <LeaveOutDialog expense={leaving} onOpenChange={(next) => !next && setLeaving(null)} onConfirm={(e, note) => actions.setLeftOut(e.analyticLineId, true, note)} />

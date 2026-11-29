@@ -63,6 +63,12 @@ export const opexReportService = {
     return { report: data, existed: false };
   },
 
+  /** Deletes a report and, through the cascade, its snapshot and every hand edit. */
+  async remove(reportId) {
+    const { error } = await supabase.from("opex_reports").delete().eq("id", reportId);
+    if (error) throw error;
+  },
+
   /** Reads Odoo for an S0. Throws with the function's own message when it could not. */
   async readFromOdoo(s0, handP0s = []) {
     const { data, error } = await supabase.functions.invoke("odoo-opex-report", { body: { s0, handP0s } });

@@ -802,7 +802,10 @@ create table if not exists public."ipas" (
   "compliance_needed" boolean,
   "compliance_answered_by" uuid,
   "compliance_answered_at" timestamp with time zone,
-  "status_before_payment" text
+  "status_before_payment" text,
+  "status_remark" text,
+  "status_remark_by" uuid,
+  "status_remark_at" timestamp with time zone
 );
 
 create table if not exists public."ipas_bank_details" (
@@ -2775,6 +2778,7 @@ alter table ipas add constraint "ipas_delivered_typed_by_fkey" FOREIGN KEY (deli
 alter table ipas add constraint "ipas_freight_service_id_fkey" FOREIGN KEY (freight_service_id) REFERENCES ipas_options(id);
 alter table ipas add constraint "ipas_import_clearance_typed_by_fkey" FOREIGN KEY (import_clearance_typed_by) REFERENCES employees(id);
 alter table ipas add constraint "ipas_item_location_id_fkey" FOREIGN KEY (item_location_id) REFERENCES ipas_options(id);
+alter table ipas add constraint "ipas_status_remark_by_fkey" FOREIGN KEY (status_remark_by) REFERENCES employees(id);
 alter table ipas_bank_details add constraint "ipas_bank_details_ipas_id_fkey" FOREIGN KEY (ipas_id) REFERENCES ipas(id) ON DELETE CASCADE;
 alter table ipas_bank_details add constraint "ipas_bank_details_updated_by_fkey" FOREIGN KEY (updated_by) REFERENCES employees(id);
 alter table ipas_charges add constraint "ipas_charges_ask_id_fkey" FOREIGN KEY (ask_id) REFERENCES ipas_payment_asks(id) ON DELETE SET NULL;
@@ -21354,6 +21358,41 @@ begin
   ));
 
   select * into v_row from public.ipas where id = v_row.id;
+  return v_row;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.ipas_set_status_remark(p_ipas_id uuid, p_remark text)
+ RETURNS ipas
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public._ipas_status_writer('ipas_set_status_remark');
+  v_row public.ipas;
+  v_text text := nullif(btrim(coalesce(p_remark, '')), '');
+  v_from text;
+begin
+  if v_text is not null and char_length(v_text) > 500 then
+    raise exception 'ipas_set_status_remark: keep the remark under 500 characters' using errcode = '22023';
+  end if;
+
+  v_row := public._ipas_lock_open('ipas_set_status_remark', p_ipas_id);
+  v_from := v_row.status_remark;
+  if v_from is not distinct from v_text then
+    return v_row;
+  end if;
+
+  update public.ipas
+     set status_remark = v_text,
+         status_remark_by = case when v_text is null then null else v_actor end,
+         status_remark_at = case when v_text is null then null else now() end
+   where id = v_row.id
+  returning * into v_row;
+
+  perform public._ipas_write_event(v_row.id, v_actor, 'status_remark_changed', jsonb_build_object('from', v_from, 'to', v_text));
+
   return v_row;
 end;
 $function$
