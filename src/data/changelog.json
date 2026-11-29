@@ -1,5 +1,19 @@
 [
     {
+        "date": "2026-11-29",
+        "title": "Status remarks on IPAS, and OPEX reports can be deleted",
+        "version": "1.23.0",
+        "modules": [
+            "purchasing",
+            "finance"
+        ],
+        "changes": [
+            "An IPAS can now carry a short remark beside its Status, saying where the order really is. Add or edit it under the Status on the IPAS page.",
+            "The remark shows under the Status on the IPAS list, so everyone sees the situation without opening the IPAS. Every change is posted in the IPAS's Chat.",
+            "An OPEX report can now be deleted from its More menu, if it was added by mistake. Its P0s, prices and Typed costs go with it; nothing changes in Odoo."
+        ]
+    },
+    {
         "date": "2026-11-28",
         "title": "Edit or remove a product you asked for",
         "version": "1.22.0",
@@ -2418,4 +2432,4 @@
             "Established standard practice for recording version control updates."
         ]
     }
-]
+]
