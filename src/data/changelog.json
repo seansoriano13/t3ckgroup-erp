@@ -2,7 +2,7 @@
     {
         "date": "2026-11-29",
         "title": "Status remarks on IPAS, and OPEX reports can be deleted",
-        "version": "1.21.0",
+        "version": "1.23.0",
         "modules": [
             "purchasing",
             "finance"
