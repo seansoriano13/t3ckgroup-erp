@@ -89,7 +89,7 @@ const LIST_COLUMNS = [
   "computation_status", "status", "shipped_out_on", "onboard_on", "arrived_in_ph_on", "arrived_in_whs_on",
   "import_clearance_on", "import_clearance_typed_by", "import_clearance_typed_at", "delivered_on",
   "delivered_typed_by", "delivered_typed_at", "actual_checking_by", "actual_checking_at", "item_location_id", "direct_delivery",
-  "google_sheet", "gantt_chart", "on_hold", "on_hold_note", "sor_warning_checked", "freight_amount",
+  "google_sheet", "gantt_chart", "on_hold", "on_hold_note", "status_remark", "status_remark_at", "sor_warning_checked", "freight_amount",
   "freight_currency", "freight_billed_by_supplier", "freight_attachment_url", "retail_multiplier",
   "wholesale_discount_pct", "withholding",
 ].join(", ");
@@ -944,6 +944,15 @@ export const ipasService = {
       p_step: step,
       p_reached_on: text === "" ? null : text,
     });
+    if (error) throw error;
+    return data;
+  },
+
+  /** Sets the short remark beside the IPAS Status; blank clears it. Same writers as the Status. Returns the row. */
+  async setStatusRemark(id, remark) {
+    const text = (remark ?? "").trim();
+    if (text.length > 500) throw new IpasError(IPAS_ERROR.INVALID, "Keep the remark under 500 characters.");
+    const { data, error } = await supabase.rpc("ipas_set_status_remark", { p_ipas_id: id, p_remark: text === "" ? null : text });
     if (error) throw error;
     return data;
   },
