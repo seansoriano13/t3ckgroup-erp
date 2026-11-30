@@ -4,6 +4,9 @@ import { formatBuildFingerprint } from "../utils/buildFingerprint";
 
 const BUCKET = "bug-reports";
 export const BUG_REPORT_MAX_BYTES = 50 * 1024 * 1024;
+/** What `submit_bug_report` accepts: the report text, and the page address it records. */
+export const BUG_REPORT_MAX_CHARS = 10000;
+export const BUG_REPORT_MAX_PAGE_CHARS = 2000;
 
 /**
  * Whether a report is old enough (a full calendar year) for its files to be
