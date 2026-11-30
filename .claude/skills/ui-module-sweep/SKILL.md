@@ -1,13 +1,13 @@
 ---
 name: ui-module-sweep
-description: Pick an app module whose screens have not had a UI pass recently, check every screen in it at phone, tablet and desktop width on staging, log where it breaks the shared look (DESIGN.md, shared components) or has a bad layout, then fix it with impeccable on a branch and open a PR to staging. Use when the user asks for a "UI sweep", "make the UI the same", "fix bad layouts in a module", "responsive pass", or "next module" for UI.
+description: Pick an app module whose screens have not had a UI pass recently, check every screen in it at phone, tablet and desktop width on staging, log where it breaks the shared look (DESIGN.md, shared components) or has a bad layout, then file a GitHub spec with sub-issues (fixes to be built with impeccable) and open a tracker PR to staging. Use when the user asks for a "UI sweep", "make the UI the same", "fix bad layouts in a module", "responsive pass", or "next module" for UI.
 ---
 
 # UI module sweep
 
 The sibling of `e2e-module-sweep`. That one hunts process bugs; this one makes screens **look the same** and **fixes bad layouts**. It does not test business rules. The earlier app-wide audit is the model for findings: `docs/ui-consistency-tracker-2026-11-11.md`.
 
-One sweep = one module: measure, log, fix, PR.
+One sweep = one module: measure, log, spec + sub-issues, tracker PR.
 
 ## 1. Pick the module
 
@@ -49,25 +49,26 @@ Every finding needs evidence: a screenshot path, a measured number, or the selec
 - Header: what was checked, commit, widths, logins. "Not covered".
 - Severity: **P1** broken at some width (overflow, unreachable button, unreadable), **P2** clearly different from the house style or a bad layout, **P3** polish.
 - Summary table that adds up.
-- Two sections: **A. Not the same** (ID / Sev / Screen / What differs / Should be (DESIGN.md or sibling) / Evidence / Fix) and **B. Bad layout** (ID / Sev / Screen / Width / Problem / Evidence / Fix).
+- Two sections: **A. Not the same** (ID / Sev / Screen / What differs / Should be (DESIGN.md or sibling) / Evidence / Suggested fix / Ticket) and **B. Bad layout** (ID / Sev / Screen / Width / Problem / Evidence / Suggested fix / Ticket).
 - "What already looks right", and "Decisions for the user" for anything that needs a choice.
 
 Short sentences, everyday words (CLAUDE.md).
 
-## 5. Fix
+## 5. File the spec and sub-issues
 
-Branch `ui/<module>-sweep-<date>` from `origin/staging`.
+The user's request to sweep covers publishing the issues. Label `ready-for-agent`. Do not fix anything in the sweep.
 
-- Fix all P1 and P2 in this pass with the impeccable sub-commands that fit: `adapt` for widths, `layout` for spacing and hierarchy, `polish` for the final pass, `typeset` only for size drift. Read impeccable's `craft-floor.md` before the first edit.
-- Fix at the **shared component** when several screens share the problem; fix the screen only when it is the odd one out. Prefer pulling a screen onto an existing shared component over adding a new variant.
-- No change in behaviour, copy or data. Keep the team's words (memory: no invented meanings). If a fix needs a choice (two fair options), stop and ask with the consequence of each.
-- Mark each tracker row **Fixed** or leave it Open with a reason. P3 may wait.
-- Re-screenshot the fixed screens at the three widths once (impeccable: one inspect round, one confirm round, then stop). Run only the tests for touched files (memory: no local full suite).
+- Group findings into tickets that each deliver a working slice (see `to-tickets`): usually one per shared component that needs fixing, plus one per screen that is the odd one out. Blocking edges only where two tickets change the same code.
+- Spec issue first (template in `to-spec`: Problem Statement, Solution, User Stories, Implementation Decisions with a Task graph table, Testing Decisions, Out of Scope, Further Notes). Say in Implementation Decisions that builders load `impeccable` and use `adapt` / `layout` / `polish`, fix at the shared component when several screens share a problem, change no behaviour, copy or data, and re-screenshot at 390 / 768 / 1366.
+- One issue per ticket with `## Parent`, `## What to build`, `Tracker: <path>`, `## Acceptance criteria` (widths and measured targets, e.g. "no sideways scroll at 390", "controls 36px like DESIGN.md"), `## Blocked by`.
+- Link each ticket to the spec as a **native GitHub sub-issue** and add native **blocked-by** links (memory: link GitHub sub-issues natively), not only "Parent #N" in the body.
+- Edit the spec to add the Task graph and put real issue numbers in the tracker's Ticket column.
+- Write bodies to files and use `gh issue create --body-file` (absolute paths). A small `.mjs` that creates the tickets in order and writes `numbers.json` works well.
 
 ## 6. Commit and PR
 
-Commit tracker + fixes, commit subject starts with `ui sweep(<module>):` (the picker looks for "ui sweep"). PR into `staging` with the `pr` skill template, before/after screenshots listed by path. Never merge it yourself. No GitHub spec or tickets unless the user asks, or there are findings left Open that need a decision; then file them like `e2e-module-sweep` step 5.
+New branch `docs/<module>-ui-sweep-<date>` from `origin/staging`. Commit the tracker only (plus any skill change), subject starting `ui sweep(<module>):` (the picker looks for "ui sweep"). PR into `staging` with the `pr` skill template. No app code in a sweep PR. Never merge it yourself.
 
 ## Report
 
-The module, counts (P1/P2/P3, fixed vs open), the three worst things found, the PR link, and what was not covered. Short.
+The module, counts (P1/P2/P3), the three worst things found, the spec and PR links, and what was not covered. Short.
