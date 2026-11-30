@@ -245,7 +245,7 @@ export function leaveWhen(request) {
         parts.push(Number.isNaN(d.getTime()) ? request.date : d.toLocaleDateString("en-PH", { weekday: "short", month: "short", day: "numeric", year: "numeric" }));
     }
     if (request.start_time && request.end_time) parts.push(`${request.start_time.slice(0, 5)}–${request.end_time.slice(0, 5)}`);
-    if (request.hours) parts.push(`${request.hours} hrs`);
+    if (request.hours) parts.push(`${Math.round(Number(request.hours) * 100) / 100} hrs`);
     return parts.join(" · ");
 }
 
