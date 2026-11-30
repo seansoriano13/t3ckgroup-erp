@@ -3,7 +3,8 @@
 // "Swept" = an *e2e* tracker doc added in git history (any branch), or a commit
 // subject that mentions e2e plus one of the module's keywords, inside the window.
 //
-//   node .claude/skills/e2e-module-sweep/pick-module.mjs [--days 45] [--list] [--module <id>] [--seed <n>] [--no-fetch]
+//   node .claude/skills/e2e-module-sweep/pick-module.mjs [--kind e2e|ui] [--days 45] [--list] [--module <id>] [--seed <n>] [--no-fetch]
+// --kind ui (used by ui-module-sweep) reads *ui*tracker* docs and ui-sweep commits instead.
 import { execFileSync } from 'node:child_process';
 
 const MODULES = [
@@ -26,6 +27,9 @@ const args = process.argv.slice(2);
 const flag = (n) => args.includes(`--${n}`);
 const opt = (n, d) => (args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 1] : d);
 const days = Number(opt('days', 45));
+const kind = opt('kind', 'e2e');
+const docRe = kind === 'ui' ? /(^|[\/-])ui-/i : /e2e/i;
+const subjectRe = kind === 'ui' ? /ui[- ]sweep/i : /e2e|playwright|browser story/i;
 const git = (...a) => execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
 
 if (!flag('no-fetch')) {
@@ -38,12 +42,12 @@ const trackerLog = git('log', '--all', '--diff-filter=A', '--name-only', '--form
 for (const block of trackerLog) {
   const [when, ...files] = block.split('\n').filter(Boolean);
   for (const f of files) {
-    if (/e2e/i.test(f) && /tracker/i.test(f)) evidence.push({ when: new Date(when), source: f.replace(/^docs\//, ''), text: f.toLowerCase() });
+    if (docRe.test(f) && /tracker/i.test(f)) evidence.push({ when: new Date(when), source: f.replace(/^docs\//, ''), text: f.toLowerCase() });
   }
 }
 for (const line of git('log', '--all', '-i', '--grep=e2e', '--format=%cI\t%s').split('\n').filter(Boolean)) {
   const [when, subject] = line.split('\t');
-  if (!/e2e|playwright|browser story/i.test(subject)) continue; // --grep also matches commit bodies
+  if (!subjectRe.test(subject)) continue; // --grep also matches commit bodies
   evidence.push({ when: new Date(when), source: `commit: ${subject}`, text: subject.toLowerCase() });
 }
 
