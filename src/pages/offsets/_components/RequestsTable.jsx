@@ -14,7 +14,7 @@ import { useTableSort } from "@/hooks/useTableSort";
 import StatusBadge from '../../../components/StatusBadge';
 import { Button } from '@/components/ui/button';
 import { AttachmentList } from '../../../components/ui/Attachments';
-import { fmtDay } from '../../hr/offsets/_components/leaveDisplay';
+import { fmtDay, fmtHours } from '../../hr/offsets/_components/leaveDisplay';
 import { formatWindow } from '../../../utils/time';
 import { deriveRequestStage } from '../../../utils/requestStage';
 import { getRequestStageTheme } from '../../../constants/status';
@@ -91,13 +91,13 @@ export default function RequestsTable({ rows: unsortedRows, onWithdraw, openKey 
                 <TableCell>
                   <div className="flex flex-col gap-0.5">
                     <span className="font-black text-sm text-foreground">
-                      {(req.type === 'OVERTIME' || req.type === 'OFFSET') && req.approved_hours != null && req.approved_hours !== req.hours ? (
+                      {(req.type === 'OVERTIME' || req.type === 'OFFSET') && req.approved_hours != null && fmtHours(req.approved_hours) !== fmtHours(req.hours) ? (
                         <>
-                          <span className="line-through text-muted-foreground mr-1.5">{req.hours}</span>
-                          {req.approved_hours} hrs
+                          <span className="line-through text-muted-foreground mr-1.5">{fmtHours(req.hours)}</span>
+                          {fmtHours(req.approved_hours)} hrs
                         </>
                       ) : (
-                        `${req.hours} hrs`
+                        `${fmtHours(req.hours)} hrs`
                       )}
                     </span>
                     {req.start_time && req.end_time && (
