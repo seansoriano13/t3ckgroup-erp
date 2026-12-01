@@ -209,7 +209,7 @@ function FAQItemEditor({ item, onUpdate, onDelete }) {
           variant="ghost"
           size="icon"
           onClick={onDelete}
-          className="h-6 w-6 shrink-0 rounded text-muted-foreground/40 opacity-0 hover:bg-red-50 hover:text-red-500 group-hover/item:opacity-100 max-md:opacity-100"
+          className="relative h-6 w-6 shrink-0 rounded max-md:after:absolute max-md:after:-inset-2 text-muted-foreground/40 opacity-0 hover:bg-red-50 hover:text-red-500 group-hover/item:opacity-100 max-md:opacity-100"
           title="Delete question"
           aria-label="Delete question"
         >

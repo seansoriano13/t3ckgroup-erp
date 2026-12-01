@@ -40,43 +40,43 @@ export default function CostGuideSection({ canEdit = true }) {
       data-testid="cost-guide-settings"
     >
       <div className="p-5">
-      {isLoading ? (
-        <PageLoading label="cost guide" />
-      ) : isError ? (
-        <QueryError title="The cost guide could not be loaded." onRetry={refetch} />
-      ) : (
-        <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
-          {categories.map((category) => (
-            <li key={category.key} data-testid="cost-guide-category" className="flex flex-wrap items-start gap-3 px-4 py-2.5">
-              <p className="min-w-[12rem] flex-1 pt-1.5 text-sm text-foreground">{category.label}</p>
-              <div className="w-28">
-                <Cell
-                  label={`${category.label}: low %`}
-                  noun="Low %"
-                  value={category.lowPct}
-                  numeric
-                  step="0.01"
-                  align="right"
-                  readOnly={!canEdit}
-                  onSave={(value) => save(category, { lowPct: value })}
-                />
-              </div>
-              <div className="w-28">
-                <Cell
-                  label={`${category.label}: high %`}
-                  noun="High %"
-                  value={category.highPct}
-                  numeric
-                  step="0.01"
-                  align="right"
-                  readOnly={!canEdit}
-                  onSave={(value) => save(category, { highPct: value })}
-                />
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+        {isLoading ? (
+          <PageLoading label="cost guide" />
+        ) : isError ? (
+          <QueryError title="The cost guide could not be loaded." onRetry={refetch} />
+        ) : (
+          <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+            {categories.map((category) => (
+              <li key={category.key} data-testid="cost-guide-category" className="flex flex-wrap items-start gap-3 px-4 py-2.5">
+                <p className="min-w-[12rem] flex-1 pt-1.5 text-sm text-foreground">{category.label}</p>
+                <div className="w-28">
+                  <Cell
+                    label={`${category.label}: low %`}
+                    noun="Low %"
+                    value={category.lowPct}
+                    numeric
+                    step="0.01"
+                    align="right"
+                    readOnly={!canEdit}
+                    onSave={(value) => save(category, { lowPct: value })}
+                  />
+                </div>
+                <div className="w-28">
+                  <Cell
+                    label={`${category.label}: high %`}
+                    noun="High %"
+                    value={category.highPct}
+                    numeric
+                    step="0.01"
+                    align="right"
+                    readOnly={!canEdit}
+                    onSave={(value) => save(category, { highPct: value })}
+                  />
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </SettingsCard>
   );

@@ -41,15 +41,15 @@ export default function SignerListsSection({ listKey, description, canEdit = fal
   return (
     <SettingsCard title={label} description={description} data-testid={`costing-signer-list-${listKey}`}>
       <div className="p-5">
-      <PeoplePicker
-        types={[SELECTOR_TYPES.EMPLOYEE]}
-        placeholder="Add person"
-        disabled={!canEdit || save.isPending}
-        value={members.map((member) => ({ type: SELECTOR_TYPES.EMPLOYEE, id: member.employeeId }))}
-        onChange={(selectors) => save.mutate(selectors.map((s) => s.id))}
-      />
-      {members.length === 0 && <p className="mt-2 text-xs text-muted-foreground">Nobody yet.</p>}
-      {!canEdit && <p className="mt-2 text-xs text-muted-foreground">Only a Super Admin changes this list.</p>}
+        <PeoplePicker
+          types={[SELECTOR_TYPES.EMPLOYEE]}
+          placeholder="Add person"
+          disabled={!canEdit || save.isPending}
+          value={members.map((member) => ({ type: SELECTOR_TYPES.EMPLOYEE, id: member.employeeId }))}
+          onChange={(selectors) => save.mutate(selectors.map((s) => s.id))}
+        />
+        {members.length === 0 && <p className="mt-2 text-xs text-muted-foreground">Nobody yet.</p>}
+        {!canEdit && <p className="mt-2 text-xs text-muted-foreground">Only a Super Admin changes this list.</p>}
       </div>
     </SettingsCard>
   );

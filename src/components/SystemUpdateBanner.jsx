@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import { Button } from "./ui/button";
+import { cn } from "@/lib/utils";
 
 const TYPE_OPTIONS = [
   {
@@ -35,7 +36,7 @@ const TYPE_OPTIONS = [
   },
 ];
 
-export default function SystemUpdateBanner() {
+export default function SystemUpdateBanner({ className }) {
   const { data: updates = [], isLoading } = useQuery({
     queryKey: ["activeSystemUpdates"],
     queryFn: () => systemUpdateService.getActiveUpdates(),
@@ -44,7 +45,7 @@ export default function SystemUpdateBanner() {
   if (isLoading || updates.length === 0) return null;
 
   return (
-    <div className="space-y-2 mb-6">
+    <div className={cn("space-y-2 mb-6", className)}>
       {updates.map((update) => (
         <BannerItem key={update.id} update={update} />
       ))}
