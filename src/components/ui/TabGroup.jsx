@@ -19,7 +19,9 @@
  *               screens; the button keeps its accessible name either way.
  *
  * On phones (below 768px) an underline group with more than four tabs
- * renders as a Select ("Section"); other groups scroll with an edge fade.
+ * renders as a Select ("Section"); other groups scroll sideways. A side with
+ * more tabs behind it gets an edge fade and an arrow button that scrolls to
+ * them. The arrows sit over the strip, so its height never changes.
  *
  * Variants:
  *  pill      → bg-muted wrapper, bg-card active (group / approvals / broadcast)
@@ -31,10 +33,13 @@ import { cn } from "@/lib/utils";
 // eslint-disable-next-line no-unused-vars
 import { motion, AnimatePresence } from "framer-motion";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Button } from "./button";
 import { SelectField } from "./SelectField";
 import { useIsPhone } from "@/hooks/useScreenBand";
 
-const FADE = 24;
+// Wider than an arrow, so a label dies out before it reaches one.
+const FADE = 40;
 
 export default function TabGroup({
   tabs = [],
@@ -115,12 +120,39 @@ export default function TabGroup({
       ? `linear-gradient(to right, ${fade.left ? "transparent" : "#000"}, #000 ${FADE}px, #000 calc(100% - ${FADE}px), ${fade.right ? "transparent" : "#000"})`
       : undefined;
 
+  const scrollByPage = (direction) => {
+    const el = scrollerRef.current;
+    const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    el?.scrollBy({
+      left: direction * Math.max(el.clientWidth - FADE * 2, FADE),
+      behavior: calm ? "auto" : "smooth",
+    });
+  };
+
+  // A mouse affordance only: keyboard users move with the arrow keys.
+  const arrow = (side, direction, Icon) =>
+    fade[side] && (
+      <Button
+        variant="outline"
+        size="icon-xs"
+        tabIndex={-1}
+        aria-label={`Scroll tabs ${side}`}
+        onClick={() => scrollByPage(direction)}
+        className={cn(
+          "absolute inset-y-0 z-20 my-auto bg-card text-foreground shadow-sm dark:bg-card",
+          side === "left" ? "left-0" : "right-0",
+        )}
+      >
+        <Icon />
+      </Button>
+    );
+
   const hasActive = normalised.some((t) => t.value === activeTab);
 
   // Wrapper classes
   const wrapperCls = cn(
-    "flex overflow-x-auto shrink-0 relative [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]",
-    variant === "pill" && "bg-muted p-1 rounded-xl w-fit max-w-full",
+    "flex w-full min-w-0 overflow-x-auto relative [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]",
+    variant === "pill" && "bg-muted p-1 rounded-xl",
     (variant === "primary" ||
       variant === "success" ||
       variant === "violet" ||
@@ -128,6 +160,13 @@ export default function TabGroup({
       variant === "destructive") &&
     "bg-card border border-border p-1 rounded-xl shadow-sm",
     variant === "underline" && "gap-6 border-b border-border",
+  );
+
+  // The box the page lays out; `className` lands here. It holds the arrows
+  // outside the scroller, so the fade does not mask them.
+  const frameCls = cn(
+    "relative flex min-w-0 max-w-full shrink-0",
+    variant === "pill" && "w-fit",
     fullWidth && "w-full",
     className,
   );
@@ -199,99 +238,103 @@ export default function TabGroup({
   }
 
   return (
-    <div
-      ref={scrollerRef}
-      onScroll={measure}
-      data-fade-left={fade.left || undefined}
-      data-fade-right={fade.right || undefined}
-      style={mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined}
-      className={wrapperCls}
-      role="tablist"
-      aria-label={groupLabel}
-      onKeyDown={(e) => {
-        // Roving focus: ←/→ (and Home/End) move between tabs and select, as ARIA tabs expect.
-        const keys = { ArrowLeft: -1, ArrowRight: 1, Home: "first", End: "last" };
-        if (!(e.key in keys)) return;
-        const i = normalised.findIndex((t) => t.value === activeTab);
-        const step = keys[e.key];
-        const next =
-          step === "first" ? 0 : step === "last" ? normalised.length - 1 : (i + step + normalised.length) % normalised.length;
-        e.preventDefault();
-        onChange(normalised[next].value);
-        e.currentTarget.querySelectorAll('[role="tab"]')[next]?.focus();
-      }}
-    >
-      {normalised.map(
-        ({
-          value,
-          label,
-          icon: Icon,
-          badge,
-          activeClass,
-          hint,
-          variant: tabVariant,
-        }) => {
-          const isActive = activeTab === value;
-          const currentVariant = tabVariant || variant;
-          return (
-            <button
-              key={value}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              title={hint}
-              // Only when a caller hides the label: a display:none label leaves
-              // the accessibility tree, not just the screen, so the tab would
-              // lose its name. Left alone otherwise, because the computed name
-              // legitimately includes the badge count and tests read it there.
-              aria-label={
-                labelClassName && typeof label === "string" ? label : undefined
-              }
-              tabIndex={isActive || (!hasActive && value === normalised[0]?.value) ? 0 : -1}
-              onClick={(e) => {
-                e.preventDefault();
-                onChange(value);
-              }}
-              className={cn(
-                btnBase,
-                "focus-visible:ring-2 focus-visible:ring-mauve-8 focus-visible:ring-offset-1",
-                isActive
-                  ? activeClass || btnActive[currentVariant]
-                  : btnInactive[currentVariant],
-              )}
-            >
-              {isActive && currentVariant !== "underline" && (
-                <motion.div
-                  layoutId={`tab-indicator-${variant}-${groupId}`}
-                  className={cn(
-                    "absolute inset-0 z-0",
-                    indicatorCls[currentVariant],
-                  )}
-                  transition={{ type: "spring", bounce: 0.2, duration: 0.3 }}
-                />
-              )}
-              <span className="relative z-10 flex items-center gap-1.5">
-                {Icon && <Icon size={14} />}
-                <span className={labelClassName}>{label}</span>
-                {badge != null && badge > 0 && (
-                  <span
-                    className={cn(
-                      "ml-0.5 text-[10px] leading-none px-1.5 py-0.5 rounded-full font-black transition-colors",
-                      isActive
-                        ? variant === "success"
-                          ? "bg-white/20 text-white"
-                          : "bg-primary/10 text-primary"
-                        : "bg-muted-foreground/20 text-muted-foreground",
-                    )}
-                  >
-                    {badge}
-                  </span>
+    <div className={frameCls}>
+      <div
+        ref={scrollerRef}
+        onScroll={measure}
+        data-fade-left={fade.left || undefined}
+        data-fade-right={fade.right || undefined}
+        style={mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined}
+        className={wrapperCls}
+        role="tablist"
+        aria-label={groupLabel}
+        onKeyDown={(e) => {
+          // Roving focus: ←/→ (and Home/End) move between tabs and select, as ARIA tabs expect.
+          const keys = { ArrowLeft: -1, ArrowRight: 1, Home: "first", End: "last" };
+          if (!(e.key in keys)) return;
+          const i = normalised.findIndex((t) => t.value === activeTab);
+          const step = keys[e.key];
+          const next =
+            step === "first" ? 0 : step === "last" ? normalised.length - 1 : (i + step + normalised.length) % normalised.length;
+          e.preventDefault();
+          onChange(normalised[next].value);
+          e.currentTarget.querySelectorAll('[role="tab"]')[next]?.focus();
+        }}
+      >
+        {normalised.map(
+          ({
+            value,
+            label,
+            icon: Icon,
+            badge,
+            activeClass,
+            hint,
+            variant: tabVariant,
+          }) => {
+            const isActive = activeTab === value;
+            const currentVariant = tabVariant || variant;
+            return (
+              <button
+                key={value}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                title={hint}
+                // Only when a caller hides the label: a display:none label leaves
+                // the accessibility tree, not just the screen, so the tab would
+                // lose its name. Left alone otherwise, because the computed name
+                // legitimately includes the badge count and tests read it there.
+                aria-label={
+                  labelClassName && typeof label === "string" ? label : undefined
+                }
+                tabIndex={isActive || (!hasActive && value === normalised[0]?.value) ? 0 : -1}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onChange(value);
+                }}
+                className={cn(
+                  btnBase,
+                  "focus-visible:ring-2 focus-visible:ring-mauve-8 focus-visible:ring-offset-1",
+                  isActive
+                    ? activeClass || btnActive[currentVariant]
+                    : btnInactive[currentVariant],
                 )}
-              </span>
-            </button>
-          );
-        },
-      )}
+              >
+                {isActive && currentVariant !== "underline" && (
+                  <motion.div
+                    layoutId={`tab-indicator-${variant}-${groupId}`}
+                    className={cn(
+                      "absolute inset-0 z-0",
+                      indicatorCls[currentVariant],
+                    )}
+                    transition={{ type: "spring", bounce: 0.2, duration: 0.3 }}
+                  />
+                )}
+                <span className="relative z-10 flex items-center gap-1.5">
+                  {Icon && <Icon size={14} />}
+                  <span className={labelClassName}>{label}</span>
+                  {badge != null && badge > 0 && (
+                    <span
+                      className={cn(
+                        "ml-0.5 text-[10px] leading-none px-1.5 py-0.5 rounded-full font-black transition-colors",
+                        isActive
+                          ? variant === "success"
+                            ? "bg-white/20 text-white"
+                            : "bg-primary/10 text-primary"
+                          : "bg-muted-foreground/20 text-muted-foreground",
+                      )}
+                    >
+                      {badge}
+                    </span>
+                  )}
+                </span>
+              </button>
+            );
+          },
+        )}
+      </div>
+      {arrow("left", -1, ChevronLeft)}
+      {arrow("right", 1, ChevronRight)}
     </div>
   );
 }
