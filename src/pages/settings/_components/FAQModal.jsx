@@ -401,10 +401,10 @@ export default function FAQModal({ isOpen, onClose }) {
             Admin.
           </p>
           <div className="flex items-center gap-2">
-            <span className="text-label font-semibold text-muted-foreground/50 bg-muted px-2 py-0.5 rounded-full">
+            <span className="text-label font-semibold text-muted-foreground/50 bg-muted px-2 py-0.5 rounded-full whitespace-nowrap">
               {ROLE_LABELS[userRole]}
             </span>
-            <p className="text-[11px] text-muted-foreground/50 font-mono">
+            <p className="text-[11px] text-muted-foreground/50 font-mono whitespace-nowrap">
               {totalItems} articles
             </p>
           </div>
