@@ -2,6 +2,7 @@ import { CalendarDays, ChartGantt, ChevronLeft, ChevronRight } from 'lucide-reac
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
+import TabGroup from '@/components/ui/TabGroup';
 import { manilaTime } from '@/lib/manilaDate.js';
 import { ACTIVITY_TYPES, ENTRY_KINDS, LAYERS, activityTypeOf, kindOf, layerLabel, styleOf } from './entryKinds.jsx';
 import { formatEntryTime } from './entryFormat.js';
@@ -10,31 +11,13 @@ import { initials } from './entrySpan.js';
 // Small parts both Calendar layouts share; each layout owns its own grid.
 
 const LAYOUT_SWITCH = [
-  { key: 'calendar', label: 'Month', icon: CalendarDays },
-  { key: 'gantt', label: 'Gantt', icon: ChartGantt },
+  { value: 'calendar', label: 'Month', icon: CalendarDays },
+  { value: 'gantt', label: 'Gantt', icon: ChartGantt },
 ];
 
 /** Month | Gantt. */
 export function LayoutSwitch({ layout, onChange }) {
-  return (
-    <div className="flex rounded-xl bg-muted p-1" role="group" aria-label="Layout">
-      {LAYOUT_SWITCH.map(({ key, label, icon: Icon }) => (
-        <Button
-          key={key}
-          variant="ghost"
-          aria-pressed={layout === key}
-          onClick={() => onChange(key)}
-          className={cn(
-            'gap-2 rounded-lg px-3.5 font-semibold',
-            layout === key ? 'bg-card text-foreground shadow-sm hover:bg-card' : 'text-muted-foreground',
-          )}
-        >
-          <Icon size={16} />
-          {label}
-        </Button>
-      ))}
-    </div>
-  );
+  return <TabGroup label="Layout" tabs={LAYOUT_SWITCH} activeTab={layout} onChange={onChange} />;
 }
 
 const LAYER_DOT = { meetings: 'bg-teal-9', timeOff: 'bg-green-9', overtime: 'bg-violet-9', sorDates: 'bg-orange-9' };
