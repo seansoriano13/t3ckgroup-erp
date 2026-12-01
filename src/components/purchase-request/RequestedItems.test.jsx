@@ -22,6 +22,13 @@ import RequestedItems from "./RequestedItems"
 
 vi.mock("browser-image-compression", () => ({ default: async (file) => file }))
 
+// #1312: the phone layout is switched per test; every other test reads the desktop layout.
+const screenBand = vi.hoisted(() => ({ phone: false }))
+vi.mock("@/hooks/useScreenBand", async (importOriginal) => ({
+  ...(await importOriginal()),
+  useIsPhone: () => screenBand.phone,
+}))
+
 const PRODUCT_LIST = [
   { product_name: "Full Body Harness", unit: "pc", quantity: 10, unit_price: 5998.1, odoo_product_id: 101, odoo_line_id: 9001 },
   { product_name: "Rope Access Kit", unit: "set", quantity: 2, unit_price: 30000, odoo_product_id: 202, odoo_line_id: 9002 },
@@ -55,6 +62,30 @@ beforeEach(async () => {
 })
 
 describe("RequestedItems", () => {
+  beforeEach(() => {
+    screenBand.phone = false
+  })
+
+  it("#1312: a Direct request has no From the S0 section", async () => {
+    const direct = db.seed("purchase_requests", { opportunity_id: null, created_by: salesperson.id })
+    renderWithProviders(<RequestedItems request={direct} />)
+
+    expect(await screen.findByRole("region", { name: "Other requests" })).toBeInTheDocument()
+    expect(screen.queryByRole("region", { name: "From the S0" })).not.toBeInTheDocument()
+  })
+
+  it("#1312: at phone width each item is a liner with its status beside the name and no wide grid", async () => {
+    screenBand.phone = true
+    renderWithProviders(<RequestedItems request={request} />)
+
+    const s0 = await screen.findByRole("region", { name: "From the S0" })
+    const [first] = within(s0).getAllByTestId("requested-item")
+    expect(within(first).getByText("Full Body Harness")).toBeInTheDocument()
+    expect(within(first).getByTestId("phone-liner")).toHaveTextContent("×10 pc")
+    expect(within(first).getByText("Not checked")).toBeInTheDocument()
+    expect(s0.querySelector("[class*=\"min-w-[64rem]\"]")).toBeNull()
+  })
+
   it("shows the S0's products under From the S0 and everything else under Other requests, each with its status", async () => {
     db.seed("purchase_request_items", {
       request_id: request.id,
