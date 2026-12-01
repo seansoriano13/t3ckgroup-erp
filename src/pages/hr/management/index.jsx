@@ -12,7 +12,7 @@ import ProtectedRoute from "../../../components/ProtectedRoute.jsx";
 import toast from "react-hot-toast";
 import { useAuth } from "../../../context/AuthContext";
 import HRCategoriesConfig from "../../../components/HRCategoriesConfig.jsx";
-import { UserPlus, Edit, Trash2, Shield, KeyRound, Users, Copy } from "lucide-react";
+import { UserPlus, Plus, Edit, Trash2, Shield, KeyRound, Users, Copy } from "lucide-react";
 import { passwordService } from "../../../services/passwordService";
 import { Dialog, DialogContent } from "../../../components/ui/dialog";
 import PageShell from "../../../components/ui/PageShell";
@@ -74,6 +74,7 @@ export default function EmployeeManagement() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState("employees");
+  const [categoryAddRequest, setCategoryAddRequest] = useState(0);
   const [searchTerm, setSearchTerm] = useState("");
   const [deptFilter, setDeptFilter] = useState("ALL");
   const [subDeptFilter, setSubDeptFilter] = useState("ALL");
@@ -270,12 +271,17 @@ export default function EmployeeManagement() {
         title="HR Management"
         description="Manage system access, roles, departments, and task categories."
         action={
-          isEmployees && (
+          isEmployees ? (
             <Button onClick={handleAddNew}>
               <UserPlus size={16} />
               Add Employee
             </Button>
-          )
+          ) : activeTab === "categories" ? (
+            <Button onClick={() => setCategoryAddRequest((n) => n + 1)}>
+              <Plus size={16} />
+              Add Category
+            </Button>
+          ) : null
         }
         tabs={
           phone ? (
@@ -529,7 +535,7 @@ export default function EmployeeManagement() {
           </div>
         ) : activeTab === "categories" ? (
           <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
-            <HRCategoriesConfig />
+            <HRCategoriesConfig addRequest={categoryAddRequest} />
           </div>
         ) : (
           <div className="animate-in fade-in slide-in-from-bottom-2 duration-300 space-y-6">
