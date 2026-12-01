@@ -9,6 +9,7 @@ import { Button } from "../ui/button";
 import { ExternalLink } from "../ui/external-link";
 import StatusBadge from "../StatusBadge";
 import IpasAskTableRow from "./IpasAskTableRow";
+import { AskLiners } from "./record/AskRows";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "../ui/table";
 import { cn } from "@/lib/utils";
 import { formatAmount } from "../../utils/ipas";
@@ -60,7 +61,78 @@ export default function IpasChargesTable({ ipas, canRecord = false, canAsk = fal
 
   return (
     <div className="space-y-2">
-      <div className="overflow-x-auto rounded-xl border border-mauve-5 bg-card" data-testid="ipas-charges-table">
+      {/* Phone: one liner per charge, amount on the right (#1380). */}
+      <div className="sm:hidden" data-testid="ipas-charges-liners">
+        {asks.length > 0 && (
+          <div className="mb-2">
+            <AskLiners asks={asks} currency={ipas.currency} canRecord={canAsk} onRecord={onRecordAsk} onEdit={onEditAsk} onWithdraw={onWithdrawAsk} />
+          </div>
+        )}
+        <ul className="divide-y divide-border border-y border-border text-[13px]">
+          <li className={cn("flex items-center gap-3 py-2.5", !freight && "bg-amber-2")}>
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-semibold">Freight{ipas.freightService?.label ? ` · ${ipas.freightService.label}` : ""}</p>
+              {freight?.billed && <p className="text-xs text-mauve-11">billed by the supplier, inside the payments</p>}
+              <FileCell url={ipas.freight_attachment_url} needed={false} />
+            </div>
+            <span className={num}>
+              {freight ? (
+                <>
+                  {formatAmount(freight.amount, freight.currency)}
+                  {freight.rate ? ` × ₱${freight.rate.toFixed(2)}` : ""}
+                </>
+              ) : (
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-12">
+                  <CircleAlert size={12} aria-hidden="true" /> Not typed
+                </span>
+              )}
+            </span>
+          </li>
+          {charges.map((charge) => {
+            const amount = finiteNumber(charge.amount_php);
+            const empty = amount === null;
+            const label = charge.kindLabel ?? "charge";
+            return (
+              <li key={charge.id} className={cn("flex items-center gap-3 py-2.5", empty && "bg-amber-2")}>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate">
+                    <span className="font-semibold">{charge.kindLabel ?? "—"}</span>
+                    <span className="text-mauve-11"> · {charge.charged_on ? formatDay(charge.charged_on) : "—"}</span>
+                  </p>
+                  <FileCell url={charge.attachment_url} needed={!empty} />
+                </div>
+                <span className={num}>
+                  {empty ? (
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-12">
+                      <CircleAlert size={12} aria-hidden="true" /> Fill or remove
+                    </span>
+                  ) : (
+                    php(amount)
+                  )}
+                </span>
+                {canRecord && (
+                  <span className="inline-flex shrink-0 items-center">
+                    <Button variant="ghost" size="icon" aria-label={`Edit ${label}`} onClick={() => onEditCharge?.(charge)}>
+                      <Pencil />
+                    </Button>
+                    <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-red-11" aria-label={`Remove ${label}`} onClick={() => onRemoveCharge?.(charge)}>
+                      <Trash2 />
+                    </Button>
+                  </span>
+                )}
+              </li>
+            );
+          })}
+          <li className="flex items-baseline gap-3 py-2.5 font-semibold">
+            <div className="min-w-0 flex-1">
+              <p>Spread over the lines</p>
+              <p className="text-xs font-normal text-mauve-11">+ bank charges {php(bankCharges)}</p>
+            </div>
+            <span className={num}>{php(sumPesos([chargesTotal, freightPhp]))}</span>
+          </li>
+        </ul>
+      </div>
+      <div className="hidden overflow-x-auto border-t border-mauve-5 sm:block" data-testid="ipas-charges-table">
         <Table className="border-separate border-spacing-0">
           <TableHeader className="bg-transparent">
             <TableRow>
