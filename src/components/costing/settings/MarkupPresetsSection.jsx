@@ -5,6 +5,7 @@ import { ArrowDown, ArrowUp, Plus } from "lucide-react";
 
 import { Button } from "../../ui/button";
 import { Input } from "../../ui/input";
+import { FieldBox } from "../../ui/FieldBox";
 import { Switch } from "../../ui/switch";
 import PageLoading from "../../ui/PageLoading";
 import QueryError from "../../ui/QueryError";
@@ -109,10 +110,10 @@ export default function MarkupPresetsSection() {
               if (!busy && label.trim() && factor !== "") add.mutate();
             }}
           >
-            <div className="min-w-[12rem] flex-1">
+            <FieldBox label="Name" required bare className="w-auto min-w-[12rem] flex-1">
               <Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Name, e.g. Government" aria-label="New markup preset name" />
-            </div>
-            <div className="w-32">
+            </FieldBox>
+            <FieldBox label="Factor" required bare className="w-32">
               <Input
                 type="number"
                 min={0}
@@ -123,7 +124,7 @@ export default function MarkupPresetsSection() {
                 className="text-right tabular-nums"
                 aria-label="New markup preset factor"
               />
-            </div>
+            </FieldBox>
             <Button type="submit" className="gap-1.5" disabled={busy || label.trim() === "" || factor === ""}>
               <Plus size={14} />
               Add

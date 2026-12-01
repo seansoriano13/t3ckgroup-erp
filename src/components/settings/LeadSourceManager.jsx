@@ -53,7 +53,7 @@ export default function LeadSourceManager() {
       title="Lead sources"
       action={
         !isAdding && (
-          <Button variant="ghost" onClick={() => setIsAdding(true)} className="h-auto gap-1 px-2.5 py-1.5 text-xs font-bold">
+          <Button variant="ghost" onClick={() => setIsAdding(true)}>
             <Plus size={14} /> Add New
           </Button>
         )
@@ -66,24 +66,24 @@ export default function LeadSourceManager() {
             className="flex flex-col sm:flex-row sm:items-end gap-3 mb-6 p-4 rounded-xl border border-border bg-muted/20"
           >
             <div className="flex-1 space-y-1">
-              <FieldBox label="Value (ID)" />
+              <FieldBox label="Value (ID)" required />
               <Input
                 type="text"
                 value={newValue}
                 onChange={(e) => setNewValue(e.target.value.toUpperCase())}
                 placeholder="e.g. LINKEDIN"
-                containerClassName="w-full" className="h-9 uppercase"
+                containerClassName="w-full" className="uppercase"
                 required
               />
             </div>
             <div className="flex-1 space-y-1">
-              <FieldBox label="Display Label" />
+              <FieldBox label="Display Label" required />
               <Input
                 type="text"
                 value={newLabel}
                 onChange={(e) => setNewLabel(e.target.value)}
                 placeholder="e.g. LinkedIn"
-                containerClassName="w-full" className="h-9"
+                containerClassName="w-full"
                 required
               />
             </div>
@@ -92,14 +92,12 @@ export default function LeadSourceManager() {
                 type="button"
                 variant="outline"
                 onClick={() => setIsAdding(false)}
-                className="h-9 px-3 text-sm font-semibold text-muted-foreground"
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
                 disabled={addMutation.isPending}
-                className="h-9 px-4 text-sm font-semibold"
               >
                 Save
               </Button>

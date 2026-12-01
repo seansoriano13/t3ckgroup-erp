@@ -217,7 +217,6 @@ export default function SystemUpdateManager() {
         <Button
           variant="outline"
           onClick={() => setIsOpen(!isOpen)}
-          className="h-auto flex items-center gap-1.5 text-[11px] font-bold text-muted-foreground hover:text-foreground bg-muted/40 hover:bg-muted/80 px-3 py-1.5 rounded-lg transition-colors"
         >
           {isOpen ? (
             <>
@@ -322,7 +321,6 @@ export default function SystemUpdateManager() {
                     setEditingId(null);
                     setContent("");
                   }}
-                  className="h-auto text-[13px] font-bold text-muted-foreground/80 hover:text-foreground px-4 py-2 rounded-xl hover:bg-muted/50 transition-all"
                 >
                   Cancel Edit
                 </Button>
@@ -551,7 +549,6 @@ export default function SystemUpdateManager() {
                                 <Button
                                   variant="ghost"
                                   onClick={() => setInlineEditId(null)}
-                                  className="h-auto px-3 py-1 rounded-lg text-[10px] font-bold text-muted-foreground hover:bg-muted/80 transition-all"
                                 >
                                   Cancel
                                 </Button>
@@ -575,12 +572,11 @@ export default function SystemUpdateManager() {
                                       },
                                     );
                                   }}
-                                  className="h-auto px-3 py-1.5 rounded-lg text-[10px] font-black bg-primary text-white hover:bg-primary/90 transition-all flex items-center gap-1 disabled:opacity-50"
                                 >
                                   {editMutation.isPending ? (
                                     <Spinner size="sm" />
                                   ) : (
-                                    <Check size={10} />
+                                    <Check />
                                   )}
                                   Save
                                 </Button>
