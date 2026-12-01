@@ -140,7 +140,7 @@ export default function RateEmployeesModal({
                         {rating.employeeName}
                       </h3>
                       <span
-                        className={`text-[9px] font-bold px-2 py-0.5 rounded shadow-sm uppercase tracking-wider ${
+                        className={`text-label font-bold px-2 py-0.5 rounded shadow-sm uppercase tracking-wider ${
                           rating.status === "DONE"
                             ? "bg-green-9/10 text-green-10 border border-green-500/20"
                             : "bg-warning/10 text-amber-10 border border-amber-500/20"
@@ -151,7 +151,7 @@ export default function RateEmployeesModal({
                     </div>
 
                     <div className="bg-muted/20 p-3 rounded-xl border border-border/50">
-                      <span className="font-bold uppercase tracking-widest text-[9px] text-muted-foreground block mb-1">
+                      <span className="font-bold uppercase tracking-widest text-label text-muted-foreground block mb-1">
                         Assigned Task
                       </span>
                       {/* Description and checklist are separate fields now, so
@@ -238,9 +238,9 @@ export default function RateEmployeesModal({
 
         {/* FOOTER */}
         <div className="px-6 py-4 border-t border-border bg-muted/30 flex items-center justify-between shrink-0">
-          <div className="hidden sm:flex items-center gap-3 text-[10px] text-muted-foreground font-medium">
+          <div className="hidden sm:flex items-center gap-3 text-label text-muted-foreground font-medium">
             <div className="flex items-center gap-1">
-              <kbd className="px-1.5 py-0.5 bg-muted/80 border border-border rounded text-muted-foreground font-sans text-[9px]">
+              <kbd className="px-1.5 py-0.5 bg-muted/80 border border-border rounded text-muted-foreground font-sans text-label">
                 Esc
               </kbd>
               <span>to close</span>

@@ -99,7 +99,7 @@ export default function GroupTaskTemplatesPage() {
 
   return (
     <PageShell
-      title="Group Task Templates"
+      title="Task Templates"
       description="Reusable rosters and task structures for creating group tasks."
       action={
         <Button type="button" onClick={() => setEditingTemplateId(null)} aria-label="New Template">

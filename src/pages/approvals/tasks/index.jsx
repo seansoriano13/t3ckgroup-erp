@@ -316,19 +316,7 @@ function TaskApprovalsQueue() {
   return (
     <>
       <ApprovalCenterLayout
-        headerActions={
-          canGrade && (
-            <TabGroup
-              size="sm"
-              tabs={[
-                { value: "ME", label: "My team" },
-                { value: "ALL", label: "System-wide" },
-              ]}
-              activeTab={reportedToMeOnly ? "ME" : "ALL"}
-              onChange={narrowing((v) => setReportedToMeOnly(v === "ME"))}
-            />
-          )
-        }
+        title="Task Approvals"
       toolbar={
         <ApprovalToolbar
           views={[
@@ -345,7 +333,20 @@ function TaskApprovalsQueue() {
             setStatusFilter(v === "DONE" ? TASK_STATUS.COMPLETE : "ALL");
           })}
           extraFilters={
-            canGrade && canVerify && !isGroupView ? (
+            <>
+            {canGrade && (
+            <TabGroup
+              variant="pill"
+              size="sm"
+              tabs={[
+                { value: "ME", label: "My team" },
+                { value: "ALL", label: "System-wide" },
+              ]}
+              activeTab={reportedToMeOnly ? "ME" : "ALL"}
+              onChange={narrowing((v) => setReportedToMeOnly(v === "ME"))}
+            />
+            )}
+            {canGrade && canVerify && !isGroupView ? (
               <PillFilter
                 label="Step"
                 icon={<ListOrdered size={13} className="text-muted-foreground" />}
@@ -357,7 +358,8 @@ function TaskApprovalsQueue() {
                 ]}
                 onChange={narrowing(setStepFilter)}
               />
-            ) : null
+            ) : null}
+            </>
           }
           people={isGroupView ? [] : people}
           person={employeeFilter}

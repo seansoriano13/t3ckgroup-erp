@@ -127,7 +127,7 @@ export default function GroupRoleManagerModal({ isOpen, onClose }) {
         {/* HEADER */}
         <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-border/60 shrink-0">
           <div className="flex items-center gap-2.5 text-xs text-muted-foreground">
-            <div className="w-[18px] h-[18px] rounded bg-primary flex items-center justify-center text-primary-foreground text-[9px] font-bold">
+            <div className="w-[18px] h-[18px] rounded bg-primary flex items-center justify-center text-primary-foreground text-label font-bold">
               R
             </div>
             <ChevronDown
@@ -230,13 +230,13 @@ export default function GroupRoleManagerModal({ isOpen, onClose }) {
                           {role.role_name}
                         </div>
                         {parseChecklist(role.default_checklist).length > 0 && (
-                          <span className="text-[10px] text-muted-foreground">
+                          <span className="text-label text-muted-foreground">
                             {parseChecklist(role.default_checklist).length} default item(s)
                           </span>
                         )}
                         <div className="flex items-center gap-1 opacity-0 group-hover/item:opacity-100 transition-opacity">
                           {role.role_name === "OTHERS" && (
-                            <div className="px-2 text-[10px] text-muted-foreground italic flex items-center gap-1">
+                            <div className="px-2 text-label text-muted-foreground italic flex items-center gap-1">
                               <AlertCircle size={10} /> Reserved
                             </div>
                           )}
@@ -311,8 +311,8 @@ export default function GroupRoleManagerModal({ isOpen, onClose }) {
 
         {/* FOOTER */}
         <div className="px-5 py-3 border-t border-border bg-muted/30 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
-            <kbd className="px-1.5 py-0.5 bg-muted/80 border border-border rounded font-sans text-[9px]">
+          <div className="flex items-center gap-1.5 text-label text-muted-foreground">
+            <kbd className="px-1.5 py-0.5 bg-muted/80 border border-border rounded font-sans text-label">
               Esc
             </kbd>
             <span>to close</span>
