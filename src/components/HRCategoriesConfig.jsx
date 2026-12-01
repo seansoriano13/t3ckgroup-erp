@@ -20,7 +20,8 @@ import { confirmDeleteToast } from "./ui/CustomToast"
 import HRFormModal from "./hr/HRFormModal"
 import CategoryForm from "./hr/CategoryForm"
 import FilterBar from "./ui/FilterBar"
-import { useIsPhone } from "@/hooks/useScreenBand"
+import { BELOW_LAPTOP_QUERY } from "@/hooks/useScreenBand"
+import { useMediaQuery } from "@/hooks/useMediaQuery"
 
 /**
  * The page owns whether the add form is open (`addOpen`), because its header
@@ -80,7 +81,8 @@ export default function HRCategoriesConfig({ addOpen = false, onAddOpenChange = 
     )
   }, [categories, searchTerm])
 
-  const phone = useIsPhone()
+  // Phones and tablets get one-line rows; the table only fits from laptop width.
+  const compact = useMediaQuery(BELOW_LAPTOP_QUERY)
 
   const renderActions = (cat) => (
     <>
@@ -138,7 +140,7 @@ export default function HRCategoriesConfig({ addOpen = false, onAddOpenChange = 
           <div className="p-8 text-center text-muted-foreground font-bold">
             No categories found. Add the first one.
           </div>
-        ) : phone ? (
+        ) : compact ? (
           filteredCategories.length > 0 ? (
             <ul className="divide-y divide-mauve-4">
               {filteredCategories.map((cat) => (
