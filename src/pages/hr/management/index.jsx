@@ -255,7 +255,6 @@ export default function EmployeeManagement() {
     );
   };
 
-  const isEmployees = activeTab === "employees";
   const phone = useIsPhone();
   const viewTabs = [
     { value: "employees", label: "Employees" },

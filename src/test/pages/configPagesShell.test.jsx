@@ -152,7 +152,7 @@ describe("HR Management configuration tabs on PageShell", () => {
       </MemoryRouter>,
     );
 
-  it("keeps the Employees register wide and the configuration tabs a narrow column", async () => {
+  it("keeps one centred frame on every tab so the header stays put (#1372)", async () => {
     const user = setupUser();
     renderHr();
 
@@ -160,9 +160,9 @@ describe("HR Management configuration tabs on PageShell", () => {
     expect(narrowColumn()).toHaveClass("max-w-7xl");
 
     await user.click(screen.getByRole("tab", { name: "Categories Config" }));
-    expect(narrowColumn()).toHaveClass("max-w-4xl", "mx-auto");
+    expect(narrowColumn()).toHaveClass("max-w-7xl");
     await user.click(screen.getByRole("tab", { name: /Leave & Form Config/ }));
-    expect(narrowColumn()).toHaveClass("max-w-4xl", "mx-auto");
+    expect(narrowColumn()).toHaveClass("max-w-7xl");
   });
 
   it("offers Add Employee only where employees are listed", async () => {
