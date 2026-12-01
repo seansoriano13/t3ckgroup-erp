@@ -143,7 +143,6 @@ export function stubIpasRpcs({
 
   const cleanSors = (fn, purpose, sorIds) => {
     const ids = [...new Set(sorIds || [])]
-    if (purpose === "project" && ids.length === 0) refuse("22023", `${fn}: a Project IPAS needs at least one SOR`)
     if (purpose !== "project" && ids.length > 0) {
       refuse("22023", `${fn}: an Inventory, Supplies or Events IPAS can't name an SOR; put the note in Remarks`)
     }
@@ -329,9 +328,6 @@ export function stubIpasRpcs({
       if (JSON.stringify(sent) !== JSON.stringify(before)) {
         refuse("22023", `ipas_set_purpose_and_sors: the SORs of ${row.number} can't be changed after it is raised; cancel it and raise a new one`)
       }
-    }
-    if (args.p_purpose === "project" && before.length === 0) {
-      refuse("22023", "ipas_set_purpose_and_sors: a Project IPAS needs at least one SOR, and the SORs can't be changed after it is raised")
     }
     if (args.p_purpose !== "project" && before.length > 0) {
       refuse("22023", `ipas_set_purpose_and_sors: ${row.number} names SORs, so it can only be a Project; the SORs can't be changed after it is raised`)

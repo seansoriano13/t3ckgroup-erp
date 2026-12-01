@@ -215,16 +215,16 @@ describe("numbers are never reused", () => {
     })
 })
 
-describe("a Project needs an SOR; no other Purpose may have one", () => {
+describe("a Project's SOR is optional; no other Purpose may have one", () => {
     it("raises a Project with an SOR and records it", async () => {
         const ipas = await raise({ p_purpose: "project", p_sor_ids: [sorA] })
         const { data } = await svc().from("ipas_sors").select("opportunity_id").eq("ipas_id", ipas.id)
         expect(data).toEqual([{ opportunity_id: sorA }])
     })
 
-    it("refuses a Project with no SOR, and a non-Project with one", async () => {
+    it("raises a Project with no SOR, and refuses a non-Project with one", async () => {
         const project = await raiseAsPurchaser(ARGS(nextPo(), { p_purpose: "project", p_sor_ids: [] }))
-        expect(project.error?.code).toBe("22023")
+        expect(project.error).toBeNull()
         for (const purpose of ["inventory", "supplies", "events"]) {
             const other = await raiseAsPurchaser(ARGS(nextPo(), { p_purpose: purpose, p_sor_ids: [sorA] }))
             expect(other.error?.code, purpose).toBe("22023")
@@ -239,7 +239,7 @@ describe("a Project needs an SOR; no other Purpose may have one", () => {
         expect(error?.code).toBe("22023")
     })
 
-    it("refuses to commit a Project IPAS with no SOR, however it is written", async () => {
+    it("commits a Project IPAS with no SOR", async () => {
         const po = nextPo()
         const { error } = await svc().from("ipas").insert({
             po_number: po,
@@ -249,10 +249,9 @@ describe("a Project needs an SOR; no other Purpose may have one", () => {
             odoo_copy: odooCopy(po),
             created_by: ids.outsider,
         })
-        expect(error?.code).toBe("22023")
-        expect(error?.message).toMatch(/needs at least one SOR/)
+        expect(error).toBeNull()
         const { data } = await svc().from("ipas").select("id").eq("po_number", po)
-        expect(data).toEqual([])
+        expect(data).toHaveLength(1)
     })
 
     it("refuses to commit a non-Project IPAS that names an SOR", async () => {
