@@ -122,7 +122,7 @@ export default function GroupRoleManagerModal({ isOpen, onClose }) {
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         showCloseButton={false}
-        className="p-0 gap-0 z-[80] shadow-[0_10px_40px_-10px_rgba(79,70,229,0.15)] flex flex-col w-[500px] sm:max-w-none max-w-[95vw] max-h-[85vh] rounded-2xl overflow-hidden"
+        className="p-0 gap-0 z-[80] flex flex-col max-h-[85vh] overflow-hidden"
       >
         {/* HEADER */}
         <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-border/60 shrink-0">
@@ -319,9 +319,7 @@ export default function GroupRoleManagerModal({ isOpen, onClose }) {
           </div>
           <Button
             variant="ghost"
-            size="sm"
             onClick={onClose}
-            className="text-[12px] font-bold text-muted-foreground/80 hover:text-foreground h-8 rounded-lg px-4"
           >
             Close
           </Button>
