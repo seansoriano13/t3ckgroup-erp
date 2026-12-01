@@ -5,6 +5,7 @@ import { Building2, Calculator, Layers, Link2Off, Plus, TrendingDown } from "luc
 
 import ProtectedRoute from "../../components/ProtectedRoute";
 import HighlightText from "../../components/HighlightText";
+import StatusBadge from "../../components/StatusBadge";
 import PageShell from "../../components/ui/PageShell";
 import { Button } from "../../components/ui/button";
 import { NewStandaloneDialog } from "../../components/costing/StandaloneDialogs";
@@ -20,6 +21,8 @@ import { usePaging } from "../../hooks/usePaging";
 import { useTableSort } from "../../hooks/useTableSort";
 import { useAuth } from "../../context/AuthContext";
 import { costingMatrixService } from "../../services/costingMatrixService";
+import { salesFlowService } from "../../services/salesFlowService";
+import { flowStageTonesByName } from "../../constants/salesFlow";
 import { costingKeys } from "../../components/costing/costingKeys";
 import { getPermissionContext } from "../../utils/permissions";
 import { filterMatrixPage, matrixPageTotals } from "../../utils/costingMatrixPage";
@@ -95,7 +98,7 @@ function EstimateMark({ testId }) {
   );
 }
 
-function MatrixRow({ row, search }) {
+function MatrixRow({ row, search, stageTones }) {
   const navigate = useNavigate();
   // A row opens that SOR's Costing Matrix in its record window, over this list.
   // A standalone evaluation (#966) opens by its own id; the shaper names it as `subjectId`.
@@ -118,9 +121,17 @@ function MatrixRow({ row, search }) {
     >
       <TableCell className="whitespace-nowrap">
         {row.standalone ? (
-          <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-semibold text-muted-foreground" data-testid="costing-matrix-no-sor">
-            No SOR
-          </span>
+          <>
+            <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-semibold text-muted-foreground" data-testid="costing-matrix-no-sor">
+              No SOR
+            </span>
+            {/* Phones hide the SO column, and every "No SOR" card would read the same without it (#1326). */}
+            {row.soNumber && (
+              <span className="ml-1.5 font-mono text-xs font-semibold text-foreground md:hidden">
+                <HighlightText text={row.soNumber} search={search} />
+              </span>
+            )}
+          </>
         ) : (
           <>
             <span className="font-mono text-xs font-semibold text-foreground">
@@ -138,8 +149,9 @@ function MatrixRow({ row, search }) {
           {row.projectNote ? <span className="font-normal text-muted-foreground">{row.projectNote}</span> : <HighlightText text={row.projectTitle} search={search} />}
         </span>
       </TableCell>
-      <TableCell>
-        <span className="text-xs text-muted-foreground">{row.stageLabel}</span>
+      {/* A long stage name is cut (full name on hover) so the badge never pushes the Revenue columns off a tablet. */}
+      <TableCell className="md:max-w-[9rem] xl:max-w-none">
+        {row.stage ? <StatusBadge label={row.stage} theme={stageTones?.get(row.stage) || "mauve"} title={row.stage} /> : <span className="text-xs text-muted-foreground">{row.stageLabel}</span>}
       </TableCell>
       <TableCell className={`${RIGHT} text-xs tabular-nums max-md:text-left`}>{figure(row.finalOffer)}</TableCell>
       <TableCell className={`${RIGHT} text-xs tabular-nums max-md:text-left`} data-testid="costing-matrix-planned">
@@ -206,6 +218,9 @@ export function CostingMatrixList() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const permissions = getPermissionContext(user);
+  // Stage shows as the same toned badge as on the Technical list (#1326).
+  const { data: flowStagesIndex } = useQuery({ queryKey: ["allFlowStagesIndex"], queryFn: () => salesFlowService.getAllStagesIndex() });
+  const stageTones = useMemo(() => flowStageTonesByName(flowStagesIndex), [flowStagesIndex]);
 
   // The SORs' rows are the Closed Book's (the database refuses anyone else); someone only named on a standalone
   // evaluation (#966) sees just those.
@@ -357,7 +372,7 @@ export function CostingMatrixList() {
               </TableHeader>
               <TableBody>
                 {paging.rows.map((row) => (
-                  <MatrixRow key={row.subjectId} row={row} search={search} />
+                  <MatrixRow key={row.subjectId} row={row} search={search} stageTones={stageTones} />
                 ))}
                 <TotalsRow totals={totals} />
               </TableBody>
