@@ -380,7 +380,11 @@ export default function EmployeeManagement() {
                             {!!user?.isSuperAdmin && emp.id && <CopyIdButton id={emp.id} />}
                           </div>
                         </TableCell>
-                        <TableCell className="text-sm text-muted-foreground">
+                        {/* Below 1440 the email is clipped so Company never slides under Actions. */}
+                        <TableCell
+                          className="text-sm text-muted-foreground max-w-[12rem] truncate min-[1440px]:max-w-none"
+                          title={emp.email}
+                        >
                           <HighlightText text={emp.email} search={searchTerm} />
                         </TableCell>
 
@@ -440,29 +444,19 @@ export default function EmployeeManagement() {
                         <TableCell className={`text-xs ${WIDE_ONLY}`}>
                           <div className="flex gap-1">
                           {emp.isSuperAdmin && (
-                            <span className="bg-violet-2 text-violet-11 border border-mauve-5 px-2.5 py-1 rounded-lg font-black text-label flex items-center gap-1 uppercase tracking-wider">
-                              <Shield size={11} /> Super Admin
-                            </span>
+                            <StatusBadge theme="violet"><Shield size={11} /> Super Admin</StatusBadge>
                           )}
                           {emp.isHr && (
-                            <span className="bg-blue-2 text-blue-11 border border-blue-6 px-2.5 py-1 rounded-lg font-black text-label uppercase tracking-wider">
-                              HR
-                            </span>
+                            <StatusBadge theme="blue" label="HR" />
                           )}
                           {emp.isHead && (
-                            <span className="bg-amber-2 text-amber-11 border border-amber-6 px-2.5 py-1 rounded-lg font-black text-label uppercase tracking-wider">
-                              Head
-                            </span>
+                            <StatusBadge theme="amber" label="Head" />
                           )}
                           {emp.canManageLeaves && (
-                            <span className="bg-orange-2 text-orange-11 border border-orange-6 px-2.5 py-1 rounded-lg font-black text-label uppercase tracking-wider">
-                              Leave Mgr
-                            </span>
+                            <StatusBadge theme="orange" label="Leave Mgr" />
                           )}
                           {!emp.isSuperAdmin && !emp.isHr && !emp.isHead && !emp.canManageLeaves && (
-                            <span className="bg-muted text-muted-foreground border border-border px-2.5 py-1 rounded-lg font-black text-label uppercase tracking-wider">
-                              Standard
-                            </span>
+                            <StatusBadge theme="mauve" label="Standard" />
                           )}
                           {emp.isIssuedPassword && (
                             <span
