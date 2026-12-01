@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 
 import ModalShell from "./ModalShell";
 
@@ -46,6 +47,38 @@ describe("ModalShell record size", () => {
 
     expect(screen.getByRole("button", { name: "Expand" })).toBeInTheDocument();
     expect(screen.getByText("to cancel")).toBeInTheDocument();
+  });
+});
+
+describe("ModalShell first focus (#1353)", () => {
+  it("starts on the window, not a header button, and Tab reaches the header", async () => {
+    const user = userEvent.setup();
+    render(shell({ size: "record", headerActions: <button type="button">More</button> }));
+
+    await waitFor(() => expect(screen.getByRole("dialog")).toHaveFocus());
+    await user.tab();
+    expect(screen.getByRole("button", { name: "More" })).toHaveFocus();
+  });
+
+  it("closes on Escape straight after opening", async () => {
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
+    render(shell({ onOpenChange }));
+
+    await waitFor(() => expect(screen.getByRole("dialog")).toHaveFocus());
+    await user.keyboard("{Escape}");
+    expect(onOpenChange.mock.calls[0][0]).toBe(false);
+  });
+
+  it("leaves focus on an autoFocus field", async () => {
+    render(
+      <ModalShell open onOpenChange={() => {}}>
+        <input aria-label="PO number" autoFocus />
+      </ModalShell>,
+    );
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.getByLabelText("PO number")).toHaveFocus();
   });
 });
 
