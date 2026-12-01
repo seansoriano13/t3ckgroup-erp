@@ -20,8 +20,13 @@ export const LONG_OVERTIME_HOURS = 12;
 
 /** "Long overtime: 21 hrs. Check the times." for overtime over 12 hrs, otherwise null. */
 export function longOvertimeWarning(request) {
-    const hours = parseFloat(request?.hours);
     if (request?.requestType !== "OVERTIME") return null;
+    return longOvertimeHoursWarning(request?.hours);
+}
+
+/** The long-overtime warning from the hours alone, or null. */
+export function longOvertimeHoursWarning(rawHours) {
+    const hours = parseFloat(rawHours);
     if (!Number.isFinite(hours) || hours <= LONG_OVERTIME_HOURS) return null;
     return `Long overtime: ${hours} hrs. Check the times.`;
 }

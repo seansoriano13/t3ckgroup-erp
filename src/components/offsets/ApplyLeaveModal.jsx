@@ -26,6 +26,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { FieldBox } from "@/components/ui/FieldBox";
 import { SelectField } from "@/components/ui/SelectField";
+import WarningLine from "@/components/ui/WarningLine";
 const DEFAULT_DAY_HOURS = 8;
 
 /** A red line under a field that failed the submit check. */
@@ -220,7 +221,7 @@ export default function ApplyLeaveModal({ isOpen, onClose, onSuccess, showEmploy
   const [otReason, setOtReason] = useState('');
   const [otHeadId, setOtHeadId] = useState('');
   const [otSubmitting, setOtSubmitting] = useState(false);
-  const [otOvernightAsk, setOtOvernightAsk] = useState(false);
+  const [confirmOvernightOpen, setConfirmOvernightOpen] = useState(false);
   const otFiles = useFileAttachments();
 
   // Offset Leave State
@@ -474,14 +475,14 @@ export default function ApplyLeaveModal({ isOpen, onClose, onSuccess, showEmploy
     e.preventDefault();
     if (blocked()) return;
     if (otOvernight) {
-      setOtOvernightAsk(true);
+      setConfirmOvernightOpen(true);
       return;
     }
     await submitOvertime();
   };
 
   const submitOvertime = async () => {
-    setOtOvernightAsk(false);
+    setConfirmOvernightOpen(false);
     setOtSubmitting(true);
     try {
       const attachments = await otFiles.upload();
@@ -822,15 +823,15 @@ export default function ApplyLeaveModal({ isOpen, onClose, onSuccess, showEmploy
             </div>
           )}
           {otOvernight && (
-            <p className="px-1 text-xs font-semibold text-amber-11">
+            <WarningLine className="px-1">
               This ends the next day: {currentOtHours} hrs. Is that right?
-            </p>
+            </WarningLine>
           )}
           <ConfirmDialog
-            open={otOvernightAsk}
-            onOpenChange={setOtOvernightAsk}
+            open={confirmOvernightOpen}
+            onOpenChange={setConfirmOvernightOpen}
             title="This ends the next day"
-            description={`${otStartTime} to ${otEndTime} is ${currentOtHours} hrs, ending the next day. Is that right?`}
+            description={`${otStartTime} to ${otEndTime} is ${currentOtHours} hrs. Is that right?`}
             confirmLabel="Yes, file it"
             cancelLabel="Fix the times"
             onConfirm={submitOvertime}

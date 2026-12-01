@@ -13,6 +13,7 @@ import { neighbourTaskId, resolveNavigationKey } from "../../../utils/approvalQu
 import { StageMeter, StatusPill } from "./ApprovalParts";
 import { statusOf } from "./approvalUi";
 import { PersonChip } from "@/components/ui/DetailParts";
+import WarningLine from "@/components/ui/WarningLine";
 import { CAPTION_BASE } from "@/lib/captionStyle";
 
 const APPROVAL_SORT = {
@@ -184,7 +185,7 @@ export function ApprovalTable({
                           </span>
                         )}
                       </p>
-                      {item.warning && <p className="truncate text-[11px] font-semibold text-amber-11">{item.warning}</p>}
+                      <WarningLine className="truncate text-[11px]">{item.warning}</WarningLine>
                     </div>
                   </div>
                 </TableCell>
