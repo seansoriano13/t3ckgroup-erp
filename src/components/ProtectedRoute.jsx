@@ -2,7 +2,7 @@
 import { Lock } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import EmptyState from "@/components/ui/EmptyState";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 
 // A signed-in person who lacks access is told so, instead of being bounced to
 // the Dashboard with no message. The access rules themselves are unchanged.
@@ -14,9 +14,9 @@ export function NoAccess({ needs, grantedBy }) {
         title="You don't have access to this page"
         description={`This page needs ${needs}. Ask ${grantedBy} if you think you should have it.`}
         action={
-          <Button asChild variant="outline">
-            <Link to="/">Go to the Dashboard</Link>
-          </Button>
+          <Link to="/" className={buttonVariants({ variant: "outline" })}>
+            Go to the Dashboard
+          </Link>
         }
       />
     </div>
