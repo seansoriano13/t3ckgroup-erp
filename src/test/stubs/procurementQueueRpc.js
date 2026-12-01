@@ -81,7 +81,7 @@ export function stubProcurementQueueRpcs({ actorId, canManage = false }) {
     if (!request) throw pgrstError("P0002", "purchase_request_take: request not found")
     if (request.buyer_id) {
       const name = findRow("employees", request.buyer_id)?.name || "someone else"
-      throw pgrstError("55000", `purchase_request_take: ${name} is already the Buyer`)
+      throw pgrstError("22023", `purchase_request_take: ${name} is already the Buyer`)
     }
     const updated = updateRow("purchase_requests", request, { buyer_id: actorId })
     ensureMember(request.id, actorId)

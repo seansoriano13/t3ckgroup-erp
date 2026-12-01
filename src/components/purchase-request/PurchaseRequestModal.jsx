@@ -13,6 +13,7 @@ import { useAuth } from "@/context/AuthContext";
 import { getPermissionContext } from "@/utils/permissions";
 import { purchaseRequestService } from "@/services/purchaseRequestService";
 import CanvassReasonDialog from "./CanvassReasonDialog";
+import { DELETE_REASON_MAX } from "./NewPurchaseRequestDialog";
 import OpenSorButton from "./OpenSorButton";
 import PurchaseRequestView from "./PurchaseRequestView";
 import { useDeleteRequest, usePurchaseRequest } from "./requestHooks";
@@ -133,6 +134,7 @@ export default function PurchaseRequestModal({ requestId, focusChat = false, tab
           intro="It disappears from every list. Purchasing can restore it later. This is refused once a line is purchased, received or on an IPAS."
           label="Why are you deleting it?"
           placeholder="One line, for the history"
+          maxLength={DELETE_REASON_MAX}
           confirmLabel="Delete request"
           onSubmit={async (reason) => {
             await deleteRequest.mutateAsync(reason);
