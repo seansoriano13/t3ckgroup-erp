@@ -192,6 +192,7 @@ describe("Activities in Settings (#1064)", () => {
       const row = await screen.findByTestId("activity-type-GROUP_TASK");
       const who = within(row).getByText("Anyone who can open the Group Task");
       const length = within(row).getByText("Several days");
+      expect(who).toHaveAttribute("title", "Anyone who can open the Group Task");
       expect(screen.queryByText(/who can open a Group Task can add it/i)).not.toBeInTheDocument();
       await userEvent.hover(who);
       expect(await screen.findByText(/Set by the Group Task itself/i)).toBeInTheDocument();
