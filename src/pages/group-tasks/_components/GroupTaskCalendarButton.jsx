@@ -14,6 +14,9 @@ import { calendarButtonState, dayToOpen } from "@/utils/groupTaskActivity";
  * in from the Group Task; once a live Activity exists it reads Open in Calendar (even if the type was switched
  * off later); otherwise nothing.
  */
+// #1361: on phones the button folds to an icon the size of the other header buttons, so Close stays on screen.
+const PHONE_ICON = "max-sm:size-10 max-sm:px-0";
+
 export default function GroupTaskCalendarButton({ task }) {
   const navigate = useNavigate();
   const settings = useActivitySettings();
@@ -29,15 +32,15 @@ export default function GroupTaskCalendarButton({ task }) {
   if (state === "open") {
     const dayId = dayToOpen(live.days);
     return (
-      <Button type="button" variant="outline" size="sm" onClick={() => navigate(`/calendar?entry=meeting:${encodeURIComponent(dayId ?? live.id)}`)}>
-        <CalendarCheck size={14} /> Open in Calendar
+      <Button type="button" variant="outline" size="sm" className={PHONE_ICON} title="Open in Calendar" onClick={() => navigate(`/calendar?entry=meeting:${encodeURIComponent(dayId ?? live.id)}`)}>
+        <CalendarCheck size={14} /> <span className="max-sm:sr-only">Open in Calendar</span>
       </Button>
     );
   }
   return (
     <>
-      <Button type="button" variant="outline" size="sm" onClick={() => setAdding(true)}>
-        <CalendarPlus size={14} /> Add to Calendar
+      <Button type="button" variant="outline" size="sm" className={PHONE_ICON} title="Add to Calendar" onClick={() => setAdding(true)}>
+        <CalendarPlus size={14} /> <span className="max-sm:sr-only">Add to Calendar</span>
       </Button>
       {adding && (
         <MeetingRequestDialog
