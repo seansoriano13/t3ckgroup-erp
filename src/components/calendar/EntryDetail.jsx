@@ -60,6 +60,7 @@ export default function EntryDetail({ entry, onClose, entries = [], viewerId = n
       crumb="Calendar"
       identity={(e) => ({
         ref: styleOf(e)?.label ?? e.kind,
+        monoRef: false,
         title: e.span?.days > 1 && e.kind !== 'MEETING' ? `${styleOf(e)?.label} · ${e.span.days} days` : e.title || styleOf(e)?.label || e.kind,
         subtitle: e.employee?.name,
       })}
