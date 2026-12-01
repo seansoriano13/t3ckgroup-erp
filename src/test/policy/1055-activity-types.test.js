@@ -12,7 +12,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest"
 import { ids, clientFor, ensureCastLoaded } from "./support/cast.js"
 import { serviceClient } from "./support/stack.js"
 import { MARKER } from "./support/rows.js"
-import { ahead } from "./support/dates.js"
+import { ahead, msToManilaMidnight } from "./support/dates.js"
 
 const svc = () => serviceClient()
 const created = []
@@ -246,9 +246,9 @@ describe("an edit runs the approval rule again", () => {
 })
 
 const QUARTER = 15 * 60_000
-const MANILA_OFFSET = 8 * 60 * 60_000
-const DAY = 24 * 60 * 60_000
-const nearManilaMidnight = () => DAY - ((Date.now() + MANILA_OFFSET) % DAY) < 3 * QUARTER + 5_000
+// The meeting below ends at most 30 minutes out (next quarter + its own quarter) and must end
+// before Manila midnight (meeting_request_days_same_manila_day); 45 minutes leaves room.
+const nearManilaMidnight = () => msToManilaMidnight() < 3 * QUARTER + 5_000
 
 describe.skipIf(nearManilaMidnight())("the 15-minute reminder", () => {
     const seedDue = async (over) => {
