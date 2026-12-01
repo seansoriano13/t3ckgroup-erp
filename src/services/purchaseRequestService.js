@@ -772,7 +772,7 @@ export const purchaseRequestService = {
 
   /**
    * The signed-in purchaser becomes the Buyer of an unassigned request.
-   * Refused (55000) once someone else has it. Returns the request.
+   * Refused (22023, HTTP 400) once someone else has it. Returns the request.
    */
   async take(requestId) {
     const { data, error } = await supabase.rpc("purchase_request_take", { p_request_id: requestId });
