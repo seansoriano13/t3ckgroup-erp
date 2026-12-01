@@ -81,6 +81,34 @@ describe("TabGroup", () => {
   });
 });
 
+describe("TabGroup arrows", () => {
+  const tabs = ["One", "Two", "Three", "Four"];
+  const sizes = (client, scroll) => [
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(client),
+    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(scroll),
+  ];
+
+  it("shows no arrows when every tab fits", () => {
+    const spies = sizes(400, 400);
+    render(<TabGroup tabs={tabs} activeTab="One" onChange={() => {}} />);
+    expect(screen.queryByRole("button", { name: /scroll tabs/i })).not.toBeInTheDocument();
+    spies.forEach((s) => s.mockRestore());
+  });
+
+  it("scrolls toward the hidden tabs from an arrow on that side only", () => {
+    const spies = sizes(200, 600);
+    const onChange = vi.fn();
+    render(<TabGroup tabs={tabs} activeTab="One" onChange={onChange} />);
+    const list = screen.getByRole("tablist");
+    list.scrollBy = vi.fn();
+    expect(screen.queryByRole("button", { name: "Scroll tabs left" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Scroll tabs right" }));
+    expect(list.scrollBy.mock.calls[0][0].left).toBeGreaterThan(0);
+    expect(onChange).not.toHaveBeenCalled();
+    spies.forEach((s) => s.mockRestore());
+  });
+});
+
 describe("TabGroup on phones", () => {
   const five = ["General", "Pay", "Docs", "Team", "Notes"];
   const stub = (matches) => {
