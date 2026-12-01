@@ -107,10 +107,12 @@ describe('EmployeeLeavesPage ("My Requests")', () => {
 
     renderWithProviders(<MemoryRouter><EmployeeLeavesPage /></MemoryRouter>);
     // The March pending request sits in "Still pending", the overtime in the month's table.
-    const tables = await screen.findAllByRole('table');
-    const text = () => tables.map((t) => t.textContent).join(' ');
-    await waitFor(() => expect(text()).toMatch(/Offset/));
-    expect(text()).toMatch(/Overtime/);
+    // Re-read the tables each time: the month table can render after the pending one.
+    const text = () => screen.queryAllByRole('table').map((t) => t.textContent).join(' ');
+    await waitFor(() => {
+      expect(text()).toMatch(/Offset/);
+      expect(text()).toMatch(/Overtime/);
+    });
 
     expect(screen.getAllByTitle('Withdraw Request')).toHaveLength(1);
   });
