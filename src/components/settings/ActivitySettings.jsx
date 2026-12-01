@@ -221,7 +221,7 @@ function TypeRow({ typeKey, type, open, onToggle, onlyOneOn, save, busy, general
           <div className={cn("grid min-w-0 flex-1 items-center gap-x-4", TYPE_COLUMNS)}>
             <div className="flex min-w-0 items-center gap-2.5">
               <span aria-hidden className={cn("size-2.5 shrink-0 rounded-full", ACTIVITY_COLORS[type.color]?.dot, off && "opacity-40")} />
-              <span className={cn("truncate text-sm font-semibold", off ? "text-muted-foreground" : "text-foreground")}>{type.name}</span>
+              <span title={type.name} className={cn("truncate text-sm font-semibold", off ? "text-muted-foreground" : "text-foreground")}>{type.name}</span>
               {off && <span className="shrink-0 text-xs font-medium text-muted-foreground">Off</span>}
             </div>
             <Tooltip content={[facts.whoWhy, facts.lengthWhy].filter(Boolean).join(" ") || null}>
@@ -229,8 +229,9 @@ function TypeRow({ typeKey, type, open, onToggle, onlyOneOn, save, busy, general
                 {[facts.who, type.needsHr ? `Waits for HR${typeKey === "MEETING" ? " with a Venue" : ""}` : null, facts.length].filter(Boolean).join(" · ")}
               </p>
             </Tooltip>
-            <Tooltip content={facts.whoWhy ?? null}>
-              <span className={cn("hidden truncate text-[13px] @2xl:block", off ? "text-muted-foreground" : "text-foreground")}>{facts.who}</span>
+            {/* One hover box per cell: ours when there is a reason (with the full cut text), else the native title. */}
+            <Tooltip content={facts.whoWhy ? <><span className="block">{facts.who}</span><span className="block">{facts.whoWhy}</span></> : null}>
+              <span title={facts.whoWhy ? undefined : facts.who} className={cn("hidden truncate text-[13px] @2xl:block", off ? "text-muted-foreground" : "text-foreground")}>{facts.who}</span>
             </Tooltip>
             <span className={cn("hidden text-[13px] @2xl:block", !type.needsHr || off ? "text-muted-foreground" : "font-medium text-foreground")}>{facts.hr}</span>
             <Tooltip content={facts.lengthWhy ?? null}>

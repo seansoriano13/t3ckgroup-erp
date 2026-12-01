@@ -67,11 +67,13 @@ describe('Calendar page header', () => {
   it('has one Month | Gantt switch and no Calendar | My Activities tabs', async () => {
     renderPage();
     await screen.findByTestId('calendar-month');
-    expect(screen.queryByRole('tab')).toBeNull();
-    expect(screen.queryByRole('tablist')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Month', pressed: true })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Gantt', pressed: false })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Gantt' }));
+    expect(screen.getAllByRole('tablist')).toHaveLength(1);
+    expect(screen.queryByRole('tab', { name: 'My Activities' })).toBeNull();
+    expect(screen.getByRole('tab', { name: 'Month', selected: true })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Gantt', selected: false })).toBeInTheDocument();
+    // The main action sits directly in the header's action slot, which turns it red.
+    expect(screen.getByRole('button', { name: /^New / }).parentElement).toHaveAttribute('data-page-actions');
+    fireEvent.click(screen.getByRole('tab', { name: 'Gantt' }));
     expect(await screen.findByTestId('calendar-gantt')).toBeInTheDocument();
   });
 
