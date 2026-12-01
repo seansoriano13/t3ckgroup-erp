@@ -14,7 +14,7 @@ import { refusal } from "./requestHooks";
  * off until there is one, since the database refuses a blank. `onSubmit(reason)` may throw; the
  * refusal is shown under the box and the dialog stays open with what was typed.
  */
-export default function CanvassReasonDialog({ open, onOpenChange, crumbs, title, intro, label, placeholder, initial = "", confirmLabel = "Confirm", onSubmit }) {
+export default function CanvassReasonDialog({ open, onOpenChange, crumbs, title, intro, label, placeholder, maxLength, initial = "", confirmLabel = "Confirm", onSubmit }) {
   const [reason, setReason] = useState(initial);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -60,6 +60,7 @@ export default function CanvassReasonDialog({ open, onOpenChange, crumbs, title,
           aria-required="true"
           autoFocus
           value={reason}
+          maxLength={maxLength}
           onChange={(e) => setReason(e.target.value)}
           rows={3}
           placeholder={placeholder}
