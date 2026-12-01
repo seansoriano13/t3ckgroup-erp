@@ -505,6 +505,8 @@ export default function HrLeavesManagerPage() {
       {usesPeriod && <div data-toolbar-no-stretch><FloatingMonthPicker inline selectedRange={dateRange} onChange={setDateRange} /></div>}
       {activeTab !== 'documents' && <FilterBar
         inlineChips={narrowScreen ? 0 : undefined}
+        // Below lg the type pills take the row, so Search and Filters wrap to their own line (#1369).
+        className="max-lg:basis-full"
         search={{ value: searchQuery, onChange: setSearchQuery, placeholder: 'Search employees' }}
         chips={
           <>
