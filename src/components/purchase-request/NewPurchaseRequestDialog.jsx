@@ -21,12 +21,18 @@ import { procurementQueueKey } from "./queryKeys";
 const refusal = (error) => (error?.message || "Something went wrong.").replace(/^[a-z_]+: /, "");
 
 const TITLE_MAX = 120;
+// #1309: the same caps the database keeps (purchase_request_items, quantity numeric(12,2)).
+export const NAME_MAX = 200;
+export const DETAILS_MAX = 2000;
+export const QUANTITY_MAX = 9999999999.99;
 
 let nextKey = 0;
 // The unit stays empty until someone picks one; an empty unit means the list's first (see useRequestUnits).
 const blankItem = () => ({ key: nextKey++, name: "", quantity: "1", unit: "", description: "" });
 
-const isItemReady = (item) => item.name.trim() !== "" && Number(item.quantity) > 0;
+const quantityTooBig = (item) => Number(item.quantity) > QUANTITY_MAX;
+
+const isItemReady = (item) => item.name.trim() !== "" && Number(item.quantity) > 0 && !quantityTooBig(item);
 
 const sorLabel = (sor) =>
   [sor.sor_code, sor.sales_reference, sor.project_title].filter(Boolean).join(" · ");
@@ -166,7 +172,7 @@ export default function NewPurchaseRequestDialog({ open, onOpenChange, onOpened 
         For something to buy outside a project. Purchasing picks it up; you follow it here.
       </p>
       <div className="space-y-4">
-          <FieldBox bare label="What is it for?">
+          <FieldBox bare label="What is it for?" required>
             <Input
               value={title}
               maxLength={TITLE_MAX}
@@ -193,22 +199,26 @@ export default function NewPurchaseRequestDialog({ open, onOpenChange, onOpened 
                   </Button>
                 )}
               </div>
-              <FieldBox bare label="Product">
+              <FieldBox bare label="Product" required>
                 <Input
                   value={item.name}
+                  maxLength={NAME_MAX}
                   onChange={(e) => setItem(item.key, "name")(e.target.value)}
                   placeholder="What do you need?"
                 />
               </FieldBox>
               {/* Quantity is a short number, so Unit gets the rest of the row and neither wraps. */}
               <div className="grid grid-cols-[6rem_minmax(0,1fr)] gap-3">
-                <FieldBox bare label="Quantity">
+                <FieldBox bare label="Quantity" required>
                   <Input
                     type="number"
                     min="0"
+                    max={QUANTITY_MAX}
                     step="any"
                     inputMode="decimal"
                     value={item.quantity}
+                    aria-invalid={quantityTooBig(item) || undefined}
+                    aria-describedby={quantityTooBig(item) ? `qty-too-big-${item.key}` : undefined}
                     onChange={(e) => setItem(item.key, "quantity")(e.target.value)}
                   />
                 </FieldBox>
@@ -216,9 +226,15 @@ export default function NewPurchaseRequestDialog({ open, onOpenChange, onOpened 
                   <SelectField options={unitOptions} value={item.unit || defaultUnit} onChange={setItem(item.key, "unit")} />
                 </FieldBox>
               </div>
+              {quantityTooBig(item) && (
+                <p id={`qty-too-big-${item.key}`} role="alert" className="pl-1 text-xs text-destructive">
+                  The quantity is too big. It can be at most 9,999,999,999.99.
+                </p>
+              )}
               <FieldBox bare label="Details">
                 <Textarea
                   value={item.description}
+                  maxLength={DETAILS_MAX}
                   onChange={(e) => setItem(item.key, "description")(e.target.value)}
                   rows={1}
                   placeholder="Brand, specs, a link"
