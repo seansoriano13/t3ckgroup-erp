@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { leadSourceService } from "../../services/leadSourceService";
-import { Plus, Check, X, Shield } from "lucide-react";
+import { Plus, Check, X } from "lucide-react";
 import toast from "react-hot-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FieldBox } from "@/components/ui/FieldBox";
+import PageLoading from "@/components/ui/PageLoading";
+import SettingsCard from "./SettingsCard";
 
 export default function LeadSourceManager() {
   const queryClient = useQueryClient();
@@ -47,29 +49,17 @@ export default function LeadSourceManager() {
   };
 
   return (
-    <div className="bg-card border border-border rounded-2xl shadow-sm overflow-hidden relative">
-      <div className="absolute top-0 right-0 w-64 h-64 bg-primary/5 blur-3xl pointer-events-none -mr-20 -mt-20" />
-      <div className="px-5 py-4 border-b border-border bg-muted/30 flex items-center justify-between relative z-10">
-        <div className="flex items-center gap-2.5">
-          <div className="w-6 h-6 rounded-lg bg-primary/10 flex items-center justify-center">
-            <Shield size={14} className="text-primary" />
-          </div>
-          <h2 className="text-sm font-semibold text-foreground">
-            Lead sources
-          </h2>
-        </div>
-        {!isAdding && (
-          <Button
-            variant="ghost"
-            onClick={() => setIsAdding(true)}
-            className="h-auto gap-1 px-2.5 py-1.5 text-xs font-bold text-primary hover:bg-primary/10 hover:text-primary"
-          >
+    <SettingsCard
+      title="Lead sources"
+      action={
+        !isAdding && (
+          <Button variant="ghost" onClick={() => setIsAdding(true)} className="h-auto gap-1 px-2.5 py-1.5 text-xs font-bold">
             <Plus size={14} /> Add New
           </Button>
-        )}
-      </div>
-
-      <div className="p-5 relative z-10">
+        )
+      }
+    >
+      <div className="p-5">
         {isAdding && (
           <form
             onSubmit={handleAdd}
@@ -118,9 +108,7 @@ export default function LeadSourceManager() {
         )}
 
         {isLoading ? (
-          <div className="py-6 text-center text-sm text-muted-foreground animate-pulse">
-            Loading lead sources...
-          </div>
+          <PageLoading label="lead sources" className="py-6" />
         ) : leadSources?.length === 0 ? (
           <div className="py-6 text-center text-sm text-muted-foreground">
             No lead sources found.
@@ -168,6 +156,6 @@ export default function LeadSourceManager() {
           </div>
         )}
       </div>
-    </div>
+    </SettingsCard>
   );
 }
