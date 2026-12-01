@@ -36,13 +36,13 @@ export function TablePager({ total, page, pageSize, totalPages, setPage, setPage
       </div>
       {totalPages > 1 && (
         <div className="flex items-center gap-1.5">
-          <Button variant="outline" size="icon-sm" disabled={page === 1} onClick={() => setPage(page - 1)} title="Previous Page" aria-label="Previous page">
+          <Button variant="outline" size="icon-sm" className="max-md:size-10" disabled={page === 1} onClick={() => setPage(page - 1)} title="Previous Page" aria-label="Previous page">
             <ChevronLeft size={14} />
           </Button>
           <span className="px-2 text-xs font-semibold text-foreground max-md:hidden">
             Page {page} of {totalPages}
           </span>
-          <Button variant="outline" size="icon-sm" disabled={page === totalPages} onClick={() => setPage(page + 1)} title="Next Page" aria-label="Next page">
+          <Button variant="outline" size="icon-sm" className="max-md:size-10" disabled={page === totalPages} onClick={() => setPage(page + 1)} title="Next Page" aria-label="Next page">
             <ChevronRight size={14} />
           </Button>
         </div>

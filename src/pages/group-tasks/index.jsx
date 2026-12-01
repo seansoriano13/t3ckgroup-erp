@@ -269,15 +269,14 @@ export default function GroupTasksPage() {
           )}
         </>
       }
-      tabs={
+      toolbar={
+        <>
         <EvaluationTabs
           statusFilter={statusFilter}
           count={awaitingMyRating}
           holdCount={onHoldCount}
           onChange={setStatusFilter}
         />
-      }
-      toolbar={
         <GroupTaskFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -295,6 +294,7 @@ export default function GroupTasksPage() {
           departments={uniqueDepts}
           subDepartments={uniqueSubDepts}
         />
+        </>
       }
     >
       {viewMode === "table" ? (

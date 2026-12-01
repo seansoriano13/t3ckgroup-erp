@@ -5,7 +5,7 @@ export default function LogTaskHeader({ user, isExpanded, onToggleExpand, onClos
   return (
     <div className="flex items-center justify-between px-5 pt-4 pb-2 border-b border-mauve-3/40 shrink-0">
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
-        <div className="w-[18px] h-[18px] rounded flex items-center justify-center bg-primary text-primary-foreground font-bold text-[9px] shrink-0">
+        <div className="w-[18px] h-[18px] rounded flex items-center justify-center bg-muted text-muted-foreground font-bold text-label shrink-0">
           {user?.department?.charAt(0)?.toUpperCase() || "T"}
         </div>
         <ChevronDown size={11} className="text-mauve-6 -rotate-90deg" />
