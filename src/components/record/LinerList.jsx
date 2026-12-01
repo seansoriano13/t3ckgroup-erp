@@ -13,7 +13,7 @@ function LinerRow({ row }) {
   const text = (
     <>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13px] font-semibold text-foreground" title={typeof row.main === "string" ? row.main : undefined}>
+        <span className={cn("block text-[13px] font-semibold text-foreground", row.mainWrap ? "line-clamp-2 break-words" : "truncate")} title={typeof row.main === "string" ? row.main : undefined}>
           {row.main}
         </span>
         {row.sub && <span className={cn("block text-xs text-muted-foreground", !row.subWrap && "truncate")}>{row.sub}</span>}
@@ -86,9 +86,9 @@ function LinerRow({ row }) {
  * row with `children` opens in place (the `.reveal` pattern: its content stays
  * mounted) and several can be open at once.
  *
- * `rows`: `[{ key, main, sub?, quantity?, badge?: { label, theme? }, actions?, leading?, label?, testId?, domId?, children?, defaultOpen?, subWrap? }]`.
+ * `rows`: `[{ key, main, sub?, quantity?, badge?: { label, theme? }, actions?, leading?, label?, testId?, domId?, children?, defaultOpen?, subWrap?, mainWrap? }]`.
  * `domId` sets the row's element id, so a caller can scroll to it.
- * `subWrap` lets a long sub line wrap instead of cutting it short.
+ * `subWrap` lets a long sub line wrap instead of cutting it short; `mainWrap` lets the main line run to two lines.
  * `actions` is a node (a status menu) shown in place of the badge; the row's toggle then holds only its text.
  * `groups` (instead of `rows`): `[{ key, title?, label?, count?, rows }]`, each group's title a
  * sub-heading inside the box (`label` names the group when its title is not plain text). `empty` is the one quiet sentence shown, with no
