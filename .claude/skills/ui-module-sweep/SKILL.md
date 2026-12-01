@@ -16,6 +16,8 @@ node .claude/skills/e2e-module-sweep/pick-module.mjs --kind ui          # skips 
 node .claude/skills/e2e-module-sweep/pick-module.mjs --kind ui --list
 ```
 
+The pick is claimed at once (in the shared git folder), so sweeps run in parallel, in any worktree, never get the same module; the claim lasts 24 hours (`--claim-hours N`). If you stop a sweep without pushing its tracker, run `--release <id>` with the same `--kind`.
+
 Same options as the E2E picker (`--module <id>`, `--days N`, `--seed N`, `--no-fetch`). The module list is shared; add new modules there. Tell the user the pick in one line.
 
 ## 2. Load impeccable and the house style
