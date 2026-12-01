@@ -4,6 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { format } from 'date-fns';
 import { ChevronDown, ChevronRight, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useScrollCue } from '@/hooks/useScrollCue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { styleOf } from './entryKinds.jsx';
@@ -233,6 +234,7 @@ export default function CalendarGantt({ days, entries, layers, venues, todayYmd,
   const [closed, setClosed] = useState({});
   const reduce = useReducedMotion();
   const chart = useRef(null);
+  const [cue, updateCue] = useScrollCue(chart);
   const startYmd = days[0].ymd;
 
   // Which way the range moved, kept so the exiting range slides the same way.
@@ -240,10 +242,14 @@ export default function CalendarGantt({ days, entries, layers, venues, todayYmd,
   if (moved.from !== startYmd) setMoved({ from: startYmd, dir: startYmd > moved.from ? 1 : -1 });
   const dir = moved.from === startYmd ? moved.dir : startYmd > moved.from ? 1 : -1;
   // Bring the selected day's column into view after the range moves.
-  const settle = () =>
+  const settle = () => {
     chart.current
       ?.querySelector(`[data-col="${selectedYmd}"]`)
       ?.scrollIntoView?.({ inline: 'nearest', block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
+    updateCue();
+  };
+  // Inside the 1px border and clear of the scrollbars.
+  const cueInset = { top: 1, bottom: Math.max(1, cue.barY - 1) };
 
   const meetings = entries.filter((e) => e.kind === 'MEETING');
   const out = outByDay(entries);
@@ -252,73 +258,94 @@ export default function CalendarGantt({ days, entries, layers, venues, todayYmd,
   const toggle = (key) => setClosed((c) => ({ ...c, [key]: !c[key] }));
 
   return (
-    <div
-      ref={chart}
-      className="max-h-[calc(100vh-16rem)] min-h-96 min-w-0 overflow-auto rounded-2xl border border-mauve-6 bg-background"
-      data-testid="calendar-gantt"
-    >
-      <AnimatePresence mode="wait" initial={false} custom={dir}>
-        <motion.div
-          key={`${startYmd}-${days.length}`}
-          custom={dir}
-          initial={{ x: reduce ? 0 : dir * 48, opacity: 0 }}
-          animate={{ x: 0, opacity: 1 }}
-          exit={{ x: reduce ? 0 : dir * -48, opacity: 0 }}
-          transition={{ duration: reduce ? 0 : 0.26, ease: EASE }}
-          onAnimationComplete={settle}
-          className="w-full"
-          style={{ minWidth }}
-        >
-          <DayHeader days={days} cols={cols} todayYmd={todayYmd} out={out} compact={compact} />
+    <div className="relative min-w-0">
+      <div
+        ref={chart}
+        className="max-h-[calc(100vh-16rem)] min-h-96 min-w-0 overflow-auto rounded-2xl border border-mauve-6 bg-background"
+        data-testid="calendar-gantt"
+      >
+        <AnimatePresence mode="wait" initial={false} custom={dir}>
+          <motion.div
+            key={`${startYmd}-${days.length}`}
+            custom={dir}
+            initial={{ x: reduce ? 0 : dir * 48, opacity: 0 }}
+            animate={{ x: 0, opacity: 1 }}
+            exit={{ x: reduce ? 0 : dir * -48, opacity: 0 }}
+            transition={{ duration: reduce ? 0 : 0.26, ease: EASE }}
+            onAnimationComplete={settle}
+            className="w-full"
+            style={{ minWidth }}
+          >
+            <DayHeader days={days} cols={cols} todayYmd={todayYmd} out={out} compact={compact} />
 
-          {layers.meetings && venues.length > 0 && (
-            <>
-              <GroupRow label="Rooms" count={meetings.filter((m) => m.venue).length} open={!closed.__rooms} onToggle={() => toggle('__rooms')} />
-              {!closed.__rooms &&
-                venues.map((v) => (
-                  <VenueRow
-                    key={v.id}
-                    venue={v}
-                    days={days}
-                    cols={cols}
-                    meetings={meetings}
-                    todayYmd={todayYmd}
-                    compact={compact}
-                    onOpenEntry={onOpenEntry}
-                    onPickSlot={onPickSlot}
-                  />
-                ))}
-            </>
-          )}
+            {layers.meetings && venues.length > 0 && (
+              <>
+                <GroupRow label="Rooms" count={meetings.filter((m) => m.venue).length} open={!closed.__rooms} onToggle={() => toggle('__rooms')} />
+                {!closed.__rooms &&
+                  venues.map((v) => (
+                    <VenueRow
+                      key={v.id}
+                      venue={v}
+                      days={days}
+                      cols={cols}
+                      meetings={meetings}
+                      todayYmd={todayYmd}
+                      compact={compact}
+                      onOpenEntry={onOpenEntry}
+                      onPickSlot={onPickSlot}
+                    />
+                  ))}
+              </>
+            )}
 
-          <div className="flex border-b border-mauve-5">
-            <div className="sticky left-0 z-10 shrink-0 border-r border-mauve-5 bg-background p-2" style={{ width: NAME_W }}>
-              <Input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Find a person or department"
-                aria-label="Find a person or department"
-                icon={Search}
-                className="h-9 text-sm"
-              />
+            <div className="flex border-b border-mauve-5">
+              <div className="sticky left-0 z-10 shrink-0 border-r border-mauve-5 bg-background p-2" style={{ width: NAME_W }}>
+                <Input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Find someone"
+                  aria-label="Find a person or department"
+                  icon={Search}
+                  className="h-9 text-sm"
+                />
+              </div>
+              <div className="flex-1" />
             </div>
-            <div className="flex-1" />
-          </div>
 
-          {groups.length === 0 && (
-            <p className="sticky left-0 p-6 text-sm text-muted-foreground">
-              {needle ? 'Nobody matches that search.' : 'Nobody is out, on overtime or in an Activity in this range.'}
-            </p>
-          )}
-          {groups.map(([dept, rows]) => (
-            <div key={dept}>
-              <GroupRow label={dept} count={rows.length} open={!closed[dept]} onToggle={() => toggle(dept)} />
-              {!closed[dept] &&
-                rows.map((row) => <PersonRow key={row.employee.id} row={row} days={days} cols={cols} todayYmd={todayYmd} onOpenEntry={onOpenEntry} />)}
-            </div>
-          ))}
-        </motion.div>
-      </AnimatePresence>
+            {groups.length === 0 && (
+              <p className="sticky left-0 p-6 text-sm text-muted-foreground">
+                {needle ? 'Nobody matches that search.' : 'Nobody is out, on overtime or in an Activity in this range.'}
+              </p>
+            )}
+            {groups.map(([dept, rows]) => (
+              <div key={dept}>
+                <GroupRow label={dept} count={rows.length} open={!closed[dept]} onToggle={() => toggle(dept)} />
+                {!closed[dept] &&
+                  rows.map((row) => <PersonRow key={row.employee.id} row={row} days={days} cols={cols} todayYmd={todayYmd} onOpenEntry={onOpenEntry} />)}
+              </div>
+            ))}
+          </motion.div>
+        </AnimatePresence>
+      </div>
+      {/* Same edge fade as Table's scrollCue. The left one starts after the pinned names. */}
+      {cue.left && (
+        <div
+          aria-hidden="true"
+          data-slot="gantt-scroll-cue"
+          data-edge="left"
+          className="pointer-events-none absolute z-30 w-8 bg-gradient-to-r from-background to-transparent"
+          style={{ ...cueInset, left: `calc(${NAME_W} + 1px)` }}
+        />
+      )}
+      {cue.right && (
+        <div
+          aria-hidden="true"
+          data-slot="gantt-scroll-cue"
+          data-edge="right"
+          className="pointer-events-none absolute z-30 w-8 rounded-r-2xl bg-gradient-to-l from-background to-transparent"
+          style={{ ...cueInset, right: Math.max(1, cue.barX - 1) }}
+        />
+      )}
     </div>
   );
 }
