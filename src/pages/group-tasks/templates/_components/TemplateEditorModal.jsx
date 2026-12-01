@@ -1,3 +1,4 @@
+import { RequiredMark } from "@/components/ui/RequiredMark";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { X, ChevronDown, Check, LayoutTemplate } from "lucide-react";
@@ -223,6 +224,7 @@ export default function TemplateEditorModal({
             >
               {/* TEMPLATE-LEVEL FIELDS */}
               <div className="shrink-0 px-6 pt-5 pb-4 border-b border-border/60">
+                <div className="flex items-start gap-1">
                 <Input
                   ref={nameRef}
                   type="text"
@@ -232,6 +234,8 @@ export default function TemplateEditorModal({
                   containerClassName="w-full mb-2" className="border-0 bg-transparent rounded-none px-0 py-0 shadow-none focus-visible:ring-0 h-auto text-xl font-semibold text-foreground bg-transparent outline-none placeholder:text-mauve-6 border-b border-transparent focus-visible:border-primary pb-1"
                   autoComplete="off"
                 />
+                <span className="pt-0.5 text-xl font-semibold"><RequiredMark /></span>
+                </div>
 
                 <div className="flex items-start gap-6 flex-wrap">
                   <div className="flex-1 min-w-[260px] flex flex-col gap-3">
