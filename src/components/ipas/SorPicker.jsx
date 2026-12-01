@@ -43,11 +43,12 @@ const nameOf = (sor) => sor.sor_code || sor.sales_reference || sor.project_title
  * The SORs a Project IPAS names. `suggestions` are the SORs the PO's Source
  * Document or analytic accounts mention (one tick each); with `showRecent`,
  * the caller's last SORs on other IPAS follow them (Purchasing only). Anything
- * else is found by SOR number, SO number or project. `selected` and `onChange`
+ * else is found by SOR number, SO number or project. `required` puts the red
+ * asterisk on the search field. `selected` and `onChange`
  * are lists of `{ id, sor_code, sales_reference, project_title,
  * current_stage_name }`; `sales_reference` is null until Odoo has a sales order.
  */
-export default function SorPicker({ selected, onChange, suggestions = [], showRecent = false, disabled = false }) {
+export default function SorPicker({ selected, onChange, suggestions = [], showRecent = false, disabled = false, required = false }) {
   const [term, setTerm] = useState("");
   const search = term.trim();
 
@@ -125,7 +126,7 @@ export default function SorPicker({ selected, onChange, suggestions = [], showRe
         </ul>
       )}
 
-      <FieldBox label={picked.length || listedIds.size ? "Find another SOR" : "Find an SOR"} bare>
+      <FieldBox label={picked.length || listedIds.size ? "Find another SOR" : "Find an SOR"} required={required} bare>
         <Input
           value={term}
           disabled={disabled}
