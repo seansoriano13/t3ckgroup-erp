@@ -13,6 +13,10 @@ const GROUP_KEY = {
 };
 
 /** Every employee's balances at a glance; a row opens that person's Time Off profile. */
+
+/** Undertime and LWOP drop out on tablet widths to keep the table fitting. */
+const TABLET_HIDE = "md:max-lg:hidden"
+
 export default function BalancesTable({ employees, pendingLeaves, onOpenPerson }) {
   const pendingMap = usePendingByEmployee(pendingLeaves);
   const [sort, setSort] = useState({ key: 'name', dir: 1 });
@@ -74,8 +78,8 @@ export default function BalancesTable({ employees, pendingLeaves, onOpenPerson }
                 <SortHead id="offset" phone="meta" sortKey="offset" sort={tableSort} onSort={toggleSort}>Offset hrs</SortHead>
                 <SortHead id="sil" phone="meta" sortKey="sil" sort={tableSort} onSort={toggleSort}>SIL hrs</SortHead>
                 <SortHead id="held" phone="meta" sortKey="held" sort={tableSort} onSort={toggleSort} className="text-right">Pending</SortHead>
-                <SortHead id="ut" phone="hide" sortKey="ut" sort={tableSort} onSort={toggleSort} className="text-right md:max-lg:hidden">Undertime (mo)</SortHead>
-                <SortHead id="lwop" phone="meta" sortKey="lwop" sort={tableSort} onSort={toggleSort} className="text-right md:max-lg:hidden">LWOP this month</SortHead>
+                <SortHead id="ut" phone="hide" sortKey="ut" sort={tableSort} onSort={toggleSort} className={`text-right ${TABLET_HIDE}`}>Undertime (mo)</SortHead>
+                <SortHead id="lwop" phone="meta" sortKey="lwop" sort={tableSort} onSort={toggleSort} className={`text-right ${TABLET_HIDE}`}>LWOP this month</SortHead>
                 <TableHead id="open" phone="hide" className="w-6"><span className="sr-only">Open</span></TableHead>
               </TableRow>
             </TableHeader>
@@ -116,9 +120,9 @@ export default function BalancesTable({ employees, pendingLeaves, onOpenPerson }
                       <TableCell><Bar value={get.sil(e)} max={maxSil} tone={TYPE_META.SIL.solid} /></TableCell>
                       <TableCell className={`font-mono tabular-nums md:text-right ${held(e) ? 'text-foreground' : 'text-muted-foreground'}`}>{held(e) || '—'}</TableCell>
                       {/* Derived from approved undertime this month; never a stored balance (#148). */}
-                      <TableCell className="font-mono tabular-nums text-muted-foreground md:text-right md:max-lg:hidden">{get.ut(e) || '—'}</TableCell>
+                      <TableCell className={`font-mono tabular-nums text-muted-foreground md:text-right ${TABLET_HIDE}`}>{get.ut(e) || '—'}</TableCell>
                       {/* Derived from approved LWOP this Manila month, in hours; never a stored balance (#620). */}
-                      <TableCell className="font-mono tabular-nums text-muted-foreground md:text-right md:max-lg:hidden">{get.lwop(e) || '—'}</TableCell>
+                      <TableCell className={`font-mono tabular-nums text-muted-foreground md:text-right ${TABLET_HIDE}`}>{get.lwop(e) || '—'}</TableCell>
                       <TableCell><ChevronRight size={16} className="text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" /></TableCell>
                     </TableRow>
                   ))}

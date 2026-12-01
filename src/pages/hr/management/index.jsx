@@ -74,7 +74,7 @@ export default function EmployeeManagement() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState("employees");
-  const [categoryAddRequest, setCategoryAddRequest] = useState(0);
+  const [categoryAddOpen, setCategoryAddOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [deptFilter, setDeptFilter] = useState("ALL");
   const [subDeptFilter, setSubDeptFilter] = useState("ALL");
@@ -271,17 +271,20 @@ export default function EmployeeManagement() {
         title="HR Management"
         description="Manage system access, roles, departments, and task categories."
         action={
-          isEmployees ? (
-            <Button onClick={handleAddNew}>
-              <UserPlus size={16} />
-              Add Employee
-            </Button>
-          ) : activeTab === "categories" ? (
-            <Button onClick={() => setCategoryAddRequest((n) => n + 1)}>
-              <Plus size={16} />
-              Add Category
-            </Button>
-          ) : null
+          {
+            employees: (
+              <Button onClick={handleAddNew}>
+                <UserPlus size={16} />
+                Add Employee
+              </Button>
+            ),
+            categories: (
+              <Button onClick={() => setCategoryAddOpen(true)}>
+                <Plus size={16} />
+                Add Category
+              </Button>
+            ),
+          }[activeTab] ?? null
         }
         tabs={
           phone ? (
@@ -529,7 +532,7 @@ export default function EmployeeManagement() {
           </div>
         ) : activeTab === "categories" ? (
           <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
-            <HRCategoriesConfig addRequest={categoryAddRequest} />
+            <HRCategoriesConfig addOpen={categoryAddOpen} onAddOpenChange={setCategoryAddOpen} />
           </div>
         ) : (
           <div className="animate-in fade-in slide-in-from-bottom-2 duration-300 space-y-6">
