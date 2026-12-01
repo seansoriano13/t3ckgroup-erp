@@ -68,7 +68,7 @@ export default function PropertyPills({ items, className }) {
   const shown = items.filter((item) => item.value);
   if (shown.length === 0) return null;
   return (
-    <div className={cn("flex flex-nowrap gap-2 overflow-x-auto [&>*]:shrink-0", className)}>
+    <div className={cn("flex flex-nowrap gap-2 overflow-x-auto max-md:flex-wrap [&>*]:shrink-0 max-md:[&>*]:shrink", className)}>
       {shown.map((item) => {
         const pill =
           item.options && item.onChange ? (
