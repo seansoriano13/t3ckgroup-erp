@@ -50,7 +50,7 @@ The user's request to sweep covers publishing the issues. Label `ready-for-agent
 
 ## 6. Commit and PR
 
-New branch from `origin/staging`, commit the tracker only (plus any skill or `.gitignore` change), PR into `staging` with the `pr` skill template. No app code in a sweep PR. Never merge it yourself.
+New branch from `origin/staging`, commit the tracker only (plus any skill or `.gitignore` change), PR into `staging` with the `pr` skill template. No app code in a sweep PR. Once the spec and tickets are published and the tracker has real ticket numbers, merge the PR yourself (`gh pr merge --merge --delete-branch`) and fast-forward local staging (`git fetch origin staging:staging`), but only if the PR holds nothing except the tracker (and skill files); otherwise leave it for the user. Tickets are built later on their own branches and PRs.
 
 ## Report
 
