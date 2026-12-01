@@ -15,6 +15,17 @@ import { TRANSMITTAL_ORIGIN_LABELS, TRANSMITTAL_PRIORITY } from "../constants/tr
 import { checklistProgressLabel, isChecklistDescription, isStaleSince } from "./approvalQueue.js";
 
 export const LEAVE_LABEL = { SIL: "SIL", LWOP: "LWOP", OFFSET: "Offset", OVERTIME: "Overtime", UNDERTIME: "Undertime" };
+/** Overtime past this many hours on one row gets a plain warning line (#1320). */
+export const LONG_OVERTIME_HOURS = 12;
+
+/** "Long overtime: 21 hrs. Check the times." for overtime over 12 hrs, otherwise null. */
+export function longOvertimeWarning(request) {
+    const hours = parseFloat(request?.hours);
+    if (request?.requestType !== "OVERTIME") return null;
+    if (!Number.isFinite(hours) || hours <= LONG_OVERTIME_HOURS) return null;
+    return `Long overtime: ${hours} hrs. Check the times.`;
+}
+
 const LEAVE_REF = { SIL: "SIL", LWOP: "LWOP", OFFSET: "OFS", OVERTIME: "OT", UNDERTIME: "UT" };
 
 /** A short, stable, human-readable handle for a record: `TSK-3F2A1`. */
@@ -166,6 +177,7 @@ export function leaveToItem(request, now = Date.now()) {
         isHighPriority: false,
         attachmentCount: 0,
         chain: leaveChain(request),
+        warning: longOvertimeWarning(request),
         source: request,
     };
 }
