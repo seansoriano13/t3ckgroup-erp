@@ -68,7 +68,7 @@ describe('Calendar layouts', () => {
     renderAt('/calendar?date=2026-10-21');
     await screen.findByTestId('calendar-month');
     expect(screen.getByTestId('calendar-title')).toHaveTextContent('October 2026');
-    fireEvent.click(screen.getByRole('button', { name: 'Gantt' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Gantt' }));
     expect(await screen.findByTestId('calendar-gantt')).toBeInTheDocument();
     expect(screen.getByTestId('where')).toHaveTextContent('layout=gantt');
     expect(window.localStorage.getItem('calendar.layout')).toBe('gantt');
@@ -79,13 +79,13 @@ describe('Calendar layouts', () => {
     await screen.findByTestId('calendar-month');
     fireEvent.click(screen.getByRole('button', { name: 'Next month' }));
     expect(screen.getByTestId('where')).toHaveTextContent('date=2026-11-23');
-    fireEvent.click(screen.getByRole('button', { name: 'Gantt' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Gantt' }));
     expect(screen.getByTestId('where')).toHaveTextContent('date=2026-11-23');
     fireEvent.click(screen.getByRole('button', { name: 'Previous week' }));
     expect(screen.getByTestId('where')).toHaveTextContent('date=2026-11-16');
-    fireEvent.click(screen.getByRole('button', { name: '4 weeks' }));
+    fireEvent.click(screen.getByRole('tab', { name: '4 weeks' }));
     expect(screen.getByTestId('where')).toHaveTextContent('weeks=4');
-    fireEvent.click(screen.getByRole('button', { name: 'Month' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Month' }));
     expect(screen.getByTestId('where').textContent).not.toContain('weeks=');
     fireEvent.click(screen.getByRole('button', { name: 'Today' }));
     const now = new Date();

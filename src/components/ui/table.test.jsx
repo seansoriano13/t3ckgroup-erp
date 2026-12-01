@@ -246,3 +246,23 @@ describe("Table stackOnPhone", () => {
     expect(screen.getByTestId("cell")).not.toHaveAttribute("data-phone");
   });
 });
+
+describe("Table columns without a saved width", () => {
+  it("get a default width instead of collapsing", () => {
+    localStorage.setItem("erp_colwidths_anon_t", JSON.stringify({ a: 200 }));
+    render(
+      <Table tableId="t">
+        <TableHeader>
+          <TableRow>
+            <TableHead id="a">A</TableHead>
+            <TableHead id="new">New</TableHead>
+          </TableRow>
+        </TableHeader>
+      </Table>,
+    );
+    const [a, added] = screen.getAllByRole("columnheader");
+    expect(a.style.width).toBe("200px");
+    expect(added.style.width).toBe("160px");
+    localStorage.clear();
+  });
+});
