@@ -133,6 +133,7 @@ export default function PurchaseRequestModal({ requestId, focusChat = false, tab
           intro="It disappears from every list. Purchasing can restore it later. This is refused once a line is purchased, received or on an IPAS."
           label="Why are you deleting it?"
           placeholder="One line, for the history"
+          maxLength={500}
           confirmLabel="Delete request"
           onSubmit={async (reason) => {
             await deleteRequest.mutateAsync(reason);
