@@ -60,9 +60,10 @@ const HEAD = "whitespace-nowrap text-label font-bold uppercase tracking-wider";
 // Stage columns are narrow: a long stage name wraps rather than widening its circle's column.
 const STAGE_HEAD = "w-[5.5rem] whitespace-normal px-1.5 text-center leading-tight";
 // Below 1024px the stage columns go, and their circles ride under the SOR so Next move stays on screen.
-const STAGE_NARROW = "max-lg:hidden";
+const STAGE_HIDDEN_NARROW = "max-lg:hidden";
 // The Filed circle column is the first to go when the table is short of room (below 1440px).
 const FILED_NARROW = "max-[1439px]:laptop:hidden";
+const NEXT_MOVE_WIDTH = "lg:min-w-[14rem]";
 const CHIP = "h-9 w-auto gap-2 px-2.5";
 const CHIP_WRAPPER = "w-auto shrink-0";
 
@@ -337,7 +338,7 @@ export default function Tracker({ filters: f, handlers, suspended = false }) {
                   {shown.map((column) =>
                     column.stage ? (
                       // A stage circle column does not sort: its circles are the same shape for every row.
-                      <TableHead key={column.key} phone="hide" className={cn(HEAD, STAGE_HEAD, STAGE_NARROW, column.key === "filed" && FILED_NARROW)}>
+                      <TableHead key={column.key} phone="hide" className={cn(HEAD, STAGE_HEAD, STAGE_HIDDEN_NARROW, column.key === "filed" && FILED_NARROW)}>
                         {column.label}
                       </TableHead>
                     ) : (
@@ -351,7 +352,7 @@ export default function Tracker({ filters: f, handlers, suspended = false }) {
                         className={cn(
                           HEAD,
                           column.key === "sor" && "lg:min-w-[18rem]",
-                          column.key === "next-move" && "lg:min-w-[14rem]",
+                          column.key === "next-move" && NEXT_MOVE_WIDTH,
                         )}
                       >
                         {column.label}
@@ -401,7 +402,7 @@ export default function Tracker({ filters: f, handlers, suspended = false }) {
                         if (column.stage) {
                           const index = TRACKER_STAGES.findIndex((stage) => stage.key === column.key);
                           return (
-                            <TableCell key={column.key} phone="hide" className={cn("px-1.5 text-center", STAGE_NARROW, column.key === "filed" && FILED_NARROW)}>
+                            <TableCell key={column.key} phone="hide" className={cn("px-1.5 text-center", STAGE_HIDDEN_NARROW, column.key === "filed" && FILED_NARROW)}>
                               <span className="inline-flex">
                                 <StageCircle stage={column.stage} state={states[index]} />
                               </span>
@@ -410,7 +411,7 @@ export default function Tracker({ filters: f, handlers, suspended = false }) {
                         }
                         if (column.key === "next-move") {
                           return (
-                            <TableCell key={column.key} className="lg:min-w-[14rem] lg:max-w-[18rem]">
+                            <TableCell key={column.key} className={cn(NEXT_MOVE_WIDTH, "lg:max-w-[18rem]")}>
                               <MoveText next={sor.next} />
                             </TableCell>
                           );
