@@ -2138,9 +2138,6 @@ function requireOneOf(value, allowed, message) {
 
 function requireSorsFitPurpose(purpose, sorIds) {
   const count = new Set(sorIds || []).size;
-  if (purpose === IPAS_PURPOSE.PROJECT && count === 0) {
-    throw new IpasError(IPAS_ERROR.INVALID, "A Project IPAS needs at least one SOR.");
-  }
   if (purpose !== IPAS_PURPOSE.PROJECT && count > 0) {
     throw new IpasError(
       IPAS_ERROR.INVALID,
