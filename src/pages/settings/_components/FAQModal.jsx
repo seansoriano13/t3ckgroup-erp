@@ -75,7 +75,7 @@ function FAQItem({ question, answer, isOpen, onToggle, hasRoleCustom, searchTerm
           <HighlightText text={question} search={searchTerm} />
         </span>
         {hasRoleCustom && (
-          <span className="ml-auto shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-primary/10 text-primary">
+          <span className="ml-auto shrink-0 text-label font-semibold px-1.5 py-0.5 rounded-full bg-primary/10 text-primary">
             For you
           </span>
         )}
@@ -102,7 +102,7 @@ function FAQItem({ question, answer, isOpen, onToggle, hasRoleCustom, searchTerm
 // ─── Sidebar category list ─────────────────────────────────────────────────────
 function CategorySidebar({ categories, activeId, onSelect }) {
   return (
-    <div className="w-52 shrink-0 space-y-0.5 py-1">
+    <div className="flex w-max shrink-0 gap-1.5 md:block md:w-52 md:space-y-0.5 md:py-1">
       {categories.map((cat) => {
         const Icon = ICON_MAP[cat.icon] ?? BookOpen;
         const isActive = activeId === cat.id;
@@ -111,7 +111,7 @@ function CategorySidebar({ categories, activeId, onSelect }) {
             key={cat.id}
             variant="ghost"
             onClick={() => onSelect(cat.id)}
-            className={`h-auto w-full justify-start gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium ${
+            className={`h-auto w-auto justify-start gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium max-md:min-h-10 max-md:border-border md:w-full ${
               isActive
                 ? "bg-muted text-foreground font-semibold hover:bg-muted"
                 : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
@@ -245,9 +245,9 @@ export default function FAQModal({ isOpen, onClose }) {
 
             <Button
               variant="ghost"
-              size="icon-sm"
+              size="icon"
               onClick={onClose}
-              className="h-7 w-7 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+              className="text-muted-foreground hover:bg-muted hover:text-foreground"
               aria-label="Close"
             >
               <X size={15} strokeWidth={2.5} />
@@ -274,10 +274,10 @@ export default function FAQModal({ isOpen, onClose }) {
         </div>
 
         {/* Body */}
-        <div className="flex flex-1 overflow-hidden">
+        <div className="flex flex-1 flex-col overflow-hidden md:flex-row">
           {/* Sidebar */}
           {!isSearching && (
-            <div className="px-3 py-4 border-r border-border bg-muted/10 overflow-y-auto scrollbar-thin shrink-0">
+            <div className="shrink-0 border-b border-border bg-muted/10 px-4 py-2 overflow-x-auto scrollbar-thin md:border-b-0 md:border-r md:px-3 md:py-4 md:overflow-x-hidden md:overflow-y-auto">
               <CategorySidebar
                 categories={categories}
                 activeId={resolvedActive}
@@ -290,7 +290,7 @@ export default function FAQModal({ isOpen, onClose }) {
           )}
 
           {/* Content */}
-          <div className="flex-1 overflow-y-auto scrollbar-thin px-6 py-5">
+          <div className="min-h-0 min-w-0 flex-1 overflow-y-auto scrollbar-thin px-4 py-5 md:px-6">
             {loading ? (
               <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground">
                 <div className="w-6 h-6 border-2 border-border border-t-primary rounded-full animate-spin mb-3" />
@@ -401,10 +401,10 @@ export default function FAQModal({ isOpen, onClose }) {
             Admin.
           </p>
           <div className="flex items-center gap-2">
-            <span className="text-[10px] font-semibold text-muted-foreground/50 bg-muted px-2 py-0.5 rounded-full">
+            <span className="text-label font-semibold text-muted-foreground/50 bg-muted px-2 py-0.5 rounded-full whitespace-nowrap">
               {ROLE_LABELS[userRole]}
             </span>
-            <p className="text-[11px] text-muted-foreground/50 font-mono">
+            <p className="text-[11px] text-muted-foreground/50 font-mono whitespace-nowrap">
               {totalItems} articles
             </p>
           </div>

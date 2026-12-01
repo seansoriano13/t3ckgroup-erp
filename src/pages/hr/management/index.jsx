@@ -12,7 +12,7 @@ import ProtectedRoute from "../../../components/ProtectedRoute.jsx";
 import toast from "react-hot-toast";
 import { useAuth } from "../../../context/AuthContext";
 import HRCategoriesConfig from "../../../components/HRCategoriesConfig.jsx";
-import { UserPlus, Edit, Trash2, Shield, KeyRound, Users, Copy } from "lucide-react";
+import { UserPlus, Plus, Edit, Trash2, Shield, KeyRound, Users, Copy } from "lucide-react";
 import { passwordService } from "../../../services/passwordService";
 import { Dialog, DialogContent } from "../../../components/ui/dialog";
 import PageShell from "../../../components/ui/PageShell";
@@ -74,6 +74,7 @@ export default function EmployeeManagement() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState("employees");
+  const [categoryAddOpen, setCategoryAddOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [deptFilter, setDeptFilter] = useState("ALL");
   const [subDeptFilter, setSubDeptFilter] = useState("ALL");
@@ -254,7 +255,6 @@ export default function EmployeeManagement() {
     );
   };
 
-  const isEmployees = activeTab === "employees";
   const phone = useIsPhone();
   const viewTabs = [
     { value: "employees", label: "Employees" },
@@ -265,17 +265,25 @@ export default function EmployeeManagement() {
   return (
     <ProtectedRoute requireHr={true}>
       <PageShell
-        // Employees is a Register; the two configuration tabs are Config (a narrow column).
-        frame={isEmployees ? "centred" : "narrow"}
+        // One frame for every tab so the title and tabs stay put when switching (#1372).
+        frame="centred"
         title="HR Management"
         description="Manage system access, roles, departments, and task categories."
         action={
-          isEmployees && (
-            <Button onClick={handleAddNew}>
-              <UserPlus size={16} />
-              Add Employee
-            </Button>
-          )
+          {
+            employees: (
+              <Button onClick={handleAddNew}>
+                <UserPlus size={16} />
+                Add Employee
+              </Button>
+            ),
+            categories: (
+              <Button onClick={() => setCategoryAddOpen(true)}>
+                <Plus size={16} />
+                Add Category
+              </Button>
+            ),
+          }[activeTab] ?? null
         }
         tabs={
           phone ? (
@@ -380,7 +388,11 @@ export default function EmployeeManagement() {
                             {!!user?.isSuperAdmin && emp.id && <CopyIdButton id={emp.id} />}
                           </div>
                         </TableCell>
-                        <TableCell className="text-sm text-muted-foreground">
+                        {/* Below 1440 the email is clipped so Company never slides under Actions. */}
+                        <TableCell
+                          className="text-sm text-muted-foreground max-w-[12rem] truncate min-[1440px]:max-w-none"
+                          title={emp.email}
+                        >
                           <HighlightText text={emp.email} search={searchTerm} />
                         </TableCell>
 
@@ -440,29 +452,19 @@ export default function EmployeeManagement() {
                         <TableCell className={`text-xs ${WIDE_ONLY}`}>
                           <div className="flex gap-1">
                           {emp.isSuperAdmin && (
-                            <span className="bg-violet-2 text-violet-11 border border-mauve-5 px-2.5 py-1 rounded-lg font-black text-label flex items-center gap-1 uppercase tracking-wider">
-                              <Shield size={11} /> Super Admin
-                            </span>
+                            <StatusBadge theme="violet"><Shield size={11} /> Super Admin</StatusBadge>
                           )}
                           {emp.isHr && (
-                            <span className="bg-blue-2 text-blue-11 border border-blue-6 px-2.5 py-1 rounded-lg font-black text-label uppercase tracking-wider">
-                              HR
-                            </span>
+                            <StatusBadge theme="blue" label="HR" />
                           )}
                           {emp.isHead && (
-                            <span className="bg-amber-2 text-amber-11 border border-amber-6 px-2.5 py-1 rounded-lg font-black text-label uppercase tracking-wider">
-                              Head
-                            </span>
+                            <StatusBadge theme="amber" label="Head" />
                           )}
                           {emp.canManageLeaves && (
-                            <span className="bg-orange-2 text-orange-11 border border-orange-6 px-2.5 py-1 rounded-lg font-black text-label uppercase tracking-wider">
-                              Leave Mgr
-                            </span>
+                            <StatusBadge theme="orange" label="Leave Mgr" />
                           )}
                           {!emp.isSuperAdmin && !emp.isHr && !emp.isHead && !emp.canManageLeaves && (
-                            <span className="bg-muted text-muted-foreground border border-border px-2.5 py-1 rounded-lg font-black text-label uppercase tracking-wider">
-                              Standard
-                            </span>
+                            <StatusBadge theme="mauve" label="Standard" />
                           )}
                           {emp.isIssuedPassword && (
                             <span
@@ -529,7 +531,7 @@ export default function EmployeeManagement() {
           </div>
         ) : activeTab === "categories" ? (
           <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
-            <HRCategoriesConfig />
+            <HRCategoriesConfig addOpen={categoryAddOpen} onAddOpenChange={setCategoryAddOpen} />
           </div>
         ) : (
           <div className="animate-in fade-in slide-in-from-bottom-2 duration-300 space-y-6">

@@ -119,8 +119,10 @@ export default function IpasSignerListEditor() {
         <p className="mt-0.5 text-xs text-muted-foreground">The last {LOG_LIMIT} changes, newest first.</p>
         {log.isError ? (
           <p className="mt-2 text-xs text-muted-foreground">The history could not be loaded.</p>
+        ) : log.isLoading ? (
+          <PageLoading label="the changes" className="py-4" />
         ) : (log.data ?? []).length === 0 ? (
-          <p className="mt-2 text-xs text-muted-foreground">{log.isLoading ? "Loading…" : "No changes yet."}</p>
+          <p className="mt-2 text-xs text-muted-foreground">No changes yet.</p>
         ) : (
           <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
             {log.data.map((entry) => (

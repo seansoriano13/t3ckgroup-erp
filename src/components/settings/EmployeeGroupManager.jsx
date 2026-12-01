@@ -6,12 +6,14 @@ import toast from "react-hot-toast";
 
 import { Button } from "@/components/ui/button";
 import PageLoading from "@/components/ui/PageLoading";
+import { RequiredMark } from "@/components/ui/RequiredMark";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import PeoplePicker from "@/components/ui/PeoplePicker";
 import { useAuth } from "@/context/AuthContext";
 import { employeeGroupService } from "@/services/employeeGroupService";
 import { SELECTOR_TYPES } from "@/utils/resolvePeople";
 import { FieldBox } from "@/components/ui/FieldBox";
+import SettingsCard from "./SettingsCard";
 
 
 /**
@@ -75,96 +77,93 @@ export default function EmployeeGroupManager() {
   const archived = groups.filter((g) => g.archived_at);
 
   return (
-    <div className="p-5">
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <p className="text-xs text-muted-foreground leading-relaxed max-w-lg">
-          Named sets of people any Sales Flow setting can point at. A group always means its current members —
-          hand-picked people plus everyone on its Teams.
-        </p>
-        {!isAdding && (
+    <SettingsCard
+      title="Employee groups"
+      description="Named sets of people any Sales Flow setting can point at. A group always means its current members — hand-picked people plus everyone on its Teams."
+      action={
+        !isAdding && (
           <Button
             type="button"
             variant="ghost"
             onClick={() => setIsAdding(true)}
-            className="shrink-0 h-auto text-xs font-bold text-foreground flex items-center gap-1 px-2.5 py-1.5 rounded-lg"
           >
             <Plus size={14} /> New Group
           </Button>
+        )
+      }
+    >
+      <div className="p-5">
+        {isAdding && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              createMutation.mutate();
+            }}
+            className="mb-5 grid gap-3 rounded-xl border border-border bg-muted/20 p-4 sm:grid-cols-[1fr_1.5fr_auto] sm:items-end"
+          >
+            <FieldBox inline className="space-y-1">
+              <span className="text-xs font-bold text-muted-foreground">Name<RequiredMark /></span>
+              <Input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="e.g. Purchasing" required />
+            </FieldBox>
+            <FieldBox inline className="space-y-1">
+              <span className="text-xs font-bold text-muted-foreground">Description (optional)</span>
+              <Input value={newDescription} onChange={(e) => setNewDescription(e.target.value)} />
+            </FieldBox>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsAdding(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={createMutation.isPending}
+              >
+                Create
+              </Button>
+            </div>
+          </form>
         )}
-      </div>
 
-      {isAdding && (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            createMutation.mutate();
-          }}
-          className="mb-5 grid gap-3 rounded-xl border border-border bg-muted/20 p-4 sm:grid-cols-[1fr_1.5fr_auto] sm:items-end"
-        >
-          <FieldBox inline className="space-y-1">
-            <span className="text-xs font-bold text-muted-foreground">Name</span>
-            <Input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="e.g. Purchasing" required />
-          </FieldBox>
-          <FieldBox inline className="space-y-1">
-            <span className="text-xs font-bold text-muted-foreground">Description (optional)</span>
-            <Input value={newDescription} onChange={(e) => setNewDescription(e.target.value)} />
-          </FieldBox>
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setIsAdding(false)}
-              className="h-9 px-3 text-sm font-semibold text-muted-foreground"
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              disabled={createMutation.isPending}
-              className="h-9 px-4 text-sm font-semibold"
-            >
-              Create
-            </Button>
+        {isLoading ? (
+          <PageLoading label="employee groups" className="py-6" />
+        ) : groups.length === 0 ? (
+          <p className="py-6 text-center text-sm text-muted-foreground">No Employee Groups yet.</p>
+        ) : (
+          <div className="space-y-2.5">
+            {[...active, ...archived].map((group) => (
+              <GroupCard
+                // Re-keyed on the saved details so the inputs start from them again after a save.
+                key={`${group.id}:${group.name}:${group.description ?? ""}`}
+                group={group}
+                isOpen={openId === group.id}
+                onToggle={() => setOpenId(openId === group.id ? null : group.id)}
+                busy={changeMutation.isPending}
+                onRename={(patch) => change(() => employeeGroupService.rename(group.id, patch, user?.id))}
+                onSetMembers={(ids) => change(() => employeeGroupService.setMembers(group.id, ids, user?.id))}
+                onSetTeams={(teams) => change(() => employeeGroupService.setTeams(group.id, teams, user?.id))}
+                onArchive={() => change(() => employeeGroupService.archive(group.id, user?.id))}
+                onRestore={() => change(() => employeeGroupService.restore(group.id, user?.id))}
+                onDelete={() => setPendingDelete(group)}
+              />
+            ))}
           </div>
-        </form>
-      )}
+        )}
 
-      {isLoading ? (
-        <PageLoading label="employee groups" className="py-6" />
-      ) : groups.length === 0 ? (
-        <p className="py-6 text-center text-sm text-muted-foreground">No Employee Groups yet.</p>
-      ) : (
-        <div className="space-y-2.5">
-          {[...active, ...archived].map((group) => (
-            <GroupCard
-              // Re-keyed on the saved details so the inputs start from them again after a save.
-              key={`${group.id}:${group.name}:${group.description ?? ""}`}
-              group={group}
-              isOpen={openId === group.id}
-              onToggle={() => setOpenId(openId === group.id ? null : group.id)}
-              busy={changeMutation.isPending}
-              onRename={(patch) => change(() => employeeGroupService.rename(group.id, patch, user?.id))}
-              onSetMembers={(ids) => change(() => employeeGroupService.setMembers(group.id, ids, user?.id))}
-              onSetTeams={(teams) => change(() => employeeGroupService.setTeams(group.id, teams, user?.id))}
-              onArchive={() => change(() => employeeGroupService.archive(group.id, user?.id))}
-              onRestore={() => change(() => employeeGroupService.restore(group.id, user?.id))}
-              onDelete={() => setPendingDelete(group)}
-            />
-          ))}
-        </div>
-      )}
-
-      <ConfirmDialog
-        open={Boolean(pendingDelete)}
-        onOpenChange={(open) => !open && setPendingDelete(null)}
-        title={`Delete "${pendingDelete?.name}"?`}
-        description="Deleting is refused while any Sales Flow or published version still uses this group. Archive it instead to hide it from pickers."
-        confirmLabel="Delete"
-        tone="destructive"
-        confirmDisabled={deleteMutation.isPending}
-        onConfirm={() => pendingDelete && deleteMutation.mutate(pendingDelete)}
-      />
-    </div>
+        <ConfirmDialog
+          open={Boolean(pendingDelete)}
+          onOpenChange={(open) => !open && setPendingDelete(null)}
+          title={`Delete "${pendingDelete?.name}"?`}
+          description="Deleting is refused while any Sales Flow or published version still uses this group. Archive it instead to hide it from pickers."
+          confirmLabel="Delete"
+          tone="destructive"
+          confirmDisabled={deleteMutation.isPending}
+          onConfirm={() => pendingDelete && deleteMutation.mutate(pendingDelete)}
+        />
+      </div>
+    </SettingsCard>
   );
 }
 
@@ -215,7 +214,6 @@ function GroupCard({ group, isOpen, onToggle, busy, onRename, onSetMembers, onSe
               type="button"
               disabled={!detailsChanged || busy}
               onClick={() => onRename({ name, description })}
-              className="h-9 px-4 text-sm font-semibold"
             >
               Save
             </Button>
@@ -262,11 +260,11 @@ function GroupCard({ group, isOpen, onToggle, busy, onRename, onSetMembers, onSe
 
           <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-3">
             {isArchived ? (
-              <Button type="button" variant="outline" disabled={busy} onClick={onRestore} className="h-8 px-3 text-xs font-semibold">
+              <Button type="button" variant="outline" disabled={busy} onClick={onRestore}>
                 <ArchiveRestore size={14} /> Restore
               </Button>
             ) : (
-              <Button type="button" variant="outline" disabled={busy} onClick={onArchive} className="h-8 px-3 text-xs font-semibold">
+              <Button type="button" variant="outline" disabled={busy} onClick={onArchive}>
                 <Archive size={14} /> Archive
               </Button>
             )}
@@ -275,7 +273,7 @@ function GroupCard({ group, isOpen, onToggle, busy, onRename, onSetMembers, onSe
               variant="outline"
               disabled={busy}
               onClick={onDelete}
-              className="h-8 px-3 text-xs font-semibold text-destructive border-destructive/30 hover:bg-destructive/10"
+              className="text-destructive border-destructive/30 hover:bg-destructive/10"
             >
               <Trash2 size={14} /> Delete
             </Button>
