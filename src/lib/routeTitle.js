@@ -17,7 +17,7 @@ const TITLES = [
   ["/technical", "Technical"],
   ["/finance/opex", "OPEX"],
   ["/flow-versions", "Flow Snapshot"],
-  ["/group-tasks/templates", "Group Task Templates"],
+  ["/group-tasks/templates", "Task Templates"],
   ["/group-tasks", "Group Tasks"],
   ["/hr/management", "HR Management"],
   ["/hr/offsets", "HR Offsets"],
@@ -36,7 +36,7 @@ const TITLES = [
   ["/super-admin/activity-log", "Activity Log"],
   ["/super-admin/commission", "Commission"],
   ["/super-admin/flow-canvas", "Flow Canvas"],
-  ["/tasks", "Tasks"],
+  ["/tasks", "My Tasks"],
   ["/verify", "Verify"],
 ];
 
