@@ -17,6 +17,7 @@ import { pesos } from "../costing/gridFormat";
 import { cn } from "@/lib/utils";
 import { CAPTION_BASE } from "@/lib/captionStyle";
 import { useAuth } from "../../context/AuthContext";
+import { useScrollCue } from "../../hooks/useScrollCue";
 import { COSTING_TIER } from "../../constants/costing";
 import { MEMBER_SIDE } from "../../constants/purchaseRequest";
 import { canvassService } from "../../services/canvassService";
@@ -64,8 +65,31 @@ import { refusal, useRefreshRequest } from "./requestHooks";
 
 const HINT = "text-xs text-muted-foreground";
 const LINER = "flex flex-wrap items-end gap-x-3 gap-y-2 border-b border-border bg-muted/30 px-3 py-2";
-const COLUMNS = (count) => `minmax(13rem,15rem) repeat(${Math.max(count, 1)}, minmax(15rem,17rem))`;
+// Suppliers stop at 17rem each, so with few of them the line column takes the spare width.
+const COLUMNS = (count) => `minmax(13rem,1fr) repeat(${Math.max(count, 1)}, minmax(15rem,17rem))`;
 const BRAND_LABEL = "Brand";
+
+/** The grid's scroll box. Its right edge fades while suppliers are still off-screen (the line column is frozen on the left). */
+function GridScroller({ children }) {
+  const ref = useRef(null);
+  const [cue] = useScrollCue(ref);
+  return (
+    <div className="relative flex min-h-0 flex-col">
+      <div ref={ref} className="min-h-0 overflow-auto rounded-lg border border-border" data-testid="canvass-scroller">
+        {children}
+      </div>
+      {cue.right && (
+        <div
+          aria-hidden="true"
+          data-testid="canvass-scroll-cue"
+          className="pointer-events-none absolute top-px z-30 w-8 bg-gradient-to-l from-card to-transparent"
+          // barX / barY also count the 1px border on each side.
+          style={{ right: Math.max(cue.barX - 1, 1), bottom: Math.max(cue.barY - 1, 1) }}
+        />
+      )}
+    </div>
+  );
+}
 
 /** A caption over a field in a liner; a star marks a required one. */
 function Caption({ children, required }) {
@@ -419,7 +443,7 @@ export default function CanvassGrid({ request, focusItemId = null, className }) 
       )}
 
       {lines.length > 0 && (
-        <div className="min-h-0 overflow-auto rounded-lg border border-border" data-testid="canvass-scroller">
+        <GridScroller>
           <div role="grid" aria-label="Canvass" className="grid bg-card" style={{ gridTemplateColumns: columns, minWidth: width }}>
             <div role="row" className="contents">
               <div role="columnheader" className="sticky left-0 z-20 border-b border-r border-border bg-card px-3 py-2">
@@ -603,7 +627,7 @@ export default function CanvassGrid({ request, focusItemId = null, className }) 
               );
             })}
           </div>
-        </div>
+        </GridScroller>
       )}
 
       {supplierActions.supplierDialog && (

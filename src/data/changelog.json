@@ -1,6 +1,21 @@
 [
     {
         "date": "2026-12-01",
+        "title": "Purchasing screens tidied up",
+        "version": "1.23.2",
+        "modules": [
+            "purchasing"
+        ],
+        "changes": [
+            "The Purchasing Dashboard shows its totals as small chips at every screen size, and on smaller screens the stage circles sit under the SOR so Next move stays in view.",
+            "On phones and tablets, Requested Items and Packing Lists fit the screen better.",
+            "In a Canvass, a faded right edge shows there are more suppliers to scroll to.",
+            "Create a PO in Odoo is now a button at the top of a Purchase Request, and Purchasing windows no longer open with a button already outlined.",
+            "New Packing List marks the SOR as required, and the Canvasses search box is wider."
+        ]
+    },
+    {
+        "date": "2026-12-01",
         "title": "Calendar screens tidied up",
         "version": "1.23.1",
         "modules": [
