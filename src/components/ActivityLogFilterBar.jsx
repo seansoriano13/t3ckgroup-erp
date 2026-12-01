@@ -6,6 +6,11 @@ import { Input } from "@/components/ui/input";
 import { FieldBox } from "@/components/ui/FieldBox";
 import { DEFAULT_LOG_FILTERS, orderDateRange } from "@/lib/activityLog";
 import { TASK_STATUS_OPTIONS } from "@/constants/activityLogStatusOptions";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { BELOW_LAPTOP_QUERY } from "@/hooks/useScreenBand";
+
+// Fields in the Filters sheet share the date inputs' height.
+const field = "h-10";
 
 const TYPE_OPTIONS = [
   { value: "ALL", label: "All types" },
@@ -37,6 +42,8 @@ export default function ActivityLogFilterBar({
   statusOptions = TASK_STATUS_OPTIONS,
   showTaskFilters = true,
 }) {
+  // Below 1024px the third chip folds into Filters so LIVE stays on the filter row.
+  const belowLaptop = useMediaQuery(BELOW_LAPTOP_QUERY);
   const set = (key) => (value) => setFilters((p) => ({ ...p, [key]: value }));
   const setDate = (key) => (value) =>
     setFilters((p) => {
@@ -115,6 +122,7 @@ export default function ActivityLogFilterBar({
             options={people("All owners")}
             value={filters.employeeId}
             onChange={set("employeeId")}
+            className={field}
           />
           {showTaskFilters && (<>
           <FilterSelect
@@ -123,6 +131,7 @@ export default function ActivityLogFilterBar({
             options={[{ value: "ALL", label: "All departments" }, ...departments.map((d) => ({ value: d, label: d }))]}
             value={filters.dept}
             onChange={(v) => setFilters((p) => ({ ...p, dept: v, subDept: "ALL" }))}
+            className={field}
           />
           <FilterSelect
             icon={Building2}
@@ -130,6 +139,7 @@ export default function ActivityLogFilterBar({
             options={[{ value: "ALL", label: "All sub-departments" }, ...subDepartments.map((d) => ({ value: d, label: d }))]}
             value={filters.subDept}
             onChange={set("subDept")}
+            className={field}
             disabled={filters.dept === "ALL"}
           />
           </>)}
@@ -143,6 +153,7 @@ export default function ActivityLogFilterBar({
       hasActiveFilters={hasActiveFilters}
       onClearAll={() => setFilters(DEFAULT_LOG_FILTERS)}
       actions={liveIndicator}
+      inlineChips={liveIndicator && belowLaptop ? 2 : undefined}
     />
   );
 }
