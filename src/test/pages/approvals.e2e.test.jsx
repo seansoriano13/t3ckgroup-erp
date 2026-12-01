@@ -340,7 +340,7 @@ describe("approval journeys", () => {
         expect(screen.getByText("Needs a sign-off")).toBeInTheDocument()
         expect(screen.getByText("2/3 · Head grade")).toBeInTheDocument()
         expect(screen.getByText("3/3 · HR verification")).toBeInTheDocument()
-        expect(screen.getByRole("button", { name: "Grade" })).toBeInTheDocument()
+        expect(screen.getByRole("button", { name: "Grade Needs a grade" })).toBeInTheDocument()
         expect(screen.getByRole("button", { name: "Verify Needs a sign-off" })).toBeInTheDocument()
         await waitForNetworkIdle()
     })
