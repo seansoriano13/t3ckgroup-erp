@@ -38,8 +38,11 @@ export function Circle({ tone = "none", children, title, size = "size-5" }) {
   );
 }
 
+/** "1 item", "4 items", "2 IPAS". */
+const stageCount = (stage, n) => `${n} ${n === 1 && stage.unit === "items" ? "item" : stage.unit}`;
+
 const stageTitle = (stage, state) =>
-  `${stage.label}: ${state.n > 0 ? `${state.n} ${stage.unit}` : state.tone === "done" ? "cleared" : "nothing yet"}`;
+  `${stage.label}: ${state.n > 0 ? stageCount(stage, state.n) : state.tone === "done" ? "cleared" : "nothing yet"}`;
 
 /** One stage's circle for a SOR: the count when work is outstanding, a tick when cleared. */
 export function StageCircle({ stage, state }) {
@@ -93,10 +96,10 @@ export function MoveText({ next }) {
   if (!move) return <span className="text-xs text-muted-foreground">Nothing open</span>;
   return (
     <span className="flex min-w-0 flex-col">
-      <span className={cn("truncate text-sm", move.late ? "font-semibold text-destructive" : "font-medium")} title={move.label}>
+      <span className={cn("truncate text-sm md:max-lg:whitespace-normal", move.late ? "font-semibold text-destructive" : "font-medium")} title={move.label}>
         {move.label}
       </span>
-      <span className="truncate text-xs text-muted-foreground">
+      <span className="truncate text-xs text-muted-foreground md:max-lg:whitespace-normal">
         {move.ref} · {move.ours ? move.ownerLabel : `waiting on ${move.ownerLabel.toLowerCase()}`} · {move.days}d
         {next.more > 0 && ` · +${next.more} more`}
       </span>
@@ -192,7 +195,7 @@ export function StageChecklist({ sor, labelOf, today, search, onOpenRow, onOpenO
               <div className="flex flex-wrap items-baseline gap-x-2">
                 <h3 className={cn("text-sm font-semibold", state.tone === "none" && "text-muted-foreground")}>{stage.label}</h3>
                 <span className="text-xs text-muted-foreground">
-                  {state.n > 0 ? `${state.n} ${stage.unit}` : state.tone === "done" ? "cleared" : "not reached"}
+                  {state.n > 0 ? stageCount(stage, state.n) : state.tone === "done" ? "cleared" : "not reached"}
                 </span>
               </div>
               {(rows.length > 0 || orders.length > 0) && (
