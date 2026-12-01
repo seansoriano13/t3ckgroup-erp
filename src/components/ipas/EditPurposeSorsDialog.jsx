@@ -7,20 +7,20 @@ import ModalShell from "@/components/ui/ModalShell";
 import { FieldBox } from "@/components/ui/FieldBox";
 import { SelectField } from "@/components/ui/SelectField";
 import { ipasService } from "../../services/ipasService";
-import { IPAS_PURPOSE, IPAS_PURPOSES, IPAS_PURPOSE_LABELS } from "../../constants/ipas";
+import { IPAS_PURPOSES, IPAS_PURPOSE_LABELS } from "../../constants/ipas";
 import { ipasErrorMessage } from "../../utils/ipas";
 import { ipasKey, markIpasListStale } from "./ipasKeys";
 
-// An IPAS with no SORs can be any Purpose but Project; the SOR list is fixed when it is raised (#551).
-const PURPOSE_OPTIONS = IPAS_PURPOSES.filter((value) => value !== IPAS_PURPOSE.PROJECT).map((value) => ({
+// An IPAS with no SORs can be any Purpose, Project too; the SOR list is fixed when it is raised (#551).
+const PURPOSE_OPTIONS = IPAS_PURPOSES.map((value) => ({
   value,
   label: IPAS_PURPOSE_LABELS[value],
 }));
 
 /**
  * Changes an open IPAS's Purpose (#242). The SORs are fixed when the IPAS is
- * raised (#551), so only an IPAS with no SORs gets here, and it can't become a
- * Project; the database holds it to that.
+ * raised (#551), so only an IPAS with no SORs gets here; it can be any Purpose,
+ * as a Project's SOR is optional.
  * Mounted only while open, so its fields start from the IPAS as it stands.
  */
 export default function EditPurposeSorsDialog({ ipas, open, onOpenChange }) {
