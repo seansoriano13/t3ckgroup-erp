@@ -189,7 +189,7 @@ function GeneralPanel() {
 
       {/* Build fingerprint — for support conversations, not the reader */}
       <div className="flex items-center justify-center">
-        <span className="text-[10px] text-muted-foreground/40">{buildFingerprint}</span>
+        <span className="text-label text-muted-foreground/40">{buildFingerprint}</span>
       </div>
     </>
   );
@@ -342,7 +342,7 @@ export default function SettingsPage() {
         <Button
           variant="link"
           onClick={() => setShowFAQ(true)}
-          className="h-auto gap-1.5 p-0 text-xs font-normal text-muted-foreground/60 hover:text-muted-foreground hover:no-underline"
+          className="h-auto gap-1.5 p-0 max-md:min-h-10 text-xs font-normal text-muted-foreground/60 hover:text-muted-foreground hover:no-underline"
         >
           <HelpCircle size={12} />
           Have questions? View the Help & FAQ

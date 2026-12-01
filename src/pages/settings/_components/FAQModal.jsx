@@ -75,7 +75,7 @@ function FAQItem({ question, answer, isOpen, onToggle, hasRoleCustom, searchTerm
           <HighlightText text={question} search={searchTerm} />
         </span>
         {hasRoleCustom && (
-          <span className="ml-auto shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-primary/10 text-primary">
+          <span className="ml-auto shrink-0 text-label font-semibold px-1.5 py-0.5 rounded-full bg-primary/10 text-primary">
             For you
           </span>
         )}
@@ -401,7 +401,7 @@ export default function FAQModal({ isOpen, onClose }) {
             Admin.
           </p>
           <div className="flex items-center gap-2">
-            <span className="text-[10px] font-semibold text-muted-foreground/50 bg-muted px-2 py-0.5 rounded-full">
+            <span className="text-label font-semibold text-muted-foreground/50 bg-muted px-2 py-0.5 rounded-full">
               {ROLE_LABELS[userRole]}
             </span>
             <p className="text-[11px] text-muted-foreground/50 font-mono">

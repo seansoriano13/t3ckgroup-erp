@@ -141,7 +141,7 @@ export default function PeoplePicker({
   const remove = (key) => onChange?.(value.filter((s) => selectorKey(s) !== key));
 
   return (
-    <div className={cn("flex flex-wrap items-center gap-1.5", className)}>
+    <div className={cn("flex flex-wrap items-center gap-1.5", value.length > 0 && !disabled && "max-md:gap-y-3.5", className)}>
       {value.map((selector) => {
         const key = selectorKey(selector);
         return (
@@ -155,7 +155,8 @@ export default function PeoplePicker({
                 type="button"
                 aria-label={`Remove ${labelFor(selector)}`}
                 onClick={() => remove(key)}
-                className="rounded text-muted-foreground hover:text-destructive"
+                // The 40px hit area on a phone is an invisible overlay, so the chip keeps its size.
+                className="relative rounded text-muted-foreground hover:text-destructive max-md:after:absolute max-md:after:left-1/2 max-md:after:top-1/2 max-md:after:size-10 max-md:after:-translate-x-1/2 max-md:after:-translate-y-1/2"
               >
                 <X size={12} />
               </button>
