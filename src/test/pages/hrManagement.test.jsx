@@ -50,8 +50,9 @@ describe("EmployeeManagement", () => {
     );
 
     await user.click(await screen.findByRole("tab", { name: "Categories Config" }));
-    const header = screen.getByRole("heading", { name: "HR Management" }).parentElement.parentElement;
-    const add = within(header).getByRole("button", { name: /Add Category/ });
+    const add = await screen.findByRole("button", { name: /Add Category/ });
+    // The page action sits in the header, outside the tab body.
+    expect(screen.getByTestId("page-body")).not.toContainElement(add);
     await user.click(add);
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });
