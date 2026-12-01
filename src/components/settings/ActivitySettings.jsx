@@ -229,8 +229,9 @@ function TypeRow({ typeKey, type, open, onToggle, onlyOneOn, save, busy, general
                 {[facts.who, type.needsHr ? `Waits for HR${typeKey === "MEETING" ? " with a Venue" : ""}` : null, facts.length].filter(Boolean).join(" · ")}
               </p>
             </Tooltip>
-            <Tooltip content={facts.whoWhy ?? null}>
-              <span title={facts.who} className={cn("hidden truncate text-[13px] @2xl:block", off ? "text-muted-foreground" : "text-foreground")}>{facts.who}</span>
+            {/* One hover box per cell: ours when there is a reason (with the full cut text), else the native title. */}
+            <Tooltip content={facts.whoWhy ? <><span className="block">{facts.who}</span><span className="block">{facts.whoWhy}</span></> : null}>
+              <span title={facts.whoWhy ? undefined : facts.who} className={cn("hidden truncate text-[13px] @2xl:block", off ? "text-muted-foreground" : "text-foreground")}>{facts.who}</span>
             </Tooltip>
             <span className={cn("hidden text-[13px] @2xl:block", !type.needsHr || off ? "text-muted-foreground" : "font-medium text-foreground")}>{facts.hr}</span>
             <Tooltip content={facts.lengthWhy ?? null}>

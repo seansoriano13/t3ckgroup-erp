@@ -164,7 +164,7 @@ function Table({
 
   // Opt-in: fade the edge that still has content off-screen. Nothing shows when the table fits.
   const containerRef = React.useRef(null);
-  const [cue] = useScrollCue(containerRef);
+  const [cue] = useScrollCue(containerRef, { enabled: scrollCue });
   const { overflows } = cue;
 
   // Card mode: give every cell its role and label before paint, and again
