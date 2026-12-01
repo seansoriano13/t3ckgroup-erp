@@ -527,7 +527,7 @@ function PackingListPage({ onClose }) {
                 />
               }
             >
-              <PropertyPills items={pills} />
+              <PropertyPills items={pills} className="max-md:flex-wrap" />
               <section>
                 <SectionTitle
                   title={`Boxes · ${boxes.length}`}

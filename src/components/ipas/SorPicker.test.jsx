@@ -50,6 +50,15 @@ const named = (sor, n) => {
 }
 
 describe("SorPicker", () => {
+  it("marks the search field with the red asterisk only when the form requires an SOR", () => {
+    const { unmount } = renderWithProviders(<SorPicker selected={[]} onChange={() => {}} />)
+    expect(screen.getByText("Find an SOR")).not.toHaveTextContent("*")
+    unmount()
+
+    renderWithProviders(<SorPicker required selected={[]} onChange={() => {}} />)
+    expect(screen.getByText("Find an SOR")).toHaveTextContent("Find an SOR*")
+  })
+
   it("suggests the Odoo PO's SORs first, then the SORs picked recently", async () => {
     const mentioned = sorRow({ sales_reference: "S04081", sor_code: "SOR-198", project_title: "BFP Command Bus" })
     const recent = sorRow({ sales_reference: null, sor_code: "SOR-201", project_title: "Lagoon Survey" })
