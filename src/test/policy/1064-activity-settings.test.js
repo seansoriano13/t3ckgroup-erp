@@ -14,7 +14,7 @@ import { describe, it, expect, beforeAll, afterAll, afterEach } from "vitest"
 import { ids, clientFor, ensureCastLoaded } from "./support/cast.js"
 import { serviceClient } from "./support/stack.js"
 import { MARKER } from "./support/rows.js"
-import { ahead } from "./support/dates.js"
+import { ahead, quarterBlockStartIn } from "./support/dates.js"
 
 const svc = () => serviceClient()
 const created = []
@@ -284,7 +284,7 @@ describe("the times, the range and Guests", () => {
 describe("the reminder lead time", () => {
     const QUARTER = 15 * 60_000
     const seedStartingIn = async (minutes) => {
-        const start = new Date(Math.ceil((Date.now() + minutes * 60_000) / QUARTER) * QUARTER)
+        const start = quarterBlockStartIn(minutes)
         const { data, error } = await svc()
             .from("meeting_requests")
             .insert({
@@ -306,7 +306,8 @@ describe("the reminder lead time", () => {
     const reminders = async (id) => (await svc().from("notifications").select("id").eq("reference_id", id).eq("type", "MEETING_REMINDER")).data
 
     it("does not remind one that starts later than the lead time, and does once the lead time covers it", async () => {
-        // About 45 to 60 minutes away: out of the 15-minute lead, inside a 120-minute one.
+        // About 45 to 60 minutes away (75 when that would be the 23:45 Manila block): out of the
+        // 15-minute lead, inside a 120-minute one.
         const { id, start } = await seedStartingIn(45)
         expect(start.getTime() - Date.now()).toBeGreaterThan(20 * 60_000)
         await svc().rpc("send_meeting_reminders")
