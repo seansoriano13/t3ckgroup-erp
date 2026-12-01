@@ -274,12 +274,12 @@ describe("a Project's SOR is optional; no other Purpose may have one", () => {
         expect(data).toEqual([])
     })
 
-    it("refuses to commit a Project IPAS whose last SOR is removed", async () => {
+    it("lets a Project IPAS lose its last SOR", async () => {
         const ipas = await raise({ p_purpose: "project", p_sor_ids: [sorA] })
         const { error } = await svc().from("ipas_sors").delete().eq("ipas_id", ipas.id)
-        expect(error?.code).toBe("22023")
+        expect(error).toBeNull()
         const { data } = await svc().from("ipas_sors").select("id").eq("ipas_id", ipas.id)
-        expect(data).toHaveLength(1)
+        expect(data).toHaveLength(0)
     })
 
     it("lets the Purpose change until Filing, with history, and keeps the SOR list", async () => {
