@@ -362,7 +362,7 @@ function PurchaseRequests() {
             : "Ask Purchasing to buy something, and follow your requests here."
         }
         action={
-          <div className="flex items-center gap-2">
+          <>
             {purchaser && (
               <Button size="sm" variant="outline" onClick={() => setShowDeleted(true)} className="gap-1.5">
                 <Trash2 size={14} />
@@ -373,7 +373,7 @@ function PurchaseRequests() {
               <Plus size={14} />
               New Purchase Request
             </Button>
-          </div>
+          </>
         }
         toolbar={toolbar}
       >

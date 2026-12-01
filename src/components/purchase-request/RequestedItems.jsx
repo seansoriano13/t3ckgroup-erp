@@ -121,6 +121,9 @@ function requestedItemRow({ item, stockSnapshot, side = null, costText = null, s
 function phoneRow({ row, item, asked, stock, sub, status, notes, details }) {
   return {
     ...row,
+    // #1356: nothing is cut off on a phone: the name may take two lines and the liner wraps.
+    mainWrap: true,
+    subWrap: true,
     sub: (
       <>
         {sub}
@@ -389,7 +392,7 @@ export default function RequestedItems({ request, renderActions }) {
 
   return (
     <section className="flex flex-col gap-2.5">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2 max-md:flex-col max-md:items-start">
         <h3 className="text-sm font-semibold text-foreground">
           Requested Items
           {items.length > 0 && (
@@ -398,7 +401,7 @@ export default function RequestedItems({ request, renderActions }) {
             </span>
           )}
         </h3>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {/* #970: one Canvass for the whole request, for Purchasing. A line's notes open it at that line. */}
           {!renderActions && actor?.side === MEMBER_SIDE.PURCHASING && (
             <Button type="button" variant="outline" size="sm" onClick={() => setCanvassAt({ itemId: null })}>

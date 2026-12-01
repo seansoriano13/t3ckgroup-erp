@@ -107,7 +107,7 @@ export default function PurchaseRequestModal({ requestId, focusChat = false, tab
           <RecordMoreMenu items={moreItems} />
         ) : (
           <>
-            <NewOdooPoLink />
+            <NewOdooPoLink asButton />
             <OpenSorButton request={request} onBeforeOpen={() => onClose({ leaving: true })} />
             {canDelete && <RecordMoreMenu items={moreItems.filter((item) => item.key === "delete")} />}
           </>
