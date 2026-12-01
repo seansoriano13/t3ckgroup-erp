@@ -246,6 +246,7 @@ Compact, confident, and quiet unless they are *the* action.
 - **Pill (default):** a Muted Desk track (4px padding, `xl`) with a Raised Desk indicator that slides under the active tab (framer-motion). Labels are 12px bold. Every pill tab is 28px tall, with or without an icon or count; `size` does not change it (only `xs`, the dense exception, is smaller).
 - **Primary / colored:** a card track with a border and a filled indicator (red, green, or violet) with a tinted shadow. Reserve this for the one tab bar on a page that switches the whole working mode.
 - **Underline:** a 2px mauve-10 underline, used for level-1 tabs and the notification drawer. Every underline tab is 38px tall, whatever `size` is passed.
+- **Overflow:** the strip scrolls sideways with its scrollbar hidden. A side with more tabs behind it gets an edge fade and a small outline arrow button that scrolls to them; neither shows when the row fits, and neither changes the tab height. TabGroup does this itself.
 - **Keyboard:** arrow keys, Home, and End move focus with roving tabindex, following ARIA tabs.
 
 ### Navigation (SideNav)
@@ -300,7 +301,7 @@ Headings are stable anchors; a lint message links to the heading of the Primitiv
 `components/record/DetailGrid.jsx`. A record's fields in an auto-fill grid: an 11px uppercase label above each value. Props: `items` (`{ label, value, mono? }`), `hideEmpty`, `min`. A missing value reads as a dash. It replaces label-beside-value and grey normal-case labels, so the read view matches the edit forms.
 
 #### Liner list
-`components/record/LinerList.jsx`. A record's children (items, lines, boxes, payments, documents) as one bordered box of one-line rows split by hairlines: main text, sub line, mono quantity, optional badge (or `actions` in its place) and a chevron. A row with `children` opens in place (the `.reveal` pattern in `record/Reveal.jsx`; content stays mounted) and several can be open. `groups` adds sub-headings inside the box. `empty` is one quiet sentence with no box. No tables or cards inside a record; the one exception is a Canvass's Offers, which stay side-by-side cards.
+`components/record/LinerList.jsx`. A record's children (items, lines, boxes, payments, documents) as one bordered box of one-line rows split by hairlines: main text, sub line, mono quantity, optional badge (or `actions` in its place) and a chevron. A row with `children` opens in place (the `.reveal` pattern in `record/Reveal.jsx`; content stays mounted) and several can be open. `mainWrap` lets the main text run to two lines on a phone, for long names that look alike when cut (the Technical sheet). `groups` adds sub-headings inside the box. `empty` is one quiet sentence with no box. No tables or cards inside a record; the one exception is a Canvass's Offers, which stay side-by-side cards.
 
 #### Your move card
 `components/record/YourMoveCard.jsx`. The one sign-off card for IPAS, Transmittal, Packing List and Canvass, in a fixed order: the "Your move" heading, what is next, a signed count, the step list (circle, title, sub line, Now / Waiting / Done) and, inside the open step, its work and its green button (`APPROVE_CLASS`). Steps open in place like Liner list rows; the step that needs the viewer opens on arrival. It sits in the right rail from the wide breakpoint and under the record below it. A failed move shows `InlineError` where it was started. Take is an outline button; red is only for dialogs' Save / Make and a page's one New button.
@@ -360,6 +361,9 @@ Headings are stable anchors; a lint message links to the heading of the Primitiv
 
 #### Card
 `ui/card.jsx`. Parts: `Card` (`size`), `CardHeader`, `CardTitle`, `CardDescription`, `CardAction`, `CardContent`, `CardFooter`.
+
+#### SettingsCard
+`settings/SettingsCard.jsx`. The one Settings section card: `xl` corner and a grey header bar (title, short description, optional action), no header icon and no red wash. Props: `title`, `description`, `action`, `className`, plus native section props. The body brings its own padding; add `overflow-hidden` only when rows tint to the edge. Loading inside it is `PageLoading`.
 
 #### PropertyPill
 `ui/PropertyPill.jsx`. Round pill button for a property or filter. Props: `children`, `onClick`, `isActive`, `isOpen`, `icon`, `disabled`, `className`.

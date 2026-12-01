@@ -1,6 +1,32 @@
 [
     {
         "date": "2026-12-01",
+        "title": "Settings screens tidied up",
+        "version": "1.24.1",
+        "changes": [
+            "Every Settings tab now uses the same card, heading and loading look.",
+            "On phones, Help & FAQ and the FAQ Editor fit the screen, and small buttons are easier to tap.",
+            "Tab rows that do not fit now have arrow buttons to see the rest.",
+            "Required fields in Settings add forms have a red asterisk, and the buttons are the same size."
+        ]
+    },
+    {
+        "date": "2026-12-01",
+        "title": "S0 Evaluation and Technical fit phones and tablets",
+        "version": "1.24.0",
+        "modules": [
+            "costing",
+            "technical"
+        ],
+        "changes": [
+            "On a phone, evaluations with no SOR now show their SO number, so you can tell them apart.",
+            "The Stage on the S0 Evaluation list is now a coloured badge, like on the Technical list.",
+            "On a phone, each line in the S0 Evaluation window shows all its figures without running off the screen.",
+            "The Technical sheet shows Verdict and Remark on a tablet, and longer product names on a phone."
+        ]
+    },
+    {
+        "date": "2026-12-01",
         "title": "Purchasing screens tidied up",
         "version": "1.23.2",
         "modules": [

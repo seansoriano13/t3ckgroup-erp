@@ -10,5 +10,7 @@ describe("routeTitle", () => {
     expect(routeTitle("/nope")).toContain("Page not found");
     expect(routeTitle("/")).toContain("Dashboard");
     expect(routeTitle("/offsets")).toContain("My Requests · T3CKGROUP ERP");
+    expect(routeTitle("/hr/offsets")).toContain("Time Off & Overtime · T3CKGROUP ERP");
+    expect(routeTitle("/approvals/leaves")).toContain("Time Off & Overtime · T3CKGROUP ERP");
   });
 });
