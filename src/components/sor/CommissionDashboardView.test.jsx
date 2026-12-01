@@ -179,6 +179,14 @@ describe("CommissionDashboardView", () => {
       expect(screen.queryByText("₱3,285.71")).not.toBeInTheDocument();
     });
 
+    it("leaves out the pool chart for someone who cannot see amounts (#1420)", async () => {
+      asUser(aliceUser);
+      const { container } = renderView();
+
+      await screen.findByText("SOR-001");
+      expect(container.querySelector(".recharts-responsive-container")).toBeNull();
+    });
+
     it("masks the Sales fund the same way for a Sales Director with no visible amount and a Sales Executive", async () => {
       commissionService.getCommissionDashboardData.mockResolvedValue({ ...dashboardData([]), salesDeptTotal: 0 });
       const director = { id: "user-dir", name: "Dina Director", is_head: true, department: "Sales" };
@@ -401,6 +409,10 @@ describe("CommissionDashboardView", () => {
         renderView({ path: "/sors/commission?tab=formula" });
 
         fireEvent.click(await screen.findByRole("button", { name: "Add rate" }));
+        // #1423: both needed fields carry the red asterisk.
+        for (const label of ["Percent", "Effective from"]) {
+          expect(screen.getByText(label).parentElement.querySelector(".text-red-11")).not.toBeNull();
+        }
         fireEvent.change(screen.getByLabelText("Rate percent"), { target: { value: "2.5" } });
         fireEvent.change(screen.getByLabelText("Effective from"), { target: { value: "2026-11-01" } });
         fireEvent.click(screen.getByRole("button", { name: "Save rate" }));
