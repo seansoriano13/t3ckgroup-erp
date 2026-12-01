@@ -6,6 +6,8 @@
 //   node .claude/skills/e2e-module-sweep/pick-module.mjs [--kind e2e|ui] [--days 45] [--list] [--module <id>] [--seed <n>] [--no-fetch]
 // --kind ui (used by ui-module-sweep) reads *ui*tracker* docs and ui-sweep commits instead.
 import { execFileSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 const MODULES = [
   { id: 'activity-scheduling', name: 'Activity scheduling (Calendar, Activities, Venues, Settings > Activities)', keywords: ['activity-scheduling', 'activities', 'calendar', 'venue'], paths: ['src/pages/calendar', 'src/pages/approvals/meetings', 'src/components/calendar', 'src/components/settings/ActivitySettings.jsx', 'src/components/settings/VenueManager.jsx', 'src/services/meetingRequestService.js'] },
@@ -51,15 +53,25 @@ for (const line of git('log', '--all', '-i', '--grep=e2e', '--format=%cI\t%s').s
   evidence.push({ when: new Date(when), source: `commit: ${subject}`, text: subject.toLowerCase() });
 }
 
+// Claims: a pick is written to the shared git dir at once, so parallel sessions
+// (same folder or any worktree) skip it until it is pushed as a tracker.
+// Claims expire after --claim-hours (default 24). --release <id> drops one.
+const claimFile = join(git('rev-parse', '--git-common-dir').trim(), `module-sweep-claims-${kind}.json`);
+let claims = {};
+try { claims = JSON.parse(readFileSync(claimFile, 'utf8')); } catch { /* none yet */ }
+const claimMs = Number(opt('claim-hours', 24)) * 3_600_000;
+for (const [id, c] of Object.entries(claims)) if (Date.now() - new Date(c.at).getTime() > claimMs) delete claims[id];
+if (opt('release')) { delete claims[opt('release')]; writeFileSync(claimFile, JSON.stringify(claims, null, 2)); console.log(`released ${opt('release')}`); process.exit(0); }
+
 const cutoff = Date.now() - days * 86_400_000;
 const state = MODULES.map((m) => {
   const hits = evidence.filter((e) => m.keywords.some((k) => e.text.includes(k)));
   const latest = hits.sort((a, b) => b.when - a.when)[0] ?? null;
-  return { ...m, lastSwept: latest ? latest.when.toISOString().slice(0, 10) : null, via: latest?.source ?? null, recent: Boolean(latest && latest.when.getTime() >= cutoff) };
+  return { ...m, lastSwept: latest ? latest.when.toISOString().slice(0, 10) : null, via: latest?.source ?? null, recent: Boolean(latest && latest.when.getTime() >= cutoff), claimed: claims[m.id]?.at ?? null };
 });
 
 if (flag('list')) {
-  for (const s of state) console.log(`${s.recent ? 'SKIP' : 'free'}  ${s.id.padEnd(26)} last swept: ${s.lastSwept ?? 'never'}${s.via ? `  (${s.via})` : ''}`);
+  for (const s of state) console.log(`${s.claimed ? 'CLAIMED' : s.recent ? 'SKIP' : 'free'}  ${s.id.padEnd(26)} last swept: ${s.lastSwept ?? 'never'}${s.via ? `  (${s.via})` : ''}`);
   process.exit(0);
 }
 
@@ -69,16 +81,21 @@ if (opt('seed')) { let x = Number(opt('seed')) || 1; rnd = () => ((x = (x * 1664
 let pick;
 if (opt('module')) pick = state.find((s) => s.id === opt('module'));
 if (!pick) {
-  const free = state.filter((s) => !s.recent);
+  const free = state.filter((s) => !s.recent && !s.claimed);
   // Never swept first, so new ground comes before a re-check of old ground.
   const never = free.filter((s) => !s.lastSwept);
-  const pool = never.length ? never : free.length ? free : [...state].sort((a, b) => String(a.lastSwept).localeCompare(String(b.lastSwept))).slice(0, 1);
+  const pool = never.length ? never : free.length ? free : state.filter((s) => !s.claimed).sort((a, b) => String(a.lastSwept).localeCompare(String(b.lastSwept))).slice(0, 1);
   pick = pool[Math.floor(rnd() * pool.length)];
 }
+
+if (!pick) { console.error('Every module is claimed by another session. Run --list, or --release <id>.'); process.exit(1); }
+claims[pick.id] = { at: new Date().toISOString(), cwd: process.cwd() };
+writeFileSync(claimFile, JSON.stringify(claims, null, 2));
 
 console.log(JSON.stringify({
   picked: { id: pick.id, name: pick.name, paths: pick.paths, lastSwept: pick.lastSwept },
   windowDays: days,
   skippedRecently: state.filter((s) => s.recent).map((s) => ({ id: s.id, lastSwept: s.lastSwept, via: s.via })),
+  claimedByOthers: state.filter((s) => s.claimed && s.id !== pick.id).map((s) => s.id),
   neverSwept: state.filter((s) => !s.lastSwept).map((s) => s.id),
 }, null, 2));
