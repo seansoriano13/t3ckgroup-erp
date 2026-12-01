@@ -1,6 +1,17 @@
 [
     {
         "date": "2026-12-01",
+        "title": "Settings screens tidied up",
+        "version": "1.23.2",
+        "changes": [
+            "Every Settings tab now uses the same card, heading and loading look.",
+            "On phones, Help & FAQ and the FAQ Editor fit the screen, and small buttons are easier to tap.",
+            "Tab rows that do not fit now have arrow buttons to see the rest.",
+            "Required fields in Settings add forms have a red asterisk, and the buttons are the same size."
+        ]
+    },
+    {
+        "date": "2026-12-01",
         "title": "Calendar screens tidied up",
         "version": "1.23.1",
         "modules": [

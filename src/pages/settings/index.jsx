@@ -259,11 +259,8 @@ function CostingMatrixPanel() {
 function AnnouncementsPanel() {
   return (
     <SettingsCard title="System announcements">
-      {/* The banner is padded only when it has something to show. */}
-      <div className="[&>div:first-child:not(:last-child)]:px-5 [&>div:first-child:not(:last-child)]:pt-5">
-        <SystemUpdateBanner />
-        <SystemUpdateManager />
-      </div>
+      <SystemUpdateBanner className="px-5 pt-5" />
+      <SystemUpdateManager />
     </SettingsCard>
   );
 }
