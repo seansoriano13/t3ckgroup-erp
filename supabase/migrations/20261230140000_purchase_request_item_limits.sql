@@ -78,6 +78,10 @@ begin
      nullif(btrim(p_description), ''), v_images, p_purpose, public.get_employee_id())
   returning * into v_item;
 
+  perform public._purchase_request_item_added(v_item);
+  return v_item.id;
+end;
+$$;
 
 create or replace function public.purchase_request_add_items(p_request_id uuid, p_items jsonb)
 returns uuid[]
