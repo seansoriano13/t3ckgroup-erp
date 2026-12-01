@@ -4,6 +4,7 @@ import { Bug } from "lucide-react";
 import toast from "react-hot-toast";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { RequiredMark } from "@/components/ui/RequiredMark";
 import {
   Dialog,
   DialogContent,
@@ -109,7 +110,12 @@ export default function BugReportButton({ variant = "menu", collapsed = false })
             </DialogDescription>
           </DialogHeader>
 
+          <label htmlFor="bug-report-description" className="-mb-2 text-sm font-medium text-foreground">
+            What went wrong? <RequiredMark />
+          </label>
           <Textarea
+            id="bug-report-description"
+            aria-required="true"
             autoFocus
             rows={6}
             value={description}
