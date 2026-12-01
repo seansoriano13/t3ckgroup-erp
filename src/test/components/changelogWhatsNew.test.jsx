@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -55,8 +56,8 @@ describe("What's New by module (#1011)", () => {
     expect(entryTouchesUser({ modules: [] }, salesExec)).toBe(true);
   });
 
-  it("a Sales Executive gets no popup for 1.10.6, but a dot on Release Notes", async () => {
-    auth.user = salesExec;
+  it("a Sales Executive who saw 1.10.5 gets no popup for 1.10.6, but a dot on Release Notes", async () => {
+    auth.user = { ...salesExec, lastSeenChangelogVersion: "1.10.5" };
     renderApp();
 
     expect(screen.queryByText("What's New")).not.toBeInTheDocument();
@@ -72,5 +73,39 @@ describe("What's New by module (#1011)", () => {
 
     expect(await screen.findByText("What's New")).toBeInTheDocument();
     expect(screen.queryByTestId("dot")).not.toBeInTheDocument();
+  });
+});
+
+describe("What's New lists every unseen entry", () => {
+  it("lists each entry since the last one seen that the person can open, each with its date", async () => {
+    auth.user = salesExec; // last saw 1.0.0
+    renderApp();
+
+    expect(await screen.findByText("2 updates since your last visit")).toBeInTheDocument();
+    expect(screen.getByText("Older")).toBeInTheDocument();
+    expect(screen.getByText("Everyone")).toBeInTheDocument();
+    expect(screen.queryByText("One Canvass")).not.toBeInTheDocument(); // not for Sales
+    expect(screen.getByText("Nov 12, 2026")).toBeInTheDocument();
+    expect(screen.getByText(/Version 1\.10\.5/)).toBeInTheDocument();
+  });
+
+  it("leaves out what the browser already saw", async () => {
+    auth.user = salesExec;
+    localStorage.setItem(`changelog_dismissed_${salesExec.id}`, "1.9.0");
+    renderApp();
+
+    // Only 1.10.5 is newer and for Sales, so it shows as a single entry.
+    expect(await screen.findByText("Older")).toBeInTheDocument();
+    expect(screen.getByText("Version 1.10.5")).toBeInTheDocument();
+    expect(screen.queryByText("Everyone")).not.toBeInTheDocument();
+  });
+
+  it("dismissing records the newest version as seen", async () => {
+    const user = userEvent.setup();
+    auth.user = purchaser;
+    renderApp();
+
+    await user.click(await screen.findByRole("button", { name: "Continue to App" }));
+    expect(localStorage.getItem(`changelog_dismissed_${purchaser.id}`)).toBe(latest.version);
   });
 });
