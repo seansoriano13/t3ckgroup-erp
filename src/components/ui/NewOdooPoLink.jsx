@@ -2,6 +2,7 @@ import { ArrowUpRight } from "lucide-react";
 
 import { buttonVariants } from "@/components/ui/button";
 import { ExternalLink } from "@/components/ui/external-link";
+import { cn } from "@/lib/utils";
 import { ODOO_NEW_PO_URL } from "../../utils/odooLinks";
 
 /**
@@ -14,7 +15,7 @@ export default function NewOdooPoLink({ asButton = false }) {
       href={ODOO_NEW_PO_URL}
       className={
         asButton
-          ? buttonVariants({ variant: "outline", size: "sm", className: "gap-1.5" })
+          ? cn(buttonVariants({ variant: "outline", size: "sm", className: "gap-1.5" }))
           : "inline-flex items-center gap-0.5 text-sm font-semibold text-foreground underline-offset-2 hover:underline"
       }
     >
