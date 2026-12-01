@@ -8216,6 +8216,30 @@ AS $function$
   select p_status in ('available', 'received', 'cannot_source', 'cancelled');
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._purchase_request_item_limits(p_prefix text, p_name text, p_quantity numeric, p_unit text, p_description text)
+ RETURNS void
+ LANGUAGE plpgsql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_prefix text := initcap(left(coalesce(p_prefix, ''), 1)) || substr(coalesce(p_prefix, ''), 2);
+begin
+  if p_quantity is not null and round(p_quantity, 2) > 9999999999.99 then
+    raise exception '%The quantity is too big. It can be at most 9,999,999,999.99.', v_prefix using errcode = '22023';
+  end if;
+  if char_length(btrim(coalesce(p_name, ''))) > 200 then
+    raise exception '%The product name must be 200 characters or fewer.', v_prefix using errcode = '22023';
+  end if;
+  if char_length(btrim(coalesce(p_unit, ''))) > 30 then
+    raise exception '%The unit must be 30 characters or fewer.', v_prefix using errcode = '22023';
+  end if;
+  if char_length(btrim(coalesce(p_description, ''))) > 2000 then
+    raise exception '%The details must be 2,000 characters or fewer.', v_prefix using errcode = '22023';
+  end if;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._purchase_request_item_move(p_item purchase_request_items, p_to text, p_side text, p_actor uuid, p_details jsonb, p_fn text)
  RETURNS purchase_request_items
  LANGUAGE plpgsql
@@ -8320,6 +8344,25 @@ begin
     new.stock_short_needed := null;
   end if;
   return new;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._purchase_request_items_refuse_deleted()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_request_id uuid := case when tg_op = 'DELETE' then old.request_id else new.request_id end;
+begin
+  if public.get_employee_id() is not null and exists (
+    select 1 from public.purchase_requests r
+    where r.id = v_request_id and r.deleted_at is not null
+  ) then
+    raise exception 'That request was deleted.' using errcode = '22023';
+  end if;
+  return case when tg_op = 'DELETE' then old else new end;
 end;
 $function$
 ;
@@ -11093,6 +11136,7 @@ AS $function$
 declare
   v_canvass uuid;
   v_quote   public.request_canvass_quotes;
+  v_status  text;
 begin
   p_quote := coalesce(p_quote, '{}'::jsonb);
   p_price := coalesce(p_price, '{}'::jsonb);
@@ -11100,6 +11144,13 @@ begin
   select s.canvass_id into v_canvass from public.request_canvass_suppliers s where s.id = p_supplier_id;
   if v_canvass is null then
     raise exception 'canvass_save_quote: that supplier is not on a Canvass you can see' using errcode = 'P0002';
+  end if;
+
+  select i.status into v_status from public.purchase_request_items i where i.id = p_item_id;
+  if v_status in ('cancelled', 'cannot_source') then
+    raise exception 'This line is %, so it can''t take a quote.',
+      case v_status when 'cancelled' then 'Cancelled' else 'Cannot source' end
+      using errcode = '22023';
   end if;
 
   insert into public.request_canvass_quotes (
@@ -24352,6 +24403,7 @@ begin
     if v_quantity is null or v_quantity <= 0 then
       raise exception 'purchase_request_add_items: %the quantity must be more than zero', v_at using errcode = '22023';
     end if;
+    perform public._purchase_request_item_limits(v_at, v_name, v_quantity, v_row->>'unit', v_row->>'description');
 
     v_purpose := coalesce(nullif(v_row->>'purpose', ''), 'client');
     if v_purpose not in ('client', 'job') then
@@ -24431,6 +24483,7 @@ begin
   if p_quantity is null or p_quantity <= 0 then
     raise exception 'purchase_request_add_new_item: the quantity must be more than zero' using errcode = '22023';
   end if;
+  perform public._purchase_request_item_limits('', p_name, p_quantity, p_unit, p_description);
   if p_purpose is null or p_purpose not in ('client', 'job') then
     raise exception 'purchase_request_add_new_item: say whether it is for the client or material for the job' using errcode = '22023';
   end if;
@@ -24731,6 +24784,9 @@ begin
   if v_reason = '' then
     raise exception 'Say why you are deleting this request.' using errcode = '22023';
   end if;
+  if char_length(v_reason) > 500 then
+    raise exception 'The reason must be 500 characters or fewer.' using errcode = '22023';
+  end if;
 
   select * into v_req from public.purchase_requests where id = p_request_id for update;
   if not found or v_req.deleted_at is not null then
@@ -24835,6 +24891,7 @@ begin
 
   v_unit := nullif(btrim(p_item->>'unit'), '');
   v_description := nullif(btrim(p_item->>'description'), '');
+  perform public._purchase_request_item_limits('', v_name, v_quantity, v_unit, v_description);
 
   v_purpose := coalesce(nullif(p_item->>'purpose', ''), 'client');
   if v_purpose not in ('client', 'job') then
@@ -26030,7 +26087,7 @@ begin
   end if;
   if v_req.buyer_id is not null then
     select name into v_name from public.employees where id = v_req.buyer_id;
-    raise exception 'purchase_request_take: % is already the Buyer', coalesce(v_name, 'someone else') using errcode = '55000';
+    raise exception 'purchase_request_take: % is already the Buyer', coalesce(v_name, 'someone else') using errcode = '22023';
   end if;
 
   update public.purchase_requests set buyer_id = v_actor where id = p_request_id
@@ -26836,6 +26893,21 @@ begin
 end
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.request_canvass_no_other_supplier_stamp()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if auth.uid() is not null then
+    new.actor_id := public.get_employee_id();
+    new.created_at := now();
+  end if;
+  return new;
+end
+$function$
+;
 CREATE OR REPLACE FUNCTION public.request_canvass_quote_prices_guard_locked()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -27008,6 +27080,17 @@ begin
 end
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.request_canvass_suppliers_keep_created_by()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+begin
+  new.created_by := old.created_by;
+  return new;
+end
+$function$
+;
 CREATE OR REPLACE FUNCTION public.request_canvass_touch()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -27058,6 +27141,11 @@ begin
     return old;
   end if;
 
+  -- The person first: someone without Purchasing is not allowed, whatever the supplier count.
+  if auth.uid() is not null and not public.canvass_can_write() then
+    raise exception 'You are not allowed to pick a Canvass winner.' using errcode = '42501';
+  end if;
+
   if v_status = 'cancelled' then
     raise exception 'A cancelled line can''t get a winner.' using errcode = '22023';
   end if;
@@ -27075,10 +27163,28 @@ begin
     raise exception 'A winner needs three suppliers, or a No other supplier note for the missing ones.' using errcode = '22023';
   end if;
 
-  if tg_op = 'INSERT' then
-    new.chosen_by := coalesce(new.chosen_by, public.get_employee_id());
-  end if;
   new.reason := btrim(new.reason);
+  return new;
+end
+$function$
+;
+CREATE OR REPLACE FUNCTION public.request_canvass_winners_stamp()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if auth.uid() is not null then
+    if tg_op = 'INSERT' or new.supplier_id is distinct from old.supplier_id then
+      new.chosen_by := public.get_employee_id();
+      new.chosen_at := now();
+    else
+      -- Same supplier (say, only the reason changed): keep who chose it and when.
+      new.chosen_by := old.chosen_by;
+      new.chosen_at := old.chosen_at;
+    end if;
+  end if;
   return new;
 end
 $function$
@@ -35145,6 +35251,7 @@ CREATE TRIGGER pms_evidence_guard BEFORE INSERT OR DELETE OR UPDATE ON public.pm
 CREATE TRIGGER pms_handoff_events_no_change BEFORE DELETE OR UPDATE ON public.pms_handoff_events FOR EACH ROW EXECUTE FUNCTION pms_handoff_events_append_only();
 CREATE TRIGGER pms_handoff_events_no_truncate BEFORE TRUNCATE ON public.pms_handoff_events FOR EACH STATEMENT EXECUTE FUNCTION pms_handoff_events_append_only();
 CREATE TRIGGER purchase_request_items_clear_short_stock BEFORE UPDATE OF status ON public.purchase_request_items FOR EACH ROW EXECUTE FUNCTION _purchase_request_items_clear_short_stock();
+CREATE TRIGGER purchase_request_items_refuse_deleted BEFORE INSERT OR DELETE OR UPDATE ON public.purchase_request_items FOR EACH ROW EXECUTE FUNCTION _purchase_request_items_refuse_deleted();
 CREATE TRIGGER trg_purchase_request_item_ask_yours AFTER INSERT ON public.purchase_request_items FOR EACH ROW EXECUTE FUNCTION trg_purchase_request_item_ask_yours();
 CREATE TRIGGER trg_purchase_request_item_ask_yours_on_p0 AFTER UPDATE OF po_number, bought_product_id ON public.purchase_request_items FOR EACH ROW WHEN (((new.bought_product_id IS NOT NULL) AND ((old.po_number IS DISTINCT FROM new.po_number) OR (old.bought_product_id IS DISTINCT FROM new.bought_product_id)))) EXECUTE FUNCTION trg_purchase_request_item_ask_yours_on_p0();
 CREATE TRIGGER trg_purchase_request_items_clear_s0_still_lists BEFORE UPDATE OF removed_from_s0 ON public.purchase_request_items FOR EACH ROW EXECUTE FUNCTION trg_purchase_request_items_clear_s0_still_lists();
@@ -35155,6 +35262,7 @@ CREATE TRIGGER trg_purchase_requests_assign_number BEFORE INSERT ON public.purch
 CREATE TRIGGER trg_purchase_requests_keep_number BEFORE UPDATE ON public.purchase_requests FOR EACH ROW EXECUTE FUNCTION purchase_requests_keep_number();
 CREATE TRIGGER trg_purchase_requests_sync_items AFTER INSERT ON public.purchase_requests FOR EACH ROW EXECUTE FUNCTION trg_purchase_request_sync_items();
 CREATE TRIGGER trg_request_canvass_no_other_supplier_guard BEFORE INSERT OR DELETE OR UPDATE ON public.request_canvass_no_other_supplier FOR EACH ROW EXECUTE FUNCTION request_canvass_no_other_supplier_guard();
+CREATE TRIGGER trg_request_canvass_no_other_supplier_stamp BEFORE INSERT OR UPDATE ON public.request_canvass_no_other_supplier FOR EACH ROW EXECUTE FUNCTION request_canvass_no_other_supplier_stamp();
 CREATE TRIGGER trg_request_canvass_quote_prices_guard_locked BEFORE INSERT OR DELETE OR UPDATE ON public.request_canvass_quote_prices FOR EACH ROW EXECUTE FUNCTION request_canvass_quote_prices_guard_locked();
 CREATE TRIGGER trg_request_canvass_quote_prices_mark_canvassing AFTER INSERT OR UPDATE OF unit_price ON public.request_canvass_quote_prices FOR EACH ROW EXECUTE FUNCTION request_canvass_quote_prices_mark_canvassing();
 CREATE TRIGGER trg_request_canvass_quote_prices_touch BEFORE UPDATE ON public.request_canvass_quote_prices FOR EACH ROW EXECUTE FUNCTION request_canvass_touch();
@@ -35163,9 +35271,11 @@ CREATE TRIGGER trg_request_canvass_quotes_guard_locked BEFORE INSERT OR DELETE O
 CREATE TRIGGER trg_request_canvass_quotes_touch BEFORE UPDATE ON public.request_canvass_quotes FOR EACH ROW EXECUTE FUNCTION request_canvass_touch();
 CREATE TRIGGER trg_request_canvass_supplier_prices_check_rate BEFORE INSERT OR UPDATE ON public.request_canvass_supplier_prices FOR EACH ROW EXECUTE FUNCTION request_canvass_supplier_prices_check_rate();
 CREATE TRIGGER trg_request_canvass_suppliers_check_currency BEFORE UPDATE OF currency ON public.request_canvass_suppliers FOR EACH ROW EXECUTE FUNCTION request_canvass_suppliers_check_currency();
+CREATE TRIGGER trg_request_canvass_suppliers_keep_created_by BEFORE UPDATE OF created_by ON public.request_canvass_suppliers FOR EACH ROW EXECUTE FUNCTION request_canvass_suppliers_keep_created_by();
 CREATE TRIGGER trg_request_canvass_suppliers_touch BEFORE UPDATE ON public.request_canvass_suppliers FOR EACH ROW EXECUTE FUNCTION request_canvass_touch();
 CREATE TRIGGER trg_request_canvass_winners_fill AFTER INSERT OR UPDATE ON public.request_canvass_winners FOR EACH ROW EXECUTE FUNCTION request_canvass_winners_fill();
 CREATE TRIGGER trg_request_canvass_winners_guard BEFORE INSERT OR DELETE OR UPDATE ON public.request_canvass_winners FOR EACH ROW EXECUTE FUNCTION request_canvass_winners_guard();
+CREATE TRIGGER trg_request_canvass_winners_stamp BEFORE INSERT OR UPDATE ON public.request_canvass_winners FOR EACH ROW EXECUTE FUNCTION request_canvass_winners_stamp();
 CREATE TRIGGER trg_request_canvasses_assign_number BEFORE INSERT ON public.request_canvasses FOR EACH ROW EXECUTE FUNCTION request_canvasses_assign_number();
 CREATE TRIGGER trg_request_canvasses_keep_number BEFORE UPDATE ON public.request_canvasses FOR EACH ROW EXECUTE FUNCTION request_canvasses_keep_number();
 CREATE TRIGGER request_units_keep_one BEFORE UPDATE ON public.request_units FOR EACH ROW EXECUTE FUNCTION request_units_keep_one();

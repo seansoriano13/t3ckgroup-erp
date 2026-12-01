@@ -47,7 +47,7 @@ for (const block of trackerLog) {
     if (docRe.test(f) && /tracker/i.test(f)) evidence.push({ when: new Date(when), source: f.replace(/^docs\//, ''), text: f.toLowerCase() });
   }
 }
-for (const line of git('log', '--all', '-i', '--grep=e2e', '--format=%cI\t%s').split('\n').filter(Boolean)) {
+for (const line of git('log', '--all', '-i', `--grep=${kind === 'ui' ? 'ui.sweep' : 'e2e'}`, '--format=%cI\t%s').split('\n').filter(Boolean)) {
   const [when, subject] = line.split('\t');
   if (!subjectRe.test(subject)) continue; // --grep also matches commit bodies
   evidence.push({ when: new Date(when), source: `commit: ${subject}`, text: subject.toLowerCase() });
