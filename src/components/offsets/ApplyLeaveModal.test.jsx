@@ -241,6 +241,29 @@ describe("ApplyLeaveModal", () => {
       expect(onClose).toHaveBeenCalled()
     })
 
+    it("says an end before the start runs into the next day, and asks once more before filing (#1320)", async () => {
+      open()
+      const { user } = await fillForm({ date: "2026-03-10", startTime: "20:00", endTime: "18:00", reason: "Night cutover" })
+
+      expect(screen.getByText(/This ends the next day: \d+(\.\d+)? hrs\. Is that right\?/)).toBeInTheDocument()
+
+      await submit(user)
+      await waitForNetworkIdle()
+      expect(db.rows("overtime_requests")).toEqual([])
+
+      await user.click(await screen.findByRole("button", { name: "Yes, file it" }))
+      await waitFor(() => expect(db.rows("overtime_requests")).toHaveLength(1))
+    })
+
+    it("files a normal 2-hour overtime with no extra step (#1320)", async () => {
+      open()
+      const { user } = await fillForm({ date: "2026-03-10", startTime: "17:00", endTime: "19:00", reason: "Late call" })
+
+      expect(screen.queryByText(/This ends the next day/)).not.toBeInTheDocument()
+      await submit(user)
+      await waitFor(() => expect(db.rows("overtime_requests")).toHaveLength(1))
+    })
+
     it("files nothing while the form is incomplete", async () => {
       open()
       const user = setupUser()
@@ -600,7 +623,7 @@ describe("ApplyLeaveModal", () => {
       await chooseOption(user, employeeSelect, targetEmployee.name)
 
       const headSelect = screen.getAllByRole("combobox")[1]
-      // The option reads "Your team: <name> (<department>)".
+      // The option reads "<name> (<department> / <sub-department>)" under a "Your team" heading.
       await chooseOption(user, headSelect, new RegExp(targetHead.name))
 
       const form = screen.getByRole("button", { name: FILE_BUTTON }).closest("form")

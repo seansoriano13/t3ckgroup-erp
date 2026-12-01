@@ -9,6 +9,8 @@ import {
   SIL_ELIGIBLE_STATUS,
   computeAvailableHours,
   assertWithinAvailableBalance,
+  pendingHoursByEmployee,
+  availableHoursForRequest,
 } from "./leaveRules"
 
 describe("assertNotWeekend", () => {
@@ -145,5 +147,17 @@ describe("deriveUndertimeHours", () => {
       { startTime: "07:30", endTime: "12:00" },
     )
     expect(hours).toBe(0)
+  })
+})
+
+describe("pendingHoursByEmployee", () => {
+  it("leaves CANCELLED Offset requests out of Available", () => {
+    const totals = pendingHoursByEmployee([
+      { employee_id: "e1", type: "OFFSET", hours: 4, status: "PENDING" },
+      { employee_id: "e1", type: "OFFSET", hours: 8, status: "CANCELLED" },
+    ])
+    expect(totals.get("e1_OFFSET")).toBe(4)
+    const req = { employee_id: "e1", type: "OFFSET", employee: { offset_hours_balance: 10 } }
+    expect(availableHoursForRequest(req, totals)).toBe(6)
   })
 })

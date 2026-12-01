@@ -115,6 +115,10 @@ export function pendingHoursByEmployee(requests) {
   (requests || []).forEach((req) => {
     const type = req.type ?? req.requestType;
     if (!drawsOnBalance(type)) return;
+    // Only still-pending applications hold hours; a cancelled, withdrawn or
+    // decided one must not lower "Available". Rows without a status are
+    // already filtered to pending by the caller.
+    if (req.status && req.status !== 'PENDING') return;
     const key = `${req.employee_id}_${type}`;
     totals.set(key, (totals.get(key) || 0) + parseFloat(req.hours || 0));
   });

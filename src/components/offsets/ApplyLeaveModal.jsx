@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import ModalShell from '@/components/ui/ModalShell';
 import { useAuth } from '../../context/AuthContext';
 import { offsetService } from '../../services/offsetService';
@@ -25,6 +26,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { FieldBox } from "@/components/ui/FieldBox";
 import { SelectField } from "@/components/ui/SelectField";
+import WarningLine from "@/components/ui/WarningLine";
 const DEFAULT_DAY_HOURS = 8;
 
 /** A red line under a field that failed the submit check. */
@@ -219,6 +221,7 @@ export default function ApplyLeaveModal({ isOpen, onClose, onSuccess, showEmploy
   const [otReason, setOtReason] = useState('');
   const [otHeadId, setOtHeadId] = useState('');
   const [otSubmitting, setOtSubmitting] = useState(false);
+  const [confirmOvernightOpen, setConfirmOvernightOpen] = useState(false);
   const otFiles = useFileAttachments();
 
   // Offset Leave State
@@ -262,6 +265,8 @@ export default function ApplyLeaveModal({ isOpen, onClose, onSuccess, showEmploy
   const utFiles = useFileAttachments();
 
   const currentOtHours = previewLeaveHours(otStartTime, otEndTime, { allowOvernight: true });
+  // End before start: an overnight shift. Allowed, but said out loud (#1320).
+  const otOvernight = Boolean(otStartTime && otEndTime && otEndTime < otStartTime && currentOtHours > 0);
   const currentOffsetHoursRaw = safeDeriveHours(offsetStartTime, offsetEndTime, false);
   const currentOffsetHours = previewLeaveHours(offsetStartTime, offsetEndTime);
   const currentSilHoursRaw = safeDeriveHours(silStartTime, silEndTime, false);
@@ -469,7 +474,15 @@ export default function ApplyLeaveModal({ isOpen, onClose, onSuccess, showEmploy
   const handleApplyOvertime = async (e) => {
     e.preventDefault();
     if (blocked()) return;
+    if (otOvernight) {
+      setConfirmOvernightOpen(true);
+      return;
+    }
+    await submitOvertime();
+  };
 
+  const submitOvertime = async () => {
+    setConfirmOvernightOpen(false);
     setOtSubmitting(true);
     try {
       const attachments = await otFiles.upload();
@@ -809,6 +822,20 @@ export default function ApplyLeaveModal({ isOpen, onClose, onSuccess, showEmploy
               Derived: {currentOtHours} hrs
             </div>
           )}
+          {otOvernight && (
+            <WarningLine className="px-1">
+              This ends the next day: {currentOtHours} hrs. Is that right?
+            </WarningLine>
+          )}
+          <ConfirmDialog
+            open={confirmOvernightOpen}
+            onOpenChange={setConfirmOvernightOpen}
+            title="This ends the next day"
+            description={`${otStartTime} to ${otEndTime} is ${currentOtHours} hrs. Is that right?`}
+            confirmLabel="Yes, file it"
+            cancelLabel="Fix the times"
+            onConfirm={submitOvertime}
+          />
           {headField(otHeadId, setOtHeadId)}
           {reasonField('Reason', otReason, setOtReason, 'Reason for the overtime request')}
           <AttachmentField

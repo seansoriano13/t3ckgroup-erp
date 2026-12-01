@@ -2556,6 +2556,7 @@ alter table ipas_signoffs add constraint "ipas_signoffs_pair_chk" CHECK (_ipas_s
 alter table ipas_signoffs add constraint "ipas_signoffs_role_chk" CHECK ((role = ANY (ARRAY['prepared'::text, 'approved'::text, 'received'::text, 'noted'::text, 'checked'::text])));
 alter table ipas_signoffs add constraint "ipas_signoffs_section_chk" CHECK ((section = ANY (ARRAY[1, 3, 6, 7, 8])));
 alter table ipas_status_steps add constraint "ipas_status_steps_step_chk" CHECK (_ipas_status_step_known(step));
+alter table lwop_leaves add constraint "lwop_leaves_date_range_check" CHECK (((date >= ((COALESCE(created_at, now()))::date - 366)) AND (date <= ((COALESCE(created_at, now()))::date + 366)))) NOT VALID;
 alter table lwop_leaves add constraint "lwop_leaves_head_status_check" CHECK ((head_status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text])));
 alter table lwop_leaves add constraint "lwop_leaves_hours_check" CHECK ((hours > (0)::numeric));
 alter table lwop_leaves add constraint "lwop_leaves_status_check" CHECK ((status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text, 'CANCELLED'::text])));
@@ -2582,7 +2583,9 @@ CASE
     ELSE ((venue_id IS NULL) AND (meeting_type IS NULL) AND (meeting_link IS NULL))
 END);
 alter table odoo_retail_queue add constraint "odoo_retail_queue_status_check" CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'dismissed'::text])));
+alter table offset_leaves add constraint "offset_leaves_date_range_check" CHECK (((date >= ((COALESCE(created_at, now()))::date - 366)) AND (date <= ((COALESCE(created_at, now()))::date + 366)))) NOT VALID;
 alter table offset_leaves add constraint "offset_leaves_head_status_check" CHECK ((head_status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text])));
+alter table offset_leaves add constraint "offset_leaves_hours_range_check" CHECK (((hours > (0)::numeric) AND (hours <= (24)::numeric))) NOT VALID;
 alter table offset_leaves add constraint "offset_leaves_status_check" CHECK ((status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text, 'CANCELLED'::text])));
 alter table opex_line_prices add constraint "opex_line_prices_unit_price_check" CHECK ((unit_price >= (0)::numeric));
 alter table opex_report_p0s add constraint "opex_report_p0s_format" CHECK ((p0_number ~ '^[A-Z]+[0-9]+$'::text));
@@ -2592,7 +2595,9 @@ alter table order_ageing_rules add constraint "order_ageing_rules_days_chk" CHEC
 alter table order_ageing_rules add constraint "order_ageing_rules_step_chk" CHECK ((step = ANY (ARRAY['order_draft'::text, 'for_payment'::text, 'ordered'::text, 'in_production'::text, 'ready_for_shipment'::text, 'shipped'::text, 'in_transit'::text, 'customs'::text, 'local_hub'::text, 'out_for_delivery'::text, 'delivered'::text, 'no_transmittal'::text, 'check_open'::text, 'section_3_approval'::text, 'ready_to_file'::text])));
 alter table order_deadline_setting add constraint "order_deadline_setting_days_chk" CHECK ((near_days > 0));
 alter table order_deadline_setting add constraint "order_deadline_setting_one_row_chk" CHECK ((id = true));
+alter table overtime_requests add constraint "overtime_requests_date_range_check" CHECK (((date >= ((COALESCE(created_at, now()))::date - 366)) AND (date <= ((COALESCE(created_at, now()))::date + 366)))) NOT VALID;
 alter table overtime_requests add constraint "overtime_requests_head_status_check" CHECK ((head_status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text])));
+alter table overtime_requests add constraint "overtime_requests_hours_range_check" CHECK (((hours > (0)::numeric) AND (hours <= (24)::numeric))) NOT VALID;
 alter table overtime_requests add constraint "overtime_requests_status_check" CHECK ((status = ANY (ARRAY['PENDING'::text, 'APPROVED_PAID'::text, 'APPROVED_OFFSET'::text, 'REJECTED'::text, 'CANCELLED'::text])));
 alter table packing_list_boxes add constraint "packing_list_boxes_box_no_chk" CHECK ((box_no >= 1));
 alter table packing_list_boxes add constraint "packing_list_boxes_weight_chk" CHECK (((gross_weight_kg IS NULL) OR (gross_weight_kg >= (0)::numeric)));
@@ -2641,6 +2646,7 @@ alter table sales_opportunities add constraint "sales_opportunities_project_type
 alter table sales_opportunities add constraint "sales_opportunities_sales_reference_chk" CHECK (((sales_reference IS NULL) OR (sales_reference ~ '^S[0-9]+$'::text)));
 alter table sales_opportunities add constraint "sales_opportunities_sales_reference_odoo_state_chk" CHECK (((sales_reference_odoo_state IS NULL) OR (sales_reference_odoo_state = ANY (ARRAY['found'::text, 'not_checked'::text, 'gone'::text]))));
 alter table sales_opportunity_logs add constraint "sales_opportunity_logs_type_chk" CHECK ((type = ANY (ARRAY['COMMENT'::text, 'SYSTEM'::text])));
+alter table sil_leaves add constraint "sil_leaves_date_range_check" CHECK (((date >= ((COALESCE(created_at, now()))::date - 366)) AND (date <= ((COALESCE(created_at, now()))::date + 366)))) NOT VALID;
 alter table sil_leaves add constraint "sil_leaves_head_status_check" CHECK ((head_status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text])));
 alter table sil_leaves add constraint "sil_leaves_hours_check" CHECK ((hours > (0)::numeric));
 alter table sil_leaves add constraint "sil_leaves_status_check" CHECK ((status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text, 'CANCELLED'::text])));
@@ -2683,7 +2689,9 @@ alter table transmittals add constraint "transmittals_origin_other_chk" CHECK ((
 alter table transmittals add constraint "transmittals_priority_chk" CHECK ((priority = ANY (ARRAY['high'::text, 'medium'::text, 'low'::text])));
 alter table transmittals add constraint "transmittals_state_chk" CHECK ((state = ANY (ARRAY['draft'::text, 'warehouse_checking'::text, 'warehouse_releasing'::text, 'technical_inspection'::text, 'awaiting_check'::text, 'closed'::text, 'cancelled'::text])));
 alter table transmittals add constraint "transmittals_submitted_chk" CHECK (((state = 'draft'::text) OR (state = 'cancelled'::text) OR (submitted_at IS NOT NULL)));
+alter table undertime_requests add constraint "undertime_requests_date_range_check" CHECK (((date >= ((COALESCE(created_at, now()))::date - 366)) AND (date <= ((COALESCE(created_at, now()))::date + 366)))) NOT VALID;
 alter table undertime_requests add constraint "undertime_requests_head_status_check" CHECK ((head_status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text])));
+alter table undertime_requests add constraint "undertime_requests_hours_range_check" CHECK (((hours > (0)::numeric) AND (hours <= (24)::numeric))) NOT VALID;
 alter table undertime_requests add constraint "undertime_requests_status_check" CHECK ((status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text, 'CANCELLED'::text])));
 alter table bug_report_notes add constraint "bug_report_notes_author_id_fkey" FOREIGN KEY (author_id) REFERENCES employees(id);
 alter table bug_report_notes add constraint "bug_report_notes_report_id_fkey" FOREIGN KEY (report_id) REFERENCES bug_reports(id) ON DELETE CASCADE;
@@ -15610,6 +15618,7 @@ DECLARE
   v_approval_hash text;
   v_hr_signature_version text;
   v_hr_signature_timestamp timestamptz;
+  v_emp_rows integer;
   v_now timestamptz := now();
 BEGIN
   PERFORM set_config('app.leave_balance_write', 'on', true);
@@ -15711,6 +15720,10 @@ BEGIN
 
   IF v_new_balance IS NOT NULL THEN
     UPDATE employees SET offset_hours_balance = v_new_balance, updated_at = v_now WHERE id = v_employee_id;
+    GET DIAGNOSTICS v_emp_rows = ROW_COUNT;
+    IF v_emp_rows <> 1 THEN
+      RAISE EXCEPTION 'The leave balance could not be updated, so nothing was saved.';
+    END IF;
   END IF;
 
   RETURN jsonb_build_object(
@@ -15739,12 +15752,17 @@ DECLARE
   v_approval_hash text;
   v_hr_signature_version text;
   v_hr_signature_timestamp timestamptz;
+  v_emp_rows integer;
   v_now timestamptz := now();
 BEGIN
   PERFORM set_config('app.leave_balance_write', 'on', true);
   SELECT * INTO v_request FROM overtime_requests WHERE id = p_request_id FOR UPDATE;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Overtime request not found.';
+  END IF;
+
+  IF v_request.status <> 'PENDING' THEN
+    RAISE EXCEPTION 'This overtime request has already been decided.';
   END IF;
 
   -- Same lock this function already holds on the row — the gate and the
@@ -15759,6 +15777,9 @@ BEGIN
     v_approved_hours := COALESCE(p_approved_hours, v_request.hours);
     IF NOT (v_approved_hours > 0) THEN
       RAISE EXCEPTION 'Approved hours must be greater than zero.';
+    END IF;
+    IF v_approved_hours > v_request.hours THEN
+      RAISE EXCEPTION 'Approved hours cannot exceed the requested hours.';
     END IF;
   END IF;
 
@@ -15803,6 +15824,10 @@ BEGIN
 
   IF p_status = 'APPROVED_OFFSET' THEN
     UPDATE employees SET offset_hours_balance = v_new_balance, updated_at = v_now WHERE id = v_request.employee_id;
+    GET DIAGNOSTICS v_emp_rows = ROW_COUNT;
+    IF v_emp_rows <> 1 THEN
+      RAISE EXCEPTION 'The leave balance could not be updated, so nothing was saved.';
+    END IF;
   END IF;
 
   RETURN v_request;
@@ -15829,6 +15854,7 @@ DECLARE
   v_approval_hash text;
   v_hr_signature_version text;
   v_hr_signature_timestamp timestamptz;
+  v_emp_rows integer;
   v_now timestamptz := now();
 BEGIN
   PERFORM set_config('app.leave_balance_write', 'on', true);
@@ -15897,6 +15923,10 @@ BEGIN
 
   IF v_new_balance IS NOT NULL THEN
     UPDATE employees SET sil_hours_balance = v_new_balance, updated_at = v_now WHERE id = v_employee_id;
+    GET DIAGNOSTICS v_emp_rows = ROW_COUNT;
+    IF v_emp_rows <> 1 THEN
+      RAISE EXCEPTION 'The leave balance could not be updated, so nothing was saved.';
+    END IF;
   END IF;
 
   RETURN jsonb_build_object(
@@ -15926,6 +15956,10 @@ BEGIN
   SELECT * INTO v_request FROM undertime_requests WHERE id = p_request_id FOR UPDATE;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Undertime request not found.';
+  END IF;
+
+  IF v_request.status <> 'PENDING' THEN
+    RAISE EXCEPTION 'This undertime request has already been decided.';
   END IF;
 
   IF p_status = 'APPROVED' AND v_request.head_status <> 'APPROVED' AND NOT v_request.hr_override THEN
@@ -32163,6 +32197,30 @@ CREATE OR REPLACE FUNCTION public.time_dist(time without time zone, time without
  IMMUTABLE PARALLEL SAFE STRICT
 AS '$libdir/btree_gist', $function$time_dist$function$
 ;
+CREATE OR REPLACE FUNCTION public.time_off_head_decision_pending_guard()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$
+begin
+  if public.get_employee_id() is null then
+    return new;
+  end if;
+
+  -- A withdrawn row takes no head decision from anyone. Other settled rows
+  -- (HR already decided) are closed to heads; HR's own undo paths stay open.
+  if new.head_status is distinct from old.head_status
+     and old.status is distinct from 'PENDING'
+     and (old.status = 'CANCELLED'
+          or not (public.is_super_admin() or public.is_hr() or public.can_manage_leaves())) then
+    raise exception 'This request was withdrawn.';
+  end if;
+
+  return new;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.time_off_request_guard()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -34236,6 +34294,7 @@ DECLARE
   v_total_hours numeric;
   v_dates date[];
   v_balance numeric;
+  v_emp_rows integer;
   v_now timestamptz := now();
 BEGIN
   PERFORM set_config('app.leave_balance_write', 'on', true);
@@ -34264,6 +34323,10 @@ BEGIN
     UPDATE employees
        SET offset_hours_balance = COALESCE(v_balance, 0) + v_total_hours, updated_at = v_now
      WHERE id = v_employee_id;
+    GET DIAGNOSTICS v_emp_rows = ROW_COUNT;
+    IF v_emp_rows <> 1 THEN
+      RAISE EXCEPTION 'The leave balance could not be updated, so nothing was saved.';
+    END IF;
   END IF;
 
   UPDATE offset_leaves SET
@@ -34298,6 +34361,7 @@ DECLARE
   v_credited numeric;
   v_balance numeric;
   v_new_balance numeric;
+  v_emp_rows integer;
   v_now timestamptz := now();
 BEGIN
   PERFORM set_config('app.leave_balance_write', 'on', true);
@@ -34326,6 +34390,10 @@ BEGIN
     END IF;
 
     UPDATE employees SET offset_hours_balance = v_new_balance, updated_at = v_now WHERE id = v_request.employee_id;
+    GET DIAGNOSTICS v_emp_rows = ROW_COUNT;
+    IF v_emp_rows <> 1 THEN
+      RAISE EXCEPTION 'The leave balance could not be updated, so nothing was saved.';
+    END IF;
   END IF;
 
   UPDATE overtime_requests SET
@@ -34361,6 +34429,7 @@ DECLARE
   v_dates date[];
   v_balance numeric;
   v_refund_withheld boolean := false;
+  v_emp_rows integer;
   v_now timestamptz := now();
 BEGIN
   PERFORM set_config('app.leave_balance_write', 'on', true);
@@ -34394,6 +34463,10 @@ BEGIN
       UPDATE employees
          SET sil_hours_balance = COALESCE(v_balance, 0) + v_total_hours, updated_at = v_now
        WHERE id = v_employee_id;
+      GET DIAGNOSTICS v_emp_rows = ROW_COUNT;
+      IF v_emp_rows <> 1 THEN
+        RAISE EXCEPTION 'The leave balance could not be updated, so nothing was saved.';
+      END IF;
     ELSE
       v_refund_withheld := true;
     END IF;
@@ -35149,6 +35222,7 @@ CREATE TRIGGER ipas_signoffs_logistics_guard BEFORE INSERT ON public.ipas_signof
 CREATE CONSTRAINT TRIGGER ipas_sor_rule_on_sors AFTER INSERT OR DELETE OR UPDATE ON public.ipas_sors DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION ipas_enforce_sor_rule();
 CREATE TRIGGER ipas_sors_freeze BEFORE INSERT OR DELETE OR UPDATE ON public.ipas_sors FOR EACH ROW EXECUTE FUNCTION ipas_children_freeze_guard();
 CREATE TRIGGER lwop_leaves_guard_head_status BEFORE UPDATE ON public.lwop_leaves FOR EACH ROW EXECUTE FUNCTION guard_head_status_change();
+CREATE TRIGGER lwop_leaves_head_decision_pending BEFORE UPDATE ON public.lwop_leaves FOR EACH ROW EXECUTE FUNCTION time_off_head_decision_pending_guard();
 CREATE TRIGGER lwop_leaves_time_off_guard BEFORE INSERT OR UPDATE ON public.lwop_leaves FOR EACH ROW EXECUTE FUNCTION time_off_request_guard();
 CREATE TRIGGER meeting_request_days_broadcast_change_trigger AFTER INSERT OR DELETE OR UPDATE ON public.meeting_request_days FOR EACH ROW EXECUTE FUNCTION meeting_request_days_broadcast_change();
 CREATE TRIGGER meeting_request_days_guard_insert BEFORE INSERT ON public.meeting_request_days FOR EACH ROW EXECUTE FUNCTION meeting_request_days_guard_insert();
@@ -35163,10 +35237,12 @@ CREATE TRIGGER meeting_requests_touch BEFORE UPDATE ON public.meeting_requests F
 CREATE CONSTRAINT TRIGGER meeting_requests_venue_clash AFTER UPDATE OF venue_id, status ON public.meeting_requests DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION meeting_request_venue_clash_check();
 CREATE TRIGGER trg_odoo_retail_queue_updated_at BEFORE UPDATE ON public.odoo_retail_queue FOR EACH ROW EXECUTE FUNCTION set_odoo_retail_queue_updated_at();
 CREATE TRIGGER offset_leaves_guard_head_status BEFORE UPDATE ON public.offset_leaves FOR EACH ROW EXECUTE FUNCTION guard_head_status_change();
+CREATE TRIGGER offset_leaves_head_decision_pending BEFORE UPDATE ON public.offset_leaves FOR EACH ROW EXECUTE FUNCTION time_off_head_decision_pending_guard();
 CREATE TRIGGER offset_leaves_time_off_guard BEFORE INSERT OR UPDATE ON public.offset_leaves FOR EACH ROW EXECUTE FUNCTION time_off_request_guard();
 CREATE TRIGGER order_ageing_rules_stamp BEFORE INSERT OR UPDATE ON public.order_ageing_rules FOR EACH ROW EXECUTE FUNCTION order_ageing_rules_stamp();
 CREATE TRIGGER order_deadline_setting_stamp BEFORE INSERT OR UPDATE ON public.order_deadline_setting FOR EACH ROW EXECUTE FUNCTION order_deadline_setting_stamp();
 CREATE TRIGGER overtime_requests_guard_head_status BEFORE UPDATE ON public.overtime_requests FOR EACH ROW EXECUTE FUNCTION guard_head_status_change();
+CREATE TRIGGER overtime_requests_head_decision_pending BEFORE UPDATE ON public.overtime_requests FOR EACH ROW EXECUTE FUNCTION time_off_head_decision_pending_guard();
 CREATE TRIGGER overtime_requests_time_off_guard BEFORE INSERT OR UPDATE ON public.overtime_requests FOR EACH ROW EXECUTE FUNCTION time_off_request_guard();
 CREATE TRIGGER packing_list_boxes_guard BEFORE INSERT OR DELETE OR UPDATE ON public.packing_list_boxes FOR EACH ROW EXECUTE FUNCTION packing_list_boxes_guard();
 CREATE TRIGGER packing_list_contents_guard BEFORE INSERT OR DELETE OR UPDATE ON public.packing_list_contents FOR EACH ROW EXECUTE FUNCTION packing_list_contents_guard();
@@ -35225,6 +35301,7 @@ CREATE TRIGGER trg_sor_items_recalc AFTER INSERT OR DELETE OR UPDATE ON public.s
 CREATE TRIGGER trg_sor_line_sync_request_item AFTER INSERT OR UPDATE ON public.sales_opportunity_items FOR EACH ROW EXECUTE FUNCTION trg_sor_line_sync_request_item();
 CREATE TRIGGER sor_logs_set_stage_visit BEFORE INSERT ON public.sales_opportunity_logs FOR EACH ROW EXECUTE FUNCTION sor_set_log_stage_visit();
 CREATE TRIGGER sil_leaves_guard_head_status BEFORE UPDATE ON public.sil_leaves FOR EACH ROW EXECUTE FUNCTION guard_head_status_change();
+CREATE TRIGGER sil_leaves_head_decision_pending BEFORE UPDATE ON public.sil_leaves FOR EACH ROW EXECUTE FUNCTION time_off_head_decision_pending_guard();
 CREATE TRIGGER sil_leaves_time_off_guard BEFORE INSERT OR UPDATE ON public.sil_leaves FOR EACH ROW EXECUTE FUNCTION time_off_request_guard();
 CREATE TRIGGER trg_sor_inclusions_touch BEFORE UPDATE ON public.sor_inclusions FOR EACH ROW EXECUTE FUNCTION sor_inclusions_touch();
 CREATE TRIGGER trg_sor_procurement_requests_guard BEFORE UPDATE ON public.sor_procurement_requests FOR EACH ROW EXECUTE FUNCTION sor_procurement_requests_guard();
@@ -35244,6 +35321,7 @@ CREATE TRIGGER transmittal_stages_guard BEFORE DELETE OR UPDATE ON public.transm
 CREATE TRIGGER transmittals_guard BEFORE DELETE OR UPDATE ON public.transmittals FOR EACH ROW EXECUTE FUNCTION transmittals_guard();
 CREATE TRIGGER transmittals_receipt_ref_guard BEFORE UPDATE OF odoo_receipt_ref ON public.transmittals FOR EACH ROW EXECUTE FUNCTION transmittals_receipt_ref_guard();
 CREATE TRIGGER undertime_requests_guard_head_status BEFORE UPDATE ON public.undertime_requests FOR EACH ROW EXECUTE FUNCTION guard_head_status_change();
+CREATE TRIGGER undertime_requests_head_decision_pending BEFORE UPDATE ON public.undertime_requests FOR EACH ROW EXECUTE FUNCTION time_off_head_decision_pending_guard();
 CREATE TRIGGER undertime_requests_time_off_guard BEFORE INSERT OR UPDATE ON public.undertime_requests FOR EACH ROW EXECUTE FUNCTION time_off_request_guard();
 
 -- ============================================================
