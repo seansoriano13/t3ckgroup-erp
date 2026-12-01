@@ -178,7 +178,8 @@ export default function CostingDesk({ opportunityId, opportunity }) {
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-border bg-muted/40 px-3 py-2 text-[13px]" data-testid="fill-note">
         <Sparkles size={14} aria-hidden="true" className="text-muted-foreground" />
-        <span className="min-w-0 flex-1">
+        {/* On a phone the note takes the whole row and the buttons wrap under it, so it never shrinks to one word (#1327). */}
+        <span className="min-w-0 flex-1 max-md:basis-[calc(100%-2rem)]">
           {odooNote ? (
             <span className={odooNote.tone === "warning" ? "text-amber-11" : undefined}>{odooNote.text}</span>
           ) : (

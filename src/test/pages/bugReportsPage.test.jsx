@@ -1,7 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useLocation } from "react-router";
+import toast from "react-hot-toast";
 import BugReportsPage from "@/pages/bug-reports/index";
+import { bugReportService } from "@/services/bugReportService";
 import { renderWithProviders, setupUser } from "@/test/support";
 import { makeEmployee } from "@/test/factories";
 import { db } from "@/test/db/store";
@@ -10,14 +12,19 @@ import { seedStorageObject } from "@/test/msw/storage";
 
 const mockUser = vi.hoisted(() => ({ current: null }));
 
+vi.mock("react-hot-toast", () => ({ default: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
+
 vi.mock("@/context/AuthContext", () => ({
   useAuth: () => ({ user: mockUser.current, isAuthLoading: false }),
 }));
+
+const Where = () => <output data-testid="where">{useLocation().search}</output>;
 
 function renderPage(entry = "/bug-reports") {
   return renderWithProviders(
     <MemoryRouter initialEntries={[entry]}>
       <BugReportsPage />
+      <Where />
     </MemoryRouter>,
   );
 }
@@ -114,6 +121,72 @@ describe("Bug Reports page", () => {
     const sheet = await screen.findByRole("dialog");
     expect(await within(sheet).findByRole("textbox", { name: "Note" })).toBeInTheDocument();
     expect(within(sheet).queryByRole("button", { name: "Mark resolved" })).not.toBeInTheDocument();
+  });
+});
+
+// #1305: a ?record= link to a report the person cannot open (gone, or someone
+// else's) says so in Bug Reports words and clears the address, for readers and
+// senders alike. A report they can see opens even when Resolved ones are hidden.
+describe("Bug Reports links that cannot be opened", () => {
+  const MISSING = "7c3252bf-0000-4000-8000-000000000001";
+  const MESSAGE = "This bug report could not be found.";
+
+  it("tells a reader a link to a missing report cannot be found, and clears the address", async () => {
+    mockUser.current = makeEmployee({ name: "Ian", has_bug_report_access: true });
+    const sender = makeEmployee({ name: "Ana Reyes" });
+    db.seed("bug_reports", { reporter_id: sender.id, description: "Save does nothing", page_url: "/tasks", environment: "staging" });
+
+    renderPage(`/bug-reports?record=${MISSING}`);
+
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(MESSAGE));
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe(""));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(toast).not.toHaveBeenCalledWith("This request is not waiting on you any more.");
+  });
+
+  it("tells a sender a link to someone else's report cannot be found, and clears the address", async () => {
+    const sender = makeEmployee({ name: "Ana Reyes" });
+    const other = makeEmployee({ name: "Jade Cruz" });
+    mockUser.current = sender;
+    db.seed("bug_reports", { reporter_id: sender.id, description: "My own bug", page_url: "/tasks", environment: "staging" });
+    const theirs = db.seed("bug_reports", { reporter_id: other.id, description: "Jade bug", page_url: "/tasks", environment: "staging" });
+    // The test database has no row-level security: filter the list the way the
+    // server does, so a sender only gets the reports they sent.
+    const realList = bugReportService.list.bind(bugReportService);
+    vi.spyOn(bugReportService, "list").mockImplementation(async () =>
+      (await realList()).filter((r) => r.reporter_id === sender.id),
+    );
+
+    renderPage(`/bug-reports?record=${theirs.id}`);
+
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(MESSAGE));
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe(""));
+    expect(screen.getByText("My own bug")).toBeInTheDocument();
+    expect(screen.queryByText("Jade bug")).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("still opens a resolved report a person can see, with Show resolved off", async () => {
+    const reader = makeEmployee({ name: "Ian", has_bug_report_access: true });
+    mockUser.current = reader;
+    const sender = makeEmployee({ name: "Ana Reyes" });
+    const resolved = db.seed("bug_reports", {
+      reporter_id: sender.id,
+      description: "Old crash",
+      page_url: "/tasks",
+      environment: "staging",
+      resolved_at: new Date().toISOString(),
+      resolved_by: reader.id,
+    });
+
+    renderPage(`/bug-reports?record=${resolved.id}`);
+
+    const sheet = await screen.findByRole("dialog");
+    expect(await within(sheet).findByRole("heading", { name: "Old crash" })).toBeInTheDocument();
+    // The page behind the open sheet is hidden from the accessibility tree.
+    expect(screen.getByRole("switch", { name: "Show resolved", hidden: true })).not.toBeChecked();
+    expect(toast).not.toHaveBeenCalled();
+    expect(screen.getByTestId("where").textContent).toBe(`?record=${resolved.id}`);
   });
 });
 
