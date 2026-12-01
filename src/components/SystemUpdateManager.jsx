@@ -272,7 +272,7 @@ export default function SystemUpdateManager() {
               maxLength={MAX_CONTENT_LENGTH + 200}
               rows={4}
             />
-            <p className="text-[10px] text-muted-foreground mt-1.5 text-right">
+            <p className="text-label text-muted-foreground mt-1.5 text-right">
               {content.trim().length} / {MAX_CONTENT_LENGTH}
             </p>
 
@@ -304,7 +304,7 @@ export default function SystemUpdateManager() {
                     >
                       {opt.label}
                     </span>
-                    <span className="text-[10px] text-muted-foreground leading-tight">
+                    <span className="text-label text-muted-foreground leading-tight">
                       {opt.description}
                     </span>
                   </Button>
@@ -376,7 +376,7 @@ export default function SystemUpdateManager() {
                         setHistoryPageSize(size);
                         setHistoryPage(1);
                       }}
-                      className={`h-auto px-2 py-1 rounded-lg text-[10px] font-bold border transition-all ${
+                      className={`h-auto px-2 py-1 rounded-lg text-label font-bold border transition-all ${
                         historyPageSize === size
                           ? "bg-muted border-border text-foreground hover:bg-muted"
                           : "border-transparent text-muted-foreground hover:bg-muted/60"
@@ -385,7 +385,7 @@ export default function SystemUpdateManager() {
                       {size}
                     </Button>
                   ))}
-                  <span className="text-[10px] text-muted-foreground/60 pl-0.5">
+                  <span className="text-label text-muted-foreground/60 pl-0.5">
                     /page
                   </span>
                 </div>
@@ -450,13 +450,13 @@ export default function SystemUpdateManager() {
                             <span className="text-label font-bold text-muted-foreground uppercase tracking-wide">
                               {update.type}
                             </span>
-                            <span className="text-[10px] text-muted-foreground/60">
+                            <span className="text-label text-muted-foreground/60">
                               {new Date(
                                 update.created_at,
                               ).toLocaleDateString()}
                             </span>
                             <span
-                              className={`text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full border ${getStatusStyles(update)}`}
+                              className={`text-label font-bold uppercase px-1.5 py-0.5 rounded-full border ${getStatusStyles(update)}`}
                             >
                               {update.is_active ? "Live" : "Off"}
                             </span>
@@ -527,7 +527,7 @@ export default function SystemUpdateManager() {
                                     onClick={() =>
                                       setInlineEditType(opt.value)
                                     }
-                                    className={`h-auto flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold transition-all ${
+                                    className={`h-auto flex items-center gap-1 px-2 py-1 rounded-lg text-label font-bold transition-all ${
                                       inlineEditType === opt.value
                                         ? `${opt.bg} ${opt.color}`
                                         : "bg-muted/20 border-border text-muted-foreground hover:bg-muted/40"
@@ -618,7 +618,7 @@ export default function SystemUpdateManager() {
               {/* Pagination */}
               {totalPages > 0 && (
                 <div className="flex items-center justify-between pt-2">
-                  <p className="text-[10px] text-muted-foreground">
+                  <p className="text-label text-muted-foreground">
                     {totalCount} total • Page {historyPage} of {totalPages}
                   </p>
                   <div className="flex items-center gap-1.5">
@@ -628,7 +628,7 @@ export default function SystemUpdateManager() {
                         setHistoryPage((p) => Math.max(1, p - 1))
                       }
                       disabled={historyPage <= 1 || isLoading}
-                      className="h-auto px-2 py-1 rounded-lg text-[10px] font-bold text-muted-foreground hover:bg-muted/50 disabled:opacity-40 flex items-center gap-1"
+                      className="h-auto px-2 py-1 rounded-lg text-label font-bold text-muted-foreground hover:bg-muted/50 disabled:opacity-40 flex items-center gap-1"
                     >
                       <ChevronLeft size={12} /> Prev
                     </Button>
@@ -638,7 +638,7 @@ export default function SystemUpdateManager() {
                         setHistoryPage((p) => Math.min(totalPages, p + 1))
                       }
                       disabled={historyPage >= totalPages || isLoading}
-                      className="h-auto px-2 py-1 rounded-lg text-[10px] font-bold text-muted-foreground hover:bg-muted/50 disabled:opacity-40 flex items-center gap-1"
+                      className="h-auto px-2 py-1 rounded-lg text-label font-bold text-muted-foreground hover:bg-muted/50 disabled:opacity-40 flex items-center gap-1"
                     >
                       Next <ChevronRight size={12} />
                     </Button>

@@ -83,10 +83,10 @@ function BannerItem({ update }) {
             <span className="text-label font-bold text-muted-foreground uppercase tracking-wide">
               {typeOpt.label}
             </span>
-            <span className="text-[10px] text-muted-foreground/60">
+            <span className="text-label text-muted-foreground/60">
               {new Date(update.created_at).toLocaleDateString()}
             </span>
-            <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full border bg-green-9/10 text-green-9 border-green-9/20">
+            <span className="text-label font-bold uppercase px-1.5 py-0.5 rounded-full border bg-green-9/10 text-green-9 border-green-9/20">
               Live
             </span>
           </div>

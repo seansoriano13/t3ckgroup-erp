@@ -126,7 +126,7 @@ export default function LeadSourceManager() {
                   <p className="font-bold text-sm text-foreground">
                     {source.label}
                   </p>
-                  <p className="text-[10px] text-muted-foreground font-mono mt-0.5">
+                  <p className="text-label text-muted-foreground font-mono mt-0.5">
                     {source.value}
                   </p>
                 </div>
