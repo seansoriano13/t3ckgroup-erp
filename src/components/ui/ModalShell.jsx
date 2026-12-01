@@ -42,8 +42,8 @@ function writeExpanded(value) {
 }
 
 /**
- * The purchasing modal (DESIGN.md "Pages → Container rule"): the LogTask
- * layout as one shared shell. Header with a badge and a breadcrumb
+ * The shared modal shell (DESIGN.md "Pages → Container rule"), used by every
+ * Purchasing tab and the Calendar form: the LogTask layout. Header with a badge and a breadcrumb
  * (`crumbs`: tab, then the action or record reference), optional
  * `headerActions` before Expand and Close, a scrolling body, and a gray footer
  * with "Esc to cancel", a Cancel button and the `actions` of the step.

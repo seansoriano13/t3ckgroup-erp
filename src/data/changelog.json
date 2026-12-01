@@ -1,5 +1,20 @@
 [
     {
+        "date": "2026-12-01",
+        "title": "Calendar screens tidied up",
+        "version": "1.23.1",
+        "modules": [
+            "workspace.calendar"
+        ],
+        "changes": [
+            "In the Calendar, the main button is red, and the view and range switches look the same as other tabs.",
+            "On a laptop, the Month view's weeks now fill the card.",
+            "The Gantt fades at the edge when there is more to scroll to sideways. Hover over cut-off text to read it in full.",
+            "In New Activity, required fields are marked and the Guests row is tidier.",
+            "My Activities shows the same status labels and empty message as other pages."
+        ]
+    },
+    {
         "date": "2026-11-29",
         "title": "Status remarks on IPAS, and OPEX reports can be deleted",
         "version": "1.23.0",
