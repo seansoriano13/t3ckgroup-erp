@@ -30,6 +30,7 @@ import TabGroup from "./ui/TabGroup";
 import { Button } from "./ui/button";
 
 import { Textarea } from "@/components/ui/textarea";
+import PageLoading from "./ui/PageLoading";
 const MAX_CONTENT_LENGTH = 2000;
 const HISTORY_PAGE_SIZE_OPTIONS = [10, 20, 30];
 
@@ -396,9 +397,7 @@ export default function SystemUpdateManager() {
             {/* Update list */}
             <div className="space-y-2">
               {isLoading ? (
-                <div className="flex justify-center py-6">
-                  <Spinner size="sm" />
-                </div>
+                <PageLoading label="broadcasts" className="py-6" />
               ) : updates.length === 0 ? (
                 <div className="py-6 text-center">
                   <Radio

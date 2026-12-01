@@ -1,4 +1,4 @@
-import { Bell, Moon, Sun, LogOut, HelpCircle, Sparkles, ArrowRight, BookOpen, Megaphone, Users } from "lucide-react";
+import { Bell, Moon, Sun, LogOut, HelpCircle, Sparkles, ArrowRight, BookOpen } from "lucide-react";
 import { useState, useEffect } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useCanManageMarkup } from "../../components/costing/useCostingMatrix";
@@ -30,6 +30,7 @@ import CostingMatrixSettings from "../../components/costing/settings/CostingMatr
 import SystemUpdateBanner from "../../components/SystemUpdateBanner";
 import SystemUpdateManager from "../../components/SystemUpdateManager";
 import { isPushSupported, isPushEnabled, enablePushNotifications, disablePushNotifications } from "../../utils/pushNotifications";
+import SettingsCard from "../../components/settings/SettingsCard";
 
 const appSemver = __APP_SEMVER__;
 const buildFingerprint = formatBuildFingerprint(__APP_VERSION__, __BUILD_TIME__);
@@ -90,13 +91,7 @@ function GeneralPanel() {
       <ChangelogModal manualOpen={showChangelog} onManualClose={() => setShowChangelog(false)} />
 
       {/* PREFERENCES SECTION */}
-      <div className="bg-card border border-border rounded-2xl shadow-sm overflow-hidden">
-        <div className="px-5 py-4 border-b border-border bg-muted/30">
-          <h2 className="text-sm font-semibold text-foreground">
-            App preferences
-          </h2>
-        </div>
-
+      <SettingsCard title="App preferences" className="overflow-hidden">
         <div className="divide-y divide-border">
           {/* Theme Toggle */}
           <div className="p-5 flex items-center justify-between hover:bg-muted/30 transition-colors">
@@ -148,18 +143,13 @@ function GeneralPanel() {
             </div>
           </Button>
         </div>
-      </div>
+      </SettingsCard>
 
       {/* CONTENT SECTION — #177: FAQ editing was reachable only through a
           button buried in the Help modal and its route had no guard of
           its own; gated by the same predicate that button already used. */}
       {canEditFAQContent && (
-        <div className="bg-card border border-border rounded-2xl shadow-sm overflow-hidden">
-          <div className="px-5 py-4 border-b border-border bg-muted/30">
-            <h2 className="text-sm font-semibold text-foreground">
-              Content
-            </h2>
-          </div>
+        <SettingsCard title="Content" className="overflow-hidden">
           <Link
             to="/settings/FAQEditor"
             className="p-5 flex items-center justify-between hover:bg-muted/30 transition-colors cursor-pointer group outline-none focus-visible:bg-muted/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50"
@@ -175,17 +165,11 @@ function GeneralPanel() {
             </div>
             <ArrowRight size={16} className="text-muted-foreground group-hover:text-foreground transition-colors" />
           </Link>
-        </div>
+        </SettingsCard>
       )}
 
       {/* DANGER ZONE SECTION */}
-      <div className="bg-card border border-destructive/20 rounded-2xl shadow-sm overflow-hidden">
-        <div className="px-5 py-4 border-b border-border bg-destructive/5 flex items-center gap-2.5">
-          <h2 className="text-sm font-semibold text-destructive">
-            Account actions
-          </h2>
-        </div>
-
+      <SettingsCard title="Account actions">
         <div className="p-6">
           <p className="text-sm text-muted-foreground mb-5 leading-relaxed">
             Signing out will clear your current session. You will need to
@@ -201,7 +185,7 @@ function GeneralPanel() {
             Sign out
           </Button>
         </div>
-      </div>
+      </SettingsCard>
 
       {/* Build fingerprint — for support conversations, not the reader */}
       <div className="flex items-center justify-center">
@@ -229,7 +213,7 @@ function SalesPanel() {
       <LeadSourceManager />
       <Link
         to="/sors/commission?tab=formula"
-        className="bg-card border border-border rounded-2xl shadow-sm p-5 flex items-center justify-between hover:bg-muted/30 transition-colors group outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="bg-card border border-border rounded-xl shadow-sm p-5 flex items-center justify-between hover:bg-muted/30 transition-colors group outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         <div>
           <p className="font-bold text-foreground text-sm">Commission Pool</p>
@@ -272,36 +256,15 @@ function CostingMatrixPanel() {
   return <CostingMatrixSettings isSuperAdmin={isSuperAdmin} hasFinanceAccess={hasFinanceFlow} hasPurchasingAccess={hasPurchasingFlow} managesMarkup={managesMarkup} />;
 }
 
-function EmployeeGroupsPanel() {
-  return (
-    <div className="bg-card border border-border rounded-2xl shadow-sm overflow-hidden">
-      <div className="px-5 py-4 border-b border-border bg-muted/30 flex items-center gap-2.5">
-        <div className="w-6 h-6 rounded-lg bg-muted flex items-center justify-center">
-          <Users size={14} className="text-muted-foreground" />
-        </div>
-        <h2 className="text-sm font-semibold text-foreground">
-          Employee groups
-        </h2>
-      </div>
-      <EmployeeGroupManager />
-    </div>
-  );
-}
-
 function AnnouncementsPanel() {
   return (
-    <div className="bg-card border border-border rounded-2xl shadow-sm overflow-hidden">
-      <div className="px-5 py-4 border-b border-border bg-muted/30 flex items-center gap-2.5">
-        <div className="w-6 h-6 rounded-lg bg-primary/10 flex items-center justify-center">
-          <Megaphone size={14} className="text-primary" />
-        </div>
-        <h2 className="text-sm font-semibold text-foreground">
-          System announcements
-        </h2>
+    <SettingsCard title="System announcements">
+      {/* The banner is padded only when it has something to show. */}
+      <div className="[&>div:first-child:not(:last-child)]:px-5 [&>div:first-child:not(:last-child)]:pt-5">
+        <SystemUpdateBanner />
+        <SystemUpdateManager />
       </div>
-      <SystemUpdateBanner />
-      <SystemUpdateManager />
-    </div>
+    </SettingsCard>
   );
 }
 
@@ -314,7 +277,7 @@ const TAB_DEFS = [
   { value: "sales", label: "Sales Configuration", isPermitted: (c) => c.isSuperAdmin, Panel: SalesPanel },
   { value: "purchasing", label: "Purchasing", isPermitted: (c) => canReadIpas(c), Panel: PurchasingPanel },
   { value: "costing", label: "S0 Evaluation", isPermitted: (c) => c.isSuperAdmin || c.hasFinanceFlow || c.hasPurchasingFlow || c.managesCostingMarkup, Panel: CostingMatrixPanel },
-  { value: "groups", label: "Employee Groups", isPermitted: (c) => c.isSuperAdmin, Panel: EmployeeGroupsPanel },
+  { value: "groups", label: "Employee Groups", isPermitted: (c) => c.isSuperAdmin, Panel: EmployeeGroupManager },
   { value: "announcements", label: "System Announcements", isPermitted: (c) => c.isSuperAdmin, Panel: AnnouncementsPanel },
 ];
 

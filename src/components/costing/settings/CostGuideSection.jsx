@@ -5,6 +5,7 @@ import QueryError from "../../ui/QueryError";
 import { costingMatrixService } from "../../../services/costingMatrixService";
 import { costingKeys } from "../costingKeys";
 import { Cell } from "../GridCell";
+import SettingsCard from "../../settings/SettingsCard";
 
 /**
  * The cost guide (#723): the sheet's cost categories with the low and high % each should take of the Final
@@ -27,15 +28,18 @@ export default function CostGuideSection({ canEdit = true }) {
   };
 
   return (
-    <section className="space-y-4" aria-label="Cost guide" data-testid="cost-guide-settings">
-      <div>
-        <h2 className="text-sm font-semibold text-foreground">Cost guide</h2>
-        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+    <SettingsCard
+      title="Cost guide"
+      description={
+        <>
           The share of the Final Offer each cost category should take, from the project sheet. The S0 Evaluation shows a deal&apos;s real split beside
           these and warns when a share is outside its range. It never blocks a deal.
-        </p>
-      </div>
-
+        </>
+      }
+      aria-label="Cost guide"
+      data-testid="cost-guide-settings"
+    >
+      <div className="p-5">
       {isLoading ? (
         <PageLoading label="cost guide" />
       ) : isError ? (
@@ -73,6 +77,7 @@ export default function CostGuideSection({ canEdit = true }) {
           ))}
         </ul>
       )}
-    </section>
+      </div>
+    </SettingsCard>
   );
 }

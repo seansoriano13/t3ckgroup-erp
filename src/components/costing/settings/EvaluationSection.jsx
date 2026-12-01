@@ -6,6 +6,7 @@ import PageLoading from "../../ui/PageLoading";
 import QueryError from "../../ui/QueryError";
 import { costingEvaluationSettingsService } from "../../../services/costingEvaluationSettingsService";
 import { SELECTOR_TYPES } from "../../../utils/resolvePeople";
+import SettingsCard from "../../settings/SettingsCard";
 
 const signersKey = ["costing", "settings", "evaluation", "signers"];
 
@@ -33,16 +34,13 @@ export default function EvaluationSection() {
   if (signers.isError) return <QueryError title="The evaluation settings could not be loaded." onRetry={() => signers.refetch()} />;
 
   return (
-    <section className="space-y-4 rounded-xl border border-border bg-card p-4" data-testid="costing-evaluation-settings" aria-label="Evaluation of Specification">
-      <div>
-        <h3 className="text-sm font-semibold text-foreground">Evaluation of Specification</h3>
-        <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-          Who approves an S0 Evaluation. The Technical verdict is given by the Technical in-charge named on each SOR. The approval is
-          signed by one person on the list below, from the Technical page.
-        </p>
-      </div>
-
-      <div className="space-y-1.5" data-testid="costing-evaluation-list">
+    <SettingsCard
+      title="Evaluation of Specification"
+      description="Who approves an S0 Evaluation. The Technical verdict is given by the Technical in-charge named on each SOR. The approval is signed by one person on the list below, from the Technical page."
+      data-testid="costing-evaluation-settings"
+      aria-label="Evaluation of Specification"
+    >
+      <div className="space-y-1.5 p-5" data-testid="costing-evaluation-list">
         <p className="text-xs font-medium text-foreground">Evaluation list</p>
         <p className="text-xs text-muted-foreground">
           Approves the evaluation once for the whole matrix. A Super Admin approves only when on this list, and the Technical
@@ -57,6 +55,6 @@ export default function EvaluationSection() {
         />
         {(signers.data ?? []).length === 0 && <p className="text-xs text-muted-foreground">Nobody yet.</p>}
       </div>
-    </section>
+    </SettingsCard>
   );
 }

@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { ipasNextNumberKey } from "@/components/ipas/ipasKeys";
 import { ipasService } from "@/services/ipasService";
 import { ipasErrorMessage } from "@/utils/ipas";
+import PageLoading from "@/components/ui/PageLoading";
 
 /** What a Super Admin types: "123" or "TGIPAS_123". Returns the digits, or "" when it isn't a number. */
 function typedNumber(text) {
@@ -53,17 +54,19 @@ export default function NextIpasNumber({ isSuperAdmin = false }) {
         The number the next IPAS takes. Numbers are never reused, so it can only move up, past the highest number
         already given (cancelled IPAS included).
       </p>
-      <p className="mt-3 text-sm text-foreground" data-testid="next-ipas-number-current">
-        {next.isPending ? (
-          "Loading..."
-        ) : next.isError ? (
-          "The next number could not be read."
-        ) : (
-          <>
-            Next IPAS: <span className="font-semibold">{next.data.number_format}</span>
-          </>
-        )}
-      </p>
+      {next.isPending ? (
+        <PageLoading label="the next number" className="py-6" />
+      ) : (
+        <p className="mt-3 text-sm text-foreground" data-testid="next-ipas-number-current">
+          {next.isError ? (
+            "The next number could not be read."
+          ) : (
+            <>
+              Next IPAS: <span className="font-semibold">{next.data.number_format}</span>
+            </>
+          )}
+        </p>
+      )}
       {isSuperAdmin && next.data && (
         <form
           className="mt-3 flex items-end gap-2"
