@@ -238,9 +238,9 @@ function IpasList() {
   // The rows shown, in the order shown, as the sheet's columns. Only what the list itself shows.
   const exportRows = useMemo(() => ipasExportRows(visible), [visible]);
 
-  // A view sets the state tab it needs: the first three are about open IPAS, Raised by me spans them all.
   const belowLaptop = useMediaQuery(BELOW_LAPTOP_QUERY);
 
+  // A view sets the state tab it needs: the first three are about open IPAS, Raised by me spans them all.
   const pickView = (next) => {
     setView(next);
     if (next) setState(viewState(next));
