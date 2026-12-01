@@ -14,7 +14,7 @@ import { NEEDED_BOX, NONE, blank } from "./formHelpers";
 
 export function NeededTag() {
   return (
-    <span className="rounded-full border border-amber-a4 bg-amber-a2 px-1.5 py-px text-label font-semibold tracking-wider text-amber-11 normal-case">
+    <span className="rounded-full border border-amber-a4 bg-amber-a2 px-1.5 py-px text-[11px] font-semibold tracking-wider text-amber-11">
       Needed
     </span>
   );
