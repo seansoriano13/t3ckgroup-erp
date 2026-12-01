@@ -115,9 +115,6 @@ begin
     raise exception 'A winner needs three suppliers, or a No other supplier note for the missing ones.' using errcode = '22023';
   end if;
 
-  if tg_op = 'INSERT' then
-    new.chosen_by := coalesce(new.chosen_by, public.get_employee_id());
-  end if;
   new.reason := btrim(new.reason);
   return new;
 end

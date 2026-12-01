@@ -115,6 +115,23 @@ describe("Canvass stamps (#1310)", () => {
         expect(recent(row.chosen_at)).toBe(true)
     })
 
+    it("keeps the original person and time on a reason-only edit by someone else", async () => {
+        // The service role is trusted, so it can set a known earlier chooser and time.
+        await asSvc(
+            svc().from("request_canvass_winners").update({ chosen_by: ids.superAdmin, chosen_at: OLD_DATE }).eq("item_id", request.items[0]).select(),
+            "backdate winner",
+        )
+        const edited = await (await clientFor("outsider"))
+            .from("request_canvass_winners")
+            .update({ reason: "Use the same reason for all", chosen_by: ids.outsider, chosen_at: new Date().toISOString() })
+            .eq("item_id", request.items[0])
+        expect(edited.error).toBeNull()
+        const row = await asSvc(svc().from("request_canvass_winners").select("chosen_by, chosen_at, reason").eq("item_id", request.items[0]).single(), "winner")
+        expect(row.reason).toBe("Use the same reason for all")
+        expect(row.chosen_by).toBe(ids.superAdmin)
+        expect(new Date(row.chosen_at).toISOString()).toBe(new Date(OLD_DATE).toISOString())
+    })
+
     it("ignores a change to a supplier's created_by", async () => {
         const before = await asSvc(svc().from("request_canvass_suppliers").select("created_by").eq("id", supplier).single(), "supplier")
         const changed = await (await clientFor("outsider"))

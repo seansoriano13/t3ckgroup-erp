@@ -8,24 +8,26 @@
 -- add_new_item, edit) calls one helper. Rows already saved are left as they are.
 
 create or replace function public._purchase_request_item_limits(
-  p_at text, p_name text, p_quantity numeric, p_unit text, p_description text
+  p_prefix text, p_name text, p_quantity numeric, p_unit text, p_description text
 ) returns void
 language plpgsql
 immutable
 set search_path = public
 as $$
+declare
+  v_prefix text := initcap(left(coalesce(p_prefix, ''), 1)) || substr(coalesce(p_prefix, ''), 2);
 begin
   if p_quantity is not null and round(p_quantity, 2) > 9999999999.99 then
-    raise exception '%The quantity is too big. It can be at most 9,999,999,999.99.', coalesce(nullif(initcap(left(p_at, 1)) || substr(p_at, 2), ''), '') using errcode = '22023';
+    raise exception '%The quantity is too big. It can be at most 9,999,999,999.99.', v_prefix using errcode = '22023';
   end if;
   if char_length(btrim(coalesce(p_name, ''))) > 200 then
-    raise exception '%The product name must be 200 characters or fewer.', coalesce(nullif(initcap(left(p_at, 1)) || substr(p_at, 2), ''), '') using errcode = '22023';
+    raise exception '%The product name must be 200 characters or fewer.', v_prefix using errcode = '22023';
   end if;
   if char_length(btrim(coalesce(p_unit, ''))) > 30 then
-    raise exception '%The unit must be 30 characters or fewer.', coalesce(nullif(initcap(left(p_at, 1)) || substr(p_at, 2), ''), '') using errcode = '22023';
+    raise exception '%The unit must be 30 characters or fewer.', v_prefix using errcode = '22023';
   end if;
   if char_length(btrim(coalesce(p_description, ''))) > 2000 then
-    raise exception '%The details must be 2,000 characters or fewer.', coalesce(nullif(initcap(left(p_at, 1)) || substr(p_at, 2), ''), '') using errcode = '22023';
+    raise exception '%The details must be 2,000 characters or fewer.', v_prefix using errcode = '22023';
   end if;
 end;
 $$;
