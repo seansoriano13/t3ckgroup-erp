@@ -35,7 +35,7 @@ function PaidBar({ figures }) {
           {leftPart ? " ·" : ""}
         </span>
       </span>
-      {leftPart && <span className={`${muted} whitespace-nowrap`}>{` ${leftPart}`}</span>}
+      {leftPart && <span className={`${muted} whitespace-nowrap`}>{`\u00A0${leftPart}`}</span>}
     </span>
   );
 }
