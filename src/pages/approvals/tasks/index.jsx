@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { pluralize } from "@/utils/plural";
 import QueryError from "@/components/ui/QueryError";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Check, Clock, History, Layers, ListOrdered, Users } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, Check, Clock, History, Layers, ListOrdered, Users } from "lucide-react";
 import toast from "react-hot-toast";
 import { taskService } from "../../../services/taskService.js";
 import { taskQueryService } from "../../../services/tasks/taskQueryService.js";
@@ -316,19 +316,7 @@ function TaskApprovalsQueue() {
   return (
     <>
       <ApprovalCenterLayout
-        headerActions={
-          canGrade && (
-            <TabGroup
-              size="sm"
-              tabs={[
-                { value: "ME", label: "My team" },
-                { value: "ALL", label: "System-wide" },
-              ]}
-              activeTab={reportedToMeOnly ? "ME" : "ALL"}
-              onChange={narrowing((v) => setReportedToMeOnly(v === "ME"))}
-            />
-          )
-        }
+        title="Task Approvals"
       toolbar={
         <ApprovalToolbar
           views={[
@@ -345,7 +333,20 @@ function TaskApprovalsQueue() {
             setStatusFilter(v === "DONE" ? TASK_STATUS.COMPLETE : "ALL");
           })}
           extraFilters={
-            canGrade && canVerify && !isGroupView ? (
+            <>
+            {canGrade && (
+            <TabGroup
+              variant="pill"
+              size="sm"
+              tabs={[
+                { value: "ME", label: "My team" },
+                { value: "ALL", label: "System-wide" },
+              ]}
+              activeTab={reportedToMeOnly ? "ME" : "ALL"}
+              onChange={narrowing((v) => setReportedToMeOnly(v === "ME"))}
+            />
+            )}
+            {canGrade && canVerify && !isGroupView ? (
               <PillFilter
                 label="Step"
                 icon={<ListOrdered size={13} className="text-muted-foreground" />}
@@ -357,7 +358,8 @@ function TaskApprovalsQueue() {
                 ]}
                 onChange={narrowing(setStepFilter)}
               />
-            ) : null
+            ) : null}
+            </>
           }
           people={isGroupView ? [] : people}
           person={employeeFilter}
@@ -436,9 +438,17 @@ function TaskApprovalsQueue() {
                     </Button>
                   </Tooltip>
                 ) : (
-                  <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => openRecord(item.id)}>
-                    Grade
-                  </Button>
+                  <Tooltip content="Grade">
+                    <Button
+                      variant="outline"
+                      size="icon-sm"
+                      aria-label={`Grade ${item.title}`}
+                      className="rounded-lg bg-card text-muted-foreground max-md:size-10"
+                      onClick={() => openRecord(item.id)}
+                    >
+                      <ArrowUpRight size={13} />
+                    </Button>
+                  </Tooltip>
                 )
               }
               empty={

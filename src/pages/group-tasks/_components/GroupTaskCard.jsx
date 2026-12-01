@@ -130,7 +130,7 @@ export default function GroupTaskCard({
               My Task
             </div>
             {myMember.role && (
-              <span className="text-[9px] font-bold bg-mauve-4 text-mauve-11 dark:text-muted-foreground px-2 py-0.5 rounded uppercase tracking-wider border border-mauve-5 shrink-0">
+              <span className="text-label font-bold bg-mauve-4 text-mauve-11 dark:text-muted-foreground px-2 py-0.5 rounded uppercase tracking-wider border border-mauve-5 shrink-0">
                 {myMember.custom_role || myMember.role}
               </span>
             )}
@@ -148,7 +148,7 @@ export default function GroupTaskCard({
 
           <div className="flex items-center justify-between mt-2">
             <span
-              className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+              className={`text-label font-bold px-2 py-0.5 rounded-full ${
                 myMember.status === "DONE"
                   ? "bg-green-9/10 text-green-10"
                   : "bg-warning/10 text-amber-10"

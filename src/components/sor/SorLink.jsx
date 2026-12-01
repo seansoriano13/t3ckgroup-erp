@@ -32,20 +32,15 @@ export default function SorLink({ opportunityId, onClose, variant = "block" }) {
 
   if (variant === "inline") {
     return (
-      // Solid, so it reads as a button, but in the foreground ink rather than
-      // primary red: this is navigation, and red belongs to the modal's real
-      // actions (Rate, Delete) — ADR 0009. Verb up front, the reference as a
-      // quieter tail after a divider.
-      <Button
-        asChild
-        size="lg"
-        className="h-9 max-w-full gap-2 rounded-lg bg-foreground px-3.5 text-[13px] font-bold text-background shadow-md hover:bg-foreground/85"
-      >
+      // Outlined, like the other pills (PropertyPill): this is navigation, and
+      // red belongs to the modal's real actions (Rate, Delete) — ADR 0009.
+      // Verb up front, the reference as a quieter tail after a divider (#1360).
+      <Button asChild variant="outline" size="sm" className="max-w-full gap-2 font-semibold">
         <Link to={href} onClick={open} title={`Open SOR ${label}`}>
         <Briefcase size={15} />
         <span>Open SOR</span>
-        <span aria-hidden className="h-4 w-px shrink-0 bg-background/35" />
-        <span className="max-w-[200px] truncate font-semibold text-background/80">
+        <span aria-hidden className="h-4 w-px shrink-0 bg-border" />
+        <span className="max-w-[200px] truncate font-medium text-muted-foreground">
           {label}
         </span>
         <ArrowUpRight size={15} className="transition-transform group-hover/button:translate-x-0.5 group-hover/button:-translate-y-0.5" />
