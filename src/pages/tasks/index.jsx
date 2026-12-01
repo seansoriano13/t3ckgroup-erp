@@ -332,7 +332,7 @@ export default function TasksPage() {
 
   if (isError)
     return (
-      <PageShell title="Tasks">
+      <PageShell title="My Tasks">
         <QueryError title="Tasks could not be loaded." onRetry={refetch} />
       </PageShell>
     );
@@ -361,13 +361,8 @@ export default function TasksPage() {
     }));
   };
 
-  const title = isHr
-    ? hrViewMode === "ALL"
-      ? "All Tasks"
-      : "My Tasks"
-    : isManagement
-      ? "Team Tasks"
-      : "My Tasks";
+  // One name per screen: the page title is the nav word (#1365, D1).
+  const title = "My Tasks";
 
   const description = isHr
     ? hrViewMode === "ALL"
@@ -508,7 +503,7 @@ export default function TasksPage() {
                           ? "Not Approved"
                           : "Pending / In Progress"}
                 </h3>
-                <span className="text-[10px] font-bold text-muted-foreground bg-card px-2 py-0.5 rounded-full border border-border ml-auto">
+                <span className="text-label font-bold text-muted-foreground bg-card px-2 py-0.5 rounded-full border border-border ml-auto">
                   {allGroupTasks.length} Total
                 </span>
               </div>

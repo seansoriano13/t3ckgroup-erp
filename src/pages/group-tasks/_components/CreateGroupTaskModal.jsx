@@ -377,7 +377,7 @@ export default function CreateGroupTaskModal({
           {/* HEADER */}
           <div className="flex items-center justify-between px-5 pt-4 pb-2 border-b border-mauve-3/40 shrink-0">
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <div className="w-[18px] h-[18px] rounded flex items-center justify-center bg-muted text-muted-foreground font-bold text-[9px] shrink-0">
+              <div className="w-[18px] h-[18px] rounded flex items-center justify-center bg-muted text-muted-foreground font-bold text-label shrink-0">
                 {user?.department?.charAt(0)?.toUpperCase() || "G"}
               </div>
               <ChevronDown size={11} className="text-mauve-6 rotate-[-90deg]" />
@@ -423,7 +423,7 @@ export default function CreateGroupTaskModal({
                         className="h-auto justify-between gap-2 rounded-lg px-3 py-2 text-left text-[12px] font-semibold text-foreground hover:bg-sidebar-accent"
                       >
                         <span className="truncate">{t.name}</span>
-                        <span className="text-[10px] text-muted-foreground shrink-0">
+                        <span className="text-label text-muted-foreground shrink-0">
                           {(t.members || []).length} slot
                           {(t.members || []).length === 1 ? "" : "s"}
                         </span>
@@ -613,7 +613,7 @@ export default function CreateGroupTaskModal({
               </div>
 
               <div className="mt-3 space-y-1">
-                <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
+                <span className="text-label font-bold text-muted-foreground uppercase tracking-widest">
                   {mode === "automation"
                     ? "Evaluator: who rates this task (defaults to the Deal Owner)"
                     : "Evaluator: who rates this task (defaults to you)"}
@@ -744,8 +744,8 @@ export default function CreateGroupTaskModal({
                 <span>Save as Template</span>
               </Button>
 
-              <div className="hidden sm:flex items-center gap-1 text-[10px] text-muted-foreground font-medium border-l border-border/80 pl-3">
-                <kbd className="px-1.5 py-0.5 bg-muted/80 border border-border rounded text-muted-foreground font-sans text-[9px]">
+              <div className="hidden sm:flex items-center gap-1 text-label text-muted-foreground font-medium border-l border-border/80 pl-3">
+                <kbd className="px-1.5 py-0.5 bg-muted/80 border border-border rounded text-muted-foreground font-sans text-label">
                   Esc
                 </kbd>
                 <span>to cancel</span>
