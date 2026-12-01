@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronRight, ShoppingBag } from "lucide-react";
 import EmptyState from "../ui/EmptyState";
+import StatusBadge from "../StatusBadge";
 import { Button } from "../ui/button";
 import { RetailOrderTable } from "./RetailOrderRow";
 import { ARRIVAL_HIGHLIGHT_CLASS } from "../../hooks/useRetailArrivals";
@@ -20,7 +21,7 @@ export default function OrdersByMonth({ groups, empty, arrivals, searching }) {
   return (
     <div>
       <h3 className="mb-3 text-sm font-semibold text-foreground">Orders by month</h3>
-      <div className="overflow-hidden rounded-2xl border border-border bg-card">
+      <div className="overflow-hidden rounded-xl border border-border bg-card">
         {groups.length === 0 ? (
           <EmptyState icon={ShoppingBag} title={empty.title} description={empty.description} />
         ) : (
@@ -36,19 +37,17 @@ export default function OrdersByMonth({ groups, empty, arrivals, searching }) {
                     onClick={() => toggle(group.id)}
                     disabled={searching}
                     data-arrived={group.orders.some((order) => arrivals.has(order.id)) || undefined}
-                    className={`h-auto w-full justify-between rounded-none px-4 py-3 text-left disabled:opacity-100 ${ARRIVAL_HIGHLIGHT_CLASS}`}
+                    className={`h-auto w-full justify-between gap-3 whitespace-normal rounded-none px-4 py-3 text-left disabled:opacity-100 ${ARRIVAL_HIGHLIGHT_CLASS}`}
                   >
-                    <div className="flex items-center gap-2">
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
                       {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                       <span className="text-sm font-bold text-foreground">{group.month}</span>
-                      <span className="rounded-full border border-border bg-muted/40 px-2 py-0.5 text-xs font-bold text-muted-foreground">
-                        {group.marketplace}
-                      </span>
-                      <span className="text-xs text-muted-foreground">
+                      <StatusBadge theme="mauve" label={group.marketplace} />
+                      <span className="text-xs text-muted-foreground max-md:basis-full max-md:pl-[22px]">
                         {group.orders.length} order{group.orders.length === 1 ? "" : "s"}
                       </span>
                     </div>
-                    <span className="text-sm font-bold text-foreground">{formatPHP(group.total)}</span>
+                    <span className="shrink-0 text-sm font-bold tabular-nums text-foreground">{formatPHP(group.total)}</span>
                   </Button>
 
                   {isOpen && (
