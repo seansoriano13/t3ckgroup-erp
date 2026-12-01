@@ -6,6 +6,8 @@ import { Button } from '../ui/button';
 import { offsetService } from '../../services/offsetService';
 import { Input } from "@/components/ui/input";
 import { FieldBox } from "@/components/ui/FieldBox";
+import { longOvertimeHoursWarning } from "../../utils/approvalItems.js";
+import WarningLine from "../ui/WarningLine.jsx";
 
 /**
  * HR approves an overtime request, editing the hours actually rendered
@@ -22,6 +24,7 @@ export default function ApproveOvertimeModal({ isOpen, onClose, request, status,
 
   if (!isOpen || !request) return null;
 
+  const warning = longOvertimeHoursWarning(request.hours);
   const isOffset = status === 'APPROVED_OFFSET';
   const parsedHours = parseFloat(approvedHours);
   const isValid = Number.isFinite(parsedHours) && parsedHours > 0;
@@ -73,6 +76,7 @@ export default function ApproveOvertimeModal({ isOpen, onClose, request, status,
             {request.employee?.name || 'This employee'} requested {request.hours} hrs on{' '}
             {new Date(request.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}.
           </p>
+          <WarningLine>{warning}</WarningLine>
 
           <div>
             <FieldBox label="Approved Hours" htmlFor="approved-hours" className="block mb-1.5" />

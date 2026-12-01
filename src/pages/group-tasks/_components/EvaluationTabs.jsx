@@ -19,7 +19,7 @@ export default function EvaluationTabs({ statusFilter, count, holdCount = 0, onC
   const filterOf = { all: "ALL", evaluate: AWAITING_EVALUATION_FILTER, hold: ON_HOLD_FILTER };
   return (
     <TabGroup
-      variant="underline"
+      variant="pill"
       size="sm"
       tabs={[
         { value: "all", label: "All group tasks" },

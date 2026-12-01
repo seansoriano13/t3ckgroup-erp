@@ -159,7 +159,7 @@ export async function hrOverrideApprove({ table, matchColumn, matchValue, hrId, 
 }
 
 /**
- * Everything routed to `headId` still waiting on their decision, across all
+ * Everything routed to `headId` still waiting on their decision (and not withdrawn), across all
  * three request types — the Approval Center queue reads this instead of
  * hitting sil/offset/overtime services separately and merging client-side.
  */
@@ -176,6 +176,7 @@ export async function getPendingForHead(headId, { all = false } = {}) {
         .select('*, employee:employees!sil_leaves_employee_id_fkey(id, name, role, department, sub_department, avatar_path, sil_hours_balance)')
       )
       .eq('head_status', 'PENDING')
+      .eq('status', 'PENDING')
       .order('date', { ascending: true }),
     routedTo(
       supabase
@@ -183,6 +184,7 @@ export async function getPendingForHead(headId, { all = false } = {}) {
         .select('*, employee:employees!lwop_leaves_employee_id_fkey(id, name, role, department, sub_department, avatar_path)')
       )
       .eq('head_status', 'PENDING')
+      .eq('status', 'PENDING')
       .order('date', { ascending: true }),
     routedTo(
       supabase
@@ -190,6 +192,7 @@ export async function getPendingForHead(headId, { all = false } = {}) {
         .select('*, employee:employees!offset_leaves_employee_id_fkey(id, name, role, department, sub_department, avatar_path, offset_hours_balance)')
       )
       .eq('head_status', 'PENDING')
+      .eq('status', 'PENDING')
       .order('date', { ascending: true }),
     routedTo(
       supabase
@@ -197,6 +200,7 @@ export async function getPendingForHead(headId, { all = false } = {}) {
         .select('*, employee:employees!overtime_requests_employee_id_fkey(id, name, role, department, sub_department, avatar_path)')
       )
       .eq('head_status', 'PENDING')
+      .eq('status', 'PENDING')
       .order('date', { ascending: true }),
     routedTo(
       supabase
@@ -204,6 +208,7 @@ export async function getPendingForHead(headId, { all = false } = {}) {
         .select('*, employee:employees!undertime_requests_employee_id_fkey(id, name, role, department, sub_department, avatar_path)')
       )
       .eq('head_status', 'PENDING')
+      .eq('status', 'PENDING')
       .order('date', { ascending: true }),
   ]);
 

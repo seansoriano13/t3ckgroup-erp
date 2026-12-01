@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ChevronRight, Layers, SlidersHorizontal } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import toast from "react-hot-toast";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -19,6 +19,7 @@ import { ACTIVITY_SETTINGS_KEY, useActivitySettings } from "@/hooks/useActivityS
 import { ACTIVITY_TYPE } from "@/services/meetingRequestService";
 import { activitySettingsService } from "@/services/activitySettingsService";
 import { ACTIVITY_TYPE_KEYS, ALL_ACTIVITY_TYPE_KEYS, MEETING_TYPE_KEYS, fitDefaults, timeOptions, timesOfDay } from "@/utils/activitySettings";
+import SettingsCard from "./SettingsCard";
 
 const WHO_OPTIONS = [
   { value: "EVERYONE", label: "Everyone" },
@@ -54,22 +55,19 @@ function typeFacts(typeKey, type) {
   return { who, hr, length };
 }
 
-/** One settings block, in the same frame as the other Settings tabs: a header band, then the body. */
-function SettingsBlock({ icon: Icon, title, aside, description, testId, children }) {
+/** One settings block: the shared Settings card, with a body that lays itself out by its own width. */
+function SettingsBlock({ title, aside, description, testId, children }) {
   return (
-    <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm" data-testid={testId} aria-label={title}>
-      <header className="border-b border-border bg-muted/30 px-5 py-4">
-        <div className="flex items-center gap-2.5">
-          <div className="flex size-6 items-center justify-center rounded-lg bg-muted">
-            <Icon size={14} className="text-muted-foreground" />
-          </div>
-          <h2 className="text-sm font-semibold text-foreground">{title}</h2>
-          {aside && <span className="ml-auto text-xs font-medium text-muted-foreground tabular-nums">{aside}</span>}
-        </div>
-        {description && <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{description}</p>}
-      </header>
+    <SettingsCard
+      title={title}
+      description={description}
+      action={aside && <span className="text-xs font-medium text-muted-foreground tabular-nums">{aside}</span>}
+      className="overflow-hidden"
+      data-testid={testId}
+      aria-label={title}
+    >
       <div className="@container">{children}</div>
-    </section>
+    </SettingsCard>
   );
 }
 
@@ -221,7 +219,7 @@ function TypeRow({ typeKey, type, open, onToggle, onlyOneOn, save, busy, general
           <div className={cn("grid min-w-0 flex-1 items-center gap-x-4", TYPE_COLUMNS)}>
             <div className="flex min-w-0 items-center gap-2.5">
               <span aria-hidden className={cn("size-2.5 shrink-0 rounded-full", ACTIVITY_COLORS[type.color]?.dot, off && "opacity-40")} />
-              <span className={cn("truncate text-sm font-semibold", off ? "text-muted-foreground" : "text-foreground")}>{type.name}</span>
+              <span title={type.name} className={cn("truncate text-sm font-semibold", off ? "text-muted-foreground" : "text-foreground")}>{type.name}</span>
               {off && <span className="shrink-0 text-xs font-medium text-muted-foreground">Off</span>}
             </div>
             <Tooltip content={[facts.whoWhy, facts.lengthWhy].filter(Boolean).join(" ") || null}>
@@ -229,8 +227,9 @@ function TypeRow({ typeKey, type, open, onToggle, onlyOneOn, save, busy, general
                 {[facts.who, type.needsHr ? `Waits for HR${typeKey === "MEETING" ? " with a Venue" : ""}` : null, facts.length].filter(Boolean).join(" · ")}
               </p>
             </Tooltip>
-            <Tooltip content={facts.whoWhy ?? null}>
-              <span className={cn("hidden truncate text-[13px] @2xl:block", off ? "text-muted-foreground" : "text-foreground")}>{facts.who}</span>
+            {/* One hover box per cell: ours when there is a reason (with the full cut text), else the native title. */}
+            <Tooltip content={facts.whoWhy ? <><span className="block">{facts.who}</span><span className="block">{facts.whoWhy}</span></> : null}>
+              <span title={facts.whoWhy ? undefined : facts.who} className={cn("hidden truncate text-[13px] @2xl:block", off ? "text-muted-foreground" : "text-foreground")}>{facts.who}</span>
             </Tooltip>
             <span className={cn("hidden text-[13px] @2xl:block", !type.needsHr || off ? "text-muted-foreground" : "font-medium text-foreground")}>{facts.hr}</span>
             <Tooltip content={facts.lengthWhy ?? null}>
@@ -313,7 +312,6 @@ export default function ActivitySettings() {
       </p>
 
       <SettingsBlock
-        icon={Layers}
         title="Activity types"
         aside={`${typesOn} of ${ACTIVITY_TYPE_KEYS.length} on`}
         description="Open a type to change its name, colour and rules. A type that is off is not offered in the form, but its existing Activities stay."
@@ -348,7 +346,7 @@ export default function ActivitySettings() {
         </ul>
       </SettingsBlock>
 
-      <SettingsBlock icon={SlidersHorizontal} title="Rules for every type" testId="activity-general">
+      <SettingsBlock title="Rules for every type" testId="activity-general">
         <div className="divide-y divide-border px-5">
           <Row label="Hours" hint="The form offers times inside these hours.">
             <TimeRange>

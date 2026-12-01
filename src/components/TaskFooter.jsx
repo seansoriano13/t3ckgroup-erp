@@ -10,6 +10,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { TASK_STATUS } from "../constants/status.js";
+import { RECORD_FOOTER_CLASS } from "./ui/record-modal";
 import { Button } from "@/components/ui/button";
 import Spinner from "@/components/ui/Spinner";
 
@@ -32,11 +33,11 @@ const TaskFooter = ({ actions, permissions, state }) => {
   const { isEditing, isSubmitting, task, formIsValid, isHrRejected } = state;
 
   return (
-    <div className="px-4 py-3 sm:px-5 border-t border-border bg-card flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-4 shrink-0 rounded-b-xl">
+    <div className={`${RECORD_FOOTER_CLASS} rounded-b-xl`}>
       {/* ========================================= */}
       {/* LEFT: CANCEL / CLOSE & DELETE ZONE          */}
       {/* ========================================= */}
-      <div className="flex flex-wrap items-center justify-between sm:justify-start gap-2">
+      <div className="flex shrink-0 items-center gap-1 sm:gap-2">
         <Button
           variant="ghost"
           onClick={isEditing ? onCancel : onClose}
@@ -52,8 +53,9 @@ const TaskFooter = ({ actions, permissions, state }) => {
               variant="ghost"
               onClick={onDelete}
               disabled={isSubmitting}
-              className="h-8 rounded-lg px-4 text-sm font-bold text-mauve-11 hover:bg-red-3 hover:text-red-11 gap-1.5"
+              className="h-8 rounded-lg px-2.5 sm:px-4 text-sm font-bold text-mauve-11 hover:bg-red-3 hover:text-red-11 gap-1.5"
               title="Delete Task"
+              aria-label="Delete Task"
             >
               <Trash2 size={15} />
               <span className="hidden sm:inline">Delete</span>
@@ -64,7 +66,7 @@ const TaskFooter = ({ actions, permissions, state }) => {
       {/* ========================================= */}
       {/* RIGHT: PRIMARY ACTIONS ZONE                 */}
       {/* ========================================= */}
-      <div className="flex flex-wrap items-center justify-end gap-2.5">
+      <div className="flex min-w-0 items-center justify-end gap-2 sm:gap-2.5">
         {/* --- EDITING STATE --- */}
         {isEditing ? (
           <Button
@@ -104,7 +106,7 @@ const TaskFooter = ({ actions, permissions, state }) => {
                   </>
                 ) : (
                   <>
-                    <Edit3 size={15} /> Edit
+                    <Edit3 size={15} /> <span className="max-sm:sr-only">Edit</span>
                   </>
                 )}
               </Button>
@@ -136,7 +138,7 @@ const TaskFooter = ({ actions, permissions, state }) => {
 
             {isOwner &&
               task.status === TASK_STATUS.AWAITING_APPROVAL && (
-                <div className="flex flex-wrap items-center gap-2.5">
+                <div className="flex items-center gap-2 sm:gap-2.5">
                   <Button
                     variant="ghost"
                     onClick={onRecallTask}
@@ -147,7 +149,7 @@ const TaskFooter = ({ actions, permissions, state }) => {
                     <Undo2 size={15} /> Recall
                   </Button>
 
-                  <div className="text-label uppercase tracking-widest font-bold text-blue-10 flex items-center gap-1.5 px-2">
+                  <div className="text-label uppercase tracking-widest font-bold text-blue-10 flex items-center gap-1.5 px-2 max-sm:hidden">
                     <Clock size={16} />
                     {state.isDelayed ? (
                       <span className="text-destructive animate-pulse">
@@ -164,7 +166,7 @@ const TaskFooter = ({ actions, permissions, state }) => {
             {canEvaluate &&
               (task.status === TASK_STATUS.INCOMPLETE ||
                 task.status === TASK_STATUS.AWAITING_APPROVAL) && (
-                <div className="flex items-center gap-3 sm:pl-3 sm:ml-1 sm:border-l border-border">
+                <div className="flex items-center gap-2 sm:gap-3 sm:pl-3 sm:ml-1 sm:border-l border-border">
                   <Button
                     variant="ghost"
                     onClick={onHeadReject}

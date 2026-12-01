@@ -12,6 +12,7 @@ import LandedAddonDefaults from "./LandedAddonDefaults";
 import RequestUnitsSettings from "./RequestUnitsSettings";
 import { IPAS_OPTION_LIST, IPAS_OPTION_LISTS, IPAS_OPTION_LIST_LABELS } from "../../constants/ipas";
 import { TRANSMITTAL_OPTION_LIST } from "../../constants/transmittals";
+import SettingsCard from "./SettingsCard";
 
 /** The sub-tab for the sign-off lists, offered to Super Admins only. */
 const SIGNERS_TAB = "signers";
@@ -49,15 +50,15 @@ export default function PurchasingSettings({ isSuperAdmin = false, readOnly = fa
   const [list, setList] = useState(IPAS_OPTION_LISTS[0]);
   if (readOnly) {
     return (
-      <div className="space-y-4" data-testid="purchasing-settings">
-        <div>
-          <h2 className="text-sm font-semibold text-foreground">{IPAS_OPTION_LIST_LABELS[IPAS_OPTION_LIST.COMPLIANCE_KIND]}</h2>
-          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-            The kinds an order can be asked to comply with, in the order the Your move picker offers them.
-          </p>
+      <SettingsCard
+        title={IPAS_OPTION_LIST_LABELS[IPAS_OPTION_LIST.COMPLIANCE_KIND]}
+        description="The kinds an order can be asked to comply with, in the order the Your move picker offers them."
+        data-testid="purchasing-settings"
+      >
+        <div className="p-5">
+          <IpasOptionListEditor list={IPAS_OPTION_LIST.COMPLIANCE_KIND} readOnly />
         </div>
-        <IpasOptionListEditor list={IPAS_OPTION_LIST.COMPLIANCE_KIND} readOnly />
-      </div>
+      </SettingsCard>
     );
   }
   const tabs = [
@@ -78,37 +79,36 @@ export default function PurchasingSettings({ isSuperAdmin = false, readOnly = fa
   const optionList = list === SIGNERS_TAB || showNumbering || showAgeing || showRates || showUnits ? IPAS_OPTION_LISTS[0] : list;
 
   return (
-    <div className="space-y-4" data-testid="purchasing-settings">
-      <div>
-        <h2 className="text-sm font-semibold text-foreground">IPAS lists</h2>
-        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-          The lists that payments, charges, freight, documents, Item Location and Transmittals pick from. Changes
-          apply to new rows; existing rows keep their option.
-        </p>
+    <SettingsCard
+      title="IPAS lists"
+      description="The lists that payments, charges, freight, documents, Item Location and Transmittals pick from. Changes apply to new rows; existing rows keep their option."
+      data-testid="purchasing-settings"
+    >
+      <div className="space-y-4 p-5">
+        <TabGroup variant="pill" size="sm" activeTab={showSigners ? SIGNERS_TAB : showNumbering ? NUMBERING_TAB : showAgeing ? AGEING_TAB : showRates ? RATES_TAB : showUnits ? UNITS_TAB : optionList} onChange={setList} tabs={tabs} />
+        {showUnits ? (
+          <RequestUnitsSettings />
+        ) : showRates ? (
+          <>
+            <ReferenceRates isSuperAdmin={isSuperAdmin} />
+            <LandedAddonDefaults />
+          </>
+        ) : showNumbering ? (
+          <NextIpasNumber isSuperAdmin={isSuperAdmin} />
+        ) : showAgeing ? (
+          <>
+            <OrderAgeingRules />
+            <DeliveryDeadlineSetting />
+          </>
+        ) : showSigners ? (
+          <>
+            {isSuperAdmin && <TransmittalFirstNumber />}
+            <IpasSignerListEditor />
+          </>
+        ) : (
+          <IpasOptionListEditor key={optionList} list={optionList} isSuperAdmin={isSuperAdmin} />
+        )}
       </div>
-      <TabGroup variant="pill" size="sm" activeTab={showSigners ? SIGNERS_TAB : showNumbering ? NUMBERING_TAB : showAgeing ? AGEING_TAB : showRates ? RATES_TAB : showUnits ? UNITS_TAB : optionList} onChange={setList} tabs={tabs} />
-      {showUnits ? (
-        <RequestUnitsSettings />
-      ) : showRates ? (
-        <>
-          <ReferenceRates isSuperAdmin={isSuperAdmin} />
-          <LandedAddonDefaults />
-        </>
-      ) : showNumbering ? (
-        <NextIpasNumber isSuperAdmin={isSuperAdmin} />
-      ) : showAgeing ? (
-        <>
-          <OrderAgeingRules />
-          <DeliveryDeadlineSetting />
-        </>
-      ) : showSigners ? (
-        <>
-          {isSuperAdmin && <TransmittalFirstNumber />}
-          <IpasSignerListEditor />
-        </>
-      ) : (
-        <IpasOptionListEditor key={optionList} list={optionList} isSuperAdmin={isSuperAdmin} />
-      )}
-    </div>
+    </SettingsCard>
   );
 }

@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import { Button } from "./ui/button";
+import { cn } from "@/lib/utils";
 
 const TYPE_OPTIONS = [
   {
@@ -35,7 +36,7 @@ const TYPE_OPTIONS = [
   },
 ];
 
-export default function SystemUpdateBanner() {
+export default function SystemUpdateBanner({ className }) {
   const { data: updates = [], isLoading } = useQuery({
     queryKey: ["activeSystemUpdates"],
     queryFn: () => systemUpdateService.getActiveUpdates(),
@@ -44,7 +45,7 @@ export default function SystemUpdateBanner() {
   if (isLoading || updates.length === 0) return null;
 
   return (
-    <div className="space-y-2 mb-6">
+    <div className={cn("space-y-2 mb-6", className)}>
       {updates.map((update) => (
         <BannerItem key={update.id} update={update} />
       ))}
@@ -83,10 +84,10 @@ function BannerItem({ update }) {
             <span className="text-label font-bold text-muted-foreground uppercase tracking-wide">
               {typeOpt.label}
             </span>
-            <span className="text-[10px] text-muted-foreground/60">
+            <span className="text-label text-muted-foreground/60">
               {new Date(update.created_at).toLocaleDateString()}
             </span>
-            <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full border bg-green-9/10 text-green-9 border-green-9/20">
+            <span className="text-label font-bold uppercase px-1.5 py-0.5 rounded-full border bg-green-9/10 text-green-9 border-green-9/20">
               Live
             </span>
           </div>

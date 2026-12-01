@@ -50,10 +50,10 @@ export default function IpasStatusRemark({ ipas, canEdit = false }) {
           aria-label="Status remark"
         />
         <div className="flex items-center gap-2">
-          <Button type="submit" size="xs" disabled={save.isPending || text.trim() === remark.trim()}>
+          <Button type="submit" size="sm" disabled={save.isPending || text.trim() === remark.trim()}>
             Save remark
           </Button>
-          <Button type="button" size="xs" variant="ghost" disabled={save.isPending} onClick={() => setEditing(false)}>
+          <Button type="button" size="sm" variant="ghost" disabled={save.isPending} onClick={() => setEditing(false)}>
             Cancel
           </Button>
           <span className="ml-auto text-xs text-muted-foreground tabular-nums">
@@ -72,7 +72,7 @@ export default function IpasStatusRemark({ ipas, canEdit = false }) {
       {canEdit && (
         <Button
           type="button"
-          size="xs"
+          size="sm"
           variant="ghost"
           onClick={() => {
             setText(remark);

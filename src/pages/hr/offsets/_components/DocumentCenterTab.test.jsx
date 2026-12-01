@@ -61,6 +61,13 @@ describe("DocumentCenterTab", () => {
     expect(saved[0].id).toBe("rec_1")
   })
 
+  it("shows the shared empty state in steps 1 and 2 when nothing is approved or queued", () => {
+    render(<DocumentCenterTab approvedRecords={[]} allLoadedRecords={[]} hrId="hr_1" onPrinted={vi.fn()} />)
+
+    expect(screen.getByText("No approved records for this period")).toBeInTheDocument()
+    expect(screen.getByText("Pick records in step 1, then drag to set the print order.")).toBeInTheDocument()
+  })
+
   it("offers an LWOP record and queues it for printing (#621)", async () => {
     const lwop = { ...sampleRecord, id: "rec_lwop", type: "LWOP", leave_group_id: "g1" }
     render(<DocumentCenterTab approvedRecords={[lwop]} allLoadedRecords={[lwop]} hrId="hr_1" onPrinted={vi.fn()} />)

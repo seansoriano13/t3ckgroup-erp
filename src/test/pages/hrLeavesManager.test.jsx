@@ -187,8 +187,8 @@ describe('HrLeavesManagerPage', () => {
       </MemoryRouter>
     );
 
-    expect(await screen.findByRole('button', { name: 'Month', pressed: true })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Gantt' })).toBeInTheDocument();
+    expect(await screen.findByRole('tab', { name: 'Month', selected: true })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Gantt' })).toBeInTheDocument();
     // Preset to Time Off and Overtime: no Meetings layer is on.
     await user.click(screen.getByRole('button', { name: /^Filters/ }));
     expect(screen.getByRole('button', { name: /^Activities/, pressed: false })).toBeInTheDocument();
@@ -199,8 +199,8 @@ describe('HrLeavesManagerPage', () => {
     expect(await screen.findByText('Dental visit')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Close' }));
-    await user.click(screen.getByRole('button', { name: 'Gantt' }));
-    expect(await screen.findByRole('button', { name: 'Gantt', pressed: true })).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Gantt' }));
+    expect(await screen.findByRole('tab', { name: 'Gantt', selected: true })).toBeInTheDocument();
     // No Meetings layer, so the Gantt has no Rooms rows.
     expect(screen.queryByRole('button', { name: /^Rooms/ })).toBeNull();
   });

@@ -2392,7 +2392,7 @@ alter table activity_type_settings add constraint "activity_type_settings_name_c
 alter table activity_type_settings add constraint "activity_type_settings_who_files_check" CHECK ((who_files = ANY (ARRAY['EVERYONE'::text, 'HEADS'::text])));
 alter table app_settings add constraint "app_settings_id_check" CHECK ((id = true));
 alter table bug_report_notes add constraint "bug_report_notes_kind_check" CHECK ((kind = ANY (ARRAY['note'::text, 'resolved'::text, 'reopened'::text])));
-alter table bug_reports add constraint "bug_reports_description_check" CHECK ((length(btrim(description)) > 0));
+alter table bug_reports add constraint "bug_reports_description_not_blank" CHECK ((length(bug_report_trim(description)) > 0));
 alter table chat_read_receipts add constraint "chat_read_receipts_entity_type_check" CHECK ((entity_type = ANY (ARRAY['TASK'::text, 'SALES'::text, 'COMMITTEE_TASK'::text, 'GROUP_TASK'::text])));
 alter table commission_departments add constraint "commission_departments_allocation_percent_range" CHECK (((allocation_percent >= (0)::numeric) AND (allocation_percent <= (100)::numeric)));
 alter table commission_positions add constraint "commission_positions_allocation_percent_range" CHECK (((allocation_percent >= (0)::numeric) AND (allocation_percent <= (100)::numeric)));
@@ -2556,6 +2556,7 @@ alter table ipas_signoffs add constraint "ipas_signoffs_pair_chk" CHECK (_ipas_s
 alter table ipas_signoffs add constraint "ipas_signoffs_role_chk" CHECK ((role = ANY (ARRAY['prepared'::text, 'approved'::text, 'received'::text, 'noted'::text, 'checked'::text])));
 alter table ipas_signoffs add constraint "ipas_signoffs_section_chk" CHECK ((section = ANY (ARRAY[1, 3, 6, 7, 8])));
 alter table ipas_status_steps add constraint "ipas_status_steps_step_chk" CHECK (_ipas_status_step_known(step));
+alter table lwop_leaves add constraint "lwop_leaves_date_range_check" CHECK (((date >= ((COALESCE(created_at, now()))::date - 366)) AND (date <= ((COALESCE(created_at, now()))::date + 366)))) NOT VALID;
 alter table lwop_leaves add constraint "lwop_leaves_head_status_check" CHECK ((head_status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text])));
 alter table lwop_leaves add constraint "lwop_leaves_hours_check" CHECK ((hours > (0)::numeric));
 alter table lwop_leaves add constraint "lwop_leaves_status_check" CHECK ((status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text, 'CANCELLED'::text])));
@@ -2582,7 +2583,9 @@ CASE
     ELSE ((venue_id IS NULL) AND (meeting_type IS NULL) AND (meeting_link IS NULL))
 END);
 alter table odoo_retail_queue add constraint "odoo_retail_queue_status_check" CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'dismissed'::text])));
+alter table offset_leaves add constraint "offset_leaves_date_range_check" CHECK (((date >= ((COALESCE(created_at, now()))::date - 366)) AND (date <= ((COALESCE(created_at, now()))::date + 366)))) NOT VALID;
 alter table offset_leaves add constraint "offset_leaves_head_status_check" CHECK ((head_status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text])));
+alter table offset_leaves add constraint "offset_leaves_hours_range_check" CHECK (((hours > (0)::numeric) AND (hours <= (24)::numeric))) NOT VALID;
 alter table offset_leaves add constraint "offset_leaves_status_check" CHECK ((status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text, 'CANCELLED'::text])));
 alter table opex_line_prices add constraint "opex_line_prices_unit_price_check" CHECK ((unit_price >= (0)::numeric));
 alter table opex_report_p0s add constraint "opex_report_p0s_format" CHECK ((p0_number ~ '^[A-Z]+[0-9]+$'::text));
@@ -2592,7 +2595,9 @@ alter table order_ageing_rules add constraint "order_ageing_rules_days_chk" CHEC
 alter table order_ageing_rules add constraint "order_ageing_rules_step_chk" CHECK ((step = ANY (ARRAY['order_draft'::text, 'for_payment'::text, 'ordered'::text, 'in_production'::text, 'ready_for_shipment'::text, 'shipped'::text, 'in_transit'::text, 'customs'::text, 'local_hub'::text, 'out_for_delivery'::text, 'delivered'::text, 'no_transmittal'::text, 'check_open'::text, 'section_3_approval'::text, 'ready_to_file'::text])));
 alter table order_deadline_setting add constraint "order_deadline_setting_days_chk" CHECK ((near_days > 0));
 alter table order_deadline_setting add constraint "order_deadline_setting_one_row_chk" CHECK ((id = true));
+alter table overtime_requests add constraint "overtime_requests_date_range_check" CHECK (((date >= ((COALESCE(created_at, now()))::date - 366)) AND (date <= ((COALESCE(created_at, now()))::date + 366)))) NOT VALID;
 alter table overtime_requests add constraint "overtime_requests_head_status_check" CHECK ((head_status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text])));
+alter table overtime_requests add constraint "overtime_requests_hours_range_check" CHECK (((hours > (0)::numeric) AND (hours <= (24)::numeric))) NOT VALID;
 alter table overtime_requests add constraint "overtime_requests_status_check" CHECK ((status = ANY (ARRAY['PENDING'::text, 'APPROVED_PAID'::text, 'APPROVED_OFFSET'::text, 'REJECTED'::text, 'CANCELLED'::text])));
 alter table packing_list_boxes add constraint "packing_list_boxes_box_no_chk" CHECK ((box_no >= 1));
 alter table packing_list_boxes add constraint "packing_list_boxes_weight_chk" CHECK (((gross_weight_kg IS NULL) OR (gross_weight_kg >= (0)::numeric)));
@@ -2641,6 +2646,7 @@ alter table sales_opportunities add constraint "sales_opportunities_project_type
 alter table sales_opportunities add constraint "sales_opportunities_sales_reference_chk" CHECK (((sales_reference IS NULL) OR (sales_reference ~ '^S[0-9]+$'::text)));
 alter table sales_opportunities add constraint "sales_opportunities_sales_reference_odoo_state_chk" CHECK (((sales_reference_odoo_state IS NULL) OR (sales_reference_odoo_state = ANY (ARRAY['found'::text, 'not_checked'::text, 'gone'::text]))));
 alter table sales_opportunity_logs add constraint "sales_opportunity_logs_type_chk" CHECK ((type = ANY (ARRAY['COMMENT'::text, 'SYSTEM'::text])));
+alter table sil_leaves add constraint "sil_leaves_date_range_check" CHECK (((date >= ((COALESCE(created_at, now()))::date - 366)) AND (date <= ((COALESCE(created_at, now()))::date + 366)))) NOT VALID;
 alter table sil_leaves add constraint "sil_leaves_head_status_check" CHECK ((head_status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text])));
 alter table sil_leaves add constraint "sil_leaves_hours_check" CHECK ((hours > (0)::numeric));
 alter table sil_leaves add constraint "sil_leaves_status_check" CHECK ((status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text, 'CANCELLED'::text])));
@@ -2683,7 +2689,9 @@ alter table transmittals add constraint "transmittals_origin_other_chk" CHECK ((
 alter table transmittals add constraint "transmittals_priority_chk" CHECK ((priority = ANY (ARRAY['high'::text, 'medium'::text, 'low'::text])));
 alter table transmittals add constraint "transmittals_state_chk" CHECK ((state = ANY (ARRAY['draft'::text, 'warehouse_checking'::text, 'warehouse_releasing'::text, 'technical_inspection'::text, 'awaiting_check'::text, 'closed'::text, 'cancelled'::text])));
 alter table transmittals add constraint "transmittals_submitted_chk" CHECK (((state = 'draft'::text) OR (state = 'cancelled'::text) OR (submitted_at IS NOT NULL)));
+alter table undertime_requests add constraint "undertime_requests_date_range_check" CHECK (((date >= ((COALESCE(created_at, now()))::date - 366)) AND (date <= ((COALESCE(created_at, now()))::date + 366)))) NOT VALID;
 alter table undertime_requests add constraint "undertime_requests_head_status_check" CHECK ((head_status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text])));
+alter table undertime_requests add constraint "undertime_requests_hours_range_check" CHECK (((hours > (0)::numeric) AND (hours <= (24)::numeric))) NOT VALID;
 alter table undertime_requests add constraint "undertime_requests_status_check" CHECK ((status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text, 'CANCELLED'::text])));
 alter table bug_report_notes add constraint "bug_report_notes_author_id_fkey" FOREIGN KEY (author_id) REFERENCES employees(id);
 alter table bug_report_notes add constraint "bug_report_notes_report_id_fkey" FOREIGN KEY (report_id) REFERENCES bug_reports(id) ON DELETE CASCADE;
@@ -5358,9 +5366,15 @@ create policy "undertime_requests_update" on public."undertime_requests"
   as permissive
   for update
   to authenticated
-  using (((employee_id = get_employee_id()) OR (EXISTS ( SELECT 1
+  using ((EXISTS ( SELECT 1
    FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves))))));
+  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves)))));
+create policy "undertime_requests_withdraw" on public."undertime_requests"
+  as permissive
+  for update
+  to authenticated
+  using (((employee_id = get_employee_id()) AND (status = 'PENDING'::text)))
+  with check (((employee_id = get_employee_id()) AND (status = 'CANCELLED'::text)));
 
 -- ============================================================
 -- Functions
@@ -8202,6 +8216,30 @@ AS $function$
   select p_status in ('available', 'received', 'cannot_source', 'cancelled');
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._purchase_request_item_limits(p_prefix text, p_name text, p_quantity numeric, p_unit text, p_description text)
+ RETURNS void
+ LANGUAGE plpgsql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_prefix text := initcap(left(coalesce(p_prefix, ''), 1)) || substr(coalesce(p_prefix, ''), 2);
+begin
+  if p_quantity is not null and round(p_quantity, 2) > 9999999999.99 then
+    raise exception '%The quantity is too big. It can be at most 9,999,999,999.99.', v_prefix using errcode = '22023';
+  end if;
+  if char_length(btrim(coalesce(p_name, ''))) > 200 then
+    raise exception '%The product name must be 200 characters or fewer.', v_prefix using errcode = '22023';
+  end if;
+  if char_length(btrim(coalesce(p_unit, ''))) > 30 then
+    raise exception '%The unit must be 30 characters or fewer.', v_prefix using errcode = '22023';
+  end if;
+  if char_length(btrim(coalesce(p_description, ''))) > 2000 then
+    raise exception '%The details must be 2,000 characters or fewer.', v_prefix using errcode = '22023';
+  end if;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._purchase_request_item_move(p_item purchase_request_items, p_to text, p_side text, p_actor uuid, p_details jsonb, p_fn text)
  RETURNS purchase_request_items
  LANGUAGE plpgsql
@@ -8306,6 +8344,25 @@ begin
     new.stock_short_needed := null;
   end if;
   return new;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._purchase_request_items_refuse_deleted()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_request_id uuid := case when tg_op = 'DELETE' then old.request_id else new.request_id end;
+begin
+  if public.get_employee_id() is not null and exists (
+    select 1 from public.purchase_requests r
+    where r.id = v_request_id and r.deleted_at is not null
+  ) then
+    raise exception 'That request was deleted.' using errcode = '22023';
+  end if;
+  return case when tg_op = 'DELETE' then old else new end;
 end;
 $function$
 ;
@@ -9837,7 +9894,7 @@ AS $function$
 declare
   v_me uuid := get_employee_id();
   v_reporter uuid;
-  v_body text := btrim(coalesce(p_body, ''));
+  v_body text := public.bug_report_trim(coalesce(p_body, ''));
   v_id uuid;
 begin
   if v_me is null then
@@ -9966,6 +10023,18 @@ begin
 
   return v_new_id;
 end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.bug_report_trim(p_text text)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE PARALLEL SAFE
+ SET search_path TO ''
+AS $function$
+  select pg_catalog.btrim(
+    p_text,
+    E' \t\n\r\f\u000b                 　﻿'
+  );
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.calendar_entries(p_from date, p_to date, p_include_pending boolean DEFAULT false)
@@ -11067,6 +11136,7 @@ AS $function$
 declare
   v_canvass uuid;
   v_quote   public.request_canvass_quotes;
+  v_status  text;
 begin
   p_quote := coalesce(p_quote, '{}'::jsonb);
   p_price := coalesce(p_price, '{}'::jsonb);
@@ -11074,6 +11144,13 @@ begin
   select s.canvass_id into v_canvass from public.request_canvass_suppliers s where s.id = p_supplier_id;
   if v_canvass is null then
     raise exception 'canvass_save_quote: that supplier is not on a Canvass you can see' using errcode = 'P0002';
+  end if;
+
+  select i.status into v_status from public.purchase_request_items i where i.id = p_item_id;
+  if v_status in ('cancelled', 'cannot_source') then
+    raise exception 'This line is %, so it can''t take a quote.',
+      case v_status when 'cancelled' then 'Cancelled' else 'Cannot source' end
+      using errcode = '22023';
   end if;
 
   insert into public.request_canvass_quotes (
@@ -15541,6 +15618,7 @@ DECLARE
   v_approval_hash text;
   v_hr_signature_version text;
   v_hr_signature_timestamp timestamptz;
+  v_emp_rows integer;
   v_now timestamptz := now();
 BEGIN
   PERFORM set_config('app.leave_balance_write', 'on', true);
@@ -15642,6 +15720,10 @@ BEGIN
 
   IF v_new_balance IS NOT NULL THEN
     UPDATE employees SET offset_hours_balance = v_new_balance, updated_at = v_now WHERE id = v_employee_id;
+    GET DIAGNOSTICS v_emp_rows = ROW_COUNT;
+    IF v_emp_rows <> 1 THEN
+      RAISE EXCEPTION 'The leave balance could not be updated, so nothing was saved.';
+    END IF;
   END IF;
 
   RETURN jsonb_build_object(
@@ -15670,12 +15752,17 @@ DECLARE
   v_approval_hash text;
   v_hr_signature_version text;
   v_hr_signature_timestamp timestamptz;
+  v_emp_rows integer;
   v_now timestamptz := now();
 BEGIN
   PERFORM set_config('app.leave_balance_write', 'on', true);
   SELECT * INTO v_request FROM overtime_requests WHERE id = p_request_id FOR UPDATE;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Overtime request not found.';
+  END IF;
+
+  IF v_request.status <> 'PENDING' THEN
+    RAISE EXCEPTION 'This overtime request has already been decided.';
   END IF;
 
   -- Same lock this function already holds on the row — the gate and the
@@ -15690,6 +15777,9 @@ BEGIN
     v_approved_hours := COALESCE(p_approved_hours, v_request.hours);
     IF NOT (v_approved_hours > 0) THEN
       RAISE EXCEPTION 'Approved hours must be greater than zero.';
+    END IF;
+    IF v_approved_hours > v_request.hours THEN
+      RAISE EXCEPTION 'Approved hours cannot exceed the requested hours.';
     END IF;
   END IF;
 
@@ -15734,6 +15824,10 @@ BEGIN
 
   IF p_status = 'APPROVED_OFFSET' THEN
     UPDATE employees SET offset_hours_balance = v_new_balance, updated_at = v_now WHERE id = v_request.employee_id;
+    GET DIAGNOSTICS v_emp_rows = ROW_COUNT;
+    IF v_emp_rows <> 1 THEN
+      RAISE EXCEPTION 'The leave balance could not be updated, so nothing was saved.';
+    END IF;
   END IF;
 
   RETURN v_request;
@@ -15760,6 +15854,7 @@ DECLARE
   v_approval_hash text;
   v_hr_signature_version text;
   v_hr_signature_timestamp timestamptz;
+  v_emp_rows integer;
   v_now timestamptz := now();
 BEGIN
   PERFORM set_config('app.leave_balance_write', 'on', true);
@@ -15828,6 +15923,10 @@ BEGIN
 
   IF v_new_balance IS NOT NULL THEN
     UPDATE employees SET sil_hours_balance = v_new_balance, updated_at = v_now WHERE id = v_employee_id;
+    GET DIAGNOSTICS v_emp_rows = ROW_COUNT;
+    IF v_emp_rows <> 1 THEN
+      RAISE EXCEPTION 'The leave balance could not be updated, so nothing was saved.';
+    END IF;
   END IF;
 
   RETURN jsonb_build_object(
@@ -15857,6 +15956,10 @@ BEGIN
   SELECT * INTO v_request FROM undertime_requests WHERE id = p_request_id FOR UPDATE;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Undertime request not found.';
+  END IF;
+
+  IF v_request.status <> 'PENDING' THEN
+    RAISE EXCEPTION 'This undertime request has already been decided.';
   END IF;
 
   IF p_status = 'APPROVED' AND v_request.head_status <> 'APPROVED' AND NOT v_request.hr_override THEN
@@ -24300,6 +24403,7 @@ begin
     if v_quantity is null or v_quantity <= 0 then
       raise exception 'purchase_request_add_items: %the quantity must be more than zero', v_at using errcode = '22023';
     end if;
+    perform public._purchase_request_item_limits(v_at, v_name, v_quantity, v_row->>'unit', v_row->>'description');
 
     v_purpose := coalesce(nullif(v_row->>'purpose', ''), 'client');
     if v_purpose not in ('client', 'job') then
@@ -24379,6 +24483,7 @@ begin
   if p_quantity is null or p_quantity <= 0 then
     raise exception 'purchase_request_add_new_item: the quantity must be more than zero' using errcode = '22023';
   end if;
+  perform public._purchase_request_item_limits('', p_name, p_quantity, p_unit, p_description);
   if p_purpose is null or p_purpose not in ('client', 'job') then
     raise exception 'purchase_request_add_new_item: say whether it is for the client or material for the job' using errcode = '22023';
   end if;
@@ -24679,6 +24784,9 @@ begin
   if v_reason = '' then
     raise exception 'Say why you are deleting this request.' using errcode = '22023';
   end if;
+  if char_length(v_reason) > 500 then
+    raise exception 'The reason must be 500 characters or fewer.' using errcode = '22023';
+  end if;
 
   select * into v_req from public.purchase_requests where id = p_request_id for update;
   if not found or v_req.deleted_at is not null then
@@ -24783,6 +24891,7 @@ begin
 
   v_unit := nullif(btrim(p_item->>'unit'), '');
   v_description := nullif(btrim(p_item->>'description'), '');
+  perform public._purchase_request_item_limits('', v_name, v_quantity, v_unit, v_description);
 
   v_purpose := coalesce(nullif(p_item->>'purpose', ''), 'client');
   if v_purpose not in ('client', 'job') then
@@ -25978,7 +26087,7 @@ begin
   end if;
   if v_req.buyer_id is not null then
     select name into v_name from public.employees where id = v_req.buyer_id;
-    raise exception 'purchase_request_take: % is already the Buyer', coalesce(v_name, 'someone else') using errcode = '55000';
+    raise exception 'purchase_request_take: % is already the Buyer', coalesce(v_name, 'someone else') using errcode = '22023';
   end if;
 
   update public.purchase_requests set buyer_id = v_actor where id = p_request_id
@@ -26784,6 +26893,21 @@ begin
 end
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.request_canvass_no_other_supplier_stamp()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if auth.uid() is not null then
+    new.actor_id := public.get_employee_id();
+    new.created_at := now();
+  end if;
+  return new;
+end
+$function$
+;
 CREATE OR REPLACE FUNCTION public.request_canvass_quote_prices_guard_locked()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -26956,6 +27080,17 @@ begin
 end
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.request_canvass_suppliers_keep_created_by()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+begin
+  new.created_by := old.created_by;
+  return new;
+end
+$function$
+;
 CREATE OR REPLACE FUNCTION public.request_canvass_touch()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -27006,6 +27141,11 @@ begin
     return old;
   end if;
 
+  -- The person first: someone without Purchasing is not allowed, whatever the supplier count.
+  if auth.uid() is not null and not public.canvass_can_write() then
+    raise exception 'You are not allowed to pick a Canvass winner.' using errcode = '42501';
+  end if;
+
   if v_status = 'cancelled' then
     raise exception 'A cancelled line can''t get a winner.' using errcode = '22023';
   end if;
@@ -27023,10 +27163,28 @@ begin
     raise exception 'A winner needs three suppliers, or a No other supplier note for the missing ones.' using errcode = '22023';
   end if;
 
-  if tg_op = 'INSERT' then
-    new.chosen_by := coalesce(new.chosen_by, public.get_employee_id());
-  end if;
   new.reason := btrim(new.reason);
+  return new;
+end
+$function$
+;
+CREATE OR REPLACE FUNCTION public.request_canvass_winners_stamp()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if auth.uid() is not null then
+    if tg_op = 'INSERT' or new.supplier_id is distinct from old.supplier_id then
+      new.chosen_by := public.get_employee_id();
+      new.chosen_at := now();
+    else
+      -- Same supplier (say, only the reason changed): keep who chose it and when.
+      new.chosen_by := old.chosen_by;
+      new.chosen_at := old.chosen_at;
+    end if;
+  end if;
   return new;
 end
 $function$
@@ -27973,6 +28131,10 @@ declare
 begin
   if not can_read_bug_reports() then
     raise exception 'You do not have Bug Reports access.';
+  end if;
+
+  if p_resolved is null then
+    raise exception 'Say resolved or not.';
   end if;
 
   select resolved_at is not null into v_was_resolved from bug_reports where id = p_id for update;
@@ -31917,6 +32079,7 @@ CREATE OR REPLACE FUNCTION public.submit_bug_report(p_description text, p_attach
 AS $function$
 declare
   v_reporter uuid;
+  v_description text := public.bug_report_trim(coalesce(p_description, ''));
   v_attachments jsonb := coalesce(p_attachments, '[]'::jsonb);
   v_id uuid;
 begin
@@ -31925,8 +32088,23 @@ begin
     raise exception 'Not signed in as a recognized employee.';
   end if;
 
-  if length(btrim(coalesce(p_description, ''))) = 0 then
+  if length(v_description) = 0 then
     raise exception 'Describe the bug before sending.';
+  end if;
+  if length(v_description) > 10000 then
+    raise exception 'Keep a report under 10000 characters.';
+  end if;
+  if length(coalesce(p_page_url, '')) > 2000 then
+    raise exception 'The page address is too long (2000 characters at most).';
+  end if;
+  if length(coalesce(p_user_agent, '')) > 500 then
+    raise exception 'The browser text is too long (500 characters at most).';
+  end if;
+  if length(coalesce(p_app_version, '')) > 500 then
+    raise exception 'The version text is too long (500 characters at most).';
+  end if;
+  if length(coalesce(p_environment, '')) > 500 then
+    raise exception 'The environment text is too long (500 characters at most).';
   end if;
 
   if jsonb_typeof(v_attachments) <> 'array' then
@@ -31941,14 +32119,33 @@ begin
   ) then
     raise exception 'Attachment is not one of your uploads.';
   end if;
+  -- <employee id>/<uuid>.<ext>; the extension may be missing or empty, as the
+  -- button builds it from the file's name.
+  if exists (
+    select 1 from jsonb_array_elements(v_attachments) a
+    where a->>'path' like '%..%'
+       or a->>'path' !~ ('^' || v_reporter::text || '/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\.[a-z0-9]*)?$')
+  ) then
+    raise exception 'Attachment path is not valid.';
+  end if;
+  if exists (
+    select 1 from jsonb_array_elements(v_attachments) a
+    where not exists (
+      select 1 from storage.objects o
+      where o.bucket_id = 'bug-reports'
+        and o.name = a->>'path'
+    )
+  ) then
+    raise exception 'An attached file could not be found. Attach it again and resend.';
+  end if;
 
   insert into bug_reports (reporter_id, description, attachments, page_url, user_agent, app_version, environment)
-  values (v_reporter, btrim(p_description), v_attachments, p_page_url, p_user_agent, p_app_version, p_environment)
+  values (v_reporter, v_description, v_attachments, p_page_url, p_user_agent, p_app_version, p_environment)
   returning id into v_id;
 
   insert into notifications (recipient_id, sender_id, type, title, message, reference_id)
   select e.id, v_reporter, 'BUG_REPORT_SUBMITTED', 'New bug report',
-         left(split_part(btrim(p_description), E'\n', 1), 140), v_id::text
+         left(split_part(v_description, E'\n', 1), 140), v_id::text
   from employees e
   where (e.is_super_admin or e.has_bug_report_access)
     and not coalesce(e.is_deleted, false)
@@ -31999,6 +32196,113 @@ CREATE OR REPLACE FUNCTION public.time_dist(time without time zone, time without
  LANGUAGE c
  IMMUTABLE PARALLEL SAFE STRICT
 AS '$libdir/btree_gist', $function$time_dist$function$
+;
+CREATE OR REPLACE FUNCTION public.time_off_head_decision_pending_guard()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$
+begin
+  if public.get_employee_id() is null then
+    return new;
+  end if;
+
+  -- A withdrawn row takes no head decision from anyone. Other settled rows
+  -- (HR already decided) are closed to heads; HR's own undo paths stay open.
+  if new.head_status is distinct from old.head_status
+     and old.status is distinct from 'PENDING'
+     and (old.status = 'CANCELLED'
+          or not (public.is_super_admin() or public.is_hr() or public.can_manage_leaves())) then
+    raise exception 'This request was withdrawn.';
+  end if;
+
+  return new;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.time_off_request_guard()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$
+declare
+  v_me uuid := public.get_employee_id();
+  v_new jsonb;
+  v_old jsonb;
+  v_head_cols text[] := array['head_status', 'head_note', 'head_decided_at', 'head_signature_version', 'updated_at'];
+  v_hr_reset jsonb := jsonb_build_object(
+    'status', 'PENDING',
+    'approved_hours', null,
+    'hr_notes', null,
+    'hr_processed_by', null,
+    'hr_processed_at', null,
+    'approval_hash', null,
+    'approval_credits_snapshot', null,
+    'hr_signature_version', null,
+    'hr_signature_timestamp', null,
+    'hr_override', false,
+    'recorded_by_hr', false,
+    'head_note', null,
+    'head_decided_at', null,
+    'head_signature_version', null,
+    'printed_at', null,
+    'printed_by', null
+  );
+begin
+  -- No signed-in person: service role, cron, migrations.
+  if v_me is null then
+    return new;
+  end if;
+
+  if public.is_super_admin() then
+    return new;
+  end if;
+
+  if (public.is_hr() or public.can_manage_leaves()) and new.employee_id <> v_me then
+    return new;
+  end if;
+
+  if tg_op = 'INSERT' then
+    if new.head_id is not null then
+      if new.head_id = new.employee_id then
+        raise exception 'You cannot route your own request to yourself. Pick your department head.';
+      end if;
+      if not exists (select 1 from employees e where e.id = new.head_id and e.is_head) then
+        raise exception 'The person picked as department head is not a head.';
+      end if;
+    end if;
+
+    v_new := to_jsonb(new) || v_hr_reset
+      || jsonb_build_object('head_status', case when new.head_id is null then 'APPROVED' else 'PENDING' end);
+    new := jsonb_populate_record(new, v_new);
+    return new;
+  end if;
+
+  -- UPDATE by a filer.
+  v_new := to_jsonb(new);
+  v_old := to_jsonb(old);
+
+  if old.head_id = v_me and old.employee_id <> v_me then
+    if (v_new - v_head_cols) is distinct from (v_old - v_head_cols) then
+      raise exception 'A department head may only record the head decision on this request.';
+    end if;
+    return new;
+  end if;
+
+  if old.employee_id = v_me then
+    if new.status = 'CANCELLED'
+       and old.status in ('PENDING', 'APPROVED')
+       and (v_new - array['status', 'updated_at']) is not distinct from (v_old - array['status', 'updated_at']) then
+      return new;
+    end if;
+    raise exception 'You can only withdraw your own request. HR records the decision.';
+  end if;
+
+  raise exception 'Only HR, a leave manager or a Super Admin may change this request.';
+end;
+$function$
 ;
 CREATE OR REPLACE FUNCTION public.toggle_chat_reaction(p_table text, p_message_id uuid, p_user_id uuid, p_emoji text)
  RETURNS jsonb
@@ -33990,6 +34294,7 @@ DECLARE
   v_total_hours numeric;
   v_dates date[];
   v_balance numeric;
+  v_emp_rows integer;
   v_now timestamptz := now();
 BEGIN
   PERFORM set_config('app.leave_balance_write', 'on', true);
@@ -34018,6 +34323,10 @@ BEGIN
     UPDATE employees
        SET offset_hours_balance = COALESCE(v_balance, 0) + v_total_hours, updated_at = v_now
      WHERE id = v_employee_id;
+    GET DIAGNOSTICS v_emp_rows = ROW_COUNT;
+    IF v_emp_rows <> 1 THEN
+      RAISE EXCEPTION 'The leave balance could not be updated, so nothing was saved.';
+    END IF;
   END IF;
 
   UPDATE offset_leaves SET
@@ -34052,6 +34361,7 @@ DECLARE
   v_credited numeric;
   v_balance numeric;
   v_new_balance numeric;
+  v_emp_rows integer;
   v_now timestamptz := now();
 BEGIN
   PERFORM set_config('app.leave_balance_write', 'on', true);
@@ -34080,6 +34390,10 @@ BEGIN
     END IF;
 
     UPDATE employees SET offset_hours_balance = v_new_balance, updated_at = v_now WHERE id = v_request.employee_id;
+    GET DIAGNOSTICS v_emp_rows = ROW_COUNT;
+    IF v_emp_rows <> 1 THEN
+      RAISE EXCEPTION 'The leave balance could not be updated, so nothing was saved.';
+    END IF;
   END IF;
 
   UPDATE overtime_requests SET
@@ -34115,6 +34429,7 @@ DECLARE
   v_dates date[];
   v_balance numeric;
   v_refund_withheld boolean := false;
+  v_emp_rows integer;
   v_now timestamptz := now();
 BEGIN
   PERFORM set_config('app.leave_balance_write', 'on', true);
@@ -34148,6 +34463,10 @@ BEGIN
       UPDATE employees
          SET sil_hours_balance = COALESCE(v_balance, 0) + v_total_hours, updated_at = v_now
        WHERE id = v_employee_id;
+      GET DIAGNOSTICS v_emp_rows = ROW_COUNT;
+      IF v_emp_rows <> 1 THEN
+        RAISE EXCEPTION 'The leave balance could not be updated, so nothing was saved.';
+      END IF;
     ELSE
       v_refund_withheld := true;
     END IF;
@@ -34903,6 +35222,8 @@ CREATE TRIGGER ipas_signoffs_logistics_guard BEFORE INSERT ON public.ipas_signof
 CREATE CONSTRAINT TRIGGER ipas_sor_rule_on_sors AFTER INSERT OR DELETE OR UPDATE ON public.ipas_sors DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION ipas_enforce_sor_rule();
 CREATE TRIGGER ipas_sors_freeze BEFORE INSERT OR DELETE OR UPDATE ON public.ipas_sors FOR EACH ROW EXECUTE FUNCTION ipas_children_freeze_guard();
 CREATE TRIGGER lwop_leaves_guard_head_status BEFORE UPDATE ON public.lwop_leaves FOR EACH ROW EXECUTE FUNCTION guard_head_status_change();
+CREATE TRIGGER lwop_leaves_head_decision_pending BEFORE UPDATE ON public.lwop_leaves FOR EACH ROW EXECUTE FUNCTION time_off_head_decision_pending_guard();
+CREATE TRIGGER lwop_leaves_time_off_guard BEFORE INSERT OR UPDATE ON public.lwop_leaves FOR EACH ROW EXECUTE FUNCTION time_off_request_guard();
 CREATE TRIGGER meeting_request_days_broadcast_change_trigger AFTER INSERT OR DELETE OR UPDATE ON public.meeting_request_days FOR EACH ROW EXECUTE FUNCTION meeting_request_days_broadcast_change();
 CREATE TRIGGER meeting_request_days_guard_insert BEFORE INSERT ON public.meeting_request_days FOR EACH ROW EXECUTE FUNCTION meeting_request_days_guard_insert();
 CREATE CONSTRAINT TRIGGER meeting_request_days_meeting_check AFTER INSERT OR DELETE OR UPDATE ON public.meeting_request_days DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION meeting_request_days_meeting_check();
@@ -34916,9 +35237,13 @@ CREATE TRIGGER meeting_requests_touch BEFORE UPDATE ON public.meeting_requests F
 CREATE CONSTRAINT TRIGGER meeting_requests_venue_clash AFTER UPDATE OF venue_id, status ON public.meeting_requests DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION meeting_request_venue_clash_check();
 CREATE TRIGGER trg_odoo_retail_queue_updated_at BEFORE UPDATE ON public.odoo_retail_queue FOR EACH ROW EXECUTE FUNCTION set_odoo_retail_queue_updated_at();
 CREATE TRIGGER offset_leaves_guard_head_status BEFORE UPDATE ON public.offset_leaves FOR EACH ROW EXECUTE FUNCTION guard_head_status_change();
+CREATE TRIGGER offset_leaves_head_decision_pending BEFORE UPDATE ON public.offset_leaves FOR EACH ROW EXECUTE FUNCTION time_off_head_decision_pending_guard();
+CREATE TRIGGER offset_leaves_time_off_guard BEFORE INSERT OR UPDATE ON public.offset_leaves FOR EACH ROW EXECUTE FUNCTION time_off_request_guard();
 CREATE TRIGGER order_ageing_rules_stamp BEFORE INSERT OR UPDATE ON public.order_ageing_rules FOR EACH ROW EXECUTE FUNCTION order_ageing_rules_stamp();
 CREATE TRIGGER order_deadline_setting_stamp BEFORE INSERT OR UPDATE ON public.order_deadline_setting FOR EACH ROW EXECUTE FUNCTION order_deadline_setting_stamp();
 CREATE TRIGGER overtime_requests_guard_head_status BEFORE UPDATE ON public.overtime_requests FOR EACH ROW EXECUTE FUNCTION guard_head_status_change();
+CREATE TRIGGER overtime_requests_head_decision_pending BEFORE UPDATE ON public.overtime_requests FOR EACH ROW EXECUTE FUNCTION time_off_head_decision_pending_guard();
+CREATE TRIGGER overtime_requests_time_off_guard BEFORE INSERT OR UPDATE ON public.overtime_requests FOR EACH ROW EXECUTE FUNCTION time_off_request_guard();
 CREATE TRIGGER packing_list_boxes_guard BEFORE INSERT OR DELETE OR UPDATE ON public.packing_list_boxes FOR EACH ROW EXECUTE FUNCTION packing_list_boxes_guard();
 CREATE TRIGGER packing_list_contents_guard BEFORE INSERT OR DELETE OR UPDATE ON public.packing_list_contents FOR EACH ROW EXECUTE FUNCTION packing_list_contents_guard();
 CREATE TRIGGER packing_lists_guard BEFORE DELETE OR UPDATE ON public.packing_lists FOR EACH ROW EXECUTE FUNCTION packing_lists_guard();
@@ -34926,6 +35251,7 @@ CREATE TRIGGER pms_evidence_guard BEFORE INSERT OR DELETE OR UPDATE ON public.pm
 CREATE TRIGGER pms_handoff_events_no_change BEFORE DELETE OR UPDATE ON public.pms_handoff_events FOR EACH ROW EXECUTE FUNCTION pms_handoff_events_append_only();
 CREATE TRIGGER pms_handoff_events_no_truncate BEFORE TRUNCATE ON public.pms_handoff_events FOR EACH STATEMENT EXECUTE FUNCTION pms_handoff_events_append_only();
 CREATE TRIGGER purchase_request_items_clear_short_stock BEFORE UPDATE OF status ON public.purchase_request_items FOR EACH ROW EXECUTE FUNCTION _purchase_request_items_clear_short_stock();
+CREATE TRIGGER purchase_request_items_refuse_deleted BEFORE INSERT OR DELETE OR UPDATE ON public.purchase_request_items FOR EACH ROW EXECUTE FUNCTION _purchase_request_items_refuse_deleted();
 CREATE TRIGGER trg_purchase_request_item_ask_yours AFTER INSERT ON public.purchase_request_items FOR EACH ROW EXECUTE FUNCTION trg_purchase_request_item_ask_yours();
 CREATE TRIGGER trg_purchase_request_item_ask_yours_on_p0 AFTER UPDATE OF po_number, bought_product_id ON public.purchase_request_items FOR EACH ROW WHEN (((new.bought_product_id IS NOT NULL) AND ((old.po_number IS DISTINCT FROM new.po_number) OR (old.bought_product_id IS DISTINCT FROM new.bought_product_id)))) EXECUTE FUNCTION trg_purchase_request_item_ask_yours_on_p0();
 CREATE TRIGGER trg_purchase_request_items_clear_s0_still_lists BEFORE UPDATE OF removed_from_s0 ON public.purchase_request_items FOR EACH ROW EXECUTE FUNCTION trg_purchase_request_items_clear_s0_still_lists();
@@ -34936,6 +35262,7 @@ CREATE TRIGGER trg_purchase_requests_assign_number BEFORE INSERT ON public.purch
 CREATE TRIGGER trg_purchase_requests_keep_number BEFORE UPDATE ON public.purchase_requests FOR EACH ROW EXECUTE FUNCTION purchase_requests_keep_number();
 CREATE TRIGGER trg_purchase_requests_sync_items AFTER INSERT ON public.purchase_requests FOR EACH ROW EXECUTE FUNCTION trg_purchase_request_sync_items();
 CREATE TRIGGER trg_request_canvass_no_other_supplier_guard BEFORE INSERT OR DELETE OR UPDATE ON public.request_canvass_no_other_supplier FOR EACH ROW EXECUTE FUNCTION request_canvass_no_other_supplier_guard();
+CREATE TRIGGER trg_request_canvass_no_other_supplier_stamp BEFORE INSERT OR UPDATE ON public.request_canvass_no_other_supplier FOR EACH ROW EXECUTE FUNCTION request_canvass_no_other_supplier_stamp();
 CREATE TRIGGER trg_request_canvass_quote_prices_guard_locked BEFORE INSERT OR DELETE OR UPDATE ON public.request_canvass_quote_prices FOR EACH ROW EXECUTE FUNCTION request_canvass_quote_prices_guard_locked();
 CREATE TRIGGER trg_request_canvass_quote_prices_mark_canvassing AFTER INSERT OR UPDATE OF unit_price ON public.request_canvass_quote_prices FOR EACH ROW EXECUTE FUNCTION request_canvass_quote_prices_mark_canvassing();
 CREATE TRIGGER trg_request_canvass_quote_prices_touch BEFORE UPDATE ON public.request_canvass_quote_prices FOR EACH ROW EXECUTE FUNCTION request_canvass_touch();
@@ -34944,9 +35271,11 @@ CREATE TRIGGER trg_request_canvass_quotes_guard_locked BEFORE INSERT OR DELETE O
 CREATE TRIGGER trg_request_canvass_quotes_touch BEFORE UPDATE ON public.request_canvass_quotes FOR EACH ROW EXECUTE FUNCTION request_canvass_touch();
 CREATE TRIGGER trg_request_canvass_supplier_prices_check_rate BEFORE INSERT OR UPDATE ON public.request_canvass_supplier_prices FOR EACH ROW EXECUTE FUNCTION request_canvass_supplier_prices_check_rate();
 CREATE TRIGGER trg_request_canvass_suppliers_check_currency BEFORE UPDATE OF currency ON public.request_canvass_suppliers FOR EACH ROW EXECUTE FUNCTION request_canvass_suppliers_check_currency();
+CREATE TRIGGER trg_request_canvass_suppliers_keep_created_by BEFORE UPDATE OF created_by ON public.request_canvass_suppliers FOR EACH ROW EXECUTE FUNCTION request_canvass_suppliers_keep_created_by();
 CREATE TRIGGER trg_request_canvass_suppliers_touch BEFORE UPDATE ON public.request_canvass_suppliers FOR EACH ROW EXECUTE FUNCTION request_canvass_touch();
 CREATE TRIGGER trg_request_canvass_winners_fill AFTER INSERT OR UPDATE ON public.request_canvass_winners FOR EACH ROW EXECUTE FUNCTION request_canvass_winners_fill();
 CREATE TRIGGER trg_request_canvass_winners_guard BEFORE INSERT OR DELETE OR UPDATE ON public.request_canvass_winners FOR EACH ROW EXECUTE FUNCTION request_canvass_winners_guard();
+CREATE TRIGGER trg_request_canvass_winners_stamp BEFORE INSERT OR UPDATE ON public.request_canvass_winners FOR EACH ROW EXECUTE FUNCTION request_canvass_winners_stamp();
 CREATE TRIGGER trg_request_canvasses_assign_number BEFORE INSERT ON public.request_canvasses FOR EACH ROW EXECUTE FUNCTION request_canvasses_assign_number();
 CREATE TRIGGER trg_request_canvasses_keep_number BEFORE UPDATE ON public.request_canvasses FOR EACH ROW EXECUTE FUNCTION request_canvasses_keep_number();
 CREATE TRIGGER request_units_keep_one BEFORE UPDATE ON public.request_units FOR EACH ROW EXECUTE FUNCTION request_units_keep_one();
@@ -34972,6 +35301,8 @@ CREATE TRIGGER trg_sor_items_recalc AFTER INSERT OR DELETE OR UPDATE ON public.s
 CREATE TRIGGER trg_sor_line_sync_request_item AFTER INSERT OR UPDATE ON public.sales_opportunity_items FOR EACH ROW EXECUTE FUNCTION trg_sor_line_sync_request_item();
 CREATE TRIGGER sor_logs_set_stage_visit BEFORE INSERT ON public.sales_opportunity_logs FOR EACH ROW EXECUTE FUNCTION sor_set_log_stage_visit();
 CREATE TRIGGER sil_leaves_guard_head_status BEFORE UPDATE ON public.sil_leaves FOR EACH ROW EXECUTE FUNCTION guard_head_status_change();
+CREATE TRIGGER sil_leaves_head_decision_pending BEFORE UPDATE ON public.sil_leaves FOR EACH ROW EXECUTE FUNCTION time_off_head_decision_pending_guard();
+CREATE TRIGGER sil_leaves_time_off_guard BEFORE INSERT OR UPDATE ON public.sil_leaves FOR EACH ROW EXECUTE FUNCTION time_off_request_guard();
 CREATE TRIGGER trg_sor_inclusions_touch BEFORE UPDATE ON public.sor_inclusions FOR EACH ROW EXECUTE FUNCTION sor_inclusions_touch();
 CREATE TRIGGER trg_sor_procurement_requests_guard BEFORE UPDATE ON public.sor_procurement_requests FOR EACH ROW EXECUTE FUNCTION sor_procurement_requests_guard();
 CREATE TRIGGER trg_sor_procurement_requests_touch BEFORE UPDATE ON public.sor_procurement_requests FOR EACH ROW EXECUTE FUNCTION sor_procurement_requests_touch();
@@ -34990,6 +35321,8 @@ CREATE TRIGGER transmittal_stages_guard BEFORE DELETE OR UPDATE ON public.transm
 CREATE TRIGGER transmittals_guard BEFORE DELETE OR UPDATE ON public.transmittals FOR EACH ROW EXECUTE FUNCTION transmittals_guard();
 CREATE TRIGGER transmittals_receipt_ref_guard BEFORE UPDATE OF odoo_receipt_ref ON public.transmittals FOR EACH ROW EXECUTE FUNCTION transmittals_receipt_ref_guard();
 CREATE TRIGGER undertime_requests_guard_head_status BEFORE UPDATE ON public.undertime_requests FOR EACH ROW EXECUTE FUNCTION guard_head_status_change();
+CREATE TRIGGER undertime_requests_head_decision_pending BEFORE UPDATE ON public.undertime_requests FOR EACH ROW EXECUTE FUNCTION time_off_head_decision_pending_guard();
+CREATE TRIGGER undertime_requests_time_off_guard BEFORE INSERT OR UPDATE ON public.undertime_requests FOR EACH ROW EXECUTE FUNCTION time_off_request_guard();
 
 -- ============================================================
 -- Views

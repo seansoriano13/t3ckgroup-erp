@@ -249,7 +249,7 @@ export default function TaskTableView({
                   </div>
                 </TableHead>
                 <TableHead id="progress" phone="hide" className="px-3 w-[140px] hidden md:table-cell">Progress</TableHead>
-                <TableHead id="action" phone="hide" className="text-right w-[80px]">Action</TableHead>
+                <TableHead id="action" phone="hide" className="text-right w-[80px]">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -283,23 +283,27 @@ export default function TaskTableView({
                       <div className="flex flex-col gap-1 max-w-[340px] sm:max-w-[420px]">
                         <div className="flex items-center gap-2 flex-wrap">
                           {task.categoryName && (
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-muted text-muted-foreground border border-border shrink-0">
+                            <span className="text-label font-bold px-2 py-0.5 rounded-md bg-muted text-muted-foreground border border-border shrink-0">
                               {task.categoryName}
                             </span>
                           )}
                           <span className="font-semibold text-foreground group-hover:text-primary transition-colors text-[13px] line-clamp-1">
                             <HighlightText text={displayTitle} search={searchTerm} />
                           </span>
-                          <SorLinkChip
-                            opportunityId={task.opportunityId}
-                            opportunity={task.opportunity}
-                            className="max-w-[90px]"
-                          />
                         </div>
-                        {displaySnippet && (
-                          <p className="text-[11px] text-muted-foreground line-clamp-1">
-                            <HighlightText text={displaySnippet} search={searchTerm} />
-                          </p>
+                        {(displaySnippet || task.opportunity) && (
+                          <div className="flex min-w-0 items-center gap-2">
+                            <SorLinkChip
+                              opportunityId={task.opportunityId}
+                              opportunity={task.opportunity}
+                              className="max-w-[90px] shrink-0"
+                            />
+                            {displaySnippet && (
+                              <p className="min-w-0 text-[11px] text-muted-foreground line-clamp-1">
+                                <HighlightText text={displaySnippet} search={searchTerm} />
+                              </p>
+                            )}
+                          </div>
                         )}
                       </div>
                     </TableCell>
@@ -318,7 +322,7 @@ export default function TaskTableView({
                             {task.loggedByName || "Unassigned"}
                           </span>
                           {(task.department || task.subDepartment) && (
-                            <span className="text-[10px] text-muted-foreground truncate max-w-[120px]">
+                            <span className="text-label text-muted-foreground truncate max-w-[120px]">
                               {task.subDepartment || task.department}
                             </span>
                           )}
@@ -419,7 +423,7 @@ export default function TaskTableView({
                               style={{ width: `${progress.percent}%` }}
                             />
                           </div>
-                          <span className="text-[10px] font-bold text-muted-foreground shrink-0 tabular-nums">
+                          <span className="text-label font-bold text-muted-foreground shrink-0 tabular-nums">
                             {progress.isGrouped && progress.totalSteps > 1
                               ? `S${progress.activeStepIndex + 1} · ${progress.checked}/${progress.total}`
                               : `${progress.checked}/${progress.total}`}
@@ -444,8 +448,9 @@ export default function TaskTableView({
                           e.stopPropagation();
                           if (onView) onView(task);
                         }}
-                        className="h-auto w-auto p-1.5 rounded-lg bg-card hover:bg-muted text-muted-foreground hover:text-foreground transition-all active:scale-95"
-                        title="View details"
+                        className="rounded-lg bg-card text-muted-foreground max-md:size-10"
+                        title="Open"
+                        aria-label="Open"
                       >
                         <ArrowUpRight size={13} />
                       </Button>
@@ -498,7 +503,7 @@ export default function TaskTableView({
               size="icon-sm"
               disabled={currentPage === 1}
               onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-              className="h-auto w-auto p-1.5 rounded-md bg-card hover:bg-muted text-foreground disabled:opacity-30 disabled:hover:bg-card transition-all"
+              className="rounded-md bg-card text-foreground max-md:size-10"
               title="Previous Page"
             >
               <ChevronLeft size={14} />
@@ -513,7 +518,7 @@ export default function TaskTableView({
               size="icon-sm"
               disabled={currentPage === totalPages}
               onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-              className="h-auto w-auto p-1.5 rounded-md bg-card hover:bg-muted text-foreground disabled:opacity-30 disabled:hover:bg-card transition-all"
+              className="rounded-md bg-card text-foreground max-md:size-10"
               title="Next Page"
             >
               <ChevronRight size={14} />

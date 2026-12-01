@@ -86,7 +86,7 @@ export default function RateEmployeesModal({
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         showCloseButton={false}
-        className="p-0 gap-0 z-[80] shadow-[0_10px_40px_-10px_rgba(79,70,229,0.15)] flex flex-col transition-all duration-300 w-[960px] sm:max-w-none max-w-[95vw] rounded-2xl max-h-[90vh] overflow-hidden"
+        className="p-0 gap-0 z-[80] flex flex-col transition-all duration-300 sm:max-w-4xl max-h-[90vh] overflow-hidden"
       >
         {/* HEADER */}
         <div className="flex items-start justify-between px-6 pt-5 pb-4 border-b border-mauve-3/40 shrink-0 relative overflow-hidden bg-card">
@@ -130,7 +130,7 @@ export default function RateEmployeesModal({
             {ratings.map((rating, index) => (
               <div
                 key={rating.memberId}
-                className={`p-5 border border-border rounded-2xl shadow-sm hover:shadow-md transition-all duration-300 bg-card animate-content-in stagger-${(index % 5) + 1}`}
+                className={`p-5 border border-border rounded-xl shadow-sm hover:shadow-md transition-all duration-300 bg-card animate-content-in stagger-${(index % 5) + 1}`}
               >
                 <div className="flex flex-col lg:flex-row gap-6">
                   {/* Info */}
@@ -140,7 +140,7 @@ export default function RateEmployeesModal({
                         {rating.employeeName}
                       </h3>
                       <span
-                        className={`text-[9px] font-bold px-2 py-0.5 rounded shadow-sm uppercase tracking-wider ${
+                        className={`text-label font-bold px-2 py-0.5 rounded shadow-sm uppercase tracking-wider ${
                           rating.status === "DONE"
                             ? "bg-green-9/10 text-green-10 border border-green-500/20"
                             : "bg-warning/10 text-amber-10 border border-amber-500/20"
@@ -151,7 +151,7 @@ export default function RateEmployeesModal({
                     </div>
 
                     <div className="bg-muted/20 p-3 rounded-xl border border-border/50">
-                      <span className="font-bold uppercase tracking-widest text-[9px] text-muted-foreground block mb-1">
+                      <span className="font-bold uppercase tracking-widest text-label text-muted-foreground block mb-1">
                         Assigned Task
                       </span>
                       {/* Description and checklist are separate fields now, so
@@ -238,9 +238,9 @@ export default function RateEmployeesModal({
 
         {/* FOOTER */}
         <div className="px-6 py-4 border-t border-border bg-muted/30 flex items-center justify-between shrink-0">
-          <div className="hidden sm:flex items-center gap-3 text-[10px] text-muted-foreground font-medium">
+          <div className="hidden sm:flex items-center gap-3 text-label text-muted-foreground font-medium">
             <div className="flex items-center gap-1">
-              <kbd className="px-1.5 py-0.5 bg-muted/80 border border-border rounded text-muted-foreground font-sans text-[9px]">
+              <kbd className="px-1.5 py-0.5 bg-muted/80 border border-border rounded text-muted-foreground font-sans text-label">
                 Esc
               </kbd>
               <span>to close</span>
@@ -256,14 +256,13 @@ export default function RateEmployeesModal({
             <Button
               variant="ghost"
               onClick={onClose}
-              className="h-8 rounded-lg px-4 text-sm font-bold text-muted-foreground/80 hover:bg-transparent hover:text-foreground"
             >
               Cancel
             </Button>
             <Button
               onClick={handleSubmit}
               disabled={isSubmitting || !allMembersDone}
-              className="h-8 gap-2 rounded-lg px-6 font-bold shadow-lg shadow-primary/20"
+              className="gap-2"
             >
               <Star size={14} fill="currentColor" />
               {isSubmitting ? "Submitting…" : "Submit Ratings & Complete"}

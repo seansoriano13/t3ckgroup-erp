@@ -6,6 +6,7 @@ import { ApprovalChain, DetailRow, DetailSection, NotePresets, PersonChip } from
 import { SlideOverBody, SlideOverFooter } from "@/components/ui/SlideOver";
 import { NOTE_PRESETS, whyYouSeeThis } from "./approvalUi";
 import { APPROVE_CLASS } from "@/components/ui/approveClass";
+import WarningLine from "@/components/ui/WarningLine";
 
 /**
  * Reviewing one leave, Offset, overtime or undertime request as its department
@@ -30,6 +31,9 @@ export function LeaveReview({ item, onDecide, isSubmitting }) {
           <dl className="divide-y divide-border/70">
             <DetailRow label="Type">{item.typeLabel}</DetailRow>
             <DetailRow label="When">{leaveWhen(req)}</DetailRow>
+            {item.warning && (
+              <WarningLine className="py-2">{item.warning}</WarningLine>
+            )}
             <DetailRow label="Reason">{req.reason}</DetailRow>
             {hasBalance && <DetailRow label="Available">{available} hrs</DetailRow>}
             {hasBalance && (

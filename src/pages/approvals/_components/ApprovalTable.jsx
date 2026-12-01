@@ -13,6 +13,7 @@ import { neighbourTaskId, resolveNavigationKey } from "../../../utils/approvalQu
 import { StageMeter, StatusPill } from "./ApprovalParts";
 import { statusOf } from "./approvalUi";
 import { PersonChip } from "@/components/ui/DetailParts";
+import WarningLine from "@/components/ui/WarningLine";
 import { CAPTION_BASE } from "@/lib/captionStyle";
 
 const APPROVAL_SORT = {
@@ -125,7 +126,7 @@ export function ApprovalTable({
             <SortHead id="person" sortKey="person" sort={sort} onSort={toggle} className={`${HEAD} md:table-cell`}>{personLabel}</SortHead>
             <SortHead id="submitted" sortKey="submitted" sort={sort} onSort={toggle} phone="hide" className={`${HEAD} hidden lg:table-cell`}>Submitted</SortHead>
             <SortHead id="waiting" sortKey="waiting" sort={sort} onSort={toggle} className={`${HEAD} md:table-cell`}>Waiting</SortHead>
-            <SortHead id="stage" sortKey="stage" sort={sort} onSort={toggle} phone="hide" className={`${HEAD} hidden ${showStage ? "md:table-cell" : "2xl:table-cell"}`}>Stage</SortHead>
+            <SortHead id="stage" sortKey="stage" sort={sort} onSort={toggle} phone="hide" className={`${HEAD} hidden ${showStage ? "lg:table-cell" : "2xl:table-cell"}`}>Stage</SortHead>
             <SortHead id="status" phone="badge" sortKey="status" sort={sort} onSort={toggle} className={HEAD}>Status</SortHead>
             <TableHead phone="hide" className="w-12 md:w-24">
               <span className="sr-only">Actions</span>
@@ -184,6 +185,7 @@ export function ApprovalTable({
                           </span>
                         )}
                       </p>
+                      <WarningLine className="truncate text-[11px]">{item.warning}</WarningLine>
                     </div>
                   </div>
                 </TableCell>
@@ -194,7 +196,7 @@ export function ApprovalTable({
                 <TableCell className={`font-mono text-xs tabular-nums md:table-cell ${item.isStale ? "font-bold text-amber-11" : "text-muted-foreground"}`}>
                   {item.done ? "—" : shortAge(item.clockAt)}
                 </TableCell>
-                <TableCell phone="hide" className={`hidden ${showStage ? "md:table-cell" : "2xl:table-cell"}`}>
+                <TableCell phone="hide" className={`hidden ${showStage ? "lg:table-cell" : "2xl:table-cell"}`}>
                   <StageMeter chain={item.chain} />
                 </TableCell>
                 <TableCell phone="badge">

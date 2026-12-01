@@ -15,6 +15,7 @@ import { Image } from "@/components/ui/image";
 import Spinner from "@/components/ui/Spinner";
 import AddRequestedItems from "./AddRequestedItems";
 import LinerList from "@/components/record/LinerList";
+import { useIsPhone } from "@/hooks/useScreenBand";
 import RequestedItemDetails from "./RequestedItemDetails";
 import RequestedItemActions from "./RequestedItemActions";
 import BulkStatusBar from "./BulkStatusBar";
@@ -28,7 +29,7 @@ import StatusBadge from "../StatusBadge";
 import { isFromS0, isOpenWithoutOdooProduct, requestedItemStock } from "../../utils/requestedItem";
 import { mergedRequestOf, splitProductName, thumbnailOf } from "../../utils/productLine";
 import { purchaseRequestService } from "../../services/purchaseRequestService";
-import { ITEM_STATUS_LABELS, ITEM_STATUS_THEME, MEMBER_SIDE, canTickLine, isClosedStatus } from "../../constants/purchaseRequest";
+import { ITEM_STATUS_LABELS, ITEM_STATUS_THEME, MEMBER_SIDE, REQUEST_KIND, requestKind, canTickLine, isClosedStatus } from "../../constants/purchaseRequest";
 import { purchaseRequestKeys } from "./queryKeys";
 import { useCostingMatrix } from "../costing/useCostingMatrix";
 import { tierReadsCost } from "../../constants/costing";
@@ -61,7 +62,7 @@ function askedMain(item) {
  * either end of a Buyer's substitute; `mergedFrom` is the request whose P0 moved onto this line.
  * An item for a Component shows it as "1.2 · name" in its details.
  */
-function requestedItemRow({ item, stockSnapshot, side = null, costText = null, status, notes, buttons = null, replaces = null, replacedBy = null, mergedFrom = null, tick = null }) {
+function requestedItemRow({ item, stockSnapshot, side = null, costText = null, status, notes, buttons = null, replaces = null, replacedBy = null, mergedFrom = null, tick = null, phone = false }) {
   const stock = requestedItemStock(item, stockSnapshot);
   const asked = !isFromS0(item);
   // #807: an open line with no Odoo product says so under its name.
@@ -70,19 +71,36 @@ function requestedItemRow({ item, stockSnapshot, side = null, costText = null, s
       <StatusBadge label="No Odoo product" theme="amber" />
     </span>
   ) : null;
-  return {
+  const sub = (
+    <>
+      {asked ? <AskedSub item={item} side={side} /> : <ProductCode item={item} />}
+      {noOdooProduct}
+    </>
+  );
+  const details = (
+    <RequestedItemDetails
+      item={item}
+      stock={stock}
+      costText={costText}
+      replaces={replaces}
+      replacedBy={replacedBy}
+      side={side}
+      mergedFrom={mergedFrom}
+      buttons={buttons}
+    />
+  );
+  const row = {
     key: item.id,
     testId: "requested-item",
     label: item.name,
     main: asked ? askedMain(item) : splitProductName(item.name).name,
-    sub: (
-      <>
-        {asked ? <AskedSub item={item} side={side} /> : <ProductCode item={item} />}
-        {noOdooProduct}
-      </>
-    ),
     subWrap: asked,
     leading: tick,
+  };
+  if (phone) return phoneRow({ row, item, asked, stock, sub, status, notes, details });
+  return {
+    ...row,
+    sub,
     actions: (
       <div className={cn("grid items-center gap-3", COLUMNS)}>
         <QtyCell item={item} />
@@ -92,17 +110,38 @@ function requestedItemRow({ item, stockSnapshot, side = null, costText = null, s
         {notes}
       </div>
     ),
+    children: details,
+  };
+}
+
+/**
+ * #1312: at phone width the columns fold into one liner under the name, the status sits beside
+ * it, and the notes move into the opened row above the details.
+ */
+function phoneRow({ row, item, asked, stock, sub, status, notes, details }) {
+  return {
+    ...row,
+    // #1356: nothing is cut off on a phone: the name may take two lines and the liner wraps.
+    mainWrap: true,
+    subWrap: true,
+    sub: (
+      <>
+        {sub}
+        <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5" data-testid="phone-liner">
+          <QtyCell item={item} />
+          <span aria-hidden="true">·</span>
+          {asked ? <ForCell item={item} /> : <StockCell stock={stock} />}
+          <span aria-hidden="true">·</span>
+          <P0Cell item={item} />
+        </span>
+      </>
+    ),
+    actions: <span className="flex shrink-0">{status}</span>,
     children: (
-      <RequestedItemDetails
-        item={item}
-        stock={stock}
-        costText={costText}
-        replaces={replaces}
-        replacedBy={replacedBy}
-        side={side}
-        mergedFrom={mergedFrom}
-        buttons={buttons}
-      />
+      <>
+        <div className="mb-3">{notes}</div>
+        {details}
+      </>
     ),
   };
 }
@@ -111,7 +150,7 @@ function requestedItemRow({ item, stockSnapshot, side = null, costText = null, s
  * #680 - one foldable section. The header folds it shut; inside, finished lines (Available,
  * Received, Cancelled) fold into one "N done" row unless they carry a warning.
  */
-function ItemSection({ section, rowFor, open, onOpenChange, sectionRef }) {
+function ItemSection({ section, rowFor, open, onOpenChange, sectionRef, phone = false }) {
   const asked = section.key === "other";
   const [showDone, setShowDone] = useState(false);
   const panelId = useId();
@@ -156,7 +195,7 @@ function ItemSection({ section, rowFor, open, onOpenChange, sectionRef }) {
         <span className="text-xs font-medium text-muted-foreground">{section.list.length}</span>
       </Button>
       <Reveal open={open} id={panelId}>
-        {rows.length === 0 ? (
+        {rows.length === 0 || phone ? (
           <LinerList label={section.title} empty={section.empty} rows={rows} />
         ) : (
           <div className="overflow-x-auto">
@@ -213,6 +252,7 @@ export default function RequestedItems({ request, renderActions }) {
   // #970: the request's Canvass grid, open (at a line, or at the top) or closed.
   const [canvassAt, setCanvassAt] = useState(null);
   const inRouter = useInRouterContext();
+  const phone = useIsPhone();
   const sectionRefs = { s0: useRef(null), other: useRef(null) };
 
   const itemsQuery = useQuery({
@@ -274,7 +314,10 @@ export default function RequestedItems({ request, renderActions }) {
       .map((i) => [i.substitute_for_item_id, i]),
   );
   const sections = [
-    { key: "s0", title: "From the S0", list: items.filter(isFromS0), empty: "The S0 has no products yet." },
+    // #1312: a Direct request has no S0, so it has no "From the S0" section.
+    ...(request && requestKind(request) === REQUEST_KIND.DIRECT
+      ? []
+      : [{ key: "s0", title: "From the S0", list: items.filter(isFromS0), empty: "The S0 has no products yet." }]),
     { key: "other", title: "Other requests", list: items.filter((i) => !isFromS0(i)), empty: "No other requests." },
   ];
   const open = items.filter((i) => !isClosedStatus(i.status)).length;
@@ -297,6 +340,7 @@ export default function RequestedItems({ request, renderActions }) {
     const statusBadge = <StatusBadge label={ITEM_STATUS_LABELS[item.status] || item.status} theme={ITEM_STATUS_THEME[item.status]} />;
     return requestedItemRow({
       item,
+      phone,
       stockSnapshot,
       side: sideOf.get(item.requested_by) ?? null,
       costText: item.component_id ? costByComponent.get(item.component_id) ?? null : null,
@@ -348,7 +392,7 @@ export default function RequestedItems({ request, renderActions }) {
 
   return (
     <section className="flex flex-col gap-2.5">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2 max-md:flex-col max-md:items-start">
         <h3 className="text-sm font-semibold text-foreground">
           Requested Items
           {items.length > 0 && (
@@ -357,7 +401,7 @@ export default function RequestedItems({ request, renderActions }) {
             </span>
           )}
         </h3>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {/* #970: one Canvass for the whole request, for Purchasing. A line's notes open it at that line. */}
           {!renderActions && actor?.side === MEMBER_SIDE.PURCHASING && (
             <Button type="button" variant="outline" size="sm" onClick={() => setCanvassAt({ itemId: null })}>
@@ -415,6 +459,7 @@ export default function RequestedItems({ request, renderActions }) {
               open={openSections[section.key]}
               onOpenChange={(v) => setOpenSections((prev) => ({ ...prev, [section.key]: v }))}
               sectionRef={sectionRefs[section.key]}
+              phone={phone}
             />
           ))}
         </>

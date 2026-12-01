@@ -2,15 +2,13 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
 /**
- * The stage totals as one line of compact chips (label · number · "n SORs"),
- * for the laptop band and phones where ReportFigure's tall tiles push the table
- * down. The chips take the same `stats` as ReportFigure; a chip with `onClick`
- * is a button. `end` (the Value open line) sits at the end of the line. On a
- * phone the line scrolls sideways instead of wrapping.
+ * The stage totals as compact chips (label · number · "n SORs"), the same at
+ * every width; the row wraps and never scrolls sideways. A stat with `onClick`
+ * is a button. `end` (the Value open chip) is the last chip in the row.
  */
 export default function StageChips({ stats, end }) {
   return (
-    <ul className="flex items-center gap-2 overflow-x-auto pb-1 laptop:overflow-visible laptop:pb-0" aria-label="Stage totals">
+    <ul className="flex flex-wrap items-center gap-2" aria-label="Stage totals">
       {stats.map((stat) => {
         const zero = stat.value === 0;
         const body = (
@@ -41,7 +39,7 @@ export default function StageChips({ stats, end }) {
           </li>
         );
       })}
-      {end ? <li className="ml-auto shrink-0 pl-2">{end}</li> : null}
+      {end ? <li className="max-w-full">{end}</li> : null}
     </ul>
   );
 }
