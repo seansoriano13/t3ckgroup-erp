@@ -6,6 +6,7 @@
  *               `hint` is shown on hover only, for detail too long for the label.
  *  activeTab  - currently active value (string)
  *  onChange   - (value: string) => void
+ *  label      - optional accessible name for the strip (not shown)
  *  variant    - "pill" | "primary" | "underline"  (default: "pill")
  *  size       - "xs" | "sm" | "md"                (default: "sm")
  *               xs is for dense panels that must fit 5+ labels without
@@ -39,6 +40,7 @@ export default function TabGroup({
   tabs = [],
   activeTab,
   onChange,
+  label: groupLabel,
   variant = "pill",
   size = "sm",
   fullWidth = false,
@@ -205,6 +207,7 @@ export default function TabGroup({
       style={mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined}
       className={wrapperCls}
       role="tablist"
+      aria-label={groupLabel}
       onKeyDown={(e) => {
         // Roving focus: ←/→ (and Home/End) move between tabs and select, as ARIA tabs expect.
         const keys = { ArrowLeft: -1, ArrowRight: 1, Home: "first", End: "last" };

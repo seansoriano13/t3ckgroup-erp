@@ -100,7 +100,7 @@ describe("Calendar on a phone", () => {
     expect(screen.getByRole("button", { name: /Filters/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "My Activities" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^New / })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Gantt" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Gantt" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^[A-Z][a-z]{2} · [A-Z][a-z]{2} \d+/ })).not.toBeInTheDocument();
     expect(screen.getByText("Gantt needs a wider screen.")).toBeInTheDocument();
   });

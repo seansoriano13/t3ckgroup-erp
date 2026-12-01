@@ -29,7 +29,8 @@ export default function CalendarPage() {
         hideHeader={fullScreen}
         frame={fullScreen ? 'full' : 'centred'}
         action={
-          <div className="flex flex-wrap items-center gap-2">
+          // No wrapper: only a direct child of the header's action slot turns red.
+          <>
             <SidePanel
               label="My Activities"
               icon={ListChecks}
@@ -43,7 +44,7 @@ export default function CalendarPage() {
               </div>
             </SidePanel>
             <Button onClick={() => openRequest()}>{newActivityLabel(user, activitySettings)}</Button>
-          </div>
+          </>
         }
       >
         <Calendar onPickSlot={openRequest} allowFullScreen />

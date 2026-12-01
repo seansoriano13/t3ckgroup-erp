@@ -9,6 +9,7 @@ import PageLoading from '@/components/ui/PageLoading';
 import QueryError from '@/components/ui/QueryError';
 import { Button } from '@/components/ui/button';
 import SidePanel from '@/components/ui/SidePanel';
+import TabGroup from '@/components/ui/TabGroup';
 import { useAuth } from '@/context/AuthContext';
 import { calendarService } from '@/services/calendarService';
 import { meetingRequestService } from '@/services/meetingRequestService';
@@ -43,20 +44,12 @@ function rememberedLayout() {
 
 function WeeksSwitch({ weeks, onChange }) {
   return (
-    <div className="flex rounded-xl bg-muted p-1" role="group" aria-label="Range">
-      {GANTT_WEEKS.map((n) => (
-        <Button
-          key={n}
-          variant="ghost"
-          size="sm"
-          aria-pressed={weeks === n}
-          onClick={() => onChange(n)}
-          className={cn('rounded-lg px-3 font-semibold', weeks === n ? 'bg-card text-foreground shadow-sm hover:bg-card' : 'text-muted-foreground')}
-        >
-          {n} weeks
-        </Button>
-      ))}
-    </div>
+    <TabGroup
+      label="Range"
+      tabs={GANTT_WEEKS.map((n) => ({ value: String(n), label: `${n} weeks` }))}
+      activeTab={String(weeks)}
+      onChange={(value) => onChange(Number(value))}
+    />
   );
 }
 
