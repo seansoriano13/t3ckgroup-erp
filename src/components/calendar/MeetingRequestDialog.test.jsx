@@ -557,6 +557,35 @@ describe('Activity form', () => {
     });
   });
 
+  describe('required fields show the red asterisk (#1334)', () => {
+    const starred = () =>
+      [...document.querySelectorAll('label')].filter((l) => l.textContent.endsWith('*')).map((l) => l.textContent.slice(0, -1));
+    const pickOption = async (user, box, name) => {
+      await user.click(screen.getAllByRole('combobox')[box]);
+      await user.click(await screen.findByRole('option', { name }));
+    };
+
+    it('marks the required fields of a Meeting and leaves the optional ones bare', async () => {
+      renderForm([]);
+      await screen.findByText('Activity type');
+      expect(starred()).toEqual(['Activity type', 'Meeting type', 'Venue', 'Date', 'Start', 'End', 'Lead', 'Purpose']);
+    });
+
+    it('marks the meeting link when it is needed', async () => {
+      renderForm([]);
+      await screen.findByText('Activity type');
+      await pickOption(userEvent.setup(), 1, 'Online');
+      await screen.findByPlaceholderText(/Paste the link/);
+      expect(starred()).toContain('Meeting link');
+    });
+
+    it('marks From, To and the fixed Title of a Group Task Activity', async () => {
+      renderForm([], { groupTask: { id: 'gt1', title: 'Trade show stand', memberIds: [], startDate: '2031-03-20', dueDate: '2031-03-22' } });
+      await screen.findByTestId('group-task-title');
+      expect(starred()).toEqual(['Activity type', 'From', 'To', 'Start', 'End', 'Lead', 'Title']);
+    });
+  });
+
   describe('purpose, meeting link and date limits (#1087)', () => {
     const purposeBox = () => screen.getByPlaceholderText('What is the Activity for?');
 
