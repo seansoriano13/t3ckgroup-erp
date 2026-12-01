@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useMemo, useState } from "react"
 import {
   Table,
   TableBody,
@@ -11,6 +11,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import toast from "react-hot-toast"
 import { Plus, Edit, Trash2 } from "lucide-react"
 import Spinner from "@/components/ui/Spinner"
+import StatusBadge from "./StatusBadge"
+import EmptyState from "./ui/EmptyState"
 import { Button } from "@/components/ui/button"
 import { employeeService } from "../services/employeeService"
 import { useAuth } from "../context/AuthContext"
@@ -21,10 +23,10 @@ import FilterBar from "./ui/FilterBar"
 import { useIsPhone } from "@/hooks/useScreenBand"
 
 /**
- * `addRequest` is a counter the page bumps when its header "Add Category"
- * (the page main action on this tab) is pressed; each bump opens the form.
+ * The page owns whether the add form is open (`addOpen`), because its header
+ * "Add Category" (the page main action on this tab) opens it.
  */
-export default function HRCategoriesConfig({ addRequest = 0 }) {
+export default function HRCategoriesConfig({ addOpen = false, onAddOpenChange = () => {} }) {
   const queryClient = useQueryClient()
   const { user } = useAuth()
 
@@ -45,20 +47,6 @@ export default function HRCategoriesConfig({ addRequest = 0 }) {
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [editingCategory, setEditingCategory] = useState(null)
   const [searchTerm, setSearchTerm] = useState("")
-
-  const openAdd = () => {
-    setEditingCategory(null)
-    setIsModalOpen(true)
-  }
-
-  // Open only on a new press, not when the tab remounts with an old count.
-  const seenAddRequest = useRef(addRequest)
-  useEffect(() => {
-    if (addRequest !== seenAddRequest.current) {
-      seenAddRequest.current = addRequest
-      openAdd()
-    }
-  }, [addRequest])
 
   const openEdit = (cat) => {
     setEditingCategory(cat)
@@ -166,9 +154,7 @@ export default function HRCategoriesConfig({ addRequest = 0 }) {
               ))}
             </ul>
           ) : (
-            <p className="p-8 text-center text-muted-foreground font-bold">
-              No categories found matching your search.
-            </p>
+            noMatches
           )
         ) : (
           <Table scrollCue={false}>
@@ -206,12 +192,7 @@ export default function HRCategoriesConfig({ addRequest = 0 }) {
                 ))
               ) : (
                 <TableRow>
-                  <TableCell
-                    colSpan="5"
-                    className="p-8 text-center text-muted-foreground font-bold"
-                  >
-                    No categories found matching your search.
-                  </TableCell>
+                  <TableCell colSpan="5">{noMatches}</TableCell>
                 </TableRow>
               )}
             </TableBody>
@@ -220,9 +201,12 @@ export default function HRCategoriesConfig({ addRequest = 0 }) {
       </div>
 
       <CategoryFormModal
-        isOpen={isModalOpen}
-        category={editingCategory}
-        onClose={() => setIsModalOpen(false)}
+        isOpen={isModalOpen || addOpen}
+        category={isModalOpen ? editingCategory : null}
+        onClose={() => {
+          setIsModalOpen(false)
+          onAddOpenChange(false)
+        }}
         rawCategories={categories}
         rawEmployees={employees}
       />
@@ -231,15 +215,10 @@ export default function HRCategoriesConfig({ addRequest = 0 }) {
 }
 
 function CategoryChip({ id, className = "" }) {
-  return (
-    <span
-      title={id}
-      className={`inline-block truncate whitespace-nowrap align-middle text-xs font-bold text-foreground bg-mauve-3 px-2 py-1 rounded border border-mauve-4 ${className}`}
-    >
-      {id}
-    </span>
-  )
+  return <StatusBadge theme="mauve" label={String(id)} title={id} className={className} />
 }
+
+const noMatches = <EmptyState title="No categories found matching your search." />
 
 function CategoryFormModal({
   isOpen,

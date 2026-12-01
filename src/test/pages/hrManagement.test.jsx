@@ -34,11 +34,26 @@ describe("EmployeeManagement", () => {
       </MemoryRouter>
     );
 
-    const leaveTag = await screen.findByText("Leave Mgr");
-    expect(leaveTag.className).toMatch(/rounded-full/);
-    expect(leaveTag.className).toMatch(/text-orange-12/);
-    const standardTags = screen.getAllByText("Standard").filter((el) => el.tagName === "SPAN");
-    expect(standardTags.some((el) => /rounded-full/.test(el.className))).toBe(true);
+    const leaveRow = (await screen.findByText("Leave Boss")).closest("tr");
+    expect(within(leaveRow).getByText("Leave Mgr")).toBeVisible();
+    const standardRow = screen.getByText("Standard Worker").closest("tr");
+    expect(within(standardRow).getByText("Standard")).toBeVisible();
+    expect(within(standardRow).queryByText("Leave Mgr")).not.toBeInTheDocument();
+  });
+
+  it("puts Add Category in the page action slot on the Categories tab and opens the form", async () => {
+    const user = setupUser();
+    renderWithProviders(
+      <MemoryRouter>
+        <EmployeeManagement />
+      </MemoryRouter>
+    );
+
+    await user.click(await screen.findByRole("tab", { name: "Categories Config" }));
+    const header = screen.getByRole("heading", { name: "HR Management" }).parentElement.parentElement;
+    const add = within(header).getByRole("button", { name: /Add Category/ });
+    await user.click(add);
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });
 
   it("filters the table by the Leave Manager role flag and ensures Standard excludes them", async () => {
