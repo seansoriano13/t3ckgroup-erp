@@ -132,14 +132,12 @@ export default function NewIpasDialog({ open, onOpenChange, onCreated }) {
     !checked.live &&
     form.priority !== "" &&
     form.source !== "" &&
-    form.purpose !== "" &&
-    (!isProject || sors.length > 0);
+    form.purpose !== "";
   // One line above the buttons naming what is missing (E1).
   const missingNames = [
     form.priority === "" && "Priority",
     form.source === "" && "Source",
     form.purpose === "" && "Purpose",
-    isProject && sors.length === 0 && "an SOR",
   ].filter(Boolean);
   const missing = checked && !checked.live && missingNames.length > 0 ? `Still needed: ${missingNames.join(", ")}.` : null;
   const busy = checkMutation.isPending || createMutation.isPending;
@@ -251,7 +249,9 @@ export default function NewIpasDialog({ open, onOpenChange, onCreated }) {
 
             {isProject && (
               <div className="space-y-2">
-                <p className="text-sm font-semibold">SORs</p>
+                <p className="text-sm font-semibold">
+                  SORs <span className="font-normal text-muted-foreground">(optional)</span>
+                </p>
                 <SorPicker
                   selected={sors}
                   onChange={setSors}

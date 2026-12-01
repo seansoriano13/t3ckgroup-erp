@@ -165,16 +165,19 @@ describe("ipasService", () => {
       expect(new Set(db.rows("ipas").map((row) => row.number)).size).toBe(3)
     })
 
-    it("needs an SOR on a Project and refuses one on any other Purpose", async () => {
+    it("lets a Project go without an SOR and refuses one on any other Purpose", async () => {
       stubEdgeFunction("odoo-po-ipas", odooPo())
       const sor = makeOpportunity({ registered_by: salesperson.id, sales_reference: "S07920" })
 
-      await expect(raise({ purpose: "project", sorIds: [] })).rejects.toMatchObject({ code: IPAS_ERROR.INVALID })
       await expect(raise({ purpose: "events", sorIds: [sor.id] })).rejects.toMatchObject({ code: IPAS_ERROR.INVALID })
       expect(db.rows("ipas")).toEqual([])
 
       const row = await raise({ purpose: "project", sorIds: [sor.id] })
       expect(db.rows("ipas_sors")).toEqual([expect.objectContaining({ ipas_id: row.id, opportunity_id: sor.id })])
+
+      db.internal.rowsOf("ipas").find((r) => r.id === row.id).state = "cancelled"
+      const bare = await raise({ purpose: "project", sorIds: [] })
+      expect(bare.purpose).toBe("project")
     })
 
     it("refuses a Purchasing-less caller at the database", async () => {
@@ -338,10 +341,10 @@ describe("ipasService", () => {
       expect(db.rows("ipas_events").map((e) => e.kind)).toEqual(["created", "purpose_sors_changed"])
     })
 
-    it("refuses a Purpose that doesn't fit the SORs it has, and changes nothing", async () => {
+    it("lets an IPAS with no SORs become a Project", async () => {
       const stock = await raise({ purpose: "inventory" })
-      await expect(ipasService.setPurpose(stock.id, "project")).rejects.toMatchObject({ code: REFUSAL.INVALID })
-      expect(db.rows("ipas")[0].purpose).toBe("inventory")
+      await ipasService.setPurpose(stock.id, "project")
+      expect(db.rows("ipas")[0].purpose).toBe("project")
     })
 
     it("keeps a Project's SORs: its Purpose can't move away from them", async () => {
