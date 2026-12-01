@@ -1,8 +1,8 @@
 import { FileInput } from "@/components/ui/FileInput";
 import { useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
-import { X, PenLine, UploadCloud, Eraser, Check } from "lucide-react";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { PenLine, UploadCloud, Eraser, Check } from "lucide-react";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import Spinner from "@/components/ui/Spinner";
 import TabGroup from "@/components/ui/TabGroup";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,43 @@ import { keyOutNearWhite } from "@/utils/signatureImage";
 
 const CANVAS_WIDTH = 480;
 const CANVAS_HEIGHT = 180;
+// On a phone the dialog is a full-height sheet, so the drawing box is taller
+// to give a finger room. Whatever the box, the saved PNG stays CANVAS_WIDTH x
+// CANVAS_HEIGHT: a tall drawing is cut to its ink and fitted into that size.
+const PHONE_CANVAS_HEIGHT = 420;
+const isPhone = () => typeof window !== "undefined" && Boolean(window.matchMedia?.("(max-width: 767px)").matches);
+
+/** The tall phone drawing cut to its ink and fitted (centred) into the usual size. */
+function fitToStandardSize(source) {
+  if (source.height === CANVAS_HEIGHT) return source;
+  const { width, height } = source;
+  const data = source.getContext("2d").getImageData(0, 0, width, height).data;
+  let top = height, bottom = -1, left = width, right = -1;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (data[(y * width + x) * 4 + 3] > 0) {
+        if (y < top) top = y;
+        if (y > bottom) bottom = y;
+        if (x < left) left = x;
+        if (x > right) right = x;
+      }
+    }
+  }
+  const out = document.createElement("canvas");
+  out.width = CANVAS_WIDTH;
+  out.height = CANVAS_HEIGHT;
+  if (bottom < 0) return out;
+  const pad = 8;
+  const w = right - left + 1;
+  const h = bottom - top + 1;
+  const scale = Math.min((CANVAS_WIDTH - pad * 2) / w, (CANVAS_HEIGHT - pad * 2) / h, 1);
+  out.getContext("2d").drawImage(
+    source, left, top, w, h,
+    (CANVAS_WIDTH - w * scale) / 2, (CANVAS_HEIGHT - h * scale) / 2, w * scale, h * scale,
+  );
+  return out;
+}
+
 const INK_COLOR = "#1B1620"; // mauve-ink, matches the printed forms' typography token
 
 /**
@@ -29,6 +66,7 @@ export default function SignatureCaptureModal({ isOpen, onClose, employeeId, onS
   const [uploadPreviewUrl, setUploadPreviewUrl] = useState(null);
   const [uploadCanvasReady, setUploadCanvasReady] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [drawHeight, setDrawHeight] = useState(CANVAS_HEIGHT);
   const drawCanvasRef = useRef(null);
   const uploadCanvasRef = useRef(null);
   const drawingRef = useRef(false);
@@ -37,6 +75,7 @@ export default function SignatureCaptureModal({ isOpen, onClose, employeeId, onS
   useEffect(() => {
     if (!isOpen) return;
     setActiveTab("draw");
+    setDrawHeight(isPhone() ? PHONE_CANVAS_HEIGHT : CANVAS_HEIGHT);
     setHasDrawn(false);
     setUploadPreviewUrl(null);
     setUploadCanvasReady(false);
@@ -120,7 +159,7 @@ export default function SignatureCaptureModal({ isOpen, onClose, employeeId, onS
   };
 
   const handleSave = async () => {
-    const canvas = activeTab === "draw" ? drawCanvasRef.current : uploadCanvasRef.current;
+    const canvas = activeTab === "draw" ? fitToStandardSize(drawCanvasRef.current) : uploadCanvasRef.current;
 
     setSaving(true);
     try {
@@ -143,20 +182,12 @@ export default function SignatureCaptureModal({ isOpen, onClose, employeeId, onS
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent showCloseButton={false} className="gap-0 p-0 flex flex-col overflow-hidden">
-        <div className="px-6 py-4 border-b border-border flex items-center justify-between bg-muted/30 shrink-0">
-          <h2 className="text-sm font-black text-foreground tracking-wide uppercase">Your Signature</h2>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            onClick={onClose}
-            className="h-auto w-auto text-muted-foreground hover:text-foreground p-1 rounded-lg hover:bg-muted transition-colors cursor-pointer"
-          >
-            <X size={18} strokeWidth={2.5} />
-          </Button>
-        </div>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Your Signature</DialogTitle>
+        </DialogHeader>
 
-        <div className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4">
+        <div className="flex min-h-0 flex-col gap-4 max-md:flex-1">
           <TabGroup
             variant="pill"
             tabs={[
@@ -169,7 +200,7 @@ export default function SignatureCaptureModal({ isOpen, onClose, employeeId, onS
           />
 
           {activeTab === "draw" && (
-            <div className="space-y-3 animate-in fade-in duration-300">
+            <div className="flex flex-col gap-3 animate-in fade-in duration-300 max-md:flex-1">
               <div className="flex items-center justify-between">
                 <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
                   <PenLine size={13} /> Draw with your mouse or finger
@@ -188,8 +219,8 @@ export default function SignatureCaptureModal({ isOpen, onClose, employeeId, onS
                 <canvas
                   ref={drawCanvasRef}
                   width={CANVAS_WIDTH}
-                  height={CANVAS_HEIGHT}
-                  className="w-full touch-none cursor-crosshair"
+                  height={drawHeight}
+                  className="block w-full touch-none cursor-crosshair"
                   onMouseDown={startStroke}
                   onMouseMove={continueStroke}
                   onMouseUp={endStroke}
@@ -238,16 +269,18 @@ export default function SignatureCaptureModal({ isOpen, onClose, employeeId, onS
             </div>
           )}
 
+        </div>
+
+        <DialogFooter>
           <Button
             type="button"
             onClick={handleSave}
             disabled={!canSave || saving}
-            className="w-full h-11 rounded-xl font-bold shadow-md cursor-pointer"
           >
-            {saving ? <Spinner size="sm" /> : <Check size={16} className="mr-1.5" />}
+            {saving ? <Spinner size="sm" /> : <Check size={16} />}
             {saving ? "Saving..." : "Save Signature"}
           </Button>
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
