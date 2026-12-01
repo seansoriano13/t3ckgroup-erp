@@ -249,7 +249,7 @@ export default function TaskTableView({
                   </div>
                 </TableHead>
                 <TableHead id="progress" phone="hide" className="px-3 w-[140px] hidden md:table-cell">Progress</TableHead>
-                <TableHead id="action" phone="hide" className="text-right w-[80px]">Action</TableHead>
+                <TableHead id="action" phone="hide" className="text-right w-[80px]">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -290,16 +290,20 @@ export default function TaskTableView({
                           <span className="font-semibold text-foreground group-hover:text-primary transition-colors text-[13px] line-clamp-1">
                             <HighlightText text={displayTitle} search={searchTerm} />
                           </span>
-                          <SorLinkChip
-                            opportunityId={task.opportunityId}
-                            opportunity={task.opportunity}
-                            className="max-w-[90px]"
-                          />
                         </div>
-                        {displaySnippet && (
-                          <p className="text-[11px] text-muted-foreground line-clamp-1">
-                            <HighlightText text={displaySnippet} search={searchTerm} />
-                          </p>
+                        {(displaySnippet || task.opportunity) && (
+                          <div className="flex min-w-0 items-center gap-2">
+                            <SorLinkChip
+                              opportunityId={task.opportunityId}
+                              opportunity={task.opportunity}
+                              className="max-w-[90px] shrink-0"
+                            />
+                            {displaySnippet && (
+                              <p className="min-w-0 text-[11px] text-muted-foreground line-clamp-1">
+                                <HighlightText text={displaySnippet} search={searchTerm} />
+                              </p>
+                            )}
+                          </div>
                         )}
                       </div>
                     </TableCell>
@@ -444,8 +448,9 @@ export default function TaskTableView({
                           e.stopPropagation();
                           if (onView) onView(task);
                         }}
-                        className="h-auto w-auto p-1.5 rounded-lg bg-card hover:bg-muted text-muted-foreground hover:text-foreground transition-all active:scale-95"
-                        title="View details"
+                        className="rounded-lg bg-card text-muted-foreground max-md:size-10"
+                        title="Open"
+                        aria-label="Open"
                       >
                         <ArrowUpRight size={13} />
                       </Button>
@@ -498,7 +503,7 @@ export default function TaskTableView({
               size="icon-sm"
               disabled={currentPage === 1}
               onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-              className="h-auto w-auto p-1.5 rounded-md bg-card hover:bg-muted text-foreground disabled:opacity-30 disabled:hover:bg-card transition-all"
+              className="rounded-md bg-card text-foreground max-md:size-10"
               title="Previous Page"
             >
               <ChevronLeft size={14} />
@@ -513,7 +518,7 @@ export default function TaskTableView({
               size="icon-sm"
               disabled={currentPage === totalPages}
               onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-              className="h-auto w-auto p-1.5 rounded-md bg-card hover:bg-muted text-foreground disabled:opacity-30 disabled:hover:bg-card transition-all"
+              className="rounded-md bg-card text-foreground max-md:size-10"
               title="Next Page"
             >
               <ChevronRight size={14} />

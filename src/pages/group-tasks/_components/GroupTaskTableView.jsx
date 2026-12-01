@@ -14,7 +14,7 @@ import {
   CheckCircle2,
   Clock,
   AlertTriangle,
-  Eye,
+  ArrowUpRight,
   Calendar,
   Users,
 } from "lucide-react";
@@ -132,7 +132,7 @@ export default function GroupTaskTableView({
       {/* Table Container */}
       <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-sm">
         <div>
-          <Table stackOnPhone tableId="group-tasks" className="md:min-w-[900px]">
+          <Table stackOnPhone tableId="group-tasks" className="lg:min-w-[900px]">
             <TableHeader>
               <TableRow>
                 <TableHead
@@ -153,7 +153,7 @@ export default function GroupTaskTableView({
                 <TableHead
                   id="creator"
                   aria-sort={ariaSort("creator")}
-                  className="hover:text-foreground transition-colors w-[170px]"
+                  className="hover:text-foreground transition-colors w-[150px] hidden lg:table-cell"
                 >
                   <Button
                     type="button"
@@ -164,7 +164,7 @@ export default function GroupTaskTableView({
                     Creator {renderSortIcon("creator")}
                   </Button>
                 </TableHead>
-                <TableHead id="members" className="w-[160px]">Members</TableHead>
+                <TableHead id="members" className="w-[110px] hidden lg:table-cell">Members</TableHead>
                 <TableHead
                   id="status"
                   phone="badge"
@@ -198,7 +198,7 @@ export default function GroupTaskTableView({
                   id="progress"
                   phone="hide"
                   aria-sort={ariaSort("progress")}
-                  className="px-3 hover:text-foreground transition-colors w-[140px] hidden md:table-cell"
+                  className="px-3 hover:text-foreground transition-colors w-[140px] hidden lg:table-cell"
                 >
                   <Button
                     type="button"
@@ -209,7 +209,7 @@ export default function GroupTaskTableView({
                     Progress {renderSortIcon("progress")}
                   </Button>
                 </TableHead>
-                <TableHead id="action" phone="hide" className="text-right w-[80px]">Action</TableHead>
+                <TableHead id="action" phone="hide" className="text-right w-[80px]">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -254,7 +254,7 @@ export default function GroupTaskTableView({
                   >
                     {/* Task Title & Description */}
                     <TableCell className="align-middle">
-                      <div className="flex flex-col gap-1 max-w-[340px] sm:max-w-[420px]">
+                      <div className="flex flex-col gap-1 max-w-[560px]">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="font-semibold text-foreground group-hover:text-primary transition-colors text-[13px] line-clamp-1">
                             <HighlightText text={task.title} search={searchTerm} />
@@ -281,7 +281,7 @@ export default function GroupTaskTableView({
                     </TableCell>
 
                     {/* Creator */}
-                    <TableCell className="align-middle">
+                    <TableCell className="align-middle hidden lg:table-cell">
                       <div className="flex items-center gap-2">
                         <Avatar
                           name={task.creator?.name || "Unknown"}
@@ -296,15 +296,10 @@ export default function GroupTaskTableView({
                     </TableCell>
 
                     {/* Members Avatar Group */}
-                    <TableCell className="align-middle">
+                    <TableCell className="align-middle hidden lg:table-cell">
                       <div className="flex items-center gap-1.5">
                         {memberPeople.length > 0 ? (
-                          <div className="flex items-center gap-2">
-                            <AvatarGroup people={memberPeople} max={3} size="xs" />
-                            <span className="text-[10px] text-muted-foreground font-semibold">
-                              {totalMembers}
-                            </span>
-                          </div>
+                          <AvatarGroup people={memberPeople} max={3} size="xs" />
                         ) : (
                           <span className="text-muted-foreground text-[11px]">
                             No members
@@ -376,7 +371,7 @@ export default function GroupTaskTableView({
                     </TableCell>
 
                     {/* Progress Bar */}
-                    <TableCell className="align-middle hidden md:table-cell">
+                    <TableCell className="align-middle hidden lg:table-cell">
                       {totalMembers > 0 ? (
                         <div className="flex items-center gap-2 w-full max-w-[120px]">
                           <div className="flex-1 h-1.5 rounded-full bg-muted overflow-hidden">
@@ -404,11 +399,11 @@ export default function GroupTaskTableView({
                           e.stopPropagation();
                           if (onView) onView(task);
                         }}
-                        className="rounded-lg bg-card text-muted-foreground active:scale-95"
-                        title="View details"
-                        aria-label="View details"
+                        className="rounded-lg bg-card text-muted-foreground max-md:size-10"
+                        title="Open"
+                        aria-label="Open"
                       >
-                        <Eye size={13} />
+                        <ArrowUpRight size={13} />
                       </Button>
                     </TableCell>
                   </TableRow>
