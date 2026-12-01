@@ -14,49 +14,80 @@ import { calendarButtonState, dayToOpen } from "@/utils/groupTaskActivity";
  * in from the Group Task; once a live Activity exists it reads Open in Calendar (even if the type was switched
  * off later); otherwise nothing.
  */
-// #1361: on phones the button folds to an icon the size of the other header buttons, so Close stays on screen.
-const PHONE_ICON = "max-sm:size-10 max-sm:px-0";
-
-export default function GroupTaskCalendarButton({ task }) {
+/**
+ * The Calendar action for one Group Task: `{ action, dialog }`. `action` is `{ label, icon, onSelect }` or null
+ * when there is nothing to offer; `dialog` is the Add to Calendar form, to render once. #1361: the header
+ * button and the phone More menu share this, so the menu item opens the same form.
+ */
+export function useGroupTaskCalendarAction(task) {
   const navigate = useNavigate();
   const settings = useActivitySettings();
   const [adding, setAdding] = useState(false);
   const { data: live = null, isSuccess } = useQuery({
-    queryKey: ["group-task-live-activity", task.id],
+    queryKey: ["group-task-live-activity", task?.id],
     queryFn: () => meetingRequestService.liveGroupTaskActivity(task.id),
+    enabled: Boolean(task?.id),
   });
-  if (!isSuccess) return null;
-  const state = calendarButtonState({ liveActivity: live, typeOn: settings.types.GROUP_TASK?.active, taskStatus: task.status });
-  if (!state) return null;
+  const state = isSuccess
+    ? calendarButtonState({
+        liveActivity: live,
+        typeOn: settings.types.GROUP_TASK?.active,
+        taskStatus: task.status,
+      })
+    : null;
 
+  let action = null;
   if (state === "open") {
     const dayId = dayToOpen(live.days);
-    return (
-      <Button type="button" variant="outline" size="sm" className={PHONE_ICON} title="Open in Calendar" onClick={() => navigate(`/calendar?entry=meeting:${encodeURIComponent(dayId ?? live.id)}`)}>
-        <CalendarCheck size={14} /> <span className="max-sm:sr-only">Open in Calendar</span>
-      </Button>
-    );
+    action = {
+      label: "Open in Calendar",
+      icon: CalendarCheck,
+      onSelect: () =>
+        navigate(
+          `/calendar?entry=meeting:${encodeURIComponent(dayId ?? live.id)}`,
+        ),
+    };
+  } else if (state) {
+    action = {
+      label: "Add to Calendar",
+      icon: CalendarPlus,
+      onSelect: () => setAdding(true),
+    };
   }
+
+  const dialog =
+    adding && task ? (
+      <MeetingRequestDialog
+        open
+        onClose={() => setAdding(false)}
+        initial={{
+          groupTask: {
+            id: task.id,
+            title: task.title,
+            memberIds: (task.members ?? []).map((m) => m.employee_id),
+            startDate: task.start_date || "",
+            dueDate: dueDateInputValue(task.due_date),
+          },
+        }}
+      />
+    ) : null;
+
+  return { action, dialog };
+}
+
+export default function GroupTaskCalendarButton({ action, className }) {
+  if (!action) return null;
+  const Icon = action.icon;
   return (
-    <>
-      <Button type="button" variant="outline" size="sm" className={PHONE_ICON} title="Add to Calendar" onClick={() => setAdding(true)}>
-        <CalendarPlus size={14} /> <span className="max-sm:sr-only">Add to Calendar</span>
-      </Button>
-      {adding && (
-        <MeetingRequestDialog
-          open
-          onClose={() => setAdding(false)}
-          initial={{
-            groupTask: {
-              id: task.id,
-              title: task.title,
-              memberIds: (task.members ?? []).map((m) => m.employee_id),
-              startDate: task.start_date || "",
-              dueDate: dueDateInputValue(task.due_date),
-            },
-          }}
-        />
-      )}
-    </>
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      className={className}
+      title={action.label}
+      onClick={action.onSelect}
+    >
+      <Icon size={14} /> {action.label}
+    </Button>
   );
 }

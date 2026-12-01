@@ -2,7 +2,7 @@ import { FileInput } from "@/components/ui/FileInput";
 import { ExternalLink } from "@/components/ui/external-link";
 import { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import { Dialog } from "@/components/ui/dialog";
-import CopyLinkButton from "@/components/ui/CopyLinkButton";
+import CopyLinkButton, { copyCurrentLink } from "@/components/ui/CopyLinkButton";
 import { RecordModalContent, RECORD_HEADER_BUTTON, RECORD_FOOTER_CLASS } from "@/components/ui/record-modal";
 import RecordMoreMenu from "@/components/record/RecordMoreMenu";
 import TabGroup from "@/components/ui/TabGroup";
@@ -49,7 +49,7 @@ import ChatScroller from "@/components/ui/ChatScroller";
 import { usePagedChat, patchPagedMessage } from "@/hooks/usePagedChat";
 import { groupTaskService } from "@/services/groupTaskService";
 import { storageService } from "@/services/storageService";
-import { MessageCircle } from "lucide-react";
+import { MessageCircle, Link2 } from "lucide-react";
 import HistoryTimeline from "@/components/HistoryTimeline";
 import { useAuth } from "@/context/AuthContext";
 import Avatar from "@/components/Avatar";
@@ -81,7 +81,7 @@ import { notificationService } from "@/services/notificationService";
 import { useFileAttachments } from "@/hooks/useFileAttachments";
 import SorLink from "@/components/sor/SorLink";
 import SorChatPane from "./SorChatPane";
-import GroupTaskCalendarButton from "./GroupTaskCalendarButton";
+import GroupTaskCalendarButton, { useGroupTaskCalendarAction } from "./GroupTaskCalendarButton";
 import { AttachmentPreviews, AttachmentList } from "@/components/ui/Attachments";
 import {
   ALLOWED_MIME_TYPES,
@@ -138,6 +138,8 @@ export default function GroupTaskDetailModal({
   searchTerm,
 }) {
   const [isSplitScreen, setIsSplitScreen] = useState(false);
+  // #1361: one Calendar action for the header button and the phone More menu.
+  const calendar = useGroupTaskCalendarAction(task);
   const [activeTab, setActiveTab] = useState("overview");
   const [showRejectForm, setShowRejectForm] = useState(false);
   const [rejectRemarks, setRejectRemarks] = useState("");
@@ -928,7 +930,9 @@ export default function GroupTaskDetailModal({
           </div>
 
           <div className="flex shrink-0 items-center gap-1 pl-3">
-            <GroupTaskCalendarButton task={task} />
+            {/* #1361: on phones Calendar, Chat and Copy link live in the More menu, so Close stays on screen */}
+            <GroupTaskCalendarButton action={calendar.action} className="max-sm:hidden" />
+            {calendar.dialog}
             {!isSplitScreen && (
               <Button
                 type="button"
@@ -943,7 +947,7 @@ export default function GroupTaskDetailModal({
                 }}
                 title="Open Conversation in Chat Modal"
                 aria-label="Open Conversation in Chat Modal"
-                className={cn(RECORD_HEADER_BUTTON, "text-mauve-9 hover:bg-mauve-3 hover:text-mauve-11")}
+                className={cn(RECORD_HEADER_BUTTON, "text-mauve-9 hover:bg-mauve-3 hover:text-mauve-11 max-sm:hidden")}
               >
                 <MessageCircle size={16} />
               </Button>
@@ -967,7 +971,7 @@ export default function GroupTaskDetailModal({
             >
               <Columns2 size={14} />
             </Button>
-            <CopyLinkButton size="icon" iconSize={16} className={RECORD_HEADER_BUTTON} />
+            <CopyLinkButton size="icon" iconSize={16} className={cn(RECORD_HEADER_BUTTON, "max-sm:hidden")} />
             <Button
               type="button"
               variant="ghost"
@@ -1772,10 +1776,23 @@ export default function GroupTaskDetailModal({
           </div>
 
           <div className="flex min-w-0 items-center justify-end gap-2 sm:gap-2.5">
-            {/* Phones: Edit and Save as Template fold into More so the row stays one line */}
+            {/* Phones: Edit, Save as Template and the header's Calendar, Chat and Copy link fold into More */}
             <div className="sm:hidden">
               <RecordMoreMenu
                 items={[
+                  calendar.action && { key: "calendar", ...calendar.action },
+                  !isSplitScreen && {
+                    key: "chat",
+                    label: "Open Chat",
+                    icon: MessageCircle,
+                    onSelect: () =>
+                      window.dispatchEvent(
+                        new CustomEvent("OPEN_CHAT_MODAL", {
+                          detail: { entityId: task.id, entityType: "GROUP_TASK", entityTitle: task.title },
+                        }),
+                      ),
+                  },
+                  { key: "copy-link", label: "Copy link", icon: Link2, onSelect: copyCurrentLink },
                   canManageTask && !isEditingTask && !isReadOnly && {
                     key: "edit",
                     label: "Edit Task",
