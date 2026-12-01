@@ -1,4 +1,4 @@
-import { FolderKanban, Receipt } from "lucide-react"
+import { FolderKanban, Paperclip, Receipt } from "lucide-react"
 import SorLink from "./sor/SorLink"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -220,6 +220,12 @@ export default function TaskBodySection({
       {/* --- ATTACHMENTS (all tasks, owner only) --- */}
       <div className="flex flex-col gap-1.5 pt-2 border-t border-border mt-2">
         <FieldBox label="Attachments" className="pl-1" />
+        {(!canEdit || !isOwner) && !(formData.attachments || []).length ? (
+          <div className="flex flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-border/70 bg-muted/10 px-4 py-5 text-center">
+            <Paperclip size={16} className="text-muted-foreground/50" />
+            <p className="text-[13px] text-muted-foreground">No attachments yet</p>
+          </div>
+        ) : (
         <ImageAttachment
           taskId={task.id}
           userId={user.id}
@@ -237,6 +243,7 @@ export default function TaskBodySection({
           }}
           readOnly={!canEdit || !isOwner}
         />
+        )}
       </div>
     </>
   )

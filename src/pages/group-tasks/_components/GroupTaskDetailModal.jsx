@@ -3,7 +3,9 @@ import { ExternalLink } from "@/components/ui/external-link";
 import { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import { Dialog } from "@/components/ui/dialog";
 import CopyLinkButton from "@/components/ui/CopyLinkButton";
-import { RecordModalContent } from "@/components/ui/record-modal";
+import { RecordModalContent, RECORD_HEADER_BUTTON, RECORD_FOOTER_CLASS } from "@/components/ui/record-modal";
+import RecordMoreMenu from "@/components/record/RecordMoreMenu";
+import TabGroup from "@/components/ui/TabGroup";
 import toast from "react-hot-toast";
 import {
   X,
@@ -817,7 +819,7 @@ export default function GroupTaskDetailModal({
 
         {/* HEADER */}
         <div className="flex items-start justify-between px-6 pt-5 pb-4 border-b border-mauve-3/40 shrink-0 relative overflow-hidden bg-card max-sm:px-4 laptop:pt-3 laptop:pb-2">
-          <div className="space-y-1 mt-1 flex-1 max-w-3xl">
+          <div className="space-y-1 mt-1 flex-1 min-w-0 max-w-3xl">
             <div className="flex items-center justify-between mb-2.5 w-full">
               <div className="flex items-center gap-2">
                 <StatusBadge status={displayStatus} />
@@ -925,13 +927,13 @@ export default function GroupTaskDetailModal({
             )}
           </div>
 
-          <div className="flex items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1 pl-3">
             <GroupTaskCalendarButton task={task} />
             {!isSplitScreen && (
               <Button
                 type="button"
                 variant="ghost"
-                size="icon-sm"
+                size="icon"
                 onClick={() => {
                   window.dispatchEvent(
                     new CustomEvent("OPEN_CHAT_MODAL", {
@@ -941,20 +943,21 @@ export default function GroupTaskDetailModal({
                 }}
                 title="Open Conversation in Chat Modal"
                 aria-label="Open Conversation in Chat Modal"
-                className="mr-1 rounded-md text-mauve-9 hover:bg-mauve-3 hover:text-mauve-11"
+                className={cn(RECORD_HEADER_BUTTON, "text-mauve-9 hover:bg-mauve-3 hover:text-mauve-11")}
               >
-                <MessageCircle size={15} />
+                <MessageCircle size={16} />
               </Button>
             )}
             <Button
               type="button"
               variant="ghost"
-              size="icon-sm"
+              size="icon"
               onClick={() => {
                 setIsSplitScreen((prev) => !prev);
               }}
               className={cn(
-                "hidden lg:inline-flex rounded-md",
+                "hidden lg:inline-flex",
+                RECORD_HEADER_BUTTON,
                 isSplitScreen
                   ? "text-primary bg-primary/10 hover:bg-primary/20"
                   : "text-muted-foreground hover:text-foreground hover:bg-muted/80",
@@ -964,47 +967,32 @@ export default function GroupTaskDetailModal({
             >
               <Columns2 size={14} />
             </Button>
-            <CopyLinkButton className="rounded-md hover:bg-muted/80" />
+            <CopyLinkButton size="icon" iconSize={16} className={RECORD_HEADER_BUTTON} />
             <Button
               type="button"
               variant="ghost"
-              size="icon-sm"
+              size="icon"
               onClick={onClose}
-              className="rounded-md text-muted-foreground hover:bg-muted/80 hover:text-foreground"
+              className={cn(RECORD_HEADER_BUTTON, "text-muted-foreground hover:bg-muted hover:text-foreground")}
               aria-label="Close"
             >
-              <X size={15} />
+              <X size={16} />
             </Button>
           </div>
         </div>
 
         {/* TABS (inside left panel) */}
-        <div className="flex px-6 border-b border-border bg-card shrink-0 gap-6">
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={() => setActiveTab("overview")}
-            className={`h-auto rounded-none border-0 border-b-2 py-3 text-sm font-bold shadow-none hover:bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:bg-muted/50 ${
-              activeTab === "overview"
-                ? "border-primary text-primary hover:text-primary"
-                : "border-transparent text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            Overview
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={() => setActiveTab("history")}
-            className={`h-auto rounded-none border-0 border-b-2 py-3 text-sm font-bold shadow-none hover:bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:bg-muted/50 ${
-              activeTab === "history"
-                ? "border-primary text-primary hover:text-primary"
-                : "border-transparent text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            History
-          </Button>
-        </div>
+        <TabGroup
+          variant="underline"
+          label="Group task sections"
+          tabs={[
+            { value: "overview", label: "Overview" },
+            { value: "history", label: "History" },
+          ]}
+          activeTab={activeTab}
+          onChange={setActiveTab}
+          className="shrink-0 bg-card px-6 max-sm:px-4"
+        />
 
         {/* TASK CONTENT */}
         <div className="overflow-y-auto min-h-0 custom-scrollbar bg-card/50 p-6 max-sm:p-4 laptop:py-4 space-y-8 flex-1">
@@ -1754,18 +1742,18 @@ export default function GroupTaskDetailModal({
 
         </div>
 
-        {/* FOOTER */}
-        <div className="px-4 py-3 sm:px-6 sm:py-4 border-t border-border bg-muted/30 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0 rounded-b-2xl">
-          <div className="hidden sm:flex items-center gap-3 text-[10px] text-muted-foreground font-medium">
-            <div className="flex items-center gap-1">
-              <kbd className="px-1.5 py-0.5 bg-muted/80 border border-border rounded text-muted-foreground font-sans text-[9px]">
-                Esc
-              </kbd>
-              <span>to close</span>
-            </div>
-          </div>
+        {/* FOOTER — Close and Delete on the left, the record's actions on the right (same order as the Task record) */}
+        <div className={`${RECORD_FOOTER_CLASS} rounded-b-2xl`}>
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={onClose}
+              className="h-8 rounded-lg px-4 text-sm font-bold text-mauve-11 hover:bg-mauve-3 hover:text-mauve-12"
+            >
+              Close
+            </Button>
 
-          <div className="flex flex-wrap items-center justify-center sm:justify-end gap-2 sm:gap-3 w-full sm:w-auto ml-auto">
             {/* Delete Task Button */}
             {canManageTask && !isReadOnly && (
               <Button
@@ -1773,36 +1761,47 @@ export default function GroupTaskDetailModal({
                 variant="ghost"
                 onClick={handleDelete}
                 disabled={isDeleting}
-                className="text-sm font-bold text-destructive/80 hover:text-destructive hover:bg-destructive/5 h-8 rounded-lg px-2 sm:px-4 mr-1 sm:mr-2"
+                className="h-8 rounded-lg px-2.5 sm:px-4 text-sm font-bold text-mauve-11 hover:bg-red-3 hover:text-red-11 gap-1.5"
                 title="Delete Task"
+                aria-label="Delete Task"
               >
-                <Trash2 size={14} className={isDeleting ? "animate-pulse" : "sm:mr-1.5"} />
-                <span className="hidden sm:inline">{isDeleting ? "Deleting…" : "Delete Task"}</span>
+                <Trash2 size={15} className={isDeleting ? "animate-pulse" : undefined} />
+                <span className="hidden sm:inline">{isDeleting ? "Deleting…" : "Delete"}</span>
               </Button>
             )}
+          </div>
 
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={onClose}
-              className="text-sm font-bold text-muted-foreground/80 hover:text-foreground h-8 rounded-lg px-4"
-            >
-              Close
-            </Button>
+          <div className="flex min-w-0 items-center justify-end gap-2 sm:gap-2.5">
+            {/* Phones: Edit and Save as Template fold into More so the row stays one line */}
+            <div className="sm:hidden">
+              <RecordMoreMenu
+                items={[
+                  canManageTask && !isEditingTask && !isReadOnly && {
+                    key: "edit",
+                    label: "Edit Task",
+                    icon: Edit3,
+                    onSelect: handleStartTaskEdit,
+                  },
+                  (isCreator || isSuperAdmin) && !isEditingTask && {
+                    key: "template",
+                    label: "Save as Template",
+                    icon: BookmarkPlus,
+                    onSelect: () => setIsSaveTemplateModalOpen(true),
+                  },
+                ].filter(Boolean)}
+              />
+            </div>
 
             {/* Edit Task Button */}
             {canManageTask && !isEditingTask && !isReadOnly && (
               <Button
                 type="button"
                 variant="outline"
-                size="sm"
                 onClick={handleStartTaskEdit}
-                className="text-sm font-bold h-8 rounded-lg px-3 sm:px-4 flex items-center gap-0 sm:gap-2 border-border/80 bg-card hover:bg-muted"
+                className="max-sm:hidden h-8 rounded-lg px-4 text-sm font-bold gap-1.5"
                 title="Edit Task"
               >
-                <Edit3 size={14} />
-                <span className="hidden sm:inline">Edit Task</span>
+                <Edit3 size={14} /> Edit Task
               </Button>
             )}
 
@@ -1811,13 +1810,11 @@ export default function GroupTaskDetailModal({
               <Button
                 type="button"
                 variant="outline"
-                size="sm"
                 onClick={() => setIsSaveTemplateModalOpen(true)}
-                className="text-sm font-bold h-8 rounded-lg px-3 sm:px-4 flex items-center gap-0 sm:gap-2 border-border/80 bg-card hover:bg-muted"
+                className="max-sm:hidden h-8 rounded-lg px-4 text-sm font-bold gap-1.5"
                 title="Save as Template"
               >
-                <BookmarkPlus size={14} />
-                <span className="hidden sm:inline">Save as Template</span>
+                <BookmarkPlus size={14} /> Save as Template
               </Button>
             )}
 
@@ -1859,11 +1856,11 @@ export default function GroupTaskDetailModal({
               (isOpenForWork || task.status === "COMPLETED") && (
                 <Button
                   onClick={onOpenRateModal}
-                  className="h-8 px-4 sm:px-6 rounded-lg shadow-lg shadow-primary/20 bg-primary hover:bg-primary/90 text-primary-foreground flex items-center gap-0 sm:gap-2"
+                  className="h-8 px-4 sm:px-6 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground flex items-center gap-2"
                   title={isOpenForWork && task.hr_remarks ? "Resubmit" : "Rate"}
                 >
                   <Star size={16} fill="currentColor" />
-                  <span className="font-bold hidden sm:inline">
+                  <span className="font-bold">
                     {isOpenForWork && task.hr_remarks ? "Resubmit" : "Rate"}
                   </span>
                 </Button>
