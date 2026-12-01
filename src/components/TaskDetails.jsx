@@ -14,7 +14,7 @@ import {
   extractOthersDetailsFromRemarks,
   isCategoryMetadataRemarks,
 } from "../utils/taskFormatters"
-import { PencilLine, AlertTriangle, Columns2 } from "lucide-react"
+import { PencilLine, AlertTriangle, Columns2, Users } from "lucide-react"
 import TaskFooter from "./TaskFooter.jsx"
 import ReadOnlyTaskBanner from "./ReadOnlyTaskBanner"
 import { isTaskClosedOff } from "../constants/journey"
@@ -25,7 +25,8 @@ import { confirmDeleteToast } from "./ui/CustomToast"
 import { activeChatService } from "../services/tasks/activeChatService"
 import { taskQueryService } from "@/services/tasks/taskQueryService"
 import { Dialog } from "@/components/ui/dialog"
-import { RecordModalContent } from "@/components/ui/record-modal"
+import { RecordModalContent, RECORD_HEADER_BUTTON } from "@/components/ui/record-modal"
+import RecordMoreMenu from "@/components/record/RecordMoreMenu"
 import { cn } from "@/lib/utils"
 import { Button } from "./ui/button"
 import ConvertToGroupTaskDialog from "./ConvertToGroupTaskDialog"
@@ -526,15 +527,29 @@ export default function TaskDetails({
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="h-9 rounded-xl"
+                      className="max-sm:hidden"
                       onClick={() => setShowConvert(true)}
                     >
                       Convert to Group Task
                     </Button>
                   )}
+                  {canConvert && (
+                    <div className="sm:hidden">
+                      <RecordMoreMenu
+                        items={[
+                          {
+                            key: "convert",
+                            label: "Convert to Group Task",
+                            icon: Users,
+                            onSelect: () => setShowConvert(true),
+                          },
+                        ]}
+                      />
+                    </div>
+                  )}
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="ghost"
                     size="icon"
                     onClick={() => {
                       setIsSplitScreen((prev) => !prev)
@@ -544,14 +559,20 @@ export default function TaskDetails({
                         ? "Exit Split Screen"
                         : "Split Screen (Task + Chat)"
                     }
-                    className={cn(
-                      "hidden lg:inline-flex h-9 w-9 rounded-xl transition-all active:scale-95",
+                    aria-label={
                       isSplitScreen
-                        ? "text-primary bg-primary/10 border-primary/20 hover:bg-primary/20"
-                        : "text-muted-foreground border-transparent hover:bg-muted hover:border-border",
+                        ? "Exit Split Screen"
+                        : "Split Screen (Task + Chat)"
+                    }
+                    className={cn(
+                      "hidden lg:inline-flex",
+                      RECORD_HEADER_BUTTON,
+                      isSplitScreen
+                        ? "text-primary bg-primary/10 hover:bg-primary/20"
+                        : "text-muted-foreground hover:bg-muted hover:text-foreground",
                     )}
                   >
-                    <Columns2 size={16} />
+                    <Columns2 size={14} />
                   </Button>
                 </>
               }
