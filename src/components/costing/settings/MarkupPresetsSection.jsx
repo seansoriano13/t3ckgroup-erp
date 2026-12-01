@@ -14,6 +14,7 @@ import { costingKeys } from "../costingKeys";
 import { Cell } from "../GridCell";
 import { useCanManageMarkup } from "../useCostingMatrix";
 import { factorLabel, percentLabel, refusalMessage } from "../gridFormat";
+import SettingsCard from "../../settings/SettingsCard";
 
 /**
  * Markup presets (#269): the named factors a Costing Matrix's default markup is picked from ("Government
@@ -79,15 +80,18 @@ export default function MarkupPresetsSection() {
   if (checking) return <PageLoading label="markup presets" />;
 
   return (
-    <section className="space-y-4" aria-label="Markup presets" data-testid="markup-presets">
-      <div>
-        <h2 className="text-sm font-semibold text-foreground">Markup presets</h2>
-        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+    <SettingsCard
+      title="Markup presets"
+      description={
+        <>
           Named factors an S0 Evaluation&apos;s default markup is picked from, such as &quot;Government ×1.35&quot;. A factor
           multiplies a Component&apos;s Acquire cost: ×1.35 is the same as +35%.
-        </p>
-      </div>
-
+        </>
+      }
+      aria-label="Markup presets"
+      data-testid="markup-presets"
+    >
+      <div className="space-y-4 p-5">
       {canManage !== true ? (
         <p className="rounded-lg border border-dashed border-border px-4 py-6 text-sm text-muted-foreground" data-testid="markup-presets-closed">
           Only Super Admins, Purchasing, the Deal Team and the decider list can see or change the markup presets.
@@ -195,6 +199,7 @@ export default function MarkupPresetsSection() {
           </p>
         </>
       )}
-    </section>
+      </div>
+    </SettingsCard>
   );
 }
