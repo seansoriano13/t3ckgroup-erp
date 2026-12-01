@@ -1,159 +1,137 @@
 [
     {
         "date": "2026-12-01",
-        "time": "23:24",
-        "title": "What's New shows the time",
-        "version": "1.24.8",
-        "changes": [
-            "What's New now shows the date and time each update went out.",
-            "Also new: clearer Time Off checks, and Tasks, HR, Purchasing, Calendar and Settings screens that fit phones and tablets better."
-        ]
-    },
-    {
-        "date": "2026-12-01",
-        "title": "Bug Reports: clearer messages",
-        "version": "1.24.7",
-        "modules": [
-            "admin.bugReports"
-        ],
-        "changes": [
-            "Blank or very long bug reports and notes are refused with a plain message.",
-            "A link to a bug report you cannot open now says \"This bug report could not be found.\""
-        ]
-    },
-    {
-        "date": "2026-12-01",
-        "title": "Purchase Request and Canvass checks",
-        "version": "1.24.6",
-        "modules": [
-            "purchasing"
-        ],
-        "changes": [
-            "A deleted Purchase Request can no longer be changed.",
-            "Quantity and text fields now have limits, with a plain message when you go over.",
-            "A Canvass refuses quotes on Cancelled or Cannot source lines, and marks a past Valid until as expired.",
-            "A Canvass winner always records who picked it and when.",
-            "On a phone, each requested item shows its Status and buttons without scrolling sideways. Direct requests no longer show the From the S0 section."
-        ]
-    },
-    {
-        "date": "2026-12-01",
+        "time": "23:08",
         "title": "Time Off: clearer checks",
-        "version": "1.24.5",
+        "version": "1.25.9",
         "modules": [
             "workspace.myLeaves",
             "human_resources",
             "approvals"
         ],
         "changes": [
-            "A request you withdraw now leaves your head's queue right away, and it can no longer be approved or rejected.",
+            "A request you withdraw now leaves your head's queue right away.",
             "When overtime ends the next day, the form shows the hours and asks you to confirm.",
-            "Heads and HR see a warning on overtime over 12 hours.",
-            "Hours must be more than 0 and at most 24, and the date must be within about a year.",
-            "The Withdraw button now says \"Withdraw request\", and the head picker shows each sub-department."
+            "The Withdraw button now says \"Withdraw request\"."
         ]
     },
     {
         "date": "2026-12-01",
-        "title": "HR screens fit tablets and phones",
-        "version": "1.24.4",
-        "modules": [
-            "human_resources"
-        ],
-        "changes": [
-            "Time Off & Overtime: Search and Filters no longer run off the card on a tablet.",
-            "Employees: no column is cut off on a laptop, and the Super Admin, HR and Head tags use the usual badge.",
-            "Categories Config: Add Category is now the page's main button, and each category fits on one line on smaller screens.",
-            "Document Center and Employee Balances fit a tablet, with the usual search box and empty messages."
-        ]
-    },
-    {
-        "date": "2026-12-01",
-        "title": "Tasks screens tidied up",
-        "version": "1.24.3",
+        "time": "23:08",
+        "title": "Tasks fit phones better",
+        "version": "1.25.8",
         "modules": [
             "workspace.myTasks",
             "operations",
             "approvals.tasks"
         ],
         "changes": [
-            "Group task windows (Create Group Task, Template editor, Role manager, Rate Employees) now fit a phone.",
-            "On a phone, Close stays in reach in a Task or Group Task. Extra buttons move into the More menu.",
             "Clicking a row in Group Tasks now opens it, like a task.",
-            "My Tasks, Group Tasks, Templates and Task Approvals now share the same row buttons and fit a tablet better.",
+            "On a phone, group task windows fit the screen and Close stays in reach.",
             "Required fields in Tasks forms have a red asterisk."
         ]
     },
     {
         "date": "2026-12-01",
-        "title": "Tidier IPAS, Transmittal and Packing List screens",
-        "version": "1.24.2",
-        "modules": [
-            "purchasing"
-        ],
-        "changes": [
-            "On a phone, Save all is no longer hidden under the bottom bar while you edit an IPAS section.",
-            "The IPAS list toolbar now fits on one row, and the search box has room on a phone.",
-            "IPAS, Transmittal and Packing List windows now show their parts in the same order, with the same section headings.",
-            "On a phone, IPAS charges and sign-offs show as simple lines instead of cut-off tables.",
-            "IPAS header buttons and pills now share one size.",
-            "The Needed tag on IPAS forms is easier to read."
-        ]
-    },
-    {
-        "date": "2026-12-01",
-        "title": "Settings screens tidied up",
-        "version": "1.24.1",
-        "changes": [
-            "Every Settings tab now uses the same card, heading and loading look.",
-            "On phones, Help & FAQ and the FAQ Editor fit the screen, and small buttons are easier to tap.",
-            "Tab rows that do not fit now have arrow buttons to see the rest.",
-            "Required fields in Settings add forms have a red asterisk, and the buttons are the same size."
-        ]
-    },
-    {
-        "date": "2026-12-01",
-        "title": "S0 Evaluation and Technical fit phones and tablets",
-        "version": "1.24.0",
-        "modules": [
-            "costing",
-            "technical"
-        ],
-        "changes": [
-            "On a phone, evaluations with no SOR now show their SO number, so you can tell them apart.",
-            "The Stage on the S0 Evaluation list is now a coloured badge, like on the Technical list.",
-            "On a phone, each line in the S0 Evaluation window shows all its figures without running off the screen.",
-            "The Technical sheet shows Verdict and Remark on a tablet, and longer product names on a phone."
-        ]
-    },
-    {
-        "date": "2026-12-01",
-        "title": "Purchasing screens tidied up",
-        "version": "1.23.2",
-        "modules": [
-            "purchasing"
-        ],
-        "changes": [
-            "The Purchasing Dashboard shows its totals as small chips at every screen size, and on smaller screens the stage circles sit under the SOR so Next move stays in view.",
-            "On phones and tablets, Requested Items and Packing Lists fit the screen better.",
-            "In a Canvass, a faded right edge shows there are more suppliers to scroll to.",
-            "Create a PO in Odoo is now a button at the top of a Purchase Request, and Purchasing windows no longer open with a button already outlined.",
-            "New Packing List marks the SOR as required, and the Canvasses search box is wider."
-        ]
-    },
-    {
-        "date": "2026-12-01",
-        "title": "Calendar screens tidied up",
-        "version": "1.23.1",
+        "time": "23:08",
+        "title": "Calendar tidied up",
+        "version": "1.25.7",
         "modules": [
             "workspace.calendar"
         ],
         "changes": [
-            "In the Calendar, the main button is red, and the view and range switches look the same as other tabs.",
-            "On a laptop, the Month view's weeks now fill the card.",
-            "The Gantt fades at the edge when there is more to scroll to sideways. Hover over cut-off text to read it in full.",
-            "In New Activity, required fields are marked and the Guests row is tidier.",
-            "My Activities shows the same status labels and empty message as other pages."
+            "The Calendar's main button is red, and the Month view fills the card on a laptop.",
+            "In New Activity, required fields are marked and the Guests row is tidier."
+        ]
+    },
+    {
+        "date": "2026-12-01",
+        "time": "23:08",
+        "title": "Tabs and Settings tidied up",
+        "version": "1.25.6",
+        "changes": [
+            "Tab rows that do not fit now show arrow buttons to reach the rest.",
+            "Every Settings tab has the same look, and Help & FAQ fits a phone."
+        ]
+    },
+    {
+        "date": "2026-12-01",
+        "time": "23:08",
+        "title": "HR screens fit tablets and phones",
+        "version": "1.25.5",
+        "modules": [
+            "human_resources"
+        ],
+        "changes": [
+            "Time Off & Overtime, Employees and Categories Config no longer cut off on a tablet.",
+            "Add Category is now the page's main button."
+        ]
+    },
+    {
+        "date": "2026-12-01",
+        "time": "23:08",
+        "title": "Purchase Request and Canvass checks",
+        "version": "1.25.4",
+        "modules": [
+            "purchasing"
+        ],
+        "changes": [
+            "A deleted Purchase Request can no longer be changed.",
+            "A Canvass refuses quotes on Cancelled or Cannot source lines, and marks a past Valid until as expired.",
+            "On a phone, each requested item shows its Status and buttons without scrolling sideways."
+        ]
+    },
+    {
+        "date": "2026-12-01",
+        "time": "23:08",
+        "title": "Purchasing screens tidied up",
+        "version": "1.25.3",
+        "modules": [
+            "purchasing"
+        ],
+        "changes": [
+            "New Purchase Request is red, like every page's main button.",
+            "Create a PO in Odoo is now a button at the top of a Purchase Request.",
+            "The Purchasing Dashboard totals no longer run off the screen."
+        ]
+    },
+    {
+        "date": "2026-12-01",
+        "time": "23:08",
+        "title": "IPAS, Transmittals and Packing Lists on a phone",
+        "version": "1.25.2",
+        "modules": [
+            "purchasing"
+        ],
+        "changes": [
+            "On a phone, Save all is no longer hidden while you edit an IPAS section.",
+            "The IPAS list toolbar fits on one row, and charges and sign-offs read as simple lines on a phone."
+        ]
+    },
+    {
+        "date": "2026-12-01",
+        "time": "23:08",
+        "title": "S0 Evaluation and Technical on a phone",
+        "version": "1.25.1",
+        "modules": [
+            "sales.costingMatrix",
+            "sales.technical"
+        ],
+        "changes": [
+            "On a phone, each S0 Evaluation line shows all its figures, and evaluations with no SOR show their SO number.",
+            "The Technical sheet shows Verdict and Remark on a tablet."
+        ]
+    },
+    {
+        "date": "2026-12-01",
+        "time": "23:08",
+        "title": "Bug Reports: clearer messages",
+        "version": "1.25.0",
+        "modules": [
+            "admin.bugReports"
+        ],
+        "changes": [
+            "A link to a bug report you cannot open now says \"This bug report could not be found.\""
         ]
     },
     {
