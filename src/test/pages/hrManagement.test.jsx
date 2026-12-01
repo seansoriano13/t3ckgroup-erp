@@ -24,6 +24,23 @@ describe("EmployeeManagement", () => {
     mockUser.current = makeHrEmployee({ name: "HR Admin" });
   });
 
+  it("shows role flags as StatusBadge pills with the same words", async () => {
+    makeEmployee({ name: "Leave Boss", can_manage_leaves: true });
+    makeEmployee({ name: "Standard Worker" });
+
+    renderWithProviders(
+      <MemoryRouter>
+        <EmployeeManagement />
+      </MemoryRouter>
+    );
+
+    const leaveTag = await screen.findByText("Leave Mgr");
+    expect(leaveTag.className).toMatch(/rounded-full/);
+    expect(leaveTag.className).toMatch(/text-orange-12/);
+    const standardTags = screen.getAllByText("Standard").filter((el) => el.tagName === "SPAN");
+    expect(standardTags.some((el) => /rounded-full/.test(el.className))).toBe(true);
+  });
+
   it("filters the table by the Leave Manager role flag and ensures Standard excludes them", async () => {
     const user = setupUser();
 
