@@ -24,7 +24,7 @@ export default function RecordWithRail({
   editing = false,
 }) {
   const phone = useIsPhone();
-  const hideRail = phone && editing;
+  const hidePhoneMoveBar = phone && editing;
   // "Next move" when the viewer is not one of the people the move is named for.
   const word = mine ? "Your move" : "Next move";
   const label = phone && status ? `${word} · ${status}` : word;
@@ -32,12 +32,12 @@ export default function RecordWithRail({
     <div
       className={cn(
         "flex min-w-0 flex-col gap-4 min-[1440px]:flex-row min-[1440px]:gap-8",
-        !hideRail && "max-md:pb-16",
+        !hidePhoneMoveBar && "max-md:pb-16",
         className,
       )}
     >
       <div className="min-w-0 flex-1 space-y-6">{children}</div>
-      {!hideRail && (
+      {!hidePhoneMoveBar && (
         <div className="order-first min-[1440px]:sticky min-[1440px]:top-2 min-[1440px]:order-last min-[1440px]:self-start">
           <SidePanel
             label={label}

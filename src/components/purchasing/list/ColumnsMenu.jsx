@@ -10,7 +10,8 @@ import { cn } from "@/lib/utils";
  * The Columns picker, as the IPAS list draws it: an icon button with the count
  * of hidden columns, and a checkbox per column. A `locked` column stays on.
  * `hidden` is a list of column keys; `onToggle(key)` flips one. The trigger is
- * the outline toolbar button ExportButton draws, so the two sit as a pair.
+ * the outline toolbar button ExportButton draws (36px, `icon-lg`), so the two sit as a
+ * pair; with a count it widens to the 36px `lg` size.
  */
 export default function ColumnsMenu({ columns, hidden, onToggle, className }) {
   return (
@@ -22,9 +23,8 @@ export default function ColumnsMenu({ columns, hidden, onToggle, className }) {
       trigger={({ isOpen }) => (
         <Button
           type="button"
-          size="sm"
+          size={hidden.length > 0 ? "lg" : "icon-lg"}
           variant="outline"
-          className={cn("h-9 gap-1.5", hidden.length > 0 ? "px-2.5" : "w-9 px-0")}
           aria-haspopup="dialog"
           aria-expanded={isOpen}
           aria-label={hidden.length > 0 ? `Columns, ${hidden.length} hidden` : "Columns"}

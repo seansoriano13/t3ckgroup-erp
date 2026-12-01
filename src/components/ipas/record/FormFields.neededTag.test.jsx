@@ -7,7 +7,8 @@ describe("NeededTag", () => {
   it("uses the 11px label size", () => {
     render(<NeededTag />);
     const tag = screen.getByText("Needed");
-    expect(tag).toHaveClass("text-label");
+    expect(tag).toHaveClass("text-[11px]");
+    expect(tag).not.toHaveClass("text-label", "uppercase");
     expect(tag.className).not.toContain("text-[9px]");
   });
 });
