@@ -149,9 +149,8 @@ function MatrixRow({ row, search, stageTones }) {
           {row.projectNote ? <span className="font-normal text-muted-foreground">{row.projectNote}</span> : <HighlightText text={row.projectTitle} search={search} />}
         </span>
       </TableCell>
-      {/* A long stage name is cut (full name on hover) so the badge never pushes the Revenue columns off a tablet. */}
-      <TableCell className="md:max-w-[9rem] xl:max-w-none">
-        {row.stage ? <StatusBadge label={row.stage} theme={stageTones?.get(row.stage) || "mauve"} title={row.stage} /> : <span className="text-xs text-muted-foreground">{row.stageLabel}</span>}
+      <TableCell>
+        {row.stage ? <StatusBadge label={row.stage} theme={stageTones?.get(row.stage) || "mauve"} /> : <span className="text-xs text-muted-foreground">{row.stageLabel}</span>}
       </TableCell>
       <TableCell className={`${RIGHT} text-xs tabular-nums max-md:text-left`}>{figure(row.finalOffer)}</TableCell>
       <TableCell className={`${RIGHT} text-xs tabular-nums max-md:text-left`} data-testid="costing-matrix-planned">
