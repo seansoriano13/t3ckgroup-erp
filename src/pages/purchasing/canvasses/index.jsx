@@ -163,6 +163,7 @@ function CanvassesPage() {
                 value: search,
                 onChange: setSearch,
                 placeholder: "Search number, request, supplier or product",
+                containerClassName: "sm:min-w-[22rem] sm:max-w-[22rem]",
               }}
               chips={
                 <FilterSelect
