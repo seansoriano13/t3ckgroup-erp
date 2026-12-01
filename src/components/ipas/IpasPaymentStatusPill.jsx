@@ -25,7 +25,7 @@ function PaidBar({ figures }) {
   // "N% paid ·" and "M% left" never break inside, so a narrow column (768) takes two lines, not three.
   const [paidPart, leftPart] = text ? text.split(", ") : [`${shown(paid)}% paid`];
   return (
-    <span className="inline-flex max-w-full flex-wrap items-center gap-x-2" data-testid="ipas-payment-progress">
+    <span className="inline-flex max-w-full flex-wrap items-center" data-testid="ipas-payment-progress">
       <span className="inline-flex items-center gap-2 whitespace-nowrap">
         <span aria-hidden="true" className="h-1.5 w-12 shrink-0 overflow-hidden rounded-full bg-muted">
           <span className="block h-full rounded-full bg-muted-foreground/60" style={{ width: `${paid}%` }} />
@@ -35,7 +35,7 @@ function PaidBar({ figures }) {
           {leftPart ? " ·" : ""}
         </span>
       </span>
-      {leftPart && <span className={`${muted} -ml-1 whitespace-nowrap`}>{leftPart}</span>}
+      {leftPart && <span className={`${muted} whitespace-nowrap`}>{` ${leftPart}`}</span>}
     </span>
   );
 }
