@@ -2392,7 +2392,7 @@ alter table activity_type_settings add constraint "activity_type_settings_name_c
 alter table activity_type_settings add constraint "activity_type_settings_who_files_check" CHECK ((who_files = ANY (ARRAY['EVERYONE'::text, 'HEADS'::text])));
 alter table app_settings add constraint "app_settings_id_check" CHECK ((id = true));
 alter table bug_report_notes add constraint "bug_report_notes_kind_check" CHECK ((kind = ANY (ARRAY['note'::text, 'resolved'::text, 'reopened'::text])));
-alter table bug_reports add constraint "bug_reports_description_check" CHECK ((length(btrim(description)) > 0));
+alter table bug_reports add constraint "bug_reports_description_not_blank" CHECK ((length(bug_report_trim(description)) > 0));
 alter table chat_read_receipts add constraint "chat_read_receipts_entity_type_check" CHECK ((entity_type = ANY (ARRAY['TASK'::text, 'SALES'::text, 'COMMITTEE_TASK'::text, 'GROUP_TASK'::text])));
 alter table commission_departments add constraint "commission_departments_allocation_percent_range" CHECK (((allocation_percent >= (0)::numeric) AND (allocation_percent <= (100)::numeric)));
 alter table commission_positions add constraint "commission_positions_allocation_percent_range" CHECK (((allocation_percent >= (0)::numeric) AND (allocation_percent <= (100)::numeric)));
@@ -9840,7 +9840,7 @@ AS $function$
 declare
   v_me uuid := get_employee_id();
   v_reporter uuid;
-  v_body text := btrim(coalesce(p_body, ''));
+  v_body text := public.bug_report_trim(coalesce(p_body, ''));
   v_id uuid;
 begin
   if v_me is null then
@@ -9969,6 +9969,18 @@ begin
 
   return v_new_id;
 end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.bug_report_trim(p_text text)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE PARALLEL SAFE
+ SET search_path TO ''
+AS $function$
+  select pg_catalog.btrim(
+    p_text,
+    E' \t\n\r\f\u000b                 　﻿'
+  );
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.calendar_entries(p_from date, p_to date, p_include_pending boolean DEFAULT false)
@@ -27984,6 +27996,10 @@ begin
     raise exception 'You do not have Bug Reports access.';
   end if;
 
+  if p_resolved is null then
+    raise exception 'Say resolved or not.';
+  end if;
+
   select resolved_at is not null into v_was_resolved from bug_reports where id = p_id for update;
   if not found then
     raise exception 'Bug report not found.';
@@ -31926,6 +31942,7 @@ CREATE OR REPLACE FUNCTION public.submit_bug_report(p_description text, p_attach
 AS $function$
 declare
   v_reporter uuid;
+  v_description text := public.bug_report_trim(coalesce(p_description, ''));
   v_attachments jsonb := coalesce(p_attachments, '[]'::jsonb);
   v_id uuid;
 begin
@@ -31934,8 +31951,23 @@ begin
     raise exception 'Not signed in as a recognized employee.';
   end if;
 
-  if length(btrim(coalesce(p_description, ''))) = 0 then
+  if length(v_description) = 0 then
     raise exception 'Describe the bug before sending.';
+  end if;
+  if length(v_description) > 10000 then
+    raise exception 'Keep a report under 10000 characters.';
+  end if;
+  if length(coalesce(p_page_url, '')) > 2000 then
+    raise exception 'The page address is too long (2000 characters at most).';
+  end if;
+  if length(coalesce(p_user_agent, '')) > 500 then
+    raise exception 'The browser text is too long (500 characters at most).';
+  end if;
+  if length(coalesce(p_app_version, '')) > 500 then
+    raise exception 'The version text is too long (500 characters at most).';
+  end if;
+  if length(coalesce(p_environment, '')) > 500 then
+    raise exception 'The environment text is too long (500 characters at most).';
   end if;
 
   if jsonb_typeof(v_attachments) <> 'array' then
@@ -31950,14 +31982,33 @@ begin
   ) then
     raise exception 'Attachment is not one of your uploads.';
   end if;
+  -- <employee id>/<uuid>.<ext>; the extension may be missing or empty, as the
+  -- button builds it from the file's name.
+  if exists (
+    select 1 from jsonb_array_elements(v_attachments) a
+    where a->>'path' like '%..%'
+       or a->>'path' !~ ('^' || v_reporter::text || '/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\.[a-z0-9]*)?$')
+  ) then
+    raise exception 'Attachment path is not valid.';
+  end if;
+  if exists (
+    select 1 from jsonb_array_elements(v_attachments) a
+    where not exists (
+      select 1 from storage.objects o
+      where o.bucket_id = 'bug-reports'
+        and o.name = a->>'path'
+    )
+  ) then
+    raise exception 'An attached file could not be found. Attach it again and resend.';
+  end if;
 
   insert into bug_reports (reporter_id, description, attachments, page_url, user_agent, app_version, environment)
-  values (v_reporter, btrim(p_description), v_attachments, p_page_url, p_user_agent, p_app_version, p_environment)
+  values (v_reporter, v_description, v_attachments, p_page_url, p_user_agent, p_app_version, p_environment)
   returning id into v_id;
 
   insert into notifications (recipient_id, sender_id, type, title, message, reference_id)
   select e.id, v_reporter, 'BUG_REPORT_SUBMITTED', 'New bug report',
-         left(split_part(btrim(p_description), E'\n', 1), 140), v_id::text
+         left(split_part(v_description, E'\n', 1), 140), v_id::text
   from employees e
   where (e.is_super_admin or e.has_bug_report_access)
     and not coalesce(e.is_deleted, false)
