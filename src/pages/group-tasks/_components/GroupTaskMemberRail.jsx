@@ -22,7 +22,7 @@ const CHIP_CLASSES = {
   lg: {
     root: "max-lg:h-auto max-lg:flex-row max-lg:items-center max-lg:border-r-0 max-lg:border-b",
     head: "max-lg:px-3 max-lg:py-0",
-    list: "max-lg:flex max-lg:flex-none max-lg:items-center max-lg:overflow-x-auto max-lg:overflow-y-hidden max-lg:py-2 max-lg:pb-2",
+    list: "max-lg:flex max-lg:min-w-0 max-lg:flex-1 max-lg:items-center max-lg:overflow-x-auto max-lg:overflow-y-hidden max-lg:py-2 max-lg:pb-2",
     chip: "max-lg:mb-0 max-lg:w-auto max-lg:shrink-0 max-lg:items-center max-lg:py-1.5",
     sub: "max-lg:hidden",
     add: "max-lg:ml-auto max-lg:shrink-0 max-lg:border-t-0",
@@ -31,7 +31,7 @@ const CHIP_CLASSES = {
   xl: {
     root: "max-xl:h-auto max-xl:flex-row max-xl:items-center max-xl:border-r-0 max-xl:border-b",
     head: "max-xl:px-3 max-xl:py-0",
-    list: "max-xl:flex max-xl:flex-none max-xl:items-center max-xl:overflow-x-auto max-xl:overflow-y-hidden max-xl:py-2 max-xl:pb-2",
+    list: "max-xl:flex max-xl:min-w-0 max-xl:flex-1 max-xl:items-center max-xl:overflow-x-auto max-xl:overflow-y-hidden max-xl:py-2 max-xl:pb-2",
     chip: "max-xl:mb-0 max-xl:w-auto max-xl:shrink-0 max-xl:items-center max-xl:py-1.5",
     sub: "max-xl:hidden",
     add: "max-xl:ml-auto max-xl:shrink-0 max-xl:border-t-0",
