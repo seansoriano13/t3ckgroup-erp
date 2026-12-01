@@ -1247,6 +1247,7 @@ function IpasPage({ onClose }) {
           <RecordWithRail
             status={journey.headline}
             mine={journey.mine.length > 0}
+            editing={!!editKey}
             rail={<IpasJourney ctx={ctx} digest={digest} journey={journey} onEdit={openEdit} onGoToSignoff={sections.showSignoff} next={nextIpas} />}
           >
             <div data-testid="ipas-money-summary-slot" className="min-w-0">
