@@ -12,6 +12,7 @@ import { useAuth } from "@/context/AuthContext";
 import { employeeGroupService } from "@/services/employeeGroupService";
 import { SELECTOR_TYPES } from "@/utils/resolvePeople";
 import { FieldBox } from "@/components/ui/FieldBox";
+import SettingsCard from "./SettingsCard";
 
 
 /**
@@ -75,13 +76,11 @@ export default function EmployeeGroupManager() {
   const archived = groups.filter((g) => g.archived_at);
 
   return (
-    <div className="p-5">
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <p className="text-xs text-muted-foreground leading-relaxed max-w-lg">
-          Named sets of people any Sales Flow setting can point at. A group always means its current members —
-          hand-picked people plus everyone on its Teams.
-        </p>
-        {!isAdding && (
+    <SettingsCard
+      title="Employee groups"
+      description="Named sets of people any Sales Flow setting can point at. A group always means its current members — hand-picked people plus everyone on its Teams."
+      action={
+        !isAdding && (
           <Button
             type="button"
             variant="ghost"
@@ -90,9 +89,10 @@ export default function EmployeeGroupManager() {
           >
             <Plus size={14} /> New Group
           </Button>
-        )}
-      </div>
-
+        )
+      }
+    >
+      <div className="p-5">
       {isAdding && (
         <form
           onSubmit={(e) => {
@@ -164,7 +164,8 @@ export default function EmployeeGroupManager() {
         confirmDisabled={deleteMutation.isPending}
         onConfirm={() => pendingDelete && deleteMutation.mutate(pendingDelete)}
       />
-    </div>
+      </div>
+    </SettingsCard>
   );
 }
 

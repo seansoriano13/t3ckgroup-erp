@@ -8,6 +8,7 @@ import { costingMatrixService } from "../../../services/costingMatrixService";
 import { COSTING_SIGNER_LIST_LABEL } from "../../../constants/costing";
 import { SELECTOR_TYPES } from "../../../utils/resolvePeople";
 import { costingKeys } from "../costingKeys";
+import SettingsCard from "../../settings/SettingsCard";
 
 /**
  * One Costing Matrix signer list (#270, reused by #271 for the Evaluation of Specification list):
@@ -38,11 +39,9 @@ export default function SignerListsSection({ listKey, description, canEdit = fal
   const label = COSTING_SIGNER_LIST_LABEL[listKey] ?? listKey;
 
   return (
-    <section className="rounded-xl border border-border bg-card p-4" data-testid={`costing-signer-list-${listKey}`}>
-      <h3 className="text-sm font-semibold text-foreground">{label}</h3>
-      {description && <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>}
+    <SettingsCard title={label} description={description} data-testid={`costing-signer-list-${listKey}`}>
+      <div className="p-5">
       <PeoplePicker
-        className="mt-3"
         types={[SELECTOR_TYPES.EMPLOYEE]}
         placeholder="Add person"
         disabled={!canEdit || save.isPending}
@@ -51,6 +50,7 @@ export default function SignerListsSection({ listKey, description, canEdit = fal
       />
       {members.length === 0 && <p className="mt-2 text-xs text-muted-foreground">Nobody yet.</p>}
       {!canEdit && <p className="mt-2 text-xs text-muted-foreground">Only a Super Admin changes this list.</p>}
-    </section>
+      </div>
+    </SettingsCard>
   );
 }
