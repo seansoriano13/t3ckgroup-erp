@@ -25,6 +25,8 @@ const TITLE_MAX = 120;
 export const NAME_MAX = 200;
 export const DETAILS_MAX = 2000;
 export const QUANTITY_MAX = 9999999999.99;
+export const DELETE_REASON_MAX = 500;
+const QUANTITY_MAX_TEXT = QUANTITY_MAX.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 let nextKey = 0;
 // The unit stays empty until someone picks one; an empty unit means the list's first (see useRequestUnits).
@@ -228,7 +230,7 @@ export default function NewPurchaseRequestDialog({ open, onOpenChange, onOpened 
               </div>
               {quantityTooBig(item) && (
                 <p id={`qty-too-big-${item.key}`} role="alert" className="pl-1 text-xs text-destructive">
-                  The quantity is too big. It can be at most 9,999,999,999.99.
+                  The quantity is too big. It can be at most {QUANTITY_MAX_TEXT}.
                 </p>
               )}
               <FieldBox bare label="Details">

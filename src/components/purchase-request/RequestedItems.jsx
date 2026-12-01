@@ -71,32 +71,37 @@ function requestedItemRow({ item, stockSnapshot, side = null, costText = null, s
       <StatusBadge label="No Odoo product" theme="amber" />
     </span>
   ) : null;
-  return {
+  const sub = (
+    <>
+      {asked ? <AskedSub item={item} side={side} /> : <ProductCode item={item} />}
+      {noOdooProduct}
+    </>
+  );
+  const details = (
+    <RequestedItemDetails
+      item={item}
+      stock={stock}
+      costText={costText}
+      replaces={replaces}
+      replacedBy={replacedBy}
+      side={side}
+      mergedFrom={mergedFrom}
+      buttons={buttons}
+    />
+  );
+  const row = {
     key: item.id,
     testId: "requested-item",
     label: item.name,
     main: asked ? askedMain(item) : splitProductName(item.name).name,
-    sub: (
-      <>
-        {asked ? <AskedSub item={item} side={side} /> : <ProductCode item={item} />}
-        {noOdooProduct}
-        {/* #1312: at phone width the columns fold into one liner under the name. */}
-        {phone && (
-          <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5" data-testid="phone-liner">
-            <QtyCell item={item} />
-            <span aria-hidden="true">·</span>
-            {asked ? <ForCell item={item} /> : <StockCell stock={stock} />}
-            <span aria-hidden="true">·</span>
-            <P0Cell item={item} />
-          </span>
-        )}
-      </>
-    ),
     subWrap: asked,
     leading: tick,
-    actions: phone ? (
-      <span className="flex shrink-0">{status}</span>
-    ) : (
+  };
+  if (phone) return phoneRow({ row, item, asked, stock, sub, status, notes, details });
+  return {
+    ...row,
+    sub,
+    actions: (
       <div className={cn("grid items-center gap-3", COLUMNS)}>
         <QtyCell item={item} />
         {asked ? <ForCell item={item} /> : <StockCell stock={stock} />}
@@ -105,19 +110,34 @@ function requestedItemRow({ item, stockSnapshot, side = null, costText = null, s
         {notes}
       </div>
     ),
+    children: details,
+  };
+}
+
+/**
+ * #1312: at phone width the columns fold into one liner under the name, the status sits beside
+ * it, and the notes move into the opened row above the details.
+ */
+function phoneRow({ row, item, asked, stock, sub, status, notes, details }) {
+  return {
+    ...row,
+    sub: (
+      <>
+        {sub}
+        <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5" data-testid="phone-liner">
+          <QtyCell item={item} />
+          <span aria-hidden="true">·</span>
+          {asked ? <ForCell item={item} /> : <StockCell stock={stock} />}
+          <span aria-hidden="true">·</span>
+          <P0Cell item={item} />
+        </span>
+      </>
+    ),
+    actions: <span className="flex shrink-0">{status}</span>,
     children: (
       <>
-      {phone && <div className="mb-3">{notes}</div>}
-      <RequestedItemDetails
-        item={item}
-        stock={stock}
-        costText={costText}
-        replaces={replaces}
-        replacedBy={replacedBy}
-        side={side}
-        mergedFrom={mergedFrom}
-        buttons={buttons}
-      />
+        <div className="mb-3">{notes}</div>
+        {details}
       </>
     ),
   };
