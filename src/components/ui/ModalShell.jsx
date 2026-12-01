@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ChevronRight, Maximize2, Minimize2, X } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -91,6 +91,7 @@ export default function ModalShell({
 }) {
   const [expanded, setExpanded] = useState(readExpanded);
   const [discarding, setDiscarding] = useState(false);
+  const windowRef = useRef(null);
 
   const toggleExpanded = () => {
     setExpanded((prev) => {
@@ -114,6 +115,10 @@ export default function ModalShell({
     <>
     <Dialog open={open} onOpenChange={requestOpenChange}>
       <DialogContent
+        ref={windowRef}
+        // First focus goes to the window, not the first header control, so no
+        // focus ring shows until Tab. A field with autoFocus still keeps focus.
+        initialFocus={windowRef}
         showCloseButton={false}
         data-modal-shell={size}
         className={cn(
