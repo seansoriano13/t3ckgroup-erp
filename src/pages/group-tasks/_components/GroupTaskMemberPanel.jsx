@@ -1,3 +1,4 @@
+import { RequiredMark } from "@/components/ui/RequiredMark";
 import { Users, Lock, Settings2 } from "lucide-react";
 import Dropdown from "@/components/ui/Dropdown";
 import { Button } from "@/components/ui/button";
@@ -56,7 +57,7 @@ export default function GroupTaskMemberPanel({
     <div className="flex-1 overflow-y-auto min-h-0 custom-scrollbar px-6 py-5 flex flex-col gap-5">
       {/* Assignee */}
       <div className="flex flex-col gap-1.5">
-        <FieldBox label="Assignee" className="block" />
+        <FieldBox label={<>Assignee <RequiredMark /></>} className="block" />
         {canEditAssignment ? (
           <Dropdown
             usePortal

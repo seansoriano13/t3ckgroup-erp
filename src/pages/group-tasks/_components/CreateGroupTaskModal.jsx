@@ -1,3 +1,4 @@
+import { RequiredMark } from "@/components/ui/RequiredMark";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import {
@@ -466,6 +467,8 @@ export default function CreateGroupTaskModal({
           >
             {/* TASK-LEVEL FIELDS */}
             <div className="shrink-0 px-6 pt-5 pb-4 border-b border-border/60">
+              <div className="flex items-start gap-1">
+              <div className="min-w-0 flex-1">
               {mode === "automation" ? (
                 <HighlightedTemplateField
                   ref={titleRef}
@@ -489,6 +492,9 @@ export default function CreateGroupTaskModal({
                   autoComplete="off"
                 />
               )}
+              </div>
+              <span className="pt-0.5 text-xl font-semibold"><RequiredMark /></span>
+              </div>
 
               {mode === "automation" && (
                 <TemplateVariableChips
@@ -532,7 +538,7 @@ export default function CreateGroupTaskModal({
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div className="flex min-w-0 flex-col">
                   <span className="text-label font-bold text-muted-foreground uppercase tracking-widest mb-1.5">
-                    Target Due Date
+                    Target Due Date <RequiredMark />
                   </span>
                   <div className="relative">
                     {mode === "automation" ? (
@@ -577,7 +583,7 @@ export default function CreateGroupTaskModal({
                   <>
                     <div className="flex min-w-0 flex-col">
                       <span className="text-label font-bold text-muted-foreground uppercase tracking-widest mb-1.5">
-                        Start Date
+                        Start Date <RequiredMark />
                       </span>
                       <div className="relative">
                         <DatePicker

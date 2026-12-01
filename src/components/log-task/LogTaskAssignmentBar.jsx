@@ -1,3 +1,4 @@
+import { RequiredMark } from "@/components/ui/RequiredMark";
 import { Users, ClipboardList, Building2 } from "lucide-react"
 import Dropdown from "../ui/Dropdown"
 import { FilterTrigger, FilterOptionList } from "../ui/FilterDropdown"
@@ -169,7 +170,7 @@ export default function LogTaskAssignmentBar({
 
       {/* REPORTED TO SECTION */}
       <div className="space-y-1.5 pt-1">
-        <FieldBox label={<><ClipboardList size={12} /> Report To (Head)</>} className="pl-1" />
+        <FieldBox label={<><ClipboardList size={12} /> Report To (Head) <RequiredMark /></>} className="pl-1" />
         <Dropdown
           usePortal
           isOpen={openPopover === "reportedTo"}
