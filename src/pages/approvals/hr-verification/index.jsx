@@ -1,5 +1,6 @@
 import { Navigate, useLocation } from "react-router";
 import ProtectedRoute from "@/components/ProtectedRoute";
+import PageShell from "@/components/ui/PageShell";
 
 /**
  * HR Verifications now live on Task Approvals, beside the head's grade step.
@@ -11,7 +12,9 @@ export default function HrVerificationRedirect() {
   const location = useLocation();
   return (
     <ProtectedRoute requireHr>
-      <Navigate to={`/approvals/tasks${location.search}`} state={location.state} replace />
+      <PageShell title="HR Verifications">
+        <Navigate to={`/approvals/tasks${location.search}`} state={location.state} replace />
+      </PageShell>
     </ProtectedRoute>
   );
 }
