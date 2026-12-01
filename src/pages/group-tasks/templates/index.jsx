@@ -51,7 +51,7 @@ export default function GroupTaskTemplatesPage() {
       statusFilter === "ARCHIVED" ? data.filter((t) => t.archived_at) : data,
   });
 
-  const { data: usageStats = {} } = useQuery({
+  const { data: usageStats = {}, isLoading: usageLoading } = useQuery({
     queryKey: ["groupTaskTemplateUsage"],
     queryFn: () => groupTaskTemplateService.getUsageStats(),
     enabled: canManage,
@@ -102,8 +102,9 @@ export default function GroupTaskTemplatesPage() {
       title="Group Task Templates"
       description="Reusable rosters and task structures for creating group tasks."
       action={
-        <Button type="button" onClick={() => setEditingTemplateId(null)}>
-          <Plus size={16} /> New Template
+        <Button type="button" onClick={() => setEditingTemplateId(null)} aria-label="New Template">
+          <Plus size={16} className="md:mr-1.5" />
+          <span className="max-md:hidden">New Template</span>
         </Button>
       }
       tabs={
@@ -158,7 +159,9 @@ export default function GroupTaskTemplatesPage() {
                       </span>
                     </TableCell>
                     <TableCell className="text-muted-foreground">
-                      {stats
+                      {usageLoading
+                        ? "—"
+                        : stats
                         ? `Used ${stats.count} time${stats.count === 1 ? "" : "s"} · last ${formatDateWith(
                             stats.lastUsedAt,
                           )}`
@@ -171,7 +174,7 @@ export default function GroupTaskTemplatesPage() {
                           variant="ghost"
                           size="icon-sm"
                           onClick={() => setEditingTemplateId(t.id)}
-                          className="rounded-lg text-muted-foreground"
+                          className="rounded-lg text-muted-foreground max-md:size-10"
                           title="Edit"
                           aria-label="Edit"
                         >
@@ -184,7 +187,7 @@ export default function GroupTaskTemplatesPage() {
                               variant="ghost"
                               size="icon-sm"
                               onClick={() => restoreMutation.mutate(t.id)}
-                              className="rounded-lg text-muted-foreground"
+                              className="rounded-lg text-muted-foreground max-md:size-10"
                               title="Restore"
                               aria-label="Restore"
                             >
@@ -201,7 +204,7 @@ export default function GroupTaskTemplatesPage() {
                                   () => deleteMutation.mutate(t.id),
                                 )
                               }
-                              className="rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                              className="rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive max-md:size-10"
                               title="Delete permanently"
                               aria-label="Delete permanently"
                             >
@@ -222,7 +225,7 @@ export default function GroupTaskTemplatesPage() {
                                 () => archiveMutation.mutate(t.id),
                               )
                             }
-                            className="rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                            className="rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive max-md:size-10"
                             title="Archive"
                             aria-label="Archive"
                           >
