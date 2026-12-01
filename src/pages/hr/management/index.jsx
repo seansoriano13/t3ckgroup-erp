@@ -266,8 +266,8 @@ export default function EmployeeManagement() {
   return (
     <ProtectedRoute requireHr={true}>
       <PageShell
-        // Employees is a Register; the two configuration tabs are Config (a narrow column).
-        frame={isEmployees ? "centred" : "narrow"}
+        // One frame for every tab so the title and tabs stay put when switching (#1372).
+        frame="centred"
         title="HR Management"
         description="Manage system access, roles, departments, and task categories."
         action={

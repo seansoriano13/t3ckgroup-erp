@@ -20,7 +20,7 @@ const TITLES = [
   ["/group-tasks/templates", "Group Task Templates"],
   ["/group-tasks", "Group Tasks"],
   ["/hr/management", "HR Management"],
-  ["/hr/offsets", "HR Offsets"],
+  ["/hr/offsets", "Time Off & Overtime"],
   ["/hr", "HR"],
   ["/login", "Sign in"],
   ["/offsets", "My Requests"],
