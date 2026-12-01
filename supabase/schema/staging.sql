@@ -5978,9 +5978,6 @@ begin
   end if;
   select coalesce(array_agg(distinct s), '{}'::uuid[]) into v_ids from unnest(coalesce(p_sor_ids, '{}'::uuid[])) s;
 
-  if p_purpose = 'project' and cardinality(v_ids) = 0 then
-    raise exception '%: a Project IPAS needs at least one SOR', p_fn using errcode = '22023';
-  end if;
   if p_purpose <> 'project' and cardinality(v_ids) > 0 then
     raise exception '%: an Inventory, Supplies or Events IPAS can''t name an SOR; put the note in Remarks', p_fn
       using errcode = '22023';
@@ -18777,9 +18774,6 @@ begin
       continue;
     end if;
     select count(*) into v_count from public.ipas_sors s where s.ipas_id = v_id;
-    if v_purpose = 'project' and v_count = 0 then
-      raise exception '% is a Project IPAS and needs at least one SOR', v_number using errcode = '22023';
-    end if;
     if v_purpose <> 'project' and v_count > 0 then
       raise exception '% is not a Project IPAS and can''t name an SOR', v_number using errcode = '22023';
     end if;
@@ -21142,9 +21136,6 @@ begin
   end if;
 
   -- The Purpose still has to fit the SORs it already has.
-  if p_purpose = 'project' and cardinality(v_before) = 0 then
-    raise exception 'ipas_set_purpose_and_sors: a Project IPAS needs at least one SOR, and the SORs can''t be changed after it is raised' using errcode = '22023';
-  end if;
   if p_purpose <> 'project' and cardinality(v_before) > 0 then
     raise exception 'ipas_set_purpose_and_sors: % names SORs, so it can only be a Project; the SORs can''t be changed after it is raised', v_row.number
       using errcode = '22023';
