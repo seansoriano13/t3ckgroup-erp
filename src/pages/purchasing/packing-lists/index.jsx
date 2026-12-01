@@ -114,7 +114,7 @@ function NewPackingListDialog({ open, onOpenChange }) {
       <p className="text-sm text-muted-foreground">A Packing List is for one SOR. Its boxes are added on the next page.</p>
       <div className="space-y-4">
         {/* The picker names itself ("Find an SOR"), so no second SOR label wraps it. */}
-        <SorPicker selected={sor} onChange={(next) => setSor(next.slice(-1))} />
+        <SorPicker required selected={sor} onChange={(next) => setSor(next.slice(-1))} />
         <FieldBox label="Odoo delivery reference (optional)" bare>
           <Input value={deliveryRef} onChange={(e) => setDeliveryRef(e.target.value)} placeholder="e.g. TG En/OUT/03390" />
         </FieldBox>
