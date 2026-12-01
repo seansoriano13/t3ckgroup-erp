@@ -12,5 +12,7 @@ describe("routeTitle", () => {
     expect(routeTitle("/offsets")).toContain("My Requests · T3CKGROUP ERP");
     expect(routeTitle("/hr/offsets")).toContain("Time Off & Overtime · T3CKGROUP ERP");
     expect(routeTitle("/approvals/leaves")).toContain("Time Off & Overtime · T3CKGROUP ERP");
+    expect(routeTitle("/purchasing/transmittals/abc")).toContain("Transmittals · T3CKGROUP ERP");
+    expect(routeTitle("/purchasing/packing-lists")).toContain("Packing Lists · T3CKGROUP ERP");
   });
 });

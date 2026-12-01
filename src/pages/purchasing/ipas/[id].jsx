@@ -1124,122 +1124,7 @@ function IpasPage({ onClose }) {
             onEdit={(askId, values) => editAsk.mutateAsync({ askId, ...values })}
             onWithdraw={(askId) => withdrawAsk.mutateAsync(askId)}
           />
-          <div className="space-y-3">
-            <RecordHeader reference={ipas.number} name={ipas.supplier} badge={ipasBadge(ipas)} line={ipasLine(ipas)} />
-            <PropertyPills
-              items={ipasPills(ipas, digest.figures, {
-                // The header Status pill is the dropdown, one status per IPAS: a pick saves at once and is
-                // posted in the Chat. Done is shown but greyed: it comes from filing.
-                ...(canSetStatusStep && ipas.status
-                  ? {
-                      options: ipasStatusesFor(ipas.source).map((step) => ({
-                        value: step,
-                        label: IPAS_STATUS_LABELS[step],
-                        disabled: saveStatus.isPending || step === IPAS_STATUS.DONE || step === ipas.status,
-                        hint:
-                          step === IPAS_STATUS.DONE
-                            ? "Comes from filing"
-                            : step === ipas.status
-                              ? "Current"
-                              : step === statusSuggestion?.step
-                                ? `Suggested: ${statusSuggestion.because}`
-                                : undefined,
-                      })),
-                      onChange: (step) => saveStatus.mutate({ step }),
-                      footer: ({ close }) => (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          className="h-auto w-full justify-start rounded-lg px-2.5 py-2 text-sm font-normal text-muted-foreground"
-                          onClick={() => {
-                            close();
-                            setStatusGuide(true);
-                          }}
-                        >
-                          What do these mean?
-                        </Button>
-                      ),
-                    }
-                  : {}),
-                after: ipas.status ? <IpasStatusGuideButton open={statusGuide} onOpenChange={setStatusGuide} /> : null,
-              })}
-            />
-            {/* The Payment status (ADR 0055), beside the IPAS Status and separate from it. */}
-            {digest.figures.paymentStatus && digest.figures.paymentStatus !== "not_due_yet" && (
-              <div className="flex items-start gap-2 text-sm text-muted-foreground" data-testid="ipas-record-payment-status">
-                <span>Payment</span>
-                <IpasPaymentStatusPill figures={digest.figures} withPriority />
-              </div>
-            )}
-            <IpasComplianceLine view={digest.compliance?.view} className="text-sm" />
-            {/* The IPAS Status (#597): read from the same IPAS figures as the list, so the two never disagree.
-                Putting it On-Hold is More's item; the dialog it opens lives here. */}
-            <div data-testid="ipas-record-status" className="empty:hidden [&:not(:has(:not(:empty)))]:hidden">
-              <IpasStatusControl
-                ipas={ipas}
-                figures={digest.figures}
-                canSet={canHold}
-                asking={holding}
-                onAskingChange={setHolding}
-                showPill={false}
-              />
-              {statusSuggestion && (
-                <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground" data-testid="ipas-status-suggestion">
-                  <span>
-                    {statusSuggestion.because} Move to {statusSuggestion.label}?
-                  </span>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="xs"
-                    disabled={saveStatus.isPending}
-                    onClick={() => saveStatus.mutate({ step: statusSuggestion.step })}
-                  >
-                    Move to {statusSuggestion.label}
-                  </Button>
-                </p>
-              )}
-              {ipas.status && <IpasStatusRemark key={ipas.status_remark ?? ""} ipas={ipas} canEdit={canSetStatusStep} />}
-              {digest.figures.onHoldNote && (
-                <p className="text-xs text-muted-foreground" data-testid="ipas-record-on-hold-note">
-                  {digest.figures.onHoldNote}
-                </p>
-              )}
-            </div>
-          </div>
-
-          <div className="space-y-2 empty:hidden">
-            {!editKey && shownFailure && (
-              <InlineError
-                message={shownFailure.message}
-                onRetry={shownFailure.retry}
-                onDismiss={() => setChangeFailure(null)}
-              />
-            )}
-            {cancelled && (
-              <div role="status" className="rounded-xl border border-border bg-muted/40 p-3 text-sm">
-                <p className="font-semibold text-foreground">
-                  Cancelled {formatDate(ipas.cancelled_at)}
-                  {ipas.canceller?.name ? ` by ${ipas.canceller.name}` : ""}
-                </p>
-                <p className="mt-0.5 text-muted-foreground">{ipas.cancel_reason}</p>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  The number {ipas.number} is kept and won&apos;t be used again. {ipas.po_number} can be raised afresh.
-                </p>
-              </div>
-            )}
-
-            <IpasFiledNotice ipas={ipas} canReopen={isSuperAdmin && filed} onReopen={() => setReopening(true)} />
-
-            <IpasWarnings
-              ipas={ipas}
-              // A filed IPAS is frozen: a failed Odoo refresh changes nothing there, so it isn't mentioned.
-              refresh={filed ? null : refresh.data}
-              onRetry={() => refresh.refetch()}
-              retrying={refresh.isFetching}
-              canMarkChecked={hasPurchasingFlow && open}
-            />
-          </div>
+          <RecordHeader reference={ipas.number} name={ipas.supplier} badge={ipasBadge(ipas)} line={ipasLine(ipas)} />
 
           {/* Top to bottom: the money, then every section as a block that opens in place; Your move is the rail beside them. */}
           {/* Rows: the money summary keeps its own height, the sections row takes whatever the tall rail adds (no gap between them). */}
@@ -1247,8 +1132,125 @@ function IpasPage({ onClose }) {
           <RecordWithRail
             status={journey.headline}
             mine={journey.mine.length > 0}
+            editing={!!editKey}
             rail={<IpasJourney ctx={ctx} digest={digest} journey={journey} onEdit={openEdit} onGoToSignoff={sections.showSignoff} next={nextIpas} />}
           >
+            {/* The facts first in the body, so on a small laptop the Your move button sits above the pills as on Transmittal and Packing List (#1378). */}
+            <div className="space-y-3">
+              <PropertyPills
+                items={ipasPills(ipas, digest.figures, {
+                  // The header Status pill is the dropdown, one status per IPAS: a pick saves at once and is
+                  // posted in the Chat. Done is shown but greyed: it comes from filing.
+                  ...(canSetStatusStep && ipas.status
+                    ? {
+                        options: ipasStatusesFor(ipas.source).map((step) => ({
+                          value: step,
+                          label: IPAS_STATUS_LABELS[step],
+                          disabled: saveStatus.isPending || step === IPAS_STATUS.DONE || step === ipas.status,
+                          hint:
+                            step === IPAS_STATUS.DONE
+                              ? "Comes from filing"
+                              : step === ipas.status
+                                ? "Current"
+                                : step === statusSuggestion?.step
+                                  ? `Suggested: ${statusSuggestion.because}`
+                                  : undefined,
+                        })),
+                        onChange: (step) => saveStatus.mutate({ step }),
+                        footer: ({ close }) => (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            className="h-auto w-full justify-start rounded-lg px-2.5 py-2 text-sm font-normal text-muted-foreground"
+                            onClick={() => {
+                              close();
+                              setStatusGuide(true);
+                            }}
+                          >
+                            What do these mean?
+                          </Button>
+                        ),
+                      }
+                    : {}),
+                  after: ipas.status ? <IpasStatusGuideButton open={statusGuide} onOpenChange={setStatusGuide} /> : null,
+                })}
+              />
+              {/* The Payment status (ADR 0055), beside the IPAS Status and separate from it. */}
+              {digest.figures.paymentStatus && digest.figures.paymentStatus !== "not_due_yet" && (
+                <div className="flex items-start gap-2 text-sm text-muted-foreground" data-testid="ipas-record-payment-status">
+                  <span>Payment</span>
+                  <IpasPaymentStatusPill figures={digest.figures} withPriority />
+                </div>
+              )}
+              <IpasComplianceLine view={digest.compliance?.view} className="text-sm" />
+              {/* The IPAS Status (#597): read from the same IPAS figures as the list, so the two never disagree.
+                  Putting it On-Hold is More's item; the dialog it opens lives here. */}
+              <div data-testid="ipas-record-status" className="empty:hidden [&:not(:has(:not(:empty)))]:hidden">
+                <IpasStatusControl
+                  ipas={ipas}
+                  figures={digest.figures}
+                  canSet={canHold}
+                  asking={holding}
+                  onAskingChange={setHolding}
+                  showPill={false}
+                />
+                {statusSuggestion && (
+                  <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground" data-testid="ipas-status-suggestion">
+                    <span>
+                      {statusSuggestion.because} Move to {statusSuggestion.label}?
+                    </span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={saveStatus.isPending}
+                      onClick={() => saveStatus.mutate({ step: statusSuggestion.step })}
+                    >
+                      Move to {statusSuggestion.label}
+                    </Button>
+                  </p>
+                )}
+                {ipas.status && <IpasStatusRemark key={ipas.status_remark ?? ""} ipas={ipas} canEdit={canSetStatusStep} />}
+                {digest.figures.onHoldNote && (
+                  <p className="text-xs text-muted-foreground" data-testid="ipas-record-on-hold-note">
+                    {digest.figures.onHoldNote}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-2 empty:hidden">
+              {!editKey && shownFailure && (
+                <InlineError
+                  message={shownFailure.message}
+                  onRetry={shownFailure.retry}
+                  onDismiss={() => setChangeFailure(null)}
+                />
+              )}
+              {cancelled && (
+                <div role="status" className="rounded-xl border border-border bg-muted/40 p-3 text-sm">
+                  <p className="font-semibold text-foreground">
+                    Cancelled {formatDate(ipas.cancelled_at)}
+                    {ipas.canceller?.name ? ` by ${ipas.canceller.name}` : ""}
+                  </p>
+                  <p className="mt-0.5 text-muted-foreground">{ipas.cancel_reason}</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    The number {ipas.number} is kept and won&apos;t be used again. {ipas.po_number} can be raised afresh.
+                  </p>
+                </div>
+              )}
+
+              <IpasFiledNotice ipas={ipas} canReopen={isSuperAdmin && filed} onReopen={() => setReopening(true)} />
+
+              <IpasWarnings
+                ipas={ipas}
+                // A filed IPAS is frozen: a failed Odoo refresh changes nothing there, so it isn't mentioned.
+                refresh={filed ? null : refresh.data}
+                onRetry={() => refresh.refetch()}
+                retrying={refresh.isFetching}
+                canMarkChecked={hasPurchasingFlow && open}
+              />
+            </div>
             <div data-testid="ipas-money-summary-slot" className="min-w-0">
               <MoneySummary digest={digest} onOpen={sections.show} />
             </div>

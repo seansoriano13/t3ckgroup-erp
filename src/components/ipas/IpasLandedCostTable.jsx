@@ -94,7 +94,7 @@ export default function IpasLandedCostTable({ ipas, canSetMarkup = false, onSetM
 
   return (
     <div className="space-y-2">
-      <div className="overflow-x-auto rounded-xl border border-mauve-5 bg-card" data-testid="ipas-landed-table">
+      <div className="overflow-x-auto border-t border-mauve-5" data-testid="ipas-landed-table">
         <Table className="border-separate border-spacing-0">
           <TableHeader className="bg-transparent">
             <TableRow>

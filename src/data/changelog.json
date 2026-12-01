@@ -1,6 +1,22 @@
 [
     {
         "date": "2026-12-01",
+        "title": "Tidier IPAS, Transmittal and Packing List screens",
+        "version": "1.24.2",
+        "modules": [
+            "purchasing"
+        ],
+        "changes": [
+            "On a phone, Save all is no longer hidden under the bottom bar while you edit an IPAS section.",
+            "The IPAS list toolbar now fits on one row, and the search box has room on a phone.",
+            "IPAS, Transmittal and Packing List windows now show their parts in the same order, with the same section headings.",
+            "On a phone, IPAS charges and sign-offs show as simple lines instead of cut-off tables.",
+            "IPAS header buttons and pills now share one size.",
+            "New Packing List marks the SOR as required, and the Needed tag is easier to read."
+        ]
+    },
+    {
+        "date": "2026-12-01",
         "title": "Settings screens tidied up",
         "version": "1.24.1",
         "changes": [
