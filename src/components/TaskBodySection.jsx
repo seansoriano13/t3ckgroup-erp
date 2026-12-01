@@ -9,6 +9,7 @@ import HighlightText from "./HighlightText"
 import ImageAttachment from "./ImageAttachment"
 import { useProjectTitles } from "../hooks/useProjectTitles"
 import { FieldBox } from "@/components/ui/FieldBox";
+import { SMALL_TOGGLE_BUTTON } from "@/lib/smallToggleStyle";
 
 export default function TaskBodySection({
   isEditing,
@@ -139,7 +140,7 @@ export default function TaskBodySection({
                       type="button"
                       variant="ghost"
                       onClick={() => setShowChecklist(false)}
-                      className="h-auto text-[10px] font-bold text-muted-foreground hover:text-foreground transition-colors px-2 py-0.5 rounded hover:bg-muted"
+                      className={SMALL_TOGGLE_BUTTON}
                     >
                       Hide
                     </Button>
