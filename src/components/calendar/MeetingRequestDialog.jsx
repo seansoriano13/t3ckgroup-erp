@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { X } from 'lucide-react';
+import { CalendarDays, X } from 'lucide-react';
 import ModalShell from '@/components/ui/ModalShell';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -277,6 +277,7 @@ function MeetingRequestForm({ onClose, initial = {}, editing = null, resend = fa
     <ModalShell
       open
       onOpenChange={(next) => !next && askToClose()}
+      badge={<CalendarDays size={11} />}
       crumbs={['Calendar', editing ? 'Edit Activity' : 'New Activity']}
       title={editing ? 'Edit Activity' : 'New Activity'}
       actions={
