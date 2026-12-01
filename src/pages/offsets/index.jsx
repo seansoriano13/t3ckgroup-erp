@@ -20,7 +20,7 @@ import FloatingMonthPicker from '../../components/FloatingMonthPicker';
 import Calendar from '@/components/calendar/Calendar';
 import { TIME_OFF_OVERTIME_LAYERS } from '@/components/calendar/entryKinds.jsx';
 import ApplyLeaveModal from '../../components/offsets/ApplyLeaveModal';
-import { confirmDeleteToast } from '../../components/ui/CustomToast';
+import { confirmActionToast } from '../../components/ui/CustomToast';
 import { getMonthBoundaries } from '../../utils/dateUtils';
 import { mergeRequestRows } from '../../utils/mergeRequests';
 import { useRecordParam } from '../../hooks/useRecordParam';
@@ -135,9 +135,11 @@ export default function EmployeeLeavesPage() {
 
   const handleWithdraw = useCallback((req) => {
     const label = REQUEST_TYPE_BADGE[req.type]?.label || 'Request';
-    confirmDeleteToast(
+    confirmActionToast(
       `Withdraw ${label} Request`,
       `Are you sure you want to withdraw this ${label.toLowerCase()} request? This cannot be undone.`,
+      'Withdraw request',
+      'withdraw',
       async () => {
         try {
           await REQUEST_WITHDRAW[req.type](req, user?.id);
