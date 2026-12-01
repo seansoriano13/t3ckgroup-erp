@@ -3,7 +3,7 @@ import Dropdown from "@/components/ui/Dropdown";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-const PILL = "inline-flex max-w-full items-baseline gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-[13px]";
+const PILL = "inline-flex h-7 max-w-full items-center gap-1.5 rounded-full border border-border bg-card px-3 text-[13px]";
 
 function ReadOnlyPill({ label, value }) {
   return (
@@ -21,7 +21,8 @@ function PickerPill({ label, value, options, onChange, footer }) {
       matchTriggerWidth={false}
       popoverClassName="popover-enter z-[10001] w-max min-w-40 rounded-xl bg-popover shadow-lg ring-1 ring-mauve-6"
       trigger={
-        <PropertyPill isActive>
+        // Same outline, size and height as the read-only pills beside it (#1379); the arrow says it opens.
+        <PropertyPill className="h-7 px-3 py-0 text-[13px] font-normal text-foreground">
           <span className="text-muted-foreground">{label}</span> <span className="font-semibold">{value}</span>
         </PropertyPill>
       }

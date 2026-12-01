@@ -72,7 +72,7 @@ export default function IpasStatusRemark({ ipas, canEdit = false }) {
       {canEdit && (
         <Button
           type="button"
-          size="xs"
+          size="sm"
           variant="ghost"
           onClick={() => {
             setText(remark);
