@@ -30,6 +30,9 @@ export function LeaveReview({ item, onDecide, isSubmitting }) {
           <dl className="divide-y divide-border/70">
             <DetailRow label="Type">{item.typeLabel}</DetailRow>
             <DetailRow label="When">{leaveWhen(req)}</DetailRow>
+            {item.warning && (
+              <p className="py-2 text-xs font-semibold text-amber-11">{item.warning}</p>
+            )}
             <DetailRow label="Reason">{req.reason}</DetailRow>
             {hasBalance && <DetailRow label="Available">{available} hrs</DetailRow>}
             {hasBalance && (

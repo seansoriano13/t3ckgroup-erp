@@ -184,6 +184,7 @@ export function ApprovalTable({
                           </span>
                         )}
                       </p>
+                      {item.warning && <p className="truncate text-[11px] font-semibold text-amber-11">{item.warning}</p>}
                     </div>
                   </div>
                 </TableCell>
