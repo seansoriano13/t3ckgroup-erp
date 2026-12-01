@@ -26,12 +26,12 @@ export default function SignoffList({ ctx, steps }) {
 
   return (
     <>
-      <ol className="divide-y divide-border rounded-xl border border-border">
+      <ol className="divide-y divide-border border-y border-border">
         {steps.map((step, index) => (
           <li
             key={step.key}
             id={`ipas-signoff-${step.key}`}
-            className="flex items-start gap-3 px-3 py-2.5 text-sm transition-colors duration-500 data-[highlighted=true]:bg-amber-3"
+            className="flex items-start gap-3 py-2.5 text-sm transition-colors duration-500 data-[highlighted=true]:bg-amber-3"
           >
             <span className={`mt-0.5 font-mono text-xs ${step.done ? "text-green-11" : "text-muted-foreground"}`}>
               {step.done ? "✓" : index + 1}
