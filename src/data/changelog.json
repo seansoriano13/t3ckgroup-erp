@@ -1,5 +1,20 @@
 [
     {
+        "date": "2026-12-01",
+        "title": "S0 Evaluation and Technical fit phones and tablets",
+        "version": "1.24.0",
+        "modules": [
+            "costing",
+            "technical"
+        ],
+        "changes": [
+            "On a phone, evaluations with no SOR now show their SO number, so you can tell them apart.",
+            "The Stage on the S0 Evaluation list is now a coloured badge, like on the Technical list.",
+            "On a phone, each line in the S0 Evaluation window shows all its figures without running off the screen.",
+            "The Technical sheet shows Verdict and Remark on a tablet, and longer product names on a phone."
+        ]
+    },
+    {
         "date": "2026-11-29",
         "title": "Status remarks on IPAS, and OPEX reports can be deleted",
         "version": "1.23.0",
