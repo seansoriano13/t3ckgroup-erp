@@ -366,18 +366,18 @@ export default function CreateGroupTaskModal({
       <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
         <DialogContent
           showCloseButton={false}
-          className={`p-0 gap-0 z-[70] shadow-[0_10px_40px_-10px_rgba(79,70,229,0.15)] flex flex-col transition-all duration-300 overflow-hidden ${
+          className={`p-0 gap-0 z-[70] flex flex-col transition-all duration-300 overflow-hidden ${
             isExpanded
               ? // Same override set the detail modal already uses — the bare
                 // utilities lose to DialogContent's own centering classes.
                 "!w-screen !h-screen !max-w-none !max-h-none !rounded-none !top-0 !left-0 !right-0 !bottom-0 !translate-x-0 !translate-y-0 !border-0 m-0"
-              : "w-[1120px] max-w-[95vw] sm:max-w-none max-h-[90vh] rounded-2xl"
+              : "sm:max-w-5xl max-h-[90vh]"
           }`}
         >
           {/* HEADER */}
           <div className="flex items-center justify-between px-5 pt-4 pb-2 border-b border-mauve-3/40 shrink-0">
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <div className="w-[18px] h-[18px] rounded flex items-center justify-center bg-primary text-primary-foreground font-bold text-[9px] shrink-0">
+              <div className="w-[18px] h-[18px] rounded flex items-center justify-center bg-muted text-muted-foreground font-bold text-[9px] shrink-0">
                 {user?.department?.charAt(0)?.toUpperCase() || "G"}
               </div>
               <ChevronDown size={11} className="text-mauve-6 rotate-[-90deg]" />
@@ -528,8 +528,8 @@ export default function CreateGroupTaskModal({
                   )}
                 </div>
 
-                {/* Dates: two per row on phones, three per row from 640px. */}
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {/* Dates: one per row on phones (so placeholders fit), three from 640px. */}
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div className="flex min-w-0 flex-col">
                   <span className="text-label font-bold text-muted-foreground uppercase tracking-widest mb-1.5">
                     Target Due Date
@@ -595,7 +595,7 @@ export default function CreateGroupTaskModal({
                       </div>
                     </div>
 
-                    <div className="col-span-2 flex min-w-0 flex-col sm:col-span-1">
+                    <div className="flex min-w-0 flex-col">
                       <span className="text-label font-bold text-muted-foreground uppercase tracking-widest mb-1.5">
                         Lead Time
                       </span>
@@ -651,12 +651,12 @@ export default function CreateGroupTaskModal({
             </div>
 
             {sourceOptions.length > 0 && (
-              <div className="px-5 py-2 border-b border-border flex items-center gap-2">
+              <div className="px-5 py-2 border-b border-border flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2">
                 <span className="text-label font-bold text-muted-foreground uppercase tracking-widest">
                   Add a whole Team or Group
                 </span>
                 <SelectField
-                  className="w-64"
+                  className="w-full sm:w-64"
                   options={sourceOptions}
                   value=""
                   placeholder="Pick a Team or Employee Group"
@@ -756,9 +756,7 @@ export default function CreateGroupTaskModal({
               <Button
                 type="button"
                 variant="ghost"
-                size="sm"
                 onClick={onClose}
-                className="text-sm font-bold text-muted-foreground/80 hover:text-foreground h-8 rounded-lg px-4"
               >
                 Cancel
               </Button>
@@ -766,7 +764,6 @@ export default function CreateGroupTaskModal({
                 type="submit"
                 form="create-group-task-form"
                 disabled={isSubmitting}
-                className="h-8 px-6 rounded-lg shadow-lg shadow-primary/20 max-sm:px-4"
               >
                 {isSubmitting ? (
                   <>
