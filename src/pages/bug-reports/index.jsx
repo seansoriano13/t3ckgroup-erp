@@ -65,9 +65,9 @@ function ReportRow({ report, onOpen, showSender }) {
       <TableCell phone="title" className="max-w-[28rem]">
         <span className="block truncate text-sm font-semibold text-foreground">{firstLine(report.description)}</span>
       </TableCell>
-      {showSender && <TableCell label="Sent by" className="text-xs text-foreground">{report.reporter?.name || "—"}</TableCell>}
-      <TableCell phone="hide" className="hidden max-w-[12rem] truncate md:table-cell font-mono text-xs text-muted-foreground">{report.page_url || "—"}</TableCell>
-      <TableCell phone="hide" className="hidden text-xs tabular-nums md:table-cell text-muted-foreground">{report.attachments?.length || "—"}</TableCell>
+      {showSender && <TableCell label="Sent by" className="max-w-[10rem] truncate whitespace-nowrap text-xs text-foreground">{report.reporter?.name || "—"}</TableCell>}
+      <TableCell phone="hide" className="hidden max-w-[12rem] truncate lg:table-cell font-mono text-xs text-muted-foreground">{report.page_url || "—"}</TableCell>
+      <TableCell phone="hide" className="hidden text-xs tabular-nums lg:table-cell text-muted-foreground">{report.attachments?.length || "—"}</TableCell>
       <TableCell label="Sent" className="whitespace-nowrap text-xs text-muted-foreground">{formatWhen(report.created_at)}</TableCell>
       <TableCell phone="badge" className="text-right">
         <Status report={report} />
@@ -314,6 +314,7 @@ function ReportSheet({ report, index, total, onStep, onClose, isReader, meId }) 
       crumb={isReader ? "Bug Reports" : "My Bug Reports"}
       identity={(r) => ({
         ref: formatWhen(r.created_at),
+        monoRef: false,
         title: firstLine(r.description),
         badge: <Status report={r} />,
         subtitle: r.reporter?.name,
@@ -417,7 +418,7 @@ function BugReportsList({ isReader, meId }) {
 
         {!isLoading && !isError && shown.length > 0 && (
           <div className="overflow-hidden rounded-xl border border-border bg-card">
-            <Table stackOnPhone tableId="bug-reports" className="md:min-w-[48rem]">
+            <Table stackOnPhone tableId="bug-reports">
               <TableHeader>
                 <TableRow className="bg-muted/40 hover:bg-muted/40">
                   {["Report", ...(isReader ? ["Sent by"] : []), "Page", "Files", "Sent", "Status"].map((heading) => (
@@ -427,7 +428,7 @@ function BugReportsList({ isReader, meId }) {
                       sortKey={heading.toLowerCase().replace(/[^a-z0-9]+/g, "-")}
                       sort={sort}
                       onSort={toggle}
-                      className={`${HEAD} ${heading === "Status" ? "text-right" : ""} ${heading !== "Report" && heading !== "Status" ? "hidden md:table-cell" : ""}`}
+                      className={`${HEAD} ${heading === "Status" ? "text-right" : ""} ${heading === "Page" || heading === "Files" ? "hidden lg:table-cell" : heading !== "Report" && heading !== "Status" ? "hidden md:table-cell" : ""}`}
                     >
                       {heading}
                     </SortHead>

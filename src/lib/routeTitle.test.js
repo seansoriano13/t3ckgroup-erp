@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { routeTitle } from "./routeTitle";
+import { routeTitle, routeLabel } from "./routeTitle";
 
 describe("routeTitle", () => {
   it("titles routes distinctly", () => {
@@ -14,5 +14,12 @@ describe("routeTitle", () => {
     expect(routeTitle("/approvals/leaves")).toContain("Time Off & Overtime · T3CKGROUP ERP");
     expect(routeTitle("/purchasing/transmittals/abc")).toContain("Transmittals · T3CKGROUP ERP");
     expect(routeTitle("/purchasing/packing-lists")).toContain("Packing Lists · T3CKGROUP ERP");
+  });
+});
+
+describe("routeLabel", () => {
+  it("gives plain employees My Bug Reports, like the page title", () => {
+    expect(routeLabel("/bug-reports")).toBe("Bug Reports");
+    expect(routeLabel("/bug-reports", { bugReportReader: false })).toBe("My Bug Reports");
   });
 });
