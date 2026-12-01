@@ -5,6 +5,7 @@ import QueryError from "../../ui/QueryError";
 import { costingMatrixService } from "../../../services/costingMatrixService";
 import { costingKeys } from "../costingKeys";
 import { Cell } from "../GridCell";
+import SettingsCard from "../../settings/SettingsCard";
 
 /**
  * The cost guide (#723): the sheet's cost categories with the low and high % each should take of the Final
@@ -27,52 +28,56 @@ export default function CostGuideSection({ canEdit = true }) {
   };
 
   return (
-    <section className="space-y-4" aria-label="Cost guide" data-testid="cost-guide-settings">
-      <div>
-        <h2 className="text-sm font-semibold text-foreground">Cost guide</h2>
-        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+    <SettingsCard
+      title="Cost guide"
+      description={
+        <>
           The share of the Final Offer each cost category should take, from the project sheet. The S0 Evaluation shows a deal&apos;s real split beside
           these and warns when a share is outside its range. It never blocks a deal.
-        </p>
+        </>
+      }
+      aria-label="Cost guide"
+      data-testid="cost-guide-settings"
+    >
+      <div className="p-5">
+        {isLoading ? (
+          <PageLoading label="cost guide" />
+        ) : isError ? (
+          <QueryError title="The cost guide could not be loaded." onRetry={refetch} />
+        ) : (
+          <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+            {categories.map((category) => (
+              <li key={category.key} data-testid="cost-guide-category" className="flex flex-wrap items-start gap-3 px-4 py-2.5">
+                <p className="min-w-[12rem] flex-1 pt-1.5 text-sm text-foreground">{category.label}</p>
+                <div className="w-28">
+                  <Cell
+                    label={`${category.label}: low %`}
+                    noun="Low %"
+                    value={category.lowPct}
+                    numeric
+                    step="0.01"
+                    align="right"
+                    readOnly={!canEdit}
+                    onSave={(value) => save(category, { lowPct: value })}
+                  />
+                </div>
+                <div className="w-28">
+                  <Cell
+                    label={`${category.label}: high %`}
+                    noun="High %"
+                    value={category.highPct}
+                    numeric
+                    step="0.01"
+                    align="right"
+                    readOnly={!canEdit}
+                    onSave={(value) => save(category, { highPct: value })}
+                  />
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
-
-      {isLoading ? (
-        <PageLoading label="cost guide" />
-      ) : isError ? (
-        <QueryError title="The cost guide could not be loaded." onRetry={refetch} />
-      ) : (
-        <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
-          {categories.map((category) => (
-            <li key={category.key} data-testid="cost-guide-category" className="flex flex-wrap items-start gap-3 px-4 py-2.5">
-              <p className="min-w-[12rem] flex-1 pt-1.5 text-sm text-foreground">{category.label}</p>
-              <div className="w-28">
-                <Cell
-                  label={`${category.label}: low %`}
-                  noun="Low %"
-                  value={category.lowPct}
-                  numeric
-                  step="0.01"
-                  align="right"
-                  readOnly={!canEdit}
-                  onSave={(value) => save(category, { lowPct: value })}
-                />
-              </div>
-              <div className="w-28">
-                <Cell
-                  label={`${category.label}: high %`}
-                  noun="High %"
-                  value={category.highPct}
-                  numeric
-                  step="0.01"
-                  align="right"
-                  readOnly={!canEdit}
-                  onSave={(value) => save(category, { highPct: value })}
-                />
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+    </SettingsCard>
   );
 }

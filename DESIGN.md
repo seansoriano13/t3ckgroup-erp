@@ -246,6 +246,7 @@ Compact, confident, and quiet unless they are *the* action.
 - **Pill (default):** a Muted Desk track (4px padding, `xl`) with a Raised Desk indicator that slides under the active tab (framer-motion). Labels are 12px bold. Every pill tab is 28px tall, with or without an icon or count; `size` does not change it (only `xs`, the dense exception, is smaller).
 - **Primary / colored:** a card track with a border and a filled indicator (red, green, or violet) with a tinted shadow. Reserve this for the one tab bar on a page that switches the whole working mode.
 - **Underline:** a 2px mauve-10 underline, used for level-1 tabs and the notification drawer. Every underline tab is 38px tall, whatever `size` is passed.
+- **Overflow:** the strip scrolls sideways with its scrollbar hidden. A side with more tabs behind it gets an edge fade and a small outline arrow button that scrolls to them; neither shows when the row fits, and neither changes the tab height. TabGroup does this itself.
 - **Keyboard:** arrow keys, Home, and End move focus with roving tabindex, following ARIA tabs.
 
 ### Navigation (SideNav)
@@ -360,6 +361,9 @@ Headings are stable anchors; a lint message links to the heading of the Primitiv
 
 #### Card
 `ui/card.jsx`. Parts: `Card` (`size`), `CardHeader`, `CardTitle`, `CardDescription`, `CardAction`, `CardContent`, `CardFooter`.
+
+#### SettingsCard
+`settings/SettingsCard.jsx`. The one Settings section card: `xl` corner and a grey header bar (title, short description, optional action), no header icon and no red wash. Props: `title`, `description`, `action`, `className`, plus native section props. The body brings its own padding; add `overflow-hidden` only when rows tint to the edge. Loading inside it is `PageLoading`.
 
 #### PropertyPill
 `ui/PropertyPill.jsx`. Round pill button for a property or filter. Props: `children`, `onClick`, `isActive`, `isOpen`, `icon`, `disabled`, `className`.
