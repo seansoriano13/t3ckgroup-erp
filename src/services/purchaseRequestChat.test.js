@@ -91,8 +91,8 @@ describe("purchaseRequestService — chat and Buyer", () => {
 
   it("surfaces a Take someone else won", async () => {
     stubRpc("purchase_request_take", () => {
-      throw pgrstError("55000", "purchase_request_take: Ben Cruz is already the Buyer")
+      throw pgrstError("22023", "purchase_request_take: Ben Cruz is already the Buyer")
     })
-    await expect(purchaseRequestService.take(request.id)).rejects.toMatchObject({ code: "55000" })
+    await expect(purchaseRequestService.take(request.id)).rejects.toMatchObject({ code: "22023" })
   })
 })
