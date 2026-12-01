@@ -1202,7 +1202,7 @@ function IpasPage({ onClose }) {
                     <Button
                       type="button"
                       variant="outline"
-                      size="xs"
+                      size="sm"
                       disabled={saveStatus.isPending}
                       onClick={() => saveStatus.mutate({ step: statusSuggestion.step })}
                     >
