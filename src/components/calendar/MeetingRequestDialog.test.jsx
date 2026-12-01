@@ -14,7 +14,7 @@ import { DEFAULT_ACTIVITY_SETTINGS, getActivitySettings, setActivitySettings } f
 const mockUser = { id: 'me', name: 'Me', is_head: true };
 vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ user: mockUser }) }));
 // The real shell sends Esc, Cancel and the close button through onOpenChange(false); Cancel stands for all three here.
-vi.mock('@/components/ui/ModalShell', () => ({ default: ({ children, actions, onOpenChange }) => <div><button onClick={() => onOpenChange?.(false)}>Cancel</button>{actions}{children}</div> }));
+vi.mock('@/components/ui/ModalShell', () => ({ default: ({ badge, children, actions, onOpenChange }) => <div><div data-testid="shell-badge">{badge}</div><button onClick={() => onOpenChange?.(false)}>Cancel</button>{actions}{children}</div> }));
 vi.mock('@/components/ui/PeoplePicker', () => ({ default: () => null }));
 vi.mock('@/components/offsets/HeadSelectField', () => ({ default: () => null }));
 vi.mock('@/services/calendarService', () => ({ calendarService: { fetchEntries: vi.fn() } }));
@@ -71,6 +71,14 @@ const shiftDate = (ymd, n) => {
 const at = (ymd, hhmm) => new Date(`${ymd}T${hhmm}:00+08:00`).toISOString();
 
 describe('Activity form', () => {
+  it('wears a Calendar badge, not the Purchasing P', async () => {
+    renderForm([]);
+    await screen.findByTestId('venue-preview');
+    const badge = screen.getByTestId('shell-badge');
+    expect(badge.querySelector('svg.lucide-calendar-days')).toBeInTheDocument();
+    expect(badge).toHaveTextContent('');
+  });
+
   it('shows the Venue day with held slots, pending ones faded', async () => {
     renderForm([meeting(), meeting({ id: 'm2', status: 'PENDING', title: 'Hiring sync', starts_at: '2031-03-10T03:00:00.000Z', ends_at: '2031-03-10T04:00:00.000Z' })]);
     const preview = await screen.findByTestId('venue-preview');
@@ -554,6 +562,35 @@ describe('Activity form', () => {
       expect(screen.getByTestId('guest-note')).toBeInTheDocument();
       await user.type(screen.getByPlaceholderText('Name'), ' Jr');
       expect(screen.queryByTestId('guest-note')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('required fields show the red asterisk (#1334)', () => {
+    const starred = () =>
+      [...document.querySelectorAll('label')].filter((l) => l.textContent.endsWith('*')).map((l) => l.textContent.slice(0, -1));
+    const pickOption = async (user, box, name) => {
+      await user.click(screen.getAllByRole('combobox')[box]);
+      await user.click(await screen.findByRole('option', { name }));
+    };
+
+    it('marks the required fields of a Meeting and leaves the optional ones bare', async () => {
+      renderForm([]);
+      await screen.findByText('Activity type');
+      expect(starred()).toEqual(['Activity type', 'Meeting type', 'Venue', 'Date', 'Start', 'End', 'Lead', 'Purpose']);
+    });
+
+    it('marks the meeting link when it is needed', async () => {
+      renderForm([]);
+      await screen.findByText('Activity type');
+      await pickOption(userEvent.setup(), 1, 'Online');
+      await screen.findByPlaceholderText(/Paste the link/);
+      expect(starred()).toContain('Meeting link');
+    });
+
+    it('marks From, To and the fixed Title of a Group Task Activity', async () => {
+      renderForm([], { groupTask: { id: 'gt1', title: 'Trade show stand', memberIds: [], startDate: '2031-03-20', dueDate: '2031-03-22' } });
+      await screen.findByTestId('group-task-title');
+      expect(starred()).toEqual(['Activity type', 'From', 'To', 'Start', 'End', 'Lead', 'Title']);
     });
   });
 

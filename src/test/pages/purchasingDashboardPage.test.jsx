@@ -138,18 +138,18 @@ describe("Purchasing Dashboard page", () => {
     expect(await screen.findByRole("heading", { level: 1, name: /purchasing\s*dashboard/i })).toBeInTheDocument();
     expect(screen.queryByRole("tab")).not.toBeInTheDocument();
 
-    const totals = await screen.findByRole("group", { name: "Stage totals" });
+    const totals = await screen.findByRole("list", { name: "Stage totals" });
     for (const label of ["Not checked", "To purchase", "Still canvassing", "Purchased (not received)", "Filed", "Late orders"]) {
       expect(within(totals).getByText(label)).toBeInTheDocument();
     }
 
-    // The money is beside the filters, not a cell of the stage row.
-    expect(within(totals).queryByText("Value open")).not.toBeInTheDocument();
-    expect(screen.getByLabelText("Value of open orders, pre-tax")).toHaveTextContent(/Value open.*1,000/);
+    // The money is the last chip of the row, and is not a button.
+    expect(within(totals).getByLabelText("Value of open orders, pre-tax")).toHaveTextContent(/Value open.*1,000/);
+    expect(within(totals).queryByRole("button", { name: /Value open/ })).not.toBeInTheDocument();
 
     const tracker = await screen.findByRole("row", { name: /S07983 — Ambulance, open/ });
     expect(within(tracker).getByRole("img", { name: "Not checked: 4 items" })).toBeInTheDocument();
-    expect(within(tracker).getByRole("img", { name: "Purchased (not received): 1 items" })).toBeInTheDocument();
+    expect(within(tracker).getByRole("img", { name: "Purchased (not received): 1 item" })).toBeInTheDocument();
     // An order with no stored status is at Order-Draft, which Purchasing owes, and it is the order's next move.
     expect(within(tracker).getByText("Order-Draft")).toBeInTheDocument();
   });
@@ -265,7 +265,7 @@ describe("Purchasing Dashboard page", () => {
     expect(await screen.findByRole("row", { name: /S07983/ })).toBeInTheDocument();
     expect(screen.getByRole("row", { name: /S07984/ })).toBeInTheDocument();
 
-    await user.click(within(screen.getByRole("group", { name: "Stage totals" })).getByRole("button", { name: /To purchase/ }));
+    await user.click(within(screen.getByRole("list", { name: "Stage totals" })).getByRole("button", { name: /To purchase/ }));
     expect(await screen.findByRole("row", { name: /S07984/ })).toBeInTheDocument();
     expect(screen.queryByRole("row", { name: /S07983/ })).not.toBeInTheDocument();
 
@@ -353,13 +353,13 @@ describe("Purchasing Dashboard page", () => {
   describe("follows the shared list anatomy (#637)", () => {
     const DIRECT_ROW = row({ opportunity_id: null, sales_reference: null, project_title: null, grp: "not_checked", target_kind: "purchase_request", target_id: "pr-9", request_id: "pr-9", item_count: 1, target_label: "Spare tyres", since: timeAgo(1) });
 
-    it("keeps headings on one line, sorts all but the stage circles, and ends with the shared pager", async () => {
+    it("keeps headings on one line (stage names may wrap), sorts all but the stage circles, and ends with the shared pager", async () => {
       renderPage();
       const table = await screen.findByRole("table");
       const headings = within(table).getAllByRole("columnheader");
-      for (const heading of headings) expect(heading).not.toHaveClass("whitespace-normal");
       const circles = headings.filter((heading) => ["Not checked", "To purchase", "Still canvassing", "Purchased (not received)", "Filed"].includes(heading.textContent));
       expect(circles).toHaveLength(5);
+      for (const heading of headings.filter((item) => !circles.includes(item))) expect(heading).not.toHaveClass("whitespace-normal");
       for (const heading of circles) expect(heading).not.toHaveAttribute("aria-sort");
       for (const name of ["SOR", "Next move", "Deadline"]) {
         expect(headings.find((heading) => heading.textContent === name)).toHaveAttribute("aria-sort");
@@ -367,20 +367,20 @@ describe("Purchasing Dashboard page", () => {
       expect(screen.getByText(/^Showing/)).toHaveTextContent("Showing 1 to 1 of 1 SORs");
     });
 
-    it("puts Value open, Columns and Export at the right end of the bar, after Filters", async () => {
+    it("ends the bar with Columns and Export, after Filters; Value open is not in the bar", async () => {
       const ipas = seedOrder();
       stubRpc("ipas_sor_headers", () => [header(ipas, "sor-1")]);
       stubRpc("purchasing_dashboard_rows", () => [PR_ROW, ipasRow(ipas)]);
       renderPage();
 
       const bar = await screen.findByTestId("page-toolbar");
-      const value = await within(bar).findByLabelText("Value of open orders, pre-tax");
+      expect(await screen.findByLabelText("Value of open orders, pre-tax")).toBeInTheDocument();
+      expect(within(bar).queryByLabelText("Value of open orders, pre-tax")).not.toBeInTheDocument();
       const filters = within(bar).getByRole("button", { name: /Filters/ });
       const columns = within(bar).getByRole("button", { name: /Columns/ });
       const exportButton = within(bar).getByRole("button", { name: "Export to Excel" });
       const before = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-      expect(before(filters, value)).toBe(true);
-      expect(before(value, columns)).toBe(true);
+      expect(before(filters, columns)).toBe(true);
       expect(before(columns, exportButton)).toBe(true);
     });
 

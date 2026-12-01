@@ -1,3 +1,4 @@
+import { RequiredMark } from "@/components/ui/RequiredMark";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { X, ChevronDown, Check, LayoutTemplate } from "lucide-react";
@@ -186,12 +187,12 @@ export default function TemplateEditorModal({
       <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
         <DialogContent
           showCloseButton={false}
-          className="p-0 gap-0 z-[70] shadow-[0_10px_40px_-10px_rgba(79,70,229,0.15)] flex flex-col w-[1120px] max-w-[95vw] sm:max-w-none max-h-[90vh] rounded-2xl overflow-hidden"
+          className="p-0 gap-0 z-[70] flex flex-col sm:max-w-5xl max-h-[90vh] overflow-hidden"
         >
           {/* HEADER */}
           <div className="flex items-center justify-between px-5 pt-4 pb-2 border-b border-mauve-3/40 shrink-0">
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <div className="w-[18px] h-[18px] rounded flex items-center justify-center bg-primary text-primary-foreground shrink-0">
+              <div className="w-[18px] h-[18px] rounded flex items-center justify-center bg-muted text-muted-foreground shrink-0">
                 <LayoutTemplate size={11} />
               </div>
               <ChevronDown size={11} className="text-mauve-6 rotate-[-90deg]" />
@@ -223,6 +224,7 @@ export default function TemplateEditorModal({
             >
               {/* TEMPLATE-LEVEL FIELDS */}
               <div className="shrink-0 px-6 pt-5 pb-4 border-b border-border/60">
+                <div className="flex items-start gap-1">
                 <Input
                   ref={nameRef}
                   type="text"
@@ -232,6 +234,8 @@ export default function TemplateEditorModal({
                   containerClassName="w-full mb-2" className="border-0 bg-transparent rounded-none px-0 py-0 shadow-none focus-visible:ring-0 h-auto text-xl font-semibold text-foreground bg-transparent outline-none placeholder:text-mauve-6 border-b border-transparent focus-visible:border-primary pb-1"
                   autoComplete="off"
                 />
+                <span className="pt-0.5 text-xl font-semibold"><RequiredMark /></span>
+                </div>
 
                 <div className="flex items-start gap-6 flex-wrap">
                   <div className="flex-1 min-w-[260px] flex flex-col gap-3">
@@ -266,8 +270,8 @@ export default function TemplateEditorModal({
               </div>
 
               {/* MASTER / DETAIL */}
-              <div className="flex-1 flex min-h-0">
-                <div className="w-[260px] shrink-0 min-h-0">
+              <div className="flex flex-none flex-col lg:min-h-[18rem] lg:flex-1 lg:flex-row">
+                <div className="w-full shrink-0 min-h-0 lg:w-[260px]">
                   <GroupTaskMemberRail
                     members={members}
                     selectedId={selectedMemberId}
@@ -279,6 +283,7 @@ export default function TemplateEditorModal({
                       employees.find((e) => e.id === m.employeeId)
                     }
                     mode="template"
+                    chipsBelow="lg"
                   />
                 </div>
 
@@ -303,9 +308,7 @@ export default function TemplateEditorModal({
             <Button
               type="button"
               variant="ghost"
-              size="sm"
               onClick={onClose}
-              className="text-sm font-bold text-muted-foreground/80 hover:text-foreground h-8 rounded-lg px-4"
             >
               Cancel
             </Button>
@@ -313,7 +316,6 @@ export default function TemplateEditorModal({
               type="submit"
               form="template-editor-form"
               disabled={saveMutation.isPending || isLoadingExisting}
-              className="h-8 px-6 rounded-lg shadow-lg shadow-primary/20"
             >
               {saveMutation.isPending ? (
                 <>

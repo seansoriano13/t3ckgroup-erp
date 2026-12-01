@@ -10,6 +10,8 @@ import QueryError from "../../../components/ui/QueryError";
 import PageLoading from "../../../components/ui/PageLoading";
 import TabGroup from "../../../components/ui/TabGroup";
 import FilterBar from "../../../components/ui/FilterBar";
+import { useMediaQuery } from "../../../hooks/useMediaQuery";
+import { BELOW_LAPTOP_QUERY } from "../../../hooks/useScreenBand";
 import { FilterSelect } from "../../../components/ui/FilterDropdown";
 import { Button } from "../../../components/ui/button";
 import { TablePager } from "../../../components/ui/TablePager";
@@ -236,6 +238,8 @@ function IpasList() {
   // The rows shown, in the order shown, as the sheet's columns. Only what the list itself shows.
   const exportRows = useMemo(() => ipasExportRows(visible), [visible]);
 
+  const belowLaptop = useMediaQuery(BELOW_LAPTOP_QUERY);
+
   // A view sets the state tab it needs: the first three are about open IPAS, Raised by me spans them all.
   const pickView = (next) => {
     setView(next);
@@ -256,7 +260,10 @@ function IpasList() {
           { value: IPAS_STATE_FILTER_ALL, label: "All", badge: scoped.length },
         ]}
       />
+      {/* Its own full row under the tabs, on one line; below the laptop band the two status chips fold into Filters. */}
       <FilterBar
+        className="basis-full sm:flex-nowrap"
+        inlineChips={belowLaptop ? 0 : undefined}
         search={{ value: search, onChange: setSearch, placeholder: "Search IPAS, PO, supplier, SO, SOR or project" }}
         chips={
           <>
@@ -322,7 +329,7 @@ function IpasList() {
         activeCount={[view, entity, purpose, costing].filter((value) => value !== null).length}
         actions={
           <>
-            <ColumnsMenu columns={COLUMNS} hidden={columns.hidden} onToggle={columns.toggle} />
+            <ColumnsMenu className="max-sm:hidden" columns={COLUMNS} hidden={columns.hidden} onToggle={columns.toggle} />
             <ExportButton name="ipas" sheetName="IPAS" header={IPAS_EXPORT_HEADER} rows={exportRows} />
           </>
         }

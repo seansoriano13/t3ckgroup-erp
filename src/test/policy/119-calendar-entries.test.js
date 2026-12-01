@@ -18,9 +18,13 @@ import { MARKER } from "./support/rows.js"
 
 const svc = () => serviceClient()
 const REASON = `${MARKER} private reason`
-const DAY = "2031-03-10"
-const FROM = "2031-03-01"
-const TO = "2031-03-31"
+// A month 10 months ahead: inside the 366-day date range check, and clear of
+// real rows. Dates are relative to today so the fixture never ages out.
+const MONTH = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() + 10, 1))
+const ymd = (d) => d.toISOString().slice(0, 10)
+const FROM = ymd(MONTH)
+const DAY = ymd(new Date(MONTH.getTime() + 9 * 86400000))
+const TO = ymd(new Date(Date.UTC(MONTH.getUTCFullYear(), MONTH.getUTCMonth() + 1, 0)))
 const FORBIDDEN = /signature|balance|hash|hr_processed|attachments|verification_token/i
 
 const created = { sil_leaves: [], offset_leaves: [], overtime_requests: [], undertime_requests: [] }

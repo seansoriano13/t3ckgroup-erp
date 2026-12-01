@@ -1,10 +1,11 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { UtensilsCrossed } from 'lucide-react';
 import { mealBreakService } from '../../services/mealBreakService';
 import { useAuth } from '../../context/AuthContext';
 import { Input } from '../ui/input';
 import { Switch } from '../ui/switch';
+import PageLoading from '../ui/PageLoading';
+import SettingsCard from '../settings/SettingsCard';
 
 const LABELS = { lunch: 'Lunch', dinner: 'Dinner', breakfast: 'Breakfast' };
 const ORDER = ['breakfast', 'lunch', 'dinner'];
@@ -32,18 +33,9 @@ export default function MealBreakConfig() {
   const rows = ORDER.map((key) => windows.find((w) => w.key === key)).filter(Boolean);
 
   return (
-    <div className="bg-card border border-border rounded-2xl shadow-sm overflow-hidden">
-      <div className="px-5 py-4 border-b border-border bg-muted/30 flex items-center gap-2.5">
-        <div className="w-6 h-6 rounded-lg bg-muted flex items-center justify-center">
-          <UtensilsCrossed size={14} className="text-muted-foreground" />
-        </div>
-        <div>
-          <h2 className="text-sm font-semibold text-foreground">Meal Break</h2>
-          <p className="text-xs text-muted-foreground">An hour comes off only when a filed window covers the meal hour and the meal is switched on.</p>
-        </div>
-      </div>
+    <SettingsCard title="Meal Break" description="An hour comes off only when a filed window covers the meal hour and the meal is switched on.">
       <ul className="divide-y divide-border">
-        {isLoading && <li className="px-5 py-4 text-sm text-muted-foreground">Loading…</li>}
+        {isLoading && <li><PageLoading label="meal breaks" className="py-6" /></li>}
         {rows.map((win) => (
           <li key={win.key} className="flex flex-wrap items-center gap-3 px-5 py-3">
             <Switch
@@ -70,6 +62,6 @@ export default function MealBreakConfig() {
           </li>
         ))}
       </ul>
-    </div>
+    </SettingsCard>
   );
 }

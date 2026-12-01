@@ -8,6 +8,7 @@ import SignReview, { signIt } from "./SignReview";
  * Every sign-off of the final IPAS, Logistics first, each with who gave it or who gives it.
  * The row of the person whose turn it is has the Sign button: it opens the review window
  * (the final IPAS as it prints) and signs from there. A refusal is said at the row.
+ * LinerList is not used: a row here carries the highlight id, a refusal line and the Sign button.
  */
 export default function SignoffList({ ctx, steps }) {
   const [reviewing, setReviewing] = useState(null);
@@ -26,19 +27,24 @@ export default function SignoffList({ ctx, steps }) {
 
   return (
     <>
-      <ol className="divide-y divide-border rounded-xl border border-border">
+      <ol className="divide-y divide-border border-y border-border">
         {steps.map((step, index) => (
           <li
             key={step.key}
             id={`ipas-signoff-${step.key}`}
-            className="flex items-start gap-3 px-3 py-2.5 text-sm transition-colors duration-500 data-[highlighted=true]:bg-amber-3"
+            className="flex items-start gap-3 py-2.5 text-sm transition-colors duration-500 data-[highlighted=true]:bg-amber-3"
           >
             <span className={`mt-0.5 font-mono text-xs ${step.done ? "text-green-11" : "text-muted-foreground"}`}>
               {step.done ? "✓" : index + 1}
             </span>
+            {/* On a phone each sign-off is one line: the step, then who, cut short (#1380). */}
             <div className="min-w-0 flex-1">
-              <p className="font-semibold text-foreground">{step.label}</p>
-              <p className="text-xs text-muted-foreground">{step.done ? step.line : `Who: ${step.who.names}`}</p>
+              <p className="max-sm:truncate">
+                <span className="font-semibold text-foreground">{step.label}</span>
+                <span className="text-xs text-muted-foreground max-sm:before:content-['_·_'] sm:block">
+                  {step.done ? step.line : `Who: ${step.who.names}`}
+                </span>
+              </p>
               {problem?.key === step.key && (
                 <p role="alert" className="mt-1 text-xs font-medium text-red-11">
                   {problem.message}

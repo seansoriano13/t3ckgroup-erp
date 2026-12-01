@@ -126,7 +126,7 @@ export default function SaveGroupTaskTemplateModal({
                       {roles.map((role) => (
                         <span
                           key={role}
-                          className="px-1.5 py-0.5 rounded-md bg-card border border-border text-[10px] font-semibold text-foreground"
+                          className="px-1.5 py-0.5 rounded-md bg-card border border-border text-label font-semibold text-foreground"
                         >
                           {role}
                         </span>

@@ -22,9 +22,8 @@ export default function ExportButton({ name, sheetName, header, rows }) {
 
   return (
     <Button
-      size="sm"
+      size="icon-lg"
       variant="outline"
-      className="h-9 w-9 px-0"
       onClick={exportToExcel}
       disabled={rows.length === 0}
       aria-label="Export to Excel"

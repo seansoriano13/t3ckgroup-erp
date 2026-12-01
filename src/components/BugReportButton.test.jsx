@@ -48,6 +48,23 @@ describe("BugReportButton", () => {
     expect(screen.getByRole("button", { name: "Send" })).toBeDisabled()
   })
 
+  it("stops the text at the length the server accepts", async () => {
+    await open()
+    expect(screen.getByPlaceholderText(/what went wrong/i)).toHaveAttribute("maxlength", "10000")
+  })
+
+  it("cuts a very long page address to what the server accepts", async () => {
+    window.history.replaceState(null, "", `/tasks?q=${"a".repeat(2500)}`)
+    const user = await open()
+
+    await user.type(screen.getByPlaceholderText(/what went wrong/i), "Broken")
+    await user.click(screen.getByRole("button", { name: "Send" }))
+
+    await waitFor(() => expect(sent).not.toBeNull())
+    expect(sent.p_page_url).toHaveLength(2000)
+    expect(sent.p_page_url.startsWith("/tasks?q=aaa")).toBe(true)
+  })
+
   it("sends the text with the page it was sent from, then closes", async () => {
     const user = await open()
 

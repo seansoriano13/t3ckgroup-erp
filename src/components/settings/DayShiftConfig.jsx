@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
-import { Clock } from "lucide-react";
 import { dayShiftService } from "../../services/dayShiftService";
 import { useAuth } from "../../context/AuthContext";
 import { Input } from "@/components/ui/input";
+import PageLoading from "@/components/ui/PageLoading";
+import SettingsCard from "./SettingsCard";
 
 const WEEKDAY_LABELS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
@@ -99,23 +100,14 @@ export default function DayShiftConfig() {
   const sortedDays = [...days].sort((a, b) => a.weekday - b.weekday);
 
   return (
-    <div className="bg-card border border-border rounded-2xl shadow-sm overflow-hidden relative">
-      <div className="absolute top-0 right-0 w-64 h-64 bg-primary/5 blur-3xl pointer-events-none -mr-20 -mt-20" />
-      <div className="px-5 py-4 border-b border-border bg-muted/30 flex items-center gap-2.5 relative z-10">
-        <div className="w-6 h-6 rounded-lg bg-primary/10 flex items-center justify-center">
-          <Clock size={14} className="text-primary" />
-        </div>
-        <h2 className="text-sm font-semibold text-foreground">
-          Working week
-        </h2>
-      </div>
-      <p className="px-5 pt-4 text-xs text-muted-foreground leading-relaxed relative z-10">
-        Pre-fills leave and overtime forms with a normal day's hours. Changing a
-        day here never rewrites a record already filed against it.
-      </p>
-      <div className="divide-y divide-border relative z-10 mt-2">
+    <SettingsCard
+      title="Working week"
+      description="Pre-fills leave and overtime forms with a normal day's hours. Changing a day here never rewrites a record already filed against it."
+      className="overflow-hidden"
+    >
+      <div className="divide-y divide-border">
         {isLoading ? (
-          <div className="p-5 text-sm text-muted-foreground">Loading...</div>
+          <PageLoading label="the working week" className="py-6" />
         ) : (
           sortedDays.map((day) => (
             <DayShiftRow
@@ -127,6 +119,6 @@ export default function DayShiftConfig() {
           ))
         )}
       </div>
-    </div>
+    </SettingsCard>
   );
 }

@@ -11,6 +11,7 @@ import PageLoading from "../../ui/PageLoading";
 import QueryError from "../../ui/QueryError";
 import { costingMatrixService } from "../../../services/costingMatrixService";
 import { costingKeys } from "../costingKeys";
+import SettingsCard from "../../settings/SettingsCard";
 
 /** 0.06 -> "6", 0.075 -> "7.5": the rates are typed as the percentages the sheet shows. */
 const asPercent = (rate) => String(Number((Number(rate) * 100).toFixed(4)));
@@ -106,13 +107,17 @@ export default function RatesSection({ canEdit = false }) {
   );
 
   return (
-    <section className="rounded-xl border border-border bg-card p-4" data-testid="costing-rates">
-      <h3 className="text-sm font-semibold text-foreground">Rates</h3>
-      <p className="mt-0.5 text-xs text-muted-foreground">
-        The figures the S0 Evaluation summary is worked from, as the PMS sheet has them.{" "}
-        {canEdit ? "A change applies the next time a matrix is opened." : "Finance access and Super Admins change them."}
-      </p>
-      <form className="mt-3 flex flex-wrap items-start gap-4" onSubmit={submit}>
+    <SettingsCard
+      title="Rates"
+      description={
+        <>
+          The figures the S0 Evaluation summary is worked from, as the PMS sheet has them.{" "}
+          {canEdit ? "A change applies the next time a matrix is opened." : "Finance access and Super Admins change them."}
+        </>
+      }
+      data-testid="costing-rates"
+    >
+      <form className="flex flex-wrap items-start gap-4 p-5" onSubmit={submit}>
         {field("vatDivisor", "VAT divisor", "Final Offer ÷ this gives the VAT-exclusive figure")}
         {field("taxRate", "Tax rate (%)", "of the VAT-exclusive figure")}
         {field("retentionRate", "Retention rate (%)", "of the Final Offer")}
@@ -142,6 +147,6 @@ export default function RatesSection({ canEdit = false }) {
           </Button>
         )}
       </form>
-    </section>
+    </SettingsCard>
   );
 }
