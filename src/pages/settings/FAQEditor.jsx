@@ -84,7 +84,7 @@ function CategoryItem({ cat, isActive, onClick, onDelete, onLabelChange }) {
           onClick();
         }
       }}
-      className={`group flex items-center gap-2.5 px-3 py-2 rounded-lg cursor-pointer transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring/50 ${
+      className={`group flex items-center gap-2.5 px-3 py-2 rounded-lg cursor-pointer transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring/50 max-md:min-h-10 max-md:shrink-0 max-md:border max-md:border-border ${
         isActive
           ? "bg-muted text-foreground"
           : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
@@ -111,14 +111,17 @@ function CategoryItem({ cat, isActive, onClick, onDelete, onLabelChange }) {
               setEditingLabel(false);
             }
           }}
-          containerClassName="flex-1" className="border-0 bg-transparent rounded-none px-0 py-0 shadow-none focus-visible:ring-0 h-auto bg-transparent text-sm font-medium outline-none border-b border-primary"
+          containerClassName="flex-1 max-md:w-40 max-md:flex-none" className="border-0 bg-transparent rounded-none px-0 py-0 shadow-none focus-visible:ring-0 h-auto bg-transparent text-sm font-medium outline-none border-b border-primary"
         />
       ) : (
-        <span className="flex-1 text-sm font-medium truncate">{cat.label}</span>
+        <span className="flex-1 text-sm font-medium truncate max-md:max-w-48">{cat.label}</span>
       )}
 
+      {/* Touch has no hover: on a phone only the chosen chip shows its actions. */}
       <div
-        className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity"
+        className={`flex items-center gap-0.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity ${
+          isActive ? "max-md:opacity-100" : "max-md:hidden"
+        }`}
         onClick={(e) => e.stopPropagation()}
       >
         <Button
@@ -206,7 +209,7 @@ function FAQItemEditor({ item, onUpdate, onDelete }) {
           variant="ghost"
           size="icon"
           onClick={onDelete}
-          className="h-6 w-6 shrink-0 rounded text-muted-foreground/40 opacity-0 hover:bg-red-50 hover:text-red-500 group-hover/item:opacity-100"
+          className="h-6 w-6 shrink-0 rounded text-muted-foreground/40 opacity-0 hover:bg-red-50 hover:text-red-500 group-hover/item:opacity-100 max-md:opacity-100"
           title="Delete question"
           aria-label="Delete question"
         >
@@ -218,7 +221,7 @@ function FAQItemEditor({ item, onUpdate, onDelete }) {
       {isOpen && (
         <div className="border-t border-border/50 animate-content-in">
           {/* Role tab bar */}
-          <div className="flex items-center gap-0 px-4 pt-3 pb-0 border-b border-border/40">
+          <div className="flex flex-wrap items-center gap-0 px-4 pt-3 pb-0 border-b border-border/40">
             {/* All Roles tab */}
             <Button
               variant="ghost"
@@ -257,7 +260,7 @@ function FAQItemEditor({ item, onUpdate, onDelete }) {
           </div>
 
           {/* Tab content */}
-          <div className="px-4 pt-3 pb-4 pl-10">
+          <div className="px-4 pt-3 pb-4 md:pl-10">
             {activeTab === "all" ? (
               <>
                 <p className="text-label font-semibold text-muted-foreground uppercase tracking-widest mb-2">
@@ -339,7 +342,7 @@ function CategoryStylePicker({ cat, onChange }) {
       </Button>
 
       {open && (
-        <div className="absolute top-full left-0 mt-2 z-50 bg-card border border-border rounded-xl shadow-xl p-3 w-56 animate-slide-down">
+        <div className="absolute top-full right-0 md:right-auto md:left-0 mt-2 z-50 bg-card border border-border rounded-xl shadow-xl p-3 w-56 animate-slide-down">
           <p className={`${CAPTION_BASE} tracking-widest text-muted-foreground mb-2`}>
             Icon
           </p>
@@ -578,18 +581,18 @@ export default function FAQEditorPage() {
       ) : (
         /* Editor body */
         <div
-          className="bg-card border border-border rounded-2xl shadow-sm overflow-hidden flex"
+          className="bg-card border border-border rounded-2xl shadow-sm overflow-hidden flex flex-col md:flex-row"
           style={{ minHeight: "70vh" }}
         >
           {/* Sidebar */}
-          <div className="w-56 shrink-0 border-r border-border bg-muted/10 flex flex-col overflow-hidden">
+          <div className="shrink-0 border-b border-border bg-muted/10 flex flex-col overflow-hidden md:w-56 md:border-b-0 md:border-r">
             <div className="px-3 pt-4 pb-2">
               <p className="text-label font-black uppercase tracking-[0.18em] text-muted-foreground px-1 mb-2">
                 Categories
               </p>
             </div>
 
-            <div className="flex-1 overflow-y-auto scrollbar-thin px-3 pb-3 space-y-0.5">
+            <div className="flex gap-1.5 overflow-x-auto scrollbar-thin px-3 pb-3 md:block md:flex-1 md:space-y-0.5 md:overflow-x-hidden md:overflow-y-auto">
               {categories.map((cat) => (
                 <CategoryItem
                   key={cat.id}
@@ -616,7 +619,7 @@ export default function FAQEditorPage() {
           </div>
 
           {/* Main editing area */}
-          <div className="flex-1 overflow-y-auto scrollbar-thin">
+          <div className="min-w-0 grow overflow-y-auto scrollbar-thin md:flex-1">
             {!activeCat ? (
               <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground py-24">
                 <BookOpen size={32} className="mb-3 opacity-30" />
@@ -625,7 +628,7 @@ export default function FAQEditorPage() {
                 </p>
               </div>
             ) : (
-              <div className="max-w-3xl mx-auto px-8 py-8">
+              <div className="max-w-3xl mx-auto px-2 py-6 md:px-8 md:py-8">
                 {/* Category header */}
                 <div className="flex items-start justify-between gap-4 mb-8">
                   <div className="flex items-center gap-3">
