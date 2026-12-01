@@ -287,7 +287,7 @@ function MeetingRequestForm({ onClose, initial = {}, editing = null, resend = fa
     >
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="sm:col-span-2">
-          <FieldBox label="Activity type" className="mb-1.5 block" />
+          <FieldBox label="Activity type" required className="mb-1.5 block" />
           {groupTask ? (
             <p className="text-sm" data-testid="activity-type-fixed">{settings.types.GROUP_TASK?.name ?? 'Group Task'}</p>
           ) : (
@@ -296,7 +296,7 @@ function MeetingRequestForm({ onClose, initial = {}, editing = null, resend = fa
         </div>
         {isMeeting && (
           <div className="sm:col-span-2">
-            <FieldBox label="Meeting type" className="mb-1.5 block" />
+            <FieldBox label="Meeting type" required className="mb-1.5 block" />
             <SelectField
               value={meetingType}
               onChange={setMeetingType}
@@ -307,7 +307,7 @@ function MeetingRequestForm({ onClose, initial = {}, editing = null, resend = fa
         )}
         {isMeeting && needsVenue(meetingType) && (
           <div>
-            <FieldBox label="Venue" className="mb-1.5 block" />
+            <FieldBox label="Venue" required className="mb-1.5 block" />
             <SelectField
               value={venueId || null}
               onChange={setVenueId}
@@ -320,7 +320,7 @@ function MeetingRequestForm({ onClose, initial = {}, editing = null, resend = fa
         )}
         {isMeeting && needsLink(meetingType) && (
           <div className={needsVenue(meetingType) ? '' : 'sm:col-span-2'}>
-            <FieldBox label="Meeting link" className="mb-1.5 block" />
+            <FieldBox label="Meeting link" required className="mb-1.5 block" />
             <Input
               type="url"
               value={meetingLink}
@@ -333,7 +333,7 @@ function MeetingRequestForm({ onClose, initial = {}, editing = null, resend = fa
           </div>
         )}
         <div>
-          <FieldBox label={multiDay ? 'From' : 'Date'} className="mb-1.5 block" />
+          <FieldBox label={multiDay ? 'From' : 'Date'} required className="mb-1.5 block" />
           <Input
             type="date"
             value={date}
@@ -347,7 +347,7 @@ function MeetingRequestForm({ onClose, initial = {}, editing = null, resend = fa
         </div>
         {multiDay && (
           <div>
-            <FieldBox label="To" className="mb-1.5 block" />
+            <FieldBox label="To" required className="mb-1.5 block" />
             <Input
               type="date"
               value={dateTo || rangeEnd}
@@ -363,11 +363,11 @@ function MeetingRequestForm({ onClose, initial = {}, editing = null, resend = fa
         {venueName && dateOk && <VenuePreview venueName={venueName} meetings={venueMeetings(rangeEntries, venueName)} />}
         <div className="grid grid-cols-2 gap-4 sm:col-span-2">
           <div className="min-w-0">
-            <FieldBox label="Start" className="mb-1.5 block" />
+            <FieldBox label="Start" required className="mb-1.5 block" />
             <SelectField value={start} onChange={setStart} options={times} className="w-full" />
           </div>
           <div className="min-w-0">
-            <FieldBox label="End" className="mb-1.5 block" />
+            <FieldBox label="End" required className="mb-1.5 block" />
             <SelectField value={end} onChange={setEnd} options={times} className="w-full" />
           </div>
           <FieldProblem field="time" message={problemAt('time')} />
@@ -375,7 +375,7 @@ function MeetingRequestForm({ onClose, initial = {}, editing = null, resend = fa
         {multiDay && <ActivityDayRows from={date} to={rangeEnd} edits={dayEdits} onEdit={setDayEdit} start={start} end={end} frozen={frozenDates} timeOptions={times} />}
         {multiDay && problemAt('days') && <div className="sm:col-span-2"><FieldProblem field="days" message={problemAt('days')} /></div>}
         <div className="sm:col-span-2">
-          <FieldBox label="Lead" className="mb-1.5 block" />
+          <FieldBox label="Lead" required className="mb-1.5 block" />
           <SelectField
             value={facilitatorId || null}
             onChange={setFacilitatorId}
@@ -393,8 +393,7 @@ function MeetingRequestForm({ onClose, initial = {}, editing = null, resend = fa
         <div className="sm:col-span-2">
           <FieldBox label="Guests (outside the company)" className="mb-1.5 block" />
           {rules.guestsAllowed ? (
-          <div className="flex items-end gap-2">
-            <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row">
+          <div className="flex flex-col gap-2 sm:flex-row">
             <Input
               value={guestDraft}
               onChange={(e) => {
@@ -426,8 +425,8 @@ function MeetingRequestForm({ onClose, initial = {}, editing = null, resend = fa
               placeholder="Email (optional)"
               containerClassName="w-full sm:flex-1"
             />
-            </div>
-            <Button type="button" variant="outline" onClick={addGuest} disabled={!guestDraft.trim()}>
+            {/* h-10 is the Input's height: on one line from sm, full width under the boxes below it. */}
+            <Button type="button" variant="outline" className="h-10 rounded-xl" onClick={addGuest} disabled={!guestDraft.trim()}>
               Add
             </Button>
           </div>
@@ -461,7 +460,7 @@ function MeetingRequestForm({ onClose, initial = {}, editing = null, resend = fa
         </div>
         )}
         <div className="sm:col-span-2">
-          <FieldBox label={groupTask ? 'Title' : 'Purpose'} className="mb-1.5 block" />
+          <FieldBox label={groupTask ? 'Title' : 'Purpose'} required className="mb-1.5 block" />
           {groupTask ? (
             <p className="whitespace-pre-wrap break-words text-sm" data-testid="group-task-title">{purpose}</p>
           ) : (
