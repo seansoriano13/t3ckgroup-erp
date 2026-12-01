@@ -9,8 +9,22 @@ import allChangelog from "@/data/changelog.json";
 import { visibleEntries } from "../../scripts/lib/changelog.mjs";
 import { isStaging } from "@/lib/appEnv";
 import { entryTouchesUser, setUnreadVersion } from "@/utils/changelogAccess";
+import { formatManilaDate, formatManilaDateTime, parseManilaDate } from "@/lib/manilaDate";
 
 const changelog = visibleEntries(allChangelog, isStaging);
+
+// When the entry went out, in Manila: "Dec 1, 2026 · 11:08 PM" when it carries a
+// `time` (add-changelog stamps one), or just "Dec 1, 2026" for older entries.
+function releasedWhen({ date, time }) {
+  if (!date) return null;
+  const day = parseManilaDate(date);
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time ?? "")) {
+    return { label: formatManilaDate(day), iso: date };
+  }
+  const [hours, minutes] = time.split(":").map(Number);
+  const at = new Date(day.getTime() + (hours * 60 + minutes) * 60_000);
+  return { label: formatManilaDateTime(at), iso: `${date}T${time}+08:00` };
+}
 
 export default function ChangelogModal({ manualOpen = false, onManualClose = null }) {
   const { user, updateUserPreferences } = useAuth();
@@ -83,6 +97,7 @@ export default function ChangelogModal({ manualOpen = false, onManualClose = nul
   if (!latestRelease) return null;
 
   const isOpen = manualOpen || autoOpen;
+  const when = releasedWhen(latestRelease);
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && handleDismiss()}>
@@ -94,12 +109,17 @@ export default function ChangelogModal({ manualOpen = false, onManualClose = nul
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-muted border border-border/50 text-foreground shadow-sm shrink-0">
               <Sparkles className="h-6 w-6" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h2 className="text-xl font-semibold tracking-tight text-foreground">
                 What's New
               </h2>
-              <p className="text-sm font-medium text-muted-foreground mt-0.5">
-                Version {latestRelease.version} • {latestRelease.date}
+              {when && (
+                <p className="text-sm font-medium text-foreground/80 mt-0.5 tabular-nums">
+                  <time dateTime={when.iso}>{when.label}</time>
+                </p>
+              )}
+              <p className="text-xs font-medium text-muted-foreground mt-0.5 tabular-nums">
+                Version {latestRelease.version}
               </p>
             </div>
           </div>

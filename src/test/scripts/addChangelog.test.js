@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { addEntry, parseModules, todayInManila, visibleEntries } from "../../../scripts/lib/changelog.mjs"
+import { addEntry, nowInManilaTime, parseModules, todayInManila, visibleEntries } from "../../../scripts/lib/changelog.mjs"
 
 // The changelog is the app's version record: `src/data/changelog.json[0].version`
 // is what Settings shows and what `last_seen_changelog_version` compares
@@ -61,6 +61,20 @@ describe("addEntry", () => {
     expect(result[0].date).toBe(todayInManila())
   })
 
+  // What's New shows when an entry went out ("Dec 1, 2026 · 11:08 PM").
+  it("stamps the Manila time, right after the date, when no date is given", () => {
+    const result = addEntry(existing, valid)
+
+    expect(result[0].time).toMatch(/^([01]\d|2[0-3]):[0-5]\d$/)
+    expect(Object.keys(result[0]).slice(0, 2)).toEqual(["date", "time"])
+  })
+
+  it("keeps a time it is given, and refuses one that is not HH:MM on a 24-hour clock", () => {
+    expect(addEntry(existing, { ...valid, date: "2026-09-08", time: "23:08" })[0].time).toBe("23:08")
+    expect(() => addEntry(existing, { ...valid, time: "11:08 PM" })).toThrow(/HH:MM/)
+    expect(() => addEntry(existing, { ...valid, time: "24:00" })).toThrow(/HH:MM/)
+  })
+
   it("refuses a version already in the file, which would strand the modal", () => {
     expect(() => addEntry(existing, { ...valid, version: "1.7.0" })).toThrow(
       /1\.7\.0 is already in the changelog/,
@@ -104,6 +118,17 @@ describe("addEntry", () => {
 describe("todayInManila", () => {
   it("returns an ISO date, not a timestamp", () => {
     expect(todayInManila()).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+  })
+
+  it("reads the date in Manila, a day ahead of UTC after 4 PM UTC", () => {
+    expect(todayInManila(new Date("2026-12-01T16:30:00Z"))).toBe("2026-12-02")
+  })
+})
+
+describe("nowInManilaTime", () => {
+  it("gives the Manila clock as HH:MM, 24-hour", () => {
+    expect(nowInManilaTime(new Date("2026-12-01T15:08:00Z"))).toBe("23:08")
+    expect(nowInManilaTime(new Date("2026-12-01T16:05:00Z"))).toBe("00:05")
   })
 })
 
