@@ -623,7 +623,7 @@ describe("ApplyLeaveModal", () => {
       await chooseOption(user, employeeSelect, targetEmployee.name)
 
       const headSelect = screen.getAllByRole("combobox")[1]
-      // The option reads "Your team: <name> (<department>)".
+      // The option reads "<name> (<department> / <sub-department>)" under a "Your team" heading.
       await chooseOption(user, headSelect, new RegExp(targetHead.name))
 
       const form = screen.getByRole("button", { name: FILE_BUTTON }).closest("form")
