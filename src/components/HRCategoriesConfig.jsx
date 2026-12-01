@@ -215,7 +215,12 @@ export default function HRCategoriesConfig({ addOpen = false, onAddOpenChange = 
 }
 
 function CategoryChip({ id, className = "" }) {
-  return <StatusBadge theme="mauve" label={String(id)} title={id} className={className} />
+  // The wrapper caps the width; StatusBadge's own max-w-full then truncates inside it.
+  return (
+    <span className={`flex min-w-0 shrink-0 ${className}`}>
+      <StatusBadge theme="mauve" label={String(id)} title={id} />
+    </span>
+  )
 }
 
 const noMatches = <EmptyState title="No categories found matching your search." />
