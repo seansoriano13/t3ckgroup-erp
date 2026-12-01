@@ -14,6 +14,8 @@ node .claude/skills/e2e-module-sweep/pick-module.mjs          # random pick, ski
 node .claude/skills/e2e-module-sweep/pick-module.mjs --list   # which are free / skipped, and why
 ```
 
+The pick is claimed at once (in the shared git folder), so sweeps run in parallel, in any worktree, never get the same module; the claim lasts 24 hours (`--claim-hours N`). If you stop a sweep without pushing its tracker, run `--release <id>`.
+
 Options: `--days N` (window), `--module <id>` (user chose one), `--seed N`, `--no-fetch`.
 
 "Swept" means an `*e2e*tracker*` doc or an e2e/playwright commit subject in git history (all branches) that matches the module's keywords. Modules never swept are picked first. Tell the user the pick and what was skipped, in one or two lines. If they do not like it, run again or use `--module`. Add new modules to the `MODULES` list in the script when the app grows.
