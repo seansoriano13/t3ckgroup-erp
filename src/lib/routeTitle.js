@@ -23,7 +23,7 @@ const TITLES = [
   ["/hr/offsets", "HR Offsets"],
   ["/hr", "HR"],
   ["/login", "Sign in"],
-  ["/offsets", "Offsets"],
+  ["/offsets", "My Requests"],
   ["/profile", "Profile"],
   ["/purchasing/ipas", "IPAS"],
   ["/purchasing", "Purchasing"],

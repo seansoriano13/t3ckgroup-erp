@@ -6,13 +6,14 @@ import HeadSelectField from './HeadSelectField';
 vi.mock('../../services/employeeService', () => ({ employeeService: { getAllEmployees: vi.fn() } }));
 vi.mock('@/components/ui/SelectField', () => ({
   SelectField: ({ options, value }) => (
-    <ul data-value={value ?? ''}>{options.map((o) => <li key={o.value}>{o.label}</li>)}</ul>
+    <ul data-value={value ?? ''}>{options.map((o) => <li key={o.value} data-group={o.group ?? ''}>{o.label}</li>)}</ul>
   ),
 }));
 
 import { employeeService } from '../../services/employeeService';
 
-const head = (id, name, department, sub_department = null) => ({ id, name, department, sub_department, isHead: true });
+// Shaped like employeeService.getAllEmployees rows (camelCase subDepartment).
+const head = (id, name, department, subDepartment = null) => ({ id, name, department, subDepartment, isHead: true });
 const all = [
   head('a', 'Abe', 'Admin'),
   head('g', 'Grace', 'Sales', 'NGO'),
@@ -38,7 +39,10 @@ describe('HeadSelectField', () => {
     const onChange = setup({ department: 'Sales', sub_department: 'NGO' });
     expect(await screen.findByText('Your team has 2 heads. Pick the one you report to.')).toBeTruthy();
     const items = screen.getAllByRole('listitem').map((li) => li.textContent);
-    expect(items.slice(0, 2)).toEqual(['Your team: Grace (Sales / NGO)', 'Your team: Shara (Sales / NGO)']);
+    expect(items.slice(0, 2)).toEqual(['Grace (Sales / NGO)', 'Shara (Sales / NGO)']);
+    const groups = screen.getAllByRole('listitem').map((li) => li.dataset.group);
+    expect(groups.slice(0, 2)).toEqual(['Your team', 'Your team']);
+    expect(groups[2]).toBe('');
     expect(items).toContain('Abe (Admin)');
     expect(onChange).not.toHaveBeenCalled();
   });

@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { LabeledCard } from "./labeledCard";
 import { useDropdownNestedPopoverRef } from "./dropdownNesting";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./select";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "./select";
 
 /**
  * Simple Select: `options` / `value` / `onChange`. Wraps the base-ui building
@@ -13,6 +13,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
  * `required` makes it a real form control (#870): a blank one stops the form
  * from submitting, turns red and says "Choose an option." until something is
  * picked. `requiredMessage` changes that text.
+ *
+ * An option may carry `group` (a heading). Options in a row with the same
+ * `group` are listed under that one heading.
  */
 export function SelectField({
   options,
@@ -77,11 +80,16 @@ export function SelectField({
         <SelectValue placeholder={placeholder}>{selected?.label}</SelectValue>
       </SelectTrigger>
       <SelectContent ref={popupRef} className={contentClassName} alignItemWithTrigger={false}>
-        {options.map((o) => (
-          <SelectItem key={o.value} value={o.value} disabled={o.disabled}>
-            {o.label}
-          </SelectItem>
-        ))}
+        {groupRuns(options).map((run, i) =>
+          run.group ? (
+            <SelectGroup key={`group-${i}`}>
+              <SelectLabel className="font-semibold">{run.group}</SelectLabel>
+              {run.items.map(renderItem)}
+            </SelectGroup>
+          ) : (
+            run.items.map(renderItem)
+          ),
+        )}
       </SelectContent>
     </Select>
   );
@@ -101,4 +109,24 @@ export function SelectField({
       {select}
     </LabeledCard>
   );
+}
+
+function renderItem(o) {
+  return (
+    <SelectItem key={o.value} value={o.value} disabled={o.disabled}>
+      {o.label}
+    </SelectItem>
+  );
+}
+
+// Consecutive options that share a `group` become one run under one heading.
+function groupRuns(options) {
+  const runs = [];
+  for (const o of options) {
+    const last = runs[runs.length - 1];
+    const group = o.group || null;
+    if (last && last.group === group) last.items.push(o);
+    else runs.push({ group, items: [o] });
+  }
+  return runs;
 }
