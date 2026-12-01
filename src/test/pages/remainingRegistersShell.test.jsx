@@ -89,7 +89,7 @@ describe("Task Templates on PageShell", () => {
     expect(within(table).getByText(/Used 3 times/)).toBeInTheDocument()
     expect(within(table).getByText("Never used")).toBeInTheDocument()
 
-    const header = screen.getByRole("heading", { name: /group\s*task\s*templates/i }).closest("div").parentElement
+    const header = screen.getByRole("heading", { name: /^task\s*templates$/i }).closest("div").parentElement
     expect(header).toContainElement(await inPage(/new template/i))
   })
 

@@ -2,7 +2,8 @@ import { FileInput } from "@/components/ui/FileInput";
 import { ExternalLink } from "@/components/ui/external-link";
 import { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import { Dialog } from "@/components/ui/dialog";
-import CopyLinkButton, { copyCurrentLink } from "@/components/ui/CopyLinkButton";
+import CopyLinkButton from "@/components/ui/CopyLinkButton";
+import { copyCurrentLink } from "@/lib/copyCurrentLink";
 import { RecordModalContent, RECORD_HEADER_BUTTON, RECORD_FOOTER_CLASS } from "@/components/ui/record-modal";
 import RecordMoreMenu from "@/components/record/RecordMoreMenu";
 import TabGroup from "@/components/ui/TabGroup";
@@ -81,7 +82,8 @@ import { notificationService } from "@/services/notificationService";
 import { useFileAttachments } from "@/hooks/useFileAttachments";
 import SorLink from "@/components/sor/SorLink";
 import SorChatPane from "./SorChatPane";
-import GroupTaskCalendarButton, { useGroupTaskCalendarAction } from "./GroupTaskCalendarButton";
+import GroupTaskCalendarButton from "./GroupTaskCalendarButton";
+import { useGroupTaskCalendarAction } from "./useGroupTaskCalendarAction";
 import { AttachmentPreviews, AttachmentList } from "@/components/ui/Attachments";
 import {
   ALLOWED_MIME_TYPES,
