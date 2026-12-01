@@ -7,6 +7,9 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/AuthContext";
 
 const MIN_COL_WIDTH = 60;
+// Width for a column with none saved while others are (a new or newly shown
+// column). In a fixed layout it would otherwise shrink to nothing.
+const UNSAVED_COL_WIDTH = 160;
 
 // useAuth throws outside an AuthProvider; a primitive must still render there.
 function useUserId() {
@@ -318,7 +321,10 @@ const CELL_PAD = `px-4 py-3.5 md:px-3 md:py-2 ${WIDE_TALL}:px-4 ${WIDE_TALL}:py-
 function TableHead({ className, id, style, children, phone, ...props }) {
   const ctx = React.useContext(ColumnWidthsContext);
   const resizable = Boolean(ctx && id);
-  const width = resizable ? ctx.widths[id] : undefined;
+  const pinned = resizable && Object.keys(ctx.widths).length > 0;
+  const width = resizable
+    ? (ctx.widths[id] ?? (pinned ? UNSAVED_COL_WIDTH : undefined))
+    : undefined;
 
   const startDrag = (e) => {
     e.preventDefault();
