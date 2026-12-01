@@ -129,6 +129,9 @@ verify_jwt = false
 [functions.currency-rates-fetch]
 verify_jwt = false
 
+[functions.bug-report-file-cleanup]
+verify_jwt = false
+
 [functions.odoo-costing-costs]
 [functions.odoo-document-admin]
 [functions.odoo-opex-report]

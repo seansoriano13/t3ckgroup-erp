@@ -1679,7 +1679,8 @@ are on: a plain-text description plus optional attachments (image, video or any
 file). Read by Super Admins and the IT Team (and anyone else given the same
 access), and by its sender. It is for broken things, not feature requests or access
 requests. Open or Resolved, nothing in between. Never deleted; its attachments
-are, a year after it was sent.
+are, a year after it was sent. A file no report lists (uploaded without sending,
+or left by a send that failed) is deleted a day after it was uploaded.
 _Avoid_: Ticket, Feedback, Issue
 
 **Resolved** (of a Bug Report):
