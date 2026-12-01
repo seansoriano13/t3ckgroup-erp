@@ -3,32 +3,36 @@ import { Columns3 } from "lucide-react";
 import Dropdown from "@/components/ui/Dropdown";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FieldBox } from "@/components/ui/FieldBox";
-import { FilterTriggerButton } from "@/components/ui/FilterDropdown";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 /**
  * The Columns picker, as the IPAS list draws it: an icon button with the count
  * of hidden columns, and a checkbox per column. A `locked` column stays on.
- * `hidden` is a list of column keys; `onToggle(key)` flips one.
+ * `hidden` is a list of column keys; `onToggle(key)` flips one. The trigger is
+ * the outline toolbar button ExportButton draws, so the two sit as a pair.
  */
-export default function ColumnsMenu({ columns, hidden, onToggle }) {
+export default function ColumnsMenu({ columns, hidden, onToggle, className }) {
   return (
     <Dropdown
       usePortal
       placement="bottom-end"
       matchTriggerWidth={false}
-      className="w-auto shrink-0"
+      className={cn("w-auto shrink-0", className)}
       trigger={({ isOpen }) => (
-        <FilterTriggerButton
-          popup="dialog"
-          wrapperClassName="w-auto"
-          className="h-9 w-auto gap-2 px-2.5"
-          icon={Columns3}
-          label="Columns"
-          labelClassName="hidden"
-          count={hidden.length}
-          isActive={hidden.length > 0}
-          isOpen={isOpen}
-        />
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className={cn("h-9 gap-1.5", hidden.length > 0 ? "px-2.5" : "w-9 px-0")}
+          aria-haspopup="dialog"
+          aria-expanded={isOpen}
+          aria-label={hidden.length > 0 ? `Columns, ${hidden.length} hidden` : "Columns"}
+          title="Columns"
+        >
+          <Columns3 size={14} />
+          {hidden.length > 0 && <span className="text-[12px] tabular-nums">{hidden.length}</span>}
+        </Button>
       )}
     >
       {() => (
