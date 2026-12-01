@@ -366,7 +366,7 @@ Headings are stable anchors; a lint message links to the heading of the Primitiv
 `settings/SettingsCard.jsx`. The one Settings section card: `xl` corner and a grey header bar (title, short description, optional action), no header icon and no red wash. Props: `title`, `description`, `action`, `className`, plus native section props. The body brings its own padding; add `overflow-hidden` only when rows tint to the edge. Loading inside it is `PageLoading`.
 
 #### PropertyPill
-`ui/PropertyPill.jsx`. Round pill button for a property or filter. Props: `children`, `onClick`, `isActive`, `isOpen`, `icon`, `disabled`, `className`.
+`ui/PropertyPill.jsx`. Round pill button for a property or filter. Props: `children`, `onClick`, `isActive`, `isOpen`, `icon`, `disabled`, `size`, `className`. `size="md"` is the 28px, 13px-text pill a record's headline facts use (`PropertyPills`); the read-only ones there are a `span` with the same `property-pill size-md static` classes.
 
 #### StatusBadge
 `StatusBadge.jsx` (root). Status pill. Props: `status`, `label`, `theme`, `children`.

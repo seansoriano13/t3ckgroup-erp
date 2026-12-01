@@ -213,6 +213,11 @@
     @apply border-mauve-6 bg-muted text-foreground font-semibold;
   }
 
+  /* The larger size: a record's headline pills (PropertyPills), 28px like the header buttons beside them (#1379). */
+  .property-pill.size-md {
+    @apply h-7 px-3 py-0 text-[13px] font-normal text-foreground;
+  }
+
   .property-pill.static {
     @apply cursor-default hover:bg-card hover:text-muted-foreground;
   }

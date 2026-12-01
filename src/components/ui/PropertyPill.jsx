@@ -3,7 +3,8 @@ import { ChevronDown } from "lucide-react";
 
 /**
  * PropertyPill - A reusable pill-styled component for property selections,
- * mirroring the design in LogTaskModal.
+ * mirroring the design in LogTaskModal. `size` is "sm" (12px, the default) or "md"
+ * (28px tall, 13px text: a record's headline pills).
  */
 export default function PropertyPill({
   children,
@@ -13,13 +14,14 @@ export default function PropertyPill({
   disabled,
   className = "",
   icon: Icon,
+  size = "sm",
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={`property-pill ${isActive ? "active" : ""} ${disabled ? "static" : ""} ${className}`}
+      className={`property-pill ${isActive ? "active" : ""} ${disabled ? "static" : ""} ${size === "md" ? "size-md" : ""} ${className}`}
     >
       {Icon && (
         <Icon

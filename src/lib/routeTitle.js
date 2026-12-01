@@ -26,6 +26,8 @@ const TITLES = [
   ["/offsets", "My Requests"],
   ["/profile", "Profile"],
   ["/purchasing/ipas", "IPAS"],
+  ["/purchasing/packing-lists", "Packing Lists"],
+  ["/purchasing/transmittals", "Transmittals"],
   ["/purchasing", "Purchasing"],
   ["/release-notes", "Release Notes"],
   ["/reset-password", "Reset Password"],
