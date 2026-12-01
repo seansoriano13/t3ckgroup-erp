@@ -283,7 +283,7 @@ export default function TaskTableView({
                       <div className="flex flex-col gap-1 max-w-[340px] sm:max-w-[420px]">
                         <div className="flex items-center gap-2 flex-wrap">
                           {task.categoryName && (
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-muted text-muted-foreground border border-border shrink-0">
+                            <span className="text-label font-bold px-2 py-0.5 rounded-md bg-muted text-muted-foreground border border-border shrink-0">
                               {task.categoryName}
                             </span>
                           )}
@@ -322,7 +322,7 @@ export default function TaskTableView({
                             {task.loggedByName || "Unassigned"}
                           </span>
                           {(task.department || task.subDepartment) && (
-                            <span className="text-[10px] text-muted-foreground truncate max-w-[120px]">
+                            <span className="text-label text-muted-foreground truncate max-w-[120px]">
                               {task.subDepartment || task.department}
                             </span>
                           )}
@@ -423,7 +423,7 @@ export default function TaskTableView({
                               style={{ width: `${progress.percent}%` }}
                             />
                           </div>
-                          <span className="text-[10px] font-bold text-muted-foreground shrink-0 tabular-nums">
+                          <span className="text-label font-bold text-muted-foreground shrink-0 tabular-nums">
                             {progress.isGrouped && progress.totalSteps > 1
                               ? `S${progress.activeStepIndex + 1} · ${progress.checked}/${progress.total}`
                               : `${progress.checked}/${progress.total}`}

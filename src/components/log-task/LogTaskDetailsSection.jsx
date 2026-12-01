@@ -17,6 +17,7 @@ import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 
 import { Textarea } from '@/components/ui/textarea'
+import { SMALL_TOGGLE_BUTTON } from '@/lib/smallToggleStyle';
 export default function LogTaskDetailsSection({
     formData,
     handleChange,
@@ -252,7 +253,7 @@ export default function LogTaskDetailsSection({
                                 type='button'
                                 variant='ghost'
                                 onClick={onToggleChecklist}
-                                className='h-auto text-[10px] font-bold text-muted-foreground hover:text-foreground transition-colors px-2 py-0.5 rounded hover:bg-muted'
+                                className={SMALL_TOGGLE_BUTTON}
                             >
                                 Hide
                             </Button>
