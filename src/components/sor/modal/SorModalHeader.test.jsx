@@ -105,7 +105,9 @@ describe("SorModalHeader — Clear to move accounts for Stage Fields (#407)", ()
     fireEvent.click(screen.getByRole("button", { name: /^This stage/ }))
     // The date is a picker now, not a text input: open it, then pick a day.
     fireEvent.click(await screen.findByText("Select date…"))
-    fireEvent.click(await screen.findByLabelText(/November 12th, 2026/))
+    // The picker opens on the current month, so pick a day in it (a fixed date broke once the month changed).
+    const month = new Date().toLocaleDateString("en-US", { month: "long" })
+    fireEvent.click(await screen.findByLabelText(new RegExp(`${month} 12th, ${new Date().getFullYear()}`)))
     fireEvent.click(screen.getByRole("button", { name: "Save" }))
 
     await waitFor(() => expect(screen.getByText("Clear to move")).toBeInTheDocument())
