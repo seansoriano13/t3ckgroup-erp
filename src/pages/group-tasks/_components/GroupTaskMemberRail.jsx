@@ -115,7 +115,7 @@ export default function GroupTaskMemberRail({
                     {employee?.name || "Select employee…"}
                   </span>
                   {isMe && (
-                    <span className="text-[9px] font-bold text-primary shrink-0">
+                    <span className="text-label font-bold text-primary shrink-0">
                       YOU
                     </span>
                   )}
@@ -123,12 +123,12 @@ export default function GroupTaskMemberRail({
 
                 <div className={cn("flex items-center gap-1.5 mt-1 flex-wrap", c.sub)}>
                   {(member.customRole || member.custom_role || member.role) && (
-                    <span className="text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded bg-muted text-muted-foreground border border-border truncate max-w-[120px]">
+                    <span className="text-label font-bold uppercase tracking-wide px-1.5 py-0.5 rounded bg-muted text-muted-foreground border border-border truncate max-w-[120px]">
                       {member.customRole || member.custom_role || member.role}
                     </span>
                   )}
                   {total > 0 && (
-                    <span className="text-[9px] font-bold text-muted-foreground tabular-nums">
+                    <span className="text-label font-bold text-muted-foreground tabular-nums">
                       {checked}/{total}
                     </span>
                   )}

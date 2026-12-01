@@ -273,7 +273,7 @@ export default function GroupTaskTableView({
                           </p>
                         )}
                         {(task.status === "ACTIVE" || task.status === "AWAITING_EVALUATION") && task.hr_remarks && (
-                          <div className="flex items-center gap-1 mt-0.5 text-[10px] font-bold text-destructive">
+                          <div className="flex items-center gap-1 mt-0.5 text-label font-bold text-destructive">
                             <AlertTriangle size={10} /> HR Rejected: {task.hr_remarks}
                           </div>
                         )}
@@ -380,7 +380,7 @@ export default function GroupTaskTableView({
                               style={{ width: `${progressPercent}%` }}
                             />
                           </div>
-                          <span className="text-[10px] font-bold text-muted-foreground shrink-0 tabular-nums">
+                          <span className="text-label font-bold text-muted-foreground shrink-0 tabular-nums">
                             {completedMembers}/{totalMembers}
                           </span>
                         </div>

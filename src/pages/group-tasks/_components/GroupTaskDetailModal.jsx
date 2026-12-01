@@ -1139,14 +1139,14 @@ export default function GroupTaskDetailModal({
                                 {member.employee?.name}
                               </span>
                               {isMe && (
-                                <span className="text-[9px] font-bold bg-primary text-primary-foreground px-2 py-0.5 rounded shadow-sm uppercase tracking-wider">
+                                <span className="text-label font-bold bg-primary text-primary-foreground px-2 py-0.5 rounded shadow-sm uppercase tracking-wider">
                                   You
                                 </span>
                               )}
                               {/* Role lives on the rail row; here the
                                   assignment itself leads. */}
                               <span
-                                className={`text-[9px] font-bold px-2 py-0.5 rounded shadow-sm uppercase tracking-wider ${
+                                className={`text-label font-bold px-2 py-0.5 rounded shadow-sm uppercase tracking-wider ${
                                   isDone
                                     ? "bg-green-9/10 text-green-10 border border-green-500/20"
                                     : "bg-warning/10 text-amber-10 border border-amber-500/20"
@@ -1209,7 +1209,7 @@ export default function GroupTaskDetailModal({
                             <div className="flex flex-col gap-1.5">
                               <div className="flex items-center justify-between">
                                 <FieldBox label="Checklist" className="block" />
-                                <span className="text-[10px] font-bold text-muted-foreground tabular-nums">
+                                <span className="text-label font-bold text-muted-foreground tabular-nums">
                                   {checklistItems.filter((i) => i.checked).length}
                                   /{checklistItems.length}
                                 </span>
@@ -1264,7 +1264,7 @@ export default function GroupTaskDetailModal({
                               <div className="flex items-baseline gap-2 min-w-0">
                                 <FieldBox label="Attachments" className="block" />
                                 {member.attachments?.length > 0 && (
-                                  <span className="text-[10px] font-bold text-muted-foreground tabular-nums">
+                                  <span className="text-label font-bold text-muted-foreground tabular-nums">
                                     {member.attachments.length}
                                   </span>
                                 )}
@@ -1331,7 +1331,7 @@ export default function GroupTaskDetailModal({
                           <div className="flex items-end justify-between gap-4 pt-1 mt-auto">
                             {showGrade ? (
                               <div className="flex-1">
-                                <div className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest mb-1.5">
+                                <div className="text-label font-bold text-muted-foreground uppercase tracking-widest mb-1.5">
                                   Grade
                                 </div>
                                 <div className="flex flex-col gap-1.5">
@@ -1535,7 +1535,7 @@ export default function GroupTaskDetailModal({
                         </div>
                         <div className="flex-1 min-w-0">
                           <p className="text-[11px] text-muted-foreground italic leading-relaxed">{m.content}</p>
-                          <p className="text-[9px] text-muted-foreground/60 mt-0.5">{timeAgo(m.createdAt)}</p>
+                          <p className="text-label text-muted-foreground/60 mt-0.5">{timeAgo(m.createdAt)}</p>
                         </div>
                       </div>
                     );
@@ -1560,17 +1560,17 @@ export default function GroupTaskDetailModal({
                       />
                       <div className={cn("max-w-[75%] min-w-0 flex flex-col", isMe ? "items-end" : "items-start")}>
                         <div className="flex items-center gap-1.5 mb-1 px-1">
-                          <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-tight">
+                          <span className="text-label font-bold text-muted-foreground uppercase tracking-tight">
                             {isMe ? "You" : m.authorName}
                           </span>
                           {m.authorIsHead && (
-                            <span className="text-[7px] bg-amber-3/50 text-amber-11 px-1 rounded font-black uppercase">Head</span>
+                            <span className="text-label bg-amber-3/50 text-amber-11 px-1 rounded font-black uppercase">Head</span>
                           )}
                           {m.authorIsHr && (
-                            <span className="text-[7px] bg-blue-3/50 text-blue-11 px-1 rounded font-black uppercase">HR</span>
+                            <span className="text-label bg-blue-3/50 text-blue-11 px-1 rounded font-black uppercase">HR</span>
                           )}
                           {m.authorIsSuperAdmin && (
-                            <span className="text-[7px] bg-primary/10 text-foreground px-1 rounded font-black uppercase">Admin</span>
+                            <span className="text-label bg-primary/10 text-foreground px-1 rounded font-black uppercase">Admin</span>
                           )}
                         </div>
                         <SwipeToReplyWrapper
@@ -1614,7 +1614,7 @@ export default function GroupTaskDetailModal({
                                   variant="outline"
                                   onClick={() => toggleReaction(m, emoji)}
                                   className={cn(
-                                    "h-auto flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-card hover:bg-muted transition-colors",
+                                    "h-auto flex items-center gap-1 text-label font-bold px-1.5 py-0.5 rounded-full bg-card hover:bg-muted transition-colors",
                                     iReacted ? "border-foreground/40 text-foreground bg-muted" : "border-border text-muted-foreground",
                                   )}
                                 >
@@ -1626,7 +1626,7 @@ export default function GroupTaskDetailModal({
                           </div>
                         )}
                         <div className={cn("flex items-center gap-1 mt-0.5", isMe ? "flex-row-reverse" : "flex-row")}>
-                          <span className="text-[8px] text-muted-foreground/60 px-1 font-medium">
+                          <span className="text-label text-muted-foreground/60 px-1 font-medium">
                             {timeAgo(m.createdAt)}
                           </span>
                           {/* Read Receipts Avatars */}
@@ -1638,7 +1638,7 @@ export default function GroupTaskDetailModal({
                                   name={u.name || "?"}
                                   src={u.src}
                                   size="xs"
-                                  className="w-3.5 h-3.5 text-[7px]"
+                                  className="w-3.5 h-3.5 text-label"
                                   title={`Seen by ${u.name}`}
                                 />
                               ))}
