@@ -38,7 +38,7 @@ function Week({ fill, week, entries, selectedYmd, todayYmd, onSelectDay, onOpenD
 
   return (
     <div
-      className={cn('grid border-b border-mauve-5 last:border-b-0 laptop:[--cal-row:2.6rem]', COLS, fill && 'min-h-24 flex-[1_0_auto]')}
+      className={cn('grid border-b border-mauve-5 last:border-b-0 laptop:flex-[1_0_auto] laptop:[--cal-row:2.6rem]', COLS, fill && 'min-h-24 flex-[1_0_auto]')}
       style={{ gridTemplateRows: `2.25rem ${lanes ? `repeat(${lanes}, ${LANE})` : ''} minmax(var(--cal-row, 4.5rem), auto)` }}
     >
       {week.map((day, i) => {
@@ -246,7 +246,7 @@ export default function CalendarMonth({ anchor, entries, onOpenEntry, todayYmd, 
       </div>
       <AnimatePresence mode="wait" initial={false} custom={dir}>
         <motion.div
-          className={cn('min-h-0 flex-1 overflow-y-auto', fill && 'flex flex-col')}
+          className={cn('min-h-0 flex-1 overflow-y-auto laptop:flex laptop:flex-col', fill && 'flex flex-col')}
           key={month}
           custom={dir}
           variants={SLIDE}

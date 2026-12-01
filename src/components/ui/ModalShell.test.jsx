@@ -48,3 +48,24 @@ describe("ModalShell record size", () => {
     expect(screen.getByText("to cancel")).toBeInTheDocument();
   });
 });
+
+describe("ModalShell badge", () => {
+  const badge = () => document.querySelector("[data-modal-shell-badge]");
+
+  it("shows the Purchasing P by default", () => {
+    render(shell());
+    expect(badge()).toHaveTextContent(/^P$/);
+  });
+
+  it("shows the badge the caller gives instead", () => {
+    render(shell({ badge: <svg data-testid="own-badge" /> }));
+    expect(badge()).toContainElement(screen.getByTestId("own-badge"));
+    expect(badge()).toHaveTextContent("");
+  });
+
+  it("casts a neutral shadow, not an indigo one", () => {
+    render(shell());
+    expect(screen.getByRole("dialog").className).toContain("rgba(0,0,0,0.15)");
+    expect(screen.getByRole("dialog").className).not.toContain("79,70,229");
+  });
+});
