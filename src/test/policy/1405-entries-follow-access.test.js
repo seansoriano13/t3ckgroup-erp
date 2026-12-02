@@ -8,7 +8,7 @@ import { tryInsert, tryUpdate, RLS_VIOLATION } from "./support/access.js"
 import { MARKER, makeSor, makeTask, makeGroupTask } from "./support/rows.js"
 
 const svc = () => serviceClient()
-let taskId, groupTaskId, sorId
+let taskId, groupTaskId, sorId, sorTaskId, systemEntryId
 let taskEntryId, groupEntryId
 
 const entry = (id, author, type = "COMMENT") => ({ task_id: id, author_id: author, type, content: `${MARKER} entry` })
@@ -22,6 +22,16 @@ beforeAll(async () => {
     const t = await svc().from("task_activity").insert(entry(taskId, ids.hr)).select("id").single()
     if (t.error) throw new Error(t.error.message)
     taskEntryId = t.data.id
+    const sys = await svc().from("task_activity").insert(entry(taskId, null, "SYSTEM")).select("id").single()
+    if (sys.error) throw new Error(sys.error.message)
+    systemEntryId = sys.data.id
+    const st = await svc()
+        .from("tasks")
+        .insert({ logged_by: ids.ordinary, opportunity_id: sorId, task_description: `${MARKER} SOR task`, project_title: `${MARKER} Internal` })
+        .select("id")
+        .single()
+    if (st.error) throw new Error(st.error.message)
+    sorTaskId = st.data.id
     const g = await svc().from("committee_task_activity").insert(entry(groupTaskId, ids.head)).select("id").single()
     if (g.error) throw new Error(g.error.message)
     groupEntryId = g.data.id
@@ -29,6 +39,8 @@ beforeAll(async () => {
 
 afterAll(async () => {
     await svc().from("task_activity").delete().eq("task_id", taskId)
+    await svc().from("task_activity").delete().eq("task_id", sorTaskId)
+    await svc().from("tasks").delete().eq("id", sorTaskId)
     await svc().from("tasks").delete().eq("id", taskId)
     await svc().from("committee_task_activity").delete().eq("task_id", groupTaskId)
     await svc().from("committee_task_logs").delete().eq("committee_task_id", groupTaskId)
@@ -50,7 +62,7 @@ describe("task chat", () => {
         expect(res.code).toBe(RLS_VIOLATION)
     })
 
-    it("refuses an entry on a task the writer cannot see", async () => {
+    it("refuses an entry on a task the writer is not part of", async () => {
         const res = await tryInsert(await clientFor("outsider"), "task_activity", entry(taskId, ids.outsider))
         expect(res.ok).toBe(false)
     })
@@ -66,6 +78,26 @@ describe("task chat", () => {
         const client = await clientFor("ordinary")
         expect((await tryInsert(client, "task_activity", entry(taskId, null, "SYSTEM"))).ok).toBe(true)
         expect((await tryInsert(client, "task_activity", entry(taskId, null, "COMMENT"))).ok).toBe(false)
+    })
+
+    it("refuses an author-less system entry from someone who is not part of the task", async () => {
+        const res = await tryInsert(await clientFor("outsider"), "task_activity", entry(taskId, null, "SYSTEM"))
+        expect(res.ok).toBe(false)
+    })
+
+    it("does not let an outsider change an author-less system entry", async () => {
+        const res = await tryUpdate(await clientFor("outsider"), "task_activity", systemEntryId, { content: "changed" })
+        expect(res.affected).toBe(0)
+    })
+
+    it("lets a head add a system entry", async () => {
+        const res = await tryInsert(await clientFor("head"), "task_activity", entry(taskId, null, "SYSTEM"))
+        expect(res.ok).toBe(true)
+    })
+
+    it("lets the Deal Owner add a system entry to a task on their SOR", async () => {
+        const res = await tryInsert(await clientFor("dealOwner"), "task_activity", entry(sorTaskId, null, "SYSTEM"))
+        expect(res.ok).toBe(true)
     })
 
     it("does not let an outsider change someone else's entry", async () => {
