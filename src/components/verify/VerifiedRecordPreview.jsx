@@ -347,8 +347,8 @@ export default function VerifiedRecordPreview({ token, standalone = false }) {
               <div className="bg-mauve-2 rounded-md p-4 mt-6">
                 <p className="text-xs text-mauve-11 uppercase tracking-wider mb-2 font-semibold">Approval Details</p>
                 <div className="space-y-1 text-sm text-mauve-12">
-                  <p>By: <span className="font-medium">{data.approver_name}</span></p>
-                  <p>On: <span className="font-medium">{data.approval_date}</span></p>
+                  {data.approver_name && <p>By: <span className="font-medium">{data.approver_name}</span></p>}
+                  {data.approval_date && <p>On: <span className="font-medium">{data.approval_date}</span></p>}
                 </div>
               </div>
             )}
