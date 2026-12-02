@@ -1,5 +1,14 @@
 [
     {
+        "date": "2026-12-02",
+        "time": "13:42",
+        "title": "Announcements",
+        "version": "1.25.10",
+        "changes": [
+            "The 'AI via GitHub' draft button is gone from announcements. Write the announcement text yourself, as before."
+        ]
+    },
+    {
         "date": "2026-12-01",
         "time": "23:08",
         "title": "Time Off: clearer checks",
