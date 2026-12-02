@@ -2022,6 +2022,19 @@ async function autoMoveIfReady(opportunityId, actorId) {
   }
 }
 
+// A decided run whose "open" step never finished: the database's open functions accept it again.
+const OPEN_ACTION_LINK = {
+  open_purchase_request: "purchase_request_id",
+  open_costing_matrix: "costing_matrix_id",
+  evaluate_specification: "costing_matrix_id",
+  request_packing_list: "packing_list_id",
+};
+const isStuckOpenRun = (run, action) =>
+  run.outcome === "created" &&
+  run.decided_by != null &&
+  Boolean(OPEN_ACTION_LINK[action?.kind]) &&
+  run[OPEN_ACTION_LINK[action.kind]] == null;
+
 export const opportunityService = {
   /**
    * The SOR Register. Every register count, the board, the matrix, and the
@@ -2177,34 +2190,35 @@ export const opportunityService = {
 
     if (error) throw error;
 
-    // expected_value is trigger-maintained from the product list — insert the
-    // items first, then re-read the row to pick up the computed total before
-    // it's quoted in the notes below.
-    await opportunityService.replaceItems(data.id, payload.items);
+    // From here, any failure soft-deletes the new SOR (the normal way: salespeople may not
+    // hard-delete a row) and shows the error, so the person can register again without leaving a
+    // half-made SOR behind.
+    try {
+      // expected_value is trigger-maintained from the product list — insert the
+      // items first, then re-read the row to pick up the computed total before
+      // it's quoted in the notes below.
+      await opportunityService.replaceItems(data.id, payload.items);
 
-    // The S0, through the one save step: Odoo is asked again (the SOR did not exist for the
-    // pre-check), duplicates are refused, and Odoo's product lines replace the form's list. Only a
-    // race can refuse here (someone took the S0 in the last moment); then the new SOR is deleted
-    // the normal way (salespeople may not hard-delete a row) so it is out of every list, and the
-    // refusal is shown.
-    if (salesReference) {
-      try {
+      // The S0, through the one save step: Odoo is asked again (the SOR did not exist for the
+      // pre-check), duplicates are refused, and Odoo's product lines replace the form's list. Only a
+      // race can refuse here (someone took the S0 in the last moment).
+      if (salesReference) {
         await opportunityService.setSalesReference(data.id, salesReference);
-      } catch (err) {
-        await opportunityService.deleteOpportunity(data.id, actorId).catch(() => {});
-        throw err;
       }
-    }
 
-    // The flow's custom registration fields, answered on the form that this
-    // Sale Type's Flow Snapshot defines. Written separately for the same
-    // reason `items` is: the insert above is an explicit column whitelist, so
-    // anything not a column on sales_opportunities has to be persisted on its
-    // own or it is silently dropped. A default-source field is NOT written
-    // here — it already went in above, as the column it is.
-    if (payload.formValues && Object.keys(payload.formValues).length > 0) {
-      const { formFieldService } = await import("./formFieldService");
-      await formFieldService.saveValues(data.id, payload.formValues, actorId);
+      // The flow's custom registration fields, answered on the form that this
+      // Sale Type's Flow Snapshot defines. Written separately for the same
+      // reason `items` is: the insert above is an explicit column whitelist, so
+      // anything not a column on sales_opportunities has to be persisted on its
+      // own or it is silently dropped. A default-source field is NOT written
+      // here — it already went in above, as the column it is.
+      if (payload.formValues && Object.keys(payload.formValues).length > 0) {
+        const { formFieldService } = await import("./formFieldService");
+        await formFieldService.saveValues(data.id, payload.formValues, actorId);
+      }
+    } catch (err) {
+      await opportunityService.deleteOpportunity(data.id, actorId).catch(() => {});
+      throw err;
     }
 
     // Issue #294: entry-Stage Assignment conditions render as People Pickers
@@ -3553,11 +3567,6 @@ export const opportunityService = {
       .eq("id", runId)
       .single();
     if (runError) throw runError;
-    // #788: a run whose "open" step failed is saved as failed; Create may be pressed again for it.
-    const retrying = run.outcome === "failed" && decision === "create";
-    if (run.outcome !== "pending" && !retrying) {
-      throw new Error("This action has already been decided.");
-    }
 
     const { data: existing, error: existingError } = await supabase
       .from("sales_opportunities")
@@ -3578,6 +3587,14 @@ export const opportunityService = {
       .single();
     if (actionError) throw actionError;
 
+    // #788: a run whose "open" step failed is saved as failed; Create may be pressed again for it.
+    // A decided run whose "open" step never finished (nothing created yet) can be created again too.
+    const stuck = isStuckOpenRun(run, action);
+    const retrying = decision === "create" && (run.outcome === "failed" || stuck);
+    if (run.outcome !== "pending" && !retrying) {
+      throw new Error("This action has already been decided.");
+    }
+
     const { data: stage, error: stageError } = await supabase
       .from("flow_stages")
       .select("*")
@@ -3596,8 +3613,11 @@ export const opportunityService = {
 
     if (retrying) {
       // Back to the decided-and-created state the create functions accept, then run the step again.
-      const { error: reopenError } = await supabase.rpc("sor_finish_action_run", { p_run_id: runId, p_outcome: "created" });
-      if (reopenError) throw reopenError;
+      // A stuck run is already in that state.
+      if (run.outcome === "failed") {
+        const { error: reopenError } = await supabase.rpc("sor_finish_action_run", { p_run_id: runId, p_outcome: "created" });
+        if (reopenError) throw reopenError;
+      }
     } else {
       const { error: decideError } = await supabase.rpc("sor_decide_action_run", {
         p_run_id: runId,
@@ -3626,7 +3646,8 @@ export const opportunityService = {
         p_run_id: runId,
       });
       if (openError) {
-        await supabase.rpc("sor_finish_action_run", { p_run_id: runId, p_outcome: "failed" });
+        const { error: failError } = await supabase.rpc("sor_finish_action_run", { p_run_id: runId, p_outcome: "failed" });
+        if (failError) console.error("Could not mark the Stage Action failed; it can still be created again:", failError);
         throw openError;
       }
       await notePurchaseRequestOpened(existing.id, stage, action.id, requestId, actorId).catch(() => {});
@@ -3637,7 +3658,8 @@ export const opportunityService = {
         p_run_id: runId,
       });
       if (openError) {
-        await supabase.rpc("sor_finish_action_run", { p_run_id: runId, p_outcome: "failed" });
+        const { error: failError } = await supabase.rpc("sor_finish_action_run", { p_run_id: runId, p_outcome: "failed" });
+        if (failError) console.error("Could not mark the Stage Action failed; it can still be created again:", failError);
         throw openError;
       }
       await noteCostingMatrixOpened(existing.id, stage, action.id, matrixId, actorId).catch(() => {});
@@ -3648,7 +3670,8 @@ export const opportunityService = {
         p_run_id: runId,
       });
       if (openError) {
-        await supabase.rpc("sor_finish_action_run", { p_run_id: runId, p_outcome: "failed" });
+        const { error: failError } = await supabase.rpc("sor_finish_action_run", { p_run_id: runId, p_outcome: "failed" });
+        if (failError) console.error("Could not mark the Stage Action failed; it can still be created again:", failError);
         throw openError;
       }
       await notePackingListRequested(existing.id, stage, action.id, packingListId, actorId).catch(() => {});
@@ -3676,7 +3699,7 @@ export const opportunityService = {
       .from("sor_action_runs")
       .select("*")
       .eq("opportunity_id", opportunityId)
-      .in("outcome", ["pending", "failed"]);
+      .in("outcome", ["pending", "failed", "created"]);
     if (runsError) throw runsError;
     if (!runs?.length) return [];
 
@@ -3707,6 +3730,9 @@ export const opportunityService = {
       const action = actionById.get(run.action_id);
       const stage = stageById.get(run.stage_id);
       if (!action || !stage) continue;
+      // A "created" run is listed only when its "open" step never finished.
+      const stuck = isStuckOpenRun(run, action);
+      if (run.outcome === "created" && !stuck) continue;
 
       const deciderIds = await resolveDeciderIds(run.decider || [], existing);
       if (!deciderIds.map(String).includes(String(actorId))) continue;
@@ -3757,7 +3783,7 @@ export const opportunityService = {
         stageName: stage.name,
         title: renderActionTitle(action, templateContext),
         target,
-        failed: run.outcome === "failed",
+        failed: run.outcome === "failed" || stuck,
       });
     }
 
