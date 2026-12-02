@@ -68,6 +68,14 @@ describe("DocumentCenterTab", () => {
     expect(screen.getByText("Pick records in step 1, then drag to set the print order.")).toBeInTheDocument()
   })
 
+  it("previews in a frame that cannot run scripts but still paints", () => {
+    localStorage.setItem("documentCenterTray:v1", JSON.stringify([sampleRecord]))
+    render(<DocumentCenterTab approvedRecords={[sampleRecord]} allLoadedRecords={[sampleRecord]} hrId="hr_1" onPrinted={vi.fn()} />)
+
+    // sandbox="" showed a blank frame in Chromium; allow-scripts must never be added.
+    expect(screen.getByTitle("Document preview")).toHaveAttribute("sandbox", "allow-same-origin")
+  })
+
   it("offers an LWOP record and queues it for printing (#621)", async () => {
     const lwop = { ...sampleRecord, id: "rec_lwop", type: "LWOP", leave_group_id: "g1" }
     render(<DocumentCenterTab approvedRecords={[lwop]} allLoadedRecords={[lwop]} hrId="hr_1" onPrinted={vi.fn()} />)
