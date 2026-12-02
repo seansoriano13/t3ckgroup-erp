@@ -33,7 +33,7 @@ const TITLES = [
   ["/reset-password", "Reset Password"],
   ["/retail", "Retail"],
   ["/settings", "Settings"],
-  ["/sors/commission", "Commission"],
+  ["/sors/commission", "Commission Dashboard"],
   ["/sors", "SORs"],
   ["/super-admin/activity-log", "Activity Log"],
   ["/super-admin/commission", "Commission"],

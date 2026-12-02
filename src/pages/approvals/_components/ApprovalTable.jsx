@@ -160,7 +160,7 @@ export function ApprovalTable({
                 <TableCell phone="select" className="pl-4" onClick={(e) => e.stopPropagation()}>
                   {selectable && <Checkbox checked={checked} onCheckedChange={() => onToggle?.(item.id)} aria-label={`Select ${item.title}`} />}
                 </TableCell>
-                <TableCell phone="title" className="w-full max-w-0 max-md:w-auto max-md:max-w-none md:w-auto md:max-w-[280px] 2xl:max-w-[360px]">
+                <TableCell phone="title" className="w-full max-w-0 max-md:w-auto max-md:max-w-none md:w-auto md:max-w-[200px] lg:max-w-[280px] 2xl:max-w-[360px]">
                   <div className="flex items-center gap-2.5">
                     <span className="hidden size-8 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground sm:grid">
                       <QueueIcon size={14} />
@@ -189,7 +189,7 @@ export function ApprovalTable({
                     </div>
                   </div>
                 </TableCell>
-                <TableCell className="max-w-[180px] max-md:max-w-none md:table-cell max-md:before:hidden">
+                <TableCell className="max-w-[180px] max-md:max-w-none md:max-lg:max-w-[140px] md:table-cell max-md:before:hidden">
                   <PersonChip person={item.person} />
                 </TableCell>
                 <TableCell phone="hide" className="hidden whitespace-nowrap font-mono text-xs text-muted-foreground lg:table-cell">{shortDate(item.submittedAt)}</TableCell>
