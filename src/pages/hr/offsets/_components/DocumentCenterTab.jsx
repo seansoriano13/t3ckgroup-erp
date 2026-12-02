@@ -120,7 +120,7 @@ export default function DocumentCenterTab(props) {
           {tray.length === 0 ? (
             <EmptyState title="Your forms preview here, exactly as they print." />
           ) : (
-            <iframe title="Document preview" srcDoc={previewHtml} className="w-full flex-1 rounded-sm border-0 bg-white shadow-[0_8px_24px_-8px_rgba(0,0,0,0.25)]" />
+            <iframe title="Document preview" sandbox="" srcDoc={previewHtml} className="w-full flex-1 rounded-sm border-0 bg-white shadow-[0_8px_24px_-8px_rgba(0,0,0,0.25)]" />
           )}
         </div>
       </Step>
