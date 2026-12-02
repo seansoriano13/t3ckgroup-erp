@@ -9,7 +9,17 @@ create policy "task_activity_insert" on public.task_activity
   with check (
     (author_id = public.get_employee_id() or (author_id is null and type = 'SYSTEM'))
     and (type <> 'HR_NOTE' or public.is_hr() or public.is_super_admin())
-    and exists (select 1 from public.tasks t where t.id = task_activity.task_id)
+    and exists (
+      select 1 from public.tasks t
+      where t.id = task_activity.task_id
+        and (
+          t.opportunity_id is not null
+          or t.logged_by = public.get_employee_id()
+          or t.reported_to = public.get_employee_id()
+          or t.evaluated_by = public.get_employee_id()
+          or public.is_head() or public.is_hr() or public.is_super_admin()
+        )
+    )
   );
 drop policy if exists "Authenticated users can update task activity" on public.task_activity;
 drop policy if exists "task_activity_update" on public.task_activity;
@@ -18,12 +28,32 @@ create policy "task_activity_update" on public.task_activity
   using (
     public.is_super_admin()
     or author_id = public.get_employee_id()
-    or (author_id is null and type = 'SYSTEM' and exists (select 1 from public.tasks t where t.id = task_activity.task_id))
+    or (author_id is null and type = 'SYSTEM' and exists (
+      select 1 from public.tasks t
+      where t.id = task_activity.task_id
+        and (
+          t.opportunity_id is not null
+          or t.logged_by = public.get_employee_id()
+          or t.reported_to = public.get_employee_id()
+          or t.evaluated_by = public.get_employee_id()
+          or public.is_head() or public.is_hr() or public.is_super_admin()
+        )
+    ))
   )
   with check (
     public.is_super_admin()
     or author_id = public.get_employee_id()
-    or (author_id is null and type = 'SYSTEM' and exists (select 1 from public.tasks t where t.id = task_activity.task_id))
+    or (author_id is null and type = 'SYSTEM' and exists (
+      select 1 from public.tasks t
+      where t.id = task_activity.task_id
+        and (
+          t.opportunity_id is not null
+          or t.logged_by = public.get_employee_id()
+          or t.reported_to = public.get_employee_id()
+          or t.evaluated_by = public.get_employee_id()
+          or public.is_head() or public.is_hr() or public.is_super_admin()
+        )
+    ))
   );
 
 -- Group Task chat
