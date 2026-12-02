@@ -33,6 +33,7 @@ import {
   blockingConditions,
   missingStageFields,
 } from "../constants/stageGate";
+import { mapWithConcurrency } from "../utils/mapWithConcurrency";
 import { isCostingKind } from "../utils/costingConditions";
 import { isOrderKind } from "../utils/orderConditions";
 import { normaliseTeam, resolvePeople, DEAL_TEAM_ROLES } from "../utils/resolvePeople";
@@ -1813,6 +1814,30 @@ async function deadlineEvaluations(opportunities) {
     }));
   }
   return result;
+}
+
+// The register asks for the deadline statuses and the notification check at the
+// same moment; they share one read. Keyed by the SOR ids and their current
+// stage, so a moved SOR reads fresh.
+const DEADLINE_SHARE_MS = 30_000;
+const sharedDeadlineReads = new Map(); // key -> { at, promise }
+function sharedDeadlineEvaluations(opportunities) {
+  const key = opportunities
+    .map((o) => `${o.id}:${o.flow_stage_id ?? o.status}`)
+    .sort()
+    .join(",");
+  const hit = sharedDeadlineReads.get(key);
+  if (hit && Date.now() - hit.at < DEADLINE_SHARE_MS) return hit.promise;
+  const promise = deadlineEvaluations(opportunities);
+  sharedDeadlineReads.set(key, { at: Date.now(), promise });
+  promise.catch(() => sharedDeadlineReads.delete(key)); // a failed read is not reused
+  if (sharedDeadlineReads.size > 20) sharedDeadlineReads.delete(sharedDeadlineReads.keys().next().value);
+  return promise;
+}
+
+/** Test-only: forget shared deadline reads. */
+export function __resetSharedDeadlineReads() {
+  sharedDeadlineReads.clear();
 }
 
 /** The two milestones `checkDeadlineNotifications` can fire, and how each reads — one place instead of branching on `isBreached` three separate times. */
@@ -4011,23 +4036,23 @@ export const opportunityService = {
   async getMySors(employeeId) {
     if (!employeeId) return [];
 
-    const { data: windows, error } = await supabase
-      .from("sor_stage_participants")
-      .select("*")
-      .eq("employee_id", employeeId)
-      .order("created_at", { ascending: false });
-    if (error) throw error;
-
     // A Mention Window (`sor_mention_viewers`) is the same kind of "you were
     // called in": one per visit the person was mentioned on, closed once the
     // SOR has left it. RLS lets a person read only their own rows.
-    const mentionRows = await opportunityService.getMyMentionGrants(employeeId);
-
     // #478: the SORs this person is on the Deal Team of: Full access, no window.
-    const dealTeamIds = await opportunityService.getMyDealTeamSorIds();
     // "Your move": the open work this person owes, per SOR. An SOR they owe
     // work on is always listed, even if no window names it.
-    const moves = await opportunityService.getMySorMoves(employeeId);
+    const [{ data: windows, error }, mentionRows, dealTeamIds, moves] = await Promise.all([
+      supabase
+        .from("sor_stage_participants")
+        .select("*")
+        .eq("employee_id", employeeId)
+        .order("created_at", { ascending: false }),
+      opportunityService.getMyMentionGrants(employeeId),
+      opportunityService.getMyDealTeamSorIds(),
+      opportunityService.getMySorMoves(employeeId),
+    ]);
+    if (error) throw error;
     if (
       (!windows || windows.length === 0) &&
       mentionRows.length === 0 &&
@@ -4057,16 +4082,23 @@ export const opportunityService = {
     const dealTeam = new Set(dealTeamIds);
 
     // #1193: an archived SOR is put away from My work (it still opens from a link).
-    for (const archivedId of await opportunityService.getArchivedAmong([...byOpportunity.keys()])) {
+    // #478: the SOR code, client, Sales Flow and last activity the filters need.
+    // All three reads are keyed by SOR id, so they run together; an archived
+    // SOR's facets are simply never looked up.
+    const candidateIds = [...byOpportunity.keys()];
+    const [archivedIds, facets, stageColors] = await Promise.all([
+      opportunityService.getArchivedAmong(candidateIds),
+      opportunityService.getMySorsFacets(candidateIds),
+      opportunityService.getMySorsStageColors(candidateIds),
+    ]);
+    for (const archivedId of archivedIds) {
       byOpportunity.delete(archivedId);
     }
 
-    // #478: the SOR code, client, Sales Flow and last activity the filters need.
-    const facets = await opportunityService.getMySorsFacets([...byOpportunity.keys()]);
-    const stageColors = await opportunityService.getMySorsStageColors([...byOpportunity.keys()]);
-
-    const rows = await Promise.all(
-      [...byOpportunity.entries()].map(async ([opportunityId, ownWindows]) => {
+    const rows = await mapWithConcurrency(
+      [...byOpportunity.entries()],
+      8,
+      async ([opportunityId, ownWindows]) => {
         const summary = await opportunityService.getLockedSummary(opportunityId).catch(() => null);
         const mentions = mentionsByOpportunity.get(opportunityId) || [];
         const allWindows = [
@@ -4103,7 +4135,7 @@ export const opportunityService = {
           windows: allWindows,
           moves: moves[opportunityId] || [],
         };
-      }),
+      },
     );
 
     // Open work first; within each group the most recent call-in leads.
@@ -4851,6 +4883,7 @@ export const opportunityService = {
     }
 
     const blocked = {};
+    const withConditions = [];
     for (const opportunity of opportunities) {
       let stageConditions = [];
       if (opportunity.flow_snapshot_id) {
@@ -4864,7 +4897,10 @@ export const opportunityService = {
       // stageConditions stays [] and it's skipped below.
 
       if (stageConditions.length === 0) continue;
+      withConditions.push({ opportunity, stageConditions });
+    }
 
+    const evaluated = await mapWithConcurrency(withConditions, 6, async ({ opportunity, stageConditions }) => {
       const [hasInclusions, hasPurchasing, purchaseRequestItems, costingInputs, orderInputs] = await Promise.all([
         resolveHasInclusions(stageConditions, opportunity.id),
         resolveHasPurchasing(stageConditions, opportunity.id),
@@ -4887,8 +4923,9 @@ export const opportunityService = {
             orderInputs,
           }).status === CONDITION_STATUS.UNSATISFIED,
       );
-      if (missing.length > 0) blocked[opportunity.id] = missing;
-    }
+      return [opportunity.id, missing];
+    });
+    for (const [id, missing] of evaluated) if (missing.length > 0) blocked[id] = missing;
 
     return blocked;
   },
@@ -4902,7 +4939,7 @@ export const opportunityService = {
    * opportunity whose Stage carries no live `deadline` condition.
    */
   async getDeadlineStatuses(opportunities = []) {
-    const evaluations = await deadlineEvaluations(opportunities);
+    const evaluations = await sharedDeadlineEvaluations(opportunities);
     const result = {};
     for (const [opportunityId, items] of Object.entries(evaluations)) {
       // Most urgent first — a card/badge shows one clock, not a list, so a
@@ -4930,7 +4967,7 @@ export const opportunityService = {
    * milestone twice.
    */
   async checkDeadlineNotifications(opportunities = []) {
-    const evaluations = await deadlineEvaluations(opportunities);
+    const evaluations = await sharedDeadlineEvaluations(opportunities);
     if (Object.keys(evaluations).length === 0) return [];
 
     const opportunityById = new Map(opportunities.map((o) => [o.id, o]));
