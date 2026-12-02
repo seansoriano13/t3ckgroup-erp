@@ -5045,7 +5045,7 @@ create policy "sales_opportunity_members_insert" on public."sales_opportunity_me
   as permissive
   for insert
   to authenticated
-  with check ((sor_can_edit_opportunity(opportunity_id) AND ((added_by IS NULL) OR (added_by = get_employee_id()))));
+  with check (((sor_can_edit_opportunity(opportunity_id) OR (sor_access_level(opportunity_id) = 'full'::text)) AND ((added_by IS NULL) OR (added_by = get_employee_id()))));
 create policy "sales_opportunity_members_read" on public."sales_opportunity_members"
   as permissive
   for select

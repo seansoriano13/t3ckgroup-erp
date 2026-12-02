@@ -1,6 +1,16 @@
 [
     {
         "date": "2026-12-02",
+        "time": "22:44",
+        "title": "Group Task ratings and HR forms",
+        "version": "1.25.15",
+        "changes": [
+            "The evaluator of a Group Task can open the rating form, whatever their role.",
+            "The Document Center preview shows the forms again."
+        ]
+    },
+    {
+        "date": "2026-12-02",
         "time": "15:19",
         "title": "Group Tasks",
         "version": "1.25.14",
