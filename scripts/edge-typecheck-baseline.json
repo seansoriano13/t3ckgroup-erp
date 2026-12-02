@@ -1,1 +1,6 @@
-[]
+[
+  "manage-employee-password",
+  "odoo-po-sync",
+  "odoo-po-verify",
+  "send-push"
+]
