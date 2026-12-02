@@ -1,6 +1,15 @@
 [
     {
         "date": "2026-12-02",
+        "time": "14:16",
+        "title": "Printed HR forms",
+        "version": "1.25.11",
+        "changes": [
+            "Printed leave, Offset, overtime and undertime forms now show typed text exactly as it was typed."
+        ]
+    },
+    {
+        "date": "2026-12-02",
         "time": "13:42",
         "title": "Announcements",
         "version": "1.25.10",

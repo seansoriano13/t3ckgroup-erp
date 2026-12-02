@@ -1,45 +1,45 @@
 import { getFormType } from './formTypeRegistry';
 import { pairIntoSheets } from './layout';
 import { signatureService } from '../../services/signatureService';
-import { sigBlock } from './sigBlock';
+import { sigBlock, escapeHtml as esc } from './sigBlock';
 import { MARK } from './brandMark';
 import QRCode from 'qrcode';
 
-/** One half-sheet form. Exported so the live preview can render a single form outside the paired-sheet layout if it ever needs to. */
+/** One half-sheet form. Escapes every value it is given (the brand mark and our own markup stay as they are). Exported so the live preview can render a single form outside the paired-sheet layout if it ever needs to. */
 export function formHTML(d) {
   return '<div class="form">'
     + '<header class="rail"><span class="mark">' + MARK + '</span>'
     + '<span class="org"><b>T3CKGROUP</b>Human resources department</span>'
     + '<span class="sp"></span>'
-    + '<span class="id"><span class="n m">' + d.recordNo + '</span><span class="r m" style="display:block">' + d.formLabel + '</span></span>'
+    + '<span class="id"><span class="n m">' + esc(d.recordNo) + '</span><span class="r m" style="display:block">' + esc(d.formLabel) + '</span></span>'
     + '</header>'
     + '<div class="head">'
-    + '<div class="l"><div class="kind">' + d.kind + '</div><div class="who">' + d.name + '</div><div class="meta">' + d.meta + '</div>'
-    + '<div class="company"><span class="k">Name of Company</span> ' + (d.company ? '<b>' + d.company + '</b>' : '<span class="companyblank"></span>') + '</div></div>'
-    + '<div class="r"><div class="k">' + d.bigK + '</div>'
-    + '<div class="big">' + d.bigN + '<em>' + d.bigU + '</em></div>'
-    + '<div class="ledger">' + (d.ledger || (d.requestedHours ? 'Requested <span class="strike">' + d.requestedHours + '</span> · credited ' + d.bigN + ' hrs' : '')) + '</div></div>'
+    + '<div class="l"><div class="kind">' + esc(d.kind) + '</div><div class="who">' + esc(d.name) + '</div><div class="meta">' + esc(d.meta) + '</div>'
+    + '<div class="company"><span class="k">Name of Company</span> ' + (d.company ? '<b>' + esc(d.company) + '</b>' : '<span class="companyblank"></span>') + '</div></div>'
+    + '<div class="r"><div class="k">' + esc(d.bigK) + '</div>'
+    + '<div class="big">' + esc(d.bigN) + '<em>' + esc(d.bigU) + '</em></div>'
+    + '<div class="ledger">' + (d.ledger ? esc(d.ledger) : (d.requestedHours ? 'Requested <span class="strike">' + esc(d.requestedHours) + '</span> · credited ' + esc(d.bigN) + ' hrs' : '')) + '</div></div>'
     + '</div>'
     + '<div class="cols">'
     + '<div class="cL">'
     + '<div class="grid">' + d.fields.map(function (f) {
-      return '<div class="f"><div class="k">' + f.k + '</div><div class="v ' + (f.v.match(/<span/) ? '' : 'm') + '">' + f.v + '</div>' + (f.x ? '<div class="x">' + f.x + '</div>' : '') + '</div>';
+      return '<div class="f"><div class="k">' + esc(f.k) + '</div><div class="v ' + 'm' + '">' + esc(f.v) + '</div>' + (f.x ? '<div class="x">' + esc(f.x) + '</div>' : '') + '</div>';
     }).join('') + '</div>'
-    + '<div class="rem"><div class="k">' + d.remK + '</div><p>' + d.rem + '</p></div>'
+    + '<div class="rem"><div class="k">' + esc(d.remK) + '</div><p>' + esc(d.rem) + '</p></div>'
     + '</div>'
     + '<div class="cR">'
-    + (d.outcome ? '<div class="blk"><div class="k">Outcome</div><div class="v"><span class="dot"></span>' + d.outcome + '</div></div>' : '')
+    + (d.outcome ? '<div class="blk"><div class="k">Outcome</div><div class="v"><span class="dot"></span>' + esc(d.outcome) + '</div></div>' : '')
     + '<div class="blk"><div class="k">HRD validation</div><div class="rows">'
-    + d.hrd.map(function (h) { return '<div class="row"><span class="a">' + h[0] + '</span><span class="b2 m">' + h[1] + '</span></div>'; }).join('')
+    + d.hrd.map(function (h) { return '<div class="row"><span class="a">' + esc(h[0]) + '</span><span class="b2 m">' + esc(h[1]) + '</span></div>'; }).join('')
     + '</div></div>'
     + '</div></div>'
     + '<div class="band">'
-    + '<div class="sigs n' + d.sigs.length + '">' + d.sigs.map(function (s) { return sigBlock(s); }).join('') + '</div>'
-    + '<div class="verify"><img class="qr" src="' + d.qrDataUrl + '" alt="QR Code" />'
-    + '<div><div class="u m">' + d.qrText + '</div>'
+    + '<div class="sigs n' + d.sigs.length + '">' + d.sigs.map(function (s) { return sigBlock({ ...s, role: esc(s.role), who: esc(s.who), title: esc(s.title), stamp: s.stamp ? esc(s.stamp) : s.stamp, signatureBase64: s.signatureBase64 ? esc(s.signatureBase64) : s.signatureBase64 }); }).join('') + '</div>'
+    + '<div class="verify"><img class="qr" src="' + esc(d.qrDataUrl) + '" alt="QR Code" />'
+    + '<div><div class="u m">' + esc(d.qrText) + '</div>'
     + '<div class="h">Scan for this record’s live status. Anyone may verify it; the reason and attachments open only for HR and the employee.</div></div></div>'
     + '</div>'
-    + '<div class="note">' + d.note + '</div>'
+    + '<div class="note">' + esc(d.note) + '</div>'
     + '</div>';
 }
 
