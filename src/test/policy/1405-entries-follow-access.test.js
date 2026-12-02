@@ -96,8 +96,9 @@ describe("task chat", () => {
     })
 
     it("lets the Deal Owner add a system entry to a task on their SOR", async () => {
-        const res = await tryInsert(await clientFor("dealOwner"), "task_activity", entry(sorTaskId, null, "SYSTEM"))
-        expect(res.ok).toBe(true)
+        // Inserted the way the app does it, without reading the row back: the chat itself is read by the people on the task.
+        const { error } = await (await clientFor("dealOwner")).from("task_activity").insert(entry(sorTaskId, null, "SYSTEM"))
+        expect(error).toBeNull()
     })
 
     it("does not let an outsider change someone else's entry", async () => {
