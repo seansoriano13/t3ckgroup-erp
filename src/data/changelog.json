@@ -1,5 +1,17 @@
 [
     {
+        "date": "2026-12-02",
+        "time": "15:31",
+        "title": "IPAS charges",
+        "version": "1.25.13",
+        "modules": [
+            "purchasing"
+        ],
+        "changes": [
+            "A saved charge now shows its kind as fixed. To change the kind, remove the charge and add it again."
+        ]
+    },
+    {
         "date": "2026-12-01",
         "time": "23:08",
         "title": "Time Off: clearer checks",
