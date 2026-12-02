@@ -671,7 +671,7 @@ function ChargeRow({ ipas, form, row, index, saved, fresh, disabled, onPatch, on
       {asking && <ChargeAskFields id={id} row={row} kinds={kinds} disabled={disabled} onPatch={onPatch} />}
       {paid && (
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
-        <PickField id={id("kindId")} label="Kind" required placeholder="Pick a kind" options={kinds} value={row.kindId} disabled={disabled} onChange={(v) => onPatch({ kindId: v })} />
+        <PickField id={id("kindId")} label="Kind" required placeholder="Pick a kind" options={kinds} value={row.kindId} disabled={disabled || Boolean(saved)} hint={saved ? "To change the kind, remove this charge and add it again." : undefined} onChange={(v) => onPatch({ kindId: v })} />
         <Field id={id("chargedOn")} label="Date" kind="date" required={!saved} min={IPAS_DATE_MIN} max={ipasDateMax()} error={ipasDateIssue(row.chargedOn, "The charge date") ?? undefined} value={row.chargedOn} disabled={disabled} onChange={(v) => onPatch({ chargedOn: v })} />
         <PickField
           id={id("currency")}
