@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { opportunityService } from "./opportunityService"
+import { opportunityService, __resetSharedDeadlineReads } from "./opportunityService"
 import { notificationService } from "./notificationService"
 import { db } from "@/test/db/store"
 import { supabase } from "@/lib/supabase"
@@ -5053,5 +5053,44 @@ describe("getOpportunityLinkLabel", () => {
 
   it("asks for nothing without an id", async () => {
     expect(await opportunityService.getOpportunityLinkLabel(null)).toBeNull()
+  })
+})
+
+describe("the deadline reads share one move-log read", () => {
+  let list, stage, other
+
+  beforeEach(() => {
+    __resetSharedDeadlineReads()
+    const saleType = makeSaleType({ name: "Shared" })
+    const flow = makeSalesFlow({ sale_type_id: saleType.id })
+    stage = makeFlowStage({ flow_id: flow.id, name: "Lead", sort_order: 0 })
+    other = makeFlowStage({ flow_id: flow.id, name: "Qualified", sort_order: 1 })
+    makeStageCondition({ stage_id: stage.id, kind: "deadline", label: "Confirm receipt", config: { days: 10 } })
+    makeStageCondition({ stage_id: other.id, kind: "deadline", label: "Reply", config: { days: 5 } })
+    const deal = makeOpportunity({ sale_type_id: saleType.id, flow_stage_id: stage.id })
+    list = [deal]
+  })
+
+  const countLogReads = () => {
+    const calls = { n: 0 }
+    stubRpc("sor_logs_for_sors", ({ p_opportunity_ids }) => {
+      calls.n += 1
+      return db.rows("sales_opportunity_logs").filter((l) => p_opportunity_ids.includes(l.opportunity_id))
+    })
+    return calls
+  }
+
+  it("reads the move log once for the statuses and the notification check together", async () => {
+    const calls = countLogReads()
+    await opportunityService.getDeadlineStatuses(list)
+    await opportunityService.checkDeadlineNotifications(list)
+    expect(calls.n).toBe(1)
+  })
+
+  it("reads again when a SOR has moved to another stage", async () => {
+    const calls = countLogReads()
+    await opportunityService.getDeadlineStatuses(list)
+    await opportunityService.checkDeadlineNotifications([{ ...list[0], flow_stage_id: other.id }])
+    expect(calls.n).toBe(2)
   })
 })
