@@ -62,7 +62,16 @@ jobs:
 
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.4.0
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Type-check edge functions
+        run: node scripts/edge-typecheck.mjs
 
       - name: Resolve target project and function list
         id: plan
