@@ -14,7 +14,7 @@ export interface CallerSecrets {
 }
 
 // Compare without bailing at the first differing character.
-function sameSecret(a: string, b: string): boolean {
+export function sameSecret(a: string, b: string): boolean {
   const left = new TextEncoder().encode(a);
   const right = new TextEncoder().encode(b);
   let diff = left.length ^ right.length;
