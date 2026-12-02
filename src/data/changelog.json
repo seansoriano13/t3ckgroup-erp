@@ -1,6 +1,15 @@
 [
     {
         "date": "2026-12-02",
+        "time": "15:19",
+        "title": "Group Tasks",
+        "version": "1.25.14",
+        "changes": [
+            "Editing a Group Task no longer moves its due time."
+        ]
+    },
+    {
+        "date": "2026-12-02",
         "time": "15:31",
         "title": "IPAS charges",
         "version": "1.25.13",
