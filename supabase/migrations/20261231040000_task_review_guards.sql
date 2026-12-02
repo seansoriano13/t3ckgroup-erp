@@ -8,15 +8,27 @@ returns trigger language plpgsql set search_path = public as $$
 declare
   v_me uuid := public.get_employee_id();
   v_reviewer boolean;
+  v_owner uuid;
+  v_reported uuid;
 begin
   if current_user not in ('authenticated', 'anon') or auth.uid() is null then
     return new;
   end if;
-  v_reviewer := public.is_super_admin() or public.is_hr()
-    or new.reported_to = v_me
+  -- Reviewers are worked out from the saved task, not from the values being written.
+  if tg_op = 'INSERT' then
+    v_owner := new.logged_by;
+    v_reported := new.reported_to;
+  else
+    v_owner := old.logged_by;
+    v_reported := old.reported_to;
+  end if;
+  v_reviewer := coalesce(
+    public.is_super_admin() or public.is_hr()
+    or (v_reported = v_me and v_owner is distinct from v_me)
     or (public.is_head() and exists (
-          select 1 from public.employees me join public.employees creator on creator.id = new.logged_by
-          where me.id = v_me and not (me.department is distinct from creator.department)));
+          select 1 from public.employees me join public.employees creator on creator.id = v_owner
+          where me.id = v_me and not (me.department is distinct from creator.department))),
+    false);
   if v_reviewer then
     return new;
   end if;
@@ -71,6 +83,10 @@ begin
     raise exception 'Ratings are submitted with the rating button' using errcode = '42501';
   end if;
 
+  if new.created_by is distinct from old.created_by and not public.can_manage_group_tasks() then
+    raise exception 'Only a manager can change who created a Group Task' using errcode = '42501';
+  end if;
+
   if new.evaluator_id is distinct from old.evaluator_id
      and not (public.can_manage_group_tasks() or old.created_by = public.get_employee_id()) then
     raise exception 'Only the creator or a manager can change the evaluator' using errcode = '42501';
@@ -90,6 +106,13 @@ begin
   if current_user not in ('authenticated', 'anon') or auth.uid() is null then
     return new;
   end if;
+  if tg_op = 'INSERT' then
+    if (coalesce(new.grade, 0) <> 0 or new.rated_by is not null)
+       and not public.can_manage_group_tasks() then
+      raise exception 'Grades are saved with the rating button' using errcode = '42501';
+    end if;
+    return new;
+  end if;
   if (new.grade is distinct from old.grade
       or new.grade_remarks is distinct from old.grade_remarks
       or new.rated_at is distinct from old.rated_at
@@ -101,7 +124,7 @@ begin
 end $$;
 
 drop trigger if exists trg_committee_task_members_guard_grade on public.committee_task_members;
-create trigger trg_committee_task_members_guard_grade before update on public.committee_task_members
+create trigger trg_committee_task_members_guard_grade before insert or update on public.committee_task_members
   for each row execute function public.committee_task_members_guard_grade();
 
 -- 5. The evaluator's ratings are saved in one step.
@@ -124,7 +147,10 @@ begin
   if v_task.status in ('HR_VERIFIED', 'CANCELLED') then
     raise exception 'This Group Task can no longer be rated' using errcode = 'P0001';
   end if;
-  if jsonb_typeof(p_ratings) <> 'array' or jsonb_array_length(p_ratings) = 0 then
+  if jsonb_typeof(p_ratings) is distinct from 'array' then
+    raise exception 'Give at least one rating' using errcode = '22023';
+  end if;
+  if jsonb_array_length(p_ratings) = 0 then
     raise exception 'Give at least one rating' using errcode = '22023';
   end if;
   for v_rating in select * from jsonb_array_elements(p_ratings) loop
