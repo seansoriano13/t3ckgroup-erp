@@ -84,6 +84,13 @@ describe("sales_opportunity_members insert", () => {
         const { error } = await c.from("sales_opportunity_members").insert({ opportunity_id: sorId, employee_id: ids.ordinary, added_by: ids.dealOwner })
         expect(error).toBeNull()
     })
+    it("lets Closing Sales, who has full access but does not edit the SOR, add a member", async () => {
+        await svc().from("sales_opportunities").update({ closing_sales_id: ids.closingSales }).eq("id", sorId)
+        const c = await clientFor("closingSales")
+        const { error } = await c.from("sales_opportunity_members").insert({ opportunity_id: sorId, employee_id: ids.hr, added_by: ids.closingSales })
+        expect(error).toBeNull()
+        await svc().from("sales_opportunities").update({ closing_sales_id: null }).eq("id", sorId)
+    })
     it("refuses added_by set to someone else", async () => {
         const c = await clientFor("dealOwner")
         const { error } = await c.from("sales_opportunity_members").insert({ opportunity_id: sorId, employee_id: ids.outsider, added_by: ids.ordinary })
@@ -137,7 +144,7 @@ describe("sor_stage_field_values", () => {
     })
     it("leaves an existing row alone when an outsider updates or deletes it", async () => {
         const c = await clientFor("outsider")
-        const upd = await c.from("sor_stage_field_values").update({ value: "hacked" }).eq("opportunity_id", sorId).select()
+        const upd = await c.from("sor_stage_field_values").update({ value: "changed" }).eq("opportunity_id", sorId).select()
         expect((upd.data || []).length).toBe(0)
         const del = await c.from("sor_stage_field_values").delete().eq("opportunity_id", sorId).select()
         expect((del.data || []).length).toBe(0)
