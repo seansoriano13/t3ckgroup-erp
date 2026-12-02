@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { PDFArray, PDFDocument, PDFName, PDFRawStream, StandardFonts } from "pdf-lib"
 import { odooService } from "./odooService"
 import { quotationService } from "./quotationService"
@@ -15,10 +15,11 @@ import {
 
 /**
  * The third-party boundaries: an Odoo lookup edge function for quotation
- * lines and Cloudinary for every uploaded file. Each is faked at the HTTP layer, so what is
- * exercised is the request the service really sends and how it handles the
- * answers — including the failures.
+ * lines and Cloudinary for every uploaded file. Each is faked at the HTTP
+ * layer, so what is exercised is the request the service really sends and how
+ * it handles the answers — including the failures.
  */
+
 describe("odooService", () => {
   it("returns the product lines the lookup found", async () => {
     stubEdgeFunction("odoo-sor-lookup", {
@@ -753,10 +754,6 @@ describe("storageService", () => {
 })
 
 describe("aiService", () => {
-  afterEach(() => {
-    vi.unstubAllEnvs()
-  })
-
   describe("the motivational quote", () => {
     it("returns a seven-word quote", async () => {
       const quote = await aiService.getRandomMotivationalQuote("Ana")

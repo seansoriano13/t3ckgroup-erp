@@ -103,7 +103,6 @@ export default function SystemUpdateManager() {
   const totalPages = pagedUpdates?.totalPages || 1;
   const totalCount = pagedUpdates?.totalCount || 0;
 
-
   const createMutation = useMutation({
     mutationFn: (data) => systemUpdateService.createUpdate(data),
     onSuccess: () => {
