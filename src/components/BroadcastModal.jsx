@@ -88,6 +88,7 @@ export default function BroadcastModal({ isOpen, onClose }) {
   // Reset form when modal opens
   useEffect(() => {
     if (isOpen) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- resets the form each time the modal opens
       setContent("");
       setType("announcement");
       setEditingId(null);
@@ -170,7 +171,6 @@ export default function BroadcastModal({ isOpen, onClose }) {
       toast.success("Update removed.");
     },
   });
-
 
   const handlePost = () => {
     const trimmed = content.trim();
