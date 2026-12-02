@@ -15,6 +15,7 @@ import toast from "react-hot-toast";
 import { meetingRequestService } from "@/services/meetingRequestService";
 import NoAccessSorSlideOver from "./sor/NoAccessSorSlideOver";
 import { canManageGroupTasks } from "../utils/permissions";
+import { isGroupTaskEvaluator } from "../utils/groupTaskEvaluator";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { useRecordParam } from "../hooks/useRecordParam";
 import {
@@ -487,7 +488,8 @@ export default function GlobalDetailManager() {
             isRejecting={rejectMutation.isPending}
           />
 
-          {groupTaskData && canManage && (
+          {/* Whoever sees the Rate button can open it: a manager, or the evaluator, who may be any employee. */}
+          {groupTaskData && (canManage || isGroupTaskEvaluator(groupTaskData, user?.id)) && (
             <RateEmployeesModal
               isOpen={isRateOpen}
               onClose={() => setIsRateOpen(false)}
