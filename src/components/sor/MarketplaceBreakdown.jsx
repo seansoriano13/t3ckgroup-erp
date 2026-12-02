@@ -25,19 +25,19 @@ export default function MarketplaceBreakdown({ orders }) {
     <div>
       <h3 className="text-sm font-semibold text-foreground">Marketplace breakdown</h3>
       <p className="mb-3 mt-0.5 text-sm text-muted-foreground">By Marketplace, for the selected range.</p>
-      <div className="overflow-hidden rounded-2xl border border-border bg-card">
+      <div className="overflow-hidden rounded-xl border border-border bg-card">
         {rows.length === 0 ? (
           <EmptyState icon={ShoppingBag} title="No orders to break down in this range" className="py-8" />
         ) : (
-          <Table scrollCue aria-label="Marketplace breakdown">
+          <Table scrollCue stackOnPhone aria-label="Marketplace breakdown">
             <TableHeader>
               <TableRow>
-                <TableHead className="py-1.5">Marketplace</TableHead>
+                <TableHead className="py-1.5" phone="title">Marketplace</TableHead>
                 <TableHead className="py-1.5 text-right">Order Income</TableHead>
                 <TableHead className="py-1.5 text-right">Orders</TableHead>
-                <TableHead className="py-1.5 text-right">Average order income</TableHead>
-                <TableHead className="py-1.5 text-right">Marketplace Fees</TableHead>
-                <TableHead className="py-1.5 text-right">Fee rate</TableHead>
+                <TableHead className="py-1.5 text-right" phone="hide">Average order income</TableHead>
+                <TableHead className="py-1.5 text-right" phone="hide">Marketplace Fees</TableHead>
+                <TableHead className="py-1.5 text-right" phone="hide">Fee rate</TableHead>
                 <TableHead className="py-1.5 text-right">Missing Income</TableHead>
               </TableRow>
             </TableHeader>

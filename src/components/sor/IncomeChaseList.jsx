@@ -41,7 +41,7 @@ export default function IncomeChaseList({ orders, allOrders = orders }) {
         </p>
       )}
 
-      <div className="mt-3 overflow-hidden rounded-2xl border border-border bg-card">
+      <div className="mt-3 overflow-hidden rounded-xl border border-border bg-card">
         {list.groups.length === 0 ? (
           <EmptyState icon={CheckCircle2} title="Nothing to chase in this range" className="py-10" />
         ) : (
@@ -55,16 +55,16 @@ export default function IncomeChaseList({ orders, allOrders = orders }) {
                     variant="ghost"
                     aria-expanded={isOpen}
                     onClick={() => toggle(group.id)}
-                    className="h-auto w-full justify-between rounded-none px-4 py-3 text-left"
+                    className="h-auto w-full justify-between gap-3 whitespace-normal rounded-none px-4 py-3 text-left"
                   >
-                    <div className="flex items-center gap-2">
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
                       {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                       <span className="text-sm font-bold text-foreground">
                         {group.salesperson ?? "No salesperson"}
                       </span>
-                      <span className="text-xs text-muted-foreground">{group.count} to chase</span>
+                      <span className="text-xs text-muted-foreground max-md:basis-full max-md:pl-[22px]">{group.count} to chase</span>
                     </div>
-                    <span className="text-sm font-bold text-foreground">{formatPHP(group.orderAmount)}</span>
+                    <span className="shrink-0 text-sm font-bold tabular-nums text-foreground">{formatPHP(group.orderAmount)}</span>
                   </Button>
 
                   {isOpen && (

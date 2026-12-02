@@ -32,54 +32,63 @@ export function RetailRangeControl({ range, onRangeChange, custom, onCustomChang
   // Five pills do not fit a phone (Custom was cut off): there it is a Select.
   const phone = useIsPhone();
   const backwards = range === "custom" && isBackwardsRange(custom);
-  return (
-    <>
-      {range === "custom" && (
-        <div className="flex flex-col items-end gap-1">
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <Input
-              type="date"
-              aria-label="From date"
-              value={custom.from}
-              max={custom.to || undefined}
-              onChange={(e) => onCustomChange((c) => ({ ...c, from: e.target.value }))}
-              containerClassName="w-40"
-            />
-            <Input
-              type="date"
-              aria-label="To date"
-              value={custom.to}
-              min={custom.from || undefined}
-              onChange={(e) => onCustomChange((c) => ({ ...c, to: e.target.value }))}
-              containerClassName="w-40"
-            />
-          </div>
-          {backwards && (
-            <p role="alert" className="text-sm font-semibold text-foreground">
-              From is after To. Swap the dates to see orders.
-            </p>
-          )}
-        </div>
+  const dates = range === "custom" && (
+    <div className="flex flex-col gap-1 md:items-end">
+      <div className="flex flex-wrap items-center gap-2 md:justify-end">
+        <Input
+          type="date"
+          aria-label="From date"
+          value={custom.from}
+          max={custom.to || undefined}
+          onChange={(e) => onCustomChange((c) => ({ ...c, from: e.target.value }))}
+          containerClassName="w-40 max-md:flex-1"
+          className="h-9"
+        />
+        <Input
+          type="date"
+          aria-label="To date"
+          value={custom.to}
+          min={custom.from || undefined}
+          onChange={(e) => onCustomChange((c) => ({ ...c, to: e.target.value }))}
+          containerClassName="w-40 max-md:flex-1"
+          className="h-9"
+        />
+      </div>
+      {backwards && (
+        <p role="alert" className="text-sm font-semibold text-foreground">
+          From is after To. Swap the dates to see orders.
+        </p>
       )}
-      {phone ? (
+    </div>
+  );
+  // One height with the filter line (36px). From 768 up the dates sit on the
+  // pills' line; on a phone they go under the Range select.
+  if (phone) {
+    return (
+      <div className="flex w-full flex-col gap-2">
         <SelectField
           aria-label="Range"
           options={RETAIL_RANGES}
           value={range}
           onChange={onRangeChange}
           containerClassName="w-full"
-          className="h-9"
-        />
-      ) : (
-        <TabGroup
-          tabs={RETAIL_RANGES}
-          activeTab={range}
-          onChange={onRangeChange}
           size="sm"
-          className="max-w-full"
         />
-      )}
-    </>
+        {dates}
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-wrap items-start justify-end gap-2">
+      {dates}
+      <TabGroup
+        tabs={RETAIL_RANGES}
+        activeTab={range}
+        onChange={onRangeChange}
+        size="sm"
+        className="max-w-full"
+      />
+    </div>
   );
 }
 

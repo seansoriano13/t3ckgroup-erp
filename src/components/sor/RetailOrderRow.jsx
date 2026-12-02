@@ -26,9 +26,9 @@ export default function RetailOrderRow({ order, salesperson = false, odoo = fals
         <Package size={11} className="shrink-0 text-muted-foreground" />
         {order.odoo_so_number}
       </TableCell>
-      <TableCell className="py-1.5 font-mono text-foreground">
+      <TableCell className="py-1.5 font-mono text-foreground max-md:flex-wrap max-md:break-all">
         {order.marketplace_order_id || BLANK}
-        {note && <span className="block font-sans text-xs text-muted-foreground">{note}</span>}
+        {note && <span className="block font-sans text-xs text-muted-foreground max-md:basis-full max-md:break-normal">{note}</span>}
       </TableCell>
       <TableCell className="py-1.5 text-foreground">{order.buyer_name || BLANK}</TableCell>
       {salesperson && (
@@ -68,7 +68,7 @@ export default function RetailOrderRow({ order, salesperson = false, odoo = fals
 /** The orders as a table: header plus a `RetailOrderRow` each. Same flags as the row. */
 export function RetailOrderTable({ orders, salesperson = false, odoo = false, arrivals, notes }) {
   return (
-    <Table stackOnPhone>
+    <Table stackOnPhone scrollCue>
       <TableHeader>
         <TableRow>
           <TableHead className="py-1.5" phone="title">Reference</TableHead>
