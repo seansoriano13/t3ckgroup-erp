@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest"
 import { waitFor } from "@testing-library/react"
 import { renderHookWithQuery } from "@/test/support"
 import { makeCategory, makeEmployee, makeHead, makeTask } from "@/test/factories"
-import { useProfileStats } from "./useProfileStats"
+import { useProfileStats } from "@/pages/profile/useProfileStats"
 
 describe("useProfileStats for a head", () => {
   let head, author
