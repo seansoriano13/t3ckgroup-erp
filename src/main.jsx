@@ -1,7 +1,7 @@
 import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
 import "./index.css"
-import { Routes } from "@generouted/react-router"
+import { Routes } from "@generouted/react-router/lazy"
 import { AuthProvider } from "./context/AuthContext"
 import { Toaster, resolveValue } from "react-hot-toast"
 import { GoogleOAuthProvider } from "@react-oauth/google"
