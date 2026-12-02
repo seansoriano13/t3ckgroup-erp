@@ -43,9 +43,11 @@ const TITLES = [
 ];
 
 /** The page's own title, e.g. "HR Management". The phone top bar shows this. */
-export function routeLabel(pathname) {
+export function routeLabel(pathname, { bugReportReader = true } = {}) {
   const path = pathname.replace(/\/+$/, "") || "/";
   if (path === "/") return "Dashboard";
+  // People who only see their own reports get "My Bug Reports", like the page title.
+  if (!bugReportReader && (path === "/bug-reports" || path.startsWith("/bug-reports/"))) return "My Bug Reports";
   const hit = TITLES.find(([p]) => path === p || path.startsWith(`${p}/`));
   return hit ? hit[1] : "Page not found";
 }
