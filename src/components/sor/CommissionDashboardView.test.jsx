@@ -142,7 +142,7 @@ describe("CommissionDashboardView", () => {
       asUser(superAdmin);
       renderView();
 
-      const header = (await screen.findByRole("heading", { name: /Commission\s*Pool/ })).closest("div.border-b");
+      const header = (await screen.findByRole("heading", { name: /Commission\s*Dashboard/ })).closest("div.border-b");
       expect(within(header).getByRole("combobox", { name: /period/i })).toBeInTheDocument();
       expect(within(screen.getByTestId("page-tabs")).getByRole("tab", { name: "Formula" })).toBeInTheDocument();
     });
