@@ -25,6 +25,7 @@ import { DocumentFiles } from "@/components/ipas/DocumentFiles";
 import { useReferenceRate } from "@/hooks/useReferenceRate";
 import { storageService } from "@/services/storageService";
 import { cn } from "@/lib/utils";
+import { getCurrentLocalDate } from "@/utils/formatDate.js";
 import {
   IPAS_COMPUTATION_STATUSES,
   IPAS_DOCUMENT_APPLIES_TO_LABELS,
@@ -54,6 +55,9 @@ import { GRID, reducedMotion, scrollIntoViewGently } from "./formHelpers";
 import { BY_HAND, PAYMENT_MODE, chargeIsForeign, newChargeDraft, newDocumentDraft, newPaymentDraft } from "./editFormModel";
 
 export const SHOW_HAS_TICKS = false;
+
+/** The currencies a charge is usually in; a saved charge in another one still shows its own. */
+const CHARGE_CURRENCIES = ["PHP", "USD", "EUR", "JPY", "CNY", "HKD", "SGD", "GBP", "AUD", "KRW", "TWD", "THB"];
 
 const KIND_OPTIONS = IPAS_PAYMENT_KINDS_OFFERED.map((value) => ({ value, label: IPAS_PAYMENT_KIND_LABELS[value] }));
 
@@ -624,6 +628,18 @@ function ChargeRow({ ipas, form, row, index, saved, fresh, disabled, onPatch, on
   const code = (row.currency ?? "").trim().toUpperCase();
   const amountForeign = parseAmountInput(row.amountForeign);
   const rate = parseAmountInput(row.rate);
+  // The day's BSP rate fills the rate box once when it is empty; "bspFilled" remembers it so the small note goes once it is edited.
+  const [bspFilled, setBspFilled] = useState(null);
+  const today = getCurrentLocalDate();
+  const { data: bsp } = useReferenceRate(code, today, { enabled: foreign && !disabled });
+  const bspRate = bsp?.php_per_unit ? String(Number(bsp.php_per_unit)) : null;
+  useEffect(() => {
+    if (!foreign || disabled || !bspRate || row.rate !== "" || bspFilled !== null) return;
+    setBspFilled(bspRate);
+    const pesos = pesosFromRate(parseAmountInput(row.amountForeign).value, Number(bspRate));
+    onPatch({ rate: bspRate, amountPhp: pesos === null ? "" : String(pesos) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the rate arrives or the box is emptied
+  }, [bspRate, row.rate, foreign]);
   const patchMoney = (next) => {
     const merged = { ...row, ...next };
     if (!chargeIsForeign(merged)) {
@@ -657,14 +673,17 @@ function ChargeRow({ ipas, form, row, index, saved, fresh, disabled, onPatch, on
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
         <PickField id={id("kindId")} label="Kind" required placeholder="Pick a kind" options={kinds} value={row.kindId} disabled={disabled} onChange={(v) => onPatch({ kindId: v })} />
         <Field id={id("chargedOn")} label="Date" kind="date" required={!saved} min={IPAS_DATE_MIN} max={ipasDateMax()} error={ipasDateIssue(row.chargedOn, "The charge date") ?? undefined} value={row.chargedOn} disabled={disabled} onChange={(v) => onPatch({ chargedOn: v })} />
-        <Field
+        <PickField
           id={id("currency")}
           label="Currency"
-          placeholder="PHP"
-          value={row.currency}
+          options={(CHARGE_CURRENCIES.includes(code) || !code ? CHARGE_CURRENCIES : [...CHARGE_CURRENCIES, code]).map((value) => ({ value, label: value }))}
+          value={code || "PHP"}
           disabled={disabled}
-          error={row.currency !== "" && !/^[A-Za-z]{0,3}$/.test(row.currency) ? "Three letters, like USD" : undefined}
-          onChange={(v) => patchMoney({ currency: v.toUpperCase().trim().slice(0, 3) })}
+          onChange={(v) => {
+            setBspFilled(null);
+            // A new currency starts its own rate: the old one was for another currency.
+            patchMoney({ currency: v, ...(v !== code && foreign ? { rate: "" } : {}) });
+          }}
         />
         {foreign ? (
           <>
@@ -679,17 +698,24 @@ function ChargeRow({ ipas, form, row, index, saved, fresh, disabled, onPatch, on
               error={row.amountForeign !== "" && !amountForeign.ok ? "Not a number" : undefined}
               onChange={(v) => patchMoney({ amountForeign: v })}
             />
-            <Field
-              id={id("rate")}
-              label={`Rate (PHP per ${code || "unit"})`}
-              kind="amount"
-              prefix="PHP"
-              required={!saved}
-              value={row.rate}
-              disabled={disabled}
-              error={row.rate !== "" && !rate.ok ? "Not a number" : undefined}
-              onChange={(v) => patchMoney({ rate: v })}
-            />
+            <div className="min-w-0">
+              <Field
+                id={id("rate")}
+                label={`Rate (PHP per ${code || "unit"})`}
+                kind="amount"
+                prefix="PHP"
+                required={!saved}
+                value={row.rate}
+                disabled={disabled}
+                error={row.rate !== "" && !rate.ok ? "Not a number" : undefined}
+                onChange={(v) => patchMoney({ rate: v })}
+              />
+              {bspFilled !== null && row.rate === bspFilled && (
+                <p className="mt-1 pl-1 text-xs text-muted-foreground" data-testid="charge-rate-bsp">
+                  BSP rate today
+                </p>
+              )}
+            </div>
             <ReadValue label="Amount (PHP)">{amount.ok && amount.value > 0 ? formatAmount(amount.value, "PHP") : null}</ReadValue>
             {/^[A-Z]{3}$/.test(code) && <RateTypoNote currency={code} paidOn={row.chargedOn} workedRate={rate.ok && rate.value > 0 ? rate.value : null} />}
           </>
