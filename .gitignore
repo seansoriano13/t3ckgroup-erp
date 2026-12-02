@@ -20,6 +20,8 @@ lerna-debug.log*
 # AGENTS.md); the three real secrets it also names are left blank. The real
 # .env.local holds those plus live staging/prod DB URLs and stays ignored.
 !.env.local.example
+# ...and the names-only list of edge function secrets (no values).
+!supabase/functions/.env.example
 
 .scratch
 
