@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest"
 import { ipasService } from "./ipasService"
 import { db } from "@/test/db/store"
 import { http, HttpResponse } from "msw"
-import { server, stubEdgeFunction } from "@/test/msw/server"
+import { server, stubEdgeFunction, stubRpc } from "@/test/msw/server"
 import { makeEmployee } from "@/test/factories"
 import { seedIpasOptions, stubIpasRpcs } from "@/test/stubs/ipasRpc"
 import { IPAS_STATUS_SOURCE, ipasStatusesFor } from "@/constants/ipas"
@@ -273,6 +273,20 @@ describe("ipasService: documents, Supplier Origin and the buyer track", () => {
         "document_attachment_removed",
         "document_attachment_removed",
       ])
+    })
+
+    it("treats removing a file that is already gone as done, and still throws on any other error", async () => {
+      const ipas = await raise("import", "P03032")
+      const doc = await ipasService.addDocument(ipas.id, { label: "Memo" })
+      const file = await ipasService.addDocumentFile(doc.id, { url: "https://res.cloudinary.com/demo/raw/upload/a.pdf", fileName: "a.pdf" })
+
+      await ipasService.removeDocumentFile(file.id)
+      await expect(ipasService.removeDocumentFile(file.id)).resolves.toBeNull()
+
+      stubRpc("ipas_remove_document_file", () => {
+        throw new Error("ipas_remove_document_file: only Purchasing removes files")
+      })
+      await expect(ipasService.removeDocumentFile(file.id)).rejects.toThrow(/only Purchasing/)
     })
 
     it("removes a hand-added row, unless Finance has ticked it", async () => {
