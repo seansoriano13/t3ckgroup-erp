@@ -239,8 +239,13 @@ describe("Group Task review fields", () => {
         expect((await groupRow(taskId)).status).toBe("AWAITING_EVALUATION")
     })
 
-    it("lets HR verify a Group Task", async () => {
+    // The read rule shows HR only the Group Tasks they are on (a Super Admin sees them all).
+    it("lets HR verify a Group Task they are on", async () => {
         const { taskId } = await newGroup()
+        const added = await svc()
+            .from("committee_task_members")
+            .insert({ committee_task_id: taskId, employee_id: ids.hr, task_description: `${MARKER} HR` })
+        if (added.error) throw new Error(`Seeding HR as a member: ${added.error.message}`)
         await svc().from("committee_tasks").update({ status: "HR_PENDING" }).eq("id", taskId)
         const hr = await clientFor("hr")
 

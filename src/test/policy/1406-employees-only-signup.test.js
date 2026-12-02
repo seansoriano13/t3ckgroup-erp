@@ -15,7 +15,8 @@ const madeUsers = []
 const madeEmployees = []
 
 const fresh = (prefix) => `${prefix}-${randomUUID().slice(0, 8)}@policy.fixture`
-const password = () => `Pw-${randomUUID()}-${randomUUID()}`
+// Auth refuses a password over 72 characters.
+const password = () => `Pw-${randomUUID()}`
 
 async function addEmployee(email, isDeleted) {
     const { data, error } = await svc()
@@ -42,7 +43,7 @@ describe("Only people on the employee list can get a login", () => {
         const email = fresh("not-staff")
         const { data, error } = await anonymousClient().auth.signUp({ email, password: password() })
         if (data?.user?.id) madeUsers.push(data.user.id)
-        expect(error).not.toBeNull()
+        expect(error?.message).toMatch(/employee list/)
         expect(await loginCount(email)).toBe(0)
     })
 
@@ -60,7 +61,7 @@ describe("Only people on the employee list can get a login", () => {
         await addEmployee(email, true)
         const { data, error } = await anonymousClient().auth.signUp({ email, password: password() })
         if (data?.user?.id) madeUsers.push(data.user.id)
-        expect(error).not.toBeNull()
+        expect(error?.message).toMatch(/employee list/)
         expect(await loginCount(email)).toBe(0)
     })
 })
