@@ -9,7 +9,7 @@ import { tryInsert } from "./support/access.js"
 import { MARKER, makeSor, makeTask } from "./support/rows.js"
 
 const svc = () => serviceClient()
-let saleTypeId, flowId, stageId, conditionId, sorId, taskId, activityId, originalFaq
+let saleTypeId, flowId, stageId, conditionId, sorId, taskId, activityId, originalFaq, noteId
 const REACT = "+1"
 
 beforeAll(async () => {
@@ -32,9 +32,14 @@ beforeAll(async () => {
     activityId = act.data.id
 
     originalFaq = (await svc().from("faq_data").select("*").eq("id", 1).maybeSingle()).data
+
+    const note = await svc().from("revenue_activity_logs").insert({ content: `${MARKER} note` }).select("id").single()
+    if (note.error) throw new Error(note.error.message)
+    noteId = note.data.id
 })
 
 afterAll(async () => {
+    if (noteId) await svc().from("revenue_activity_logs").delete().eq("id", noteId)
     await svc().from("sor_condition_status").delete().eq("opportunity_id", sorId)
     await svc().from("sales_opportunities").delete().eq("id", sorId)
     await svc().from("stage_conditions").delete().eq("id", conditionId)
