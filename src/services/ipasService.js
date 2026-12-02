@@ -912,6 +912,8 @@ export const ipasService = {
   /** Removes one file of a document (Purchasing); the document's other files stay. Returns the removed row. */
   async removeDocumentFile(fileId) {
     const { data, error } = await supabase.rpc("ipas_remove_document_file", { p_file_id: fileId });
+    // Removing a file that is already gone is the outcome we wanted (a Retry after a partly done save).
+    if (error && /ipas_remove_document_file: file .* not found/.test(error.message ?? "")) return null;
     if (error) throw error;
     return data;
   },
