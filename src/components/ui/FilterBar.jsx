@@ -151,7 +151,7 @@ export default function FilterBar({
               </div>
               <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border p-3">
                 {saveDefault ? <SaveDefaultButton {...saveDefault} /> : <span />}
-                <Button type="button" size="sm" onClick={() => setSheetOpen(false)}>
+                <Button type="button" onClick={() => setSheetOpen(false)}>
                   Done
                 </Button>
               </div>
