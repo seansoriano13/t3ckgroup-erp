@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "../../lib/supabase";
 import { taskService } from "../../services/taskService.js";
-import { selectHrPending, selectHrVerified } from "../../utils/approvalQueue.js";
+import { selectHrPending, selectHrVerified, selectManagerPending } from "../../utils/approvalQueue.js";
 import { dashboardTasksKey } from "../approvals/_components/useApprovalQueues";
 import { HIDDEN_TASK_STATUS_FILTER, TASK_STATUS } from "../../constants/status";
 
@@ -29,12 +29,18 @@ export function useProfileStats(user) {
     queryFn: async () => {
       if (user?.isSuperAdmin) return null;
       if (user?.isHead || user?.is_head) {
-        const dept = user?.department || "";
+        // The same list and selector as the Task Approvals badge, so the two numbers agree.
+        const candidates = await taskService.getApprovalCandidates();
         return {
-          primary: await count((q) => q.eq("department", dept).eq("status", TASK_STATUS.AWAITING_APPROVAL)),
+          primary: selectManagerPending(candidates, {
+            userId: user.id,
+            userDept: user.department,
+            userSubDept: user.sub_department || user.subDepartment,
+            isHead: true,
+          }).length,
           primaryLabel: "Awaiting Your Approval",
           secondary: await count((q) =>
-            q.eq("department", dept).in("status", [TASK_STATUS.COMPLETE, TASK_STATUS.NOT_APPROVED]),
+            q.eq("evaluated_by", user.id).in("status", [TASK_STATUS.COMPLETE, TASK_STATUS.NOT_APPROVED]),
           ),
           secondaryLabel: "Your Evaluated Tasks",
         };

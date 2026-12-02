@@ -1,6 +1,15 @@
 [
     {
         "date": "2026-12-02",
+        "time": "23:12",
+        "title": "Profile",
+        "version": "1.25.16",
+        "changes": [
+            "A head's profile shows the right numbers: tasks awaiting their approval, and tasks they graded."
+        ]
+    },
+    {
+        "date": "2026-12-02",
         "time": "22:44",
         "title": "Group Task ratings and HR forms",
         "version": "1.25.15",
