@@ -1,5 +1,14 @@
 [
     {
+        "date": "2026-12-02",
+        "time": "14:35",
+        "title": "Group Task ratings",
+        "version": "1.25.12",
+        "changes": [
+            "When an evaluator rates a Group Task, every rating is now saved before the task goes to HR."
+        ]
+    },
+    {
         "date": "2026-12-01",
         "time": "23:08",
         "title": "Time Off: clearer checks",

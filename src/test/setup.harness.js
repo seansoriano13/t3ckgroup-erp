@@ -6,6 +6,7 @@ import { resetFactories } from "./factories"
 import { waitForNetworkIdle } from "./network"
 import { stubActionRunRpcs } from "./stubs/actionRunRpc"
 import { stubCertifyConditionRpc } from "./stubs/certifyConditionRpc"
+import { stubGroupTaskRateRpc } from "./stubs/groupTaskRateRpc"
 import { stubMoveOpportunitiesToSnapshotRpc } from "./stubs/moveOpportunitiesToSnapshotRpc"
 import { stubReplaceItemsRpc } from "./stubs/replaceItemsRpc"
 import { stubResumeStageWorkRpc } from "./stubs/resumeStageWorkRpc"
@@ -78,6 +79,7 @@ afterEach(async () => {
 beforeEach(() => {
   stubActionRunRpcs()
   stubCertifyConditionRpc()
+  stubGroupTaskRateRpc()
   stubReplaceItemsRpc()
   stubMoveOpportunitiesToSnapshotRpc()
   stubResumeStageWorkRpc()
