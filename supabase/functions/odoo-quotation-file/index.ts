@@ -40,6 +40,7 @@ import {
   ODOO_URL,
   ORDER_TOKEN_FIELDS,
 } from "../_shared/odoo.ts";
+import { requireEmployee } from "../_shared/caller.ts";
 
 // Deliberately octet-stream, not application/pdf: supabase-js `invoke` picks
 // its decoder from the Content-Type and only treats octet-stream as binary —
@@ -115,6 +116,9 @@ async function fetchQuotation(uid, ref) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
+  }
+  if (!(await requireEmployee(req))) {
+    return jsonResponse({ success: false, message: "Not signed in." }, 401);
   }
 
   if (!isConfigured()) {

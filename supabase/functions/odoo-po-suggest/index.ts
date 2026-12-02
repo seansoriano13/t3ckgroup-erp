@@ -11,6 +11,7 @@
 import { authenticate, corsHeaders, isConfigured, jsonResponse } from "../_shared/odoo.ts";
 import { readP0s } from "../_shared/odooP0.ts";
 import { rankP0Suggestions, referencesIn } from "../_shared/p0Suggestions.ts";
+import { requireEmployee } from "../_shared/caller.ts";
 
 const shape = (p0: Awaited<ReturnType<typeof readP0s>>[number]) => ({
   id: p0.id,
@@ -24,6 +25,9 @@ const shape = (p0: Awaited<ReturnType<typeof readP0s>>[number]) => ({
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  if (!(await requireEmployee(req))) {
+    return jsonResponse({ success: false, message: "Not signed in." }, 401);
+  }
 
   let body: Record<string, unknown>;
   try {

@@ -19,6 +19,7 @@ import {
   jsonResponse,
 } from "../_shared/odoo.ts";
 import { containsPattern } from "../_shared/ilikePattern.ts";
+import { requireEmployee } from "../_shared/caller.ts";
 
 const MIN_QUERY_LENGTH = 2;
 const MAX_QUERY_LENGTH = 80;
@@ -27,6 +28,9 @@ const RESULT_LIMIT = 10;
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
+  }
+  if (!(await requireEmployee(req))) {
+    return jsonResponse({ success: false, message: "Not signed in." }, 401);
   }
 
   if (!isConfigured()) {
