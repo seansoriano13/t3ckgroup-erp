@@ -5,6 +5,8 @@ revoke all on function public.sor_decide_action_run(uuid, text, uuid) from publi
 grant execute on function public.sor_decide_action_run(uuid, text, uuid) to authenticated;
 revoke all on function public.sor_finish_action_run(uuid, text, uuid, uuid) from public, anon;
 grant execute on function public.sor_finish_action_run(uuid, text, uuid, uuid) to authenticated;
+grant execute on function public.sor_begin_action_run(uuid, uuid, uuid, uuid, jsonb) to service_role;
+grant execute on function public.sor_finish_action_run(uuid, text, uuid, uuid) to service_role;
 
 CREATE OR REPLACE FUNCTION public.sor_decide_action_run(p_run_id uuid, p_decision text, p_actor_id uuid)
  RETURNS sor_action_runs
