@@ -755,6 +755,24 @@ export const ipasService = {
     // A charge saved as paying an open Charge ask closes it (#1227).
     const { data, error } = await supabase.rpc("ipas_add_charge", { p_ipas_id: id, ...args, p_ask_id: charge?.askId || null });
     if (error) throw error;
+    return this._keepChargeCurrency(data, charge);
+  },
+
+  /**
+   * A charge typed in another currency keeps it beside the pesos: `{ currency, amountForeign, rate }`.
+   * The pesos were saved by the call before; this stores the currency, the amount in it and the rate.
+   * A charge back in pesos clears them. Nothing is called for a charge that was always in pesos.
+   */
+  async _keepChargeCurrency(row, charge) {
+    const code = String(charge?.currency ?? "PHP").trim().toUpperCase();
+    if (code === "PHP" && !row?.currency) return row;
+    const { data, error } = await supabase.rpc("ipas_set_charge_currency", {
+      p_charge_id: row.id,
+      p_currency: code,
+      p_amount: code === "PHP" ? null : parseAmountInput(charge.amountForeign).value,
+      p_rate: code === "PHP" ? null : parseAmountInput(charge.rate).value,
+    });
+    if (error) throw error;
     return data;
   },
 
@@ -784,7 +802,7 @@ export const ipasService = {
       p_attachment_url: attachmentUrl || null,
     });
     if (error) throw error;
-    return data;
+    return this._keepChargeCurrency(data, charge);
   },
 
   /**
