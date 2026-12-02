@@ -1,17 +1,13 @@
 import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { systemUpdateService } from "../services/systemUpdateService";
-import { githubService } from "../services/githubService";
-import { aiService } from "../services/aiService";
 import { useAuth } from "../context/AuthContext";
 import { employeeService } from "../services/employeeService";
 import MentionTextarea from "./ui/MentionTextarea";
 import {
-  Bot,
   Plus,
   Trash2,
   Edit3,
-  Github,
   ChevronLeft,
   ChevronRight,
   ChevronDown,
@@ -77,7 +73,6 @@ export default function SystemUpdateManager() {
   const [inlineEditId, setInlineEditId] = useState(null);
   const [inlineEditContent, setInlineEditContent] = useState("");
   const [inlineEditType, setInlineEditType] = useState("feature");
-  const [isGenerating, setIsGenerating] = useState(false);
   const [mentions, setMentions] = useState([]);
 
   const { data: employees = [] } = useQuery({
@@ -108,26 +103,6 @@ export default function SystemUpdateManager() {
   const totalPages = pagedUpdates?.totalPages || 1;
   const totalCount = pagedUpdates?.totalCount || 0;
 
-  const generateAIContent = async () => {
-    setIsGenerating(true);
-    try {
-      const commits = await githubService.getRecentCommits(15);
-      if (commits.length === 0) {
-        toast("No recent commits found.", { icon: "ℹ️" });
-        setIsGenerating(false);
-        return;
-      }
-
-      const summary = await aiService.summarizeCommits(commits);
-      setContent(summary);
-      setType("feature");
-      toast.success("Generated summary from GitHub commits!");
-    } catch (error) {
-      toast.error(error.message || "Failed to generate AI summary");
-    } finally {
-      setIsGenerating(false);
-    }
-  };
 
   const createMutation = useMutation({
     mutationFn: (data) => systemUpdateService.createUpdate(data),
@@ -236,28 +211,11 @@ export default function SystemUpdateManager() {
         <div className="animate-slide-down">
           {/* ── Compose Section ─────────────────────────────── */}
           <div className="px-5 pt-4 pb-5 border-b border-border/40">
-            {/* Label + AI Button */}
+            {/* Label */}
             <div className="flex items-center justify-between mb-3">
               <p className="text-label font-bold text-muted-foreground uppercase tracking-widest">
                 {editingId ? "Editing Broadcast" : "New Broadcast"}
               </p>
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={generateAIContent}
-                disabled={isGenerating}
-                className="h-auto flex items-center gap-1.5 text-[11px] font-bold text-mauve-9 hover:text-mauve-11 bg-mauve-9/10 hover:bg-mauve-9/15 px-3 py-1.5 rounded-lg transition-colors disabled:opacity-50"
-              >
-                {isGenerating ? (
-                  <Spinner size="sm" />
-                ) : (
-                  <>
-                    <Bot size={12} />
-                    <Github size={12} />
-                  </>
-                )}
-                {isGenerating ? "Analyzing commits…" : "AI via GitHub"}
-              </Button>
             </div>
 
             {/* Textarea */}

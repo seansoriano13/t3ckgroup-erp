@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { PDFArray, PDFDocument, PDFName, PDFRawStream, StandardFonts } from "pdf-lib"
-import { githubService } from "./githubService"
 import { odooService } from "./odooService"
 import { quotationService } from "./quotationService"
 import { storageService } from "./storageService"
@@ -12,69 +11,14 @@ import {
   stubBrochure,
   stubCloudinaryUpload,
   stubEdgeFunction,
-  stubGithubCommits,
 } from "@/test/msw/server"
 
 /**
- * The third-party boundaries: GitHub for the changelog, an Odoo lookup edge
- * function for quotation lines, Cloudinary for every uploaded file, and Gemini
- * for the release summary. Each is faked at the HTTP layer, so what is
+ * The third-party boundaries: an Odoo lookup edge function for quotation
+ * lines and Cloudinary for every uploaded file. Each is faked at the HTTP layer, so what is
  * exercised is the request the service really sends and how it handles the
  * answers — including the failures.
  */
-describe("githubService", () => {
-  afterEach(() => {
-    vi.unstubAllEnvs()
-  })
-
-  const configure = () => {
-    vi.stubEnv("VITE_GITHUB_PAT", "test-pat")
-    vi.stubEnv("VITE_GITHUB_REPO", "t3ckgroup/task-monitoring")
-  }
-
-  it("refuses to run when the integration is not configured", async () => {
-    vi.stubEnv("VITE_GITHUB_PAT", "")
-    vi.stubEnv("VITE_GITHUB_REPO", "")
-
-    await expect(githubService.getRecentCommits()).rejects.toThrow(
-      /GitHub integration is not properly configured/,
-    )
-  })
-
-  it("reduces each commit to the fields the changelog needs", async () => {
-    configure()
-    stubGithubCommits([
-      {
-        sha: "abcdef1234567890",
-        html_url: "https://github.test/commit/abcdef1",
-        commit: {
-          message: "feat: add the pipeline board",
-          author: { name: "Sean Soriano", date: "2026-03-05T01:30:00Z" },
-        },
-      },
-    ])
-
-    const commits = await githubService.getRecentCommits()
-
-    expect(commits).toEqual([
-      {
-        sha: "abcdef1",
-        message: "feat: add the pipeline board",
-        author: "Sean Soriano",
-        date: "2026-03-05T01:30:00Z",
-        url: "https://github.test/commit/abcdef1",
-      },
-    ])
-  })
-
-  it("returns nothing for a repository with no commits", async () => {
-    configure()
-    stubGithubCommits([])
-
-    expect(await githubService.getRecentCommits()).toEqual([])
-  })
-})
-
 describe("odooService", () => {
   it("returns the product lines the lookup found", async () => {
     stubEdgeFunction("odoo-sor-lookup", {
@@ -811,12 +755,6 @@ describe("storageService", () => {
 describe("aiService", () => {
   afterEach(() => {
     vi.unstubAllEnvs()
-  })
-
-  it("refuses to summarise commits without an API key", async () => {
-    vi.stubEnv("VITE_GEMINI_API_KEY", "")
-
-    await expect(aiService.summarizeCommits([])).rejects.toThrow(/Missing VITE_GEMINI_API_KEY/)
   })
 
   describe("the motivational quote", () => {
