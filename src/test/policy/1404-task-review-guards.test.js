@@ -33,7 +33,10 @@ afterAll(async () => {
 const newTask = async (extra = {}) => {
     const id = await makeTask({ loggedBy: ids.ordinary })
     madeTasks.push(id)
-    if (Object.keys(extra).length) await svc().from("tasks").update(extra).eq("id", id)
+    if (Object.keys(extra).length) {
+        const { error } = await svc().from("tasks").update(extra).eq("id", id)
+        if (error) throw new Error(`Seeding a task: ${error.message}`)
+    }
     return id
 }
 
@@ -87,6 +90,30 @@ describe("an employee cannot review their own task", () => {
         expect(res.affected).toBe(1)
     })
 
+    it("refuses naming themselves the reviewer in the same write as completing and grading", async () => {
+        const ordinary = await clientFor("ordinary")
+        const id = await newTask()
+
+        const res = await tryUpdate(ordinary, "tasks", id, {
+            reported_to: ids.ordinary,
+            status: "COMPLETED",
+            grade: 5,
+        })
+        expect(res.ok).toBe(false)
+        expect(res.code).toBe(RLS_VIOLATION)
+    })
+
+    it("refuses completing and grading after naming themselves the reviewer", async () => {
+        const ordinary = await clientFor("ordinary")
+        const id = await newTask()
+
+        await tryUpdate(ordinary, "tasks", id, { reported_to: ids.ordinary })
+        const res = await tryUpdate(ordinary, "tasks", id, { status: "COMPLETED", grade: 5 })
+        expect(res.ok).toBe(false)
+        expect(res.code).toBe(RLS_VIOLATION)
+        expect((await taskRow(id)).status).not.toBe("COMPLETED")
+    })
+
     it("lets the head of the same department review it", async () => {
         const head = await clientFor("head")
         const id = await newTask({ status: "AWAITING APPROVAL" })
@@ -110,10 +137,12 @@ describe("Group Task review fields", () => {
             .insert({ committee_task_id: taskId, employee_id: ids.dealOwner, task_description: `${MARKER} Second` })
             .select("id")
             .single()
-        await svc()
+        if (second.error) throw new Error(`Seeding a member: ${second.error.message}`)
+        const set = await svc()
             .from("committee_tasks")
             .update({ evaluator_id: ids.ordinary, status: "AWAITING_EVALUATION" })
             .eq("id", taskId)
+        if (set.error) throw new Error(`Seeding a Group Task: ${set.error.message}`)
         return { taskId, members: [memberRowId, second.data.id] }
     }
     const groupRow = (id) =>
@@ -183,6 +212,30 @@ describe("Group Task review fields", () => {
         expect(error).not.toBeNull()
 
         expect((await memberRows(taskId)).data.every((m) => m.grade == null)).toBe(true)
+        expect((await groupRow(taskId)).status).toBe("AWAITING_EVALUATION")
+    })
+
+    // A plain Group Task: the support helpers have no Stage Action task, so this is not one.
+    it("refuses a member naming themselves the creator", async () => {
+        const { taskId } = await newGroup()
+        const outsider = await clientFor("outsider")
+
+        const res = await tryUpdate(outsider, "committee_tasks", taskId, { created_by: ids.outsider })
+        expect(res.ok).toBe(false)
+        expect(res.code).toBe(RLS_VIOLATION)
+        const { data } = await svc().from("committee_tasks").select("created_by").eq("id", taskId).single()
+        expect(data.created_by).toBe(ids.head)
+    })
+
+    it("refuses a rating list that is null and changes nothing", async () => {
+        const { taskId } = await newGroup()
+        const ordinary = await clientFor("ordinary")
+
+        const { error } = await ordinary.rpc("group_task_rate_members", {
+            p_group_task_id: taskId,
+            p_ratings: null,
+        })
+        expect(error).not.toBeNull()
         expect((await groupRow(taskId)).status).toBe("AWAITING_EVALUATION")
     })
 
