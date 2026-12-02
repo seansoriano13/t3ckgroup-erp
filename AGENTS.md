@@ -113,8 +113,8 @@ In the Bash tool write paths with forward slashes (`/d/Sean/t3ckgroup-erp`). Bac
 
 ### Running tests
 
-Never run the whole suite (`pnpm test`, `pnpm vitest run`) while working. It is 360+
-files, one forked process each, and each page test boots jsdom, MSW and a fake database
+Never run the whole suite (`pnpm test`, `pnpm vitest run`) while working. It is about 670
+files (plus the separate policy tier), one forked process each, and each page test boots jsdom, MSW and a fake database
 parsed from the migrations: about 20 minutes on a 4-core machine. Run only what you
 touched:
 
@@ -123,7 +123,8 @@ touched:
   after committing); widely shared files such as `StatusBadge` still take ~10 minutes
 - pure logic only: `pnpm test:unit`
 
-The full suite runs once, in `pnpm preflight`, before a push to `staging`. A test that
+`pnpm preflight` runs the tests your branch can reach; `pnpm preflight --full` runs them all. CI runs the
+full suite on every pull request. A test that
 fails only in the full run and passes alone is load flake; say so, don't chase it.
 
 ### Pushing to staging

@@ -1,8 +1,6 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { systemUpdateService } from "../services/systemUpdateService";
-import { githubService } from "../services/githubService";
-import { aiService } from "../services/aiService";
 import { useAuth } from "../context/AuthContext";
 import { employeeService } from "../services/employeeService";
 import MentionTextarea from "./ui/MentionTextarea";
@@ -12,8 +10,6 @@ import {
   Megaphone,
   Rocket,
   Wrench,
-  Bot,
-  Github,
   Plus,
   Edit3,
   Trash2,
@@ -75,7 +71,6 @@ export default function BroadcastModal({ isOpen, onClose }) {
   const [content, setContent] = useState("");
   const [type, setType] = useState("announcement");
   const [editingId, setEditingId] = useState(null);
-  const [isGenerating, setIsGenerating] = useState(false);
   const [historyPage, setHistoryPage] = useState(1);
   const [mentions, setMentions] = useState([]);
 
@@ -93,6 +88,7 @@ export default function BroadcastModal({ isOpen, onClose }) {
   // Reset form when modal opens
   useEffect(() => {
     if (isOpen) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- resets the form each time the modal opens
       setContent("");
       setType("announcement");
       setEditingId(null);
@@ -176,25 +172,6 @@ export default function BroadcastModal({ isOpen, onClose }) {
     },
   });
 
-  const generateAIContent = async () => {
-    setIsGenerating(true);
-    try {
-      const commits = await githubService.getRecentCommits(15);
-      if (!commits.length) {
-        toast("No recent commits found.", { icon: "ℹ️" });
-        return;
-      }
-      const summary = await aiService.summarizeCommits(commits);
-      setContent(summary);
-      setType("feature");
-      toast.success("AI summary generated from GitHub commits!");
-    } catch (err) {
-      toast.error(err.message || "Failed to generate AI summary");
-    } finally {
-      setIsGenerating(false);
-    }
-  };
-
   const handlePost = () => {
     const trimmed = content.trim();
     if (!trimmed) {
@@ -252,28 +229,11 @@ export default function BroadcastModal({ isOpen, onClose }) {
         <div className="flex-1 overflow-y-auto min-h-0">
           {/* Compose Section */}
           <div className="px-5 pt-4 pb-5 border-b border-border/40">
-            {/* AI Generate Button */}
+            {/* Label */}
             <div className="flex items-center justify-between mb-3">
               <p className="text-label font-bold text-muted-foreground uppercase tracking-widest">
                 {editingId ? "Editing Broadcast" : "New Broadcast"}
               </p>
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={generateAIContent}
-                disabled={isGenerating}
-                className="h-auto flex items-center gap-1.5 text-[11px] font-bold text-mauve-9 hover:text-mauve-11 bg-mauve-9/10 hover:bg-mauve-9/15 px-3 py-1.5 rounded-lg transition-colors disabled:opacity-50"
-              >
-                {isGenerating ? (
-                  <Spinner size="sm" />
-                ) : (
-                  <>
-                    <Bot size={12} />
-                    <Github size={12} />
-                  </>
-                )}
-                {isGenerating ? "Analyzing commits…" : "AI via GitHub"}
-              </Button>
             </div>
 
             {/* Textarea */}

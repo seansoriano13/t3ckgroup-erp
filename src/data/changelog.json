@@ -1,5 +1,53 @@
 [
     {
+        "date": "2026-12-02",
+        "time": "15:19",
+        "title": "Group Tasks",
+        "version": "1.25.14",
+        "changes": [
+            "Editing a Group Task no longer moves its due time."
+        ]
+    },
+    {
+        "date": "2026-12-02",
+        "time": "15:31",
+        "title": "IPAS charges",
+        "version": "1.25.13",
+        "modules": [
+            "purchasing"
+        ],
+        "changes": [
+            "A saved charge now shows its kind as fixed. To change the kind, remove the charge and add it again."
+        ]
+    },
+    {
+        "date": "2026-12-02",
+        "time": "14:35",
+        "title": "Group Task ratings",
+        "version": "1.25.12",
+        "changes": [
+            "When an evaluator rates a Group Task, every rating is now saved before the task goes to HR."
+        ]
+    },
+    {
+        "date": "2026-12-02",
+        "time": "14:16",
+        "title": "Printed HR forms",
+        "version": "1.25.11",
+        "changes": [
+            "Printed leave, Offset, overtime and undertime forms now show typed text exactly as it was typed."
+        ]
+    },
+    {
+        "date": "2026-12-02",
+        "time": "13:42",
+        "title": "Announcements",
+        "version": "1.25.10",
+        "changes": [
+            "The 'AI via GitHub' draft button is gone from announcements. Write the announcement text yourself, as before."
+        ]
+    },
+    {
         "date": "2026-12-01",
         "time": "23:08",
         "title": "Time Off: clearer checks",

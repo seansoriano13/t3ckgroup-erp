@@ -1,7 +1,6 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { selectHrPending, selectManagerPending } from "../utils/approvalQueue.js";
-import { dashboardTasksKey } from "../pages/approvals/_components/useApprovalQueues";
 import { taskService } from "../services/taskService";
 import { headApprovalService } from "../services/headApprovalService";
 import { opportunityService } from "../services/opportunityService";
@@ -25,11 +24,11 @@ export function useNavBadges(user) {
   const canSeeTaskApprovals = isSuperAdmin || isHead;
   const canSeeHr = isSuperAdmin || isHr;
 
-  // 1. Task Approvals: the page's own default view (My team), built from the same
-  // cached task list and the same selectors, so the badge equals All Pending on open.
+  // 1. Task Approvals: the page's own default view (My team), built with the same
+  // selectors, on the subset of tasks those selectors can match, so the badge equals All Pending on open.
   const { data: allTasks = [] } = useQuery({
-    queryKey: dashboardTasksKey(user?.id),
-    queryFn: () => taskService.getAllTasks(),
+    queryKey: ["dashboardTasks", user?.id, "approvalCandidates"],
+    queryFn: () => taskService.getApprovalCandidates(),
     enabled: !!user?.id && (canSeeTaskApprovals || canSeeHr),
   });
 

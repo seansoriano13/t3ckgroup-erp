@@ -1121,6 +1121,23 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
 
       expect(await screen.findByText("Delivery Fee")).toBeInTheDocument();
     });
+
+    it("shows the kind of a saved charge as fixed, with a hint to remove and add it again", async () => {
+      const row = ipas({ po_number: "P02552", created_by: purchaser.id });
+      db.seed("ipas_charges", {
+        ipas_id: row.id,
+        kind_id: options.charge_kind["Delivery Fee"].id,
+        charged_on: "2026-10-12",
+        amount_php: 300,
+        created_by: purchaser.id,
+      });
+
+      renderDetail(row.id, "costs", "edit");
+
+      const rowEl = await screen.findByTestId("ipas-charge-row");
+      expect(within(rowEl).getByRole("combobox", { name: /^Kind/ })).toBeDisabled();
+      expect(within(rowEl).getByText("To change the kind, remove this charge and add it again.")).toBeInTheDocument();
+    });
   });
 
   describe("who is offered what", () => {
