@@ -266,6 +266,20 @@ describe("IPAS edit form model", () => {
       expect(planSave({ ...base, charges: [{ ...row, askCurrency: "P" }] }, base).error).toBe("Charge 1: Give the currency as three letters, like PHP.");
     });
 
+    it("plans a charge typed in another currency with its amount and rate, and refuses it without them", () => {
+      const base = formFromIpas(ipas());
+      const row = { ...newChargeDraft("", "paid"), kindId: "k-1", currency: "USD", amountForeign: "100", rate: "58.5", amountPhp: "5850" };
+      const plan = planSave({ ...base, charges: [row] }, base);
+      expect(plan.error).toBeNull();
+      expect(plan.charges.add[0].values).toMatchObject({ currency: "USD", amountForeign: "100", rate: "58.5", amountPhp: "5850" });
+      expect(planSave({ ...base, charges: [{ ...row, rate: "" }] }, base).error).toBe("Charge 1: Give the rate: pesos for one USD.");
+      expect(planSave({ ...base, charges: [{ ...row, amountForeign: "" }] }, base).error).toBe("Charge 1: Amount in USD must be a number more than zero.");
+      expect(planSave({ ...base, charges: [{ ...row, currency: "US" }] }, base).error).toBe("Charge 1: Give the currency as three letters, like USD.");
+      const ids = requiredFields({ ...base, charges: [row] }).map((f) => f.id);
+      expect(ids).toContain(`chg-${row.key}-rate`);
+      expect(ids).not.toContain(`chg-${row.key}-amountPhp`);
+    });
+
     it("sends the ask a charge pays (#1227)", () => {
       const base = formFromIpas(ipas());
       const row = { ...newChargeDraft("a-1", "paid"), kindId: "k-1", amountPhp: "10" };

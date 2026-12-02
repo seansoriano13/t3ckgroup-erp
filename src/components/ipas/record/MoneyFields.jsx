@@ -51,7 +51,7 @@ import { Field, GroupTitle, PickField, ReadValue, RequiredMark, Tick } from "./F
 import { AskDraftFields, AskLiners, ChargeAskFields, PaidOrAskChoice } from "./AskRows";
 import { scrollToSection } from "./useSectionsOpen";
 import { GRID, reducedMotion, scrollIntoViewGently } from "./formHelpers";
-import { BY_HAND, PAYMENT_MODE, newChargeDraft, newDocumentDraft, newPaymentDraft } from "./editFormModel";
+import { BY_HAND, PAYMENT_MODE, chargeIsForeign, newChargeDraft, newDocumentDraft, newPaymentDraft } from "./editFormModel";
 
 export const SHOW_HAS_TICKS = false;
 
@@ -619,6 +619,20 @@ function ChargeRow({ ipas, form, row, index, saved, fresh, disabled, onPatch, on
   const kinds = optionsForPicker(ipas.options ?? [], IPAS_OPTION_LIST.CHARGE_KIND, saved?.kind_id ?? null).map(asOption);
   const id = (name) => `chg-${row.key}-${name}`;
   const amount = parseAmountInput(row.amountPhp);
+  // A charge can be typed in any currency: the amount and the rate Purchasing agreed are typed, the pesos worked out (the one figure Landed Cost adds up).
+  const foreign = chargeIsForeign(row);
+  const code = (row.currency ?? "").trim().toUpperCase();
+  const amountForeign = parseAmountInput(row.amountForeign);
+  const rate = parseAmountInput(row.rate);
+  const patchMoney = (next) => {
+    const merged = { ...row, ...next };
+    if (!chargeIsForeign(merged)) {
+      onPatch({ ...next, ...(chargeIsForeign(row) ? { amountForeign: "", rate: "" } : {}) });
+      return;
+    }
+    const pesos = pesosFromRate(parseAmountInput(merged.amountForeign).value, parseAmountInput(merged.rate).value);
+    onPatch({ ...next, amountPhp: pesos === null ? "" : String(pesos) });
+  };
   // A new row is Paid already or For payment (#1227); a stored charge is paid. Nothing shows until the pick is made.
   const asking = !saved && row.mode === PAYMENT_MODE.ASK;
   const paid = Boolean(saved) || row.mode === PAYMENT_MODE.PAID;
@@ -644,16 +658,54 @@ function ChargeRow({ ipas, form, row, index, saved, fresh, disabled, onPatch, on
         <PickField id={id("kindId")} label="Kind" required placeholder="Pick a kind" options={kinds} value={row.kindId} disabled={disabled} onChange={(v) => onPatch({ kindId: v })} />
         <Field id={id("chargedOn")} label="Date" kind="date" required={!saved} min={IPAS_DATE_MIN} max={ipasDateMax()} error={ipasDateIssue(row.chargedOn, "The charge date") ?? undefined} value={row.chargedOn} disabled={disabled} onChange={(v) => onPatch({ chargedOn: v })} />
         <Field
-          id={id("amountPhp")}
-          label="Amount (PHP)"
-          kind="amount"
-          prefix="PHP"
-          required={!saved}
-          value={row.amountPhp}
+          id={id("currency")}
+          label="Currency"
+          placeholder="PHP"
+          value={row.currency}
           disabled={disabled}
-          error={row.amountPhp !== "" && !amount.ok ? "Not a number" : undefined}
-          onChange={(v) => onPatch({ amountPhp: v })}
+          error={row.currency !== "" && !/^[A-Za-z]{0,3}$/.test(row.currency) ? "Three letters, like USD" : undefined}
+          onChange={(v) => patchMoney({ currency: v.toUpperCase().trim().slice(0, 3) })}
         />
+        {foreign ? (
+          <>
+            <Field
+              id={id("amountForeign")}
+              label={`Amount (${code || "currency"})`}
+              kind="amount"
+              prefix={code}
+              required={!saved}
+              value={row.amountForeign}
+              disabled={disabled}
+              error={row.amountForeign !== "" && !amountForeign.ok ? "Not a number" : undefined}
+              onChange={(v) => patchMoney({ amountForeign: v })}
+            />
+            <Field
+              id={id("rate")}
+              label={`Rate (PHP per ${code || "unit"})`}
+              kind="amount"
+              prefix="PHP"
+              required={!saved}
+              value={row.rate}
+              disabled={disabled}
+              error={row.rate !== "" && !rate.ok ? "Not a number" : undefined}
+              onChange={(v) => patchMoney({ rate: v })}
+            />
+            <ReadValue label="Amount (PHP)">{amount.ok && amount.value > 0 ? formatAmount(amount.value, "PHP") : null}</ReadValue>
+            {/^[A-Z]{3}$/.test(code) && <RateTypoNote currency={code} paidOn={row.chargedOn} workedRate={rate.ok && rate.value > 0 ? rate.value : null} />}
+          </>
+        ) : (
+          <Field
+            id={id("amountPhp")}
+            label="Amount (PHP)"
+            kind="amount"
+            prefix="PHP"
+            required={!saved}
+            value={row.amountPhp}
+            disabled={disabled}
+            error={row.amountPhp !== "" && !amount.ok ? "Not a number" : undefined}
+            onChange={(v) => onPatch({ amountPhp: v })}
+          />
+        )}
         <AttachFile label="File" url={row.attachmentUrl} disabled={disabled} missingIn="costs" onChange={(v) => onPatch({ attachmentUrl: v })} />
         {row.askHint && (
           <p className="text-xs text-muted-foreground sm:col-span-4" data-testid="charge-ask-hint">
@@ -667,7 +719,7 @@ function ChargeRow({ ipas, form, row, index, saved, fresh, disabled, onPatch, on
   );
 }
 
-/** Section 3's importation charges, in pesos. */
+/** Section 3's importation charges: typed in pesos or any currency, always kept in pesos for Landed Cost. */
 export function ChargesFields({ ipas, form, rows, fresh, canRecord, onRemoveSaved, onEditAsk, onWithdrawAsk, recordingAsk, onRecordingHandled }) {
   const savedById = new Map((ipas.charges ?? []).map((charge) => [charge.id, charge]));
   // One note for the lot, not one under every row: saved charges whose amount is still blank.

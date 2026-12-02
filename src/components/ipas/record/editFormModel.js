@@ -177,6 +177,9 @@ export const chargeDraft = (charge) => ({
   kindId: charge.kind_id ?? "",
   chargedOn: charge.charged_on ?? "",
   amountPhp: text(charge.amount_php),
+  currency: charge.currency ?? "PHP", // the currency it was typed in; the pesos are always amountPhp
+  amountForeign: text(charge.amount_foreign),
+  rate: text(charge.rate),
   attachmentUrl: charge.attachment_url ?? "",
   askId: "", // only a new charge can be saved as paying an open Charge ask (#1227)
   askHint: null, // a foreign-currency ask's asked amount, shown while the pesos are typed
@@ -191,6 +194,9 @@ export const newChargeDraft = (askId = "", mode = "") => ({
   kindId: "",
   chargedOn: getCurrentLocalDate(),
   amountPhp: "",
+  currency: "PHP",
+  amountForeign: "",
+  rate: "",
   attachmentUrl: "",
   askId,
   askHint: null,
@@ -334,7 +340,10 @@ export function requiredFields(form) {
     // A saved charge may be blank (unknown); only a new one must be filled in.
     if (!c.id && c.mode) {
       need("costs", `chg-${c.key}-chargedOn`, `${n} date`, c.chargedOn);
-      need("costs", `chg-${c.key}-amountPhp`, `${n} amount`, c.amountPhp);
+      if (chargeIsForeign(c)) {
+        need("costs", `chg-${c.key}-amountForeign`, `${n} amount`, c.amountForeign);
+        need("costs", `chg-${c.key}-rate`, `${n} rate`, c.rate);
+      } else need("costs", `chg-${c.key}-amountPhp`, `${n} amount`, c.amountPhp);
     }
   });
   form.documents
@@ -452,8 +461,17 @@ function chargeAskProblem(c) {
   return null;
 }
 
+/** A charge typed in a currency other than pesos: its amount and rate are typed, the pesos worked out from them. */
+export const chargeIsForeign = (c) => (c.currency ?? "PHP").trim().toUpperCase() !== "PHP";
+
 function chargeProblem(c) {
   if (!c.kindId) return "Pick the kind of charge.";
+  if (chargeIsForeign(c)) {
+    const code = c.currency.trim().toUpperCase();
+    if (!/^[A-Z]{3}$/.test(code)) return "Give the currency as three letters, like USD.";
+    if (!positive(c.amountForeign)) return `Amount in ${code} must be a number more than zero.`;
+    if (!positive(c.rate)) return `Give the rate: pesos for one ${code}.`;
+  }
   if (c.id) {
     // A saved charge may stay blank (#709): unknown amount, no date yet.
     if (!blank(c.chargedOn) && !isIsoDate(c.chargedOn)) return "Give the date of the charge.";
@@ -652,6 +670,9 @@ export function planSave(form, base) {
           kindId: row.kindId,
           chargedOn: row.chargedOn,
           amountPhp: row.amountPhp,
+          currency: chargeIsForeign(row) ? row.currency.trim().toUpperCase() : "PHP",
+          amountForeign: row.amountForeign,
+          rate: row.rate,
           attachmentUrl: row.attachmentUrl,
           askId: row.askId ?? "",
         },
