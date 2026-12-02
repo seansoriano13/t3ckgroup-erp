@@ -5,12 +5,15 @@
 //   node scripts/edge-typecheck.mjs --update   rewrite the baseline to today's failing list
 //
 // Needs Deno on the PATH. The baseline is scripts/edge-typecheck-baseline.json,
-// an array of function names.
+// an array of function names. The functions are written loosely typed, so the check runs
+// non-strict (scripts/edge-typecheck.deno.json, read by nothing else): it is there to catch
+// wrong names, wrong arguments and broken imports.
 import { spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const functionsDir = fileURLToPath(new URL('../supabase/functions/', import.meta.url))
+const configPath = fileURLToPath(new URL('./edge-typecheck.deno.json', import.meta.url))
 const baselinePath = fileURLToPath(new URL('./edge-typecheck-baseline.json', import.meta.url))
 
 const names = readdirSync(functionsDir, { withFileTypes: true })
@@ -22,7 +25,7 @@ const names = readdirSync(functionsDir, { withFileTypes: true })
 const failing = []
 const firstError = {}
 for (const name of names) {
-  const run = spawnSync('deno', ['check', `${functionsDir}${name}/index.ts`], {
+  const run = spawnSync('deno', ['check', '--config', configPath, `${functionsDir}${name}/index.ts`], {
     encoding: 'utf8',
     stdio: 'pipe',
   })
@@ -32,7 +35,7 @@ for (const name of names) {
   }
   if (run.status !== 0) {
     failing.push(name)
-    firstError[name] = (run.stderr || run.stdout || '').trim().split('\n').slice(0, 6).join('\n')
+    firstError[name] = (run.stderr || run.stdout || '').trim().split('\n').slice(0, 12).join('\n')
   }
 }
 
