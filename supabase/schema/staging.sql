@@ -3434,6 +3434,7 @@ alter table public."sales_opportunity_logs" enable row level security;
 alter table public."sales_opportunity_members" enable row level security;
 alter table public."sil_leaves" enable row level security;
 alter table public."sor_action_runs" enable row level security;
+alter table public."sor_condition_status" enable row level security;
 alter table public."sor_form_values" enable row level security;
 alter table public."sor_inclusions" enable row level security;
 alter table public."sor_mention_viewers" enable row level security;
@@ -3655,32 +3656,32 @@ create policy "Allow authenticated users to update committee roles" on public."c
   to authenticated
   using (true)
   with check (true);
-create policy "Authenticated users can update committee task activity" on public."committee_task_activity"
-  as permissive
-  for update
-  to public
-  using (true)
-  with check (true);
-create policy "Enable insert for authenticated users" on public."committee_task_activity"
-  as permissive
-  for insert
-  to public
-  with check (true);
 create policy "Group Task chat follows the Group Task read rule" on public."committee_task_activity"
   as permissive
   for select
   to public
   using (committee_task_visible(task_id));
-create policy "Allow insert on committee_task_logs" on public."committee_task_logs"
+create policy "committee_task_activity_insert" on public."committee_task_activity"
   as permissive
   for insert
   to authenticated
-  with check (true);
+  with check ((((author_id = get_employee_id()) OR ((author_id IS NULL) AND (type = 'SYSTEM'::text))) AND ((type <> 'HR_NOTE'::text) OR is_hr() OR is_super_admin()) AND committee_task_visible(task_id)));
+create policy "committee_task_activity_update" on public."committee_task_activity"
+  as permissive
+  for update
+  to authenticated
+  using ((is_super_admin() OR (author_id = get_employee_id()) OR ((author_id IS NULL) AND (type = 'SYSTEM'::text) AND committee_task_visible(task_id))))
+  with check ((is_super_admin() OR (author_id = get_employee_id()) OR ((author_id IS NULL) AND (type = 'SYSTEM'::text) AND committee_task_visible(task_id))));
 create policy "Allow read on committee_task_logs" on public."committee_task_logs"
   as permissive
   for select
   to authenticated
   using (true);
+create policy "committee_task_logs_insert" on public."committee_task_logs"
+  as permissive
+  for insert
+  to authenticated
+  with check (((actor_id = get_employee_id()) AND committee_task_visible(committee_task_id)));
 create policy "committee_task_members_delete" on public."committee_task_members"
   as permissive
   for delete
@@ -3727,11 +3728,6 @@ create policy "committee_task_tags_select_authenticated" on public."committee_ta
   for select
   to authenticated
   using (true);
-create policy "Allow update for authenticated users" on public."committee_tasks"
-  as permissive
-  for update
-  to authenticated
-  using (true);
 create policy "committee_tasks_delete" on public."committee_tasks"
   as permissive
   for delete
@@ -3755,6 +3751,12 @@ create policy "committee_tasks_read_on_hold" on public."committee_tasks"
    FROM (employees h
      JOIN employees c ON ((c.id = committee_tasks.created_by)))
   WHERE ((h.id = ( SELECT get_employee_id() AS get_employee_id)) AND h.is_head AND (NOT COALESCE(h.is_deleted, false)) AND (h.department IS NOT NULL) AND (h.department = c.department)))))));
+create policy "committee_tasks_update" on public."committee_tasks"
+  as permissive
+  for update
+  to authenticated
+  using (committee_task_visible(id))
+  with check (committee_task_visible(id));
 create policy "companies_read" on public."companies"
   as permissive
   for select
@@ -4104,12 +4106,12 @@ create policy "faq_data_select" on public."faq_data"
   for select
   to authenticated
   using (true);
-create policy "faq_data_upsert" on public."faq_data"
+create policy "faq_data_write" on public."faq_data"
   as permissive
   for all
   to authenticated
-  using (true)
-  with check (true);
+  using ((is_super_admin() OR is_hr()))
+  with check ((is_super_admin() OR is_hr()));
 create policy "flow_access_settings_read" on public."flow_access_settings"
   as permissive
   for select
@@ -4918,16 +4920,6 @@ create policy "Retail handlers can view retail orders" on public."retail_orders"
   for select
   to authenticated
   using (can_handle_retail_queue());
-create policy "Allow all read" on public."revenue_activity_logs"
-  as permissive
-  for select
-  to public
-  using (true);
-create policy "authenticated_insert_revenue_activity_logs" on public."revenue_activity_logs"
-  as permissive
-  for insert
-  to public
-  with check ((auth.uid() IS NOT NULL));
 create policy "head_read_revenue_activity_logs" on public."revenue_activity_logs"
   as permissive
   for select
@@ -5043,7 +5035,7 @@ create policy "sor_log_insert" on public."sales_opportunity_logs"
   as permissive
   for insert
   to authenticated
-  with check (((author_id = get_employee_id()) OR (author_id IS NULL)));
+  with check ((((author_id = get_employee_id()) OR (author_id IS NULL)) AND (COALESCE(sor_access_level(opportunity_id), 'none'::text) = ANY (ARRAY['full'::text, 'participant'::text]))));
 create policy "sor_log_read" on public."sales_opportunity_logs"
   as permissive
   for select
@@ -5053,7 +5045,7 @@ create policy "sales_opportunity_members_insert" on public."sales_opportunity_me
   as permissive
   for insert
   to authenticated
-  with check (true);
+  with check ((sor_can_edit_opportunity(opportunity_id) AND ((added_by IS NULL) OR (added_by = get_employee_id()))));
 create policy "sales_opportunity_members_read" on public."sales_opportunity_members"
   as permissive
   for select
@@ -5110,13 +5102,15 @@ create policy "sor_form_values_read" on public."sor_form_values"
   as permissive
   for select
   to authenticated
-  using (true);
+  using ((EXISTS ( SELECT 1
+   FROM sales_opportunities so
+  WHERE (so.id = sor_form_values.opportunity_id))));
 create policy "sor_form_values_write" on public."sor_form_values"
   as permissive
   for all
   to authenticated
-  using (true)
-  with check (true);
+  using (sor_can_edit_opportunity(opportunity_id))
+  with check ((sor_can_edit_opportunity(opportunity_id) AND ((updated_by IS NULL) OR (updated_by = get_employee_id()))));
 create policy "sor_inclusions_read" on public."sor_inclusions"
   as permissive
   for select
@@ -5147,12 +5141,14 @@ create policy "sor_stage_field_values_delete" on public."sor_stage_field_values"
   as permissive
   for delete
   to authenticated
-  using (true);
+  using ((is_super_admin() OR (stage_visit_id IN ( SELECT sor_visible_visit_ids(sor_stage_field_values.opportunity_id) AS sor_visible_visit_ids))));
 create policy "sor_stage_field_values_insert" on public."sor_stage_field_values"
   as permissive
   for insert
   to authenticated
-  with check (true);
+  with check (((is_super_admin() OR (stage_visit_id IN ( SELECT sor_visible_visit_ids(sor_stage_field_values.opportunity_id) AS sor_visible_visit_ids))) AND (EXISTS ( SELECT 1
+   FROM sor_stage_visits v
+  WHERE ((v.id = sor_stage_field_values.stage_visit_id) AND (v.opportunity_id = sor_stage_field_values.opportunity_id)))) AND ((updated_by IS NULL) OR (updated_by = get_employee_id()))));
 create policy "sor_stage_field_values_read" on public."sor_stage_field_values"
   as permissive
   for select
@@ -5162,13 +5158,17 @@ create policy "sor_stage_field_values_update" on public."sor_stage_field_values"
   as permissive
   for update
   to authenticated
-  using (true)
-  with check (true);
+  using ((is_super_admin() OR (stage_visit_id IN ( SELECT sor_visible_visit_ids(sor_stage_field_values.opportunity_id) AS sor_visible_visit_ids))))
+  with check (((is_super_admin() OR (stage_visit_id IN ( SELECT sor_visible_visit_ids(sor_stage_field_values.opportunity_id) AS sor_visible_visit_ids))) AND (EXISTS ( SELECT 1
+   FROM sor_stage_visits v
+  WHERE ((v.id = sor_stage_field_values.stage_visit_id) AND (v.opportunity_id = sor_stage_field_values.opportunity_id)))) AND ((updated_by IS NULL) OR (updated_by = get_employee_id()))));
 create policy "sor_stage_participants_insert" on public."sor_stage_participants"
   as permissive
   for insert
   to authenticated
-  with check (true);
+  with check (((sor_can_edit_opportunity(opportunity_id) OR (sor_access_level(opportunity_id) = 'full'::text)) AND (EXISTS ( SELECT 1
+   FROM sor_stage_visits v
+  WHERE ((v.id = sor_stage_participants.opened_visit_id) AND (v.opportunity_id = sor_stage_participants.opportunity_id))))));
 create policy "sor_stage_participants_read" on public."sor_stage_participants"
   as permissive
   for select
@@ -5250,17 +5250,6 @@ create policy "system_updates_update" on public."system_updates"
   to authenticated
   using (COALESCE(is_super_admin(), false))
   with check (COALESCE(is_super_admin(), false));
-create policy "Authenticated users can update task activity" on public."task_activity"
-  as permissive
-  for update
-  to public
-  using (true)
-  with check (true);
-create policy "Enable insert for authenticated users" on public."task_activity"
-  as permissive
-  for insert
-  to public
-  with check (true);
 create policy "Task activity follows the task read rule" on public."task_activity"
   as permissive
   for select
@@ -5271,6 +5260,23 @@ create policy "Task activity follows the task read rule" on public."task_activit
            FROM (employees me
              JOIN employees creator ON ((creator.id = t.logged_by)))
           WHERE ((me.id = ( SELECT get_employee_id() AS get_employee_id)) AND (NOT (me.department IS DISTINCT FROM creator.department))))))))))));
+create policy "task_activity_insert" on public."task_activity"
+  as permissive
+  for insert
+  to authenticated
+  with check ((((author_id = get_employee_id()) OR ((author_id IS NULL) AND ((type)::text = 'SYSTEM'::text))) AND (((type)::text <> 'HR_NOTE'::text) OR is_hr() OR is_super_admin()) AND (EXISTS ( SELECT 1
+   FROM tasks t
+  WHERE ((t.id = task_activity.task_id) AND ((t.opportunity_id IS NOT NULL) OR (t.logged_by = get_employee_id()) OR (t.reported_to = get_employee_id()) OR (t.evaluated_by = get_employee_id()) OR is_head() OR is_hr() OR is_super_admin()))))));
+create policy "task_activity_update" on public."task_activity"
+  as permissive
+  for update
+  to authenticated
+  using ((is_super_admin() OR (author_id = get_employee_id()) OR ((author_id IS NULL) AND ((type)::text = 'SYSTEM'::text) AND (EXISTS ( SELECT 1
+   FROM tasks t
+  WHERE ((t.id = task_activity.task_id) AND ((t.opportunity_id IS NOT NULL) OR (t.logged_by = get_employee_id()) OR (t.reported_to = get_employee_id()) OR (t.evaluated_by = get_employee_id()) OR is_head() OR is_hr() OR is_super_admin())))))))
+  with check ((is_super_admin() OR (author_id = get_employee_id()) OR ((author_id IS NULL) AND ((type)::text = 'SYSTEM'::text) AND (EXISTS ( SELECT 1
+   FROM tasks t
+  WHERE ((t.id = task_activity.task_id) AND ((t.opportunity_id IS NOT NULL) OR (t.logged_by = get_employee_id()) OR (t.reported_to = get_employee_id()) OR (t.evaluated_by = get_employee_id()) OR is_head() OR is_hr() OR is_super_admin())))))));
 create policy "task_tags_insert_management" on public."task_tags"
   as permissive
   for insert
@@ -11454,6 +11460,45 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.committee_task_logs_stamp_actor()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+begin
+  if current_user not in ('authenticated', 'anon') or auth.uid() is null then
+    return new;
+  end if;
+  new.actor_id := coalesce(new.actor_id, public.get_employee_id());
+  return new;
+end $function$
+;
+CREATE OR REPLACE FUNCTION public.committee_task_members_guard_grade()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+begin
+  if current_user not in ('authenticated', 'anon') or auth.uid() is null then
+    return new;
+  end if;
+  if tg_op = 'INSERT' then
+    if (coalesce(new.grade, 0) <> 0 or new.rated_by is not null)
+       and not public.can_manage_group_tasks() then
+      raise exception 'Grades are saved with the rating button' using errcode = '42501';
+    end if;
+    return new;
+  end if;
+  if (new.grade is distinct from old.grade
+      or new.grade_remarks is distinct from old.grade_remarks
+      or new.rated_at is distinct from old.rated_at
+      or new.rated_by is distinct from old.rated_by)
+     and not public.can_manage_group_tasks() then
+    raise exception 'Grades are saved with the rating button' using errcode = '42501';
+  end if;
+  return new;
+end $function$
+;
 CREATE OR REPLACE FUNCTION public.committee_task_readable(p_task_id uuid, p_employee_id uuid)
  RETURNS boolean
  LANGUAGE sql
@@ -11589,6 +11634,43 @@ begin
   return new;
 end
 $function$
+;
+CREATE OR REPLACE FUNCTION public.committee_tasks_guard_review()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+begin
+  if current_user not in ('authenticated', 'anon') or auth.uid() is null then
+    return new;
+  end if;
+
+  if new.hr_verified is distinct from old.hr_verified
+     or new.hr_verified_at is distinct from old.hr_verified_at
+     or new.hr_verified_by is distinct from old.hr_verified_by
+     or (new.hr_remarks is distinct from old.hr_remarks and new.hr_remarks is not null)
+     or (new.status is distinct from old.status and new.status = 'HR_VERIFIED') then
+    if not (public.is_hr() or public.is_super_admin()) then
+      raise exception 'Only HR can verify a Group Task' using errcode = '42501';
+    end if;
+  end if;
+
+  if new.status is distinct from old.status and new.status = 'HR_PENDING'
+     and not public.can_manage_group_tasks() then
+    raise exception 'Ratings are submitted with the rating button' using errcode = '42501';
+  end if;
+
+  if new.created_by is distinct from old.created_by and not public.can_manage_group_tasks() then
+    raise exception 'Only a manager can change who created a Group Task' using errcode = '42501';
+  end if;
+
+  if new.evaluator_id is distinct from old.evaluator_id
+     and not (public.can_manage_group_tasks() or old.created_by = public.get_employee_id()) then
+    raise exception 'Only the creator or a manager can change the evaluator' using errcode = '42501';
+  end if;
+
+  return new;
+end $function$
 ;
 CREATE OR REPLACE FUNCTION public.convert_task_to_group_task(p_task_id uuid, p_member_ids uuid[] DEFAULT '{}'::uuid[])
  RETURNS uuid
@@ -17807,6 +17889,53 @@ AS $function$
      and exists (select 1 from public.flow_stage_actions a where a.id = p_stage_action_id)
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.group_task_rate_members(p_group_task_id uuid, p_ratings jsonb)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_me uuid := public.get_employee_id();
+  v_task public.committee_tasks;
+  v_rating jsonb;
+  v_count integer := 0;
+  v_changed integer;
+begin
+  if v_me is null then raise exception 'Sign in first' using errcode = '42501'; end if;
+  select * into v_task from public.committee_tasks where id = p_group_task_id for update;
+  if v_task.id is null then raise exception 'Group Task not found' using errcode = 'P0002'; end if;
+  if coalesce(v_task.evaluator_id, v_task.created_by) is distinct from v_me
+     and not public.can_manage_group_tasks() then
+    raise exception 'Only the evaluator can rate this Group Task' using errcode = '42501';
+  end if;
+  if v_task.status in ('HR_VERIFIED', 'CANCELLED') then
+    raise exception 'This Group Task can no longer be rated' using errcode = 'P0001';
+  end if;
+  if jsonb_typeof(p_ratings) is distinct from 'array' then
+    raise exception 'Give at least one rating' using errcode = '22023';
+  end if;
+  if jsonb_array_length(p_ratings) = 0 then
+    raise exception 'Give at least one rating' using errcode = '22023';
+  end if;
+  for v_rating in select * from jsonb_array_elements(p_ratings) loop
+    update public.committee_task_members
+       set grade = (v_rating->>'grade')::integer,
+           grade_remarks = v_rating->>'grade_remarks',
+           rated_at = now(),
+           rated_by = v_me
+     where id = (v_rating->>'member_id')::uuid
+       and committee_task_id = p_group_task_id;
+    get diagnostics v_changed = row_count;
+    if v_changed <> 1 then
+      raise exception 'Member % is not on this Group Task', v_rating->>'member_id' using errcode = '22023';
+    end if;
+    v_count := v_count + 1;
+  end loop;
+  update public.committee_tasks set status = 'HR_PENDING', hr_remarks = null where id = p_group_task_id;
+  return v_count;
+end $function$
+;
 CREATE OR REPLACE FUNCTION public.group_task_reopen(p_group_task_id uuid)
  RETURNS committee_tasks
  LANGUAGE plpgsql
@@ -18117,6 +18246,26 @@ CREATE OR REPLACE FUNCTION public.has_purchasing_access()
 AS $function$
   select public._employee_has_purchasing_access(get_employee_id());
 $function$
+;
+CREATE OR REPLACE FUNCTION public.hook_before_user_created(event jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_email text := lower(trim(event -> 'user' ->> 'email'));
+begin
+  if v_email is null or v_email = '' or not exists (
+    select 1 from public.employees e
+    where lower(e.email) = v_email and not coalesce(e.is_deleted, false)
+  ) then
+    return jsonb_build_object('error', jsonb_build_object(
+      'http_code', 403,
+      'message', 'This account is not on the T3CK Group employee list. Ask HR or IT to add you.'));
+  end if;
+  return '{}'::jsonb;
+end $function$
 ;
 CREATE OR REPLACE FUNCTION public.int2_dist(smallint, smallint)
  RETURNS smallint
@@ -28657,7 +28806,16 @@ declare
   v_visit public.sor_stage_visits;
   v_existing public.sor_condition_status;
   v_row public.sor_condition_status;
+  v_actor uuid := public.get_employee_id();
 begin
+  if v_actor is null
+     or coalesce(public.sor_access_level(p_opportunity_id), 'none') not in ('full', 'participant') then
+    raise exception 'Certify: you cannot tick conditions on this SOR.' using errcode = '42501';
+  end if;
+  if p_actor_id is not null and p_actor_id <> v_actor then
+    raise exception 'Certify: you can only tick as yourself.' using errcode = '42501';
+  end if;
+
   select so.flow_stage_id is not null into v_has_flow
     from public.sales_opportunities so
     where so.id = p_opportunity_id and coalesce(so.is_deleted, false) = false;
@@ -28688,7 +28846,7 @@ begin
   end if;
 
   insert into public.sor_condition_status (opportunity_id, condition_id, satisfied_by, stage_visit_id)
-  values (p_opportunity_id, p_condition_id, p_actor_id, v_visit.id)
+  values (p_opportunity_id, p_condition_id, v_actor, v_visit.id)
   returning * into v_row;
 
   return query select
@@ -28869,7 +29027,15 @@ declare
   v_opportunity public.sales_opportunities;
   v_selector jsonb;
   v_allowed boolean := false;
+  v_actor uuid := public.get_employee_id();
 begin
+  if v_actor is null then
+    raise exception 'sor_decide_action_run: sign in first' using errcode = '42501';
+  end if;
+  if p_actor_id is not null and p_actor_id <> v_actor then
+    raise exception 'sor_decide_action_run: you can only decide as yourself' using errcode = '42501';
+  end if;
+
   if p_decision not in ('create', 'skip') then
     raise exception 'sor_decide_action_run: invalid decision %', p_decision;
   end if;
@@ -28896,42 +29062,42 @@ begin
   else
     for v_selector in select * from jsonb_array_elements(v_row.decider)
     loop
-      if v_selector->>'type' = 'employee' and (v_selector->>'id')::uuid = p_actor_id then
+      if v_selector->>'type' = 'employee' and (v_selector->>'id')::uuid = v_actor then
         v_allowed := true;
       elsif v_selector->>'type' = 'group'
         and exists (
           select 1 from public.employee_group_members egm
           where egm.group_id = (v_selector->>'id')::uuid
-            and egm.employee_id = p_actor_id
+            and egm.employee_id = v_actor
         ) then
         v_allowed := true;
       elsif v_selector->>'type' = 'team'
         and exists (
           select 1 from public.employees e
-          where e.id = p_actor_id
+          where e.id = v_actor
             and upper(trim(e.sub_department)) = upper(trim(v_selector->>'team'))
         ) then
         v_allowed := true;
       elsif v_selector->>'type' = 'department'
         and exists (
           select 1 from public.employees e
-          where e.id = p_actor_id
+          where e.id = v_actor
             and nullif(upper(trim(e.department)), '') = upper(trim(v_selector->>'department'))
         ) then
         v_allowed := true;
       elsif v_selector->>'type' = 'role' and v_opportunity.id is not null then
         case v_selector->>'role'
           when 'deal_owner' then
-            v_allowed := v_opportunity.deal_owner_id = p_actor_id;
+            v_allowed := v_opportunity.deal_owner_id = v_actor;
           when 'closing_sales' then
-            v_allowed := v_opportunity.closing_sales_id = p_actor_id;
+            v_allowed := v_opportunity.closing_sales_id = v_actor;
           when 'support_sales' then
-            v_allowed := v_opportunity.support_sales_1_id = p_actor_id
-              or v_opportunity.support_sales_2_id = p_actor_id;
+            v_allowed := v_opportunity.support_sales_1_id = v_actor
+              or v_opportunity.support_sales_2_id = v_actor;
           when 'sales_director' then
-            v_allowed := v_opportunity.sales_director_id = p_actor_id;
+            v_allowed := v_opportunity.sales_director_id = v_actor;
           when 'registrar' then
-            v_allowed := v_opportunity.registered_by = p_actor_id;
+            v_allowed := v_opportunity.registered_by = v_actor;
           else
             v_allowed := false;
         end case;
@@ -28941,11 +29107,11 @@ begin
   end if;
 
   if not v_allowed then
-    raise exception 'sor_decide_action_run: actor % is not a decider for run %', p_actor_id, p_run_id;
+    raise exception 'sor_decide_action_run: actor % is not a decider for run %', v_actor, p_run_id using errcode = '42501';
   end if;
 
   update public.sor_action_runs
-  set decided_by = p_actor_id,
+  set decided_by = v_actor,
       decided_at = now(),
       outcome = case when p_decision = 'create' then 'created' else 'skipped' end
   where id = p_run_id
@@ -29093,9 +29259,19 @@ CREATE OR REPLACE FUNCTION public.sor_finish_action_run(p_run_id uuid, p_outcome
 AS $function$
 declare
   v_row public.sor_action_runs;
+  v_opportunity_id uuid;
 begin
   if p_outcome not in ('created', 'skipped', 'failed') then
     raise exception 'sor_finish_action_run: invalid outcome %', p_outcome;
+  end if;
+
+  -- Whoever is signed in must be able to see the SOR. Only the service role skips it.
+  if coalesce(auth.role(), '') <> 'service_role' then
+    select r.opportunity_id into v_opportunity_id from public.sor_action_runs r where r.id = p_run_id;
+    if v_opportunity_id is null
+       or coalesce(public.sor_access_level(v_opportunity_id), 'none') not in ('full', 'participant') then
+      raise exception 'sor_finish_action_run: not allowed on this SOR' using errcode = '42501';
+    end if;
   end if;
 
   update public.sor_action_runs
@@ -32217,6 +32393,36 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.task_activity_visible(p_activity_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- Same rule as the policy "Task activity follows the task read rule" on task_activity. Keep them in step.
+  select exists (
+    select 1 from public.task_activity ta
+    where ta.id = p_activity_id
+      and (
+        public.is_super_admin()
+        or ta.author_id = public.get_employee_id()
+        or exists (
+          select 1 from public.tasks t
+          where t.id = ta.task_id
+            and (
+              t.logged_by = public.get_employee_id()
+              or t.reported_to = public.get_employee_id()
+              or t.evaluated_by = public.get_employee_id()
+              or public.is_hr()
+              or (public.is_head() and exists (
+                    select 1 from public.employees me join public.employees creator on creator.id = t.logged_by
+                    where me.id = public.get_employee_id() and not (me.department is distinct from creator.department)))
+            )
+        )
+      )
+  )
+$function$
+;
 CREATE OR REPLACE FUNCTION public.tasks_broadcast_change()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -32252,6 +32458,54 @@ begin
   return new;
 end;
 $function$
+;
+CREATE OR REPLACE FUNCTION public.tasks_guard_review()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_me uuid := public.get_employee_id();
+  v_reviewer boolean;
+  v_owner uuid;
+  v_reported uuid;
+begin
+  if current_user not in ('authenticated', 'anon') or auth.uid() is null then
+    return new;
+  end if;
+  -- Reviewers are worked out from the saved task, not from the values being written.
+  if tg_op = 'INSERT' then
+    v_owner := new.logged_by;
+    v_reported := new.reported_to;
+  else
+    v_owner := old.logged_by;
+    v_reported := old.reported_to;
+  end if;
+  v_reviewer := coalesce(
+    public.is_super_admin() or public.is_hr()
+    or (v_reported = v_me and v_owner is distinct from v_me)
+    or (public.is_head() and exists (
+          select 1 from public.employees me join public.employees creator on creator.id = v_owner
+          where me.id = v_me and not (me.department is distinct from creator.department))),
+    false);
+  if v_reviewer then
+    return new;
+  end if;
+  if tg_op = 'INSERT' then
+    if new.status in ('COMPLETED', 'NOT APPROVED') or coalesce(new.grade, 0) <> 0
+       or new.evaluated_by is not null or coalesce(new.hr_verified, false) then
+      raise exception 'Only the reviewing head or HR can record a review' using errcode = '42501';
+    end if;
+    return new;
+  end if;
+  if (new.status is distinct from old.status and new.status in ('COMPLETED', 'NOT APPROVED'))
+     or (new.grade is distinct from old.grade and coalesce(new.grade, 0) <> 0)
+     or (new.evaluated_by is distinct from old.evaluated_by and new.evaluated_by is not null)
+     or (new.evaluated_at is distinct from old.evaluated_at and new.evaluated_at is not null) then
+    raise exception 'Only the reviewing head or HR can record a review' using errcode = '42501';
+  end if;
+  return new;
+end $function$
 ;
 CREATE OR REPLACE FUNCTION public.time_dist(time without time zone, time without time zone)
  RETURNS interval
@@ -32370,19 +32624,29 @@ CREATE OR REPLACE FUNCTION public.toggle_chat_reaction(p_table text, p_message_i
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
+ SET search_path TO 'public'
 AS $function$
 DECLARE
+    v_me uuid := public.get_employee_id();
+    v_task_id uuid;
     v_metadata jsonb;
     v_reactions jsonb;
     v_users jsonb;
     v_user_idx int;
 BEGIN
+    IF v_me IS NULL THEN RAISE EXCEPTION 'Sign in first' USING ERRCODE = '42501'; END IF;
+    IF p_user_id IS NOT NULL AND p_user_id <> v_me THEN
+        RAISE EXCEPTION 'You can only react as yourself' USING ERRCODE = '42501';
+    END IF;
+
     IF p_table = 'task_activity' THEN
+        IF NOT public.task_activity_visible(p_message_id) THEN RAISE EXCEPTION 'Message not found' USING ERRCODE = '42501'; END IF;
         SELECT COALESCE(metadata, '{}'::jsonb) INTO v_metadata
         FROM public.task_activity WHERE id = p_message_id;
     ELSIF p_table = 'committee_task_activity' THEN
-        SELECT COALESCE(metadata, '{}'::jsonb) INTO v_metadata
+        SELECT COALESCE(metadata, '{}'::jsonb), task_id INTO v_metadata, v_task_id
         FROM public.committee_task_activity WHERE id = p_message_id;
+        IF v_task_id IS NULL OR NOT public.committee_task_visible(v_task_id) THEN RAISE EXCEPTION 'Message not found' USING ERRCODE = '42501'; END IF;
     ELSE
         RAISE EXCEPTION 'Invalid table %', p_table;
     END IF;
@@ -32397,7 +32661,7 @@ BEGIN
     -- Find if user is in the array
     SELECT position - 1 INTO v_user_idx
     FROM jsonb_array_elements_text(v_users) WITH ORDINALITY arr(elem, position)
-    WHERE elem = p_user_id::text;
+    WHERE elem = v_me::text;
 
     IF v_user_idx IS NOT NULL THEN
         -- Remove user
@@ -32409,7 +32673,7 @@ BEGIN
         END IF;
     ELSE
         -- Add user
-        v_users := v_users || to_jsonb(p_user_id::text);
+        v_users := v_users || to_jsonb(v_me::text);
         v_reactions := jsonb_set(v_reactions, ARRAY[p_emoji], v_users);
     END IF;
 
@@ -35135,9 +35399,12 @@ $function$
 CREATE TRIGGER activity_general_settings_touch BEFORE UPDATE ON public.activity_general_settings FOR EACH ROW EXECUTE FUNCTION activity_general_settings_touch();
 CREATE TRIGGER activity_type_settings_guard BEFORE UPDATE ON public.activity_type_settings FOR EACH ROW EXECUTE FUNCTION activity_type_settings_guard();
 CREATE TRIGGER trg_committee_task_activity_update_guard BEFORE UPDATE ON public.committee_task_activity FOR EACH ROW EXECUTE FUNCTION chat_message_update_guard();
+CREATE TRIGGER trg_committee_task_logs_stamp_actor BEFORE INSERT ON public.committee_task_logs FOR EACH ROW EXECUTE FUNCTION committee_task_logs_stamp_actor();
+CREATE TRIGGER trg_committee_task_members_guard_grade BEFORE INSERT OR UPDATE ON public.committee_task_members FOR EACH ROW EXECUTE FUNCTION committee_task_members_guard_grade();
 CREATE TRIGGER committee_task_title_to_activities AFTER UPDATE OF title ON public.committee_tasks FOR EACH ROW WHEN ((old.title IS DISTINCT FROM new.title)) EXECUTE FUNCTION committee_task_title_to_activities();
 CREATE TRIGGER committee_tasks_cancel_closes_windows AFTER UPDATE OF status ON public.committee_tasks FOR EACH ROW EXECUTE FUNCTION committee_tasks_cancel_closes_windows();
 CREATE TRIGGER trg_committee_tasks_guard_manage BEFORE UPDATE ON public.committee_tasks FOR EACH ROW EXECUTE FUNCTION committee_tasks_guard_manage();
+CREATE TRIGGER trg_committee_tasks_guard_review BEFORE UPDATE ON public.committee_tasks FOR EACH ROW EXECUTE FUNCTION committee_tasks_guard_review();
 CREATE TRIGGER costing_events_write AFTER INSERT OR DELETE OR UPDATE ON public.costing_bid_decisions FOR EACH ROW EXECUTE FUNCTION costing_write_events();
 CREATE TRIGGER costing_bands BEFORE INSERT OR DELETE OR UPDATE ON public.costing_component_costs FOR EACH ROW EXECUTE FUNCTION costing_enforce_bands();
 CREATE TRIGGER costing_bid_clear_component AFTER INSERT OR DELETE OR UPDATE ON public.costing_component_costs FOR EACH ROW EXECUTE FUNCTION costing_bid_decisions_clear('A Final Acquire changed', 'final_acquire_unit');
@@ -35374,6 +35641,7 @@ CREATE TRIGGER trg_task_activity_update_guard BEFORE UPDATE ON public.task_activ
 CREATE TRIGGER enforce_task_verification_security BEFORE UPDATE ON public.tasks FOR EACH ROW EXECUTE FUNCTION protect_task_verification();
 CREATE TRIGGER tasks_broadcast_change_trigger AFTER INSERT OR DELETE OR UPDATE ON public.tasks FOR EACH ROW EXECUTE FUNCTION tasks_broadcast_change();
 CREATE TRIGGER tasks_cancel_closes_windows AFTER UPDATE OF status ON public.tasks FOR EACH ROW EXECUTE FUNCTION tasks_cancel_closes_windows();
+CREATE TRIGGER trg_tasks_guard_review BEFORE INSERT OR UPDATE ON public.tasks FOR EACH ROW EXECUTE FUNCTION tasks_guard_review();
 CREATE TRIGGER transmittal_cleared_signatures_no_change BEFORE DELETE OR UPDATE ON public.transmittal_cleared_signatures FOR EACH ROW EXECUTE FUNCTION transmittal_cleared_signatures_append_only();
 CREATE TRIGGER transmittal_lines_guard BEFORE INSERT OR DELETE OR UPDATE ON public.transmittal_lines FOR EACH ROW EXECUTE FUNCTION transmittal_lines_guard();
 CREATE TRIGGER transmittal_lines_sync_links AFTER INSERT OR DELETE OR UPDATE ON public.transmittal_lines FOR EACH ROW EXECUTE FUNCTION transmittal_lines_sync_links();

@@ -33,6 +33,7 @@ import {
   blockingConditions,
   missingStageFields,
 } from "../constants/stageGate";
+import { mapWithConcurrency } from "../utils/mapWithConcurrency";
 import { isCostingKind } from "../utils/costingConditions";
 import { isOrderKind } from "../utils/orderConditions";
 import { normaliseTeam, resolvePeople, DEAL_TEAM_ROLES } from "../utils/resolvePeople";
@@ -1815,6 +1816,30 @@ async function deadlineEvaluations(opportunities) {
   return result;
 }
 
+// The register asks for the deadline statuses and the notification check at the
+// same moment; they share one read. Keyed by the SOR ids and their current
+// stage, so a moved SOR reads fresh.
+const DEADLINE_SHARE_MS = 30_000;
+const sharedDeadlineReads = new Map(); // key -> { at, promise }
+function sharedDeadlineEvaluations(opportunities) {
+  const key = opportunities
+    .map((o) => `${o.id}:${o.flow_stage_id ?? o.status}`)
+    .sort()
+    .join(",");
+  const hit = sharedDeadlineReads.get(key);
+  if (hit && Date.now() - hit.at < DEADLINE_SHARE_MS) return hit.promise;
+  const promise = deadlineEvaluations(opportunities);
+  sharedDeadlineReads.set(key, { at: Date.now(), promise });
+  promise.catch(() => sharedDeadlineReads.delete(key)); // a failed read is not reused
+  if (sharedDeadlineReads.size > 20) sharedDeadlineReads.delete(sharedDeadlineReads.keys().next().value);
+  return promise;
+}
+
+/** Test-only: forget shared deadline reads. */
+export function __resetSharedDeadlineReads() {
+  sharedDeadlineReads.clear();
+}
+
 /** The two milestones `checkDeadlineNotifications` can fire, and how each reads — one place instead of branching on `isBreached` three separate times. */
 const DEADLINE_MILESTONES = {
   BREACHED: {
@@ -1997,6 +2022,19 @@ async function autoMoveIfReady(opportunityId, actorId) {
   }
 }
 
+// A decided run whose "open" step never finished: the database's open functions accept it again.
+const OPEN_ACTION_LINK = {
+  open_purchase_request: "purchase_request_id",
+  open_costing_matrix: "costing_matrix_id",
+  evaluate_specification: "costing_matrix_id",
+  request_packing_list: "packing_list_id",
+};
+const isStuckOpenRun = (run, action) =>
+  run.outcome === "created" &&
+  run.decided_by != null &&
+  Boolean(OPEN_ACTION_LINK[action?.kind]) &&
+  run[OPEN_ACTION_LINK[action.kind]] == null;
+
 export const opportunityService = {
   /**
    * The SOR Register. Every register count, the board, the matrix, and the
@@ -2152,34 +2190,35 @@ export const opportunityService = {
 
     if (error) throw error;
 
-    // expected_value is trigger-maintained from the product list — insert the
-    // items first, then re-read the row to pick up the computed total before
-    // it's quoted in the notes below.
-    await opportunityService.replaceItems(data.id, payload.items);
+    // From here, any failure soft-deletes the new SOR (the normal way: salespeople may not
+    // hard-delete a row) and shows the error, so the person can register again without leaving a
+    // half-made SOR behind.
+    try {
+      // expected_value is trigger-maintained from the product list — insert the
+      // items first, then re-read the row to pick up the computed total before
+      // it's quoted in the notes below.
+      await opportunityService.replaceItems(data.id, payload.items);
 
-    // The S0, through the one save step: Odoo is asked again (the SOR did not exist for the
-    // pre-check), duplicates are refused, and Odoo's product lines replace the form's list. Only a
-    // race can refuse here (someone took the S0 in the last moment); then the new SOR is deleted
-    // the normal way (salespeople may not hard-delete a row) so it is out of every list, and the
-    // refusal is shown.
-    if (salesReference) {
-      try {
+      // The S0, through the one save step: Odoo is asked again (the SOR did not exist for the
+      // pre-check), duplicates are refused, and Odoo's product lines replace the form's list. Only a
+      // race can refuse here (someone took the S0 in the last moment).
+      if (salesReference) {
         await opportunityService.setSalesReference(data.id, salesReference);
-      } catch (err) {
-        await opportunityService.deleteOpportunity(data.id, actorId).catch(() => {});
-        throw err;
       }
-    }
 
-    // The flow's custom registration fields, answered on the form that this
-    // Sale Type's Flow Snapshot defines. Written separately for the same
-    // reason `items` is: the insert above is an explicit column whitelist, so
-    // anything not a column on sales_opportunities has to be persisted on its
-    // own or it is silently dropped. A default-source field is NOT written
-    // here — it already went in above, as the column it is.
-    if (payload.formValues && Object.keys(payload.formValues).length > 0) {
-      const { formFieldService } = await import("./formFieldService");
-      await formFieldService.saveValues(data.id, payload.formValues, actorId);
+      // The flow's custom registration fields, answered on the form that this
+      // Sale Type's Flow Snapshot defines. Written separately for the same
+      // reason `items` is: the insert above is an explicit column whitelist, so
+      // anything not a column on sales_opportunities has to be persisted on its
+      // own or it is silently dropped. A default-source field is NOT written
+      // here — it already went in above, as the column it is.
+      if (payload.formValues && Object.keys(payload.formValues).length > 0) {
+        const { formFieldService } = await import("./formFieldService");
+        await formFieldService.saveValues(data.id, payload.formValues, actorId);
+      }
+    } catch (err) {
+      await opportunityService.deleteOpportunity(data.id, actorId).catch(() => {});
+      throw err;
     }
 
     // Issue #294: entry-Stage Assignment conditions render as People Pickers
@@ -3528,11 +3567,6 @@ export const opportunityService = {
       .eq("id", runId)
       .single();
     if (runError) throw runError;
-    // #788: a run whose "open" step failed is saved as failed; Create may be pressed again for it.
-    const retrying = run.outcome === "failed" && decision === "create";
-    if (run.outcome !== "pending" && !retrying) {
-      throw new Error("This action has already been decided.");
-    }
 
     const { data: existing, error: existingError } = await supabase
       .from("sales_opportunities")
@@ -3553,6 +3587,14 @@ export const opportunityService = {
       .single();
     if (actionError) throw actionError;
 
+    // #788: a run whose "open" step failed is saved as failed; Create may be pressed again for it.
+    // A decided run whose "open" step never finished (nothing created yet) can be created again too.
+    const stuck = isStuckOpenRun(run, action);
+    const retrying = decision === "create" && (run.outcome === "failed" || stuck);
+    if (run.outcome !== "pending" && !retrying) {
+      throw new Error("This action has already been decided.");
+    }
+
     const { data: stage, error: stageError } = await supabase
       .from("flow_stages")
       .select("*")
@@ -3571,8 +3613,11 @@ export const opportunityService = {
 
     if (retrying) {
       // Back to the decided-and-created state the create functions accept, then run the step again.
-      const { error: reopenError } = await supabase.rpc("sor_finish_action_run", { p_run_id: runId, p_outcome: "created" });
-      if (reopenError) throw reopenError;
+      // A stuck run is already in that state.
+      if (run.outcome === "failed") {
+        const { error: reopenError } = await supabase.rpc("sor_finish_action_run", { p_run_id: runId, p_outcome: "created" });
+        if (reopenError) throw reopenError;
+      }
     } else {
       const { error: decideError } = await supabase.rpc("sor_decide_action_run", {
         p_run_id: runId,
@@ -3601,7 +3646,8 @@ export const opportunityService = {
         p_run_id: runId,
       });
       if (openError) {
-        await supabase.rpc("sor_finish_action_run", { p_run_id: runId, p_outcome: "failed" });
+        const { error: failError } = await supabase.rpc("sor_finish_action_run", { p_run_id: runId, p_outcome: "failed" });
+        if (failError) console.error("Could not mark the Stage Action failed; it can still be created again:", failError);
         throw openError;
       }
       await notePurchaseRequestOpened(existing.id, stage, action.id, requestId, actorId).catch(() => {});
@@ -3612,7 +3658,8 @@ export const opportunityService = {
         p_run_id: runId,
       });
       if (openError) {
-        await supabase.rpc("sor_finish_action_run", { p_run_id: runId, p_outcome: "failed" });
+        const { error: failError } = await supabase.rpc("sor_finish_action_run", { p_run_id: runId, p_outcome: "failed" });
+        if (failError) console.error("Could not mark the Stage Action failed; it can still be created again:", failError);
         throw openError;
       }
       await noteCostingMatrixOpened(existing.id, stage, action.id, matrixId, actorId).catch(() => {});
@@ -3623,7 +3670,8 @@ export const opportunityService = {
         p_run_id: runId,
       });
       if (openError) {
-        await supabase.rpc("sor_finish_action_run", { p_run_id: runId, p_outcome: "failed" });
+        const { error: failError } = await supabase.rpc("sor_finish_action_run", { p_run_id: runId, p_outcome: "failed" });
+        if (failError) console.error("Could not mark the Stage Action failed; it can still be created again:", failError);
         throw openError;
       }
       await notePackingListRequested(existing.id, stage, action.id, packingListId, actorId).catch(() => {});
@@ -3651,7 +3699,7 @@ export const opportunityService = {
       .from("sor_action_runs")
       .select("*")
       .eq("opportunity_id", opportunityId)
-      .in("outcome", ["pending", "failed"]);
+      .in("outcome", ["pending", "failed", "created"]);
     if (runsError) throw runsError;
     if (!runs?.length) return [];
 
@@ -3682,6 +3730,9 @@ export const opportunityService = {
       const action = actionById.get(run.action_id);
       const stage = stageById.get(run.stage_id);
       if (!action || !stage) continue;
+      // A "created" run is listed only when its "open" step never finished.
+      const stuck = isStuckOpenRun(run, action);
+      if (run.outcome === "created" && !stuck) continue;
 
       const deciderIds = await resolveDeciderIds(run.decider || [], existing);
       if (!deciderIds.map(String).includes(String(actorId))) continue;
@@ -3732,7 +3783,7 @@ export const opportunityService = {
         stageName: stage.name,
         title: renderActionTitle(action, templateContext),
         target,
-        failed: run.outcome === "failed",
+        failed: run.outcome === "failed" || stuck,
       });
     }
 
@@ -4011,23 +4062,23 @@ export const opportunityService = {
   async getMySors(employeeId) {
     if (!employeeId) return [];
 
-    const { data: windows, error } = await supabase
-      .from("sor_stage_participants")
-      .select("*")
-      .eq("employee_id", employeeId)
-      .order("created_at", { ascending: false });
-    if (error) throw error;
-
     // A Mention Window (`sor_mention_viewers`) is the same kind of "you were
     // called in": one per visit the person was mentioned on, closed once the
     // SOR has left it. RLS lets a person read only their own rows.
-    const mentionRows = await opportunityService.getMyMentionGrants(employeeId);
-
     // #478: the SORs this person is on the Deal Team of: Full access, no window.
-    const dealTeamIds = await opportunityService.getMyDealTeamSorIds();
     // "Your move": the open work this person owes, per SOR. An SOR they owe
     // work on is always listed, even if no window names it.
-    const moves = await opportunityService.getMySorMoves(employeeId);
+    const [{ data: windows, error }, mentionRows, dealTeamIds, moves] = await Promise.all([
+      supabase
+        .from("sor_stage_participants")
+        .select("*")
+        .eq("employee_id", employeeId)
+        .order("created_at", { ascending: false }),
+      opportunityService.getMyMentionGrants(employeeId),
+      opportunityService.getMyDealTeamSorIds(),
+      opportunityService.getMySorMoves(employeeId),
+    ]);
+    if (error) throw error;
     if (
       (!windows || windows.length === 0) &&
       mentionRows.length === 0 &&
@@ -4057,16 +4108,23 @@ export const opportunityService = {
     const dealTeam = new Set(dealTeamIds);
 
     // #1193: an archived SOR is put away from My work (it still opens from a link).
-    for (const archivedId of await opportunityService.getArchivedAmong([...byOpportunity.keys()])) {
+    // #478: the SOR code, client, Sales Flow and last activity the filters need.
+    // All three reads are keyed by SOR id, so they run together; an archived
+    // SOR's facets are simply never looked up.
+    const candidateIds = [...byOpportunity.keys()];
+    const [archivedIds, facets, stageColors] = await Promise.all([
+      opportunityService.getArchivedAmong(candidateIds),
+      opportunityService.getMySorsFacets(candidateIds),
+      opportunityService.getMySorsStageColors(candidateIds),
+    ]);
+    for (const archivedId of archivedIds) {
       byOpportunity.delete(archivedId);
     }
 
-    // #478: the SOR code, client, Sales Flow and last activity the filters need.
-    const facets = await opportunityService.getMySorsFacets([...byOpportunity.keys()]);
-    const stageColors = await opportunityService.getMySorsStageColors([...byOpportunity.keys()]);
-
-    const rows = await Promise.all(
-      [...byOpportunity.entries()].map(async ([opportunityId, ownWindows]) => {
+    const rows = await mapWithConcurrency(
+      [...byOpportunity.entries()],
+      8,
+      async ([opportunityId, ownWindows]) => {
         const summary = await opportunityService.getLockedSummary(opportunityId).catch(() => null);
         const mentions = mentionsByOpportunity.get(opportunityId) || [];
         const allWindows = [
@@ -4103,7 +4161,7 @@ export const opportunityService = {
           windows: allWindows,
           moves: moves[opportunityId] || [],
         };
-      }),
+      },
     );
 
     // Open work first; within each group the most recent call-in leads.
@@ -4851,6 +4909,7 @@ export const opportunityService = {
     }
 
     const blocked = {};
+    const withConditions = [];
     for (const opportunity of opportunities) {
       let stageConditions = [];
       if (opportunity.flow_snapshot_id) {
@@ -4864,7 +4923,10 @@ export const opportunityService = {
       // stageConditions stays [] and it's skipped below.
 
       if (stageConditions.length === 0) continue;
+      withConditions.push({ opportunity, stageConditions });
+    }
 
+    const evaluated = await mapWithConcurrency(withConditions, 6, async ({ opportunity, stageConditions }) => {
       const [hasInclusions, hasPurchasing, purchaseRequestItems, costingInputs, orderInputs] = await Promise.all([
         resolveHasInclusions(stageConditions, opportunity.id),
         resolveHasPurchasing(stageConditions, opportunity.id),
@@ -4887,8 +4949,9 @@ export const opportunityService = {
             orderInputs,
           }).status === CONDITION_STATUS.UNSATISFIED,
       );
-      if (missing.length > 0) blocked[opportunity.id] = missing;
-    }
+      return [opportunity.id, missing];
+    });
+    for (const [id, missing] of evaluated) if (missing.length > 0) blocked[id] = missing;
 
     return blocked;
   },
@@ -4902,7 +4965,7 @@ export const opportunityService = {
    * opportunity whose Stage carries no live `deadline` condition.
    */
   async getDeadlineStatuses(opportunities = []) {
-    const evaluations = await deadlineEvaluations(opportunities);
+    const evaluations = await sharedDeadlineEvaluations(opportunities);
     const result = {};
     for (const [opportunityId, items] of Object.entries(evaluations)) {
       // Most urgent first — a card/badge shows one clock, not a list, so a
@@ -4930,7 +4993,7 @@ export const opportunityService = {
    * milestone twice.
    */
   async checkDeadlineNotifications(opportunities = []) {
-    const evaluations = await deadlineEvaluations(opportunities);
+    const evaluations = await sharedDeadlineEvaluations(opportunities);
     if (Object.keys(evaluations).length === 0) return [];
 
     const opportunityById = new Map(opportunities.map((o) => [o.id, o]));

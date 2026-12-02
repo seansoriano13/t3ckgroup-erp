@@ -605,24 +605,15 @@ export const groupTaskService = {
   // RATE EMPLOYEES
   async rateMembers(groupTaskId, ratings, actorId) {
     // ratings = [{ memberId, grade, gradeRemarks }]
-    for (const r of ratings) {
-      await supabase
-        .from("committee_task_members")
-        .update({
-          grade: r.grade,
-          grade_remarks: r.gradeRemarks,
-          rated_at: new Date().toISOString(),
-          rated_by: actorId,
-        })
-        .eq("id", r.memberId);
-    }
-
-    // Once rated, move the group task to HR_PENDING (clear any previous HR rejection remarks)
-    const { error } = await supabase
-      .from("committee_tasks")
-      .update({ status: "HR_PENDING", hr_remarks: null })
-      .eq("id", groupTaskId);
-
+    // One step: every grade is saved and the group task moves to HR_PENDING together.
+    const { error } = await supabase.rpc("group_task_rate_members", {
+      p_group_task_id: groupTaskId,
+      p_ratings: ratings.map((r) => ({
+        member_id: r.memberId,
+        grade: r.grade,
+        grade_remarks: r.gradeRemarks ?? null,
+      })),
+    });
     if (error) throw error;
 
     await logGroupTaskActivity(

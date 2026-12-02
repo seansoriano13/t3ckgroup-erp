@@ -1,7 +1,6 @@
 /**
  * Handlers for every non-PostgREST network boundary the app touches: Supabase
- * Auth, Supabase Edge Functions, Cloudinary uploads, the GitHub commits feed
- * and the Gemini generation endpoint.
+ * Auth, Supabase Edge Functions and Cloudinary uploads.
  *
  * Each has a sane default so an unrelated test never has to think about it, and
  * a `stub*` helper for tests that do care. Nothing here reaches the network —
@@ -19,23 +18,17 @@ const defaults = {
     secure_url: `https://res.cloudinary.com/test-cloud/${resource}/upload/v1/fake-upload`,
     bytes: 1024,
   }),
-  githubCommits: [],
-  gemini: "Fake Gemini summary.",
 }
 
 export const externalStubs = {
   cloudinary: null,
   brochures: new Map(),
-  githubCommits: null,
-  gemini: null,
   authUsers: new Map(),
 }
 
 export function resetExternalStubs() {
   externalStubs.cloudinary = null
   externalStubs.brochures.clear()
-  externalStubs.githubCommits = null
-  externalStubs.gemini = null
   externalStubs.authUsers.clear()
 }
 
@@ -54,14 +47,6 @@ export function stubCloudinaryUpload(response) {
  */
 export function stubBrochure(doc, bytes) {
   externalStubs.brochures.set(brochurePublicId(doc), bytes)
-}
-
-export function stubGithubCommits(commits) {
-  externalStubs.githubCommits = commits
-}
-
-export function stubGeminiResponse(text) {
-  externalStubs.gemini = text
 }
 
 /** Registers a password-login-capable user for the fake auth endpoint. */
@@ -181,23 +166,4 @@ export const externalHandlers = [
     if (request.method === "HEAD") return new HttpResponse(null, { headers })
     return new HttpResponse(bytes, { headers })
   }),
-
-  // ── GitHub ───────────────────────────────────────────────────────────────
-  http.get("https://api.github.com/repos/:owner/:repo/commits", () =>
-    HttpResponse.json(externalStubs.githubCommits ?? defaults.githubCommits),
-  ),
-
-  // ── Gemini ───────────────────────────────────────────────────────────────
-  http.post(
-    "https://generativelanguage.googleapis.com/*",
-    () =>
-      HttpResponse.json({
-        candidates: [
-          {
-            content: { parts: [{ text: externalStubs.gemini ?? defaults.gemini }], role: "model" },
-            finishReason: "STOP",
-          },
-        ],
-      }),
-  ),
 ]
