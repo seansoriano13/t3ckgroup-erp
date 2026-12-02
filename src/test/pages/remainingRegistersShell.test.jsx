@@ -65,6 +65,7 @@ vi.mock("@/services/groupTaskActivityService", () => ({
 vi.mock("@/services/systemAuditLogService", () => ({
   HR_ENTITY_TYPES: [],
   ENTITY_TYPE_LABELS: {},
+  entityTypeLabel: (code) => String(code ?? ""),
   systemAuditLogService: {
     getRecentSystemActivity: vi.fn(async () => []),
     getRecentHrActivity: vi.fn(async () => []),
