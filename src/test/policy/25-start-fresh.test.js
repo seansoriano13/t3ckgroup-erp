@@ -151,7 +151,7 @@ describe("sor_start_fresh_stage_work", () => {
         const client = await clientFor("dealOwner")
         expect((await client.rpc("sor_start_fresh_stage_work", { p_opportunity_id: s.id })).error).toBeNull()
 
-        const { data: run, error } = await client.rpc("sor_begin_action_run", {
+        const { data: run, error } = await svc().rpc("sor_begin_action_run", {
             p_opportunity_id: s.id, p_stage_id: stageA, p_action_id: actionId, p_stage_visit_id: s.visit3,
         })
         expect(error).toBeNull()
