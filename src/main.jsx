@@ -18,8 +18,17 @@ import { initErrorTracking, reportRenderError } from "./lib/errorTracking"
 initErrorTracking()
 
 // Auto-reload when dynamic chunk imports fail due to new deployments
+// At most once a minute, so a file that is really gone cannot loop forever.
 window.addEventListener("vite:preloadError", () => {
-  window.location.reload()
+  try {
+    const key = "preloadErrorReloadAt"
+    const last = Number(window.sessionStorage.getItem(key) || 0)
+    if (Date.now() - last < 60000) return
+    window.sessionStorage.setItem(key, String(Date.now()))
+    window.location.reload()
+  } catch {
+    // Storage is not available: do not reload.
+  }
 })
 
 const queryClient = new QueryClient({
