@@ -16,8 +16,8 @@ The suite is read as a pyramid, and each tier runs on its own:
 
 | Tier | Command | What it covers | Where it lives |
 | --- | --- | --- | --- |
-| **Unit** | `pnpm test:unit` | One function, one hook, no I/O | `src/{utils,constants,lib,hooks}`, `src/test/db`, `src/test/factories` |
-| **Integration** | `pnpm test:integration` | A service or component against the fake database | `src/{services,context,components}`, `src/test/pages/*.test.jsx` |
+| **Unit** | `pnpm test:unit` | One function, one hook, no I/O | `src/{utils,constants,lib,hooks}`, `src/test/{db,factories,scripts,stubs,utils}` |
+| **Integration** | `pnpm test:integration` | A service or component against the fake database | `src/{services,context,components,pages}`, `src/test/{components,costing,pages}` (e2e files included, so they also run here); `src/test/scripts/testTiers.test.js` keeps every test file in a tier |
 | **E2E** | `pnpm test:e2e` | A whole page, mounted and driven as a user | `src/test/pages/*.e2e.test.jsx` |
 | **Policy** | `pnpm test:db` | RLS policies and plpgsql functions, executed against a real Postgres | `src/test/policy/**` |
 
@@ -84,7 +84,7 @@ Three things about how it is built are load-bearing:
   auth user *and* an employee row with the same address. Get that wrong and the
   helper returns null, every policy denies, and a matrix of refusals passes
   while proving nothing — which is why `01-fixture.test.js` asserts the link for
-  all ten identities before anything else runs.
+  all nineteen identities before anything else runs.
 - **Every rule is asserted in both directions.** A permission proven without its
   matching refusal is half a test, and the refusals are the half that matters.
 
@@ -340,8 +340,6 @@ Every non-database boundary has a sane default and a stub:
 | `stubRpc(name, result)` | `supabase.rpc(...)` |
 | `stubEdgeFunction(name, result)` | `supabase.functions.invoke(...)` |
 | `stubCloudinaryUpload(response)` | file uploads |
-| `stubGithubCommits(commits)` | the changelog feed |
-| `stubGeminiResponse(text)` | AI summaries |
 | `stubAuthUser({ email, password })` | password sign-in |
 
 Anything not covered by a handler **fails the test** rather than reaching the
