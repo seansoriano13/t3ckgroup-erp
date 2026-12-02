@@ -69,7 +69,21 @@ vi.mock("../../services/groupTaskActivityService", () => ({
 
 vi.mock("../../services/systemAuditLogService", () => ({
   ENTITY_TYPE_LABELS: {},
+  HR_ENTITY_TYPES: ["SIL_LEAVE"],
+  entityTypeLabel: (code) => (code === "OPPORTUNITY" ? "SOR" : String(code ?? "")),
   systemAuditLogService: {
+    getRecentHrActivity: vi.fn(async () => [
+      {
+        id: "hr-1",
+        entityType: "SIL_LEAVE",
+        type: "APPROVAL",
+        content: "Approved SIL for Bob",
+        metadata: { employeeId: "user-2" },
+        createdAt: "2026-12-01T07:49:00Z",
+        authorId: "user-1",
+        authorName: "Alice",
+      },
+    ]),
     getRecentSystemActivity: vi.fn(async (params) => {
       if (params.entityType === "OPPORTUNITY") {
         return [MOCK_SOR_LOG];
@@ -324,5 +338,42 @@ describe("SuperAdminActivityLogPage load errors (#1099)", () => {
     expect(await screen.findByText("Could not load the log. Try again.")).toBeInTheDocument();
     expect(screen.queryByText(/logic tree/)).not.toBeInTheDocument();
     expect(taskActivityService.getRecentTaskActivity).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("SuperAdminActivityLogPage shared table (#1433, #1434)", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("gives HR Logs sortable heads and phone-card cells", async () => {
+    const user = setupUser();
+    renderWithProviders(<SuperAdminActivityLogPage />);
+    await user.click(await screen.findByRole("tab", { name: "HR Logs" }));
+
+    const row = (await screen.findByText("Approved SIL for Bob")).closest("tr");
+    expect(screen.getByRole("button", { name: /^Activity/ })).toBeInTheDocument();
+    await waitFor(() => {
+      const activity = Array.from(row.querySelectorAll("td")).find((td) => td.dataset.phone === "title");
+      expect(activity).toHaveTextContent("Approved SIL for Bob");
+    });
+  });
+
+  it("shows HR category and Decision as the shared round pill", async () => {
+    const user = setupUser();
+    renderWithProviders(<SuperAdminActivityLogPage />);
+    await user.click(await screen.findByRole("tab", { name: "HR Logs" }));
+
+    expect(await screen.findByText("Decision")).toHaveClass("rounded-full");
+    expect(screen.getByText("SIL")).toHaveClass("rounded-full");
+  });
+
+  it("shows the System Logs entity as a round pill in plain words", async () => {
+    const user = setupUser();
+    renderWithProviders(<SuperAdminActivityLogPage />);
+    await user.click(await screen.findByRole("tab", { name: "System Logs" }));
+
+    await screen.findByText(/Beta Network S0002/i);
+    const pills = screen.getAllByText("SOR").filter((el) => el.classList.contains("rounded-full"));
+    expect(pills.length).toBeGreaterThan(0);
+    expect(document.querySelector(".rounded-sm")).toBeNull();
   });
 });

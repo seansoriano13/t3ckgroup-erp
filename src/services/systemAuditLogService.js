@@ -16,7 +16,17 @@ export const HR_ENTITY_TYPES = [
 // The words a log shows for an entity type whose code is older than its screen name. The code in the
 // database stays (MEETING_REQUEST); only what people read changes. An Activity was a Meeting Request.
 // Every screen that shows an entity type reads this map, so the word is written once.
-export const ENTITY_TYPE_LABELS = { MEETING_REQUEST: "Activity" };
+export const ENTITY_TYPE_LABELS = { MEETING_REQUEST: "Activity", OPPORTUNITY: "SOR" };
+
+// "OFFSET_LEAVE" -> "Offset leave", "HR_NOTE" -> "HR note": codes are for the
+// database, not the reader. A label in ENTITY_TYPE_LABELS wins.
+export const entityTypeLabel = (code) =>
+  ENTITY_TYPE_LABELS[code] ??
+  String(code ?? "")
+    .toLowerCase()
+    .replace(/_/g, " ")
+    .replace(/^hr(?= |$)/, "HR")
+    .replace(/^./, (c) => c.toUpperCase());
 
 /**
  * The audit log only accepts a row written as yourself (#1094). The policy
@@ -124,9 +134,7 @@ export const systemAuditLogService = {
     return (data || []).map((entry) => ({
       id: entry.id,
       taskId: entry.entity_id || null,
-      taskDescription: entry.entity_type
-        ? `[${ENTITY_TYPE_LABELS[entry.entity_type]?.toUpperCase() ?? entry.entity_type}]`
-        : "[SYSTEM]",
+      taskDescription: entityTypeLabel(entry.entity_type || "SYSTEM"),
       taskStatus: null,
       taskCreatorDept: null,
       taskCreatorSubDept: null,
