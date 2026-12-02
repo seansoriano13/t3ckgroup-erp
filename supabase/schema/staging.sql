@@ -829,7 +829,10 @@ create table if not exists public."ipas_charges" (
   "created_at" timestamp with time zone not null default now(),
   "updated_at" timestamp with time zone not null default now(),
   "attachment_url" text,
-  "ask_id" uuid
+  "ask_id" uuid,
+  "currency" text,
+  "amount_foreign" numeric(14,2),
+  "rate" numeric(14,6)
 );
 
 create table if not exists public."ipas_compliance_requirement_files" (
@@ -2509,6 +2512,7 @@ alter table ipas_bank_details add constraint "ipas_bank_details_account_name_chk
 alter table ipas_bank_details add constraint "ipas_bank_details_account_number_chk" CHECK (((account_number IS NULL) OR (length(account_number) <= 100)));
 alter table ipas_bank_details add constraint "ipas_bank_details_bank_name_chk" CHECK (((bank_name IS NULL) OR (length(bank_name) <= 200)));
 alter table ipas_charges add constraint "ipas_charges_amount_chk" CHECK (((amount_php IS NULL) OR (amount_php > (0)::numeric)));
+alter table ipas_charges add constraint "ipas_charges_currency_chk" CHECK ((((currency IS NULL) AND (amount_foreign IS NULL) AND (rate IS NULL)) OR ((currency ~ '^[A-Z]{3}$'::text) AND (currency <> 'PHP'::text) AND (amount_foreign > (0)::numeric) AND (rate > (0)::numeric))));
 alter table ipas_compliance_requirement_files add constraint "ipas_compliance_requirement_files_name_chk" CHECK (((btrim(file_name) <> ''::text) AND (char_length(file_name) <= 200)));
 alter table ipas_compliance_requirement_files add constraint "ipas_compliance_requirement_files_url_chk" CHECK ((url ~* '^https?://'::text));
 alter table ipas_compliance_requirements add constraint "ipas_compliance_requirements_done_chk" CHECK (((done_on IS NOT NULL) OR (note IS NULL)));
@@ -20536,6 +20540,64 @@ begin
     'approvals_cleared', to_jsonb(v_sections),
     'preparer_ids', to_jsonb(v_preparers)
   );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.ipas_set_charge_currency(p_charge_id uuid, p_currency text, p_amount numeric, p_rate numeric)
+ RETURNS ipas_charges
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public._ipas_money_writer('ipas_set_charge_currency');
+  v_ipas_id uuid;
+  v_before public.ipas_charges;
+  v_row public.ipas_charges;
+  v_currency text := upper(nullif(btrim(coalesce(p_currency, '')), ''));
+  v_amount numeric := round(p_amount, 2);
+begin
+  select ipas_id into v_ipas_id from public.ipas_charges where id = p_charge_id;
+  if v_ipas_id is null then
+    raise exception 'ipas_set_charge_currency: charge % not found', p_charge_id using errcode = '22023';
+  end if;
+  perform public._ipas_lock_open('ipas_set_charge_currency', v_ipas_id);
+  select * into v_before from public.ipas_charges where id = p_charge_id for update;
+
+  if v_currency is null or v_currency = 'PHP' then
+    -- Back to pesos: the pesos stay as they are.
+    if v_before.currency is null then
+      return v_before;
+    end if;
+    update public.ipas_charges set currency = null, amount_foreign = null, rate = null
+     where id = v_before.id returning * into v_row;
+  else
+    if v_currency !~ '^[A-Z]{3}$' then
+      raise exception 'ipas_set_charge_currency: give the currency as three letters, like USD' using errcode = '22023';
+    end if;
+    if v_amount is null or v_amount <= 0 then
+      raise exception 'ipas_set_charge_currency: the amount must be more than zero' using errcode = '22023';
+    end if;
+    if p_rate is null or p_rate <= 0 then
+      raise exception 'ipas_set_charge_currency: give the rate, in pesos for one %', v_currency using errcode = '22023';
+    end if;
+    if v_before.currency is not distinct from v_currency
+       and v_before.amount_foreign is not distinct from v_amount
+       and v_before.rate is not distinct from p_rate
+       and v_before.amount_php is not distinct from round(v_amount * p_rate, 2) then
+      return v_before;
+    end if;
+    update public.ipas_charges
+       set currency = v_currency, amount_foreign = v_amount, rate = p_rate, amount_php = round(v_amount * p_rate, 2)
+     where id = v_before.id returning * into v_row;
+  end if;
+
+  perform public._ipas_write_event(v_ipas_id, v_actor, 'charge_changed', jsonb_build_object(
+    'charge_id', v_row.id,
+    'kind', (select o.label from public.ipas_options o where o.id = v_row.kind_id),
+    'changes', jsonb_build_object('currency', jsonb_build_object('from', v_before.currency, 'to', v_row.currency))
+  ));
+  return v_row;
 end;
 $function$
 ;

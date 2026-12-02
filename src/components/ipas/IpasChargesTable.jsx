@@ -51,8 +51,20 @@ function FreightAmount({ freight }) {
 }
 
 /** A charge's pesos, or a warning while it is blank. */
-function ChargeAmount({ amount }) {
-  return amount === null ? <AmountWarning>Fill or remove</AmountWarning> : php(amount);
+function ChargeAmount({ amount, charge }) {
+  if (amount === null) return <AmountWarning>Fill or remove</AmountWarning>;
+  // A charge typed in another currency shows it, like freight: "USD 100.00 × ₱58.50" over the pesos.
+  if (charge?.currency && charge.amount_foreign && charge.rate) {
+    return (
+      <>
+        <span className="block text-xs text-muted-foreground">
+          {formatAmount(Number(charge.amount_foreign), charge.currency)} × ₱{Number(charge.rate).toFixed(2)}
+        </span>
+        {php(amount)}
+      </>
+    );
+  }
+  return php(amount);
 }
 
 function ChargeActions({ charge, onEdit, onRemove }) {
@@ -142,7 +154,7 @@ export default function IpasChargesTable({ ipas, canRecord = false, canAsk = fal
                     <FileCell url={charge.attachment_url} needed={!empty} />
                   </>
                 ),
-                quantity: <ChargeAmount amount={amount} />,
+                quantity: <ChargeAmount amount={amount} charge={charge} />,
                 actions: canRecord ? <ChargeActions charge={charge} onEdit={onEditCharge} onRemove={onRemoveCharge} /> : undefined,
               };
             }),
@@ -205,7 +217,7 @@ export default function IpasChargesTable({ ipas, canRecord = false, canAsk = fal
                   <TableCell className={cn(td, "font-semibold")}>{charge.kindLabel ?? "—"}</TableCell>
                   <TableCell className={td}>{chargeDay(charge)}</TableCell>
                   <TableCell className={cn(td, num)}>
-                    <ChargeAmount amount={amount} />
+                    <ChargeAmount amount={amount} charge={charge} />
                   </TableCell>
                   <TableCell className={td}>
                     <FileCell url={charge.attachment_url} needed={!empty} />
