@@ -217,7 +217,7 @@ export default function DetailsTab({ ctx }) {
               <div className="p-4 bg-muted/15 space-y-2">
                 <div className="flex items-center justify-between text-[11px] font-semibold text-muted-foreground mb-1">
                   <span>Quotation Document</span>
-                  <span className="font-mono text-primary">{opportunity.sales_reference}</span>
+                  <span className="font-mono text-foreground">{opportunity.sales_reference}</span>
                 </div>
                 <div className="flex gap-2">
                   <Button
@@ -657,7 +657,7 @@ export default function DetailsTab({ ctx }) {
                 {isEditing && opportunity.id ? (
                   <S0Card opportunityId={opportunity.id} />
                 ) : opportunity.sales_reference ? (
-                  <span className="font-mono text-primary font-bold">{opportunity.sales_reference}</span>
+                  <span className="font-mono text-foreground font-bold">{opportunity.sales_reference}</span>
                 ) : opportunity.status === "LEAD" ? (
                   <span className="text-xs font-medium text-amber-11">Required to qualify</span>
                 ) : null}
