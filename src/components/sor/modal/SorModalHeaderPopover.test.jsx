@@ -39,8 +39,9 @@ const headerProps = (over = {}) => ({
 })
 
 describe("SOR header on a phone", () => {
-  const original = window.matchMedia
+  let original
   beforeEach(() => {
+    original = window.matchMedia
     window.matchMedia = (query) => ({
       matches: query.includes("max-width: 767"),
       media: query,
