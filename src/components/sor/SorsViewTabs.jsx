@@ -27,6 +27,10 @@ export default function SorsViewTabs({ view, onChange }) {
       activeTab={view}
       onChange={onChange}
       variant="pill"
+      label="View"
+      // On a phone the strip is one picker that names the open view; six bare
+      // icons said nothing about where you were (the Activity Log does the same).
+      selectOnPhone
       size="sm"
       // Labels go below sm — four of them is more than a phone-width toolbar
       // can spare, and each tab keeps its name through TabGroup's aria-label.
@@ -34,7 +38,7 @@ export default function SorsViewTabs({ view, onChange }) {
       // Below md the strip is what gives when the row runs out of width: it
       // already scrolls horizontally, so it degrades by scrolling rather than
       // by shoving Filters off the edge.
-      className="min-w-0 shrink md:shrink-0"
+      className="min-w-[8rem] flex-1 md:w-auto md:flex-none md:shrink-0"
     />
   );
 }
