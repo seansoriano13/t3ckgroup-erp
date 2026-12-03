@@ -158,11 +158,11 @@ export default function Login() {
   return (
     <div className="bg-card grid grid-cols-1 lg:grid-cols-2 min-h-screen font-sans">
       {/* LEFT: Form Panel */}
-      <div className="flex flex-col justify-center px-8 sm:px-16 lg:px-24 xl:px-32 py-12 relative z-10">
+      <div className="flex flex-col justify-center px-4 sm:px-16 lg:px-24 xl:px-32 py-12 relative z-10">
         <div className="max-w-md w-full mx-auto space-y-8">
           {/* Header */}
           <div>
-            <h1 className="text-3xl md:text-4xl font-bold tracking-tight text-mauve-12">
+            <h1 className="text-3xl md:text-4xl font-black tracking-tight text-mauve-12">
               Welcome to <span className="text-primary">T3CKGROUP</span>
             </h1>
             <p className="text-mauve-10 mt-2 font-medium">
@@ -173,13 +173,13 @@ export default function Login() {
           {/* Email + password form */}
           <form className="grid gap-5" onSubmit={handleManualLogin}>
             <div className="grid gap-2">
-              <FieldBox label="Email Address" htmlFor="login-email" />
+              <FieldBox label="Email Address" htmlFor="login-email" required />
               <Input
                 id="login-email"
                 ref={emailRef}
                 aria-invalid={errors.email ? true : undefined}
                 aria-describedby={errors.email ? "login-email-error" : undefined}
-                className="h-auto px-4 py-3 bg-mauve-3 border-mauve-6 text-mauve-12 rounded-lg placeholder:text-mauve-8"
+                className="bg-mauve-3"
                 type="email"
                 autoComplete="username"
                 placeholder="name@t3ckgroup.com"
@@ -197,13 +197,13 @@ export default function Login() {
             </div>
 
             <div className="grid gap-2">
-              <FieldBox label="Password" htmlFor="login-password" />
+              <FieldBox label="Password" htmlFor="login-password" required />
               <Input
                 id="login-password"
                 ref={passwordRef}
                 aria-invalid={errors.password ? true : undefined}
                 aria-describedby={errors.password ? "login-password-error" : undefined}
-                className="h-auto px-4 py-3 bg-mauve-3 border-mauve-6 text-mauve-12 rounded-lg placeholder:text-mauve-8"
+                className="bg-mauve-3"
                 type="password"
                 autoComplete="current-password"
                 placeholder="••••••••"
@@ -238,11 +238,11 @@ export default function Login() {
               </p>
 
               <div className="flex flex-col sm:flex-row gap-4 items-center">
-                <Button type="submit" disabled={isSubmitting} className="h-auto bg-red-9 text-primary-foreground hover:bg-red-7 px-12 py-3 w-full sm:w-auto">
+                <Button type="submit" disabled={isSubmitting} className="h-10 px-8 bg-red-9 text-primary-foreground hover:bg-red-7 w-full sm:w-auto">
 {isSubmitting ? "Signing in…" : "Sign in"}
 </Button>
 
-                <div className="w-full sm:w-auto flex justify-center drop-shadow-md hover:scale-105 transition-transform">
+                <div className="w-full sm:w-auto flex justify-center">
                   <GoogleLogin
                     onSuccess={handleGoogleSuccess}
                     onError={handleGoogleError}

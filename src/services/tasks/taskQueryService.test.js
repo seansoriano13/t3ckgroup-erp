@@ -25,6 +25,22 @@ describe("taskQueryService", () => {
     category = makeCategory({ category_id: "IT-01", description: "Support" })
   })
 
+  describe("getApprovalCandidates", () => {
+    it("returns only open tasks and graded tasks HR has not verified", async () => {
+      const base = { logged_by: author.id, category_id: category.category_id }
+      const open = makeTask({ ...base, status: "INCOMPLETE" })
+      const waiting = makeTask({ ...base, status: "AWAITING APPROVAL" })
+      const graded = makeTask({ ...base, status: "COMPLETED", hr_verified: false, evaluated_by: head.id })
+      makeTask({ ...base, status: "COMPLETED", hr_verified: true, evaluated_by: head.id })
+      makeTask({ ...base, status: "COMPLETED", hr_verified: false, evaluated_by: null })
+      makeTask({ ...base, status: "NOT APPROVED" })
+
+      const tasks = await taskQueryService.getApprovalCandidates()
+
+      expect(tasks.map((t) => t.id).sort()).toEqual([open.id, waiting.id, graded.id].sort())
+    })
+  })
+
   describe("getAllTasks", () => {
     it("returns every task when there are more than one page of them", async () => {
       for (let i = 0; i < 2300; i++) {

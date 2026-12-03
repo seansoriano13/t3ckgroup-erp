@@ -354,3 +354,47 @@ describe('validation date fallback (issue #614)', () => {
     expect(getValidationStamp({ hr_processed_at: '2026-10-14T17:30:00Z' })).toBe('Oct 15, 2026 · 1:30 AM');
   });
 });
+
+describe('formHTML escapes typed text', () => {
+  const record = {
+    type: 'OFFSET',
+    id: 'abcd1234',
+    created_at: '2026-08-26T00:00:00Z',
+    startDate: '2026-08-28',
+    date: '2026-08-28',
+    hours: 8,
+    status: 'APPROVED',
+    reason: 'Offsetting overtime',
+    approval_credits_snapshot: 15.5,
+    employee_signature_timestamp: '2026-08-26T09:14:00Z',
+    employee_signature_version: 'emp/abc123.png',
+    hr_processed_by: 'hr-1',
+    updated_at: '2026-08-26T00:00:00Z',
+    hr: { name: 'G. B. Mateo' },
+    employee,
+    category: { label: 'Vacation Leave' },
+    verification_token: 'tok123',
+  };
+
+  it('shows a typed reason as plain text', () => {
+    const html = formHTML(buildTG11ViewModel({ ...record, reason: '<b>late</b> & "sick"' }));
+    expect(html).toContain('&lt;b&gt;late&lt;/b&gt; &amp; &quot;sick&quot;');
+    expect(html).not.toContain('<b>late</b>');
+  });
+
+  it('shows the employee name as plain text in the header and the signature plate', () => {
+    const html = formHTML(buildTG11ViewModel({ ...record, employee: { ...employee, name: 'Ana <i>R</i>' } }));
+    expect(html).toContain('<div class="who">Ana &lt;i&gt;R&lt;/i&gt;</div>');
+    expect(html).toContain('<div class="printed-name">Ana &lt;i&gt;R&lt;/i&gt;</div>');
+    expect(html).not.toContain('<i>R</i>');
+  });
+
+  it('escapes the company name but keeps our own wrapper', () => {
+    const html = formHTML(buildTG11ViewModel({ ...record, company: { name: 'A&B Store' } }));
+    expect(html).toContain('<b>A&amp;B Store</b>');
+  });
+
+  it('still prints the brand mark as raw SVG', () => {
+    expect(formHTML(buildTG11ViewModel(record))).toContain('<svg');
+  });
+});

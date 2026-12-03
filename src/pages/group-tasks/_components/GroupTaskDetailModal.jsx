@@ -62,7 +62,7 @@ import GroupTaskMemberRail from "./GroupTaskMemberRail";
 import GroupTaskMemberPanel from "./GroupTaskMemberPanel";
 import { groupTaskTemplateService } from "@/services/groupTaskTemplateService";
 import { computeDueDateOffsetDays } from "../utils/templateApply";
-import { getDueCountdown, dueDateInputValue } from "../utils/dueCountdown";
+import { getDueCountdown, dueDateInputValue, dueDateFromInput } from "../utils/dueCountdown";
 import SaveGroupTaskTemplateModal from "./SaveGroupTaskTemplateModal";
 import {
   hasChecklistContent,
@@ -316,7 +316,12 @@ export default function GroupTaskDetailModal({
       toast.error("Start Date and Due Date are required.");
       return;
     }
-    await onUpdateTask(taskEditDraft);
+    const { dueDate, ...rest } = taskEditDraft;
+    const payload =
+      dueDate === dueDateInputValue(task.due_date)
+        ? rest
+        : { ...rest, dueDate: dueDateFromInput(dueDate, task.due_date) };
+    await onUpdateTask(payload);
     setIsEditingTask(false);
   };
 

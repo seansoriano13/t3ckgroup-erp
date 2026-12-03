@@ -557,3 +557,35 @@ describe("GroupTaskDetailModal cancelling with a Calendar entry (#1254)", () => 
     expect(screen.queryByText(/Also cancel its Calendar entry/)).not.toBeInTheDocument()
   })
 })
+
+describe("GroupTaskDetailModal editing the due date", () => {
+  const timed = () =>
+    task({ start_date: "2026-12-01", due_date: "2026-12-05T09:00:00Z" })
+
+  it("leaves the due date out of the save when only the title changed", async () => {
+    const onUpdateTask = vi.fn().mockResolvedValue(undefined)
+    renderModal({ task: timed(), canManage: true, onUpdateTask })
+
+    fireEvent.click(screen.getByTitle("Edit Task"))
+    fireEvent.change(screen.getByPlaceholderText("Task Title"), { target: { value: "Renamed" } })
+    fireEvent.click(screen.getByText("Save changes"))
+
+    await waitFor(() => expect(onUpdateTask).toHaveBeenCalled())
+    const sent = onUpdateTask.mock.calls[0][0]
+    expect(sent.title).toBe("Renamed")
+    expect("dueDate" in sent).toBe(false)
+  })
+
+  it("keeps the Manila time of day when the due date is changed", async () => {
+    const onUpdateTask = vi.fn().mockResolvedValue(undefined)
+    renderModal({ task: timed(), canManage: true, onUpdateTask })
+
+    fireEvent.click(screen.getByTitle("Edit Task"))
+    const dateBox = document.querySelector('input[type="date"][value="2026-12-05"]')
+    fireEvent.change(dateBox, { target: { value: "2026-12-07" } })
+    fireEvent.click(screen.getByText("Save changes"))
+
+    await waitFor(() => expect(onUpdateTask).toHaveBeenCalled())
+    expect(onUpdateTask.mock.calls[0][0].dueDate).toBe("2026-12-07T17:00:00+08:00")
+  })
+})

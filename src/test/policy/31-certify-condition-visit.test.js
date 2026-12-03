@@ -73,7 +73,7 @@ describe("sor_certify_condition", () => {
     })
 
     it("is idempotent — certifying an already-satisfied condition again keeps the original satisfier", async () => {
-        const id = await makeSor({ registeredBy: ids.dealOwner, dealOwnerId: ids.dealOwner, saleTypeId, flowStageId: stageA })
+        const id = await makeSor({ registeredBy: ids.dealOwner, dealOwnerId: ids.dealOwner, closingSalesId: ids.closingSales, saleTypeId, flowStageId: stageA })
         sorIds.push(id)
         const client = await clientFor("dealOwner")
         const other = await clientFor("closingSales")

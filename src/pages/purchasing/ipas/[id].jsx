@@ -775,12 +775,16 @@ function IpasPage({ onClose }) {
         for (const item of plan.charges.update) await once(item.key, () => ipasService.fillCharge(item.id, item.values));
         for (const item of plan.documents.add) await once(item.key, () => ipasService.addDocument(id, item.choice));
         for (const item of plan.documents.update) {
-          await once(item.key, async () => {
-            for (const fileId of item.removeFileIds ?? []) await ipasService.removeDocumentFile(fileId);
-            for (const file of item.addFiles ?? []) await ipasService.addDocumentFile(item.id, file);
-            if (item.purchasing !== undefined) await ipasService.tickDocument(item.id, IPAS_TICK_SIDE.PURCHASING, item.purchasing);
-            if (item.finance !== undefined) await ipasService.tickDocument(item.id, IPAS_TICK_SIDE.FINANCE, item.finance);
-          });
+          if (plan.done.has(item.key)) continue;
+          for (const fileId of item.removeFileIds ?? [])
+            await once(`${item.key}:remove:${fileId}`, () => ipasService.removeDocumentFile(fileId));
+          for (const [index, file] of (item.addFiles ?? []).entries())
+            await once(`${item.key}:add:${index}`, () => ipasService.addDocumentFile(item.id, file));
+          if (item.purchasing !== undefined)
+            await once(`${item.key}:tick:purchasing`, () => ipasService.tickDocument(item.id, IPAS_TICK_SIDE.PURCHASING, item.purchasing));
+          if (item.finance !== undefined)
+            await once(`${item.key}:tick:finance`, () => ipasService.tickDocument(item.id, IPAS_TICK_SIDE.FINANCE, item.finance));
+          plan.done.add(item.key);
         }
         if (plan.bank) {
           await once("bank", async () => {

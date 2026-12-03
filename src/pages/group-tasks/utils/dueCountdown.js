@@ -1,3 +1,5 @@
+import { manilaDate, manilaTime } from "@/lib/manilaDate";
+
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 
@@ -25,12 +27,18 @@ export function getDueCountdown(dueDate, now = new Date()) {
   return { label: `${days} ${days === 1 ? "day" : "days"} left`, overdue: false };
 }
 
-/** A stored due date as the "YYYY-MM-DD" a date input wants: the local calendar day. */
+/** A stored due date as the "YYYY-MM-DD" a date input wants: the Manila calendar day. */
 export function dueDateInputValue(dueDate) {
   if (!dueDate) return "";
   const d = new Date(dueDate);
   if (Number.isNaN(d.getTime())) return "";
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  const dd = String(d.getDate()).padStart(2, "0");
-  return `${d.getFullYear()}-${mm}-${dd}`;
+  return manilaDate(d);
+}
+
+/** A date picked in the edit box as a stored due instant: same Manila time of day as before, or 23:59 Manila when there was none. */
+export function dueDateFromInput(ymd, previousDueDate) {
+  if (!ymd) return null;
+  const prev = previousDueDate ? new Date(previousDueDate) : null;
+  const time = prev && !Number.isNaN(prev.getTime()) ? manilaTime(prev) : "23:59";
+  return `${ymd}T${time}:00+08:00`;
 }
