@@ -8,6 +8,7 @@ import { ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { stageColorFill } from "../../../../constants/stageColors";
+import { daysSince } from "./useDigest";
 import { formatPHP, formatShort, itemsTotal, showMoney } from "./shared";
 
 const DAY = 86400000;
@@ -92,9 +93,9 @@ export function StageTimeChart({ p, visits, onOpen }) {
           const start = new Date(v.enteredAt).getTime();
           const end = v.leftAt ? new Date(v.leftAt).getTime() : now;
           const isCurrent = !v.leftAt;
-          const days = Math.max(0, Math.round((end - start) / DAY));
+          const days = isCurrent ? daysSince(v.enteredAt) : Math.max(0, Math.floor((end - start) / DAY));
           return (
-            <li key={v.id} className="grid grid-cols-[150px_1fr_64px] items-center gap-3">
+            <li key={v.id} className="grid grid-cols-[96px_minmax(0,1fr)_56px] sm:grid-cols-[150px_minmax(0,1fr)_64px] items-center gap-3">
               <span className={cn("truncate text-[13px]", isCurrent ? "font-black text-foreground" : "font-medium text-foreground")} title={v.stage.name}>
                 {isCurrent ? p.currentFlowStage?.name || v.stage.name : v.stage.name}
               </span>
@@ -115,7 +116,7 @@ export function StageTimeChart({ p, visits, onOpen }) {
           );
         })}
       </ol>
-      <div className="mt-2 grid grid-cols-[150px_1fr_64px] gap-3 text-[11px] tabular-nums text-muted-foreground">
+      <div className="mt-2 grid grid-cols-[96px_minmax(0,1fr)_56px] sm:grid-cols-[150px_minmax(0,1fr)_64px] gap-3 text-[11px] tabular-nums text-muted-foreground">
         <span />
         <div className="flex justify-between">
           <span>{formatShort(rows[0].enteredAt)}</span>

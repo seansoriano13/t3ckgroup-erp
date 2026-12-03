@@ -32,7 +32,7 @@ import CopyLinkButton from "../../ui/CopyLinkButton";
 import { Input } from "@/components/ui/input";
 import { sorCodeOf } from "../../../utils/sorCode";
 import { blockedLabels } from "./summary/shared";
-import { useShortScreen } from "@/hooks/useScreenBand";
+import { useIsPhone, useShortScreen } from "@/hooks/useScreenBand";
 
 const TONE_CLASSES = {
   green: { current: "bg-green-9 text-white hover:bg-green-9 hover:text-white", completed: "bg-green-9/20 text-green-11 hover:bg-green-9/30" },
@@ -86,7 +86,7 @@ export default function SorModalHeader({
   const [markLostOpen, setMarkLostOpen] = useState(false);
   // On a screen at most 820px tall (a small laptop) the header saves height:
   // one line for reference, title and client, and the stage ribbon behind a chip.
-  const compact = useShortScreen();
+  const compact = useShortScreen() || useIsPhone();
   const [stagePopoverOpen, setStagePopoverOpen] = useState(false);
 
   useEffect(() => {
@@ -126,6 +126,9 @@ export default function SorModalHeader({
   // Say so up front (until #785 lets any Stage go Lost).
   const noLostStage = noLostStageOnFlow({ isFlowDeal, flowCanvas, lostStages });
   const markLostPossible = canMarkLost && !noLostStage;
+  // B20: "Clear to move" is only true for a viewer who can move a SOR that is not already closed.
+  const canMoveNow = !moveDisabled && canMarkLost;
+  const showVerdict = blockersPending || blockedCount > 0 || canMoveNow;
 
   const currentIndex = pipelineStages.findIndex((s) => s.code === opportunity.status);
   const lastIndex = pipelineStages.length - 1;
@@ -230,6 +233,7 @@ export default function SorModalHeader({
               </>
             )}
             {/* Issue #885 — no verdict until the conditions and Stage Fields are in. */}
+            {showVerdict && (
             <span
               aria-live="polite"
               className={cn(
@@ -243,6 +247,7 @@ export default function SorModalHeader({
             >
               {blockersPending ? "Checking…" : blockedCount > 0 ? `Blocked: ${blockedCount}` : "Clear to move"}
             </span>
+            )}
           </p>
         </div>
   );
@@ -321,6 +326,7 @@ export default function SorModalHeader({
       >
         {() => fullStageControl(() => setStagePopoverOpen(false))}
       </Dropdown>
+      {showVerdict && (
       <span
         aria-live="polite"
         className={cn(
@@ -330,6 +336,7 @@ export default function SorModalHeader({
       >
         {blockersPending ? "Checking…" : blockedCount > 0 ? `Blocked: ${blockedCount}` : "Clear to move"}
       </span>
+      )}
       {isFlowDeal && stageTrailing}
     </div>
   ) : (
