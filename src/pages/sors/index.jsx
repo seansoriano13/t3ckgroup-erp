@@ -69,6 +69,7 @@ import HighlightText from "../../components/HighlightText";
 import { sorCodeOf, matchesSorSearch } from "../../utils/sorCode";
 import { cellsInOrder, shownColumns } from "../../utils/columnOrder";
 import { Building2, Users, Layers, Tag } from "lucide-react";
+import EmptyState from "../../components/ui/EmptyState";
 import {
   Table,
   TableBody,
@@ -939,7 +940,7 @@ export default function OpportunitiesPage() {
               </div>
             ) : isPrivileged ? (
               opportunities.some((o) => o.deal_owner) ? (
-                <EmployeeOpportunityMatrix opportunities={opportunities} />
+                <EmployeeOpportunityMatrix opportunities={opportunities} scrollInside={false} />
               ) : (
                 <OverviewEmptyState />
               )
@@ -976,28 +977,26 @@ export default function OpportunitiesPage() {
             onSwitchToList={() => changeView("list")}
           />
         ) : filtered.length === 0 ? (
-          <div className="border border-border rounded-2xl overflow-hidden bg-card">
-            <div className="flex flex-col items-center justify-center py-16 text-center px-6">
-              <div className="w-10 h-10 rounded-2xl bg-muted flex items-center justify-center text-muted-foreground mb-3">
-                <Target size={18} />
-              </div>
-              <p className="text-sm font-bold text-foreground">
-                {opportunities.length === 0
-                  ? "No SORs registered yet"
-                  : "No SORs match these filters"}
-              </p>
-              <p className="text-xs text-muted-foreground mt-1 max-w-sm">
-                {opportunities.length === 0
-                  ? "Register a lead to claim ownership of it."
-                  : "A search or filter is hiding every opportunity."}
-              </p>
-              {opportunities.length > 0 && (
-                <Button variant="outline" size="sm" className="mt-3" onClick={handleClearAll}>
+          <EmptyState
+            icon={Target}
+            title={
+              opportunities.length === 0
+                ? "No SORs registered yet"
+                : "No SORs match these filters"
+            }
+            description={
+              opportunities.length === 0
+                ? "Register a lead to claim ownership of it."
+                : "A search or filter is hiding every opportunity."
+            }
+            action={
+              opportunities.length > 0 ? (
+                <Button variant="outline" size="sm" className="mt-1" onClick={handleClearAll}>
                   Clear filters
                 </Button>
-              )}
-            </div>
-          </div>
+              ) : undefined
+            }
+          />
         ) : (
           <div className={STICKY_HEAD_FRAME}>
               <Table
@@ -1223,16 +1222,10 @@ export default function OpportunitiesPage() {
 
 function OverviewEmptyState() {
   return (
-    <div className="border border-border rounded-2xl overflow-hidden bg-card">
-      <div className="flex flex-col items-center justify-center py-16 text-center px-6">
-        <div className="w-10 h-10 rounded-2xl bg-muted flex items-center justify-center text-muted-foreground mb-3">
-          <LayoutDashboard size={18} />
-        </div>
-        <p className="text-sm font-bold text-foreground">Nothing to show yet</p>
-        <p className="text-xs text-muted-foreground mt-1 max-w-sm">
-          The overview fills in once opportunities have a deal owner assigned.
-        </p>
-      </div>
-    </div>
+    <EmptyState
+      icon={LayoutDashboard}
+      title="Nothing to show yet"
+      description="The overview fills in once opportunities have a deal owner assigned."
+    />
   );
 }
