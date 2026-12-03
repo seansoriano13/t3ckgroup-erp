@@ -21,6 +21,8 @@ import { listDate } from "../../utils/listDates";
 import { formatPHP } from "../../constants/sor";
 import { confirmActionToast } from "../ui/CustomToast";
 import { Button } from "../ui/button";
+import { Tooltip } from "../ui/Tooltip";
+import { STICKY_HEAD_FRAME, STICKY_HEAD_CONTAINER, STICKY_HEAD_CLASS } from "../ui/stickyTableHead";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { FieldBox } from "@/components/ui/FieldBox";
@@ -143,19 +145,18 @@ export default function DeletedOpportunitiesView({ currentUserId, isSuperAdmin }
         className="h-auto rounded-none border-0 bg-transparent px-0 py-0 text-sm font-medium text-foreground shadow-none outline-none placeholder:text-muted-foreground/50 focus-visible:ring-0"
       />
     </div>
-    <div className="mt-3 overflow-hidden rounded-2xl border border-border bg-card">
-      <div className="overflow-x-auto">
-        <Table tableId="deleted-opportunities">
+    <div className={`mt-3 ${STICKY_HEAD_FRAME}`}>
+<Table tableId="deleted-opportunities" stackOnPhone containerClassName={STICKY_HEAD_CONTAINER} className={STICKY_HEAD_CLASS}>
           <TableHeader>
             <TableRow>
-              <SortHead id="number" sortKey="number" sort={sort} onSort={toggle}>Number</SortHead>
-              <SortHead id="company" sortKey="company" sort={sort} onSort={toggle}>Company</SortHead>
-              <SortHead id="project" sortKey="project" sort={sort} onSort={toggle}>Project</SortHead>
-              <SortHead id="deal-owner" sortKey="deal-owner" sort={sort} onSort={toggle}>Deal Owner</SortHead>
-              <SortHead id="expected-value" sortKey="expected-value" sort={sort} onSort={toggle} className="text-right">Expected Value</SortHead>
-              <SortHead id="deleted-by" sortKey="deleted-by" sort={sort} onSort={toggle}>Deleted By</SortHead>
-              <SortHead id="deleted-at" sortKey="deleted-at" sort={sort} onSort={toggle}>Deleted At</SortHead>
-              <TableHead id="actions" className="text-right">Actions</TableHead>
+              <SortHead id="number" sortKey="number" sort={sort} onSort={toggle} phone="title">Number</SortHead>
+              <SortHead id="company" sortKey="company" sort={sort} onSort={toggle} phone="meta">Company</SortHead>
+              <SortHead id="project" sortKey="project" sort={sort} onSort={toggle} phone="meta">Project</SortHead>
+              <SortHead id="deal-owner" sortKey="deal-owner" sort={sort} onSort={toggle} phone="hide">Deal Owner</SortHead>
+              <SortHead id="expected-value" sortKey="expected-value" sort={sort} onSort={toggle} className="text-right" phone="badge">Expected Value</SortHead>
+              <SortHead id="deleted-by" sortKey="deleted-by" sort={sort} onSort={toggle} phone="hide">Deleted By</SortHead>
+              <SortHead id="deleted-at" sortKey="deleted-at" sort={sort} onSort={toggle} phone="hide">Deleted At</SortHead>
+              <TableHead id="actions" className="text-right" phone="meta">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -177,7 +178,11 @@ export default function DeletedOpportunitiesView({ currentUserId, isSuperAdmin }
                     ) : null}
                   </TableCell>
                   <TableCell className="font-semibold">
-                    <HighlightText text={row.client_name} search={search} />
+                    <Tooltip content={row.client_name}>
+                      <span className="block max-w-[14rem] truncate max-md:max-w-none">
+                        <HighlightText text={row.client_name} search={search} />
+                      </span>
+                    </Tooltip>
                   </TableCell>
                   <TableCell className="text-muted-foreground">
                     <HighlightText text={row.project_title} search={search} />
@@ -199,8 +204,8 @@ export default function DeletedOpportunitiesView({ currentUserId, isSuperAdmin }
                   <TableCell className="whitespace-nowrap text-xs text-muted-foreground" title={formatWhen(row.deleted_at)}>
                     {row.deleted_at ? listDate(row.deleted_at) : formatWhen(row.deleted_at)}
                   </TableCell>
-                  <TableCell>
-                    <div className="flex items-center justify-end gap-1.5">
+                  <TableCell data-label="">
+                    <div className="flex w-full items-center justify-end gap-1.5">
                       {canRestore && (
                         <Button
                           type="button"
@@ -235,7 +240,6 @@ export default function DeletedOpportunitiesView({ currentUserId, isSuperAdmin }
             })}
           </TableBody>
         </Table>
-      </div>
 
       {purgeTarget && (
         <Dialog
