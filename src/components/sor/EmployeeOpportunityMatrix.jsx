@@ -50,6 +50,7 @@ const THEME_BAR = {
 export default function EmployeeOpportunityMatrix({
   opportunities,
   title = "Team SOR radar",
+  scrollInside = true,
 }) {
   const navigate = useNavigate();
   // Deactivating a stage removes it from pickers, never from opportunities
@@ -277,7 +278,7 @@ export default function EmployeeOpportunityMatrix({
 
       {/* DYNAMIC PIPELINE MATRIX CONTAINER */}
       <div
-        className={`max-h-[500px] overflow-y-auto overflow-x-hidden pr-1
+        className={`${scrollInside ? "max-h-[500px] overflow-y-auto overflow-x-hidden pr-1" : ""}
         ${layoutMode === "list" ? "flex flex-col gap-3 pb-1" : ""}
         ${layoutMode === "leaderboard" ? "flex flex-col gap-2.5 pb-1" : ""}
         ${layoutMode === "grid" && phone ? "flex flex-col gap-2 pb-1" : ""}

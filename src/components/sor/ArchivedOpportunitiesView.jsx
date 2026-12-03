@@ -18,6 +18,7 @@ import Spinner from "../ui/Spinner";
 import { opportunityService } from "../../services/opportunityService";
 import { formatPHP } from "../../constants/sor";
 import { Button } from "../ui/button";
+import EmptyState from "../ui/EmptyState";
 import { Tooltip } from "../ui/Tooltip";
 import { STICKY_HEAD_FRAME, STICKY_HEAD_CONTAINER, STICKY_HEAD_CLASS } from "../ui/stickyTableHead";
 import { Input } from "@/components/ui/input";
@@ -115,8 +116,8 @@ export default function ArchivedOpportunitiesView({ isSuperAdmin }) {
             <TableBody>
               {rows.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={7} className="py-10 text-center text-sm text-muted-foreground">
-                    No archived SOR matches this search.
+                  <TableCell colSpan={7} className="p-0">
+                    <EmptyState title="No archived SOR matches this search." className="py-10" />
                   </TableCell>
                 </TableRow>
               )}
