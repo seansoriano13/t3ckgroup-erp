@@ -38,4 +38,14 @@ describe("ArchivedOpportunitiesView", () => {
     expect(screen.queryByRole("button", { name: /un-archive/i })).toBeNull();
     expect(screen.getByRole("button", { name: "Open" })).toBeInTheDocument();
   });
+
+  it("shows an error with Retry when the list cannot load", async () => {
+    opportunityService.getArchivedOpportunities.mockRejectedValueOnce(new Error("boom"));
+    renderWithProviders(<ArchivedOpportunitiesView isSuperAdmin />);
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.queryByText(/Nothing /)).toBeNull();
+    opportunityService.getArchivedOpportunities.mockResolvedValueOnce([ROW]);
+    await setupUser().click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("Acme Corp")).toBeInTheDocument();
+  });
 });
