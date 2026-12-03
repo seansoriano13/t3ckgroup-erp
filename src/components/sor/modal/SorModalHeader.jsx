@@ -230,18 +230,11 @@ export default function SorModalHeader({
               </>
             )}
             {/* Issue #885 — no verdict until the conditions and Stage Fields are in. */}
-            <span
-              aria-live="polite"
-              className={cn(
-                "rounded-full px-2 py-0.5",
-                blockersPending
-                  ? "bg-muted text-muted-foreground"
-                  : blockedCount > 0
-                    ? "bg-red-9/15 text-red-11"
-                    : "bg-green-9/15 text-green-11",
-              )}
-            >
-              {blockersPending ? "Checking…" : blockedCount > 0 ? `Blocked: ${blockedCount}` : "Clear to move"}
+            <span aria-live="polite">
+              <StatusBadge
+                theme={blockersPending ? "mauve" : blockedCount > 0 ? "red" : "green"}
+                label={blockersPending ? "Checking…" : blockedCount > 0 ? `Blocked: ${blockedCount}` : "Clear to move"}
+              />
             </span>
           </p>
         </div>
@@ -321,14 +314,11 @@ export default function SorModalHeader({
       >
         {() => fullStageControl(() => setStagePopoverOpen(false))}
       </Dropdown>
-      <span
-        aria-live="polite"
-        className={cn(
-          "rounded-full px-2 py-0.5 text-[11px] font-bold tracking-widest uppercase",
-          blockersPending ? "bg-muted text-muted-foreground" : blockedCount > 0 ? "bg-red-9/15 text-red-11" : "bg-green-9/15 text-green-11",
-        )}
-      >
-        {blockersPending ? "Checking…" : blockedCount > 0 ? `Blocked: ${blockedCount}` : "Clear to move"}
+      <span aria-live="polite" className="shrink-0">
+        <StatusBadge
+          theme={blockersPending ? "mauve" : blockedCount > 0 ? "red" : "green"}
+          label={blockersPending ? "Checking…" : blockedCount > 0 ? `Blocked: ${blockedCount}` : "Clear to move"}
+        />
       </span>
       {isFlowDeal && stageTrailing}
     </div>
