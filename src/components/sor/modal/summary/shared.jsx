@@ -58,7 +58,7 @@ export function detailRows(p) {
     {
       label: "Sales Reference",
       value: o.sales_reference ? (
-        <span className="font-mono font-bold text-primary">{o.sales_reference}</span>
+        <span className="font-mono font-bold text-foreground">{o.sales_reference}</span>
       ) : o.status === "LEAD" ? (
         <span className="text-xs font-medium text-amber-11">Required to qualify</span>
       ) : null,
@@ -207,7 +207,7 @@ export function Identity({ p, badge = true, titleClass = "text-lg" }) {
     <div className="min-w-0">
       <div className="mb-1 flex items-center gap-2">
         {o.sales_reference ? (
-          <span className="font-mono text-xs font-bold text-primary">{o.sales_reference}</span>
+          <span className="font-mono text-xs font-bold text-foreground">{o.sales_reference}</span>
         ) : (
           <span className="font-mono text-xs font-bold text-muted-foreground">{o.opportunity_no || "No Sales Reference"}</span>
         )}
