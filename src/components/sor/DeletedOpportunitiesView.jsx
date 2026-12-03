@@ -17,6 +17,7 @@ import { sorCodeOf, matchesSorSearch } from "../../utils/sorCode";
 import Spinner from "../ui/Spinner";
 import Avatar from "../Avatar";
 import { opportunityService } from "../../services/opportunityService";
+import { listDate } from "../../utils/listDates";
 import { formatPHP } from "../../constants/sor";
 import { confirmActionToast } from "../ui/CustomToast";
 import { Button } from "../ui/button";
@@ -195,7 +196,9 @@ export default function DeletedOpportunitiesView({ currentUserId, isSuperAdmin }
                       <span className="text-xs italic text-muted-foreground/60">Unknown</span>
                     )}
                   </TableCell>
-                  <TableCell className="text-xs text-muted-foreground">{formatWhen(row.deleted_at)}</TableCell>
+                  <TableCell className="whitespace-nowrap text-xs text-muted-foreground" title={formatWhen(row.deleted_at)}>
+                    {row.deleted_at ? listDate(row.deleted_at) : formatWhen(row.deleted_at)}
+                  </TableCell>
                   <TableCell>
                     <div className="flex items-center justify-end gap-1.5">
                       {canRestore && (
