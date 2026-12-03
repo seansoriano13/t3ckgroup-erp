@@ -94,6 +94,7 @@ const touchedAuthConfig =
 // shrink, never grow). Mirror it, so preflight and CI agree.
 step("Lint tests (eslint on test files)", "pnpm lint:tests")
 step("Lint app ratchet (no new errors above scripts/lint-baseline.json)", "pnpm lint:ratchet")
+step("Schema lint (no new open write rules or unchecked definer functions)", "node scripts/schema-lint.mjs")
 // CI runs the full suite on every push, so locally only the tests this branch
 // can reach are run — unless the change is one the import graph cannot see.
 // The rule lives in scripts/lib/testSelection.mjs, where it is tested.

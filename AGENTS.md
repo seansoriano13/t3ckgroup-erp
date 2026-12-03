@@ -56,6 +56,27 @@ for a schema ticket, the policy tier too. Never commit purchasing work to
 - **One local Supabase stack** serves both worktrees: `pnpm db:reset` when you
   switch between them, or the other branch's migrations are in the way.
 
+### Vercel builds cost money
+
+Vercel bills every build, rounded up to a whole minute. In November 2026, 1,280 builds in
+two weeks used up the plan's credit; 1,088 of them were branch previews.
+Now only two branches build: `main` on `t3ckgroup-erp`, `staging` on
+`t3ckgroup-erp-staging`. Every other branch builds nothing.
+
+- **Never turn previews back on**: not in the Vercel project settings, not by adding a
+  branch to `git.deploymentEnabled` in `vercel.json`. To look at a branch, run
+  `pnpm dev:staging` (staging data) or `pnpm dev` (local data).
+- **Never run `vercel`, `vercel deploy` or `vercel --prod`**, add a deploy hook, or link
+  another Vercel project to this repo, unless Sean asks for it.
+- **Merge to `staging` in batches.** Merge ready PRs one right after another, and let
+  docs and tracker PRs wait to go in with a code merge. Vercel runs one build per branch
+  at a time and skips to the newest commit, so a batch costs two or three builds.
+- **Change env vars first, all together, then redeploy once.**
+- **When asked about the bill**, start with
+  `vercel usage --scope seanxiety --group-by project`, then the deployment count per branch.
+
+The settings and the reasons are in `docs/adr/0008-branch-topology-and-deploy-triggers.md`.
+
 ### Local-first development
 
 Default to the local Supabase stack (see "Local development" below) for
