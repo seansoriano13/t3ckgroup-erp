@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 import Spinner from "../../ui/Spinner";
 import Dropdown from "../../ui/Dropdown";
 import StatusBadge from "../../StatusBadge";
-import { confirmDeleteToast } from "../../ui/CustomToast";
+import ConfirmDialog from "../../ui/ConfirmDialog";
 import { getStatusTheme } from "../../../constants/status";
 import { NO_LOST_STAGE_REASON, noLostStageOnFlow } from "../markLostAvailability";
 import MarkLostButton from "../MarkLostButton";
@@ -84,6 +84,7 @@ export default function SorModalHeader({
 }) {
   const activeChevronRef = useRef(null);
   const [markLostOpen, setMarkLostOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   // On a screen at most 820px tall (a small laptop) the header saves height:
   // one line for reference, title and client, and the stage ribbon behind a chip.
   const shortScreen = useShortScreen();
@@ -337,8 +338,8 @@ export default function SorModalHeader({
 
   return (
     <div className="flex shrink-0 flex-col gap-2.5 border-b border-border/60 px-5 pt-3 pb-3 sm:px-8">
-      <div className="flex items-start justify-between gap-3 sm:gap-6">
-        <div className="min-w-0 flex-1">
+      <div className={cn("flex items-start justify-between gap-3 sm:gap-6", isEditing && "max-sm:flex-wrap")}>
+        <div className={cn("min-w-0 flex-1", isEditing && "max-sm:basis-full")}>
           <div className={cn("flex min-w-0 items-center gap-x-2.5", !(compact && !isEditing) && "mb-1")}>
             <div className="flex size-6 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
               <Target size={13} strokeWidth={2.5} />
@@ -512,13 +513,7 @@ export default function SorModalHeader({
                         variant="ghost"
                         onClick={() => {
                           close();
-                          confirmDeleteToast(
-                            `Delete ${sorCodeOf(opportunity) || "this SOR"}?`,
-                            markLostPossible
-                              ? "The record is archived, not erased. Client stopped responding? Mark as Lost instead, so it shows in reports."
-                              : "The record is archived, not erased.",
-                            () => deleteMutation.mutate(),
-                          );
+                          setDeleteOpen(true);
                         }}
                         className="h-auto justify-start gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-foreground hover:bg-red-9/10 hover:text-red-11"
                       >
@@ -547,6 +542,22 @@ export default function SorModalHeader({
       </div>
 
       {stageControl}
+      <ConfirmDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        title={`Delete ${sorCodeOf(opportunity) || "this SOR"}?`}
+        description={
+          markLostPossible
+            ? "The record is archived, not erased. Client stopped responding? Mark as Lost instead, so it shows in reports."
+            : "The record is archived, not erased."
+        }
+        confirmLabel="Delete"
+        tone="destructive"
+        onConfirm={() => {
+          setDeleteOpen(false);
+          deleteMutation.mutate();
+        }}
+      />
       <MarkLostDialogHost
         opportunity={opportunity}
         lostStages={lostStages}
