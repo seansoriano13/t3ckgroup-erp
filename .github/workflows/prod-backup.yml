@@ -1,7 +1,9 @@
 name: Prod backup (pre-cutover)
 
 # Runbook step 2 (#338): a restorable pg_dump of production taken right before
-# the cutover, kept as a 1-day private artifact. Read-only against prod.
+# the cutover, encrypted with the BACKUP_PASSPHRASE secret and kept as a 1-day artifact.
+# Read-only against prod. Without the secret the job stops before it dumps anything. To open one:
+#   openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in prod-pre-cutover.dump.enc -out prod-pre-cutover.dump
 # Triggered by pushing a `backup/**` branch.
 
 on:
@@ -13,6 +15,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      - name: Require the backup passphrase
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [ ${#BACKUP_PASSPHRASE} -lt 20 ]; then
+            echo "::error::Set the BACKUP_PASSPHRASE repository secret (20 characters or more) first."
+            exit 1
+          fi
+
       - name: pg_dump production (custom format)
         env:
           PROD_DB_URL: ${{ secrets.PROD_DB_URL }}
@@ -35,8 +46,18 @@ jobs:
           docker exec scratch psql -U postgres -At -c "select 'sales_opportunities=' || count(*) from public.sales_opportunities"
           docker exec scratch psql -U postgres -At -c "select 'employees=' || count(*) from public.employees"
 
+      - name: Encrypt the dump
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -pass env:BACKUP_PASSPHRASE \
+            -in prod-pre-cutover.dump -out prod-pre-cutover.dump.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass env:BACKUP_PASSPHRASE \
+            -in prod-pre-cutover.dump.enc | cmp - prod-pre-cutover.dump
+
       - uses: actions/upload-artifact@v4
         with:
           name: prod-pre-cutover-${{ env.STAMP }}
-          path: prod-pre-cutover.dump
+          path: prod-pre-cutover.dump.enc
           retention-days: 1
