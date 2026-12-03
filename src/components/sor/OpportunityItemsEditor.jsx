@@ -47,8 +47,8 @@ export default function OpportunityItemsEditor({ items, onChange }) {
         </p>
       ) : (
         <div className="border border-border rounded-xl overflow-x-auto">
-          <div className="min-w-[600px] divide-y divide-border">
-            <div className="grid grid-cols-12 gap-2 px-3 py-1.5 bg-muted/40 text-label font-bold text-muted-foreground uppercase tracking-widest">
+          <div className="sm:min-w-[600px] divide-y divide-border">
+            <div className="hidden sm:grid grid-cols-12 gap-2 px-3 py-1.5 bg-muted/40 text-label font-bold text-muted-foreground uppercase tracking-widest">
               <span className="col-span-5">Product</span>
               <span className="col-span-2">Unit</span>
               <span className="col-span-1">Qty</span>
@@ -58,38 +58,40 @@ export default function OpportunityItemsEditor({ items, onChange }) {
             {items.map((item, idx) => (
               <div
                 key={idx}
-                className="grid grid-cols-12 gap-2 px-3 py-2 items-center bg-muted/10"
+                className="grid grid-cols-6 sm:grid-cols-12 gap-2 px-3 py-2 items-center bg-muted/10"
               >
                 <Input
                   value={item.product_name}
                   onChange={(e) => updateRow(idx, "product_name", e.target.value)}
                   placeholder="e.g. Boom Lift"
-                  containerClassName="col-span-5 min-w-0" className="border-0 bg-transparent rounded-none px-0 py-0 shadow-none focus-visible:ring-0 h-auto bg-transparent text-sm text-foreground placeholder:text-muted-foreground/50 outline-none font-medium"
+                  containerClassName="col-span-6 sm:col-span-5 min-w-0" className="border-0 bg-transparent rounded-none px-0 py-0 shadow-none focus-visible:ring-0 h-auto bg-transparent text-sm text-foreground placeholder:text-muted-foreground/50 outline-none font-medium"
                 />
                 <Input
                   value={item.unit}
                   onChange={(e) => updateRow(idx, "unit", e.target.value)}
                   placeholder="Units"
-                  containerClassName="col-span-2 min-w-0" className="border-0 bg-transparent rounded-none px-0 py-0 shadow-none focus-visible:ring-0 h-auto bg-transparent text-sm text-foreground placeholder:text-muted-foreground/50 outline-none font-medium"
+                  containerClassName="col-span-2 sm:col-span-2 min-w-0" className="border-0 bg-transparent rounded-none px-0 py-0 shadow-none focus-visible:ring-0 h-auto bg-transparent text-sm text-foreground placeholder:text-muted-foreground/50 outline-none font-medium"
                 />
                 <Input
                   type="number"
                   min="0"
                   step="0.01"
+                  aria-label="Qty"
                   value={item.quantity}
                   onChange={(e) => updateRow(idx, "quantity", e.target.value)}
-                  containerClassName="col-span-1 min-w-0" className="border-0 bg-transparent rounded-none px-0 py-0 shadow-none focus-visible:ring-0 h-auto bg-transparent text-sm text-foreground outline-none font-medium"
+                  containerClassName="col-span-2 sm:col-span-1 min-w-0" className="border-0 bg-transparent rounded-none px-0 py-0 shadow-none focus-visible:ring-0 h-auto bg-transparent text-sm text-foreground outline-none font-medium"
                 />
                 <Input
                   type="number"
                   min="0"
                   step="0.01"
+                  aria-label="Unit Price"
                   value={item.unit_price}
                   onChange={(e) => updateRow(idx, "unit_price", e.target.value)}
                   placeholder="0.00"
-                  containerClassName="col-span-2 min-w-0" className="border-0 bg-transparent rounded-none px-0 py-0 shadow-none focus-visible:ring-0 h-auto bg-transparent text-sm text-foreground placeholder:text-muted-foreground/50 outline-none font-medium"
+                  containerClassName="col-span-2 sm:col-span-2 min-w-0" className="border-0 bg-transparent rounded-none px-0 py-0 shadow-none focus-visible:ring-0 h-auto bg-transparent text-sm text-foreground placeholder:text-muted-foreground/50 outline-none font-medium"
                 />
-                <div className="col-span-1 text-xs font-bold text-foreground text-right truncate" title={item.removed_from_s0 ? "Removed from S0: left out of Expected Value" : undefined}>
+                <div className="col-span-4 sm:col-span-1 text-xs font-bold text-foreground text-left sm:text-right truncate" title={item.removed_from_s0 ? "Removed from S0: left out of Expected Value" : undefined}>
                   {item.removed_from_s0 ? "Removed" : formatPHP(lineTotal(item))}
                 </div>
                 <Button
@@ -97,7 +99,7 @@ export default function OpportunityItemsEditor({ items, onChange }) {
                   variant="ghost"
                   size="icon-xs"
                   onClick={() => removeRow(idx)}
-                  className="col-span-1 justify-self-end text-muted-foreground hover:text-red-500"
+                  className="col-span-2 sm:col-span-1 justify-self-end text-muted-foreground hover:text-red-500"
                 >
                   <Trash2 size={14} />
                 </Button>
