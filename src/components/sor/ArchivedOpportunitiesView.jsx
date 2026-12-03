@@ -15,6 +15,7 @@ import { Archive, ArchiveRestore, Search } from "lucide-react";
 import HighlightText from "../HighlightText";
 import { sorCodeOf, matchesSorSearch } from "../../utils/sorCode";
 import Spinner from "../ui/Spinner";
+import QueryError from "../ui/QueryError";
 import { opportunityService } from "../../services/opportunityService";
 import { formatPHP } from "../../constants/sor";
 import { Button } from "../ui/button";
@@ -46,7 +47,7 @@ const openSor = (id) =>
 export default function ArchivedOpportunitiesView({ isSuperAdmin }) {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
-  const { data: unsortedRows = [], isLoading } = useQuery({
+  const { data: unsortedRows = [], isLoading, isError, refetch } = useQuery({
     queryKey: ["archivedOpportunities"],
     queryFn: () => opportunityService.getArchivedOpportunities(),
   });
@@ -73,6 +74,10 @@ export default function ArchivedOpportunitiesView({ isSuperAdmin }) {
         <span className="text-sm font-bold uppercase tracking-widest">Loading Archived...</span>
       </div>
     );
+  }
+
+  if (isError) {
+    return <QueryError title="The Archived list could not be loaded." onRetry={refetch} className="mt-4" />;
   }
 
   if (unsortedRows.length === 0) {
