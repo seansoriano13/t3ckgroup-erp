@@ -12,7 +12,7 @@ import { join } from 'node:path';
 const MODULES = [
   { id: 'activity-scheduling', name: 'Activity scheduling (Calendar, Activities, Venues, Settings > Activities)', keywords: ['activity-scheduling', 'activities', 'calendar', 'venue'], paths: ['src/pages/calendar', 'src/pages/approvals/meetings', 'src/components/calendar', 'src/components/settings/ActivitySettings.jsx', 'src/components/settings/VenueManager.jsx', 'src/services/meetingRequestService.js'] },
   { id: 'hr-time-off', name: 'HR and Time Off (My Requests, Offsets, HR Management, leave approvals)', keywords: ['hr-time-off', 'time-off', 'leave', 'offset', 'overtime'], paths: ['src/pages/hr', 'src/pages/offsets', 'src/pages/approvals/leaves', 'src/pages/approvals/hr-verification'] },
-  { id: 'sors', name: 'SORS (sales opportunities, stages, flow versions, Commission Dashboard)', keywords: ['sors', 'sor', 's0'], paths: ['src/pages/sors', 'src/pages/my-sors', 'src/pages/flow-versions', 'src/pages/crm'] },
+  { id: 'sors', name: 'SORS (sales opportunities, stages, flow versions, Commission Dashboard)', keywords: ['sors', 'sor', 's0-sors'], paths: ['src/pages/sors', 'src/pages/my-sors', 'src/pages/flow-versions', 'src/pages/crm'] },
   { id: 's0-evaluation', name: 'S0 Evaluation and Technical (price corridor)', keywords: ['s0-', 's0 evaluation', 'technical', 'corridor'], paths: ['src/pages/technical', 'src/pages/costing-matrix'] },
   { id: 'tasks', name: 'Tasks and Group Tasks (My Tasks, Group Tasks, templates, Task Approvals)', keywords: ['task'], paths: ['src/pages/tasks', 'src/pages/group-tasks', 'src/pages/approvals/tasks'] },
   { id: 'purchasing', name: 'Purchasing (Purchase Requests, Canvasses, PMS, Order Monitoring)', keywords: ['purchasing', 'purchase', 'canvass', 'pms', 'order-monitoring'], paths: ['src/pages/purchasing'] },
@@ -50,7 +50,7 @@ for (const block of trackerLog) {
 for (const line of git('log', '--all', '-i', `--grep=${kind === 'ui' ? 'ui.sweep' : 'e2e'}`, '--format=%cI\t%s').split('\n').filter(Boolean)) {
   const [when, subject] = line.split('\t');
   if (!subjectRe.test(subject)) continue; // --grep also matches commit bodies
-  evidence.push({ when: new Date(when), source: `commit: ${subject}`, text: subject.toLowerCase() });
+  evidence.push({ when: new Date(when), source: `commit: ${subject}`, text: subject.toLowerCase().replace(/ from [^/ ]+\//, ' from ') }); // drop the GitHub owner name
 }
 
 // Claims: a pick is written to the shared git dir at once, so parallel sessions
@@ -65,7 +65,9 @@ if (opt('release')) { delete claims[opt('release')]; writeFileSync(claimFile, JS
 
 const cutoff = Date.now() - days * 86_400_000;
 const state = MODULES.map((m) => {
-  const hits = evidence.filter((e) => m.keywords.some((k) => e.text.includes(k)));
+  // The id counts too (tracker files are named after it). Keywords match from a word start, so "sor" is not found in "sponsor".
+  const words = [m.id, ...m.keywords].map((k) => new RegExp(`(^|[^a-z0-9])${k}`));
+  const hits = evidence.filter((e) => words.some((w) => w.test(e.text)));
   const latest = hits.sort((a, b) => b.when - a.when)[0] ?? null;
   return { ...m, lastSwept: latest ? latest.when.toISOString().slice(0, 10) : null, via: latest?.source ?? null, recent: Boolean(latest && latest.when.getTime() >= cutoff), claimed: claims[m.id]?.at ?? null };
 });
