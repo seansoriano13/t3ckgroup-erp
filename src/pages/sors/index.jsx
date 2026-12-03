@@ -12,7 +12,6 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import {
   Plus,
-  Search,
   Target,
   LayoutDashboard,
   X,
@@ -21,7 +20,6 @@ import {
   ArrowDown,
   AlertTriangle,
   Clock,
-  SlidersHorizontal,
 } from "lucide-react";
 import ProtectedRoute from "../../components/ProtectedRoute";
 import Spinner from "../../components/ui/Spinner";
@@ -29,8 +27,8 @@ import PageShell from "../../components/ui/PageShell";
 import { Button } from "@/components/ui/button";
 import StatusBadge from "../../components/StatusBadge";
 import Avatar from "../../components/Avatar";
-import Dropdown from "../../components/ui/Dropdown";
-import { FilterTrigger, FilterOptionList } from "../../components/ui/FilterDropdown";
+import FilterBar from "../../components/ui/FilterBar";
+import { FilterSelect } from "../../components/ui/FilterDropdown";
 import OpportunityFormModal from "../../components/sor/OpportunityFormModal";
 import OpportunityBoard from "../../components/sor/OpportunityBoard";
 import SorsViewTabs from "../../components/sor/SorsViewTabs";
@@ -79,7 +77,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Input } from "@/components/ui/input";
+
+// Fields inside the Filters panel share one height.
+const FIELD = "h-10";
 
 // Alignment classes are written out in full rather than interpolated —
 // Tailwind scans source for literal class names, so a `text-${align}` would
@@ -659,24 +659,15 @@ export default function OpportunitiesPage() {
     visibleColumns.reduce((sum, c) => sum + c.w, 0) +
     (showLostReason ? LOST_REASON_WIDTH : 0);
 
-  const currentStageLabel =
-    stageOptions.find((o) => o.value === stageFilter)?.label || "All Stages";
-
   const leadSourceOptions = [
     { value: "ALL", label: "All Lead Sources" },
     ...activeLeadSources.map((s) => ({ value: s.value, label: s.label })),
   ];
 
-  const currentLeadSourceLabel =
-    leadSourceOptions.find((o) => o.value === leadSourceFilter)?.label || "All Lead Sources";
-
   const projectTypeOptions = [
     { value: "ALL", label: "All Types" },
     ...PROJECT_TYPES.map((s) => ({ value: s.value, label: s.label })),
   ];
-
-  const currentProjectTypeLabel =
-    projectTypeOptions.find((o) => o.value === projectTypeFilter)?.label || "All Types";
 
   const departments = [...new Set(employees.map(e => e.department).filter(Boolean))];
   const subDepartments = [...new Set(employees.map(e => e.subDepartment).filter(Boolean))];
@@ -703,11 +694,6 @@ export default function OpportunitiesPage() {
     { value: "ALL", label: "All Employees" },
     ...employees.map((e) => ({ value: e.id, label: e.name })),
   ];
-
-  const currentDepartmentLabel = departmentOptions.find(o => o.value === departmentFilter)?.label || "All Departments";
-  const currentSubDeptLabel = subDepartmentOptions.find(o => o.value === subDeptFilter)?.label || "All Sub-Departments";
-  const currentRoleLabel = ownershipRoleOptions.find(o => o.value === ownershipRole)?.label || "Any Role";
-  const currentEmployeeLabel = employeeOptions.find(o => o.value === employeeFilter)?.label || "All Employees";
 
   const hasActiveFilters =
     search !== "" ||
@@ -766,46 +752,136 @@ export default function OpportunitiesPage() {
   // goes to the content. It is the one-line filter form: search, the result
   // readout, and a Filters popover carrying every other filter with a count.
   const toolbar = supportsFiltering && (
-    <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:flex-nowrap sm:gap-3">
-      <div className="flex h-9 w-full min-w-[7rem] basis-full items-center gap-2 sm:w-auto rounded-xl border border-border bg-muted/30 px-2.5 focus-within:border-mauve-7 sm:max-w-[360px] sm:flex-1 sm:basis-auto sm:px-3 2xl:max-w-[520px]">
-        <Search size={15} className="shrink-0 text-muted-foreground" />
-        <Input
-          value={search}
-          aria-label="Search register"
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search number, client, project, deal owner…"
-          containerClassName="w-full"
-          className="h-auto rounded-none border-0 bg-transparent px-0 py-0 text-sm font-medium text-foreground shadow-none outline-none placeholder:text-muted-foreground/50 focus-visible:ring-0"
-        />
-      </div>
+    <FilterBar
+      search={{
+        value: search,
+        onChange: setSearch,
+        placeholder: "Search number, client, project, deal owner…",
+        containerClassName: "sm:max-w-[360px] 2xl:max-w-[520px]",
+      }}
+      // Every filter the register offers sits in the one Filters panel (a
+      // sheet on a phone), so the row stays one line and each field has the
+      // width to show its words.
+      filters={
+        <>
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <FilterSelect
+              icon={Building2}
+              label="All Departments"
+              options={departmentOptions}
+              value={departmentFilter}
+              onChange={setDepartmentFilter}
+              className={FIELD}
+            />
+            <FilterSelect
+              icon={Building2}
+              label="All Sub-Departments"
+              options={subDepartmentOptions}
+              value={subDeptFilter}
+              onChange={setSubDeptFilter}
+              disabled={departmentFilter === "ALL"}
+              className={FIELD}
+            />
+            <FilterSelect
+              icon={Users}
+              label="Any Role"
+              options={ownershipRoleOptions}
+              value={ownershipRole}
+              onChange={setOwnershipRole}
+              className={FIELD}
+            />
+            <FilterSelect
+              icon={Users}
+              label="All Employees"
+              options={employeeOptions}
+              value={employeeFilter}
+              onChange={setEmployeeFilter}
+              className={FIELD}
+            />
+            <FilterSelect
+              icon={Layers}
+              label="All Types"
+              options={projectTypeOptions}
+              value={projectTypeFilter}
+              onChange={setProjectTypeFilter}
+              className={FIELD}
+            />
+            <SaleTypeFilter saleTypes={allSaleTypes} value={saleTypeFilter} onChange={setSaleTypeFilter} className={FIELD} />
+            <FilterSelect
+              icon={Tag}
+              label="All Stages"
+              options={stageOptions}
+              value={stageFilter}
+              onChange={setStageFilter}
+              className={FIELD}
+            />
+            <FilterSelect
+              label="All Lead Sources"
+              options={leadSourceOptions}
+              value={leadSourceFilter}
+              onChange={setLeadSourceFilter}
+              className={FIELD}
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              aria-pressed={mineOnly}
+              onClick={() => setMineOnly((v) => !v)}
+              className={`h-10 shrink-0 rounded-lg px-3.5 text-sm font-bold ${mineOnly
+                ? "border-mauve-6 bg-muted font-bold text-foreground ring-1 ring-mauve-4"
+                : "border-border bg-muted/30 text-muted-foreground hover:text-foreground"
+                }`}
+            >
+              My Deals
+            </Button>
+            {/* Sales Director visibility (Stage Gate Engine ticket 6,
+                story 25) — which deals are stuck on their own Stage,
+                without hunting for it deal by deal. */}
+            <Button
+              variant="outline"
+              aria-pressed={blockedOnly}
+              onClick={() => setBlockedOnly((v) => !v)}
+              className={`h-10 shrink-0 gap-1.5 rounded-lg px-3.5 text-sm font-bold ${blockedOnly
+                ? "border-amber-500/40 bg-amber-500/10 text-amber-600 hover:bg-amber-500/10 dark:text-amber-400"
+                : "border-border bg-muted/30 text-muted-foreground hover:text-foreground"
+                }`}
+            >
+              <AlertTriangle size={13} />
+              Blocked
+            </Button>
+          </div>
+        </>
+      }
+      // `search` is left out of the count: it has its own box beside the button.
+      activeCount={activeFilterCount}
+      hasActiveFilters={hasActiveFilters}
+      onClearAll={handleClearAll}
+      actions={
+        <>
+          <SorsTotals
+            className="hidden lg:flex"
+            count={totals.count}
+            leftOut={totals.leftOut}
+            openValue={totals.openValue}
+            wonValue={totals.wonValue}
+          />
 
-      <span aria-hidden="true" className="hidden h-5 w-px shrink-0 bg-border lg:block" />
-
-      <SorsTotals
-        className="hidden lg:flex"
-        count={totals.count}
-        leftOut={totals.leftOut}
-        openValue={totals.openValue}
-        wonValue={totals.wonValue}
-      />
-
-      {/* The drill-down arriving from Overview or a notification. It is counted
-          in the Filters badge like any other filter, but it is the one a
-          visitor lands on without having set it, so it keeps a one-click way
-          back out. */}
-      {employeeFilter && employeeFilter !== "ALL" && (
-        <Button
-          variant="outline"
-          onClick={() => setEmployeeFilter("ALL")}
-          title={`Filtered to ${employeeFilterName || "employee"} — click to clear`}
-          className="hidden h-9 max-w-[120px] shrink-0 gap-1.5 rounded-xl border-mauve-6 bg-muted px-3 text-xs font-bold text-foreground ring-1 ring-mauve-4 hover:bg-muted sm:inline-flex xl:max-w-[170px]"
-        >
-          <span className="truncate">{employeeFilterName || "employee"}</span>
-          <X size={12} className="shrink-0" />
-        </Button>
-      )}
-
-      <div className="flex-1" />
+          {/* The drill-down arriving from Overview or a notification. It is counted
+              in the Filters badge like any other filter, but it is the one a
+              visitor lands on without having set it, so it keeps a one-click way
+              back out. */}
+          {employeeFilter && employeeFilter !== "ALL" && (
+            <Button
+              variant="outline"
+              onClick={() => setEmployeeFilter("ALL")}
+              title={`Filtered to ${employeeFilterName || "employee"} — click to clear`}
+              className="hidden h-9 max-w-[120px] shrink-0 gap-1.5 rounded-xl border-mauve-6 bg-muted px-3 text-xs font-bold text-foreground ring-1 ring-mauve-4 hover:bg-muted sm:inline-flex xl:max-w-[170px]"
+            >
+              <span className="truncate">{employeeFilterName || "employee"}</span>
+              <X size={12} className="shrink-0" />
+            </Button>
+          )}
 
           {view === "list" && (
             <ColumnsMenu
@@ -814,241 +890,9 @@ export default function OpportunitiesPage() {
               onToggle={columns.toggle}
             />
           )}
-
-          {/* Filters popover — every filter the register offers lives here, so
-              the row stays one line regardless of how many are active, and the
-              badge says how many that is. */}
-            <Dropdown
-              usePortal={true}
-              placement="bottom-end"
-              className="shrink-0"
-              trigger={({ isOpen }) => (
-                <FilterTrigger
-                  className="h-9 w-auto gap-2 px-2.5 sm:px-3"
-                  labelClassName="hidden sm:block"
-                  icon={SlidersHorizontal}
-                  label="Filters"
-                  count={activeFilterCount}
-                  isActive={activeFilterCount > 0}
-                  isOpen={isOpen}
-                />
-              )}
-            >
-            {({ close }) => (
-              <div className="flex w-[min(90vw,560px)] flex-col gap-2.5 p-1">
-                {/* Row 1: Departments */}
-                <div className="flex gap-2.5">
-                  <Dropdown
-                    usePortal={true}
-                    className="min-w-0 flex-1"
-                    trigger={({ isOpen }) => (
-                      <FilterTrigger
-                        icon={Building2}
-                        label={currentDepartmentLabel}
-                        isActive={departmentFilter !== "ALL"}
-                        isOpen={isOpen}
-                      />
-                    )}
-                  >
-                    {({ close: closeInner }) => (
-                      <FilterOptionList
-                        options={departmentOptions}
-                        value={departmentFilter}
-                        onChange={setDepartmentFilter}
-                        close={closeInner}
-                      />
-                    )}
-                  </Dropdown>
-
-                  <Dropdown
-                    usePortal={true}
-                    className="min-w-0 flex-1"
-                    trigger={({ isOpen }) => (
-                      <FilterTrigger
-                        icon={Building2}
-                        label={currentSubDeptLabel}
-                        isActive={subDeptFilter !== "ALL"}
-                        isOpen={isOpen}
-                        disabled={departmentFilter === "ALL"}
-                      />
-                    )}
-                  >
-                    {({ close: closeInner }) => (
-                      <FilterOptionList
-                        options={subDepartmentOptions}
-                        value={subDeptFilter}
-                        onChange={setSubDeptFilter}
-                        close={closeInner}
-                      />
-                    )}
-                  </Dropdown>
-                </div>
-
-                {/* Row 2: Role / Employee & Project Type */}
-                <div className="flex gap-2.5">
-                  <div className="flex min-w-0 flex-[2] rounded-lg border border-border bg-card">
-                    <Dropdown
-                      usePortal={true}
-                      className="w-1/2"
-                      trigger={({ isOpen }) => (
-                        <FilterTrigger
-                          className="rounded-none rounded-l-lg border-0 border-r border-border hover:border-border/80"
-                          icon={Users}
-                          label={currentRoleLabel}
-                          isActive={ownershipRole !== "ALL"}
-                          isOpen={isOpen}
-                        />
-                      )}
-                    >
-                      {({ close: closeInner }) => (
-                        <FilterOptionList
-                          options={ownershipRoleOptions}
-                          value={ownershipRole}
-                          onChange={setOwnershipRole}
-                          close={closeInner}
-                        />
-                      )}
-                    </Dropdown>
-                    <Dropdown
-                      usePortal={true}
-                      className="w-1/2"
-                      trigger={({ isOpen }) => (
-                        <FilterTrigger
-                          className="rounded-none rounded-r-lg border-0 hover:border-border/80"
-                          label={currentEmployeeLabel}
-                          isActive={employeeFilter !== "ALL"}
-                          isOpen={isOpen}
-                        />
-                      )}
-                    >
-                      {({ close: closeInner }) => (
-                        <FilterOptionList
-                          options={employeeOptions}
-                          value={employeeFilter}
-                          onChange={setEmployeeFilter}
-                          close={closeInner}
-                        />
-                      )}
-                    </Dropdown>
-                  </div>
-
-                  <Dropdown
-                    usePortal={true}
-                    className="min-w-0 flex-1"
-                    trigger={({ isOpen }) => (
-                      <FilterTrigger
-                        icon={Layers}
-                        label={currentProjectTypeLabel}
-                        isActive={projectTypeFilter !== "ALL"}
-                        isOpen={isOpen}
-                      />
-                    )}
-                  >
-                    {({ close: closeInner }) => (
-                      <FilterOptionList
-                        options={projectTypeOptions}
-                        value={projectTypeFilter}
-                        onChange={setProjectTypeFilter}
-                        close={closeInner}
-                      />
-                    )}
-                  </Dropdown>
-                </div>
-
-                {/* Row 3: Sale Type (All SORs), Stages, Lead Sources */}
-                <div className="flex gap-2.5">
-                  <SaleTypeFilter saleTypes={allSaleTypes} value={saleTypeFilter} onChange={setSaleTypeFilter} />
-
-                  <Dropdown
-                    usePortal={true}
-                    className="min-w-0 flex-1"
-                    trigger={({ isOpen }) => (
-                      <FilterTrigger
-                        icon={Tag}
-                        label={currentStageLabel}
-                        isActive={stageFilter !== "ALL"}
-                        isOpen={isOpen}
-                      />
-                    )}
-                  >
-                    {({ close: closeInner }) => (
-                      <FilterOptionList
-                        options={stageOptions}
-                        value={stageFilter}
-                        onChange={setStageFilter}
-                        close={closeInner}
-                      />
-                    )}
-                  </Dropdown>
-
-                  <Dropdown
-                    usePortal={true}
-                    className="min-w-0 flex-1"
-                    trigger={({ isOpen }) => (
-                      <FilterTrigger
-                        label={currentLeadSourceLabel}
-                        isActive={leadSourceFilter !== "ALL"}
-                        isOpen={isOpen}
-                      />
-                    )}
-                  >
-                    {({ close: closeInner }) => (
-                      <FilterOptionList
-                        options={leadSourceOptions}
-                        value={leadSourceFilter}
-                        onChange={setLeadSourceFilter}
-                        close={closeInner}
-                      />
-                    )}
-                  </Dropdown>
-                </div>
-
-                {/* Row 4: Toggles and Clear All */}
-                <div className="flex items-center justify-between pt-1">
-                  <div className="flex items-center gap-2">
-                    <Button
-                      variant="outline"
-                      onClick={() => setMineOnly((v) => !v)}
-                      className={`h-9 shrink-0 rounded-xl px-3.5 text-sm font-bold ${mineOnly
-                        ? "border-mauve-6 bg-muted font-bold text-foreground ring-1 ring-mauve-4"
-                        : "border-border bg-muted/30 text-muted-foreground hover:text-foreground"
-                        }`}
-                    >
-                      My Deals
-                    </Button>
-                    {/* Sales Director visibility (Stage Gate Engine ticket 6,
-                        story 25) — which deals are stuck on their own Stage,
-                        without hunting for it deal by deal. */}
-                    <Button
-                      variant="outline"
-                      onClick={() => setBlockedOnly((v) => !v)}
-                      className={`h-9 shrink-0 gap-1.5 rounded-xl px-3.5 text-sm font-bold ${blockedOnly
-                        ? "border-amber-500/40 bg-amber-500/10 text-amber-600 hover:bg-amber-500/10 dark:text-amber-400"
-                        : "border-border bg-muted/30 text-muted-foreground hover:text-foreground"
-                        }`}
-                    >
-                      <AlertTriangle size={13} />
-                      Blocked
-                    </Button>
-                  </div>
-
-                  {hasActiveFilters && (
-                    <Button
-                      variant="link"
-                      onClick={() => {
-                        handleClearAll();
-                        close();
-                      }}
-                      className="h-auto p-0 text-sm font-semibold text-muted-foreground hover:text-foreground hover:no-underline"
-                    >
-                      Clear filters
-                    </Button>
-                  )}
-                </div>
-              </div>
-            )}
-      </Dropdown>
-    </div>
+        </>
+      }
+    />
   );
 
   return (
