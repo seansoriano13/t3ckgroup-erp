@@ -110,7 +110,7 @@ function EmptyItems({ opportunity }) {
         <>
           <p className="text-sm font-semibold text-foreground">No products on this SOR yet</p>
           <p className="max-w-xs text-xs text-muted-foreground">
-            <span className="font-mono font-semibold text-primary">{opportunity.sales_reference}</span> has no product lines in Odoo yet. They come in when the S0 is saved or Odoo is read again.
+            <span className="font-mono font-semibold text-foreground">{opportunity.sales_reference}</span> has no product lines in Odoo yet. They come in when the S0 is saved or Odoo is read again.
           </p>
         </>
       ) : (
@@ -227,7 +227,7 @@ export default function ItemsTab({ ctx, hasOpened }) {
             variant="ghost"
             onClick={handleRefreshStock}
             disabled={refreshingStock}
-            className="h-auto gap-1 p-0 text-[11px] font-bold text-primary hover:bg-transparent hover:text-primary-hover"
+            className="h-auto gap-1 p-0 text-[11px] font-bold text-foreground hover:bg-transparent hover:text-foreground hover:underline"
           >
             {refreshingStock ? <Spinner size="sm" /> : <RefreshCw size={12} />}
             Refresh
