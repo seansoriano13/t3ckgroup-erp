@@ -86,7 +86,9 @@ export default function SorModalHeader({
   const [markLostOpen, setMarkLostOpen] = useState(false);
   // On a screen at most 820px tall (a small laptop) the header saves height:
   // one line for reference, title and client, and the stage ribbon behind a chip.
-  const compact = useShortScreen() || useIsPhone();
+  const shortScreen = useShortScreen();
+  const isPhone = useIsPhone();
+  const compact = shortScreen || isPhone;
   const [stagePopoverOpen, setStagePopoverOpen] = useState(false);
 
   useEffect(() => {
