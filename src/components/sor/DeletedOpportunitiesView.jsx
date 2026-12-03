@@ -15,6 +15,7 @@ import { Trash2, RotateCcw, AlertTriangle, Search } from "lucide-react";
 import HighlightText from "../HighlightText";
 import { sorCodeOf, matchesSorSearch } from "../../utils/sorCode";
 import Spinner from "../ui/Spinner";
+import QueryError from "../ui/QueryError";
 import Avatar from "../Avatar";
 import { opportunityService } from "../../services/opportunityService";
 import { listDate } from "../../utils/listDates";
@@ -56,7 +57,7 @@ export default function DeletedOpportunitiesView({ currentUserId, isSuperAdmin }
   const [purgeTarget, setPurgeTarget] = useState(null);
   const [confirmText, setConfirmText] = useState("");
 
-  const { data: unsortedRows = [], isLoading } = useQuery({
+  const { data: unsortedRows = [], isLoading, isError, refetch } = useQuery({
     queryKey: ["deletedOpportunities", currentUserId, isSuperAdmin],
     queryFn: () => opportunityService.getDeletedOpportunities(currentUserId, { isSuperAdmin }),
     enabled: Boolean(currentUserId),
@@ -114,6 +115,10 @@ export default function DeletedOpportunitiesView({ currentUserId, isSuperAdmin }
         <span className="text-sm font-bold uppercase tracking-widest">Loading Deleted…</span>
       </div>
     );
+  }
+
+  if (isError) {
+    return <QueryError title="The Deleted list could not be loaded." onRetry={refetch} className="mt-4" />;
   }
 
   if (unsortedRows.length === 0) {
