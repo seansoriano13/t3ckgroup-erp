@@ -1,4 +1,5 @@
 import { Briefcase } from "lucide-react";
+import { formatManilaDate } from "../../lib/manilaDate";
 import SlideOver, { SlideOverBody } from "../ui/SlideOver";
 
 const identity = (summary) => ({
@@ -52,8 +53,8 @@ export default function LockedSorSlideOver({ isOpen, onClose, lockedSummary, myV
                   >
                     <span className="font-medium text-foreground">{v.flow_stages?.name || "Stage"}</span>
                     <span className="text-[11px] text-muted-foreground">
-                      {v.entered_at ? new Date(v.entered_at).toLocaleDateString() : ""}
-                      {v.left_at ? ` – ${new Date(v.left_at).toLocaleDateString()}` : " – present"}
+                      {v.entered_at ? formatManilaDate(v.entered_at) : ""}
+                      {v.left_at ? ` – ${formatManilaDate(v.left_at)}` : " – present"}
                     </span>
                   </li>
                 ))}
