@@ -21,8 +21,8 @@ function Summary({ p, go, open, openNotes }) {
       <StatusLine p={p} dg={dg} />
       <StatsBand p={p} dg={dg} />
 
-      <div className="grid gap-6 lg:grid-cols-12">
-        <div className="space-y-6 lg:col-span-7">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-12">
+        <div className="min-w-0 space-y-6 lg:col-span-7">
           <AttentionList dg={dg} go={go} />
           <section>
             <SectionTitle aside={showMoney(p) && dg.itemsCount > 0 && <span className="text-xs font-semibold tabular-nums text-muted-foreground">{dg.itemsTotal}</span>}>
@@ -35,7 +35,7 @@ function Summary({ p, go, open, openNotes }) {
           {/* #267, #268: the Purchase Request card (#310), the IPAS summaries (#249) and the Transmittals (#257) live on the PMS tab now. */}
         </div>
 
-        <div className="space-y-6 lg:col-span-5">
+        <div className="min-w-0 space-y-6 lg:col-span-5">
           {p.canViewJourney && (
             <section>
               <SectionTitle>Time in each stage</SectionTitle>
