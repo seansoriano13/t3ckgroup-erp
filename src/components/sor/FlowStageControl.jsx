@@ -29,7 +29,7 @@ import StageRibbonScroller from "./StageRibbonScroller";
  * `leading` is drawn on the left of the top line, with the Revert / Mark as Lost /
  * Reopen buttons on its right, so the SOR header spends one line on both.
  */
-export default function FlowStageControl({ opportunity, onMove, isMoving, blockedBy = [], returnStageIds = [], disabled = false, leading = null, trailing = null, showMarkLost = true }) {
+export default function FlowStageControl({ opportunity, onMove, isMoving, blockedBy = [], returnStageIds = [], disabled = false, leading = null, trailing = null, showMarkLost = true, onRevertNeedsChoice }) {
   const { data: canvas } = useQuery({
     queryKey: ["salesFlow", opportunity.sale_type_id],
     queryFn: () => salesFlowService.getFlow(opportunity.sale_type_id),
@@ -103,7 +103,7 @@ export default function FlowStageControl({ opportunity, onMove, isMoving, blocke
 
   const actions = (
     <div className="flex flex-wrap items-center gap-2">
-      <RevertStageButton opportunity={opportunity} stageName={current?.name} />
+      <RevertStageButton opportunity={opportunity} stageName={current?.name} onNeedsChoice={onRevertNeedsChoice} />
       {showMarkLost && current && !current.is_terminal && (
         <MarkLostButton
           opportunity={opportunity}

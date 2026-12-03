@@ -62,7 +62,7 @@ describe("SOR window More-actions menu (#814)", () => {
     expect(
       await screen.findByText(/Client stopped responding\? Mark as Lost instead, so it shows in reports\./),
     ).toBeInTheDocument()
-    await user.click(screen.getByRole("button", { name: /^delete$/i }))
+    await user.click(screen.getByRole("button", { name: /confirm deletion/i }))
     expect(props.deleteMutation.mutate).toHaveBeenCalled()
   })
 })

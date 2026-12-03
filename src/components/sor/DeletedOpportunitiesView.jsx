@@ -16,24 +16,23 @@ import HighlightText from "../HighlightText";
 import { sorCodeOf, matchesSorSearch } from "../../utils/sorCode";
 import Spinner from "../ui/Spinner";
 import QueryError from "../ui/QueryError";
+import EmptyState from "../ui/EmptyState";
 import Avatar from "../Avatar";
 import { opportunityService } from "../../services/opportunityService";
 import { listDate } from "../../utils/listDates";
+import { formatManilaDateTime } from "../../lib/manilaDate";
 import { formatPHP } from "../../constants/sor";
 import { confirmActionToast } from "../ui/CustomToast";
 import { Button } from "../ui/button";
 import { Tooltip } from "../ui/Tooltip";
-import { STICKY_HEAD_FRAME, STICKY_HEAD_CONTAINER, STICKY_HEAD_CLASS } from "../ui/stickyTableHead";
+import { STICKY_HEAD_STACK, STICKY_HEAD_FRAME, STICKY_HEAD_CONTAINER, STICKY_HEAD_CLASS } from "../ui/stickyTableHead";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { FieldBox } from "@/components/ui/FieldBox";
 
 function formatWhen(iso) {
   if (!iso) return "Deleted before this was recorded";
-  return new Date(iso).toLocaleString("en-PH", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
+  return formatManilaDateTime(iso);
 }
 
 /**
@@ -123,23 +122,17 @@ export default function DeletedOpportunitiesView({ currentUserId, isSuperAdmin }
 
   if (unsortedRows.length === 0) {
     return (
-      <div className="mt-4 rounded-2xl border border-border bg-card py-16 text-center">
-        <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
-          <Trash2 size={18} />
-        </div>
-        <p className="text-sm font-bold text-foreground">Nothing deleted</p>
-        <p className="mx-auto mt-1 max-w-sm text-xs text-muted-foreground">
-          {isSuperAdmin
-            ? "No SOR has been deleted."
-            : "None of your SORs have been deleted."}
-        </p>
-      </div>
+      <EmptyState
+        icon={Trash2}
+        title="Nothing deleted"
+        description={isSuperAdmin ? "No SOR has been deleted." : "None of your SORs have been deleted."}
+      />
     );
   }
 
   return (
-    <>
-    <div className="mt-4 flex h-9 max-w-[360px] items-center gap-2 rounded-xl border border-border bg-muted/30 px-2.5 focus-within:border-mauve-7 sm:px-3">
+    <div className={STICKY_HEAD_STACK}>
+    <div className="mt-4 flex h-9 shrink-0 max-w-[360px] items-center gap-2 rounded-xl border border-border bg-muted/30 px-2.5 focus-within:border-mauve-7 sm:px-3">
       <Search size={15} className="shrink-0 text-muted-foreground" />
       <Input
         value={search}
@@ -151,7 +144,7 @@ export default function DeletedOpportunitiesView({ currentUserId, isSuperAdmin }
       />
     </div>
     <div className={`mt-3 ${STICKY_HEAD_FRAME}`}>
-<Table tableId="deleted-opportunities" stackOnPhone containerClassName={STICKY_HEAD_CONTAINER} className={STICKY_HEAD_CLASS}>
+        <Table tableId="deleted-opportunities" stackOnPhone containerClassName={STICKY_HEAD_CONTAINER} className={STICKY_HEAD_CLASS}>
           <TableHeader>
             <TableRow>
               <SortHead id="number" sortKey="number" sort={sort} onSort={toggle} phone="title">Number</SortHead>
@@ -167,8 +160,8 @@ export default function DeletedOpportunitiesView({ currentUserId, isSuperAdmin }
           <TableBody>
             {rows.length === 0 && (
               <TableRow>
-                <TableCell colSpan={8} className="py-10 text-center text-sm text-muted-foreground">
-                  No deleted SOR matches this search.
+                <TableCell colSpan={8} className="p-0">
+                  <EmptyState title="No deleted SOR matches this search." className="py-10" />
                 </TableCell>
               </TableRow>
             )}
@@ -299,6 +292,6 @@ export default function DeletedOpportunitiesView({ currentUserId, isSuperAdmin }
         </Dialog>
       )}
     </div>
-    </>
+    </div>
   );
 }

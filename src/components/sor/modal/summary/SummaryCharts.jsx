@@ -12,6 +12,8 @@ import { daysSince } from "./useDigest";
 import { formatPHP, formatShort, itemsTotal, showMoney } from "./shared";
 
 const DAY = 86400000;
+/** One row of the stage chart: name, bar, days. The axis below uses the same columns. */
+const STAGE_ROW = "grid grid-cols-[96px_minmax(0,1fr)_56px] gap-3 sm:grid-cols-[150px_minmax(0,1fr)_64px]";
 
 export function MoneyBars({ p, onOpen }) {
   const { items } = p.ctx;
@@ -95,7 +97,7 @@ export function StageTimeChart({ p, visits, onOpen }) {
           const isCurrent = !v.leftAt;
           const days = isCurrent ? daysSince(v.enteredAt) : Math.max(0, Math.floor((end - start) / DAY));
           return (
-            <li key={v.id} className="grid grid-cols-[96px_minmax(0,1fr)_56px] sm:grid-cols-[150px_minmax(0,1fr)_64px] items-center gap-3">
+            <li key={v.id} className={cn(STAGE_ROW, "items-center")}>
               <span className={cn("truncate text-[13px]", isCurrent ? "font-black text-foreground" : "font-medium text-foreground")} title={v.stage.name}>
                 {isCurrent ? p.currentFlowStage?.name || v.stage.name : v.stage.name}
               </span>
@@ -116,7 +118,7 @@ export function StageTimeChart({ p, visits, onOpen }) {
           );
         })}
       </ol>
-      <div className="mt-2 grid grid-cols-[96px_minmax(0,1fr)_56px] sm:grid-cols-[150px_minmax(0,1fr)_64px] gap-3 text-[11px] tabular-nums text-muted-foreground">
+      <div className={cn(STAGE_ROW, "mt-2 text-[11px] tabular-nums text-muted-foreground")}>
         <span />
         <div className="flex justify-between">
           <span>{formatShort(rows[0].enteredAt)}</span>

@@ -70,7 +70,7 @@ export default function OpportunityItemsEditor({ items, onChange }) {
                   value={item.unit}
                   onChange={(e) => updateRow(idx, "unit", e.target.value)}
                   placeholder="Units"
-                  containerClassName="col-span-2 sm:col-span-2 min-w-0" className="border-0 bg-transparent rounded-none px-0 py-0 shadow-none focus-visible:ring-0 h-auto bg-transparent text-sm text-foreground placeholder:text-muted-foreground/50 outline-none font-medium"
+                  containerClassName="col-span-2 min-w-0" className="border-0 bg-transparent rounded-none px-0 py-0 shadow-none focus-visible:ring-0 h-auto bg-transparent text-sm text-foreground placeholder:text-muted-foreground/50 outline-none font-medium"
                 />
                 <Input
                   type="number"
@@ -89,7 +89,7 @@ export default function OpportunityItemsEditor({ items, onChange }) {
                   value={item.unit_price}
                   onChange={(e) => updateRow(idx, "unit_price", e.target.value)}
                   placeholder="0.00"
-                  containerClassName="col-span-2 sm:col-span-2 min-w-0" className="border-0 bg-transparent rounded-none px-0 py-0 shadow-none focus-visible:ring-0 h-auto bg-transparent text-sm text-foreground placeholder:text-muted-foreground/50 outline-none font-medium"
+                  containerClassName="col-span-2 min-w-0" className="border-0 bg-transparent rounded-none px-0 py-0 shadow-none focus-visible:ring-0 h-auto bg-transparent text-sm text-foreground placeholder:text-muted-foreground/50 outline-none font-medium"
                 />
                 <div className="col-span-4 sm:col-span-1 text-xs font-bold text-foreground text-left sm:text-right truncate" title={item.removed_from_s0 ? "Removed from S0: left out of Expected Value" : undefined}>
                   {item.removed_from_s0 ? "Removed" : formatPHP(lineTotal(item))}

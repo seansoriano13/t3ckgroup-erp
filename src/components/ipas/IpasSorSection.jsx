@@ -52,7 +52,7 @@ function SummaryRow({ summary, canOpen }) {
               type="button"
               variant="link"
               onClick={() => openSlip(summary.nextSlip.id)}
-              className="h-auto min-w-0 whitespace-normal p-0 text-left text-xs font-medium text-foreground underline"
+              className="h-auto min-w-0 shrink whitespace-normal p-0 text-left text-xs font-medium text-foreground underline"
             >
               {standingLabel({ label: summary.nextThing, list: summary.nextList }, lists)}
             </Button>
