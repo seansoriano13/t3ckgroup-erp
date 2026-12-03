@@ -3,7 +3,9 @@ import { usePaging } from "@/hooks/usePaging";
 import { TablePager } from "@/components/ui/TablePager";
 import { pluralize } from "@/utils/plural";
 import QueryError from "@/components/ui/QueryError";
+import { listDate } from "../../utils/listDates";
 import { formatDateWith } from "../../utils/formatDate";
+import { STICKY_HEAD_CLASS, STICKY_HEAD_CONTAINER, STICKY_HEAD_FRAME } from "../../components/ui/stickyTableHead";
 import { useSearchParams } from "react-router";
 import { RECORD_LINK_PARAM, RECORD_VIEW_PARAM, itemToRecordKey, openRecordWindow, withRecord } from "@/utils/recordLink";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -1153,13 +1155,13 @@ export default function OpportunitiesPage() {
             </div>
           </div>
         ) : (
-          <div className="border border-border rounded-2xl overflow-hidden bg-card">
-            <div className="overflow-x-auto">
+          <div className={STICKY_HEAD_FRAME}>
               <Table
                 tableId="sor-register"
                 stackOnPhone
-                className="md:table-fixed"
-                style={{ minWidth: `${tableMinWidth}px` }}
+                containerClassName={STICKY_HEAD_CONTAINER}
+                className={`md:table-fixed md:min-w-[var(--sor-min-w)] ${STICKY_HEAD_CLASS}`}
+                style={{ "--sor-min-w": `${tableMinWidth}px` }}
               >
                 <TableHeader>
                   {/* Sortable headers. The interaction styling is
@@ -1194,15 +1196,7 @@ export default function OpportunitiesPage() {
                       o.lead_source_detail,
                       activeLeadSources,
                     );
-                    const dateFormatted = o.registration_date
-                      ? (() => {
-                        const d = new Date(o.registration_date);
-                        const m = formatDateWith(d, { month: "short" });
-                        const day = d.getDate();
-                        const yr = String(d.getFullYear()).slice(-2);
-                        return `${m} ${day}, '${yr}`;
-                      })()
-                      : "—";
+                    const dateFormatted = o.registration_date ? listDate(o.registration_date) : "—";
 
                     return (
                       <TableRow
@@ -1241,6 +1235,7 @@ export default function OpportunitiesPage() {
                                 {(() => {
                                   const display = stageDisplay(o);
                                   return display.label ? (
+                                    <span className="min-w-0 shrink overflow-hidden">
                                     <StatusBadge
                                       label={display.label}
                                       status={display.code}
@@ -1248,6 +1243,7 @@ export default function OpportunitiesPage() {
                                       className="min-w-0"
                                       title={display.label}
                                     />
+                                    </span>
                                   ) : (
                                     <span className="text-muted-foreground/50 text-xs">—</span>
                                   );
@@ -1284,7 +1280,10 @@ export default function OpportunitiesPage() {
                             </TableCell>
                           ),
                           registration_date: () => (
-                            <TableCell className="px-2.5 py-2.5 text-muted-foreground whitespace-nowrap text-xs">
+                            <TableCell
+                              className="px-2.5 py-2.5 text-muted-foreground whitespace-nowrap text-xs"
+                              title={o.registration_date ? formatDateWith(new Date(o.registration_date), { dateStyle: "medium" }) : undefined}
+                            >
                               {dateFormatted}
                             </TableCell>
                           ),
@@ -1354,7 +1353,6 @@ export default function OpportunitiesPage() {
                   })}
                 </TableBody>
               </Table>
-            </div>
             <TablePager {...paging} noun="SORs" />
           </div>
         )}
