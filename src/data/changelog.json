@@ -1,5 +1,51 @@
 [
     {
+        "date": "2026-12-03",
+        "time": "08:50",
+        "title": "Activity Log",
+        "version": "1.25.20",
+        "modules": [
+            "hr.activityLog"
+        ],
+        "changes": [
+            "HR Logs sort and show as cards on a phone, like the other tabs."
+        ]
+    },
+    {
+        "date": "2026-12-03",
+        "time": "08:50",
+        "title": "Profile and signature",
+        "version": "1.25.19",
+        "changes": [
+            "The signature box is taller on a phone.",
+            "My Profile shows your System ID."
+        ]
+    },
+    {
+        "date": "2026-12-03",
+        "time": "08:50",
+        "title": "Commission Dashboard: easier on a phone and tablet",
+        "version": "1.25.18",
+        "modules": [
+            "sales.commissionDashboard"
+        ],
+        "changes": [
+            "The Commission window fills the phone screen, and SOR names fit on a tablet."
+        ]
+    },
+    {
+        "date": "2026-12-03",
+        "time": "08:50",
+        "title": "Retail: easier on a phone",
+        "version": "1.25.17",
+        "modules": [
+            "sales.retail"
+        ],
+        "changes": [
+            "Order totals and Marketplace Order IDs now show in full on a phone."
+        ]
+    },
+    {
         "date": "2026-12-02",
         "time": "23:12",
         "title": "Profile",
@@ -11,11 +57,11 @@
     {
         "date": "2026-12-02",
         "time": "22:44",
-        "title": "Group Task ratings and HR forms",
+        "title": "Group Task ratings",
         "version": "1.25.15",
         "changes": [
             "The evaluator of a Group Task can open the rating form, whatever their role.",
-            "The Document Center preview shows the forms again."
+            "Every rating is saved before the task goes to HR."
         ]
     },
     {
@@ -37,15 +83,6 @@
         ],
         "changes": [
             "A saved charge now shows its kind as fixed. To change the kind, remove the charge and add it again."
-        ]
-    },
-    {
-        "date": "2026-12-02",
-        "time": "14:35",
-        "title": "Group Task ratings",
-        "version": "1.25.12",
-        "changes": [
-            "When an evaluator rates a Group Task, every rating is now saved before the task goes to HR."
         ]
     },
     {
