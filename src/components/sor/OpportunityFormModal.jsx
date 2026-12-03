@@ -557,7 +557,7 @@ export default function OpportunityFormModal({
         </SorFieldGroup>
 
         {!isEdit && saleTypes.length > 0 && (
-          <p className="-mt-2 px-1 text-xs leading-snug text-muted-foreground">
+          <p className="px-1 text-xs leading-snug text-muted-foreground">
             {form.sale_type_id
               ? `Showing ${visibleFields.length} field${visibleFields.length === 1 ? "" : "s"} for ${
                   saleTypes.find((t) => t.id === form.sale_type_id)?.name || "this Sale Type"
