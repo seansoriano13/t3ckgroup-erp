@@ -264,7 +264,6 @@ export default function DetailsTab({ ctx }) {
                 <div className="space-y-3">
                   <Detail
                     label={editForm.project_type === "STRATEGIC" ? "Deal Owner / Originator" : "Deal Owner"}
-                    required
                     isEditing={isEditing}
                     control={
                       <Dropdown
@@ -571,7 +570,7 @@ export default function DetailsTab({ ctx }) {
                     trigger={() => (
                       <div className="w-full h-full flex items-center bg-transparent text-sm font-medium outline-none cursor-pointer">
                         <span className={editForm.expected_award_date ? "text-foreground" : "text-muted-foreground/50"}>
-                          {editForm.expected_award_date || "Select date..."}
+                          {formatSorDate(editForm.expected_award_date) || "Select date..."}
                         </span>
                       </div>
                     )}
@@ -641,7 +640,6 @@ export default function DetailsTab({ ctx }) {
 
               <Detail
                 label="Contact Person"
-                required
                 isEditing={isEditing}
                 control={
                   <Input

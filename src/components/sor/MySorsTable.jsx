@@ -230,21 +230,22 @@ export default function MySorsTable({ rows: unsortedRows, onOpen }) {
                   }}
                   className="group cursor-pointer"
                 >
-                  <TableCell className="w-[26%]">
+                  {/* On a phone the title takes the whole card; the Stage badge shares its first line. */}
+                  <TableCell className="max-w-0 w-[26%] max-md:w-auto max-md:max-w-none max-md:col-span-full!">
                     <span className="font-mono text-[13px] font-semibold text-foreground">
                       {row.sorCode || row.salesReference || "—"}
                     </span>
-                    <div className="max-w-xs truncate text-muted-foreground">
+                    <div className="truncate text-muted-foreground">
                       {[row.sorCode ? row.salesReference : null, row.projectTitle || "Untitled"].filter(Boolean).join(" · ")}
                     </div>
                   </TableCell>
-                  <TableCell className="max-w-0 w-[20%]">
+                  <TableCell className="max-w-0 w-[20%] max-md:w-auto max-md:max-w-none">
                     <WhyCell windows={row.windows} />
                   </TableCell>
-                  <TableCell className="max-w-0 w-[30%]">
+                  <TableCell className="max-w-0 w-[30%] max-md:w-auto max-md:max-w-none">
                     <MoveCell moves={row.moves} />
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="max-md:self-start">
                     {row.currentStageName ? (
                       <StatusBadge theme={row.currentStageColor || "mauve"} label={row.currentStageName} />
                     ) : (

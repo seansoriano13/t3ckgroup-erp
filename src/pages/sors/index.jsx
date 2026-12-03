@@ -4,7 +4,7 @@ import { TablePager } from "@/components/ui/TablePager";
 import { pluralize } from "@/utils/plural";
 import QueryError from "@/components/ui/QueryError";
 import { listDate } from "../../utils/listDates";
-import { formatDateWith } from "../../utils/formatDate";
+import { formatSorDate } from "../../utils/sorDate";
 import { STICKY_HEAD_CLASS, STICKY_HEAD_CONTAINER, STICKY_HEAD_FRAME } from "../../components/ui/stickyTableHead";
 import { useSearchParams } from "react-router";
 import { RECORD_LINK_PARAM, RECORD_VIEW_PARAM, itemToRecordKey, openRecordWindow, withRecord } from "@/utils/recordLink";
@@ -1079,13 +1079,13 @@ export default function OpportunitiesPage() {
                                   const display = stageDisplay(o);
                                   return display.label ? (
                                     <span className="min-w-0 shrink overflow-hidden">
-                                    <StatusBadge
-                                      label={display.label}
-                                      status={display.code}
-                                      theme={display.tone}
-                                      className="min-w-0"
-                                      title={display.label}
-                                    />
+                                      <StatusBadge
+                                        label={display.label}
+                                        status={display.code}
+                                        theme={display.tone}
+                                        className="min-w-0"
+                                        title={display.label}
+                                      />
                                     </span>
                                   ) : (
                                     <span className="text-muted-foreground/50 text-xs">—</span>
@@ -1125,7 +1125,7 @@ export default function OpportunitiesPage() {
                           registration_date: () => (
                             <TableCell
                               className="px-2.5 py-2.5 text-muted-foreground whitespace-nowrap text-xs"
-                              title={o.registration_date ? formatDateWith(new Date(o.registration_date), { dateStyle: "medium" }) : undefined}
+                              title={o.registration_date ? formatSorDate(o.registration_date) : undefined}
                             >
                               {dateFormatted}
                             </TableCell>

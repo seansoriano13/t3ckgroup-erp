@@ -1,6 +1,21 @@
 [
     {
         "date": "2026-12-03",
+        "time": "11:41",
+        "title": "SORs: easier on a phone and tablet",
+        "version": "1.25.21",
+        "modules": [
+            "sales.sors"
+        ],
+        "changes": [
+            "The SOR lists and the SOR window fit a phone and a tablet.",
+            "From a tablet up, column headings stay in view while you scroll the SOR lists.",
+            "On a phone, each product on the Register SOR form stacks, so every field has room.",
+            "Deleting a SOR now asks in a dialog, and the arrow keys cannot move you to another SOR while it is open."
+        ]
+    },
+    {
+        "date": "2026-12-03",
         "time": "08:50",
         "title": "Activity Log",
         "version": "1.25.20",
