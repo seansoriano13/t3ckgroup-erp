@@ -68,6 +68,13 @@ describe("SlideOver", () => {
     expect(screen.getByLabelText("View Full Details")).toBeInTheDocument();
   });
 
+  it("hides Open full on a phone unless openFullOnPhone is set", () => {
+    const { rerender } = render(ui({ onOpenFull: () => {} }));
+    expect(screen.getByLabelText("Open full").className).toContain("max-md:hidden");
+    rerender(ui({ onOpenFull: () => {}, openFullOnPhone: true }));
+    expect(screen.getByLabelText("Open full").className).not.toContain("max-md:hidden");
+  });
+
   it("hides the position count and arrows for a lone record", () => {
     const onStep = vi.fn();
     render(ui({ index: 0, total: 1, onStep }));
