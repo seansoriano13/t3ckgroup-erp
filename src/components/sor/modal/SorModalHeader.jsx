@@ -128,7 +128,6 @@ export default function SorModalHeader({
   const markLostPossible = canMarkLost && !noLostStage;
   // B20: "Clear to move" is only true for a viewer who can move a SOR that is not already closed.
   const canMoveNow = !moveDisabled && canMarkLost;
-  const showVerdict = blockersPending || blockedCount > 0 || canMoveNow;
 
   const currentIndex = pipelineStages.findIndex((s) => s.code === opportunity.status);
   const lastIndex = pipelineStages.length - 1;
@@ -140,6 +139,7 @@ export default function SorModalHeader({
   // blocked the server-side move.
   const blockedLabelList = blockedLabels(checklist, missingRequiredStageFields);
   const blockedCount = blockedLabelList.length;
+  const showVerdict = blockersPending || blockedCount > 0 || canMoveNow;
 
   const legacyRibbon = (
     <div className="relative w-full">
