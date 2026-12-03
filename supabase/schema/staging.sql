@@ -10245,6 +10245,7 @@ CREATE OR REPLACE FUNCTION public.can_edit_sales_flows()
  RETURNS boolean
  LANGUAGE sql
  SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
 AS $function$
   SELECT can_edit_sales_flows FROM public.employees WHERE email = auth.jwt() ->> 'email';
 $function$
@@ -10293,6 +10294,7 @@ CREATE OR REPLACE FUNCTION public.can_manage_leaves()
  RETURNS boolean
  LANGUAGE sql
  SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
 AS $function$
   SELECT can_manage_leaves FROM public.employees WHERE email = auth.jwt() ->> 'email';
 $function$
@@ -23016,6 +23018,7 @@ CREATE OR REPLACE FUNCTION public.is_head()
  RETURNS boolean
  LANGUAGE sql
  SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
 AS $function$
   SELECT is_head FROM public.employees WHERE email = auth.jwt() ->> 'email';
 $function$
@@ -23024,6 +23027,7 @@ CREATE OR REPLACE FUNCTION public.is_hr()
  RETURNS boolean
  LANGUAGE sql
  SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
 AS $function$
   SELECT is_hr FROM public.employees WHERE email = auth.jwt() ->> 'email';
 $function$
@@ -23045,6 +23049,7 @@ CREATE OR REPLACE FUNCTION public.is_role_simulator()
  RETURNS boolean
  LANGUAGE sql
  SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
 AS $function$
   select is_role_simulator from public.employees where email = auth.jwt() ->> 'email';
 $function$
@@ -23053,6 +23058,7 @@ CREATE OR REPLACE FUNCTION public.is_super_admin()
  RETURNS boolean
  LANGUAGE sql
  SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
 AS $function$
   SELECT is_super_admin FROM public.employees WHERE email = auth.jwt() ->> 'email';
 $function$
@@ -24532,6 +24538,7 @@ CREATE OR REPLACE FUNCTION public.protect_task_verification()
  RETURNS trigger
  LANGUAGE plpgsql
  SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
 AS $function$BEGIN
   IF OLD.hr_verified IS DISTINCT FROM NEW.hr_verified THEN
     IF NOT EXISTS (
