@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { cn } from "@/lib/utils";
 import {
   Bell,
   ArrowRight,
@@ -428,14 +427,15 @@ function PastVisit({ row, onToggle }) {
         variant="ghost"
         onClick={onToggle}
         aria-expanded={isExpanded}
-        className="h-auto w-full justify-start gap-2 rounded-lg px-3 py-2 text-left"
+        className="h-auto w-full flex-wrap justify-start gap-x-2 gap-y-1 rounded-lg px-3 py-2 text-left"
       >
         {isExpanded ? (
           <ChevronDown size={14} className="shrink-0 text-muted-foreground" />
         ) : (
           <ChevronRight size={14} className="shrink-0 text-muted-foreground" />
         )}
-        <span className="min-w-0 flex-1 truncate">
+        {/* On a phone the Stage name has the first line; dates, result and counts wrap to the second. */}
+        <span className="min-w-0 basis-[calc(100%-1.5rem)] truncate sm:flex-1 sm:basis-0">
           <span className="text-xs font-bold text-foreground">{visit.stage.name}</span>
           {visit.stage.bracket && (
             <span className="ml-1.5 text-label font-semibold tracking-wider text-muted-foreground uppercase">
@@ -443,6 +443,7 @@ function PastVisit({ row, onToggle }) {
             </span>
           )}
         </span>
+        <span className="flex basis-full flex-wrap items-center gap-x-2 gap-y-1 pl-[22px] sm:contents">
         <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
           {entered} → {left || "open"}
         </span>
@@ -450,35 +451,19 @@ function PastVisit({ row, onToggle }) {
             and tasks now read on the new visit — counting them here would
             show work that was carried forward as unmet. */}
         {visit.resumedAt ? (
-          <span className="shrink-0 rounded-md bg-mauve-a4 px-1.5 py-0.5 text-label font-black uppercase text-muted-foreground">
-            Resumed
-          </span>
+          <StatusBadge theme="mauve" label="Resumed" />
         ) : (
-          <span
-            className={cn(
-              "shrink-0 rounded-md px-1.5 py-0.5 text-label font-black uppercase",
-              unmet > 0 ? "bg-amber-9/15 text-amber-11" : "bg-green-9/15 text-green-11",
-            )}
-          >
-            {unmet > 0 ? `${unmet} unmet` : "All met"}
-          </span>
+          <StatusBadge theme={unmet > 0 ? "amber" : "green"} label={unmet > 0 ? `${unmet} unmet` : "All met"} />
         )}
-        {skipped > 0 && (
-          <span className="shrink-0 rounded-md bg-mauve-a4 px-1.5 py-0.5 text-label font-black uppercase text-muted-foreground">
-            {skipped} skipped
-          </span>
-        )}
-        {visit.closedOff && (
-          <span className="shrink-0 rounded-md bg-red-9/15 px-1.5 py-0.5 text-label font-black uppercase text-red-11">
-            Closed off
-          </span>
-        )}
+        {skipped > 0 && <StatusBadge theme="mauve" label={`${skipped} skipped`} />}
+        {visit.closedOff && <StatusBadge theme="red" label="Closed off" />}
         {!visit.resumedAt && (
         <span className="shrink-0 text-right text-[11px] tabular-nums text-muted-foreground">
           {allDeliverables.length > 0 ? `${allDeliverables.length} file${allDeliverables.length === 1 ? "" : "s"} · ` : ""}
           {taskCount} task{taskCount === 1 ? "" : "s"}
         </span>
         )}
+        </span>
       </Button>
 
       {isExpanded && (

@@ -63,7 +63,7 @@ export function ItemStockRow({ item, snapshotData }) {
   const canExpand = !!product && warehouses.length > 0;
 
   return (
-    <div className="col-span-12 -mt-1">
+    <div className="col-span-3 -mt-1 sm:col-span-12">
       <Button
         type="button"
         variant="ghost"
@@ -234,7 +234,7 @@ export default function ItemsTab({ ctx, hasOpened }) {
           </Button>
         </div>
 
-        <div className="grid grid-cols-12 gap-3 border-t border-border/60 bg-muted/40 px-6 py-2.5 text-label font-bold tracking-widest text-muted-foreground uppercase">
+        <div className="hidden grid-cols-12 gap-3 border-t border-border/60 bg-muted/40 sm:grid px-6 py-2.5 text-label font-bold tracking-widest text-muted-foreground uppercase">
           <span className={showMoney ? "col-span-5" : "col-span-10"}>Product &amp; Unit</span>
           <span className="col-span-2 text-right">Quantity</span>
           {showMoney && (
@@ -251,8 +251,8 @@ export default function ItemsTab({ ctx, hasOpened }) {
           <p className="px-6 py-12 text-center text-sm text-muted-foreground">No product matches that search.</p>
         ) : (
           visible.map((it) => (
-            <div key={it.id} className={cn("grid grid-cols-12 items-center gap-3 px-6 py-3 text-sm transition-colors hover:bg-muted/25", it.removed_from_s0 && "opacity-70")}>
-              <div className={cn("min-w-0 pr-2", showMoney ? "col-span-5" : "col-span-10")}>
+            <div key={it.id} className={cn("grid grid-cols-3 items-center gap-x-3 gap-y-1 px-6 py-3 text-sm sm:grid-cols-12 sm:gap-y-0 transition-colors hover:bg-muted/25", it.removed_from_s0 && "opacity-70")}>
+              <div className={cn("col-span-3 min-w-0 pr-2", showMoney ? "sm:col-span-5" : "sm:col-span-10")}>
                 <span className={cn("block truncate font-semibold text-foreground", it.removed_from_s0 && "line-through")}>{it.product_name}</span>
                 {it.removed_from_s0 && (
                   <span className="mt-1 block">
@@ -263,15 +263,20 @@ export default function ItemsTab({ ctx, hasOpened }) {
                 <LineP0 line={it} requested={purchaseRequest?.items} />
                 {it.unit && <span className="mt-0.5 inline-block text-[11px] font-medium text-muted-foreground">Unit: {it.unit}</span>}
               </div>
-              <div className="col-span-2 text-right">
+              <div className="text-left sm:col-span-2 sm:text-right">
+                <span className="block text-label font-bold tracking-widest text-muted-foreground uppercase sm:hidden">Quantity</span>
                 <span className="inline-block rounded-md bg-mauve-3 px-2 py-0.5 text-[12px] font-semibold tabular-nums text-foreground">
                   {it.quantity} {it.unit ? "" : "qty"}
                 </span>
               </div>
               {showMoney && (
                 <>
-                  <span className="col-span-2 text-right font-medium tabular-nums text-muted-foreground">{formatPHP(it.unit_price)}</span>
-                  <span className="col-span-3 whitespace-nowrap text-right font-bold tabular-nums text-foreground">
+                  <span className="text-right font-medium tabular-nums text-muted-foreground sm:col-span-2">
+                    <span className="block text-label font-bold tracking-widest uppercase sm:hidden">Unit Price</span>
+                    {formatPHP(it.unit_price)}
+                  </span>
+                  <span className="text-right font-bold tabular-nums text-foreground sm:col-span-3 sm:whitespace-nowrap">
+                    <span className="block text-label font-bold tracking-widest text-muted-foreground uppercase sm:hidden">Line Total</span>
                     {it.removed_from_s0 ? "—" : formatPHP(Number(it.quantity) * Number(it.unit_price))}
                   </span>
                 </>
@@ -283,11 +288,11 @@ export default function ItemsTab({ ctx, hasOpened }) {
       </div>
 
       {showMoney && (
-        <div className="grid shrink-0 grid-cols-12 items-center gap-3 border-t border-border/80 bg-muted/30 px-6 py-3 text-sm">
-          <span className="col-span-9 text-right text-label font-bold tracking-widest text-muted-foreground uppercase">
+        <div className="grid shrink-0 grid-cols-3 items-center gap-3 border-t border-border/80 sm:grid-cols-12 bg-muted/30 px-6 py-3 text-sm">
+          <span className="col-span-2 text-right text-label sm:col-span-9 font-bold tracking-widest text-muted-foreground uppercase">
             {search.trim() ? "Filtered Line Total" : "Product Line Total"}
           </span>
-          <span className="col-span-3 whitespace-nowrap text-right text-base font-black tabular-nums text-foreground">{formatPHP(total)}</span>
+          <span className="whitespace-nowrap text-right text-base font-black sm:col-span-3 tabular-nums text-foreground">{formatPHP(total)}</span>
         </div>
       )}
     </div>
