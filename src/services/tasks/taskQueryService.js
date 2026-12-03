@@ -118,13 +118,7 @@ async function fetchRows(buildQuery, window) {
   return first.concat(...rest);
 }
 
-export const taskQueryService = {
-  // 1. HR/HEAD VIEW: Get everything
-  async getAllTasks({ from = null, to = null, createdFrom = null, createdTo = null } = {}) {
-    const buildQuery = (opts) => supabase
-      .from("tasks")
-      .select(
-        `
+const TASK_LIST_SELECT = `
         *,
         creator:employees!tasks_logged_by_fk(name, department, sub_department, email, is_super_admin, avatar_path),
         editor:employees!tasks_edited_by_fk(name, avatar_path),
@@ -132,53 +126,78 @@ export const taskQueryService = {
         reportedToHead:employees!tasks_reported_to_fkey(name, avatar_path),
         opportunity:sales_opportunities(client_name, sales_reference),
         categories(description)
-      `,
-        opts,
-      )
+`;
+
+function mapTaskRow(task) {
+  return {
+    id: task.id,
+    taskDescription: resolveDescription(task.task_description, task.checklist),
+    checklist: resolveChecklist(task.task_description, task.checklist),
+    projectTitle: task.project_title || null,
+    opportunityId: task.opportunity_id || null,
+    opportunity: task.opportunity || null,
+    categoryId: task.category_id,
+    categoryDesc: task.categories?.description,
+    loggedById: task.logged_by,
+    loggedByName: task.creator?.name,
+    loggedByAvatar: task.creator?.avatar_path,
+    loggedByEmail: task.creator?.email,
+    submittedByName: task.creator?.name,
+    creator: task.creator,
+    editedById: task.edited_by || null,
+    editedByName: task.editor?.name || null,
+    editedByAvatar: task.editor?.avatar_path || null,
+    editedAt: task.edited_at || null,
+    evaluatedById: task.evaluated_by || null,
+    evaluatedByName: task.evaluator?.name || null,
+    evaluatedByAvatar: task.evaluator?.avatar_path || null,
+    evaluatedAt: task.evaluated_at || null,
+    reportedTo: task.reported_to,
+    reportedToName: task.reportedToHead?.name || null,
+    reportedToAvatar: task.reportedToHead?.avatar_path || null,
+    startAt: task.start_at,
+    endAt: task.end_at,
+    status: task.status,
+    priority: task.priority,
+    remarks: task.remarks || "",
+    hrRemarks: task.hr_remarks || "",
+    grade: task.grade || 0,
+    hrVerifiedAt: task.hr_verified_at || null,
+    hrVerified: task.hr_verified,
+    paymentVoucher: task.payment_voucher || "",
+    attachments: task.attachment_urls || [],
+    createdAt: task.created_at,
+  };
+}
+
+export const taskQueryService = {
+  // 1. HR/HEAD VIEW: Get everything
+  async getAllTasks({ from = null, to = null, createdFrom = null, createdTo = null } = {}) {
+    const buildQuery = (opts) => supabase
+      .from("tasks")
+      .select(TASK_LIST_SELECT, opts)
       .not("status", "in", HIDDEN_TASK_STATUS_FILTER)
       .order("created_at", { ascending: false });
 
     const data = await fetchRows(buildQuery, { from, to, createdFrom, createdTo });
 
-    return data.map((task) => ({
-      id: task.id,
-      taskDescription: resolveDescription(task.task_description, task.checklist),
-      checklist: resolveChecklist(task.task_description, task.checklist),
-      projectTitle: task.project_title || null,
-      opportunityId: task.opportunity_id || null,
-      opportunity: task.opportunity || null,
-      categoryId: task.category_id,
-      categoryDesc: task.categories?.description,
-      loggedById: task.logged_by,
-      loggedByName: task.creator?.name,
-      loggedByAvatar: task.creator?.avatar_path,
-      loggedByEmail: task.creator?.email,
-      submittedByName: task.creator?.name,
-      creator: task.creator,
-      editedById: task.edited_by || null,
-      editedByName: task.editor?.name || null,
-      editedByAvatar: task.editor?.avatar_path || null,
-      editedAt: task.edited_at || null,
-      evaluatedById: task.evaluated_by || null,
-      evaluatedByName: task.evaluator?.name || null,
-      evaluatedByAvatar: task.evaluator?.avatar_path || null,
-      evaluatedAt: task.evaluated_at || null,
-      reportedTo: task.reported_to,
-      reportedToName: task.reportedToHead?.name || null,
-      reportedToAvatar: task.reportedToHead?.avatar_path || null,
-      startAt: task.start_at,
-      endAt: task.end_at,
-      status: task.status,
-      priority: task.priority,
-      remarks: task.remarks || "",
-      hrRemarks: task.hr_remarks || "",
-      grade: task.grade || 0,
-      hrVerifiedAt: task.hr_verified_at || null,
-      hrVerified: task.hr_verified,
-      paymentVoucher: task.payment_voucher || "",
-      attachments: task.attachment_urls || [],
-      createdAt: task.created_at,
-    }));
+    return data.map(mapTaskRow);
+  },
+
+  /**
+   * Only the tasks an approvals count can match: open tasks, and graded tasks HR has not
+   * signed off. Same columns and mapping as getAllTasks, so the selectors in
+   * utils/approvalQueue.js give the same answer on either list.
+   */
+  async getApprovalCandidates() {
+    const buildQuery = (opts) => supabase
+      .from("tasks")
+      .select(TASK_LIST_SELECT, opts)
+      .not("status", "in", HIDDEN_TASK_STATUS_FILTER)
+      .or(`status.in.("${TASK_STATUS.INCOMPLETE}","${TASK_STATUS.AWAITING_APPROVAL}"),and(status.eq.${TASK_STATUS.COMPLETE},hr_verified.eq.false,evaluated_by.not.is.null)`)
+      .order("created_at", { ascending: false });
+    const data = await fetchRows(buildQuery, {});
+    return data.map(mapTaskRow);
   },
 
   // 2. EMPLOYEE VIEW: Get only tasks logged by the current user

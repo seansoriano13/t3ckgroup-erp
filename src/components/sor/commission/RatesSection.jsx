@@ -70,11 +70,11 @@ function AddRateForm({ actorId, onDone }) {
           size="sm"
         />
       </FieldBox>
-      <FieldBox label="Percent" bare className="w-auto">
-        <Input type="number" step="0.001" min={0} max={100} aria-label="Rate percent" value={percent} onChange={(e) => setPercent(e.target.value)} containerClassName="w-24" className="h-8" />
+      <FieldBox label="Percent" required bare className="w-auto">
+        <Input type="number" step="0.001" min={0} max={100} aria-label="Rate percent" value={percent} onChange={(e) => setPercent(e.target.value)} containerClassName="w-24" />
       </FieldBox>
-      <FieldBox label="Effective from" bare className="w-auto">
-        <Input type="date" aria-label="Effective from" value={effectiveFrom} onChange={(e) => setEffectiveFrom(e.target.value)} className="h-8" />
+      <FieldBox label="Effective from" required bare className="w-auto">
+        <Input type="date" aria-label="Effective from" value={effectiveFrom} onChange={(e) => setEffectiveFrom(e.target.value)} />
       </FieldBox>
       <div className="ml-auto flex items-center gap-2">
         <Button type="button" variant="ghost" size="sm" onClick={onDone}>Cancel</Button>
@@ -131,7 +131,7 @@ export default function RatesSection({ rates, rateHistory, salesPercent, canEdit
           />
         );
       })}
-      <UsageRow lead={<Swatch tone="sales" />} label="Sales share" sub="Of the pool, to the people on the SOR" meter={<Meter value={salesPercent} color={TONE.sales.solid} />} value={`${salesPercent}%`} valueSub="to Sales" />
+      <UsageRow indent lead={<Swatch tone="sales" />} label="Sales share" sub="Of the pool, to the people on the SOR" meter={<Meter value={salesPercent} color={TONE.sales.solid} />} value={`${salesPercent}%`} valueSub="to Sales" />
     </UsageSection>
   );
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { getDueCountdown, dueDateInputValue } from "./dueCountdown";
+import { getDueCountdown, dueDateInputValue, dueDateFromInput } from "./dueCountdown";
 
 const now = new Date("2026-10-28T08:00:00Z");
 
@@ -23,14 +23,26 @@ describe("getDueCountdown", () => {
 });
 
 describe("dueDateInputValue", () => {
-  it("gives the local calendar day, not the UTC one", () => {
-    // 7:52 AM local on Oct 26 is still Oct 25 in UTC for anyone ahead of it.
-    const iso = new Date(2026, 9, 26, 7, 52).toISOString();
-    expect(dueDateInputValue(iso)).toBe("2026-10-26");
+  it("gives the Manila calendar day", () => {
+    expect(dueDateInputValue("2026-12-05T09:00:00Z")).toBe("2026-12-05");
+    // 17:30 UTC is 01:30 the next day in Manila.
+    expect(dueDateInputValue("2026-12-05T17:30:00Z")).toBe("2026-12-06");
   });
 
   it("is blank for no or a bad date", () => {
     expect(dueDateInputValue(null)).toBe("");
     expect(dueDateInputValue("nope")).toBe("");
+  });
+});
+
+describe("dueDateFromInput", () => {
+  it("keeps the Manila time of day", () => {
+    expect(dueDateFromInput("2026-12-07", "2026-12-05T09:00:00Z")).toBe("2026-12-07T17:00:00+08:00");
+  });
+  it("uses the end of the Manila day when there was no time", () => {
+    expect(dueDateFromInput("2026-12-07", null)).toBe("2026-12-07T23:59:00+08:00");
+  });
+  it("is null for a cleared box", () => {
+    expect(dueDateFromInput("", "2026-12-05T09:00:00Z")).toBeNull();
   });
 });

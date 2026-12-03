@@ -9,7 +9,7 @@ import { isPercentInRange } from "../../../utils/commission";
 import { compactPHP } from "./commissionView";
 import { Meter, Swatch, UsageRow, UsageSection } from "./parts";
 
-const INPUT_CLASS = "h-7 rounded-md border border-border bg-card px-2 text-right text-sm tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-mauve-6";
+const INPUT_CLASS = "text-right tabular-nums";
 
 const sumOf = (values) => values.reduce((sum, v) => sum + (Number(v) || 0), 0);
 const isHundred = (total) => Math.abs(total - 100) <= 0.01;
@@ -82,7 +82,7 @@ function PositionsDetail({ department, canEdit, actorId }) {
     <div className="space-y-2">
       {rows.map((row, i) => (
         <div key={row.id ?? `new-${i}`} className="flex items-center gap-2">
-          <Input aria-label={`Position ${i + 1} name`} value={row.name} onChange={(e) => patch(i, { name: e.target.value })} placeholder="Position name" containerClassName="flex-1" className={`${INPUT_CLASS} text-left`} />
+          <Input aria-label={`Position ${i + 1} name`} value={row.name} onChange={(e) => patch(i, { name: e.target.value })} placeholder="Position name" containerClassName="flex-1"  />
           <Input aria-label={`Position ${i + 1} percent`} type="number" step="0.001" min={0} max={100} value={row.allocationPercent} onChange={(e) => patch(i, { allocationPercent: e.target.value })} containerClassName="w-20" className={INPUT_CLASS} />
           <span className="text-xs text-muted-foreground">%</span>
           <Button type="button" variant="ghost" size="icon-xs" aria-label={`Remove position ${i + 1}`} onClick={() => setDraft(rows.filter((_, j) => j !== i))}>

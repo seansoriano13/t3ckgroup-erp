@@ -81,7 +81,9 @@ export default function PoolTab({ access, departments }) {
           },
         ]}
         chart={
-          <div className="h-[200px] min-w-0 laptop:h-[160px]">
+          // #1420 UB4: no bars can be drawn when amounts are hidden, so no empty chart band.
+          canViewAllFinancials && (
+          <div className="h-[120px] min-w-0 md:h-[200px] laptop:h-[160px]">
             {months.length === 0 ? (
               <EmptyState icon={TrendingUp} title="No SORs in this period" className="h-full" />
             ) : (
@@ -95,6 +97,7 @@ export default function PoolTab({ access, departments }) {
               </ResponsiveContainer>
             )}
           </div>
+          )
         }
       />
 
@@ -136,7 +139,7 @@ export default function PoolTab({ access, departments }) {
             }}
           />
           <div className="flex w-full items-center gap-2 sm:w-auto">
-            <div className="relative flex-1 sm:w-64">
+            <div className="relative flex-1 sm:w-80">
               <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden />
               <Input
                 type="text"
@@ -164,10 +167,10 @@ export default function PoolTab({ access, departments }) {
               <TableRow>
                 <TableHead phone="title">SOR</TableHead>
                 <TableHead phone="badge">Stage</TableHead>
-                <TableHead>Deal Owner</TableHead>
+                <TableHead className="md:max-lg:hidden">Deal Owner</TableHead>
                 <TableHead className="text-right">Contract Value</TableHead>
                 <TableHead className="text-right">Pool</TableHead>
-                <TableHead className="text-right" phone="hide">Contract Date</TableHead>
+                <TableHead className="text-right md:max-lg:hidden" phone="hide">Contract Date</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -179,17 +182,17 @@ export default function PoolTab({ access, departments }) {
                 pageRows.map((d) => (
                   <TableRow key={d.id} onClick={() => setOpenDealId(d.id)} className="cursor-pointer">
                     <TableCell>
-                      <p className="font-medium text-foreground"><HighlightText text={d.clientName} search={search} /></p>
-                      <p className="text-xs text-muted-foreground">
+                      <p className="font-medium text-foreground max-md:truncate"><HighlightText text={d.clientName} search={search} /></p>
+                      <p className="text-xs text-muted-foreground max-md:truncate">
                         <span className="font-mono font-semibold text-foreground"><HighlightText text={d.sorCode || d.opportunityNo} search={search} /></span>
                         {d.projectTitle ? <> · <span><HighlightText text={d.projectTitle} search={search} /></span></> : null} · {projectTypeInfo(d.projectType)?.label ?? d.projectType}
                       </p>
                     </TableCell>
                     <TableCell><DealStageBadge deal={d} /></TableCell>
-                    <TableCell className="text-muted-foreground">{d.participants?.dealOwner?.name ?? "—"}</TableCell>
+                    <TableCell className="text-muted-foreground md:max-lg:hidden">{d.participants?.dealOwner?.name ?? "—"}</TableCell>
                     <TableCell className="text-right tabular-nums text-foreground">{formatPHP(d.contractValue)}</TableCell>
                     <TableCell className="text-right font-medium tabular-nums text-foreground">{canViewAllFinancials ? formatPHP(d.commissionPool) : MASK}</TableCell>
-                    <TableCell className="text-right tabular-nums text-muted-foreground">{d.contractDate ?? "—"}</TableCell>
+                    <TableCell className="text-right tabular-nums text-muted-foreground md:max-lg:hidden">{d.contractDate ?? "—"}</TableCell>
                   </TableRow>
                 ))
               )}

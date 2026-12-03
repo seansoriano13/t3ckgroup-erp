@@ -1,12 +1,14 @@
-# T3CK Group — Task Monitoring System
+# T3CK Group ERP
 
 ```bash
 pnpm install
-pnpm dev
 ```
 
-Copy `.env.example` to `.env` and fill in the Supabase, Google OAuth and
-Cloudinary values before starting.
+Follow `docs/local-development.md` (Docker, the Supabase CLI, `.env.local`, seed data, the magic login), then:
+
+```bash
+pnpm dev
+```
 
 ## Testing
 

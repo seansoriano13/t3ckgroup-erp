@@ -4,21 +4,17 @@ import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/context/AuthContext";
 import PageLoading from "@/components/ui/PageLoading";
 import { VERIFY_LIMIT_CODE } from "@/constants/verify";
-import { CheckCircle2, XCircle, Clock, SearchX, AlertTriangle, ArrowRight, ShieldCheck, ShieldAlert } from "lucide-react";
+import StatusBadge from "@/components/StatusBadge";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { STATUS_THEME } from "@/constants/statusTheme";
+import { statusOf } from "@/pages/hr/offsets/_components/leaveDisplay";
+import { CheckCircle2, Clock, SearchX, AlertTriangle, ArrowRight, ShieldCheck, ShieldAlert } from "lucide-react";
 
-function getStatusConfig(status) {
-  switch (status?.toUpperCase()) {
-    case "APPROVED":
-    case "APPROVED_PAID":
-    case "APPROVED_OFFSET":
-      return { color: "text-emerald-700 bg-emerald-50 border-emerald-200", icon: CheckCircle2, label: status };
-    case "REJECTED":
-    case "CANCELLED":
-      return { color: "text-red-700 bg-red-50 border-red-200", icon: XCircle, label: status };
-    case "PENDING":
-    default:
-      return { color: "text-amber-700 bg-amber-50 border-amber-200", icon: Clock, label: status || "PENDING" };
-  }
+/** The words and colour the Leaves Manager shows for the same status. */
+function statusBadgeProps(status) {
+  if (!status || status === "PENDING") return { label: "Pending", theme: STATUS_THEME.AMBER };
+  const { label, theme } = statusOf({ status });
+  return { label, theme };
 }
 
 /** Same wording the printed TG-11 uses for how a record is treated. */
@@ -128,17 +124,17 @@ export default function VerifiedRecordPreview({ token, standalone = false }) {
 
   if (isAuthLoading || loading) {
     return (
-      <div className={`flex items-center justify-center p-8 ${standalone ? 'min-h-screen bg-[#F7F7F5]' : 'min-h-[400px]'}`}>
-        <PageLoading label="record" className="py-0 text-[#37352F]" />
+      <div className={`flex items-center justify-center p-8 ${standalone ? 'min-h-screen bg-mauve-2' : 'min-h-[400px]'}`}>
+        <PageLoading label="record" className="py-0 text-mauve-12" />
       </div>
     );
   }
 
   if (error === "rate_limited") {
     return (
-      <div className={`flex items-center justify-center p-4 ${standalone ? 'min-h-screen bg-[#F7F7F5]' : ''}`}>
-        <div role="alert" className="max-w-md w-full border border-[#E9E9E7] bg-white rounded-md p-8 text-center text-[#37352F] shadow-sm">
-          <Clock className="h-8 w-8 text-[#9B9A97] mx-auto mb-4" />
+      <div className={`flex items-center justify-center p-4 ${standalone ? 'min-h-screen bg-mauve-2' : ''}`}>
+        <div role="alert" className="max-w-md w-full border border-mauve-6 bg-card rounded-md p-8 text-center text-mauve-12 shadow-sm">
+          <Clock className="h-8 w-8 text-mauve-10 mx-auto mb-4" />
           <h2 className="text-xl font-bold mb-2">Too many checks</h2>
           <p className="text-sm opacity-80">
             Too many checks from this network. Wait a minute and try again.
@@ -150,17 +146,17 @@ export default function VerifiedRecordPreview({ token, standalone = false }) {
 
   if (error === "not_found") {
     return (
-      <div className={`flex items-center justify-center p-4 ${standalone ? 'min-h-screen bg-[#F7F7F5]' : ''}`}>
-        <div role="alert" className="max-w-md w-full border border-[#E9E9E7] bg-white rounded-md p-8 text-center text-[#37352F] shadow-sm">
-          <SearchX className="h-8 w-8 text-[#9B9A97] mx-auto mb-4" />
+      <div className={`flex items-center justify-center p-4 ${standalone ? 'min-h-screen bg-mauve-2' : ''}`}>
+        <div role="alert" className="max-w-md w-full border border-mauve-6 bg-card rounded-md p-8 text-center text-mauve-12 shadow-sm">
+          <SearchX className="h-8 w-8 text-mauve-10 mx-auto mb-4" />
           <h2 className="text-xl font-bold mb-2">Record Not Found</h2>
           <p className="text-sm opacity-80 mb-6">
             The verification token is invalid, rotated, or does not exist.
           </p>
           {standalone && !user && (
-            <Link to="/login" className="inline-flex items-center justify-center px-4 py-2 border border-[#E9E9E7] rounded-md text-sm font-medium hover:bg-[#F1F1EF] transition-colors">
-              Sign In to Portal
-            </Link>
+            <Button asChild variant="outline">
+              <Link to="/login">Sign In to Portal</Link>
+            </Button>
           )}
         </div>
       </div>
@@ -184,7 +180,7 @@ export default function VerifiedRecordPreview({ token, standalone = false }) {
       if (approvedException) {
         return (
           <div className="flex flex-col gap-2 mt-4">
-            <div className="flex items-center gap-2 bg-[#F3FBF4] text-[#0F7B42] p-2.5 rounded-md border border-[#E1F3E5]">
+            <div className="flex items-center gap-2 bg-green-2 text-green-11 p-2.5 rounded-md border border-green-6">
               <ShieldCheck className="h-4 w-4 flex-shrink-0" />
               <span className="text-sm font-medium">Record Validated (HR Approved)</span>
             </div>
@@ -193,7 +189,7 @@ export default function VerifiedRecordPreview({ token, standalone = false }) {
       }
 
       return (
-        <div className="flex items-start gap-3 mt-4 bg-[#FFF4F4] text-[#E03E3E] p-3 rounded-md border border-[#FDEBEC]">
+        <div className="flex items-start gap-3 mt-4 bg-red-2 text-red-11 p-3 rounded-md border border-red-6">
           <ShieldAlert className="h-5 w-5 mt-0.5 flex-shrink-0" />
           <div className="text-sm">
             <p className="font-semibold">Signature Validation Failed: {failedWhich}</p>
@@ -206,13 +202,13 @@ export default function VerifiedRecordPreview({ token, standalone = false }) {
     return (
       <div className="flex flex-col gap-2 mt-4">
         {hashStatus.applicationValid && (
-          <div className="flex items-center gap-2 bg-[#F3FBF4] text-[#0F7B42] p-2.5 rounded-md border border-[#E1F3E5]">
+          <div className="flex items-center gap-2 bg-green-2 text-green-11 p-2.5 rounded-md border border-green-6">
             <ShieldCheck className="h-4 w-4 flex-shrink-0" />
             <span className="text-sm font-medium">Valid Employee Signature Match</span>
           </div>
         )}
         {hashStatus.approvalValid && (
-          <div className="flex items-center gap-2 bg-[#F3FBF4] text-[#0F7B42] p-2.5 rounded-md border border-[#E1F3E5]">
+          <div className="flex items-center gap-2 bg-green-2 text-green-11 p-2.5 rounded-md border border-green-6">
             <ShieldCheck className="h-4 w-4 flex-shrink-0" />
             <span className="text-sm font-medium">Valid HR Approval Signature Match</span>
           </div>
@@ -221,23 +217,21 @@ export default function VerifiedRecordPreview({ token, standalone = false }) {
     );
   };
 
-  const StatusIcon = getStatusConfig(data.status).icon;
-  const statusColor = getStatusConfig(data.status).color;
 
-  const DetailRow = ({ label, value }) => (
-    <div className="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-4 py-2 border-b border-[#F1F1EF] last:border-0">
-      <span className="text-[#787774] text-sm w-32 flex-shrink-0 font-medium">{label}</span>
-      <span className="text-[#37352F] text-sm font-medium">{value}</span>
+  const DetailRow = ({ label, value }) => (value == null || value === "") ? null : (
+    <div className="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-4 py-2 border-b border-mauve-4 last:border-0">
+      <span className="text-mauve-11 text-sm w-32 flex-shrink-0 font-medium">{label}</span>
+      <span className="text-mauve-12 text-sm font-medium">{value}</span>
     </div>
   );
 
   const containerClass = standalone
-    ? "min-h-screen flex items-center justify-center bg-[#F7F7F5] p-4 md:p-8 font-sans"
+    ? "min-h-screen flex items-center justify-center bg-mauve-2 p-4 md:p-8 font-sans"
     : "w-full h-full font-sans max-h-[80vh] overflow-y-auto";
 
   const cardClass = standalone
-    ? "max-w-2xl w-full bg-white border border-[#E9E9E7] rounded-md shadow-sm overflow-hidden"
-    : "w-full bg-white rounded-md";
+    ? "max-w-2xl w-full bg-card border border-mauve-6 rounded-md shadow-sm overflow-hidden"
+    : "w-full bg-card rounded-md";
 
   if (fullRecord) {
     return (
@@ -246,25 +240,22 @@ export default function VerifiedRecordPreview({ token, standalone = false }) {
           <div className="p-6 md:p-8">
             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-8">
               <div>
-                <h1 className="text-3xl font-bold text-[#37352F] tracking-tight mb-2">
+                <h1 className="text-3xl font-bold text-mauve-12 tracking-tight mb-2">
                   {fullRecord.form_type} Record
                 </h1>
-                <p className="text-sm text-[#787774]">Internal Verified View</p>
+                <p className="text-sm text-mauve-11">Internal Verified View</p>
                 {checkFailed && (
-                  <p className="mt-2 text-sm font-semibold text-[#E03E3E]">
+                  <p className="mt-2 text-sm font-semibold text-red-11">
                     Does not match: signature check failed for {failedWhich}.
                   </p>
                 )}
               </div>
-              <div className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-md border ${statusColor}`}>
-                <StatusIcon className="h-3.5 w-3.5" />
-                {fullRecord.status}
-              </div>
+              <StatusBadge {...statusBadgeProps(fullRecord.status)} />
             </div>
             
             <div className="space-y-8">
               <div>
-                <h2 className="text-lg font-semibold text-[#37352F] border-b border-[#E9E9E7] pb-2 mb-4">Details</h2>
+                <h2 className="text-lg font-semibold text-mauve-12 border-b border-mauve-6 pb-2 mb-4">Details</h2>
                 <div className="space-y-1">
                   <DetailRow label="Employee" value={fullRecord.employee_name} />
                   <DetailRow label="Treated as" value={treatedAsLabel(fullRecord.form_type, fullRecord.category)} />
@@ -274,34 +265,31 @@ export default function VerifiedRecordPreview({ token, standalone = false }) {
               </div>
 
               <div>
-                <h2 className="text-lg font-semibold text-[#37352F] border-b border-[#E9E9E7] pb-2 mb-4">Signatures</h2>
+                <h2 className="text-lg font-semibold text-mauve-12 border-b border-mauve-6 pb-2 mb-4">Signatures</h2>
                 {renderSignatureBadges()}
               </div>
 
               <div>
-                <h2 className="text-lg font-semibold text-[#37352F] border-b border-[#E9E9E7] pb-2 mb-4">Remarks & Info</h2>
-                <div className="bg-[#F7F7F5] rounded-md p-4 text-sm text-[#37352F] whitespace-pre-wrap">
-                  {fullRecord.reason || <span className="text-[#9B9A97] italic">No reason provided</span>}
+                <h2 className="text-lg font-semibold text-mauve-12 border-b border-mauve-6 pb-2 mb-4">Remarks & Info</h2>
+                <div className="bg-mauve-2 rounded-md p-4 text-sm text-mauve-12 whitespace-pre-wrap">
+                  {fullRecord.reason || <span className="text-mauve-10 italic">No reason provided</span>}
                 </div>
                 
                 {fullRecord.hr_notes && (
-                  <div className="mt-4 p-4 border-l-2 border-[#37352F] bg-[#F7F7F5] text-sm text-[#37352F]">
+                  <div className="mt-4 p-4 border-l-2 border-mauve-12 bg-mauve-2 text-sm text-mauve-12">
                     <span className="font-bold mr-2">HR Note:</span>
                     {fullRecord.hr_notes}
                   </div>
                 )}
-                <div className="mt-4 text-sm text-[#787774]">
+                <div className="mt-4 text-sm text-mauve-11">
                   Approval Status: {fullRecord.status !== 'PENDING' ? 'Processed' : 'Pending Review'}
                 </div>
               </div>
             </div>
           </div>
           {standalone && (
-            <div className="p-4 border-t border-[#E9E9E7] bg-[#F7F7F5] flex justify-end">
-              <Link 
-                to="/" 
-                className="inline-flex items-center px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm font-medium hover:bg-primary-hover transition-colors"
-              >
+            <div className="p-4 border-t border-mauve-6 bg-mauve-2 flex justify-end">
+              <Link to="/" className={buttonVariants()}>
                 Go to Dashboard <ArrowRight className="ml-2 h-4 w-4"/>
               </Link>
             </div>
@@ -319,26 +307,23 @@ export default function VerifiedRecordPreview({ token, standalone = false }) {
           <div className="flex flex-col items-center text-center mb-8">
             {checkFailed ? (
               <>
-                <ShieldAlert className="h-10 w-10 text-[#E03E3E] mb-4" />
-                <h1 className="text-2xl font-bold text-[#E03E3E] tracking-tight mb-2">Does not match</h1>
-                <p className="text-sm text-[#787774]">Signature check failed for {failedWhich}.</p>
+                <ShieldAlert className="h-10 w-10 text-red-11 mb-4" />
+                <h1 className="text-2xl font-bold text-red-11 tracking-tight mb-2">Does not match</h1>
+                <p className="text-sm text-mauve-11">Signature check failed for {failedWhich}.</p>
               </>
             ) : (
               <>
-                <CheckCircle2 className="h-10 w-10 text-[#0F7B42] mb-4" />
-                <h1 className="text-2xl font-bold text-[#37352F] tracking-tight mb-2">Verified Record</h1>
-                <p className="text-sm text-[#787774]">This printed form matches our system</p>
+                <CheckCircle2 className="h-10 w-10 text-green-11 mb-4" />
+                <h1 className="text-2xl font-bold text-mauve-12 tracking-tight mb-2">Verified Record</h1>
+                <p className="text-sm text-mauve-11">This printed form matches our system</p>
               </>
             )}
           </div>
           
           <div className="max-w-md mx-auto space-y-8">
-            <div className="flex items-center justify-between border-b border-[#E9E9E7] pb-2">
-              <span className="text-[#787774] text-sm font-medium">Status</span>
-              <div className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 text-xs font-semibold rounded-md border ${statusColor}`}>
-                <StatusIcon className="h-3 w-3" />
-                {data.status}
-              </div>
+            <div className="flex items-center justify-between border-b border-mauve-6 pb-2">
+              <span className="text-mauve-11 text-sm font-medium">Status</span>
+              <StatusBadge {...statusBadgeProps(data.status)} />
             </div>
 
             <div className="space-y-1">
@@ -352,18 +337,18 @@ export default function VerifiedRecordPreview({ token, standalone = false }) {
             {renderSignatureBadges()}
 
             {standalone && user && fullRecordError && (
-              <div className="flex items-start gap-2 bg-[#FFF4F4] text-[#E03E3E] p-3 rounded-md border border-[#FDEBEC] text-sm mt-4">
+              <div className="flex items-start gap-2 bg-red-2 text-red-11 p-3 rounded-md border border-red-6 text-sm mt-4">
                 <AlertTriangle className="h-4 w-4 mt-0.5 flex-shrink-0" />
                 <span>Couldn't load your authenticated view of this record: {fullRecordError}</span>
               </div>
             )}
 
-            {data.status !== 'PENDING' && (
-              <div className="bg-[#F7F7F5] rounded-md p-4 mt-6">
-                <p className="text-xs text-[#787774] uppercase tracking-wider mb-2 font-semibold">Approval Details</p>
-                <div className="space-y-1 text-sm text-[#37352F]">
-                  <p>By: <span className="font-medium">{data.approver_name}</span></p>
-                  <p>On: <span className="font-medium">{data.approval_date}</span></p>
+            {data.status !== 'PENDING' && (data.approver_name || data.approval_date) && (
+              <div className="bg-mauve-2 rounded-md p-4 mt-6">
+                <p className="text-xs text-mauve-11 uppercase tracking-wider mb-2 font-semibold">Approval Details</p>
+                <div className="space-y-1 text-sm text-mauve-12">
+                  {data.approver_name && <p>By: <span className="font-medium">{data.approver_name}</span></p>}
+                  {data.approval_date && <p>On: <span className="font-medium">{data.approval_date}</span></p>}
                 </div>
               </div>
             )}
@@ -371,11 +356,11 @@ export default function VerifiedRecordPreview({ token, standalone = false }) {
             {standalone && (
               <div className="pt-8 text-center">
                  {!user ? (
-                    <Link to="/login" className="text-sm text-[#787774] hover:text-[#37352F] transition-colors underline decoration-[#E9E9E7] underline-offset-4">
+                    <Link to="/login" className="text-sm text-mauve-11 hover:text-mauve-12 transition-colors underline decoration-mauve-6 underline-offset-4">
                       T3CKGROUP Employee Login
                     </Link>
                  ) : (
-                    <Link to="/" className="text-sm text-[#787774] hover:text-[#37352F] transition-colors underline decoration-[#E9E9E7] underline-offset-4">
+                    <Link to="/" className="text-sm text-mauve-11 hover:text-mauve-12 transition-colors underline decoration-mauve-6 underline-offset-4">
                       Go to Portal
                     </Link>
                  )}

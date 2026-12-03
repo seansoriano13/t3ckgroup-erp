@@ -52,7 +52,7 @@ jobs:
 
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.4.0
 
       - name: Resolve project ref and DB password
         id: target

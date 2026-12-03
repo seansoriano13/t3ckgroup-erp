@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { opportunityService } from "./opportunityService"
+import { opportunityService, __resetSharedDeadlineReads } from "./opportunityService"
 import { notificationService } from "./notificationService"
-import { db } from "@/test/db/store"
+import { db, insertRow, updateRow } from "@/test/db/store"
 import { supabase } from "@/lib/supabase"
 import {
   makeEmployee,
@@ -187,6 +187,35 @@ describe("opportunityService", () => {
     })
 
     // #820: registering runs the same checks as the S0 save step.
+    describe("a failure after the SOR row is saved", () => {
+      const live = () => db.internal.rowsOf("sales_opportunities").filter((r) => !r.is_deleted).length
+
+      it("soft-deletes the new SOR when the product lines fail", async () => {
+        const before = live()
+        const spy = vi.spyOn(opportunityService, "replaceItems").mockRejectedValueOnce(new Error("items failed"))
+
+        await expect(opportunityService.createOpportunity(payload(), registrar.id)).rejects.toThrow("items failed")
+        spy.mockRestore()
+
+        expect(live()).toBe(before)
+        expect(db.internal.rowsOf("sales_opportunities").some((r) => r.is_deleted && r.deleted_by === registrar.id)).toBe(true)
+      })
+
+      it("soft-deletes the new SOR when the registration form values fail", async () => {
+        const { formFieldService } = await import("./formFieldService")
+        const before = live()
+        const spy = vi.spyOn(formFieldService, "saveValues").mockRejectedValueOnce(new Error("values failed"))
+
+        await expect(
+          opportunityService.createOpportunity(payload({ formValues: { some_field: "x" } }), registrar.id),
+        ).rejects.toThrow("values failed")
+        spy.mockRestore()
+
+        expect(live()).toBe(before)
+        expect(db.internal.rowsOf("sales_opportunities").some((r) => r.is_deleted && r.deleted_by === registrar.id)).toBe(true)
+      })
+    })
+
     describe("the S0 on the form (#820)", () => {
       const sorCount = () => db.internal.rowsOf("sales_opportunities").length
 
@@ -2572,6 +2601,51 @@ describe("opportunityService", () => {
 
         const pending = await opportunityService.getPendingActionsForActor(deal.id, stranger.id)
         expect(pending).toHaveLength(0)
+      })
+
+      describe("a decided run whose Purchase Request was never opened", () => {
+        const seedStuck = async (linked) => {
+          const decider = makeEmployee({ name: "Decider Dana" })
+          makeStageAction({
+            stage_id: qualified.id,
+            kind: "open_purchase_request",
+            config: { confirmMode: "confirm", decider: [{ type: "employee", id: decider.id }] },
+          })
+          const deal = await register()
+          await opportunityService.updateStatus(deal.id, qualified.id, registrar.id)
+          const run = db.internal.rowsOf("sor_action_runs").find((r) => r.opportunity_id === deal.id)
+          updateRow("sor_action_runs", run, {
+            outcome: "created",
+            decided_by: decider.id,
+            purchase_request_id: linked ? insertRow("purchase_requests", { opportunity_id: deal.id }).id : null,
+          })
+          return { deal, decider, run }
+        }
+
+        it("is listed as failed, and Create opens the Purchase Request", async () => {
+          const opened = []
+          stubRpc("sor_open_purchase_request", (args) => {
+            opened.push(args.p_run_id)
+            return "00000000-0000-4000-8000-0000000000bb"
+          })
+          const { deal, decider, run } = await seedStuck(false)
+
+          const pending = await opportunityService.getPendingActionsForActor(deal.id, decider.id)
+          expect(pending).toHaveLength(1)
+          expect(pending[0].failed).toBe(true)
+
+          await expect(opportunityService.decideAction(run.id, "create", decider.id)).resolves.toEqual({ outcome: "created" })
+          expect(opened).toEqual([run.id])
+        })
+
+        it("is not listed once the Purchase Request is linked, and cannot be decided again", async () => {
+          const { deal, decider, run } = await seedStuck(true)
+
+          expect(await opportunityService.getPendingActionsForActor(deal.id, decider.id)).toHaveLength(0)
+          await expect(opportunityService.decideAction(run.id, "create", decider.id)).rejects.toThrow(
+            "This action has already been decided.",
+          )
+        })
       })
 
       it("omits a run once it has been decided", async () => {
@@ -5053,5 +5127,44 @@ describe("getOpportunityLinkLabel", () => {
 
   it("asks for nothing without an id", async () => {
     expect(await opportunityService.getOpportunityLinkLabel(null)).toBeNull()
+  })
+})
+
+describe("the deadline reads share one move-log read", () => {
+  let list, stage, other
+
+  beforeEach(() => {
+    __resetSharedDeadlineReads()
+    const saleType = makeSaleType({ name: "Shared" })
+    const flow = makeSalesFlow({ sale_type_id: saleType.id })
+    stage = makeFlowStage({ flow_id: flow.id, name: "Lead", sort_order: 0 })
+    other = makeFlowStage({ flow_id: flow.id, name: "Qualified", sort_order: 1 })
+    makeStageCondition({ stage_id: stage.id, kind: "deadline", label: "Confirm receipt", config: { days: 10 } })
+    makeStageCondition({ stage_id: other.id, kind: "deadline", label: "Reply", config: { days: 5 } })
+    const deal = makeOpportunity({ sale_type_id: saleType.id, flow_stage_id: stage.id })
+    list = [deal]
+  })
+
+  const countLogReads = () => {
+    const calls = { n: 0 }
+    stubRpc("sor_logs_for_sors", ({ p_opportunity_ids }) => {
+      calls.n += 1
+      return db.rows("sales_opportunity_logs").filter((l) => p_opportunity_ids.includes(l.opportunity_id))
+    })
+    return calls
+  }
+
+  it("reads the move log once for the statuses and the notification check together", async () => {
+    const calls = countLogReads()
+    await opportunityService.getDeadlineStatuses(list)
+    await opportunityService.checkDeadlineNotifications(list)
+    expect(calls.n).toBe(1)
+  })
+
+  it("reads again when a SOR has moved to another stage", async () => {
+    const calls = countLogReads()
+    await opportunityService.getDeadlineStatuses(list)
+    await opportunityService.checkDeadlineNotifications([{ ...list[0], flow_stage_id: other.id }])
+    expect(calls.n).toBe(2)
   })
 })

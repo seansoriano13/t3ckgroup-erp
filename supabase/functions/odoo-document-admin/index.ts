@@ -13,17 +13,17 @@
 // impractical to change by hand across a catalogue.
 //
 // SAFETY:
+//   - Every action requires the `x-admin-token` header to match the
+//     ODOO_ADMIN_TOKEN secret; with that secret unset the function refuses
+//     everything.
 //   - `audit` is read-only.
 //   - `setVisibility` requires an explicit list of document ids. There is no
 //     "flip everything" mode, deliberately — a mass update to product config
 //     should be something you opt into id by id.
 //   - Every flip returns the previous value of each document, so a rollback is
 //     exact rather than a guess. KEEP THAT RESPONSE.
-//   - `setVisibility` additionally requires an `x-admin-token` header matching
-//     the ODOO_ADMIN_TOKEN secret, and refuses outright when that secret is
-//     unset. Platform JWT verification is satisfied by the anon key, which is
-//     a fine gate for reading a quotation but not for rewriting product
-//     configuration in the live ERP.
+//   - Platform JWT verification is satisfied by the anon key, so it is not a
+//     gate on its own; the admin token is.
 //
 // Deploy with the default JWT verification ON, and set the secret first:
 //   supabase secrets set ODOO_ADMIN_TOKEN=$(openssl rand -hex 24)
@@ -37,6 +37,7 @@ import {
   jsonResponse,
   normalizeReference,
 } from "../_shared/odoo.ts";
+import { sameSecret } from "../_shared/cronAuth.ts";
 
 const VALID_VISIBILITY = ["inside", "quotation", "sale_order", false];
 
@@ -47,7 +48,7 @@ function adminTokenRejection(req) {
   if (!ADMIN_TOKEN) {
     return "Writes are disabled — set the ODOO_ADMIN_TOKEN function secret first.";
   }
-  if (req.headers.get("x-admin-token") !== ADMIN_TOKEN) {
+  if (!sameSecret(req.headers.get("x-admin-token") ?? "", ADMIN_TOKEN)) {
     return "Missing or incorrect x-admin-token header.";
   }
   return null;
@@ -162,6 +163,9 @@ Deno.serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
+  const rejection = adminTokenRejection(req);
+  if (rejection) return jsonResponse({ success: false, message: rejection }, 403);
+
   if (!isConfigured()) {
     return jsonResponse({
       success: false,
@@ -198,9 +202,6 @@ Deno.serve(async (req) => {
     }
 
     if (action === "setVisibility") {
-      const rejection = adminTokenRejection(req);
-      if (rejection) return jsonResponse({ success: false, message: rejection }, 403);
-
       if (!Array.isArray(documentIds) || !documentIds.length) {
         return jsonResponse({
           success: false,

@@ -5,14 +5,21 @@ import { useAuth } from "../../../context/AuthContext";
 import { taskActivityService } from "../../../services/tasks/taskActivityService";
 import { employeeService } from "../../../services/employeeService";
 import { groupTaskActivityService } from "../../../services/groupTaskActivityService";
-import { systemAuditLogService, ENTITY_TYPE_LABELS } from "../../../services/systemAuditLogService";
+import { systemAuditLogService, entityTypeLabel } from "../../../services/systemAuditLogService";
 import { opportunityService } from "../../../services/opportunityService";
 import Avatar from "../../../components/Avatar.jsx";
 import { useEmployeeAvatarMap } from "../../../hooks/useEmployeeAvatarMap";
 import HighlightText from "../../../components/HighlightText";
 import ActivityLogFilterBar from "../../../components/ActivityLogFilterBar";
 import { GROUP_TASK_STATUS_OPTIONS, TASK_STATUS_OPTIONS } from "@/constants/activityLogStatusOptions";
-import { LiveIndicator, LogLoadError, LogPager } from "../../../components/ActivityLogParts";
+import {
+  LiveIndicator,
+  LogLoadError,
+  LogPager,
+  LOG_TABLE_CLASS,
+  LOG_TABLE_CONTAINER,
+  LOG_TABLE_FRAME,
+} from "../../../components/ActivityLogParts";
 import { LOG_LOAD_ERROR_MESSAGE } from "../../../lib/activityLogSearch";
 import { DEFAULT_LOG_FILTERS, formatWhen, formatWhenShort, systemLogSubject } from "../../../lib/activityLog";
 import HrLogsPanel from "../../../components/hr/HrLogsPanel";
@@ -117,23 +124,17 @@ function ContentDisplay({ content, search }) {
   );
 }
 
-// "HR_NOTE" -> "HR note": codes are for the database, not the reader.
-const humanizeCode = (code) =>
-  String(ENTITY_TYPE_LABELS[code] ?? code ?? "")
-    .toLowerCase()
-    .replace(/_/g, " ")
-    .replace(/^hr(?= |$)/, "HR")
-    .replace(/^./, (c) => c.toUpperCase());
+const humanizeCode = entityTypeLabel;
 
-// Entity type badge colors for SYSTEM logs
-const ENTITY_TYPE_STYLES = {
-  EMPLOYEE: "bg-blue-a2 text-blue-11 border-blue-a4",
-  CATEGORY: "bg-orange-a2 text-orange-11 border-orange-a4",
-  ANNOUNCEMENT: "bg-yellow-a2 text-yellow-11 border-yellow-a4",
-  SETTINGS: "bg-purple-a2 text-purple-11 border-purple-a4",
-  HR_SETTINGS: "bg-purple-a2 text-purple-11 border-purple-a4",
-  QUOTA: "bg-green-a2 text-green-11 border-green-a4",
-  OPPORTUNITY: "bg-cyan-a2 text-cyan-11 border-cyan-a4",
+// Entity type badge colors for SYSTEM logs (StatusBadge themes)
+const ENTITY_TYPE_THEMES = {
+  EMPLOYEE: "blue",
+  CATEGORY: "orange",
+  ANNOUNCEMENT: "yellow",
+  SETTINGS: "violet",
+  HR_SETTINGS: "violet",
+  QUOTA: "green",
+  OPPORTUNITY: "cyan",
 };
 
 // What the subject cell shows: a checklist title becomes its first two items.
@@ -173,6 +174,24 @@ function EntryTitle({ title, search }) {
 // ═════════════════════════════════════════════════════════════════════════════
 //  PAGE COMPONENT
 // ═════════════════════════════════════════════════════════════════════════════
+// Type, Group Task and entity badges: the shared round pill, same words.
+function TypeBadges({ entry: e, activeTab }) {
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <span className="text-[10px] font-black tracking-widest text-muted-foreground">
+        {humanizeCode(e.type || "SYSTEM")}
+      </span>
+      {e.isGroup && <StatusBadge theme="violet" label="Group Task" />}
+      {(activeTab === "SYSTEM" || activeTab === "SOR") && e.entityType && (
+        <StatusBadge
+          theme={ENTITY_TYPE_THEMES[e.entityType] || "mauve"}
+          label={humanizeCode(e.entityType)}
+        />
+      )}
+    </div>
+  );
+}
+
 const ACTIVITY_SORT = {
   when: (e) => new Date(e.createdAt).getTime(),
   type: (e) => e.type,
@@ -405,12 +424,18 @@ export default function SuperAdminActivityLogPage() {
   } else {
     body = (
       <>
-        <div className="overflow-hidden rounded-xl border border-border bg-card">
-          <Table scrollCue stackOnPhone tableId="activity-log">
+        <div className={LOG_TABLE_FRAME}>
+          <Table
+            scrollCue
+            stackOnPhone
+            tableId="activity-log"
+            className={LOG_TABLE_CLASS}
+            containerClassName={LOG_TABLE_CONTAINER}
+          >
             <TableHeader>
               <TableRow>
                 <SortHead id="when" phone="meta" sortKey="when" sort={sort} onSort={toggle}>When</SortHead>
-                <SortHead id="type" phone={showStatus ? "hide" : "badge"} sortKey="type" sort={sort} onSort={toggle}>Type</SortHead>
+                <SortHead id="type" phone={showStatus ? "hide" : "badge"} className="md:max-lg:hidden" sortKey="type" sort={sort} onSort={toggle}>Type</SortHead>
                 <SortHead id="subject" phone="title" sortKey="subject" sort={sort} onSort={toggle}>Subject</SortHead>
                 <SortHead id="details" phone="meta" sortKey="details" sort={sort} onSort={toggle}>Details</SortHead>
                 <SortHead id="by" phone="meta" sortKey="by" sort={sort} onSort={toggle}>By</SortHead>
@@ -439,7 +464,7 @@ export default function SuperAdminActivityLogPage() {
                     if (opp && opp.project_title) {
                       displayTitle = `${opp.project_title} ${oppNo}`;
                     } else {
-                      displayTitle = `Opportunity ${oppNo}`;
+                      displayTitle = `SOR ${oppNo}`;
                     }
 
                     if (e.metadata && Array.isArray(e.metadata.changes) && e.metadata.changes.length > 0) {
@@ -463,24 +488,8 @@ export default function SuperAdminActivityLogPage() {
                       <span className="hidden md:inline laptop:hidden">{formatWhen(e.createdAt)}</span>
                       <span className="md:hidden laptop:inline">{formatWhenShort(e.createdAt)}</span>
                     </TableCell>
-                    <TableCell>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-[10px] font-black tracking-widest text-muted-foreground">
-                          {humanizeCode(e.type || "SYSTEM")}
-                        </span>
-                        {e.isGroup && (
-                          <span className="rounded-sm border border-violet-5 bg-violet-3 px-1.5 py-0.5 text-label font-black uppercase tracking-wider text-violet-11">
-                            Group Task
-                          </span>
-                        )}
-                        {(activeTab === "SYSTEM" || activeTab === "SOR") && e.entityType && (
-                          <span
-                            className={`rounded-sm border px-1.5 py-0.5 text-[10px] font-black tracking-wider ${ENTITY_TYPE_STYLES[e.entityType] || "bg-mauve-a2 text-mauve-11 border-mauve-a4"}`}
-                          >
-                            {humanizeCode(e.entityType)}
-                          </span>
-                        )}
-                      </div>
+                    <TableCell className="md:max-lg:hidden">
+                      <TypeBadges entry={e} activeTab={activeTab} />
                     </TableCell>
                     <TableCell className="min-w-40">
                       {isClickable ? (
@@ -498,6 +507,10 @@ export default function SuperAdminActivityLogPage() {
                       ) : (
                         <EntryTitle title={displayTitle} search={filters.search} />
                       )}
+                      {/* 768-1023px: Type sits under the subject so Details keeps its width. */}
+                      <div className="mt-1 hidden md:max-lg:block">
+                        <TypeBadges entry={e} activeTab={activeTab} />
+                      </div>
                     </TableCell>
                     <TableCell className="max-w-md whitespace-normal text-xs text-muted-foreground">
                       <div className="max-md:line-clamp-2">

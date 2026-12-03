@@ -292,7 +292,7 @@ export default function ProfilePage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* LEFT COLUMN: The ID Card */}
         <div className="lg:col-span-1 h-full">
-          <div className="bg-card border border-border rounded-2xl p-4 md:p-6 flex flex-col gap-3 items-center text-center shadow-sm h-full justify-center">
+          <div className="bg-card border border-border rounded-2xl p-4 md:p-6 flex flex-col gap-3 items-center text-center shadow-sm h-full justify-start">
             <div className="relative">
               <Image
                 src={user?.picture || "/default-avatar.png"}
@@ -383,6 +383,9 @@ export default function ProfilePage() {
                   <p className="text-label font-black text-muted-foreground uppercase tracking-[0.15em]">
                     System ID
                   </p>
+                  <p className="mt-1 max-w-[12rem] truncate font-mono text-xs text-foreground" title={user?.id}>
+                    {user?.id}
+                  </p>
                   <Button
                     type="button"
                     variant="ghost"
@@ -411,7 +414,8 @@ export default function ProfilePage() {
                 type="button"
                 variant="outline"
                 onClick={() => setSignatureModalOpen(true)}
-                className="h-auto gap-1.5 rounded-full bg-muted/50 px-3 py-1.5 text-label font-black uppercase tracking-widest hover:bg-muted"
+                size="sm"
+                className="gap-1.5"
               >
                 <PenLine size={14} /> {user?.signaturePath ? "Replace" : "Add Signature"}
               </Button>
@@ -472,18 +476,8 @@ export default function ProfilePage() {
             </div>
           </div>
 
-          <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-sm">
-            <div className="bg-muted/40 border-b border-border px-4 py-2.5 flex items-center gap-3">
-              <div className="flex gap-1.5">
-                <div className="w-2.5 h-2.5 rounded-full bg-red-400"></div>
-                <div className="w-2.5 h-2.5 rounded-full bg-amber-400"></div>
-                <div className="w-2.5 h-2.5 rounded-full bg-green-400"></div>
-              </div>
-              <div className="flex-1 flex justify-center">
-                <div className="h-4 bg-muted/60 rounded-full w-full max-w-[200px]"></div>
-              </div>
-            </div>
-            <div className="p-5 space-y-4">
+          <div>
+            <div className="space-y-3">
               <h3 className="text-sm font-semibold text-foreground">
                 Live preview
               </h3>
@@ -506,9 +500,9 @@ export default function ProfilePage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-4 rounded-xl border border-border bg-card p-5">
-              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="grid grid-cols-1 gap-5 border-t border-border pt-5 md:grid-cols-2 md:gap-0 md:divide-x md:divide-border md:[&>*:first-child]:pr-5 md:[&>*:last-child]:pl-5 max-md:[&>*:last-child]:border-t max-md:[&>*:last-child]:border-border max-md:[&>*:last-child]:pt-5">
+            <div className="min-w-0 space-y-4">
+              <div className="flex flex-col gap-3">
                 <div>
                   <h3 className="text-sm font-semibold text-foreground">
                     Profile photo
@@ -522,7 +516,8 @@ export default function ProfilePage() {
                     type="button"
                     variant="outline"
                     onClick={() => avatarInputRef.current?.open()}
-                    className="h-auto gap-1.5 rounded-full bg-muted/50 px-3 py-1.5 text-label font-black uppercase tracking-widest hover:bg-muted"
+                    size="sm"
+                    className="gap-1.5"
                   >
                     <UploadCloud size={14} /> Upload
                   </Button>
@@ -534,7 +529,7 @@ export default function ProfilePage() {
                       setRemoveAvatar(true);
                     }}
                     disabled={isUsingDefaultAvatar}
-                    className="h-auto rounded-full px-3 py-1.5 text-label font-black uppercase tracking-widest enabled:hover:bg-muted/50 disabled:opacity-50"
+                    size="sm"
                   >
                     Reset
                   </Button>
@@ -563,8 +558,8 @@ export default function ProfilePage() {
               />
             </div>
 
-            <div className="space-y-4 rounded-xl border border-border bg-card p-5">
-              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="min-w-0 space-y-4">
+              <div className="flex flex-col gap-3">
                 <div>
                   <h3 className="text-sm font-semibold text-foreground">
                     Dashboard banner
@@ -573,12 +568,13 @@ export default function ProfilePage() {
                     {bannerFile ? bannerFile.name : "URL, upload, or random"}
                   </p>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-2">
                   <Button
                     type="button"
                     variant="outline"
                     onClick={() => bannerInputRef.current?.open()}
-                    className="h-auto gap-1.5 rounded-full bg-muted/50 px-3 py-1.5 text-label font-black uppercase tracking-widest hover:bg-muted"
+                    size="sm"
+                    className="gap-1.5"
                   >
                     <UploadCloud size={14} /> Upload
                   </Button>
@@ -596,7 +592,8 @@ export default function ProfilePage() {
                       setBannerFile(null);
                       setRemoveBanner(false);
                     }}
-                    className="h-auto gap-1.5 rounded-full bg-muted/50 px-3 py-1.5 text-label font-black uppercase tracking-widest hover:bg-muted"
+                    size="sm"
+                    className="gap-1.5"
                   >
                     Random
                   </Button>
@@ -609,7 +606,7 @@ export default function ProfilePage() {
                       setRemoveBanner(true);
                     }}
                     disabled={isUsingDefaultBanner}
-                    className="h-auto rounded-full px-3 py-1.5 text-label font-black uppercase tracking-widest enabled:hover:bg-muted/50 disabled:opacity-50"
+                    size="sm"
                   >
                     Reset
                   </Button>
@@ -650,7 +647,7 @@ export default function ProfilePage() {
             </div>
           </div>
 
-          <div className="space-y-4 rounded-xl border border-border bg-card p-5">
+          <div className="space-y-3 border-t border-border pt-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <h3 className="text-sm font-semibold text-foreground">
@@ -661,15 +658,13 @@ export default function ProfilePage() {
                 </p>
               </div>
               <div className="flex items-center gap-2 shrink-0">
-                <span className="text-[11px] text-mauve-8 mr-1 font-semibold">
-                  {quoteLength}/100
-                </span>
                 <Button
                   type="button"
                   variant="outline"
                   onClick={() => generateQuoteMutation.mutate()}
                   disabled={generateQuoteMutation.isPending}
-                  className="h-auto gap-1.5 rounded-full bg-muted/50 px-3 py-1.5 text-label font-black uppercase tracking-widest text-foreground hover:bg-muted disabled:opacity-70"
+                  size="sm"
+                    className="gap-1.5"
                 >
                   {generateQuoteMutation.isPending ? (
                     <Spinner size="sm" />
@@ -686,7 +681,7 @@ export default function ProfilePage() {
                     setRemoveQuote(true);
                   }}
                   disabled={isUsingDefaultQuote}
-                  className="h-auto rounded-full px-3 py-1.5 text-label font-black uppercase tracking-widest enabled:hover:bg-muted/50 disabled:opacity-50"
+                  size="sm"
                 >
                   Reset
                 </Button>
@@ -703,6 +698,9 @@ export default function ProfilePage() {
               className="min-h-[70px] resize-none p-4 text-sm md:text-sm"
               placeholder="A short line for your Dashboard (up to 100 characters)"
             />
+            <p className="text-right text-[11px] font-semibold text-muted-foreground">
+              {quoteLength}/100
+            </p>
           </div>
         </div>
       </div>

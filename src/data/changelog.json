@@ -1,5 +1,109 @@
 [
     {
+        "date": "2026-12-03",
+        "time": "08:50",
+        "title": "Activity Log",
+        "version": "1.25.20",
+        "modules": [
+            "hr.activityLog"
+        ],
+        "changes": [
+            "HR Logs sort and show as cards on a phone, like the other tabs."
+        ]
+    },
+    {
+        "date": "2026-12-03",
+        "time": "08:50",
+        "title": "Profile and signature",
+        "version": "1.25.19",
+        "changes": [
+            "The signature box is taller on a phone.",
+            "My Profile shows your System ID."
+        ]
+    },
+    {
+        "date": "2026-12-03",
+        "time": "08:50",
+        "title": "Commission Dashboard: easier on a phone and tablet",
+        "version": "1.25.18",
+        "modules": [
+            "sales.commissionDashboard"
+        ],
+        "changes": [
+            "The Commission window fills the phone screen, and SOR names fit on a tablet."
+        ]
+    },
+    {
+        "date": "2026-12-03",
+        "time": "08:50",
+        "title": "Retail: easier on a phone",
+        "version": "1.25.17",
+        "modules": [
+            "sales.retail"
+        ],
+        "changes": [
+            "Order totals and Marketplace Order IDs now show in full on a phone."
+        ]
+    },
+    {
+        "date": "2026-12-02",
+        "time": "23:12",
+        "title": "Profile",
+        "version": "1.25.16",
+        "changes": [
+            "A head's profile shows the right numbers: tasks awaiting their approval, and tasks they graded."
+        ]
+    },
+    {
+        "date": "2026-12-02",
+        "time": "22:44",
+        "title": "Group Task ratings",
+        "version": "1.25.15",
+        "changes": [
+            "The evaluator of a Group Task can open the rating form, whatever their role.",
+            "Every rating is saved before the task goes to HR."
+        ]
+    },
+    {
+        "date": "2026-12-02",
+        "time": "15:19",
+        "title": "Group Tasks",
+        "version": "1.25.14",
+        "changes": [
+            "Editing a Group Task no longer moves its due time."
+        ]
+    },
+    {
+        "date": "2026-12-02",
+        "time": "15:31",
+        "title": "IPAS charges",
+        "version": "1.25.13",
+        "modules": [
+            "purchasing"
+        ],
+        "changes": [
+            "A saved charge now shows its kind as fixed. To change the kind, remove the charge and add it again."
+        ]
+    },
+    {
+        "date": "2026-12-02",
+        "time": "14:16",
+        "title": "Printed HR forms",
+        "version": "1.25.11",
+        "changes": [
+            "Printed leave, Offset, overtime and undertime forms now show typed text exactly as it was typed."
+        ]
+    },
+    {
+        "date": "2026-12-02",
+        "time": "13:42",
+        "title": "Announcements",
+        "version": "1.25.10",
+        "changes": [
+            "The 'AI via GitHub' draft button is gone from announcements. Write the announcement text yourself, as before."
+        ]
+    },
+    {
         "date": "2026-12-01",
         "time": "23:08",
         "title": "Time Off: clearer checks",
