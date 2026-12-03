@@ -344,7 +344,7 @@ export default function SorModalHeader({
               <Target size={13} strokeWidth={2.5} />
             </div>
             {sorCodeOf(opportunity) && (
-              <span className="font-mono text-[13px] font-bold text-primary">{sorCodeOf(opportunity)}</span>
+              <span className="font-mono text-[13px] font-bold text-foreground">{sorCodeOf(opportunity)}</span>
             )}
             {opportunity.sales_reference && (
               <span className="shrink-0 font-mono text-[13px] font-bold text-muted-foreground">

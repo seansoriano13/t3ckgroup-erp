@@ -1213,7 +1213,7 @@ export default function OpportunitiesPage() {
                       >
                         {cellsInOrder(visibleColumns, {
                           serial_no: () => (
-                            <TableCell className="px-2.5 py-2.5 font-mono text-xs font-bold text-primary whitespace-nowrap">
+                            <TableCell className="px-2.5 py-2.5 font-mono text-xs font-bold whitespace-nowrap">
                               <HighlightText text={sorCodeOf(o)} search={search} />
                             </TableCell>
                           ),
