@@ -22,8 +22,8 @@
  */
 
 export const RELEASE = {
-  title: "What's new: October–November",
-  window: "Everything that changed in the ERP from 1 October to 25 November 2026.",
+  title: "What's new: October–December",
+  window: "Everything that changed in the ERP from 1 October to 3 December 2026.",
 }
 
 export const SECTIONS = [
@@ -365,6 +365,9 @@ export const SECTIONS = [
       {
         text: "Opening a deal on the Commission Pool page shows its receipt, with the Stage it is at.",
       },
+      {
+        text: "The Commission window fills the phone screen, and SOR names fit on a tablet.",
+      },
     ],
   },
   {
@@ -430,6 +433,30 @@ export const SECTIONS = [
         body: "Task Approvals holds both steps of a task: the head's grade, then HR's check. A head sees the tasks waiting for a grade and HR sees graded tasks waiting to be verified; the Stage column says which. If you do both, the Step filter splits them. The 48-hour tabs are now called Active and Overdue on every approval page.",
         who: ["Department heads", "HR"],
         sample: "task-approvals",
+      },
+      {
+        id: "group-task-calendar",
+        title: "Put a Group Task on the Calendar",
+        body: "Open a Group Task and press Add to Calendar. The form fills in the title, the members and the days from Start to Due. Once it is there, the same button reads Open in Calendar, and the Calendar entry has an Open Group Task link back for people who can open it.",
+        who: ["Everyone"],
+        flow: [
+          {
+            title: "Add to Calendar",
+            text: "The form fills in the title, the members and the days.",
+          },
+          {
+            title: "Open in Calendar",
+            text: "The same button then opens the entry. Its Open Group Task link leads back.",
+          },
+          {
+            title: "Rename it once",
+            text: "The Calendar entry keeps the Group Task's title. Rename the Group Task and the entry follows.",
+          },
+          {
+            title: "Cancelling asks",
+            text: "When you cancel a Group Task, you are asked whether to cancel its Calendar entry too.",
+          },
+        ],
       },
       {
         id: "group-task-managers",
@@ -513,6 +540,21 @@ export const SECTIONS = [
       },
       {
         text: "The Task Approvals count in the side menu matches the Task Approvals page.",
+      },
+      {
+        text: "The evaluator of a Group Task can open the rating form, whatever their role, and every rating is saved before the task goes to HR.",
+      },
+      {
+        text: "Editing a Group Task no longer moves its due time.",
+      },
+      {
+        text: "Clicking a row in Group Tasks opens it, like a task.",
+      },
+      {
+        text: "On a phone, Group Task windows fit the screen and Close stays in reach.",
+      },
+      {
+        text: "Required fields in Tasks forms have a red asterisk.",
       },
     ],
   },
@@ -994,6 +1036,30 @@ export const SECTIONS = [
       {
         text: "The record check page's headline follows the signature checks, and signed-in HR and Super Admins are no longer slowed down there.",
       },
+      {
+        text: "A request you withdraw leaves your head's queue right away, and the button now says Withdraw request.",
+      },
+      {
+        text: "When overtime ends the next day, the form shows the hours and asks you to confirm.",
+      },
+      {
+        text: "Leave and Offset hours are rounded to two decimals on screen.",
+      },
+      {
+        text: "Printed leave, Offset, overtime and undertime forms show typed text exactly as it was typed.",
+      },
+      {
+        text: "Time Off & Overtime, Employees and Categories Config are no longer cut off on a tablet, and Add Category is the page's main button.",
+      },
+      {
+        text: "HR Logs sort, and show as cards on a phone, like the other tabs.",
+      },
+      {
+        text: "The Calendar's main button is red, and the Month view fills the card on a laptop.",
+      },
+      {
+        text: "In New Activity, required fields are marked and the Guests row is tidier.",
+      },
     ],
   },
   {
@@ -1335,6 +1401,27 @@ export const SECTIONS = [
       {
         text: "A long list of choices in a record's picker scrolls inside its pop-up, and the buttons at its bottom stay in view.",
       },
+      {
+        text: "What's New lists every update you have not seen yet, with its date and time.",
+      },
+      {
+        text: "Rows of tabs that do not fit show arrow buttons to reach the rest.",
+      },
+      {
+        text: "Record windows and long chats fill the phone screen, so the message box stays in view.",
+      },
+      {
+        text: "A link to a bug report you cannot open says \"This bug report could not be found.\"",
+      },
+      {
+        text: "My Profile shows your System ID, and the signature box is taller on a phone.",
+      },
+      {
+        text: "A head's profile shows the right numbers: tasks awaiting their approval, and tasks they graded.",
+      },
+      {
+        text: "Help & FAQ fits a phone.",
+      },
     ],
   },
   {
@@ -1349,6 +1436,27 @@ export const SECTIONS = [
         who: ["Sales"],
         sample: "retail-income",
       },
+      {
+        id: "retail-one-row",
+        kind: "change",
+        title: "One row for each Odoo order",
+        body: "Retail now shows one row for each Odoo order, so an order is no longer counted twice. The Marketplace Order ID column shows only real marketplace IDs.",
+        who: ["Sales"],
+        highlights: [
+          {
+            title: "Counted once",
+            text: "One row for each Odoo order.",
+          },
+          {
+            title: "Real IDs only",
+            text: "Notes that held a name or a place are cleared from the Marketplace Order ID column.",
+          },
+          {
+            title: "Shared IDs are listed",
+            text: "Orders that share a Marketplace Order ID are under Missing / Suspect income, each naming the other order. Both stay in the totals.",
+          },
+        ],
+      },
     ],
     alsoFixed: [
       {
@@ -1359,6 +1467,12 @@ export const SECTIONS = [
       },
       {
         text: "On a phone, the date range is a drop-down and orders show as cards.",
+      },
+      {
+        text: "A Custom range with From after To says so under the dates and keeps the figures you had.",
+      },
+      {
+        text: "Order totals and Marketplace Order IDs show in full on a phone.",
       },
     ],
   },
@@ -1552,6 +1666,18 @@ export const SECTIONS = [
       },
       {
         text: "Task Logs no longer shows a LIVE badge it cannot back up, and its rows show the Status on a phone.",
+      },
+      {
+        text: "Only people on the employee list can get a login. Add a new hire to the list before their first sign-in.",
+      },
+      {
+        text: "Settings > Activities has a Group Task row, and lists every type in one place.",
+      },
+      {
+        text: "Every Settings tab has the same look.",
+      },
+      {
+        text: "The AI via GitHub draft button is gone from announcements. Write the announcement text yourself, as before.",
       },
     ],
   },
@@ -1797,6 +1923,15 @@ export const SECTIONS = [
       {
         text: "Opening the Bid Decisions page without access takes you back to the home page.",
       },
+      {
+        text: "OPEX now reads OPEX (planned), because it is an estimate made before buying.",
+      },
+      {
+        text: "On a phone, each line shows all its figures, and evaluations with no SOR show their S0 number.",
+      },
+      {
+        text: "The Technical sheet shows Verdict and Remark on a tablet.",
+      },
     ],
   },
   {
@@ -1832,9 +1967,38 @@ export const SECTIONS = [
       {
         id: "purchase-requests",
         title: "Purchase Requests",
-        body: "An SOR has one Purchase Request, opened by a Stage or with New Purchase Request. Requests are numbered, such as PR_0042. The Deal Team adds products, or uses Ask for a product for one that is not on the S0. Purchasing checks the stock and sets each product's status: Available, To purchase, Still canvassing, Purchased, Received, Cannot source or Cancelled. Tick several lines to change them in one go, and Undo a change for a few seconds after. Replace a product swaps it for another, with a reason. Each request has its own chat. It replaces the old procurement requests and the Procurement Queue.",
+        body: "An SOR has one Purchase Request, opened by a Stage or with New Purchase Request. Requests are numbered, such as PR_0042. The Deal Team adds products, and anyone in the request can use Ask for a product for one that is not on the S0. Purchasing checks the stock and sets each product's status: Available, To purchase, Still canvassing, Purchased, Received, Cannot source or Cancelled. Tick several lines to change them in one go, and Undo a change for a few seconds after. Replace a product swaps it for another, with a reason. Each request has its own chat. It replaces the old procurement requests and the Procurement Queue.",
         who: ["Sales", "Purchasing"],
         sample: "purchase-requests",
+      },
+      {
+        id: "ask-several-products",
+        title: "Ask for several products at once, and fix them after",
+        body: "Ask for a product searches Odoo as you type. Pick a product from the list, or type one in your own words when Odoo has none. Add another product asks for more than one in the same form. Anyone in the request can ask, not only Sales and the Buyer.",
+        points: [
+          "They are all added together, or none are if one is missing its name or quantity.",
+          "Every product asked for, edited or removed gets its own line in the request's Chat, with who did it.",
+          "The Purchase Requests list shows each request's PR number after the SOR number.",
+        ],
+        who: ["Sales", "Purchasing"],
+        flow: [
+          {
+            title: "Search Odoo, or type it",
+            text: "Pick from the list, or use your own words.",
+          },
+          {
+            title: "Add another product",
+            text: "Ask for as many as you need in one form.",
+          },
+          {
+            title: "Edit or Remove",
+            text: "Open the product under Other requests. Anyone in the request can.",
+          },
+          {
+            title: "A P0 is attached",
+            text: "Edit and Remove switch off, and Cancel is the way out.",
+          },
+        ],
       },
       {
         id: "delete-purchase-request",
@@ -1933,12 +2097,12 @@ export const SECTIONS = [
         title: "The IPAS Status, in the team's own words",
         body: "Every IPAS has one Status, picked from a dropdown at the top of the record. It saves at once, with no date to type, and every change is posted in the IPAS's Chat with who made it, so the Chat is its history. A small ? beside the Status, and What do these mean? at the bottom of the dropdown, open a short guide to each step. Done comes only from Filing.",
         points: [
-          "The steps: Order-Draft, Ordered, In Production, Ready for Shipment, Shipped / Picked Up, In Transit, Customs / Port Hold, Arrived at Local Hub, Out for Delivery, Delivered and Done. A Local purchase skips Customs / Port Hold, Arrived at Local Hub and Out for Delivery.",
-          "When the IPAS already knows a later step, such as the PO being confirmed, a payment being recorded against an ask or the goods being received, it suggests that step under the Status. It never moves on its own.",
+          "The steps: Order-Draft, For Payment, Ordered, In Production, Ready for Shipment, Shipped / Picked Up, In Transit, Customs / Port Hold, Arrived at Local Hub, Out for Delivery, Delivered and Done. A Local purchase skips Customs / Port Hold, Arrived at Local Hub and Out for Delivery.",
+          "When the IPAS already knows a later step, such as the PO being confirmed, a payment being recorded against an ask or the goods being received, it suggests that step under the Status. It never moves there on its own.",
           "Purchasing, Super Admins and people with the new Logistics access set the Status until the IPAS is filed. Logistics access also lets them read every IPAS.",
           "The Status shows on the IPAS list, right after the Odoo PO, and in the Excel export, the SOR, the Purchasing Dashboard and the printed IPAS. The State column is gone: the Open, Filed and Cancelled tabs already say it.",
           "The ageing rules for late orders follow the Status steps.",
-          "Payment Approval and For Payment are no longer Status steps: money is told only in the Payment status. IPAS that were on either step moved to Order-Draft, and the move is written in their Chat.",
+          "For Payment keeps where the goods are, with their dates. Picking it opens Ask for payment when nothing is asked yet. Once no request for payment is left open, the Status goes back by itself to where the goods were, and the Chat says so. Payment Approval is no longer a step.",
         ],
         who: ["Purchasing", "Logistics", "Finance"],
         flow: [
@@ -1957,6 +2121,51 @@ export const SECTIONS = [
           {
             title: "Done when filed",
             text: "Done comes only from Filing.",
+          },
+        ],
+      },
+      {
+        id: "ipas-remark",
+        title: "A remark beside the IPAS Status",
+        body: "An IPAS can carry a short remark saying where the order really is. Add or edit it under the Status on the IPAS page.",
+        who: ["Purchasing", "Logistics", "Finance"],
+        highlights: [
+          {
+            title: "On the list too",
+            text: "It shows under the Status on the IPAS list, so nobody has to open the IPAS to know.",
+          },
+          {
+            title: "Posted in the Chat",
+            text: "Every change is posted in the IPAS's Chat.",
+          },
+        ],
+      },
+      {
+        id: "compliance-requirements",
+        title: "Compliance Requirements on the IPAS",
+        body: "Section 5 · Documents of a new IPAS asks whether the order needs a Compliance Requirement. On a Yes, pick one or more kinds: DENR, MARINA, OMB, NTC or FDA. A line at the top of the IPAS, and on the SOR's IPAS summary, shows each kind as done or open.",
+        points: [
+          "Filing only warns while a kind is open or the question is not answered. It never stops you.",
+          "The list of kinds can be changed in Settings > Purchasing, on the Compliance kinds tab.",
+          "IPAS made before this change do not ask. New IPAS have no Compliance (Local) document; older ones keep theirs.",
+        ],
+        who: ["Purchasing"],
+        flow: [
+          {
+            title: "Answer Yes or No",
+            text: "In section 5 · Documents, without pressing Edit.",
+          },
+          {
+            title: "Pick the kinds",
+            text: "One or more.",
+          },
+          {
+            title: "Attach the papers",
+            text: "Each kind keeps its own, such as a permit and its official receipt.",
+          },
+          {
+            title: "Mark it done",
+            text: "With the day and, if you like, a note such as the permit number.",
           },
         ],
       },
@@ -1985,12 +2194,13 @@ export const SECTIONS = [
         title: "For payment, right where payments are added",
         body: "Add payment and Add charge now ask first: Paid already, or For payment (not paid yet). For payment asks the Payers to pay it, with no date paid, method or proof needed. It shows as a grey row in the Payments or Charges table, with Record as paid, Edit and Withdraw. Ask for payment is gone from the More menu.",
         points: [
-          "A supplier item is a Down payment or a Balance, as an amount or a percent of the order, with a priority (Very High, High or Medium) and a note. A charge item takes its kind, such as Freight, an amount and the currency it is billed in, starting on PHP.",
+          "A supplier item is a Down payment, a Balance or a Full payment, as an amount or a percent of the order, with a priority (Very High, High or Medium) and a note. A charge item takes its kind, such as Freight, an amount and the currency it is billed in, starting on PHP.",
           "Several items can be open on one IPAS at once. Only the payment that pays an item closes it: Record as paid always does, and a plain Add payment asks which open item it pays.",
           "There is a Payers list beside the sign-off lists in the IPAS settings, with 201 on it to start. Each new item rings the bell for the Payers, and only they see the For payment count beside IPAS in the side menu.",
           "Super Admins can now add, edit and remove payments and charges, as Purchasing and Finance can.",
           "Every item, payment and charge added, edited or removed writes a line in the IPAS's Chat with its amounts. An edit shows what changed, before and after. These lines notify nobody.",
-          "The Payment column is quieter: nothing when nothing is due, grey text with a small bar for part paid or Fully paid, and an amber For payment with its amount only when an item is waiting. The Payment pill on the record follows the same rule.",
+          "The Payment column is quieter: nothing when nothing is due, grey text with a small bar for part paid or Fully paid, and the amount and what it is for, as plain text, when an item is waiting.",
+          "Full payment is 100% of the order, and is offered only while nothing else has been paid or asked.",
         ],
         who: ["Purchasing", "Finance", "Management"],
         flow: [
@@ -2009,6 +2219,26 @@ export const SECTIONS = [
           {
             title: "The item closes",
             text: "It leaves the Payment Forecast. Paid less than asked? Add the rest as a new item.",
+          },
+        ],
+      },
+      {
+        id: "pesos-requests",
+        title: "Ask for a payment in pesos",
+        body: "On an order in a foreign currency, a request for payment can be asked in pesos. Pick PHP next to Asked in. A payment also has a Pesos taken from the bank box in place of the rate box.",
+        who: ["Purchasing", "Finance"],
+        flow: [
+          {
+            title: "Asked in PHP",
+            text: "Pick PHP when the request is in pesos.",
+          },
+          {
+            title: "Pesos taken from the bank",
+            text: "Type the pesos from the bank paper when you record the payment.",
+          },
+          {
+            title: "The rate is worked out",
+            text: "You no longer type it.",
           },
         ],
       },
@@ -2117,6 +2347,30 @@ export const SECTIONS = [
           {
             title: "Order Monitoring is gone",
             text: "This page replaces it, and old Order Monitoring links open it.",
+          },
+        ],
+      },
+      {
+        id: "opex-report",
+        title: "The OPEX Report for Finance",
+        body: "Finance has a new OPEX Report page, under Finance in the menu and marked Beta. Pick an S0 and it shows what Odoo says the project really spent, its P0 lines and its expenses, against the contract price. Only Finance and Super Admins can open it.",
+        who: ["Finance"],
+        flow: [
+          {
+            title: "Pick an S0",
+            text: "The report reads its P0s and expenses from Odoo.",
+          },
+          {
+            title: "See the totals",
+            text: "Contract price, Actual OPEX, Revenue and what needs a look sit at the top.",
+          },
+          {
+            title: "Fix what Odoo is missing",
+            text: "Type a missing price, add a P0 or a cost, or leave an expense out. Each one is marked typed, and the totals follow.",
+          },
+          {
+            title: "Added by mistake?",
+            text: "Delete the report from its More menu. Nothing changes in Odoo.",
           },
         ],
       },
@@ -2422,7 +2676,31 @@ export const SECTIONS = [
         text: "The IPAS list and the Transmittal Check by page tell you when you have no access, and which list or access you need, Logistics included.",
       },
       {
-        text: "In Purchasing Settings, hovering a document kind that the Payment Approval suggestion uses tells you renaming it is safe.",
+        text: "A Project IPAS no longer needs an SOR.",
+      },
+      {
+        text: "An IPAS charge can be typed in another currency. The rate starts from that day's BSP rate, and you can change it.",
+      },
+      {
+        text: "A saved charge shows its kind as fixed. To change the kind, remove the charge and add it again.",
+      },
+      {
+        text: "Section 5 of the IPAS is quieter: the Required files box is gone, a red star marks a required document, and the Add buttons show only while you edit.",
+      },
+      {
+        text: "A deleted Purchase Request can no longer be changed.",
+      },
+      {
+        text: "A Canvass refuses quotes on Cancelled or Cannot source lines, and marks a past Valid until as expired.",
+      },
+      {
+        text: "New Purchase Request is red, like every page's main button, and Create a PO in Odoo is a button at the top of a Purchase Request.",
+      },
+      {
+        text: "The Purchasing Dashboard totals no longer run off the screen.",
+      },
+      {
+        text: "On a phone, each requested item shows its Status and buttons without scrolling sideways, Save all stays in view while you edit an IPAS section, and charges and sign-offs read as simple lines.",
       },
     ],
   },
