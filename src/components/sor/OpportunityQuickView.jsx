@@ -110,6 +110,7 @@ export default function OpportunityQuickView({
       onClose={onClose}
       onOpenFull={onViewFullDetails}
       openFullLabel="View Full Details"
+      openFullOnPhone
     >
       {() => (
         <SlideOverBody>
