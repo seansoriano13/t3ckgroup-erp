@@ -145,4 +145,14 @@ describe("DeletedOpportunitiesView", () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(refusal));
     expect(toast.success).not.toHaveBeenCalled();
   });
+
+  it("shows an error with Retry when the list cannot load", async () => {
+    opportunityService.getDeletedOpportunities.mockRejectedValueOnce(new Error("boom"));
+    renderWithProviders(<DeletedOpportunitiesView currentUserId="owner-1" isSuperAdmin={false} />);
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.queryByText(/Nothing /)).toBeNull();
+    opportunityService.getDeletedOpportunities.mockResolvedValueOnce([ROW]);
+    await setupUser().click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("Acme Corp")).toBeInTheDocument();
+  });
 });
