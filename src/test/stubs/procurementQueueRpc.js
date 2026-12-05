@@ -15,7 +15,7 @@ const findRow = (table, id) => rowsOf(table).find((row) => row.id === id)
  * for purchase_request_can_manage_members. Who may read and take is proven
  * in the policy tier (44-procurement-queue, 41-purchase-request-chat-and-buyer).
  */
-export function stubProcurementQueueRpcs({ actorId, canManage = false }) {
+export function stubProcurementQueueRpcs({ actorId, canManage = false, approver = false }) {
   const queueRow = (r) => {
     const sor = findRow("sales_opportunities", r.opportunity_id)
     const stage = sor?.flow_stage_id ? findRow("flow_stages", sor.flow_stage_id) : null
@@ -54,6 +54,34 @@ export function stubProcurementQueueRpcs({ actorId, canManage = false }) {
   )
 
   stubRpc("purchase_request_can_manage_members", () => canManage)
+
+  // #1494: the approval read and the approver's answer. `approver` stands in for the Request approver list.
+  stubRpc("purchase_request_approval", (args) => {
+    const r = findRow("purchase_requests", args.p_request_id)
+    if (!r) return null
+    return {
+      state: r.approval_state ?? null,
+      by_id: r.approval_by ?? null,
+      by_name: r.approval_by ? findRow("employees", r.approval_by)?.name ?? null : null,
+      at: r.approval_at ?? null,
+      reason: r.approval_reason ?? null,
+      can_answer: approver,
+    }
+  })
+  stubRpc("purchase_request_answer_approval", (args) => {
+    const r = findRow("purchase_requests", args.p_request_id)
+    if (!approver) throw pgrstError("42501", "purchase_request_answer_approval: only a Request approver may answer")
+    if (args.p_answer === "declined" && !String(args.p_reason || "").trim()) {
+      throw pgrstError("22023", "purchase_request_answer_approval: a decline needs a reason")
+    }
+    updateRow("purchase_requests", r, {
+      approval_state: args.p_answer,
+      approval_by: actorId,
+      approval_at: new Date().toISOString(),
+      approval_reason: args.p_answer === "declined" ? args.p_reason : null,
+    })
+    return null
+  })
 
   const ensureMember = (requestId, employeeId) => {
     const inside = rowsOf("purchase_request_members").some(
