@@ -23,7 +23,7 @@
 
 export const RELEASE = {
   title: "What's new: October–December",
-  window: "Everything that changed in the ERP from 1 October to 3 December 2026.",
+  window: "Everything that changed in the ERP from 1 October to 5 December 2026.",
 }
 
 export const SECTIONS = [
@@ -367,6 +367,18 @@ export const SECTIONS = [
       },
       {
         text: "The Commission window fills the phone screen, and SOR names fit on a tablet.",
+      },
+      {
+        text: "The SOR lists and the SOR window fit a phone and a tablet. On a phone, each SOR shows as a card with its Status.",
+      },
+      {
+        text: "From a tablet up, column headings stay in view while you scroll the SOR lists.",
+      },
+      {
+        text: "On a phone, each product on the Register SOR form stacks, so every field has room.",
+      },
+      {
+        text: "Deleting a SOR asks in a dialog, and the Deleted and Archived lists show an error when they cannot load.",
       },
     ],
   },
