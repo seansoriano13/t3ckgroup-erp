@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { APPROVAL_STATE } from "@/constants/purchaseRequest";
 import { purchaseRequestService } from "@/services/purchaseRequestService";
 import { formatDate } from "@/utils/formatDate.js";
-import { purchaseRequestKeys } from "./queryKeys";
+import { approvalQueueKey, purchaseRequestKeys } from "./queryKeys";
 import { refusal } from "./requestHooks";
 import { useRequestApproval } from "./useRequestApproval";
 
@@ -30,7 +30,11 @@ export default function RequestApproval({ requestId }) {
       setReason("");
     },
     onError: (err) => toast.error(refusal(err)),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: purchaseRequestKeys.all(requestId) }),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: purchaseRequestKeys.all(requestId) });
+      // The Approval Center tab and the sidebar count read this list too.
+      queryClient.invalidateQueries({ queryKey: approvalQueueKey });
+    },
   });
 
   if (!approval?.state) return null;
