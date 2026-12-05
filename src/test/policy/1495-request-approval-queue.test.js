@@ -45,10 +45,17 @@ afterAll(async () => {
 })
 
 describe("Request approval queue", () => {
-    it("tells every approver except the opener when a Direct request opens", async () => {
-        await setApprovers(ids.ipasSigner, ids.ordinary)
+    it("tells every approver when a non-approver opens a Direct request", async () => {
+        await setApprovers(ids.ipasSigner, ids.hr)
         const id = await open("ordinary")
         expect(await bells(id, ids.ipasSigner)).toHaveLength(1)
+        expect(await bells(id, ids.hr)).toHaveLength(1)
+        expect(await bells(id, ids.ordinary)).toHaveLength(0)
+    })
+
+    it("does not ask an approver who opens the request themselves", async () => {
+        await setApprovers(ids.ipasSigner, ids.ordinary)
+        const id = await open("ordinary")
         expect(await bells(id, ids.ordinary)).toHaveLength(0)
     })
 
