@@ -36,6 +36,9 @@ function formatWhen(iso) {
   }, { time: true });
 }
 
+/** #1496: said under a Purchased event the server marked as bought on a waiting or declined request. */
+const BOUGHT_WITHOUT_YES = { waiting: "Bought without approval", declined: "Bought after a decline" };
+
 const Message = memo(function Message({ message, highlighted = false }) {
   const isEvent = !!message.metadata?.event;
   return (
@@ -65,6 +68,11 @@ const Message = memo(function Message({ message, highlighted = false }) {
           mentions={message.metadata?.mentions}
           className={cn("text-sm break-words", isEvent ? "text-muted-foreground italic" : "text-foreground")}
         />
+        {BOUGHT_WITHOUT_YES[message.metadata?.approval_state] && (
+          <p className="mt-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-400">
+            {BOUGHT_WITHOUT_YES[message.metadata.approval_state]}
+          </p>
+        )}
         <AttachmentList attachments={message.metadata?.attachments} className={message.content ? "mt-2" : "mt-1"} />
       </div>
     </li>
