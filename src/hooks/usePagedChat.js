@@ -3,6 +3,11 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 
 export const CHAT_PAGE_SIZE = 30;
 
+// The time to page back from. Task and group-task Chats map rows to camelCase
+// (`createdAt`); the rest pass raw rows (`created_at`). Reading only one name
+// made every task Chat stop at its newest page.
+const pageCursor = (message) => message?.created_at ?? message?.createdAt;
+
 /**
  * A Chat that loads its newest Messages first and older ones on demand, so a
  * long Chat costs what is on screen rather than what was ever said.
@@ -23,7 +28,7 @@ export function usePagedChat({ queryKey, fetchPage, enabled = true, pageSize = C
     initialPageParam: null,
     queryFn: ({ pageParam }) => fetchPage({ before: pageParam, limit: pageSize }),
     getNextPageParam: (lastPage) =>
-      lastPage.length >= pageSize ? lastPage[0]?.created_at : undefined,
+      lastPage.length >= pageSize ? pageCursor(lastPage[0]) : undefined,
   });
 
   const messages = useMemo(() => {

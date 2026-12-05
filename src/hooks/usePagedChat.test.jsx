@@ -33,4 +33,23 @@ describe("usePagedChat", () => {
     await waitFor(() => expect(result.current.messages).toHaveLength(5));
     expect(result.current.hasMore).toBe(false);
   });
+
+  // Task and group-task Chats map rows to camelCase (`createdAt`); older pages
+  // must still load for them.
+  it("pages a Chat whose Messages carry createdAt instead of created_at", async () => {
+    const camel = all.map(({ id, created_at }) => ({ id, createdAt: created_at }));
+    const fetchCamel = vi.fn(async ({ before, limit }) =>
+      camel.filter((m) => !before || m.createdAt < before).slice(-limit),
+    );
+    const { result } = renderHook(
+      () => usePagedChat({ queryKey: ["camel"], fetchPage: fetchCamel, pageSize: 2 }),
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current.messages.map((m) => m.id)).toEqual(["m4", "m5"]));
+    expect(result.current.hasMore).toBe(true);
+
+    await act(() => result.current.loadMore());
+    await waitFor(() => expect(result.current.messages.map((m) => m.id)).toEqual(["m2", "m3", "m4", "m5"]));
+    expect(fetchCamel).toHaveBeenLastCalledWith({ before: camel[3].createdAt, limit: 2 });
+  });
 });
