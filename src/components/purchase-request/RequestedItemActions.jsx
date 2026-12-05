@@ -25,6 +25,7 @@ import {
 import { purchaseRequestKeys } from "./queryKeys";
 import { useRefreshRequest } from "./requestHooks";
 import { useItemStatusUndo } from "./useItemStatusUndo";
+import { useBuyAnyway } from "./BuyAnyway";
 import { OVER_REQUEST_MODAL } from "./stacking";
 import { shortStockOf } from "../../utils/requestedItem";
 
@@ -136,6 +137,7 @@ function StatusMenu({ close, children }) {
 export default function RequestedItemActions({ item, request, actor }) {
   const refresh = useRefreshRequest(request?.id);
   const announce = useItemStatusUndo(request?.id);
+  const buyAnyway = useBuyAnyway(request?.id);
   const [confirming, setConfirming] = useState(null);
   const [pickingLines, setPickingLines] = useState(false);
   const [correctingPo, setCorrectingPo] = useState(false);
@@ -197,6 +199,8 @@ export default function RequestedItemActions({ item, request, actor }) {
     if (CONFIRM[status]) setConfirming(status);
     // #803: Available on short stock is never refused, but the reason is asked for first.
     else if (status === ITEM_STATUS.AVAILABLE && short) setShortOpen(true);
+    // #1496: Purchased on a waiting or declined request asks "Buy anyway?" first.
+    else if (status === ITEM_STATUS.PURCHASED) buyAnyway.guard(() => moveMutation.mutate({ status }));
     else moveMutation.mutate({ status });
   };
   const busy = moveMutation.isPending;
@@ -204,6 +208,7 @@ export default function RequestedItemActions({ item, request, actor }) {
   const confirm = confirming && CONFIRM[confirming];
   const dialogs = (
     <>
+      {buyAnyway.dialog}
       <ConfirmDialog
         open={!!confirming}
         onOpenChange={(open) => !open && setConfirming(null)}

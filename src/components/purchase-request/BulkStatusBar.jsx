@@ -13,6 +13,7 @@ import { shortStockOf } from "../../utils/requestedItem";
 import { refusal, useRefreshRequest } from "./requestHooks";
 import { UNDO_MS } from "./useItemStatusUndo";
 import { OVER_REQUEST_MODAL } from "./stacking";
+import { useBuyAnyway } from "./BuyAnyway";
 
 const WAYS_OUT = [ITEM_STATUS.CANNOT_SOURCE, ITEM_STATUS.CANCELLED];
 
@@ -28,6 +29,7 @@ const plural = (n) => `${n} ${n === 1 ? "line" : "lines"}`;
  */
 export default function BulkStatusBar({ requestId, items, side, stockSnapshot, onClear }) {
   const refresh = useRefreshRequest(requestId);
+  const buyAnyway = useBuyAnyway(requestId);
   const [asking, setAsking] = useState(null);
   const [reason, setReason] = useState("");
   const statuses = bulkStatuses(items, side);
@@ -73,6 +75,8 @@ export default function BulkStatusBar({ requestId, items, side, stockSnapshot, o
 
   const choose = (status) => {
     if (WAYS_OUT.includes(status) || (status === ITEM_STATUS.AVAILABLE && anyShort)) setAsking(status);
+    // #1496: Purchased on a waiting or declined request asks "Buy anyway?" first.
+    else if (status === ITEM_STATUS.PURCHASED) buyAnyway.guard(() => mutation.mutate({ status, why: null }));
     else mutation.mutate({ status, why: null });
   };
   const closeAsk = () => {
@@ -107,6 +111,7 @@ export default function BulkStatusBar({ requestId, items, side, stockSnapshot, o
       <Button type="button" size="sm" variant="ghost" className="ml-auto" onClick={onClear}>
         Clear
       </Button>
+      {buyAnyway.dialog}
       <ConfirmDialog
         open={!!asking}
         onOpenChange={(open) => !open && closeAsk()}
