@@ -1,7 +1,7 @@
 /**
  * Buy anyway (#1496, spec #1493): the Purchased event carries the request's approval state, and only
  * when that state is waiting or declined. The screen sends no flag.
- * 20261231100000_1496_buy_anyway.sql
+ * 20261231100000_1496_buy_anyway.sql, 20261231110000_1496_buy_anyway_synced_events.sql
  */
 import { describe, it, expect, beforeAll, afterAll } from "vitest"
 import { clientFor, ensureCastLoaded, ids, castEmail } from "./support/cast.js"
@@ -83,5 +83,19 @@ describe("the Purchased event records the approval state", () => {
         })
         const { data } = await svc().from("purchase_request_messages").select("metadata").eq("request_id", requestId).contains("metadata", { item_id: id, to: "cancelled" })
         expect(data[0].metadata).not.toHaveProperty("approval_state")
+    })
+
+    it("also tags a Purchased the PO sync or the SOR follow wrote", async () => {
+        await setApproval("waiting")
+        const id = await seedItem()
+        for (const event of ["item_po_synced", "item_followed_sor"]) {
+            await svc().from("purchase_request_messages").insert({
+                request_id: requestId, author_id: ids.stageParticipant, content: "x",
+                metadata: { event, item_id: id, from: "to_purchase", to: "purchased" },
+            })
+        }
+        const events = await purchasedEvents(id)
+        expect(events).toHaveLength(2)
+        for (const e of events) expect(e.metadata.approval_state).toBe("waiting")
     })
 })
