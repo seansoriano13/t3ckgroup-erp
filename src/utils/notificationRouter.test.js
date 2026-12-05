@@ -288,6 +288,8 @@ describe("handleNotificationRoute", () => {
       "PURCHASE_REQUEST_ITEM_ADDED",
       "PURCHASE_REQUEST_MESSAGE",
       "PURCHASE_REQUEST_MENTION",
+      "PURCHASE_REQUEST_APPROVAL_NEEDED",
+      "PURCHASE_REQUEST_APPROVAL_ANSWERED",
     ])("opens the Purchase Request a %s names", (type) => {
       // #307. None of these may contain "TASK": the generic branch below
       // would send them to the task pages.

@@ -66,6 +66,7 @@ async function ipasListMembership(employee) {
     isTransmittalWarehouse: false,
     isTransmittalCheckBy: false,
     isTransmittalTechnical: false,
+    isRequestApprover: false,
   };
   try {
     const { data, error } = await supabase.from("ipas_signer_lists").select("list_key").eq("employee_id", employee.id);
@@ -86,6 +87,8 @@ async function ipasListMembership(employee) {
       // On the Check by list: the Approval Center's Transmittal queue.
       isTransmittalCheckBy: keys.includes(TRANSMITTAL_STAFF_LIST.CHECK_BY),
       isTransmittalTechnical: keys.includes(TRANSMITTAL_STAFF_LIST.TECHNICAL),
+      // On the Request approver list (#1495): the Approval Center's Purchase Requests tab.
+      isRequestApprover: keys.includes(REQUEST_APPROVERS_LIST),
     };
   } catch {
     return none;
@@ -219,6 +222,7 @@ export const employeeService = {
       // On the Transmittal Check by list: the nav shows the Check by queue.
       isTransmittalCheckBy: ipasLists.isTransmittalCheckBy,
       isTransmittalTechnical: ipasLists.isTransmittalTechnical,
+      isRequestApprover: ipasLists.isRequestApprover,
       // On the Costing Matrix's Final Acquire list: decides Bid Decisions (#320).
       isFinalAcquire,
       // Sees the money side of at least one Costing Matrix: Bid Decisions and the Costing Matrix page.
