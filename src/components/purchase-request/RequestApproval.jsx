@@ -74,7 +74,7 @@ export default function RequestApproval({ requestId }) {
       {state === APPROVAL_STATE.DECLINED && why && <p className="mt-1 text-sm text-muted-foreground">{why}</p>}
       {canAnswer && declining && (
         <div className="mt-2 flex flex-col gap-2">
-          <Textarea aria-label="Reason for declining" value={reason} onChange={(e) => setReason(e.target.value)} rows={2} />
+          <Textarea aria-label="Reason for declining" placeholder="Why are you declining? The Buyer and Requesters will see this." value={reason} onChange={(e) => setReason(e.target.value)} rows={2} />
           <div className="flex gap-2">
             <Button
               type="button"

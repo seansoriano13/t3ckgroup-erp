@@ -23,6 +23,9 @@ export function StatusPill({ item }) {
 
 /** Where the request is in its chain, one segment per step, the current one filled. */
 export function StageMeter({ chain }) {
+  // A queue with no sign-off chain (Purchase Request approval, Transmittal Check by, Bid
+  // Decision) has no stage to show; "Complete" would read as if it were already done.
+  if (chain.length === 0) return <span className="text-[11px] text-muted-foreground">—</span>;
   const at = chain.findIndex((s) => s.state === "current");
   return (
     <div className="min-w-0">
