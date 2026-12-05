@@ -3,6 +3,7 @@ import { renderHookWithQuery } from "../test/support";
 import { useNavBadges } from "./useNavBadges";
 import { taskService } from "../services/taskService";
 import { ipasService } from "../services/ipasService";
+import { purchaseRequestService } from "../services/purchaseRequestService";
 
 vi.mock("../services/taskService", () => ({
   taskService: {
@@ -20,6 +21,12 @@ vi.mock("../services/ipasService", () => ({
   ipasService: {
     pendingSignoffsFor: vi.fn().mockResolvedValue([]),
     list: vi.fn().mockResolvedValue([]),
+  },
+}));
+
+vi.mock("../services/purchaseRequestService", () => ({
+  purchaseRequestService: {
+    listApprovalQueue: vi.fn().mockResolvedValue([]),
   },
 }));
 
@@ -56,8 +63,25 @@ describe("useNavBadges", () => {
       meetingApprovals: 0,
       ipasSignoffs: 0,
       ipasForPayment: 0,
+      purchaseRequestApprovals: 0,
       mySors: 0,
     });
+  });
+
+  it("counts the Purchase Requests waiting for approval for a Request approver only (spec #1493)", async () => {
+    purchaseRequestService.listApprovalQueue.mockResolvedValue([{ id: "r1" }, { id: "r2" }, { id: "r3" }]);
+
+    const grace = renderHookWithQuery(() => useNavBadges({ id: "grace", isRequestApprover: true }));
+    await vi.waitFor(() => {
+      expect(grace.result.current.purchaseRequestApprovals).toBe(3);
+    });
+
+    purchaseRequestService.listApprovalQueue.mockClear();
+    const other = renderHookWithQuery(() => useNavBadges({ id: "plain", isSuperAdmin: true }));
+    await vi.waitFor(() => {
+      expect(other.result.current.purchaseRequestApprovals).toBe(0);
+    });
+    expect(purchaseRequestService.listApprovalQueue).not.toHaveBeenCalled();
   });
 
   it("counts the IPAS sections waiting on an approver, and doesn't ask anyone else", async () => {
