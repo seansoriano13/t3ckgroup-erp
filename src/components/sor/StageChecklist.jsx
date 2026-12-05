@@ -9,6 +9,7 @@ import { employeeGroupService } from "../../services/employeeGroupService";
 import { confirmActionToast } from "../ui/CustomToast";
 import { storageService } from "../../services/storageService";
 import { attachmentAcceptType, acceptsLabel, listableAttachments } from "../../utils/attachments";
+import StatusBadge from "../StatusBadge";
 import StageChecklistRow from "./StageChecklistRow";
 import BrochureLibraryPicker from "../BrochureLibraryPicker";
 import {
@@ -276,16 +277,10 @@ export default function StageChecklist({
               What {opportunity?.status ? "this Stage" : "the Stage"} owes
             </p>
             {applicable.length > 0 && (
-              <span
-                className={cn(
-                  "shrink-0 rounded-md px-2 py-0.5 text-label font-black uppercase tracking-wider tabular-nums",
-                  conditionsDone
-                    ? "bg-green-9/15 text-green-11"
-                    : "bg-amber-9/15 text-amber-11",
-                )}
-              >
-                {satisfiedCount} of {applicable.length}
-              </span>
+              <StatusBadge
+                theme={conditionsDone ? "green" : "amber"}
+                label={`${satisfiedCount} of ${applicable.length}`}
+              />
             )}
           </div>
 

@@ -62,11 +62,12 @@ function useShell(className = "", autofilled = false) {
  * A titled section of the SOR form holding several fields in one card, so
  * related fields read as one block rather than a stack of separate boxes
  * (#871). `columns={2}` lays them out two across from the small breakpoint
- * up; `aside` sits at the right of the title (a notice, a count).
+ * up; `aside` sits at the right of the title (a notice, a count). No `m-0` on
+ * the fieldset: it would cancel the form's own gap under the group.
  */
 export function SorFieldGroup({ label, aside = null, columns = 1, className = "", children }) {
   return (
-    <fieldset className={cn("min-w-0 border-0 p-0 m-0", className)}>
+    <fieldset className={cn("min-w-0 border-0 p-0", className)}>
       <legend className="w-full mb-2 px-1">
         <span className="flex flex-wrap items-center justify-between gap-2">
           <span className={`${CAPTION_BASE} text-muted-foreground tracking-widest`}>{label}</span>
