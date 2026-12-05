@@ -121,7 +121,7 @@ export default function NestedShell({ p, nav = "crumb", renderSummary }) {
       {p.windowsBanner}
 
       {!ctx.isEditing && (
-        <div className="flex shrink-0 items-center justify-between gap-4 border-b border-border/60 px-6 py-2 max-sm:gap-2 max-sm:px-3">
+        <div className="flex shrink-0 items-center justify-between gap-4 border-b border-border/60 px-6 py-2 max-sm:gap-2 max-sm:px-3 max-sm:py-1">
           <ScrollCueNav className="flex min-w-0 items-center gap-1" aria-label="Breadcrumb">
             {nav === "pills" ? (
               <>

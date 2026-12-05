@@ -534,7 +534,8 @@ export default function SorModal({
   const returnStageIds = useReturnStageIds(activeOpportunity, runsFlow && isOpen);
 
   const deleteMutation = useMutation({
-    mutationFn: () => opportunityService.deleteOpportunity(id, user?.id),
+    // The caller may name the SOR it asked about; without one it is the open SOR.
+    mutationFn: (targetId) => opportunityService.deleteOpportunity(targetId ?? id, user?.id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["opportunities"] });
       toast.success("SOR deleted.");
@@ -609,6 +610,7 @@ export default function SorModal({
     })();
   }, [isOpen, id, opportunity?.sales_reference, queryClient]);
 
+  const contentRef = useRef(null);
   // ←/→ step to siblingIds' neighbour, skipped while a text field is focused
   // so it doesn't fight with normal cursor movement while typing.
   useEffect(() => {
@@ -616,6 +618,10 @@ export default function SorModal({
     const handleKeyDown = (e) => {
       if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
       if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      // A dialog open over this window (Delete, Mark as Lost, Revert) asks about this SOR: never step under it.
+      const dialogs = document.querySelectorAll('[role="dialog"],[role="alertdialog"]');
+      const front = dialogs[dialogs.length - 1];
+      if (contentRef.current && front && !front.contains(contentRef.current)) return;
       // Anything that owns its own arrow keys (fields, selects, tabs, menus, the stage ribbon) keeps them.
       const el = document.activeElement;
       const tag = el?.tagName;
@@ -1043,6 +1049,7 @@ export default function SorModal({
       }}
     >
       <RecordModalContent
+        ref={contentRef}
         showCloseButton={false}
         // z-[70] is the record layer (ModalShell's record window, e.g. the S0 Evaluation).
         // The SOR is a record too, so opened over one it stacks on top of it (#886).
