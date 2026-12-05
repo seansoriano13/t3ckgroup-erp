@@ -7,7 +7,7 @@ import { redeemRecoveryToken } from "../../lib/recoveryToken";
 import { markRecoveryActive, clearRecoveryActive } from "../../lib/recoveryFlag";
 import { readRecoveryParams } from "../../lib/recoveryLink";
 import { passwordService } from "../../services/passwordService";
-import { Button } from "../../components/ui/button";
+import { Button, buttonVariants } from "../../components/ui/button";
 import PageLoading from "@/components/ui/PageLoading";
 import { FieldBox } from "@/components/ui/FieldBox";
 
@@ -274,8 +274,8 @@ export default function ResetPassword() {
     const showProfileHint = signedIn && invalidReason === NO_TOKEN_COPY;
     return (
       <div className="min-h-screen flex items-center justify-center bg-mauve-2 px-4">
-        <div className="bg-card max-w-md w-full rounded-2xl border border-mauve-6 shadow-sm p-8 space-y-4 text-center">
-          <h1 className="text-2xl font-bold text-mauve-12">
+        <div className="bg-card max-w-md w-full rounded-xl border border-mauve-6 shadow-sm p-4 space-y-4 text-center">
+          <h1 className="text-2xl font-black text-mauve-12">
             Can&rsquo;t reset your password
           </h1>
           <p className="text-mauve-10 text-sm">
@@ -289,7 +289,7 @@ export default function ResetPassword() {
           )}
           <Link
             to={showProfileHint ? "/profile" : "/login"}
-            className="inline-block bg-mauve-3 hover:bg-mauve-4 border border-mauve-6 text-mauve-12 px-6 py-3 rounded-xl font-bold transition-all"
+            className={buttonVariants({ variant: "outline" })}
           >
             {showProfileHint ? "Go to My Profile" : "Back to login"}
           </Link>
@@ -302,23 +302,23 @@ export default function ResetPassword() {
     <div className="min-h-screen flex items-center justify-center bg-mauve-2 px-4">
       <form
         onSubmit={handleSubmit}
-        className="bg-card max-w-md w-full rounded-2xl border border-mauve-6 shadow-sm p-8 space-y-5"
+        className="bg-card max-w-md w-full rounded-xl border border-mauve-6 shadow-sm p-4 space-y-5"
       >
         <div>
-          <h1 className="text-2xl font-bold text-mauve-12">Set a new password</h1>
+          <h1 className="text-2xl font-black text-mauve-12">Set a new password</h1>
           <p className="text-mauve-10 text-sm mt-1">
             Choose a password for your T3CKGROUP account.
           </p>
         </div>
 
         <div className="grid gap-2">
-          <FieldBox label="New Password" htmlFor="new-password" />
+          <FieldBox label="New Password" htmlFor="new-password" required />
           <Input
             id="new-password"
             ref={passwordRef}
             aria-invalid={errors.password ? true : undefined}
             aria-describedby={errors.password ? "new-password-error" : undefined}
-            className="h-auto px-4 py-3 bg-mauve-3 border-mauve-6 text-mauve-12 rounded-lg placeholder:text-mauve-8"
+            className="bg-mauve-3"
             type="password"
             autoComplete="new-password"
             value={password}
@@ -335,13 +335,13 @@ export default function ResetPassword() {
         </div>
 
         <div className="grid gap-2">
-          <FieldBox label="Confirm Password" htmlFor="confirm-password" />
+          <FieldBox label="Confirm Password" htmlFor="confirm-password" required />
           <Input
             id="confirm-password"
             ref={confirmRef}
             aria-invalid={errors.confirm ? true : undefined}
             aria-describedby={errors.confirm ? "confirm-password-error" : undefined}
-            className="h-auto px-4 py-3 bg-mauve-3 border-mauve-6 text-mauve-12 rounded-lg placeholder:text-mauve-8"
+            className="bg-mauve-3"
             type="password"
             autoComplete="new-password"
             value={confirmPassword}
@@ -357,7 +357,7 @@ export default function ResetPassword() {
           )}
         </div>
 
-        <Button type="submit" disabled={isSubmitting} className="h-auto bg-red-9 text-primary-foreground hover:bg-red-7 px-12 py-3 w-full">
+        <Button type="submit" disabled={isSubmitting} className="h-10 bg-red-9 text-primary-foreground hover:bg-red-7 w-full">
 {isSubmitting ? "Saving…" : "Save Password"}
 </Button>
       </form>

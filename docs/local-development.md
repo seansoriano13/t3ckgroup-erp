@@ -85,7 +85,7 @@ Local data is disposable by design and never committed:
 when no Odoo credentials are set (`isLocalStack` in `_shared/odoo.ts`). To read
 **real Odoo data** locally (the `odoo-*` reads, IPAS PO lookups, supplier search), put the
 Odoo secrets in `supabase/functions/.env` (gitignored: `ODOO_URL`, `ODOO_DB`,
-`ODOO_USERNAME`, `ODOO_API_KEY`, `ODOO_ADMIN_TOKEN`) and serve with them:
+`ODOO_USERNAME`, `ODOO_API_KEY`, `ODOO_ADMIN_TOKEN`; the full list of edge function secrets is in `supabase/functions/.env.example`) and serve with them:
 
 ```
 pnpm local:start    # starts the stack AND serves the functions with that file; leave running

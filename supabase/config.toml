@@ -56,6 +56,12 @@ enable_anonymous_sign_ins = false
 subject = "Reset your T3ckgroup password"
 content_path = "./supabase/templates/recovery.html"
 
+# Only an email on the employee list can get a login (migration
+# 20261231060000). Hosted projects switch the same hook on in the dashboard.
+[auth.hook.before_user_created]
+enabled = true
+uri = "pg-functions://postgres/public/hook_before_user_created"
+
 [auth.external.google]
 enabled = true
 client_id = "657214572650-l21fq9k3kp078k343go0o22toagqgirs.apps.googleusercontent.com"
@@ -129,8 +135,12 @@ verify_jwt = false
 [functions.currency-rates-fetch]
 verify_jwt = false
 
+[functions.bug-report-file-cleanup]
+verify_jwt = false
+
 [functions.odoo-costing-costs]
 [functions.odoo-document-admin]
+[functions.odoo-opex-report]
 [functions.odoo-po-ipas]
 [functions.odoo-po-rollup]
 [functions.odoo-po-suggest]

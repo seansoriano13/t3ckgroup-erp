@@ -24,6 +24,39 @@ describe("EmployeeManagement", () => {
     mockUser.current = makeHrEmployee({ name: "HR Admin" });
   });
 
+  it("shows role flags as StatusBadge pills with the same words", async () => {
+    makeEmployee({ name: "Leave Boss", can_manage_leaves: true });
+    makeEmployee({ name: "Standard Worker" });
+
+    renderWithProviders(
+      <MemoryRouter>
+        <EmployeeManagement />
+      </MemoryRouter>
+    );
+
+    const leaveRow = (await screen.findByText("Leave Boss")).closest("tr");
+    expect(within(leaveRow).getByText("Leave Mgr")).toBeVisible();
+    const standardRow = screen.getByText("Standard Worker").closest("tr");
+    expect(within(standardRow).getByText("Standard")).toBeVisible();
+    expect(within(standardRow).queryByText("Leave Mgr")).not.toBeInTheDocument();
+  });
+
+  it("puts Add Category in the page action slot on the Categories tab and opens the form", async () => {
+    const user = setupUser();
+    renderWithProviders(
+      <MemoryRouter>
+        <EmployeeManagement />
+      </MemoryRouter>
+    );
+
+    await user.click(await screen.findByRole("tab", { name: "Categories Config" }));
+    const add = await screen.findByRole("button", { name: /Add Category/ });
+    // The page action sits in the header, outside the tab body.
+    expect(screen.getByTestId("page-body")).not.toContainElement(add);
+    await user.click(add);
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  });
+
   it("filters the table by the Leave Manager role flag and ensures Standard excludes them", async () => {
     const user = setupUser();
 

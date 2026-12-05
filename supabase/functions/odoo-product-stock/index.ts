@@ -19,10 +19,14 @@ import {
   isConfigured,
   jsonResponse,
 } from "../_shared/odoo.ts";
+import { requireEmployee } from "../_shared/caller.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
+  }
+  if (!(await requireEmployee(req))) {
+    return jsonResponse({ success: false, message: "Not signed in." }, 401);
   }
 
   if (!isConfigured()) {

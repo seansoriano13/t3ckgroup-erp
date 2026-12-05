@@ -4,6 +4,7 @@ import { db } from "@/test/db/store"
 import { waitForNetworkIdle } from "@/test/network"
 import { makeEmployee, makeHead, makeHrEmployee, makeOpportunity, makeStageVisit, makeSuperAdmin } from "@/test/factories"
 import { stubEdgeFunction } from "@/test/msw/server"
+import { stubGroupTaskRateRpc } from "@/test/stubs/groupTaskRateRpc"
 
 /**
  * A group task is one piece of work split across several people, each with
@@ -475,6 +476,22 @@ describe("groupTaskService", () => {
       const rated = await membersOf(task.id)
       expect(rated.every((m) => m.grade === 4 && m.grade_remarks === "Thorough")).toBe(true)
       expect(rated.every((m) => m.rated_by === creator.id && m.rated_at)).toBe(true)
+    })
+
+    it("saves the grades when the evaluator is a plain employee, not a manager", async () => {
+      const task = await createTask({ evaluatorId: bob.id })
+      const members = await membersOf(task.id)
+      stubGroupTaskRateRpc({ actorId: bob.id })
+
+      await groupTaskService.rateMembers(
+        task.id,
+        members.map((m) => ({ memberId: m.id, grade: 5, gradeRemarks: "Well done" })),
+        bob.id,
+      )
+
+      const rated = await membersOf(task.id)
+      expect(rated.every((m) => m.grade === 5 && m.rated_by === bob.id)).toBe(true)
+      expect((await groupTaskService.getGroupTaskById(task.id)).status).toBe("HR_PENDING")
     })
 
     it("hands the task to HR once everyone is graded", async () => {

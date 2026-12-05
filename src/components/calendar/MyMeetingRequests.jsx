@@ -1,10 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
 import { useMeetingRealtime } from '@/hooks/useMeetingRealtime';
 import { useAuth } from '@/context/AuthContext';
+import { CalendarDays } from 'lucide-react';
+import StatusBadge from '@/components/StatusBadge';
+import EmptyState from '@/components/ui/EmptyState';
 import PageLoading from '@/components/ui/PageLoading';
 import QueryError from '@/components/ui/QueryError';
 import { MEETING_STATUS_LABEL, activityWhen, lastDayStart, meetingPlace, meetingRequestService } from '@/services/meetingRequestService';
 import MeetingActions from './MeetingActions.jsx';
+
+// Waiting and declined statuses the shared status lookup does not know.
+const BADGE_THEME = { PENDING_HEAD: 'amber', PENDING_HR: 'amber', DECLINED: 'red' };
 
 /** "My Activities": every request I filed, run as Lead, or am a Participant in, with its status and history. */
 export default function MyMeetingRequests() {
@@ -18,7 +24,7 @@ export default function MyMeetingRequests() {
 
   if (error) return <QueryError onRetry={refetch} />;
   if (isLoading) return <PageLoading />;
-  if (!data?.length) return <p className="py-8 text-center text-sm text-muted-foreground">No Activities yet.</p>;
+  if (!data?.length) return <EmptyState icon={CalendarDays} title="No Activities yet." />;
 
   return (
     <ul className="flex flex-col gap-2" data-testid="my-meeting-requests">
@@ -26,9 +32,7 @@ export default function MyMeetingRequests() {
         <li key={r.id} className="break-words rounded-lg border border-border bg-card p-3 text-sm">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="min-w-0 break-words font-semibold">{r.purpose}</span>
-            <span className="rounded-full border border-border px-2 py-0.5 text-xs font-medium">
-              {MEETING_STATUS_LABEL[r.status] ?? r.status}
-            </span>
+            <StatusBadge status={r.status} theme={BADGE_THEME[r.status]} label={MEETING_STATUS_LABEL[r.status] ?? r.status} />
           </div>
           <p className="text-xs text-muted-foreground">
             {meetingPlace(r) ? `${meetingPlace(r)} · ` : ''}{activityWhen(r)} · Lead {r.facilitator?.name}

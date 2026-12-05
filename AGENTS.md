@@ -56,6 +56,27 @@ for a schema ticket, the policy tier too. Never commit purchasing work to
 - **One local Supabase stack** serves both worktrees: `pnpm db:reset` when you
   switch between them, or the other branch's migrations are in the way.
 
+### Vercel builds cost money
+
+Vercel bills every build, rounded up to a whole minute. In November 2026, 1,280 builds in
+two weeks used up the plan's credit; 1,088 of them were branch previews.
+Now only two branches build: `main` on `t3ckgroup-erp`, `staging` on
+`t3ckgroup-erp-staging`. Every other branch builds nothing.
+
+- **Never turn previews back on**: not in the Vercel project settings, not by adding a
+  branch to `git.deploymentEnabled` in `vercel.json`. To look at a branch, run
+  `pnpm dev:staging` (staging data) or `pnpm dev` (local data).
+- **Never run `vercel`, `vercel deploy` or `vercel --prod`**, add a deploy hook, or link
+  another Vercel project to this repo, unless Sean asks for it.
+- **Merge to `staging` in batches.** Merge ready PRs one right after another, and let
+  docs and tracker PRs wait to go in with a code merge. Vercel runs one build per branch
+  at a time and skips to the newest commit, so a batch costs two or three builds.
+- **Change env vars first, all together, then redeploy once.**
+- **When asked about the bill**, start with
+  `vercel usage --scope seanxiety --group-by project`, then the deployment count per branch.
+
+The settings and the reasons are in `docs/adr/0008-branch-topology-and-deploy-triggers.md`.
+
 ### Local-first development
 
 Default to the local Supabase stack (see "Local development" below) for
@@ -113,8 +134,8 @@ In the Bash tool write paths with forward slashes (`/d/Sean/t3ckgroup-erp`). Bac
 
 ### Running tests
 
-Never run the whole suite (`pnpm test`, `pnpm vitest run`) while working. It is 360+
-files, one forked process each, and each page test boots jsdom, MSW and a fake database
+Never run the whole suite (`pnpm test`, `pnpm vitest run`) while working. It is about 670
+files (plus the separate policy tier), one forked process each, and each page test boots jsdom, MSW and a fake database
 parsed from the migrations: about 20 minutes on a 4-core machine. Run only what you
 touched:
 
@@ -123,7 +144,8 @@ touched:
   after committing); widely shared files such as `StatusBadge` still take ~10 minutes
 - pure logic only: `pnpm test:unit`
 
-The full suite runs once, in `pnpm preflight`, before a push to `staging`. A test that
+`pnpm preflight` runs the tests your branch can reach; `pnpm preflight --full` runs them all. CI runs the
+full suite on every pull request. A test that
 fails only in the full run and passes alone is load flake; say so, don't chase it.
 
 ### Pushing to staging

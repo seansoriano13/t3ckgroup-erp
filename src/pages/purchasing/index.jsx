@@ -190,9 +190,8 @@ function QueueRow({ row, selected, onOpen, canTake, stageTones, awardedOn, searc
         hairline={direct}
         reference={direct ? undefined : reference}
         word={direct ? reference : undefined}
+        number={row.pr_number || undefined}
         name={title}
-        // Two lines only (reference, name); the PR number rides in the name's tooltip.
-        tooltip={row.pr_number ? `${title} · ${row.pr_number}` : undefined}
         search={search}
       />
       <TableCell>
@@ -363,7 +362,7 @@ function PurchaseRequests() {
             : "Ask Purchasing to buy something, and follow your requests here."
         }
         action={
-          <div className="flex items-center gap-2">
+          <>
             {purchaser && (
               <Button size="sm" variant="outline" onClick={() => setShowDeleted(true)} className="gap-1.5">
                 <Trash2 size={14} />
@@ -374,7 +373,7 @@ function PurchaseRequests() {
               <Plus size={14} />
               New Purchase Request
             </Button>
-          </div>
+          </>
         }
         toolbar={toolbar}
       >

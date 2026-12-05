@@ -8,6 +8,11 @@
  * `bug-reports` bucket and a reader may delete them only once they are a year
  * old, after which `mark_bug_report_files_purged` empties the report's list.
  *
+ * The server refuses what the "Report a bug" button refuses: text of only
+ * whitespace (tabs and newlines too), a report over 10000 characters or a Page
+ * over 2000, Resolved with no value, and an attachment path that is not an
+ * existing `<employee id>/<uuid>.<ext>` file in the bucket.
+ *
  * `outsider` is given the access right for this file only, so the reader here
  * is the flag and nothing else.
  */
@@ -37,14 +42,32 @@ async function submit(key, overrides = {}) {
     return { id: data, error }
 }
 
-async function upload(key, folder) {
+async function upload(key, folder, name = `${crypto.randomUUID()}.txt`) {
     const client = await clientFor(key)
-    const path = `${folder}/${crypto.randomUUID()}.txt`
+    const path = `${folder}/${name}`
     const { error } = await client.storage
         .from(BUCKET)
         .upload(path, new Blob(["log"], { type: "text/plain" }), { contentType: "text/plain" })
     if (!error) uploaded.push(path)
     return { path, error }
+}
+
+/** Text the button treats as empty: JavaScript's trim() strips every one of these. */
+const BLANK_TEXTS = [
+    ["spaces", "     "],
+    ["newlines and tabs", "   \n\t \r\n "],
+    ["other blank characters", "\u00a0\u2003\ufeff\u3000"],
+]
+
+/** How many reports and "New bug report" notifications a person has caused so far. */
+async function sentCounts(key) {
+    const reports = await svc().from("bug_reports").select("id", { count: "exact", head: true }).eq("reporter_id", ids[key])
+    const notices = await svc()
+        .from("notifications")
+        .select("id", { count: "exact", head: true })
+        .eq("type", "BUG_REPORT_SUBMITTED")
+        .eq("sender_id", ids[key])
+    return { reports: reports.count, notices: notices.count }
 }
 
 beforeAll(async () => {
@@ -82,6 +105,53 @@ describe("sending a bug report", () => {
         expect(error).not.toBeNull()
     })
 
+    it.each(BLANK_TEXTS)("refuses a report of only %s, and notifies no one", async (_label, text) => {
+        const before = await sentCounts("ordinary")
+        const { error } = await submit("ordinary", { p_description: text })
+        expect(error).not.toBeNull()
+        expect(await sentCounts("ordinary")).toEqual(before)
+    })
+
+    it("the table itself refuses a description of only newlines and tabs", async () => {
+        const { data, error } = await svc()
+            .from("bug_reports")
+            .insert({ reporter_id: ids.ordinary, description: "\n\t " })
+            .select("id")
+        if (data) reportIds.push(...data.map((r) => r.id))
+        expect(error).not.toBeNull()
+    })
+
+    it("stores the text without the blank characters around it", async () => {
+        const { id, error } = await submit("ordinary", { p_description: "\n\u00a0  Save does nothing \t\n" })
+        expect(error).toBeNull()
+        const { data } = await svc().from("bug_reports").select("description").eq("id", id).single()
+        expect(data.description).toBe("Save does nothing")
+    })
+
+    it("accepts 10000 characters and refuses one more, with a plain message", async () => {
+        expect((await submit("ordinary", { p_description: "a".repeat(10000) })).error).toBeNull()
+
+        const before = await sentCounts("ordinary")
+        const { error } = await submit("ordinary", { p_description: "a".repeat(10001) })
+        expect(error.message).toBe("Keep a report under 10000 characters.")
+        expect(await sentCounts("ordinary")).toEqual(before)
+    })
+
+    it("accepts a Page of 2000 characters and refuses one more", async () => {
+        expect((await submit("ordinary", { p_page_url: `/${"p".repeat(1999)}` })).error).toBeNull()
+        const { error } = await submit("ordinary", { p_page_url: `/${"p".repeat(2000)}` })
+        expect(error.message).toBe("The page address is too long (2000 characters at most).")
+    })
+
+    it.each([["p_user_agent"], ["p_app_version"], ["p_environment"]])(
+        "accepts 500 characters in %s and refuses one more",
+        async (field) => {
+            expect((await submit("ordinary", { [field]: "x".repeat(500) })).error).toBeNull()
+            const { error } = await submit("ordinary", { [field]: "x".repeat(501) })
+            expect(error.message).toMatch(/too long \(500 characters at most\)/)
+        },
+    )
+
     it("refuses more than 5 attachments", async () => {
         const six = Array.from({ length: 6 }, (_, i) => ({ path: `${ids.ordinary}/${i}.txt`, name: `${i}.txt` }))
         const { error } = await submit("ordinary", { p_attachments: six })
@@ -92,6 +162,53 @@ describe("sending a bug report", () => {
         const { error } = await submit("ordinary", {
             p_attachments: [{ path: `${ids.head}/stolen.txt`, name: "stolen.txt" }],
         })
+        expect(error).not.toBeNull()
+    })
+
+    it("accepts an uploaded file, with or without an extension", async () => {
+        const withExt = (await upload("ordinary", ids.ordinary)).path
+        const bare = (await upload("ordinary", ids.ordinary, crypto.randomUUID())).path
+        const attachments = [withExt, bare].map((path) => ({ path, name: "log", type: "text/plain", bytes: 3 }))
+
+        const { id, error } = await submit("ordinary", { p_attachments: attachments })
+        expect(error).toBeNull()
+        const { data } = await svc().from("bug_reports").select("attachments").eq("id", id).single()
+        expect(data.attachments.map((a) => a.path)).toEqual([withExt, bare])
+    })
+
+    it("refuses a path with ../ in it, even when the file is there", async () => {
+        const { path } = await upload("ordinary", ids.ordinary)
+        const sneaky = path.replace(`${ids.ordinary}/`, `${ids.ordinary}/../${ids.ordinary}/`)
+        const before = await sentCounts("ordinary")
+
+        const { error } = await submit("ordinary", { p_attachments: [{ path: sneaky, name: "log.txt" }] })
+        expect(error).not.toBeNull()
+        expect(await sentCounts("ordinary")).toEqual(before)
+    })
+
+    it("refuses a path to a file that was never uploaded", async () => {
+        const before = await sentCounts("ordinary")
+        const { error } = await submit("ordinary", {
+            p_attachments: [{ path: `${ids.ordinary}/${crypto.randomUUID()}.txt`, name: "ghost.txt", type: "text/plain", bytes: 3 }],
+        })
+        expect(error).not.toBeNull()
+        expect(await sentCounts("ordinary")).toEqual(before)
+    })
+
+    it("refuses one missing file among real ones", async () => {
+        const { path } = await upload("ordinary", ids.ordinary)
+        const { error } = await submit("ordinary", {
+            p_attachments: [
+                { path, name: "log.txt" },
+                { path: `${ids.ordinary}/${crypto.randomUUID()}.txt`, name: "ghost.txt" },
+            ],
+        })
+        expect(error).not.toBeNull()
+    })
+
+    it("refuses a file that is not named <uuid>.<ext>", async () => {
+        const { path } = await upload("ordinary", ids.ordinary, "notes.txt")
+        const { error } = await submit("ordinary", { p_attachments: [{ path, name: "notes.txt" }] })
         expect(error).not.toBeNull()
     })
 
@@ -166,6 +283,25 @@ describe("resolving", () => {
         const client = await clientFor("ordinary")
         expect((await client.rpc("set_bug_report_resolved", { p_id: id, p_resolved: true })).error).not.toBeNull()
     })
+
+    it("refuses Resolved with no value, so the status and the thread keep agreeing", async () => {
+        const { id: fresh } = await submit("ordinary")
+        const client = await clientFor("outsider")
+        expect((await client.rpc("set_bug_report_resolved", { p_id: fresh, p_resolved: true })).error).toBeNull()
+
+        const { error } = await client.rpc("set_bug_report_resolved", { p_id: fresh, p_resolved: null })
+        expect(error.message).toBe("Say resolved or not.")
+
+        const { data: report } = await svc().from("bug_reports").select("resolved_at").eq("id", fresh).single()
+        expect(report.resolved_at).not.toBeNull()
+        const { data: thread } = await svc()
+            .from("bug_report_notes")
+            .select("kind")
+            .eq("report_id", fresh)
+            .neq("kind", "note")
+            .order("created_at")
+        expect(thread).toEqual([{ kind: "resolved" }])
+    })
 })
 
 describe("notes", () => {
@@ -209,6 +345,22 @@ describe("notes", () => {
 
     it("refuses an empty note", async () => {
         expect((await note("ordinary", "   ")).error).not.toBeNull()
+    })
+
+    it.each(BLANK_TEXTS)("refuses a note of only %s, and notifies no one", async (_label, text) => {
+        const count = async () => {
+            const notes = await svc().from("bug_report_notes").select("id", { count: "exact", head: true }).eq("report_id", id)
+            const notices = await svc()
+                .from("notifications")
+                .select("id", { count: "exact", head: true })
+                .eq("type", "BUG_REPORT_NOTE")
+                .eq("reference_id", id)
+            return { notes: notes.count, notices: notices.count }
+        }
+        const before = await count()
+        expect((await note("ordinary", text)).error).not.toBeNull()
+        expect((await note("outsider", text)).error).not.toBeNull()
+        expect(await count()).toEqual(before)
     })
 
     it("cannot be inserted directly", async () => {
@@ -276,8 +428,9 @@ describe("attachments", () => {
 
 describe("purging a year-old report's files", () => {
     it("empties the attachment list of a report over a year old, for a reader", async () => {
+        const { path } = await upload("ordinary", ids.ordinary)
         const { id } = await submit("ordinary", {
-            p_attachments: [{ path: `${ids.ordinary}/old.txt`, name: "old.txt", type: "text/plain", bytes: 3 }],
+            p_attachments: [{ path, name: "old.txt", type: "text/plain", bytes: 3 }],
         })
         const reader = await clientFor("outsider")
 

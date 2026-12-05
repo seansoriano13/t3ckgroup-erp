@@ -198,7 +198,7 @@ describe("Take", () => {
 
     it("is refused once someone has it", async () => {
         const { error } = await (await clientFor("stageParticipant")).rpc("purchase_request_take", { p_request_id: requestId })
-        expect(error?.code).toBe("55000")
+        expect(error?.code).toBe("22023")
         expect(error?.message).toMatch(/already the Buyer/)
     })
 })

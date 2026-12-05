@@ -86,9 +86,14 @@ export const IPAS_STATE_FILTER_ALL = "all";
  * only from filing. Customs / Port Hold, Arrived at Local Hub and Out for Delivery belong to
  * an Import IPAS. A cancelled IPAS has none. Separate from the state above and from the
  * Computation status. On-Hold is a flag on top of the step (`ipas.on_hold`), not a step.
+ *
+ * For Payment (back on 2026-11-27, ADR 0054 amendment) is a side step: picking it keeps every goods step and its
+ * day (`ipas.status_before_payment` remembers where the goods are), and the database moves the Status back there
+ * once no payment request is open.
  */
 const IPAS_STATUS_STEPS = [
   { key: "order_draft", label: "Order-Draft" },
+  { key: "for_payment", label: "For Payment" },
   { key: "ordered", label: "Ordered" },
   { key: "in_production", label: "In Production" },
   { key: "ready_for_shipment", label: "Ready for Shipment" },
@@ -109,13 +114,12 @@ export const IPAS_STATUS = Object.fromEntries(IPAS_STATUS_STEPS.map(({ key }) =>
 export const IPAS_STATUSES = IPAS_STATUS_STEPS.map(({ key }) => key);
 
 // A status-history entry can still name a retired step: `processing` (before #1206) reads as In Production,
-// and Payment Approval / For Payment (retired in #1221) keep their words (the database label function does the
-// same). None is a step: none is in IPAS_STATUSES or the dropdown.
+// and Payment Approval (retired in #1221) keeps its words (the database label function does the same). Neither
+// is a step: neither is in IPAS_STATUSES or the dropdown.
 export const IPAS_STATUS_LABELS = {
   ...Object.fromEntries(IPAS_STATUS_STEPS.map(({ key, label }) => [key, label])),
   processing: "In Production",
   payment_approval: "Payment Approval",
-  for_payment: "For Payment",
 };
 
 /** The list filter's value for an IPAS that is On-Hold (a flag over its step, not a step). */
@@ -291,6 +295,8 @@ export const IPAS_OPTION_LIST = {
   FREIGHT_SERVICE: "freight_service",
   DOCUMENT_KIND: "document_kind",
   ITEM_LOCATION: "item_location",
+  // #1251: DENR, MARINA, OMB, NTC, FDA. Edited on its own Settings > Purchasing tab (#1258).
+  COMPLIANCE_KIND: "compliance_kind",
 };
 
 /** The lists IPAS settings edits, in tab order. */
@@ -300,6 +306,7 @@ export const IPAS_OPTION_LISTS = [
   IPAS_OPTION_LIST.FREIGHT_SERVICE,
   IPAS_OPTION_LIST.DOCUMENT_KIND,
   IPAS_OPTION_LIST.ITEM_LOCATION,
+  IPAS_OPTION_LIST.COMPLIANCE_KIND,
 ];
 
 /**
@@ -421,6 +428,7 @@ export const IPAS_OPTION_LIST_LABELS = {
   [IPAS_OPTION_LIST.DOCUMENT_KIND]: "Document kinds",
   [IPAS_OPTION_LIST.ITEM_LOCATION]: "Item locations",
   // The Transmittal lists (#252) are edited on the same screen.
+  [IPAS_OPTION_LIST.COMPLIANCE_KIND]: "Compliance kinds",
   transmittal_product: "Transmittal products",
   transmittal_reference: "Transmittal reference checklist",
 };
@@ -432,6 +440,7 @@ export const IPAS_OPTION_LIST_NOUNS = {
   [IPAS_OPTION_LIST.FREIGHT_SERVICE]: "freight service",
   [IPAS_OPTION_LIST.DOCUMENT_KIND]: "document kind",
   [IPAS_OPTION_LIST.ITEM_LOCATION]: "item location",
+  [IPAS_OPTION_LIST.COMPLIANCE_KIND]: "compliance kind",
   transmittal_product: "Transmittal product",
   transmittal_reference: "Transmittal reference",
 };
@@ -713,6 +722,7 @@ export const IPAS_EVENT_LABELS = {
   status_cleared: "Status cleared",
   status_changed: "Status changed",
   status_date_changed: "Status date changed",
+  status_remark_changed: "Status remark changed",
   actual_checking_stamped: "Actual Checking stamped",
   actual_checking_cleared: "Actual Checking cleared",
   item_location_changed: "Item Location changed",
@@ -720,7 +730,18 @@ export const IPAS_EVENT_LABELS = {
   on_hold_set: "Put On-Hold",
   on_hold_changed: "On-Hold note changed",
   on_hold_cleared: "On-Hold cleared",
+  compliance_answered: "Compliance Requirements answered",
+  compliance_kind_added: "Compliance Requirement added",
+  compliance_kind_removed: "Compliance Requirement removed",
+  compliance_ticked: "Compliance Requirement done",
+  compliance_unticked: "Compliance Requirement reopened",
+  compliance_file_added: "Compliance Requirement file attached",
+  compliance_file_removed: "Compliance Requirement file removed",
 };
+
+/** The words screens use for the whole feature: never "Compliance" on its own (CONTEXT.md). */
+export const IPAS_COMPLIANCE_LABEL = "Compliance Requirements";
+export const IPAS_COMPLIANCE_QUESTION = "Does this order need a Compliance Requirement?";
 
 /** What Section 5 / Logistics say when the supplier delivers straight to the client (#1170). */
 export const IPAS_DIRECT_DELIVERY_LABEL = "Direct delivery to client";
@@ -731,6 +752,7 @@ export const IPAS_DIRECT_DELIVERY_LABEL = "Direct delivery to client";
  */
 export const IPAS_STATUS_MEANINGS = {
   [IPAS_STATUS.ORDER_DRAFT]: null,
+  [IPAS_STATUS.FOR_PAYMENT]: null,
   [IPAS_STATUS.ORDERED]: null,
   [IPAS_STATUS.IN_PRODUCTION]: null,
   [IPAS_STATUS.READY_FOR_SHIPMENT]: null,
@@ -776,10 +798,11 @@ export const IPAS_ASK_PRIORITY_LABELS = {
 };
 
 /** What an ask for payment is for (ipas_payment_asks.purpose). */
-export const IPAS_ASK_PURPOSES = ["down_payment", "balance", "charge"];
+export const IPAS_ASK_PURPOSES = ["down_payment", "balance", "full_payment", "charge"];
 
 export const IPAS_ASK_PURPOSE_LABELS = {
   down_payment: "Down payment",
   balance: "Balance",
+  full_payment: "Full payment",
   charge: "Charge",
 };

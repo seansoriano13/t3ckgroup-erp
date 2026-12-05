@@ -15,6 +15,28 @@ export const ahead = (days) => {
     return [d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()]
 }
 
+const QUARTER_MS = 15 * 60_000
+const MANILA_OFFSET_MS = 8 * 3_600_000
+const DAY_MS = 86_400_000
+
+/**
+ * Milliseconds from `at` (default now) to the next Manila midnight.
+ *
+ * An Activity starts and ends on the quarter hour, on one Manila day (meeting_requests_quarter_hours,
+ * meeting_request_days_same_manila_day). So 23:45–00:00 Manila can never be booked: it ends on the next
+ * day. Tests that book an Activity a few minutes from now use this to keep clear of Manila midnight.
+ */
+export const msToManilaMidnight = (at = Date.now()) => DAY_MS - ((at + MANILA_OFFSET_MS) % DAY_MS)
+
+/**
+ * The start of a one-quarter-hour Activity at least `minutes` from now: the next quarter hour after that,
+ * moved to 00:00 Manila when it would be 23:45 (a block the database refuses, see above).
+ */
+export const quarterBlockStartIn = (minutes, now = Date.now()) => {
+    const start = Math.ceil((now + minutes * 60_000) / QUARTER_MS) * QUARTER_MS
+    return new Date(msToManilaMidnight(start) <= QUARTER_MS ? start + QUARTER_MS : start)
+}
+
 /** The first Monday on or after day `days` from today, as an offset in days (for tests that need weekdays). */
 export const mondayOnOrAfter = (days) => {
     const [y, m, d] = ahead(days)

@@ -15,6 +15,22 @@ import { TRANSMITTAL_ORIGIN_LABELS, TRANSMITTAL_PRIORITY } from "../constants/tr
 import { checklistProgressLabel, isChecklistDescription, isStaleSince } from "./approvalQueue.js";
 
 export const LEAVE_LABEL = { SIL: "SIL", LWOP: "LWOP", OFFSET: "Offset", OVERTIME: "Overtime", UNDERTIME: "Undertime" };
+/** Overtime past this many hours on one row gets a plain warning line (#1320). */
+export const LONG_OVERTIME_HOURS = 12;
+
+/** "Long overtime: 21 hrs. Check the times." for overtime over 12 hrs, otherwise null. */
+export function longOvertimeWarning(request) {
+    if (request?.requestType !== "OVERTIME") return null;
+    return longOvertimeHoursWarning(request?.hours);
+}
+
+/** The long-overtime warning from the hours alone, or null. */
+export function longOvertimeHoursWarning(rawHours) {
+    const hours = parseFloat(rawHours);
+    if (!Number.isFinite(hours) || hours <= LONG_OVERTIME_HOURS) return null;
+    return `Long overtime: ${hours} hrs. Check the times.`;
+}
+
 const LEAVE_REF = { SIL: "SIL", LWOP: "LWOP", OFFSET: "OFS", OVERTIME: "OT", UNDERTIME: "UT" };
 
 /** A short, stable, human-readable handle for a record: `TSK-3F2A1`. */
@@ -166,6 +182,7 @@ export function leaveToItem(request, now = Date.now()) {
         isHighPriority: false,
         attachmentCount: 0,
         chain: leaveChain(request),
+        warning: longOvertimeWarning(request),
         source: request,
     };
 }
@@ -245,7 +262,7 @@ export function leaveWhen(request) {
         parts.push(Number.isNaN(d.getTime()) ? request.date : d.toLocaleDateString("en-PH", { weekday: "short", month: "short", day: "numeric", year: "numeric" }));
     }
     if (request.start_time && request.end_time) parts.push(`${request.start_time.slice(0, 5)}–${request.end_time.slice(0, 5)}`);
-    if (request.hours) parts.push(`${request.hours} hrs`);
+    if (request.hours) parts.push(`${Math.round(Number(request.hours) * 100) / 100} hrs`);
     return parts.join(" · ");
 }
 

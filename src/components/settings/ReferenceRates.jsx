@@ -9,6 +9,7 @@ import { referenceRateService } from "../../services/referenceRateService";
 import { referenceRateKeys } from "../../hooks/useReferenceRate";
 import { formatRateNumber, formatReferenceRate } from "../../utils/referenceRate";
 import { getCurrentLocalDate } from "../../utils/formatDate.js";
+import PageLoading from "../ui/PageLoading";
 
 /**
  * Reference Rates (#317): the daily rate per currency, always shown with the day it is for.
@@ -31,7 +32,9 @@ export default function ReferenceRates({ isSuperAdmin = false }) {
         paid.
       </p>
       {isSuperAdmin && <OverrideForm today={today} />}
-      {isLoading ? null : rates.length === 0 ? (
+      {isLoading ? (
+        <PageLoading label="Reference Rates" className="py-6" />
+      ) : rates.length === 0 ? (
         <p className="text-xs text-muted-foreground">No Reference Rates yet.</p>
       ) : (
         <ul className="divide-y divide-border rounded-xl border border-border text-[13px]">

@@ -13,6 +13,7 @@ import { neighbourTaskId, resolveNavigationKey } from "../../../utils/approvalQu
 import { StageMeter, StatusPill } from "./ApprovalParts";
 import { statusOf } from "./approvalUi";
 import { PersonChip } from "@/components/ui/DetailParts";
+import WarningLine from "@/components/ui/WarningLine";
 import { CAPTION_BASE } from "@/lib/captionStyle";
 
 const APPROVAL_SORT = {
@@ -125,7 +126,7 @@ export function ApprovalTable({
             <SortHead id="person" sortKey="person" sort={sort} onSort={toggle} className={`${HEAD} md:table-cell`}>{personLabel}</SortHead>
             <SortHead id="submitted" sortKey="submitted" sort={sort} onSort={toggle} phone="hide" className={`${HEAD} hidden lg:table-cell`}>Submitted</SortHead>
             <SortHead id="waiting" sortKey="waiting" sort={sort} onSort={toggle} className={`${HEAD} md:table-cell`}>Waiting</SortHead>
-            <SortHead id="stage" sortKey="stage" sort={sort} onSort={toggle} phone="hide" className={`${HEAD} hidden ${showStage ? "md:table-cell" : "2xl:table-cell"}`}>Stage</SortHead>
+            <SortHead id="stage" sortKey="stage" sort={sort} onSort={toggle} phone="hide" className={`${HEAD} hidden ${showStage ? "lg:table-cell" : "2xl:table-cell"}`}>Stage</SortHead>
             <SortHead id="status" phone="badge" sortKey="status" sort={sort} onSort={toggle} className={HEAD}>Status</SortHead>
             <TableHead phone="hide" className="w-12 md:w-24">
               <span className="sr-only">Actions</span>
@@ -159,7 +160,7 @@ export function ApprovalTable({
                 <TableCell phone="select" className="pl-4" onClick={(e) => e.stopPropagation()}>
                   {selectable && <Checkbox checked={checked} onCheckedChange={() => onToggle?.(item.id)} aria-label={`Select ${item.title}`} />}
                 </TableCell>
-                <TableCell phone="title" className="w-full max-w-0 max-md:w-auto max-md:max-w-none md:w-auto md:max-w-[280px] 2xl:max-w-[360px]">
+                <TableCell phone="title" className="w-full max-w-0 max-md:w-auto max-md:max-w-none md:w-auto md:max-w-[200px] lg:max-w-[280px] 2xl:max-w-[360px]">
                   <div className="flex items-center gap-2.5">
                     <span className="hidden size-8 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground sm:grid">
                       <QueueIcon size={14} />
@@ -184,17 +185,18 @@ export function ApprovalTable({
                           </span>
                         )}
                       </p>
+                      <WarningLine className="truncate text-[11px]">{item.warning}</WarningLine>
                     </div>
                   </div>
                 </TableCell>
-                <TableCell className="max-w-[180px] max-md:max-w-none md:table-cell max-md:before:hidden">
+                <TableCell className="max-w-[180px] max-md:max-w-none md:max-lg:max-w-[140px] md:table-cell max-md:before:hidden">
                   <PersonChip person={item.person} />
                 </TableCell>
                 <TableCell phone="hide" className="hidden whitespace-nowrap font-mono text-xs text-muted-foreground lg:table-cell">{shortDate(item.submittedAt)}</TableCell>
                 <TableCell className={`font-mono text-xs tabular-nums md:table-cell ${item.isStale ? "font-bold text-amber-11" : "text-muted-foreground"}`}>
                   {item.done ? "—" : shortAge(item.clockAt)}
                 </TableCell>
-                <TableCell phone="hide" className={`hidden ${showStage ? "md:table-cell" : "2xl:table-cell"}`}>
+                <TableCell phone="hide" className={`hidden ${showStage ? "lg:table-cell" : "2xl:table-cell"}`}>
                   <StageMeter chain={item.chain} />
                 </TableCell>
                 <TableCell phone="badge">

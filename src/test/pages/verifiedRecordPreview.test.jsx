@@ -57,7 +57,7 @@ describe("Verify page headline", () => {
     expect(await screen.findByText("Does not match")).toBeTruthy();
     expect(screen.queryByText("Verified Record")).toBeNull();
     expect(screen.getByText(/Signature check failed for the employee signature/)).toBeTruthy();
-    expect(screen.getByText("PENDING")).toBeTruthy();
+    expect(screen.getByText("Pending")).toBeTruthy();
   });
 
   it("keeps the HR Approved exception for an approved record", async () => {
@@ -90,5 +90,23 @@ describe("Verify page limit", () => {
     rpc.mockResolvedValue({ data: null, error: null });
     renderPage();
     expect(await screen.findByText("Record Not Found")).toBeTruthy();
+  });
+});
+
+describe("Verify page status and rows", () => {
+  it("shows the status in the Leaves Manager words, not the code", async () => {
+    rpc.mockResolvedValue({ data: record({ status: "APPROVED_PAID", approver_name: "HR Person", approval_date: "Mar 11, 2026" }), error: null });
+    renderPage();
+    expect(await screen.findByText("Approved · Paid OT")).toBeTruthy();
+    expect(screen.queryByText("APPROVED_PAID")).toBeNull();
+  });
+
+  it("hides rows with no value", async () => {
+    rpc.mockResolvedValue({ data: record({ form_type: "Overtime", category: null, status: "APPROVED", approver_name: null, approval_date: "Mar 11, 2026" }), error: null });
+    renderPage();
+    await screen.findByText("Verified Record");
+    expect(screen.queryByText("Treated as")).toBeNull();
+    expect(screen.queryByText(/By:/)).toBeNull();
+    expect(screen.getByText(/On:/)).toBeTruthy();
   });
 });

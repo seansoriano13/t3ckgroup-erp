@@ -11,6 +11,7 @@
 // downloads (which use the fixed id) are untouched.
 
 import { corsHeaders, jsonResponse } from "../_shared/odoo.ts";
+import { requireEmployee } from "../_shared/caller.ts";
 
 const MIN_QUERY_LENGTH = 2;
 const MAX_QUERY_LENGTH = 80;
@@ -30,6 +31,9 @@ export function buildExpression(query: string): string {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
+  }
+  if (!(await requireEmployee(req))) {
+    return jsonResponse({ success: false, message: "Not signed in." }, 401);
   }
 
   const cloud = Deno.env.get("CLOUDINARY_CLOUD_NAME");

@@ -42,7 +42,7 @@ Built exactly to this company's own workflows, terminology, and paper trail — 
 
 ## Capabilities and Constraints
 
-- **Stack**: React 19 + Vite + `@generouted/react-router` (file-based routing) + Tailwind CSS + Radix Colors/Radix UI primitives, backed by Supabase (Postgres, Auth, Storage, RLS). PDF generation uses `pdf-lib` + `@pdf-lib/fontkit` (client-side, no server-side rendering).
+- **Stack**: React 19 + Vite + `@generouted/react-router` (file-based routing) + Tailwind CSS + Radix Colors/Radix UI primitives, backed by Supabase (Postgres, Auth, Storage, RLS). Printed forms are HTML printed by the browser; `pdf-lib` is used for client-side PDF work (no server-side rendering).
 - **Testing**: a pyramid (unit/integration/e2e) run against an in-memory fake of Supabase built from the repo's own SQL migrations — no live DB needed for tests, documented in `docs/testing.md`.
 - **Role/capability model**: coarse flags (`is_super_admin`, `is_hr`, `is_head`) plus narrower dedicated capabilities (e.g. `can_manage_leaves`) added deliberately rather than overloading a broad flag, gated by a role-escalation trigger in Postgres.
 - **This repo has a documented history of the live database schema drifting from the migrations directory** in both directions — staging and production have each been found stopped at different migration versions, or running a live function body that matches neither migration file. Live schema state must be verified directly, not assumed from the migrations ledger.

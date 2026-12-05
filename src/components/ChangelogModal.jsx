@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -8,19 +8,73 @@ import { supabase } from "@/lib/supabase";
 import allChangelog from "@/data/changelog.json";
 import { visibleEntries } from "../../scripts/lib/changelog.mjs";
 import { isStaging } from "@/lib/appEnv";
-import { entryTouchesUser, setUnreadVersion } from "@/utils/changelogAccess";
+import {
+  compareVersions,
+  latestEntries,
+  newerVersion,
+  setUnreadVersion,
+  unseenEntries,
+} from "@/utils/changelogAccess";
+import { formatManilaDate, formatManilaDateTime, parseManilaDate } from "@/lib/manilaDate";
 
 const changelog = visibleEntries(allChangelog, isStaging);
+
+// When the entry went out, in Manila: "Dec 1, 2026 · 11:08 PM" when it carries a
+// `time` (add-changelog stamps one), or just "Dec 1, 2026" for older entries.
+function releasedWhen({ date, time }) {
+  if (!date) return null;
+  const day = parseManilaDate(date);
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time ?? "")) {
+    return { label: formatManilaDate(day), iso: date };
+  }
+  const [hours, minutes] = time.split(":").map(Number);
+  const at = new Date(day.getTime() + (hours * 60 + minutes) * 60_000);
+  return { label: formatManilaDateTime(at), iso: `${date}T${time}+08:00` };
+}
+
+function ChangeList({ changes, className }) {
+  return (
+    <ul className={className}>
+      {changes.map((change, index) => (
+        <li key={index} className="flex gap-3 text-sm text-foreground/80 leading-relaxed">
+          <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-foreground/30" />
+          <span>{change}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// One entry among several: its own title, when it went out, its version, and its changes.
+function ListedEntry({ entry }) {
+  const when = releasedWhen(entry);
+  return (
+    <section className="py-5 first:pt-0 last:pb-0">
+      <h3 className="text-base font-medium text-foreground">{entry.title}</h3>
+      <p className="mt-1 text-xs font-medium text-muted-foreground tabular-nums">
+        {when && (
+          <>
+            <time dateTime={when.iso}>{when.label}</time>
+            {" · "}
+          </>
+        )}
+        Version {entry.version}
+      </p>
+      <ChangeList changes={entry.changes} className="mt-3 space-y-3" />
+    </section>
+  );
+}
 
 export default function ChangelogModal({ manualOpen = false, onManualClose = null }) {
   const { user, updateUserPreferences } = useAuth();
   const navigate = useNavigate();
   const [autoOpen, setAutoOpen] = useState(false);
+  const [unseen, setUnseen] = useState({ entries: [], older: 0 });
   const [isUpdating, setIsUpdating] = useState(false);
 
   const latestRelease = changelog[0];
 
-  // Record the version as seen: on the person's row, and in this browser.
+  // Record the newest version as seen: on the person's row, and in this browser.
   const recordSeen = async () => {
     try {
       const { error } = await supabase
@@ -42,22 +96,30 @@ export default function ChangelogModal({ manualOpen = false, onManualClose = nul
   useEffect(() => {
     if (!user || !latestRelease || manualOpen) return;
 
-    const localDismissedVersion = localStorage.getItem(`changelog_dismissed_${user.id}`);
+    // The newer of what the account and this browser last saw.
+    const seen = newerVersion(
+      user.lastSeenChangelogVersion,
+      localStorage.getItem(`changelog_dismissed_${user.id}`),
+    );
+    if (seen && compareVersions(latestRelease.version, seen) <= 0) return;
 
-    if (
-      user.lastSeenChangelogVersion !== latestRelease.version &&
-      localDismissedVersion !== latestRelease.version
-    ) {
-      if (entryTouchesUser(latestRelease, user)) {
-        setAutoOpen(true);
-      } else {
-        // Not about anything this person can open: no popup. Mark it seen and
-        // leave a dot on Release Notes until they open it (spec #1000, E2).
-        setUnreadVersion(user.id, latestRelease.version);
-        recordSeen();
-      }
+    const found = unseenEntries(changelog, seen, user);
+    if (found.entries.length) {
+      setUnseen(found);
+      setAutoOpen(true);
+    } else {
+      // Nothing new this person can open: no popup. Mark it seen and leave a
+      // dot on Release Notes until they open it (spec #1000, E2).
+      setUnreadVersion(user.id, latestRelease.version);
+      recordSeen();
     }
   }, [user, latestRelease, manualOpen]);
+
+  // Settings' What's New button lists the latest entries this person can open.
+  const manualEntries = useMemo(
+    () => (manualOpen && user ? latestEntries(changelog, user) : []),
+    [manualOpen, user],
+  );
 
   const handleDismiss = async () => {
     if (manualOpen && onManualClose) {
@@ -73,16 +135,22 @@ export default function ChangelogModal({ manualOpen = false, onManualClose = nul
     setAutoOpen(false);
   };
 
-  // An entry with a `link` (the release's Release Notes page, ADR 0030)
-  // offers it as the main button; dismissing still records the version seen.
-  const handleOpenLink = async () => {
-    await handleDismiss();
-    navigate(latestRelease.link);
-  };
-
   if (!latestRelease) return null;
 
   const isOpen = manualOpen || autoOpen;
+  const listed = manualOpen ? manualEntries : unseen.entries;
+  const entries = listed.length ? listed : [latestRelease];
+  const older = manualOpen ? 0 : unseen.older;
+  const single = entries.length === 1 ? entries[0] : null;
+  const when = single && releasedWhen(single);
+
+  // An entry with a `link` (the release's Release Notes page, ADR 0030)
+  // offers it as the main button; dismissing still records the version seen.
+  const link = entries.find((entry) => entry.link)?.link;
+  const handleOpenLink = async () => {
+    await handleDismiss();
+    navigate(link);
+  };
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && handleDismiss()}>
@@ -94,33 +162,56 @@ export default function ChangelogModal({ manualOpen = false, onManualClose = nul
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-muted border border-border/50 text-foreground shadow-sm shrink-0">
               <Sparkles className="h-6 w-6" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h2 className="text-xl font-semibold tracking-tight text-foreground">
                 What's New
               </h2>
-              <p className="text-sm font-medium text-muted-foreground mt-0.5">
-                Version {latestRelease.version} • {latestRelease.date}
-              </p>
+              {single ? (
+                <>
+                  {when && (
+                    <p className="text-sm font-medium text-foreground/80 mt-0.5 tabular-nums">
+                      <time dateTime={when.iso}>{when.label}</time>
+                    </p>
+                  )}
+                  <p className="text-xs font-medium text-muted-foreground mt-0.5 tabular-nums">
+                    Version {single.version}
+                  </p>
+                </>
+              ) : (
+                <p className="text-sm font-medium text-foreground/80 mt-0.5 tabular-nums">
+                  {manualOpen
+                    ? `The latest ${entries.length} updates`
+                    : `${entries.length} updates since your last visit`}
+                </p>
+              )}
             </div>
           </div>
 
           {/* Body */}
           <div className="mb-6 min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1">
-            <h3 className="text-base font-medium text-foreground mb-4">
-              {latestRelease.title}
-            </h3>
-            <ul className="space-y-4">
-              {latestRelease.changes.map((change, index) => (
-                <li key={index} className="flex gap-3 text-sm text-foreground/80 leading-relaxed">
-                  <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-foreground/30" />
-                  <span>{change}</span>
-                </li>
-              ))}
-            </ul>
+            {single ? (
+              <>
+                <h3 className="text-base font-medium text-foreground mb-4">
+                  {single.title}
+                </h3>
+                <ChangeList changes={single.changes} className="space-y-4" />
+              </>
+            ) : (
+              <div className="divide-y divide-border">
+                {entries.map((entry) => (
+                  <ListedEntry key={entry.version} entry={entry} />
+                ))}
+              </div>
+            )}
+            {older > 0 && (
+              <p className="mt-5 border-t border-border pt-4 text-xs font-medium text-muted-foreground">
+                {older} older {older === 1 ? "update is" : "updates are"} not shown.
+              </p>
+            )}
           </div>
 
           {/* Footer */}
-          {latestRelease.link ? (
+          {link ? (
             <div className="flex shrink-0 flex-col gap-2">
               <Button
                 className="w-full bg-foreground text-background hover:bg-foreground/90 font-medium h-11 shadow-sm transition-all rounded-lg"
@@ -134,9 +225,9 @@ export default function ChangelogModal({ manualOpen = false, onManualClose = nul
               </Button>
             </div>
           ) : (
-            <Button 
-              className="w-full shrink-0 bg-foreground text-background hover:bg-foreground/90 font-medium h-11 shadow-sm transition-all rounded-lg" 
-              onClick={handleDismiss} 
+            <Button
+              className="w-full shrink-0 bg-foreground text-background hover:bg-foreground/90 font-medium h-11 shadow-sm transition-all rounded-lg"
+              onClick={handleDismiss}
               disabled={isUpdating}
             >
               {isUpdating ? "Saving..." : "Continue to App"}

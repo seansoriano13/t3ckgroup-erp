@@ -31,6 +31,8 @@ export function stubProcurementQueueRpcs({ actorId, canManage = false }) {
       opportunity_id: r.opportunity_id,
       sales_reference: sor?.sales_reference || sor?.opportunity_no || null,
       project_title: sor?.project_title ?? null,
+      pr_number: r.pr_number ?? null,
+      title: r.title ?? null,
       stage_name: stage?.name ?? null,
       sor_status: sor?.status ?? null,
       buyer_id: r.buyer_id ?? null,
@@ -79,7 +81,7 @@ export function stubProcurementQueueRpcs({ actorId, canManage = false }) {
     if (!request) throw pgrstError("P0002", "purchase_request_take: request not found")
     if (request.buyer_id) {
       const name = findRow("employees", request.buyer_id)?.name || "someone else"
-      throw pgrstError("55000", `purchase_request_take: ${name} is already the Buyer`)
+      throw pgrstError("22023", `purchase_request_take: ${name} is already the Buyer`)
     }
     const updated = updateRow("purchase_requests", request, { buyer_id: actorId })
     ensureMember(request.id, actorId)

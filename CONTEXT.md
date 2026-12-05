@@ -122,6 +122,10 @@ _Avoid_: Unverified, Incomplete
 A Retail Order whose Order Income exceeds its Order Amount, or whose Marketplace Fee is at least its Order Amount — a sign the Income Note belongs to another order.
 _Avoid_: Mismatch, Unreconciled
 
+**Shared Marketplace Order ID**:
+Two or more counted Retail Orders carrying the same Marketplace Order ID, usually one sale entered twice in Odoo. Both stay in the totals; the Retail report lists each under its salesperson to chase, as "Same Marketplace Order ID as S0xxxx". Not Suspect Income.
+_Avoid_: Duplicate, Double entry
+
 **Company**:
 The organization an SOR is being sold to — the account, not a human. Verified against Odoo's commercial partner whenever the SOR carries a Sales Reference.
 _Avoid_: Client, Client Name, Customer, Account
@@ -778,7 +782,7 @@ the item is Purchased, which is checked again. An attach picks the P0 lines for 
 _Avoid_: Line Item, Procurement Request
 
 **Other request**:
-A Requested Item with no SOR line: a product Sales asks for in its own words (brand, spec, photos) that is not on the S0, or material for the job. It sits in the Other requests section of the project request, starts at Not checked, and reaches the S0 Evaluation only once it joins the S0 (a later ticket); materials never do. Not the same as a Direct request, which is a whole Purchase Request with no SOR.
+A Requested Item with no SOR line: a product that is not on the S0, or material for the job, picked from Odoo or asked for in the asker's own words (brand, spec, photos). Several can be asked for in one go. It sits in the Other requests section of the project request, starts at Not checked, and reaches the S0 Evaluation only once it joins the S0 (a later ticket); materials never do. Not the same as a Direct request, which is a whole Purchase Request with no SOR.
 _Avoid_: Free-text item, Extra item
 
 **Is this yours?**:
@@ -848,10 +852,11 @@ _Avoid_: Quote, Bid, Supplier Response
 The PHP value of one unit of a foreign currency on a given day, fetched once a
 day and always shown with the day it is for and its source: the BSP's
 reference rate for US dollars, the European Central Bank's for every other currency. It pre-fills an
-Offer's comparison rate, and nowhere else does it fill anything: on an IPAS
-payment it is shown beside the typed rate as context and flags a wide
-divergence, so a fat-fingered rate is caught without an estimate ever being
-saved as the fact. The rate that reaches a final Landed Cost is always the one
+Offer's comparison rate, and nowhere else does it fill anything. It is not
+shown on an IPAS payment any more (the team pays at their own bank's rate, and
+ours is not argued with); it is used only for the blank-pesos estimate and for a
+quiet typo check that warns when a payment's worked-out rate is under a tenth or
+over ten times it. The rate that reaches a final Landed Cost is always the one
 actually paid (the IPAS's Forex rate); until a foreign-currency payment's pesos are
 recorded, its Landed Cost may be shown at the Reference Rate, marked as an estimate
 and never stored.
@@ -982,7 +987,11 @@ Reference Rate and the Landed Cost is an estimate. The Computation status may
 still reach LC Odoo Done with an estimate, and a payment can still be added or
 blanked at LC Odoo Done; it is Filing that waits for the pesos (it names each
 payment still blank), and only then does Landed Cost go final. A PHP payment has
-no such figure, since its amount is already pesos.
+no such figure, since its amount is already pesos. It is typed on the paid form
+beside USD sent (#1278), and the payment's rate comes from it (pesos divided by
+the amount, shown read-only): there is no rate box. Typed pesos are stored with
+no rate; an old payment with a stored rate and blank pesos shows its pesos as
+amount times that rate, and keeps that rate until pesos are typed.
 _Avoid_: PHP debited (the old label), Peso equivalent, Converted amount
 
 **Payment scheme**:
@@ -1030,7 +1039,8 @@ Recording the payment or Charge that pays an ask clears it, even for less than w
 (the rest is asked again); a different payment recorded meanwhile does not. A payment
 may also be recorded with no ask. Every ask, and every payment or Charge added, changed
 or removed, is written in the IPAS Chat with its amounts. It shows while an ask is
-open, whatever was paid before. DP paid (some paid, a balance left) and Fully paid (nothing left) are
+open, whatever was paid before, as the amount and what it is for in plain text: the
+words "For payment" are the IPAS Status's to say, once. DP paid (some paid, a balance left) and Fully paid (nothing left) are
 worked out from the payments recorded, never picked. On-Hold is the IPAS's own.
 _Avoid_: Pending (an old IPAS Status step; here it is Not due yet), Paid (the
 team says Fully paid), Payment Approval (an old IPAS Status step)
@@ -1075,16 +1085,18 @@ _Avoid_: Unapprove, Revert
 
 **IPAS Status**:
 Where an IPAS's order stands, set by hand by anyone with Purchasing access or
-Logistics access, in the team's own words: Order-Draft, Ordered, In Production, Ready for Shipment, Shipped / Picked Up, In Transit,
+Logistics access, in the team's own words: Order-Draft, For Payment, Ordered, In Production, Ready for Shipment, Shipped / Picked Up, In Transit,
 Customs / Port Hold, Arrived at Local Hub, Out for Delivery, Delivered, Done. A Local purchase has
 no Customs / Port Hold, Arrived at Local Hub or Out for Delivery. Customs / Port
 Hold is the normal customs step, not trouble. The local hub is the forwarder's or
 courier's warehouse in the Philippines; Out for Delivery is leaving it for our
 warehouse, or for the client on a Direct delivery; Delivered is reaching our
-warehouse, or the client on a Direct delivery. It tracks the goods only: money
-waiting to be paid is the Payment status's, so an order whose payment must be
-released before it is placed stays Order-Draft while the Payment status shows For
-payment. Done comes only from Filing and leaves only on
+warehouse, or the client on a Direct delivery. For Payment is the one step that is
+not about the goods: money is asked at any point of the journey, so it sits over
+the step the goods are at without wiping that step or its date, and goes back to it
+by itself once no payment request is left open (the Chat says the app moved it).
+Picking it opens "Ask for payment" when nothing is asked yet; a step picked by hand
+meanwhile stays. Done comes only from Filing and leaves only on
 Reopen. When the IPAS already knows a fact that matches a step (raised, the Odoo PO
 confirmed, the goods received), it suggests that step; it never
 moves on its own. Any step may be picked, forward or back, and skipped steps stay
@@ -1098,8 +1110,8 @@ track and the Supplier Origin dates. Separate from the IPAS's state (open, filed
 cancelled) and from its Computation status.
 _Avoid_: Shipping status, Buyer track, Supplier Origin (the old dates), Pending,
 Requested, Ongoing or Paid (the old steps), Processing / Preparing Shipment (now
-In Production and Ready for Shipment), Payment Approval and For Payment (old
-steps; money is the Payment status's), Payment status, Progress, PMS status
+In Production and Ready for Shipment), Payment Approval (an old step), Payment
+status, Progress, PMS status
 (the sheet put "PMS" before each step; screens do not)
 
 **Compliance Requirement**:
@@ -1264,8 +1276,9 @@ payments paid, so a bigger payment weighs more (300 at 50 and 700 at 51 is
 50.70, not 50.50). The Landed Cost uses it. It moves as payments are recorded;
 a payment whose pesos are still blank counts at its day's Reference Rate, and the
 rate is marked as an estimate until every payment has its pesos. Replaces the
-team's old sheet habit of copying the 1st payment's rate down. A PHP IPAS has
-none.
+team's old sheet habit of copying the 1st payment's rate down. A payment's own
+rate is never typed either: it comes from the pesos taken from the bank (#1278).
+A PHP IPAS has none.
 _Avoid_: Exchange rate (unqualified), Fixed rate, Average rate, Reference Rate
 (the daily figure used only for a payment with no pesos yet)
 
@@ -1465,6 +1478,15 @@ a bundle, and from a Compliance Requirement, which is a government clearance an
 IPAS's goods need.
 _Avoid_: Compliant (as a status name), Conformity, Spec match
 
+**Compliance Requirement**:
+A government clearance (DENR, MARINA, OMB, NTC, FDA) that an order needs before
+the goods move or are handed over. Each IPAS asks once, in section 5 · Documents, whether its
+order needs one; a Yes picks the kinds, and each kind stays a to-do until it is
+ticked done. It blocks nothing: Filing only warns while a kind is open. Distinct
+from **Compliance**, whether our offer matches the client's specification; screens
+never say "Compliance" on its own, always "Compliance Requirement(s)". The kinds are
+kept in Settings > Purchasing, on the "Compliance kinds" tab.
+
 **Technical in-charge**:
 The one employee named on an SOR to give its Compliance verdict, picked by
 Sales or Purchasing from the employees whose sub-department is Technical. A
@@ -1663,7 +1685,8 @@ are on: a plain-text description plus optional attachments (image, video or any
 file). Read by Super Admins and the IT Team (and anyone else given the same
 access), and by its sender. It is for broken things, not feature requests or access
 requests. Open or Resolved, nothing in between. Never deleted; its attachments
-are, a year after it was sent.
+are, a year after it was sent. A file no report lists (uploaded without sending,
+or left by a send that failed) is deleted a day after it was uploaded.
 _Avoid_: Ticket, Feedback, Issue
 
 **Resolved** (of a Bug Report):

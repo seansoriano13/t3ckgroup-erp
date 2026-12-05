@@ -11,6 +11,7 @@ import {
 import { useTableSort } from "../../hooks/useTableSort";
 import { Tooltip } from "../ui/Tooltip";
 import { Button } from "../ui/button";
+import { STICKY_HEAD_FRAME, STICKY_HEAD_CONTAINER, STICKY_HEAD_CLASS } from "../ui/stickyTableHead";
 import StatusBadge from "../StatusBadge";
 import { SOURCE_DEAL_TEAM, SOURCE_MENTION } from "../../utils/mySorsFilters";
 
@@ -196,14 +197,14 @@ export default function MySorsTable({ rows: unsortedRows, onOpen }) {
   const groups = GROUPS.map((g) => ({ ...g, rows: rows.filter(g.test) })).filter((g) => g.rows.length > 0);
 
   return (
-    <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-sm">
-      <Table tableId="my-sors" className="min-w-[860px]">
+    <div className={`${STICKY_HEAD_FRAME} shadow-sm`}>
+      <Table tableId="my-sors" stackOnPhone containerClassName={STICKY_HEAD_CONTAINER} className={STICKY_HEAD_CLASS}>
         <TableHeader>
           <TableRow>
-            <SortHead id="sor" sortKey="sor" sort={sort} onSort={toggle}>SOR</SortHead>
+            <SortHead id="sor" sortKey="sor" sort={sort} onSort={toggle} phone="title">SOR</SortHead>
             <SortHead id="why" sortKey="why" sort={sort} onSort={toggle}>Why you're on it</SortHead>
             <SortHead id="move" sortKey="move" sort={sort} onSort={toggle}>Your move</SortHead>
-            <SortHead id="now-on" sortKey="now-on" sort={sort} onSort={toggle}>Now on</SortHead>
+            <SortHead id="now-on" sortKey="now-on" sort={sort} onSort={toggle} phone="badge">Now on</SortHead>
             <SortHead id="waiting" sortKey="waiting" sort={sort} onSort={toggle}>Waiting</SortHead>
           </TableRow>
         </TableHeader>
@@ -211,7 +212,7 @@ export default function MySorsTable({ rows: unsortedRows, onOpen }) {
           {groups.map((group) => (
             <Fragment key={group.key}>
               <TableRow className="hover:bg-transparent" data-testid={`my-sors-group-${group.key}`}>
-                <TableHead colSpan={5} className="h-9 bg-muted/40 text-xs font-semibold text-foreground">
+                <TableHead colSpan={5} className="h-9 bg-muted/40 max-md:col-span-3 text-xs font-semibold text-foreground">
                   {group.label}
                   <span className="ml-2 tabular-nums font-normal text-muted-foreground">{group.rows.length}</span>
                 </TableHead>
@@ -229,21 +230,22 @@ export default function MySorsTable({ rows: unsortedRows, onOpen }) {
                   }}
                   className="group cursor-pointer"
                 >
-                  <TableCell className="w-[26%]">
+                  {/* On a phone the title takes the whole card; the Stage badge shares its first line. */}
+                  <TableCell className="max-w-0 w-[26%] max-md:w-auto max-md:max-w-none max-md:col-span-full!">
                     <span className="font-mono text-[13px] font-semibold text-foreground">
                       {row.sorCode || row.salesReference || "—"}
                     </span>
-                    <div className="max-w-xs truncate text-muted-foreground">
+                    <div className="truncate text-muted-foreground">
                       {[row.sorCode ? row.salesReference : null, row.projectTitle || "Untitled"].filter(Boolean).join(" · ")}
                     </div>
                   </TableCell>
-                  <TableCell className="max-w-0 w-[20%]">
+                  <TableCell className="max-w-0 w-[20%] max-md:w-auto max-md:max-w-none">
                     <WhyCell windows={row.windows} />
                   </TableCell>
-                  <TableCell className="max-w-0 w-[30%]">
+                  <TableCell className="max-w-0 w-[30%] max-md:w-auto max-md:max-w-none">
                     <MoveCell moves={row.moves} />
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="max-md:self-start">
                     {row.currentStageName ? (
                       <StatusBadge theme={row.currentStageColor || "mauve"} label={row.currentStageName} />
                     ) : (

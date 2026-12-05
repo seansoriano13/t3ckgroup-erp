@@ -16,9 +16,9 @@
  *   otherwise, with signatureBase64   the stored signature image
  *   otherwise                          the name only
  *
- * Nothing here is escaped: the HR view models are built from our own records.
- * A caller whose strings come from outside (the IPAS: Odoo and typed text)
- * escapes them first (`escapeHtml`).
+ * Nothing here is escaped. Every caller escapes its strings first
+ * (`escapeHtml`): `formHTML` does it for the HR forms, and each document
+ * builder does it for its own.
  */
 export function sigBlock(s) {
   const awaiting = s.state === 'wet' || s.state === 'awaiting';
@@ -38,7 +38,7 @@ export function sigBlock(s) {
     + '</div>';
 }
 
-/** Escapes text for HTML element content and double-quoted attributes. `formHTML` and `sigBlock` concatenate strings without escaping, so anything typed or read from Odoo goes through this first. */
+/** Escapes text for HTML element content and double-quoted attributes. `sigBlock` concatenates strings without escaping, so anything typed or read from Odoo goes through this first. */
 export function escapeHtml(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')

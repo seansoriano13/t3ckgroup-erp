@@ -1,5 +1,431 @@
 [
     {
+        "date": "2026-12-03",
+        "time": "11:41",
+        "title": "SORs: easier on a phone and tablet",
+        "version": "1.25.21",
+        "modules": [
+            "sales.sors"
+        ],
+        "changes": [
+            "The SOR lists and the SOR window fit a phone and a tablet.",
+            "From a tablet up, column headings stay in view while you scroll the SOR lists.",
+            "On a phone, each product on the Register SOR form stacks, so every field has room.",
+            "Deleting a SOR now asks in a dialog, and the arrow keys cannot move you to another SOR while it is open."
+        ]
+    },
+    {
+        "date": "2026-12-03",
+        "time": "08:50",
+        "title": "Activity Log",
+        "version": "1.25.20",
+        "modules": [
+            "hr.activityLog"
+        ],
+        "changes": [
+            "HR Logs sort and show as cards on a phone, like the other tabs."
+        ]
+    },
+    {
+        "date": "2026-12-03",
+        "time": "08:50",
+        "title": "Profile and signature",
+        "version": "1.25.19",
+        "changes": [
+            "The signature box is taller on a phone.",
+            "My Profile shows your System ID."
+        ]
+    },
+    {
+        "date": "2026-12-03",
+        "time": "08:50",
+        "title": "Commission Dashboard: easier on a phone and tablet",
+        "version": "1.25.18",
+        "modules": [
+            "sales.commissionDashboard"
+        ],
+        "changes": [
+            "The Commission window fills the phone screen, and SOR names fit on a tablet."
+        ]
+    },
+    {
+        "date": "2026-12-03",
+        "time": "08:50",
+        "title": "Retail: easier on a phone",
+        "version": "1.25.17",
+        "modules": [
+            "sales.retail"
+        ],
+        "changes": [
+            "Order totals and Marketplace Order IDs now show in full on a phone."
+        ]
+    },
+    {
+        "date": "2026-12-02",
+        "time": "23:12",
+        "title": "Profile",
+        "version": "1.25.16",
+        "changes": [
+            "A head's profile shows the right numbers: tasks awaiting their approval, and tasks they graded."
+        ]
+    },
+    {
+        "date": "2026-12-02",
+        "time": "22:44",
+        "title": "Group Task ratings",
+        "version": "1.25.15",
+        "changes": [
+            "The evaluator of a Group Task can open the rating form, whatever their role.",
+            "Every rating is saved before the task goes to HR."
+        ]
+    },
+    {
+        "date": "2026-12-02",
+        "time": "15:19",
+        "title": "Group Tasks",
+        "version": "1.25.14",
+        "changes": [
+            "Editing a Group Task no longer moves its due time."
+        ]
+    },
+    {
+        "date": "2026-12-02",
+        "time": "15:31",
+        "title": "IPAS charges",
+        "version": "1.25.13",
+        "modules": [
+            "purchasing"
+        ],
+        "changes": [
+            "A saved charge now shows its kind as fixed. To change the kind, remove the charge and add it again."
+        ]
+    },
+    {
+        "date": "2026-12-02",
+        "time": "14:16",
+        "title": "Printed HR forms",
+        "version": "1.25.11",
+        "changes": [
+            "Printed leave, Offset, overtime and undertime forms now show typed text exactly as it was typed."
+        ]
+    },
+    {
+        "date": "2026-12-02",
+        "time": "13:42",
+        "title": "Announcements",
+        "version": "1.25.10",
+        "changes": [
+            "The 'AI via GitHub' draft button is gone from announcements. Write the announcement text yourself, as before."
+        ]
+    },
+    {
+        "date": "2026-12-01",
+        "time": "23:08",
+        "title": "Time Off: clearer checks",
+        "version": "1.25.9",
+        "modules": [
+            "workspace.myLeaves",
+            "human_resources",
+            "approvals"
+        ],
+        "changes": [
+            "A request you withdraw now leaves your head's queue right away.",
+            "When overtime ends the next day, the form shows the hours and asks you to confirm.",
+            "The Withdraw button now says \"Withdraw request\"."
+        ]
+    },
+    {
+        "date": "2026-12-01",
+        "time": "23:08",
+        "title": "Tasks fit phones better",
+        "version": "1.25.8",
+        "modules": [
+            "workspace.myTasks",
+            "operations",
+            "approvals.tasks"
+        ],
+        "changes": [
+            "Clicking a row in Group Tasks now opens it, like a task.",
+            "On a phone, group task windows fit the screen and Close stays in reach.",
+            "Required fields in Tasks forms have a red asterisk."
+        ]
+    },
+    {
+        "date": "2026-12-01",
+        "time": "23:08",
+        "title": "Calendar tidied up",
+        "version": "1.25.7",
+        "modules": [
+            "workspace.calendar"
+        ],
+        "changes": [
+            "The Calendar's main button is red, and the Month view fills the card on a laptop.",
+            "In New Activity, required fields are marked and the Guests row is tidier."
+        ]
+    },
+    {
+        "date": "2026-12-01",
+        "time": "23:08",
+        "title": "Tabs and Settings tidied up",
+        "version": "1.25.6",
+        "changes": [
+            "Tab rows that do not fit now show arrow buttons to reach the rest.",
+            "Every Settings tab has the same look, and Help & FAQ fits a phone."
+        ]
+    },
+    {
+        "date": "2026-12-01",
+        "time": "23:08",
+        "title": "HR screens fit tablets and phones",
+        "version": "1.25.5",
+        "modules": [
+            "human_resources"
+        ],
+        "changes": [
+            "Time Off & Overtime, Employees and Categories Config no longer cut off on a tablet.",
+            "Add Category is now the page's main button."
+        ]
+    },
+    {
+        "date": "2026-12-01",
+        "time": "23:08",
+        "title": "Purchase Request and Canvass checks",
+        "version": "1.25.4",
+        "modules": [
+            "purchasing"
+        ],
+        "changes": [
+            "A deleted Purchase Request can no longer be changed.",
+            "A Canvass refuses quotes on Cancelled or Cannot source lines, and marks a past Valid until as expired.",
+            "On a phone, each requested item shows its Status and buttons without scrolling sideways."
+        ]
+    },
+    {
+        "date": "2026-12-01",
+        "time": "23:08",
+        "title": "Purchasing screens tidied up",
+        "version": "1.25.3",
+        "modules": [
+            "purchasing"
+        ],
+        "changes": [
+            "New Purchase Request is red, like every page's main button.",
+            "Create a PO in Odoo is now a button at the top of a Purchase Request.",
+            "The Purchasing Dashboard totals no longer run off the screen."
+        ]
+    },
+    {
+        "date": "2026-12-01",
+        "time": "23:08",
+        "title": "IPAS, Transmittals and Packing Lists on a phone",
+        "version": "1.25.2",
+        "modules": [
+            "purchasing"
+        ],
+        "changes": [
+            "On a phone, Save all is no longer hidden while you edit an IPAS section.",
+            "The IPAS list toolbar fits on one row, and charges and sign-offs read as simple lines on a phone."
+        ]
+    },
+    {
+        "date": "2026-12-01",
+        "time": "23:08",
+        "title": "S0 Evaluation and Technical on a phone",
+        "version": "1.25.1",
+        "modules": [
+            "sales.costingMatrix",
+            "sales.technical"
+        ],
+        "changes": [
+            "On a phone, each S0 Evaluation line shows all its figures, and evaluations with no SOR show their SO number.",
+            "The Technical sheet shows Verdict and Remark on a tablet."
+        ]
+    },
+    {
+        "date": "2026-12-01",
+        "time": "23:08",
+        "title": "Bug Reports: clearer messages",
+        "version": "1.25.0",
+        "modules": [
+            "admin.bugReports"
+        ],
+        "changes": [
+            "A link to a bug report you cannot open now says \"This bug report could not be found.\""
+        ]
+    },
+    {
+        "date": "2026-11-29",
+        "title": "Status remarks on IPAS, and OPEX reports can be deleted",
+        "version": "1.23.0",
+        "modules": [
+            "purchasing",
+            "finance"
+        ],
+        "changes": [
+            "An IPAS can now carry a short remark beside its Status, saying where the order really is. Add or edit it under the Status on the IPAS page.",
+            "The remark shows under the Status on the IPAS list, so everyone sees the situation without opening the IPAS. Every change is posted in the IPAS's Chat.",
+            "An OPEX report can now be deleted from its More menu, if it was added by mistake. Its P0s, prices and Typed costs go with it; nothing changes in Odoo."
+        ]
+    },
+    {
+        "date": "2026-11-28",
+        "title": "Edit or remove a product you asked for",
+        "version": "1.22.0",
+        "modules": [
+            "purchasing"
+        ],
+        "changes": [
+            "Open a product under Other requests to find Edit and Remove. Anyone in the request can use them.",
+            "Edit opens the same form you asked with, so you can fix the name, quantity, unit, what it is for, the description or the photos.",
+            "Remove takes the product off the request. It is kept on record, and the Chat says who removed it.",
+            "Every edit gets its own line in the Chat saying what changed. The Buyer and whoever first asked are told.",
+            "Once a P0 is attached, Edit and Remove switch off and Cancel is the way out."
+        ]
+    },
+    {
+        "date": "2026-11-28",
+        "title": "Everyone in a Purchase Request can ask for products",
+        "version": "1.21.0",
+        "modules": [
+            "purchasing"
+        ],
+        "changes": [
+            "Anyone in a Purchase Request now sees Ask for a product, not only Sales and the Buyer.",
+            "Every product asked for still gets its own line in the request's Chat, with the name of who asked and when."
+        ]
+    },
+    {
+        "date": "2026-11-27",
+        "title": "Ask for several products at once",
+        "version": "1.20.0",
+        "modules": [
+            "purchasing"
+        ],
+        "changes": [
+            "Ask for a product now searches Odoo as you type. Pick a product from the list, or type one in your own words when Odoo has none.",
+            "Press Add another product to ask for more than one in the same form. They are all added together, or none are if one is missing its name or quantity.",
+            "The Purchase Requests list shows each request's PR number after the SOR number, and it lights up when you search for it.",
+            "Every product you add still gets its own line in the request's Chat. One picked from Odoo says from Odoo."
+        ]
+    },
+    {
+        "date": "2026-11-27",
+        "title": "For Payment is a Status again",
+        "version": "1.19.0",
+        "modules": [
+            "purchasing"
+        ],
+        "changes": [
+            "For Payment is back in the Status dropdown, right after Order-Draft. Picking it keeps where the goods are, with their dates.",
+            "When nothing is asked yet, picking For Payment opens Ask for payment.",
+            "Once no request for payment is left open, the Status goes back by itself to where the goods were, and the Chat says so.",
+            "The Status chip no longer adds For payment (Down payment) by itself, and the Payment column shows the amount and what it is for as plain text, so For payment shows only once."
+        ]
+    },
+    {
+        "date": "2026-11-27",
+        "title": "Compliance Requirements move to Documents",
+        "version": "1.18.0",
+        "modules": [
+            "purchasing"
+        ],
+        "changes": [
+            "The Compliance Requirement question now sits in section 5 · Documents, right under the Documents heading. Answer Yes or No, pick the kinds and mark a kind done there, without pressing Edit.",
+            "Each kind keeps the papers of its own clearance. Attach as many files as you need, such as a permit and its official receipt, and remove one you attached by mistake until the IPAS is filed.",
+            "Your move no longer shows the Compliance Requirement card. The line at the top of the IPAS, the SOR's IPAS summary and the warning at Filing stay as they were.",
+            "Section 5 is quieter. The Required files box is gone, a red star after a document's name marks it as required, and the Add buttons show only while you edit.",
+            "New IPAS no longer get a Compliance (Local) document. Older IPAS keep theirs."
+        ]
+    },
+    {
+        "date": "2026-11-27",
+        "title": "Requests in pesos and Full payment",
+        "version": "1.17.0",
+        "modules": [
+            "purchasing"
+        ],
+        "changes": [
+            "On an order in a foreign currency, a request for payment can now be asked in pesos. Pick PHP next to Asked in.",
+            "A payment now has a Pesos taken from the bank box. Type the pesos from the bank paper and the rate is worked out for you.",
+            "Full payment is now a choice when you ask for payment. It is 100% of the order and is only offered while nothing else has been paid or asked.",
+            "The Status chip now says For payment when a request is open, for example For payment (Down payment)."
+        ]
+    },
+    {
+        "date": "2026-11-27",
+        "title": "Retail report fixes",
+        "version": "1.16.0",
+        "modules": [
+            "sales.retail"
+        ],
+        "changes": [
+            "Retail now shows one row for each Odoo order, so an order is no longer counted twice.",
+            "The Marketplace Order ID column shows only real marketplace IDs. Notes that held a name or a place are cleared.",
+            "Orders that share a Marketplace Order ID are listed under Missing / Suspect income, each naming the other order. Both stay in the totals.",
+            "A Custom range with From after To now says so under the dates and keeps the figures you had."
+        ]
+    },
+    {
+        "date": "2026-11-27",
+        "title": "Compliance Requirements on the IPAS",
+        "version": "1.15.0",
+        "modules": [
+            "purchasing"
+        ],
+        "changes": [
+            "Every new IPAS now asks in Your move: does this order need a Compliance Requirement? Answer Yes or No.",
+            "On a Yes, pick one or more kinds (DENR, MARINA, OMB, NTC, FDA). Each kind stays in Your move until you mark it done with the day and, if you like, a note such as the permit number.",
+            "A line near the top of the IPAS, and on the SOR's IPAS summary, shows each kind as done or open. Hover a done kind to see its day.",
+            "Filing only warns while a kind is open or the question is not answered. It never stops you.",
+            "The list of kinds can be changed in Settings > Purchasing, on the new Compliance kinds tab. IPAS made before this change do not ask."
+        ]
+    },
+    {
+        "date": "2026-11-27",
+        "title": "Group Tasks on the Calendar",
+        "version": "1.14.0",
+        "changes": [
+            "A Group Task can now go on the Calendar. Open the Group Task and press Add to Calendar. The form fills in the title, the members and the days from Start to Due.",
+            "Once it is on the Calendar, the same button reads Open in Calendar. The Calendar entry has an Open Group Task link back, for people who can open it.",
+            "The Calendar entry keeps the Group Task's title. Rename the Group Task and the entry follows.",
+            "When you cancel a Group Task, you are asked whether to cancel its Calendar entry too.",
+            "Settings > Activities has a new Group Task row."
+        ]
+    },
+    {
+        "date": "2026-11-26",
+        "title": "New: OPEX Report for Finance",
+        "version": "1.13.0",
+        "changes": [
+            "Finance has a new OPEX Report page, under Finance in the menu. Pick an S0 and it shows what Odoo says the project really spent: its P0 lines and its expenses, against the contract price.",
+            "A report opens in a window over the list, like an IPAS. Contract price, Actual OPEX, Revenue and what needs a look sit at the top.",
+            "Finance can type a missing price, add a P0 or a cost Odoo does not have, or leave an expense out. Each one is marked typed, and the totals follow.",
+            "On the S0 Evaluation, OPEX now reads OPEX (planned), so the estimate made before buying is not mixed up with the real one.",
+            "Only Finance and Super Admins can open the OPEX Report."
+        ]
+    },
+    {
+        "date": "2026-11-26",
+        "title": "OPEX Report for Finance",
+        "version": "1.12.0",
+        "modules": [
+            "finance"
+        ],
+        "changes": [
+            "Finance has a new OPEX Report page under Finance. Start one for any S0 and it reads the P0s and expenses from Odoo.",
+            "You can add a P0 by hand, type a missing price, add a cost Odoo does not have, or leave an expense out, and the totals follow.",
+            "The OPEX list shows each report's last figures without asking Odoo."
+        ]
+    },
+    {
+        "date": "2026-11-26",
+        "title": "OPEX (planned) on the S0 Evaluation",
+        "version": "1.11.17",
+        "changes": [
+            "The S0 Evaluation now reads \"OPEX (planned)\", because it is an estimate made before buying."
+        ]
+    },
+    {
         "date": "2026-11-25",
         "title": "For payment on payments and charges, Payers list and a quieter Payment column",
         "version": "1.11.16",

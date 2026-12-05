@@ -52,6 +52,8 @@ export default function CanvassSupplierDialog({ open, onOpenChange, supplier = n
   const foreign = currency !== DEFAULT_CURRENCY;
   const showRate = canReadMoney && foreign;
   const today = getCurrentLocalDate();
+  // A past date warns, it does not refuse: an old quote may be entered on purpose (#1311).
+  const validUntilPast = Boolean(validUntil) && validUntil < today;
   const { data: referenceRate, isFetched: referenceChecked, isError: referenceFailed } = useReferenceRate(currency, today, { enabled: showRate });
 
   const savedRate = supplier?.currency === currency && supplier?.rate != null ? String(supplier.rate) : "";
@@ -164,7 +166,12 @@ export default function CanvassSupplierDialog({ open, onOpenChange, supplier = n
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Caption>Quote holds until</Caption>
-          <Input type="date" aria-label="Quote holds until" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} className={BOX} />
+          <Input type="date" aria-label="Quote holds until" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} className={BOX} aria-describedby={validUntilPast ? "canvass-valid-until-past" : undefined} />
+          {validUntilPast && (
+            <p id="canvass-valid-until-past" role="status" className="text-xs font-medium text-amber-12">
+              This date has already passed, so the quote will show as expired.
+            </p>
+          )}
         </div>
         <div className="space-y-1.5">
           <Caption>Lead time</Caption>

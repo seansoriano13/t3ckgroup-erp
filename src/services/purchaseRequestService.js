@@ -75,8 +75,8 @@ export function filterQueue(
 }
 
 /**
- * One new product's fields as the item RPCs take them (#500): adding a new
- * item, adding a substitute and opening a Direct request all build them here,
+ * One new product's fields as the item RPCs take them (#500): adding
+ * items, adding a substitute and opening a Direct request all build them here,
  * so a new item field is one edit. `images` go only when given: a Direct
  * request's items carry none.
  */
@@ -87,10 +87,6 @@ const itemFields = ({ name, quantity, unit, description, images }) => ({
   description: description || null,
   ...(images !== undefined && { images: images || [] }),
 });
-
-/** `itemFields` as an RPC's named arguments: `p_name`, `p_quantity`, … */
-const itemArgs = (item) =>
-  Object.fromEntries(Object.entries(itemFields(item)).map(([key, value]) => [`p_${key}`, value]));
 
 /**
  * The refusal text an edge function put in the body of a failed call, or `fallback` when there is none.
@@ -241,7 +237,7 @@ export const purchaseRequestService = {
 
   // ── Requested Items (#305) ───────────────────────────────────────────────
 
-  /** Whether the signed-in employee may add items: a sales-side member or the Buyer. */
+  /** Whether the signed-in employee may add items: anyone in the request (a member or the Buyer). */
   async canAddItems(requestId) {
     if (!requestId) return false;
     const { data, error } = await supabase.rpc("purchase_request_can_add_items", {
@@ -267,24 +263,52 @@ export const purchaseRequestService = {
   },
 
   /**
-   * Adds a product that isn't in Odoo. `images` are the uploaded files'
-   * descriptors ({ url, name, type, bytes }), at most five. Returns the new
-   * item's id.
+   * Adds one or more products as Other requests, in one database call: all are added or none are.
+   * Each is picked from Odoo (`odooProductId`) or typed. `images` are the uploaded files'
+   * descriptors ({ url, name, type, bytes }), at most five per product; `purpose` is "client" or
+   * "job" (#679), "client" when left out. Returns the new items' ids, in order.
    */
-  async addNewItem(requestId, { name, quantity, unit = null, description = null, images = [], purpose }) {
-    const { data, error } = await supabase.rpc("purchase_request_add_new_item", {
+  async addItems(requestId, items) {
+    const { data, error } = await supabase.rpc("purchase_request_add_items", {
       p_request_id: requestId,
-      ...itemArgs({ name, quantity, unit, description, images }),
-      // "client" or "job" (#679); left out, the database says "client".
-      ...(purpose && { p_purpose: purpose }),
+      p_items: items.map(({ odooProductId = null, purpose = "client", images = [], ...item }) => ({
+        ...itemFields({ ...item, images }),
+        purpose,
+        ...(odooProductId && { odoo_product_id: odooProductId }),
+      })),
     });
     if (error) throw error;
-    return data;
+    return data || [];
+  },
+
+  /**
+   * Edits an added product (20261229170000): the same fields as `addItems`, for one product. Photos
+   * it already had come back from the form as linked descriptors and are sent as they are stored.
+   * Resolves to true when something changed (the Chat says what), false when nothing did.
+   */
+  async editItem(itemId, { odooProductId = null, purpose = "client", images = [], ...item }) {
+    const { data, error } = await supabase.rpc("purchase_request_edit_item", {
+      p_item_id: itemId,
+      p_item: {
+        ...itemFields({ ...item, images: images.map(({ linked: _linked, ...descriptor }) => descriptor) }),
+        purpose,
+        odoo_product_id: odooProductId,
+      },
+    });
+    if (error) throw error;
+    return data === true;
+  },
+
+  /** Removes an added product: it leaves the request's lists, stays on record, and the Chat says who. */
+  async removeItem(itemId) {
+    const { error } = await supabase.rpc("purchase_request_remove_item", { p_item_id: itemId });
+    if (error) throw error;
   },
 
   /**
    * The request's items, oldest first. An item with `sor_item_id` is for an S0 line (and
-   * carries `removed_from_s0` when the S0 dropped it); any other is an Other request.
+   * carries `removed_from_s0` when the S0 dropped it); any other is an Other request. A product a
+   * member removed is left out.
    */
   async listItems(requestId) {
     if (!requestId) return [];
@@ -292,6 +316,7 @@ export const purchaseRequestService = {
       .from("purchase_request_items")
       .select(ITEM_SELECT)
       .eq("request_id", requestId)
+      .is("removed_at", null)
       .order("created_at", { ascending: true })
       .order("id", { ascending: true });
     if (items.error) throw items.error;
@@ -747,7 +772,7 @@ export const purchaseRequestService = {
 
   /**
    * The signed-in purchaser becomes the Buyer of an unassigned request.
-   * Refused (55000) once someone else has it. Returns the request.
+   * Refused (22023, HTTP 400) once someone else has it. Returns the request.
    */
   async take(requestId) {
     const { data, error } = await supabase.rpc("purchase_request_take", { p_request_id: requestId });

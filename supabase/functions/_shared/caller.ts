@@ -18,3 +18,22 @@ export async function callerEmail(req: Request): Promise<string | null> {
   if (error || !data?.user?.email) return null;
   return data.user.email;
 }
+
+const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+
+/**
+ * The calling employee, or null. Null for the anon key, for a session whose email
+ * has no employee row, and for a deleted employee. Callers answer null with 401.
+ */
+export async function requireEmployee(req: Request): Promise<{ id: string; email: string } | null> {
+  const email = await callerEmail(req);
+  if (!email) return null;
+  const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+  const { data } = await admin
+    .from("employees")
+    .select("id, is_deleted")
+    .eq("email", email)
+    .maybeSingle();
+  if (!data?.id || data.is_deleted) return null;
+  return { id: data.id, email };
+}

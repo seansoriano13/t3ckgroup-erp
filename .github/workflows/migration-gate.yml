@@ -57,7 +57,7 @@ jobs:
 
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.4.0
 
       # Only the Postgres container is needed to prove the schema builds —
       # Auth, PostgREST, Storage, Realtime etc. don't change what a migration

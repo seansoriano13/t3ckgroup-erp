@@ -65,10 +65,13 @@ import { useNavBadges } from "../hooks/useNavBadges";
 import { CAPTION_BASE } from "@/lib/captionStyle";
 import { activeGroupKey } from "@/lib/navSection";
 import { routeLabel } from "@/lib/routeTitle";
+import { getPermissionContext } from "../utils/permissions";
 import { isStaging, isLocal } from "@/lib/appEnv";
 
 export default function SideNav() {
   const { user, logout } = useAuth();
+  const bugPerms = getPermissionContext(user);
+  const bugReportReader = bugPerms.isSuperAdmin || bugPerms.hasBugReportAccess;
   // Reads the Activity settings (#1064) so the New button's label and the type names follow them.
   useActivitySettings();
   const navigate = useNavigate();
@@ -630,7 +633,7 @@ export default function SideNav() {
           <PanelRight size={18} strokeWidth={2} />
         </Button>
         <h1 className="min-w-0 flex-1 truncate text-[15px] font-semibold text-sidebar-foreground">
-          {routeLabel(location.pathname)}
+          {routeLabel(location.pathname, { bugReportReader: bugReportReader })}
         </h1>
         {envLabel && (
           <span className="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-black tracking-wide text-white" style={{ backgroundColor: envColor }}>

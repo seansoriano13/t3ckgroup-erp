@@ -1,3 +1,4 @@
+import { RequiredMark } from "@/components/ui/RequiredMark";
 import { Users, Lock, Settings2 } from "lucide-react";
 import Dropdown from "@/components/ui/Dropdown";
 import { Button } from "@/components/ui/button";
@@ -56,7 +57,7 @@ export default function GroupTaskMemberPanel({
     <div className="flex-1 overflow-y-auto min-h-0 custom-scrollbar px-6 py-5 flex flex-col gap-5">
       {/* Assignee */}
       <div className="flex flex-col gap-1.5">
-        <FieldBox label="Assignee" className="block" />
+        <FieldBox label={<>Assignee <RequiredMark /></>} className="block" />
         {canEditAssignment ? (
           <Dropdown
             usePortal
@@ -101,7 +102,7 @@ export default function GroupTaskMemberPanel({
               type="button"
               variant="ghost"
               onClick={onManageRoles}
-              className="h-auto gap-1 rounded-md px-1.5 py-0.5 text-[9px] font-bold uppercase text-muted-foreground hover:text-foreground"
+              className="h-auto gap-1 rounded-md px-1.5 py-0.5 text-label font-bold uppercase text-muted-foreground hover:text-foreground"
               title="Manage Roles"
             >
               <Settings2 size={11} /> Manage
@@ -160,7 +161,7 @@ export default function GroupTaskMemberPanel({
             <div className="flex items-center justify-between">
               <FieldBox label="Checklist" className="block" />
               {!canEditChecklist && lockedReason && (
-                <span className="flex items-center gap-1 text-[10px] font-semibold text-muted-foreground">
+                <span className="flex items-center gap-1 text-label font-semibold text-muted-foreground">
                   <Lock size={10} /> {lockedReason}
                 </span>
               )}
