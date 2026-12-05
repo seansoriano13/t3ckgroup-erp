@@ -2,6 +2,7 @@
  * Buy anyway (#1496, spec #1493): buying on a request that is waiting or declined asks first.
  * Approved, or no state at all, asks nothing. Cancel changes nothing.
  */
+import { useEffect } from "react"
 import { openRowNamed } from "@/test/openRequestedItem"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { screen, waitFor, within } from "@testing-library/react"
@@ -12,7 +13,7 @@ import { stubEdgeFunction, stubRpc } from "@/test/msw/server"
 import { stubPurchaseRequestItemRpcs } from "@/test/stubs/purchaseRequestItemRpc"
 import { MemoryRouter } from "react-router"
 import RequestedItems from "./RequestedItems"
-import { buyAnywayQuestion, useBuyAnyway } from "./BuyAnyway"
+import { buyAnywayQuestion, useBuyAnyway } from "./useBuyAnyway"
 
 describe("buyAnywayQuestion", () => {
   it("asks for a waiting request", () => {
@@ -118,15 +119,17 @@ describe("Attach P0 on an unapproved request", () => {
 describe("useBuyAnyway before the approval has been read", () => {
   it("reads it then asks, instead of going ahead silently", async () => {
     stubRpc("purchase_request_approval", () => ({ state: "waiting", by_name: null, reason: null, can_answer: false }))
-    let guard
+    const seen = {}
     const go = vi.fn()
     const Probe = () => {
       const b = useBuyAnyway("req-1")
-      guard = b.guard
+      useEffect(() => {
+        seen.guard = b.guard
+      })
       return b.dialog
     }
     renderWithProviders(<Probe />)
-    guard(go) // called before the useQuery read has landed
+    seen.guard(go) // called before the useQuery read has landed
     expect(await screen.findByText("This request isn't approved yet. Buy anyway?")).toBeInTheDocument()
     expect(go).not.toHaveBeenCalled()
   })

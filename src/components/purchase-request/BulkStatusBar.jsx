@@ -13,7 +13,7 @@ import { shortStockOf } from "../../utils/requestedItem";
 import { refusal, useRefreshRequest } from "./requestHooks";
 import { UNDO_MS } from "./useItemStatusUndo";
 import { OVER_REQUEST_MODAL } from "./stacking";
-import { useBuyAnyway } from "./BuyAnyway";
+import { useBuyAnyway } from "./useBuyAnyway";
 
 const WAYS_OUT = [ITEM_STATUS.CANNOT_SOURCE, ITEM_STATUS.CANCELLED];
 

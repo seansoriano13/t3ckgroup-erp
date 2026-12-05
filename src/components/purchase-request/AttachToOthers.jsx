@@ -10,7 +10,7 @@ import { ITEM_STATUS_LABELS } from "../../constants/purchaseRequest";
 import { refusal, useRefreshRequest } from "./requestHooks";
 import { OVER_REQUEST_MODAL } from "./stacking";
 import IpasMessage from "./IpasMessage";
-import { useBuyAnyway } from "./BuyAnyway";
+import { useBuyAnyway } from "./useBuyAnyway";
 
 /** Said beside an item that shares its Odoo product with another open item. It can be ticked, but no P0 line is picked for it. */
 const SHARED_NOTE = "Same product is on another line of this request. Its P0 line is not picked.";

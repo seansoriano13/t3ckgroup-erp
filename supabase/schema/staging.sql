@@ -2670,7 +2670,7 @@ alter table sor_stage_participants add constraint "sor_stage_participants_source
 alter table sor_stage_participants add constraint "sor_stage_participants_until_rule_chk" CHECK ((until_rule = ANY (ARRAY['stage_left'::text, 'stage_entered'::text, 'later_stage_left'::text, 'terminal'::text])));
 alter table sor_stage_visits add constraint "sor_stage_visits_return_choice_check" CHECK ((return_choice = ANY (ARRAY['resume'::text, 'start_fresh'::text])));
 alter table sor_stage_visits add constraint "sor_stage_visits_revert_choice_check" CHECK ((revert_choice = ANY (ARRAY['keep'::text, 'remove'::text])));
-alter table stage_conditions add constraint "stage_conditions_kind_chk" CHECK ((kind = ANY (ARRAY['attachment'::text, 'field'::text, 'tickbox'::text, 'assignment'::text, 'deadline'::text, 'project_evaluation'::text, 'inclusions'::text, 'purchasing'::text, 'purchasing_settled'::text])));
+alter table stage_conditions add constraint "stage_conditions_kind_chk" CHECK ((kind = ANY (ARRAY['attachment'::text, 'field'::text, 'tickbox'::text, 'assignment'::text, 'deadline'::text, 'project_evaluation'::text, 'inclusions'::text, 'purchasing'::text, 'purchasing_settled'::text, 'costing_settled'::text, 'costing_priced'::text, 'goods_checked'::text, 'orders_filed'::text, 'costing_evaluation_approved'::text])));
 alter table task_activity add constraint "task_activity_type_check" CHECK (((type)::text = ANY (ARRAY[('SYSTEM'::character varying)::text, ('COMMENT'::character varying)::text, ('APPROVAL'::character varying)::text, ('HR_NOTE'::character varying)::text])));
 alter table task_tags add constraint "task_tags_color_check" CHECK ((color = ANY (ARRAY['mauve'::text, 'amber'::text, 'blue'::text, 'red'::text, 'violet'::text, 'orange'::text, 'green'::text])));
 alter table transmittal_cleared_signatures add constraint "transmittal_cleared_signatures_kind_chk" CHECK ((kind = ANY (ARRAY['stage'::text, 'odoo'::text, 'check_by'::text])));
@@ -7912,6 +7912,7 @@ CREATE OR REPLACE FUNCTION public._is_request_approver(p_employee_id uuid)
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
   select exists (
     select 1 from public.ipas_signer_lists l
     join public.employees e on e.id = l.employee_id
@@ -9165,6 +9166,7 @@ CREATE OR REPLACE FUNCTION public._seed_request_approvers()
  SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = migration only).
 declare
   v_added integer;
 begin
@@ -27777,10 +27779,21 @@ declare
   v_target_form_field_ids uuid[];
   v_target_follow_up_stage_ids uuid[];
   v_won_stage_id uuid;
+  v_award_stage_id uuid;
+  v_contract_stage_id uuid;
   v_blockers text[] := array[]::text[];
   v_rec record;
   v_elem jsonb;
 begin
+  -- #884: a signed-in employee must be a Super Admin or a Flow editor. RLS would
+  -- refuse the writes below anyway; this says so plainly, before anything changes.
+  -- With no signed-in user (the service role, or a direct database connection
+  -- such as scripts/transfer-sales-flows.mjs) auth.role() is not
+  -- 'authenticated', so operator tooling is not gated here.
+  if auth.role() = 'authenticated' and not (is_super_admin() or can_edit_sales_flows()) then
+    raise exception 'Only a Super Admin or a Flow editor can restore a Sales Flow.'
+      using errcode = '42501';
+  end if;
   -- Lock the Sales Flow row first (ADR 0013 / lock_sales_flow).
   select * into v_flow from sales_flows where id = p_flow_id for update;
   if not found then
@@ -27800,6 +27813,8 @@ begin
 
   v_data := v_snapshot.snapshot_data;
   v_won_stage_id := nullif(v_data->>'wonStageId', '')::uuid;
+  v_award_stage_id := nullif(v_data->>'awardStageId', '')::uuid;
+  v_contract_stage_id := nullif(v_data->>'contractStageId', '')::uuid;
 
   select coalesce(array_agg((e->>'id')::uuid), array[]::uuid[])
     into v_target_stage_ids
@@ -27841,11 +27856,12 @@ begin
 
   -- From here the draft is reshaped to match the target, keeping ids. Clear
   -- the Won Stage first so a dropped Stage that held it can be deleted.
-  update sales_flows set won_stage_id = null, updated_at = now() where id = p_flow_id;
+  update sales_flows set won_stage_id = null, award_stage_id = null, contract_stage_id = null, updated_at = now() where id = p_flow_id;
 
   -- Two Stages can swap names. The one-name-per-flow index is checked row by
   -- row, so park every surviving Stage on a unique placeholder first.
-  update flow_stages set name = '__restore__' || id::text where flow_id = p_flow_id;
+  -- The one-flag-per-flow index is checked row by row too, so clear the flag here and set it from the target.
+  update flow_stages set name = '__restore__' || id::text, buying_opens_here = false where flow_id = p_flow_id;
 
   -- Drop the Stages the target does not have. Their edges, conditions and
   -- actions go by cascade; the check above proved no SOR is referenced.
@@ -27857,7 +27873,7 @@ begin
   for v_elem in select e from jsonb_array_elements(coalesce(v_data->'stages', '[]'::jsonb)) as e
   loop
     insert into flow_stages (
-      id, flow_id, name, sort_order, is_terminal, terminal_outcome, pos_x, pos_y, color, bracket_label, created_at, updated_at
+      id, flow_id, name, sort_order, is_terminal, terminal_outcome, buying_opens_here, pos_x, pos_y, color, bracket_label, created_at, updated_at
     )
     values (
       (v_elem->>'id')::uuid,
@@ -27866,6 +27882,7 @@ begin
       coalesce((v_elem->>'sort_order')::int, 0),
       coalesce((v_elem->>'is_terminal')::boolean, false),
       case when coalesce((v_elem->>'is_terminal')::boolean, false) then nullif(v_elem->>'terminal_outcome', '') end,
+      coalesce((v_elem->>'buying_opens_here')::boolean, false),
       coalesce((v_elem->>'pos_x')::int, 0),
       coalesce((v_elem->>'pos_y')::int, 0),
       nullif(v_elem->>'color', ''),
@@ -27878,6 +27895,7 @@ begin
       sort_order = excluded.sort_order,
       is_terminal = excluded.is_terminal,
       terminal_outcome = excluded.terminal_outcome,
+      buying_opens_here = excluded.buying_opens_here,
       pos_x = excluded.pos_x,
       pos_y = excluded.pos_y,
       color = excluded.color,
@@ -27990,7 +28008,7 @@ begin
   for v_elem in select e from jsonb_array_elements(coalesce(v_data->'stageFields', '[]'::jsonb)) as e
   loop
     insert into flow_stage_fields (
-      id, stage_id, label, help, source, sor_field, field_type, options, is_required, sort_order, archived_at, created_at, updated_at
+      id, stage_id, label, help, source, sor_field, field_type, options, is_required, sort_order, archived_at, created_at, updated_at, show_when, show_on_calendar
     )
     values (
       (v_elem->>'id')::uuid,
@@ -28005,7 +28023,9 @@ begin
       coalesce((v_elem->>'sort_order')::int, 0),
       nullif(v_elem->>'archived_at', '')::timestamptz,
       coalesce((v_elem->>'created_at')::timestamptz, now()),
-      now()
+      now(),
+      case when jsonb_typeof(v_elem->'show_when') = 'object' then v_elem->'show_when' end,
+      coalesce((v_elem->>'show_on_calendar')::boolean, false)
     )
     on conflict (id) do update set
       stage_id = excluded.stage_id,
@@ -28018,6 +28038,8 @@ begin
       is_required = excluded.is_required,
       sort_order = excluded.sort_order,
       archived_at = excluded.archived_at,
+      show_when = excluded.show_when,
+      show_on_calendar = excluded.show_on_calendar,
       updated_at = now();
   end loop;
 
@@ -28135,6 +28157,8 @@ begin
 
   update sales_flows
      set won_stage_id = v_won_stage_id,
+         award_stage_id = v_award_stage_id,
+         contract_stage_id = v_contract_stage_id,
          updated_at = now()
    where id = p_flow_id
   returning * into v_flow;
@@ -31040,7 +31064,8 @@ begin
               order by i.created_at, i.id
             )
        from public.purchase_request_items i
-      where i.request_id = v_request_id),
+      where i.request_id = v_request_id
+        and i.removed_at is null),
     '[]'::jsonb
   );
 end;

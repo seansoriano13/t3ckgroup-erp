@@ -4,7 +4,7 @@
  * 20261231100000_1496_buy_anyway.sql, 20261231110000_1496_buy_anyway_synced_events.sql
  */
 import { describe, it, expect, beforeAll, afterAll } from "vitest"
-import { clientFor, ensureCastLoaded, ids, castEmail } from "./support/cast.js"
+import { ensureCastLoaded, ids, castEmail } from "./support/cast.js"
 import { serviceClient } from "./support/stack.js"
 import { MARKER, makeSor } from "./support/rows.js"
 

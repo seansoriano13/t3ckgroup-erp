@@ -6,7 +6,7 @@ import { OVER_REQUEST_MODAL } from "./stacking";
 import { APPROVAL_STATE, isNotApproved } from "@/constants/purchaseRequest";
 import { purchaseRequestService } from "@/services/purchaseRequestService";
 import { purchaseRequestKeys } from "./queryKeys";
-import { useRequestApproval } from "./RequestApproval";
+import { useRequestApproval } from "./useRequestApproval";
 
 /**
  * #1496 (spec #1493): the question asked before an item is marked Purchased on a request that is
