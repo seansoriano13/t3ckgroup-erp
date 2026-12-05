@@ -1,5 +1,6 @@
 import { Navigate } from "react-router";
 import { useAuth } from "../../context/AuthContext";
+import { userIsRequestApprover } from "../../utils/permissions";
 
 /**
  * Smart redirect shim for /approvals.
@@ -26,6 +27,11 @@ export default function ApprovalsRedirect() {
   // On the Final Acquire list, whose only queue is Bid Decisions (#320).
   if (isFinalAcquire) {
     return <Navigate to="/approvals/bid-decisions" replace />;
+  }
+
+  // On the Purchase Request approver list (spec #1493), whose only queue is Purchase Requests.
+  if (userIsRequestApprover(user)) {
+    return <Navigate to="/approvals/purchase-requests" replace />;
   }
 
   return <Navigate to="/" replace />;
