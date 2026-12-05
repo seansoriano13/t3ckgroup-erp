@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { screen } from "@testing-library/react"
-import { MemoryRouter, Route, Routes } from "react-router"
+import { screen, waitFor, within } from "@testing-library/react"
+import { MemoryRouter, Route, Routes, useLocation } from "react-router"
 
 import PurchaseRequestsApprovalPage from "@/pages/approvals/purchase-requests"
 import { renderWithProviders, setupUser } from "@/test/support"
@@ -17,16 +17,29 @@ vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ user: auth.user, isA
  * themselves when the deal is reopened.
  */
 
+/** The page's address, so a test can read where it sent the reader. */
+function AddressProbe() {
+  return <output data-testid="address">{useLocation().search}</output>
+}
+
 let grace
 let opener
 const seedRequest = (over = {}) =>
   db.seed("purchase_requests", { opportunity_id: null, approval_state: "waiting", created_by: opener.id, ...over })
 
-const renderPage = () =>
+const renderPage = (at = "/approvals/purchase-requests") =>
   renderWithProviders(
-    <MemoryRouter initialEntries={["/approvals/purchase-requests"]}>
+    <MemoryRouter initialEntries={[at]}>
       <Routes>
-        <Route path="/approvals/purchase-requests" element={<PurchaseRequestsApprovalPage />} />
+        <Route
+          path="/approvals/purchase-requests"
+          element={
+            <>
+              <PurchaseRequestsApprovalPage />
+              <AddressProbe />
+            </>
+          }
+        />
       </Routes>
     </MemoryRouter>,
   )
@@ -87,5 +100,78 @@ describe("Approval Center, Purchase Requests", () => {
     renderPage()
     expect(await screen.findByText("You don't have access to this page")).toBeInTheDocument()
     expect(screen.queryByText("Chairs")).not.toBeInTheDocument()
+  })
+
+  // Spec #1493: the tab works like the Leave and IPAS tabs.
+  describe("deciding in the Approval Center, like the other tabs", () => {
+    const rowOf = (id) => db.internal.rowsOf("purchase_requests").find((r) => r.id === id)
+    const hoursAgo = (h) => new Date(Date.now() - h * 3600_000).toISOString()
+
+    it("approves from the row in one click, and the request leaves the list", async () => {
+      stubProcurementQueueRpcs({ actorId: grace.id, approver: true })
+      const chairs = seedRequest({ title: "Chairs" })
+      renderPage()
+      await setupUser().click(await screen.findByRole("button", { name: "Approve Chairs" }))
+      await waitFor(() => expect(rowOf(chairs.id).approval_state).toBe("approved"))
+      expect(await screen.findByText(/No Purchase Request is waiting/)).toBeInTheDocument()
+    })
+
+    it("opens a review panel with the items, and Decline needs a reason", async () => {
+      stubProcurementQueueRpcs({ actorId: grace.id, approver: true })
+      const chairs = seedRequest({ title: "Chairs", pr_number: "PR_0042" })
+      db.seed("purchase_request_items", { request_id: chairs.id, name: "Office chair", quantity: 4, unit: "pc", source: "new", requested_by: opener.id })
+      const user = setupUser()
+      renderPage()
+      await user.click(await screen.findByRole("button", { name: "Decline Chairs" }))
+
+      const items = await screen.findByRole("list", { name: "Items on this request" })
+      expect(within(items).getByText("Office chair")).toBeInTheDocument()
+      expect(within(items).getByText(/4 pc/)).toBeInTheDocument()
+      expect(screen.getByText(/You are on the Purchase Request approver list/)).toBeInTheDocument()
+
+      const decline = screen.getByRole("button", { name: "Decline" })
+      expect(decline).toBeDisabled()
+      await user.type(screen.getByLabelText("Reason for declining"), "Still in stock")
+      await user.click(decline)
+      await waitFor(() => expect(rowOf(chairs.id).approval_state).toBe("declined"))
+      expect(rowOf(chairs.id).approval_reason).toBe("Still in stock")
+    })
+
+    it("steps to the next request after an answer in the panel", async () => {
+      stubProcurementQueueRpcs({ actorId: grace.id, approver: true })
+      seedRequest({ title: "Chairs", created_at: hoursAgo(3) })
+      seedRequest({ title: "Cables", created_at: hoursAgo(1) })
+      const user = setupUser()
+      renderPage()
+      await user.click(await screen.findByText("Chairs"))
+      await user.click(await screen.findByRole("button", { name: "Approve" }))
+      expect(await screen.findByRole("heading", { name: "Cables" })).toBeInTheDocument()
+    })
+
+    it("splits Active from Overdue at 48 hours", async () => {
+      stubProcurementQueueRpcs({ actorId: grace.id, approver: true })
+      seedRequest({ title: "Old chairs", created_at: hoursAgo(72) })
+      seedRequest({ title: "New cables", created_at: hoursAgo(2) })
+      const user = setupUser()
+      renderPage()
+      await user.click(await screen.findByRole("tab", { name: /Overdue/ }))
+      expect(screen.getByText("Old chairs")).toBeInTheDocument()
+      expect(screen.queryByText("New cables")).not.toBeInTheDocument()
+    })
+
+    it("opens the request a notification names in the review panel", async () => {
+      stubProcurementQueueRpcs({ actorId: grace.id, approver: true })
+      const chairs = seedRequest({ title: "Chairs" })
+      renderPage(`/approvals/purchase-requests?record=${chairs.id}`)
+      expect(await screen.findByRole("button", { name: "Open the request" })).toBeInTheDocument()
+    })
+
+    it("opens the request window when the request is no longer waiting", async () => {
+      stubProcurementQueueRpcs({ actorId: grace.id, approver: true })
+      const done = seedRequest({ title: "Answered", approval_state: "approved" })
+      renderPage(`/approvals/purchase-requests?record=${done.id}`)
+      // One write: the panel's id leaves the address and the request window's takes its place.
+      await waitFor(() => expect(screen.getByTestId("address").textContent).toBe(`?open=pr%3A${done.id}`))
+    })
   })
 })

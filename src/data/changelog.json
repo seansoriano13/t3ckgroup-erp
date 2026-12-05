@@ -1,6 +1,21 @@
 [
     {
         "date": "2026-12-05",
+        "time": "13:45",
+        "title": "Approve Purchase Requests from the Approval Center",
+        "version": "1.25.23",
+        "modules": [
+            "purchasing"
+        ],
+        "changes": [
+            "The Purchase Requests tab in the Approval Center now works like Leave and IPAS: approve a request from its row in one click.",
+            "Clicking a request opens a review panel with what is being asked for. Decline from there with a reason; the panel then moves to the next request.",
+            "Filter by Active or Overdue (waiting 48 hours or more), and by who opened the request.",
+            "The sidebar shows how many requests are waiting, and the approval notification opens the request in the Approval Center."
+        ]
+    },
+    {
+        "date": "2026-12-05",
         "time": "10:43",
         "title": "Purchase Requests need approval",
         "version": "1.25.22",

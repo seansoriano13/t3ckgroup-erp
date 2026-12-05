@@ -288,7 +288,6 @@ describe("handleNotificationRoute", () => {
       "PURCHASE_REQUEST_ITEM_ADDED",
       "PURCHASE_REQUEST_MESSAGE",
       "PURCHASE_REQUEST_MENTION",
-      "PURCHASE_REQUEST_APPROVAL_NEEDED",
       "PURCHASE_REQUEST_APPROVAL_ANSWERED",
     ])("opens the Purchase Request a %s names", (type) => {
       // #307. None of these may contain "TASK": the generic branch below
@@ -308,6 +307,11 @@ describe("handleNotificationRoute", () => {
       )
       dispatch.mockRestore()
       expect(onClose).toHaveBeenCalled()
+    })
+
+    it("opens a request waiting for approval in the Approval Center, like a leave waiting on its head (spec #1493)", () => {
+      handleNotificationRoute({ type: "PURCHASE_REQUEST_APPROVAL_NEEDED", reference_id: "pr-1" }, employee, navigate, onClose)
+      expect(navigate).toHaveBeenCalledWith("/approvals/purchase-requests?record=pr-1")
     })
 
     it("sends procurement notifications to the deal, not to purchasing's task", () => {

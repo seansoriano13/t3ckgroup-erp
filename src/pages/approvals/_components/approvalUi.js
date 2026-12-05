@@ -11,6 +11,7 @@ export const NOTE_PRESETS = {
   hr: ["Verified against payroll guidelines.", "Audited and approved.", "Incomplete documentation.", "Returned for manager review."],
   meetings: ["Approved, the room is yours.", "Please add the agenda and resend.", "The room is needed at that time, please pick another."],
   leaves: ["Approved, coverage is arranged.", "Please hand over your work first.", "Clashes with a deadline, please pick another date."],
+  purchaseRequests: ["We already have this in stock.", "Not needed right now.", "Please add more detail to the items."],
 };
 
 /** Why this request reached the signed-in reviewer, in one sentence. */
@@ -27,6 +28,9 @@ export function whyYouSeeThis(item) {
     return `HR gives the final decision on ${first}’s Activity.`;
   }
   if (item.queue === "leaves") return `You are ${first}’s department head, the first approver for leave and overtime.`;
+  if (item.queue === "purchaseRequests") {
+    return "You are on the Purchase Request approver list. Your answer goes on record and to the Buyer and Requesters; it never stops the Buyer.";
+  }
   return item.source?.reportedTo
     ? `${first} reported this task to you, so it comes to you for a grade.`
     : `${first} is in your department, so their task comes to you for a grade.`;
