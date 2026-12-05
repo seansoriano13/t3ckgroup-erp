@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { HR_ENTITY_TYPES, systemAuditLogService } from "./systemAuditLogService"
+import { HR_ENTITY_TYPES, entityTypeLabel, systemAuditLogService } from "./systemAuditLogService"
 import { supabase } from "@/lib/supabase"
 import { makeEmployee, makeHrEmployee, makeSuperAdmin } from "@/test/factories"
 
@@ -147,7 +147,7 @@ describe("systemAuditLogService", () => {
     it("labels an entry by its entity type for the feed", async () => {
       const feed = await systemAuditLogService.getRecentSystemActivity({ entityType: "EMPLOYEE" })
 
-      expect(feed[0].taskDescription).toBe("[EMPLOYEE]")
+      expect(feed[0].taskDescription).toBe("Employee")
     })
 
     it("labels an Activity entry as an Activity, not a Meeting request", async () => {
@@ -155,8 +155,18 @@ describe("systemAuditLogService", () => {
 
       const feed = await systemAuditLogService.getRecentSystemActivity({ entityType: "MEETING_REQUEST" })
 
-      expect(feed[0].taskDescription).toBe("[ACTIVITY]")
+      expect(feed[0].taskDescription).toBe("Activity")
       expect(feed[0].entityType).toBe("MEETING_REQUEST")
+    })
+  })
+
+  describe("entityTypeLabel", () => {
+    it("turns a code into plain words, never a bracketed code", () => {
+      expect(entityTypeLabel("OFFSET_LEAVE")).toBe("Offset leave")
+      expect(entityTypeLabel("HR_SETTINGS")).toBe("HR settings")
+      expect(entityTypeLabel("MEETING_REQUEST")).toBe("Activity")
+      expect(entityTypeLabel("SYSTEM")).toBe("System")
+      expect(entityTypeLabel("OPPORTUNITY")).toBe("SOR")
     })
   })
 

@@ -114,7 +114,7 @@ function NewPackingListDialog({ open, onOpenChange }) {
       <p className="text-sm text-muted-foreground">A Packing List is for one SOR. Its boxes are added on the next page.</p>
       <div className="space-y-4">
         {/* The picker names itself ("Find an SOR"), so no second SOR label wraps it. */}
-        <SorPicker selected={sor} onChange={(next) => setSor(next.slice(-1))} />
+        <SorPicker required selected={sor} onChange={(next) => setSor(next.slice(-1))} />
         <FieldBox label="Odoo delivery reference (optional)" bare>
           <Input value={deliveryRef} onChange={(e) => setDeliveryRef(e.target.value)} placeholder="e.g. TG En/OUT/03390" />
         </FieldBox>
@@ -166,6 +166,8 @@ function PackingListsList() {
             variant="pill"
             size="sm"
             activeTab={tab}
+            // On a phone, tighter tabs so all four fit; narrower still, TabGroup fades the edge.
+            className="max-md:[&_button]:px-2.5"
             onChange={setTab}
             tabs={[
               { value: TAB.DRAFT, label: "Draft", badge: count(TAB.DRAFT) },
@@ -203,7 +205,7 @@ function PackingListsList() {
       {!isLoading && !isError && visible.length > 0 && (
         <div className="overflow-hidden rounded-xl border border-border bg-card">
           <div className="overflow-x-auto">
-            <Table tableId="packing-lists" stackOnPhone className="md:min-w-[40rem]">
+            <Table tableId="packing-lists" stackOnPhone>
               <TableHeader>
                 <TableRow className="bg-muted/40 hover:bg-muted/40">
                   {COLUMNS.map(({ id, label, phone }) => (
@@ -224,7 +226,8 @@ function PackingListsList() {
               <TableBody>
                 {paging.rows.map((row) => (
                   <TableRow key={row.id} className="cursor-pointer" onClick={() => navigate(`/purchasing/packing-lists/${row.id}`)}>
-                    <IdentityCell reference={row.number} name={row.projectTitle} />
+                    {/* On a tablet the name gets less room so all five columns fit. */}
+                    <IdentityCell reference={row.number} name={row.projectTitle} className="md:max-lg:[&_span[title]]:max-w-[12rem]" />
                     <TableCell className="font-mono">{row.sorReference ?? "—"}</TableCell>
                     <TableCell>{row.boxCount}</TableCell>
                     <TableCell>{row.odooDeliveryRef ?? "—"}</TableCell>

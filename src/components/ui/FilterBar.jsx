@@ -38,7 +38,8 @@ function chipIsActive(chip) {
  * search, up to three inline dropdown chips, a Filters popover carrying the
  * rest with a count of how many are set, Save as default.
  *
- * - `search`       `{ value, onChange, placeholder }`
+ * - `search`       `{ value, onChange, placeholder, containerClassName }` (the
+ *                  last widens the box when a long placeholder would be cut)
  * - `chips`        the inline dropdowns (FilterSelect); keep to three.
  * - `inlineChips`  how many chips stay on the line; the rest move into the
  *                  Filters popover. Defaults to 3, 2 in the laptop band, 0 on
@@ -129,7 +130,7 @@ export default function FilterBar({
           onChange={(e) => search.onChange(e.target.value)}
           placeholder={search.placeholder ?? "Search"}
           aria-label={search.placeholder ?? "Search"}
-          containerClassName={cn("sm:w-auto sm:min-w-48 sm:max-w-64 sm:flex-1", phone ? "min-w-0 flex-1" : "w-full")}
+          containerClassName={cn("sm:w-auto sm:min-w-48 sm:max-w-64 sm:flex-1", phone ? "min-w-0 flex-1" : "w-full", search.containerClassName)}
           className="h-9 rounded-lg text-[13px]"
         />
       )}
@@ -150,7 +151,7 @@ export default function FilterBar({
               </div>
               <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border p-3">
                 {saveDefault ? <SaveDefaultButton {...saveDefault} /> : <span />}
-                <Button type="button" size="sm" onClick={() => setSheetOpen(false)}>
+                <Button type="button" onClick={() => setSheetOpen(false)}>
                   Done
                 </Button>
               </div>

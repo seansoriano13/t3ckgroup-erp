@@ -36,6 +36,7 @@ import { useAuth } from "../../../../context/AuthContext";
 import { ABC_MODE, COMPONENT_BANDS, COMPONENT_STATUS_LABEL, COSTING_BAND, COSTING_TIER, COST_ROW_BANDS, MATRIX_MONEY_BANDS, ROW_EDIT_BANDS, USUAL_COST_CATEGORIES, inAnyBand, tierReads, tierReadsCost, tierReadsCostRow } from "../../../../constants/costing";
 import { costUnit, finalAcquireByRule, finalAcquireTotal, projectExpensesTotal } from "../../../../utils/costingMath";
 import { isStandaloneMatrix } from "../../../../utils/standaloneEvaluation";
+import { useIsPhone } from "@/hooks/useScreenBand";
 
 const STATUS_OPTIONS = Object.entries(COMPONENT_STATUS_LABEL).map(([value, label]) => ({ value, label }));
 const num = (v) => (v === null || v === undefined || v === "" ? null : Number(v));
@@ -228,7 +229,7 @@ function PartLiner({ part, step, save, canWrite, canStatus, factor, faPercent })
   if (step === "lines") {
     return (
       <li className="grid grid-cols-[minmax(0,1fr)_5rem] items-center gap-x-4 py-1.5 text-[13px]" data-testid="corridor-part">
-        <span className="min-w-0 truncate">{partName(part)}</span>
+        <span className="min-w-0 truncate max-md:whitespace-normal">{partName(part)}</span>
         <span className="text-right tabular-nums text-muted-foreground">
           {num(part.quantity)} {part.unit}
         </span>
@@ -236,16 +237,17 @@ function PartLiner({ part, step, save, canWrite, canStatus, factor, faPercent })
     );
   }
   return (
-    <li className={cn("grid items-center gap-x-4 py-1.5 text-[13px]", markupCol ? "grid-cols-[minmax(0,1fr)_5rem_8rem_10rem_12rem]" : statusCol ? "grid-cols-[minmax(0,1fr)_5rem_8rem_9rem_10rem]" : "grid-cols-[minmax(0,1fr)_5rem_8rem_10rem]")} data-testid="corridor-part">
-      <span className="min-w-0 truncate">{partName(part)}</span>
-      <span className="text-right tabular-nums text-muted-foreground">
+        // Phones (#1327): the name takes its own line, then the figures and the box two to a row, so nothing falls off the edge.
+    <li className={cn("grid grid-cols-2 items-center gap-x-4 gap-y-1.5 py-2 text-[13px] md:gap-y-0 md:py-1.5", markupCol ? "md:grid-cols-[minmax(0,1fr)_5rem_8rem_10rem_12rem]" : statusCol ? "md:grid-cols-[minmax(0,1fr)_5rem_8rem_9rem_10rem]" : "md:grid-cols-[minmax(0,1fr)_5rem_8rem_10rem]")} data-testid="corridor-part">
+      <span className="col-span-2 min-w-0 font-medium md:col-span-1 md:truncate md:font-normal">{partName(part)}</span>
+      <span className="tabular-nums text-muted-foreground md:text-right">
         {num(part.quantity)} {part.unit}
       </span>
       <span className="text-right tabular-nums text-muted-foreground" title="Odoo SRP / unit">
         SRP {money(srp)}
       </span>
       {statusCol && (
-        <div title={canStatus ? undefined : "Sales sets the Status"} data-testid="corridor-part-status">
+        <div className="max-md:col-span-2" title={canStatus ? undefined : "Sales sets the Status"} data-testid="corridor-part-status">
           <SelectCell label={`Status ${partName(part)}`} value={part.status} options={STATUS_OPTIONS} readOnly={!canStatus} onSave={(v) => save.part(part.id, { status: v })} />
           {!canStatus && <p className="text-xs text-muted-foreground">Sales sets the Status</p>}
         </div>
@@ -258,7 +260,7 @@ function PartLiner({ part, step, save, canWrite, canStatus, factor, faPercent })
         <span className="text-right tabular-nums text-muted-foreground">FA {money(fa)}</span>
       )}
       {markupCol && (
-        <span className="text-right tabular-nums text-muted-foreground" title="Acquire × markup (the part's own, else the evaluation's), worked out by itself" data-testid="corridor-markup-price">
+        <span className="text-right tabular-nums text-muted-foreground max-md:col-span-2" title="Acquire × markup (the part's own, else the evaluation's), worked out by itself" data-testid="corridor-markup-price">
           <span className="mr-1.5 text-xs">Markup price</span>
           {money(num(part.acquire_unit) === null ? null : Math.round(num(part.acquire_unit) * Number(num(part.markup_factor) ?? factor) * 100) / 100)}
         </span>
@@ -267,7 +269,7 @@ function PartLiner({ part, step, save, canWrite, canStatus, factor, faPercent })
   );
 }
 
-function LineRow({ row, step, save, bands, sees, open, onToggle, abcByLine, offerByLine, factor, faPercent, onOpenLine, floorLabel = "Go floor" }) {
+function LineRow({ row, step, save, bands, sees, open, onToggle, abcByLine, offerByLine, factor, faPercent, onOpenLine, floorLabel = "Go floor", phone = false }) {
   const { line, kids, parts, qty } = row;
   const showAbc = sees.abc && abcByLine;
   const showBar = sees.abc || sees.closed;
@@ -278,85 +280,113 @@ function LineRow({ row, step, save, bands, sees, open, onToggle, abcByLine, offe
   const canStatus = inAnyBand(bands, COMPONENT_BANDS.status);
   const canPart = bands.includes(step === "costs" ? COSTING_BAND.PURCHASING : COSTING_BAND.MANAGEMENT);
   const cut = showParts && "border-b-0";
+
+  // Each figure once, so the table row and the phone liner show the same thing.
+  const name = (
+    <div className="flex items-start gap-1.5">
+      {pricing && (
+        <Button type="button" variant="ghost" size="icon-xs" aria-expanded={open} aria-label={open ? "Hide parts" : "Show parts"} onClick={onToggle} className="mt-0.5">
+          {open ? <ChevronDown /> : <ChevronRight />}
+        </Button>
+      )}
+      <div className="min-w-0">
+        {onOpenLine ? (
+          <Button type="button" variant="link" className="h-auto whitespace-normal p-0 text-left text-sm font-semibold leading-snug text-foreground" aria-label={`Open line ${line.number}: ${itemName(line)}`} onClick={() => onOpenLine(line.id)}>
+            {line.number}. {itemName(line)}
+          </Button>
+        ) : (
+          <div className="font-semibold leading-snug">
+            {line.number}. {itemName(line)}
+          </div>
+        )}
+        <div className="mt-0.5 text-xs text-muted-foreground">
+          {qty} {line.unit}
+          {kids.length > 0 && ` · with ${kids.map(itemName).join(", ")}`}
+        </div>
+      </div>
+    </div>
+  );
+  const cost = (
+    <>
+      <div>{money(row.cost === null || !qty ? null : row.cost / qty)}</div>
+      <div className="text-xs text-muted-foreground">per unit</div>
+    </>
+  );
+  const abc = pricing ? (
+    <Cell label={`ABC / unit ${line.number}`} noun="ABC" value={line.abc_unit} numeric money align="right" placeholder="Client budget" readOnly={!canOffer} onSave={(v) => save.line(line.id, { abcUnit: v })} />
+  ) : (
+    <div className={NUM}>{money(row.abcUnit)}</div>
+  );
+  const bar =
+    abcByLine && sees.abc ? (
+      <Corridor floor={row.floorUnit} abc={row.abcUnit} offer={row.offerUnit} floorLabel={floorLabel} />
+    ) : (
+      // The ABC is one total, so a line has no ceiling of its own: no bar, just its floor (2026-11-13, option 1).
+      <div className="text-sm" data-testid="corridor-floor-only">
+        <span className="text-muted-foreground">{floorLabel} </span>
+        <span className="tabular-nums">{money(row.floorUnit)}</span>
+        {row.offerUnit != null && row.floorUnit != null && row.offerUnit < row.floorUnit && <div className="text-xs font-medium text-red-11">Under this line&apos;s share of the Go floor.</div>}
+      </div>
+    );
+  const offer = (
+    <>
+      {!offerByLine ? (
+        <div className="text-right text-xs text-muted-foreground">In the offer total</div>
+      ) : pricing ? (
+        <Cell label={`Final Offer / unit ${line.number}`} noun="Final Offer" value={line.final_offer_unit} numeric money align="right" placeholder={row.floorUnit ? `from ${pesos(row.floorUnit)}` : "Our bid"} readOnly={!canOffer} onSave={(v) => save.line(line.id, { finalOfferUnit: v })} />
+      ) : (
+        <div className={NUM}>{money(row.offerUnit)}</div>
+      )}
+      <div className="mt-1 text-right text-xs text-muted-foreground">{row.offerTotal === null ? "" : `${pesos(row.offerTotal)} total`}</div>
+    </>
+  );
+  const margin = row.marginPct === null ? "—" : `${row.marginPct.toFixed(1)}%`;
+  const partList = (
+    <ul className="max-w-3xl divide-y divide-border/60 md:ml-8">
+      {parts.map(({ part }) => (
+        <PartLiner key={part.id} part={part} step={step} save={save} canWrite={canPart} canStatus={canStatus} factor={factor} faPercent={faPercent} />
+      ))}
+      {parts.length === 0 && <li className="py-1.5 text-[13px] text-muted-foreground">No part yet. Open the line to add one.</li>}
+    </ul>
+  );
+
+  if (phone) {
+    // A phone gets the line as a liner (#1327): name on top, then each figure under its own label, then the parts.
+    const figure = (label, value, extra) => (
+      <div className={cn("min-w-0", extra)}>
+        <div className="text-label font-bold uppercase tracking-wider text-muted-foreground">{label}</div>
+        <div className="mt-0.5 text-sm">{value}</div>
+      </div>
+    );
+    return (
+      <li className="space-y-3 px-3 py-3" data-testid="corridor-line">
+        {name}
+        <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+          {sees.cost && figure(step === "costs" ? "Final Acquire / unit" : "Our cost", <div className="tabular-nums">{cost}</div>)}
+          {showAbc && figure("ABC / unit", abc)}
+          {showBar && figure(abcByLine && sees.abc ? "Corridor · per unit" : "Go floor · per unit", bar, "col-span-2")}
+          {sees.offer && figure("Offer / unit", offer)}
+          {sees.closed && figure("Margin", <span className={cn("tabular-nums", row.marginPct !== null && row.marginPct < 0 && "text-red-11")}>{margin}</span>)}
+        </div>
+        {showParts && <div className="rounded-lg bg-mauve-2/60 px-3 py-1">{partList}</div>}
+      </li>
+    );
+  }
+
   return (
     <>
       <TableRow className="hover:bg-transparent" data-testid="corridor-line">
-        <TableCell className={cn(CELL, "min-w-[14rem] max-w-[20rem] whitespace-normal", cut)}>
-          <div className="flex items-start gap-1.5">
-            {pricing && (
-              <Button type="button" variant="ghost" size="icon-xs" aria-expanded={open} aria-label={open ? "Hide parts" : "Show parts"} onClick={onToggle} className="mt-0.5">
-                {open ? <ChevronDown /> : <ChevronRight />}
-              </Button>
-            )}
-            <div className="min-w-0">
-              {onOpenLine ? (
-                <Button type="button" variant="link" className="h-auto whitespace-normal p-0 text-left text-sm font-semibold leading-snug text-foreground" aria-label={`Open line ${line.number}: ${itemName(line)}`} onClick={() => onOpenLine(line.id)}>
-                  {line.number}. {itemName(line)}
-                </Button>
-              ) : (
-                <div className="font-semibold leading-snug">
-                  {line.number}. {itemName(line)}
-                </div>
-              )}
-              <div className="mt-0.5 text-xs text-muted-foreground">
-                {qty} {line.unit}
-                {kids.length > 0 && ` · with ${kids.map(itemName).join(", ")}`}
-              </div>
-            </div>
-          </div>
-        </TableCell>
-        {sees.cost && (
-          <TableCell className={cn(CELL, NUM, cut)}>
-            <div>{money(row.cost === null || !qty ? null : row.cost / qty)}</div>
-            <div className="text-xs text-muted-foreground">per unit</div>
-          </TableCell>
-        )}
-        {showAbc && (
-          <TableCell className={cn(CELL, "w-40", cut)}>
-            {pricing ? (
-              <Cell label={`ABC / unit ${line.number}`} noun="ABC" value={line.abc_unit} numeric money align="right" placeholder="Client budget" readOnly={!canOffer} onSave={(v) => save.line(line.id, { abcUnit: v })} />
-            ) : (
-              <div className={NUM}>{money(row.abcUnit)}</div>
-            )}
-          </TableCell>
-        )}
-        {showBar && (
-        <TableCell className={cn(CELL, "w-[20rem] min-w-[15rem]", cut)}>
-          {abcByLine && sees.abc ? (
-            <Corridor floor={row.floorUnit} abc={row.abcUnit} offer={row.offerUnit} floorLabel={floorLabel} />
-          ) : (
-            // The ABC is one total, so a line has no ceiling of its own: no bar, just its floor (2026-11-13, option 1).
-            <div className="text-sm" data-testid="corridor-floor-only">
-              <span className="text-muted-foreground">{floorLabel} </span>
-              <span className="tabular-nums">{money(row.floorUnit)}</span>
-              {row.offerUnit != null && row.floorUnit != null && row.offerUnit < row.floorUnit && <div className="text-xs font-medium text-red-11">Under this line&apos;s share of the Go floor.</div>}
-            </div>
-          )}
-        </TableCell>
-        )}
-        {sees.offer && (
-        <TableCell className={cn(CELL, "w-44", cut)}>
-          {!offerByLine ? (
-            <div className="text-right text-xs text-muted-foreground">In the offer total</div>
-          ) : pricing ? (
-            <Cell label={`Final Offer / unit ${line.number}`} noun="Final Offer" value={line.final_offer_unit} numeric money align="right" placeholder={row.floorUnit ? `from ${pesos(row.floorUnit)}` : "Our bid"} readOnly={!canOffer} onSave={(v) => save.line(line.id, { finalOfferUnit: v })} />
-          ) : (
-            <div className={NUM}>{money(row.offerUnit)}</div>
-          )}
-          <div className="mt-1 text-right text-xs text-muted-foreground">{row.offerTotal === null ? "" : `${pesos(row.offerTotal)} total`}</div>
-        </TableCell>
-        )}
-        {sees.closed && <TableCell className={cn(CELL, NUM, cut, row.marginPct !== null && row.marginPct < 0 && "text-red-11")}>{row.marginPct === null ? "—" : `${row.marginPct.toFixed(1)}%`}</TableCell>}
+        <TableCell className={cn(CELL, "min-w-[14rem] max-w-[20rem] whitespace-normal", cut)}>{name}</TableCell>
+        {sees.cost && <TableCell className={cn(CELL, NUM, cut)}>{cost}</TableCell>}
+        {showAbc && <TableCell className={cn(CELL, "w-40", cut)}>{abc}</TableCell>}
+        {showBar && <TableCell className={cn(CELL, "w-[20rem] min-w-[15rem]", cut)}>{bar}</TableCell>}
+        {sees.offer && <TableCell className={cn(CELL, "w-44", cut)}>{offer}</TableCell>}
+        {sees.closed && <TableCell className={cn(CELL, NUM, cut, row.marginPct !== null && row.marginPct < 0 && "text-red-11")}>{margin}</TableCell>}
       </TableRow>
       {showParts && (
         <TableRow className="hover:bg-transparent">
           <TableCell colSpan={columns} className="border-b border-border bg-mauve-2/60 px-3 pb-2 pt-1">
-            <ul className="ml-8 max-w-3xl divide-y divide-border/60">
-              {parts.map(({ part }) => (
-                <PartLiner key={part.id} part={part} step={step} save={save} canWrite={canPart} canStatus={canStatus} factor={factor} faPercent={faPercent} />
-              ))}
-              {parts.length === 0 && <li className="py-1.5 text-[13px] text-muted-foreground">No part yet. Open the line to add one.</li>}
-            </ul>
+            {partList}
           </TableCell>
         </TableRow>
       )}
@@ -440,7 +470,7 @@ function OtherCostsPanel({ matrix, save, bands, abcTotal, expenses, floorTotal, 
     <section className="overflow-hidden rounded-xl border border-border bg-card" aria-label="Other costs" data-testid="corridor-other-costs">
       <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border bg-muted px-4 py-2.5">
         <h3 className="text-sm font-semibold">Other costs</h3>
-        <span className="text-xs text-muted-foreground">Type the amount, or the % of the ABC. They count in OPEX and raise the Go floor.</span>
+        <span className="text-xs text-muted-foreground">Type the amount, or the % of the ABC. They count in OPEX (planned) and raise the Go floor.</span>
       </div>
       <div className="overflow-x-auto">
         <Table className="border-separate border-spacing-0">
@@ -584,6 +614,7 @@ export default function CorridorScreen({ data, opportunity, onOverview, onOpenLi
   });
   const bands = matrix.bands ?? [];
   const closed = matrix.tier === COSTING_TIER.CLOSED_BOOK;
+  const phone = useIsPhone();
   // Markup is Purchasing's (the sheet's "Markup Price · PMS – Automatic"): Acquire × the evaluation's markup, 1.35 by default.
   const factor = matrix.defaultFactor ?? 1.35;
   const canFactor = inAnyBand(bands, MATRIX_MONEY_BANDS.default_factor);
@@ -818,6 +849,13 @@ export default function CorridorScreen({ data, opportunity, onOverview, onOpenLi
                   )}
                 </div>
               )}
+              {phone ? (
+                <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card" aria-label="S0 lines">
+                  {c.rows.map((row) => (
+                    <LineRow key={row.line.id} phone row={row} step={step} save={save} bands={bands} sees={sees} open={open.has(row.line.id)} onToggle={() => toggle(row.line.id)} abcByLine={abcByLine} offerByLine={offerByLine} factor={closed ? factor : null} faPercent={Number(matrix.finalAcquirePercent ?? -20)} onOpenLine={onOpenLine} floorLabel={c.floorPartial ? "Go floor so far" : "Go floor"} />
+                  ))}
+                </ul>
+              ) : (
               <div className="overflow-x-auto rounded-xl border border-border bg-card xl:overflow-x-clip">
                 <Table className="border-separate border-spacing-0" containerClassName="xl:overflow-x-clip">
                   <TableHeader className="bg-transparent">
@@ -837,6 +875,7 @@ export default function CorridorScreen({ data, opportunity, onOverview, onOpenLi
                   </TableBody>
                 </Table>
               </div>
+              )}
             </div>
           )}
 

@@ -9,3 +9,12 @@ export const RECORD_MODAL_CLASS =
 export function RecordModalContent({ className, ...props }) {
   return <DialogContent className={cn(RECORD_MODAL_CLASS, className)} {...props} />;
 }
+
+// The record window's header icon buttons (Chat, Split screen, Copy link, Close): one size on
+// both Task records, 32px, and 40px on phones so Close is an easy tap.
+export const RECORD_HEADER_BUTTON = "size-8 rounded-lg max-sm:size-10";
+
+// The record window's footer: one row at every width. Close (and Delete) on the left, the
+// record's actions on the right.
+export const RECORD_FOOTER_CLASS =
+  "flex flex-row items-center justify-between gap-2 border-t border-border bg-card px-4 py-3 sm:px-5 shrink-0";

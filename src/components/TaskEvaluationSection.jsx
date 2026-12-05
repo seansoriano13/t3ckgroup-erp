@@ -1,3 +1,4 @@
+import { RequiredMark } from "@/components/ui/RequiredMark";
 import React from "react"
 import { MessageCircle } from "lucide-react"
 import { Textarea } from "@/components/ui/textarea"
@@ -55,7 +56,7 @@ export default function TaskEvaluationSection({
               {isFinalized
                 ? "Performance Grade"
                 : canEvaluate
-                  ? "Performance Grade (Required for Approval)"
+                  ? <>Performance Grade <RequiredMark /></>
                   : "Evaluation Status (Not Yet Evaluated)"}
             </div>
 

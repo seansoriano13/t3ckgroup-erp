@@ -129,11 +129,12 @@ export function UsageSection({ title, description, action, children }) {
 }
 
 /** Label · meter · number. With `detail` it expands in place behind a chevron. */
-export function UsageRow({ lead, label, sub, meter, value, valueSub, detail, open, onToggle }) {
+export function UsageRow({ indent = false, lead, label, sub, meter, value, valueSub, detail, open, onToggle }) {
   const body = (
     <>
       <span className="flex min-w-0 flex-1 items-center gap-3">
         {detail && <ChevronRight size={14} className={cn("shrink-0 text-muted-foreground transition-transform duration-200", open && "rotate-90")} />}
+        {!detail && indent && <span className="w-3.5 shrink-0" aria-hidden />}
         {lead}
         <span className="min-w-0">
           <span className="block truncate text-sm font-medium text-foreground">{label}</span>

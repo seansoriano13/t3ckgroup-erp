@@ -91,7 +91,7 @@ export default function RegistrationField({ field, ctx, disabled = false }) {
                 onClick={ctx.handleFetchFromOdoo}
                 disabled={disabled || ctx.fetchingOdoo || !isValidSalesReference(form.sales_reference || "")}
                 title="Pull the customer and the product list from this quotation in Odoo"
-                className="whitespace-nowrap"
+                className="m-1 whitespace-nowrap"
               >
                 {ctx.fetchingOdoo ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
                 Fetch from Odoo

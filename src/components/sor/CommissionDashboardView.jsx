@@ -50,7 +50,7 @@ export default function CommissionDashboardView() {
 
   return (
     <PageShell
-      title="Commission Pool"
+      title="Commission Dashboard"
       description="How a signed contract becomes commission, and who it reaches. Always an estimate."
       action={
         <>

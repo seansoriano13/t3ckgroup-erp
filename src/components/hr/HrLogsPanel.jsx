@@ -20,21 +20,30 @@ import EmptyState from "../ui/EmptyState";
 import FilterBar from "../ui/FilterBar";
 import { FilterSelect } from "../ui/FilterDropdown";
 import Spinner from "../ui/Spinner";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
-import { LiveIndicator, LogLoadError, LogPager } from "../ActivityLogParts";
-import { formatWhen } from "../../lib/activityLog";
+import { SortHead, Table, TableBody, TableCell, TableHeader, TableRow } from "../ui/table";
+import {
+  LiveIndicator,
+  LogLoadError,
+  LogPager,
+  LOG_TABLE_CLASS,
+  LOG_TABLE_CONTAINER,
+  LOG_TABLE_FRAME,
+} from "../ActivityLogParts";
+import { formatWhen, formatWhenShort } from "../../lib/activityLog";
+import { useTableSort } from "@/hooks/useTableSort";
+import StatusBadge from "../StatusBadge";
 
 const PAGE_SIZE = 30;
 
 const ENTITY_CONFIG = {
-  EMPLOYEE: { label: "Employee", icon: UserCog, style: "bg-blue-a2 text-blue-11 border-blue-a4" },
-  CATEGORY: { label: "Category", icon: Tags, style: "bg-orange-a2 text-orange-11 border-orange-a4" },
-  OVERTIME: { label: "Overtime", icon: Timer, style: "bg-mauve-a2 text-mauve-11 border-mauve-a4" },
-  OFFSET_LEAVE: { label: "Offset", icon: CalendarClock, style: "bg-blue-2 text-blue-11 border-blue-6" },
-  SIL_LEAVE: { label: "SIL", icon: CalendarHeart, style: "bg-green-2 text-green-11 border-green-6" },
-  LWOP_LEAVE: { label: "LWOP", icon: CalendarHeart, style: "bg-amber-2 text-amber-11 border-amber-6" },
-  MEETING_REQUEST: { label: ENTITY_TYPE_LABELS.MEETING_REQUEST, icon: Users, style: "bg-teal-2 text-teal-11 border-teal-6" },
-  HR_SETTINGS: { label: "Settings", icon: Settings, style: "bg-purple-a2 text-purple-11 border-purple-a4" },
+  EMPLOYEE: { label: "Employee", icon: UserCog, theme: "blue" },
+  CATEGORY: { label: "Category", icon: Tags, theme: "orange" },
+  OVERTIME: { label: "Overtime", icon: Timer, theme: "mauve" },
+  OFFSET_LEAVE: { label: "Offset", icon: CalendarClock, theme: "blue" },
+  SIL_LEAVE: { label: "SIL", icon: CalendarHeart, theme: "green" },
+  LWOP_LEAVE: { label: "LWOP", icon: CalendarHeart, theme: "amber" },
+  MEETING_REQUEST: { label: ENTITY_TYPE_LABELS.MEETING_REQUEST, icon: Users, theme: "teal" },
+  HR_SETTINGS: { label: "Settings", icon: Settings, theme: "violet" },
 };
 
 const ACTION_OPTIONS = [
@@ -46,6 +55,8 @@ const ACTION_OPTIONS = [
 const DEFAULT_FILTERS = { entityType: "ALL", type: "ALL", authorId: "ALL", employeeId: "ALL", search: "" };
 
 const chip = "h-9 w-auto gap-2 px-2.5";
+
+const categoryLabel = (e) => ENTITY_CONFIG[e.entityType]?.label || e.entityType;
 
 export default function HrLogsPanel() {
   const queryClient = useQueryClient();
@@ -110,6 +121,19 @@ export default function HrLogsPanel() {
       }),
     staleTime: 15_000,
   });
+
+  const involvedOf = (e) => (e.metadata?.employeeId ? employees.find((emp) => emp.id === e.metadata.employeeId) : null);
+  const HR_SORT = {
+    when: (e) => new Date(e.createdAt).getTime(),
+    category: categoryLabel,
+    activity: (e) => e.content,
+    by: (e) => e.authorName,
+    for: (e) => {
+      const who = involvedOf(e);
+      return who && who.id !== e.authorId ? who.name : null;
+    },
+  };
+  const { sorted, sort, toggle } = useTableSort(entries, HR_SORT);
 
   const hasActiveFilters = Object.keys(DEFAULT_FILTERS).some((k) => filters[k] !== DEFAULT_FILTERS[k]);
   const people = (label) => [{ value: "ALL", label }, ...employees.map((emp) => ({ value: emp.id, label: emp.name }))];
@@ -188,45 +212,38 @@ export default function HrLogsPanel() {
         </>
       ) : (
         <>
-          <div className="overflow-hidden rounded-xl border border-border bg-card">
-            <Table>
+          <div className={LOG_TABLE_FRAME}>
+            <Table
+              scrollCue
+              stackOnPhone
+              tableId="hr-activity-log"
+              className={LOG_TABLE_CLASS}
+              containerClassName={LOG_TABLE_CONTAINER}
+            >
               <TableHeader>
                 <TableRow>
-                  <TableHead>When</TableHead>
-                  <TableHead>Category</TableHead>
-                  <TableHead>Activity</TableHead>
-                  <TableHead>By</TableHead>
-                  <TableHead>For</TableHead>
+                  <SortHead id="when" phone="meta" sortKey="when" sort={sort} onSort={toggle}>When</SortHead>
+                  <SortHead id="category" phone="badge" sortKey="category" sort={sort} onSort={toggle}>Category</SortHead>
+                  <SortHead id="activity" phone="title" sortKey="activity" sort={sort} onSort={toggle}>Activity</SortHead>
+                  <SortHead id="by" phone="meta" sortKey="by" sort={sort} onSort={toggle}>By</SortHead>
+                  <SortHead id="for" phone="meta" sortKey="for" sort={sort} onSort={toggle}>For</SortHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {entries.map((e) => {
-                  const cfg = ENTITY_CONFIG[e.entityType] || {
-                    label: e.entityType,
-                    icon: Activity,
-                    style: "bg-mauve-a2 text-mauve-11 border-mauve-a4",
-                  };
-                  const involvedEmployee = e.metadata?.employeeId
-                    ? employees.find((emp) => emp.id === e.metadata.employeeId)
-                    : null;
+                {sorted.map((e) => {
+                  const cfg = ENTITY_CONFIG[e.entityType] || { label: e.entityType, icon: Activity, theme: "mauve" };
+                  const involvedEmployee = involvedOf(e);
 
                   return (
                     <TableRow key={e.id} className="align-top">
                       <TableCell className="whitespace-nowrap text-xs font-semibold text-muted-foreground">
-                        {formatWhen(e.createdAt)}
+                        <span className="hidden md:inline laptop:hidden">{formatWhen(e.createdAt)}</span>
+                        <span className="md:hidden laptop:inline">{formatWhenShort(e.createdAt)}</span>
                       </TableCell>
                       <TableCell>
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span
-                            className={`rounded-sm border px-1.5 py-0.5 text-label font-black uppercase tracking-wider ${cfg.style}`}
-                          >
-                            {cfg.label}
-                          </span>
-                          {e.type === "APPROVAL" && (
-                            <span className="rounded-sm border border-violet-5 bg-violet-3 px-1.5 py-0.5 text-label font-black uppercase tracking-wider text-violet-11">
-                              Decision
-                            </span>
-                          )}
+                          <StatusBadge theme={cfg.theme} label={cfg.label} />
+                          {e.type === "APPROVAL" && <StatusBadge theme="violet" label="Decision" />}
                         </div>
                       </TableCell>
                       <TableCell className="max-w-lg whitespace-normal text-sm font-semibold leading-relaxed text-foreground">

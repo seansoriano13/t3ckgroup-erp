@@ -20,7 +20,11 @@ export default function HeadSelectField({ employee, value, onChange, required = 
     queryKey: ['departmentHeads'],
     queryFn: async () => {
       const all = await employeeService.getAllEmployees();
-      return all.filter((e) => e.isHead).sort((a, b) => a.name.localeCompare(b.name));
+      // headResolver reads sub_department; employeeService gives subDepartment.
+      return all
+        .filter((e) => e.isHead)
+        .map((e) => ({ ...e, sub_department: e.sub_department ?? e.subDepartment }))
+        .sort((a, b) => a.name.localeCompare(b.name));
     },
   });
 
@@ -39,13 +43,13 @@ export default function HeadSelectField({ employee, value, onChange, required = 
   const options = useMemo(() => {
     const teamIds = new Set(teamHeads.map((h) => h.id));
     const rest = heads.filter((h) => !teamIds.has(h.id));
-    const label = (h, team) => {
+    const label = (h) => {
       const where = [h.department, h.sub_department].filter(Boolean).join(' / ');
-      return `${team ? 'Your team: ' : ''}${h.name}${where ? ` (${where})` : ''}`;
+      return `${h.name}${where ? ` (${where})` : ''}`;
     };
     return [
-      ...teamHeads.map((h) => ({ value: h.id, label: label(h, true) })),
-      ...rest.map((h) => ({ value: h.id, label: label(h, false) })),
+      ...teamHeads.map((h) => ({ value: h.id, label: label(h), group: 'Your team' })),
+      ...rest.map((h) => ({ value: h.id, label: label(h) })),
     ];
   }, [heads, teamHeads]);
 

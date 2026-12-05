@@ -1,17 +1,13 @@
 import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { systemUpdateService } from "../services/systemUpdateService";
-import { githubService } from "../services/githubService";
-import { aiService } from "../services/aiService";
 import { useAuth } from "../context/AuthContext";
 import { employeeService } from "../services/employeeService";
 import MentionTextarea from "./ui/MentionTextarea";
 import {
-  Bot,
   Plus,
   Trash2,
   Edit3,
-  Github,
   ChevronLeft,
   ChevronRight,
   ChevronDown,
@@ -30,6 +26,7 @@ import TabGroup from "./ui/TabGroup";
 import { Button } from "./ui/button";
 
 import { Textarea } from "@/components/ui/textarea";
+import PageLoading from "./ui/PageLoading";
 const MAX_CONTENT_LENGTH = 2000;
 const HISTORY_PAGE_SIZE_OPTIONS = [10, 20, 30];
 
@@ -76,7 +73,6 @@ export default function SystemUpdateManager() {
   const [inlineEditId, setInlineEditId] = useState(null);
   const [inlineEditContent, setInlineEditContent] = useState("");
   const [inlineEditType, setInlineEditType] = useState("feature");
-  const [isGenerating, setIsGenerating] = useState(false);
   const [mentions, setMentions] = useState([]);
 
   const { data: employees = [] } = useQuery({
@@ -106,27 +102,6 @@ export default function SystemUpdateManager() {
   const updates = pagedUpdates?.items || [];
   const totalPages = pagedUpdates?.totalPages || 1;
   const totalCount = pagedUpdates?.totalCount || 0;
-
-  const generateAIContent = async () => {
-    setIsGenerating(true);
-    try {
-      const commits = await githubService.getRecentCommits(15);
-      if (commits.length === 0) {
-        toast("No recent commits found.", { icon: "ℹ️" });
-        setIsGenerating(false);
-        return;
-      }
-
-      const summary = await aiService.summarizeCommits(commits);
-      setContent(summary);
-      setType("feature");
-      toast.success("Generated summary from GitHub commits!");
-    } catch (error) {
-      toast.error(error.message || "Failed to generate AI summary");
-    } finally {
-      setIsGenerating(false);
-    }
-  };
 
   const createMutation = useMutation({
     mutationFn: (data) => systemUpdateService.createUpdate(data),
@@ -216,7 +191,6 @@ export default function SystemUpdateManager() {
         <Button
           variant="outline"
           onClick={() => setIsOpen(!isOpen)}
-          className="h-auto flex items-center gap-1.5 text-[11px] font-bold text-muted-foreground hover:text-foreground bg-muted/40 hover:bg-muted/80 px-3 py-1.5 rounded-lg transition-colors"
         >
           {isOpen ? (
             <>
@@ -236,28 +210,11 @@ export default function SystemUpdateManager() {
         <div className="animate-slide-down">
           {/* ── Compose Section ─────────────────────────────── */}
           <div className="px-5 pt-4 pb-5 border-b border-border/40">
-            {/* Label + AI Button */}
+            {/* Label */}
             <div className="flex items-center justify-between mb-3">
               <p className="text-label font-bold text-muted-foreground uppercase tracking-widest">
                 {editingId ? "Editing Broadcast" : "New Broadcast"}
               </p>
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={generateAIContent}
-                disabled={isGenerating}
-                className="h-auto flex items-center gap-1.5 text-[11px] font-bold text-mauve-9 hover:text-mauve-11 bg-mauve-9/10 hover:bg-mauve-9/15 px-3 py-1.5 rounded-lg transition-colors disabled:opacity-50"
-              >
-                {isGenerating ? (
-                  <Spinner size="sm" />
-                ) : (
-                  <>
-                    <Bot size={12} />
-                    <Github size={12} />
-                  </>
-                )}
-                {isGenerating ? "Analyzing commits…" : "AI via GitHub"}
-              </Button>
             </div>
 
             {/* Textarea */}
@@ -272,7 +229,7 @@ export default function SystemUpdateManager() {
               maxLength={MAX_CONTENT_LENGTH + 200}
               rows={4}
             />
-            <p className="text-[10px] text-muted-foreground mt-1.5 text-right">
+            <p className="text-label text-muted-foreground mt-1.5 text-right">
               {content.trim().length} / {MAX_CONTENT_LENGTH}
             </p>
 
@@ -304,7 +261,7 @@ export default function SystemUpdateManager() {
                     >
                       {opt.label}
                     </span>
-                    <span className="text-[10px] text-muted-foreground leading-tight">
+                    <span className="text-label text-muted-foreground leading-tight">
                       {opt.description}
                     </span>
                   </Button>
@@ -321,7 +278,6 @@ export default function SystemUpdateManager() {
                     setEditingId(null);
                     setContent("");
                   }}
-                  className="h-auto text-[13px] font-bold text-muted-foreground/80 hover:text-foreground px-4 py-2 rounded-xl hover:bg-muted/50 transition-all"
                 >
                   Cancel Edit
                 </Button>
@@ -377,7 +333,7 @@ export default function SystemUpdateManager() {
                         setHistoryPageSize(size);
                         setHistoryPage(1);
                       }}
-                      className={`h-auto px-2 py-1 rounded-lg text-[10px] font-bold border transition-all ${
+                      className={`h-auto px-2 py-1 rounded-lg text-label font-bold border transition-all ${
                         historyPageSize === size
                           ? "bg-muted border-border text-foreground hover:bg-muted"
                           : "border-transparent text-muted-foreground hover:bg-muted/60"
@@ -386,7 +342,7 @@ export default function SystemUpdateManager() {
                       {size}
                     </Button>
                   ))}
-                  <span className="text-[10px] text-muted-foreground/60 pl-0.5">
+                  <span className="text-label text-muted-foreground/60 pl-0.5">
                     /page
                   </span>
                 </div>
@@ -396,9 +352,7 @@ export default function SystemUpdateManager() {
             {/* Update list */}
             <div className="space-y-2">
               {isLoading ? (
-                <div className="flex justify-center py-6">
-                  <Spinner size="sm" />
-                </div>
+                <PageLoading label="broadcasts" className="py-6" />
               ) : updates.length === 0 ? (
                 <div className="py-6 text-center">
                   <Radio
@@ -453,13 +407,13 @@ export default function SystemUpdateManager() {
                             <span className="text-label font-bold text-muted-foreground uppercase tracking-wide">
                               {update.type}
                             </span>
-                            <span className="text-[10px] text-muted-foreground/60">
+                            <span className="text-label text-muted-foreground/60">
                               {new Date(
                                 update.created_at,
                               ).toLocaleDateString()}
                             </span>
                             <span
-                              className={`text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full border ${getStatusStyles(update)}`}
+                              className={`text-label font-bold uppercase px-1.5 py-0.5 rounded-full border ${getStatusStyles(update)}`}
                             >
                               {update.is_active ? "Live" : "Off"}
                             </span>
@@ -530,7 +484,7 @@ export default function SystemUpdateManager() {
                                     onClick={() =>
                                       setInlineEditType(opt.value)
                                     }
-                                    className={`h-auto flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold transition-all ${
+                                    className={`h-auto flex items-center gap-1 px-2 py-1 rounded-lg text-label font-bold transition-all ${
                                       inlineEditType === opt.value
                                         ? `${opt.bg} ${opt.color}`
                                         : "bg-muted/20 border-border text-muted-foreground hover:bg-muted/40"
@@ -552,7 +506,6 @@ export default function SystemUpdateManager() {
                                 <Button
                                   variant="ghost"
                                   onClick={() => setInlineEditId(null)}
-                                  className="h-auto px-3 py-1 rounded-lg text-[10px] font-bold text-muted-foreground hover:bg-muted/80 transition-all"
                                 >
                                   Cancel
                                 </Button>
@@ -576,12 +529,11 @@ export default function SystemUpdateManager() {
                                       },
                                     );
                                   }}
-                                  className="h-auto px-3 py-1.5 rounded-lg text-[10px] font-black bg-primary text-white hover:bg-primary/90 transition-all flex items-center gap-1 disabled:opacity-50"
                                 >
                                   {editMutation.isPending ? (
                                     <Spinner size="sm" />
                                   ) : (
-                                    <Check size={10} />
+                                    <Check />
                                   )}
                                   Save
                                 </Button>
@@ -623,7 +575,7 @@ export default function SystemUpdateManager() {
               {/* Pagination */}
               {totalPages > 0 && (
                 <div className="flex items-center justify-between pt-2">
-                  <p className="text-[10px] text-muted-foreground">
+                  <p className="text-label text-muted-foreground">
                     {totalCount} total • Page {historyPage} of {totalPages}
                   </p>
                   <div className="flex items-center gap-1.5">
@@ -633,7 +585,7 @@ export default function SystemUpdateManager() {
                         setHistoryPage((p) => Math.max(1, p - 1))
                       }
                       disabled={historyPage <= 1 || isLoading}
-                      className="h-auto px-2 py-1 rounded-lg text-[10px] font-bold text-muted-foreground hover:bg-muted/50 disabled:opacity-40 flex items-center gap-1"
+                      className="h-auto px-2 py-1 rounded-lg text-label font-bold text-muted-foreground hover:bg-muted/50 disabled:opacity-40 flex items-center gap-1"
                     >
                       <ChevronLeft size={12} /> Prev
                     </Button>
@@ -643,7 +595,7 @@ export default function SystemUpdateManager() {
                         setHistoryPage((p) => Math.min(totalPages, p + 1))
                       }
                       disabled={historyPage >= totalPages || isLoading}
-                      className="h-auto px-2 py-1 rounded-lg text-[10px] font-bold text-muted-foreground hover:bg-muted/50 disabled:opacity-40 flex items-center gap-1"
+                      className="h-auto px-2 py-1 rounded-lg text-label font-bold text-muted-foreground hover:bg-muted/50 disabled:opacity-40 flex items-center gap-1"
                     >
                       Next <ChevronRight size={12} />
                     </Button>

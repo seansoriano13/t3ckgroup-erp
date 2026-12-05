@@ -2,11 +2,12 @@ import { ShieldCheck, MessageCircle, X } from "lucide-react";
 import { Button } from "./ui/button";
 import StatusBadge from "./StatusBadge";
 import CopyLinkButton from "./ui/CopyLinkButton";
+import { RECORD_HEADER_BUTTON } from "./ui/record-modal";
 
 // View mode leads with the task's own name — the thing the assignee came for —
 // with status above it, the same order the Group Task modal uses.
 const TaskHeader = ({ isEditing, isHrVerified, title, status, onClose, onOpenChat, extraButtons }) => (
-  <div className="flex justify-between items-start gap-4 px-6 pt-5 pb-4 border-b border-border bg-card shrink-0">
+  <div className="flex justify-between items-start gap-3 px-6 max-sm:px-4 pt-5 pb-4 border-b border-border bg-card shrink-0">
     {isEditing ? (
       <h2 className="text-xl font-extrabold tracking-tight text-foreground mt-1.5">
         Edit Task
@@ -26,27 +27,29 @@ const TaskHeader = ({ isEditing, isHrVerified, title, status, onClose, onOpenCha
         </h2>
       </div>
     )}
-    <div className="flex items-center gap-2 shrink-0">
+    <div className="flex items-center gap-1 shrink-0">
       {!isEditing && onOpenChat && (
         <Button
-          variant="outline"
+          variant="ghost"
           size="icon"
           onClick={onOpenChat}
           title="Open Conversation"
-          className="h-9 w-9 rounded-xl text-red-10 hover:bg-red-2 transition-all active:scale-95 border-red-3"
+          aria-label="Open Conversation"
+          className={`${RECORD_HEADER_BUTTON} text-mauve-9 hover:bg-mauve-3 hover:text-mauve-11`}
         >
-          <MessageCircle size={18} />
+          <MessageCircle size={16} />
         </Button>
       )}
       {!isEditing && extraButtons}
-      {!isEditing && <CopyLinkButton size="icon" iconSize={16} className="h-9 w-9 rounded-xl" />}
+      {!isEditing && <CopyLinkButton size="icon" iconSize={16} className={RECORD_HEADER_BUTTON} />}
       <Button
-        variant="outline"
+        variant="ghost"
         size="icon"
         onClick={onClose}
-        className="h-9 w-9 rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground transition-all active:scale-95 border-transparent hover:border-border"
+        aria-label="Close"
+        className={`${RECORD_HEADER_BUTTON} text-muted-foreground hover:bg-muted hover:text-foreground`}
       >
-        <X size={18} />
+        <X size={16} />
       </Button>
     </div>
   </div>

@@ -11,7 +11,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { FieldBox } from '@/components/ui/FieldBox';
 import { Input } from '@/components/ui/input';
 import { useDocumentCenter, recordKey, formatRecordDate } from './useDocumentCenter';
-import { TYPE_META } from './leaveDisplay';
+import { TYPE_META, fmtHours } from './leaveDisplay';
 import { CAPTION_BASE } from "@/lib/captionStyle";
 
 /**
@@ -40,7 +40,7 @@ export default function DocumentCenterTab(props) {
             placeholder="Search employees"
             aria-label="Search approved records by employee name"
             containerClassName="w-full"
-            className="h-10 pl-10"
+            className="pl-10"
           />
         </div>
         <ul className="custom-scrollbar max-h-[640px] overflow-y-auto rounded-2xl border border-border bg-card p-2">
@@ -56,7 +56,7 @@ export default function DocumentCenterTab(props) {
                       <HighlightText text={req.employee?.name} search={search} />
                     </span>
                     <span className="block truncate text-xs font-medium text-muted-foreground">
-                      {TYPE_META[req.type]?.label ?? req.type} · {formatRecordDate(req)} · {req.hours} hrs
+                      {TYPE_META[req.type]?.label ?? req.type} · {formatRecordDate(req)} · {fmtHours(req.hours)} hrs
                     </span>
                     {req.printed_at && (
                       <span className={`mt-1 inline-block rounded-full bg-mauve-3 px-2 py-0.5 ${CAPTION_BASE} tracking-wider text-muted-foreground`}>
@@ -90,9 +90,10 @@ export default function DocumentCenterTab(props) {
           {tray.length} {tray.length === 1 ? 'form' : 'forms'} queued
         </p>
         {tray.length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-border px-6 py-10 text-center text-sm font-medium text-muted-foreground">
-            Pick records in step 1, then drag to set the print order.
-          </p>
+          <EmptyState
+            title="Pick records in step 1, then drag to set the print order."
+            className="rounded-2xl border border-dashed border-border py-10"
+          />
         ) : (
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
             <SortableContext items={trayKeys} strategy={verticalListSortingStrategy}>
@@ -117,9 +118,10 @@ export default function DocumentCenterTab(props) {
         </Button>
         <div className={`flex overflow-hidden rounded-2xl border border-border bg-muted/40 p-5 ${tray.length === 0 ? 'min-h-48 items-center justify-center' : 'min-h-[720px]'}`}>
           {tray.length === 0 ? (
-            <p className="text-center text-sm font-medium text-muted-foreground">Your forms preview here, exactly as they print.</p>
+            <EmptyState title="Your forms preview here, exactly as they print." />
           ) : (
-            <iframe title="Document preview" srcDoc={previewHtml} className="w-full flex-1 rounded-sm border-0 bg-white shadow-[0_8px_24px_-8px_rgba(0,0,0,0.25)]" />
+            // Scripts stay off (no allow-scripts); a fully sandboxed frame shows blank in Chromium.
+            <iframe title="Document preview" sandbox="allow-same-origin" srcDoc={previewHtml} className="w-full flex-1 rounded-sm border-0 bg-white shadow-[0_8px_24px_-8px_rgba(0,0,0,0.25)]" />
           )}
         </div>
       </Step>

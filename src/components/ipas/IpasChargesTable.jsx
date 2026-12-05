@@ -7,8 +7,10 @@ import { CircleAlert, Paperclip, Pencil, Trash2 } from "lucide-react";
 
 import { Button } from "../ui/button";
 import { ExternalLink } from "../ui/external-link";
-import StatusBadge from "../StatusBadge";
+import LinerList from "../record/LinerList";
+import WarningLine from "../ui/WarningLine";
 import IpasAskTableRow from "./IpasAskTableRow";
+import { AskLiners } from "./record/AskRows";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "../ui/table";
 import { cn } from "@/lib/utils";
 import { formatAmount } from "../../utils/ipas";
@@ -23,6 +25,61 @@ const foot = "border-r border-mauve-5 bg-mauve-2 px-3 py-2.5 text-[13px] font-se
 const blankRow = "hover:bg-transparent [&>td]:bg-amber-2";
 
 const php = (value) => (value === null || value === undefined ? "—" : formatAmount(value, "PHP"));
+
+const BILLED_NOTE = "billed by the supplier, inside the payments";
+const freightLabel = (ipas) => `Freight${ipas.freightService?.label ? ` · ${ipas.freightService.label}` : ""}`;
+const chargeDay = (charge) => (charge.charged_on ? formatDay(charge.charged_on) : "—");
+
+/** An amber "Not typed" / "Fill or remove" in an Amount cell or liner. */
+function AmountWarning({ children }) {
+  return (
+    <WarningLine className="inline-flex items-center gap-1">
+      <CircleAlert size={12} aria-hidden="true" /> {children}
+    </WarningLine>
+  );
+}
+
+/** Freight's amount: "$470.00 × ₱59.32", or a warning while it is not typed. */
+function FreightAmount({ freight }) {
+  if (!freight) return <AmountWarning>Not typed</AmountWarning>;
+  return (
+    <>
+      {formatAmount(freight.amount, freight.currency)}
+      {freight.rate ? ` × ₱${freight.rate.toFixed(2)}` : ""}
+    </>
+  );
+}
+
+/** A charge's pesos, or a warning while it is blank. */
+function ChargeAmount({ amount, charge }) {
+  if (amount === null) return <AmountWarning>Fill or remove</AmountWarning>;
+  // A charge typed in another currency shows it, like freight: "USD 100.00 × ₱58.50" over the pesos.
+  if (charge?.currency && charge.amount_foreign && charge.rate) {
+    return (
+      <>
+        <span className="block text-xs text-muted-foreground">
+          {formatAmount(Number(charge.amount_foreign), charge.currency)} × ₱{Number(charge.rate).toFixed(2)}
+        </span>
+        {php(amount)}
+      </>
+    );
+  }
+  return php(amount);
+}
+
+function ChargeActions({ charge, onEdit, onRemove }) {
+  const label = charge.kindLabel ?? "charge";
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1">
+      <Button variant="ghost" size="icon" aria-label={`Edit ${label}`} onClick={() => onEdit?.(charge)}>
+        <Pencil />
+      </Button>
+      <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-red-11" aria-label={`Remove ${label}`} onClick={() => onRemove?.(charge)}>
+        <Trash2 />
+      </Button>
+    </span>
+  );
+}
 
 function FileCell({ url, needed }) {
   if (url) {
@@ -60,7 +117,59 @@ export default function IpasChargesTable({ ipas, canRecord = false, canAsk = fal
 
   return (
     <div className="space-y-2">
-      <div className="overflow-x-auto rounded-xl border border-mauve-5 bg-card" data-testid="ipas-charges-table">
+      {/* Phone: one liner per charge, amount on the right (#1380). */}
+      <div className="sm:hidden" data-testid="ipas-charges-liners">
+        {asks.length > 0 && (
+          <div className="mb-2">
+            <AskLiners asks={asks} currency={ipas.currency} canRecord={canAsk} onRecord={onRecordAsk} onEdit={onEditAsk} onWithdraw={onWithdrawAsk} />
+          </div>
+        )}
+        <LinerList
+          label="Freight and charges"
+          rows={[
+            {
+              key: "freight",
+              main: freightLabel(ipas),
+              mainWrap: true,
+              subWrap: true,
+              sub: (
+                <>
+                  {freight?.billed && <span className="block">{BILLED_NOTE}</span>}
+                  <FileCell url={ipas.freight_attachment_url} needed={false} />
+                </>
+              ),
+              quantity: <FreightAmount freight={freight} />,
+            },
+            ...charges.map((charge) => {
+              const amount = finiteNumber(charge.amount_php);
+              const empty = amount === null;
+              return {
+                key: charge.id,
+                main: charge.kindLabel ?? "—",
+                mainWrap: true,
+                subWrap: true,
+                sub: (
+                  <>
+                    <span className="block">{chargeDay(charge)}</span>
+                    <FileCell url={charge.attachment_url} needed={!empty} />
+                  </>
+                ),
+                quantity: <ChargeAmount amount={amount} charge={charge} />,
+                actions: canRecord ? <ChargeActions charge={charge} onEdit={onEditCharge} onRemove={onRemoveCharge} /> : undefined,
+              };
+            }),
+          ]}
+          total={{
+            label: (
+              <>
+                <span className="font-semibold text-foreground">Spread over the lines</span> + bank charges {php(bankCharges)}
+              </>
+            ),
+            value: php(sumPesos([chargesTotal, freightPhp])),
+          }}
+        />
+      </div>
+      <div className="hidden overflow-x-auto border-t border-mauve-5 sm:block" data-testid="ipas-charges-table">
         <Table className="border-separate border-spacing-0">
           <TableHeader className="bg-transparent">
             <TableRow>
@@ -88,21 +197,12 @@ export default function IpasChargesTable({ ipas, canRecord = false, canAsk = fal
             ))}
             <TableRow data-testid="ipas-freight-row" className={freight ? "hover:bg-transparent" : blankRow}>
               <TableCell className={td}>
-                <div className="font-semibold">Freight{ipas.freightService?.label ? ` · ${ipas.freightService.label}` : ""}</div>
-                {freight?.billed && <div className="text-xs text-mauve-11">billed by the supplier, inside the payments</div>}
+                <div className="font-semibold">{freightLabel(ipas)}</div>
+                {freight?.billed && <div className="text-xs text-mauve-11">{BILLED_NOTE}</div>}
               </TableCell>
               <TableCell className={td}>—</TableCell>
               <TableCell className={cn(td, num)}>
-                {freight ? (
-                  <>
-                    {formatAmount(freight.amount, freight.currency)}
-                    {freight.rate ? ` × ₱${freight.rate.toFixed(2)}` : ""}
-                  </>
-                ) : (
-                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-12">
-                    <CircleAlert size={12} aria-hidden="true" /> Not typed
-                  </span>
-                )}
+                <FreightAmount freight={freight} />
               </TableCell>
               <TableCell className={td}>
                 <FileCell url={ipas.freight_attachment_url} needed={false} />
@@ -112,41 +212,19 @@ export default function IpasChargesTable({ ipas, canRecord = false, canAsk = fal
             {charges.map((charge) => {
               const amount = finiteNumber(charge.amount_php);
               const empty = amount === null;
-              const label = charge.kindLabel ?? "charge";
               return (
                 <TableRow key={charge.id} data-testid="ipas-charge-row" className={empty ? blankRow : "hover:bg-transparent"}>
                   <TableCell className={cn(td, "font-semibold")}>{charge.kindLabel ?? "—"}</TableCell>
-                  <TableCell className={td}>{charge.charged_on ? formatDay(charge.charged_on) : "—"}</TableCell>
+                  <TableCell className={td}>{chargeDay(charge)}</TableCell>
                   <TableCell className={cn(td, num)}>
-                    {empty ? (
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-12">
-                        <CircleAlert size={12} aria-hidden="true" /> Fill or remove
-                      </span>
-                    ) : (
-                      php(amount)
-                    )}
+                    <ChargeAmount amount={amount} charge={charge} />
                   </TableCell>
                   <TableCell className={td}>
                     <FileCell url={charge.attachment_url} needed={!empty} />
                   </TableCell>
                   {showActions && (
                     <TableCell className={td}>
-                      {canRecord && (
-                        <span className="inline-flex items-center gap-1">
-                          <Button variant="ghost" size="icon" aria-label={`Edit ${label}`} onClick={() => onEditCharge?.(charge)}>
-                            <Pencil />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="text-muted-foreground hover:text-red-11"
-                            aria-label={`Remove ${label}`}
-                            onClick={() => onRemoveCharge?.(charge)}
-                          >
-                            <Trash2 />
-                          </Button>
-                        </span>
-                      )}
+                      {canRecord && <ChargeActions charge={charge} onEdit={onEditCharge} onRemove={onRemoveCharge} />}
                     </TableCell>
                   )}
                 </TableRow>

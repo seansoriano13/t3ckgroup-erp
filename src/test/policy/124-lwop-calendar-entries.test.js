@@ -14,9 +14,13 @@ import { MARKER } from "./support/rows.js"
 
 const svc = () => serviceClient()
 const REASON = `${MARKER} private lwop reason`
-const DAY = "2031-04-10"
-const FROM = "2031-04-01"
-const TO = "2031-04-30"
+// A month 11 months ahead: inside the 366-day date range check, and clear of
+// real rows. Dates are relative to today so the fixture never ages out.
+const MONTH = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() + 11, 1))
+const ymd = (d) => d.toISOString().slice(0, 10)
+const FROM = ymd(MONTH)
+const DAY = ymd(new Date(MONTH.getTime() + 9 * 86400000))
+const TO = ymd(new Date(Date.UTC(MONTH.getUTCFullYear(), MONTH.getUTCMonth() + 1, 0)))
 const FORBIDDEN = /signature|balance|hash|hr_processed|attachments|verification_token|recorded_by/i
 const created = []
 

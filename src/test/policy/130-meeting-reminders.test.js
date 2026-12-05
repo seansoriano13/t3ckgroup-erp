@@ -6,21 +6,23 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest"
 import { ids, ensureCastLoaded } from "./support/cast.js"
 import { serviceClient } from "./support/stack.js"
 import { MARKER } from "./support/rows.js"
+import { msToManilaMidnight } from "./support/dates.js"
 
 const svc = () => serviceClient()
 const created = []
 const venues = []
 
 const QUARTER = 15 * 60_000
+const DAY = 24 * 60 * 60_000
 // The next quarter hour: between 5 seconds and 15 minutes ahead.
 const nextQuarter = () => Math.ceil((Date.now() + 5_000) / QUARTER) * QUARTER
 
-// A meeting cannot span Manila midnight (meeting_requests_same_manila_day), and these
-// meetings must start within the next quarter hour, so the last 45 minutes of the
-// Manila day cannot seat them (the +2 quarter case ends 45 minutes out).
-const MANILA_OFFSET = 8 * 60 * 60_000
-const DAY = 24 * 60 * 60_000
-const nearManilaMidnight = () => DAY - ((Date.now() + MANILA_OFFSET) % DAY) < 3 * QUARTER + 5_000
+// A meeting cannot span Manila midnight (meeting_request_days_same_manila_day), and these
+// meetings must start within the next quarter hour, so late in the Manila day they cannot be
+// seated. The latest one ends 60 minutes out: the next quarter (up to 15 minutes away), then
+// the +2 quarter offset, then its own quarter. 5 more minutes cover the time from this check
+// to the last seed. (The old 45-minute margin let it fail between 22:45 and 23:00 Manila.)
+const nearManilaMidnight = () => msToManilaMidnight() < 4 * QUARTER + 5 * 60_000
 
 // Each request gets its own Venue so slots never clash with each other.
 const seed = async ({ status = "APPROVED", offsetQuarters = 0, facilitator = ids.head, participants = [] } = {}) => {

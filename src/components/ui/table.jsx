@@ -5,8 +5,12 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
 import { useAuth } from "@/context/AuthContext";
+import { useScrollCue } from "@/hooks/useScrollCue";
 
 const MIN_COL_WIDTH = 60;
+// Width for a column with none saved while others are (a new or newly shown
+// column). In a fixed layout it would otherwise shrink to nothing.
+const UNSAVED_COL_WIDTH = 160;
 
 // useAuth throws outside an AuthProvider; a primitive must still render there.
 function useUserId() {
@@ -163,33 +167,8 @@ function Table({
 
   // Opt-in: fade the edge that still has content off-screen. Nothing shows when the table fits.
   const containerRef = React.useRef(null);
-  const [cue, setCue] = React.useState({ left: false, right: false });
-  const [overflows, setOverflows] = React.useState(false);
-  React.useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return undefined;
-    const update = () => {
-      setOverflows(el.scrollWidth > el.clientWidth + 1);
-      if (!scrollCue) return;
-      const left = el.scrollLeft > 1;
-      const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
-      setCue((prev) =>
-        prev.left === left && prev.right === right ? prev : { left, right },
-      );
-    };
-    update();
-    el.addEventListener("scroll", update, { passive: true });
-    let ro;
-    if (typeof ResizeObserver !== "undefined") {
-      ro = new ResizeObserver(update);
-      ro.observe(el);
-      if (el.firstElementChild) ro.observe(el.firstElementChild);
-    }
-    return () => {
-      el.removeEventListener("scroll", update);
-      ro?.disconnect();
-    };
-  }, [scrollCue]);
+  const [cue] = useScrollCue(containerRef, { enabled: scrollCue });
+  const { overflows } = cue;
 
   // Card mode: give every cell its role and label before paint, and again
   // whenever rows are added or swapped.
@@ -318,7 +297,10 @@ const CELL_PAD = `px-4 py-3.5 md:px-3 md:py-2 ${WIDE_TALL}:px-4 ${WIDE_TALL}:py-
 function TableHead({ className, id, style, children, phone, ...props }) {
   const ctx = React.useContext(ColumnWidthsContext);
   const resizable = Boolean(ctx && id);
-  const width = resizable ? ctx.widths[id] : undefined;
+  const pinned = resizable && Object.keys(ctx.widths).length > 0;
+  const width = resizable
+    ? (ctx.widths[id] ?? (pinned ? UNSAVED_COL_WIDTH : undefined))
+    : undefined;
 
   const startDrag = (e) => {
     e.preventDefault();

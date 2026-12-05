@@ -4,6 +4,7 @@ import { Bug } from "lucide-react";
 import toast from "react-hot-toast";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { FieldBox } from "@/components/ui/FieldBox";
 import {
   Dialog,
   DialogContent,
@@ -15,7 +16,12 @@ import {
 import { AttachmentField } from "@/components/ui/Attachments";
 import { useAuth } from "@/context/AuthContext";
 import { useFileAttachments } from "@/hooks/useFileAttachments";
-import { bugReportService, BUG_REPORT_MAX_BYTES } from "@/services/bugReportService";
+import {
+  bugReportService,
+  BUG_REPORT_MAX_BYTES,
+  BUG_REPORT_MAX_CHARS,
+  BUG_REPORT_MAX_PAGE_CHARS,
+} from "@/services/bugReportService";
 import { formatBytes } from "@/utils/attachments";
 
 /**
@@ -53,7 +59,7 @@ export default function BugReportButton({ variant = "menu", collapsed = false })
       await bugReportService.submit({
         description,
         attachments: uploaded,
-        pageUrl: `${window.location.pathname}${window.location.search}`,
+        pageUrl: `${window.location.pathname}${window.location.search}`.slice(0, BUG_REPORT_MAX_PAGE_CHARS),
       });
       toast.success("Bug report sent. Thank you!");
       setDescription("");
@@ -104,15 +110,20 @@ export default function BugReportButton({ variant = "menu", collapsed = false })
             </DialogDescription>
           </DialogHeader>
 
-          <Textarea
+          <FieldBox label="What went wrong?" required bare>
+            <Textarea
+            id="bug-report-description"
+            aria-required="true"
             autoFocus
             rows={6}
             value={description}
+            maxLength={BUG_REPORT_MAX_CHARS}
             onChange={(e) => setDescription(e.target.value)}
             onPaste={attachments.addFromPaste}
             placeholder="What went wrong?"
             disabled={busy}
           />
+          </FieldBox>
 
           <AttachmentField
             attachments={attachments}

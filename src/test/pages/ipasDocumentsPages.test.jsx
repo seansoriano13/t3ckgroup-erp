@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import IpasDetailPage from "@/pages/purchasing/ipas/[id]";
 import SettingsPage from "@/pages/settings";
@@ -10,6 +10,11 @@ import { stubEdgeFunction, stubRpc } from "@/test/msw/server";
 import { seedIpasOptions, stubIpasRpcs } from "@/test/stubs/ipasRpc";
 import { queryOtherDialog } from "@/test/support/dialogs"
 import { SHOW_HAS_TICKS } from "@/components/ipas/record/MoneyFields";
+
+// The upload goes to Cloudinary; here a file simply comes back as a link.
+vi.mock("@/components/ipas/uploadDocumentFile", () => ({
+  uploadDocumentFile: vi.fn(async (file) => `https://res.cloudinary.com/demo/raw/upload/${file.name}`),
+}));
 
 const mockUser = vi.hoisted(() => ({ current: null }));
 
@@ -108,8 +113,31 @@ describe("IPAS page: documents, the IPAS Status steps and the buyer facts", () =
       const rowEl = waybill.closest("[data-testid=ipas-document-row]");
       expect(within(rowEl).getByRole("button", { name: "Attach a file to Waybill" })).toBeInTheDocument();
       expect(within(section).queryByText("Quotation (Local)")).not.toBeInTheDocument();
-      expect(within(section).getByRole("button", { name: "Add document" })).toBeInTheDocument();
+      // The Add buttons, the Required files box and the usage tags are gone from the view
+      expect(within(section).queryByRole("button", { name: "Add document" })).not.toBeInTheDocument();
+      expect(within(section).queryByRole("button", { name: /^Add \d+ suggested/ })).not.toBeInTheDocument();
+      expect(within(section).queryByText("Required files")).not.toBeInTheDocument();
+      expect(within(section).queryByText(/Filing item/i)).not.toBeInTheDocument();
+      expect(within(section).queryByText(/Documentation and filing/i)).not.toBeInTheDocument();
+      expect(within(section).queryByText(/already ticked at Filing/)).not.toBeInTheDocument();
       expect(within(section).queryByRole("button", { name: /^Remove/ })).not.toBeInTheDocument();
+    });
+
+    it("marks a required document with an asterisk after its name that a screen reader hears", async () => {
+      const row = ipas({ source: "import", created_by: purchaser.id });
+      giveDocuments(row);
+
+      renderDetail(row.id, "documents");
+
+      const section = await screen.findByRole("region", { name: "5 · Documents" });
+      // BL or Waybill is "Required before" section 3 in the seeded rules: it carries the asterisk and the screen-reader text.
+      const waybill = (await within(section).findByText("BL or Waybill")).closest("[data-testid=ipas-document-row]");
+      expect(within(waybill).getByText("(required)")).toBeInTheDocument();
+      expect(within(waybill).getByText("*")).toBeInTheDocument();
+      // BIR 2307 is not required by any rule: no marker.
+      const bir = (await within(section).findByText("BIR 2307")).closest("[data-testid=ipas-document-row]");
+      expect(within(bir).queryByText("(required)")).not.toBeInTheDocument();
+      expect(within(section).queryByText("Missing")).not.toBeInTheDocument();
     });
 
     // #1153: a document holds several files, each listed by its file name and removable on its own.
@@ -138,7 +166,50 @@ describe("IPAS page: documents, the IPAS Status steps and the buyer facts", () =
       expect(within(rowEl).getByRole("link", { name: "page-3.pdf" })).toBeInTheDocument();
     });
 
-    it.skipIf(!SHOW_HAS_TICKS)("lists the documents for the Source, each with two ticks and a filing mark on filing items", async () => {
+    it("Retry after a failed Save all does not remove or add the same file twice", async () => {
+      const user = setupUser();
+      const row = ipas({ source: "import", created_by: purchaser.id });
+      giveDocuments(row);
+      const waybill = db.rows("ipas_documents").find((d) => d.ipas_id === row.id && d.kind_id === options.document_kind.Waybill.id);
+      db.seed("ipas_document_files", { document_id: waybill.id, url: "https://res.cloudinary.com/demo/raw/upload/A.pdf", file_name: "A.pdf" });
+      let calls = 0;
+      stubRpc("ipas_add_document_file", (args) => {
+        calls += 1;
+        if (calls === 2) throw new Error("the network dropped");
+        const doc = db.internal.rowsOf("ipas_documents").find((d) => d.id === args.p_document_id);
+        return db.seed("ipas_document_files", { document_id: doc.id, url: args.p_url, file_name: args.p_file_name });
+      });
+
+      renderDetail(row.id, "documents", "edit");
+      const rowEl = await documentRow("Waybill");
+      await user.click(within(rowEl).getByRole("button", { name: "Remove A.pdf from Waybill" }));
+      const input = (await documentRow("Waybill")).querySelector("input[type=file]");
+      fireEvent.change(input, { target: { files: [new File(["x"], "X.pdf"), new File(["y"], "Y.pdf")] } });
+      await within(await documentRow("Waybill")).findByRole("link", { name: "Y.pdf" }, { timeout: 10000 });
+      await user.click(screen.getByRole("button", { name: /^Save all/ }));
+
+      await user.click(await screen.findByRole("button", { name: "Retry" }, { timeout: 10000 }));
+
+      await waitFor(() => expect(db.rows("ipas_document_files").map((f) => f.file_name).sort()).toEqual(["X.pdf", "Y.pdf"]), { timeout: 10000 });
+      await waitFor(() => expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument(), { timeout: 10000 });
+    }, 40000);
+
+    it("shows the Add buttons in Edit mode, and still no usage tags or filing-item sentence", async () => {
+      const row = ipas({ source: "import", created_by: purchaser.id });
+      giveDocuments(row);
+      db.seed("ipas_options", { list: "document_kind", label: "Insurance Certificate", sort: 500, active: true, applies_to: "import", used_for: "documentation" });
+
+      renderDetail(row.id, "documents", "edit");
+
+      const section = await screen.findByTestId("ipas-documents");
+      expect(await within(section).findByRole("button", { name: "Add document" })).toBeInTheDocument();
+      expect(within(section).getByRole("button", { name: /^Add \d+ suggested/ })).toBeInTheDocument();
+      expect(within(section).queryByText(/Filing item/i)).not.toBeInTheDocument();
+      expect(within(section).queryByText(/Documentation and filing/i)).not.toBeInTheDocument();
+      expect(within(section).queryByText(/already ticked at Filing/)).not.toBeInTheDocument();
+    });
+
+    it.skipIf(!SHOW_HAS_TICKS)("lists the documents for the Source, each with two ticks", async () => {
       const row = ipas({ source: "import", created_by: purchaser.id });
       giveDocuments(row);
 
@@ -148,7 +219,7 @@ describe("IPAS page: documents, the IPAS Status steps and the buyer facts", () =
       expect(within(section).getByText("BL or Waybill")).toBeInTheDocument();
       expect(within(section).queryByText("Quotation (Local)")).not.toBeInTheDocument();
       const bir = await documentRow("BIR 2307");
-      expect(within(bir).getByText("Filing item")).toBeInTheDocument();
+      expect(within(bir).queryByText("Filing item")).not.toBeInTheDocument();
       expect(within(bir).getByRole("checkbox", { name: /Purchasing has it: BIR 2307/ })).toBeInTheDocument();
       expect(within(bir).getByRole("checkbox", { name: /Finance has it: BIR 2307/ })).toBeInTheDocument();
     });

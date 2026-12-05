@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ChevronRight, Maximize2, Minimize2, X } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -42,11 +42,13 @@ function writeExpanded(value) {
 }
 
 /**
- * The purchasing modal (DESIGN.md "Pages → Container rule"): the LogTask
- * layout as one shared shell. Header with a Purchasing badge and a breadcrumb
+ * The shared modal shell (DESIGN.md "Pages → Container rule"), used by every
+ * Purchasing tab and the Calendar form: the LogTask layout. Header with a badge and a breadcrumb
  * (`crumbs`: tab, then the action or record reference), optional
  * `headerActions` before Expand and Close, a scrolling body, and a gray footer
  * with "Esc to cancel", a Cancel button and the `actions` of the step.
+ *
+ * `badge` is a module letter or small icon; it defaults to the Purchasing "P".
  *
  * `title` is the dialog's accessible name; it defaults to the last crumb, so pass a
  * fuller one ("File TGIPAS_049?") where the crumb alone would not say what is asked.
@@ -70,6 +72,7 @@ function writeExpanded(value) {
 export default function ModalShell({
   open,
   onOpenChange,
+  badge = "P",
   crumbs = [],
   title,
   size = "compact",
@@ -88,6 +91,7 @@ export default function ModalShell({
 }) {
   const [expanded, setExpanded] = useState(readExpanded);
   const [discarding, setDiscarding] = useState(false);
+  const windowRef = useRef(null);
 
   const toggleExpanded = () => {
     setExpanded((prev) => {
@@ -111,10 +115,14 @@ export default function ModalShell({
     <>
     <Dialog open={open} onOpenChange={requestOpenChange}>
       <DialogContent
+        ref={windowRef}
+        // First focus goes to the window, not the first header control, so no
+        // focus ring shows until Tab. A field with autoFocus still keeps focus.
+        initialFocus={windowRef}
         showCloseButton={false}
         data-modal-shell={size}
         className={cn(
-          "flex flex-col gap-0 overflow-hidden rounded-2xl p-0 shadow-[0_10px_40px_-10px_rgba(79,70,229,0.15)] transition-all duration-300 sm:max-w-none max-w-[95vw] max-h-[90dvh]",
+          "flex flex-col gap-0 overflow-hidden rounded-2xl p-0 shadow-[0_10px_40px_-10px_rgba(0,0,0,0.15)] transition-all duration-300 sm:max-w-none max-w-[95vw] max-h-[90dvh]",
           SIZE_CLASS[size],
           // A record sits at 70 so its section drawer (75) and the small dialogs opened from it (80) stack above it.
           size === "wide" || isRecord ? "z-[70]" : "z-[80]",
@@ -129,8 +137,12 @@ export default function ModalShell({
             aria-label="Breadcrumb"
             className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground"
           >
-            <div className="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded bg-foreground text-[9px] font-bold text-background">
-              P
+            <div
+              data-modal-shell-badge
+              aria-hidden="true"
+              className="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded bg-foreground text-[9px] font-bold text-background"
+            >
+              {badge}
             </div>
             {crumbs.map((crumb, i) => (
               <span

@@ -42,6 +42,8 @@ function phoneRows(lines, canWriteVerdict, refresh) {
         main: `${component.number} · ${component.name || line.tender_specification}`,
         quantity: `${component.quantity} ${component.unit ?? ""}`.trim(),
         badge: { label: COMPLIANCE_LABEL[component.compliance] ?? "Not judged", theme: COMPLIANCE_THEME[component.compliance] ?? "mauve" },
+        // The product name is what is judged: two lines before it is cut (#1328).
+        mainWrap: true,
         subWrap: true,
         sub: (
           <>
@@ -141,7 +143,7 @@ export default function TechnicalSheet({ opportunityId, onBack }) {
           ) : (
             <div className="overflow-hidden rounded-xl border border-border bg-card">
               <div className="overflow-x-auto">
-                <Table tableId="technical-sheet" className="md:min-w-[56rem]">
+                <Table tableId="technical-sheet" className="lg:min-w-[56rem]">
                   <TableHeader>
                     <TableRow className="bg-muted/40 hover:bg-muted/40">
                       {canWriteVerdict && (

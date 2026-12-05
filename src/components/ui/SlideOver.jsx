@@ -8,9 +8,10 @@ import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "./drawer"
  * list, slid in from the right over it.
  *
  * Header: the record's identity (`icon`, a `crumb` that closes back to the
- * list, `identity(record)` → `{ ref, title, badge, subtitle }`), a position
+ * list, `identity(record)` → `{ ref, title, badge, subtitle }`; `monoRef: false`
+ * when `ref` is a plain word rather than a record number), a position
  * count with previous / next (also J / K), an "Open full" button when
- * `onOpenFull` is given, optional `headerActions(record)` before it, and Close. `children(record)` renders a
+ * `onOpenFull` is given (hidden below 768px unless `openFullOnPhone`; the Approval Center phone header has no room), optional `headerActions(record)` before it, and Close. `children(record)` renders a
  * `SlideOverBody` and, usually, a `SlideOverFooter`.
  *
  * The last record stays rendered while the panel slides shut, and focus lands
@@ -30,6 +31,7 @@ export default function SlideOver({
   onClose,
   onOpenFull,
   openFullLabel = "Open full",
+  openFullOnPhone = false,
   headerActions,
   overModal = false,
   children,
@@ -74,7 +76,7 @@ export default function SlideOver({
                     {crumb}
                   </Button>
                   <ChevronRight size={11} />
-                  <span className="font-mono">{who.ref}</span>
+                  <span className={who.monoRef === false ? undefined : "font-mono"}>{who.ref}</span>
                 </p>
                 {/* On a phone the arrows and Close keep the top row; the title drops full width beneath it. */}
                 <div className="max-md:order-last max-md:basis-full">
@@ -100,7 +102,7 @@ export default function SlideOver({
               )}
               {headerActions?.(current)}
               {onOpenFull && (
-                <Button variant="ghost" size="icon-sm" className="max-md:hidden" onClick={() => onOpenFull(current)} aria-label={openFullLabel} title={openFullLabel}>
+                <Button variant="ghost" size="icon-sm" className={openFullOnPhone ? undefined : "max-md:hidden"} onClick={() => onOpenFull(current)} aria-label={openFullLabel} title={openFullLabel}>
                   <Maximize2 size={14} />
                 </Button>
               )}

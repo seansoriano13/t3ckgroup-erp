@@ -47,6 +47,7 @@ export default function RetailFilterBar({ orders, filters, onChange, onClearAll 
 
   return (
     <FilterBar
+      inlineChips={3}
       search={{
         value: filters.search,
         onChange: (value) => onChange("search", value),

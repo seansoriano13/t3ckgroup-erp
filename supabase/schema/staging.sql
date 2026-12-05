@@ -797,7 +797,15 @@ create table if not exists public."ipas" (
   "file_rules_snapshot" jsonb,
   "status" text default 'order_draft'::text,
   "direct_delivery" boolean not null default false,
-  "withholding" text
+  "withholding" text,
+  "compliance_asked" boolean not null default true,
+  "compliance_needed" boolean,
+  "compliance_answered_by" uuid,
+  "compliance_answered_at" timestamp with time zone,
+  "status_before_payment" text,
+  "status_remark" text,
+  "status_remark_by" uuid,
+  "status_remark_at" timestamp with time zone
 );
 
 create table if not exists public."ipas_bank_details" (
@@ -821,7 +829,31 @@ create table if not exists public."ipas_charges" (
   "created_at" timestamp with time zone not null default now(),
   "updated_at" timestamp with time zone not null default now(),
   "attachment_url" text,
-  "ask_id" uuid
+  "ask_id" uuid,
+  "currency" text,
+  "amount_foreign" numeric(14,2),
+  "rate" numeric(14,6)
+);
+
+create table if not exists public."ipas_compliance_requirement_files" (
+  "id" uuid not null default gen_random_uuid(),
+  "requirement_id" uuid not null,
+  "url" text not null,
+  "file_name" text not null,
+  "created_by" uuid,
+  "created_at" timestamp with time zone not null default now()
+);
+
+create table if not exists public."ipas_compliance_requirements" (
+  "id" uuid not null default gen_random_uuid(),
+  "ipas_id" uuid not null,
+  "kind_id" uuid not null,
+  "done_on" date,
+  "note" text,
+  "done_by" uuid,
+  "created_by" uuid,
+  "created_at" timestamp with time zone not null default now(),
+  "updated_at" timestamp with time zone not null default now()
 );
 
 create table if not exists public."ipas_document_files" (
@@ -1084,7 +1116,8 @@ create table if not exists public."meeting_requests" (
   "meeting_link" text,
   "guest_emails" text[] not null default '{}'::text[],
   "activity_type" text not null default 'MEETING'::text,
-  "cancelled_at" timestamp with time zone
+  "cancelled_at" timestamp with time zone,
+  "group_task_id" uuid
 );
 
 create table if not exists public."notifications" (
@@ -1161,6 +1194,62 @@ create table if not exists public."offset_leaves" (
   "approved_hours" numeric,
   "hr_processed_at" timestamp with time zone,
   "meal_break_kept_reason" text
+);
+
+create table if not exists public."opex_left_out_expenses" (
+  "id" uuid not null default gen_random_uuid(),
+  "report_id" uuid not null,
+  "analytic_line_id" bigint not null,
+  "note" text,
+  "created_at" timestamp with time zone not null default now()
+);
+
+create table if not exists public."opex_line_prices" (
+  "id" uuid not null default gen_random_uuid(),
+  "report_id" uuid not null,
+  "odoo_line_id" bigint not null,
+  "unit_price" numeric not null,
+  "created_at" timestamp with time zone not null default now()
+);
+
+create table if not exists public."opex_report_p0s" (
+  "id" uuid not null default gen_random_uuid(),
+  "report_id" uuid not null,
+  "p0_number" text not null,
+  "created_at" timestamp with time zone not null default now()
+);
+
+create table if not exists public."opex_report_snapshots" (
+  "report_id" uuid not null,
+  "read_at" timestamp with time zone not null default now(),
+  "project_name" text,
+  "contract_price" numeric,
+  "product_cost" numeric,
+  "operation_admin" numeric,
+  "marketing" numeric,
+  "actual_opex" numeric,
+  "revenue" numeric,
+  "revenue_percent" numeric
+);
+
+create table if not exists public."opex_reports" (
+  "id" uuid not null default gen_random_uuid(),
+  "s0_number" text not null,
+  "contract_price" numeric,
+  "retention" numeric,
+  "created_by" uuid default get_employee_id(),
+  "created_at" timestamp with time zone not null default now()
+);
+
+create table if not exists public."opex_typed_costs" (
+  "id" uuid not null default gen_random_uuid(),
+  "report_id" uuid not null,
+  "cost_date" date,
+  "description" text not null,
+  "amount" numeric not null,
+  "note" text,
+  "cost_group" text not null default 'product'::text,
+  "created_at" timestamp with time zone not null default now()
 );
 
 create table if not exists public."order_ageing_rules" (
@@ -1325,7 +1414,9 @@ create table if not exists public."purchase_request_items" (
   "ordered_early_reason" text,
   "odoo_received_qty" numeric(12,2),
   "ipas_pending" boolean not null default false,
-  "ipas_number" text
+  "ipas_number" text,
+  "removed_at" timestamp with time zone,
+  "removed_by" uuid
 );
 
 create table if not exists public."purchase_request_members" (
@@ -2142,6 +2233,8 @@ alter table hr_leave_categories add constraint "hr_leave_categories_pkey" PRIMAR
 alter table ipas add constraint "ipas_pkey" PRIMARY KEY (id);
 alter table ipas_bank_details add constraint "ipas_bank_details_pkey" PRIMARY KEY (ipas_id);
 alter table ipas_charges add constraint "ipas_charges_pkey" PRIMARY KEY (id);
+alter table ipas_compliance_requirement_files add constraint "ipas_compliance_requirement_files_pkey" PRIMARY KEY (id);
+alter table ipas_compliance_requirements add constraint "ipas_compliance_requirements_pkey" PRIMARY KEY (id);
 alter table ipas_document_files add constraint "ipas_document_files_pkey" PRIMARY KEY (id);
 alter table ipas_documents add constraint "ipas_documents_pkey" PRIMARY KEY (id);
 alter table ipas_events add constraint "ipas_events_pkey" PRIMARY KEY (id);
@@ -2166,6 +2259,12 @@ alter table meeting_requests add constraint "meeting_requests_pkey" PRIMARY KEY 
 alter table notifications add constraint "notifications_pkey" PRIMARY KEY (id);
 alter table odoo_retail_queue add constraint "odoo_retail_queue_pkey" PRIMARY KEY (id);
 alter table offset_leaves add constraint "offset_leaves_pkey" PRIMARY KEY (id);
+alter table opex_left_out_expenses add constraint "opex_left_out_expenses_pkey" PRIMARY KEY (id);
+alter table opex_line_prices add constraint "opex_line_prices_pkey" PRIMARY KEY (id);
+alter table opex_report_p0s add constraint "opex_report_p0s_pkey" PRIMARY KEY (id);
+alter table opex_report_snapshots add constraint "opex_report_snapshots_pkey" PRIMARY KEY (report_id);
+alter table opex_reports add constraint "opex_reports_pkey" PRIMARY KEY (id);
+alter table opex_typed_costs add constraint "opex_typed_costs_pkey" PRIMARY KEY (id);
 alter table order_ageing_rules add constraint "order_ageing_rules_pkey" PRIMARY KEY (step);
 alter table order_deadline_setting add constraint "order_deadline_setting_pkey" PRIMARY KEY (id);
 alter table overtime_requests add constraint "overtime_requests_pkey" PRIMARY KEY (id);
@@ -2244,6 +2343,7 @@ alter table flow_form_fields add constraint "flow_form_fields_default_unique" UN
 alter table flow_snapshots add constraint "flow_snapshots_version_unique" UNIQUE (flow_id, version, version_minor);
 alter table flow_stages add constraint "flow_stages_flow_scoped_key" UNIQUE (flow_id, id);
 alter table ipas add constraint "ipas_number_key" UNIQUE (number);
+alter table ipas_compliance_requirements add constraint "ipas_compliance_requirements_ipas_kind_key" UNIQUE (ipas_id, kind_id);
 alter table ipas_signer_lists add constraint "ipas_signer_lists_key_employee_key" UNIQUE (list_key, employee_id);
 alter table ipas_sors add constraint "ipas_sors_ipas_opportunity_key" UNIQUE (ipas_id, opportunity_id);
 alter table lwop_leaves add constraint "lwop_leaves_verification_token_key" UNIQUE (verification_token);
@@ -2289,13 +2389,13 @@ alter table activity_general_settings add constraint "activity_general_settings_
 alter table activity_general_settings add constraint "activity_general_settings_time_step_minutes_check" CHECK ((time_step_minutes = ANY (ARRAY[15, 30, 60])));
 alter table activity_general_settings add constraint "activity_general_step_chk" CHECK (((mod(((EXTRACT(epoch FROM earliest_start) / (60)::numeric))::integer, (time_step_minutes)::integer) = 0) AND (mod(((EXTRACT(epoch FROM latest_end) / (60)::numeric))::integer, (time_step_minutes)::integer) = 0) AND (mod(((EXTRACT(epoch FROM default_start) / (60)::numeric))::integer, (time_step_minutes)::integer) = 0) AND (mod(((EXTRACT(epoch FROM default_end) / (60)::numeric))::integer, (time_step_minutes)::integer) = 0)));
 alter table activity_general_settings add constraint "activity_general_window_chk" CHECK ((earliest_start < latest_end));
-alter table activity_type_settings add constraint "activity_type_settings_activity_type_check" CHECK ((activity_type = ANY (ARRAY['MEETING'::text, 'ADMIN_TASK'::text, 'OPERATIONS_TASK'::text, 'EVENT'::text])));
+alter table activity_type_settings add constraint "activity_type_settings_activity_type_check" CHECK ((activity_type = ANY (ARRAY['MEETING'::text, 'ADMIN_TASK'::text, 'OPERATIONS_TASK'::text, 'EVENT'::text, 'GROUP_TASK'::text])));
 alter table activity_type_settings add constraint "activity_type_settings_color_check" CHECK ((color = ANY (ARRAY['teal'::text, 'indigo'::text, 'orange'::text, 'plum'::text, 'blue'::text, 'green'::text, 'pink'::text, 'amber'::text, 'violet'::text])));
 alter table activity_type_settings add constraint "activity_type_settings_name_check" CHECK (((btrim(name) <> ''::text) AND (char_length(name) <= 40)));
 alter table activity_type_settings add constraint "activity_type_settings_who_files_check" CHECK ((who_files = ANY (ARRAY['EVERYONE'::text, 'HEADS'::text])));
 alter table app_settings add constraint "app_settings_id_check" CHECK ((id = true));
 alter table bug_report_notes add constraint "bug_report_notes_kind_check" CHECK ((kind = ANY (ARRAY['note'::text, 'resolved'::text, 'reopened'::text])));
-alter table bug_reports add constraint "bug_reports_description_check" CHECK ((length(btrim(description)) > 0));
+alter table bug_reports add constraint "bug_reports_description_not_blank" CHECK ((length(bug_report_trim(description)) > 0));
 alter table chat_read_receipts add constraint "chat_read_receipts_entity_type_check" CHECK ((entity_type = ANY (ARRAY['TASK'::text, 'SALES'::text, 'COMMITTEE_TASK'::text, 'GROUP_TASK'::text])));
 alter table commission_departments add constraint "commission_departments_allocation_percent_range" CHECK (((allocation_percent >= (0)::numeric) AND (allocation_percent <= (100)::numeric)));
 alter table commission_positions add constraint "commission_positions_allocation_percent_range" CHECK (((allocation_percent >= (0)::numeric) AND (allocation_percent <= (100)::numeric)));
@@ -2403,6 +2503,7 @@ alter table ipas add constraint "ipas_retail_multiplier_chk" CHECK (((retail_mul
 alter table ipas add constraint "ipas_sor_warning_checked_chk" CHECK (((sor_warning_checked IS NULL) OR (jsonb_typeof(sor_warning_checked) = 'object'::text)));
 alter table ipas add constraint "ipas_source_chk" CHECK ((source = ANY (ARRAY['import'::text, 'local'::text])));
 alter table ipas add constraint "ipas_state_chk" CHECK ((state = ANY (ARRAY['open'::text, 'filed'::text, 'cancelled'::text])));
+alter table ipas add constraint "ipas_status_before_payment_chk" CHECK (((status_before_payment IS NULL) OR ((_ipas_status_order(status_before_payment) IS NOT NULL) AND (status_before_payment <> 'for_payment'::text))));
 alter table ipas add constraint "ipas_status_chk" CHECK (((status IS NULL) OR (_ipas_status_order(status) IS NOT NULL)));
 alter table ipas add constraint "ipas_supplier_origin_import_chk" CHECK (((source = 'import'::text) OR ((shipped_out_on IS NULL) AND (onboard_on IS NULL) AND (arrived_in_ph_on IS NULL) AND (arrived_in_whs_on IS NULL))));
 alter table ipas add constraint "ipas_wholesale_discount_chk" CHECK (((wholesale_discount_pct >= (0)::numeric) AND (wholesale_discount_pct < (100)::numeric)));
@@ -2411,6 +2512,11 @@ alter table ipas_bank_details add constraint "ipas_bank_details_account_name_chk
 alter table ipas_bank_details add constraint "ipas_bank_details_account_number_chk" CHECK (((account_number IS NULL) OR (length(account_number) <= 100)));
 alter table ipas_bank_details add constraint "ipas_bank_details_bank_name_chk" CHECK (((bank_name IS NULL) OR (length(bank_name) <= 200)));
 alter table ipas_charges add constraint "ipas_charges_amount_chk" CHECK (((amount_php IS NULL) OR (amount_php > (0)::numeric)));
+alter table ipas_charges add constraint "ipas_charges_currency_chk" CHECK ((((currency IS NULL) AND (amount_foreign IS NULL) AND (rate IS NULL)) OR ((currency ~ '^[A-Z]{3}$'::text) AND (currency <> 'PHP'::text) AND (amount_foreign > (0)::numeric) AND (rate > (0)::numeric))));
+alter table ipas_compliance_requirement_files add constraint "ipas_compliance_requirement_files_name_chk" CHECK (((btrim(file_name) <> ''::text) AND (char_length(file_name) <= 200)));
+alter table ipas_compliance_requirement_files add constraint "ipas_compliance_requirement_files_url_chk" CHECK ((url ~* '^https?://'::text));
+alter table ipas_compliance_requirements add constraint "ipas_compliance_requirements_done_chk" CHECK (((done_on IS NOT NULL) OR (note IS NULL)));
+alter table ipas_compliance_requirements add constraint "ipas_compliance_requirements_note_chk" CHECK (((note IS NULL) OR ((btrim(note) <> ''::text) AND (char_length(note) <= 500))));
 alter table ipas_document_files add constraint "ipas_document_files_name_chk" CHECK (((btrim(file_name) <> ''::text) AND (char_length(file_name) <= 200)));
 alter table ipas_document_files add constraint "ipas_document_files_url_chk" CHECK ((url ~* '^https?://'::text));
 alter table ipas_documents add constraint "ipas_documents_attachment_url_chk" CHECK (((attachment_url IS NULL) OR (attachment_url ~* '^https?://'::text)));
@@ -2422,17 +2528,18 @@ alter table ipas_options add constraint "ipas_options_applies_to_chk" CHECK (((a
 alter table ipas_options add constraint "ipas_options_document_columns_chk" CHECK (((list = 'document_kind'::text) OR ((applies_to IS NULL) AND (used_for IS NULL))));
 alter table ipas_options add constraint "ipas_options_document_kind_marked_chk" CHECK (((list <> 'document_kind'::text) OR ((applies_to IS NOT NULL) AND (used_for IS NOT NULL))));
 alter table ipas_options add constraint "ipas_options_label_chk" CHECK ((length(btrim(label)) > 0));
-alter table ipas_options add constraint "ipas_options_list_chk" CHECK ((list = ANY (ARRAY['payment_method'::text, 'charge_kind'::text, 'document_kind'::text, 'freight_service'::text, 'item_location'::text, 'transmittal_product'::text, 'transmittal_reference'::text])));
+alter table ipas_options add constraint "ipas_options_list_chk" CHECK ((list = ANY (ARRAY['payment_method'::text, 'charge_kind'::text, 'document_kind'::text, 'freight_service'::text, 'item_location'::text, 'transmittal_product'::text, 'transmittal_reference'::text, 'compliance_kind'::text])));
 alter table ipas_options add constraint "ipas_options_required_before_chk" CHECK (((required_before IS NULL) OR ((list = 'document_kind'::text) AND (required_before = ANY (ARRAY[1, 3, 6])))));
 alter table ipas_options add constraint "ipas_options_system_key_list_chk" CHECK (((system_key IS NULL) OR (list = 'document_kind'::text)));
 alter table ipas_options add constraint "ipas_options_used_for_chk" CHECK (((used_for IS NULL) OR (used_for = ANY (ARRAY['documentation'::text, 'filing'::text, 'both'::text]))));
 alter table ipas_payment_asks add constraint "ipas_payment_asks_amount_chk" CHECK ((amount > (0)::numeric));
-alter table ipas_payment_asks add constraint "ipas_payment_asks_charge_chk" CHECK ((((purpose = 'charge'::text) AND (charge_kind_id IS NOT NULL) AND (currency IS NOT NULL)) OR ((purpose <> 'charge'::text) AND (charge_kind_id IS NULL) AND (currency IS NULL))));
+alter table ipas_payment_asks add constraint "ipas_payment_asks_charge_chk" CHECK ((((purpose = 'charge'::text) AND (charge_kind_id IS NOT NULL) AND (currency IS NOT NULL)) OR ((purpose <> 'charge'::text) AND (charge_kind_id IS NULL) AND ((currency IS NULL) OR (currency = 'PHP'::text)))));
 alter table ipas_payment_asks add constraint "ipas_payment_asks_closed_chk" CHECK (((closed_at IS NULL) = (closed_reason IS NULL)));
 alter table ipas_payment_asks add constraint "ipas_payment_asks_closed_reason_chk" CHECK (((closed_reason IS NULL) OR (closed_reason = ANY (ARRAY['withdrawn'::text, 'paid'::text]))));
 alter table ipas_payment_asks add constraint "ipas_payment_asks_percent_chk" CHECK (((percent_of_order IS NULL) OR ((percent_of_order > (0)::numeric) AND (percent_of_order <= (1000)::numeric))));
+alter table ipas_payment_asks add constraint "ipas_payment_asks_php_percent_chk" CHECK (((purpose = 'charge'::text) OR (currency IS NULL) OR (percent_of_order IS NULL)));
 alter table ipas_payment_asks add constraint "ipas_payment_asks_priority_chk" CHECK ((priority = ANY (ARRAY['very_high'::text, 'high'::text, 'medium'::text])));
-alter table ipas_payment_asks add constraint "ipas_payment_asks_purpose_chk" CHECK ((purpose = ANY (ARRAY['down_payment'::text, 'balance'::text, 'charge'::text])));
+alter table ipas_payment_asks add constraint "ipas_payment_asks_purpose_chk" CHECK ((purpose = ANY (ARRAY['down_payment'::text, 'balance'::text, 'full_payment'::text, 'charge'::text])));
 alter table ipas_payment_files add constraint "ipas_payment_files_name_chk" CHECK (((btrim(file_name) <> ''::text) AND (char_length(file_name) <= 200)));
 alter table ipas_payment_files add constraint "ipas_payment_files_url_chk" CHECK ((url ~* '^https?://'::text));
 alter table ipas_payments add constraint "ipas_payments_amount_chk" CHECK ((amount > (0)::numeric));
@@ -2453,14 +2560,16 @@ alter table ipas_signoffs add constraint "ipas_signoffs_pair_chk" CHECK (_ipas_s
 alter table ipas_signoffs add constraint "ipas_signoffs_role_chk" CHECK ((role = ANY (ARRAY['prepared'::text, 'approved'::text, 'received'::text, 'noted'::text, 'checked'::text])));
 alter table ipas_signoffs add constraint "ipas_signoffs_section_chk" CHECK ((section = ANY (ARRAY[1, 3, 6, 7, 8])));
 alter table ipas_status_steps add constraint "ipas_status_steps_step_chk" CHECK (_ipas_status_step_known(step));
+alter table lwop_leaves add constraint "lwop_leaves_date_range_check" CHECK (((date >= ((COALESCE(created_at, now()))::date - 366)) AND (date <= ((COALESCE(created_at, now()))::date + 366)))) NOT VALID;
 alter table lwop_leaves add constraint "lwop_leaves_head_status_check" CHECK ((head_status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text])));
 alter table lwop_leaves add constraint "lwop_leaves_hours_check" CHECK ((hours > (0)::numeric));
 alter table lwop_leaves add constraint "lwop_leaves_status_check" CHECK ((status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text, 'CANCELLED'::text])));
 alter table meeting_request_days add constraint "meeting_request_days_end_after_start" CHECK ((ends_at > starts_at));
 alter table meeting_request_days add constraint "meeting_request_days_quarter_hours" CHECK (((mod((EXTRACT(epoch FROM starts_at))::bigint, (900)::bigint) = 0) AND (mod((EXTRACT(epoch FROM ends_at))::bigint, (900)::bigint) = 0)));
 alter table meeting_request_days add constraint "meeting_request_days_same_manila_day" CHECK ((((starts_at AT TIME ZONE 'Asia/Manila'::text))::date = ((ends_at AT TIME ZONE 'Asia/Manila'::text))::date));
-alter table meeting_requests add constraint "meeting_requests_activity_type_check" CHECK ((activity_type = ANY (ARRAY['MEETING'::text, 'ADMIN_TASK'::text, 'OPERATIONS_TASK'::text, 'EVENT'::text])));
+alter table meeting_requests add constraint "meeting_requests_activity_type_check" CHECK ((activity_type = ANY (ARRAY['MEETING'::text, 'ADMIN_TASK'::text, 'OPERATIONS_TASK'::text, 'EVENT'::text, 'GROUP_TASK'::text])));
 alter table meeting_requests add constraint "meeting_requests_end_after_start" CHECK ((ends_at > starts_at));
+alter table meeting_requests add constraint "meeting_requests_group_task_link" CHECK (((activity_type = 'GROUP_TASK'::text) OR (group_task_id IS NULL)));
 alter table meeting_requests add constraint "meeting_requests_guest_emails_aligned" CHECK ((COALESCE(array_length(guest_emails, 1), 0) = COALESCE(array_length(guests, 1), 0)));
 alter table meeting_requests add constraint "meeting_requests_link_not_blank" CHECK (((meeting_link IS NULL) OR (btrim(meeting_link) <> ''::text)));
 alter table meeting_requests add constraint "meeting_requests_quarter_hours" CHECK (((mod((EXTRACT(epoch FROM starts_at))::bigint, (900)::bigint) = 0) AND (mod((EXTRACT(epoch FROM ends_at))::bigint, (900)::bigint) = 0)));
@@ -2478,13 +2587,21 @@ CASE
     ELSE ((venue_id IS NULL) AND (meeting_type IS NULL) AND (meeting_link IS NULL))
 END);
 alter table odoo_retail_queue add constraint "odoo_retail_queue_status_check" CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'dismissed'::text])));
+alter table offset_leaves add constraint "offset_leaves_date_range_check" CHECK (((date >= ((COALESCE(created_at, now()))::date - 366)) AND (date <= ((COALESCE(created_at, now()))::date + 366)))) NOT VALID;
 alter table offset_leaves add constraint "offset_leaves_head_status_check" CHECK ((head_status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text])));
+alter table offset_leaves add constraint "offset_leaves_hours_range_check" CHECK (((hours > (0)::numeric) AND (hours <= (24)::numeric))) NOT VALID;
 alter table offset_leaves add constraint "offset_leaves_status_check" CHECK ((status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text, 'CANCELLED'::text])));
+alter table opex_line_prices add constraint "opex_line_prices_unit_price_check" CHECK ((unit_price >= (0)::numeric));
+alter table opex_report_p0s add constraint "opex_report_p0s_format" CHECK ((p0_number ~ '^[A-Z]+[0-9]+$'::text));
+alter table opex_reports add constraint "opex_reports_s0_format" CHECK ((s0_number ~ '^S[0-9]+$'::text));
+alter table opex_typed_costs add constraint "opex_typed_costs_cost_group_check" CHECK ((cost_group = ANY (ARRAY['product'::text, 'operation_admin'::text, 'marketing'::text])));
 alter table order_ageing_rules add constraint "order_ageing_rules_days_chk" CHECK (((days IS NULL) OR (days > 0)));
-alter table order_ageing_rules add constraint "order_ageing_rules_step_chk" CHECK ((step = ANY (ARRAY['order_draft'::text, 'ordered'::text, 'in_production'::text, 'ready_for_shipment'::text, 'shipped'::text, 'in_transit'::text, 'customs'::text, 'local_hub'::text, 'out_for_delivery'::text, 'delivered'::text, 'no_transmittal'::text, 'check_open'::text, 'section_3_approval'::text, 'ready_to_file'::text])));
+alter table order_ageing_rules add constraint "order_ageing_rules_step_chk" CHECK ((step = ANY (ARRAY['order_draft'::text, 'for_payment'::text, 'ordered'::text, 'in_production'::text, 'ready_for_shipment'::text, 'shipped'::text, 'in_transit'::text, 'customs'::text, 'local_hub'::text, 'out_for_delivery'::text, 'delivered'::text, 'no_transmittal'::text, 'check_open'::text, 'section_3_approval'::text, 'ready_to_file'::text])));
 alter table order_deadline_setting add constraint "order_deadline_setting_days_chk" CHECK ((near_days > 0));
 alter table order_deadline_setting add constraint "order_deadline_setting_one_row_chk" CHECK ((id = true));
+alter table overtime_requests add constraint "overtime_requests_date_range_check" CHECK (((date >= ((COALESCE(created_at, now()))::date - 366)) AND (date <= ((COALESCE(created_at, now()))::date + 366)))) NOT VALID;
 alter table overtime_requests add constraint "overtime_requests_head_status_check" CHECK ((head_status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text])));
+alter table overtime_requests add constraint "overtime_requests_hours_range_check" CHECK (((hours > (0)::numeric) AND (hours <= (24)::numeric))) NOT VALID;
 alter table overtime_requests add constraint "overtime_requests_status_check" CHECK ((status = ANY (ARRAY['PENDING'::text, 'APPROVED_PAID'::text, 'APPROVED_OFFSET'::text, 'REJECTED'::text, 'CANCELLED'::text])));
 alter table packing_list_boxes add constraint "packing_list_boxes_box_no_chk" CHECK ((box_no >= 1));
 alter table packing_list_boxes add constraint "packing_list_boxes_weight_chk" CHECK (((gross_weight_kg IS NULL) OR (gross_weight_kg >= (0)::numeric)));
@@ -2533,6 +2650,7 @@ alter table sales_opportunities add constraint "sales_opportunities_project_type
 alter table sales_opportunities add constraint "sales_opportunities_sales_reference_chk" CHECK (((sales_reference IS NULL) OR (sales_reference ~ '^S[0-9]+$'::text)));
 alter table sales_opportunities add constraint "sales_opportunities_sales_reference_odoo_state_chk" CHECK (((sales_reference_odoo_state IS NULL) OR (sales_reference_odoo_state = ANY (ARRAY['found'::text, 'not_checked'::text, 'gone'::text]))));
 alter table sales_opportunity_logs add constraint "sales_opportunity_logs_type_chk" CHECK ((type = ANY (ARRAY['COMMENT'::text, 'SYSTEM'::text])));
+alter table sil_leaves add constraint "sil_leaves_date_range_check" CHECK (((date >= ((COALESCE(created_at, now()))::date - 366)) AND (date <= ((COALESCE(created_at, now()))::date + 366)))) NOT VALID;
 alter table sil_leaves add constraint "sil_leaves_head_status_check" CHECK ((head_status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text])));
 alter table sil_leaves add constraint "sil_leaves_hours_check" CHECK ((hours > (0)::numeric));
 alter table sil_leaves add constraint "sil_leaves_status_check" CHECK ((status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text, 'CANCELLED'::text])));
@@ -2575,7 +2693,9 @@ alter table transmittals add constraint "transmittals_origin_other_chk" CHECK ((
 alter table transmittals add constraint "transmittals_priority_chk" CHECK ((priority = ANY (ARRAY['high'::text, 'medium'::text, 'low'::text])));
 alter table transmittals add constraint "transmittals_state_chk" CHECK ((state = ANY (ARRAY['draft'::text, 'warehouse_checking'::text, 'warehouse_releasing'::text, 'technical_inspection'::text, 'awaiting_check'::text, 'closed'::text, 'cancelled'::text])));
 alter table transmittals add constraint "transmittals_submitted_chk" CHECK (((state = 'draft'::text) OR (state = 'cancelled'::text) OR (submitted_at IS NOT NULL)));
+alter table undertime_requests add constraint "undertime_requests_date_range_check" CHECK (((date >= ((COALESCE(created_at, now()))::date - 366)) AND (date <= ((COALESCE(created_at, now()))::date + 366)))) NOT VALID;
 alter table undertime_requests add constraint "undertime_requests_head_status_check" CHECK ((head_status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text])));
+alter table undertime_requests add constraint "undertime_requests_hours_range_check" CHECK (((hours > (0)::numeric) AND (hours <= (24)::numeric))) NOT VALID;
 alter table undertime_requests add constraint "undertime_requests_status_check" CHECK ((status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text, 'CANCELLED'::text])));
 alter table bug_report_notes add constraint "bug_report_notes_author_id_fkey" FOREIGN KEY (author_id) REFERENCES employees(id);
 alter table bug_report_notes add constraint "bug_report_notes_report_id_fkey" FOREIGN KEY (report_id) REFERENCES bug_reports(id) ON DELETE CASCADE;
@@ -2664,17 +2784,25 @@ alter table group_task_template_members add constraint "group_task_template_memb
 alter table group_task_templates add constraint "group_task_templates_created_by_fkey" FOREIGN KEY (created_by) REFERENCES employees(id);
 alter table ipas add constraint "ipas_actual_checking_by_fkey" FOREIGN KEY (actual_checking_by) REFERENCES employees(id);
 alter table ipas add constraint "ipas_cancelled_by_fkey" FOREIGN KEY (cancelled_by) REFERENCES employees(id);
+alter table ipas add constraint "ipas_compliance_answered_by_fkey" FOREIGN KEY (compliance_answered_by) REFERENCES employees(id);
 alter table ipas add constraint "ipas_created_by_fkey" FOREIGN KEY (created_by) REFERENCES employees(id);
 alter table ipas add constraint "ipas_delivered_typed_by_fkey" FOREIGN KEY (delivered_typed_by) REFERENCES employees(id);
 alter table ipas add constraint "ipas_freight_service_id_fkey" FOREIGN KEY (freight_service_id) REFERENCES ipas_options(id);
 alter table ipas add constraint "ipas_import_clearance_typed_by_fkey" FOREIGN KEY (import_clearance_typed_by) REFERENCES employees(id);
 alter table ipas add constraint "ipas_item_location_id_fkey" FOREIGN KEY (item_location_id) REFERENCES ipas_options(id);
+alter table ipas add constraint "ipas_status_remark_by_fkey" FOREIGN KEY (status_remark_by) REFERENCES employees(id);
 alter table ipas_bank_details add constraint "ipas_bank_details_ipas_id_fkey" FOREIGN KEY (ipas_id) REFERENCES ipas(id) ON DELETE CASCADE;
 alter table ipas_bank_details add constraint "ipas_bank_details_updated_by_fkey" FOREIGN KEY (updated_by) REFERENCES employees(id);
 alter table ipas_charges add constraint "ipas_charges_ask_id_fkey" FOREIGN KEY (ask_id) REFERENCES ipas_payment_asks(id) ON DELETE SET NULL;
 alter table ipas_charges add constraint "ipas_charges_created_by_fkey" FOREIGN KEY (created_by) REFERENCES employees(id);
 alter table ipas_charges add constraint "ipas_charges_ipas_id_fkey" FOREIGN KEY (ipas_id) REFERENCES ipas(id) ON DELETE CASCADE;
 alter table ipas_charges add constraint "ipas_charges_kind_id_fkey" FOREIGN KEY (kind_id) REFERENCES ipas_options(id);
+alter table ipas_compliance_requirement_files add constraint "ipas_compliance_requirement_files_created_by_fkey" FOREIGN KEY (created_by) REFERENCES employees(id);
+alter table ipas_compliance_requirement_files add constraint "ipas_compliance_requirement_files_requirement_id_fkey" FOREIGN KEY (requirement_id) REFERENCES ipas_compliance_requirements(id) ON DELETE CASCADE;
+alter table ipas_compliance_requirements add constraint "ipas_compliance_requirements_created_by_fkey" FOREIGN KEY (created_by) REFERENCES employees(id);
+alter table ipas_compliance_requirements add constraint "ipas_compliance_requirements_done_by_fkey" FOREIGN KEY (done_by) REFERENCES employees(id);
+alter table ipas_compliance_requirements add constraint "ipas_compliance_requirements_ipas_id_fkey" FOREIGN KEY (ipas_id) REFERENCES ipas(id) ON DELETE CASCADE;
+alter table ipas_compliance_requirements add constraint "ipas_compliance_requirements_kind_id_fkey" FOREIGN KEY (kind_id) REFERENCES ipas_options(id);
 alter table ipas_document_files add constraint "ipas_document_files_created_by_fkey" FOREIGN KEY (created_by) REFERENCES employees(id);
 alter table ipas_document_files add constraint "ipas_document_files_document_id_fkey" FOREIGN KEY (document_id) REFERENCES ipas_documents(id) ON DELETE CASCADE;
 alter table ipas_documents add constraint "ipas_documents_created_by_fkey" FOREIGN KEY (created_by) REFERENCES employees(id);
@@ -2721,6 +2849,7 @@ alter table meeting_request_participants add constraint "meeting_request_partici
 alter table meeting_requests add constraint "meeting_requests_applicant_id_fkey" FOREIGN KEY (applicant_id) REFERENCES employees(id);
 alter table meeting_requests add constraint "meeting_requests_cancelled_by_fkey" FOREIGN KEY (cancelled_by) REFERENCES employees(id);
 alter table meeting_requests add constraint "meeting_requests_facilitator_id_fkey" FOREIGN KEY (facilitator_id) REFERENCES employees(id);
+alter table meeting_requests add constraint "meeting_requests_group_task_id_fkey" FOREIGN KEY (group_task_id) REFERENCES committee_tasks(id) ON DELETE SET NULL;
 alter table meeting_requests add constraint "meeting_requests_head_id_fkey" FOREIGN KEY (head_id) REFERENCES employees(id);
 alter table meeting_requests add constraint "meeting_requests_hr_decided_by_fkey" FOREIGN KEY (hr_decided_by) REFERENCES employees(id);
 alter table meeting_requests add constraint "meeting_requests_returned_by_fkey" FOREIGN KEY (returned_by) REFERENCES employees(id);
@@ -2737,6 +2866,11 @@ alter table offset_leaves add constraint "offset_leaves_employee_id_fkey" FOREIG
 alter table offset_leaves add constraint "offset_leaves_head_id_fkey" FOREIGN KEY (head_id) REFERENCES employees(id) ON DELETE SET NULL;
 alter table offset_leaves add constraint "offset_leaves_hr_processed_by_fkey" FOREIGN KEY (hr_processed_by) REFERENCES employees(id) ON DELETE SET NULL;
 alter table offset_leaves add constraint "offset_leaves_printed_by_fkey" FOREIGN KEY (printed_by) REFERENCES employees(id);
+alter table opex_left_out_expenses add constraint "opex_left_out_expenses_report_id_fkey" FOREIGN KEY (report_id) REFERENCES opex_reports(id) ON DELETE CASCADE;
+alter table opex_line_prices add constraint "opex_line_prices_report_id_fkey" FOREIGN KEY (report_id) REFERENCES opex_reports(id) ON DELETE CASCADE;
+alter table opex_report_p0s add constraint "opex_report_p0s_report_id_fkey" FOREIGN KEY (report_id) REFERENCES opex_reports(id) ON DELETE CASCADE;
+alter table opex_report_snapshots add constraint "opex_report_snapshots_report_id_fkey" FOREIGN KEY (report_id) REFERENCES opex_reports(id) ON DELETE CASCADE;
+alter table opex_typed_costs add constraint "opex_typed_costs_report_id_fkey" FOREIGN KEY (report_id) REFERENCES opex_reports(id) ON DELETE CASCADE;
 alter table order_ageing_rules add constraint "order_ageing_rules_updated_by_fkey" FOREIGN KEY (updated_by) REFERENCES employees(id) ON DELETE SET NULL;
 alter table order_deadline_setting add constraint "order_deadline_setting_updated_by_fkey" FOREIGN KEY (updated_by) REFERENCES employees(id) ON DELETE SET NULL;
 alter table overtime_requests add constraint "overtime_requests_category_id_fkey" FOREIGN KEY (category_id) REFERENCES hr_leave_categories(id) ON DELETE SET NULL;
@@ -2756,6 +2890,7 @@ alter table pms_evidence add constraint "pms_evidence_uploaded_by_fkey" FOREIGN 
 alter table pms_handoff_events add constraint "pms_handoff_events_actor_id_fkey" FOREIGN KEY (actor_id) REFERENCES employees(id);
 alter table purchase_request_item_prices add constraint "purchase_request_item_prices_item_id_fkey" FOREIGN KEY (item_id) REFERENCES purchase_request_items(id) ON DELETE CASCADE;
 alter table purchase_request_items add constraint "purchase_request_items_component_id_fkey" FOREIGN KEY (component_id) REFERENCES costing_components(id) ON DELETE SET NULL;
+alter table purchase_request_items add constraint "purchase_request_items_removed_by_fkey" FOREIGN KEY (removed_by) REFERENCES employees(id);
 alter table purchase_request_items add constraint "purchase_request_items_request_id_fkey" FOREIGN KEY (request_id) REFERENCES purchase_requests(id) ON DELETE CASCADE;
 alter table purchase_request_items add constraint "purchase_request_items_requested_by_fkey" FOREIGN KEY (requested_by) REFERENCES employees(id);
 alter table purchase_request_items add constraint "purchase_request_items_sor_item_id_fkey" FOREIGN KEY (sor_item_id) REFERENCES sales_opportunity_items(id) ON DELETE SET NULL;
@@ -2992,6 +3127,7 @@ CREATE INDEX group_task_template_members_template_idx ON public.group_task_templ
 CREATE INDEX group_task_templates_active_idx ON public.group_task_templates USING btree (created_at DESC) WHERE (archived_at IS NULL);
 CREATE UNIQUE INDEX hr_leave_categories_sort_order_key ON public.hr_leave_categories USING btree (sort_order);
 CREATE INDEX ipas_actual_checking_by_idx ON public.ipas USING btree (actual_checking_by);
+CREATE INDEX ipas_compliance_answered_by_idx ON public.ipas USING btree (compliance_answered_by);
 CREATE INDEX ipas_created_by_idx ON public.ipas USING btree (created_by);
 CREATE INDEX ipas_delivered_typed_by_idx ON public.ipas USING btree (delivered_typed_by);
 CREATE INDEX ipas_freight_service_id_idx ON public.ipas USING btree (freight_service_id);
@@ -3004,6 +3140,11 @@ CREATE INDEX ipas_charges_ask_id_idx ON public.ipas_charges USING btree (ask_id)
 CREATE INDEX ipas_charges_created_by_idx ON public.ipas_charges USING btree (created_by);
 CREATE INDEX ipas_charges_ipas_id_idx ON public.ipas_charges USING btree (ipas_id, charged_on);
 CREATE INDEX ipas_charges_kind_id_idx ON public.ipas_charges USING btree (kind_id);
+CREATE INDEX ipas_compliance_requirement_files_created_by_idx ON public.ipas_compliance_requirement_files USING btree (created_by);
+CREATE INDEX ipas_compliance_requirement_files_requirement_id_idx ON public.ipas_compliance_requirement_files USING btree (requirement_id);
+CREATE INDEX ipas_compliance_requirements_created_by_idx ON public.ipas_compliance_requirements USING btree (created_by);
+CREATE INDEX ipas_compliance_requirements_done_by_idx ON public.ipas_compliance_requirements USING btree (done_by);
+CREATE INDEX ipas_compliance_requirements_kind_id_idx ON public.ipas_compliance_requirements USING btree (kind_id);
 CREATE INDEX ipas_document_files_created_by_idx ON public.ipas_document_files USING btree (created_by);
 CREATE INDEX ipas_document_files_document_id_idx ON public.ipas_document_files USING btree (document_id);
 CREATE INDEX ipas_documents_created_by_idx ON public.ipas_documents USING btree (created_by);
@@ -3048,12 +3189,18 @@ CREATE INDEX meeting_request_events_request_idx ON public.meeting_request_events
 CREATE INDEX meeting_request_participants_employee_idx ON public.meeting_request_participants USING btree (employee_id);
 CREATE INDEX meeting_requests_applicant_idx ON public.meeting_requests USING btree (applicant_id);
 CREATE INDEX meeting_requests_head_idx ON public.meeting_requests USING btree (head_id) WHERE (head_id IS NOT NULL);
+CREATE UNIQUE INDEX meeting_requests_one_live_per_group_task ON public.meeting_requests USING btree (group_task_id) WHERE ((group_task_id IS NOT NULL) AND (status <> ALL (ARRAY['DECLINED'::text, 'CANCELLED'::text])));
 CREATE INDEX meeting_requests_starts_at_idx ON public.meeting_requests USING btree (starts_at);
 CREATE INDEX odoo_retail_queue_created_at_idx ON public.odoo_retail_queue USING btree (created_at DESC);
 CREATE INDEX odoo_retail_queue_status_idx ON public.odoo_retail_queue USING btree (status);
 CREATE INDEX offset_leaves_company_id_idx ON public.offset_leaves USING btree (company_id);
 CREATE INDEX offset_leaves_head_id_idx ON public.offset_leaves USING btree (head_id);
 CREATE INDEX offset_leaves_leave_group_id_idx ON public.offset_leaves USING btree (leave_group_id);
+CREATE UNIQUE INDEX opex_left_out_expenses_key ON public.opex_left_out_expenses USING btree (report_id, analytic_line_id);
+CREATE UNIQUE INDEX opex_line_prices_key ON public.opex_line_prices USING btree (report_id, odoo_line_id);
+CREATE UNIQUE INDEX opex_report_p0s_key ON public.opex_report_p0s USING btree (report_id, p0_number);
+CREATE UNIQUE INDEX opex_reports_s0_number_key ON public.opex_reports USING btree (s0_number);
+CREATE INDEX opex_typed_costs_report_idx ON public.opex_typed_costs USING btree (report_id);
 CREATE INDEX overtime_requests_company_id_idx ON public.overtime_requests USING btree (company_id);
 CREATE INDEX overtime_requests_head_id_idx ON public.overtime_requests USING btree (head_id);
 CREATE INDEX packing_list_boxes_packing_list_id_idx ON public.packing_list_boxes USING btree (packing_list_id);
@@ -3085,6 +3232,7 @@ CREATE INDEX request_canvass_suppliers_canvass_idx ON public.request_canvass_sup
 CREATE UNIQUE INDEX request_canvass_suppliers_name_key ON public.request_canvass_suppliers USING btree (canvass_id, lower(btrim(supplier_name)));
 CREATE UNIQUE INDEX request_units_label_key ON public.request_units USING btree (lower(btrim(label)));
 CREATE INDEX request_units_sort_idx ON public.request_units USING btree (sort);
+CREATE UNIQUE INDEX retail_orders_odoo_so_id_key ON public.retail_orders USING btree (odoo_so_id);
 CREATE INDEX retail_orders_ordered_at_idx ON public.retail_orders USING btree (ordered_at DESC);
 CREATE UNIQUE INDEX sale_types_live_name_key ON public.sale_types USING btree (lower(btrim(name))) WHERE (archived_at IS NULL);
 CREATE UNIQUE INDEX sale_types_system_key_key ON public.sale_types USING btree (system_key) WHERE (system_key IS NOT NULL);
@@ -3220,6 +3368,8 @@ alter table public."hr_leave_categories" enable row level security;
 alter table public."ipas" enable row level security;
 alter table public."ipas_bank_details" enable row level security;
 alter table public."ipas_charges" enable row level security;
+alter table public."ipas_compliance_requirement_files" enable row level security;
+alter table public."ipas_compliance_requirements" enable row level security;
 alter table public."ipas_document_files" enable row level security;
 alter table public."ipas_documents" enable row level security;
 alter table public."ipas_events" enable row level security;
@@ -3244,6 +3394,12 @@ alter table public."meeting_requests" enable row level security;
 alter table public."notifications" enable row level security;
 alter table public."odoo_retail_queue" enable row level security;
 alter table public."offset_leaves" enable row level security;
+alter table public."opex_left_out_expenses" enable row level security;
+alter table public."opex_line_prices" enable row level security;
+alter table public."opex_report_p0s" enable row level security;
+alter table public."opex_report_snapshots" enable row level security;
+alter table public."opex_reports" enable row level security;
+alter table public."opex_typed_costs" enable row level security;
 alter table public."order_ageing_rules" enable row level security;
 alter table public."order_deadline_setting" enable row level security;
 alter table public."overtime_requests" enable row level security;
@@ -3278,6 +3434,7 @@ alter table public."sales_opportunity_logs" enable row level security;
 alter table public."sales_opportunity_members" enable row level security;
 alter table public."sil_leaves" enable row level security;
 alter table public."sor_action_runs" enable row level security;
+alter table public."sor_condition_status" enable row level security;
 alter table public."sor_form_values" enable row level security;
 alter table public."sor_inclusions" enable row level security;
 alter table public."sor_mention_viewers" enable row level security;
@@ -3499,32 +3656,32 @@ create policy "Allow authenticated users to update committee roles" on public."c
   to authenticated
   using (true)
   with check (true);
-create policy "Authenticated users can update committee task activity" on public."committee_task_activity"
-  as permissive
-  for update
-  to public
-  using (true)
-  with check (true);
-create policy "Enable insert for authenticated users" on public."committee_task_activity"
-  as permissive
-  for insert
-  to public
-  with check (true);
 create policy "Group Task chat follows the Group Task read rule" on public."committee_task_activity"
   as permissive
   for select
   to public
   using (committee_task_visible(task_id));
-create policy "Allow insert on committee_task_logs" on public."committee_task_logs"
+create policy "committee_task_activity_insert" on public."committee_task_activity"
   as permissive
   for insert
   to authenticated
-  with check (true);
+  with check ((((author_id = get_employee_id()) OR ((author_id IS NULL) AND (type = 'SYSTEM'::text))) AND ((type <> 'HR_NOTE'::text) OR is_hr() OR is_super_admin()) AND committee_task_visible(task_id)));
+create policy "committee_task_activity_update" on public."committee_task_activity"
+  as permissive
+  for update
+  to authenticated
+  using ((is_super_admin() OR (author_id = get_employee_id()) OR ((author_id IS NULL) AND (type = 'SYSTEM'::text) AND committee_task_visible(task_id))))
+  with check ((is_super_admin() OR (author_id = get_employee_id()) OR ((author_id IS NULL) AND (type = 'SYSTEM'::text) AND committee_task_visible(task_id))));
 create policy "Allow read on committee_task_logs" on public."committee_task_logs"
   as permissive
   for select
   to authenticated
   using (true);
+create policy "committee_task_logs_insert" on public."committee_task_logs"
+  as permissive
+  for insert
+  to authenticated
+  with check (((actor_id = get_employee_id()) AND committee_task_visible(committee_task_id)));
 create policy "committee_task_members_delete" on public."committee_task_members"
   as permissive
   for delete
@@ -3571,11 +3728,6 @@ create policy "committee_task_tags_select_authenticated" on public."committee_ta
   for select
   to authenticated
   using (true);
-create policy "Allow update for authenticated users" on public."committee_tasks"
-  as permissive
-  for update
-  to authenticated
-  using (true);
 create policy "committee_tasks_delete" on public."committee_tasks"
   as permissive
   for delete
@@ -3599,6 +3751,12 @@ create policy "committee_tasks_read_on_hold" on public."committee_tasks"
    FROM (employees h
      JOIN employees c ON ((c.id = committee_tasks.created_by)))
   WHERE ((h.id = ( SELECT get_employee_id() AS get_employee_id)) AND h.is_head AND (NOT COALESCE(h.is_deleted, false)) AND (h.department IS NOT NULL) AND (h.department = c.department)))))));
+create policy "committee_tasks_update" on public."committee_tasks"
+  as permissive
+  for update
+  to authenticated
+  using (committee_task_visible(id))
+  with check (committee_task_visible(id));
 create policy "companies_read" on public."companies"
   as permissive
   for select
@@ -3948,12 +4106,12 @@ create policy "faq_data_select" on public."faq_data"
   for select
   to authenticated
   using (true);
-create policy "faq_data_upsert" on public."faq_data"
+create policy "faq_data_write" on public."faq_data"
   as permissive
   for all
   to authenticated
-  using (true)
-  with check (true);
+  using ((is_super_admin() OR is_hr()))
+  with check ((is_super_admin() OR is_hr()));
 create policy "flow_access_settings_read" on public."flow_access_settings"
   as permissive
   for select
@@ -4143,6 +4301,16 @@ create policy "ipas_bank_details_read" on public."ipas_bank_details"
   to authenticated
   using (ipas_can_read_bank_details());
 create policy "ipas_charges_read" on public."ipas_charges"
+  as permissive
+  for select
+  to authenticated
+  using (( SELECT ipas_can_read() AS ipas_can_read));
+create policy "ipas_compliance_requirement_files_read" on public."ipas_compliance_requirement_files"
+  as permissive
+  for select
+  to authenticated
+  using (( SELECT ipas_can_read() AS ipas_can_read));
+create policy "ipas_compliance_requirements_read" on public."ipas_compliance_requirements"
   as permissive
   for select
   to authenticated
@@ -4390,6 +4558,42 @@ create policy "offset_leaves_withdraw" on public."offset_leaves"
   to authenticated
   using (((employee_id = get_employee_id()) AND (status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text]))))
   with check (((employee_id = get_employee_id()) AND (status = 'CANCELLED'::text)));
+create policy "opex_left_out_expenses_finance" on public."opex_left_out_expenses"
+  as permissive
+  for all
+  to authenticated
+  using ((has_finance_access() OR COALESCE(is_super_admin(), false)))
+  with check ((has_finance_access() OR COALESCE(is_super_admin(), false)));
+create policy "opex_line_prices_finance" on public."opex_line_prices"
+  as permissive
+  for all
+  to authenticated
+  using ((has_finance_access() OR COALESCE(is_super_admin(), false)))
+  with check ((has_finance_access() OR COALESCE(is_super_admin(), false)));
+create policy "opex_report_p0s_finance" on public."opex_report_p0s"
+  as permissive
+  for all
+  to authenticated
+  using ((has_finance_access() OR COALESCE(is_super_admin(), false)))
+  with check ((has_finance_access() OR COALESCE(is_super_admin(), false)));
+create policy "opex_report_snapshots_finance" on public."opex_report_snapshots"
+  as permissive
+  for all
+  to authenticated
+  using ((has_finance_access() OR COALESCE(is_super_admin(), false)))
+  with check ((has_finance_access() OR COALESCE(is_super_admin(), false)));
+create policy "opex_reports_finance" on public."opex_reports"
+  as permissive
+  for all
+  to authenticated
+  using ((has_finance_access() OR COALESCE(is_super_admin(), false)))
+  with check ((has_finance_access() OR COALESCE(is_super_admin(), false)));
+create policy "opex_typed_costs_finance" on public."opex_typed_costs"
+  as permissive
+  for all
+  to authenticated
+  using ((has_finance_access() OR COALESCE(is_super_admin(), false)))
+  with check ((has_finance_access() OR COALESCE(is_super_admin(), false)));
 create policy "order_ageing_rules_insert" on public."order_ageing_rules"
   as permissive
   for insert
@@ -4716,16 +4920,6 @@ create policy "Retail handlers can view retail orders" on public."retail_orders"
   for select
   to authenticated
   using (can_handle_retail_queue());
-create policy "Allow all read" on public."revenue_activity_logs"
-  as permissive
-  for select
-  to public
-  using (true);
-create policy "authenticated_insert_revenue_activity_logs" on public."revenue_activity_logs"
-  as permissive
-  for insert
-  to public
-  with check ((auth.uid() IS NOT NULL));
 create policy "head_read_revenue_activity_logs" on public."revenue_activity_logs"
   as permissive
   for select
@@ -4841,7 +5035,7 @@ create policy "sor_log_insert" on public."sales_opportunity_logs"
   as permissive
   for insert
   to authenticated
-  with check (((author_id = get_employee_id()) OR (author_id IS NULL)));
+  with check ((((author_id = get_employee_id()) OR (author_id IS NULL)) AND (COALESCE(sor_access_level(opportunity_id), 'none'::text) = ANY (ARRAY['full'::text, 'participant'::text]))));
 create policy "sor_log_read" on public."sales_opportunity_logs"
   as permissive
   for select
@@ -4851,7 +5045,7 @@ create policy "sales_opportunity_members_insert" on public."sales_opportunity_me
   as permissive
   for insert
   to authenticated
-  with check (true);
+  with check (((sor_can_edit_opportunity(opportunity_id) OR (sor_access_level(opportunity_id) = 'full'::text)) AND ((added_by IS NULL) OR (added_by = get_employee_id()))));
 create policy "sales_opportunity_members_read" on public."sales_opportunity_members"
   as permissive
   for select
@@ -4908,13 +5102,15 @@ create policy "sor_form_values_read" on public."sor_form_values"
   as permissive
   for select
   to authenticated
-  using (true);
+  using ((EXISTS ( SELECT 1
+   FROM sales_opportunities so
+  WHERE (so.id = sor_form_values.opportunity_id))));
 create policy "sor_form_values_write" on public."sor_form_values"
   as permissive
   for all
   to authenticated
-  using (true)
-  with check (true);
+  using (sor_can_edit_opportunity(opportunity_id))
+  with check ((sor_can_edit_opportunity(opportunity_id) AND ((updated_by IS NULL) OR (updated_by = get_employee_id()))));
 create policy "sor_inclusions_read" on public."sor_inclusions"
   as permissive
   for select
@@ -4945,12 +5141,14 @@ create policy "sor_stage_field_values_delete" on public."sor_stage_field_values"
   as permissive
   for delete
   to authenticated
-  using (true);
+  using ((is_super_admin() OR (stage_visit_id IN ( SELECT sor_visible_visit_ids(sor_stage_field_values.opportunity_id) AS sor_visible_visit_ids))));
 create policy "sor_stage_field_values_insert" on public."sor_stage_field_values"
   as permissive
   for insert
   to authenticated
-  with check (true);
+  with check (((is_super_admin() OR (stage_visit_id IN ( SELECT sor_visible_visit_ids(sor_stage_field_values.opportunity_id) AS sor_visible_visit_ids))) AND (EXISTS ( SELECT 1
+   FROM sor_stage_visits v
+  WHERE ((v.id = sor_stage_field_values.stage_visit_id) AND (v.opportunity_id = sor_stage_field_values.opportunity_id)))) AND ((updated_by IS NULL) OR (updated_by = get_employee_id()))));
 create policy "sor_stage_field_values_read" on public."sor_stage_field_values"
   as permissive
   for select
@@ -4960,13 +5158,17 @@ create policy "sor_stage_field_values_update" on public."sor_stage_field_values"
   as permissive
   for update
   to authenticated
-  using (true)
-  with check (true);
+  using ((is_super_admin() OR (stage_visit_id IN ( SELECT sor_visible_visit_ids(sor_stage_field_values.opportunity_id) AS sor_visible_visit_ids))))
+  with check (((is_super_admin() OR (stage_visit_id IN ( SELECT sor_visible_visit_ids(sor_stage_field_values.opportunity_id) AS sor_visible_visit_ids))) AND (EXISTS ( SELECT 1
+   FROM sor_stage_visits v
+  WHERE ((v.id = sor_stage_field_values.stage_visit_id) AND (v.opportunity_id = sor_stage_field_values.opportunity_id)))) AND ((updated_by IS NULL) OR (updated_by = get_employee_id()))));
 create policy "sor_stage_participants_insert" on public."sor_stage_participants"
   as permissive
   for insert
   to authenticated
-  with check (true);
+  with check (((sor_can_edit_opportunity(opportunity_id) OR (sor_access_level(opportunity_id) = 'full'::text)) AND (EXISTS ( SELECT 1
+   FROM sor_stage_visits v
+  WHERE ((v.id = sor_stage_participants.opened_visit_id) AND (v.opportunity_id = sor_stage_participants.opportunity_id))))));
 create policy "sor_stage_participants_read" on public."sor_stage_participants"
   as permissive
   for select
@@ -5048,17 +5250,6 @@ create policy "system_updates_update" on public."system_updates"
   to authenticated
   using (COALESCE(is_super_admin(), false))
   with check (COALESCE(is_super_admin(), false));
-create policy "Authenticated users can update task activity" on public."task_activity"
-  as permissive
-  for update
-  to public
-  using (true)
-  with check (true);
-create policy "Enable insert for authenticated users" on public."task_activity"
-  as permissive
-  for insert
-  to public
-  with check (true);
 create policy "Task activity follows the task read rule" on public."task_activity"
   as permissive
   for select
@@ -5069,6 +5260,23 @@ create policy "Task activity follows the task read rule" on public."task_activit
            FROM (employees me
              JOIN employees creator ON ((creator.id = t.logged_by)))
           WHERE ((me.id = ( SELECT get_employee_id() AS get_employee_id)) AND (NOT (me.department IS DISTINCT FROM creator.department))))))))))));
+create policy "task_activity_insert" on public."task_activity"
+  as permissive
+  for insert
+  to authenticated
+  with check ((((author_id = get_employee_id()) OR ((author_id IS NULL) AND ((type)::text = 'SYSTEM'::text))) AND (((type)::text <> 'HR_NOTE'::text) OR is_hr() OR is_super_admin()) AND (EXISTS ( SELECT 1
+   FROM tasks t
+  WHERE ((t.id = task_activity.task_id) AND ((t.opportunity_id IS NOT NULL) OR (t.logged_by = get_employee_id()) OR (t.reported_to = get_employee_id()) OR (t.evaluated_by = get_employee_id()) OR is_head() OR is_hr() OR is_super_admin()))))));
+create policy "task_activity_update" on public."task_activity"
+  as permissive
+  for update
+  to authenticated
+  using ((is_super_admin() OR (author_id = get_employee_id()) OR ((author_id IS NULL) AND ((type)::text = 'SYSTEM'::text) AND (EXISTS ( SELECT 1
+   FROM tasks t
+  WHERE ((t.id = task_activity.task_id) AND ((t.opportunity_id IS NOT NULL) OR (t.logged_by = get_employee_id()) OR (t.reported_to = get_employee_id()) OR (t.evaluated_by = get_employee_id()) OR is_head() OR is_hr() OR is_super_admin())))))))
+  with check ((is_super_admin() OR (author_id = get_employee_id()) OR ((author_id IS NULL) AND ((type)::text = 'SYSTEM'::text) AND (EXISTS ( SELECT 1
+   FROM tasks t
+  WHERE ((t.id = task_activity.task_id) AND ((t.opportunity_id IS NOT NULL) OR (t.logged_by = get_employee_id()) OR (t.reported_to = get_employee_id()) OR (t.evaluated_by = get_employee_id()) OR is_head() OR is_hr() OR is_super_admin())))))));
 create policy "task_tags_insert_management" on public."task_tags"
   as permissive
   for insert
@@ -5168,9 +5376,15 @@ create policy "undertime_requests_update" on public."undertime_requests"
   as permissive
   for update
   to authenticated
-  using (((employee_id = get_employee_id()) OR (EXISTS ( SELECT 1
+  using ((EXISTS ( SELECT 1
    FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves))))));
+  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves)))));
+create policy "undertime_requests_withdraw" on public."undertime_requests"
+  as permissive
+  for update
+  to authenticated
+  using (((employee_id = get_employee_id()) AND (status = 'PENDING'::text)))
+  with check (((employee_id = get_employee_id()) AND (status = 'CANCELLED'::text)));
 
 -- ============================================================
 -- Functions
@@ -5472,7 +5686,7 @@ CREATE OR REPLACE FUNCTION public._ipas_ask_purpose_label(p_purpose text)
  IMMUTABLE
  SET search_path TO 'public'
 AS $function$
-  select case p_purpose when 'down_payment' then 'Down payment' when 'balance' then 'Balance' when 'charge' then 'Charge' when 'freight' then 'Freight' else p_purpose end;
+  select case p_purpose when 'down_payment' then 'Down payment' when 'balance' then 'Balance' when 'full_payment' then 'Full payment' when 'charge' then 'Charge' when 'freight' then 'Freight' else p_purpose end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._ipas_can_sign_section(p_section integer, p_employee_id uuid)
@@ -5782,9 +5996,6 @@ begin
   end if;
   select coalesce(array_agg(distinct s), '{}'::uuid[]) into v_ids from unnest(coalesce(p_sor_ids, '{}'::uuid[])) s;
 
-  if p_purpose = 'project' and cardinality(v_ids) = 0 then
-    raise exception '%: a Project IPAS needs at least one SOR', p_fn using errcode = '22023';
-  end if;
   if p_purpose <> 'project' and cardinality(v_ids) > 0 then
     raise exception '%: an Inventory, Supplies or Events IPAS can''t name an SOR; put the note in Remarks', p_fn
       using errcode = '22023';
@@ -5933,6 +6144,45 @@ begin
       'sections', to_jsonb(sections)
     ));
   end if;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._ipas_compliance_lock(p_fn text, p_ipas_id uuid)
+ RETURNS ipas
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_row public.ipas := public._ipas_lock_open(p_fn, p_ipas_id);
+begin
+  if not v_row.compliance_asked then
+    raise exception '%: % does not ask about Compliance Requirements', p_fn, v_row.number using errcode = '22023';
+  end if;
+  return v_row;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._ipas_compliance_writer(p_fn text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+begin
+  if v_actor is null then
+    raise exception '%: not signed in', p_fn using errcode = '42501';
+  end if;
+  if not (
+    coalesce(public.has_purchasing_access(), false)
+    or coalesce(public.has_logistics_access(), false)
+    or coalesce(public.is_super_admin(), false)
+  ) then
+    raise exception '%: only Purchasing, Logistics or a Super Admin answers Compliance Requirements', p_fn using errcode = '42501';
+  end if;
+  return v_actor;
 end;
 $function$
 ;
@@ -6940,6 +7190,22 @@ AS $function$
           jsonb_build_object('event', p_event, 'ask_id', p_ask_id) || coalesce(p_meta, '{}'::jsonb), clock_timestamp());
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._ipas_payment_asks_status_back()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if tg_op = 'DELETE' then
+    perform public._ipas_status_back_from_payment(old.ipas_id);
+  elsif old.closed_at is null and new.closed_at is not null then
+    perform public._ipas_status_back_from_payment(new.ipas_id);
+  end if;
+  return null;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._ipas_payment_closes_ask()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -6949,6 +7215,7 @@ AS $function$
 declare
   v_meta jsonb;
   v_ask public.ipas_payment_asks;
+  v_pay_currency text;
 begin
   if new.ask_id is null then
     return null;
@@ -6967,7 +7234,7 @@ begin
   if v_ask.closed_at is not null then
     raise exception 'that ask for payment is already closed' using errcode = '22023';
   end if;
-  if v_ask.purpose not in ('down_payment', 'balance') then
+  if v_ask.purpose not in ('down_payment', 'balance', 'full_payment') then
     raise exception 'a payment cannot pay a Charge ask; record a charge instead' using errcode = '22023';
   end if;
 
@@ -6977,11 +7244,14 @@ begin
    where id = v_ask.id;
 
   v_meta := public._ipas_ask_meta(v_ask);
+  -- The ask keeps its own currency (a request in pesos); the payment is in the PO's currency, which is its own.
+  select coalesce(nullif(i.odoo_copy -> 'po' ->> 'currency', ''), '') into v_pay_currency
+    from public.ipas i where i.id = new.ipas_id;
   perform public._ipas_payment_ask_to_chat(
     new.ipas_id, 'payment_ask_closed',
     'Paid the ask for payment: ' || (v_meta ->> 'purpose_label') || ' '
       || btrim((v_meta ->> 'currency') || ' ' || trim(to_char(v_ask.amount, 'FM999G999G999G990.00')))
-      || ' (payment of ' || btrim((v_meta ->> 'currency') || ' ' || trim(to_char(new.amount, 'FM999G999G999G990.00'))) || ' recorded).',
+      || ' (payment of ' || btrim(coalesce(v_pay_currency, '') || ' ' || trim(to_char(new.amount, 'FM999G999G999G990.00'))) || ' recorded).',
     v_ask.id,
     v_meta || jsonb_build_object('reason', 'paid', 'payment_id', new.id, 'paid_amount', new.amount)
   );
@@ -7344,6 +7614,48 @@ AS $function$
       or (p_section = 8 and p_role = 'approved');
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._ipas_status_back_from_payment(p_ipas_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_row public.ipas;
+  v_back text;
+begin
+  select * into v_row from public.ipas where id = p_ipas_id for update;
+  if not found or v_row.state <> 'open' or v_row.status is distinct from 'for_payment' then
+    return;
+  end if;
+  if exists (select 1 from public.ipas_payment_asks a where a.ipas_id = p_ipas_id and a.closed_at is null) then
+    return;
+  end if;
+
+  v_back := coalesce(v_row.status_before_payment, 'order_draft');
+  -- A Local IPAS can't sit on an Import-only step (the source may have changed while on For Payment).
+  if v_row.source = 'local' and v_back in ('customs', 'local_hub', 'out_for_delivery') then
+    v_back := 'order_draft';
+  end if;
+
+  delete from public.ipas_status_steps s where s.ipas_id = p_ipas_id and s.step = 'for_payment';
+  insert into public.ipas_status_steps (ipas_id, step, reached_on, set_by, set_at)
+  values (p_ipas_id, v_back, public._ipas_today(), null, now())
+  on conflict (ipas_id, step) do nothing;
+
+  perform set_config('ipas.status_note', 'Moved back by the app: no payment request is open.', true);
+  update public.ipas set status = v_back, status_before_payment = null where id = p_ipas_id;
+  perform set_config('ipas.status_note', '', true);
+
+  perform public._ipas_write_event(p_ipas_id, public.get_employee_id(), 'status_changed', jsonb_build_object(
+    'from', 'for_payment',
+    'to', v_back,
+    'cleared', '[]'::jsonb,
+    'by', 'app'
+  ));
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._ipas_status_drop_payment_steps(p_ipas_id uuid DEFAULT NULL::uuid)
  RETURNS integer
  LANGUAGE plpgsql
@@ -7407,7 +7719,7 @@ CREATE OR REPLACE FUNCTION public._ipas_status_order(p_step text)
  SET search_path TO 'public'
 AS $function$
   select array_position(array[
-    'order_draft', 'ordered', 'in_production', 'ready_for_shipment',
+    'order_draft', 'for_payment', 'ordered', 'in_production', 'ready_for_shipment',
     'shipped', 'in_transit', 'customs', 'local_hub', 'out_for_delivery', 'delivered', 'done'
   ]::text[], p_step);
 $function$
@@ -7418,7 +7730,7 @@ CREATE OR REPLACE FUNCTION public._ipas_status_step_known(p_step text)
  IMMUTABLE
  SET search_path TO 'public'
 AS $function$
-  select public._ipas_status_order(p_step) is not null or p_step in ('payment_approval', 'for_payment');
+  select public._ipas_status_order(p_step) is not null or p_step = 'payment_approval';
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._ipas_status_switch_over(p_ipas_id uuid DEFAULT NULL::uuid)
@@ -7480,6 +7792,7 @@ CREATE OR REPLACE FUNCTION public._ipas_status_to_chat()
 AS $function$
 declare
   v_text text;
+  v_note text := nullif(current_setting('ipas.status_note', true), '');
 begin
   if new.status is not distinct from old.status then
     return null;
@@ -7492,6 +7805,9 @@ begin
   else
     v_text := 'Status set to ' || public._ipas_status_label(new.status)
            || ' (was ' || public._ipas_status_label(old.status) || ').';
+  end if;
+  if v_note is not null then
+    v_text := v_text || ' ' || v_note;
   end if;
 
   insert into public.ipas_messages (ipas_id, author_id, content, metadata)
@@ -7796,7 +8112,7 @@ begin
     raise exception '%: request % not found', p_fn, p_request_id using errcode = 'P0002';
   end if;
   if not public.purchase_request_can_add_items(p_request_id) then
-    raise exception '%: only the request''s sales side or its Buyer may add items', p_fn using errcode = '42501';
+    raise exception '%: only the request''s members may ask for products', p_fn using errcode = '42501';
   end if;
   return v_req;
 end;
@@ -7845,15 +8161,59 @@ begin
   values (
     p_item.request_id,
     p_item.requested_by,
-    case p_item.source
-      when 'sor_line' then format('Requested %s × %s, from the SOR''s Product List.', p_item.name, v_amount)
-      when 'component' then format('Requested %s × %s, from the S0 Evaluation.', p_item.name, v_amount)
+    case
+      when p_item.source = 'sor_line' then format('Requested %s × %s, from the SOR''s Product List.', p_item.name, v_amount)
+      when p_item.source = 'component' then format('Requested %s × %s, from the S0 Evaluation.', p_item.name, v_amount)
+      when p_item.odoo_product_id is not null then format('Requested %s × %s, from Odoo.', p_item.name, v_amount)
       else format('Requested a new product: %s × %s.', p_item.name, v_amount)
     end,
     jsonb_build_object('event', 'item_added', 'item_id', p_item.id, 'source', p_item.source)
   );
 
   update public.purchase_requests set updated_at = now() where id = p_item.request_id;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._purchase_request_item_amount(p_quantity numeric, p_unit text)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+  select trim_scale(p_quantity)::text || coalesce(' ' || nullif(btrim(p_unit), ''), '');
+$function$
+;
+CREATE OR REPLACE FUNCTION public._purchase_request_item_for_changing(p_item_id uuid, p_fn text)
+ RETURNS purchase_request_items
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_item public.purchase_request_items;
+begin
+  if public.get_employee_id() is null then
+    raise exception '%: not signed in', p_fn using errcode = '42501';
+  end if;
+  select * into v_item from public.purchase_request_items where id = p_item_id for update;
+  if v_item.id is null then
+    raise exception '%: item % not found', p_fn, p_item_id using errcode = 'P0002';
+  end if;
+  if not public.purchase_request_can_add_items(v_item.request_id) then
+    raise exception '%: only the request''s members may change its products', p_fn using errcode = '42501';
+  end if;
+  if v_item.source <> 'new' then
+    raise exception '%: % comes from the S0; change it there', p_fn, v_item.name using errcode = '22023';
+  end if;
+  if v_item.removed_at is not null then
+    raise exception '%: % was already removed', p_fn, v_item.name using errcode = '22023';
+  end if;
+  if v_item.po_number is not null
+     or coalesce(cardinality(v_item.odoo_po_line_ids), 0) > 0
+     or v_item.status in ('purchased', 'received') then
+    raise exception '%: % is on a P0 already; cancel it instead', p_fn, v_item.name using errcode = '22023';
+  end if;
+  return v_item;
 end;
 $function$
 ;
@@ -7866,6 +8226,30 @@ AS $function$
   select p_status in ('available', 'received', 'cannot_source', 'cancelled');
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._purchase_request_item_limits(p_prefix text, p_name text, p_quantity numeric, p_unit text, p_description text)
+ RETURNS void
+ LANGUAGE plpgsql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_prefix text := initcap(left(coalesce(p_prefix, ''), 1)) || substr(coalesce(p_prefix, ''), 2);
+begin
+  if p_quantity is not null and round(p_quantity, 2) > 9999999999.99 then
+    raise exception '%The quantity is too big. It can be at most 9,999,999,999.99.', v_prefix using errcode = '22023';
+  end if;
+  if char_length(btrim(coalesce(p_name, ''))) > 200 then
+    raise exception '%The product name must be 200 characters or fewer.', v_prefix using errcode = '22023';
+  end if;
+  if char_length(btrim(coalesce(p_unit, ''))) > 30 then
+    raise exception '%The unit must be 30 characters or fewer.', v_prefix using errcode = '22023';
+  end if;
+  if char_length(btrim(coalesce(p_description, ''))) > 2000 then
+    raise exception '%The details must be 2,000 characters or fewer.', v_prefix using errcode = '22023';
+  end if;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._purchase_request_item_move(p_item purchase_request_items, p_to text, p_side text, p_actor uuid, p_details jsonb, p_fn text)
  RETURNS purchase_request_items
  LANGUAGE plpgsql
@@ -7875,6 +8259,9 @@ AS $function$
 declare
   v_item public.purchase_request_items;
 begin
+  if p_item.removed_at is not null then
+    raise exception '%: % was removed from the request', p_fn, p_item.name using errcode = '22023';
+  end if;
   if p_item.status = p_to and not (p_to = 'available' and p_item.stock_short_free is not null) then
     raise exception '%: the item is already %', p_fn, public._purchase_request_item_status_label(p_to)
       using errcode = '22023';
@@ -7967,6 +8354,25 @@ begin
     new.stock_short_needed := null;
   end if;
   return new;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._purchase_request_items_refuse_deleted()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_request_id uuid := case when tg_op = 'DELETE' then old.request_id else new.request_id end;
+begin
+  if public.get_employee_id() is not null and exists (
+    select 1 from public.purchase_requests r
+    where r.id = v_request_id and r.deleted_at is not null
+  ) then
+    raise exception 'That request was deleted.' using errcode = '22023';
+  end if;
+  return case when tg_op = 'DELETE' then old else new end;
 end;
 $function$
 ;
@@ -8155,6 +8561,15 @@ begin
     perform public._purchase_request_notify(
       v_req.id, array[v_req.buyer_id], new.author_id, 'PURCHASE_REQUEST_ITEM_ADDED',
       'Item requested',
+      v_label || ': ' || new.content
+    );
+
+  elsif v_event in ('item_edited', 'item_removed') then
+    select * into v_item from public.purchase_request_items
+    where id = nullif(new.metadata->>'item_id', '')::uuid;
+    perform public._purchase_request_notify(
+      v_req.id, array[v_req.buyer_id, v_item.requested_by], new.author_id, 'PURCHASE_REQUEST_ITEM_ADDED',
+      case when v_event = 'item_removed' then 'Item removed' else 'Item changed' end,
       v_label || ': ' || new.content
     );
 
@@ -9379,7 +9794,7 @@ CREATE OR REPLACE FUNCTION public.activity_fields_check(p_activity_type text, p_
  SET search_path TO ''
 AS $function$
 begin
-  if p_activity_type not in ('MEETING', 'ADMIN_TASK', 'OPERATIONS_TASK', 'EVENT') then
+  if p_activity_type not in ('MEETING', 'ADMIN_TASK', 'OPERATIONS_TASK', 'EVENT', 'GROUP_TASK') then
     raise exception 'Choose an Activity type.' using errcode = '22023';
   end if;
   if p_activity_type = 'MEETING' then
@@ -9470,7 +9885,10 @@ AS $function$
 begin
   new.updated_at := now();
   if new.active = false and old.active
-     and not exists (select 1 from public.activity_type_settings t where t.active and t.activity_type <> new.activity_type) then
+     and not exists (
+       select 1 from public.activity_type_settings t
+       where t.active and t.activity_type <> new.activity_type and t.activity_type <> 'GROUP_TASK'
+     ) then
     raise exception 'At least one Activity type must stay on.' using errcode = '22023';
   end if;
   return new;
@@ -9486,7 +9904,7 @@ AS $function$
 declare
   v_me uuid := get_employee_id();
   v_reporter uuid;
-  v_body text := btrim(coalesce(p_body, ''));
+  v_body text := public.bug_report_trim(coalesce(p_body, ''));
   v_id uuid;
 begin
   if v_me is null then
@@ -9617,6 +10035,18 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.bug_report_trim(p_text text)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE PARALLEL SAFE
+ SET search_path TO ''
+AS $function$
+  select pg_catalog.btrim(
+    p_text,
+    E' \t\n\r\f\u000b                 　﻿'
+  );
+$function$
+;
 CREATE OR REPLACE FUNCTION public.calendar_entries(p_from date, p_to date, p_include_pending boolean DEFAULT false)
  RETURNS TABLE(kind text, id uuid, group_id uuid, starts_at timestamp with time zone, ends_at timestamp with time zone, all_day boolean, manila_date date, employee jsonb, status text, hours numeric, venue text, title text, details jsonb)
  LANGUAGE plpgsql
@@ -9731,6 +10161,7 @@ begin
         'purpose', m.purpose,
         'venue', v.name,
         'activity_type', m.activity_type,
+        'group_task_id', m.group_task_id,
         'meeting_type', m.meeting_type,
         'meeting_link', m.meeting_link,
         'facilitator', jsonb_build_object('id', f.id, 'name', f.name),
@@ -9814,6 +10245,7 @@ CREATE OR REPLACE FUNCTION public.can_edit_sales_flows()
  RETURNS boolean
  LANGUAGE sql
  SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
 AS $function$
   SELECT can_edit_sales_flows FROM public.employees WHERE email = auth.jwt() ->> 'email';
 $function$
@@ -9862,6 +10294,7 @@ CREATE OR REPLACE FUNCTION public.can_manage_leaves()
  RETURNS boolean
  LANGUAGE sql
  SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
 AS $function$
   SELECT can_manage_leaves FROM public.employees WHERE email = auth.jwt() ->> 'email';
 $function$
@@ -9914,6 +10347,78 @@ AS $function$
         )
       )
     );
+$function$
+;
+CREATE OR REPLACE FUNCTION public.cancel_group_task_activity(p_group_task_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_task public.committee_tasks%rowtype;
+  v_req public.meeting_requests%rowtype;
+  v_reason constant text := 'Group Task cancelled';
+  v_left_end timestamptz;
+  v_over boolean;
+begin
+  if v_actor is null then
+    raise exception 'Sign in to cancel an Activity.' using errcode = '42501';
+  end if;
+
+  select * into v_task from public.committee_tasks where id = p_group_task_id;
+  if not found then
+    raise exception 'Group Task not found.' using errcode = 'P0002';
+  end if;
+
+  -- The same people the Group Task's own cancel rule lets through.
+  if not (public.can_manage_group_tasks() or public.group_task_is_stage_action(v_task.stage_action_id, v_task.opportunity_id)) then
+    raise exception 'Only department heads, HR and Super Admins can cancel a Group Task''s Calendar entry.' using errcode = '42501';
+  end if;
+
+  if v_task.status is distinct from 'CANCELLED' then
+    raise exception 'Cancel the Group Task first.' using errcode = '22023';
+  end if;
+
+  select * into v_req from public.meeting_requests
+   where group_task_id = p_group_task_id and status not in ('DECLINED', 'CANCELLED')
+   for update;
+  if not found then
+    raise exception 'This Group Task has no live Activity on the Calendar.' using errcode = 'P0002';
+  end if;
+
+  v_over := not exists (select 1 from public.meeting_request_days where request_id = v_req.id and starts_at > now());
+
+  if exists (select 1 from public.meeting_request_days where request_id = v_req.id and starts_at <= now()) then
+    delete from public.meeting_request_days where request_id = v_req.id and starts_at > now();
+    select max(ends_at) into v_left_end from public.meeting_request_days where request_id = v_req.id;
+  end if;
+
+  update public.meeting_requests set
+    status = 'CANCELLED',
+    cancel_reason = v_reason,
+    cancelled_by = v_actor,
+    cancelled_at = case when v_req.status = 'APPROVED' and not v_over then now() else null end,
+    ends_at = coalesce(v_left_end, ends_at)
+  where id = v_req.id;
+
+  perform public.log_meeting_request_event(v_req.id, v_actor, 'GROUP_TASK_CANCELLED', v_req.status, 'CANCELLED', null, v_reason);
+
+  return jsonb_build_object(
+    'id', v_req.id,
+    'action', 'GROUP_TASK_CANCELLED',
+    'from_status', v_req.status,
+    'to_status', 'CANCELLED',
+    'after_day', v_over,
+    'head_id', v_req.head_id,
+    'applicant_id', v_req.applicant_id,
+    'facilitator_id', v_req.facilitator_id,
+    'participant_ids', coalesce((
+      select jsonb_agg(mp.employee_id) from public.meeting_request_participants mp where mp.request_id = v_req.id
+    ), '[]'::jsonb)
+  );
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.cancel_lwop_leave(p_leave_id uuid, p_employee_id uuid)
@@ -10643,6 +11148,7 @@ AS $function$
 declare
   v_canvass uuid;
   v_quote   public.request_canvass_quotes;
+  v_status  text;
 begin
   p_quote := coalesce(p_quote, '{}'::jsonb);
   p_price := coalesce(p_price, '{}'::jsonb);
@@ -10650,6 +11156,13 @@ begin
   select s.canvass_id into v_canvass from public.request_canvass_suppliers s where s.id = p_supplier_id;
   if v_canvass is null then
     raise exception 'canvass_save_quote: that supplier is not on a Canvass you can see' using errcode = 'P0002';
+  end if;
+
+  select i.status into v_status from public.purchase_request_items i where i.id = p_item_id;
+  if v_status in ('cancelled', 'cannot_source') then
+    raise exception 'This line is %, so it can''t take a quote.',
+      case v_status when 'cancelled' then 'Cancelled' else 'Cannot source' end
+      using errcode = '22023';
   end if;
 
   insert into public.request_canvass_quotes (
@@ -10949,6 +11462,87 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.committee_task_logs_stamp_actor()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+begin
+  if current_user not in ('authenticated', 'anon') or auth.uid() is null then
+    return new;
+  end if;
+  new.actor_id := coalesce(new.actor_id, public.get_employee_id());
+  return new;
+end $function$
+;
+CREATE OR REPLACE FUNCTION public.committee_task_members_guard_grade()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+begin
+  if current_user not in ('authenticated', 'anon') or auth.uid() is null then
+    return new;
+  end if;
+  if tg_op = 'INSERT' then
+    if (coalesce(new.grade, 0) <> 0 or new.rated_by is not null)
+       and not public.can_manage_group_tasks() then
+      raise exception 'Grades are saved with the rating button' using errcode = '42501';
+    end if;
+    return new;
+  end if;
+  if (new.grade is distinct from old.grade
+      or new.grade_remarks is distinct from old.grade_remarks
+      or new.rated_at is distinct from old.rated_at
+      or new.rated_by is distinct from old.rated_by)
+     and not public.can_manage_group_tasks() then
+    raise exception 'Grades are saved with the rating button' using errcode = '42501';
+  end if;
+  return new;
+end $function$
+;
+CREATE OR REPLACE FUNCTION public.committee_task_readable(p_task_id uuid, p_employee_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select exists (
+    select 1 from public.committee_tasks t
+    where t.id = p_task_id
+      and p_employee_id is not null
+      and (
+        (select public.is_super_admin())
+        or t.evaluator_id = p_employee_id
+        or exists (select 1 from public.committee_task_members m where m.committee_task_id = t.id and m.employee_id = p_employee_id)
+        or (
+          t.created_by = p_employee_id
+          and (
+            t.opportunity_id is null
+            or (t.stage_visit_id is not null
+                and t.stage_visit_id in (select public.sor_visible_visit_ids(t.opportunity_id)))
+            or (t.stage_visit_id is null
+                and public.sor_access_level(t.opportunity_id) = any (array['full'::text, 'participant'::text]))
+          )
+        )
+      )
+  );
+$function$
+;
+CREATE OR REPLACE FUNCTION public.committee_task_title_to_activities()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  update public.meeting_requests
+     set purpose = left(btrim(new.title), 500)
+   where group_task_id = new.id and purpose is distinct from left(btrim(new.title), 500);
+  return new;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.committee_task_visible(p_task_id uuid)
  RETURNS boolean
  LANGUAGE sql
@@ -11042,6 +11636,43 @@ begin
   return new;
 end
 $function$
+;
+CREATE OR REPLACE FUNCTION public.committee_tasks_guard_review()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+begin
+  if current_user not in ('authenticated', 'anon') or auth.uid() is null then
+    return new;
+  end if;
+
+  if new.hr_verified is distinct from old.hr_verified
+     or new.hr_verified_at is distinct from old.hr_verified_at
+     or new.hr_verified_by is distinct from old.hr_verified_by
+     or (new.hr_remarks is distinct from old.hr_remarks and new.hr_remarks is not null)
+     or (new.status is distinct from old.status and new.status = 'HR_VERIFIED') then
+    if not (public.is_hr() or public.is_super_admin()) then
+      raise exception 'Only HR can verify a Group Task' using errcode = '42501';
+    end if;
+  end if;
+
+  if new.status is distinct from old.status and new.status = 'HR_PENDING'
+     and not public.can_manage_group_tasks() then
+    raise exception 'Ratings are submitted with the rating button' using errcode = '42501';
+  end if;
+
+  if new.created_by is distinct from old.created_by and not public.can_manage_group_tasks() then
+    raise exception 'Only a manager can change who created a Group Task' using errcode = '42501';
+  end if;
+
+  if new.evaluator_id is distinct from old.evaluator_id
+     and not (public.can_manage_group_tasks() or old.created_by = public.get_employee_id()) then
+    raise exception 'Only the creator or a manager can change the evaluator' using errcode = '42501';
+  end if;
+
+  return new;
+end $function$
 ;
 CREATE OR REPLACE FUNCTION public.convert_task_to_group_task(p_task_id uuid, p_member_ids uuid[] DEFAULT '{}'::uuid[])
  RETURNS uuid
@@ -15075,6 +15706,7 @@ DECLARE
   v_approval_hash text;
   v_hr_signature_version text;
   v_hr_signature_timestamp timestamptz;
+  v_emp_rows integer;
   v_now timestamptz := now();
 BEGIN
   PERFORM set_config('app.leave_balance_write', 'on', true);
@@ -15176,6 +15808,10 @@ BEGIN
 
   IF v_new_balance IS NOT NULL THEN
     UPDATE employees SET offset_hours_balance = v_new_balance, updated_at = v_now WHERE id = v_employee_id;
+    GET DIAGNOSTICS v_emp_rows = ROW_COUNT;
+    IF v_emp_rows <> 1 THEN
+      RAISE EXCEPTION 'The leave balance could not be updated, so nothing was saved.';
+    END IF;
   END IF;
 
   RETURN jsonb_build_object(
@@ -15204,12 +15840,17 @@ DECLARE
   v_approval_hash text;
   v_hr_signature_version text;
   v_hr_signature_timestamp timestamptz;
+  v_emp_rows integer;
   v_now timestamptz := now();
 BEGIN
   PERFORM set_config('app.leave_balance_write', 'on', true);
   SELECT * INTO v_request FROM overtime_requests WHERE id = p_request_id FOR UPDATE;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Overtime request not found.';
+  END IF;
+
+  IF v_request.status <> 'PENDING' THEN
+    RAISE EXCEPTION 'This overtime request has already been decided.';
   END IF;
 
   -- Same lock this function already holds on the row — the gate and the
@@ -15224,6 +15865,9 @@ BEGIN
     v_approved_hours := COALESCE(p_approved_hours, v_request.hours);
     IF NOT (v_approved_hours > 0) THEN
       RAISE EXCEPTION 'Approved hours must be greater than zero.';
+    END IF;
+    IF v_approved_hours > v_request.hours THEN
+      RAISE EXCEPTION 'Approved hours cannot exceed the requested hours.';
     END IF;
   END IF;
 
@@ -15268,6 +15912,10 @@ BEGIN
 
   IF p_status = 'APPROVED_OFFSET' THEN
     UPDATE employees SET offset_hours_balance = v_new_balance, updated_at = v_now WHERE id = v_request.employee_id;
+    GET DIAGNOSTICS v_emp_rows = ROW_COUNT;
+    IF v_emp_rows <> 1 THEN
+      RAISE EXCEPTION 'The leave balance could not be updated, so nothing was saved.';
+    END IF;
   END IF;
 
   RETURN v_request;
@@ -15294,6 +15942,7 @@ DECLARE
   v_approval_hash text;
   v_hr_signature_version text;
   v_hr_signature_timestamp timestamptz;
+  v_emp_rows integer;
   v_now timestamptz := now();
 BEGIN
   PERFORM set_config('app.leave_balance_write', 'on', true);
@@ -15362,6 +16011,10 @@ BEGIN
 
   IF v_new_balance IS NOT NULL THEN
     UPDATE employees SET sil_hours_balance = v_new_balance, updated_at = v_now WHERE id = v_employee_id;
+    GET DIAGNOSTICS v_emp_rows = ROW_COUNT;
+    IF v_emp_rows <> 1 THEN
+      RAISE EXCEPTION 'The leave balance could not be updated, so nothing was saved.';
+    END IF;
   END IF;
 
   RETURN jsonb_build_object(
@@ -15391,6 +16044,10 @@ BEGIN
   SELECT * INTO v_request FROM undertime_requests WHERE id = p_request_id FOR UPDATE;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Undertime request not found.';
+  END IF;
+
+  IF v_request.status <> 'PENDING' THEN
+    RAISE EXCEPTION 'This undertime request has already been decided.';
   END IF;
 
   IF p_status = 'APPROVED' AND v_request.head_status <> 'APPROVED' AND NOT v_request.hr_override THEN
@@ -15482,7 +16139,7 @@ begin
                 array['not_checked','to_purchase','still_canvassing','purchased','available','received','cannot_source'],
                 it.status)
               limit 1),
-            case when exists (select 1 from public.purchase_request_items it where it.request_id = r.id)
+            case when exists (select 1 from public.purchase_request_items it where it.request_id = r.id and it.removed_at is null)
                  then 'cancelled' else 'not_checked' end
           ) as status
       ) i on true
@@ -15542,6 +16199,13 @@ begin
   v_after := exists (select 1 from public.meeting_request_days where request_id = p_request_id and starts_at <= now());
 
   v_atype := upper(coalesce(p_activity_type, v_req.activity_type));
+  -- #1250: a Group Task Activity keeps its type and its Group Task, and its title is the Group Task's.
+  if (v_atype = 'GROUP_TASK') <> (v_req.activity_type = 'GROUP_TASK') then
+    raise exception 'The type of a Group Task Activity cannot be changed.' using errcode = '22023';
+  end if;
+  if v_req.activity_type = 'GROUP_TASK' and btrim(coalesce(p_purpose, '')) <> v_req.purpose then
+    raise exception 'The title of a Group Task Activity is the Group Task''s title and cannot be changed here.' using errcode = '22023';
+  end if;
   if v_atype = 'MEETING' and v_type is null then
     v_type := 'ONSITE';
   end if;
@@ -15824,7 +16488,7 @@ BEGIN
 END;
 $function$
 ;
-CREATE OR REPLACE FUNCTION public.file_meeting_request(p_venue_id uuid, p_starts_at timestamp with time zone, p_ends_at timestamp with time zone, p_facilitator_id uuid, p_purpose text, p_guests text[] DEFAULT '{}'::text[], p_participant_ids uuid[] DEFAULT '{}'::uuid[], p_head_id uuid DEFAULT NULL::uuid, p_meeting_type text DEFAULT NULL::text, p_meeting_link text DEFAULT NULL::text, p_guest_emails text[] DEFAULT '{}'::text[], p_activity_type text DEFAULT 'MEETING'::text, p_days jsonb DEFAULT NULL::jsonb)
+CREATE OR REPLACE FUNCTION public.file_meeting_request(p_venue_id uuid, p_starts_at timestamp with time zone, p_ends_at timestamp with time zone, p_facilitator_id uuid, p_purpose text, p_guests text[] DEFAULT '{}'::text[], p_participant_ids uuid[] DEFAULT '{}'::uuid[], p_head_id uuid DEFAULT NULL::uuid, p_meeting_type text DEFAULT NULL::text, p_meeting_link text DEFAULT NULL::text, p_guest_emails text[] DEFAULT '{}'::text[], p_activity_type text DEFAULT 'MEETING'::text, p_days jsonb DEFAULT NULL::jsonb, p_group_task_id uuid DEFAULT NULL::uuid)
  RETURNS uuid
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -15844,11 +16508,20 @@ declare
   v_first_start timestamptz;
   v_first_end timestamptz;
   v_last_end timestamptz;
+  v_purpose text := btrim(coalesce(p_purpose, ''));
+  v_task public.committee_tasks%rowtype;
 begin
   if v_applicant is null then
     raise exception 'Sign in to file an Activity.' using errcode = '42501';
   end if;
 
+  -- #1250: the type is GROUP_TASK exactly when a Group Task is given.
+  if v_atype = 'GROUP_TASK' and p_group_task_id is null then
+    raise exception 'A Group Task Activity needs a Group Task.' using errcode = '22023';
+  end if;
+  if p_group_task_id is not null and v_atype <> 'GROUP_TASK' then
+    raise exception 'Only a Group Task Activity can link to a Group Task.' using errcode = '22023';
+  end if;
   if v_atype = 'MEETING' and v_type is null then
     v_type := 'ONSITE';
   end if;
@@ -15866,7 +16539,24 @@ begin
     raise exception 'An Activity cannot be more than one year ahead.' using errcode = '22023';
   end if;
 
-  if not public.activity_can_file(v_applicant, v_atype) then
+  if v_atype = 'GROUP_TASK' then
+    -- Anyone who can open the Group Task may file it (the same rule as committee_tasks_read; this function
+    -- runs with raised rights, so the rule is checked here). The title is the Group Task's, never the browser's.
+    select * into v_task from public.committee_tasks t where t.id = p_group_task_id;
+    if not found or not public.committee_task_readable(p_group_task_id, v_applicant) then
+      raise exception 'You cannot open that Group Task, so you cannot put it on the Calendar.' using errcode = '42501';
+    end if;
+    if v_task.status = 'CANCELLED' then
+      raise exception 'A cancelled Group Task cannot be put on the Calendar.' using errcode = '22023';
+    end if;
+    if exists (
+      select 1 from public.meeting_requests m
+      where m.group_task_id = p_group_task_id and m.status not in ('DECLINED', 'CANCELLED')
+    ) then
+      raise exception 'This Group Task is already on the Calendar.' using errcode = '22023';
+    end if;
+    v_purpose := left(btrim(v_task.title), 500);
+  elsif not public.activity_can_file(v_applicant, v_atype) then
     raise exception 'Only a department head can file the % type.', public.activity_type_phrase(v_atype) using errcode = '42501';
   end if;
 
@@ -15881,10 +16571,10 @@ begin
     raise exception 'Choose a Lead.' using errcode = '22023';
   end if;
 
-  if coalesce(btrim(p_purpose), '') = '' then
+  if v_purpose = '' then
     raise exception 'Write the purpose of the Activity.' using errcode = '22023';
   end if;
-  if char_length(btrim(p_purpose)) > 500 then
+  if char_length(v_purpose) > 500 then
     raise exception 'The purpose can be at most 500 characters.' using errcode = '22023';
   end if;
 
@@ -15906,10 +16596,10 @@ begin
   -- the other days follow, then the parent's end moves to the last day's end.
   insert into public.meeting_requests (
     applicant_id, venue_id, starts_at, ends_at, facilitator_id, purpose, guests, guest_emails, status, head_id,
-    meeting_type, meeting_link, activity_type
+    meeting_type, meeting_link, activity_type, group_task_id
   ) values (
-    v_applicant, p_venue_id, v_first_start, v_first_end, p_facilitator_id, btrim(p_purpose), v_guests, v_emails, v_status, v_head,
-    v_type, v_link, v_atype
+    v_applicant, p_venue_id, v_first_start, v_first_end, p_facilitator_id, v_purpose, v_guests, v_emails, v_status, v_head,
+    v_type, v_link, v_atype, p_group_task_id
   ) returning id into v_id;
 
   insert into public.meeting_request_days (request_id, starts_at, ends_at)
@@ -15928,7 +16618,7 @@ begin
 
   perform public.log_meeting_request_event(
     v_id, v_applicant, 'FILED', null, v_status,
-    jsonb_build_object('activity_type', v_atype, 'meeting_type', v_type, 'venue_id', p_venue_id, 'starts_at', v_first_start, 'ends_at', v_last_end,
+    jsonb_build_object('activity_type', v_atype, 'group_task_id', p_group_task_id, 'meeting_type', v_type, 'venue_id', p_venue_id, 'starts_at', v_first_start, 'ends_at', v_last_end,
                        'days', v_days, 'facilitator_id', p_facilitator_id, 'head_id', v_head),
     null
   );
@@ -17201,6 +17891,53 @@ AS $function$
      and exists (select 1 from public.flow_stage_actions a where a.id = p_stage_action_id)
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.group_task_rate_members(p_group_task_id uuid, p_ratings jsonb)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_me uuid := public.get_employee_id();
+  v_task public.committee_tasks;
+  v_rating jsonb;
+  v_count integer := 0;
+  v_changed integer;
+begin
+  if v_me is null then raise exception 'Sign in first' using errcode = '42501'; end if;
+  select * into v_task from public.committee_tasks where id = p_group_task_id for update;
+  if v_task.id is null then raise exception 'Group Task not found' using errcode = 'P0002'; end if;
+  if coalesce(v_task.evaluator_id, v_task.created_by) is distinct from v_me
+     and not public.can_manage_group_tasks() then
+    raise exception 'Only the evaluator can rate this Group Task' using errcode = '42501';
+  end if;
+  if v_task.status in ('HR_VERIFIED', 'CANCELLED') then
+    raise exception 'This Group Task can no longer be rated' using errcode = 'P0001';
+  end if;
+  if jsonb_typeof(p_ratings) is distinct from 'array' then
+    raise exception 'Give at least one rating' using errcode = '22023';
+  end if;
+  if jsonb_array_length(p_ratings) = 0 then
+    raise exception 'Give at least one rating' using errcode = '22023';
+  end if;
+  for v_rating in select * from jsonb_array_elements(p_ratings) loop
+    update public.committee_task_members
+       set grade = (v_rating->>'grade')::integer,
+           grade_remarks = v_rating->>'grade_remarks',
+           rated_at = now(),
+           rated_by = v_me
+     where id = (v_rating->>'member_id')::uuid
+       and committee_task_id = p_group_task_id;
+    get diagnostics v_changed = row_count;
+    if v_changed <> 1 then
+      raise exception 'Member % is not on this Group Task', v_rating->>'member_id' using errcode = '22023';
+    end if;
+    v_count := v_count + 1;
+  end loop;
+  update public.committee_tasks set status = 'HR_PENDING', hr_remarks = null where id = p_group_task_id;
+  return v_count;
+end $function$
+;
 CREATE OR REPLACE FUNCTION public.group_task_reopen(p_group_task_id uuid)
  RETURNS committee_tasks
  LANGUAGE plpgsql
@@ -17512,6 +18249,26 @@ AS $function$
   select public._employee_has_purchasing_access(get_employee_id());
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.hook_before_user_created(event jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_email text := lower(trim(event -> 'user' ->> 'email'));
+begin
+  if v_email is null or v_email = '' or not exists (
+    select 1 from public.employees e
+    where lower(e.email) = v_email and not coalesce(e.is_deleted, false)
+  ) then
+    return jsonb_build_object('error', jsonb_build_object(
+      'http_code', 403,
+      'message', 'This account is not on the T3CK Group employee list. Ask HR or IT to add you.'));
+  end if;
+  return '{}'::jsonb;
+end $function$
+;
 CREATE OR REPLACE FUNCTION public.int2_dist(smallint, smallint)
  RETURNS smallint
  LANGUAGE c
@@ -17662,6 +18419,53 @@ begin
   ));
 
   perform public._ipas_money_charge_chat('charge_added', v_ipas.id, v_row.id, null, public._ipas_money_charge_snap(v_row.id));
+
+  return v_row;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.ipas_add_compliance_file(p_requirement_id uuid, p_url text, p_file_name text DEFAULT NULL::text)
+ RETURNS ipas_compliance_requirement_files
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public._ipas_compliance_writer('ipas_add_compliance_file');
+  v_req public.ipas_compliance_requirements;
+  v_ipas public.ipas;
+  v_kind text;
+  v_url text := nullif(btrim(p_url), '');
+  v_name text;
+  v_row public.ipas_compliance_requirement_files;
+begin
+  select * into v_req from public.ipas_compliance_requirements where id = p_requirement_id;
+  if v_req.id is null then
+    raise exception 'ipas_add_compliance_file: Compliance Requirement not found' using errcode = '22023';
+  end if;
+
+  v_ipas := public._ipas_compliance_lock('ipas_add_compliance_file', v_req.ipas_id);
+  select * into v_req from public.ipas_compliance_requirements where id = p_requirement_id;
+  if v_req.id is null then
+    raise exception 'ipas_add_compliance_file: Compliance Requirement not found' using errcode = '22023';
+  end if;
+
+  if v_url is null or v_url !~* '^https?://' then
+    raise exception 'ipas_add_compliance_file: the file must be a link to the uploaded file' using errcode = '22023';
+  end if;
+  if not public._ipas_is_own_file_link(v_url) then
+    raise exception 'ipas_file_link: attach a file you uploaded here, not a link to another site' using errcode = '22023';
+  end if;
+
+  v_name := left(coalesce(nullif(btrim(p_file_name), ''), public._ipas_file_name_from_url(v_url)), 200);
+  select o.label into v_kind from public.ipas_options o where o.id = v_req.kind_id;
+
+  insert into public.ipas_compliance_requirement_files (requirement_id, url, file_name, created_by)
+  values (v_req.id, v_url, v_name, v_actor)
+  returning * into v_row;
+
+  perform public._ipas_write_event(v_ipas.id, v_actor, 'compliance_file_added',
+    jsonb_build_object('requirement_id', v_req.id, 'kind', v_kind, 'file_id', v_row.id, 'file_name', v_row.file_name));
 
   return v_row;
 end;
@@ -17840,8 +18644,8 @@ begin
   if p_amount is null or p_amount <= 0 then
     raise exception 'ipas_ask_for_payment: the amount must be more than zero' using errcode = '22023';
   end if;
-  if p_purpose is null or p_purpose not in ('down_payment', 'balance', 'charge') then
-    raise exception 'ipas_ask_for_payment: the purpose must be Down payment, Balance or Charge' using errcode = '22023';
+  if p_purpose is null or p_purpose not in ('down_payment', 'balance', 'full_payment', 'charge') then
+    raise exception 'ipas_ask_for_payment: the purpose must be Down payment, Balance, Full payment or Charge' using errcode = '22023';
   end if;
   if p_priority is null or p_priority not in ('very_high', 'high', 'medium') then
     raise exception 'ipas_ask_for_payment: the priority must be Very High, High or Medium' using errcode = '22023';
@@ -17853,6 +18657,21 @@ begin
     raise exception 'ipas_ask_for_payment: a Charge ask has no %% of order (it applies to a supplier ask only)' using errcode = '22023';
   end if;
 
+  -- Full payment is the whole order in one go (#1280): refused once anything is paid or asked, and Down payment
+  -- and Balance are refused while a Full payment ask is open or paid. A withdrawn ask counts for nothing.
+  if p_purpose = 'full_payment' then
+    if exists (select 1 from public.ipas_payments where ipas_id = v_ipas.id)
+       or exists (select 1 from public.ipas_payment_asks
+                   where ipas_id = v_ipas.id and purpose <> 'charge' and closed_reason is distinct from 'withdrawn') then
+      raise exception 'ipas_ask_for_payment: there''s already a payment or an open request; use Balance for the rest' using errcode = '22023';
+    end if;
+  elsif p_purpose in ('down_payment', 'balance') then
+    if exists (select 1 from public.ipas_payment_asks
+                where ipas_id = v_ipas.id and purpose = 'full_payment' and closed_reason is distinct from 'withdrawn') then
+      raise exception 'ipas_ask_for_payment: a Full payment is already asked' using errcode = '22023';
+    end if;
+  end if;
+
   if p_purpose = 'charge' then
     if p_charge_kind_id is null then
       raise exception 'ipas_ask_for_payment: pick the kind of charge' using errcode = '22023';
@@ -17862,6 +18681,20 @@ begin
     v_currency := upper(btrim(coalesce(nullif(btrim(p_currency), ''), 'PHP')));
     if v_currency !~ '^[A-Z]{3}$' then
       raise exception 'ipas_ask_for_payment: the currency must be a three-letter code like PHP' using errcode = '22023';
+    end if;
+  else
+    -- A supplier ask is in the PO's currency (null) or in pesos (#1277).
+    v_currency := nullif(upper(btrim(coalesce(p_currency, ''))), '');
+    if v_currency is not null and v_currency <> 'PHP' then
+      raise exception 'ipas_ask_for_payment: a supplier ask is in the PO currency or in PHP' using errcode = '22023';
+    end if;
+    if v_currency = 'PHP' then
+      if upper(btrim(coalesce(v_ipas.odoo_copy #>> '{po,currency}', ''))) in ('', 'PHP') then
+        raise exception 'ipas_ask_for_payment: this PO is already in pesos, so the ask needs no PHP switch' using errcode = '22023';
+      end if;
+      if p_percent is not null then
+        raise exception 'ipas_ask_for_payment: an ask in PHP has no %% of order' using errcode = '22023';
+      end if;
     end if;
   end if;
 
@@ -17905,7 +18738,7 @@ begin
        and not (e.kind = 'approvals_cleared' and e.detail ->> 'reason' = 'PO changed in Odoo')
   ) then
     raise exception 'ipas_assert_unchanged: someone else saved this IPAS after you opened it. Nothing was saved. Reload to see their changes; what you typed is still here.'
-      using errcode = '40001';
+      using errcode = 'PT409';
   end if;
 end;
 $function$
@@ -18062,7 +18895,7 @@ begin
 end;
 $function$
 ;
-CREATE OR REPLACE FUNCTION public.ipas_edit_payment_ask(p_ask_id uuid, p_amount numeric, p_priority text, p_note text DEFAULT NULL::text, p_percent numeric DEFAULT NULL::numeric)
+CREATE OR REPLACE FUNCTION public.ipas_edit_payment_ask(p_ask_id uuid, p_amount numeric, p_priority text, p_note text DEFAULT NULL::text, p_percent numeric DEFAULT NULL::numeric, p_currency text DEFAULT NULL::text)
  RETURNS ipas_payment_asks
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -18108,22 +18941,41 @@ begin
     raise exception 'ipas_edit_payment_ask: a Charge ask has no %% of order (it applies to a supplier ask only)' using errcode = '22023';
   end if;
 
+  if v_ask.purpose = 'charge' then
+    -- A Charge ask keeps the currency it was made in.
+    v_currency := v_ask.currency;
+  else
+    v_currency := nullif(upper(btrim(coalesce(p_currency, ''))), '');
+    if v_currency is not null and v_currency <> 'PHP' then
+      raise exception 'ipas_edit_payment_ask: a supplier ask is in the PO currency or in PHP' using errcode = '22023';
+    end if;
+    if v_currency = 'PHP' then
+      if upper(btrim(coalesce(v_ipas.odoo_copy #>> '{po,currency}', ''))) in ('', 'PHP') then
+        raise exception 'ipas_edit_payment_ask: this PO is already in pesos, so the ask needs no PHP switch' using errcode = '22023';
+      end if;
+      if p_percent is not null then
+        raise exception 'ipas_edit_payment_ask: an ask in PHP has no %% of order' using errcode = '22023';
+      end if;
+    end if;
+  end if;
+
   if v_ask.amount = p_amount and v_ask.priority = p_priority
-     and v_ask.note is not distinct from v_note and v_ask.percent_of_order is not distinct from p_percent then
+     and v_ask.note is not distinct from v_note and v_ask.percent_of_order is not distinct from p_percent
+     and v_ask.currency is not distinct from v_currency then
     return v_ask;
   end if;
 
   update public.ipas_payment_asks
-     set amount = p_amount, priority = p_priority, note = v_note, percent_of_order = p_percent
+     set amount = p_amount, priority = p_priority, note = v_note, percent_of_order = p_percent, currency = v_currency
    where id = v_ask.id
   returning * into v_row;
 
   v_meta := public._ipas_ask_meta(v_row);
   v_changes := public._ipas_diff(
     jsonb_build_object('amount', v_ask.amount, 'priority', public._ipas_ask_priority_label(v_ask.priority),
-                       'note', v_ask.note, 'percent_of_order', v_ask.percent_of_order),
+                       'note', v_ask.note, 'percent_of_order', v_ask.percent_of_order, 'currency', v_ask.currency),
     jsonb_build_object('amount', v_row.amount, 'priority', public._ipas_ask_priority_label(v_row.priority),
-                       'note', v_row.note, 'percent_of_order', v_row.percent_of_order));
+                       'note', v_row.note, 'percent_of_order', v_row.percent_of_order, 'currency', v_row.currency));
   perform public._ipas_payment_ask_to_chat(
     v_ipas.id, 'payment_ask_edited',
     'Changed the ask for payment (' || (v_meta ->> 'purpose_label') || ' ' || btrim((v_meta ->> 'currency') || ' '
@@ -18162,9 +19014,6 @@ begin
       continue;
     end if;
     select count(*) into v_count from public.ipas_sors s where s.ipas_id = v_id;
-    if v_purpose = 'project' and v_count = 0 then
-      raise exception '% is a Project IPAS and needs at least one SOR', v_number using errcode = '22023';
-    end if;
     if v_purpose <> 'project' and v_count > 0 then
       raise exception '% is not a Project IPAS and can''t name an SOR', v_number using errcode = '22023';
     end if;
@@ -18711,6 +19560,9 @@ AS $function$
   ) or exists (
     select 1 from ipas_documents d join ipas i on i.id = d.ipas_id
      where i.state = 'filed' and d.kind_id = p_option_id
+  ) or exists (
+    select 1 from ipas_compliance_requirements r join ipas i on i.id = r.ipas_id
+     where i.state = 'filed' and r.kind_id = p_option_id
   );
 $function$
 ;
@@ -19200,6 +20052,40 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.ipas_remove_compliance_file(p_file_id uuid)
+ RETURNS ipas_compliance_requirement_files
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public._ipas_compliance_writer('ipas_remove_compliance_file');
+  v_row public.ipas_compliance_requirement_files;
+  v_req public.ipas_compliance_requirements;
+  v_ipas public.ipas;
+  v_kind text;
+begin
+  select * into v_row from public.ipas_compliance_requirement_files where id = p_file_id;
+  if v_row.id is null then
+    raise exception 'ipas_remove_compliance_file: file % not found', p_file_id using errcode = '22023';
+  end if;
+  select * into v_req from public.ipas_compliance_requirements where id = v_row.requirement_id;
+
+  v_ipas := public._ipas_compliance_lock('ipas_remove_compliance_file', v_req.ipas_id);
+
+  delete from public.ipas_compliance_requirement_files where id = v_row.id returning * into v_row;
+  if v_row.id is null then
+    raise exception 'ipas_remove_compliance_file: file % not found', p_file_id using errcode = '22023';
+  end if;
+  select o.label into v_kind from public.ipas_options o where o.id = v_req.kind_id;
+
+  perform public._ipas_write_event(v_ipas.id, v_actor, 'compliance_file_removed',
+    jsonb_build_object('requirement_id', v_req.id, 'kind', v_kind, 'file_id', v_row.id, 'file_name', v_row.file_name));
+
+  return v_row;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.ipas_remove_document(p_document_id uuid)
  RETURNS ipas_documents
  LANGUAGE plpgsql
@@ -19433,7 +20319,7 @@ begin
 end;
 $function$
 ;
-CREATE OR REPLACE FUNCTION public.ipas_save_payment(p_ipas_id uuid, p_payment_id uuid, p_kind text, p_paid_on date, p_amount numeric, p_forex_rate numeric, p_doc_stamp_php numeric, p_misc_fee_php numeric, p_charge_fee_php numeric, p_method_id uuid, p_check_no text, p_proof_url text, p_percent_of_order numeric DEFAULT NULL::numeric, p_method_other text DEFAULT NULL::text, p_proof_urls text[] DEFAULT NULL::text[], p_ask_id uuid DEFAULT NULL::uuid)
+CREATE OR REPLACE FUNCTION public.ipas_save_payment(p_ipas_id uuid, p_payment_id uuid, p_kind text, p_paid_on date, p_amount numeric, p_forex_rate numeric, p_doc_stamp_php numeric, p_misc_fee_php numeric, p_charge_fee_php numeric, p_method_id uuid, p_check_no text, p_proof_url text, p_percent_of_order numeric DEFAULT NULL::numeric, p_method_other text DEFAULT NULL::text, p_proof_urls text[] DEFAULT NULL::text[], p_ask_id uuid DEFAULT NULL::uuid, p_php_debited numeric DEFAULT NULL::numeric)
  RETURNS ipas_payments
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -19468,7 +20354,18 @@ begin
   elsif v_rate is not null and v_rate <= 0 then
     raise exception 'ipas_save_payment: the forex rate must be more than zero' using errcode = '22023';
   end if;
-  v_pesos := case when v_rate is null then null else round(p_amount * v_rate, 2) end;
+  if v_php then
+    v_pesos := null;
+  elsif p_php_debited is not null then
+    -- Pesos typed from the bank paper (#1278): they are the payment's rate. No rate is stored beside them.
+    if p_php_debited <= 0 then
+      raise exception 'ipas_save_payment: the pesos taken from the bank must be more than zero, or left blank' using errcode = '22023';
+    end if;
+    v_pesos := round(p_php_debited, 2);
+    v_rate := null;
+  else
+    v_pesos := case when v_rate is null then null else round(p_amount * v_rate, 2) end;
+  end if;
 
   -- The method: Others needs what it was; any other method keeps no typed text.
   select lower(btrim(label)) into v_label from public.ipas_options where id = p_method_id;
@@ -19794,6 +20691,146 @@ begin
     'approvals_cleared', to_jsonb(v_sections),
     'preparer_ids', to_jsonb(v_preparers)
   );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.ipas_set_charge_currency(p_charge_id uuid, p_currency text, p_amount numeric, p_rate numeric)
+ RETURNS ipas_charges
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public._ipas_money_writer('ipas_set_charge_currency');
+  v_ipas_id uuid;
+  v_before public.ipas_charges;
+  v_row public.ipas_charges;
+  v_currency text := upper(nullif(btrim(coalesce(p_currency, '')), ''));
+  v_amount numeric := round(p_amount, 2);
+begin
+  select ipas_id into v_ipas_id from public.ipas_charges where id = p_charge_id;
+  if v_ipas_id is null then
+    raise exception 'ipas_set_charge_currency: charge % not found', p_charge_id using errcode = '22023';
+  end if;
+  perform public._ipas_lock_open('ipas_set_charge_currency', v_ipas_id);
+  select * into v_before from public.ipas_charges where id = p_charge_id for update;
+
+  if v_currency is null or v_currency = 'PHP' then
+    -- Back to pesos: the pesos stay as they are.
+    if v_before.currency is null then
+      return v_before;
+    end if;
+    update public.ipas_charges set currency = null, amount_foreign = null, rate = null
+     where id = v_before.id returning * into v_row;
+  else
+    if v_currency !~ '^[A-Z]{3}$' then
+      raise exception 'ipas_set_charge_currency: give the currency as three letters, like USD' using errcode = '22023';
+    end if;
+    if v_amount is null or v_amount <= 0 then
+      raise exception 'ipas_set_charge_currency: the amount must be more than zero' using errcode = '22023';
+    end if;
+    if p_rate is null or p_rate <= 0 then
+      raise exception 'ipas_set_charge_currency: give the rate, in pesos for one %', v_currency using errcode = '22023';
+    end if;
+    if v_before.currency is not distinct from v_currency
+       and v_before.amount_foreign is not distinct from v_amount
+       and v_before.rate is not distinct from p_rate
+       and v_before.amount_php is not distinct from round(v_amount * p_rate, 2) then
+      return v_before;
+    end if;
+    update public.ipas_charges
+       set currency = v_currency, amount_foreign = v_amount, rate = p_rate, amount_php = round(v_amount * p_rate, 2)
+     where id = v_before.id returning * into v_row;
+  end if;
+
+  perform public._ipas_write_event(v_ipas_id, v_actor, 'charge_changed', jsonb_build_object(
+    'charge_id', v_row.id,
+    'kind', (select o.label from public.ipas_options o where o.id = v_row.kind_id),
+    'changes', jsonb_build_object('currency', jsonb_build_object('from', v_before.currency, 'to', v_row.currency))
+  ));
+  return v_row;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.ipas_set_compliance(p_ipas_id uuid, p_needed boolean, p_kind_ids uuid[] DEFAULT '{}'::uuid[])
+ RETURNS ipas
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public._ipas_compliance_writer('ipas_set_compliance');
+  v_row public.ipas;
+  v_wanted uuid[];
+  v_kind record;
+  v_before boolean;
+begin
+  if p_needed is null then
+    raise exception 'ipas_set_compliance: answer Yes or No' using errcode = '22023';
+  end if;
+
+  v_row := public._ipas_compliance_lock('ipas_set_compliance', p_ipas_id);
+  v_before := v_row.compliance_needed;
+
+  if p_needed then
+    select coalesce(array_agg(distinct k), '{}') into v_wanted from unnest(coalesce(p_kind_ids, '{}')) k where k is not null;
+    if cardinality(v_wanted) = 0 then
+      raise exception 'ipas_set_compliance: pick at least one kind' using errcode = '22023';
+    end if;
+    -- A kind must be a Compliance Requirement kind. A kind added now must be active; one the IPAS already
+    -- holds may be retired and stays.
+    if exists (
+      select 1 from unnest(v_wanted) w
+       where not exists (
+         select 1 from public.ipas_options o
+          where o.id = w and o.list = 'compliance_kind'
+            and (o.active or exists (
+              select 1 from public.ipas_compliance_requirements r where r.ipas_id = v_row.id and r.kind_id = o.id
+            ))
+       )
+    ) then
+      raise exception 'ipas_set_compliance: pick kinds from the active list' using errcode = '22023';
+    end if;
+  else
+    v_wanted := '{}';
+  end if;
+
+  -- Removing a kind takes it off the IPAS (and its tick with it).
+  for v_kind in
+    select r.id, r.kind_id, o.label
+      from public.ipas_compliance_requirements r
+      join public.ipas_options o on o.id = r.kind_id
+     where r.ipas_id = v_row.id and not (r.kind_id = any (v_wanted))
+     order by o.sort, o.label
+  loop
+    delete from public.ipas_compliance_requirements where id = v_kind.id;
+    perform public._ipas_write_event(v_row.id, v_actor, 'compliance_kind_removed',
+      jsonb_build_object('kind_id', v_kind.kind_id, 'kind', v_kind.label));
+  end loop;
+
+  if v_before is distinct from p_needed then
+    update public.ipas
+       set compliance_needed = p_needed, compliance_answered_by = v_actor, compliance_answered_at = now()
+     where id = v_row.id;
+    perform public._ipas_write_event(v_row.id, v_actor, 'compliance_answered',
+      jsonb_build_object('from', v_before, 'to', p_needed));
+  end if;
+
+  for v_kind in
+    select o.id, o.label
+      from public.ipas_options o
+     where o.id = any (v_wanted)
+       and not exists (select 1 from public.ipas_compliance_requirements r where r.ipas_id = v_row.id and r.kind_id = o.id)
+     order by o.sort, o.label
+  loop
+    insert into public.ipas_compliance_requirements (ipas_id, kind_id, created_by)
+    values (v_row.id, v_kind.id, v_actor);
+    perform public._ipas_write_event(v_row.id, v_actor, 'compliance_kind_added',
+      jsonb_build_object('kind_id', v_kind.id, 'kind', v_kind.label));
+  end loop;
+
+  select * into v_row from public.ipas where id = v_row.id;
+  return v_row;
 end;
 $function$
 ;
@@ -20397,9 +21434,6 @@ begin
   end if;
 
   -- The Purpose still has to fit the SORs it already has.
-  if p_purpose = 'project' and cardinality(v_before) = 0 then
-    raise exception 'ipas_set_purpose_and_sors: a Project IPAS needs at least one SOR, and the SORs can''t be changed after it is raised' using errcode = '22023';
-  end if;
   if p_purpose <> 'project' and cardinality(v_before) > 0 then
     raise exception 'ipas_set_purpose_and_sors: % names SORs, so it can only be a Project; the SORs can''t be changed after it is raised', v_row.number
       using errcode = '22023';
@@ -20514,6 +21548,7 @@ declare
   v_date date;
   v_cleared text[];
   v_from text;
+  v_goods text;
 begin
   if v_new is null then
     raise exception 'ipas_set_status: % isn''t a status step', coalesce(p_step, 'null') using errcode = '22023';
@@ -20529,11 +21564,14 @@ begin
   end if;
 
   v_from := v_row.status;
-  v_cur := coalesce(public._ipas_status_order(v_row.status), 0);
+  -- On For Payment, the goods step under it is where the order really is.
+  v_goods := case when v_from = 'for_payment' then coalesce(v_row.status_before_payment, 'order_draft') else v_from end;
+  v_cur := coalesce(public._ipas_status_order(v_goods), 0);
   select s.reached_on into v_existing from public.ipas_status_steps s where s.ipas_id = v_row.id and s.step = p_step;
 
   -- Moving back to a step that already has a day keeps that day unless a new one is given.
-  v_date := coalesce(p_reached_on, case when v_new <= v_cur then v_existing end, public._ipas_today());
+  v_date := coalesce(p_reached_on, case when p_step <> 'for_payment' and v_new <= v_cur then v_existing end,
+                     case when v_from = p_step then v_existing end, public._ipas_today());
   perform public._ipas_check_date('ipas_set_status', v_date, 'the ' || public._ipas_status_label(p_step) || ' date');
 
   -- Dates out of order are allowed (#1151 follow-up): the record shows a warning instead of refusing.
@@ -20542,19 +21580,33 @@ begin
     return v_row;
   end if;
 
-  with gone as (
-    delete from public.ipas_status_steps s
-     where s.ipas_id = v_row.id and public._ipas_status_order(s.step) > v_new
-    returning s.step
-  )
-  select array_agg(step order by public._ipas_status_order(step)) into v_cleared from gone;
+  if p_step = 'for_payment' then
+    -- A side step: every goods step keeps its row and day.
+    insert into public.ipas_status_steps (ipas_id, step, reached_on, set_by, set_at)
+    values (v_row.id, p_step, v_date, v_actor, now())
+    on conflict (ipas_id, step) do update
+      set reached_on = excluded.reached_on, set_by = excluded.set_by, set_at = excluded.set_at;
 
-  insert into public.ipas_status_steps (ipas_id, step, reached_on, set_by, set_at)
-  values (v_row.id, p_step, v_date, v_actor, now())
-  on conflict (ipas_id, step) do update
-    set reached_on = excluded.reached_on, set_by = excluded.set_by, set_at = excluded.set_at;
+    update public.ipas set status = p_step, status_before_payment = v_goods
+     where id = v_row.id returning * into v_row;
+  else
+    with gone as (
+      delete from public.ipas_status_steps s
+       where s.ipas_id = v_row.id and s.step <> 'for_payment' and public._ipas_status_order(s.step) > v_new
+      returning s.step
+    )
+    select array_agg(step order by public._ipas_status_order(step)) into v_cleared from gone;
 
-  update public.ipas set status = p_step where id = v_row.id returning * into v_row;
+    delete from public.ipas_status_steps s where s.ipas_id = v_row.id and s.step = 'for_payment';
+
+    insert into public.ipas_status_steps (ipas_id, step, reached_on, set_by, set_at)
+    values (v_row.id, p_step, v_date, v_actor, now())
+    on conflict (ipas_id, step) do update
+      set reached_on = excluded.reached_on, set_by = excluded.set_by, set_at = excluded.set_at;
+
+    update public.ipas set status = p_step, status_before_payment = null
+     where id = v_row.id returning * into v_row;
+  end if;
 
   perform public._ipas_write_event(v_row.id, v_actor, 'status_changed', jsonb_build_object(
     'from', v_from,
@@ -20613,6 +21665,41 @@ begin
   ));
 
   select * into v_row from public.ipas where id = v_row.id;
+  return v_row;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.ipas_set_status_remark(p_ipas_id uuid, p_remark text)
+ RETURNS ipas
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public._ipas_status_writer('ipas_set_status_remark');
+  v_row public.ipas;
+  v_text text := nullif(btrim(coalesce(p_remark, '')), '');
+  v_from text;
+begin
+  if v_text is not null and char_length(v_text) > 500 then
+    raise exception 'ipas_set_status_remark: keep the remark under 500 characters' using errcode = '22023';
+  end if;
+
+  v_row := public._ipas_lock_open('ipas_set_status_remark', p_ipas_id);
+  v_from := v_row.status_remark;
+  if v_from is not distinct from v_text then
+    return v_row;
+  end if;
+
+  update public.ipas
+     set status_remark = v_text,
+         status_remark_by = case when v_text is null then null else v_actor end,
+         status_remark_at = case when v_text is null then null else now() end
+   where id = v_row.id
+  returning * into v_row;
+
+  perform public._ipas_write_event(v_row.id, v_actor, 'status_remark_changed', jsonb_build_object('from', v_from, 'to', v_text));
+
   return v_row;
 end;
 $function$
@@ -21287,29 +22374,37 @@ declare
 begin
   if new.state is distinct from old.state then
     if new.state = 'filed' then
+      delete from public.ipas_status_steps where ipas_id = new.id and step = 'for_payment';
       insert into public.ipas_status_steps (ipas_id, step, reached_on, set_by)
       values (new.id, 'done', public._ipas_today(), public.get_employee_id())
       on conflict (ipas_id, step) do update set reached_on = excluded.reached_on, set_by = excluded.set_by, set_at = now();
       new.status := 'done';
+      new.status_before_payment := null;
     elsif old.state = 'filed' and new.state = 'open' then
       delete from public.ipas_status_steps where ipas_id = new.id and step = 'done';
       select s.step into v_last from public.ipas_status_steps s
-       where s.ipas_id = new.id and public._ipas_status_order(s.step) is not null
+       where s.ipas_id = new.id and s.step <> 'for_payment' and public._ipas_status_order(s.step) is not null
        order by public._ipas_status_order(s.step) desc limit 1;
       new.status := coalesce(v_last, 'order_draft');
     elsif new.state = 'cancelled' then
       new.status := null;
+      new.status_before_payment := null;
     end if;
   end if;
 
   if new.source is distinct from old.source and new.source = 'local' then
     delete from public.ipas_status_steps
      where ipas_id = new.id and step in ('customs', 'local_hub', 'out_for_delivery');
-    if new.status in ('customs', 'local_hub', 'out_for_delivery') then
+    if new.status in ('customs', 'local_hub', 'out_for_delivery')
+       or new.status_before_payment in ('customs', 'local_hub', 'out_for_delivery') then
       select s.step into v_last from public.ipas_status_steps s
-       where s.ipas_id = new.id and public._ipas_status_order(s.step) is not null
+       where s.ipas_id = new.id and s.step <> 'for_payment' and public._ipas_status_order(s.step) is not null
        order by public._ipas_status_order(s.step) desc limit 1;
-      new.status := coalesce(v_last, 'order_draft');
+      if new.status = 'for_payment' then
+        new.status_before_payment := coalesce(v_last, 'order_draft');
+      else
+        new.status := coalesce(v_last, 'order_draft');
+      end if;
     end if;
   end if;
 
@@ -21369,7 +22464,7 @@ end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.ipas_summaries_for_sor(p_opportunity_id uuid)
- RETURNS TABLE(ipas_id uuid, number text, po_number text, supplier text, purpose text, state text, computation_status text, signoffs jsonb, landed_cost_total_php numeric, landed_cost_mark text, status text, status_reached_on date, on_hold boolean, direct_delivery boolean)
+ RETURNS TABLE(ipas_id uuid, number text, po_number text, supplier text, purpose text, state text, computation_status text, signoffs jsonb, landed_cost_total_php numeric, landed_cost_mark text, status text, status_reached_on date, on_hold boolean, direct_delivery boolean, compliance jsonb)
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
@@ -21407,7 +22502,21 @@ AS $function$
     i.status,
     (select st.reached_on from public.ipas_status_steps st where st.ipas_id = i.id and st.step = i.status),
     coalesce(i.on_hold, false),
-    coalesce(i.direct_delivery, false)
+    coalesce(i.direct_delivery, false),
+    -- #1251: null on an IPAS that does not ask; else the answer and each kind with its done day (no note).
+    case when i.compliance_asked then
+      jsonb_build_object(
+        'needed', i.compliance_needed,
+        'kinds', coalesce((
+          select jsonb_agg(
+                   jsonb_build_object('id', r.id, 'kind_id', r.kind_id, 'label', o.label, 'done_on', r.done_on)
+                   order by o.sort, o.label)
+            from public.ipas_compliance_requirements r
+            join public.ipas_options o on o.id = r.kind_id
+           where r.ipas_id = i.id
+        ), '[]'::jsonb)
+      )
+    end
   from public.ipas i
   cross join lateral (
     select coalesce(array_agg(so.section::text || ':' || so.role), '{}'::text[]) as live
@@ -21434,6 +22543,54 @@ AS $function$
   order by
     case i.state when 'open' then 0 when 'filed' then 1 else 2 end,
     i.number;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.ipas_tick_compliance(p_requirement_id uuid, p_done_on date DEFAULT NULL::date, p_note text DEFAULT NULL::text)
+ RETURNS ipas_compliance_requirements
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public._ipas_compliance_writer('ipas_tick_compliance');
+  v_req public.ipas_compliance_requirements;
+  v_ipas public.ipas;
+  v_kind text;
+  v_day date := coalesce(p_done_on, public._ipas_today());
+  v_note text := nullif(btrim(coalesce(p_note, '')), '');
+begin
+  select * into v_req from public.ipas_compliance_requirements where id = p_requirement_id;
+  if v_req.id is null then
+    raise exception 'ipas_tick_compliance: Compliance Requirement not found' using errcode = '22023';
+  end if;
+
+  v_ipas := public._ipas_compliance_lock('ipas_tick_compliance', v_req.ipas_id);
+  select * into v_req from public.ipas_compliance_requirements where id = p_requirement_id;
+  if v_req.id is null then
+    raise exception 'ipas_tick_compliance: Compliance Requirement not found' using errcode = '22023';
+  end if;
+
+  if v_note is not null and char_length(v_note) > 500 then
+    raise exception 'ipas_tick_compliance: the note is up to 500 characters' using errcode = '22023';
+  end if;
+  perform public._ipas_check_date('ipas_tick_compliance', v_day, 'the done day');
+
+  if v_req.done_on is not distinct from v_day and v_req.note is not distinct from v_note then
+    return v_req;
+  end if;
+
+  select o.label into v_kind from public.ipas_options o where o.id = v_req.kind_id;
+
+  update public.ipas_compliance_requirements
+     set done_on = v_day, note = v_note, done_by = v_actor, updated_at = now()
+   where id = v_req.id
+   returning * into v_req;
+
+  perform public._ipas_write_event(v_ipas.id, v_actor, 'compliance_ticked',
+    jsonb_build_object('requirement_id', v_req.id, 'kind', v_kind, 'done_on', v_day, 'note', v_note));
+
+  return v_req;
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.ipas_tick_document(p_document_id uuid, p_side text, p_value boolean)
@@ -21568,6 +22725,47 @@ begin
     'cleared_section_7', to_jsonb(v_cascade),
     'notify_ids', to_jsonb(v_notify)
   );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.ipas_untick_compliance(p_requirement_id uuid)
+ RETURNS ipas_compliance_requirements
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public._ipas_compliance_writer('ipas_untick_compliance');
+  v_req public.ipas_compliance_requirements;
+  v_ipas public.ipas;
+  v_kind text;
+begin
+  select * into v_req from public.ipas_compliance_requirements where id = p_requirement_id;
+  if v_req.id is null then
+    raise exception 'ipas_untick_compliance: Compliance Requirement not found' using errcode = '22023';
+  end if;
+
+  v_ipas := public._ipas_compliance_lock('ipas_untick_compliance', v_req.ipas_id);
+  select * into v_req from public.ipas_compliance_requirements where id = p_requirement_id;
+  if v_req.id is null then
+    raise exception 'ipas_untick_compliance: Compliance Requirement not found' using errcode = '22023';
+  end if;
+
+  if v_req.done_on is null then
+    return v_req;
+  end if;
+
+  select o.label into v_kind from public.ipas_options o where o.id = v_req.kind_id;
+
+  update public.ipas_compliance_requirements
+     set done_on = null, note = null, done_by = null, updated_at = now()
+   where id = v_req.id
+   returning * into v_req;
+
+  perform public._ipas_write_event(v_ipas.id, v_actor, 'compliance_unticked',
+    jsonb_build_object('requirement_id', v_req.id, 'kind', v_kind));
+
+  return v_req;
 end;
 $function$
 ;
@@ -21820,6 +23018,7 @@ CREATE OR REPLACE FUNCTION public.is_head()
  RETURNS boolean
  LANGUAGE sql
  SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
 AS $function$
   SELECT is_head FROM public.employees WHERE email = auth.jwt() ->> 'email';
 $function$
@@ -21828,6 +23027,7 @@ CREATE OR REPLACE FUNCTION public.is_hr()
  RETURNS boolean
  LANGUAGE sql
  SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
 AS $function$
   SELECT is_hr FROM public.employees WHERE email = auth.jwt() ->> 'email';
 $function$
@@ -21849,6 +23049,7 @@ CREATE OR REPLACE FUNCTION public.is_role_simulator()
  RETURNS boolean
  LANGUAGE sql
  SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
 AS $function$
   select is_role_simulator from public.employees where email = auth.jwt() ->> 'email';
 $function$
@@ -21857,6 +23058,7 @@ CREATE OR REPLACE FUNCTION public.is_super_admin()
  RETURNS boolean
  LANGUAGE sql
  SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
 AS $function$
   SELECT is_super_admin FROM public.employees WHERE email = auth.jwt() ->> 'email';
 $function$
@@ -23336,6 +24538,7 @@ CREATE OR REPLACE FUNCTION public.protect_task_verification()
  RETURNS trigger
  LANGUAGE plpgsql
  SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
 AS $function$BEGIN
   IF OLD.hr_verified IS DISTINCT FROM NEW.hr_verified THEN
     IF NOT EXISTS (
@@ -23367,6 +24570,99 @@ AS $function$
   left join purchase_requests r on r.id = p_request_id
   left join purchase_request_members m
     on m.request_id = r.id and m.employee_id = get_employee_id();
+$function$
+;
+CREATE OR REPLACE FUNCTION public.purchase_request_add_items(p_request_id uuid, p_items jsonb)
+ RETURNS uuid[]
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_req public.purchase_requests := public._purchase_request_for_adding(p_request_id, 'purchase_request_add_items');
+  v_count int;
+  v_row jsonb;
+  v_n int := 0;
+  v_at text;
+  v_name text;
+  v_quantity numeric;
+  v_purpose text;
+  v_images jsonb;
+  v_odoo int;
+  v_item public.purchase_request_items;
+  v_ids uuid[] := '{}';
+begin
+  if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then
+    raise exception 'purchase_request_add_items: add at least one product' using errcode = '22023';
+  end if;
+  v_count := jsonb_array_length(p_items);
+  if v_count > 50 then
+    raise exception 'purchase_request_add_items: add at most 50 products at a time' using errcode = '22023';
+  end if;
+
+  for v_row in select value from jsonb_array_elements(p_items) loop
+    v_n := v_n + 1;
+    v_at := case when v_count > 1 then format('product %s: ', v_n) else '' end;
+
+    if jsonb_typeof(v_row) <> 'object' then
+      raise exception 'purchase_request_add_items: %each product must be an object', v_at using errcode = '22023';
+    end if;
+
+    v_name := nullif(btrim(v_row->>'name'), '');
+    if v_name is null then
+      raise exception 'purchase_request_add_items: %a product needs a name', v_at using errcode = '22023';
+    end if;
+
+    begin
+      v_quantity := (v_row->>'quantity')::numeric;
+    exception when others then
+      v_quantity := null;
+    end;
+    if v_quantity is null or v_quantity <= 0 then
+      raise exception 'purchase_request_add_items: %the quantity must be more than zero', v_at using errcode = '22023';
+    end if;
+    perform public._purchase_request_item_limits(v_at, v_name, v_quantity, v_row->>'unit', v_row->>'description');
+
+    v_purpose := coalesce(nullif(v_row->>'purpose', ''), 'client');
+    if v_purpose not in ('client', 'job') then
+      raise exception 'purchase_request_add_items: %say whether it is for the client or material for the job', v_at using errcode = '22023';
+    end if;
+
+    v_images := coalesce(v_row->'images', '[]'::jsonb);
+    if jsonb_typeof(v_images) <> 'array'
+       or jsonb_array_length(v_images) > 5
+       or exists (
+         select 1 from jsonb_array_elements(v_images) img
+         where jsonb_typeof(img) <> 'object' or nullif(img->>'url', '') is null
+       ) then
+      raise exception 'purchase_request_add_items: %images must be up to 5 uploaded files', v_at using errcode = '22023';
+    end if;
+
+    v_odoo := null;
+    if nullif(v_row->>'odoo_product_id', '') is not null then
+      begin
+        v_odoo := (v_row->>'odoo_product_id')::int;
+      exception when others then
+        v_odoo := null;
+      end;
+      if v_odoo is null or v_odoo <= 0 then
+        raise exception 'purchase_request_add_items: %the Odoo product is not valid', v_at using errcode = '22023';
+      end if;
+    end if;
+
+    insert into public.purchase_request_items
+      (request_id, source, odoo_product_id, name, unit, quantity, description, images, purpose, requested_by)
+    values
+      (v_req.id, 'new', v_odoo, v_name, nullif(btrim(v_row->>'unit'), ''), v_quantity,
+       nullif(btrim(v_row->>'description'), ''), v_images, v_purpose, public.get_employee_id())
+    returning * into v_item;
+
+    perform public._purchase_request_item_added(v_item);
+    v_ids := v_ids || v_item.id;
+  end loop;
+
+  return v_ids;
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.purchase_request_add_member(p_request_id uuid, p_employee_id uuid)
@@ -23405,6 +24701,7 @@ begin
   if p_quantity is null or p_quantity <= 0 then
     raise exception 'purchase_request_add_new_item: the quantity must be more than zero' using errcode = '22023';
   end if;
+  perform public._purchase_request_item_limits('', p_name, p_quantity, p_unit, p_description);
   if p_purpose is null or p_purpose not in ('client', 'job') then
     raise exception 'purchase_request_add_new_item: say whether it is for the client or material for the job' using errcode = '22023';
   end if;
@@ -23626,19 +24923,8 @@ AS $function$
       and (
         r.buyer_id = get_employee_id()
         or (r.opportunity_id is null and r.created_by = get_employee_id())
-        or exists (
-          select 1 from purchase_request_members m
-          where m.request_id = r.id
-            and m.employee_id = get_employee_id()
-            and (
-              m.side in ('sales', 'requester')
-              or exists (
-                select 1 from sales_opportunities o, public._sor_deal_team_roles(o) t
-                where o.id = r.opportunity_id and t.employee_id = m.employee_id
-              )
-              or public._purchase_request_may_request(r, m.employee_id)
-            )
-        )
+        or is_purchase_request_member(r.id)
+        or coalesce(is_super_admin(), false)
       )
   );
 $function$
@@ -23716,6 +25002,9 @@ begin
   if v_reason = '' then
     raise exception 'Say why you are deleting this request.' using errcode = '22023';
   end if;
+  if char_length(v_reason) > 500 then
+    raise exception 'The reason must be 500 characters or fewer.' using errcode = '22023';
+  end if;
 
   select * into v_req from public.purchase_requests where id = p_request_id for update;
   if not found or v_req.deleted_at is not null then
@@ -23770,7 +25059,7 @@ AS $function$
     r.title,
     coalesce(nullif(o.sales_reference, ''), o.sor_code, o.opportunity_no),
     r.opportunity_id,
-    (select count(*)::integer from public.purchase_request_items it where it.request_id = r.id),
+    (select count(*)::integer from public.purchase_request_items it where it.request_id = r.id and it.removed_at is null),
     r.deleted_at,
     e.name,
     r.delete_reason
@@ -23780,6 +25069,126 @@ AS $function$
   where r.deleted_at is not null
     and (coalesce(public.is_super_admin(), false) or coalesce(public.has_purchasing_access(), false))
   order by r.deleted_at desc;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.purchase_request_edit_item(p_item_id uuid, p_item jsonb)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_old public.purchase_request_items := public._purchase_request_item_for_changing(p_item_id, 'purchase_request_edit_item');
+  v_name text;
+  v_quantity numeric;
+  v_unit text;
+  v_description text;
+  v_purpose text;
+  v_images jsonb;
+  v_odoo int;
+  v_parts text[] := '{}';
+  v_actor uuid := public.get_employee_id();
+begin
+  if p_item is null or jsonb_typeof(p_item) <> 'object' then
+    raise exception 'purchase_request_edit_item: send the product as an object' using errcode = '22023';
+  end if;
+
+  v_name := nullif(btrim(p_item->>'name'), '');
+  if v_name is null then
+    raise exception 'purchase_request_edit_item: a product needs a name' using errcode = '22023';
+  end if;
+
+  begin
+    v_quantity := (p_item->>'quantity')::numeric;
+  exception when others then
+    v_quantity := null;
+  end;
+  if v_quantity is null or v_quantity <= 0 then
+    raise exception 'purchase_request_edit_item: the quantity must be more than zero' using errcode = '22023';
+  end if;
+
+  v_unit := nullif(btrim(p_item->>'unit'), '');
+  v_description := nullif(btrim(p_item->>'description'), '');
+  perform public._purchase_request_item_limits('', v_name, v_quantity, v_unit, v_description);
+
+  v_purpose := coalesce(nullif(p_item->>'purpose', ''), 'client');
+  if v_purpose not in ('client', 'job') then
+    raise exception 'purchase_request_edit_item: say whether it is for the client or material for the job' using errcode = '22023';
+  end if;
+
+  v_images := coalesce(p_item->'images', '[]'::jsonb);
+  if jsonb_typeof(v_images) <> 'array'
+     or jsonb_array_length(v_images) > 5
+     or exists (
+       select 1 from jsonb_array_elements(v_images) img
+       where jsonb_typeof(img) <> 'object' or nullif(img->>'url', '') is null
+     ) then
+    raise exception 'purchase_request_edit_item: images must be up to 5 uploaded files' using errcode = '22023';
+  end if;
+
+  v_odoo := null;
+  if nullif(p_item->>'odoo_product_id', '') is not null then
+    begin
+      v_odoo := (p_item->>'odoo_product_id')::int;
+    exception when others then
+      v_odoo := null;
+    end;
+    if v_odoo is null or v_odoo <= 0 then
+      raise exception 'purchase_request_edit_item: the Odoo product is not valid' using errcode = '22023';
+    end if;
+  end if;
+
+  if v_name is distinct from v_old.name then
+    v_parts := v_parts || format('name to %s', v_name);
+  elsif v_odoo is distinct from v_old.odoo_product_id then
+    v_parts := v_parts || case when v_odoo is null then 'no longer from Odoo' else 'now from Odoo' end;
+  end if;
+  if v_quantity is distinct from v_old.quantity or v_unit is distinct from nullif(btrim(v_old.unit), '') then
+    v_parts := v_parts || format('quantity %s → %s',
+      public._purchase_request_item_amount(v_old.quantity, v_old.unit),
+      public._purchase_request_item_amount(v_quantity, v_unit));
+  end if;
+  if v_purpose is distinct from v_old.purpose then
+    v_parts := v_parts || case when v_purpose = 'job' then 'now material for the job' else 'now for the client' end;
+  end if;
+  if v_description is distinct from nullif(btrim(v_old.description), '') then
+    v_parts := v_parts || 'description'::text;
+  end if;
+  if v_images is distinct from v_old.images then
+    v_parts := v_parts || 'photos'::text;
+  end if;
+
+  if cardinality(v_parts) = 0 then
+    return false;
+  end if;
+
+  update public.purchase_request_items
+     set name = v_name,
+         quantity = v_quantity,
+         unit = v_unit,
+         description = v_description,
+         images = v_images,
+         purpose = v_purpose,
+         odoo_product_id = v_odoo
+   where id = v_old.id;
+
+  perform public._purchase_request_post_event(
+    v_old.request_id,
+    v_actor,
+    format('Changed %s: %s.', v_old.name, array_to_string(v_parts, ', ')),
+    jsonb_build_object(
+      'event', 'item_edited',
+      'item_id', v_old.id,
+      'before', jsonb_build_object(
+        'name', v_old.name, 'quantity', v_old.quantity, 'unit', v_old.unit, 'description', v_old.description,
+        'images', v_old.images, 'purpose', v_old.purpose, 'odoo_product_id', v_old.odoo_product_id),
+      'after', jsonb_build_object(
+        'name', v_name, 'quantity', v_quantity, 'unit', v_unit, 'description', v_description,
+        'images', v_images, 'purpose', v_purpose, 'odoo_product_id', v_odoo)
+    )
+  );
+  return true;
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.purchase_request_item_apply_po_check(p_actor_email text, p_item_id uuid, p_action text, p_po_number text, p_odoo text)
@@ -24430,6 +25839,7 @@ AS $function$
       count(*) filter (where not public._purchase_request_item_is_closed(it.status)) as open_count
     from public.purchase_request_items it
     where it.request_id = r.id
+      and it.removed_at is null
   ) i on true
   left join lateral (
     select max(msg.created_at) as last_message_at
@@ -24439,6 +25849,35 @@ AS $function$
   where (p_request_id is null or r.id = p_request_id)
     and public.can_read_purchase_request(r.id)
   order by greatest(r.updated_at, m.last_message_at) desc nulls last, r.created_at desc;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.purchase_request_remove_item(p_item_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_old public.purchase_request_items := public._purchase_request_item_for_changing(p_item_id, 'purchase_request_remove_item');
+  v_actor uuid := public.get_employee_id();
+begin
+  update public.purchase_request_items
+     set status = 'cancelled',
+         stock_short_free = null,
+         stock_short_needed = null,
+         status_changed_by = v_actor,
+         status_changed_at = now(),
+         removed_at = now(),
+         removed_by = v_actor
+   where id = v_old.id;
+
+  perform public._purchase_request_post_event(
+    v_old.request_id,
+    v_actor,
+    format('Removed %s × %s.', v_old.name, public._purchase_request_item_amount(v_old.quantity, v_old.unit)),
+    jsonb_build_object('event', 'item_removed', 'item_id', v_old.id, 'from', v_old.status)
+  );
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.purchase_request_remove_member(p_request_id uuid, p_employee_id uuid)
@@ -24866,7 +26305,7 @@ begin
   end if;
   if v_req.buyer_id is not null then
     select name into v_name from public.employees where id = v_req.buyer_id;
-    raise exception 'purchase_request_take: % is already the Buyer', coalesce(v_name, 'someone else') using errcode = '55000';
+    raise exception 'purchase_request_take: % is already the Buyer', coalesce(v_name, 'someone else') using errcode = '22023';
   end if;
 
   update public.purchase_requests set buyer_id = v_actor where id = p_request_id
@@ -25672,6 +27111,21 @@ begin
 end
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.request_canvass_no_other_supplier_stamp()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if auth.uid() is not null then
+    new.actor_id := public.get_employee_id();
+    new.created_at := now();
+  end if;
+  return new;
+end
+$function$
+;
 CREATE OR REPLACE FUNCTION public.request_canvass_quote_prices_guard_locked()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -25844,6 +27298,17 @@ begin
 end
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.request_canvass_suppliers_keep_created_by()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+begin
+  new.created_by := old.created_by;
+  return new;
+end
+$function$
+;
 CREATE OR REPLACE FUNCTION public.request_canvass_touch()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -25894,6 +27359,11 @@ begin
     return old;
   end if;
 
+  -- The person first: someone without Purchasing is not allowed, whatever the supplier count.
+  if auth.uid() is not null and not public.canvass_can_write() then
+    raise exception 'You are not allowed to pick a Canvass winner.' using errcode = '42501';
+  end if;
+
   if v_status = 'cancelled' then
     raise exception 'A cancelled line can''t get a winner.' using errcode = '22023';
   end if;
@@ -25911,10 +27381,28 @@ begin
     raise exception 'A winner needs three suppliers, or a No other supplier note for the missing ones.' using errcode = '22023';
   end if;
 
-  if tg_op = 'INSERT' then
-    new.chosen_by := coalesce(new.chosen_by, public.get_employee_id());
-  end if;
   new.reason := btrim(new.reason);
+  return new;
+end
+$function$
+;
+CREATE OR REPLACE FUNCTION public.request_canvass_winners_stamp()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if auth.uid() is not null then
+    if tg_op = 'INSERT' or new.supplier_id is distinct from old.supplier_id then
+      new.chosen_by := public.get_employee_id();
+      new.chosen_at := now();
+    else
+      -- Same supplier (say, only the reason changed): keep who chose it and when.
+      new.chosen_by := old.chosen_by;
+      new.chosen_at := old.chosen_at;
+    end if;
+  end if;
   return new;
 end
 $function$
@@ -26863,6 +28351,10 @@ begin
     raise exception 'You do not have Bug Reports access.';
   end if;
 
+  if p_resolved is null then
+    raise exception 'Say resolved or not.';
+  end if;
+
   select resolved_at is not null into v_was_resolved from bug_reports where id = p_id for update;
   if not found then
     raise exception 'Bug report not found.';
@@ -27321,7 +28813,16 @@ declare
   v_visit public.sor_stage_visits;
   v_existing public.sor_condition_status;
   v_row public.sor_condition_status;
+  v_actor uuid := public.get_employee_id();
 begin
+  if v_actor is null
+     or coalesce(public.sor_access_level(p_opportunity_id), 'none') not in ('full', 'participant') then
+    raise exception 'Certify: you cannot tick conditions on this SOR.' using errcode = '42501';
+  end if;
+  if p_actor_id is not null and p_actor_id <> v_actor then
+    raise exception 'Certify: you can only tick as yourself.' using errcode = '42501';
+  end if;
+
   select so.flow_stage_id is not null into v_has_flow
     from public.sales_opportunities so
     where so.id = p_opportunity_id and coalesce(so.is_deleted, false) = false;
@@ -27352,7 +28853,7 @@ begin
   end if;
 
   insert into public.sor_condition_status (opportunity_id, condition_id, satisfied_by, stage_visit_id)
-  values (p_opportunity_id, p_condition_id, p_actor_id, v_visit.id)
+  values (p_opportunity_id, p_condition_id, v_actor, v_visit.id)
   returning * into v_row;
 
   return query select
@@ -27533,7 +29034,15 @@ declare
   v_opportunity public.sales_opportunities;
   v_selector jsonb;
   v_allowed boolean := false;
+  v_actor uuid := public.get_employee_id();
 begin
+  if v_actor is null then
+    raise exception 'sor_decide_action_run: sign in first' using errcode = '42501';
+  end if;
+  if p_actor_id is not null and p_actor_id <> v_actor then
+    raise exception 'sor_decide_action_run: you can only decide as yourself' using errcode = '42501';
+  end if;
+
   if p_decision not in ('create', 'skip') then
     raise exception 'sor_decide_action_run: invalid decision %', p_decision;
   end if;
@@ -27560,42 +29069,42 @@ begin
   else
     for v_selector in select * from jsonb_array_elements(v_row.decider)
     loop
-      if v_selector->>'type' = 'employee' and (v_selector->>'id')::uuid = p_actor_id then
+      if v_selector->>'type' = 'employee' and (v_selector->>'id')::uuid = v_actor then
         v_allowed := true;
       elsif v_selector->>'type' = 'group'
         and exists (
           select 1 from public.employee_group_members egm
           where egm.group_id = (v_selector->>'id')::uuid
-            and egm.employee_id = p_actor_id
+            and egm.employee_id = v_actor
         ) then
         v_allowed := true;
       elsif v_selector->>'type' = 'team'
         and exists (
           select 1 from public.employees e
-          where e.id = p_actor_id
+          where e.id = v_actor
             and upper(trim(e.sub_department)) = upper(trim(v_selector->>'team'))
         ) then
         v_allowed := true;
       elsif v_selector->>'type' = 'department'
         and exists (
           select 1 from public.employees e
-          where e.id = p_actor_id
+          where e.id = v_actor
             and nullif(upper(trim(e.department)), '') = upper(trim(v_selector->>'department'))
         ) then
         v_allowed := true;
       elsif v_selector->>'type' = 'role' and v_opportunity.id is not null then
         case v_selector->>'role'
           when 'deal_owner' then
-            v_allowed := v_opportunity.deal_owner_id = p_actor_id;
+            v_allowed := v_opportunity.deal_owner_id = v_actor;
           when 'closing_sales' then
-            v_allowed := v_opportunity.closing_sales_id = p_actor_id;
+            v_allowed := v_opportunity.closing_sales_id = v_actor;
           when 'support_sales' then
-            v_allowed := v_opportunity.support_sales_1_id = p_actor_id
-              or v_opportunity.support_sales_2_id = p_actor_id;
+            v_allowed := v_opportunity.support_sales_1_id = v_actor
+              or v_opportunity.support_sales_2_id = v_actor;
           when 'sales_director' then
-            v_allowed := v_opportunity.sales_director_id = p_actor_id;
+            v_allowed := v_opportunity.sales_director_id = v_actor;
           when 'registrar' then
-            v_allowed := v_opportunity.registered_by = p_actor_id;
+            v_allowed := v_opportunity.registered_by = v_actor;
           else
             v_allowed := false;
         end case;
@@ -27605,11 +29114,11 @@ begin
   end if;
 
   if not v_allowed then
-    raise exception 'sor_decide_action_run: actor % is not a decider for run %', p_actor_id, p_run_id;
+    raise exception 'sor_decide_action_run: actor % is not a decider for run %', v_actor, p_run_id using errcode = '42501';
   end if;
 
   update public.sor_action_runs
-  set decided_by = p_actor_id,
+  set decided_by = v_actor,
       decided_at = now(),
       outcome = case when p_decision = 'create' then 'created' else 'skipped' end
   where id = p_run_id
@@ -27757,9 +29266,19 @@ CREATE OR REPLACE FUNCTION public.sor_finish_action_run(p_run_id uuid, p_outcome
 AS $function$
 declare
   v_row public.sor_action_runs;
+  v_opportunity_id uuid;
 begin
   if p_outcome not in ('created', 'skipped', 'failed') then
     raise exception 'sor_finish_action_run: invalid outcome %', p_outcome;
+  end if;
+
+  -- Whoever is signed in must be able to see the SOR. Only the service role skips it.
+  if coalesce(auth.role(), '') <> 'service_role' then
+    select r.opportunity_id into v_opportunity_id from public.sor_action_runs r where r.id = p_run_id;
+    if v_opportunity_id is null
+       or coalesce(public.sor_access_level(v_opportunity_id), 'none') not in ('full', 'participant') then
+      raise exception 'sor_finish_action_run: not allowed on this SOR' using errcode = '42501';
+    end if;
   end if;
 
   update public.sor_action_runs
@@ -29312,7 +30831,8 @@ begin
               order by i.created_at, i.id
             )
        from public.purchase_request_items i
-      where i.request_id = v_request_id),
+      where i.request_id = v_request_id
+        and i.removed_at is null),
     '[]'::jsonb
   );
 end;
@@ -29352,6 +30872,7 @@ AS $function$
       ) order by it.created_at, it.id)
       from public.purchase_request_items it
       where it.request_id = r.id
+        and it.removed_at is null
     ), '[]'::jsonb)
   from public.purchase_requests r
   left join public.employees b on b.id = r.buyer_id
@@ -30803,6 +32324,7 @@ CREATE OR REPLACE FUNCTION public.submit_bug_report(p_description text, p_attach
 AS $function$
 declare
   v_reporter uuid;
+  v_description text := public.bug_report_trim(coalesce(p_description, ''));
   v_attachments jsonb := coalesce(p_attachments, '[]'::jsonb);
   v_id uuid;
 begin
@@ -30811,8 +32333,23 @@ begin
     raise exception 'Not signed in as a recognized employee.';
   end if;
 
-  if length(btrim(coalesce(p_description, ''))) = 0 then
+  if length(v_description) = 0 then
     raise exception 'Describe the bug before sending.';
+  end if;
+  if length(v_description) > 10000 then
+    raise exception 'Keep a report under 10000 characters.';
+  end if;
+  if length(coalesce(p_page_url, '')) > 2000 then
+    raise exception 'The page address is too long (2000 characters at most).';
+  end if;
+  if length(coalesce(p_user_agent, '')) > 500 then
+    raise exception 'The browser text is too long (500 characters at most).';
+  end if;
+  if length(coalesce(p_app_version, '')) > 500 then
+    raise exception 'The version text is too long (500 characters at most).';
+  end if;
+  if length(coalesce(p_environment, '')) > 500 then
+    raise exception 'The environment text is too long (500 characters at most).';
   end if;
 
   if jsonb_typeof(v_attachments) <> 'array' then
@@ -30827,14 +32364,33 @@ begin
   ) then
     raise exception 'Attachment is not one of your uploads.';
   end if;
+  -- <employee id>/<uuid>.<ext>; the extension may be missing or empty, as the
+  -- button builds it from the file's name.
+  if exists (
+    select 1 from jsonb_array_elements(v_attachments) a
+    where a->>'path' like '%..%'
+       or a->>'path' !~ ('^' || v_reporter::text || '/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\.[a-z0-9]*)?$')
+  ) then
+    raise exception 'Attachment path is not valid.';
+  end if;
+  if exists (
+    select 1 from jsonb_array_elements(v_attachments) a
+    where not exists (
+      select 1 from storage.objects o
+      where o.bucket_id = 'bug-reports'
+        and o.name = a->>'path'
+    )
+  ) then
+    raise exception 'An attached file could not be found. Attach it again and resend.';
+  end if;
 
   insert into bug_reports (reporter_id, description, attachments, page_url, user_agent, app_version, environment)
-  values (v_reporter, btrim(p_description), v_attachments, p_page_url, p_user_agent, p_app_version, p_environment)
+  values (v_reporter, v_description, v_attachments, p_page_url, p_user_agent, p_app_version, p_environment)
   returning id into v_id;
 
   insert into notifications (recipient_id, sender_id, type, title, message, reference_id)
   select e.id, v_reporter, 'BUG_REPORT_SUBMITTED', 'New bug report',
-         left(split_part(btrim(p_description), E'\n', 1), 140), v_id::text
+         left(split_part(v_description, E'\n', 1), 140), v_id::text
   from employees e
   where (e.is_super_admin or e.has_bug_report_access)
     and not coalesce(e.is_deleted, false)
@@ -30842,6 +32398,36 @@ begin
 
   return v_id;
 end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.task_activity_visible(p_activity_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- Same rule as the policy "Task activity follows the task read rule" on task_activity. Keep them in step.
+  select exists (
+    select 1 from public.task_activity ta
+    where ta.id = p_activity_id
+      and (
+        public.is_super_admin()
+        or ta.author_id = public.get_employee_id()
+        or exists (
+          select 1 from public.tasks t
+          where t.id = ta.task_id
+            and (
+              t.logged_by = public.get_employee_id()
+              or t.reported_to = public.get_employee_id()
+              or t.evaluated_by = public.get_employee_id()
+              or public.is_hr()
+              or (public.is_head() and exists (
+                    select 1 from public.employees me join public.employees creator on creator.id = t.logged_by
+                    where me.id = public.get_employee_id() and not (me.department is distinct from creator.department)))
+            )
+        )
+      )
+  )
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.tasks_broadcast_change()
@@ -30880,29 +32466,194 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.tasks_guard_review()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_me uuid := public.get_employee_id();
+  v_reviewer boolean;
+  v_owner uuid;
+  v_reported uuid;
+begin
+  if current_user not in ('authenticated', 'anon') or auth.uid() is null then
+    return new;
+  end if;
+  -- Reviewers are worked out from the saved task, not from the values being written.
+  if tg_op = 'INSERT' then
+    v_owner := new.logged_by;
+    v_reported := new.reported_to;
+  else
+    v_owner := old.logged_by;
+    v_reported := old.reported_to;
+  end if;
+  v_reviewer := coalesce(
+    public.is_super_admin() or public.is_hr()
+    or (v_reported = v_me and v_owner is distinct from v_me)
+    or (public.is_head() and exists (
+          select 1 from public.employees me join public.employees creator on creator.id = v_owner
+          where me.id = v_me and not (me.department is distinct from creator.department))),
+    false);
+  if v_reviewer then
+    return new;
+  end if;
+  if tg_op = 'INSERT' then
+    if new.status in ('COMPLETED', 'NOT APPROVED') or coalesce(new.grade, 0) <> 0
+       or new.evaluated_by is not null or coalesce(new.hr_verified, false) then
+      raise exception 'Only the reviewing head or HR can record a review' using errcode = '42501';
+    end if;
+    return new;
+  end if;
+  if (new.status is distinct from old.status and new.status in ('COMPLETED', 'NOT APPROVED'))
+     or (new.grade is distinct from old.grade and coalesce(new.grade, 0) <> 0)
+     or (new.evaluated_by is distinct from old.evaluated_by and new.evaluated_by is not null)
+     or (new.evaluated_at is distinct from old.evaluated_at and new.evaluated_at is not null) then
+    raise exception 'Only the reviewing head or HR can record a review' using errcode = '42501';
+  end if;
+  return new;
+end $function$
+;
 CREATE OR REPLACE FUNCTION public.time_dist(time without time zone, time without time zone)
  RETURNS interval
  LANGUAGE c
  IMMUTABLE PARALLEL SAFE STRICT
 AS '$libdir/btree_gist', $function$time_dist$function$
 ;
+CREATE OR REPLACE FUNCTION public.time_off_head_decision_pending_guard()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$
+begin
+  if public.get_employee_id() is null then
+    return new;
+  end if;
+
+  -- A withdrawn row takes no head decision from anyone. Other settled rows
+  -- (HR already decided) are closed to heads; HR's own undo paths stay open.
+  if new.head_status is distinct from old.head_status
+     and old.status is distinct from 'PENDING'
+     and (old.status = 'CANCELLED'
+          or not (public.is_super_admin() or public.is_hr() or public.can_manage_leaves())) then
+    raise exception 'This request was withdrawn.';
+  end if;
+
+  return new;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.time_off_request_guard()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$
+declare
+  v_me uuid := public.get_employee_id();
+  v_new jsonb;
+  v_old jsonb;
+  v_head_cols text[] := array['head_status', 'head_note', 'head_decided_at', 'head_signature_version', 'updated_at'];
+  v_hr_reset jsonb := jsonb_build_object(
+    'status', 'PENDING',
+    'approved_hours', null,
+    'hr_notes', null,
+    'hr_processed_by', null,
+    'hr_processed_at', null,
+    'approval_hash', null,
+    'approval_credits_snapshot', null,
+    'hr_signature_version', null,
+    'hr_signature_timestamp', null,
+    'hr_override', false,
+    'recorded_by_hr', false,
+    'head_note', null,
+    'head_decided_at', null,
+    'head_signature_version', null,
+    'printed_at', null,
+    'printed_by', null
+  );
+begin
+  -- No signed-in person: service role, cron, migrations.
+  if v_me is null then
+    return new;
+  end if;
+
+  if public.is_super_admin() then
+    return new;
+  end if;
+
+  if (public.is_hr() or public.can_manage_leaves()) and new.employee_id <> v_me then
+    return new;
+  end if;
+
+  if tg_op = 'INSERT' then
+    if new.head_id is not null then
+      if new.head_id = new.employee_id then
+        raise exception 'You cannot route your own request to yourself. Pick your department head.';
+      end if;
+      if not exists (select 1 from employees e where e.id = new.head_id and e.is_head) then
+        raise exception 'The person picked as department head is not a head.';
+      end if;
+    end if;
+
+    v_new := to_jsonb(new) || v_hr_reset
+      || jsonb_build_object('head_status', case when new.head_id is null then 'APPROVED' else 'PENDING' end);
+    new := jsonb_populate_record(new, v_new);
+    return new;
+  end if;
+
+  -- UPDATE by a filer.
+  v_new := to_jsonb(new);
+  v_old := to_jsonb(old);
+
+  if old.head_id = v_me and old.employee_id <> v_me then
+    if (v_new - v_head_cols) is distinct from (v_old - v_head_cols) then
+      raise exception 'A department head may only record the head decision on this request.';
+    end if;
+    return new;
+  end if;
+
+  if old.employee_id = v_me then
+    if new.status = 'CANCELLED'
+       and old.status in ('PENDING', 'APPROVED')
+       and (v_new - array['status', 'updated_at']) is not distinct from (v_old - array['status', 'updated_at']) then
+      return new;
+    end if;
+    raise exception 'You can only withdraw your own request. HR records the decision.';
+  end if;
+
+  raise exception 'Only HR, a leave manager or a Super Admin may change this request.';
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.toggle_chat_reaction(p_table text, p_message_id uuid, p_user_id uuid, p_emoji text)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
+ SET search_path TO 'public'
 AS $function$
 DECLARE
+    v_me uuid := public.get_employee_id();
+    v_task_id uuid;
     v_metadata jsonb;
     v_reactions jsonb;
     v_users jsonb;
     v_user_idx int;
 BEGIN
+    IF v_me IS NULL THEN RAISE EXCEPTION 'Sign in first' USING ERRCODE = '42501'; END IF;
+    IF p_user_id IS NOT NULL AND p_user_id <> v_me THEN
+        RAISE EXCEPTION 'You can only react as yourself' USING ERRCODE = '42501';
+    END IF;
+
     IF p_table = 'task_activity' THEN
+        IF NOT public.task_activity_visible(p_message_id) THEN RAISE EXCEPTION 'Message not found' USING ERRCODE = '42501'; END IF;
         SELECT COALESCE(metadata, '{}'::jsonb) INTO v_metadata
         FROM public.task_activity WHERE id = p_message_id;
     ELSIF p_table = 'committee_task_activity' THEN
-        SELECT COALESCE(metadata, '{}'::jsonb) INTO v_metadata
+        SELECT COALESCE(metadata, '{}'::jsonb), task_id INTO v_metadata, v_task_id
         FROM public.committee_task_activity WHERE id = p_message_id;
+        IF v_task_id IS NULL OR NOT public.committee_task_visible(v_task_id) THEN RAISE EXCEPTION 'Message not found' USING ERRCODE = '42501'; END IF;
     ELSE
         RAISE EXCEPTION 'Invalid table %', p_table;
     END IF;
@@ -30917,7 +32668,7 @@ BEGIN
     -- Find if user is in the array
     SELECT position - 1 INTO v_user_idx
     FROM jsonb_array_elements_text(v_users) WITH ORDINALITY arr(elem, position)
-    WHERE elem = p_user_id::text;
+    WHERE elem = v_me::text;
 
     IF v_user_idx IS NOT NULL THEN
         -- Remove user
@@ -30929,7 +32680,7 @@ BEGIN
         END IF;
     ELSE
         -- Add user
-        v_users := v_users || to_jsonb(p_user_id::text);
+        v_users := v_users || to_jsonb(v_me::text);
         v_reactions := jsonb_set(v_reactions, ARRAY[p_emoji], v_users);
     END IF;
 
@@ -32876,6 +34627,7 @@ DECLARE
   v_total_hours numeric;
   v_dates date[];
   v_balance numeric;
+  v_emp_rows integer;
   v_now timestamptz := now();
 BEGIN
   PERFORM set_config('app.leave_balance_write', 'on', true);
@@ -32904,6 +34656,10 @@ BEGIN
     UPDATE employees
        SET offset_hours_balance = COALESCE(v_balance, 0) + v_total_hours, updated_at = v_now
      WHERE id = v_employee_id;
+    GET DIAGNOSTICS v_emp_rows = ROW_COUNT;
+    IF v_emp_rows <> 1 THEN
+      RAISE EXCEPTION 'The leave balance could not be updated, so nothing was saved.';
+    END IF;
   END IF;
 
   UPDATE offset_leaves SET
@@ -32938,6 +34694,7 @@ DECLARE
   v_credited numeric;
   v_balance numeric;
   v_new_balance numeric;
+  v_emp_rows integer;
   v_now timestamptz := now();
 BEGIN
   PERFORM set_config('app.leave_balance_write', 'on', true);
@@ -32966,6 +34723,10 @@ BEGIN
     END IF;
 
     UPDATE employees SET offset_hours_balance = v_new_balance, updated_at = v_now WHERE id = v_request.employee_id;
+    GET DIAGNOSTICS v_emp_rows = ROW_COUNT;
+    IF v_emp_rows <> 1 THEN
+      RAISE EXCEPTION 'The leave balance could not be updated, so nothing was saved.';
+    END IF;
   END IF;
 
   UPDATE overtime_requests SET
@@ -33001,6 +34762,7 @@ DECLARE
   v_dates date[];
   v_balance numeric;
   v_refund_withheld boolean := false;
+  v_emp_rows integer;
   v_now timestamptz := now();
 BEGIN
   PERFORM set_config('app.leave_balance_write', 'on', true);
@@ -33034,6 +34796,10 @@ BEGIN
       UPDATE employees
          SET sil_hours_balance = COALESCE(v_balance, 0) + v_total_hours, updated_at = v_now
        WHERE id = v_employee_id;
+      GET DIAGNOSTICS v_emp_rows = ROW_COUNT;
+      IF v_emp_rows <> 1 THEN
+        RAISE EXCEPTION 'The leave balance could not be updated, so nothing was saved.';
+      END IF;
     ELSE
       v_refund_withheld := true;
     END IF;
@@ -33640,8 +35406,12 @@ $function$
 CREATE TRIGGER activity_general_settings_touch BEFORE UPDATE ON public.activity_general_settings FOR EACH ROW EXECUTE FUNCTION activity_general_settings_touch();
 CREATE TRIGGER activity_type_settings_guard BEFORE UPDATE ON public.activity_type_settings FOR EACH ROW EXECUTE FUNCTION activity_type_settings_guard();
 CREATE TRIGGER trg_committee_task_activity_update_guard BEFORE UPDATE ON public.committee_task_activity FOR EACH ROW EXECUTE FUNCTION chat_message_update_guard();
+CREATE TRIGGER trg_committee_task_logs_stamp_actor BEFORE INSERT ON public.committee_task_logs FOR EACH ROW EXECUTE FUNCTION committee_task_logs_stamp_actor();
+CREATE TRIGGER trg_committee_task_members_guard_grade BEFORE INSERT OR UPDATE ON public.committee_task_members FOR EACH ROW EXECUTE FUNCTION committee_task_members_guard_grade();
+CREATE TRIGGER committee_task_title_to_activities AFTER UPDATE OF title ON public.committee_tasks FOR EACH ROW WHEN ((old.title IS DISTINCT FROM new.title)) EXECUTE FUNCTION committee_task_title_to_activities();
 CREATE TRIGGER committee_tasks_cancel_closes_windows AFTER UPDATE OF status ON public.committee_tasks FOR EACH ROW EXECUTE FUNCTION committee_tasks_cancel_closes_windows();
 CREATE TRIGGER trg_committee_tasks_guard_manage BEFORE UPDATE ON public.committee_tasks FOR EACH ROW EXECUTE FUNCTION committee_tasks_guard_manage();
+CREATE TRIGGER trg_committee_tasks_guard_review BEFORE UPDATE ON public.committee_tasks FOR EACH ROW EXECUTE FUNCTION committee_tasks_guard_review();
 CREATE TRIGGER costing_events_write AFTER INSERT OR DELETE OR UPDATE ON public.costing_bid_decisions FOR EACH ROW EXECUTE FUNCTION costing_write_events();
 CREATE TRIGGER costing_bands BEFORE INSERT OR DELETE OR UPDATE ON public.costing_component_costs FOR EACH ROW EXECUTE FUNCTION costing_enforce_bands();
 CREATE TRIGGER costing_bid_clear_component AFTER INSERT OR DELETE OR UPDATE ON public.costing_component_costs FOR EACH ROW EXECUTE FUNCTION costing_bid_decisions_clear('A Final Acquire changed', 'final_acquire_unit');
@@ -33753,6 +35523,7 @@ CREATE TRIGGER ipas_charges_file_link BEFORE INSERT OR UPDATE OF attachment_url 
 CREATE TRIGGER ipas_charges_freeze BEFORE INSERT OR DELETE OR UPDATE ON public.ipas_charges FOR EACH ROW EXECUTE FUNCTION ipas_children_freeze_guard();
 CREATE TRIGGER ipas_charges_lc_clear AFTER INSERT OR DELETE OR UPDATE ON public.ipas_charges FOR EACH ROW EXECUTE FUNCTION ipas_lc_money_changed();
 CREATE TRIGGER ipas_charges_updated_at BEFORE UPDATE ON public.ipas_charges FOR EACH ROW EXECUTE FUNCTION set_ipas_updated_at();
+CREATE TRIGGER ipas_compliance_requirement_files_file_link BEFORE INSERT OR UPDATE OF url ON public.ipas_compliance_requirement_files FOR EACH ROW EXECUTE FUNCTION ipas_file_link_guard('url');
 CREATE TRIGGER ipas_document_files_file_link BEFORE INSERT OR UPDATE OF url ON public.ipas_document_files FOR EACH ROW EXECUTE FUNCTION ipas_file_link_guard('url');
 CREATE TRIGGER ipas_documents_file_link BEFORE INSERT OR UPDATE OF attachment_url ON public.ipas_documents FOR EACH ROW EXECUTE FUNCTION ipas_file_link_guard('attachment_url');
 CREATE TRIGGER ipas_documents_first_file AFTER INSERT ON public.ipas_documents FOR EACH ROW EXECUTE FUNCTION _ipas_document_first_file();
@@ -33769,6 +35540,7 @@ CREATE TRIGGER ipas_options_required_before_guard BEFORE INSERT OR UPDATE ON pub
 CREATE TRIGGER ipas_options_system_key_guard BEFORE INSERT OR UPDATE ON public.ipas_options FOR EACH ROW EXECUTE FUNCTION ipas_options_system_key_guard();
 CREATE TRIGGER ipas_options_updated_at BEFORE UPDATE ON public.ipas_options FOR EACH ROW EXECUTE FUNCTION set_ipas_updated_at();
 CREATE TRIGGER ipas_payment_asks_notify_payers AFTER INSERT ON public.ipas_payment_asks FOR EACH ROW EXECUTE FUNCTION _ipas_payers_notify_ask();
+CREATE TRIGGER ipas_payment_asks_status_back AFTER DELETE OR UPDATE OF closed_at ON public.ipas_payment_asks FOR EACH ROW EXECUTE FUNCTION _ipas_payment_asks_status_back();
 CREATE TRIGGER ipas_payment_files_file_link BEFORE INSERT OR UPDATE OF url ON public.ipas_payment_files FOR EACH ROW EXECUTE FUNCTION ipas_file_link_guard('url');
 CREATE TRIGGER ipas_payment_closes_ask AFTER INSERT OR UPDATE OF ask_id ON public.ipas_payments FOR EACH ROW EXECUTE FUNCTION _ipas_payment_closes_ask();
 CREATE TRIGGER ipas_payments_file_link BEFORE INSERT OR UPDATE OF proof_url ON public.ipas_payments FOR EACH ROW EXECUTE FUNCTION ipas_file_link_guard('proof_url');
@@ -33786,6 +35558,8 @@ CREATE TRIGGER ipas_signoffs_logistics_guard BEFORE INSERT ON public.ipas_signof
 CREATE CONSTRAINT TRIGGER ipas_sor_rule_on_sors AFTER INSERT OR DELETE OR UPDATE ON public.ipas_sors DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION ipas_enforce_sor_rule();
 CREATE TRIGGER ipas_sors_freeze BEFORE INSERT OR DELETE OR UPDATE ON public.ipas_sors FOR EACH ROW EXECUTE FUNCTION ipas_children_freeze_guard();
 CREATE TRIGGER lwop_leaves_guard_head_status BEFORE UPDATE ON public.lwop_leaves FOR EACH ROW EXECUTE FUNCTION guard_head_status_change();
+CREATE TRIGGER lwop_leaves_head_decision_pending BEFORE UPDATE ON public.lwop_leaves FOR EACH ROW EXECUTE FUNCTION time_off_head_decision_pending_guard();
+CREATE TRIGGER lwop_leaves_time_off_guard BEFORE INSERT OR UPDATE ON public.lwop_leaves FOR EACH ROW EXECUTE FUNCTION time_off_request_guard();
 CREATE TRIGGER meeting_request_days_broadcast_change_trigger AFTER INSERT OR DELETE OR UPDATE ON public.meeting_request_days FOR EACH ROW EXECUTE FUNCTION meeting_request_days_broadcast_change();
 CREATE TRIGGER meeting_request_days_guard_insert BEFORE INSERT ON public.meeting_request_days FOR EACH ROW EXECUTE FUNCTION meeting_request_days_guard_insert();
 CREATE CONSTRAINT TRIGGER meeting_request_days_meeting_check AFTER INSERT OR DELETE OR UPDATE ON public.meeting_request_days DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION meeting_request_days_meeting_check();
@@ -33799,9 +35573,13 @@ CREATE TRIGGER meeting_requests_touch BEFORE UPDATE ON public.meeting_requests F
 CREATE CONSTRAINT TRIGGER meeting_requests_venue_clash AFTER UPDATE OF venue_id, status ON public.meeting_requests DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION meeting_request_venue_clash_check();
 CREATE TRIGGER trg_odoo_retail_queue_updated_at BEFORE UPDATE ON public.odoo_retail_queue FOR EACH ROW EXECUTE FUNCTION set_odoo_retail_queue_updated_at();
 CREATE TRIGGER offset_leaves_guard_head_status BEFORE UPDATE ON public.offset_leaves FOR EACH ROW EXECUTE FUNCTION guard_head_status_change();
+CREATE TRIGGER offset_leaves_head_decision_pending BEFORE UPDATE ON public.offset_leaves FOR EACH ROW EXECUTE FUNCTION time_off_head_decision_pending_guard();
+CREATE TRIGGER offset_leaves_time_off_guard BEFORE INSERT OR UPDATE ON public.offset_leaves FOR EACH ROW EXECUTE FUNCTION time_off_request_guard();
 CREATE TRIGGER order_ageing_rules_stamp BEFORE INSERT OR UPDATE ON public.order_ageing_rules FOR EACH ROW EXECUTE FUNCTION order_ageing_rules_stamp();
 CREATE TRIGGER order_deadline_setting_stamp BEFORE INSERT OR UPDATE ON public.order_deadline_setting FOR EACH ROW EXECUTE FUNCTION order_deadline_setting_stamp();
 CREATE TRIGGER overtime_requests_guard_head_status BEFORE UPDATE ON public.overtime_requests FOR EACH ROW EXECUTE FUNCTION guard_head_status_change();
+CREATE TRIGGER overtime_requests_head_decision_pending BEFORE UPDATE ON public.overtime_requests FOR EACH ROW EXECUTE FUNCTION time_off_head_decision_pending_guard();
+CREATE TRIGGER overtime_requests_time_off_guard BEFORE INSERT OR UPDATE ON public.overtime_requests FOR EACH ROW EXECUTE FUNCTION time_off_request_guard();
 CREATE TRIGGER packing_list_boxes_guard BEFORE INSERT OR DELETE OR UPDATE ON public.packing_list_boxes FOR EACH ROW EXECUTE FUNCTION packing_list_boxes_guard();
 CREATE TRIGGER packing_list_contents_guard BEFORE INSERT OR DELETE OR UPDATE ON public.packing_list_contents FOR EACH ROW EXECUTE FUNCTION packing_list_contents_guard();
 CREATE TRIGGER packing_lists_guard BEFORE DELETE OR UPDATE ON public.packing_lists FOR EACH ROW EXECUTE FUNCTION packing_lists_guard();
@@ -33809,6 +35587,7 @@ CREATE TRIGGER pms_evidence_guard BEFORE INSERT OR DELETE OR UPDATE ON public.pm
 CREATE TRIGGER pms_handoff_events_no_change BEFORE DELETE OR UPDATE ON public.pms_handoff_events FOR EACH ROW EXECUTE FUNCTION pms_handoff_events_append_only();
 CREATE TRIGGER pms_handoff_events_no_truncate BEFORE TRUNCATE ON public.pms_handoff_events FOR EACH STATEMENT EXECUTE FUNCTION pms_handoff_events_append_only();
 CREATE TRIGGER purchase_request_items_clear_short_stock BEFORE UPDATE OF status ON public.purchase_request_items FOR EACH ROW EXECUTE FUNCTION _purchase_request_items_clear_short_stock();
+CREATE TRIGGER purchase_request_items_refuse_deleted BEFORE INSERT OR DELETE OR UPDATE ON public.purchase_request_items FOR EACH ROW EXECUTE FUNCTION _purchase_request_items_refuse_deleted();
 CREATE TRIGGER trg_purchase_request_item_ask_yours AFTER INSERT ON public.purchase_request_items FOR EACH ROW EXECUTE FUNCTION trg_purchase_request_item_ask_yours();
 CREATE TRIGGER trg_purchase_request_item_ask_yours_on_p0 AFTER UPDATE OF po_number, bought_product_id ON public.purchase_request_items FOR EACH ROW WHEN (((new.bought_product_id IS NOT NULL) AND ((old.po_number IS DISTINCT FROM new.po_number) OR (old.bought_product_id IS DISTINCT FROM new.bought_product_id)))) EXECUTE FUNCTION trg_purchase_request_item_ask_yours_on_p0();
 CREATE TRIGGER trg_purchase_request_items_clear_s0_still_lists BEFORE UPDATE OF removed_from_s0 ON public.purchase_request_items FOR EACH ROW EXECUTE FUNCTION trg_purchase_request_items_clear_s0_still_lists();
@@ -33819,6 +35598,7 @@ CREATE TRIGGER trg_purchase_requests_assign_number BEFORE INSERT ON public.purch
 CREATE TRIGGER trg_purchase_requests_keep_number BEFORE UPDATE ON public.purchase_requests FOR EACH ROW EXECUTE FUNCTION purchase_requests_keep_number();
 CREATE TRIGGER trg_purchase_requests_sync_items AFTER INSERT ON public.purchase_requests FOR EACH ROW EXECUTE FUNCTION trg_purchase_request_sync_items();
 CREATE TRIGGER trg_request_canvass_no_other_supplier_guard BEFORE INSERT OR DELETE OR UPDATE ON public.request_canvass_no_other_supplier FOR EACH ROW EXECUTE FUNCTION request_canvass_no_other_supplier_guard();
+CREATE TRIGGER trg_request_canvass_no_other_supplier_stamp BEFORE INSERT OR UPDATE ON public.request_canvass_no_other_supplier FOR EACH ROW EXECUTE FUNCTION request_canvass_no_other_supplier_stamp();
 CREATE TRIGGER trg_request_canvass_quote_prices_guard_locked BEFORE INSERT OR DELETE OR UPDATE ON public.request_canvass_quote_prices FOR EACH ROW EXECUTE FUNCTION request_canvass_quote_prices_guard_locked();
 CREATE TRIGGER trg_request_canvass_quote_prices_mark_canvassing AFTER INSERT OR UPDATE OF unit_price ON public.request_canvass_quote_prices FOR EACH ROW EXECUTE FUNCTION request_canvass_quote_prices_mark_canvassing();
 CREATE TRIGGER trg_request_canvass_quote_prices_touch BEFORE UPDATE ON public.request_canvass_quote_prices FOR EACH ROW EXECUTE FUNCTION request_canvass_touch();
@@ -33827,9 +35607,11 @@ CREATE TRIGGER trg_request_canvass_quotes_guard_locked BEFORE INSERT OR DELETE O
 CREATE TRIGGER trg_request_canvass_quotes_touch BEFORE UPDATE ON public.request_canvass_quotes FOR EACH ROW EXECUTE FUNCTION request_canvass_touch();
 CREATE TRIGGER trg_request_canvass_supplier_prices_check_rate BEFORE INSERT OR UPDATE ON public.request_canvass_supplier_prices FOR EACH ROW EXECUTE FUNCTION request_canvass_supplier_prices_check_rate();
 CREATE TRIGGER trg_request_canvass_suppliers_check_currency BEFORE UPDATE OF currency ON public.request_canvass_suppliers FOR EACH ROW EXECUTE FUNCTION request_canvass_suppliers_check_currency();
+CREATE TRIGGER trg_request_canvass_suppliers_keep_created_by BEFORE UPDATE OF created_by ON public.request_canvass_suppliers FOR EACH ROW EXECUTE FUNCTION request_canvass_suppliers_keep_created_by();
 CREATE TRIGGER trg_request_canvass_suppliers_touch BEFORE UPDATE ON public.request_canvass_suppliers FOR EACH ROW EXECUTE FUNCTION request_canvass_touch();
 CREATE TRIGGER trg_request_canvass_winners_fill AFTER INSERT OR UPDATE ON public.request_canvass_winners FOR EACH ROW EXECUTE FUNCTION request_canvass_winners_fill();
 CREATE TRIGGER trg_request_canvass_winners_guard BEFORE INSERT OR DELETE OR UPDATE ON public.request_canvass_winners FOR EACH ROW EXECUTE FUNCTION request_canvass_winners_guard();
+CREATE TRIGGER trg_request_canvass_winners_stamp BEFORE INSERT OR UPDATE ON public.request_canvass_winners FOR EACH ROW EXECUTE FUNCTION request_canvass_winners_stamp();
 CREATE TRIGGER trg_request_canvasses_assign_number BEFORE INSERT ON public.request_canvasses FOR EACH ROW EXECUTE FUNCTION request_canvasses_assign_number();
 CREATE TRIGGER trg_request_canvasses_keep_number BEFORE UPDATE ON public.request_canvasses FOR EACH ROW EXECUTE FUNCTION request_canvasses_keep_number();
 CREATE TRIGGER request_units_keep_one BEFORE UPDATE ON public.request_units FOR EACH ROW EXECUTE FUNCTION request_units_keep_one();
@@ -33855,6 +35637,8 @@ CREATE TRIGGER trg_sor_items_recalc AFTER INSERT OR DELETE OR UPDATE ON public.s
 CREATE TRIGGER trg_sor_line_sync_request_item AFTER INSERT OR UPDATE ON public.sales_opportunity_items FOR EACH ROW EXECUTE FUNCTION trg_sor_line_sync_request_item();
 CREATE TRIGGER sor_logs_set_stage_visit BEFORE INSERT ON public.sales_opportunity_logs FOR EACH ROW EXECUTE FUNCTION sor_set_log_stage_visit();
 CREATE TRIGGER sil_leaves_guard_head_status BEFORE UPDATE ON public.sil_leaves FOR EACH ROW EXECUTE FUNCTION guard_head_status_change();
+CREATE TRIGGER sil_leaves_head_decision_pending BEFORE UPDATE ON public.sil_leaves FOR EACH ROW EXECUTE FUNCTION time_off_head_decision_pending_guard();
+CREATE TRIGGER sil_leaves_time_off_guard BEFORE INSERT OR UPDATE ON public.sil_leaves FOR EACH ROW EXECUTE FUNCTION time_off_request_guard();
 CREATE TRIGGER trg_sor_inclusions_touch BEFORE UPDATE ON public.sor_inclusions FOR EACH ROW EXECUTE FUNCTION sor_inclusions_touch();
 CREATE TRIGGER trg_sor_procurement_requests_guard BEFORE UPDATE ON public.sor_procurement_requests FOR EACH ROW EXECUTE FUNCTION sor_procurement_requests_guard();
 CREATE TRIGGER trg_sor_procurement_requests_touch BEFORE UPDATE ON public.sor_procurement_requests FOR EACH ROW EXECUTE FUNCTION sor_procurement_requests_touch();
@@ -33864,6 +35648,7 @@ CREATE TRIGGER trg_task_activity_update_guard BEFORE UPDATE ON public.task_activ
 CREATE TRIGGER enforce_task_verification_security BEFORE UPDATE ON public.tasks FOR EACH ROW EXECUTE FUNCTION protect_task_verification();
 CREATE TRIGGER tasks_broadcast_change_trigger AFTER INSERT OR DELETE OR UPDATE ON public.tasks FOR EACH ROW EXECUTE FUNCTION tasks_broadcast_change();
 CREATE TRIGGER tasks_cancel_closes_windows AFTER UPDATE OF status ON public.tasks FOR EACH ROW EXECUTE FUNCTION tasks_cancel_closes_windows();
+CREATE TRIGGER trg_tasks_guard_review BEFORE INSERT OR UPDATE ON public.tasks FOR EACH ROW EXECUTE FUNCTION tasks_guard_review();
 CREATE TRIGGER transmittal_cleared_signatures_no_change BEFORE DELETE OR UPDATE ON public.transmittal_cleared_signatures FOR EACH ROW EXECUTE FUNCTION transmittal_cleared_signatures_append_only();
 CREATE TRIGGER transmittal_lines_guard BEFORE INSERT OR DELETE OR UPDATE ON public.transmittal_lines FOR EACH ROW EXECUTE FUNCTION transmittal_lines_guard();
 CREATE TRIGGER transmittal_lines_sync_links AFTER INSERT OR DELETE OR UPDATE ON public.transmittal_lines FOR EACH ROW EXECUTE FUNCTION transmittal_lines_sync_links();
@@ -33873,6 +35658,8 @@ CREATE TRIGGER transmittal_stages_guard BEFORE DELETE OR UPDATE ON public.transm
 CREATE TRIGGER transmittals_guard BEFORE DELETE OR UPDATE ON public.transmittals FOR EACH ROW EXECUTE FUNCTION transmittals_guard();
 CREATE TRIGGER transmittals_receipt_ref_guard BEFORE UPDATE OF odoo_receipt_ref ON public.transmittals FOR EACH ROW EXECUTE FUNCTION transmittals_receipt_ref_guard();
 CREATE TRIGGER undertime_requests_guard_head_status BEFORE UPDATE ON public.undertime_requests FOR EACH ROW EXECUTE FUNCTION guard_head_status_change();
+CREATE TRIGGER undertime_requests_head_decision_pending BEFORE UPDATE ON public.undertime_requests FOR EACH ROW EXECUTE FUNCTION time_off_head_decision_pending_guard();
+CREATE TRIGGER undertime_requests_time_off_guard BEFORE INSERT OR UPDATE ON public.undertime_requests FOR EACH ROW EXECUTE FUNCTION time_off_request_guard();
 
 -- ============================================================
 -- Views

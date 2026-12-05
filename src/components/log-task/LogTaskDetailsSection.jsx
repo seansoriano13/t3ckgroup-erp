@@ -1,3 +1,4 @@
+import { RequiredMark } from "@/components/ui/RequiredMark";
 import { FileInput } from '@/components/ui/FileInput'
 import { Image } from "@/components/ui/image";
 import { Receipt, ImagePlus, X, Maximize2, ClipboardPaste } from 'lucide-react'
@@ -16,6 +17,7 @@ import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 
 import { Textarea } from '@/components/ui/textarea'
+import { SMALL_TOGGLE_BUTTON } from '@/lib/smallToggleStyle';
 export default function LogTaskDetailsSection({
     formData,
     handleChange,
@@ -106,6 +108,8 @@ export default function LogTaskDetailsSection({
         <>
             {/* 1. PROJECT / CAMPAIGN TITLE */}
             <div className='animate-content-in stagger-1 relative'>
+                <div className='flex items-start gap-1'>
+                <div className='min-w-0 flex-1'>
                 {mode === 'automation' ? (
                     <HighlightedTemplateField
                         ref={titleRef}
@@ -133,6 +137,9 @@ export default function LogTaskDetailsSection({
                         list='project-titles-list'
                     />
                 )}
+                </div>
+                <span className='pt-0.5 text-lg font-semibold'><RequiredMark /></span>
+                </div>
                 <datalist id='project-titles-list'>
                     {projectTitles.map((title) => (
                         <option
@@ -246,7 +253,7 @@ export default function LogTaskDetailsSection({
                                 type='button'
                                 variant='ghost'
                                 onClick={onToggleChecklist}
-                                className='h-auto text-[10px] font-bold text-muted-foreground hover:text-foreground transition-colors px-2 py-0.5 rounded hover:bg-muted'
+                                className={SMALL_TOGGLE_BUTTON}
                             >
                                 Hide
                             </Button>

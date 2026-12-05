@@ -3,11 +3,9 @@ import Dropdown from "@/components/ui/Dropdown";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-const PILL = "inline-flex max-w-full items-baseline gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-[13px]";
-
 function ReadOnlyPill({ label, value }) {
   return (
-    <span className={PILL}>
+    <span className="property-pill size-md static max-w-full">
       <span className="shrink-0 text-muted-foreground">{label}</span>
       <span className="min-w-0 truncate font-semibold text-foreground">{value}</span>
     </span>
@@ -21,7 +19,8 @@ function PickerPill({ label, value, options, onChange, footer }) {
       matchTriggerWidth={false}
       popoverClassName="popover-enter z-[10001] w-max min-w-40 rounded-xl bg-popover shadow-lg ring-1 ring-mauve-6"
       trigger={
-        <PropertyPill isActive>
+        // Same outline, size and height as the read-only pills beside it (#1379); the arrow says it opens.
+        <PropertyPill size="md">
           <span className="text-muted-foreground">{label}</span> <span className="font-semibold">{value}</span>
         </PropertyPill>
       }
@@ -68,7 +67,7 @@ export default function PropertyPills({ items, className }) {
   const shown = items.filter((item) => item.value);
   if (shown.length === 0) return null;
   return (
-    <div className={cn("flex flex-nowrap gap-2 overflow-x-auto [&>*]:shrink-0", className)}>
+    <div className={cn("flex flex-nowrap gap-2 overflow-x-auto max-md:flex-wrap [&>*]:shrink-0 max-md:[&>*]:shrink", className)}>
       {shown.map((item) => {
         const pill =
           item.options && item.onChange ? (

@@ -14,13 +14,20 @@ import { SampleAuthProvider } from "@/context/AuthContext"
 import { renderWithProviders, setupUser, chooseOption } from "@/test/support"
 import { db } from "@/test/db/store"
 import { makeEmployee, makeOpportunity } from "@/test/factories"
-import { stubRpc } from "@/test/msw/server"
+import { stubEdgeFunction, stubRpc } from "@/test/msw/server"
 import { stubPurchaseRequestItemRpcs } from "@/test/stubs/purchaseRequestItemRpc"
 import { syncRequestItems } from "@/test/stubs/sorItemSync"
 import { opportunityService } from "@/services/opportunityService"
 import RequestedItems from "./RequestedItems"
 
 vi.mock("browser-image-compression", () => ({ default: async (file) => file }))
+
+// #1312: the phone layout is switched per test; every other test reads the desktop layout.
+const screenBand = vi.hoisted(() => ({ phone: false }))
+vi.mock("@/hooks/useScreenBand", async (importOriginal) => ({
+  ...(await importOriginal()),
+  useIsPhone: () => screenBand.phone,
+}))
 
 const PRODUCT_LIST = [
   { product_name: "Full Body Harness", unit: "pc", quantity: 10, unit_price: 5998.1, odoo_product_id: 101, odoo_line_id: 9001 },
@@ -55,6 +62,30 @@ beforeEach(async () => {
 })
 
 describe("RequestedItems", () => {
+  beforeEach(() => {
+    screenBand.phone = false
+  })
+
+  it("#1312: a Direct request has no From the S0 section", async () => {
+    const direct = db.seed("purchase_requests", { opportunity_id: null, created_by: salesperson.id })
+    renderWithProviders(<RequestedItems request={direct} />)
+
+    expect(await screen.findByRole("region", { name: "Other requests" })).toBeInTheDocument()
+    expect(screen.queryByRole("region", { name: "From the S0" })).not.toBeInTheDocument()
+  })
+
+  it("#1312: at phone width each item is a liner with its status beside the name and no wide grid", async () => {
+    screenBand.phone = true
+    renderWithProviders(<RequestedItems request={request} />)
+
+    const s0 = await screen.findByRole("region", { name: "From the S0" })
+    const [first] = within(s0).getAllByTestId("requested-item")
+    expect(within(first).getByText("Full Body Harness")).toBeInTheDocument()
+    expect(within(first).getByTestId("phone-liner")).toHaveTextContent("×10 pc")
+    expect(within(first).getByText("Not checked")).toBeInTheDocument()
+    expect(s0.querySelector("[class*=\"min-w-[64rem]\"]")).toBeNull()
+  })
+
   it("shows the S0's products under From the S0 and everything else under Other requests, each with its status", async () => {
     db.seed("purchase_request_items", {
       request_id: request.id,
@@ -183,8 +214,8 @@ describe("RequestedItems", () => {
 
     await user.click(await screen.findByRole("button", { name: "Ask for a product" }))
     await user.type(screen.getByLabelText("What do you need?"), "Custom mounting bracket")
-    await user.clear(screen.getByLabelText("Quantity"))
-    await user.type(screen.getByLabelText("Quantity"), "4")
+    await user.clear(screen.getByLabelText(/^Quantity/))
+    await user.type(screen.getByLabelText(/^Quantity/), "4")
     await user.type(screen.getByLabelText("Description"), "Stainless, per the client's drawing")
     await user.upload(
       document.body.querySelector('input[type="file"]'),
@@ -207,12 +238,138 @@ describe("RequestedItems", () => {
     expect(item.images).toEqual([expect.objectContaining({ name: "bracket.png", url: expect.stringMatching(/^https:\/\//) })])
   })
 
+  it("adds several products in one go, one picked from Odoo and one typed, each with its own Chat line", async () => {
+    stubEdgeFunction("odoo-product-search", () => ({
+      success: true,
+      products: [{ id: 555, name: "Full Body Harness XL", code: "FBH-XL" }],
+    }))
+    const user = setupUser()
+    renderWithProviders(<RequestedItems request={request} />)
+
+    await user.click(await screen.findByRole("button", { name: "Ask for a product" }))
+    // The dialog moves focus into itself as it opens; let that settle before typing.
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    await user.type(screen.getByRole("combobox", { name: "What do you need?" }), "harness")
+    await user.click(await screen.findByRole("button", { name: /Full Body Harness XL/ }))
+    expect(screen.getByText("From Odoo")).toBeInTheDocument()
+
+    await user.click(screen.getByRole("button", { name: "Add another product" }))
+    const second = screen.getByRole("group", { name: "Product 2" })
+    await user.type(within(second).getByRole("combobox", { name: "What do you need?" }), "Green tarpaulin")
+    await user.clear(within(second).getByLabelText(/^Quantity/))
+    await user.type(within(second).getByLabelText(/^Quantity/), "3")
+    await user.click(screen.getByRole("button", { name: "Send 2 requests" }))
+
+    const other = screen.getByRole("region", { name: "Other requests" })
+    await waitFor(() => expect(within(other).getAllByTestId("requested-item")).toHaveLength(2))
+    const picked = db.rows("purchase_request_items").find((i) => i.name === "Full Body Harness XL")
+    const typed = db.rows("purchase_request_items").find((i) => i.name === "Green tarpaulin")
+    expect(picked).toMatchObject({ odoo_product_id: 555, quantity: 1, status: "not_checked" })
+    expect(typed).toMatchObject({ odoo_product_id: null, quantity: 3, status: "not_checked" })
+    const added = db.rows("purchase_request_messages").filter((m) => m.metadata?.event === "item_added")
+    expect(added.map((m) => m.metadata.item_id)).toEqual(expect.arrayContaining([picked.id, typed.id]))
+  })
+
+  it("drops a product row with Remove, and keeps Send off while a row is empty", async () => {
+    const user = setupUser()
+    renderWithProviders(<RequestedItems request={request} />)
+
+    await user.click(await screen.findByRole("button", { name: "Ask for a product" }))
+    await user.type(screen.getByRole("combobox", { name: "What do you need?" }), "Cable ties")
+    await user.click(screen.getByRole("button", { name: "Add another product" }))
+    expect(screen.getByRole("button", { name: "Send 2 requests" })).toBeDisabled()
+
+    await user.click(screen.getByRole("button", { name: "Remove Product 2" }))
+    expect(screen.queryByRole("group", { name: "Product 2" })).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Send request" })).toBeEnabled()
+  })
+
   it("offers no way to add to someone who may not", async () => {
     stubRpc("purchase_request_can_add_items", () => false)
     renderWithProviders(<RequestedItems request={request} />)
 
     await screen.findAllByTestId("requested-item")
     expect(screen.queryByRole("button", { name: "Ask for a product" })).not.toBeInTheDocument()
+  })
+
+  describe("editing and removing an added product", () => {
+    const PHOTO = { url: "https://res.cloudinary.com/demo/image/upload/v1/bracket.jpg", name: "bracket.jpg", type: "image/jpeg", bytes: 2048 }
+    const seedAdded = (fields = {}) =>
+      db.seed("purchase_request_items", {
+        request_id: request.id,
+        source: "new",
+        name: "Custom mounting bracket",
+        quantity: 4,
+        unit: "pc",
+        images: [PHOTO],
+        status: "not_checked",
+        requested_by: salesperson.id,
+        ...fields,
+      })
+    const otherRow = async () => {
+      const other = await screen.findByRole("region", { name: "Other requests" })
+      return openRow(await within(other).findByTestId("requested-item"))
+    }
+
+    it("edits it in the form it was asked with, keeping its photo, and posts the change", async () => {
+      const added = seedAdded()
+      const user = setupUser()
+      renderWithProviders(<RequestedItems request={request} />)
+
+      await user.click(within(await otherRow()).getByRole("button", { name: "Edit" }))
+      const dialog = await screen.findByRole("dialog")
+      expect(within(dialog).getByRole("combobox", { name: "What do you need?" })).toHaveValue("Custom mounting bracket")
+      expect(within(dialog).getByAltText("bracket.jpg")).toBeInTheDocument()
+      await user.clear(within(dialog).getByLabelText(/^Quantity/))
+      await user.type(within(dialog).getByLabelText(/^Quantity/), "6")
+      await user.click(within(dialog).getByRole("button", { name: "Save" }))
+
+      await waitFor(() => expect(itemRow("Custom mounting bracket").quantity).toBe(6))
+      expect(itemRow("Custom mounting bracket")).toMatchObject({ unit: "pc", images: [PHOTO] })
+      const posts = db.rows("purchase_request_messages").filter((m) => m.metadata?.event === "item_edited")
+      expect(posts.map((m) => m.metadata.item_id)).toEqual([added.id])
+    })
+
+    it("removes it after asking: it leaves the list, stays on record, and the Chat says so", async () => {
+      const added = seedAdded()
+      const user = setupUser()
+      renderWithProviders(<RequestedItems request={request} />)
+
+      await user.click(within(await otherRow()).getByRole("button", { name: "Remove" }))
+      const confirm = await screen.findByRole("dialog", { name: "Remove Custom mounting bracket?" })
+      await user.click(within(confirm).getByRole("button", { name: "Remove" }))
+
+      expect(await screen.findByText("No other requests.")).toBeInTheDocument()
+      const kept = db.rows("purchase_request_items").find((i) => i.id === added.id)
+      expect(kept).toMatchObject({ status: "cancelled" })
+      expect(kept.removed_at).toBeTruthy()
+      const posts = db.rows("purchase_request_messages").filter((m) => m.metadata?.event === "item_removed")
+      expect(posts.map((m) => m.metadata.item_id)).toEqual([added.id])
+    })
+
+    it("turns both off, with the reason on hover, once the product is bought", async () => {
+      seedAdded({ status: "purchased" })
+      renderWithProviders(<RequestedItems request={request} />)
+
+      const row = await otherRow()
+      for (const name of ["Edit", "Remove"]) {
+        const button = within(row).getByRole("button", { name })
+        expect(button).toBeDisabled()
+        expect(button).toHaveAttribute("title", "It is on a P0 already. Cancel it instead.")
+      }
+    })
+
+    it("offers neither on a product from the S0, nor to someone who may not add", async () => {
+      seedAdded()
+      stubRpc("purchase_request_can_add_items", () => false)
+      renderWithProviders(<RequestedItems request={request} />)
+
+      const row = await otherRow()
+      expect(within(row).queryByRole("button", { name: "Edit" })).not.toBeInTheDocument()
+      const s0 = screen.getByRole("region", { name: "From the S0" })
+      const s0Row = await openRow(within(s0).getAllByTestId("requested-item")[0])
+      expect(within(s0Row).queryByRole("button", { name: "Edit" })).not.toBeInTheDocument()
+    })
   })
 
   describe("the price copied from a Canvass winner (#582)", () => {

@@ -43,3 +43,10 @@ export function LogLoadError({ title, message }) {
     </div>
   );
 }
+
+// Every log tab's table frame. The frame clips (not hides) and, from 1024px,
+// the scroller clips too, so the heading row can stick while the page scrolls.
+export const LOG_TABLE_FRAME = "overflow-clip rounded-xl border border-border bg-card";
+export const LOG_TABLE_CONTAINER = "lg:overflow-x-clip";
+export const LOG_TABLE_CLASS =
+  "lg:[&_thead_th]:sticky lg:[&_thead_th]:top-0 lg:[&_thead_th]:z-[2] lg:[&_thead_th]:bg-muted";

@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { useNavigate } from "react-router";
 import { ArrowUpRight } from "lucide-react";
 import { Button } from "../../ui/button";
@@ -35,6 +36,7 @@ function Step({ op, label, value, kind }) {
  * Privacy Masking.
  */
 export default function DealCommissionModal({ deal, onClose, access }) {
+  const titleRef = useRef(null);
   const navigate = useNavigate();
   const { user, canViewAllFinancials, canViewSalesAmounts, salesPercent } = access;
   const seeDeal = deal && (canViewSalesAmounts || deal.participants?.dealOwner?.id === user?.id);
@@ -56,16 +58,16 @@ export default function DealCommissionModal({ deal, onClose, access }) {
 
   return (
     <Dialog open={!!deal} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-lg">
+      <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-lg" initialFocus={titleRef}>
         {deal && (
           <>
             <DialogHeader className="mx-0 mt-0 gap-1 px-6 pb-4 pt-6 pr-12">
               <div className="mb-1"><DealStageBadge deal={deal} /></div>
-              <DialogTitle className="text-lg font-semibold tracking-tight">{deal.clientName}</DialogTitle>
+              <DialogTitle ref={titleRef} tabIndex={-1} className="text-lg font-semibold tracking-tight outline-none">{deal.clientName}</DialogTitle>
               <DialogDescription className="truncate text-xs">{meta.join(" · ")}</DialogDescription>
             </DialogHeader>
 
-            <div className="max-h-[62vh] space-y-6 overflow-y-auto px-6 pb-6">
+            <div className="min-h-0 space-y-6 overflow-y-auto px-6 pb-6 max-md:!flex-1 max-md:!shrink md:max-h-[62vh]">
               <div className="grid grid-cols-3 divide-x divide-border rounded-xl border border-border">
                 <Figure label="Contract" value={compactPHP(contract)} />
                 <Figure label="Pool" tone="pool" value={canViewAllFinancials ? compactPHP(deal.commissionPool) : MASK} />
@@ -120,7 +122,7 @@ export default function DealCommissionModal({ deal, onClose, access }) {
               </section>
             </div>
 
-            <div className="flex items-center justify-between gap-3 border-t border-border bg-muted/40 px-6 py-3.5">
+            <div className="flex shrink-0 items-center justify-between gap-3 border-t border-border bg-muted/40 px-6 py-3.5">
               <span className="text-xs text-muted-foreground">
                 {deal.contractDate ? `Rates as of ${formatContractDate(deal.contractDate)}` : "Live rates · no Contract Date yet"}
               </span>

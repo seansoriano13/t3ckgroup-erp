@@ -13,7 +13,7 @@ function LinerRow({ row }) {
   const text = (
     <>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13px] font-semibold text-foreground" title={typeof row.main === "string" ? row.main : undefined}>
+        <span className={cn("block text-[13px] font-semibold text-foreground", row.mainWrap ? "line-clamp-2 break-words" : "truncate")} title={typeof row.main === "string" ? row.main : undefined}>
           {row.main}
         </span>
         {row.sub && <span className={cn("block text-xs text-muted-foreground", !row.subWrap && "truncate")}>{row.sub}</span>}
@@ -86,12 +86,12 @@ function LinerRow({ row }) {
  * row with `children` opens in place (the `.reveal` pattern: its content stays
  * mounted) and several can be open at once.
  *
- * `rows`: `[{ key, main, sub?, quantity?, badge?: { label, theme? }, actions?, leading?, label?, testId?, domId?, children?, defaultOpen?, subWrap? }]`.
+ * `rows`: `[{ key, main, sub?, quantity?, badge?: { label, theme? }, actions?, leading?, label?, testId?, domId?, children?, defaultOpen?, subWrap?, mainWrap? }]`.
  * `domId` sets the row's element id, so a caller can scroll to it.
- * `subWrap` lets a long sub line wrap instead of cutting it short.
+ * `subWrap` lets a long sub line wrap instead of cutting it short; `mainWrap` lets the main line run to two lines.
  * `actions` is a node (a status menu) shown in place of the badge; the row's toggle then holds only its text.
- * `groups` (instead of `rows`): `[{ key, title?, count?, rows }]`, each group's title a
- * sub-heading inside the box. `empty` is the one quiet sentence shown, with no
+ * `groups` (instead of `rows`): `[{ key, title?, label?, count?, rows }]`, each group's title a
+ * sub-heading inside the box (`label` names the group when its title is not plain text). `empty` is the one quiet sentence shown, with no
  * box, when there are no rows. `total` (`{ label, value }`) adds a closing
  * row under the rows, for a figure that sums them up.
  */
@@ -102,7 +102,7 @@ export default function LinerList({ rows, groups, empty = "Nothing here yet.", l
   return (
     <div role="group" aria-label={label} className={cn("divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card", className)}>
       {filled.map((group) => (
-        <section key={group.key} aria-label={group.title} data-testid={group.testId}>
+        <section key={group.key} aria-label={group.label ?? (typeof group.title === "string" ? group.title : undefined)} data-testid={group.testId}>
           {group.title && (
             <h4 className="flex items-baseline gap-2 border-b border-border bg-muted/40 px-4 py-1.5 text-xs font-semibold text-muted-foreground">
               {group.title}

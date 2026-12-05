@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, ChevronUp, MapPin, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronUp, Plus, Trash2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,6 +8,8 @@ import { Switch } from "@/components/ui/switch";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import { useAuth } from "@/context/AuthContext";
 import { meetingRequestService } from "@/services/meetingRequestService";
+import PageLoading from "@/components/ui/PageLoading";
+import SettingsCard from "./SettingsCard";
 
 /** Settings > Venues (#626): add, rename, reorder, switch off or on, and delete a Venue that has no requests. */
 export default function VenueManager() {
@@ -53,25 +55,18 @@ export default function VenueManager() {
   };
 
   return (
-    <div className="bg-card border border-border rounded-2xl shadow-sm overflow-hidden">
-      <div className="px-5 py-4 border-b border-border bg-muted/30 flex items-center gap-2.5">
-        <div className="w-6 h-6 rounded-lg bg-muted flex items-center justify-center">
-          <MapPin size={14} className="text-muted-foreground" />
-        </div>
-        <h2 className="text-sm font-semibold text-foreground">Venues</h2>
-      </div>
+    <SettingsCard
+      title="Venues"
+      description="A Venue that is switched off is not offered in the Activity form and has no column in the day view. It still shows on its existing meetings. A Venue that has any request can only be switched off, not deleted."
+    >
       <div className="p-5 space-y-4">
-        <p className="text-xs text-muted-foreground leading-relaxed">
-          A Venue that is switched off is not offered in the Activity form and has no column in the day view. It still shows on
-          its existing meetings. A Venue that has any request can only be switched off, not deleted.
-        </p>
         <form onSubmit={add} className="flex gap-2">
           <Input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="New Venue name" aria-label="New Venue name" />
           <Button type="submit" disabled={!newName.trim() || change.isPending}>
             <Plus size={14} /> Add
           </Button>
         </form>
-        {isLoading ? null : (
+        {isLoading ? <PageLoading label="venues" className="py-6" /> : (
           <ul className="divide-y divide-border border border-border rounded-xl">
             {venues.map((venue, i) => (
               <li key={venue.id} className="flex items-center gap-2 p-3">
@@ -128,6 +123,6 @@ export default function VenueManager() {
           });
         }}
       />
-    </div>
+    </SettingsCard>
   );
 }
