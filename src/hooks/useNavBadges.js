@@ -9,7 +9,9 @@ import { useMeetingRealtime } from "./useMeetingRealtime";
 import { ipasService } from "../services/ipasService";
 import { ipasPendingKey, ipasListKey } from "../components/ipas/ipasKeys";
 import { IPAS_VIEW, countIpasView } from "../utils/ipasListViews";
-import { canReadIpas, getPermissionContext } from "../utils/permissions";
+import { canReadIpas, getPermissionContext, userIsRequestApprover } from "../utils/permissions";
+import { purchaseRequestService } from "../services/purchaseRequestService";
+import { approvalQueueFor } from "../components/purchase-request/queryKeys";
 
 
 /**
@@ -105,8 +107,20 @@ export function useNavBadges(user) {
     [ipasList, mayReadIpas, user?.id],
   );
 
+  // 6. Purchase Requests waiting for approval (spec #1493), for the Request approver list. Same query
+  // and key as the Approval Center tab, so the count equals the rows on open.
+  const isRequestApprover = userIsRequestApprover(user);
+  const { data: waitingRequests = [] } = useQuery({
+    queryKey: approvalQueueFor(user?.id),
+    queryFn: () => purchaseRequestService.listApprovalQueue(),
+    enabled: !!user?.id && isRequestApprover,
+    staleTime: 30000,
+  });
+  const purchaseRequestApprovals = isRequestApprover ? waitingRequests.length : 0;
+
   return {
     taskApprovals,
+    purchaseRequestApprovals,
     leaveApprovals,
     meetingApprovals,
     ipasSignoffs,

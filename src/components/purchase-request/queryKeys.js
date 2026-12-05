@@ -31,5 +31,8 @@ export const procurementQueueKey = ["procurement-queue"];
 /** The Approval Center's Purchase Requests tab (#1495). */
 export const approvalQueueKey = ["purchase-request", "approval-queue"];
 
+/** One approver's copy of that list, shared by the tab and the sidebar count so both agree. */
+export const approvalQueueFor = (userId) => [...approvalQueueKey, userId];
+
 /** The Deleted view: soft-deleted requests, for Purchasing and Super Admin. */
 export const deletedRequestsKey = ["purchase-request", "deleted"];
