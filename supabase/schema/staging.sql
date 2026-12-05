@@ -1454,7 +1454,11 @@ create table if not exists public."purchase_requests" (
   "for_opportunity_id" uuid,
   "deleted_at" timestamp with time zone,
   "deleted_by" uuid,
-  "delete_reason" text
+  "delete_reason" text,
+  "approval_state" text,
+  "approval_by" uuid,
+  "approval_at" timestamp with time zone,
+  "approval_reason" text
 );
 
 create table if not exists public."push_subscriptions" (
@@ -2553,8 +2557,8 @@ alter table ipas_payments add constraint "ipas_payments_percent_max_chk" CHECK (
 alter table ipas_payments add constraint "ipas_payments_php_debited_chk" CHECK (((php_debited IS NULL) OR (php_debited > (0)::numeric)));
 alter table ipas_payments add constraint "ipas_payments_proof_url_chk" CHECK (((proof_url IS NULL) OR (proof_url ~* '^https?://'::text)));
 alter table ipas_signer_list_log add constraint "ipas_signer_list_log_action_chk" CHECK ((action = ANY (ARRAY['added'::text, 'removed'::text])));
-alter table ipas_signer_list_log add constraint "ipas_signer_list_log_key_chk" CHECK ((list_key = ANY (ARRAY['s1_approved'::text, 's3_approved'::text, 's6_approved'::text, 's7_received'::text, 's7_noted'::text, 's7_checked'::text, 's7_approved'::text, 'logistics_signed'::text, 'payers'::text, 'transmittal_warehouse'::text, 'transmittal_technical'::text, 'transmittal_logistics'::text, 'transmittal_check_by'::text])));
-alter table ipas_signer_lists add constraint "ipas_signer_lists_key_chk" CHECK ((list_key = ANY (ARRAY['s1_approved'::text, 's3_approved'::text, 's6_approved'::text, 's7_received'::text, 's7_noted'::text, 's7_checked'::text, 's7_approved'::text, 'logistics_signed'::text, 'payers'::text, 'transmittal_warehouse'::text, 'transmittal_technical'::text, 'transmittal_logistics'::text, 'transmittal_check_by'::text])));
+alter table ipas_signer_list_log add constraint "ipas_signer_list_log_key_chk" CHECK ((list_key = ANY (ARRAY['s1_approved'::text, 's3_approved'::text, 's6_approved'::text, 's7_received'::text, 's7_noted'::text, 's7_checked'::text, 's7_approved'::text, 'logistics_signed'::text, 'payers'::text, 'request_approvers'::text, 'transmittal_warehouse'::text, 'transmittal_technical'::text, 'transmittal_logistics'::text, 'transmittal_check_by'::text])));
+alter table ipas_signer_lists add constraint "ipas_signer_lists_key_chk" CHECK ((list_key = ANY (ARRAY['s1_approved'::text, 's3_approved'::text, 's6_approved'::text, 's7_received'::text, 's7_noted'::text, 's7_checked'::text, 's7_approved'::text, 'logistics_signed'::text, 'payers'::text, 'request_approvers'::text, 'transmittal_warehouse'::text, 'transmittal_technical'::text, 'transmittal_logistics'::text, 'transmittal_check_by'::text])));
 alter table ipas_signoffs add constraint "ipas_signoffs_cleared_chk" CHECK ((((cleared_at IS NULL) AND (cleared_reason IS NULL) AND (cleared_by IS NULL)) OR ((cleared_at IS NOT NULL) AND (cleared_reason IS NOT NULL) AND (length(btrim(cleared_reason)) > 0))));
 alter table ipas_signoffs add constraint "ipas_signoffs_pair_chk" CHECK (_ipas_signoff_pair_ok((section)::integer, role));
 alter table ipas_signoffs add constraint "ipas_signoffs_role_chk" CHECK ((role = ANY (ARRAY['prepared'::text, 'approved'::text, 'received'::text, 'noted'::text, 'checked'::text])));
@@ -2632,6 +2636,7 @@ alter table purchase_request_items add constraint "purchase_request_items_source
 alter table purchase_request_items add constraint "purchase_request_items_status_chk" CHECK ((status = ANY (ARRAY['not_checked'::text, 'available'::text, 'to_purchase'::text, 'still_canvassing'::text, 'purchased'::text, 'received'::text, 'cannot_source'::text, 'cancelled'::text])));
 alter table purchase_request_members add constraint "purchase_request_members_side_chk" CHECK ((side = ANY (ARRAY['purchasing'::text, 'sales'::text, 'requester'::text, 'other'::text])));
 alter table purchase_requests add constraint "purchase_requests_access_until_chk" CHECK ((access_until = ANY (ARRAY['stage_left'::text, 'stage_entered'::text, 'later_stage_left'::text, 'terminal'::text])));
+alter table purchase_requests add constraint "purchase_requests_approval_state_chk" CHECK (((approval_state IS NULL) OR (approval_state = ANY (ARRAY['waiting'::text, 'approved'::text, 'declined'::text]))));
 alter table purchase_requests add constraint "purchase_requests_for_opportunity_chk" CHECK (((for_opportunity_id IS NULL) OR (opportunity_id IS NULL)));
 alter table purchase_requests add constraint "purchase_requests_title_chk" CHECK ((((title IS NULL) OR ((char_length(title) >= 1) AND (char_length(title) <= 120))) AND ((opportunity_id IS NOT NULL) OR (NULLIF(btrim(title), ''::text) IS NOT NULL))));
 alter table request_canvass_line_unlocks add constraint "request_canvass_line_unlocks_reason_chk" CHECK ((length(btrim(reason)) > 0));
@@ -2903,6 +2908,7 @@ alter table purchase_request_members add constraint "purchase_request_members_re
 alter table purchase_request_messages add constraint "purchase_request_messages_author_id_fkey" FOREIGN KEY (author_id) REFERENCES employees(id);
 alter table purchase_request_messages add constraint "purchase_request_messages_request_id_fkey" FOREIGN KEY (request_id) REFERENCES purchase_requests(id) ON DELETE CASCADE;
 alter table purchase_requests add constraint "purchase_requests_access_until_stage_id_fkey" FOREIGN KEY (access_until_stage_id) REFERENCES flow_stages(id);
+alter table purchase_requests add constraint "purchase_requests_approval_by_fkey" FOREIGN KEY (approval_by) REFERENCES employees(id);
 alter table purchase_requests add constraint "purchase_requests_buyer_id_fkey" FOREIGN KEY (buyer_id) REFERENCES employees(id);
 alter table purchase_requests add constraint "purchase_requests_created_by_fkey" FOREIGN KEY (created_by) REFERENCES employees(id);
 alter table purchase_requests add constraint "purchase_requests_deleted_by_fkey" FOREIGN KEY (deleted_by) REFERENCES employees(id);
@@ -6347,7 +6353,7 @@ AS $function$
         or exists (
           select 1 from ipas_signer_lists l
            where l.employee_id = e.id
-             and l.list_key <> 'payers'
+             and l.list_key not in ('payers', 'request_approvers')
              and l.list_key not like 'transmittal\_%' escape '\'
         )
       )
@@ -7900,6 +7906,22 @@ AS $function$
   values (p_ipas_id, p_actor, p_kind, coalesce(p_detail, '{}'::jsonb));
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._is_request_approver(p_employee_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  select exists (
+    select 1 from public.ipas_signer_lists l
+    join public.employees e on e.id = l.employee_id
+    where l.list_key = 'request_approvers'
+      and l.employee_id = p_employee_id
+      and not coalesce(e.is_deleted, false)
+  );
+$function$
+;
 CREATE OR REPLACE FUNCTION public._lc_ipas_for_po(p_po_number text)
  RETURNS uuid
  LANGUAGE sql
@@ -8043,6 +8065,50 @@ CREATE OR REPLACE FUNCTION public._purchase_request_amount(p_quantity numeric, p
  IMMUTABLE
 AS $function$
   select trim_scale(p_quantity)::text || coalesce(' ' || nullif(btrim(p_unit), ''), '');
+$function$
+;
+CREATE OR REPLACE FUNCTION public._purchase_request_approval_ask()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if new.approval_state = 'waiting' then
+    insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+    select l.employee_id, new.created_by, 'PURCHASE_REQUEST_APPROVAL_NEEDED',
+           'A Purchase Request needs your approval',
+           left(public._purchase_request_label(new.id), 280),
+           new.id::text
+      from public.ipas_signer_lists l
+      join public.employees e on e.id = l.employee_id
+     where l.list_key = 'request_approvers'
+       and not coalesce(e.is_deleted, false)
+       and l.employee_id is distinct from new.created_by;
+  end if;
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._purchase_request_approval_start()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if new.created_by is not null and public._is_request_approver(new.created_by) then
+    new.approval_state := 'approved';
+    new.approval_by := new.created_by;
+    new.approval_at := now();
+  else
+    new.approval_state := 'waiting';
+    new.approval_by := null;
+    new.approval_at := null;
+  end if;
+  new.approval_reason := null;
+  return new;
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._purchase_request_buyer_access(p_opportunity_id uuid, p_employee_id uuid)
@@ -8450,6 +8516,29 @@ AS $function$
         and saved.action->>'kind' = 'open_purchase_request'
         and public.sor_selector_covers(s, o, p_employee_id)
     );
+$function$
+;
+CREATE OR REPLACE FUNCTION public._purchase_request_message_buy_anyway()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_state text;
+begin
+  if new.metadata is null
+     or new.metadata->>'event' not in ('item_status_changed', 'item_po_attached', 'item_po_synced', 'item_followed_sor')
+     or new.metadata->>'to' is distinct from 'purchased' then
+    return new;
+  end if;
+
+  select approval_state into v_state from public.purchase_requests where id = new.request_id;
+  if v_state in ('waiting', 'declined') then
+    new.metadata := new.metadata || jsonb_build_object('approval_state', v_state);
+  end if;
+  return new;
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._purchase_request_message_notify()
@@ -9069,6 +9158,27 @@ AS $function$
     )
     else false
   end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._seed_request_approvers()
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = migration only).
+declare
+  v_added integer;
+begin
+  insert into public.ipas_signer_lists (list_key, employee_id)
+  select 'request_approvers', e.id
+    from public.employees e
+   where e.call_sign = '102'
+     and not coalesce(e.is_deleted, false)
+  on conflict do nothing;
+  get diagnostics v_added = row_count;
+  return v_added;
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._sor_access_level_as(p_opportunity_id uuid, p_employee_id uuid, p_is_super_admin boolean, p_costing_lister boolean DEFAULT NULL::boolean)
@@ -10339,6 +10449,7 @@ AS $function$
     and (
       coalesce(is_super_admin(), false)
       or is_purchase_request_member(p_request_id)
+      or public._is_request_approver(get_employee_id())
       or (
         has_purchasing_access()
         and exists (
@@ -18761,7 +18872,7 @@ AS $function$
         or exists (
           select 1 from ipas_signer_lists l
            where l.employee_id = e.id
-             and l.list_key <> 'payers'
+             and l.list_key not in ('payers', 'request_approvers')
              and l.list_key not like 'transmittal\_%' escape '\'
         )
       )
@@ -21478,7 +21589,7 @@ begin
     raise exception 'ipas_set_signer_list: only a Super Admin changes who is on a sign-off list' using errcode = '42501';
   end if;
   if p_list_key is null or p_list_key not in (
-    's1_approved', 's3_approved', 's6_approved', 's7_received', 's7_noted', 's7_checked', 's7_approved', 'logistics_signed', 'payers',
+    's1_approved', 's3_approved', 's6_approved', 's7_received', 's7_noted', 's7_checked', 's7_approved', 'logistics_signed', 'payers', 'request_approvers',
     'transmittal_warehouse', 'transmittal_technical', 'transmittal_logistics', 'transmittal_check_by'
   ) then
     raise exception 'ipas_set_signer_list: % isn''t a sign-off list', coalesce(p_list_key, 'null') using errcode = '22023';
@@ -23043,6 +23154,15 @@ AS $function$
     where m.request_id = p_request_id
       and m.employee_id = get_employee_id()
   );
+$function$
+;
+CREATE OR REPLACE FUNCTION public.is_request_approver()
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select public._is_request_approver(public.get_employee_id());
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.is_role_simulator()
@@ -24726,6 +24846,74 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.purchase_request_answer_approval(p_request_id uuid, p_answer text, p_reason text DEFAULT NULL::text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_req public.purchase_requests;
+  v_name text;
+  v_reason text := nullif(btrim(coalesce(p_reason, '')), '');
+  v_recipients uuid[];
+begin
+  if v_actor is null or not public._is_request_approver(v_actor) then
+    raise exception 'purchase_request_answer_approval: only a Request approver may answer' using errcode = '42501';
+  end if;
+  if p_answer is null or p_answer not in ('approved', 'declined') then
+    raise exception 'purchase_request_answer_approval: answer must be approved or declined' using errcode = '22023';
+  end if;
+  if p_answer = 'declined' and v_reason is null then
+    raise exception 'purchase_request_answer_approval: a decline needs a reason' using errcode = '22023';
+  end if;
+
+  select * into v_req from public.purchase_requests where id = p_request_id for update;
+  if v_req.id is null or v_req.deleted_at is not null then
+    raise exception 'purchase_request_answer_approval: request not found' using errcode = 'P0002';
+  end if;
+  if v_req.approval_state is null then
+    raise exception 'purchase_request_answer_approval: this request was opened before approval and never waits' using errcode = '22023';
+  end if;
+
+  select name into v_name from public.employees where id = v_actor;
+
+  update public.purchase_requests
+     set approval_state = p_answer,
+         approval_by = v_actor,
+         approval_at = now(),
+         approval_reason = case when p_answer = 'declined' then v_reason else null end
+   where id = p_request_id;
+
+  insert into public.purchase_request_messages (request_id, author_id, content, metadata)
+  values (
+    p_request_id, v_actor,
+    case when p_answer = 'approved' then 'Approved by ' || coalesce(v_name, 'an approver')
+         else 'Declined by ' || coalesce(v_name, 'an approver') || ': ' || v_reason end,
+    jsonb_build_object('event', 'approval_answered', 'answer', p_answer, 'reason', case when p_answer = 'declined' then v_reason end)
+  );
+
+  select coalesce(array_agg(distinct x), '{}'::uuid[]) into v_recipients
+    from (
+      select v_req.created_by as x
+      union all select v_req.buyer_id
+      union all select i.requested_by from public.purchase_request_items i where i.request_id = p_request_id
+    ) s
+   where x is not null;
+
+  insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+  select e.id, v_actor, 'PURCHASE_REQUEST_APPROVAL_ANSWERED',
+         case when p_answer = 'approved' then 'Purchase Request approved' else 'Purchase Request declined' end,
+         left(public._purchase_request_label(p_request_id)
+              || case when p_answer = 'declined' then ': ' || v_reason else '' end, 280),
+         p_request_id::text
+    from unnest(v_recipients) r(id)
+    join public.employees e on e.id = r.id
+   where not coalesce(e.is_deleted, false) and e.id <> v_actor;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.purchase_request_answer_yours(p_item_id uuid, p_same boolean)
  RETURNS purchase_request_items
  LANGUAGE plpgsql
@@ -24839,6 +25027,51 @@ begin
 
   return v_s0;
 end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.purchase_request_approval(p_request_id uuid)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select jsonb_build_object(
+    'state', r.approval_state,
+    'by_id', r.approval_by,
+    'by_name', e.name,
+    'at', r.approval_at,
+    'reason', r.approval_reason,
+    'can_answer', public._is_request_approver(public.get_employee_id())
+  )
+  from public.purchase_requests r
+  left join public.employees e on e.id = r.approval_by
+  where r.id = p_request_id and public.can_read_purchase_request(r.id);
+$function$
+;
+CREATE OR REPLACE FUNCTION public.purchase_request_approval_queue()
+ RETURNS TABLE(id uuid, opportunity_id uuid, sales_reference text, project_title text, title text, pr_number text, created_by uuid, created_by_name text, created_at timestamp with time zone)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select
+    r.id,
+    r.opportunity_id,
+    coalesce(nullif(o.sales_reference, ''), o.sor_code, o.opportunity_no),
+    o.project_title,
+    r.title,
+    r.pr_number,
+    r.created_by,
+    e.name,
+    r.created_at
+  from public.purchase_requests r
+  left join public.sales_opportunities o on o.id = r.opportunity_id
+  left join public.employees e on e.id = r.created_by
+  where public._is_request_approver(public.get_employee_id())
+    and r.approval_state = 'waiting'
+    and r.deleted_at is null
+    and (o.id is null or public._sor_purchasing_closed_reason(o) is distinct from 'lost')
+  order by r.created_at desc;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.purchase_request_bulk_set_item_status(p_item_ids uuid[], p_status text, p_reason text DEFAULT NULL::text)
@@ -35592,7 +35825,10 @@ CREATE TRIGGER trg_purchase_request_item_ask_yours AFTER INSERT ON public.purcha
 CREATE TRIGGER trg_purchase_request_item_ask_yours_on_p0 AFTER UPDATE OF po_number, bought_product_id ON public.purchase_request_items FOR EACH ROW WHEN (((new.bought_product_id IS NOT NULL) AND ((old.po_number IS DISTINCT FROM new.po_number) OR (old.bought_product_id IS DISTINCT FROM new.bought_product_id)))) EXECUTE FUNCTION trg_purchase_request_item_ask_yours_on_p0();
 CREATE TRIGGER trg_purchase_request_items_clear_s0_still_lists BEFORE UPDATE OF removed_from_s0 ON public.purchase_request_items FOR EACH ROW EXECUTE FUNCTION trg_purchase_request_items_clear_s0_still_lists();
 CREATE TRIGGER purchase_request_messages_broadcast_change_trigger AFTER INSERT ON public.purchase_request_messages FOR EACH ROW EXECUTE FUNCTION purchase_request_messages_broadcast_change();
+CREATE TRIGGER purchase_request_messages_buy_anyway BEFORE INSERT ON public.purchase_request_messages FOR EACH ROW EXECUTE FUNCTION _purchase_request_message_buy_anyway();
 CREATE TRIGGER purchase_request_messages_notify AFTER INSERT ON public.purchase_request_messages FOR EACH ROW EXECUTE FUNCTION _purchase_request_message_notify();
+CREATE TRIGGER purchase_requests_approval_ask AFTER INSERT ON public.purchase_requests FOR EACH ROW EXECUTE FUNCTION _purchase_request_approval_ask();
+CREATE TRIGGER purchase_requests_approval_start BEFORE INSERT ON public.purchase_requests FOR EACH ROW EXECUTE FUNCTION _purchase_request_approval_start();
 CREATE TRIGGER purchase_requests_updated_at BEFORE UPDATE ON public.purchase_requests FOR EACH ROW EXECUTE FUNCTION set_purchase_requests_updated_at();
 CREATE TRIGGER trg_purchase_requests_assign_number BEFORE INSERT ON public.purchase_requests FOR EACH ROW EXECUTE FUNCTION purchase_requests_assign_number();
 CREATE TRIGGER trg_purchase_requests_keep_number BEFORE UPDATE ON public.purchase_requests FOR EACH ROW EXECUTE FUNCTION purchase_requests_keep_number();

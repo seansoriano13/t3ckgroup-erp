@@ -24,6 +24,16 @@ export const ITEM_STATUS = {
   CANCELLED: "cancelled",
 };
 
+/** A request's approval state (#1494, spec #1493); null on a request opened before approval existed. */
+export const APPROVAL_STATE = {
+  WAITING: "waiting",
+  APPROVED: "approved",
+  DECLINED: "declined",
+};
+
+/** Waiting or declined: the states where buying asks first ("Buy anyway") and the chat notes it. */
+export const isNotApproved = (state) => state === APPROVAL_STATE.WAITING || state === APPROVAL_STATE.DECLINED;
+
 /** An existing Canvass can still be attached to an item at these statuses (past them the buying is done). */
 export const CANVASS_ATTACHABLE_STATUSES = [ITEM_STATUS.NOT_CHECKED, ITEM_STATUS.TO_PURCHASE, ITEM_STATUS.STILL_CANVASSING];
 

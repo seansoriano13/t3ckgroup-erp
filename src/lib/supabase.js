@@ -149,7 +149,11 @@ if (!globalThis._supabaseInstance) {
       persistSession: true,
       detectSessionInUrl: true,
       storageKey: 't3ckgroup-auth-session', // Specific key to avoid conflicts
-      lock: (name, acquireTimeout, fn) => fn(), // Prevents LockAcquireTimeoutError during Vite HMR reloads
+      // Dev only: skipping the lock prevents LockAcquireTimeoutError during Vite HMR reloads.
+      // Everywhere else keep supabase-js's cross-tab lock. Without it, two tabs can renew the
+      // login with the same one-time refresh token; past the 10 s reuse window Supabase reads
+      // that as a stolen token and ends the session in every tab (users "randomly" logged out).
+      ...(import.meta.env.DEV ? { lock: (name, acquireTimeout, fn) => fn() } : {}),
     },
     global: {
       fetch: customFetch,

@@ -8,6 +8,7 @@ const TITLES = [
   ["/approvals/ipas", "IPAS Sign-offs"],
   ["/approvals/leaves", "Time Off & Overtime"],
   ["/approvals/meetings", "Activities"],
+  ["/approvals/purchase-requests", "Purchase Requests"],
   ["/approvals/tasks", "Task Approvals"],
   ["/approvals/transmittals", "Transmittal Check by"],
   ["/approvals", "Approvals"],
