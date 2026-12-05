@@ -13,6 +13,7 @@ export const purchaseRequestKeys = {
   /** The once-per-open read of the request's P0s from Odoo (#685). */
   p0Sync: (requestId) => ["purchase-request", requestId, "p0-sync"],
   messages: (requestId) => ["purchase-request", requestId, "messages"],
+  approval: (requestId) => ["purchase-request", requestId, "approval"],
   members: (requestId) => ["purchase-request", requestId, "members"],
 };
 
