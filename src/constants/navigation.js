@@ -343,6 +343,16 @@ export const NAV_MODULES = {
         exactMatch: true,
       },
       {
+        // Request approval (#1495): Purchase Requests waiting for approval, for the Request approver list only.
+        key: "approvals.purchaseRequests",
+        beta: true,
+        label: "Purchase Requests",
+        link: "/approvals/purchase-requests",
+        icon: ShoppingCart,
+        isPermitted: (ctx) => ctx.isRequestApprover,
+        exactMatch: true,
+      },
+      {
         // Costing Matrix Bid Decisions (#320): matrices waiting for Go, No-go
         // or Revise, for Super Admins and the Final Acquire list.
         key: "approvals.bidDecisions",

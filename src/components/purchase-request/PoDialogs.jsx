@@ -28,6 +28,7 @@ import { purchaseRequestKeys } from "./queryKeys";
 import { OVER_REQUEST_MODAL } from "./stacking";
 import { AttachToOthers } from "./AttachToOthers";
 import { showAttachFollowUp } from "./attachFollowUp";
+import { useBuyAnyway } from "./useBuyAnyway";
 import IpasMessage from "./IpasMessage";
 
 /**
@@ -124,6 +125,7 @@ export function AttachP0Dialog({ open, onOpenChange, item, request }) {
   const [followUp, setFollowUp] = useState(null);
   const reference = p0Reference(request);
   const productId = item.odoo_product_id ?? null;
+  const buyAnyway = useBuyAnyway(requestId);
 
   const suggestions = useQuery({
     queryKey: purchaseRequestKeys.p0Suggestions(requestId, item.id),
@@ -218,7 +220,7 @@ export function AttachP0Dialog({ open, onOpenChange, item, request }) {
       crumbs={["Purchase Requests", "Attach P0"]}
       onSubmit={(e) => {
         e.preventDefault();
-        if (chosen && !busy && !earlyMissing) attachMutation.mutate();
+        if (chosen && !busy && !earlyMissing) buyAnyway.guard(() => attachMutation.mutate());
       }}
       actions={
         <Button type="submit" disabled={!chosen || busy || earlyMissing}>
@@ -227,6 +229,7 @@ export function AttachP0Dialog({ open, onOpenChange, item, request }) {
         </Button>
       }
     >
+      {buyAnyway.dialog}
       <p className="text-sm text-muted-foreground">
         {item.name}. An RFQ keeps the line at To purchase. A confirmed P0 makes it Purchased.
       </p>

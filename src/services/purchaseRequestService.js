@@ -207,6 +207,38 @@ export const purchaseRequestService = {
     return (data || [])[0] ?? null;
   },
 
+  /**
+   * The request's approval (#1494): `{ state, by_id, by_name, at, reason, can_answer }`; `state` is
+   * null for a request opened before approval existed. Null when the caller can't read the request.
+   */
+  async getApproval(requestId) {
+    if (!requestId) return null;
+    const { data, error } = await supabase.rpc("purchase_request_approval", { p_request_id: requestId });
+    if (error) throw error;
+    return data ?? null;
+  },
+
+  /**
+   * The Approval Center's Purchase Requests tab (#1495): requests waiting for approval, newest first.
+   * Rows: `id`, `opportunity_id`, `sales_reference`, `project_title`, `title`, `pr_number`,
+   * `created_by`, `created_by_name`, `created_at`. Empty for anyone not on the Request approver list.
+   */
+  async listApprovalQueue() {
+    const { data, error } = await supabase.rpc("purchase_request_approval_queue");
+    if (error) throw error;
+    return data || [];
+  },
+
+  /** An approver's yes or no for the whole request; a decline needs a reason. Can be called again. */
+  async answerApproval(requestId, answer, reason = null) {
+    const { error } = await supabase.rpc("purchase_request_answer_approval", {
+      p_request_id: requestId,
+      p_answer: answer,
+      p_reason: reason,
+    });
+    if (error) throw error;
+  },
+
   /** Whether the signed-in employee may add and remove members and name the Buyer. */
   async canManageMembers(requestId) {
     if (!requestId) return false;
