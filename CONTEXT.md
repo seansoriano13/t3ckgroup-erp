@@ -235,10 +235,11 @@ _Avoid_: TG Calendar, Central Calendar, Leave Calendar
 
 **Activity**:
 One thing the company does at a set time, filed by an employee: a Meeting, an Admin Task, an Operations Task or an Event. It names its Lead, Participants and purpose. The same record from filing, through approval, to the day itself; it holds its slot from the moment it is filed until it is declined or cancelled. It stays editable after its day, all of it, by the person who filed it, so it can record what really happened; such a change goes back to no one for approval and notifies nobody, and cancelling it after its day means it did not happen. It replaces the old Meeting Request. The code still says `meeting_requests` for the table, its functions and its notification types; only the words on screen changed.
+An Activity can be filed from a Group Task ("Add to Calendar") and stays linked to it. Its title is the Group Task's own, always current, never typed over. The form starts with the Group Task's members as Participants (copied once; later member changes do not follow) and its Start Date, or today if that has passed, to its Due Date as the days; all of that can be changed. A Group Task has at most one such Activity at a time; once that Activity is declined or cancelled, it can be added again. Anyone who can open the Group Task can add it. Everyone sees it on the Calendar, like any Activity, but only those who can open the Group Task can follow it back there. Cancelling the Group Task asks whether to cancel its Activity too.
 _Avoid_: Meeting Request, Booking, Task (alone)
 
 **Activity type**:
-Which of the four an Activity is: Meeting, Admin Task, Operations Task or Event. Only a Meeting has a Venue, a meeting type (Onsite, Online or Hybrid) and a meeting link. Only a department head can file an Event. HR approves a Meeting with a Venue (Onsite or Hybrid). An Event waits for HR only when HR switches "Waits for HR" on for Events in Settings > Activities; the app default is off, so an Event is approved the moment a head files it. Every other Activity is approved the moment it is filed.
+Which of the five an Activity is: Meeting, Admin Task, Operations Task, Event or Group Task. Group Task is the type of an Activity filed from a Group Task, and of no other: the ordinary form never offers it, and Add to Calendar always uses it. It has no Venue and no meeting link, may run several days, and is filed by anyone who can open its Group Task; it waits for HR only when HR switches "Waits for HR" on for it (off by default). Switching the type off hides Add to Calendar on every Group Task; Activities already filed stay. Only a Meeting has a Venue, a meeting type (Onsite, Online or Hybrid) and a meeting link. Only a department head can file an Event. HR approves a Meeting with a Venue (Onsite or Hybrid). An Event waits for HR only when HR switches "Waits for HR" on for Events in Settings > Activities; the app default is off, so an Event is approved the moment a head files it. Every other Activity is approved the moment it is filed.
 _Avoid_: Category, Kind
 
 **Venue**:
@@ -1101,6 +1102,10 @@ In Production and Ready for Shipment), Payment Approval and For Payment (old
 steps; money is the Payment status's), Payment status, Progress, PMS status
 (the sheet put "PMS" before each step; screens do not)
 
+**Compliance Requirement**:
+A clearance an order's goods need from a government agency, named by its kind: DENR, MARINA, OMB, NTC or FDA (a managed list that anyone with Purchasing access or a Super Admin edits, like the other IPAS lists; a kind is retired, never deleted). Every IPAS raised from its release asks once whether its order needs any; a Yes names one or more kinds, and each stays open on the IPAS until it is ticked done. Anyone with Purchasing access or Logistics access answers and ticks, and may change the answer, the kinds or a tick until the IPAS is filed; every change is in the IPAS history. Done keeps the day it was done (today unless an earlier day is picked) and an optional note, such as the permit number. Open ones show in Your move; all of them show at the top of the IPAS and on the SOR's IPAS summary. Nobody is notified. It blocks nothing: Filing only warns while one is open, and a cancelled IPAS's open ones simply leave Your move. IPAS raised before it ask nothing. Not Compliance, which is whether our offer matches the client's specification.
+_Avoid_: Compliance (alone), Compliance notice
+
 **Direct delivery**:
 An IPAS whose goods go from the supplier straight to the client and never reach
 our warehouse. Set for the whole order, by whoever may set its IPAS Status, until
@@ -1456,7 +1461,8 @@ nothing. Only the in-charge writes either, at any time, seeing the S0 Evaluation
 without its money; lines that don't yet say what we offer are flagged beside the
 verdict, not blocked. Changing a verdict or remark clears "Evaluation approved".
 Distinct from Completeness, which asks the same question of one Inclusion inside
-a bundle.
+a bundle, and from a Compliance Requirement, which is a government clearance an
+IPAS's goods need.
 _Avoid_: Compliant (as a status name), Conformity, Spec match
 
 **Technical in-charge**:
