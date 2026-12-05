@@ -13,6 +13,7 @@ export const purchaseRequestKeys = {
   /** The once-per-open read of the request's P0s from Odoo (#685). */
   p0Sync: (requestId) => ["purchase-request", requestId, "p0-sync"],
   messages: (requestId) => ["purchase-request", requestId, "messages"],
+  approval: (requestId) => ["purchase-request", requestId, "approval"],
   members: (requestId) => ["purchase-request", requestId, "members"],
 };
 
@@ -26,6 +27,9 @@ export const canvassKeys = {
 
 /** The Purchase Requests list (#308, #179): every request the signed-in employee may read. */
 export const procurementQueueKey = ["procurement-queue"];
+
+/** The Approval Center's Purchase Requests tab (#1495). */
+export const approvalQueueKey = ["purchase-request", "approval-queue"];
 
 /** The Deleted view: soft-deleted requests, for Purchasing and Super Admin. */
 export const deletedRequestsKey = ["purchase-request", "deleted"];

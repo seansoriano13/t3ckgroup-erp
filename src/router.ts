@@ -11,6 +11,7 @@ export type Path =
   | `/approvals/ipas`
   | `/approvals/leaves`
   | `/approvals/meetings`
+  | `/approvals/purchase-requests`
   | `/approvals/tasks`
   | `/approvals/transmittals`
   | `/bug-reports`
