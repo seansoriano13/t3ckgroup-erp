@@ -7,6 +7,7 @@ import { headApprovalService } from "../../../services/headApprovalService";
 import { transmittalService } from "../../../services/transmittalService";
 import { meetingRequestService } from "../../../services/meetingRequestService";
 import { useMeetingRealtime } from "../../../hooks/useMeetingRealtime";
+import { userIsRequestApprover } from "../../../utils/permissions";
 import { TRANSMITTAL_STAFF_LIST } from "../../../constants/transmittals";
 import {
   selectHrPending,
@@ -106,7 +107,7 @@ export function useApprovalRoles() {
     // On the Transmittal Check by list (#254); only a list member sees the queue.
     isTransmittalCheckBy: (listsQuery.data ?? []).includes(TRANSMITTAL_STAFF_LIST.CHECK_BY),
     // On the Request approver list (#1495).
-    isRequestApprover: user?.is_request_approver === true || user?.isRequestApprover === true,
+    isRequestApprover: userIsRequestApprover(user),
     isTransmittalListsLoading: !!user?.id && listsQuery.isLoading,
     // A Super Admin or on the Final Acquire list (#320): decides Bid Decisions.
     // Spec #1031: only the decider list or a Super Admin decides; being open on a matrix is not enough.

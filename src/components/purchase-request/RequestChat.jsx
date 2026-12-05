@@ -7,6 +7,7 @@ import { Clock, MessagesSquare, Paperclip, Send, Sparkles } from "lucide-react";
 import EmojiPicker from "@/components/ui/EmojiPicker";
 
 import { cn } from "@/lib/utils";
+import { APPROVAL_STATE } from "@/constants/purchaseRequest";
 import { useAuth } from "@/context/AuthContext";
 import Avatar from "@/components/Avatar";
 import EmptyState from "@/components/ui/EmptyState";
@@ -37,7 +38,10 @@ function formatWhen(iso) {
 }
 
 /** #1496: said under a Purchased event the server marked as bought on a waiting or declined request. */
-const BOUGHT_WITHOUT_YES = { waiting: "Bought without approval", declined: "Bought after a decline" };
+const BOUGHT_WITHOUT_YES = {
+  [APPROVAL_STATE.WAITING]: "Bought without approval",
+  [APPROVAL_STATE.DECLINED]: "Bought after a decline",
+};
 
 const Message = memo(function Message({ message, highlighted = false }) {
   const isEvent = !!message.metadata?.event;

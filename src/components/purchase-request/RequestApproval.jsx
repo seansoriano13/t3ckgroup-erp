@@ -4,6 +4,7 @@ import toast from "react-hot-toast";
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { APPROVAL_STATE } from "@/constants/purchaseRequest";
 import { purchaseRequestService } from "@/services/purchaseRequestService";
 import { formatDate } from "@/utils/formatDate.js";
 import { purchaseRequestKeys } from "./queryKeys";
@@ -45,9 +46,9 @@ export default function RequestApproval({ requestId }) {
   const { state, by_name: by, at, reason: why, can_answer: canAnswer } = approval;
   const when = at ? formatDate(at) : "";
   const headline =
-    state === "approved"
+    state === APPROVAL_STATE.APPROVED
       ? `Approved by ${by || "an approver"}${when ? ` · ${when}` : ""}`
-      : state === "declined"
+      : state === APPROVAL_STATE.DECLINED
         ? `Declined by ${by || "an approver"}${when ? ` · ${when}` : ""}`
         : "Waiting for approval";
 
@@ -57,12 +58,12 @@ export default function RequestApproval({ requestId }) {
         <p className="min-w-0 flex-1 text-sm font-medium">{headline}</p>
         {canAnswer && !declining && (
           <div className="flex shrink-0 gap-2">
-            {state !== "approved" && (
-              <Button type="button" size="sm" disabled={answer.isPending} onClick={() => answer.mutate({ answer: "approved", reason: null })}>
+            {state !== APPROVAL_STATE.APPROVED && (
+              <Button type="button" size="sm" disabled={answer.isPending} onClick={() => answer.mutate({ answer: APPROVAL_STATE.APPROVED, reason: null })}>
                 Approve
               </Button>
             )}
-            {state !== "declined" && (
+            {state !== APPROVAL_STATE.DECLINED && (
               <Button type="button" size="sm" variant="outline" disabled={answer.isPending} onClick={() => setDeclining(true)}>
                 Decline
               </Button>
@@ -70,7 +71,7 @@ export default function RequestApproval({ requestId }) {
           </div>
         )}
       </div>
-      {state === "declined" && why && <p className="mt-1 text-sm text-muted-foreground">{why}</p>}
+      {state === APPROVAL_STATE.DECLINED && why && <p className="mt-1 text-sm text-muted-foreground">{why}</p>}
       {canAnswer && declining && (
         <div className="mt-2 flex flex-col gap-2">
           <Textarea aria-label="Reason for declining" value={reason} onChange={(e) => setReason(e.target.value)} rows={2} />
@@ -79,7 +80,7 @@ export default function RequestApproval({ requestId }) {
               type="button"
               size="sm"
               disabled={answer.isPending || !reason.trim()}
-              onClick={() => answer.mutate({ answer: "declined", reason: reason.trim() })}
+              onClick={() => answer.mutate({ answer: APPROVAL_STATE.DECLINED, reason: reason.trim() })}
             >
               Send decline
             </Button>

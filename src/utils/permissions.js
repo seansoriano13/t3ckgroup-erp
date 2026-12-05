@@ -9,6 +9,9 @@ export function transmittalListsOf(ctx) {
   ].filter(Boolean);
 }
 
+/** On the Request approver list (#1495): either spelling of the flag, the one place it is read. */
+export const userIsRequestApprover = (user) => !!(user?.is_request_approver ?? user?.isRequestApprover);
+
 /**
  * The one place that answers what the current person may do.
  *
@@ -39,9 +42,9 @@ export function getPermissionContext(user) {
   const isTransmittalWarehouse = !!(user?.is_transmittal_warehouse ?? user?.isTransmittalWarehouse);
   // On the Transmittal Check by list (#254): the Approval Center's Check by queue.
   const isTransmittalCheckBy = !!(user?.is_transmittal_check_by ?? user?.isTransmittalCheckBy);
-  // On the Transmittal Technical list (#588): owes the Technical checking stage.
   // On the Request approver list (#1495): the Approval Center's Purchase Requests tab.
-  const isRequestApprover = !!(user?.is_request_approver ?? user?.isRequestApprover);
+  const isRequestApprover = userIsRequestApprover(user);
+  // On the Transmittal Technical list (#588): owes the Technical checking stage.
   const isTransmittalTechnical = !!(user?.is_transmittal_technical ?? user?.isTransmittalTechnical);
   // On the Costing Matrix's Final Acquire list (#320); with Super Admin, decides Bid Decisions.
   const isFinalAcquire = !!(user?.is_final_acquire ?? user?.isFinalAcquire);
