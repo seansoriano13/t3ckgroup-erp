@@ -28,7 +28,7 @@ import { purchaseRequestKeys } from "./queryKeys";
 import { OVER_REQUEST_MODAL } from "./stacking";
 import { AttachToOthers } from "./AttachToOthers";
 import { showAttachFollowUp } from "./attachFollowUp";
-import { useBuyAnyway } from "./BuyAnyway";
+import { useBuyAnyway } from "./useBuyAnyway";
 import IpasMessage from "./IpasMessage";
 
 /**

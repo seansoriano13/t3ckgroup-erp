@@ -25,7 +25,7 @@ import {
 import { purchaseRequestKeys } from "./queryKeys";
 import { useRefreshRequest } from "./requestHooks";
 import { useItemStatusUndo } from "./useItemStatusUndo";
-import { useBuyAnyway } from "./BuyAnyway";
+import { useBuyAnyway } from "./useBuyAnyway";
 import { OVER_REQUEST_MODAL } from "./stacking";
 import { shortStockOf } from "../../utils/requestedItem";
 

@@ -181,6 +181,7 @@ stable
 security definer
 set search_path = public
 as $$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
   select exists (
     select 1 from public.ipas_signer_lists l
     join public.employees e on e.id = l.employee_id
@@ -393,6 +394,7 @@ language plpgsql
 security definer
 set search_path = public
 as $$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = migration only).
 declare
   v_added integer;
 begin

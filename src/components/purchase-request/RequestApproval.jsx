@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 
 import { Button } from "@/components/ui/button";
@@ -9,15 +9,7 @@ import { purchaseRequestService } from "@/services/purchaseRequestService";
 import { formatDate } from "@/utils/formatDate.js";
 import { purchaseRequestKeys } from "./queryKeys";
 import { refusal } from "./requestHooks";
-
-/** The request's approval, read by `purchase_request_approval` (#1494). */
-export function useRequestApproval(requestId) {
-  return useQuery({
-    queryKey: purchaseRequestKeys.approval(requestId),
-    queryFn: () => purchaseRequestService.getApproval(requestId),
-    enabled: Boolean(requestId),
-  });
-}
+import { useRequestApproval } from "./useRequestApproval";
 
 /**
  * The approval section (#1494, spec #1493): "Waiting for approval", "Approved by <name> · <date>" or
