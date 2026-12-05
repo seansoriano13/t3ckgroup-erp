@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarClock, CalendarDays, ClipboardCheck, Gavel, PackageCheck, ReceiptText, ShieldCheck } from "lucide-react";
+import { CalendarClock, CalendarDays, ClipboardCheck, Gavel, PackageCheck, ReceiptText, ShieldCheck, ShoppingCart } from "lucide-react";
 import { useAuth } from "../../../context/AuthContext";
 import { taskService } from "../../../services/taskService.js";
 import { headApprovalService } from "../../../services/headApprovalService";
@@ -69,6 +69,14 @@ export const APPROVAL_QUEUES = [
     can: (r) => r.isTransmittalCheckBy,
   },
   {
+    // Request approval (#1495): Purchase Requests waiting for the Request approver list.
+    key: "purchaseRequests",
+    path: "/approvals/purchase-requests",
+    label: "Purchase Requests",
+    icon: ShoppingCart,
+    can: (r) => r.isRequestApprover,
+  },
+  {
     // Costing Matrix Bid Decisions (#320): Super Admins and the Final Acquire list.
     key: "bidDecisions",
     path: "/approvals/bid-decisions",
@@ -97,6 +105,8 @@ export function useApprovalRoles() {
     isIpasApprover: user?.is_ipas_approver === true || user?.isIpasApprover === true,
     // On the Transmittal Check by list (#254); only a list member sees the queue.
     isTransmittalCheckBy: (listsQuery.data ?? []).includes(TRANSMITTAL_STAFF_LIST.CHECK_BY),
+    // On the Request approver list (#1495).
+    isRequestApprover: user?.is_request_approver === true || user?.isRequestApprover === true,
     isTransmittalListsLoading: !!user?.id && listsQuery.isLoading,
     // A Super Admin or on the Final Acquire list (#320): decides Bid Decisions.
     // Spec #1031: only the decider list or a Super Admin decides; being open on a matrix is not enough.

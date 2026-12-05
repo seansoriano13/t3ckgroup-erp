@@ -40,6 +40,8 @@ export function getPermissionContext(user) {
   // On the Transmittal Check by list (#254): the Approval Center's Check by queue.
   const isTransmittalCheckBy = !!(user?.is_transmittal_check_by ?? user?.isTransmittalCheckBy);
   // On the Transmittal Technical list (#588): owes the Technical checking stage.
+  // On the Request approver list (#1495): the Approval Center's Purchase Requests tab.
+  const isRequestApprover = !!(user?.is_request_approver ?? user?.isRequestApprover);
   const isTransmittalTechnical = !!(user?.is_transmittal_technical ?? user?.isTransmittalTechnical);
   // On the Costing Matrix's Final Acquire list (#320); with Super Admin, decides Bid Decisions.
   const isFinalAcquire = !!(user?.is_final_acquire ?? user?.isFinalAcquire);
@@ -84,6 +86,7 @@ export function getPermissionContext(user) {
     isTransmittalWarehouse,
     isTransmittalCheckBy,
     isTransmittalTechnical,
+    isRequestApprover,
     isFinalAcquire,
     isCostingOpen,
     isBidDecider,

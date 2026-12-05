@@ -202,6 +202,9 @@ export const NOTIFICATION_TARGETS = {
   IPAS_PAYMENT_ASKED: { module: "purchasing", icon: "FileText", target: ipasTarget },
   IPAS_MESSAGE: { module: "purchasing", icon: "MessageCircle", target: ipasChatTarget },
   IPAS_MENTION: { module: "purchasing", icon: "MessageCircle", target: ipasChatTarget },
+  // #1495: the approvers are asked when a request opens; the people on it hear the answer.
+  PURCHASE_REQUEST_APPROVAL_NEEDED: { module: "purchasing", icon: "FileText", target: purchaseRequestTarget() },
+  PURCHASE_REQUEST_APPROVAL_ANSWERED: { module: "purchasing", icon: "FileText", target: purchaseRequestTarget() },
   PURCHASE_REQUEST_BUYER: { module: "purchasing", icon: "FileText", target: purchaseRequestTarget() },
   PURCHASE_REQUEST_ITEM_ADDED: { module: "purchasing", icon: "FileText", target: purchaseRequestTarget() },
   IPAS_SENT_BACK: { module: "purchasing", icon: "FileText", target: ipasTarget },

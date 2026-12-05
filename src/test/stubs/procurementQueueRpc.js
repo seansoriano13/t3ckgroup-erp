@@ -53,6 +53,33 @@ export function stubProcurementQueueRpcs({ actorId, canManage = false, approver 
       .sort((a, b) => String(b.last_activity_at).localeCompare(String(a.last_activity_at))),
   )
 
+  // #1495: the Approval Center's list. `approver` stands in for the Request approver list; a Lost stage is
+  // is_terminal with terminal_outcome lost (or none), as _sor_purchasing_closed_reason reads it.
+  stubRpc("purchase_request_approval_queue", () => {
+    if (!approver) return []
+    const lost = (sorId) => {
+      const stage = findRow("flow_stages", findRow("sales_opportunities", sorId)?.flow_stage_id)
+      return Boolean(stage?.is_terminal && (stage.terminal_outcome ?? "lost") === "lost")
+    }
+    return rowsOf("purchase_requests")
+      .filter((r) => r.approval_state === "waiting" && !r.deleted_at && !(r.opportunity_id && lost(r.opportunity_id)))
+      .map((r) => {
+        const sor = findRow("sales_opportunities", r.opportunity_id)
+        return {
+          id: r.id,
+          opportunity_id: r.opportunity_id ?? null,
+          sales_reference: sor?.sales_reference || sor?.opportunity_no || null,
+          project_title: sor?.project_title ?? null,
+          title: r.title ?? null,
+          pr_number: r.pr_number ?? null,
+          created_by: r.created_by ?? null,
+          created_by_name: r.created_by ? findRow("employees", r.created_by)?.name ?? null : null,
+          created_at: r.created_at,
+        }
+      })
+      .sort((x, y) => String(y.created_at).localeCompare(String(x.created_at)))
+  })
+
   stubRpc("purchase_request_can_manage_members", () => canManage)
 
   // #1494: the approval read and the approver's answer. `approver` stands in for the Request approver list.
