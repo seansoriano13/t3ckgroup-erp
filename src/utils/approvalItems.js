@@ -219,6 +219,29 @@ export function transmittalToItem(slip, now = Date.now()) {
 }
 
 /**
+ * A Purchase Request waiting for approval (purchaseRequestService.listApprovalQueue, #1495) as an
+ * ApprovalItem. The row opens the request window, where Approve and Decline are.
+ */
+export function purchaseRequestToItem(row, now = Date.now()) {
+    return {
+        id: row.id,
+        queue: "purchaseRequests",
+        ref: row.pr_number || shortRef("PR", row.id),
+        title: row.title || row.project_title || row.sales_reference || "Purchase Request",
+        typeLabel: row.sales_reference || "Direct request",
+        person: { id: row.created_by, name: row.created_by_name || "Unknown", avatarPath: null, dept: "" },
+        submittedAt: row.created_at,
+        clockAt: row.created_at,
+        isStale: isStaleSince(row.created_at, now),
+        done: false,
+        isHighPriority: false,
+        attachmentCount: 0,
+        chain: [],
+        source: row,
+    };
+}
+
+/**
  * A matrix waiting for its Bid Decision (costingMatrixService.pendingBidDecisions, #320) as an
  * ApprovalItem. The clock runs from the last Final Offer change (when it became ready), and the
  * "person" is the Deal Owner who answers for the price. The decision itself is taken on the

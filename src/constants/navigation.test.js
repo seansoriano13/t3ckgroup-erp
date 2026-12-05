@@ -368,6 +368,8 @@ describe("navigation registry", () => {
           ?.links.map((l) => l.label) ?? [];
 
       expect(links({ isIpasApprover: true })).toEqual(["IPAS Sign-offs"]);
+      expect(links({ isRequestApprover: true })).toEqual(["Purchase Requests"]);
+      expect(links({ isIpasApprover: true })).not.toContain("Purchase Requests");
       expect(links({ isIpasApprover: true, isHr: true })).toEqual(["Task Approvals", "Time Off & Overtime", "Activities", "IPAS Sign-offs"]);
       expect(links({ isIpasApprover: true, isHead: true })).toContain("IPAS Sign-offs");
       expect(links({ isSuperAdmin: true })).not.toContain("IPAS Sign-offs");

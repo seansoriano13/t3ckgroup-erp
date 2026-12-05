@@ -10,6 +10,7 @@ import RequestPills from "./RequestPills";
 import RequestMembers from "./RequestMembers";
 import RequestedItems from "./RequestedItems";
 import RequestChat from "./RequestChat";
+import RequestApproval from "./RequestApproval";
 import { usePurchaseRequest } from "./requestHooks";
 
 const SIDE_PANELS = [
@@ -82,6 +83,7 @@ export default function PurchaseRequestView({ requestId, focusChat = false, tab 
           ))}
         </div>
       </div>
+      <RequestApproval requestId={requestId} />
       <div className="flex flex-col gap-4 2xl:flex-row 2xl:items-start">
         <div className="min-w-0 flex-1">
           <RequestedItems request={request} />

@@ -645,6 +645,13 @@ export const IPAS_SIGNER_LISTS = Object.values(IPAS_SIGNER_LIST);
 export const IPAS_PAYERS_LIST = "payers";
 export const IPAS_PAYERS_LIST_LABEL = "Payers";
 
+/**
+ * The Request approver list (#1494, spec #1493): who approves every Purchase Request. Like Payers it
+ * sits in ipas_signer_lists but is not an IPAS sign-off list: it reads every Purchase Request, no IPAS.
+ */
+export const REQUEST_APPROVERS_LIST = "request_approvers";
+export const REQUEST_APPROVERS_LIST_LABEL = "Purchase Request · Approver";
+
 /** The list that gives each section 7 sign-off. */
 export const IPAS_SECTION_7_LIST = {
   [IPAS_SIGNOFF_ROLE.RECEIVED]: IPAS_SIGNER_LIST.S7_RECEIVED,
