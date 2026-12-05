@@ -31,6 +31,23 @@ GitHub shares one number space across issues and PRs, so a bare `#42` may be eit
 
 Create a GitHub issue.
 
+## Specs and their tickets
+
+Every ticket made from a spec must be a **GitHub sub-issue** of the spec. The `## Parent` line in the ticket body is for people reading it; it does not link anything. Link each ticket right after creating it, in ticket order:
+
+```bash
+id=$(gh api repos/<owner>/<repo>/issues/<ticket> --jq .id)   # database id, not the #number
+gh api -X POST repos/<owner>/<repo>/issues/<spec>/sub_issues -F sub_issue_id=$id
+```
+
+Then check every ticket shows under the spec:
+
+```bash
+gh api repos/<owner>/<repo>/issues/<spec>/sub_issues --jq '.[].number'
+```
+
+When a spec is published without tickets, recommend `/to-tickets` to break it into sub-issues.
+
 ## When a skill says "fetch the relevant ticket"
 
 Run `gh issue view <number> --comments`.

@@ -64,7 +64,9 @@ Publish the approved tickets. **How** depends on the tracker `/setup-matt-pocock
 
 Work the **frontier**: any ticket whose blockers are all done. For a purely linear chain that means top to bottom.
 
-Do NOT close or modify any parent issue.
+**On GitHub, every ticket must be a sub-issue of its parent spec.** The `## Parent` line in the body does not link anything on its own. Right after creating each ticket, link it with the sub-issues API (commands in `docs/agents/issue-tracker.md`). When all tickets are published, list the spec's sub-issues and check that every ticket is there before reporting done.
+
+Do NOT close the parent issue or edit its body. Adding sub-issues to it is required, not a modification.
 
 <local-ticket-template>
 
