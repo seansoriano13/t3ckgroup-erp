@@ -22,6 +22,7 @@ describe("ApprovalsRedirect", () => {
           <Route path="/approvals/tasks" element={<div>Tasks Approval Page</div>} />
           <Route path="/approvals/ipas" element={<div>IPAS Sign-offs Page</div>} />
           <Route path="/approvals/bid-decisions" element={<div>Bid Decisions Page</div>} />
+          <Route path="/approvals/purchase-requests" element={<div>Purchase Request Approvals Page</div>} />
           <Route path="/" element={<div>Dashboard Root</div>} />
         </Routes>
       </MemoryRouter>
@@ -58,6 +59,11 @@ describe("ApprovalsRedirect", () => {
   it("sends someone on the Final Acquire list, with no other queue, to the Bid Decisions", () => {
     renderRedirect({ id: "f1", isFinalAcquire: true });
     expect(screen.getByText("Bid Decisions Page")).toBeInTheDocument();
+  });
+
+  it("sends someone on the Purchase Request approver list, with no other queue, to Purchase Requests (spec #1493)", () => {
+    renderRedirect({ id: "g1", isRequestApprover: true });
+    expect(screen.getByText("Purchase Request Approvals Page")).toBeInTheDocument();
   });
 
   it("redirects unauthorized user to /", () => {

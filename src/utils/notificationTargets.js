@@ -99,6 +99,12 @@ const purchaseRequestTarget =
   (extra = {}) =>
   ({ notif }) =>
     openRecordWindow({ id: notif.reference_id, type: "PURCHASE_REQUEST", focusChat: false, ...extra });
+/**
+ * Spec #1493: "a request needs your approval" opens it in the Approval Center, like a leave waiting
+ * on its head. The tab opens the request window instead once it is no longer waiting.
+ */
+const purchaseRequestApprovalTarget = ({ notif, navigate }) =>
+  navigate(`/approvals/purchase-requests?record=${encodeURIComponent(notif.reference_id)}`);
 const ipasTarget = ({ notif, navigate }) => navigate(`/purchasing/ipas/${encodeURIComponent(notif.reference_id)}`);
 /** An IPAS chat message or mention opens the IPAS at its chat. */
 const ipasChatTarget = ({ notif, navigate }) =>
@@ -203,7 +209,7 @@ export const NOTIFICATION_TARGETS = {
   IPAS_MESSAGE: { module: "purchasing", icon: "MessageCircle", target: ipasChatTarget },
   IPAS_MENTION: { module: "purchasing", icon: "MessageCircle", target: ipasChatTarget },
   // #1495: the approvers are asked when a request opens; the people on it hear the answer.
-  PURCHASE_REQUEST_APPROVAL_NEEDED: { module: "purchasing", icon: "FileText", target: purchaseRequestTarget() },
+  PURCHASE_REQUEST_APPROVAL_NEEDED: { module: "purchasing", icon: "FileText", target: purchaseRequestApprovalTarget },
   PURCHASE_REQUEST_APPROVAL_ANSWERED: { module: "purchasing", icon: "FileText", target: purchaseRequestTarget() },
   PURCHASE_REQUEST_BUYER: { module: "purchasing", icon: "FileText", target: purchaseRequestTarget() },
   PURCHASE_REQUEST_ITEM_ADDED: { module: "purchasing", icon: "FileText", target: purchaseRequestTarget() },

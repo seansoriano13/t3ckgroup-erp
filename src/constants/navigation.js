@@ -349,6 +349,7 @@ export const NAV_MODULES = {
         label: "Purchase Requests",
         link: "/approvals/purchase-requests",
         icon: ShoppingCart,
+        badgeKey: "purchaseRequestApprovals",
         isPermitted: (ctx) => ctx.isRequestApprover,
         exactMatch: true,
       },
