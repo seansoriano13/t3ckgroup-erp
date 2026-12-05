@@ -15,11 +15,12 @@ import { cn } from "@/lib/utils";
 import Spinner from "../../ui/Spinner";
 import Dropdown from "../../ui/Dropdown";
 import StatusBadge from "../../StatusBadge";
-import { confirmDeleteToast } from "../../ui/CustomToast";
+import ConfirmDialog from "../../ui/ConfirmDialog";
 import { getStatusTheme } from "../../../constants/status";
 import { NO_LOST_STAGE_REASON, noLostStageOnFlow } from "../markLostAvailability";
 import MarkLostButton from "../MarkLostButton";
 import MarkLostDialogHost from "../MarkLostDialogHost";
+import RevertMoveDialogHost from "../RevertMoveDialogHost";
 import ReopenButton from "../ReopenButton";
 import { isLostCode, isWonCode } from "../../../constants/sor";
 import { lostStagesOfFlow } from "../../../constants/salesFlow";
@@ -30,9 +31,10 @@ import StageRibbonScroller from "../StageRibbonScroller";
 import { Button } from "../../ui/button";
 import CopyLinkButton from "../../ui/CopyLinkButton";
 import { Input } from "@/components/ui/input";
+import { RequiredMark } from "@/components/ui/RequiredMark";
 import { sorCodeOf } from "../../../utils/sorCode";
 import { blockedLabels } from "./summary/shared";
-import { useShortScreen } from "@/hooks/useScreenBand";
+import { useIsPhone, useShortScreen } from "@/hooks/useScreenBand";
 
 const TONE_CLASSES = {
   green: { current: "bg-green-9 text-white hover:bg-green-9 hover:text-white", completed: "bg-green-9/20 text-green-11 hover:bg-green-9/30" },
@@ -84,9 +86,15 @@ export default function SorModalHeader({
 }) {
   const activeChevronRef = useRef(null);
   const [markLostOpen, setMarkLostOpen] = useState(false);
+  // The SOR the Delete question was asked about, so the answer can only ever delete that one.
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [revertOpen, setRevertOpen] = useState(false);
   // On a screen at most 820px tall (a small laptop) the header saves height:
   // one line for reference, title and client, and the stage ribbon behind a chip.
-  const compact = useShortScreen();
+  const shortScreen = useShortScreen();
+  const isPhone = useIsPhone();
+  const compact = shortScreen || isPhone;
   const [stagePopoverOpen, setStagePopoverOpen] = useState(false);
 
   useEffect(() => {
@@ -112,7 +120,7 @@ export default function SorModalHeader({
       });
     });
     return () => cancelAnimationFrame(raf);
-  }, [opportunity?.status, isOpen]);
+  }, [opportunity?.status, isOpen, stagePopoverOpen]);
 
   // #814: Mark as Lost from the More-actions menu, open Stages only. The
   // database is the real gate; this only decides whether to offer it.
@@ -126,6 +134,8 @@ export default function SorModalHeader({
   // Say so up front (until #785 lets any Stage go Lost).
   const noLostStage = noLostStageOnFlow({ isFlowDeal, flowCanvas, lostStages });
   const markLostPossible = canMarkLost && !noLostStage;
+  // B20: "Clear to move" is only true for a viewer who can move a SOR that is not already closed.
+  const canMoveNow = !moveDisabled && canMarkLost;
 
   const currentIndex = pipelineStages.findIndex((s) => s.code === opportunity.status);
   const lastIndex = pipelineStages.length - 1;
@@ -137,6 +147,19 @@ export default function SorModalHeader({
   // blocked the server-side move.
   const blockedLabelList = blockedLabels(checklist, missingRequiredStageFields);
   const blockedCount = blockedLabelList.length;
+  // A closed SOR has no move left to judge, so it shows no verdict at all.
+  const isClosed = isFlowDeal
+    ? Boolean(currentFlowStage?.is_terminal)
+    : isLostCode(opportunity.status, pipelineStages) || isWonCode(opportunity.status, pipelineStages);
+  const showVerdict = !isClosed && (blockersPending || blockedCount > 0 || canMoveNow);
+  const verdictBadge = showVerdict && (
+    <span aria-live="polite" className="shrink-0">
+      <StatusBadge
+        theme={blockersPending ? "mauve" : blockedCount > 0 ? "red" : "green"}
+        label={blockersPending ? "Checking…" : blockedCount > 0 ? `Blocked: ${blockedCount}` : "Clear to move"}
+      />
+    </span>
+  );
 
   const legacyRibbon = (
     <div className="relative w-full">
@@ -230,19 +253,7 @@ export default function SorModalHeader({
               </>
             )}
             {/* Issue #885 — no verdict until the conditions and Stage Fields are in. */}
-            <span
-              aria-live="polite"
-              className={cn(
-                "rounded-full px-2 py-0.5",
-                blockersPending
-                  ? "bg-muted text-muted-foreground"
-                  : blockedCount > 0
-                    ? "bg-red-9/15 text-red-11"
-                    : "bg-green-9/15 text-green-11",
-              )}
-            >
-              {blockersPending ? "Checking…" : blockedCount > 0 ? `Blocked: ${blockedCount}` : "Clear to move"}
-            </span>
+            {verdictBadge}
           </p>
         </div>
   );
@@ -274,6 +285,14 @@ export default function SorModalHeader({
             disabled={moveDisabled}
             blockedBy={blockedLabelList}
             returnStageIds={returnStageIds}
+            // In the popover the Keep/Remove dialog is drawn by the header, so closing the popover keeps it.
+            onRevertNeedsChoice={
+              onAfterMove &&
+              (() => {
+                onAfterMove();
+                setRevertOpen(true);
+              })
+            }
             onMove={(flowStageId) =>
               {
                 onAfterMove?.();
@@ -321,15 +340,7 @@ export default function SorModalHeader({
       >
         {() => fullStageControl(() => setStagePopoverOpen(false))}
       </Dropdown>
-      <span
-        aria-live="polite"
-        className={cn(
-          "rounded-full px-2 py-0.5 text-[11px] font-bold tracking-widest uppercase",
-          blockersPending ? "bg-muted text-muted-foreground" : blockedCount > 0 ? "bg-red-9/15 text-red-11" : "bg-green-9/15 text-green-11",
-        )}
-      >
-        {blockersPending ? "Checking…" : blockedCount > 0 ? `Blocked: ${blockedCount}` : "Clear to move"}
-      </span>
+      {verdictBadge}
       {isFlowDeal && stageTrailing}
     </div>
   ) : (
@@ -337,15 +348,15 @@ export default function SorModalHeader({
   );
 
   return (
-    <div className="flex shrink-0 flex-col gap-2.5 border-b border-border/60 px-5 pt-3 pb-3 sm:px-8">
-      <div className="flex items-start justify-between gap-3 sm:gap-6">
-        <div className="min-w-0 flex-1">
+    <div className="flex shrink-0 flex-col gap-2.5 border-b border-border/60 px-5 pt-3 pb-3 max-sm:gap-2 max-sm:pt-2 max-sm:pb-2 sm:px-8">
+      <div className={cn("flex items-start justify-between gap-3 sm:gap-6", isEditing && "max-sm:flex-wrap")}>
+        <div className={cn("min-w-0 flex-1", isEditing && "max-sm:basis-full")}>
           <div className={cn("flex min-w-0 items-center gap-x-2.5", !(compact && !isEditing) && "mb-1")}>
             <div className="flex size-6 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
               <Target size={13} strokeWidth={2.5} />
             </div>
             {sorCodeOf(opportunity) && (
-              <span className="font-mono text-[13px] font-bold text-primary">{sorCodeOf(opportunity)}</span>
+              <span className="font-mono text-[13px] font-bold text-foreground">{sorCodeOf(opportunity)}</span>
             )}
             {opportunity.sales_reference && (
               <span className="shrink-0 font-mono text-[13px] font-bold text-muted-foreground">
@@ -363,19 +374,27 @@ export default function SorModalHeader({
           </div>
           {isEditing ? (
             <div className="space-y-2 mt-2 max-w-xl">
-              <Input
-                value={editForm.project_title}
-                onChange={(e) => setEditForm((f) => ({ ...f, project_title: e.target.value }))}
-                containerClassName="w-full" className="text-lg font-black placeholder:text-muted-foreground/30"
-                placeholder="Project Title"
-                autoFocus
-              />
-              <Input
-                value={editForm.client_name}
-                onChange={(e) => setEditForm((f) => ({ ...f, client_name: e.target.value }))}
-                containerClassName="w-full" className="h-auto text-xs font-medium text-muted-foreground bg-transparent border-b border-border/50 focus:border-primary focus:outline-none placeholder:text-muted-foreground/30"
-                placeholder="Company"
-              />
+              <div className="flex items-center gap-1.5">
+                <Input
+                  value={editForm.project_title}
+                  onChange={(e) => setEditForm((f) => ({ ...f, project_title: e.target.value }))}
+                  containerClassName="w-full" className="text-lg font-black placeholder:text-muted-foreground/30"
+                  placeholder="Project Title"
+                  aria-required="true"
+                  autoFocus
+                />
+                <RequiredMark />
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Input
+                  value={editForm.client_name}
+                  onChange={(e) => setEditForm((f) => ({ ...f, client_name: e.target.value }))}
+                  containerClassName="w-full" className="h-auto text-xs font-medium text-muted-foreground bg-transparent border-b border-border/50 focus:border-primary focus:outline-none placeholder:text-muted-foreground/30"
+                  placeholder="Company"
+                  aria-required="true"
+                />
+                <RequiredMark />
+              </div>
             </div>
           ) : (
             <>
@@ -513,13 +532,8 @@ export default function SorModalHeader({
                         variant="ghost"
                         onClick={() => {
                           close();
-                          confirmDeleteToast(
-                            `Delete ${sorCodeOf(opportunity) || "this SOR"}?`,
-                            markLostPossible
-                              ? "The record is archived, not erased. Client stopped responding? Mark as Lost instead, so it shows in reports."
-                              : "The record is archived, not erased.",
-                            () => deleteMutation.mutate(),
-                          );
+                          setDeleteTarget({ id: opportunity.id, code: sorCodeOf(opportunity) });
+                          setDeleteOpen(true);
                         }}
                         className="h-auto justify-start gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-foreground hover:bg-red-9/10 hover:text-red-11"
                       >
@@ -548,6 +562,25 @@ export default function SorModalHeader({
       </div>
 
       {stageControl}
+      <ConfirmDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        title={`Delete ${deleteTarget?.code || "this SOR"}?`}
+        description={
+          markLostPossible
+            ? "The record is archived, not erased. Client stopped responding? Mark as Lost instead, so it shows in reports."
+            : "The record is archived, not erased."
+        }
+        confirmLabel="Confirm Deletion"
+        tone="destructive"
+        onConfirm={() => deleteMutation.mutate(deleteTarget.id)}
+      />
+      <RevertMoveDialogHost
+        opportunity={opportunity}
+        stageName={currentFlowStage?.name}
+        isOpen={revertOpen}
+        onClose={() => setRevertOpen(false)}
+      />
       <MarkLostDialogHost
         opportunity={opportunity}
         lostStages={lostStages}

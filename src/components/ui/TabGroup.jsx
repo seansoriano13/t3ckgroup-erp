@@ -13,6 +13,10 @@
  *               scrolling — the wrapper hides its scrollbar, so a clipped
  *               tab is invisible rather than merely cut off.
  *  className  - optional extra class on the wrapper
+ *  selectOnPhone
+ *             - on phones show any variant as one named Select (the open
+ *               tab's label) instead of a strip of icons. `label` names it
+ *               ("Section" when none is given).
  *  labelClassName
  *             - optional extra class on each label span. Pass a responsive
  *               "hidden sm:inline" to collapse a strip to icons on narrow
@@ -49,6 +53,7 @@ export default function TabGroup({
   variant = "pill",
   size = "sm",
   fullWidth = false,
+  selectOnPhone = false,
   className,
   labelClassName,
   id,
@@ -62,7 +67,7 @@ export default function TabGroup({
 
   // On phones an underline strip with more than four tabs is a Select.
   const phone = useIsPhone();
-  const asSelect = phone && variant === "underline" && normalised.length > 4;
+  const asSelect = phone && (selectOnPhone || (variant === "underline" && normalised.length > 4));
 
   const scrollerRef = useRef(null);
   const [fade, setFade] = useState({ left: false, right: false });
@@ -223,7 +228,7 @@ export default function TabGroup({
   if (asSelect) {
     return (
       <SelectField
-        aria-label="Section"
+        aria-label={groupLabel || "Section"}
         options={normalised.map((t) => ({
           value: t.value,
           label: typeof t.label === "string" ? t.label : String(t.value),

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 import { Button } from "../ui/button";
 import { Textarea } from "../ui/textarea";
+import { RequiredMark } from "../ui/RequiredMark";
 import { cn } from "../../lib/utils";
 import { LOST_REASONS, LOST_REASON_OTHER } from "../../constants/sor";
 
@@ -57,7 +58,7 @@ export default function MarkLostDialog({ isOpen, lostStages = [], isPending = fa
             })}
           </div>
           <Textarea
-            label={reasonCode === LOST_REASON_OTHER ? "Note (required)" : "Note (optional)"}
+            label={reasonCode === LOST_REASON_OTHER ? <>Note (required) <RequiredMark /></> : "Note (optional)"}
             value={note}
             onChange={(e) => setNote(e.target.value)}
             placeholder="What happened?"
