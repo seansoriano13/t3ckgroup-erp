@@ -10,6 +10,7 @@ import { ITEM_STATUS_LABELS } from "../../constants/purchaseRequest";
 import { refusal, useRefreshRequest } from "./requestHooks";
 import { OVER_REQUEST_MODAL } from "./stacking";
 import IpasMessage from "./IpasMessage";
+import { useBuyAnyway } from "./BuyAnyway";
 
 /** Said beside an item that shares its Odoo product with another open item. It can be ticked, but no P0 line is picked for it. */
 const SHARED_NOTE = "Same product is on another line of this request. Its P0 line is not picked.";
@@ -23,6 +24,7 @@ const SHARED_NOTE = "Same product is on another line of this request. Its P0 lin
  */
 export function AttachToOthers({ open, onClose, requestId, poNumber, offer, orderEarly, earlyReason }) {
   const refresh = useRefreshRequest(requestId);
+  const buyAnyway = useBuyAnyway(requestId);
   // #811: open items with no Odoo product start unticked; only the P0 items are pre-ticked.
   const noProduct = offer.noOdooProduct ?? [];
   const shared = offer.unticked ?? [];
@@ -106,7 +108,7 @@ export function AttachToOthers({ open, onClose, requestId, poNumber, offer, orde
       crumbs={["Purchase Requests", "Attach P0"]}
       onSubmit={(e) => {
         e.preventDefault();
-        if (count && !busy) attachMutation.mutate();
+        if (count && !busy) buyAnyway.guard(() => attachMutation.mutate());
       }}
       actions={
         <>
@@ -120,6 +122,7 @@ export function AttachToOthers({ open, onClose, requestId, poNumber, offer, orde
         </>
       }
     >
+      {buyAnyway.dialog}
       <h3 className="text-sm font-semibold text-foreground">{title} covers these other items too</h3>
       <p className="text-xs text-muted-foreground">Tick the items to attach it to now. Each one keeps its own P0 line.</p>
       <ul className="divide-y divide-border" aria-label="Other items on this request">

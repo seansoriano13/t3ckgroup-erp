@@ -31,6 +31,40 @@ beforeEach(() => {
   })
 })
 
+describe("a Purchased event bought without a yes (#1496)", () => {
+  const post = (approval_state) =>
+    db.seed("purchase_request_messages", {
+      request_id: request.id,
+      author_id: buyer.id,
+      content: "Cable: To purchase → Purchased.",
+      metadata: { event: "item_status_changed", to: "purchased", approval_state },
+      created_at: "2026-10-02T00:00:00Z",
+    })
+
+  beforeEach(() => {
+    authUser = { id: salesperson.id, name: "Ana Reyes" }
+  })
+
+  it("says Bought without approval for a waiting request", async () => {
+    post("waiting")
+    renderWithProviders(<RequestChat request={request} />)
+    expect(await screen.findByText("Bought without approval")).toBeInTheDocument()
+  })
+
+  it("says Bought after a decline for a declined request", async () => {
+    post("declined")
+    renderWithProviders(<RequestChat request={request} />)
+    expect(await screen.findByText("Bought after a decline")).toBeInTheDocument()
+  })
+
+  it("says nothing extra on an ordinary Purchased event", async () => {
+    post(undefined)
+    renderWithProviders(<RequestChat request={request} />)
+    await screen.findByText("Cable: To purchase → Purchased.")
+    expect(screen.queryByText(/Bought (without approval|after a decline)/)).not.toBeInTheDocument()
+  })
+})
+
 describe("a member", () => {
   beforeEach(() => {
     authUser = { id: salesperson.id, name: "Ana Reyes" }
