@@ -631,7 +631,7 @@ function BoardCard({
         } ${draggable ? "cursor-grab active:cursor-grabbing" : ""} ${isBeingDragged ? "opacity-40" : ""}`}
     >
       <div className={`flex items-center justify-between gap-2 ${compact ? "mb-0.5" : "mb-1.5"}`}>
-        <span className="font-mono text-[10px] font-bold text-primary truncate">
+        <span className="font-mono text-[10px] font-bold text-foreground truncate">
           <HighlightText text={sorCodeOf(opportunity) || opportunity.sales_reference || ""} search={search} />
         </span>
         <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wide shrink-0">

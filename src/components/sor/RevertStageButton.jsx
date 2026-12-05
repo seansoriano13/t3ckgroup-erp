@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Undo2 } from "lucide-react";
-import toast from "react-hot-toast";
 import { useAuth } from "../../context/AuthContext";
 import { opportunityService } from "../../services/opportunityService";
 import { canRevertStage } from "../../utils/stageRevert";
 import { Button } from "../ui/button";
-import RevertMoveDialog from "./RevertMoveDialog";
+import RevertMoveDialogHost from "./RevertMoveDialogHost";
+import { useRevertStage } from "./useRevertStage";
 
 /**
  * Issue #386 — "Revert to last stage". Shown only when a revert is both
@@ -19,10 +19,13 @@ import RevertMoveDialog from "./RevertMoveDialog";
  * Keep/Remove dialog or reverts straight away, never a blind attempt that
  * relies on parsing a refusal. Someone shut out of the Stage being left is
  * never asked — the pre-check itself comes back false for them.
+ *
+ * `onNeedsChoice` (#1476): given by a caller that shows this button in a popover. It is called
+ * instead of opening the dialog here, because the dialog must outlive the popover; the caller
+ * renders `RevertMoveDialogHost`.
  */
-export default function RevertStageButton({ opportunity, stageName = "this Stage" }) {
+export default function RevertStageButton({ opportunity, stageName = "this Stage", onNeedsChoice }) {
   const { user } = useAuth();
-  const queryClient = useQueryClient();
   const [isOpen, setIsOpen] = useState(false);
 
   const { data: visits = [] } = useQuery({
@@ -30,18 +33,7 @@ export default function RevertStageButton({ opportunity, stageName = "this Stage
     queryFn: () => opportunityService.getVisitsForRevert(opportunity.id),
   });
 
-  const revert = useMutation({
-    mutationFn: (progressChoice) => opportunityService.revertStage(opportunity.id, progressChoice),
-    onSuccess: () => {
-      setIsOpen(false);
-      toast.success("Reverted to the last stage.");
-      queryClient.invalidateQueries();
-    },
-    onError: (err) => {
-      setIsOpen(false);
-      toast.error(err.message);
-    },
-  });
+  const revert = useRevertStage(opportunity);
 
   if (!canRevertStage({ visits, opportunity, user })) return null;
 
@@ -53,7 +45,8 @@ export default function RevertStageButton({ opportunity, stageName = "this Stage
       // sor_revert_stage itself still refuses a Revert made without a needed choice.
     }
     if (needsChoice) {
-      setIsOpen(true);
+      if (onNeedsChoice) onNeedsChoice();
+      else setIsOpen(true);
       return;
     }
     revert.mutate(null);
@@ -72,12 +65,14 @@ export default function RevertStageButton({ opportunity, stageName = "this Stage
         <Undo2 size={12} />
         Revert to last stage
       </Button>
-      <RevertMoveDialog
-        isOpen={isOpen}
-        stageName={stageName}
-        onCancel={() => setIsOpen(false)}
-        onConfirm={(progressChoice) => revert.mutate(progressChoice)}
-      />
+      {!onNeedsChoice && (
+        <RevertMoveDialogHost
+          opportunity={opportunity}
+          stageName={stageName}
+          isOpen={isOpen}
+          onClose={() => setIsOpen(false)}
+        />
+      )}
     </>
   );
 }

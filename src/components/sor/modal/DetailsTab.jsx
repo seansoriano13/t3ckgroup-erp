@@ -19,12 +19,13 @@ import { Button } from "../../ui/button";
 import { useAuth } from "../../../context/AuthContext";
 import { Input } from "@/components/ui/input";
 import { FieldBox } from "@/components/ui/FieldBox";
+import { formatSorDate } from "../../../utils/sorDate";
 
-function Detail({ label, children, isEditing, control, wrapperClass = "w-full" }) {
+function Detail({ label, children, isEditing, control, required = false, wrapperClass = "w-full" }) {
   if (isEditing) {
     return (
       <div className={`bg-muted/30 border border-border rounded-xl p-3 flex flex-col group focus-within:border-mauve-7 focus-within:ring-1 ring-mauve-7 transition-all ${wrapperClass}`}>
-        <FieldBox label={label} className="mb-1 block" />
+        <FieldBox label={label} required={required} className="mb-1 block" />
         {control}
       </div>
     );
@@ -53,7 +54,7 @@ function DateDetail({ label, field, isEditing, editForm, setEditForm, readValue 
           className="w-full"
           trigger={() => (
             <div className="w-full h-full flex items-center bg-transparent text-sm font-medium outline-none cursor-pointer">
-              <span className={value ? "text-foreground" : "text-muted-foreground/50"}>{value || "Select date..."}</span>
+              <span className={value ? "text-foreground" : "text-muted-foreground/50"}>{formatSorDate(value) || "Select date..."}</span>
             </div>
           )}
         >
@@ -217,7 +218,7 @@ export default function DetailsTab({ ctx }) {
               <div className="p-4 bg-muted/15 space-y-2">
                 <div className="flex items-center justify-between text-[11px] font-semibold text-muted-foreground mb-1">
                   <span>Quotation Document</span>
-                  <span className="font-mono text-primary">{opportunity.sales_reference}</span>
+                  <span className="font-mono text-foreground">{opportunity.sales_reference}</span>
                 </div>
                 <div className="flex gap-2">
                   <Button
@@ -427,6 +428,7 @@ export default function DetailsTab({ ctx }) {
             <div className={cn("grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3",)}>
               <Detail
                 label="Lead Source"
+                required
                 isEditing={isEditing}
                 control={
                   <Dropdown
@@ -474,10 +476,10 @@ export default function DetailsTab({ ctx }) {
                 label="Sales Division"
                 isEditing={isEditing}
                 control={
-                  <div className="w-full flex items-center justify-between gap-2 min-w-0">
+                  <div className="w-full flex flex-wrap items-center justify-between gap-2 min-w-0">
                     <span
                       data-testid="project-type-badge-edit"
-                      className={`inline-flex items-center text-xs font-semibold px-2 py-0.5 rounded-md border truncate ${
+                      className={`inline-flex items-center text-xs font-semibold px-2 py-0.5 rounded-md border ${
                         editForm.project_type === "STRATEGIC"
                           ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
                           : editForm.project_type === "CP"
@@ -527,7 +529,7 @@ export default function DetailsTab({ ctx }) {
                     trigger={() => (
                       <div className="w-full h-full flex items-center bg-transparent text-sm font-medium outline-none cursor-pointer">
                         <span className={editForm.registration_date ? "text-foreground" : "text-muted-foreground/50"}>
-                          {editForm.registration_date || "Select date..."}
+                          {formatSorDate(editForm.registration_date) || "Select date..."}
                         </span>
                       </div>
                     )}
@@ -568,7 +570,7 @@ export default function DetailsTab({ ctx }) {
                     trigger={() => (
                       <div className="w-full h-full flex items-center bg-transparent text-sm font-medium outline-none cursor-pointer">
                         <span className={editForm.expected_award_date ? "text-foreground" : "text-muted-foreground/50"}>
-                          {editForm.expected_award_date || "Select date..."}
+                          {formatSorDate(editForm.expected_award_date) || "Select date..."}
                         </span>
                       </div>
                     )}
@@ -657,7 +659,7 @@ export default function DetailsTab({ ctx }) {
                 {isEditing && opportunity.id ? (
                   <S0Card opportunityId={opportunity.id} />
                 ) : opportunity.sales_reference ? (
-                  <span className="font-mono text-primary font-bold">{opportunity.sales_reference}</span>
+                  <span className="font-mono text-foreground font-bold">{opportunity.sales_reference}</span>
                 ) : opportunity.status === "LEAD" ? (
                   <span className="text-xs font-medium text-amber-11">Required to qualify</span>
                 ) : null}

@@ -75,7 +75,7 @@ function DialogContent({
             render={
               <Button
                 variant="ghost"
-                className="absolute top-2 right-2"
+                className="absolute top-2 right-2 z-20"
                 size="icon-sm"
               />
             }
@@ -94,8 +94,8 @@ function DialogHeader({ className, ...props }) {
     <div
       data-slot="dialog-header"
       className={cn(
-        // Pinned: stays at the top of the dialog while the body scrolls (#980).
-        "sticky -top-4 z-10 -mx-4 -mt-4 flex flex-col gap-2 bg-popover px-4 pt-4 pb-2",
+        // Pinned (#980). `pr-10` keeps the title clear of Close, which sits above this bar (z-20, #1482).
+        "sticky -top-4 z-10 -mx-4 -mt-4 flex flex-col gap-2 bg-popover px-4 pt-4 pr-10 pb-2",
         className,
       )}
       {...props}

@@ -15,13 +15,16 @@ import { Archive, ArchiveRestore, Search } from "lucide-react";
 import HighlightText from "../HighlightText";
 import { sorCodeOf, matchesSorSearch } from "../../utils/sorCode";
 import Spinner from "../ui/Spinner";
+import QueryError from "../ui/QueryError";
 import { opportunityService } from "../../services/opportunityService";
 import { formatPHP } from "../../constants/sor";
+import { listDate } from "../../utils/listDates";
+import { formatManilaDateTime } from "../../lib/manilaDate";
 import { Button } from "../ui/button";
+import EmptyState from "../ui/EmptyState";
+import { Tooltip } from "../ui/Tooltip";
+import { STICKY_HEAD_STACK, STICKY_HEAD_FRAME, STICKY_HEAD_CONTAINER, STICKY_HEAD_CLASS } from "../ui/stickyTableHead";
 import { Input } from "@/components/ui/input";
-
-const formatWhen = (iso) =>
-  iso ? new Date(iso).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" }) : "";
 
 const ARCHIVED_SORT = {
   number: (r) => sorCodeOf(r) || r.sales_reference,
@@ -44,7 +47,7 @@ const openSor = (id) =>
 export default function ArchivedOpportunitiesView({ isSuperAdmin }) {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
-  const { data: unsortedRows = [], isLoading } = useQuery({
+  const { data: unsortedRows = [], isLoading, isError, refetch } = useQuery({
     queryKey: ["archivedOpportunities"],
     queryFn: () => opportunityService.getArchivedOpportunities(),
   });
@@ -73,20 +76,17 @@ export default function ArchivedOpportunitiesView({ isSuperAdmin }) {
     );
   }
 
+  if (isError) {
+    return <QueryError title="The Archived list could not be loaded." onRetry={refetch} className="mt-4" />;
+  }
+
   if (unsortedRows.length === 0) {
-    return (
-      <div className="mt-4 rounded-2xl border border-border bg-card py-16 text-center">
-        <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
-          <Archive size={18} />
-        </div>
-        <p className="text-sm font-bold text-foreground">Nothing archived</p>
-      </div>
-    );
+    return <EmptyState icon={Archive} title="Nothing archived" />;
   }
 
   return (
-    <>
-      <div className="mt-4 flex h-9 max-w-[360px] items-center gap-2 rounded-xl border border-border bg-muted/30 px-2.5 focus-within:border-mauve-7 sm:px-3">
+    <div className={STICKY_HEAD_STACK}>
+      <div className="mt-4 flex h-9 shrink-0 max-w-[360px] items-center gap-2 rounded-xl border border-border bg-muted/30 px-2.5 focus-within:border-mauve-7 sm:px-3">
         <Search size={15} className="shrink-0 text-muted-foreground" />
         <Input
           value={search}
@@ -97,25 +97,24 @@ export default function ArchivedOpportunitiesView({ isSuperAdmin }) {
           className="h-auto rounded-none border-0 bg-transparent px-0 py-0 text-sm font-medium text-foreground shadow-none outline-none placeholder:text-muted-foreground/50 focus-visible:ring-0"
         />
       </div>
-      <div className="mt-3 overflow-hidden rounded-2xl border border-border bg-card">
-        <div className="overflow-x-auto">
-          <Table tableId="archived-opportunities">
+      <div className={`mt-3 ${STICKY_HEAD_FRAME}`}>
+        <Table tableId="archived-opportunities" stackOnPhone containerClassName={STICKY_HEAD_CONTAINER} className={STICKY_HEAD_CLASS}>
             <TableHeader>
               <TableRow>
-                <SortHead id="number" sortKey="number" sort={sort} onSort={toggle}>Number</SortHead>
-                <SortHead id="company" sortKey="company" sort={sort} onSort={toggle}>Company</SortHead>
-                <SortHead id="project" sortKey="project" sort={sort} onSort={toggle}>Project</SortHead>
-                <SortHead id="deal-owner" sortKey="deal-owner" sort={sort} onSort={toggle}>Deal Owner</SortHead>
-                <SortHead id="expected-value" sortKey="expected-value" sort={sort} onSort={toggle} className="text-right">Expected Value</SortHead>
-                <SortHead id="archived-at" sortKey="archived-at" sort={sort} onSort={toggle}>Archived At</SortHead>
-                <TableHead id="actions" className="text-right">Actions</TableHead>
+                <SortHead id="number" sortKey="number" sort={sort} onSort={toggle} phone="title">Number</SortHead>
+                <SortHead id="company" sortKey="company" sort={sort} onSort={toggle} phone="meta">Company</SortHead>
+                <SortHead id="project" sortKey="project" sort={sort} onSort={toggle} phone="meta">Project</SortHead>
+                <SortHead id="deal-owner" sortKey="deal-owner" sort={sort} onSort={toggle} phone="hide">Deal Owner</SortHead>
+                <SortHead id="expected-value" sortKey="expected-value" sort={sort} onSort={toggle} className="text-right" phone="badge">Expected Value</SortHead>
+                <SortHead id="archived-at" sortKey="archived-at" sort={sort} onSort={toggle} phone="hide">Archived At</SortHead>
+                <TableHead id="actions" className="text-right" phone="meta">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {rows.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={7} className="py-10 text-center text-sm text-muted-foreground">
-                    No archived SOR matches this search.
+                  <TableCell colSpan={7} className="p-0">
+                    <EmptyState title="No archived SOR matches this search." className="py-10" />
                   </TableCell>
                 </TableRow>
               )}
@@ -125,7 +124,11 @@ export default function ArchivedOpportunitiesView({ isSuperAdmin }) {
                     <HighlightText text={sorCodeOf(row) || row.sales_reference} search={search} />
                   </TableCell>
                   <TableCell className="font-semibold">
-                    <HighlightText text={row.client_name} search={search} />
+                    <Tooltip content={row.client_name}>
+                      <span className="block max-w-[14rem] truncate max-md:max-w-none">
+                        <HighlightText text={row.client_name} search={search} />
+                      </span>
+                    </Tooltip>
                   </TableCell>
                   <TableCell className="text-muted-foreground">
                     <HighlightText text={row.project_title} search={search} />
@@ -134,9 +137,14 @@ export default function ArchivedOpportunitiesView({ isSuperAdmin }) {
                     <HighlightText text={row.deal_owner?.name} search={search} />
                   </TableCell>
                   <TableCell className="text-right font-bold">{formatPHP(row.expected_value)}</TableCell>
-                  <TableCell className="text-xs text-muted-foreground">{formatWhen(row.archived_at)}</TableCell>
-                  <TableCell>
-                    <div className="flex items-center justify-end gap-1.5">
+                  <TableCell
+                    className="whitespace-nowrap text-xs text-muted-foreground"
+                    title={row.archived_at ? formatManilaDateTime(row.archived_at) : undefined}
+                  >
+                    {listDate(row.archived_at)}
+                  </TableCell>
+                  <TableCell data-label="">
+                    <div className="flex w-full items-center justify-end gap-1.5">
                       <Button type="button" variant="outline" size="sm" onClick={() => openSor(row.id)}>
                         Open
                       </Button>
@@ -157,8 +165,7 @@ export default function ArchivedOpportunitiesView({ isSuperAdmin }) {
               ))}
             </TableBody>
           </Table>
-        </div>
       </div>
-    </>
+    </div>
   );
 }

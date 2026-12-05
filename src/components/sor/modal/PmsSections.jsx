@@ -25,7 +25,7 @@ export default function PmsSections({ opportunityId, opportunity, headerAction =
   return (
     <div className="mx-auto w-full max-w-6xl space-y-8 p-6">
       {/* #946: the purchasing panel ships as Beta. */}
-      <div className="flex items-center justify-end gap-3 -mb-6">{headerAction}<BetaTag /></div>
+      <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">{headerAction}<BetaTag /></div>
       {/* #267: the grid once the SOR's S0 Evaluation has been opened (#462); until then one plain line. */}
       {costingTier && <CostingMatrixSection opportunityId={opportunityId} opportunity={opportunity} />}
 
