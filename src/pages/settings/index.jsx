@@ -26,6 +26,7 @@ import LeadSourceManager from "../../components/settings/LeadSourceManager";
 import EmployeeGroupManager from "../../components/settings/EmployeeGroupManager";
 import BetaTag from "@/components/ui/BetaTag";
 import PurchasingSettings from "../../components/settings/PurchasingSettings";
+import ApproversSettings from "../../components/settings/approvers/ApproversSettings";
 import CostingMatrixSettings from "../../components/costing/settings/CostingMatrixSettings";
 import SystemUpdateBanner from "../../components/SystemUpdateBanner";
 import SystemUpdateManager from "../../components/SystemUpdateManager";
@@ -274,6 +275,7 @@ const TAB_DEFS = [
   { value: "sales", label: "Sales Configuration", isPermitted: (c) => c.isSuperAdmin, Panel: SalesPanel },
   { value: "purchasing", label: "Purchasing", isPermitted: (c) => canReadIpas(c), Panel: PurchasingPanel },
   { value: "costing", label: "S0 Evaluation", isPermitted: (c) => c.isSuperAdmin || c.hasFinanceFlow || c.hasPurchasingFlow || c.managesCostingMarkup, Panel: CostingMatrixPanel },
+  { value: "approvers", label: "Approvers", isPermitted: (c) => c.isSuperAdmin, Panel: ApproversSettings },
   { value: "groups", label: "Employee Groups", isPermitted: (c) => c.isSuperAdmin, Panel: EmployeeGroupManager },
   { value: "announcements", label: "System Announcements", isPermitted: (c) => c.isSuperAdmin, Panel: AnnouncementsPanel },
 ];

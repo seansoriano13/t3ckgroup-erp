@@ -26,6 +26,7 @@ import {
   Calculator,
   ClipboardCheck,
   Banknote,
+  Inbox,
 } from "lucide-react";
 import { canManageGroupTasks, getPermissionContext, isNavEntryVisible } from "@/utils/permissions";
 import { fileableActivityTypes, newActivityLabel } from "@/utils/activityFiling";
@@ -283,6 +284,18 @@ export const NAV_MODULES = {
     label: "Approvals",
     defaultExpanded: true,
     links: [
+      {
+        // #1513: every Live Approval waiting for me, in one list. Shown once a type is Live
+        // (`requiresBadge`) and only to someone who can be asked at one.
+        key: "approvals.all",
+        label: "All",
+        link: "/approvals/all",
+        icon: Inbox,
+        badgeKey: "allApprovals",
+        requiresBadge: "allApprovalsVisible",
+        isPermitted: (ctx) => ctx.isRequestApprover,
+        exactMatch: true,
+      },
       {
         key: "approvals.tasks",
         label: "Task Approvals",
