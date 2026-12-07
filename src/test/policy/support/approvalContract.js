@@ -334,6 +334,18 @@ export function runApprovalContract(fx) {
             expect((await svc().rpc("approval_backfill", { p_type: fx.typeKey })).data).toBe(0)
         })
 
+        it("catches up with an answer given while the type was Off", async () => {
+            const id = await fx.open()
+            expect((await engineRows(id)).approvals.map((a) => a.state)).toEqual(["waiting"])
+            await setMode(fx.typeKey, "off")
+            expect((await fx.oldPath(id, fx.asked, fx.yes)).error).toBeNull()
+            await setMode(fx.typeKey, "silent")
+            const { approvals, answers } = await engineRows(id)
+            expect(approvals.map((a) => a.state)).toEqual([fx.yes])
+            expect(answers.filter((a) => a.cleared_at === null).map((a) => [a.answer, a.answered_by])).toEqual([[fx.yes, ids[fx.asked]]])
+            expect(await check(id)).toEqual([])
+        })
+
         it("reports nothing when the engine and the module agree", async () => {
             const id = await fx.open()
             expect(await check(id)).toEqual([])
