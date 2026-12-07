@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import { broadcastToHrUnlessEngine, decideLeaveThroughEngine, isLeaveEngineLive, undoLeaveThroughEngine } from './leaveApprovalEngine';
 import { notificationService } from './notificationService';
 import { systemAuditLogService } from './systemAuditLogService';
 import { cleanAttachments, checkOverlap, checkDateTaken, stampApplication } from './offsetService';
@@ -83,7 +84,7 @@ export const lwopService = {
 
     if (error) throw new Error(error.message);
 
-    notificationService.broadcastToRole(['HR', 'SUPER_ADMIN'], {
+    broadcastToHrUnlessEngine('lwop_leave', {
       sender_id: employeeId,
       type: 'LWOP_LEAVE_REQUEST',
       title: 'New LWOP Request',
@@ -173,7 +174,7 @@ export const lwopService = {
       ? `${normalizedDays[0].date} to ${normalizedDays[normalizedDays.length - 1].date} (${normalizedDays.length} days)`
       : normalizedDays[0].date;
 
-    notificationService.broadcastToRole(['HR', 'SUPER_ADMIN'], {
+    broadcastToHrUnlessEngine('lwop_leave', {
       sender_id: employeeId,
       type: 'LWOP_LEAVE_REQUEST',
       title: 'New LWOP Request',
@@ -274,6 +275,9 @@ export const lwopService = {
    * inside `decide_lwop_leave_decision`; no balance moves.
    */
   async handleLwopLeaveDecision({ groupId, status, hrNotes, hrId }) {
+    if (await isLeaveEngineLive('lwop_leave')) {
+      return decideLeaveThroughEngine({ table: 'lwop_leaves', groupId, status, hrNotes });
+    }
     const { data: result, error } = await supabase.rpc('decide_lwop_leave_decision', {
       p_group_id: groupId,
       p_status: status,
@@ -371,6 +375,9 @@ export const lwopService = {
 
   /** Undo HR's decision: every day-row returns to PENDING and the HR stamps clear. */
   async undoLwopLeaveDecision({ groupId, hrId }) {
+    if (await isLeaveEngineLive('lwop_leave')) {
+      return undoLeaveThroughEngine({ table: 'lwop_leaves', groupId });
+    }
     const { data: result, error } = await supabase.rpc('undo_lwop_leave_decision', {
       p_group_id: groupId,
       p_hr_id: hrId || null,

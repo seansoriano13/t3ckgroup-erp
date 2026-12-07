@@ -17,6 +17,10 @@ import { ApprovalToolbar, PillFilter } from "../_components/ApprovalToolbar";
 import { ApprovalTable } from "../_components/ApprovalTable";
 import { ApprovalSheet } from "../_components/ApprovalSheet";
 import { LeaveReview } from "../_components/LeaveReview";
+import { EngineQueue } from "../_components/EngineQueue";
+import { useAuth } from "../../../context/AuthContext";
+import { useLiveApprovalTypes } from "../../../components/approval/useApprovalEngine";
+import { LEAVE_APPROVAL_TYPE_KEYS } from "../../../services/leaveApprovalEngine";
 
 const QUEUE = APPROVAL_QUEUES.find((q) => q.key === "leaves");
 
@@ -29,6 +33,23 @@ const isQueueKey = (recordId) => recordId.includes(":");
  * signed-in head and still waiting on their decision before HR can act on it.
  */
 export default function LeaveApprovalsPage() {
+  return (
+    <ProtectedRoute>
+      <LeaveApprovalsByMode />
+    </ProtectedRoute>
+  );
+}
+
+/**
+ * Once a Time off type is Live this page is the All page narrowed to Time off (#1523), for the head, HR and
+ * whoever may manage leaves; until then it is the head's queue, as before. Overtime and undertime stay
+ * on the old queue until they move too.
+ */
+function LeaveApprovalsByMode() {
+  const { user } = useAuth();
+  const { live, isLoading } = useLiveApprovalTypes(user);
+  if (isLoading) return <PageLoading label="leave approvals" />;
+  if (live.some((d) => LEAVE_APPROVAL_TYPE_KEYS.includes(d.key))) return <EngineQueue typeKeys={LEAVE_APPROVAL_TYPE_KEYS} />;
   return (
     <ProtectedRoute requireHead>
       <LeaveApprovalsQueue />

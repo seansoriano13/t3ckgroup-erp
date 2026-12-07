@@ -1,9 +1,18 @@
 [
     {
         "date": "2026-12-07",
+        "time": "13:47",
+        "title": "Notifications show the full list again",
+        "version": "1.25.27",
+        "changes": [
+            "If a new notification came in before you opened the bell, the list sometimes showed only that one item. It now always shows all your notifications."
+        ]
+    },
+    {
+        "date": "2026-12-07",
         "time": "11:11",
         "title": "S0 Evaluation approval in the Approval Center",
-        "version": "1.25.27",
+        "version": "1.25.28",
         "modules": [
             "sors",
             "purchasing"
