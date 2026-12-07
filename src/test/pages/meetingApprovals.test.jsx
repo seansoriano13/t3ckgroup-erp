@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router"
 import MeetingApprovalsPage from "@/pages/approvals/meetings/index.jsx"
 import { meetingRequestService } from "@/services/meetingRequestService"
 import { renderWithProviders, setupUser } from "@/test/support"
+import { stubRpc } from "@/test/msw/server"
 
 /**
  * #624: the Meeting Requests queue. A head sees only what is routed to them (the service filters by
@@ -13,6 +14,7 @@ import { renderWithProviders, setupUser } from "@/test/support"
  */
 
 vi.mock("@/components/ProtectedRoute", () => ({ default: ({ children }) => children }))
+vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ user: { id: "hr-1", isHr: true }, isAuthLoading: false }) }))
 vi.mock("@/services/meetingRequestService", async (orig) => {
   const actual = await orig()
   return { ...actual, meetingRequestService: { ...actual.meetingRequestService, decide: vi.fn(async () => ({})) } }
@@ -59,7 +61,10 @@ const renderOpen = (id) =>
   )
 
 describe("Meeting Requests queue", () => {
-  beforeEach(() => vi.clearAllMocks())
+  beforeEach(() => {
+    vi.clearAllMocks()
+    stubRpc("approval_mode", () => "off")
+  })
 
   it("HR sees the pending-HR requests, and the count matches the rows", async () => {
     roles = { user: { id: "hr-1" }, isHead: false, isHr: true, isSuperAdmin: false }

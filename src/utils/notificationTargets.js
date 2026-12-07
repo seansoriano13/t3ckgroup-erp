@@ -259,6 +259,9 @@ export const NOTIFICATION_TARGETS = {
   UNDERTIME_HEAD_DECISION: { module: "hr", icon: "CheckCircle2", target: myRequestTarget },
 
   // ---- meetings ----
+  // #1515: Activities in the approval engine. HR is asked; the person who filed it hears each answer.
+  ACTIVITY_APPROVAL_NEEDED: { module: "meetings", icon: "Clock", target: meetingApprovalTarget },
+  ACTIVITY_APPROVAL_ANSWERED: { module: "meetings", icon: "CheckCircle2", target: calendarMeetingTarget },
   MEETING_REQUEST: { module: "meetings", icon: "Clock", target: meetingApprovalTarget },
   MEETING_REQUEST_DECISION: { module: "meetings", icon: "CheckCircle2", target: calendarMeetingTarget },
   MEETING_APPROVED: { module: "meetings", icon: "CheckCircle2", target: calendarMeetingTarget },

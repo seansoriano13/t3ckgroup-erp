@@ -5508,6 +5508,231 @@ create policy "undertime_requests_withdraw" on public."undertime_requests"
 -- Functions
 -- ============================================================
 
+CREATE OR REPLACE FUNCTION public._approval_activity_apply(p_record uuid, p_answer text, p_reason text, p_actor uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the engine).
+declare
+  v_req public.meeting_requests;
+  v_to text;
+  v_action text;
+  v_decision text;
+  v_label text;
+  v_name text;
+  v_when text;
+  v_actor_name text;
+begin
+  if p_answer not in ('approved', 'declined', 'returned') then
+    raise exception 'Activity answers cannot be taken back.' using errcode = '22023';
+  end if;
+  select * into v_req from public.meeting_requests where id = p_record for update;
+  if v_req.id is null then
+    raise exception 'Activity not found.' using errcode = 'P0002';
+  end if;
+  if v_req.status <> 'PENDING_HR' then
+    raise exception 'This Activity is not waiting for a decision.' using errcode = '22023';
+  end if;
+  -- The engine's own check: today this relies on the caller's row access, which does not apply here.
+  if v_req.applicant_id = p_actor then
+    raise exception 'You cannot decide your own Activity.' using errcode = '42501';
+  end if;
+  if not exists (select 1 from public._approval_activity_staff() s where s = p_actor) then
+    raise exception 'Only HR can decide an Activity.' using errcode = '42501';
+  end if;
+
+  v_to := case p_answer when 'approved' then 'APPROVED' when 'declined' then 'DECLINED' else 'RETURNED' end;
+  v_action := case p_answer when 'approved' then 'HR_APPROVED' when 'declined' then 'HR_DECLINED' else 'HR_RETURNED' end;
+
+  update public.meeting_requests set
+    status = v_to,
+    hr_decided_by = p_actor,
+    hr_decided_at = now(),
+    hr_note = p_reason,
+    return_note = case when p_answer = 'returned' then p_reason else return_note end,
+    returned_by = case when p_answer = 'returned' then p_actor else returned_by end
+  where id = p_record;
+
+  perform public.log_meeting_request_event(p_record, p_actor, v_action, v_req.status, v_to, null, p_reason);
+
+  select coalesce(t.name, 'Activity') into v_label
+    from (select 1) x left join public.activity_type_settings t on t.activity_type = v_req.activity_type;
+  select name into v_actor_name from public.employees where id = p_actor;
+  v_when := to_char(v_req.starts_at at time zone 'Asia/Manila', 'FMMon FMDD, YYYY FMHH12:MI AM');
+  -- The same line the HR's Activity Log shows today.
+  insert into public.system_audit_logs (author_id, type, entity_type, entity_id, content, metadata)
+  values (p_actor, 'SYSTEM', 'MEETING_REQUEST', p_record::text,
+          coalesce(v_actor_name, 'Someone') || ' ' || p_answer || ' the Activity for ' || v_when
+            || case when p_reason is not null then '. Note: ' || p_reason else '.' end,
+          jsonb_build_object('action', v_action, 'event', 'MEETING_REQUEST_' || v_action,
+                             'from', v_req.status, 'to', v_to, 'note', p_reason));
+
+  -- On the Calendar now: the Lead and Participants hear they are on it, as the app tells them today.
+  if p_answer = 'approved' then
+    select name into v_name from public.employees where id = v_req.applicant_id;
+    insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+    select e.id, p_actor, 'MEETING_APPROVED', 'You''re on an Activity',
+           left(v_label || ': ' || v_when || ': ' || v_req.purpose || '. Scheduled by ' || coalesce(v_name, 'Someone') || '.', 500),
+           p_record::text
+      from (select v_req.facilitator_id as id
+            union select mp.employee_id from public.meeting_request_participants mp where mp.request_id = p_record) r
+      join public.employees e on e.id = r.id
+     where r.id is not null and r.id <> v_req.applicant_id and not coalesce(e.is_deleted, false);
+  end if;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_activity_can_read(p_record uuid)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+declare
+  v_me uuid := public.get_employee_id();
+begin
+  if v_me is null then
+    return false;
+  end if;
+  return exists (
+    select 1 from public.meeting_requests m
+     where m.id = p_record
+       and (m.applicant_id = v_me or m.facilitator_id = v_me
+            or exists (select 1 from public.meeting_request_participants mp where mp.request_id = m.id and mp.employee_id = v_me)
+            or exists (select 1 from public._approval_activity_staff() s where s = v_me))
+  );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_activity_card(p_record uuid)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  select jsonb_build_object(
+    'noun', coalesce(t.name, 'Activity'),
+    'ref', to_char(m.starts_at at time zone 'Asia/Manila', 'FMDD Mon YYYY'),
+    'title', left(m.purpose, 120),
+    'person_id', m.applicant_id,
+    'person_name', e.name,
+    'summary', left(coalesce(e.name, 'An employee') || ': ' || coalesce(t.name, 'Activity') || ', '
+                    || to_char(m.starts_at at time zone 'Asia/Manila', 'FMDD Mon YYYY FMHH12:MI AM') || ': ' || m.purpose, 280),
+    'opened_at', m.created_at,
+    'listable', m.status = 'PENDING_HR'
+  )
+  from public.meeting_requests m
+  left join public.employees e on e.id = m.applicant_id
+  left join public.activity_type_settings t on t.activity_type = m.activity_type
+  where m.id = p_record;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_activity_describe(p_record uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+declare
+  m public.meeting_requests;
+  v_state text;
+  v_answers jsonb;
+begin
+  select * into m from public.meeting_requests where id = p_record;
+  if m.id is null then
+    return null;
+  end if;
+  v_state := case m.status when 'PENDING_HR' then 'waiting' when 'APPROVED' then 'approved'
+                           when 'DECLINED' then 'declined' when 'RETURNED' then 'returned'
+                           when 'CANCELLED' then 'cancelled' end;
+  if v_state is null then
+    return null;
+  end if;
+  v_answers := case
+    when v_state = 'waiting' then '[]'::jsonb
+    when v_state = 'cancelled' then null
+    -- No HR answer on an approved one: it was approved by rule when it was filed.
+    when m.hr_decided_by is null and v_state = 'approved' then
+      jsonb_build_array(jsonb_build_object('step', 'hr', 'answer', 'approved', 'by', null, 'reason', null,
+                                           'at', m.created_at, 'detail', jsonb_build_object('by_rule', true)))
+    else jsonb_build_array(jsonb_build_object('step', 'hr', 'answer', v_state, 'by', m.hr_decided_by,
+                                              'reason', m.hr_note, 'at', m.hr_decided_at))
+  end;
+  return jsonb_build_object(
+    'state', v_state,
+    'by', case when v_state in ('approved', 'declined', 'returned') then m.hr_decided_by end,
+    'at', case when v_state in ('approved', 'declined', 'returned') then coalesce(m.hr_decided_at, m.created_at) end,
+    'reason', case when v_state in ('approved', 'declined', 'returned') then m.hr_note end,
+    'opener', m.applicant_id,
+    'notify', jsonb_build_array(m.applicant_id),
+    'current', 'hr',
+    'answers', v_answers
+  );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_activity_old_waiting()
+ RETURNS TABLE(person_id uuid, record_id uuid)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the agreement check).
+  select s, m.id from public.meeting_requests m
+   cross join lateral public._approval_activity_staff() s
+   where m.status = 'PENDING_HR' and m.applicant_id <> s;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_activity_person_on_step(p_record uuid, p_actor uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  select p_actor is not null
+     and exists (select 1 from public.meeting_requests m where m.id = p_record and m.applicant_id <> p_actor)
+     and exists (select 1 from public._approval_activity_staff() s where s = p_actor);
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_activity_records()
+ RETURNS SETOF uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = approval_backfill).
+  select m.id from public.meeting_requests m where m.status in ('PENDING_HR', 'APPROVED', 'DECLINED', 'RETURNED', 'CANCELLED');
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_activity_staff()
+ RETURNS SETOF uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  select e.id from public.employees e
+   where not coalesce(e.is_deleted, false)
+     and (coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false));
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_activity_step_people(p_record uuid)
+ RETURNS SETOF uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  select s from public._approval_activity_staff() s
+   where exists (select 1 from public.meeting_requests m where m.id = p_record and m.applicant_id <> s);
+$function$
+;
 CREATE OR REPLACE FUNCTION public._approval_answer_as(p_actor uuid, p_type text, p_record uuid, p_step text, p_answer text, p_reason text DEFAULT NULL::text, p_detail jsonb DEFAULT '{}'::jsonb, p_seen_state text DEFAULT NULL::text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -5775,6 +6000,9 @@ begin
     -- >>> TYPE BRANCH: eval_approval (#1514). Logic lives in _approval_eval_*.
     when 'eval_approval' then
       perform public._approval_eval_apply(p_record, p_answer, p_reason, p_detail, p_actor);
+    -- >>> TYPE BRANCH: activity (#1515). Logic lives in _approval_activity_*.
+    when 'activity' then
+      perform public._approval_activity_apply(p_record, p_answer, p_reason, p_actor);
     else
       raise exception '_approval_apply: unknown approval type %', p_type using errcode = '22023';
   end case;
@@ -5808,6 +6036,9 @@ begin
     -- >>> TYPE BRANCH: eval_approval (#1514). Logic lives in _approval_eval_*.
     when 'eval_approval' then
       return public.costing_can_read(p_record);
+    -- >>> TYPE BRANCH: activity (#1515). Logic lives in _approval_activity_*.
+    when 'activity' then
+      return public._approval_activity_can_read(p_record);
     else
       return false;
   end case;
@@ -5870,6 +6101,9 @@ begin
     -- >>> TYPE BRANCH: eval_approval (#1514). Logic lives in _approval_eval_*.
     when 'eval_approval' then
       return public._approval_eval_card(p_record);
+    -- >>> TYPE BRANCH: activity (#1515). Logic lives in _approval_activity_*.
+    when 'activity' then
+      return public._approval_activity_card(p_record);
     else
       raise exception '_approval_card: unknown approval type %', p_type using errcode = '22023';
   end case;
@@ -5949,6 +6183,9 @@ begin
     -- >>> TYPE BRANCH: eval_approval (#1514). Logic lives in _approval_eval_*.
     when 'eval_approval' then
       return public._approval_eval_describe(p_record);
+    -- >>> TYPE BRANCH: activity (#1515). Logic lives in _approval_activity_*.
+    when 'activity' then
+      return public._approval_activity_describe(p_record);
     else
       raise exception '_approval_describe: unknown approval type %', p_type using errcode = '22023';
   end case;
@@ -6457,6 +6694,66 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._approval_observe_activity()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_mode text := public._approval_mode('activity');
+  v_a public.approvals;
+  v_desc jsonb;
+  v_steps jsonb;
+  v_id uuid;
+begin
+  if v_mode = 'off' or coalesce(current_setting('approval.engine', true), '') = 'on' then
+    return null;
+  end if;
+  begin
+    if tg_op = 'INSERT' then
+      -- Filed: the Approval opens (approved at once when it was approved by rule). Live tells HR; Silent opens it with no bell.
+      perform public._approval_ensure('activity', new.id, v_mode = 'live');
+      return null;
+    end if;
+
+    select * into v_a from public.approvals a
+     where a.type_key = 'activity' and a.record_id = new.id
+     order by a.round desc limit 1 for update;
+    if v_a.id is null then
+      -- Not an Approval yet: filling it in from Describe holds this.
+      perform public._approval_ensure('activity', new.id);
+      return null;
+    end if;
+    v_desc := public._approval_activity_describe(new.id);
+    if v_desc is null then
+      return null;
+    end if;
+    if v_desc->>'state' = 'waiting' and v_a.state <> 'waiting' then
+      -- Sent again after a Return, or an approved Activity edited back to HR: a new round. Earlier rounds stay as history.
+      select coalesce(jsonb_agg(jsonb_build_object(
+               'key', s.key, 'position', s.rn, 'word', s.word, 'who_kind', s.who_kind, 'who_ref', s.who_ref,
+               'answers', to_jsonb(s.answers), 'people_needed', s.people_needed,
+               'decline_advances', s.decline_advances) order by s.rn), '[]'::jsonb)
+        into v_steps
+        from (select t.*, row_number() over (order by t.position) as rn
+                from public.approval_steps t where t.type_key = 'activity' and t.enabled) s;
+      insert into public.approvals (type_key, record_id, round, state, steps, current_step, opened_by, opened_at)
+      values ('activity', new.id, v_a.round + 1, 'waiting', v_steps, 1, new.applicant_id, now())
+      returning id into v_id;
+      if v_mode = 'live' then
+        perform public._approval_notify_needed(v_id);
+      end if;
+    else
+      perform public._approval_reconcile(v_a.id, 'activity', new.id);
+    end if;
+  exception when others then
+    perform public._approval_log_error('activity', coalesce(new.id, null), 'observe', sqlerrm, sqlstate);
+  end;
+  return null;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._approval_observe_leave()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -6568,6 +6865,9 @@ begin
     -- >>> TYPE BRANCH: eval_approval (#1514). Logic lives in _approval_eval_*.
     when 'eval_approval' then
       return query select * from public._approval_eval_old_waiting();
+    -- >>> TYPE BRANCH: activity (#1515). Logic lives in _approval_activity_*.
+    when 'activity' then
+      return query select * from public._approval_activity_old_waiting();
     else
       raise exception '_approval_old_waiting: unknown approval type %', p_type using errcode = '22023';
   end case;
@@ -6602,6 +6902,10 @@ begin
     );
   end if;
   if p_step->>'who_kind' in ('head', 'hr') then
+    -- >>> TYPE BRANCH: activity (#1515). Logic lives in _approval_activity_*.
+    if p_step->>'who_ref' = 'activity' then
+      return public._approval_activity_person_on_step(p_record, p_actor);
+    end if;
     -- The same people as _approval_step_people, asked about one person (this runs once per waiting row).
     select g.employee_id, g.head_id into v_applicant, v_head
       from public._approval_leave_group(p_step->>'who_ref', p_record) g;
@@ -6746,6 +7050,9 @@ begin
     -- >>> TYPE BRANCH: eval_approval (#1514). Logic lives in _approval_eval_*.
     when 'eval_approval' then
       return query select r from public._approval_eval_records() r;
+    -- >>> TYPE BRANCH: activity (#1515). Logic lives in _approval_activity_*.
+    when 'activity' then
+      return query select r from public._approval_activity_records() r;
     else
       raise exception '_approval_records: unknown approval type %', p_type using errcode = '22023';
   end case;
@@ -6789,6 +7096,11 @@ begin
     return;
   end if;
   if p_step->>'who_kind' in ('head', 'hr') then
+    -- >>> TYPE BRANCH: activity (#1515). Logic lives in _approval_activity_*.
+    if p_step->>'who_ref' = 'activity' then
+      return query select p from public._approval_activity_step_people(p_record) p;
+      return;
+    end if;
     select g.employee_id, g.head_id into v_applicant, v_head
       from public._approval_leave_group(p_step->>'who_ref', p_record) g;
     if v_applicant is null then
@@ -17736,6 +18048,41 @@ begin
   select coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false)
     into v_is_hr from public.employees e where e.id = v_actor;
   v_is_hr := coalesce(v_is_hr, false);
+
+  -- Live: no row lock here. The engine locks its Approval first, then the Activity, as every answer does.
+  if public._approval_mode('activity') = 'live' then
+    select * into v_req from public.meeting_requests where id = p_request_id;
+    if not found then
+      raise exception 'Activity not found.' using errcode = 'P0002';
+    end if;
+    if v_req.status <> 'PENDING_HR' then
+      raise exception 'This Activity is not waiting for a decision.' using errcode = '22023';
+    end if;
+    if v_req.applicant_id = v_actor then
+      raise exception 'You cannot decide your own Activity.' using errcode = '42501';
+    end if;
+    if not v_is_hr then
+      raise exception 'Only HR can decide an Activity.' using errcode = '42501';
+    end if;
+    if p_decision in ('DECLINE', 'RETURN') and v_note is null then
+      raise exception 'Write a note to % an Activity.', lower(p_decision) using errcode = '22023';
+    end if;
+    perform public._approval_answer_as(
+      v_actor, 'activity', p_request_id, 'hr',
+      case p_decision when 'APPROVE' then 'approved' when 'DECLINE' then 'declined' else 'returned' end, v_note);
+    select * into v_req from public.meeting_requests where id = p_request_id;
+    return jsonb_build_object(
+      'id', p_request_id,
+      'action', case p_decision when 'APPROVE' then 'HR_APPROVED' when 'DECLINE' then 'HR_DECLINED' else 'HR_RETURNED' end,
+      'from_status', 'PENDING_HR',
+      'to_status', v_req.status,
+      'applicant_id', v_req.applicant_id,
+      'facilitator_id', v_req.facilitator_id,
+      'participant_ids', coalesce((
+        select jsonb_agg(mp.employee_id) from public.meeting_request_participants mp where mp.request_id = p_request_id
+      ), '[]'::jsonb)
+    );
+  end if;
 
   select * into v_req from public.meeting_requests where id = p_request_id for update;
   if not found then
@@ -37815,6 +38162,8 @@ CREATE TRIGGER meeting_request_days_guard_insert BEFORE INSERT ON public.meeting
 CREATE CONSTRAINT TRIGGER meeting_request_days_meeting_check AFTER INSERT OR DELETE OR UPDATE ON public.meeting_request_days DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION meeting_request_days_meeting_check();
 CREATE CONSTRAINT TRIGGER meeting_request_days_venue_clash AFTER INSERT OR UPDATE OF starts_at, ends_at, request_id ON public.meeting_request_days DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION meeting_request_venue_clash_check();
 CREATE TRIGGER meeting_request_participants_broadcast_change_trigger AFTER INSERT OR DELETE OR UPDATE ON public.meeting_request_participants FOR EACH ROW EXECUTE FUNCTION meeting_request_participants_broadcast_change();
+CREATE TRIGGER meeting_requests_approval_ask AFTER INSERT ON public.meeting_requests FOR EACH ROW EXECUTE FUNCTION _approval_observe_activity();
+CREATE TRIGGER meeting_requests_approval_observe AFTER UPDATE ON public.meeting_requests FOR EACH ROW WHEN ((old.status IS DISTINCT FROM new.status)) EXECUTE FUNCTION _approval_observe_activity();
 CREATE TRIGGER meeting_requests_broadcast_change_trigger AFTER INSERT OR DELETE OR UPDATE ON public.meeting_requests FOR EACH ROW EXECUTE FUNCTION meeting_requests_broadcast_change();
 CREATE TRIGGER meeting_requests_default_day AFTER INSERT ON public.meeting_requests FOR EACH ROW EXECUTE FUNCTION meeting_requests_default_day();
 CREATE TRIGGER meeting_requests_guard_insert BEFORE INSERT ON public.meeting_requests FOR EACH ROW EXECUTE FUNCTION meeting_requests_guard_insert();
