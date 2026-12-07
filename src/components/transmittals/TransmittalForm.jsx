@@ -29,7 +29,7 @@ function headerFrom(existing, defaultOrigin = "") {
     origin: existing?.origin ?? defaultOrigin,
     originOther: existing?.originOther ?? "",
     checkWarehouse: existing ? existing.checkWarehouse : true,
-    checkTechnical: existing ? existing.checkTechnical : false,
+    checkTechnical: existing ? existing.checkTechnical : true,
     checkOther: existing?.checkOther ?? "",
     priority: existing?.priority ?? "",
     entity: existing?.entity ?? "",
