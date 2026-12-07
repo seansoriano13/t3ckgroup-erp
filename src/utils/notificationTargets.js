@@ -270,6 +270,8 @@ export const NOTIFICATION_TARGETS = {
   // (chat mentions live with the record they belong to: TASK_MENTION, PURCHASE_REQUEST_MENTION, ...)
 
   // ---- other ----
+  // #1511: the daily approval check found a difference; it has no page of its own, so the click opens Approvals.
+  APPROVAL_DIFFERENCE: { module: "other", icon: "ShieldAlert", target: ({ navigate }) => navigate("/approvals/all") },
   BUG_REPORT_SUBMITTED: { module: "other", icon: "ShieldAlert", target: bugReportTarget },
   BUG_REPORT_NOTE: { module: "other", icon: "ShieldAlert", target: bugReportTarget },
   // Old rows still in people's bells from features that were replaced (spec #1013, A8).
