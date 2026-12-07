@@ -35,6 +35,9 @@ concurrency:
 jobs:
   policies:
     name: RLS policies and decision functions
+    # The merge of a pull request was already tested on that pull request, so
+    # its push is skipped. Direct commits and local merges are still tested.
+    if: github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'Merge pull request #')
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
