@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 
+import { MemoryRouter } from "react-router";
 import { renderWithProviders, setupUser } from "@/test/support";
 import { db } from "@/test/db/store";
 import CostGuideSection from "./CostGuideSection";
@@ -51,7 +52,7 @@ describe("the cost guide settings", () => {
   });
 
   it("sits in the settings for a Super Admin and not for anyone else", async () => {
-    const { unmount } = renderWithProviders(<CostingMatrixSettings isSuperAdmin />);
+    const { unmount } = renderWithProviders(<MemoryRouter><CostingMatrixSettings isSuperAdmin /></MemoryRouter>);
     expect(await screen.findByTestId("cost-guide-settings")).toBeInTheDocument();
     unmount();
 

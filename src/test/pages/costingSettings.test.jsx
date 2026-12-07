@@ -89,17 +89,13 @@ describe("S0 Evaluation settings", () => {
     expect(Number(db.rows("costing_settings")[0].tax_rate)).toBe(0.06);
   });
 
-  it("shows a Super Admin the Rates and the Final Acquire list, with who is on it", async () => {
-    const manager = makeEmployee({ name: "Manager One" });
-    db.seed("costing_signer_lists", { list_key: "final_acquire", employee_id: manager.id });
+  it("shows a Super Admin the Rates and a pointer to the Decider list, which now lives on Settings > Approvers", async () => {
     mockUser.current = makeSuperAdmin({ name: "Root Access" });
     renderCosting();
 
     expect(await screen.findByTestId("costing-rates")).toBeInTheDocument();
-    const list = await screen.findByTestId("costing-signer-list-final_acquire");
-    expect(within(list).getByText("Decider list")).toBeInTheDocument();
-    expect(await within(list).findByText("Manager One")).toBeInTheDocument();
-    expect(within(list).queryByText("Nobody yet.")).not.toBeInTheDocument();
+    expect(await screen.findByTestId("costing-lists-moved")).toHaveTextContent("moved to Settings > Approvers");
+    expect(screen.queryByTestId("costing-signer-list-final_acquire")).not.toBeInTheDocument();
   });
 
   it("offers a plain employee no S0 Evaluation tab", async () => {
