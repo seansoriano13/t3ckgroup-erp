@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Seeds mock data for the Purchasing tabs: Purchase Requests, IPAS and
- * Packing Lists (Transmittals already have plenty and are left alone).
+ * Seeds mock data for the Purchasing tabs: Purchase Requests and IPAS
+ * (Transmittals already have plenty and are left alone).
  *
  * Everything it adds hangs off three mock SORs whose client is "Mock Client …",
  * so a re-run sees them and stops instead of adding twice. Add-only: it never
@@ -187,34 +187,8 @@ async function main() {
       }
     }
 
-    // --- Packing Lists ---------------------------------------------------
-    const boxes = [
-      ["BOX 1/2", "SEAL-0001", 18.5, [["Laptop 14in i5", 6, "pc"], ["USB-C docking station", 6, "pc"]]],
-      ["BOX 2/2", "SEAL-0002", 12.2, [["Laptop 14in i5", 4, "pc"], ["Cable ties (pack)", 10, "pack"]]],
-    ]
-    let plCount = 0
-    for (const [i, state] of ["draft", "packed", "draft"].entries()) {
-      const [pl] = await q(
-        "insert into packing_lists (opportunity_id, odoo_delivery_ref, state, created_by) values ($1,$2,'draft',$3) returning id",
-        [sorIds[i], `WH/OUT/9900${i + 1}`, buyer],
-      )
-      plCount++
-      if (i < 2) {
-        for (const [bi, [marks, seal, kg, contents]] of boxes.entries()) {
-          const [box] = await q(
-            "insert into packing_list_boxes (packing_list_id, box_no, marks, seal_no, gross_weight_kg) values ($1,$2,$3,$4,$5) returning id",
-            [pl.id, bi + 1, marks, seal, kg],
-          )
-          for (const [pos, [desc, qty, unit]] of contents.entries()) {
-            await q("insert into packing_list_contents (box_id, position, description, quantity, unit) values ($1,$2,$3,$4,$5)", [box.id, pos + 1, desc, qty, unit])
-          }
-        }
-      }
-      if (state === "packed") await q("update packing_lists set state='packed', packed_by=$2, packed_at=now() where id=$1", [pl.id, pick(3, people)])
-    }
-
     await c.query("commit")
-    console.log(`Added: ${sorIds.length} SORs, ${prCount} Purchase Requests, ${ipasCount} IPAS, ${plCount} Packing Lists.`)
+    console.log(`Added: ${sorIds.length} SORs, ${prCount} Purchase Requests, ${ipasCount} IPAS.`)
   } catch (e) {
     await c.query("rollback").catch(() => {})
     throw e
