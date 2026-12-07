@@ -12,6 +12,7 @@ import { IPAS_VIEW, countIpasView } from "../utils/ipasListViews";
 import { canReadIpas, getPermissionContext, userIsRequestApprover } from "../utils/permissions";
 import { purchaseRequestService } from "../services/purchaseRequestService";
 import { approvalQueueFor } from "../components/purchase-request/queryKeys";
+import { useApprovalWaiting } from "../components/approval/useApprovalEngine";
 
 
 /**
@@ -110,16 +111,22 @@ export function useNavBadges(user) {
   // 6. Purchase Requests waiting for approval (spec #1493), for the Request approver list. Same query
   // and key as the Approval Center tab, so the count equals the rows on open.
   const isRequestApprover = userIsRequestApprover(user);
+  // 7. The approval engine (#1513): everything Live that waits for me, the All page's own list, so the
+  // count equals the rows. A type's own link carries no count of its own once it is Live.
+  const engine = useApprovalWaiting(user);
+  const engineLive = engine.live.length > 0;
   const { data: waitingRequests = [] } = useQuery({
     queryKey: approvalQueueFor(user?.id),
     queryFn: () => purchaseRequestService.listApprovalQueue(),
-    enabled: !!user?.id && isRequestApprover,
+    enabled: !!user?.id && isRequestApprover && !engine.isLoading && !engine.live.some((d) => d.key === "request_approval"),
     staleTime: 30000,
   });
-  const purchaseRequestApprovals = isRequestApprover ? waitingRequests.length : 0;
+  const purchaseRequestApprovals = isRequestApprover && !engine.live.some((d) => d.key === "request_approval") ? waitingRequests.length : 0;
 
   return {
     taskApprovals,
+    allApprovals: engine.rows.length,
+    allApprovalsVisible: engineLive,
     purchaseRequestApprovals,
     leaveApprovals,
     meetingApprovals,

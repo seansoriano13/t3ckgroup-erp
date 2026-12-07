@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
+import { renderWithProviders } from "../support";
+import { stubApprovalEngineRpcs } from "../stubs/approvalEngineRpc";
 import { MemoryRouter, Routes, Route } from "react-router";
 import ApprovalsRedirect from "../../pages/approvals/index";
 import * as AuthContext from "../../context/AuthContext";
@@ -15,11 +17,12 @@ describe("ApprovalsRedirect", () => {
       isAuthLoading: false,
     });
 
-    return render(
+    return renderWithProviders(
       <MemoryRouter initialEntries={["/approvals"]}>
         <Routes>
           <Route path="/approvals" element={<ApprovalsRedirect />} />
           <Route path="/approvals/tasks" element={<div>Tasks Approval Page</div>} />
+          <Route path="/approvals/all" element={<div>All Approvals Page</div>} />
           <Route path="/approvals/ipas" element={<div>IPAS Sign-offs Page</div>} />
           <Route path="/approvals/bid-decisions" element={<div>Bid Decisions Page</div>} />
           <Route path="/approvals/purchase-requests" element={<div>Purchase Request Approvals Page</div>} />
@@ -61,9 +64,16 @@ describe("ApprovalsRedirect", () => {
     expect(screen.getByText("Bid Decisions Page")).toBeInTheDocument();
   });
 
-  it("sends someone on the Purchase Request approver list, with no other queue, to Purchase Requests (spec #1493)", () => {
+  it("sends someone on the Purchase Request approver list, with no other queue, to Purchase Requests (spec #1493)", async () => {
+    stubApprovalEngineRpcs({ actorId: "g1", mode: "off" });
     renderRedirect({ id: "g1", isRequestApprover: true });
-    expect(screen.getByText("Purchase Request Approvals Page")).toBeInTheDocument();
+    expect(await screen.findByText("Purchase Request Approvals Page")).toBeInTheDocument();
+  });
+
+  it("opens the Approval Center on All once an approver's type is Live (#1513)", async () => {
+    stubApprovalEngineRpcs({ actorId: "g1", mode: "live" });
+    renderRedirect({ id: "g1", isRequestApprover: true });
+    expect(await screen.findByText("All Approvals Page")).toBeInTheDocument();
   });
 
   it("redirects unauthorized user to /", () => {

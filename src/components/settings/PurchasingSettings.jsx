@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import TabGroup from "../ui/TabGroup";
 import IpasOptionListEditor from "../ipas/IpasOptionListEditor";
-import IpasSignerListEditor from "../ipas/IpasSignerListEditor";
+import { Link } from "react-router";
 import TransmittalFirstNumber from "../transmittals/TransmittalFirstNumber";
 import NextIpasNumber from "./NextIpasNumber";
 import OrderAgeingRules from "./OrderAgeingRules";
@@ -14,7 +14,7 @@ import { IPAS_OPTION_LIST, IPAS_OPTION_LISTS, IPAS_OPTION_LIST_LABELS } from "..
 import { TRANSMITTAL_OPTION_LIST } from "../../constants/transmittals";
 import SettingsCard from "./SettingsCard";
 
-/** The sub-tab for the sign-off lists, offered to Super Admins only. */
+/** The sub-tab that points Super Admins to Settings > Approvers, where the sign-off lists now live (#1512). */
 const SIGNERS_TAB = "signers";
 
 /** The sub-tab for the IPAS number series (#600): everyone sees it, Super Admins set it. */
@@ -94,17 +94,23 @@ export default function PurchasingSettings({ isSuperAdmin = false, readOnly = fa
             <LandedAddonDefaults />
           </>
         ) : showNumbering ? (
-          <NextIpasNumber isSuperAdmin={isSuperAdmin} />
+          <>
+            <NextIpasNumber isSuperAdmin={isSuperAdmin} />
+            {isSuperAdmin && <TransmittalFirstNumber />}
+          </>
         ) : showAgeing ? (
           <>
             <OrderAgeingRules />
             <DeliveryDeadlineSetting />
           </>
         ) : showSigners ? (
-          <>
-            {isSuperAdmin && <TransmittalFirstNumber />}
-            <IpasSignerListEditor />
-          </>
+          <p className="text-sm text-muted-foreground" data-testid="signoff-lists-moved">
+            The sign-off lists moved to{" "}
+            <Link to="/settings?tab=approvers" className="font-medium text-foreground underline underline-offset-2">
+              Settings &gt; Approvers
+            </Link>
+            .
+          </p>
         ) : (
           <IpasOptionListEditor key={optionList} list={optionList} isSuperAdmin={isSuperAdmin} />
         )}
