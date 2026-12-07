@@ -19,6 +19,7 @@
  *   setup()/teardown()  once per file (who is asked, and so on)
  *   oldPath(id, who, answer, reason)  answers through the module's old path (the old function)
  *   oldFieldWrite(id, answer)         writes the module's fields directly, as an old copy of the app does
+ *   yesDetail      optional: the detail sent with every yes (a task's grade)
  *   canChange      whether an answer can change or be taken back
  *   no             null for a type whose step only allows a yes (the no checks are skipped)
  *   oldBell        false when the old way sends no "needs your approval" notice (default true)
@@ -52,7 +53,7 @@ export const purgeEngine = async (typeKey) => {
 
 export function runApprovalContract(fx) {
     const answer = (who, id, a, reason = null, extra = {}) =>
-        rpc(who, "approval_answer", { p_type: fx.typeKey, p_record: id, p_step: fx.stepKey, p_answer: a, p_reason: reason, ...extra })
+        rpc(who, "approval_answer", { p_type: fx.typeKey, p_record: id, p_step: fx.stepKey, p_answer: a, p_reason: reason, ...(a === fx.yes && fx.yesDetail ? { p_detail: fx.yesDetail } : {}), ...extra })
     const forRecord = async (who, id) => (await rpc(who, "approval_for_record", { p_type: fx.typeKey, p_record: id })).data
     const engineRows = async (id) => {
         const { data: approvals } = await svc().from("approvals").select("*").eq("type_key", fx.typeKey).eq("record_id", id)

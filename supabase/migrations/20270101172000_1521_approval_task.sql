@@ -514,7 +514,7 @@ begin
   end if;
   begin
     if tg_op = 'INSERT' then
-      if new.status in ('INCOMPLETE', 'AWAITING APPROVAL') then
+      if new.status in ('INCOMPLETE', 'AWAITING APPROVAL', 'COMPLETED') then
         perform public._approval_ensure('task', new.id, v_mode = 'live');
       end if;
       return null;
