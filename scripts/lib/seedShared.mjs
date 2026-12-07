@@ -191,6 +191,16 @@ export const SEED_TABLES = [
 
 /** Tables the migrations build that the seed deliberately leaves out, each with why. */
 export const SEED_EXCLUDED_TABLES = {
+  approval_types:
+    "Approval engine (#1508): types and steps are inserted by the migration itself, so a seed would only replace them with whatever the remote held.",
+  approval_steps:
+    "Approval engine (#1508): steps are inserted by the migration itself, so a seed would only replace them.",
+  approvals:
+    "Approval engine (#1508): Approvals are filled in from each module's records when a type is switched on, so a seed would copy stale state.",
+  approval_answers:
+    "Approval engine (#1508): answers belong to real people and are filled in from the module's records. A local stack makes its own.",
+  approval_errors:
+    "Approval engine (#1508): an operator log of engine faults. Nothing to copy.",
   meal_break_settings:
     "The default meal-break windows (#759) are inserted by the migration itself, so a seed would only replace them with whatever the remote held.",
   calendar_venues:
