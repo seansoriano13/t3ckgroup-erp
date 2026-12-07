@@ -16,6 +16,9 @@ import LineLiner from "./form/LineLiner";
 import PoLineBrowser from "./form/PoLineBrowser";
 import ReadinessStrip from "./form/ReadinessStrip";
 import SlipProperties from "./form/SlipProperties";
+import IpasPackingSuggestions from "./IpasPackingSuggestions";
+import PackingListFiles from "./PackingListFiles";
+import PackingListSection from "./PackingListSection";
 import SectionTitle from "./SectionTitle";
 import { transmittalKeys } from "./transmittalKeys";
 import { ipasErrorMessage } from "../../utils/ipas";
@@ -124,10 +127,13 @@ export default function TransmittalForm({ existing = null, defaultOrigin = "", o
   const [referenceIds, setReferenceIds] = useState(() => existing?.references.map((r) => r.id) ?? []);
   const [lines, setLines] = useState(() => (existing ? existing.lines.map(lineFrom) : []));
   const [busy, setBusy] = useState(false);
+  // Packing List files chosen on a new slip: it has no id yet, so they upload after the save (#1535).
+  const [pendingFiles, setPendingFiles] = useState([]);
 
   // Whether anything was set on the slip (Raise a Transmittal asks before Esc throws it away).
   const dirty =
     lines.length > 0 ||
+    pendingFiles.length > 0 ||
     productIds.length > 0 ||
     referenceIds.length > 0 ||
     JSON.stringify(header) !== JSON.stringify(headerFrom(existing, defaultOrigin));
@@ -187,6 +193,20 @@ export default function TransmittalForm({ existing = null, defaultOrigin = "", o
       const saved = existing
         ? await transmittalService.updateDraft(existing.id, payload)
         : await transmittalService.create(payload);
+      // A new slip's Packing List files go up now that it has an id. If one fails the slip stays a saved
+      // draft (a second save here would raise another slip) and the person adds the file again on it.
+      if (!existing && pendingFiles.length > 0) {
+        const { failed } = await transmittalService.attachPackingFiles(saved.id, pendingFiles);
+        if (failed.length > 0) {
+          const names = failed.map((f) => f.file.name).join(", ");
+          toast.error(
+            `${saved.number} is saved as a draft, but ${names} did not upload. Open the draft and add ${failed.length === 1 ? "it" : "them"} again.`,
+          );
+          queryClient.invalidateQueries({ queryKey: transmittalKeys.all });
+          onSaved?.(saved.id, { backToIpas: null });
+          return;
+        }
+      }
       // The database says what each line has left. A line over it needs a remark before Submit.
       const overClaims = (saved.warnings ?? []).filter((w) => w.kind === "over_claim");
       if (overClaims.length > 0) {
@@ -346,6 +366,31 @@ export default function TransmittalForm({ existing = null, defaultOrigin = "", o
                 />
               ))}
             </ul>
+          )}
+        </div>
+
+        <div>
+          <SectionTitle
+            title={existing ? `Packing List · ${existing.packingFiles.length}` : pendingFiles.length ? `Packing List · ${pendingFiles.length}` : "Packing List"}
+            note="The supplier's list, as PDF, JPG or PNG. Optional."
+          />
+          {existing ? (
+            <PackingListSection transmittal={existing} canChange onChanged={() => queryClient.invalidateQueries({ queryKey: transmittalKeys.all })} />
+          ) : (
+            <PackingListFiles
+              files={pendingFiles.map((file, index) => ({ key: `${index}-${file.name}`, fileName: file.name, index, note: "uploads when you save" }))}
+              canChange
+              busy={busy}
+              note={
+                <IpasPackingSuggestions
+                  ipas={[...new Map(lines.filter((l) => l.ipasId).map((l) => [l.ipasId, { id: l.ipasId, number: l.ipasNumber }])).values()]}
+                  used={pendingFiles.map((f) => f.name)}
+                  onUse={async (file) => setPendingFiles((prev) => [...prev, file])}
+                />
+              }
+              onAdd={(picked) => setPendingFiles((prev) => [...prev, ...picked])}
+              onRemove={(file) => setPendingFiles((prev) => prev.filter((_, i) => i !== file.index))}
+            />
           )}
         </div>
 
