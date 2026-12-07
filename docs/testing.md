@@ -123,7 +123,10 @@ Every Approval type runs one shared contract suite in the policy tier:
 asked, a wrong person and a no without a reason are refused, the module's own
 fields are filled, a refusal by the module saves nothing, two answers at once
 give one result, taking back works, the old path reaches the engine once, and
-Off does nothing. Silent has its own suite.
+Off does nothing. The same file also runs the Silent checks (#1510): a real answer
+reaches the engine and sends or shows nothing, a failing engine never stops the real
+answer and is logged, filling in twice equals once, and the agreement check reports
+nothing when all is well and names the record and person for a planted difference.
 
 A new type adds a fixture, not tests. Copy `1509-approval-engine-request.test.js`
 and change the fixture handed to `runApprovalContract`: the type key and first
@@ -136,7 +139,11 @@ second `describe` in the same file.
 The type's mode is set by the operator command, never by a migration:
 `select public.approval_set_mode('request_approval', 'live');` (service role;
 `off` puts it back). Going Live first fills the engine in from the module's
-fields, and is safe to run twice.
+fields, and is safe to run twice. `silent` does the same fill-in and then only
+follows real answers. The agreement check is
+`select * from public.approval_agreement_check('request_approval');` (service role,
+empty when all is well); it runs daily and writes any difference to `approval_errors`.
+A new type also adds its old-page list to `_approval_old_waiting`.
 
 ### Where a new test goes
 
