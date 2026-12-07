@@ -287,3 +287,20 @@ describe("statusLine, sectionState and summaries", () => {
     expect(summariesOf(t, gates)[STAGE.WAREHOUSE_CHECKING]).toMatch(/^Signed by Ann and Bob/);
   });
 });
+
+describe("who changes the Packing List files (#1535)", () => {
+  it("is the preparer, Purchasing access or the Warehouse list, and nobody else", () => {
+    const t = slip();
+    expect(rightsOf(t, { userId: OTHER }).canChangePackingFiles).toBe(true);
+    expect(rightsOf(t, { userId: ME, hasPurchasingFlow: true }).canChangePackingFiles).toBe(true);
+    expect(rightsOf(t, { userId: ME, lists: [LIST.WAREHOUSE] }).canChangePackingFiles).toBe(true);
+    expect(rightsOf(t, { userId: ME, lists: [LIST.TECHNICAL, LIST.CHECK_BY] }).canChangePackingFiles).toBe(false);
+  });
+
+  it("is closed to everyone once the slip is closed or cancelled", () => {
+    for (const state of [STATE.CLOSED, STATE.CANCELLED]) {
+      const t = slip({ state });
+      expect(rightsOf(t, { userId: OTHER, hasPurchasingFlow: true, lists: [LIST.WAREHOUSE] }).canChangePackingFiles).toBe(false);
+    }
+  });
+});

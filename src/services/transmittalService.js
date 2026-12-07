@@ -12,6 +12,7 @@ import {
   TRANSMITTAL_RATING,
 } from "../constants/transmittals";
 import { shapeTransmittal, transmittalStateLabel, tsrOf } from "../utils/transmittals";
+import { checkPackingFile, packingMimeOf } from "../utils/packingFiles";
 
 /** The raw lines of a list row that either stage rated NA. */
 const naLines = (row) =>
@@ -20,6 +21,9 @@ const naLines = (row) =>
 /** The private bucket for stage pictures and videos (#253). Paths: <transmittal>/<stage>/<uuid>-<name>. */
 export const PMS_EVIDENCE_BUCKET = "pms-evidence";
 export const PMS_EVIDENCE_MAX_BYTES = 52428800;
+
+/** The private bucket for the supplier's Packing List files (#1535). Paths: <transmittal>/<uuid>-<name>. */
+export const PACKING_LIST_BUCKET = "transmittal-packing-lists";
 
 const TRANSMITTAL_SELECT =
   "*, preparer:employees!transmittals_prepared_by_fkey(id, name)," +
@@ -32,6 +36,7 @@ const TRANSMITTAL_SELECT =
   " stages:transmittal_stages(*, first_signer:employees!transmittal_stages_first_signer_id_fkey(id, name, signature_path)," +
   " second_signer:employees!transmittal_stages_second_signer_id_fkey(id, name, signature_path))," +
   " evidence:pms_evidence(id, record_id, kind, storage_path, file_name, mime_type, size_bytes, uploaded_by, created_at)," +
+  " packing_files:transmittal_packing_files(id, storage_path, file_name, mime_type, size_bytes, added_by, created_at)," +
   " cleared:transmittal_cleared_signatures(id, kind, stage, slot, signer_id, signer_name, signed_at, other_signer_id," +
   " other_signer_name, receipt_ref, cleared_by, cleared_at, cleared_reason," +
   " clearer:employees!transmittal_cleared_signatures_cleared_by_fkey(id, name))," +
@@ -627,6 +632,113 @@ export const transmittalService = {
     const { data, error } = await supabase.rpc("transmittal_remove_evidence", { p_evidence_id: evidence.id });
     if (error) throw error;
     return data;
+  },
+
+  /**
+   * Uploads one Packing List file to a slip and records it (#1535). The file is checked here for kind and
+   * size; the database checks who may add it and that the slip is still open. A file the database then
+   * refuses is removed again.
+   */
+  async attachPackingFile(transmittalId, file) {
+    const problem = file ? checkPackingFile(file) : "Pick a file.";
+    if (problem) throw new TransmittalError(TRANSMITTAL_ERROR.INVALID, problem);
+
+    const safeName = file.name.replace(/[^\w.\- ]+/g, "_");
+    const path = `${transmittalId}/${crypto.randomUUID()}-${safeName}`;
+    const mime = packingMimeOf(file);
+    const { error: uploadError } = await supabase.storage
+      .from(PACKING_LIST_BUCKET)
+      .upload(path, file, { contentType: mime, upsert: false });
+    if (uploadError) throw uploadError;
+
+    const { data, error } = await supabase.rpc("transmittal_attach_packing_file", {
+      p_transmittal_id: transmittalId,
+      p_path: path,
+      p_file_name: file.name,
+      p_mime: mime,
+      p_size: file.size,
+    });
+    if (error) {
+      await supabase.storage.from(PACKING_LIST_BUCKET).remove([path]);
+      throw error;
+    }
+    return data;
+  },
+
+  /**
+   * Adds several Packing List files one by one. Never throws for a single file: returns
+   * `{ added, failed: [{ file, error }] }` so the caller can say which file failed and retry it.
+   */
+  async attachPackingFiles(transmittalId, files) {
+    const added = [];
+    const failed = [];
+    for (const file of files) {
+      try {
+        await this.attachPackingFile(transmittalId, file);
+        added.push(file);
+      } catch (error) {
+        failed.push({ file, error });
+      }
+    }
+    return { added, failed };
+  },
+
+  /**
+   * The files in the "Packing List" document of each given IPAS (`[{ id, number }]`), for Use this file
+   * (#1537). The tables' own policies decide what the caller may read, so a person without IPAS access
+   * gets an empty list. Returns `[{ id, ipasId, ipasNumber, fileName, url }]`, oldest first.
+   */
+  async ipasPackingFiles(ipas) {
+    const numbers = new Map(ipas.map((i) => [i.id, i.number]));
+    const ids = [...numbers.keys()];
+    if (ids.length === 0) return [];
+    const kinds = await supabase.from("ipas_options").select("id").eq("list", "document_kind").eq("label", "Packing List");
+    if (kinds.error) throw kinds.error;
+    if (!kinds.data?.length) return [];
+    const docs = await supabase
+      .from("ipas_documents")
+      .select("id, ipas_id")
+      .in("ipas_id", ids)
+      .in("kind_id", kinds.data.map((k) => k.id));
+    if (docs.error) throw docs.error;
+    if (!docs.data?.length) return [];
+    const ipasOf = new Map(docs.data.map((d) => [d.id, d.ipas_id]));
+    const files = await supabase
+      .from("ipas_document_files")
+      .select("id, document_id, url, file_name, created_at")
+      .in("document_id", [...ipasOf.keys()])
+      .order("created_at", { ascending: true });
+    if (files.error) throw files.error;
+    return (files.data ?? []).map((f) => ({
+      id: f.id,
+      ipasId: ipasOf.get(f.document_id),
+      ipasNumber: numbers.get(ipasOf.get(f.document_id)),
+      fileName: f.file_name,
+      url: f.url,
+    }));
+  },
+
+  /** Downloads an IPAS file (stored as a link) as a File, ready to be copied into the slip's own storage. */
+  async fetchIpasFile(file) {
+    const response = await fetch(file.url);
+    if (!response.ok) throw new Error("The IPAS file could not be downloaded.");
+    const blob = await response.blob();
+    return new File([blob], file.fileName, { type: packingMimeOf({ name: file.fileName, type: blob.type }) ?? blob.type });
+  },
+
+  /** Removes a Packing List file, whoever added it: its record first (the database decides), then the stored file. */
+  async removePackingFile(file) {
+    const { error } = await supabase.rpc("transmittal_remove_packing_file", { p_file_id: file.id });
+    if (error) throw error;
+    // The record is gone; a stored file left behind is unreachable and harmless.
+    await supabase.storage.from(PACKING_LIST_BUCKET).remove([file.storage_path]);
+  },
+
+  /** A time-limited link to a Packing List file the bucket holds for a reader of the slip. */
+  async packingFileUrl(storagePath, expiresIn = 3600) {
+    const { data, error } = await supabase.storage.from(PACKING_LIST_BUCKET).createSignedUrl(storagePath, expiresIn);
+    if (error) throw error;
+    return data.signedUrl;
   },
 
   /** A time-limited link to a picture or video the bucket holds for a reader of the slip. */
