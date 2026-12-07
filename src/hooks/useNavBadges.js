@@ -14,6 +14,9 @@ import { purchaseRequestService } from "../services/purchaseRequestService";
 import { approvalQueueFor } from "../components/purchase-request/queryKeys";
 import { useApprovalWaiting } from "../components/approval/useApprovalEngine";
 
+/** The engine type of each leave request type the head queue returns (#1523). */
+const LEAVE_APPROVAL_TYPE_OF_REQUEST = { SIL: "sil_leave", LWOP: "lwop_leave", OFFSET: "offset_leave" };
+
 
 /**
  * Custom hook that fetches live pending badge counts for navigation links.
@@ -57,7 +60,6 @@ export function useNavBadges(user) {
     enabled: !!user?.id && (isSuperAdmin || isHead || isHr),
     staleTime: 30000,
   });
-  const leaveApprovals = isSuperAdmin || isHead || isHr ? pendingHeadApprovals.length : 0;
 
   // 2b. Activities waiting on HR (#748): only HR / Super Admin decide them.
   const canSeeMeetings = isSuperAdmin || isHr;
@@ -122,6 +124,13 @@ export function useNavBadges(user) {
     staleTime: 30000,
   });
   const purchaseRequestApprovals = isRequestApprover && !engine.live.some((d) => d.key === "request_approval") ? waitingRequests.length : 0;
+  // 2. (counted here, after the engine) Pending leave/overtime requests routed to this head. A leave type that is
+  // Live is in the engine's own count (#1523), so the old queue leaves it out and nobody is counted twice.
+  const liveKeys = engine.live.map((d) => d.key);
+  const leaveApprovals =
+    isSuperAdmin || isHead || isHr
+      ? pendingHeadApprovals.filter((r) => !liveKeys.includes(LEAVE_APPROVAL_TYPE_OF_REQUEST[r.requestType])).length
+      : 0;
 
   return {
     taskApprovals,

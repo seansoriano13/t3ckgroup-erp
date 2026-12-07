@@ -32,7 +32,7 @@ const ANSWERED = { approved: "Approved.", declined: "Declined.", returned: "Retu
  * review panel, which steps to the next after an answer. A notification opens `?record=<id>`; one
  * already answered opens its own record window instead.
  */
-export function EngineQueue({ typeKey = null }) {
+export function EngineQueue({ typeKey = null, typeKeys = null }) {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const { live, rows, query, isLoading } = useApprovalWaiting(user);
@@ -46,15 +46,17 @@ export function EngineQueue({ typeKey = null }) {
   // A record with a page of its own (#1514) opens by route; the rest open as a window over this page.
   const showRecord = (def, id, { replace = false } = {}) =>
     def.openPath ? navigate(def.openPath(id), { replace }) : setParams((prev) => def.openRecord(prev, id), { replace });
-  const narrowed = typeKey ? APPROVAL_TYPES[typeKey] : null;
+  const keys = typeKeys ?? (typeKey ? [typeKey] : null);
+  const narrowed = keys ? APPROVAL_TYPES[keys[0]] : null;
 
   const all = useMemo(
     () =>
       rows
-        .filter((r) => !typeKey || r.type_key === typeKey)
+        .filter((r) => !keys || keys.includes(r.type_key))
         .map((r) => waitingToItem(r))
         .sort((a, b) => new Date(a.clockAt) - new Date(b.clockAt)),
-    [rows, typeKey],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rows, typeKey, typeKeys],
   );
   const stale = all.filter((i) => i.isStale);
   const active = all.filter((i) => !i.isStale);

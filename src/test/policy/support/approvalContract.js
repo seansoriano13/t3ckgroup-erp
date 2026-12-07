@@ -22,6 +22,8 @@
  *   canChange      whether an answer can change or be taken back
  *   no             null for a type whose step only allows a yes (the no checks are skipped)
  *   oldBell        false when the old way sends no "needs your approval" notice (default true)
+ *   silentBells    optional: how many "needs your approval" notices the old way holds in the database (default 1;
+ *                  0 where the old way tells people from the app, not the database)
  */
 import { describe, it, expect, beforeAll, afterAll } from "vitest"
 import { clientFor, ensureCastLoaded, ids } from "./cast.js"
@@ -258,7 +260,7 @@ export function runApprovalContract(fx) {
             await setMode(fx.typeKey, "silent")
 
             const id = await fx.open()
-            expect((await fx.bells(id, fx.asked)).length).toBe(fx.oldBell === false ? 0 : 1) // the old bell only, not doubled
+            expect((await fx.bells(id, fx.asked)).length).toBe(fx.oldBell === false ? 0 : (fx.silentBells ?? 1)) // the old bell only, not doubled
             expect((await fx.oldPath(id, fx.asked, fx.yes)).error).toBeNull()
             expect((await fx.fields(id)).state).toBe(fx.yes)
             const { approvals, answers } = await engineRows(id)
@@ -348,7 +350,7 @@ export function runApprovalContract(fx) {
             expect(error).toBeNull()
             const rows = await check(id)
             expect(rows.find((r) => r.kind === "state" && r.person_id === null)).toMatchObject({ engine: fx.yes, describe: "waiting" })
-            expect(rows.find((r) => r.kind === "old page only")?.person_id).toBe(ids[fx.asked])
+            expect(rows.filter((r) => r.kind === "old page only").map((r) => r.person_id)).toContain(ids[fx.asked])
             // The daily run writes the same differences to the engine's log.
             const { data: n } = await svc().rpc("approval_agreement_log")
             expect(n).toBeGreaterThanOrEqual(rows.length)
