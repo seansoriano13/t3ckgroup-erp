@@ -1,4 +1,4 @@
-import { ShoppingCart } from "lucide-react";
+import { ClipboardCheck, ShoppingCart } from "lucide-react";
 import { itemToRecordKey, withRecord } from "../../../utils/recordLink";
 import { userIsRequestApprover } from "../../../utils/permissions";
 import { isStaleSince } from "../../../utils/approvalQueue.js";
@@ -14,6 +14,7 @@ import { PurchaseRequestItemsSection } from "./PurchaseRequestItemsSection";
  * - `oneClick` lists the answers the row may give without opening the panel.
  * - `labels` are the module's own words for an answer; the step's word is the fallback for a yes.
  * - `openRecord(params, id)` is the address of the record's own window, for an Approval already answered.
+ * - `openPath(id)`, where the record has a page of its own and not a window, is that page's route; it wins over `openRecord`.
  * - `Slot` is the part particular to the type, shown inside the shared review panel.
  */
 export const APPROVAL_TYPES = {
@@ -37,6 +38,23 @@ export const APPROVAL_TYPES = {
       return next;
     },
     Slot: ({ item }) => PurchaseRequestItemsSection({ requestId: item.id }),
+  },
+  // #1514: the S0 Evaluation approval. One step; the Evaluation list answers, never the Technical in-charge. There is
+  // no old page, so it shows on All; its record is the Costing Matrix, opened by route, not by a window address.
+  eval_approval: {
+    key: "eval_approval",
+    queue: "evaluations",
+    path: "/approvals/all",
+    label: "S0 Evaluations",
+    icon: ClipboardCheck,
+    personLabel: "Technical in-charge",
+    isApprover: (user) => !!(user?.is_on_evaluation_list ?? user?.isOnEvaluationList),
+    // Never one click: the verdict may be Deviates, so the evaluation is looked at first.
+    oneClick: [],
+    labels: { approved: "Approve" },
+    why: () => "You are on the Evaluation list. Your approval covers the whole S0 Evaluation; the Technical in-charge cannot approve their own verdict.",
+    openPath: (id) => `/costing-matrix/${id}`,
+    openRecord: (params) => new URLSearchParams(params),
   },
 };
 

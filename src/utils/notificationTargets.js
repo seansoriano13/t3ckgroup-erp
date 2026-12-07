@@ -105,6 +105,10 @@ const purchaseRequestTarget =
  */
 const purchaseRequestApprovalTarget = ({ notif, navigate }) =>
   navigate(`/approvals/purchase-requests?record=${encodeURIComponent(notif.reference_id)}`);
+/** #1514: an S0 Evaluation waiting for approval opens in the Approval Center; once answered, on its sheet. */
+const evaluationApprovalTarget = ({ notif, navigate }) =>
+  navigate(`/approvals/all?record=${encodeURIComponent(notif.reference_id)}`);
+const evaluationSheetTarget = ({ notif, navigate }) => navigate(`/costing-matrix/${encodeURIComponent(notif.reference_id)}`);
 const ipasTarget = ({ notif, navigate }) => navigate(`/purchasing/ipas/${encodeURIComponent(notif.reference_id)}`);
 /** An IPAS chat message or mention opens the IPAS at its chat. */
 const ipasChatTarget = ({ notif, navigate }) =>
@@ -176,6 +180,8 @@ export const NOTIFICATION_TARGETS = {
   SOR_AWARDED: { module: "sors", icon: "Trophy", target: sorTarget },
   SOR_BID_DECISION: { module: "sors", icon: "Briefcase", target: sorPmsTarget },
   SOR_STAGE_PARTICIPANT_ADDED: { module: "sors", icon: "Briefcase", target: sorTarget },
+  EVALUATION_APPROVAL_NEEDED: { module: "sors", icon: "Briefcase", target: evaluationApprovalTarget },
+  EVALUATION_APPROVAL_ANSWERED: { module: "sors", icon: "Briefcase", target: evaluationSheetTarget },
   COSTING_EVALUATION_ASSIGNED: { module: "sors", icon: "Briefcase", target: technicalSheetTarget },
 
   // ---- purchasing ----
