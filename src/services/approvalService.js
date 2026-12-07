@@ -40,4 +40,16 @@ export const approvalService = {
     if (error) throw error;
     return data;
   },
+
+  /** Take an answer back, with a reason (an undo). Only where the type lets an answer change. */
+  async takeBack({ type, recordId, step, reason }) {
+    const { data, error } = await supabase.rpc("approval_take_back", {
+      p_type: type,
+      p_record: recordId,
+      p_step: step,
+      p_reason: reason,
+    });
+    if (error) throw error;
+    return data;
+  },
 };

@@ -26,11 +26,11 @@
 import { createClient } from "@supabase/supabase-js"
 import pg from "pg"
 
-export const API_URL = "http://127.0.0.1:54321"
-export const DB_URL = "postgresql://postgres:postgres@127.0.0.1:54322/postgres"
+export const API_URL = "http://127.0.0.1:55230"
+export const DB_URL = "postgresql://postgres:postgres@127.0.0.1:55231/postgres"
 
 /** Superuser connection, used only to install the realtime shim below. */
-const ADMIN_DB_URL = "postgresql://supabase_admin:postgres@127.0.0.1:54322/postgres"
+const ADMIN_DB_URL = "postgresql://supabase_admin:postgres@127.0.0.1:55231/postgres"
 
 export const ANON_KEY =
     "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0"

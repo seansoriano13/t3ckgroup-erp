@@ -1,6 +1,7 @@
 import { supabase } from '../lib/supabase';
 import { notificationService } from './notificationService';
 import { systemAuditLogService } from './systemAuditLogService';
+import { LEAVE_APPROVAL_TYPE, decideHeadThroughEngine, isLeaveEngineLive } from './leaveApprovalEngine';
 import { availableHoursForRequest, drawsOnBalance, pendingHoursByEmployee } from './leaveRules';
 
 /**
@@ -66,6 +67,11 @@ export async function decideHeadApproval({ table, matchColumn, matchValue, headI
   if (!TABLE_NOTIFICATION_TYPE[table]) throw new Error(`Unsupported table: ${table}`);
   if (!HEAD_STATUSES.includes(status) || status === 'PENDING') {
     throw new Error(`head status must be APPROVED or REJECTED, got ${status}`);
+  }
+
+  // Once the type is Live the engine takes the head's answer and sends its own notices (#1523).
+  if (LEAVE_APPROVAL_TYPE[table] && matchColumn === 'leave_group_id' && (await isLeaveEngineLive(LEAVE_APPROVAL_TYPE[table]))) {
+    return decideHeadThroughEngine({ table, groupId: matchValue, status, headNote });
   }
 
   const rows = await fetchRows(table, matchColumn, matchValue);
