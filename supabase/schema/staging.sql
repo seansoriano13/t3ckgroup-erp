@@ -5565,6 +5565,9 @@ begin
   end if;
 
   v_needed := coalesce((v_step->>'people_needed')::integer, 1);
+  if v_needed > 1 and p_answer = 'approved' and v_a.state in ('declined', 'returned') then
+    raise exception 'approval_answer: this was closed by a no; no one adds a yes to it' using errcode = 'AP409';
+  end if;
   if v_needed > 1 and v_a.state = 'waiting' and p_answer = 'approved' then
     if exists (select 1 from public.approval_answers n
                 where n.approval_id = v_id and n.step_key = p_step and n.answered_by = p_actor
