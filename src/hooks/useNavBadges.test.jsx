@@ -59,6 +59,8 @@ describe("useNavBadges", () => {
     // — so it is present for a standard employee and zero until one is.
     expect(result.current).toEqual({
       taskApprovals: 0,
+      allApprovals: 0,
+      allApprovalsVisible: false,
       leaveApprovals: 0,
       meetingApprovals: 0,
       ipasSignoffs: 0,
