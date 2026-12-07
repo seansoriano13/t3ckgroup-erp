@@ -6721,6 +6721,7 @@ CREATE OR REPLACE FUNCTION public._approval_record_soft_deleted(p_type text, p_r
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
   select p_type = 'request_approval'
      and exists (select 1 from public.purchase_requests r where r.id = p_record and r.deleted_at is not null);
 $function$

@@ -388,7 +388,8 @@ export function runApprovalContract(fx) {
             expect(rows.find((r) => r.kind === "state" && r.person_id === null)).toMatchObject({ engine: fx.yes, describe: "waiting" })
             expect(rows.filter((r) => r.kind === "old page only").map((r) => r.person_id)).toContain(ids[fx.asked])
             // The daily run writes the same differences to the engine's log.
-            const { data: n } = await svc().rpc("approval_agreement_log")
+            const { data: n, error: logError } = await svc().rpc("approval_agreement_log")
+            expect(logError).toBeNull()
             expect(n).toBeGreaterThanOrEqual(rows.length)
             expect((await engineErrors(id)).filter((e) => e.source === "agreement").length).toBe(rows.length)
         })
