@@ -262,8 +262,10 @@ export default function OpportunitiesPage() {
   // One way to open an SOR: the global window reads `?open=sor:<id>`, so a row
   // click, a refresh and a shared link all land on the same window (#1020).
   // An old `?record=<id>&view=<tab>` link is rewritten once (a replace, so Back
-  // does not return to it) to `?open=sor:<id>&view=<tab>`.
-  const [linkedRecord] = useState(() => searchParams.get("record"));
+  // does not return to it) to `?open=sor:<id>&view=<tab>`. Read from the address,
+  // not remembered: a remembered id re-ran this on every address change, so closing
+  // the SOR reopened it (and re-read it) until a reload.
+  const linkedRecord = searchParams.get("record");
   useEffect(() => {
     if (!linkedRecord) return;
     setSearchParams(
