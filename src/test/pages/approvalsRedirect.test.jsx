@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen } from "@testing-library/react";
 import { renderWithProviders } from "../support";
-import { stubRpc } from "../msw/server";
 import { stubApprovalEngineRpcs } from "../stubs/approvalEngineRpc";
 import { MemoryRouter, Routes, Route } from "react-router";
 import ApprovalsRedirect from "../../pages/approvals/index";
