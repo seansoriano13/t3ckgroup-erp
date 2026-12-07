@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import { broadcastToHrUnlessEngine, decideLeaveThroughEngine, isLeaveEngineLive, undoLeaveThroughEngine } from './leaveApprovalEngine';
 import { notificationService } from './notificationService';
 import { systemAuditLogService } from './systemAuditLogService';
 import { deriveHours, describeLeaveRange, formatWindow, windowsOverlap } from '../utils/time';
@@ -245,7 +246,7 @@ export const offsetService = {
     if (error) throw new Error(error.message);
 
     // Notify HR
-    notificationService.broadcastToRole(['HR', 'SUPER_ADMIN'], {
+    broadcastToHrUnlessEngine('offset_leave', {
       sender_id: employeeId,
       type: 'OFFSET_LEAVE_REQUEST',
       title: 'New Offset Request',
@@ -352,7 +353,7 @@ export const offsetService = {
       ? `${normalizedDays[0].date} to ${normalizedDays[normalizedDays.length - 1].date} (${normalizedDays.length} days)`
       : normalizedDays[0].date;
 
-    notificationService.broadcastToRole(['HR', 'SUPER_ADMIN'], {
+    broadcastToHrUnlessEngine('offset_leave', {
       sender_id: employeeId,
       type: 'OFFSET_LEAVE_REQUEST',
       title: 'New Offset Request',
@@ -684,6 +685,9 @@ export const offsetService = {
    * day-rows' `approved_hours` and spends exactly that.
    */
   async handleOffsetLeaveDecision({ groupId, status, approvedHours, hrNotes, hrId }) {
+    if (await isLeaveEngineLive('offset_leave')) {
+      return decideLeaveThroughEngine({ table: 'offset_leaves', groupId, status, hrNotes, approvedHours: status === 'APPROVED' ? approvedHours : null });
+    }
     // decide_offset_leave_decision enforces the head-status gate under its
     // own lock (#328); this pre-read just fails fast with the same message.
     if (status === 'APPROVED') {
@@ -744,6 +748,9 @@ export const offsetService = {
    * to refuse.
    */
   async undoOffsetLeaveDecision({ groupId, hrId }) {
+    if (await isLeaveEngineLive('offset_leave')) {
+      return undoLeaveThroughEngine({ table: 'offset_leaves', groupId });
+    }
     const { data: result, error } = await supabase.rpc('undo_offset_leave_decision', {
       p_group_id: groupId,
       p_hr_id: hrId || null,

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Check, Clock, Inbox, Layers, X } from "lucide-react";
 import toast from "react-hot-toast";
-import { useSearchParams } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import PageLoading from "@/components/ui/PageLoading";
 import QueryError from "@/components/ui/QueryError";
 import { Button } from "@/components/ui/button";
@@ -32,7 +32,7 @@ const ANSWERED = { approved: "Approved.", declined: "Declined.", returned: "Retu
  * review panel, which steps to the next after an answer. A notification opens `?record=<id>`; one
  * already answered opens its own record window instead.
  */
-export function EngineQueue({ typeKey = null }) {
+export function EngineQueue({ typeKey = null, typeKeys = null }) {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const { live, rows, query, isLoading } = useApprovalWaiting(user);
@@ -42,15 +42,21 @@ export function EngineQueue({ typeKey = null }) {
   const [type, setType] = useState("ALL");
   const { recordId, open: openRecord, step: stepRecord, close: closeRecord } = useRecordParam();
   const [, setParams] = useSearchParams();
-  const narrowed = typeKey ? APPROVAL_TYPES[typeKey] : null;
+  const navigate = useNavigate();
+  // A record with a page of its own (#1514) opens by route; the rest open as a window over this page.
+  const showRecord = (def, id, { replace = false } = {}) =>
+    def.openPath ? navigate(def.openPath(id), { replace }) : setParams((prev) => def.openRecord(prev, id), { replace });
+  const keys = typeKeys ?? (typeKey ? [typeKey] : null);
+  const narrowed = keys ? APPROVAL_TYPES[keys[0]] : null;
 
   const all = useMemo(
     () =>
       rows
-        .filter((r) => !typeKey || r.type_key === typeKey)
+        .filter((r) => !keys || keys.includes(r.type_key))
         .map((r) => waitingToItem(r))
         .sort((a, b) => new Date(a.clockAt) - new Date(b.clockAt)),
-    [rows, typeKey],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rows, typeKey, typeKeys],
   );
   const stale = all.filter((i) => i.isStale);
   const active = all.filter((i) => !i.isStale);
@@ -87,7 +93,7 @@ export function EngineQueue({ typeKey = null }) {
     // Answered already, or never waiting for me: the record's own window shows it and its answer.
     const def = narrowed ?? Object.values(APPROVAL_TYPES).find((d) => live.some((l) => l.key === d.key));
     if (!def) return;
-    setParams((prev) => def.openRecord(prev, recordId), { replace: true });
+    showRecord(def, recordId, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, recordId, open]);
 
@@ -100,6 +106,7 @@ export function EngineQueue({ typeKey = null }) {
       queryClient.invalidateQueries({ queryKey: approvalQueueKey });
       queryClient.invalidateQueries({ queryKey: approvalRecordKey(item.typeKey, item.id) });
       queryClient.invalidateQueries({ queryKey: purchaseRequestKeys.all(item.id) });
+      queryClient.invalidateQueries({ queryKey: ["costing"] });
     },
   });
 
@@ -213,7 +220,7 @@ export function EngineQueue({ typeKey = null }) {
         }}
         onClose={closeRecord}
         onOpenDetails={
-          open && openItemDef ? () => setParams((prev) => openItemDef.openRecord(prev, open.id)) : undefined
+          open && openItemDef ? () => showRecord(openItemDef, open.id) : undefined
         }
       >
         {(item) => <EngineReview key={item.id} item={item} onAnswer={onAnswer} isSubmitting={answer.isPending} />}

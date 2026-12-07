@@ -23,6 +23,7 @@ import {
 import { formatDate } from "../../utils/formatDate";
 import { pesos } from "./gridFormat";
 import { offerVsAbc } from "../../utils/costingMath";
+import { useEvaluationWarns } from "./useEvaluationWarns";
 
 /** The badge colour of each verdict: Go green, Revise amber, No-go red. */
 const VERDICT_THEME = {
@@ -147,6 +148,7 @@ export default function BidDecisionPanel({
   } = matrix;
   const [reason, setReason] = useState("");
   const [confirmingGo, setConfirmingGo] = useState(false);
+  const warnsOnly = useEvaluationWarns();
   const [confirmingUnlock, setConfirmingUnlock] = useState(false);
   if (!readsBid(matrix)) return null;
 
@@ -154,6 +156,8 @@ export default function BidDecisionPanel({
   const ready = tenderLines.length > 0 && totals.missingOffer === 0;
   // #881: a Go waits for the Evaluation of Specification to be approved. No-go and Revise do not.
   const evaluated = Boolean(evaluation?.approved);
+  // #1514: set to warn, a Go without the evaluation approved asks first instead of being refused.
+  const goesWithout = !evaluated && warnsOnly;
   const trimmed = reason.trim();
   const earlier = bidDecisionHistory[0] ?? null;
   const locked = bidDecision?.verdict === BID_VERDICT.GO;
@@ -176,6 +180,7 @@ export default function BidDecisionPanel({
       await costingMatrixService.decideBid(matrix.matrixId, {
         verdict,
         reason: trimmed,
+        goWithoutApproval: verdict === BID_VERDICT.GO && goesWithout,
       });
       setReason("");
     });
@@ -394,7 +399,7 @@ export default function BidDecisionPanel({
             )
           ) : (
             <div className="grid gap-2">
-              {!evaluated && (
+              {!evaluated && !warnsOnly && (
                 <p
                   className="text-sm font-semibold text-foreground"
                   data-testid="bid-decision-needs-evaluation"
@@ -416,7 +421,7 @@ export default function BidDecisionPanel({
                     !ready ||
                     trimmed === "" ||
                     writes.busy ||
-                    (verdict === BID_VERDICT.GO && (!evaluated || blockedLoss));
+                    (verdict === BID_VERDICT.GO && ((!evaluated && !warnsOnly) || blockedLoss));
                   // #899: a Go that is off wears the neutral outline, not the solid green that reads as "Go already chosen".
                   const goOff = verdict === BID_VERDICT.GO && disabled;
                   return (
@@ -453,7 +458,11 @@ export default function BidDecisionPanel({
             open={confirmingGo}
             onOpenChange={setConfirmingGo}
             title="Go on this bid?"
-            description="A Go locks the sheet. Nobody can change a number until it is unlocked."
+            description={
+              goesWithout
+                ? "The specs are not approved yet. A Go locks the sheet, and this one goes ahead without the approval. Nobody can change a number until it is unlocked."
+                : "A Go locks the sheet. Nobody can change a number until it is unlocked."
+            }
             confirmLabel="Go"
             tone={losing ? "destructive" : "approve"}
             confirmDisabled={writes.busy}

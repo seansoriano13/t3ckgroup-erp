@@ -32,16 +32,16 @@ describe("ApprovalsRedirect", () => {
     );
   }
 
-  it("redirects Department Head to /approvals/tasks", () => {
+  it("redirects Department Head to /approvals/tasks", async () => {
     const user = { id: "h1", isHead: true };
     renderRedirect(user);
-    expect(screen.getByText("Tasks Approval Page")).toBeInTheDocument();
+    expect(await screen.findByText("Tasks Approval Page")).toBeInTheDocument();
   });
 
-  it("redirects HR user to /approvals/tasks, where HR verification lives", () => {
+  it("redirects HR user to /approvals/tasks, where HR verification lives", async () => {
     const user = { id: "hr1", isHr: true, isHead: false, isSuperAdmin: false };
     renderRedirect(user);
-    expect(screen.getByText("Tasks Approval Page")).toBeInTheDocument();
+    expect(await screen.findByText("Tasks Approval Page")).toBeInTheDocument();
   });
 
   it("sends someone whose only queue is IPAS to the IPAS sign-offs", () => {
@@ -49,14 +49,14 @@ describe("ApprovalsRedirect", () => {
     expect(screen.getByText("IPAS Sign-offs Page")).toBeInTheDocument();
   });
 
-  it("keeps the other queues first for someone who has them and is also an IPAS approver", () => {
+  it("keeps the other queues first for someone who has them and is also an IPAS approver", async () => {
     renderRedirect({ id: "h2", isHead: true, isIpasApprover: true });
-    expect(screen.getByText("Tasks Approval Page")).toBeInTheDocument();
+    expect(await screen.findByText("Tasks Approval Page")).toBeInTheDocument();
   });
 
-  it("sends HR first, then IPAS, when both apply", () => {
+  it("sends HR first, then IPAS, when both apply", async () => {
     renderRedirect({ id: "hr2", isHr: true, isIpasApprover: true });
-    expect(screen.getByText("Tasks Approval Page")).toBeInTheDocument();
+    expect(await screen.findByText("Tasks Approval Page")).toBeInTheDocument();
   });
 
   it("sends someone on the Final Acquire list, with no other queue, to the Bid Decisions", () => {
