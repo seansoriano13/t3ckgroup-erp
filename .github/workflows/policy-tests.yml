@@ -37,7 +37,10 @@ jobs:
     name: RLS policies and decision functions
     # The merge of a pull request was already tested on that pull request, so
     # its push is skipped. Direct commits and local merges are still tested.
-    if: github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'Merge pull request #')
+    # Block form: in a plain YAML value, ' #' would start a comment.
+    if: >-
+      github.event_name != 'push' ||
+      !startsWith(github.event.head_commit.message, 'Merge pull request #')
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
