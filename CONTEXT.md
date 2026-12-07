@@ -31,6 +31,18 @@ _Avoid_: Management, Admin
 A cohesive business capability domain (e.g., Operations, Sales, Human Resources, Procurement, Administration) containing operational registers and administrative views.
 _Avoid_: Category, Tab, Page Group
 
+**Approval**:
+Any yes or no that a named person owes on a record before it counts, across every module. Each module keeps its own word for its step: an IPAS section's Sign-off, a task's Grade, HR's Verification, a Transmittal's Check by, a Costing Matrix's Bid Decision, a Purchase Request's Request approval. A Decline is a no, with a reason, and the record stays where it is; a Return, also with a reason, sends it back to its author to fix and send again. A Packing List's Packed by and an SOR's Optional Action are not Approvals: nobody owes a yes.
+_Avoid_: Sign-off, Grade, Verification or Check by as the umbrella word (each names one module's step)
+
+**Approval type**:
+One kind of Approval, with its steps in order and who may answer each: Time off, an IPAS section, Request approval.
+_Avoid_: Workflow, approval flow (a Flow is the SOR's path of Stages)
+
+**Approver list**:
+The named people who may answer one step of an Approval type. A step answered by a person's own department head or by HR has no list.
+_Avoid_: Signer list, decider list (one module's word for its own)
+
 **Approval Center**:
 A centralized cross-cutting hub where supervisors, department heads, and HR officers review and act on pending submission queues across domains.
 _Avoid_: Approvals Tab, Verification Page
