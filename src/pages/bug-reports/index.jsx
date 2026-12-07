@@ -25,6 +25,7 @@ import { getPermissionContext } from "../../utils/permissions";
 import { APPROVE_CLASS } from "@/components/ui/approveClass";
 import { formatDateWith } from "../../utils/formatDate";
 import { FieldBox } from "@/components/ui/FieldBox";
+import { describeBrowser } from "../../utils/describeBrowser";
 
 const REPORT_SORT = {
   report: (r) => r.description,
@@ -119,15 +120,15 @@ function ReportMeta({ report }) {
     ["Page", report.page_url, "font-mono break-all"],
     ["Environment", report.environment],
     ["Version", report.app_version],
-    ["Browser", report.user_agent, "break-words"],
+    ["Browser", describeBrowser(report.user_agent), "break-words", report.user_agent],
   ].filter(([, value]) => value);
   if (!facts.length) return null;
   return (
     <dl className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 rounded-lg bg-muted/50 px-3 py-2 text-[11px]">
-      {facts.map(([label, value, cls = ""]) => (
+      {facts.map(([label, value, cls = "", full = value]) => (
         <div key={label} className="contents">
           <dt className="text-muted-foreground">{label}</dt>
-          <dd className={`min-w-0 text-foreground ${cls}`} title={value}>
+          <dd className={`min-w-0 text-foreground ${cls}`} title={full}>
             {value}
           </dd>
         </div>
