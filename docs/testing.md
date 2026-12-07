@@ -116,6 +116,28 @@ one costs about a second of wall clock and breaks on any layout change, so the
 rule here is: add a journey only for a path a user actually walks end to end,
 and push everything narrower down a tier.
 
+### Adding an Approval type to the contract (#1509, ADR 0057)
+
+Every Approval type runs one shared contract suite in the policy tier:
+`src/test/policy/support/approvalContract.js`. It checks the right people are
+asked, a wrong person and a no without a reason are refused, the module's own
+fields are filled, a refusal by the module saves nothing, two answers at once
+give one result, taking back works, the old path reaches the engine once, and
+Off does nothing. Silent has its own suite.
+
+A new type adds a fixture, not tests. Copy `1509-approval-engine-request.test.js`
+and change the fixture handed to `runApprovalContract`: the type key and first
+step, the two answers, the cast keys of someone asked, someone not asked and
+someone who cannot read the record, `open()` (a record that waits), `fields(id)`
+(the module's own approval fields), `breakApply(id)` (makes the module refuse),
+`bells`, `oldPath` and `oldFieldWrite`. Put checks that only this type has in a
+second `describe` in the same file.
+
+The type's mode is set by the operator command, never by a migration:
+`select public.approval_set_mode('request_approval', 'live');` (service role;
+`off` puts it back). Going Live first fills the engine in from the module's
+fields, and is safe to run twice.
+
 ### Where a new test goes
 
 - Can it be answered by calling a function with arguments? **Unit.** If the
