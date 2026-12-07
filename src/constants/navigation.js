@@ -293,7 +293,7 @@ export const NAV_MODULES = {
         icon: Inbox,
         badgeKey: "allApprovals",
         requiresBadge: "allApprovalsVisible",
-        isPermitted: (ctx) => ctx.isRequestApprover,
+        isPermitted: (ctx) => ctx.isRequestApprover || ctx.isOnEvaluationList,
         exactMatch: true,
       },
       {
