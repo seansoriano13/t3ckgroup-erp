@@ -201,6 +201,8 @@ export const SEED_EXCLUDED_TABLES = {
     "Approval engine (#1508): answers belong to real people and are filled in from the module's records. A local stack makes its own.",
   approval_errors:
     "Approval engine (#1508): an operator log of engine faults. Nothing to copy.",
+  approval_known_differences:
+    "Approval engine (#1508): differences the daily check has already told Super Admins about. Filled by that check, so a seed would only hide new ones.",
   meal_break_settings:
     "The default meal-break windows (#759) are inserted by the migration itself, so a seed would only replace them with whatever the remote held.",
   calendar_venues:

@@ -16,15 +16,22 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# Lint, build and the three test shards run as parallel jobs. This repo is
-# private, so each job gets a 2-vCPU runner, where Vitest's default worker
-# count (CPUs - 1) is 1: run as one job, the ~10 minute suite ran serially.
+# Every job repeats checkout and install, and GitHub bills each job rounded up
+# to a whole minute, so the short checks share one job. The tests stay in three
+# shards: on a 2-vCPU runner Vitest's default worker count (CPUs - 1) is 1, and
+# run as one job the suite ran serially for ~10+ minutes.
+#
+# A push to staging that is the merge of a pull request is skipped: the pull
+# request already ran this exact suite. Direct commits and local merges
+# ("Merge branch ...") are still tested.
 jobs:
-  lint:
-    name: Lint
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+  checks:
+    name: Lint, build and edge functions
+    if: >-
+      (github.event_name != 'pull_request' || !github.event.pull_request.draft) &&
+      (github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'Merge pull request #'))
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
 
     steps:
       - uses: actions/checkout@v4
@@ -37,6 +44,10 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -63,31 +74,11 @@ jobs:
         if: always()
         run: node scripts/schema-lint.mjs
 
-  build:
-    name: Build
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 11
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
       # ADR 0028: the SOR layout prototype is build-gated. Builds prod and
       # fails if the bundle has any prototype code; on staging it also fails
       # once the prototype passes its 2026-12-31 sunset.
       - name: No prototypes in the prod bundle
+        if: always()
         run: node scripts/check-no-prototypes.mjs ${{ (github.ref == 'refs/heads/staging' || github.base_ref == 'staging') && '--staging' || '' }}
 
       # The suite talks to a fake Supabase, so no secrets are needed here —
@@ -96,19 +87,44 @@ jobs:
         if: always()
         run: pnpm build
 
+      - name: Type-check edge functions
+        if: always()
+        run: node scripts/edge-typecheck.mjs
+
+  # A pull request into staging runs only the tests its changes can affect
+  # (Vitest follows imports; vitest.config.js lists the files that force the
+  # whole suite). The pure-logic project is cheap, so it always runs in full.
+  # Everything else, including the staging -> main release pull request and
+  # direct commits to staging, runs the whole suite in three shards.
   test:
-    name: Test (shard ${{ matrix.shard }}/3)
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    name: ${{ (github.event_name == 'pull_request' && github.base_ref != 'main') && 'Test (related)' || format('Test (shard {0}/3)', matrix.shard) }}
+    if: >-
+      (github.event_name != 'pull_request' || !github.event.pull_request.draft) &&
+      (github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'Merge pull request #'))
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # A related run that hits a force trigger (a migration, the test harness,
+    # the config) runs the whole suite in this one job: about 25 minutes.
+    timeout-minutes: 40
+    env:
+      RELATED: ${{ github.event_name == 'pull_request' && github.base_ref != 'main' }}
     strategy:
       # One failing shard should not hide failures in the others.
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: ${{ fromJSON((github.event_name == 'pull_request' && github.base_ref != 'main') && '[1]' || '[1, 2, 3]') }}
 
     steps:
+      # A pull request is checked out as a merge commit whose first parent is
+      # the base branch's tip, so HEAD^1 is what `--changed` compares against.
+      # (Comparing to origin/<base> needs a merge base, which a shallow clone
+      # lacks: Vitest then finds no changes and runs nothing, silently.)
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: ${{ env.RELATED == 'true' && 2 || 1 }}
+
+      - name: Files this pull request changes
+        if: env.RELATED == 'true'
+        run: git diff --name-only HEAD^1 HEAD
 
       - uses: pnpm/action-setup@v4
         with:
@@ -122,23 +138,18 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Test (logic, in full)
+        if: env.RELATED == 'true'
+        run: pnpm exec vitest run --project logic
+
+      - name: Test (only what this pull request can affect)
+        if: env.RELATED == 'true'
+        run: >
+          pnpm exec vitest run --project services --project screens
+          --changed HEAD^1 --passWithNoTests --maxWorkers=2
+
       # Two workers on two vCPUs: the main process mostly idles, and pinned to
       # two cores locally this ran a shard 1.5x faster than one worker.
-      - name: Test
+      - name: Test (full suite)
+        if: env.RELATED != 'true'
         run: pnpm exec vitest run --shard=${{ matrix.shard }}/3 --maxWorkers=2
-
-  edge-functions:
-    name: Edge functions (deno check)
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: denoland/setup-deno@v2
-        with:
-          deno-version: v2.x
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Type-check edge functions
-        run: node scripts/edge-typecheck.mjs
