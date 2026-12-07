@@ -50,7 +50,7 @@ describe("Escape in an action dialog on the Stage panel", () => {
 
     await screen.findByText(/Nothing runs here/i);
     await user.click(screen.getByRole("button", { name: /Add Action/i }));
-    await user.click(await screen.findByRole("button", { name: /Request Packing List/i }));
+    await user.click(await screen.findByRole("button", { name: /Open S0 Evaluation/i }));
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
 
     await user.keyboard("{Escape}");

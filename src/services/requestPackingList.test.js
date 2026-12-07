@@ -15,12 +15,13 @@ import {
 import { stubActionRunRpcs } from "@/test/stubs/actionRunRpc"
 
 /**
- * Request Packing List (#464) through a real Stage move, against the fake database: the move runs the
+ * Request Packing List was retired in #1538: an older Flow Snapshot that still has the action moves normally and skips it.
+ * (Was #464) through a real Stage move, against the fake database: the move runs the
  * action's `sor_run_stage_actions` branch (re-implemented on the store in actionRunRpc.js) and the
  * Optional Action path calls `sor_request_packing_list` after a Decider's Create. That the real plpgsql
  * does the same, and who may call it, is the policy tier's (101-request-packing-list).
  */
-describe("Request Packing List", () => {
+describe("A retired Request Packing List action (#1538)", () => {
   let owner, packer, other, lead, packing, saleType
 
   beforeEach(() => {
@@ -58,93 +59,39 @@ describe("Request Packing List", () => {
       .sort()
   const runOf = (deal, action) => db.internal.rowsOf("sor_action_runs").find((r) => r.opportunity_id === deal.id && r.action_id === action.id)
 
-  it("creates one draft Packing List and tells the Warehouse list", async () => {
-    const action = makeStageAction({ stage_id: packing.id, kind: "request_packing_list", config: {} })
-    const deal = dealOnLead()
-
-    const moved = await opportunityService.updateStatus(deal.id, packing.id, owner.id)
-    expect(moved.failedStageActions).toEqual([])
-
-    const [list] = listsOf(deal)
-    expect(listsOf(deal)).toHaveLength(1)
-    expect(list.state).toBe("draft")
-    expect(toldOf(deal)).toEqual([packer.id])
-    expect(runOf(deal, action)).toMatchObject({ outcome: "created", packing_list_id: list.id })
-
-    const notes = db.internal.rowsOf("sales_opportunity_logs").filter((l) => l.metadata?.event === "STAGE_ACTION_PACKING_LIST_REQUESTED")
-    expect(notes).toHaveLength(1)
-    expect(notes[0].metadata).toMatchObject({ actionId: action.id, packingListId: list.id })
-  })
-
-  it("tells the config's people instead of the Warehouse list when it names some", async () => {
-    makeStageAction({
-      stage_id: packing.id,
-      kind: "request_packing_list",
-      config: { notify: [{ type: "employee", id: other.id }] },
-    })
-    const deal = dealOnLead()
-
-    await opportunityService.updateStatus(deal.id, packing.id, owner.id)
-
-    expect(listsOf(deal)).toHaveLength(1)
-    expect(toldOf(deal)).toEqual([other.id])
-  })
-
-  it("creates nothing and tells nobody when the SOR already has an open Packing List", async () => {
-    const action = makeStageAction({ stage_id: packing.id, kind: "request_packing_list", config: {} })
-    const deal = dealOnLead()
-    db.seed("packing_lists", { number: "PKL_001", opportunity_id: deal.id, state: "draft", created_by: owner.id })
-
-    const moved = await opportunityService.updateStatus(deal.id, packing.id, owner.id)
-    expect(moved.failedStageActions).toEqual([])
-
-    expect(listsOf(deal)).toHaveLength(1)
-    expect(toldOf(deal)).toEqual([])
-    expect(runOf(deal, action)).toMatchObject({ outcome: "created" })
-    expect(runOf(deal, action).packing_list_id ?? null).toBeNull()
-  })
-
-  it("a packed Packing List does not count as open, so a new draft is made", async () => {
+  it("moves normally, with no draft, no notification, no run and no failure", async () => {
     makeStageAction({ stage_id: packing.id, kind: "request_packing_list", config: {} })
     const deal = dealOnLead()
-    db.seed("packing_lists", { number: "PKL_001", opportunity_id: deal.id, state: "packed", created_by: owner.id })
 
-    await opportunityService.updateStatus(deal.id, packing.id, owner.id)
+    const moved = await opportunityService.updateStatus(deal.id, packing.id, owner.id)
 
-    expect(listsOf(deal).map((p) => p.state).sort()).toEqual(["draft", "packed"])
-    expect(toldOf(deal)).toEqual([packer.id])
-  })
-
-  it("waits for a Decider when it is an Optional Action, and creates the draft on Create", async () => {
-    const action = makeStageAction({
-      stage_id: packing.id,
-      kind: "request_packing_list",
-      config: { confirmMode: "confirm" },
-    })
-    const deal = dealOnLead()
-
-    await opportunityService.updateStatus(deal.id, packing.id, owner.id)
+    expect(moved.failedStageActions).toEqual([])
+    expect(db.internal.rowsOf("sales_opportunities").find((o) => o.id === deal.id).flow_stage_id).toBe(packing.id)
     expect(listsOf(deal)).toHaveLength(0)
-
-    const pending = await opportunityService.getPendingActionsForActor(deal.id, owner.id)
-    expect(pending).toHaveLength(1)
-    expect(pending[0].target).toEqual({ kind: "packing_list" })
-
-    await opportunityService.decideAction(pending[0].runId, "create", owner.id)
-
-    const [list] = listsOf(deal)
-    expect(list.state).toBe("draft")
-    expect(runOf(deal, action)).toMatchObject({ outcome: "created", packing_list_id: list.id })
+    expect(toldOf(deal)).toEqual([])
+    expect(db.internal.rowsOf("sor_action_runs").filter((r) => r.opportunity_id === deal.id)).toHaveLength(0)
   })
 
-  it("creates nothing when the Decider skips", async () => {
+  it("leaves no question waiting when the retired action was an Optional Action", async () => {
     makeStageAction({ stage_id: packing.id, kind: "request_packing_list", config: { confirmMode: "confirm" } })
     const deal = dealOnLead()
 
     await opportunityService.updateStatus(deal.id, packing.id, owner.id)
-    const [pending] = await opportunityService.getPendingActionsForActor(deal.id, owner.id)
-    await opportunityService.decideAction(pending.runId, "skip", owner.id)
 
-    expect(listsOf(deal)).toHaveLength(0)
+    expect(await opportunityService.getPendingActionsForActor(deal.id, owner.id)).toHaveLength(0)
+    expect(
+      db.internal.rowsOf("notifications").filter((n) => n.type === "OPPORTUNITY_ACTION_DECISION_DUE"),
+    ).toHaveLength(0)
+  })
+
+  it("still runs the other Stage Actions on the same Stage", async () => {
+    makeStageAction({ stage_id: packing.id, kind: "request_packing_list", config: {} })
+    const task = makeStageAction({ stage_id: packing.id, kind: "create_individual_task", config: { title: "Pack" } })
+    const deal = dealOnLead()
+
+    const moved = await opportunityService.updateStatus(deal.id, packing.id, owner.id)
+
+    expect(moved.failedStageActions).toEqual([])
+    expect(runOf(deal, task)).toMatchObject({ outcome: "created" })
   })
 })

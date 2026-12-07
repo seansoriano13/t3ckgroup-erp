@@ -18,7 +18,6 @@ import { CONDITION_KINDS } from "../../constants/stageGate";
 import StageActionDetail from "./StageActionDetail";
 import PurchaseRequestActionModal from "./PurchaseRequestActionModal";
 import OpenCostingMatrixActionModal from "./OpenCostingMatrixActionModal";
-import RequestPackingListActionModal from "./RequestPackingListActionModal";
 import { useAuth } from "../../context/AuthContext";
 
 import CreateGroupTaskModal from "../../pages/group-tasks/_components/CreateGroupTaskModal";
@@ -287,7 +286,7 @@ export default function StageActionManager({ stageId, disabled = false }) {
           >
             {({ close }) => (
               <div className="flex flex-col">
-                {Object.entries(ACTION_KIND_META).map(([value, meta]) => (
+                {Object.entries(ACTION_KIND_META).filter(([, meta]) => !meta.retired).map(([value, meta]) => (
                   <Button
                     key={value}
                     type="button"
@@ -370,25 +369,6 @@ export default function StageActionManager({ stageId, disabled = false }) {
         <OpenCostingMatrixActionModal
           isOpen={true}
           title="Evaluation of Specification"
-          onClose={() => setEditingAction(null)}
-          initialData={editingAction.config}
-          onSubmit={handleUpdate}
-          isSubmitting={updateMutation.isPending}
-        />
-      )}
-
-      {addingKind === "request_packing_list" && (
-        <RequestPackingListActionModal
-          isOpen={true}
-          onClose={() => setAddingKind(null)}
-          onSubmit={(config) => handleAdd("request_packing_list", config)}
-          isSubmitting={addMutation.isPending}
-        />
-      )}
-
-      {editingAction?.kind === "request_packing_list" && (
-        <RequestPackingListActionModal
-          isOpen={true}
           onClose={() => setEditingAction(null)}
           initialData={editingAction.config}
           onSubmit={handleUpdate}

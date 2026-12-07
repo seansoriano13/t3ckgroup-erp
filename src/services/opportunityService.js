@@ -43,6 +43,7 @@ import {
   isLegalMove,
   conditionsForSnapshotStage,
   actionsForSnapshotStage,
+  runnableActionsForSnapshotStage,
   stageActionTaskTitle,
   snapshotRows,
 } from "../constants/salesFlow";
@@ -990,7 +991,7 @@ async function runStageActionsOnEntry({ existing, to, snapshotActions, actorId, 
   const failedStageActions = [];
   let actionsAttempted = false;
   try {
-    const actions = actionsForSnapshotStage(snapshotActions, to.id);
+    const actions = runnableActionsForSnapshotStage(snapshotActions, to.id);
     if (actions.length > 0) {
       const newVisit = await currentVisitFor(existing.id).catch(() => null);
 
@@ -1227,7 +1228,7 @@ async function runStageActionsOnEntry({ existing, to, snapshotActions, actorId, 
         dealOwnerName: existing.deal_owner_name || existing.owner_name || null,
         saleType: existing.sale_type || null,
       };
-      for (const action of actionsForSnapshotStage(snapshotActions, to.id)) {
+      for (const action of runnableActionsForSnapshotStage(snapshotActions, to.id)) {
         const name = stageActionName(action, entryContext);
         if (!failedStageActions.includes(name)) failedStageActions.push(name);
       }
