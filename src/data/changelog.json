@@ -1,6 +1,22 @@
 [
     {
         "date": "2026-12-07",
+        "time": "11:11",
+        "title": "S0 Evaluation approval in the Approval Center",
+        "version": "1.25.27",
+        "modules": [
+            "sors",
+            "purchasing"
+        ],
+        "changes": [
+            "When the Technical in-charge gives the verdict, the people on the Evaluation list are told and the evaluation waits for them in the Approval Center.",
+            "Approve it there or on the Costing Matrix. The Technical in-charge still cannot approve their own.",
+            "A change that cleared the approval before still clears it, with the reason kept, and it waits again.",
+            "A Super Admin can set a Go without the approval to ask first, instead of being refused."
+        ]
+    },
+    {
+        "date": "2026-12-07",
         "time": "10:48",
         "title": "Settings > Approvers: one place for who approves what",
         "version": "1.25.25",

@@ -1313,10 +1313,11 @@ export const costingMatrixService = {
    * Takes the Bid Decision on a matrix (#320): `verdict` is "go", "no_go" or "revise" and `reason` is
    * written in the decider's own words. Only the Closed Book can: a Super Admin, the Final Acquire list,
    * Purchasing or the SOR's Deal Team (the database decides; there is no self-approval rule), and every Tender Line needs a Final Offer
-   * first. The database stamps the Final Offer total and ABC total, replaces a live decision, tells the
+   * first. A Go without the evaluation approved is refused, unless a Super Admin set that approval to warn and
+   * the caller confirms with `goWithoutApproval` (#1514); the Go then records that it went without. The database stamps the Final Offer total and ABC total, replaces a live decision, tells the
    * Deal Team on No-go and Revise, and moves nothing on the SOR. Returns the new decision's id.
    */
-  async decideBid(matrixId, { verdict, reason } = {}) {
+  async decideBid(matrixId, { verdict, reason, goWithoutApproval = false } = {}) {
     if (!Object.values(BID_VERDICT).includes(verdict)) {
       throw new CostingRuleError("The verdict must be Go, No-go or Revise.", "23514");
     }
@@ -1324,6 +1325,7 @@ export const costingMatrixService = {
       p_matrix_id: matrixId,
       p_verdict: verdict,
       p_reason: reason ?? "",
+      p_go_without_approval: Boolean(goWithoutApproval),
     });
     if (error) fail(error);
     return data;

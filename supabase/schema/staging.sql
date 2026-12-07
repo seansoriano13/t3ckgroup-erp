@@ -320,7 +320,8 @@ create table if not exists public."costing_bid_decisions" (
   "cleared_at" timestamp with time zone,
   "cleared_reason" text,
   "planned_cost_total" numeric(18,2),
-  "unlocked_by" uuid
+  "unlocked_by" uuid,
+  "evaluation_waived" boolean not null default false
 );
 
 create table if not exists public."costing_column_bands" (
@@ -5679,6 +5680,8 @@ begin
              else 'Declined by ' || coalesce(v_name, 'an approver') || ': ' || p_reason end,
         jsonb_build_object('event', 'approval_answered', 'answer', p_answer, 'reason', case when p_answer = 'declined' then p_reason end)
       );
+    when 'eval_approval' then
+      perform public._approval_eval_apply(p_record, p_answer, p_reason, p_detail, p_actor);
     else
       raise exception '_approval_apply: unknown approval type %', p_type using errcode = '22023';
   end case;
@@ -5696,6 +5699,8 @@ begin
   case p_type
     when 'request_approval' then
       return public.can_read_purchase_request(p_record);
+    when 'eval_approval' then
+      return public.costing_can_read(p_record);
     else
       return false;
   end case;
@@ -5730,6 +5735,8 @@ begin
         left join public.employees e on e.id = r.created_by
         where r.id = p_record
       );
+    when 'eval_approval' then
+      return public._approval_eval_card(p_record);
     else
       raise exception '_approval_card: unknown approval type %', p_type using errcode = '22023';
   end case;
@@ -5766,6 +5773,8 @@ begin
           ) s where x is not null
         )
       );
+    when 'eval_approval' then
+      return public._approval_eval_describe(p_record);
     else
       raise exception '_approval_describe: unknown approval type %', p_type using errcode = '22023';
   end case;
@@ -5836,6 +5845,294 @@ begin
     perform public._approval_notify_needed(v_id);
   end if;
   return v_id;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_eval_apply(p_record uuid, p_answer text, p_reason text, p_detail jsonb, p_actor uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the engine).
+declare
+  m public.costing_matrices;
+  v_signature text;
+  v_decline boolean := coalesce((p_detail->>'decline_signature')::boolean, false);
+begin
+  if p_answer = 'taken_back' then
+    raise exception 'costing_sign: the evaluation approval is cleared by a change, not taken back' using errcode = '22023';
+  end if;
+  select * into m from public.costing_matrices x where x.id = public.costing_subject_matrix(p_record);
+  if m.id is null then
+    raise exception 'costing_sign: not found' using errcode = '22023';
+  end if;
+  -- The caller's own read access, which costing_sign checked itself and the engine cannot see.
+  if not public.costing_can_read(p_record) then
+    raise exception 'costing_sign: not allowed' using errcode = '42501';
+  end if;
+  if m.technical_incharge_id = p_actor then
+    raise exception 'costing_sign: the Technical in-charge cannot approve the evaluation, so someone else has to' using errcode = '42501';
+  end if;
+  if m.compliance is null then
+    raise exception 'costing_sign: the Technical verdict is not given yet' using errcode = '22023';
+  end if;
+  if m.compliance = 'deviates' and nullif(btrim(m.compliance_note), '') is null then
+    raise exception 'costing_sign: a deviation needs the Technical note first' using errcode = '22023';
+  end if;
+  if exists (select 1 from public.costing_signoffs s where s.matrix_id = m.id and s.role = 'evaluation_approved' and s.cleared_at is null) then
+    raise exception 'costing_sign: the evaluation is already approved' using errcode = '22023';
+  end if;
+
+  if not v_decline then
+    select nullif(btrim(e.signature_path), '') into v_signature from public.employees e where e.id = p_actor;
+  end if;
+  insert into public.costing_signoffs (matrix_id, role, signed_by, signature_declined, signature_version)
+  values (m.id, 'evaluation_approved', p_actor, v_decline, v_signature);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_eval_card(p_record uuid)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  select jsonb_build_object(
+    'noun', 'S0 Evaluation',
+    'ref', coalesce(nullif(o.sales_reference, ''), o.sor_code, o.opportunity_no, m.s0_number),
+    'title', coalesce(o.project_title, m.s0_number, 'S0 Evaluation'),
+    'person_id', coalesce(m.compliance_by, m.technical_incharge_id),
+    'person_name', e.name,
+    'summary', left('Technical verdict: ' || coalesce(initcap(m.compliance), 'not given')
+                    || ' - ' || coalesce(o.project_title, m.s0_number, 'S0 Evaluation'), 280),
+    'opened_at', coalesce(m.compliance_at, m.created_at),
+    'listable', m.compliance is not null and not coalesce(o.is_deleted, false) and not coalesce(o.is_scratch, false)
+  )
+  from public.costing_matrices m
+  left join public.sales_opportunities o on o.id = m.opportunity_id
+  left join public.employees e on e.id = coalesce(m.compliance_by, m.technical_incharge_id)
+  where m.id = public.costing_subject_matrix(p_record);
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_eval_describe(p_record uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+declare
+  m public.costing_matrices;
+  s public.costing_signoffs;
+begin
+  select * into m from public.costing_matrices x where x.id = public.costing_subject_matrix(p_record);
+  if m.id is null then
+    return null;
+  end if;
+  select * into s from public.costing_signoffs g
+   where g.matrix_id = m.id and g.role = 'evaluation_approved' and g.cleared_at is null;
+  if s.id is null and m.compliance is null then
+    return null;
+  end if;
+  return jsonb_build_object(
+    'state', case when s.id is not null then 'approved' else 'waiting' end,
+    'by', s.signed_by,
+    'at', s.signed_at,
+    'reason', null,
+    'opener', coalesce(m.compliance_by, m.technical_incharge_id),
+    'notify', (
+      select coalesce(to_jsonb(array_agg(distinct x)), '[]'::jsonb)
+        from (select m.technical_incharge_id as x union all select m.compliance_by) q where x is not null)
+  );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_eval_old_waiting()
+ RETURNS TABLE(person_id uuid, record_id uuid)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the agreement check).
+  select l.employee_id, coalesce(m.opportunity_id, m.id)
+    from public.costing_matrices m
+    left join public.sales_opportunities o on o.id = m.opportunity_id
+    cross join public.costing_signer_lists l
+    join public.employees e on e.id = l.employee_id
+   where l.list_key = 'evaluation'
+     and not coalesce(e.is_deleted, false)
+     and m.compliance is not null
+     and not coalesce(o.is_deleted, false) and not coalesce(o.is_scratch, false)
+     and m.technical_incharge_id is distinct from l.employee_id
+     and not exists (select 1 from public.costing_signoffs s where s.matrix_id = m.id and s.role = 'evaluation_approved' and s.cleared_at is null);
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_eval_person_on_step(p_record uuid, p_actor uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  select exists (
+           select 1 from public.costing_signer_lists l
+           join public.employees e on e.id = l.employee_id
+           where l.list_key = 'evaluation' and l.employee_id = p_actor and not coalesce(e.is_deleted, false))
+     and not exists (
+           select 1 from public.costing_matrices m
+           where m.id = public.costing_subject_matrix(p_record) and m.technical_incharge_id = p_actor);
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_eval_records()
+ RETURNS SETOF uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = approval_backfill).
+  select coalesce(m.opportunity_id, m.id) from public.costing_matrices m
+   where m.compliance is not null
+      or exists (select 1 from public.costing_signoffs s where s.matrix_id = m.id and s.role = 'evaluation_approved' and s.cleared_at is null);
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_eval_signoff_observe()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (a trigger).
+begin
+  if new.role = 'evaluation_approved' then
+    perform public._approval_eval_sync(new.matrix_id);
+  end if;
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_eval_step_people(p_record uuid)
+ RETURNS SETOF uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  select l.employee_id from public.costing_signer_lists l
+  join public.employees e on e.id = l.employee_id
+  where l.list_key = 'evaluation'
+    and not coalesce(e.is_deleted, false)
+    and not exists (
+      select 1 from public.costing_matrices m
+      where m.id = public.costing_subject_matrix(p_record) and m.technical_incharge_id = l.employee_id);
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_eval_sync(p_matrix uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the triggers).
+declare
+  v_mode text := public._approval_mode('eval_approval');
+  v_record uuid;
+  v_desc jsonb;
+  v_state text;
+  v_a public.approvals;
+  v_steps jsonb;
+  v_id uuid;
+  v_why text;
+begin
+  if v_mode = 'off' or coalesce(current_setting('approval.engine', true), '') = 'on' then
+    return;
+  end if;
+  begin
+    v_record := public.costing_matrix_opp(p_matrix);
+    if v_record is null then
+      return;
+    end if;
+    v_desc := public._approval_eval_describe(v_record);
+    v_state := v_desc->>'state';
+    select * into v_a from public.approvals a
+     where a.type_key = 'eval_approval' and a.record_id = v_record
+     order by a.round desc limit 1 for update;
+
+    if v_a.id is null then
+      if v_desc is not null then
+        perform public._approval_ensure('eval_approval', v_record, v_mode = 'live');
+      end if;
+      return;
+    end if;
+
+    select s.cleared_reason into v_why from public.costing_signoffs s
+     where s.matrix_id = p_matrix and s.role = 'evaluation_approved' and s.cleared_at is not null
+     order by s.cleared_at desc, s.id limit 1;
+
+    if v_desc is null then
+      -- No verdict any more: nothing to approve.
+      update public.approval_answers set cleared_at = now(), cleared_reason = coalesce(v_why, 'The verdict was removed')
+       where approval_id = v_a.id and cleared_at is null;
+      if v_a.state <> 'cancelled' then
+        update public.approvals set state = 'cancelled', closed_at = now() where id = v_a.id;
+      end if;
+    elsif v_state = 'waiting' then
+      if v_a.state = 'approved' then
+        -- Cleared by a change: the answer stays as history with its reason, and it waits again.
+        update public.approval_answers set cleared_at = now(), cleared_reason = coalesce(v_why, 'The approval was cleared')
+         where approval_id = v_a.id and cleared_at is null;
+        update public.approvals set state = 'waiting', current_step = 1, closed_at = null where id = v_a.id;
+        if v_mode = 'live' then
+          perform public._approval_notify_needed(v_a.id);
+        end if;
+      elsif v_a.state = 'cancelled' then
+        select coalesce(jsonb_agg(jsonb_build_object(
+                 'key', s.key, 'position', s.position, 'word', s.word, 'who_kind', s.who_kind, 'who_ref', s.who_ref,
+                 'answers', to_jsonb(s.answers), 'people_needed', s.people_needed) order by s.position), '[]'::jsonb)
+          into v_steps from public.approval_steps s where s.type_key = 'eval_approval' and s.enabled;
+        insert into public.approvals (type_key, record_id, round, state, steps, opened_by, opened_at)
+        values ('eval_approval', v_record, v_a.round + 1, 'waiting', v_steps, nullif(v_desc->>'opener', '')::uuid, now())
+        returning id into v_id;
+        if v_mode = 'live' then
+          perform public._approval_notify_needed(v_id);
+        end if;
+      end if;
+    elsif v_state = 'approved' then
+      if v_a.state in ('waiting', 'cancelled') then
+        if v_a.state = 'cancelled' then
+          select coalesce(jsonb_agg(jsonb_build_object(
+                   'key', s.key, 'position', s.position, 'word', s.word, 'who_kind', s.who_kind, 'who_ref', s.who_ref,
+                   'answers', to_jsonb(s.answers), 'people_needed', s.people_needed) order by s.position), '[]'::jsonb)
+            into v_steps from public.approval_steps s where s.type_key = 'eval_approval' and s.enabled;
+          insert into public.approvals (type_key, record_id, round, state, steps, opened_by, opened_at)
+          values ('eval_approval', v_record, v_a.round + 1, 'waiting', v_steps, nullif(v_desc->>'opener', '')::uuid, now())
+          returning id into v_id;
+        else
+          v_id := v_a.id;
+        end if;
+        insert into public.approval_answers (approval_id, step_key, answered_by, answer, reason, detail, answered_at)
+        values (v_id, 'approve', nullif(v_desc->>'by', '')::uuid, 'approved', null,
+                jsonb_build_object('via', 'old path'), coalesce(nullif(v_desc->>'at', '')::timestamptz, now()));
+        update public.approvals set state = 'approved', closed_at = now() where id = v_id;
+      end if;
+    end if;
+  exception when others then
+    perform public._approval_log_error('eval_approval', v_record, 'observe', sqlerrm, sqlstate);
+  end;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_eval_verdict_observe()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (a trigger).
+begin
+  perform public._approval_eval_sync(new.id);
+  return null;
 end;
 $function$
 ;
@@ -5953,6 +6250,8 @@ begin
            and r.approval_state = 'waiting'
            and r.deleted_at is null
            and (o.id is null or public._sor_purchasing_closed_reason(o) is distinct from 'lost');
+    when 'eval_approval' then
+      return query select * from public._approval_eval_old_waiting();
     else
       raise exception '_approval_old_waiting: unknown approval type %', p_type using errcode = '22023';
   end case;
@@ -5971,6 +6270,9 @@ begin
     return false;
   end if;
   if p_step->>'who_kind' = 'list' then
+    if p_step->>'who_ref' = 'evaluation' then
+      return public._approval_eval_person_on_step(p_record, p_actor);
+    end if;
     return exists (
       select 1 from public.ipas_signer_lists l
       join public.employees e on e.id = l.employee_id
@@ -6037,6 +6339,8 @@ begin
   case p_type
     when 'request_approval' then
       return query select r.id from public.purchase_requests r where r.deleted_at is null and r.approval_state is not null;
+    when 'eval_approval' then
+      return query select r from public._approval_eval_records() r;
     else
       raise exception '_approval_records: unknown approval type %', p_type using errcode = '22023';
   end case;
@@ -6065,6 +6369,10 @@ AS $function$
 -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
 begin
   if p_step->>'who_kind' = 'list' then
+    if p_step->>'who_ref' = 'evaluation' then
+      return query select p from public._approval_eval_step_people(p_record) p;
+      return;
+    end if;
     return query
       select l.employee_id from public.ipas_signer_lists l
       join public.employees e on e.id = l.employee_id
@@ -13886,7 +14194,7 @@ begin
 end;
 $function$
 ;
-CREATE OR REPLACE FUNCTION public.costing_decide_bid(p_matrix_id uuid, p_verdict text, p_reason text)
+CREATE OR REPLACE FUNCTION public.costing_decide_bid(p_matrix_id uuid, p_verdict text, p_reason text, p_go_without_approval boolean DEFAULT false)
  RETURNS uuid
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -13904,6 +14212,7 @@ declare
   v_rate     numeric;
   v_allow    numeric;
   v_revenue  numeric;
+  v_waived   boolean := false;
 begin
   if v_actor is null then
     raise exception 'costing_bid: sign in first' using errcode = '42501';
@@ -13941,7 +14250,17 @@ begin
   if p_verdict = 'go' and not exists (
     select 1 from public.costing_signoffs s
      where s.matrix_id = p_matrix_id and s.role = 'evaluation_approved' and s.cleared_at is null) then
-    raise exception 'costing_bid: approve the Evaluation of Specification first' using errcode = '22023';
+    -- #1514: while the S0 Evaluation approval is Live and a Super Admin has set it to warn, a Go without the approval
+    -- asks first (22023, the caller confirms and sends p_go_without_approval) and goes through once the caller confirms; the Go records that it went without. Otherwise it blocks.
+    if public._approval_mode('eval_approval') = 'live'
+       and not coalesce((select t.no_blocks from public.approval_types t where t.key = 'eval_approval'), true) then
+      if not coalesce(p_go_without_approval, false) then
+        raise exception 'costing_bid: the Evaluation of Specification is not approved. Confirm to take the Go anyway' using errcode = '22023';
+      end if;
+      v_waived := true;
+    else
+      raise exception 'costing_bid: approve the Evaluation of Specification first' using errcode = '22023';
+    end if;
   end if;
 
   -- #880: a Go on a loss (planned revenue below zero) is the Super Admin's or the decider list's to take.
@@ -13964,9 +14283,9 @@ begin
      set cleared_at = now(), cleared_reason = 'Decided again'
    where matrix_id = p_matrix_id and cleared_at is null;
 
-  insert into public.costing_bid_decisions (matrix_id, verdict, reason, decided_by, final_offer_total, abc_total, planned_cost_total)
+  insert into public.costing_bid_decisions (matrix_id, verdict, reason, decided_by, final_offer_total, abc_total, planned_cost_total, evaluation_waived)
   values (p_matrix_id, p_verdict, btrim(p_reason), v_actor, v_totals.final_offer_total, v_totals.abc_total,
-          public.costing_planned_cost_total(p_matrix_id))
+          public.costing_planned_cost_total(p_matrix_id), v_waived)
   returning id into v_id;
 
   if p_verdict in ('no_go', 'revise') then
@@ -16099,6 +16418,25 @@ begin
 
   if not public.costing_on_list('evaluation') then
     raise exception 'costing_sign: only someone on the evaluation list can approve the evaluation' using errcode = '42501';
+  end if;
+
+  -- #1514: once the type is Live the answer goes through the engine (an old copy of the app reaches it here).
+  -- The same refusals as below, in the same words, without the advisory lock (the engine locks the Approval).
+  if public._approval_mode('eval_approval') = 'live' then
+    if exists (select 1 from public.costing_matrices m where m.id = p_matrix_id and m.technical_incharge_id = v_actor) then
+      raise exception 'costing_sign: the Technical in-charge cannot approve the evaluation, so someone else has to' using errcode = '42501';
+    end if;
+    if not exists (select 1 from public.costing_matrices m where m.id = p_matrix_id and m.compliance is not null) then
+      raise exception 'costing_sign: the Technical verdict is not given yet' using errcode = '22023';
+    end if;
+    if exists (select 1 from public.costing_matrices m where m.id = p_matrix_id and m.compliance = 'deviates' and nullif(btrim(m.compliance_note), '') is null) then
+      raise exception 'costing_sign: a deviation needs the Technical note first' using errcode = '22023';
+    end if;
+    perform public._approval_answer_as(v_actor, 'eval_approval', v_opp, 'approve', 'approved', null,
+                                       jsonb_build_object('decline_signature', coalesce(p_decline_signature, false)));
+    select * into v_row from public.costing_signoffs s
+     where s.matrix_id = p_matrix_id and s.role = p_role and s.cleared_at is null;
+    return jsonb_build_object('signoff', to_jsonb(v_row));
   end if;
 
   perform pg_advisory_xact_lock(hashtext('costing_sign:' || p_matrix_id::text));
@@ -36788,6 +37126,7 @@ CREATE TRIGGER costing_check_technical_incharge BEFORE INSERT OR UPDATE OF techn
 CREATE TRIGGER costing_clear_evaluation_matrix AFTER UPDATE OF compliance, compliance_note ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_clear_evaluation_approval();
 CREATE TRIGGER costing_events_write AFTER INSERT OR DELETE OR UPDATE ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_write_events();
 CREATE TRIGGER costing_go_lock_totals BEFORE UPDATE ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_refuse_totals_when_locked();
+CREATE TRIGGER costing_matrices_approval_observe AFTER UPDATE OF compliance ON public.costing_matrices FOR EACH ROW WHEN ((old.compliance IS DISTINCT FROM new.compliance)) EXECUTE FUNCTION _approval_eval_verdict_observe();
 CREATE TRIGGER costing_matrices_touch BEFORE UPDATE ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_touch_updated_at();
 CREATE TRIGGER costing_matrix_verdict_guard BEFORE UPDATE ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_matrix_verdict_guard();
 CREATE TRIGGER trg_zz_costing_matrices_default_addon BEFORE INSERT ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_matrices_default_addon();
@@ -36800,6 +37139,7 @@ CREATE TRIGGER trg_costing_final_acquire_percent AFTER INSERT OR UPDATE OF final
 CREATE TRIGGER costing_settings_stamp BEFORE UPDATE ON public.costing_settings FOR EACH ROW EXECUTE FUNCTION costing_settings_stamp();
 CREATE TRIGGER costing_signer_lists_logged AFTER INSERT OR DELETE ON public.costing_signer_lists FOR EACH ROW EXECUTE FUNCTION _costing_signer_list_logged();
 CREATE TRIGGER costing_events_write AFTER INSERT OR DELETE OR UPDATE ON public.costing_signoffs FOR EACH ROW EXECUTE FUNCTION costing_write_events();
+CREATE TRIGGER costing_signoffs_approval_observe AFTER INSERT OR UPDATE OF cleared_at ON public.costing_signoffs FOR EACH ROW EXECUTE FUNCTION _approval_eval_signoff_observe();
 CREATE TRIGGER costing_signoffs_guard BEFORE UPDATE ON public.costing_signoffs FOR EACH ROW EXECUTE FUNCTION costing_signoffs_guard();
 CREATE TRIGGER costing_abc_moved AFTER INSERT OR DELETE OR UPDATE OF abc_unit ON public.costing_tender_line_prices FOR EACH ROW EXECUTE FUNCTION costing_abc_moved_price();
 CREATE TRIGGER costing_bands BEFORE INSERT OR DELETE OR UPDATE ON public.costing_tender_line_prices FOR EACH ROW EXECUTE FUNCTION costing_enforce_bands();

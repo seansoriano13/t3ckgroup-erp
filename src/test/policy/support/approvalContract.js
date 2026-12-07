@@ -20,6 +20,8 @@
  *   oldPath(id, who, answer, reason)  answers through the module's old path (the old function)
  *   oldFieldWrite(id, answer)         writes the module's fields directly, as an old copy of the app does
  *   canChange      whether an answer can change or be taken back
+ *   no             null for a type whose step only allows a yes (the no checks are skipped)
+ *   oldBell        false when the old way sends no "needs your approval" notice (default true)
  */
 import { describe, it, expect, beforeAll, afterAll } from "vitest"
 import { clientFor, ensureCastLoaded, ids } from "./cast.js"
@@ -95,7 +97,7 @@ export function runApprovalContract(fx) {
             expect((await engineRows(id)).answers.filter((a) => a.answered_by && a.detail?.filled_in !== true)).toHaveLength(0)
         })
 
-        it("refuses a no without a reason", async () => {
+        it.skipIf(!fx.no)("refuses a no without a reason", async () => {
             const id = await fx.open()
             for (const reason of [null, "   "]) {
                 const { error } = await answer(fx.asked, id, fx.no, reason)
@@ -121,7 +123,7 @@ export function runApprovalContract(fx) {
             expect(await waitingFor(fx.asked, id)).toBe(false)
         })
 
-        it("saves a no with its reason, and tells the others", async () => {
+        it.skipIf(!fx.no)("saves a no with its reason, and tells the others", async () => {
             const id = await fx.open()
             expect((await answer(fx.asked, id, fx.no, "Not now")).error).toBeNull()
             const f = await fx.fields(id)
@@ -148,7 +150,9 @@ export function runApprovalContract(fx) {
             const id = await fx.open()
             const both = await Promise.all([
                 answer(fx.asked, id, fx.yes, null, { p_seen_state: "waiting" }),
-                answer(fx.asked, id, fx.no, "Too dear", { p_seen_state: "waiting" }),
+                fx.no
+                    ? answer(fx.asked, id, fx.no, "Too dear", { p_seen_state: "waiting" })
+                    : answer(fx.asked, id, fx.yes, null, { p_seen_state: "waiting" }),
             ])
             const failed = both.filter((r) => r.error)
             expect(failed).toHaveLength(1)
@@ -159,6 +163,11 @@ export function runApprovalContract(fx) {
 
         it("lets an answer change or be taken back where the type allows it", async () => {
             const id = await fx.open()
+            if (!fx.no) {
+                expect((await answer(fx.asked, id, fx.yes)).error).toBeNull()
+                if (!fx.canChange) expect((await answer(fx.asked, id, fx.yes)).error?.message).toMatch(/already answered/)
+                return
+            }
             await answer(fx.asked, id, fx.no, "Not now")
             if (!fx.canChange) {
                 expect((await answer(fx.asked, id, fx.yes)).error?.message).toMatch(/already answered/)
@@ -249,7 +258,7 @@ export function runApprovalContract(fx) {
             await setMode(fx.typeKey, "silent")
 
             const id = await fx.open()
-            expect((await fx.bells(id, fx.asked)).length).toBe(1) // the old bell only, not doubled
+            expect((await fx.bells(id, fx.asked)).length).toBe(fx.oldBell === false ? 0 : 1) // the old bell only, not doubled
             expect((await fx.oldPath(id, fx.asked, fx.yes)).error).toBeNull()
             expect((await fx.fields(id)).state).toBe(fx.yes)
             const { approvals, answers } = await engineRows(id)
@@ -260,7 +269,7 @@ export function runApprovalContract(fx) {
             // Nothing on screen: the lists and the record's card stay empty, and the engine takes no answer.
             expect(await forRecord(fx.asked, id)).toBeNull()
             expect(await waitingFor(fx.asked, id)).toBe(false)
-            expect((await answer(fx.asked, id, fx.no, "x")).error?.code).toBe("55000")
+            expect((await answer(fx.asked, id, fx.no ?? fx.yes, "x")).error?.code).toBe("55000")
             expect(await engineErrors(id)).toHaveLength(0)
         })
 
