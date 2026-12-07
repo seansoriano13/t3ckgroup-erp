@@ -16,6 +16,7 @@ import LineLiner from "./form/LineLiner";
 import PoLineBrowser from "./form/PoLineBrowser";
 import ReadinessStrip from "./form/ReadinessStrip";
 import SlipProperties from "./form/SlipProperties";
+import IpasPackingSuggestions from "./IpasPackingSuggestions";
 import PackingListFiles from "./PackingListFiles";
 import PackingListSection from "./PackingListSection";
 import SectionTitle from "./SectionTitle";
@@ -380,6 +381,13 @@ export default function TransmittalForm({ existing = null, defaultOrigin = "", o
               files={pendingFiles.map((file, index) => ({ key: `${index}-${file.name}`, fileName: file.name, index, note: "uploads when you save" }))}
               canChange
               busy={busy}
+              note={
+                <IpasPackingSuggestions
+                  ipas={[...new Map(lines.filter((l) => l.ipasId).map((l) => [l.ipasId, { id: l.ipasId, number: l.ipasNumber }])).values()]}
+                  used={pendingFiles.map((f) => f.name)}
+                  onUse={async (file) => setPendingFiles((prev) => [...prev, file])}
+                />
+              }
               onAdd={(picked) => setPendingFiles((prev) => [...prev, ...picked])}
               onRemove={(file) => setPendingFiles((prev) => prev.filter((_, i) => i !== file.index))}
             />

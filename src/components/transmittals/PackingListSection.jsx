@@ -3,6 +3,7 @@ import toast from "react-hot-toast";
 
 import { transmittalService } from "@/services/transmittalService";
 import { ipasErrorMessage } from "@/utils/ipas";
+import IpasPackingSuggestions from "./IpasPackingSuggestions";
 import PackingListFiles from "./PackingListFiles";
 
 /**
@@ -48,5 +49,15 @@ export default function PackingListSection({ transmittal, canChange, onChanged }
     }
   };
 
-  return <PackingListFiles files={files} canChange={canChange} busy={busy} onAdd={add} onRemove={remove} onOpen={open} />;
+  // Use this file (#1537): only for someone who may change the slip's files; the IPAS read is policy-gated.
+  const ipas = [...new Map((transmittal.lines ?? []).map((l) => [l.ipas_id, { id: l.ipas_id, number: l.ipas?.number }])).values()].filter((i) => i.id);
+  const use = async (file) => {
+    await transmittalService.attachPackingFile(transmittal.id, file);
+    onChanged?.();
+  };
+  const suggestions = canChange ? (
+    <IpasPackingSuggestions ipas={ipas} used={files.map((f) => f.fileName)} onUse={use} />
+  ) : null;
+
+  return <PackingListFiles files={files} canChange={canChange} busy={busy} onAdd={add} onRemove={remove} onOpen={open} note={suggestions} />;
 }
