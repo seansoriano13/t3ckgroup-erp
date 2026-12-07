@@ -1953,6 +1953,19 @@ export const SECTIONS = [
     intro: "Purchasing is still being built. The screens are open so you can look around, but keep using Group Tasks for purchasing for now.",
     items: [
       {
+        id: "transmittal-print-packing-list",
+        kind: "new",
+        title: "Print the Transmittal with its Packing List",
+        body: "Print on a Transmittal now gives the slip first, then every page of its Packing List files, in one print job. Print it, or save it as one PDF, and the Warehouse checks the goods from one file.",
+        points: [
+          "Each added page carries a small label such as TG03-526 · Packing List · page 1 of 3.",
+          "Landscape pages and photos fit the sheet without being cut off.",
+          "A file that is missing, damaged or password-protected becomes a page naming it, and the rest still prints.",
+          "A slip with no Packing List prints as before.",
+        ],
+        who: ["Purchasing", "Warehouse"],
+      },
+      {
         id: "canvass-grid",
         title: "One Canvass for the whole Purchase Request",
         body: "A Purchase Request now has one Canvass for all its lines, shown as one grid like the sheet: the lines go down and the suppliers go across. Add each supplier once, with its currency, rate, how long the quote holds and its lead time, then type its price on each line it quotes. A blank means it did not quote that line.",
