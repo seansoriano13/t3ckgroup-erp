@@ -103,6 +103,25 @@ export default defineConfig({
         // Services talk to a shared in-memory database, so files must not share
         // a worker. Forks give each file its own process and its own store.
         pool: "forks",
+        // CI runs only the tests a pull request can affect (`--changed`).
+        // Vitest finds them by following imports. These files reach tests some
+        // other way (read from disk, or loaded by a setup file), so a change to
+        // any of them runs the whole suite instead.
+        forceRerunTriggers: [
+            ...configDefaults.forceRerunTriggers,
+            "**/pnpm-lock.yaml",
+            "**/.env.test",
+            "supabase/**",
+            "DESIGN.md",
+            "src/index.css",
+            "src/test/setup.*.js",
+            "src/test/env/**",
+            "src/test/msw/**",
+            "src/test/db/**",
+            "src/test/stubs/**",
+            "src/test/factories.js",
+            "src/test/network.js",
+        ],
         restoreMocks: true,
         clearMocks: true,
         unstubEnvs: true,
