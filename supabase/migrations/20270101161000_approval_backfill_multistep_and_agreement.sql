@@ -16,7 +16,7 @@ language sql
 stable
 security definer
 set search_path = public
-as $
+as $$
   -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
   select p_type = 'request_approval'
      and exists (select 1 from public.purchase_requests r where r.id = p_record and r.deleted_at is not null);
