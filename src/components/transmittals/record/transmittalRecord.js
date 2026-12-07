@@ -121,6 +121,8 @@ export function rightsOf(t, { userId = null, lists = [], hasPurchasingFlow = fal
     onCheckBy,
     // The preparer or Purchasing access (a Super Admin alone is neither).
     canChange: t.preparedById === userId || hasPurchasingFlow,
+    // Packing List files (#1535): the preparer, Purchasing or the Warehouse, until the slip is closed or cancelled.
+    canChangePackingFiles: !ended && (t.preparedById === userId || hasPurchasingFlow || onWarehouse),
     canCancel: !ended && !t.stages.some((s) => s.completed_at) && (t.preparedById === userId || hasPurchasingFlow),
     canRate: {
       [STAGE.WAREHOUSE_CHECKING]: onWarehouse && t.state === STATE.WAREHOUSE_CHECKING,
