@@ -110,6 +110,19 @@ for (const [type, t] of Object.entries(TYPES)) {
         setup: () => setBalance(ids.dealOwner, 100),
         teardown: cleanUp,
         open: () => makeLeave(type),
+        twoStep: {
+            steps: ["head", "hr"],
+            open: () => makeLeave(type, { headId: ids.head }),
+            answerFirst: async (id) => {
+                const { error } = await svc().from(t.table)
+                    .update({ head_status: "APPROVED", head_decided_at: new Date().toISOString(), head_id: ids.head }).eq("leave_group_id", id)
+                if (error) throw error
+            },
+            answerLast: async (id) => {
+                const r = await rpc("hr", t.decide, { p_group_id: id, p_status: "APPROVED", p_hr_notes: null, p_hr_id: ids.hr })
+                if (r.error) throw new Error(r.error.message)
+            },
+        },
         fields: async (id) => {
             const r = (await rowsOf(type, id))[0]
             return { state: STATUS[r.status], by: r.hr_processed_by, reason: r.hr_notes }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { scrubEvent, scrubBreadcrumb, scrubString, stripUrl, supabaseTarget } from "./errorTracking"
+import { scrubEvent, scrubBreadcrumb, scrubString, stripUrl, supabaseTarget, isApprovalRefusal } from "./errorTracking"
 
 describe("supabaseTarget", () => {
     it("names the database function that was called", () => {
@@ -98,5 +98,18 @@ describe("scrubEvent", () => {
 describe("scrubBreadcrumb", () => {
     it("returns null for nothing", () => {
         expect(scrubBreadcrumb(null)).toBeNull()
+    })
+})
+
+describe("isApprovalRefusal (#1511)", () => {
+    it("treats a plain refusal from an answering call as no alarm", () => {
+        expect(isApprovalRefusal("rest/rpc/approval_answer", "42501")).toBe(true)
+        expect(isApprovalRefusal("rest/rpc/approval_answer", "22023")).toBe(true)
+        expect(isApprovalRefusal("rest/rpc/approval_take_back", "AP409")).toBe(true)
+    })
+    it("keeps an unexpected failure, and other calls, as alarms", () => {
+        expect(isApprovalRefusal("rest/rpc/approval_answer", "XX000")).toBe(false)
+        expect(isApprovalRefusal("rest/rpc/approval_answer", undefined)).toBe(false)
+        expect(isApprovalRefusal("rest/rpc/other_call", "42501")).toBe(false)
     })
 })

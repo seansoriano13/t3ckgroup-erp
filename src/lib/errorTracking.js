@@ -176,6 +176,15 @@ export function supabaseTarget(url) {
     return parts.slice(0, parts[0] === "rest" && parts[1] === "rpc" ? 3 : 2).join("/")
 }
 
+// The approval engine's answering calls, and the database codes that mean a plain refusal (not your turn,
+// reason missing, already answered, not found). Those are the app working as designed, not an alarm (#1511).
+const APPROVAL_ANSWER_TARGET = /^rest\/rpc\/(approval_answer|approval_take_back|purchase_request_answer_approval)$/
+const APPROVAL_REFUSAL_CODES = new Set(["22023", "42501", "55000", "P0002", "AP409"])
+
+export function isApprovalRefusal(target, code) {
+    return APPROVAL_ANSWER_TARGET.test(target) && APPROVAL_REFUSAL_CODES.has(code)
+}
+
 export async function reportSupabaseFailure({ url, method, response }) {
     if (!enabled) return
     // 401 is an expired session the client refreshes on its own.
@@ -190,15 +199,18 @@ export async function reportSupabaseFailure({ url, method, response }) {
     } catch {
         // Not JSON (a gateway page, for example): nothing more to add.
     }
+    if (isApprovalRefusal(target, code)) return
     const verb = (method || "GET").toUpperCase()
+    const isApproval = APPROVAL_ANSWER_TARGET.test(target)
     const error = new Error(`Supabase ${verb} ${target} failed (${response.status}${code ? ` ${code}` : ""})`)
-    error.name = "SupabaseRequestError"
+    error.name = isApproval ? "ApprovalEngineError" : "SupabaseRequestError"
     Sentry.withScope((scope) => {
         scope.setTags({ supabase_status: String(response.status), supabase_target: target, supabase_method: verb })
         if (code) scope.setTag("supabase_code", code)
         if (message) scope.setExtra("supabase_message", message)
         // One issue per endpoint + status, however many rows or filters differ.
-        scope.setFingerprint(["supabase", verb, target, String(response.status), code ?? ""])
+        // Every unexpected engine failure is one issue under one name, whichever type or call it came from.
+        scope.setFingerprint(isApproval ? ["approval-engine"] : ["supabase", verb, target, String(response.status), code ?? ""])
         Sentry.captureException(error)
     })
 }
