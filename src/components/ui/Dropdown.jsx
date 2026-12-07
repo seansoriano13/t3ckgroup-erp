@@ -191,24 +191,40 @@ const Dropdown = forwardRef(
       }
     }, [isOpen, usePortal, updateCoords]);
 
+    // One correction per open and per real change of coords (resize, scroll),
+    // never re-run by its own shiftX: if the browser lays the popover out so
+    // that the nudge does not move it the way we assume (its width follows the
+    // nudge, the layout viewport differs from window.innerWidth), a correction
+    // that re-triggered itself would loop forever (React error #185).
+    const shiftXRef = useRef(0);
+    useLayoutEffect(() => {
+      shiftXRef.current = shiftX;
+    }, [shiftX]);
+
     useLayoutEffect(() => {
       if (!isOpen || !usePortal || !coords || !popoverRef.current) return;
       const margin = 12;
       const rect = popoverRef.current.getBoundingClientRect();
       if (rect.width === 0) return; // not laid out (hidden, or no layout engine)
       // The rect already includes the current shift; work from where the
-      // popover would sit unshifted so the result is stable across renders.
-      const naturalLeft = rect.left - shiftX;
-      const naturalRight = rect.right - shiftX;
+      // popover would sit unshifted.
+      const naturalLeft = rect.left - shiftXRef.current;
+      const naturalRight = rect.right - shiftXRef.current;
       const next =
         naturalRight > coords.windowWidth - margin
           ? Math.min(0, coords.windowWidth - margin - naturalRight)
           : naturalLeft < margin
             ? margin - naturalLeft
             : 0;
-      const rounded = Math.round(next);
-      if (rounded !== shiftX) setShiftX(rounded);
-    }, [isOpen, usePortal, coords, shiftX]);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- one measured correction, see above
+      setShiftX(Math.round(next));
+    }, [isOpen, usePortal, coords]);
+
+    // A popover that closes starts from no nudge the next time it opens.
+    useEffect(() => {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (!isOpen) setShiftX(0);
+    }, [isOpen]);
 
     useEffect(() => {
       const handleClickOutside = (event) => {
