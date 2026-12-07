@@ -1,6 +1,7 @@
 import { Navigate } from "react-router";
 import { useAuth } from "../../context/AuthContext";
 import { userIsRequestApprover } from "../../utils/permissions";
+import { useLiveApprovalTypes } from "../../components/approval/useApprovalEngine";
 
 /**
  * Smart redirect shim for /approvals.
@@ -8,7 +9,10 @@ import { userIsRequestApprover } from "../../utils/permissions";
  */
 export default function ApprovalsRedirect() {
   const { user } = useAuth();
-
+  // Someone who can be asked at an engine type lands on All once that type is Live (#1513).
+  const { live, isLoading } = useLiveApprovalTypes(user);
+  if (isLoading) return null;
+  if (live.length > 0) return <Navigate to="/approvals/all" replace />;
   const isSuperAdmin = !!(user?.is_super_admin || user?.isSuperAdmin);
   const isHead = !!(user?.is_head || user?.isHead);
   const isHr = !!(user?.is_hr || user?.isHr);
