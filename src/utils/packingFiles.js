@@ -3,7 +3,7 @@ export const PACKING_FILE_MAX_BYTES = 52428800;
 export const PACKING_FILE_ACCEPT = ".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png";
 
 const MIME_BY_EXTENSION = { pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png" };
-const SAVE_AS_PDF = ["xls", "xlsx", "xlsm", "csv", "doc", "docx"];
+const CONVERT_TO_PDF_EXTENSIONS = ["xls", "xlsx", "xlsm", "csv", "doc", "docx"];
 
 const extensionOf = (name) => String(name ?? "").split(".").pop().toLowerCase();
 
@@ -16,7 +16,7 @@ export function packingMimeOf(file) {
 /** Why a picked file can't go on a Packing List, in plain words; null when it can. */
 export function checkPackingFile(file) {
   if (!packingMimeOf(file)) {
-    return SAVE_AS_PDF.includes(extensionOf(file.name))
+    return CONVERT_TO_PDF_EXTENSIONS.includes(extensionOf(file.name))
       ? `${file.name} can't be added. Save it as PDF first.`
       : `${file.name} can't be added. Use a PDF, JPG or PNG.`;
   }

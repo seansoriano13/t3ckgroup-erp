@@ -194,3 +194,23 @@ describe("closed and cancelled slips", () => {
         expect((await (await clientFor("technical")).storage.from(BUCKET).download(path)).error).toBeNull()
     })
 })
+
+describe("the IPAS file a Packing List file was copied from (#1537)", () => {
+    it("records the source when given, and leaves it empty for a hand-uploaded file", async () => {
+        const slip = await draftSlip("logistics")
+        const source = crypto.randomUUID()
+        const path = `${slip}/${crypto.randomUUID()}-copied.pdf`
+        const up = await (await clientFor("logistics")).storage.from(BUCKET).upload(path, PDF, { contentType: "application/pdf" })
+        expect(up.error).toBeNull()
+        const attach = await rpc("logistics", "transmittal_attach_packing_file", {
+            p_transmittal_id: slip, p_path: path, p_file_name: "copied.pdf", p_mime: "application/pdf", p_size: 6, p_source_file_id: source,
+        })
+        expect(attach.error).toBeNull()
+        const plain = await addFile("logistics", slip)
+        expect(plain.attach.error).toBeNull()
+
+        const rows = await filesOf(slip)
+        expect(rows.find((f) => f.storage_path === path).source_ipas_document_file_id).toBe(source)
+        expect(rows.find((f) => f.storage_path === plain.path).source_ipas_document_file_id).toBeNull()
+    })
+})

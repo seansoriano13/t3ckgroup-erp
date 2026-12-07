@@ -159,6 +159,8 @@ export const SEED_TABLES = [
   "transmittal_cleared_signatures",
   "pms_handoff_events",
   "pms_evidence",
+  // Packing List files on a slip (#1535): rows hold storage paths, never the files (same as pms_evidence).
+  "transmittal_packing_files",
   // Packing Lists (retired in #1539): the saved rows stay, so the restore still carries them.
   "packing_lists",
   "packing_list_boxes",

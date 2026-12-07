@@ -56,8 +56,8 @@ export default function PackingListSection({ transmittal, canChange, onChanged }
     onChanged?.();
   };
   const suggestions = canChange ? (
-    <IpasPackingSuggestions ipas={ipas} used={files.map((f) => f.fileName)} onUse={use} />
+    <IpasPackingSuggestions ipas={ipas} used={files.map((f) => f.source_ipas_document_file_id).filter(Boolean)} onUse={use} />
   ) : null;
 
-  return <PackingListFiles files={files} canChange={canChange} busy={busy} onAdd={add} onRemove={remove} onOpen={open} note={suggestions} />;
+  return <PackingListFiles files={files} canChange={canChange} busy={busy} onAdd={add} onRemove={remove} onOpen={open} footer={suggestions} />;
 }

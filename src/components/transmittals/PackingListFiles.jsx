@@ -15,8 +15,9 @@ import { PACKING_FILE_ACCEPT, checkPackingFile } from "@/utils/packingFiles";
  *   onAdd     `(files: File[]) => void`, the files that passed the check
  *   onRemove  `(file) => void`, one file at a time
  *   onOpen    `(file) => void`; left out for files not saved yet
+ *   footer    a React node shown under the list, above Add (the IPAS suggestions)
  */
-export default function PackingListFiles({ files = [], canChange, busy = false, onAdd, onRemove, onOpen, note }) {
+export default function PackingListFiles({ files = [], canChange, busy = false, onAdd, onRemove, onOpen, footer }) {
   const pick = (picked) => {
     const good = [];
     for (const file of picked) {
@@ -68,7 +69,7 @@ export default function PackingListFiles({ files = [], canChange, busy = false, 
           ))}
         </ul>
       )}
-      {note}
+      {footer}
       {canChange && (
         <FileInput accept={PACKING_FILE_ACCEPT} multiple disabled={busy} onFiles={pick} variant="outline" size="sm" aria-label="Add Packing List files">
           <Upload size={14} />
