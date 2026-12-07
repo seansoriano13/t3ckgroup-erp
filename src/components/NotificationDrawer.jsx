@@ -117,15 +117,20 @@ export default function NotificationDrawer({ isOpen, onClose }) {
       (newNotif, eventType) => {
         refreshBell();
         if (eventType === "DELETE") {
-          queryClient.setQueryData(["notifications", user.id], (old = []) =>
-            old.filter((n) => n.id !== newNotif?.id),
+          queryClient.setQueryData(["notifications", user.id], (old) =>
+            old?.filter((n) => n.id !== newNotif?.id),
           );
           return;
         }
         if (eventType === "UPDATE") {
           // Read/unread flips patch in place; a merge (#851) moves it to the top and pops.
           let movedToTop = false;
-          queryClient.setQueryData(["notifications", user.id], (old = []) => {
+          queryClient.setQueryData(["notifications", user.id], (old) => {
+            // Nothing loaded yet: leave it, so opening the drawer fetches the full list.
+            if (!old) {
+              movedToTop = !newNotif.is_read;
+              return old;
+            }
             const prev = old.find((n) => n.id === newNotif.id);
             movedToTop =
               !newNotif.is_read && (!prev || prev.created_at !== newNotif.created_at);
@@ -143,8 +148,10 @@ export default function NotificationDrawer({ isOpen, onClose }) {
           }
           return;
         }
-        queryClient.setQueryData(["notifications", user.id], (old = []) =>
-          addLiveNotification(old, newNotif),
+        // Only patch a list that was already loaded. Seeding an empty cache here
+        // left the drawer showing just this one item until the cache went stale.
+        queryClient.setQueryData(["notifications", user.id], (old) =>
+          old ? addLiveNotification(old, newNotif) : old,
         );
         
         const avatarUrl = avatarMap.get(newNotif.sender_id || newNotif.sender?.id);
