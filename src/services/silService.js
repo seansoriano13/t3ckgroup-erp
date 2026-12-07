@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import { broadcastToHrUnlessEngine, decideLeaveThroughEngine, isLeaveEngineLive, undoLeaveThroughEngine } from './leaveApprovalEngine';
 import { mealBreakService } from './mealBreakService';
 import { notificationService } from './notificationService';
 import { systemAuditLogService } from './systemAuditLogService';
@@ -127,7 +128,7 @@ export const silService = {
     if (error) throw new Error(error.message);
 
     // Notify HR
-    notificationService.broadcastToRole(['HR', 'SUPER_ADMIN'], {
+    broadcastToHrUnlessEngine('sil_leave', {
       sender_id: employeeId,
       type: 'SIL_LEAVE_REQUEST',
       title: 'New SIL Request',
@@ -223,7 +224,7 @@ export const silService = {
       ? `${normalizedDays[0].date} to ${normalizedDays[normalizedDays.length - 1].date} (${normalizedDays.length} days)`
       : normalizedDays[0].date;
 
-    notificationService.broadcastToRole(['HR', 'SUPER_ADMIN'], {
+    broadcastToHrUnlessEngine('sil_leave', {
       sender_id: employeeId,
       type: 'SIL_LEAVE_REQUEST',
       title: 'New SIL Request',
@@ -362,6 +363,9 @@ export const silService = {
    * movement.
    */
   async handleSilLeaveDecision({ groupId, status, hrNotes, hrId }) {
+    if (await isLeaveEngineLive('sil_leave')) {
+      return decideLeaveThroughEngine({ table: 'sil_leaves', groupId, status, hrNotes });
+    }
     // See handleOffsetLeaveDecision's matching comment: decide_sil_leave_decision
     // does not yet gate on head_status itself, so this pre-read/assertHeadCleared
     // call is the accepted interim pattern, with the same narrow race window a
@@ -419,6 +423,9 @@ export const silService = {
    *   anomaly (see recordWithheldRefund)
    */
   async undoSilLeaveDecision({ groupId, hrId }) {
+    if (await isLeaveEngineLive('sil_leave')) {
+      return undoLeaveThroughEngine({ table: 'sil_leaves', groupId });
+    }
     const { data: result, error } = await supabase.rpc('undo_sil_leave_decision', {
       p_group_id: groupId,
       p_hr_id: hrId || null,

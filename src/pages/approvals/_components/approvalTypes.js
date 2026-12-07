@@ -1,8 +1,9 @@
-import { ShoppingCart } from "lucide-react";
+import { CalendarClock, ShoppingCart } from "lucide-react";
 import { itemToRecordKey, withRecord } from "../../../utils/recordLink";
-import { userIsRequestApprover } from "../../../utils/permissions";
+import { getPermissionContext, userIsRequestApprover } from "../../../utils/permissions";
 import { isStaleSince } from "../../../utils/approvalQueue.js";
 import { PurchaseRequestItemsSection } from "./PurchaseRequestItemsSection";
+import { LeaveSlot } from "./LeaveSlot";
 
 /**
  * What the Approval Center knows about each engine Approval type (#1513): the page that used to be its
@@ -39,6 +40,43 @@ export const APPROVAL_TYPES = {
     Slot: ({ item }) => PurchaseRequestItemsSection({ requestId: item.id }),
   },
 };
+
+/**
+ * Time off (#1523): SIL leave, LWOP and Offset share one entry shape. The department head, then HR. A head's
+ * no needs a reason and leaves it with HR, who may override it with a reason; so a one-click yes is offered
+ * and a no opens the panel for its reason. Asked: the routed head, HR, and whoever may manage leaves.
+ */
+const leaveType = (key, label) => ({
+  key,
+  queue: "leaves",
+  path: "/approvals/leaves",
+  label,
+  icon: CalendarClock,
+  personLabel: "Requested by",
+  isApprover: (user) => {
+    const p = getPermissionContext(user);
+    return p.isHead || p.isHr || p.isSuperAdmin || p.canManageLeaves;
+  },
+  oneClick: ["approved"],
+  labels: { approved: "Approve", declined: "Decline" },
+  reasonLabel: "Reason",
+  reasonPlaceholder: "Reason (needed to decline, or to approve over the department head's no).",
+  reasonPresets: ["Not enough cover that day.", "Please pick another date.", "Approved after talking to the department head."],
+  why: (item) =>
+    item.stepKey === "head"
+      ? "You are the department head this request was routed to, or you run Time off for HR. Your answer goes on record and to the person who asked."
+      : "You are HR, or you may manage leaves. HR's answer moves the balance, and a no ends the request.",
+  openRecord: (params) => {
+    // A request that is no longer waiting for me has no window of its own here: back to the list.
+    const next = new URLSearchParams(params);
+    next.delete("record");
+    return next;
+  },
+  Slot: ({ item }) => LeaveSlot({ item }),
+});
+APPROVAL_TYPES.sil_leave = leaveType("sil_leave", "SIL leave");
+APPROVAL_TYPES.lwop_leave = leaveType("lwop_leave", "LWOP");
+APPROVAL_TYPES.offset_leave = leaveType("offset_leave", "Offset");
 
 export const APPROVAL_TYPE_LIST = Object.values(APPROVAL_TYPES);
 
