@@ -11,7 +11,7 @@ import { describe, it, expect, afterAll, afterEach, beforeAll } from "vitest"
 import { clientFor, ensureCastLoaded, ids } from "./support/cast.js"
 import { serviceClient } from "./support/stack.js"
 import { purgeEngine, runApprovalContract, setMode } from "./support/approvalContract.js"
-import { makeTask } from "./support/rows.js"
+import { MARKER, makeTask } from "./support/rows.js"
 
 const TYPE = "task"
 const svc = () => serviceClient()
@@ -24,6 +24,16 @@ const seed = async (status = "AWAITING APPROVAL", { loggedBy = "ordinary", repor
     if (error) throw new Error(error.message)
     created.push(id)
     return id
+}
+// A task the head already graded, waiting for HR (the step the shared contract answers).
+const seedGraded = async () => {
+    const { data, error } = await svc().from("tasks").insert({
+        logged_by: ids.ordinary, task_description: `${MARKER} Prepare the quotation pack`, project_title: `${MARKER} Internal`,
+        status: "COMPLETED", grade: 3, remarks: "", evaluated_by: ids.subHead, evaluated_at: new Date().toISOString(), hr_verified: false,
+    }).select("id").single()
+    if (error) throw new Error(error.message)
+    created.push(data.id)
+    return data.id
 }
 const row = async (id) => (await svc().from("tasks").select("*").eq("id", id).single()).data
 const log = async (id) => (await svc().from("task_activity").select("*").eq("task_id", id).order("created_at")).data ?? []
@@ -59,17 +69,17 @@ beforeAll(async () => {
 
 runApprovalContract({
     typeKey: TYPE,
-    stepKey: "grade",
+    stepKey: "verify", // the contract answers one step; the head's grade step has its own tests below
     yes: "approved",
     no: "returned",
-    asked: "subHead",
+    asked: "hr",
     notAsked: "outsider",
     cannotRead: "outsider",
     canChange: true,
     silentBells: 0, // the old way tells people from the app, not the database
     setup: async () => {},
     teardown: cleanUp,
-    open: () => seed(),
+    open: () => seedGraded(),
     twoStep: {
         steps: ["grade", "verify"],
         open: () => seed(),
@@ -84,20 +94,21 @@ runApprovalContract({
     },
     fields: async (id) => {
         const r = await row(id)
-        const state = r.status === "AWAITING APPROVAL" || r.status === "INCOMPLETE" ? "waiting" : r.status === "NOT APPROVED" ? "returned" : r.hr_verified ? "approved" : "waiting"
-        return { state, by: r.evaluated_by, reason: r.remarks || null }
+        const state = r.status === "NOT APPROVED" ? "returned" : r.hr_verified ? "approved" : "waiting"
+        return { state, by: r.edited_by, reason: r.hr_remarks || null }
     },
-    breakApply: (id) => svc().from("tasks").update({ status: "COMPLETED", hr_verified: true }).eq("id", id),
+    // The task row is gone, so the answer is refused and the Approval stays waiting (nothing observes a delete).
+    breakApply: (id) => svc().from("tasks").delete().eq("id", id),
     bells: async (id, who) =>
         (await svc().from("notifications").select("id").eq("reference_id", id).eq("type", "TASK_APPROVAL_NEEDED").eq("recipient_id", ids[who])).data,
     oldPath: async (id, who, a, reason = null) => {
         const r = a === "approved"
-            ? await oldGrade(id, who, 3)
-            : await svc().from("tasks").update({ status: "NOT APPROVED", grade: 0, remarks: reason ?? "No", evaluated_by: ids[who], evaluated_at: new Date().toISOString() }).eq("id", id)
+            ? await oldVerify(id, who)
+            : await svc().from("tasks").update({ status: "NOT APPROVED", hr_verified: false, hr_remarks: reason ?? "No", edited_by: ids[who], edited_at: new Date().toISOString() }).eq("id", id)
         return { error: r.error }
     },
     oldFieldWrite: async (id, a) => {
-        const r = a === "approved" ? await oldGrade(id, "subHead", 3) : await svc().from("tasks").update({ status: "NOT APPROVED", grade: 0, remarks: "No", evaluated_by: ids.subHead, evaluated_at: new Date().toISOString() }).eq("id", id)
+        const r = a === "approved" ? await oldVerify(id, "hr") : await svc().from("tasks").update({ status: "NOT APPROVED", hr_remarks: "No", edited_by: ids.hr, edited_at: new Date().toISOString() }).eq("id", id)
         if (r.error) throw r.error
     },
 })
