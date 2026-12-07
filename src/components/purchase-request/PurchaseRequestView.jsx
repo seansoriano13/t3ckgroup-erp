@@ -10,7 +10,7 @@ import RequestPills from "./RequestPills";
 import RequestMembers from "./RequestMembers";
 import RequestedItems from "./RequestedItems";
 import RequestChat from "./RequestChat";
-import RequestApproval from "./RequestApproval";
+import RequestApprovalRail from "./RequestApprovalRail";
 import { usePurchaseRequest } from "./requestHooks";
 
 const SIDE_PANELS = [
@@ -55,50 +55,52 @@ export default function PurchaseRequestView({ requestId, focusChat = false, tab 
 
   // Members and Chat sit behind two toggles and open as one side column (below the items until the
   // window is wide enough for both, 2xl), so the item tables keep their width at 1440 px.
+  // Request approval (spec #1493) is the "Your move" rail beside the body, like the other Purchasing records.
   return (
-    <div className={cn("flex flex-col gap-4", className)}>
-      <div className="flex items-center gap-x-3">
-        <div className="min-w-0 flex-1">
-          <RequestPills request={request} />
+    <RequestApprovalRail request={request}>
+      <div className={cn("flex flex-col gap-4", className)}>
+        <div className="flex items-center gap-x-3">
+          <div className="min-w-0 flex-1">
+            <RequestPills request={request} />
+          </div>
+          <div className="flex shrink-0 items-center gap-2" role="group" aria-label="Side panel">
+            {SIDE_PANELS.map(({ key, label, icon: Icon }) => (
+              <Button
+                key={key}
+                type="button"
+                variant={panel === key ? "secondary" : "outline"}
+                size="sm"
+                aria-pressed={panel === key}
+                onClick={() => {
+                  const next = panel === key ? null : key;
+                  setPanel(next);
+                  onPanelChange?.(next);
+                }}
+                aria-label={label}
+                className="h-9 gap-1.5 max-sm:w-9 max-sm:px-0"
+              >
+                <Icon size={14} aria-hidden="true" />
+                <span className="max-sm:sr-only">{label}</span>
+              </Button>
+            ))}
+          </div>
         </div>
-        <div className="flex shrink-0 items-center gap-2" role="group" aria-label="Side panel">
-          {SIDE_PANELS.map(({ key, label, icon: Icon }) => (
-            <Button
-              key={key}
-              type="button"
-              variant={panel === key ? "secondary" : "outline"}
-              size="sm"
-              aria-pressed={panel === key}
-              onClick={() => {
-                const next = panel === key ? null : key;
-                setPanel(next);
-                onPanelChange?.(next);
-              }}
-              aria-label={label}
-              className="h-9 gap-1.5 max-sm:w-9 max-sm:px-0"
-            >
-              <Icon size={14} aria-hidden="true" />
-              <span className="max-sm:sr-only">{label}</span>
-            </Button>
-          ))}
+        <div className="flex flex-col gap-4 2xl:flex-row 2xl:items-start">
+          <div className="min-w-0 flex-1">
+            <RequestedItems request={request} />
+          </div>
+          {panel === "members" && (
+            <aside className="w-full shrink-0 rounded-2xl border border-border bg-muted/20 px-4 py-4 2xl:w-[300px]">
+              <RequestMembers request={request} rail />
+            </aside>
+          )}
+          {panel === "chat" && (
+            <aside className="w-full min-w-0 shrink-0 overflow-hidden rounded-2xl border border-border 2xl:w-[400px]">
+              <RequestChat request={request} focusOnMount={focusChat} openCount={openCount} className="h-[28rem] rounded-none border-0" />
+            </aside>
+          )}
         </div>
       </div>
-      <RequestApproval requestId={requestId} />
-      <div className="flex flex-col gap-4 2xl:flex-row 2xl:items-start">
-        <div className="min-w-0 flex-1">
-          <RequestedItems request={request} />
-        </div>
-        {panel === "members" && (
-          <aside className="w-full shrink-0 rounded-2xl border border-border bg-muted/20 px-4 py-4 2xl:w-[300px]">
-            <RequestMembers request={request} rail />
-          </aside>
-        )}
-        {panel === "chat" && (
-          <aside className="w-full min-w-0 shrink-0 overflow-hidden rounded-2xl border border-border 2xl:w-[400px]">
-            <RequestChat request={request} focusOnMount={focusChat} openCount={openCount} className="h-[28rem] rounded-none border-0" />
-          </aside>
-        )}
-      </div>
-    </div>
+    </RequestApprovalRail>
   );
 }
