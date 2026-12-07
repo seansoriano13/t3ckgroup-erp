@@ -1259,26 +1259,23 @@ approvers', and every step from Ordered to Out for Delivery someone else's.
 _Avoid_: Assignee, Responsible
 
 **Packing List**:
-What is inside each box the Warehouse packs for an SOR — contents and
-quantities, marks or seal numbers, and the weight where it is known — printed
-and signed by whoever packed it. Made by Purchasing or the Warehouse. The one
-warehouse step PMS keeps, because Odoo has never held a package, while its
-receipts, reservations and deliveries are in daily use. It moves no stock and
-writes nothing to Odoo; a delivery reference can be typed on it. Not the
-"Packing List / Picking List" ticked on a Transmittal's Reference Checklist,
-which is the paper that came with the goods.
+The supplier's own list of what is in each box, which the Warehouse checks the
+arriving goods against. In the app it is files (PDF, JPG or PNG) held on a
+**Transmittal**, uploaded there or taken from a linked IPAS's "Packing List"
+document, and printed after the slip in one print job. Never required. It is
+the same paper as the "Packing List / Picking List" ticked on a Transmittal's
+Reference Checklist. The Warehouse-made Packing List (a PKL_ record of boxes
+and contents, signed "Packed by") is retired as of #1539: it is gone from the
+menu, the SOR and its PMS tab, the database refuses a new one, and the rows
+saved before stay unseen. An old link or notification opens a plain "Packing
+Lists are no longer used" page with a way to Transmittals.
 _Avoid_: Packing Slip, Box List, Delivery Note
 
 **Request Packing List**:
-A **Stage Action** that asks the Warehouse to pack. When it runs it creates a
-draft **Packing List** for the SOR, but only if the SOR has no open (unsigned,
-still draft) Packing List; otherwise it creates nothing and tells nobody. When
-it creates one it notifies the Warehouse staff list, or the people and groups
-its config names instead. The draft is exactly a hand-made one: whoever signs
-is "Packed by", signing closes it, there is no approver, and nothing is written
-to Odoo. A Packing List can still be made by hand without the action. Replaces
-the "Prepare the packing list each boxes" checklist line in the NTP "PMS" group
-task.
+A retired **Stage Action** that asked the Warehouse to pack by creating a draft
+Warehouse-made Packing List. No flow can add it any more and live ones were
+archived (#1538). A flow version saved earlier may still carry it; moving an SOR
+through such a stage skips it without a question, a draft or a notification.
 _Avoid_: Packing task, Pack request
 
 **Forex rate** (on an IPAS):
@@ -1308,8 +1305,8 @@ _Avoid_: Cost, Unit Cost, Acquire Cost, Local Cost
 **PMS (Purchasing Monitoring System)**:
 One SOR's whole purchasing file — Sales asking Purchasing about products, the
 S0 Evaluation, the Purchase Request, each purchase's IPAS, the Transmittals
-whose Warehouse and Technical checks follow the goods, and the Packing Lists they
-leave in. What
+whose Warehouse and Technical checks follow the goods (each carrying the
+supplier's Packing List). What
 people mean by "PMS" whether they are asking about a product, costing a bid, or
 buying after award. Purchasing is the Module that works every SOR's PMS.
 _Avoid_: Purchasing (when meaning one SOR's file), Sales Offer Matrix
