@@ -1,6 +1,15 @@
 [
     {
         "date": "2026-12-07",
+        "time": "13:47",
+        "title": "Notifications show the full list again",
+        "version": "1.25.27",
+        "changes": [
+            "If a new notification came in before you opened the bell, the list sometimes showed only that one item. It now always shows all your notifications."
+        ]
+    },
+    {
+        "date": "2026-12-07",
         "time": "10:48",
         "title": "Settings > Approvers: one place for who approves what",
         "version": "1.25.25",
