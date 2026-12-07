@@ -38,3 +38,12 @@ describe('buildTransmittalDocument', () => {
     expect(html).toContain('Check by (1)');
   });
 });
+
+describe('buildTransmittalDocument extras', () => {
+  it('puts the Packing List sheets after the slip and prints as before without them', () => {
+    const plain = buildTransmittalDocument(buildTransmittalViewModel(base));
+    expect(plain).not.toContain('pk-sheet');
+    const withPk = buildTransmittalDocument(buildTransmittalViewModel(base), { extraHtml: '<div class="pk-sheet">X</div>', extraCss: '.pk-sheet{}' });
+    expect(withPk.indexOf('">X</div>')).toBeGreaterThan(withPk.indexOf('Received in Odoo by'));
+  });
+});
