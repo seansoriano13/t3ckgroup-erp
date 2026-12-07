@@ -14,6 +14,9 @@ import { transmittalService } from '../../services/transmittalService';
 import { signatureService } from '../../services/signatureService';
 import { buildTransmittalDocument } from './transmittalDocument';
 import { buildTransmittalViewModel } from './transmittalViewModel';
+import { buildPackingListHtml, loadPackingListPages, PACKING_PAGES_CSS } from './packingListPages';
+import { supabase } from '../supabase';
+import { PACKING_LIST_BUCKET } from '../../services/transmittalService';
 import { blobToDataUrl, openPrintWindow, printIntoWindow } from './htmlPrinter';
 
 /** Opens the window the Transmittal will print into. Call it synchronously in the click. Null when a popup blocker refused. */
@@ -50,6 +53,26 @@ async function hydrateSignatures(transmittal) {
   }
 }
 
+/**
+ * The Packing List sheets that follow the slip (#1536). A slip with no files
+ * adds nothing and loads no PDF renderer; an unreadable list says so on a sheet.
+ */
+async function packingListExtra(transmittal) {
+  const files = transmittal.packingFiles;
+  if (Array.isArray(files) && files.length === 0) return {};
+  const pages = Array.isArray(files)
+    ? await loadPackingListPages(files, {
+        download: async (path) => {
+          const { data, error } = await supabase.storage.from(PACKING_LIST_BUCKET).download(path);
+          if (error) throw new Error(error.message);
+          return data;
+        },
+        toDataUrl: blobToDataUrl,
+      })
+    : null;
+  return { extraHtml: buildPackingListHtml(transmittal.number, pages), extraCss: PACKING_PAGES_CSS };
+}
+
 /** Prints one Transmittal into `printWindow`. Closes the window and rethrows on failure, so no blank tab is left. */
 export async function printTransmittal(id, { printWindow } = {}) {
   try {
@@ -63,7 +86,8 @@ export async function printTransmittal(id, { printWindow } = {}) {
     await hydrateSignatures(transmittal);
     transmittal.checkByRoster = checkByRoster;
     transmittal.referenceOptions = referenceOptions;
-    await printIntoWindow(printWindow, buildTransmittalDocument(buildTransmittalViewModel(transmittal)));
+    const extra = await packingListExtra(transmittal);
+    await printIntoWindow(printWindow, buildTransmittalDocument(buildTransmittalViewModel(transmittal), extra));
   } catch (error) {
     try {
       printWindow?.close();
