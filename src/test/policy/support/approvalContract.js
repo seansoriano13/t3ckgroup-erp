@@ -22,6 +22,9 @@
  *   canChange      whether an answer can change or be taken back
  *   no             null for a type whose step only allows a yes (the no checks are skipped)
  *   oldBell        false when the old way sends no "needs your approval" notice (default true)
+ *   twoStep        optional, for a type with more than one step: { open(), answerFirst(id), answerLast(id), steps: [first, last] }.
+ *                  open() makes a record that waits at the first step; answerFirst/answerLast answer each step through
+ *                  the module's old path (no engine). The catch-up check then proves every step is caught up, not only the first.
  *   silentBells    optional: how many "needs your approval" notices the old way holds in the database (default 1;
  *                  0 where the old way tells people from the app, not the database)
  */
@@ -345,6 +348,27 @@ export function runApprovalContract(fx) {
             expect(answers.filter((a) => a.cleared_at === null).map((a) => [a.answer, a.answered_by])).toEqual([[fx.yes, ids[fx.asked]]])
             expect(await check(id)).toEqual([])
         })
+
+        if (fx.twoStep) {
+            it("catches up every step of a two-step type answered while the type was Off", async () => {
+                const t = fx.twoStep
+                await setMode(fx.typeKey, "live")
+                const id = await t.open()
+                expect((await engineRows(id)).approvals.map((a) => a.state)).toEqual(["waiting"])
+                await setMode(fx.typeKey, "off")
+                await t.answerFirst(id)
+                await t.answerLast(id)
+                await setMode(fx.typeKey, "silent")
+                const { approvals, answers } = await engineRows(id)
+                expect(approvals.map((a) => a.state)).toEqual([fx.yes])
+                const held = answers.filter((a) => a.cleared_at === null)
+                expect(held.map((a) => a.step_key).sort()).toEqual([...t.steps].sort())
+                expect(held.every((a) => a.answer === fx.yes)).toBe(true)
+                expect(await check(id)).toEqual([])
+                // Run again: nothing more to do.
+                expect((await svc().rpc("approval_backfill", { p_type: fx.typeKey })).data).toBe(0)
+            })
+        }
 
         it("reports nothing when the engine and the module agree", async () => {
             const id = await fx.open()
