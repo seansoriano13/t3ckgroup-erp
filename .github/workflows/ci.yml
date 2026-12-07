@@ -112,12 +112,17 @@ jobs:
         shard: ${{ fromJSON((github.event_name == 'pull_request' && github.base_ref != 'main') && '[1]' || '[1, 2, 3]') }}
 
     steps:
+      # A pull request is checked out as a merge commit whose first parent is
+      # the base branch's tip, so HEAD^1 is what `--changed` compares against.
+      # (Comparing to origin/<base> needs a merge base, which a shallow clone
+      # lacks: Vitest then finds no changes and runs nothing, silently.)
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: ${{ env.RELATED == 'true' && 2 || 1 }}
 
-      # `--changed` diffs against the base branch's tip; one commit is enough.
-      - name: Fetch the base branch
+      - name: Files this pull request changes
         if: env.RELATED == 'true'
-        run: git fetch --no-tags --depth=1 origin ${{ github.base_ref }}
+        run: git diff --name-only HEAD^1 HEAD
 
       - uses: pnpm/action-setup@v4
         with:
@@ -139,7 +144,7 @@ jobs:
         if: env.RELATED == 'true'
         run: >
           pnpm exec vitest run --project services --project screens
-          --changed origin/${{ github.base_ref }} --passWithNoTests --maxWorkers=2
+          --changed HEAD^1 --passWithNoTests --maxWorkers=2
 
       # Two workers on two vCPUs: the main process mostly idles, and pinned to
       # two cores locally this ran a shard 1.5x faster than one worker.
