@@ -87,6 +87,14 @@ create table if not exists public."approval_errors" (
   "detail" jsonb
 );
 
+create table if not exists public."approval_known_differences" (
+  "type_key" text not null,
+  "kind" text not null,
+  "record_id" uuid,
+  "person_id" uuid,
+  "first_seen" timestamp with time zone not null default now()
+);
+
 create table if not exists public."approval_steps" (
   "type_key" text not null,
   "key" text not null,
@@ -3172,6 +3180,7 @@ alter table meeting_requests add constraint "meeting_requests_venue_clash" TRIGG
 -- ============================================================
 
 CREATE INDEX approval_answers_by_approval ON public.approval_answers USING btree (approval_id);
+CREATE UNIQUE INDEX approval_known_differences_key ON public.approval_known_differences USING btree (type_key, kind, COALESCE(record_id, '00000000-0000-0000-0000-000000000000'::uuid), COALESCE(person_id, '00000000-0000-0000-0000-000000000000'::uuid));
 CREATE UNIQUE INDEX approvals_one_open ON public.approvals USING btree (type_key, record_id) WHERE (state = 'waiting'::text);
 CREATE INDEX approvals_waiting ON public.approvals USING btree (type_key, opened_at) WHERE (state = 'waiting'::text);
 CREATE INDEX bug_report_notes_report_idx ON public.bug_report_notes USING btree (report_id, created_at);
@@ -3401,6 +3410,7 @@ alter table public."activity_type_settings" enable row level security;
 alter table public."app_settings" enable row level security;
 alter table public."approval_answers" enable row level security;
 alter table public."approval_errors" enable row level security;
+alter table public."approval_known_differences" enable row level security;
 alter table public."approval_steps" enable row level security;
 alter table public."approval_types" enable row level security;
 alter table public."approvals" enable row level security;
@@ -6703,6 +6713,16 @@ begin
                           else coalesce(closed_at, nullif(v_desc->>'at', '')::timestamptz, now()) end
    where id = p_approval;
 end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_record_soft_deleted(p_type text, p_record uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select p_type = 'request_approval'
+     and exists (select 1 from public.purchase_requests r where r.id = p_record and r.deleted_at is not null);
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._approval_records(p_type text)
@@ -11574,8 +11594,8 @@ begin
           select * from (values
             ('missing',     case when w.d is not null and (w.ap).id is null then 'no Approval' end,
                             case when w.d is not null and (w.ap).id is null then w.d->>'state' end),
-            ('extra',       case when w.d is null and (w.ap).state = 'waiting' then 'waiting' end,
-                            case when w.d is null and (w.ap).state = 'waiting' then 'nothing waits' end),
+            ('extra',       case when w.d is null and (w.ap).state = 'waiting' and not public._approval_record_soft_deleted(v_type, w.rid) then 'waiting' end,
+                            case when w.d is null and (w.ap).state = 'waiting' and not public._approval_record_soft_deleted(v_type, w.rid) then 'nothing waits' end),
             ('state',       case when w.d is not null and (w.ap).id is not null and (w.ap).state is distinct from (w.d->>'state') then (w.ap).state end,
                             case when w.d is not null and (w.ap).id is not null and (w.ap).state is distinct from (w.d->>'state') then w.d->>'state' end),
             ('answered by', case when w.d is not null and (w.ap).state not in ('waiting', 'cancelled') and (w.ap).state = (w.d->>'state')
@@ -11615,12 +11635,42 @@ AS $function$
 declare
   v_n integer;
 begin
-  insert into public.approval_errors (type_key, record_id, source, message, detail)
-  select c.type_key, c.record_id, 'agreement', c.kind || ' differs',
-         jsonb_build_object('kind', c.kind, 'person_id', c.person_id, 'engine', c.engine, 'describe', c.describe)
-    from public.approval_agreement_check() c;
-  get diagnostics v_n = row_count;
-  return v_n;
+  create temporary table if not exists _approval_found (like public.approval_known_differences) on commit drop;
+  truncate _approval_found;
+  insert into _approval_found (type_key, kind, record_id, person_id)
+    select c.type_key, c.kind, c.record_id, c.person_id from public.approval_agreement_check() c;
+
+  -- Gone ones are forgotten, so they can be told again if they return.
+  delete from public.approval_known_differences k
+   where not exists (select 1 from _approval_found f
+                      where f.type_key = k.type_key and f.kind = k.kind
+                        and f.record_id is not distinct from k.record_id and f.person_id is not distinct from k.person_id);
+
+  with fresh as (
+    insert into public.approval_known_differences (type_key, kind, record_id, person_id)
+    select f.type_key, f.kind, f.record_id, f.person_id from _approval_found f
+    on conflict do nothing
+    returning type_key, kind, record_id, person_id
+  ), logged as (
+    insert into public.approval_errors (type_key, record_id, source, message, detail)
+    select c.type_key, c.record_id, 'agreement', c.kind || ' differs',
+           jsonb_build_object('kind', c.kind, 'person_id', c.person_id, 'engine', c.engine, 'describe', c.describe)
+      from public.approval_agreement_check() c
+      join fresh f on f.type_key = c.type_key and f.kind = c.kind
+                  and f.record_id is not distinct from c.record_id and f.person_id is not distinct from c.person_id
+    returning 1
+  )
+  select count(*) into v_n from logged;
+
+  if v_n > 0 then
+    insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+    select e.id, null, 'APPROVAL_DIFFERENCE',
+           'Approval check found ' || v_n || ' new difference' || case when v_n = 1 then '' else 's' end,
+           'The approval engine and the old pages disagree. See the engine log.', null
+      from public.employees e
+     where coalesce(e.is_super_admin, false) and not coalesce(e.is_deleted, false);
+  end if;
+  return coalesce(v_n, 0);
 end;
 $function$
 ;
@@ -11649,6 +11699,8 @@ declare
   v_state text;
   v_step text;
   v_desc jsonb;
+  v_before text;
+  v_after text;
 begin
   for v_record in select r from public._approval_records(p_type) r
   loop
@@ -11666,7 +11718,28 @@ begin
 
     -- Already in the engine: the module's fields win where they differ (answered while Off).
     v_desc := public._approval_describe(p_type, v_record);
-    if v_desc is null or v_desc->>'state' is not distinct from v_state then
+    if v_desc is null then
+      continue;
+    end if;
+
+    if jsonb_typeof(v_desc->'answers') = 'array' then
+      -- A type that describes each step's answer (Time off): catch every step up.
+      select a.state || '/' || coalesce(a.current_step, 0) || '/' ||
+             (select count(*) from public.approval_answers n where n.approval_id = a.id) || '/' ||
+             (select count(*) from public.approval_answers n where n.approval_id = a.id and n.cleared_at is null)
+        into v_before from public.approvals a where a.id = v_id;
+      perform public._approval_reconcile(v_id, p_type, v_record);
+      select a.state || '/' || coalesce(a.current_step, 0) || '/' ||
+             (select count(*) from public.approval_answers n where n.approval_id = a.id) || '/' ||
+             (select count(*) from public.approval_answers n where n.approval_id = a.id and n.cleared_at is null)
+        into v_after from public.approvals a where a.id = v_id;
+      if v_before is distinct from v_after then
+        v_made := v_made + 1;
+      end if;
+      continue;
+    end if;
+
+    if v_desc->>'state' is not distinct from v_state then
       continue;
     end if;
     update public.approval_answers
@@ -11710,6 +11783,55 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.approval_go_live()
+ RETURNS text
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (operator = service role).
+declare
+  v_type text;
+  v_n integer;
+  v_list text;
+begin
+  -- Off types become Silent first, which fills them in, so the check below has something to compare.
+  for v_type in select key from public.approval_types where mode = 'off' order by key loop
+    perform public.approval_set_mode(v_type, 'silent');
+  end loop;
+
+  select count(*), string_agg(distinct c.type_key || ': ' || c.kind, ', ')
+    into v_n, v_list
+    from public.approval_agreement_check() c;
+  if v_n > 0 then
+    raise exception 'approval_go_live: % difference(s) between the engine and the old pages (%); nothing was switched', v_n, v_list
+      using errcode = '55000';
+  end if;
+
+  for v_type in select key from public.approval_types where mode <> 'live' order by key loop
+    perform public.approval_set_mode(v_type, 'live');
+  end loop;
+  return 'every type is live';
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.approval_go_silent()
+ RETURNS text
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (operator = service role).
+declare
+  v_type text;
+begin
+  for v_type in select key from public.approval_types where mode = 'live' order by key loop
+    perform public.approval_set_mode(v_type, 'silent');
+  end loop;
+  return 'every live type is silent';
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.approval_mode(p_type text)
  RETURNS text
  LANGUAGE sql
@@ -11717,6 +11839,15 @@ CREATE OR REPLACE FUNCTION public.approval_mode(p_type text)
  SET search_path TO 'public'
 AS $function$
   select coalesce((select t.mode from public.approval_types t where t.key = p_type), 'off');
+$function$
+;
+CREATE OR REPLACE FUNCTION public.approval_modes()
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  select coalesce(jsonb_object_agg(t.key, t.mode), '{}'::jsonb) from public.approval_types t;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.approval_set_blocks(p_type text, p_no_blocks boolean)
