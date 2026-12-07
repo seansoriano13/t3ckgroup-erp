@@ -69,6 +69,21 @@ describe("Request approval through the engine", () => {
         await setApprovers()
     })
 
+    it("the daily check ignores a request soft-deleted while it waited, and sees it again when restored", async () => {
+        await setApprovers(ids.ipasSigner)
+        await setMode("request_approval", "live")
+        const id = await open()
+        const rows = async () => (await svc().rpc("approval_agreement_check", { p_type: "request_approval" })).data.filter((r) => r.record_id === id)
+        expect(await rows()).toEqual([])
+        await svc().from("purchase_requests").update({ deleted_at: new Date().toISOString() }).eq("id", id)
+        expect(await rows()).toEqual([]) // no "extra: waiting / nothing waits"
+        // Restored: checked as usual again, so a real difference shows.
+        await svc().from("purchase_requests").update({ deleted_at: null }).eq("id", id)
+        expect(await rows()).toEqual([])
+        await svc().from("approvals").update({ state: "approved", closed_at: new Date().toISOString() }).eq("record_id", id)
+        expect((await rows()).map((r) => r.kind)).toContain("state")
+    })
+
     it("opens an approved Approval, with no bell, when an approver opens the request", async () => {
         await setApprovers(ids.ipasSigner)
         await setMode("request_approval", "live")
