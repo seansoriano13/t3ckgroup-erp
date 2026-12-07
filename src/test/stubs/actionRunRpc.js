@@ -366,6 +366,8 @@ export function stubActionRunRpcs() {
     const created = []
 
     for (const action of args.p_actions || []) {
+      // #1538: as the migration does, a retired kind is skipped before any run row or question is made.
+      if (action.kind === "request_packing_list") continue
       const existing = rowsOf("sor_action_runs").find(
         (r) =>
           r.opportunity_id === args.p_opportunity_id &&
