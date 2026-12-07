@@ -87,3 +87,5 @@ export default function PropertyPills({ items, className }) {
     </div>
   );
 }
+
+// CI probe: this line is never merged.
