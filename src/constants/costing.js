@@ -260,6 +260,7 @@ export const BID_DECISION_TIERS = {
   abc_total: [CLOSED_BOOK],
   planned_cost_total: [CLOSED_BOOK],
   unlocked_by: [PRICE, CLOSED_BOOK],
+  evaluation_waived: [PRICE, CLOSED_BOOK],
 };
 
 /** Does this tier receive the named column of a Bid Decision? */

@@ -24,6 +24,7 @@ import { costingMatrixService } from "../../../../services/costingMatrixService"
 import { ABC_MODE, BID_VERDICT, BID_VERDICT_LABEL, COSTING_TIER, readsBid, tierDecidesBid } from "../../../../constants/costing";
 import { offerVsAbc, extendedCentavos } from "../../../../utils/costingMath";
 import { formatDate } from "../../../../utils/formatDate";
+import { useEvaluationWarns } from "../../useEvaluationWarns";
 
 const VERDICT_THEME = { [BID_VERDICT.GO]: "green", [BID_VERDICT.REVISE]: "amber", [BID_VERDICT.NO_GO]: "red" };
 
@@ -81,6 +82,7 @@ export default function DecisionCard({ matrix, c, fall, writes, nameOf, opportun
   const { tier, bidDecision, bidDecisionHistory = [], totals, tenderLines, evaluation } = matrix;
   const [reason, setReason] = useState("");
   const [confirmingGo, setConfirmingGo] = useState(false);
+  const warnsOnly = useEvaluationWarns();
   const [confirmingUnlock, setConfirmingUnlock] = useState(false);
   const [showLow, setShowLow] = useState(false);
   if (!readsBid(matrix)) return null;
@@ -89,6 +91,8 @@ export default function DecisionCard({ matrix, c, fall, writes, nameOf, opportun
   const canDecide = tierDecidesBid(tier) && Boolean(matrix.canDecideLoss);
   const ready = tenderLines.length > 0 && totals.missingOffer === 0;
   const evaluated = Boolean(evaluation?.approved);
+  // #1514: set to warn, a Go without the evaluation approved asks first instead of being refused.
+  const goesWithout = !evaluated && warnsOnly;
   const trimmed = reason.trim();
   const locked = bidDecision?.verdict === BID_VERDICT.GO;
   const revenue = matrix.summary?.revenue ?? null;
@@ -118,7 +122,7 @@ export default function DecisionCard({ matrix, c, fall, writes, nameOf, opportun
   ];
 
   // Why a Go cannot be taken right now, in one line; Revise and No-go only need a reason.
-  const goBlocked = !ready ? (offerTyped ? "Type the Final Offer total first." : "Every line needs a Final Offer first.") : !evaluated ? "A Go waits for the specs to be approved." : blockedLoss ? "This bid loses money: a Go needs a Super Admin or the decider list." : null;
+  const goBlocked = !ready ? (offerTyped ? "Type the Final Offer total first." : "Every line needs a Final Offer first.") : !evaluated && !warnsOnly ? "A Go waits for the specs to be approved." : blockedLoss ? "This bid loses money: a Go needs a Super Admin or the decider list." : null;
 
   const blanks = [
     c.rows.length === 0 && "there are no parts",
@@ -129,7 +133,7 @@ export default function DecisionCard({ matrix, c, fall, writes, nameOf, opportun
 
   const decide = (verdict) =>
     writes.run(async () => {
-      await costingMatrixService.decideBid(matrix.matrixId, { verdict, reason: trimmed });
+      await costingMatrixService.decideBid(matrix.matrixId, { verdict, reason: trimmed, goWithoutApproval: verdict === BID_VERDICT.GO && goesWithout });
       setReason("");
     });
   const unlock = () =>
@@ -304,7 +308,11 @@ export default function DecisionCard({ matrix, c, fall, writes, nameOf, opportun
         open={confirmingGo}
         onOpenChange={setConfirmingGo}
         title="Go on this bid?"
-        description="A Go locks the sheet. Nobody can change a number until it is unlocked."
+        description={
+          goesWithout
+            ? "The specs are not approved yet. A Go locks the sheet, and this one goes ahead without the approval. Nobody can change a number until it is unlocked."
+            : "A Go locks the sheet. Nobody can change a number until it is unlocked."
+        }
         confirmLabel="Go"
         tone={losing || overAny ? "destructive" : "approve"}
         confirmDisabled={writes.busy}
