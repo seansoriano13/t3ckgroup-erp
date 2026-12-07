@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { setupUser } from "@/test/support";
 import Dropdown from "./Dropdown";
@@ -115,4 +115,67 @@ describe("Dropdown", () => {
       expect(screen.queryByText("Outer Panel")).not.toBeInTheDocument();
     });
   });
+
+  describe("keeping a portal popover on screen", () => {
+    const POPOVER_WIDTH = 200;
+    let restore;
+    afterEach(() => restore?.());
+
+    // jsdom has no layout. `place(rect)` lets a test decide where the popover
+    // measures, given the `right` it was styled with.
+    function stubLayout(placePopover) {
+      const original = HTMLElement.prototype.getBoundingClientRect;
+      HTMLElement.prototype.getBoundingClientRect = function () {
+        if (this.style.position === "fixed") return placePopover(this);
+        return { left: 40, right: 100, top: 10, bottom: 40, width: 60, height: 30, x: 40, y: 10 };
+      };
+      restore = () => {
+        HTMLElement.prototype.getBoundingClientRect = original;
+      };
+    }
+
+    const fixture = () => (
+      <Dropdown usePortal placement="bottom-end" trigger={<button>Plus</button>}>
+        <div>Menu</div>
+      </Dropdown>
+    );
+
+    it("nudges a popover that hangs off the left edge back inside it", async () => {
+      const user = setupUser();
+      // Honest layout: right edge sits `right` px from the window's right edge.
+      stubLayout((el) => {
+        const right = window.innerWidth - parseFloat(el.style.right);
+        return { left: right - POPOVER_WIDTH, right, top: 50, bottom: 90, width: POPOVER_WIDTH, height: 40 };
+      });
+      render(fixture());
+      await user.click(screen.getByRole("button", { name: "Plus" }));
+
+      const popover = screen.getByText("Menu").parentElement;
+      const left = window.innerWidth - parseFloat(popover.style.right) - POPOVER_WIDTH;
+      expect(left).toBeGreaterThanOrEqual(12);
+    });
+
+    it("does not loop when the popover never moves with the nudge (#185 on a phone)", async () => {
+      const user = setupUser();
+      // The browser lays the popover out somewhere the style cannot move it
+      // (width tied to the nudge, a different viewport): left stays off-screen.
+      stubLayout(() => ({ left: 0, right: POPOVER_WIDTH, top: 50, bottom: 90, width: POPOVER_WIDTH, height: 40 }));
+      const errors = [];
+      const onError = (e) => {
+        e.preventDefault();
+        errors.push(e.message ?? String(e.error));
+      };
+      window.addEventListener("error", onError);
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        render(fixture());
+        await user.click(screen.getByRole("button", { name: "Plus" }));
+      } finally {
+        window.removeEventListener("error", onError);
+      }
+      expect(errors).toEqual([]);
+      expect(screen.getByText("Menu")).toBeInTheDocument();
+    });
+  });
 });
+
