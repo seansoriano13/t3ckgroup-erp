@@ -97,7 +97,8 @@ create table if not exists public."approval_types" (
   "no_blocks" boolean not null default false,
   "can_change" boolean not null default false,
   "notify_base" text not null,
-  "created_at" timestamp with time zone not null default now()
+  "created_at" timestamp with time zone not null default now(),
+  "blocks_editable" boolean not null default false
 );
 
 create table if not exists public."approvals" (
@@ -2619,7 +2620,7 @@ alter table ipas_payments add constraint "ipas_payments_percent_max_chk" CHECK (
 alter table ipas_payments add constraint "ipas_payments_php_debited_chk" CHECK (((php_debited IS NULL) OR (php_debited > (0)::numeric)));
 alter table ipas_payments add constraint "ipas_payments_proof_url_chk" CHECK (((proof_url IS NULL) OR (proof_url ~* '^https?://'::text)));
 alter table ipas_signer_list_log add constraint "ipas_signer_list_log_action_chk" CHECK ((action = ANY (ARRAY['added'::text, 'removed'::text])));
-alter table ipas_signer_list_log add constraint "ipas_signer_list_log_key_chk" CHECK ((list_key = ANY (ARRAY['s1_approved'::text, 's3_approved'::text, 's6_approved'::text, 's7_received'::text, 's7_noted'::text, 's7_checked'::text, 's7_approved'::text, 'logistics_signed'::text, 'payers'::text, 'request_approvers'::text, 'transmittal_warehouse'::text, 'transmittal_technical'::text, 'transmittal_logistics'::text, 'transmittal_check_by'::text])));
+alter table ipas_signer_list_log add constraint "ipas_signer_list_log_key_chk" CHECK ((list_key = ANY (ARRAY['s1_approved'::text, 's3_approved'::text, 's6_approved'::text, 's7_received'::text, 's7_noted'::text, 's7_checked'::text, 's7_approved'::text, 'logistics_signed'::text, 'payers'::text, 'request_approvers'::text, 'transmittal_warehouse'::text, 'transmittal_technical'::text, 'transmittal_logistics'::text, 'transmittal_check_by'::text, 'final_acquire'::text, 'evaluation'::text, 'markup'::text])));
 alter table ipas_signer_lists add constraint "ipas_signer_lists_key_chk" CHECK ((list_key = ANY (ARRAY['s1_approved'::text, 's3_approved'::text, 's6_approved'::text, 's7_received'::text, 's7_noted'::text, 's7_checked'::text, 's7_approved'::text, 'logistics_signed'::text, 'payers'::text, 'request_approvers'::text, 'transmittal_warehouse'::text, 'transmittal_technical'::text, 'transmittal_logistics'::text, 'transmittal_check_by'::text])));
 alter table ipas_signoffs add constraint "ipas_signoffs_cleared_chk" CHECK ((((cleared_at IS NULL) AND (cleared_reason IS NULL) AND (cleared_by IS NULL)) OR ((cleared_at IS NOT NULL) AND (cleared_reason IS NOT NULL) AND (length(btrim(cleared_reason)) > 0))));
 alter table ipas_signoffs add constraint "ipas_signoffs_pair_chk" CHECK (_ipas_signoff_pair_ok((section)::integer, role));
@@ -5499,6 +5500,7 @@ declare
   v_next integer;
   v_card jsonb;
   v_desc jsonb;
+  v_needed integer;
 begin
   if p_actor is null then
     raise exception 'approval_answer: not signed in' using errcode = '42501';
@@ -5549,14 +5551,31 @@ begin
     raise exception 'approval_answer: you are not asked to answer this' using errcode = '42501';
   end if;
 
+  v_needed := coalesce((v_step->>'people_needed')::integer, 1);
+  if v_needed > 1 and v_a.state = 'waiting' and p_answer = 'approved' then
+    if exists (select 1 from public.approval_answers n
+                where n.approval_id = v_id and n.step_key = p_step and n.answered_by = p_actor
+                  and n.answer = 'approved' and n.cleared_at is null) then
+      raise exception 'approval_answer: you already answered this; a different person gives the other answer' using errcode = '42501';
+    end if;
+    if public._approval_step_yeses(v_id, p_step) + 1 < v_needed then
+      -- The first of two: recorded, nothing else happens yet.
+      insert into public.approval_answers (approval_id, step_key, answered_by, answer, reason, detail)
+      values (v_id, p_step, p_actor, p_answer, v_reason, coalesce(p_detail, '{}'::jsonb));
+      return public._approval_read(v_id, p_actor);
+    end if;
+  end if;
+
   -- The module's work. It may refuse; then nothing below is saved.
   perform set_config('approval.engine', 'on', true);
   perform public._approval_apply(p_type, p_record, p_step, p_answer, v_reason, coalesce(p_detail, '{}'::jsonb), p_actor);
   perform set_config('approval.engine', 'off', true);
 
+  -- A one-person step keeps one standing answer; a two-person step keeps each person's own.
   update public.approval_answers
      set cleared_at = now(), cleared_by = p_actor, cleared_reason = 'changed'
-   where approval_id = v_id and step_key = p_step and cleared_at is null;
+   where approval_id = v_id and step_key = p_step and cleared_at is null
+     and (v_needed = 1 or answered_by = p_actor);
   insert into public.approval_answers (approval_id, step_key, answered_by, answer, reason, detail)
   values (v_id, p_step, p_actor, p_answer, v_reason, coalesce(p_detail, '{}'::jsonb));
 
@@ -5904,9 +5923,16 @@ AS $function$
     'steps', a.steps,
     'opened_at', a.opened_at,
     'closed_at', a.closed_at,
+    'progress', jsonb_build_object(
+      'have', case when a.state = 'waiting' then public._approval_step_yeses(a.id, a.steps -> (a.current_step - 1) ->> 'key') else 0 end,
+      'needed', coalesce((a.steps -> (a.current_step - 1) ->> 'people_needed')::integer, 1)),
     'can_answer', (
       select coalesce(public._approval_person_on_step(a.steps -> (a.current_step - 1), a.record_id, p_actor), false)
         and (a.state = 'waiting' or (select t.can_change from public.approval_types t where t.key = a.type_key))
+        and not (a.state = 'waiting' and coalesce((a.steps -> (a.current_step - 1) ->> 'people_needed')::integer, 1) > 1
+                 and exists (select 1 from public.approval_answers n
+                              where n.approval_id = a.id and n.step_key = a.steps -> (a.current_step - 1) ->> 'key'
+                                and n.answered_by = p_actor and n.answer = 'approved' and n.cleared_at is null))
     ),
     'answers', coalesce((
       select jsonb_agg(jsonb_build_object(
@@ -5940,6 +5966,19 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._approval_step_guard()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+begin
+  if old.locked and (new.enabled is distinct from old.enabled or new.people_needed is distinct from old.people_needed) then
+    raise exception 'approval step %: this step is locked and cannot be changed', old.key using errcode = '42501';
+  end if;
+  return new;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._approval_step_people(p_step jsonb, p_record uuid)
  RETURNS SETOF uuid
  LANGUAGE plpgsql
@@ -5957,6 +5996,18 @@ begin
   end if;
   raise exception '_approval_step_people: who kind % is not built yet', p_step->>'who_kind' using errcode = '0A000';
 end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_step_yeses(p_approval uuid, p_step text)
+ RETURNS integer
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the engine).
+  select count(distinct n.answered_by)::integer from public.approval_answers n
+   where n.approval_id = p_approval and n.step_key = p_step and n.answer = 'approved'
+     and n.cleared_at is null and n.answered_by is not null and coalesce(n.detail->>'filled_in', '') <> 'true';
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._canvass_item_component(p_requested_item_id uuid)
@@ -6173,6 +6224,26 @@ AS $function$
   join public.purchase_requests r on r.id = pri.request_id and r.opportunity_id = p_opportunity_id
   join sole on sole.sor_item_id = pri.sor_item_id
   where pri.component_id is null
+$function$
+;
+CREATE OR REPLACE FUNCTION public._costing_signer_list_logged()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_row public.costing_signer_lists := case when tg_op = 'DELETE' then old else new end;
+begin
+  -- No signed-in employee (the service role, a cascade): nothing to log. A removed employee has no row to point at.
+  if v_actor is null or not exists (select 1 from public.employees e where e.id = v_row.employee_id) then
+    return null;
+  end if;
+  insert into public.ipas_signer_list_log (list_key, employee_id, action, actor_id)
+  values (v_row.list_key, v_row.employee_id, case when tg_op = 'DELETE' then 'removed' else 'added' end, v_actor);
+  return null;
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._employee_has_purchasing_access(p_employee_id uuid)
@@ -10719,6 +10790,32 @@ AS $function$
   select coalesce((select t.mode from public.approval_types t where t.key = p_type), 'off');
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.approval_set_blocks(p_type text, p_no_blocks boolean)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_type public.approval_types;
+begin
+  if public.get_employee_id() is null or not coalesce(public.is_super_admin(), false) then
+    raise exception 'approval_set_blocks: only a Super Admin changes this' using errcode = '42501';
+  end if;
+  if p_no_blocks is null then
+    raise exception 'approval_set_blocks: block or warn' using errcode = '22023';
+  end if;
+  select * into v_type from public.approval_types where key = p_type for update;
+  if v_type.key is null then
+    raise exception 'approval_set_blocks: unknown approval type %', coalesce(p_type, 'null') using errcode = '22023';
+  end if;
+  if not v_type.blocks_editable then
+    raise exception 'approval_set_blocks: % has its own rule for a no', v_type.label using errcode = '42501';
+  end if;
+  update public.approval_types set no_blocks = p_no_blocks where key = p_type;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.approval_set_mode(p_type text, p_mode text)
  RETURNS text
  LANGUAGE plpgsql
@@ -10741,6 +10838,37 @@ begin
   end if;
   update public.approval_types set mode = p_mode where key = p_type;
   return v_old || ' -> ' || p_mode;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.approval_set_step(p_type text, p_step text, p_enabled boolean, p_people_needed integer)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_step public.approval_steps;
+begin
+  if public.get_employee_id() is null or not coalesce(public.is_super_admin(), false) then
+    raise exception 'approval_set_step: only a Super Admin changes the steps' using errcode = '42501';
+  end if;
+  if p_enabled is null or p_people_needed is null or p_people_needed < 1 or p_people_needed > 2 then
+    raise exception 'approval_set_step: a step is on or off, with one person or two' using errcode = '22023';
+  end if;
+  select * into v_step from public.approval_steps where type_key = p_type and key = p_step for update;
+  if v_step.key is null then
+    raise exception 'approval_set_step: % has no step %', coalesce(p_type, 'null'), coalesce(p_step, 'null') using errcode = '22023';
+  end if;
+  if v_step.locked then
+    raise exception 'approval_set_step: this step is locked and cannot be changed' using errcode = '42501';
+  end if;
+  if not p_enabled and not exists (
+       select 1 from public.approval_steps s where s.type_key = p_type and s.key <> p_step and s.enabled) then
+    raise exception 'approval_set_step: at least one step must stay on' using errcode = '22023';
+  end if;
+  update public.approval_steps set enabled = p_enabled, people_needed = p_people_needed
+   where type_key = p_type and key = p_step;
 end;
 $function$
 ;
@@ -10846,6 +10974,10 @@ begin
        and (p_type is null or a.type_key = p_type)
        and coalesce((c.card->>'listable')::boolean, false)
        and public._approval_person_on_step(cs.s, a.record_id, v_actor)
+       and not exists (select 1 from public.approval_answers n
+                        where n.approval_id = a.id and n.step_key = cs.s->>'key'
+                          and n.answered_by = v_actor and n.answer = 'approved' and n.cleared_at is null
+                          and coalesce((cs.s->>'people_needed')::integer, 1) > 1)
      order by 11 desc;
 end;
 $function$
@@ -36425,6 +36557,7 @@ $function$
 
 CREATE TRIGGER activity_general_settings_touch BEFORE UPDATE ON public.activity_general_settings FOR EACH ROW EXECUTE FUNCTION activity_general_settings_touch();
 CREATE TRIGGER activity_type_settings_guard BEFORE UPDATE ON public.activity_type_settings FOR EACH ROW EXECUTE FUNCTION activity_type_settings_guard();
+CREATE TRIGGER approval_steps_guard BEFORE UPDATE ON public.approval_steps FOR EACH ROW EXECUTE FUNCTION _approval_step_guard();
 CREATE TRIGGER trg_committee_task_activity_update_guard BEFORE UPDATE ON public.committee_task_activity FOR EACH ROW EXECUTE FUNCTION chat_message_update_guard();
 CREATE TRIGGER trg_committee_task_logs_stamp_actor BEFORE INSERT ON public.committee_task_logs FOR EACH ROW EXECUTE FUNCTION committee_task_logs_stamp_actor();
 CREATE TRIGGER trg_committee_task_members_guard_grade BEFORE INSERT OR UPDATE ON public.committee_task_members FOR EACH ROW EXECUTE FUNCTION committee_task_members_guard_grade();
@@ -36490,6 +36623,7 @@ CREATE TRIGGER costing_matrix_money_touch BEFORE UPDATE ON public.costing_matrix
 CREATE TRIGGER costing_print_clear_default_factor AFTER UPDATE ON public.costing_matrix_money FOR EACH ROW EXECUTE FUNCTION costing_clear_print_signoffs('costed', 'A markup factor changed', 'default_factor');
 CREATE TRIGGER trg_costing_final_acquire_percent AFTER INSERT OR UPDATE OF final_acquire_percent ON public.costing_matrix_money FOR EACH ROW EXECUTE FUNCTION costing_final_acquire_touch_matrix();
 CREATE TRIGGER costing_settings_stamp BEFORE UPDATE ON public.costing_settings FOR EACH ROW EXECUTE FUNCTION costing_settings_stamp();
+CREATE TRIGGER costing_signer_lists_logged AFTER INSERT OR DELETE ON public.costing_signer_lists FOR EACH ROW EXECUTE FUNCTION _costing_signer_list_logged();
 CREATE TRIGGER costing_events_write AFTER INSERT OR DELETE OR UPDATE ON public.costing_signoffs FOR EACH ROW EXECUTE FUNCTION costing_write_events();
 CREATE TRIGGER costing_signoffs_guard BEFORE UPDATE ON public.costing_signoffs FOR EACH ROW EXECUTE FUNCTION costing_signoffs_guard();
 CREATE TRIGGER costing_abc_moved AFTER INSERT OR DELETE OR UPDATE OF abc_unit ON public.costing_tender_line_prices FOR EACH ROW EXECUTE FUNCTION costing_abc_moved_price();
