@@ -23,7 +23,7 @@
  */
 import { describe, it, expect, beforeAll, afterAll } from "vitest"
 import { clientFor, ensureCastLoaded, ids } from "./cast.js"
-import { serviceClient } from "./stack.js"
+import { serviceClient, sql } from "./stack.js"
 
 const svc = () => serviceClient()
 const rpc = async (who, name, args) => (await clientFor(who)).rpc(name, args)
@@ -35,6 +35,7 @@ export const setMode = async (typeKey, mode) => {
 
 /** Teardown: the engine's rows for a type (they point at employees, which the cast teardown deletes). */
 export const purgeEngine = async (typeKey) => {
+    await svc().from("approval_errors").delete().eq("type_key", typeKey)
     const { data } = await svc().from("approvals").select("id").eq("type_key", typeKey)
     const idsOf = (data ?? []).map((a) => a.id)
     if (!idsOf.length) return
@@ -217,6 +218,136 @@ export function runApprovalContract(fx) {
             } finally {
                 await setMode(fx.typeKey, "live")
             }
+        })
+    })
+
+    describe(`Approval contract, Silent: ${fx.typeKey}`, () => {
+        const engineErrors = async (id) =>
+            (await svc().from("approval_errors").select("*").eq("type_key", fx.typeKey).eq("record_id", id)).data ?? []
+        const notices = async (id) =>
+            (await svc().from("notifications").select("type, recipient_id").eq("reference_id", id)).data ?? []
+        const check = async (id) =>
+            ((await svc().rpc("approval_agreement_check", { p_type: fx.typeKey })).data ?? []).filter((r) => r.record_id === id)
+
+        beforeAll(async () => {
+            await ensureCastLoaded()
+            await fx.setup()
+            await setMode(fx.typeKey, "silent")
+        })
+        afterAll(async () => {
+            await setMode(fx.typeKey, "off")
+            await fx.teardown()
+            await purgeEngine(fx.typeKey)
+        })
+
+        it("follows a real answer into the engine, and shows, sends and changes nothing", async () => {
+            // The same steps in Off give the baseline for what the old way sends.
+            await setMode(fx.typeKey, "off")
+            const base = await fx.open()
+            await fx.oldPath(base, fx.asked, fx.yes)
+            const baseline = (await notices(base)).map((n) => n.type).sort()
+            await setMode(fx.typeKey, "silent")
+
+            const id = await fx.open()
+            expect((await fx.bells(id, fx.asked)).length).toBe(1) // the old bell only, not doubled
+            expect((await fx.oldPath(id, fx.asked, fx.yes)).error).toBeNull()
+            expect((await fx.fields(id)).state).toBe(fx.yes)
+            const { approvals, answers } = await engineRows(id)
+            expect(approvals).toHaveLength(1)
+            expect(approvals[0].state).toBe(fx.yes)
+            expect(answers.filter((a) => a.cleared_at === null && a.detail?.via === "old path")).toHaveLength(1)
+            expect((await notices(id)).map((n) => n.type).sort()).toEqual(baseline)
+            // Nothing on screen: the lists and the record's card stay empty, and the engine takes no answer.
+            expect(await forRecord(fx.asked, id)).toBeNull()
+            expect(await waitingFor(fx.asked, id)).toBe(false)
+            expect((await answer(fx.asked, id, fx.no, "x")).error?.code).toBe("55000")
+            expect(await engineErrors(id)).toHaveLength(0)
+        })
+
+        it("catches a direct write to the module's fields, once", async () => {
+            const id = await fx.open()
+            await fx.oldFieldWrite(id, fx.yes)
+            const { approvals, answers } = await engineRows(id)
+            expect(approvals).toHaveLength(1)
+            expect(approvals[0].state).toBe(fx.yes)
+            expect(answers.filter((a) => a.cleared_at === null)).toHaveLength(1)
+        })
+
+        it("saves the real answer when the engine fails, and logs the error", async () => {
+            const id = await fx.open()
+            await sql().query(`
+                create or replace function public._approval_fail_for_test() returns trigger language plpgsql as
+                $$ begin raise exception 'engine broken on purpose'; end $$;
+                create trigger approval_fail_for_test before insert or update on public.approval_answers
+                  for each row execute function public._approval_fail_for_test();
+                create trigger approval_fail_for_test2 before update on public.approvals
+                  for each row execute function public._approval_fail_for_test();`)
+            try {
+                expect((await fx.oldPath(id, fx.asked, fx.yes)).error).toBeNull()
+            } finally {
+                await sql().query(`
+                    drop trigger if exists approval_fail_for_test on public.approval_answers;
+                    drop trigger if exists approval_fail_for_test2 on public.approvals;
+                    drop function if exists public._approval_fail_for_test();`)
+            }
+            expect((await fx.fields(id)).state).toBe(fx.yes)
+            const errs = await engineErrors(id)
+            expect(errs).toHaveLength(1)
+            expect(errs[0].source).toBe("observe")
+            expect(errs[0].message).toMatch(/engine broken on purpose/)
+        })
+
+        it("fills in from the module's fields once, for waiting and finished records", async () => {
+            await setMode(fx.typeKey, "off")
+            const waiting = await fx.open()
+            const done = await fx.open()
+            expect((await fx.oldPath(done, fx.asked, fx.yes)).error).toBeNull()
+            expect((await engineRows(waiting)).approvals).toHaveLength(0)
+
+            const snapshot = async () => {
+                const w = await engineRows(waiting)
+                const d = await engineRows(done)
+                return JSON.stringify([w.approvals.map((a) => [a.state, a.round]), w.answers.length, d.approvals.map((a) => [a.state, a.round]), d.answers.map((a) => [a.answer, a.answered_by])])
+            }
+            await setMode(fx.typeKey, "silent")
+            const once = await snapshot()
+            const parsed = JSON.parse(once)
+            expect(parsed[0]).toEqual([["waiting", 1]])
+            expect(parsed[2]).toEqual([[fx.yes, 1]])
+            expect(parsed[3]).toEqual([[fx.yes, ids[fx.asked]]])
+
+            await setMode(fx.typeKey, "live") // silent -> live: nothing more to fill
+            await setMode(fx.typeKey, "off")
+            await setMode(fx.typeKey, "silent") // off -> silent again
+            expect(await snapshot()).toBe(once)
+            expect((await svc().rpc("approval_backfill", { p_type: fx.typeKey })).data).toBe(0)
+        })
+
+        it("reports nothing when the engine and the module agree", async () => {
+            const id = await fx.open()
+            expect(await check(id)).toEqual([])
+            await fx.oldPath(id, fx.asked, fx.yes)
+            expect(await check(id)).toEqual([])
+        })
+
+        it("names the record, and the person, for a difference planted by the test", async () => {
+            const id = await fx.open()
+            await forRecord(fx.asked, id)
+            // Plant: the engine thinks it was answered, the module's fields still say waiting.
+            const { error } = await svc().from("approvals").update({ state: fx.yes, closed_at: new Date().toISOString() })
+                .eq("type_key", fx.typeKey).eq("record_id", id)
+            expect(error).toBeNull()
+            const rows = await check(id)
+            expect(rows.find((r) => r.kind === "state" && r.person_id === null)).toMatchObject({ engine: fx.yes, describe: "waiting" })
+            expect(rows.find((r) => r.kind === "old page only")?.person_id).toBe(ids[fx.asked])
+            // The daily run writes the same differences to the engine's log.
+            const { data: n } = await svc().rpc("approval_agreement_log")
+            expect(n).toBeGreaterThanOrEqual(rows.length)
+            expect((await engineErrors(id)).filter((e) => e.source === "agreement").length).toBe(rows.length)
+        })
+
+        it("lets nobody but the operator run the check", async () => {
+            expect((await rpc(fx.asked, "approval_agreement_check", { p_type: fx.typeKey })).error).not.toBeNull()
         })
     })
 }

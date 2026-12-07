@@ -76,6 +76,17 @@ create table if not exists public."approval_answers" (
   "cleared_reason" text
 );
 
+create table if not exists public."approval_errors" (
+  "id" bigint not null generated always as identity,
+  "at" timestamp with time zone not null default now(),
+  "type_key" text,
+  "record_id" uuid,
+  "source" text not null,
+  "message" text not null,
+  "sqlstate" text,
+  "detail" jsonb
+);
+
 create table if not exists public."approval_steps" (
   "type_key" text not null,
   "key" text not null,
@@ -2227,6 +2238,7 @@ alter table activity_general_settings add constraint "activity_general_settings_
 alter table activity_type_settings add constraint "activity_type_settings_pkey" PRIMARY KEY (activity_type);
 alter table app_settings add constraint "app_settings_pkey" PRIMARY KEY (id);
 alter table approval_answers add constraint "approval_answers_pkey" PRIMARY KEY (id);
+alter table approval_errors add constraint "approval_errors_pkey" PRIMARY KEY (id);
 alter table approval_steps add constraint "approval_steps_pkey" PRIMARY KEY (type_key, key);
 alter table approval_types add constraint "approval_types_pkey" PRIMARY KEY (key);
 alter table approvals add constraint "approvals_pkey" PRIMARY KEY (id);
@@ -3384,6 +3396,7 @@ alter table public."activity_general_settings" enable row level security;
 alter table public."activity_type_settings" enable row level security;
 alter table public."app_settings" enable row level security;
 alter table public."approval_answers" enable row level security;
+alter table public."approval_errors" enable row level security;
 alter table public."approval_steps" enable row level security;
 alter table public."approval_types" enable row level security;
 alter table public."approvals" enable row level security;
@@ -5737,6 +5750,23 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._approval_engine_waiting(p_type text)
+ RETURNS TABLE(person_id uuid, record_id uuid)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the agreement check).
+  select p.person, a.record_id
+    from public.approvals a
+    cross join lateral (select a.steps -> (a.current_step - 1) as s) cs
+    cross join lateral (select public._approval_card(a.type_key, a.record_id) as card) c
+    cross join lateral public._approval_step_people(cs.s, a.record_id) p(person)
+   where a.type_key = p_type
+     and a.state = 'waiting'
+     and coalesce((c.card->>'listable')::boolean, false);
+$function$
+;
 CREATE OR REPLACE FUNCTION public._approval_ensure(p_type text, p_record uuid, p_notify boolean DEFAULT false)
  RETURNS uuid
  LANGUAGE plpgsql
@@ -5784,6 +5814,23 @@ begin
     perform public._approval_notify_needed(v_id);
   end if;
   return v_id;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_log_error(p_type text, p_record uuid, p_source text, p_message text, p_sqlstate text DEFAULT NULL::text, p_detail jsonb DEFAULT NULL::jsonb)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the engine).
+begin
+  begin
+    insert into public.approval_errors (type_key, record_id, source, message, sqlstate, detail)
+    values (p_type, p_record, p_source, left(coalesce(p_message, ''), 1000), p_sqlstate, p_detail);
+  exception when others then
+    raise warning '_approval_log_error: % (%)', sqlerrm, sqlstate;
+  end;
 end;
 $function$
 ;
@@ -5857,9 +5904,36 @@ begin
        set state = v_answer, closed_at = case when v_answer = 'waiting' then null else now() end
      where id = v_id;
   exception when others then
-    raise warning '_approval_observe_request: % (%)', sqlerrm, sqlstate;
+    perform public._approval_log_error('request_approval', new.id, 'observe', sqlerrm, sqlstate);
   end;
   return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_old_waiting(p_type text)
+ RETURNS TABLE(person_id uuid, record_id uuid)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the agreement check).
+begin
+  case p_type
+    when 'request_approval' then
+      return query
+        select l.employee_id, r.id
+          from public.purchase_requests r
+          left join public.sales_opportunities o on o.id = r.opportunity_id
+          cross join public.ipas_signer_lists l
+          join public.employees e on e.id = l.employee_id
+         where l.list_key = 'request_approvers'
+           and not coalesce(e.is_deleted, false)
+           and r.approval_state = 'waiting'
+           and r.deleted_at is null
+           and (o.id is null or public._sor_purchasing_closed_reason(o) is distinct from 'lost');
+    else
+      raise exception '_approval_old_waiting: unknown approval type %', p_type using errcode = '22023';
+  end case;
 end;
 $function$
 ;
@@ -8636,14 +8710,23 @@ CREATE OR REPLACE FUNCTION public._purchase_request_approval_ask()
  SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
+declare
+  v_mode text := public._approval_mode('request_approval');
 begin
-  if public._approval_mode('request_approval') = 'live' then
+  if v_mode = 'live' then
     begin
       perform public._approval_ensure('request_approval', new.id, true);
     exception when others then
-      raise warning '_purchase_request_approval_ask: % (%)', sqlerrm, sqlstate;
+      perform public._approval_log_error('request_approval', new.id, 'ask', sqlerrm, sqlstate);
     end;
     return null;
+  end if;
+  if v_mode = 'silent' then
+    begin
+      perform public._approval_ensure('request_approval', new.id, false);
+    exception when others then
+      perform public._approval_log_error('request_approval', new.id, 'ask', sqlerrm, sqlstate);
+    end;
   end if;
   if new.approval_state = 'waiting' then
     insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
@@ -10654,6 +10737,95 @@ BEGIN
 END;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.approval_agreement_check(p_type text DEFAULT NULL::text)
+ RETURNS TABLE(type_key text, kind text, record_id uuid, person_id uuid, engine text, describe text)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (operator = service role).
+declare
+  v_type text;
+begin
+  for v_type in select t.key from public.approval_types t
+                 where (p_type is null and t.mode <> 'off') or t.key = p_type
+                 order by t.key
+  loop
+    -- Per record
+    return query
+      with ids as (
+        select r as rid from public._approval_records(v_type) r
+        union
+        select a.record_id from public.approvals a where a.type_key = v_type
+      ), pairs as (
+        select i.rid,
+               public._approval_describe(v_type, i.rid) as d,
+               (select a from public.approvals a where a.type_key = v_type and a.record_id = i.rid
+                 order by a.round desc limit 1) as ap
+          from ids i
+      ), withans as (
+        select p.rid, p.d, p.ap,
+               (select x from public.approval_answers x
+                 where x.approval_id = (p.ap).id and x.cleared_at is null
+                 order by x.answered_at desc, x.id desc limit 1) as ans
+          from pairs p
+      )
+      select v_type, k.kind, w.rid, null::uuid, k.eng, k.des
+        from withans w
+        cross join lateral (
+          select * from (values
+            ('missing',     case when w.d is not null and (w.ap).id is null then 'no Approval' end,
+                            case when w.d is not null and (w.ap).id is null then w.d->>'state' end),
+            ('extra',       case when w.d is null and (w.ap).state = 'waiting' then 'waiting' end,
+                            case when w.d is null and (w.ap).state = 'waiting' then 'nothing waits' end),
+            ('state',       case when w.d is not null and (w.ap).id is not null and (w.ap).state is distinct from (w.d->>'state') then (w.ap).state end,
+                            case when w.d is not null and (w.ap).id is not null and (w.ap).state is distinct from (w.d->>'state') then w.d->>'state' end),
+            ('answered by', case when w.d is not null and (w.ap).state not in ('waiting', 'cancelled') and (w.ap).state = (w.d->>'state')
+                                      and (w.ans).answered_by is distinct from nullif(w.d->>'by', '')::uuid then (w.ans).answered_by::text end,
+                            case when w.d is not null and (w.ap).state not in ('waiting', 'cancelled') and (w.ap).state = (w.d->>'state')
+                                      and (w.ans).answered_by is distinct from nullif(w.d->>'by', '')::uuid then w.d->>'by' end),
+            ('reason',      case when w.d is not null and (w.ap).state not in ('waiting', 'cancelled') and (w.ap).state = (w.d->>'state')
+                                      and nullif((w.ans).reason, '') is distinct from nullif(w.d->>'reason', '') then coalesce((w.ans).reason, '') end,
+                            case when w.d is not null and (w.ap).state not in ('waiting', 'cancelled') and (w.ap).state = (w.d->>'state')
+                                      and nullif((w.ans).reason, '') is distinct from nullif(w.d->>'reason', '') then coalesce(w.d->>'reason', '') end)
+          ) as v(kind, eng, des)
+          where v.eng is not null
+        ) k;
+
+    -- Per person
+    return query
+      select v_type, 'old page only'::text, o.record_id, o.person_id, 'not waiting for them'::text, 'waiting for them'::text
+        from public._approval_old_waiting(v_type) o
+       where not exists (select 1 from public._approval_engine_waiting(v_type) e
+                          where e.person_id = o.person_id and e.record_id = o.record_id);
+    return query
+      select v_type, 'engine only'::text, e.record_id, e.person_id, 'waiting for them'::text, 'not waiting for them'::text
+        from public._approval_engine_waiting(v_type) e
+       where not exists (select 1 from public._approval_old_waiting(v_type) o
+                          where e.person_id = o.person_id and e.record_id = o.record_id);
+  end loop;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.approval_agreement_log()
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the daily job).
+declare
+  v_n integer;
+begin
+  insert into public.approval_errors (type_key, record_id, source, message, detail)
+  select c.type_key, c.record_id, 'agreement', c.kind || ' differs',
+         jsonb_build_object('kind', c.kind, 'person_id', c.person_id, 'engine', c.engine, 'describe', c.describe)
+    from public.approval_agreement_check() c;
+  get diagnostics v_n = row_count;
+  return v_n;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.approval_answer(p_type text, p_record uuid, p_step text, p_answer text, p_reason text DEFAULT NULL::text, p_detail jsonb DEFAULT '{}'::jsonb, p_seen_state text DEFAULT NULL::text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -10697,7 +10869,7 @@ declare
   v_actor uuid := public.get_employee_id();
   v_id uuid;
 begin
-  if v_actor is null or not public._approval_can_read(p_type, p_record) then
+  if v_actor is null or public._approval_mode(p_type) <> 'live' or not public._approval_can_read(p_type, p_record) then
     return null;
   end if;
   select a.id into v_id from public.approvals a
@@ -10729,14 +10901,14 @@ AS $function$
 declare
   v_old text;
 begin
-  if p_mode is null or p_mode not in ('off', 'live') then
-    raise exception 'approval_set_mode: mode must be off or live (silent comes with a later ticket)' using errcode = '22023';
+  if p_mode is null or p_mode not in ('off', 'silent', 'live') then
+    raise exception 'approval_set_mode: mode must be off, silent or live' using errcode = '22023';
   end if;
   select mode into v_old from public.approval_types where key = p_type for update;
   if not found then
     raise exception 'approval_set_mode: unknown approval type %', coalesce(p_type, 'null') using errcode = '22023';
   end if;
-  if p_mode = 'live' and v_old = 'off' then
+  if p_mode in ('silent', 'live') and v_old = 'off' then
     perform public.approval_backfill(p_type);
   end if;
   update public.approval_types set mode = p_mode where key = p_type;
