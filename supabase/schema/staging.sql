@@ -87,6 +87,14 @@ create table if not exists public."approval_errors" (
   "detail" jsonb
 );
 
+create table if not exists public."approval_known_differences" (
+  "type_key" text not null,
+  "kind" text not null,
+  "record_id" uuid,
+  "person_id" uuid,
+  "first_seen" timestamp with time zone not null default now()
+);
+
 create table if not exists public."approval_steps" (
   "type_key" text not null,
   "key" text not null,
@@ -97,7 +105,8 @@ create table if not exists public."approval_steps" (
   "answers" text[] not null,
   "people_needed" integer not null default 1,
   "enabled" boolean not null default true,
-  "locked" boolean not null default false
+  "locked" boolean not null default false,
+  "decline_advances" boolean not null default false
 );
 
 create table if not exists public."approval_types" (
@@ -109,7 +118,8 @@ create table if not exists public."approval_types" (
   "can_change" boolean not null default false,
   "notify_base" text not null,
   "created_at" timestamp with time zone not null default now(),
-  "blocks_editable" boolean not null default false
+  "blocks_editable" boolean not null default false,
+  "anyone_takes_back" boolean not null default false
 );
 
 create table if not exists public."approvals" (
@@ -320,7 +330,8 @@ create table if not exists public."costing_bid_decisions" (
   "cleared_at" timestamp with time zone,
   "cleared_reason" text,
   "planned_cost_total" numeric(18,2),
-  "unlocked_by" uuid
+  "unlocked_by" uuid,
+  "evaluation_waived" boolean not null default false
 );
 
 create table if not exists public."costing_column_bands" (
@@ -3169,6 +3180,7 @@ alter table meeting_requests add constraint "meeting_requests_venue_clash" TRIGG
 -- ============================================================
 
 CREATE INDEX approval_answers_by_approval ON public.approval_answers USING btree (approval_id);
+CREATE UNIQUE INDEX approval_known_differences_key ON public.approval_known_differences USING btree (type_key, kind, COALESCE(record_id, '00000000-0000-0000-0000-000000000000'::uuid), COALESCE(person_id, '00000000-0000-0000-0000-000000000000'::uuid));
 CREATE UNIQUE INDEX approvals_one_open ON public.approvals USING btree (type_key, record_id) WHERE (state = 'waiting'::text);
 CREATE INDEX approvals_waiting ON public.approvals USING btree (type_key, opened_at) WHERE (state = 'waiting'::text);
 CREATE INDEX bug_report_notes_report_idx ON public.bug_report_notes USING btree (report_id, created_at);
@@ -3398,6 +3410,7 @@ alter table public."activity_type_settings" enable row level security;
 alter table public."app_settings" enable row level security;
 alter table public."approval_answers" enable row level security;
 alter table public."approval_errors" enable row level security;
+alter table public."approval_known_differences" enable row level security;
 alter table public."approval_steps" enable row level security;
 alter table public."approval_types" enable row level security;
 alter table public."approvals" enable row level security;
@@ -5595,15 +5608,16 @@ begin
   insert into public.approval_answers (approval_id, step_key, answered_by, answer, reason, detail)
   values (v_id, p_step, p_actor, p_answer, v_reason, coalesce(p_detail, '{}'::jsonb));
 
-  if p_answer = 'approved' then
+  -- The next step, for a yes, or for a no on a step whose no moves on.
+  if p_answer = 'approved' or coalesce((v_step->>'decline_advances')::boolean, false) then
     select min((s->>'position')::integer) into v_next
       from jsonb_array_elements(v_a.steps) s
      where (s->>'position')::integer > (v_step->>'position')::integer;
-    if v_next is null then
-      v_new_state := 'approved';
-    else
-      v_new_state := 'waiting';
-    end if;
+  end if;
+  if v_next is not null then
+    v_new_state := 'waiting';
+  elsif p_answer = 'approved' then
+    v_new_state := 'approved';
   else
     v_new_state := p_answer;
   end if;
@@ -5616,17 +5630,17 @@ begin
   v_card := public._approval_card(p_type, p_record);
   if v_new_state = 'waiting' then
     perform public._approval_notify_needed(v_id);
-  else
-    v_desc := public._approval_describe(p_type, p_record);
-    insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
-    select e.id, p_actor, v_type.notify_base || '_ANSWERED',
-           coalesce(v_card->>'noun', v_type.label) || ' ' || p_answer,
-           left(coalesce(v_card->>'summary', v_type.label) || case when v_reason is not null then ': ' || v_reason else '' end, 280),
-           p_record::text
-      from (select distinct (x #>> '{}')::uuid as id from jsonb_array_elements(coalesce(v_desc->'notify', '[]'::jsonb)) x) r
-      join public.employees e on e.id = r.id
-     where not coalesce(e.is_deleted, false) and e.id <> p_actor;
   end if;
+  -- The people on the record hear every answer, with its reason.
+  v_desc := public._approval_describe(p_type, p_record);
+  insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+  select e.id, p_actor, v_type.notify_base || '_ANSWERED',
+         coalesce(v_card->>'noun', v_type.label) || ' ' || p_answer,
+         left(coalesce(v_card->>'summary', v_type.label) || case when v_reason is not null then ': ' || v_reason else '' end, 280),
+         p_record::text
+    from (select distinct (x #>> '{}')::uuid as id from jsonb_array_elements(coalesce(v_desc->'notify', '[]'::jsonb)) x) r
+    join public.employees e on e.id = r.id
+   where not coalesce(e.is_deleted, false) and e.id <> p_actor;
 
   return public._approval_read(v_id, p_actor);
 end;
@@ -5642,6 +5656,11 @@ AS $function$
 declare
   v_req public.purchase_requests;
   v_name text;
+  v_table text;
+  g record;
+  v_status text;
+  v_sig text;
+  v_res jsonb;
 begin
   case p_type
     when 'request_approval' then
@@ -5679,6 +5698,83 @@ begin
              else 'Declined by ' || coalesce(v_name, 'an approver') || ': ' || p_reason end,
         jsonb_build_object('event', 'approval_answered', 'answer', p_answer, 'reason', case when p_answer = 'declined' then p_reason end)
       );
+    when 'sil_leave', 'lwop_leave', 'offset_leave' then
+      v_table := public._approval_leave_table(p_type);
+      -- Lock the whole group first, as today's decision functions do.
+      execute format('select 1 from public.%I where leave_group_id = $1 order by id for update', v_table) using p_record;
+      select * into g from public._approval_leave_group(v_table, p_record);
+      if g.employee_id is null then
+        raise exception 'Leave application not found.' using errcode = 'P0002';
+      end if;
+      -- The engine's own check: today some of these rely on the caller's row access, which does not apply here.
+      if g.employee_id = p_actor then
+        raise exception 'You cannot answer your own request.' using errcode = '42501';
+      end if;
+
+      if p_step = 'head' then
+        if p_answer = 'taken_back' then
+          raise exception 'The department head''s answer stands. HR can override it.' using errcode = '22023';
+        end if;
+        if g.status = 'CANCELLED' then
+          raise exception 'This request was withdrawn.' using errcode = '22023';
+        end if;
+        if g.status <> 'PENDING' or g.head_status <> 'PENDING' then
+          raise exception 'The department head has already answered.' using errcode = '22023';
+        end if;
+        select signature_path into v_sig from public.employees where id = p_actor;
+        -- As the head decision is written today: the decider becomes the routed head on the record.
+        execute format('update public.%I set head_status = $1, head_note = $2, head_decided_at = now(), '
+                       'head_signature_version = $3, head_id = $4 where leave_group_id = $5', v_table)
+          using case p_answer when 'approved' then 'APPROVED' else 'REJECTED' end, p_reason, v_sig, p_actor, p_record;
+        return;
+      end if;
+
+      -- The HR step.
+      if g.status = 'CANCELLED' then
+        raise exception 'This request was withdrawn.' using errcode = '22023';
+      end if;
+      if p_answer = 'taken_back' or g.status in ('APPROVED', 'REJECTED') then
+        -- Undo, as HR does today (a change of mind is an undo, then the new decision).
+        v_res := case v_table
+                   when 'sil_leaves' then public.undo_sil_leave_decision(p_record, p_actor)
+                   when 'lwop_leaves' then public.undo_lwop_leave_decision(p_record, p_actor)
+                   else public.undo_offset_leave_decision(p_record, p_actor)
+                 end;
+        if coalesce((v_res->>'refund_withheld')::boolean, false) then
+          insert into public.system_audit_logs (author_id, type, entity_type, entity_id, content, metadata)
+          values (p_actor, 'SYSTEM', 'SIL_LEAVE', p_record::text,
+                  'SIL refund withheld: ' || (v_res->>'total_hours') || ' hrs were NOT credited back to '
+                  || coalesce(v_res->>'employee_name', 'the employee') || ' because their current employment status ("'
+                  || coalesce(v_res->>'employment_status', '—') || '") is not SIL-eligible. Review manually if this balance needs correcting.',
+                  jsonb_build_object('event', 'SIL_REFUND_ANOMALY', 'employeeId', v_res->>'employee_id'));
+        end if;
+        if p_answer = 'taken_back' then
+          return;
+        end if;
+      end if;
+
+      v_status := case p_answer when 'approved' then 'APPROVED' else 'REJECTED' end;
+      -- Approving before the head said yes, or over the head's no, is HR's override, and it needs a reason.
+      -- LWOP's decision function gates a no on the head stage too, so a no there is an override as well.
+      if g.head_status <> 'APPROVED' and not g.hr_override and (p_answer = 'approved' or v_table = 'lwop_leaves') then
+        if p_reason is null then
+          raise exception 'Approving over the department head needs a reason.' using errcode = '22023';
+        end if;
+        execute format('update public.%I set hr_override = true where leave_group_id = $1', v_table) using p_record;
+      end if;
+
+      if v_table = 'sil_leaves' then
+        perform public.decide_sil_leave_decision(p_record, v_status, p_reason, p_actor);
+      elsif v_table = 'lwop_leaves' then
+        perform public.decide_lwop_leave_decision(p_record, v_status, p_reason, p_actor);
+      else
+        perform public.decide_offset_leave_decision(
+          p_record, v_status, p_reason, p_actor,
+          case when p_answer = 'approved' then nullif(p_detail->>'approved_hours', '')::numeric end);
+      end if;
+    -- >>> TYPE BRANCH: eval_approval (#1514). Logic lives in _approval_eval_*.
+    when 'eval_approval' then
+      perform public._approval_eval_apply(p_record, p_answer, p_reason, p_detail, p_actor);
     else
       raise exception '_approval_apply: unknown approval type %', p_type using errcode = '22023';
   end case;
@@ -5692,10 +5788,26 @@ CREATE OR REPLACE FUNCTION public._approval_can_read(p_type text, p_record uuid)
  SET search_path TO 'public'
 AS $function$
 -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+declare
+  v_me uuid;
 begin
   case p_type
     when 'request_approval' then
       return public.can_read_purchase_request(p_record);
+    when 'sil_leave', 'lwop_leave', 'offset_leave' then
+      -- The person who filed it, the routed head, and the people who run Time off.
+      v_me := public.get_employee_id();
+      if v_me is null then
+        return false;
+      end if;
+      return exists (
+        select 1 from public._approval_leave_group(public._approval_leave_table(p_type), p_record) g
+         where g.employee_id = v_me or g.head_id = v_me
+            or exists (select 1 from public._approval_time_off_staff() s where s = v_me)
+      );
+    -- >>> TYPE BRANCH: eval_approval (#1514). Logic lives in _approval_eval_*.
+    when 'eval_approval' then
+      return public.costing_can_read(p_record);
     else
       return false;
   end case;
@@ -5709,6 +5821,11 @@ CREATE OR REPLACE FUNCTION public._approval_card(p_type text, p_record uuid)
  SET search_path TO 'public'
 AS $function$
 -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+declare
+  g record;
+  v_name text;
+  v_label text;
+  v_range text;
 begin
   case p_type
     when 'request_approval' then
@@ -5730,6 +5847,29 @@ begin
         left join public.employees e on e.id = r.created_by
         where r.id = p_record
       );
+    when 'sil_leave', 'lwop_leave', 'offset_leave' then
+      select * into g from public._approval_leave_group(public._approval_leave_table(p_type), p_record);
+      if g.employee_id is null then
+        return null;
+      end if;
+      select e.name into v_name from public.employees e where e.id = g.employee_id;
+      select t.label into v_label from public.approval_types t where t.key = p_type;
+      v_range := case when g.dates[1] = g.dates[array_length(g.dates, 1)]
+                      then to_char(g.dates[1], 'FMDD Mon YYYY')
+                      else to_char(g.dates[1], 'FMDD Mon') || ' to ' || to_char(g.dates[array_length(g.dates, 1)], 'FMDD Mon YYYY') end;
+      return jsonb_build_object(
+        'noun', v_label,
+        'ref', v_range,
+        'title', trim_scale(g.total_hours)::text || ' hrs ' || v_label,
+        'person_id', g.employee_id,
+        'person_name', v_name,
+        'summary', left(coalesce(v_name, 'An employee') || ': ' || trim_scale(g.total_hours)::text || ' hrs ' || v_label || ' (' || v_range || ')', 280),
+        'opened_at', g.created_at,
+        'listable', g.status = 'PENDING'
+      );
+    -- >>> TYPE BRANCH: eval_approval (#1514). Logic lives in _approval_eval_*.
+    when 'eval_approval' then
+      return public._approval_eval_card(p_record);
     else
       raise exception '_approval_card: unknown approval type %', p_type using errcode = '22023';
   end case;
@@ -5745,6 +5885,10 @@ AS $function$
 -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
 declare
   v_req public.purchase_requests;
+  g record;
+  v_has_head boolean;
+  v_state text;
+  v_answers jsonb := '[]'::jsonb;
 begin
   case p_type
     when 'request_approval' then
@@ -5766,6 +5910,45 @@ begin
           ) s where x is not null
         )
       );
+    when 'sil_leave', 'lwop_leave', 'offset_leave' then
+      select * into g from public._approval_leave_group(public._approval_leave_table(p_type), p_record);
+      if g.employee_id is null then
+        return null;
+      end if;
+      v_state := case g.status when 'PENDING' then 'waiting' when 'APPROVED' then 'approved'
+                               when 'REJECTED' then 'declined' when 'CANCELLED' then 'cancelled' end;
+      if v_state is null then
+        return null;
+      end if;
+      -- A request filed without a routed head has no head step.
+      v_has_head := g.head_id is not null or g.head_status <> 'APPROVED';
+      if v_has_head and g.head_status in ('APPROVED', 'REJECTED') then
+        v_answers := v_answers || jsonb_build_array(jsonb_build_object(
+          'step', 'head', 'answer', case g.head_status when 'APPROVED' then 'approved' else 'declined' end,
+          'by', g.head_id, 'reason', g.head_note, 'at', g.head_decided_at));
+      end if;
+      if g.status in ('APPROVED', 'REJECTED') then
+        v_answers := v_answers || jsonb_build_array(jsonb_build_object(
+          'step', 'hr', 'answer', case g.status when 'APPROVED' then 'approved' else 'declined' end,
+          'by', g.hr_processed_by, 'reason', g.hr_notes, 'at', g.hr_processed_at,
+          'detail', case when g.approved_hours is not null then jsonb_build_object('approved_hours', g.approved_hours) else '{}'::jsonb end
+                    || case when g.hr_override then jsonb_build_object('override', true) else '{}'::jsonb end));
+      end if;
+      return jsonb_build_object(
+        'state', v_state,
+        'by', case when g.status in ('APPROVED', 'REJECTED') then g.hr_processed_by end,
+        'at', case when g.status in ('APPROVED', 'REJECTED') then g.hr_processed_at end,
+        'reason', case when g.status in ('APPROVED', 'REJECTED') then g.hr_notes end,
+        'opener', g.employee_id,
+        'notify', jsonb_build_array(g.employee_id),
+        'current', case when v_has_head and g.head_status = 'PENDING' then 'head' else 'hr' end,
+        'skip', case when v_has_head then '[]'::jsonb else jsonb_build_array('head') end,
+        -- A withdrawn request keeps the answers it had; they are not re-read.
+        'answers', case when v_state = 'cancelled' then null else v_answers end
+      );
+    -- >>> TYPE BRANCH: eval_approval (#1514). Logic lives in _approval_eval_*.
+    when 'eval_approval' then
+      return public._approval_eval_describe(p_record);
     else
       raise exception '_approval_describe: unknown approval type %', p_type using errcode = '22023';
   end case;
@@ -5801,6 +5984,8 @@ declare
   v_desc jsonb;
   v_steps jsonb;
   v_state text;
+  v_cur integer;
+  v_skip text[];
 begin
   select a.id into v_id from public.approvals a
    where a.type_key = p_type and a.record_id = p_record
@@ -5814,29 +5999,410 @@ begin
     return null;
   end if;
 
+  v_skip := coalesce(array(select jsonb_array_elements_text(v_desc->'skip')), '{}'::text[]);
   select coalesce(jsonb_agg(jsonb_build_object(
-           'key', s.key, 'position', s.position, 'word', s.word, 'who_kind', s.who_kind, 'who_ref', s.who_ref,
-           'answers', to_jsonb(s.answers), 'people_needed', s.people_needed) order by s.position), '[]'::jsonb)
+           'key', s.key, 'position', s.rn, 'word', s.word, 'who_kind', s.who_kind, 'who_ref', s.who_ref,
+           'answers', to_jsonb(s.answers), 'people_needed', s.people_needed,
+           'decline_advances', s.decline_advances) order by s.rn), '[]'::jsonb)
     into v_steps
-    from public.approval_steps s
-   where s.type_key = p_type and s.enabled;
+    from (select t.*, row_number() over (order by t.position) as rn
+            from public.approval_steps t
+           where t.type_key = p_type and t.enabled and not (t.key = any (v_skip))) s;
 
   v_state := v_desc->>'state';
-  insert into public.approvals (type_key, record_id, state, steps, opened_by, opened_at, closed_at)
-  values (p_type, p_record, v_state, v_steps, nullif(v_desc->>'opener', '')::uuid, now(),
+  select (s->>'position')::integer into v_cur from jsonb_array_elements(v_steps) s where s->>'key' = v_desc->>'current';
+  v_cur := coalesce(v_cur, 1);
+
+  insert into public.approvals (type_key, record_id, state, steps, current_step, opened_by, opened_at, closed_at)
+  values (p_type, p_record, v_state, v_steps, v_cur, nullif(v_desc->>'opener', '')::uuid, now(),
           case when v_state = 'waiting' then null else coalesce(nullif(v_desc->>'at', '')::timestamptz, now()) end)
   returning id into v_id;
 
-  if v_state <> 'waiting' then
+  if jsonb_typeof(v_desc->'answers') = 'array' then
+    -- The module says each step's answer.
+    insert into public.approval_answers (approval_id, step_key, answered_by, answer, reason, detail, answered_at)
+    select v_id, a->>'step', nullif(a->>'by', '')::uuid, a->>'answer', nullif(a->>'reason', ''),
+           coalesce(a->'detail', '{}'::jsonb) || jsonb_build_object('filled_in', true),
+           coalesce(nullif(a->>'at', '')::timestamptz, now())
+      from jsonb_array_elements(v_desc->'answers') a
+     where exists (select 1 from jsonb_array_elements(v_steps) s where s->>'key' = a->>'step');
+  elsif v_state not in ('waiting', 'cancelled') then
     -- Already answered through the module's fields: keep that as the answer.
     insert into public.approval_answers (approval_id, step_key, answered_by, answer, reason, detail, answered_at)
     values (v_id, v_steps->0->>'key', nullif(v_desc->>'by', '')::uuid, v_state, nullif(v_desc->>'reason', ''),
             jsonb_build_object('filled_in', true), coalesce(nullif(v_desc->>'at', '')::timestamptz, now()));
-  elsif p_notify then
+  end if;
+  if v_state = 'waiting' and p_notify then
     perform public._approval_notify_needed(v_id);
   end if;
   return v_id;
 end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_eval_apply(p_record uuid, p_answer text, p_reason text, p_detail jsonb, p_actor uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the engine).
+declare
+  m public.costing_matrices;
+  v_signature text;
+  v_decline boolean := coalesce((p_detail->>'decline_signature')::boolean, false);
+begin
+  if p_answer = 'taken_back' then
+    raise exception 'costing_sign: the evaluation approval is cleared by a change, not taken back' using errcode = '22023';
+  end if;
+  select * into m from public.costing_matrices x where x.id = public.costing_subject_matrix(p_record);
+  if m.id is null then
+    raise exception 'costing_sign: not found' using errcode = '22023';
+  end if;
+  -- The caller's own read access, which costing_sign checked itself and the engine cannot see.
+  if not public.costing_can_read(p_record) then
+    raise exception 'costing_sign: not allowed' using errcode = '42501';
+  end if;
+  if m.technical_incharge_id = p_actor then
+    raise exception 'costing_sign: the Technical in-charge cannot approve the evaluation, so someone else has to' using errcode = '42501';
+  end if;
+  if m.compliance is null then
+    raise exception 'costing_sign: the Technical verdict is not given yet' using errcode = '22023';
+  end if;
+  if m.compliance = 'deviates' and nullif(btrim(m.compliance_note), '') is null then
+    raise exception 'costing_sign: a deviation needs the Technical note first' using errcode = '22023';
+  end if;
+  if exists (select 1 from public.costing_signoffs s where s.matrix_id = m.id and s.role = 'evaluation_approved' and s.cleared_at is null) then
+    raise exception 'costing_sign: the evaluation is already approved' using errcode = '22023';
+  end if;
+
+  if not v_decline then
+    select nullif(btrim(e.signature_path), '') into v_signature from public.employees e where e.id = p_actor;
+  end if;
+  insert into public.costing_signoffs (matrix_id, role, signed_by, signature_declined, signature_version)
+  values (m.id, 'evaluation_approved', p_actor, v_decline, v_signature);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_eval_card(p_record uuid)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  select jsonb_build_object(
+    'noun', 'S0 Evaluation',
+    'ref', coalesce(nullif(o.sales_reference, ''), o.sor_code, o.opportunity_no, m.s0_number),
+    'title', coalesce(o.project_title, m.s0_number, 'S0 Evaluation'),
+    'person_id', coalesce(m.compliance_by, m.technical_incharge_id),
+    'person_name', e.name,
+    'summary', left('Technical verdict: ' || coalesce(initcap(m.compliance), 'not given')
+                    || ' - ' || coalesce(o.project_title, m.s0_number, 'S0 Evaluation'), 280),
+    'opened_at', coalesce(m.compliance_at, m.created_at),
+    'listable', m.compliance is not null and not coalesce(o.is_deleted, false) and not coalesce(o.is_scratch, false)
+  )
+  from public.costing_matrices m
+  left join public.sales_opportunities o on o.id = m.opportunity_id
+  left join public.employees e on e.id = coalesce(m.compliance_by, m.technical_incharge_id)
+  where m.id = public.costing_subject_matrix(p_record);
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_eval_describe(p_record uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+declare
+  m public.costing_matrices;
+  s public.costing_signoffs;
+begin
+  select * into m from public.costing_matrices x where x.id = public.costing_subject_matrix(p_record);
+  if m.id is null then
+    return null;
+  end if;
+  select * into s from public.costing_signoffs g
+   where g.matrix_id = m.id and g.role = 'evaluation_approved' and g.cleared_at is null;
+  if s.id is null and m.compliance is null then
+    return null;
+  end if;
+  return jsonb_build_object(
+    'state', case when s.id is not null then 'approved' else 'waiting' end,
+    'by', s.signed_by,
+    'at', s.signed_at,
+    'reason', null,
+    'opener', coalesce(m.compliance_by, m.technical_incharge_id),
+    'notify', (
+      select coalesce(to_jsonb(array_agg(distinct x)), '[]'::jsonb)
+        from (select m.technical_incharge_id as x union all select m.compliance_by) q where x is not null)
+  );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_eval_old_waiting()
+ RETURNS TABLE(person_id uuid, record_id uuid)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the agreement check).
+  select l.employee_id, coalesce(m.opportunity_id, m.id)
+    from public.costing_matrices m
+    left join public.sales_opportunities o on o.id = m.opportunity_id
+    cross join public.costing_signer_lists l
+    join public.employees e on e.id = l.employee_id
+   where l.list_key = 'evaluation'
+     and not coalesce(e.is_deleted, false)
+     and m.compliance is not null
+     and not coalesce(o.is_deleted, false) and not coalesce(o.is_scratch, false)
+     and m.technical_incharge_id is distinct from l.employee_id
+     and not exists (select 1 from public.costing_signoffs s where s.matrix_id = m.id and s.role = 'evaluation_approved' and s.cleared_at is null);
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_eval_person_on_step(p_record uuid, p_actor uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  select exists (
+           select 1 from public.costing_signer_lists l
+           join public.employees e on e.id = l.employee_id
+           where l.list_key = 'evaluation' and l.employee_id = p_actor and not coalesce(e.is_deleted, false))
+     and not exists (
+           select 1 from public.costing_matrices m
+           where m.id = public.costing_subject_matrix(p_record) and m.technical_incharge_id = p_actor);
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_eval_records()
+ RETURNS SETOF uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = approval_backfill).
+  select coalesce(m.opportunity_id, m.id) from public.costing_matrices m
+   where m.compliance is not null
+      or exists (select 1 from public.costing_signoffs s where s.matrix_id = m.id and s.role = 'evaluation_approved' and s.cleared_at is null);
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_eval_signoff_observe()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (a trigger).
+begin
+  if new.role = 'evaluation_approved' then
+    perform public._approval_eval_sync(new.matrix_id);
+  end if;
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_eval_step_people(p_record uuid)
+ RETURNS SETOF uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  select l.employee_id from public.costing_signer_lists l
+  join public.employees e on e.id = l.employee_id
+  where l.list_key = 'evaluation'
+    and not coalesce(e.is_deleted, false)
+    and not exists (
+      select 1 from public.costing_matrices m
+      where m.id = public.costing_subject_matrix(p_record) and m.technical_incharge_id = l.employee_id);
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_eval_sync(p_matrix uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the triggers).
+declare
+  v_mode text := public._approval_mode('eval_approval');
+  v_record uuid;
+  v_desc jsonb;
+  v_state text;
+  v_a public.approvals;
+  v_steps jsonb;
+  v_id uuid;
+  v_why text;
+begin
+  if v_mode = 'off' or coalesce(current_setting('approval.engine', true), '') = 'on' then
+    return;
+  end if;
+  begin
+    v_record := public.costing_matrix_opp(p_matrix);
+    if v_record is null then
+      return;
+    end if;
+    v_desc := public._approval_eval_describe(v_record);
+    v_state := v_desc->>'state';
+    select * into v_a from public.approvals a
+     where a.type_key = 'eval_approval' and a.record_id = v_record
+     order by a.round desc limit 1 for update;
+
+    if v_a.id is null then
+      if v_desc is not null then
+        perform public._approval_ensure('eval_approval', v_record, v_mode = 'live');
+      end if;
+      return;
+    end if;
+
+    select s.cleared_reason into v_why from public.costing_signoffs s
+     where s.matrix_id = p_matrix and s.role = 'evaluation_approved' and s.cleared_at is not null
+     order by s.cleared_at desc, s.id limit 1;
+
+    if v_desc is null then
+      -- No verdict any more: nothing to approve.
+      update public.approval_answers set cleared_at = now(), cleared_reason = coalesce(v_why, 'The verdict was removed')
+       where approval_id = v_a.id and cleared_at is null;
+      if v_a.state <> 'cancelled' then
+        update public.approvals set state = 'cancelled', closed_at = now() where id = v_a.id;
+      end if;
+    elsif v_state = 'waiting' then
+      if v_a.state = 'approved' then
+        -- Cleared by a change: the answer stays as history with its reason, and it waits again.
+        update public.approval_answers set cleared_at = now(), cleared_reason = coalesce(v_why, 'The approval was cleared')
+         where approval_id = v_a.id and cleared_at is null;
+        update public.approvals set state = 'waiting', current_step = 1, closed_at = null where id = v_a.id;
+        if v_mode = 'live' then
+          perform public._approval_notify_needed(v_a.id);
+        end if;
+      elsif v_a.state = 'cancelled' then
+        select coalesce(jsonb_agg(jsonb_build_object(
+                 'key', s.key, 'position', s.position, 'word', s.word, 'who_kind', s.who_kind, 'who_ref', s.who_ref,
+                 'answers', to_jsonb(s.answers), 'people_needed', s.people_needed) order by s.position), '[]'::jsonb)
+          into v_steps from public.approval_steps s where s.type_key = 'eval_approval' and s.enabled;
+        insert into public.approvals (type_key, record_id, round, state, steps, opened_by, opened_at)
+        values ('eval_approval', v_record, v_a.round + 1, 'waiting', v_steps, nullif(v_desc->>'opener', '')::uuid, now())
+        returning id into v_id;
+        if v_mode = 'live' then
+          perform public._approval_notify_needed(v_id);
+        end if;
+      end if;
+    elsif v_state = 'approved' then
+      if v_a.state in ('waiting', 'cancelled') then
+        if v_a.state = 'cancelled' then
+          select coalesce(jsonb_agg(jsonb_build_object(
+                   'key', s.key, 'position', s.position, 'word', s.word, 'who_kind', s.who_kind, 'who_ref', s.who_ref,
+                   'answers', to_jsonb(s.answers), 'people_needed', s.people_needed) order by s.position), '[]'::jsonb)
+            into v_steps from public.approval_steps s where s.type_key = 'eval_approval' and s.enabled;
+          insert into public.approvals (type_key, record_id, round, state, steps, opened_by, opened_at)
+          values ('eval_approval', v_record, v_a.round + 1, 'waiting', v_steps, nullif(v_desc->>'opener', '')::uuid, now())
+          returning id into v_id;
+        else
+          v_id := v_a.id;
+        end if;
+        insert into public.approval_answers (approval_id, step_key, answered_by, answer, reason, detail, answered_at)
+        values (v_id, 'approve', nullif(v_desc->>'by', '')::uuid, 'approved', null,
+                jsonb_build_object('via', 'old path'), coalesce(nullif(v_desc->>'at', '')::timestamptz, now()));
+        update public.approvals set state = 'approved', closed_at = now() where id = v_id;
+      end if;
+    end if;
+  exception when others then
+    perform public._approval_log_error('eval_approval', v_record, 'observe', sqlerrm, sqlstate);
+  end;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_eval_verdict_observe()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (a trigger).
+begin
+  perform public._approval_eval_sync(new.id);
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_leave_ask()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_type text := tg_argv[0];
+  v_mode text := public._approval_mode(tg_argv[0]);
+  v_group uuid;
+begin
+  if v_mode = 'off' then
+    return null;
+  end if;
+  for v_group in select distinct n.leave_group_id from newrows n loop
+    begin
+      perform public._approval_ensure(v_type, v_group, v_mode = 'live');
+    exception when others then
+      perform public._approval_log_error(v_type, v_group, 'ask', sqlerrm, sqlstate);
+    end;
+  end loop;
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_leave_group(p_table text, p_record uuid)
+ RETURNS TABLE(employee_id uuid, head_id uuid, head_status text, head_note text, head_decided_at timestamp with time zone, hr_override boolean, status text, hr_notes text, hr_processed_by uuid, hr_processed_at timestamp with time zone, total_hours numeric, approved_hours numeric, dates date[], created_at timestamp with time zone)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+#variable_conflict use_column
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+begin
+  if p_table = 'sil_leaves' then
+    return query
+      select f.employee_id, f.head_id, f.head_status, f.head_note, f.head_decided_at, f.hr_override, f.status,
+             f.hr_notes, f.hr_processed_by, f.hr_processed_at,
+             (select coalesce(sum(x.hours), 0) from public.sil_leaves x where x.leave_group_id = p_record),
+             null::numeric,
+             (select array_agg(x.date order by x.date) from public.sil_leaves x where x.leave_group_id = p_record),
+             f.created_at
+        from public.sil_leaves f where f.leave_group_id = p_record order by f.id limit 1;
+  elsif p_table = 'lwop_leaves' then
+    return query
+      select f.employee_id, f.head_id, f.head_status, f.head_note, f.head_decided_at, f.hr_override, f.status,
+             f.hr_notes, f.hr_processed_by, f.hr_processed_at,
+             (select coalesce(sum(x.hours), 0) from public.lwop_leaves x where x.leave_group_id = p_record),
+             null::numeric,
+             (select array_agg(x.date order by x.date) from public.lwop_leaves x where x.leave_group_id = p_record),
+             f.created_at
+        from public.lwop_leaves f where f.leave_group_id = p_record order by f.id limit 1;
+  elsif p_table = 'offset_leaves' then
+    return query
+      select f.employee_id, f.head_id, f.head_status, f.head_note, f.head_decided_at, f.hr_override, f.status,
+             f.hr_notes, f.hr_processed_by, f.hr_processed_at,
+             (select coalesce(sum(x.hours), 0) from public.offset_leaves x where x.leave_group_id = p_record),
+             (select sum(x.approved_hours) from public.offset_leaves x where x.leave_group_id = p_record),
+             (select array_agg(x.date order by x.date) from public.offset_leaves x where x.leave_group_id = p_record),
+             f.created_at
+        from public.offset_leaves f where f.leave_group_id = p_record order by f.id limit 1;
+  end if;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_leave_table(p_type text)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+  select case p_type
+    when 'sil_leave' then 'sil_leaves'
+    when 'lwop_leave' then 'lwop_leaves'
+    when 'offset_leave' then 'offset_leaves'
+  end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._approval_log_error(p_type text, p_record uuid, p_source text, p_message text, p_sqlstate text DEFAULT NULL::text, p_detail jsonb DEFAULT NULL::jsonb)
@@ -5891,6 +6457,36 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._approval_observe_leave()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_type text := tg_argv[0];
+  v_id uuid;
+  v_had boolean;
+begin
+  if public._approval_mode(tg_argv[0]) = 'off'
+     or coalesce(current_setting('approval.engine', true), '') = 'on' then
+    return null;
+  end if;
+  begin
+    v_had := exists (select 1 from public.approvals a where a.type_key = v_type and a.record_id = new.leave_group_id);
+    v_id := public._approval_ensure(v_type, new.leave_group_id);
+    if v_id is null or not v_had then
+      -- Not an Approval yet: filling it in from Describe already holds this.
+      return null;
+    end if;
+    perform public._approval_reconcile(v_id, v_type, new.leave_group_id);
+  exception when others then
+    perform public._approval_log_error(v_type, new.leave_group_id, 'observe', sqlerrm, sqlstate);
+  end;
+  return null;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._approval_observe_request()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -5939,6 +6535,8 @@ CREATE OR REPLACE FUNCTION public._approval_old_waiting(p_type text)
  SET search_path TO 'public'
 AS $function$
 -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the agreement check).
+declare
+  v_table text;
 begin
   case p_type
     when 'request_approval' then
@@ -5953,6 +6551,23 @@ begin
            and r.approval_state = 'waiting'
            and r.deleted_at is null
            and (o.id is null or public._sor_purchasing_closed_reason(o) is distinct from 'lost');
+    when 'sil_leave', 'lwop_leave', 'offset_leave' then
+      v_table := public._approval_leave_table(p_type);
+      return query execute format($q$
+        select p.person, w.grp
+          from (select distinct on (l.leave_group_id) l.leave_group_id as grp, l.employee_id as applicant,
+                       case when l.head_id is not null and l.head_status = 'PENDING' then l.head_id end as head
+                  from public.%I l where l.status = 'PENDING' order by l.leave_group_id, l.id) w
+          cross join lateral (
+            select s as person from public._approval_time_off_staff() s
+            union select w.head where w.head is not null
+          ) p
+         where p.person <> w.applicant
+           and exists (select 1 from public.employees e where e.id = p.person and not coalesce(e.is_deleted, false))
+      $q$, v_table);
+    -- >>> TYPE BRANCH: eval_approval (#1514). Logic lives in _approval_eval_*.
+    when 'eval_approval' then
+      return query select * from public._approval_eval_old_waiting();
     else
       raise exception '_approval_old_waiting: unknown approval type %', p_type using errcode = '22023';
   end case;
@@ -5966,11 +6581,18 @@ CREATE OR REPLACE FUNCTION public._approval_person_on_step(p_step jsonb, p_recor
  SET search_path TO 'public'
 AS $function$
 -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+declare
+  v_applicant uuid;
+  v_head uuid;
 begin
   if p_actor is null then
     return false;
   end if;
   if p_step->>'who_kind' = 'list' then
+    -- >>> TYPE BRANCH: eval_approval (#1514)
+    if p_step->>'who_ref' = 'evaluation' then
+      return public._approval_eval_person_on_step(p_record, p_actor);
+    end if;
     return exists (
       select 1 from public.ipas_signer_lists l
       join public.employees e on e.id = l.employee_id
@@ -5978,6 +6600,19 @@ begin
         and l.employee_id = p_actor
         and not coalesce(e.is_deleted, false)
     );
+  end if;
+  if p_step->>'who_kind' in ('head', 'hr') then
+    -- The same people as _approval_step_people, asked about one person (this runs once per waiting row).
+    select g.employee_id, g.head_id into v_applicant, v_head
+      from public._approval_leave_group(p_step->>'who_ref', p_record) g;
+    if v_applicant is null or p_actor = v_applicant then
+      return false;
+    end if;
+    return exists (
+      select 1 from public.employees e
+       where e.id = p_actor and not coalesce(e.is_deleted, false)
+         and ((p_step->>'who_kind' = 'head' and v_head = p_actor)
+              or coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false) or coalesce(e.can_manage_leaves, false)));
   end if;
   raise exception '_approval_person_on_step: who kind % is not built yet', p_step->>'who_kind' using errcode = '0A000';
 end;
@@ -6026,6 +6661,71 @@ AS $function$
   where a.id = p_approval;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._approval_reconcile(p_approval uuid, p_type text, p_record uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = Observe).
+declare
+  v_desc jsonb;
+  v_a public.approvals;
+  v_step jsonb;
+  v_want jsonb;
+  v_have public.approval_answers;
+  v_cur integer;
+begin
+  v_desc := public._approval_describe(p_type, p_record);
+  if v_desc is null then
+    return;
+  end if;
+  select * into v_a from public.approvals where id = p_approval for update;
+  if jsonb_typeof(v_desc->'answers') = 'array' then
+    for v_step in select s from jsonb_array_elements(v_a.steps) s loop
+      select a into v_want from jsonb_array_elements(v_desc->'answers') a where a->>'step' = v_step->>'key' limit 1;
+      select * into v_have from public.approval_answers n
+       where n.approval_id = p_approval and n.step_key = v_step->>'key' and n.cleared_at is null
+       order by n.answered_at desc, n.id desc limit 1;
+      if v_want is null then
+        if v_have.id is not null then
+          update public.approval_answers set cleared_at = now(), cleared_reason = 'changed on the old path'
+           where approval_id = p_approval and step_key = v_step->>'key' and cleared_at is null;
+        end if;
+      elsif v_have.id is null
+         or v_have.answer is distinct from v_want->>'answer'
+         or v_have.answered_by is distinct from nullif(v_want->>'by', '')::uuid
+         or nullif(v_have.reason, '') is distinct from nullif(v_want->>'reason', '') then
+        update public.approval_answers set cleared_at = now(), cleared_reason = 'changed on the old path'
+         where approval_id = p_approval and step_key = v_step->>'key' and cleared_at is null;
+        insert into public.approval_answers (approval_id, step_key, answered_by, answer, reason, detail, answered_at)
+        values (p_approval, v_step->>'key', nullif(v_want->>'by', '')::uuid, v_want->>'answer',
+                nullif(v_want->>'reason', ''), coalesce(v_want->'detail', '{}'::jsonb) || jsonb_build_object('via', 'old path'),
+                coalesce(nullif(v_want->>'at', '')::timestamptz, now()));
+      end if;
+    end loop;
+  end if;
+  select (s->>'position')::integer into v_cur from jsonb_array_elements(v_a.steps) s where s->>'key' = v_desc->>'current';
+  update public.approvals
+     set state = v_desc->>'state',
+         current_step = coalesce(v_cur, current_step),
+         closed_at = case when v_desc->>'state' = 'waiting' then null
+                          else coalesce(closed_at, nullif(v_desc->>'at', '')::timestamptz, now()) end
+   where id = p_approval;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_record_soft_deleted(p_type text, p_record uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  select p_type = 'request_approval'
+     and exists (select 1 from public.purchase_requests r where r.id = p_record and r.deleted_at is not null);
+$function$
+;
 CREATE OR REPLACE FUNCTION public._approval_records(p_type text)
  RETURNS SETOF uuid
  LANGUAGE plpgsql
@@ -6037,6 +6737,15 @@ begin
   case p_type
     when 'request_approval' then
       return query select r.id from public.purchase_requests r where r.deleted_at is null and r.approval_state is not null;
+    when 'sil_leave' then
+      return query select distinct l.leave_group_id from public.sil_leaves l;
+    when 'lwop_leave' then
+      return query select distinct l.leave_group_id from public.lwop_leaves l;
+    when 'offset_leave' then
+      return query select distinct l.leave_group_id from public.offset_leaves l;
+    -- >>> TYPE BRANCH: eval_approval (#1514). Logic lives in _approval_eval_*.
+    when 'eval_approval' then
+      return query select r from public._approval_eval_records() r;
     else
       raise exception '_approval_records: unknown approval type %', p_type using errcode = '22023';
   end case;
@@ -6063,12 +6772,36 @@ CREATE OR REPLACE FUNCTION public._approval_step_people(p_step jsonb, p_record u
  SET search_path TO 'public'
 AS $function$
 -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+declare
+  v_applicant uuid;
+  v_head uuid;
 begin
   if p_step->>'who_kind' = 'list' then
+    -- >>> TYPE BRANCH: eval_approval (#1514)
+    if p_step->>'who_ref' = 'evaluation' then
+      return query select p from public._approval_eval_step_people(p_record) p;
+      return;
+    end if;
     return query
       select l.employee_id from public.ipas_signer_lists l
       join public.employees e on e.id = l.employee_id
       where l.list_key = p_step->>'who_ref' and not coalesce(e.is_deleted, false);
+    return;
+  end if;
+  if p_step->>'who_kind' in ('head', 'hr') then
+    select g.employee_id, g.head_id into v_applicant, v_head
+      from public._approval_leave_group(p_step->>'who_ref', p_record) g;
+    if v_applicant is null then
+      return;
+    end if;
+    -- The routed head, then (on their behalf, as today) the people who run Time off. HR's step: those people.
+    return query
+      select distinct x from (
+        select v_head as x where p_step->>'who_kind' = 'head'
+        union all select s from public._approval_time_off_staff() s
+      ) q
+      where x is not null and x <> v_applicant
+        and exists (select 1 from public.employees e where e.id = x and not coalesce(e.is_deleted, false));
     return;
   end if;
   raise exception '_approval_step_people: who kind % is not built yet', p_step->>'who_kind' using errcode = '0A000';
@@ -6085,6 +6818,18 @@ AS $function$
   select count(distinct n.answered_by)::integer from public.approval_answers n
    where n.approval_id = p_approval and n.step_key = p_step and n.answer = 'approved'
      and n.cleared_at is null and n.answered_by is not null and coalesce(n.detail->>'filled_in', '') <> 'true';
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_time_off_staff()
+ RETURNS SETOF uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  select e.id from public.employees e
+   where not coalesce(e.is_deleted, false)
+     and (coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false) or coalesce(e.can_manage_leaves, false));
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._canvass_item_component(p_requested_item_id uuid)
@@ -10850,8 +11595,8 @@ begin
           select * from (values
             ('missing',     case when w.d is not null and (w.ap).id is null then 'no Approval' end,
                             case when w.d is not null and (w.ap).id is null then w.d->>'state' end),
-            ('extra',       case when w.d is null and (w.ap).state = 'waiting' then 'waiting' end,
-                            case when w.d is null and (w.ap).state = 'waiting' then 'nothing waits' end),
+            ('extra',       case when w.d is null and (w.ap).state = 'waiting' and not public._approval_record_soft_deleted(v_type, w.rid) then 'waiting' end,
+                            case when w.d is null and (w.ap).state = 'waiting' and not public._approval_record_soft_deleted(v_type, w.rid) then 'nothing waits' end),
             ('state',       case when w.d is not null and (w.ap).id is not null and (w.ap).state is distinct from (w.d->>'state') then (w.ap).state end,
                             case when w.d is not null and (w.ap).id is not null and (w.ap).state is distinct from (w.d->>'state') then w.d->>'state' end),
             ('answered by', case when w.d is not null and (w.ap).state not in ('waiting', 'cancelled') and (w.ap).state = (w.d->>'state')
@@ -10891,12 +11636,42 @@ AS $function$
 declare
   v_n integer;
 begin
-  insert into public.approval_errors (type_key, record_id, source, message, detail)
-  select c.type_key, c.record_id, 'agreement', c.kind || ' differs',
-         jsonb_build_object('kind', c.kind, 'person_id', c.person_id, 'engine', c.engine, 'describe', c.describe)
-    from public.approval_agreement_check() c;
-  get diagnostics v_n = row_count;
-  return v_n;
+  create temporary table if not exists _approval_found (like public.approval_known_differences including defaults) on commit drop;
+  truncate _approval_found;
+  insert into _approval_found (type_key, kind, record_id, person_id)
+    select c.type_key, c.kind, c.record_id, c.person_id from public.approval_agreement_check() c;
+
+  -- Gone ones are forgotten, so they can be told again if they return.
+  delete from public.approval_known_differences k
+   where not exists (select 1 from _approval_found f
+                      where f.type_key = k.type_key and f.kind = k.kind
+                        and f.record_id is not distinct from k.record_id and f.person_id is not distinct from k.person_id);
+
+  with fresh as (
+    insert into public.approval_known_differences (type_key, kind, record_id, person_id)
+    select f.type_key, f.kind, f.record_id, f.person_id from _approval_found f
+    on conflict do nothing
+    returning type_key, kind, record_id, person_id
+  ), logged as (
+    insert into public.approval_errors (type_key, record_id, source, message, detail)
+    select c.type_key, c.record_id, 'agreement', c.kind || ' differs',
+           jsonb_build_object('kind', c.kind, 'person_id', c.person_id, 'engine', c.engine, 'describe', c.describe)
+      from public.approval_agreement_check() c
+      join fresh f on f.type_key = c.type_key and f.kind = c.kind
+                  and f.record_id is not distinct from c.record_id and f.person_id is not distinct from c.person_id
+    returning 1
+  )
+  select count(*) into v_n from logged;
+
+  if v_n > 0 then
+    insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+    select e.id, null, 'APPROVAL_DIFFERENCE',
+           'Approval check found ' || v_n || ' new difference' || case when v_n = 1 then '' else 's' end,
+           'The approval engine and the old pages disagree. See the engine log.', null
+      from public.employees e
+     where coalesce(e.is_super_admin, false) and not coalesce(e.is_deleted, false);
+  end if;
+  return coalesce(v_n, 0);
 end;
 $function$
 ;
@@ -10925,6 +11700,8 @@ declare
   v_state text;
   v_step text;
   v_desc jsonb;
+  v_before text;
+  v_after text;
 begin
   for v_record in select r from public._approval_records(p_type) r
   loop
@@ -10942,7 +11719,28 @@ begin
 
     -- Already in the engine: the module's fields win where they differ (answered while Off).
     v_desc := public._approval_describe(p_type, v_record);
-    if v_desc is null or v_desc->>'state' is not distinct from v_state then
+    if v_desc is null then
+      continue;
+    end if;
+
+    if jsonb_typeof(v_desc->'answers') = 'array' then
+      -- A type that describes each step's answer (Time off): catch every step up.
+      select a.state || '/' || coalesce(a.current_step, 0) || '/' ||
+             (select count(*) from public.approval_answers n where n.approval_id = a.id) || '/' ||
+             (select count(*) from public.approval_answers n where n.approval_id = a.id and n.cleared_at is null)
+        into v_before from public.approvals a where a.id = v_id;
+      perform public._approval_reconcile(v_id, p_type, v_record);
+      select a.state || '/' || coalesce(a.current_step, 0) || '/' ||
+             (select count(*) from public.approval_answers n where n.approval_id = a.id) || '/' ||
+             (select count(*) from public.approval_answers n where n.approval_id = a.id and n.cleared_at is null)
+        into v_after from public.approvals a where a.id = v_id;
+      if v_before is distinct from v_after then
+        v_made := v_made + 1;
+      end if;
+      continue;
+    end if;
+
+    if v_desc->>'state' is not distinct from v_state then
       continue;
     end if;
     update public.approval_answers
@@ -10986,6 +11784,55 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.approval_go_live()
+ RETURNS text
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (operator = service role).
+declare
+  v_type text;
+  v_n integer;
+  v_list text;
+begin
+  -- Off types become Silent first, which fills them in, so the check below has something to compare.
+  for v_type in select key from public.approval_types where mode = 'off' order by key loop
+    perform public.approval_set_mode(v_type, 'silent');
+  end loop;
+
+  select count(*), string_agg(distinct c.type_key || ': ' || c.kind, ', ')
+    into v_n, v_list
+    from public.approval_agreement_check() c;
+  if v_n > 0 then
+    raise exception 'approval_go_live: % difference(s) between the engine and the old pages (%); nothing was switched', v_n, v_list
+      using errcode = '55000';
+  end if;
+
+  for v_type in select key from public.approval_types where mode <> 'live' order by key loop
+    perform public.approval_set_mode(v_type, 'live');
+  end loop;
+  return 'every type is live';
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.approval_go_silent()
+ RETURNS text
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (operator = service role).
+declare
+  v_type text;
+begin
+  for v_type in select key from public.approval_types where mode = 'live' order by key loop
+    perform public.approval_set_mode(v_type, 'silent');
+  end loop;
+  return 'every live type is silent';
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.approval_mode(p_type text)
  RETURNS text
  LANGUAGE sql
@@ -10993,6 +11840,15 @@ CREATE OR REPLACE FUNCTION public.approval_mode(p_type text)
  SET search_path TO 'public'
 AS $function$
   select coalesce((select t.mode from public.approval_types t where t.key = p_type), 'off');
+$function$
+;
+CREATE OR REPLACE FUNCTION public.approval_modes()
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  select coalesce(jsonb_object_agg(t.key, t.mode), '{}'::jsonb) from public.approval_types t;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.approval_set_blocks(p_type text, p_no_blocks boolean)
@@ -11114,7 +11970,7 @@ begin
     raise exception 'approval_take_back: this record was not found, or never waits for approval' using errcode = 'P0002';
   end if;
   select * into v_a from public.approvals where id = v_id for update;
-  if v_a.state = 'waiting' then
+  if v_a.state = 'waiting' and not exists (select 1 from public.approval_answers n where n.approval_id = v_id and n.step_key = p_step and n.cleared_at is null) then
     raise exception 'approval_take_back: nothing has been answered' using errcode = 'AP409';
   end if;
 
@@ -11125,7 +11981,8 @@ begin
   select n.answered_by into v_answerer from public.approval_answers n
    where n.approval_id = v_id and n.step_key = p_step and n.cleared_at is null
    order by n.answered_at desc, n.id desc limit 1;
-  if v_answerer is distinct from v_actor and not coalesce(public.is_super_admin(), false) then
+  if v_answerer is distinct from v_actor and not coalesce(public.is_super_admin(), false)
+     and not (v_type.anyone_takes_back and public._approval_person_on_step(v_step, p_record, v_actor)) then
     raise exception 'approval_take_back: only the person who answered, or a Super Admin, takes an answer back' using errcode = '42501';
   end if;
 
@@ -13916,7 +14773,7 @@ begin
 end;
 $function$
 ;
-CREATE OR REPLACE FUNCTION public.costing_decide_bid(p_matrix_id uuid, p_verdict text, p_reason text)
+CREATE OR REPLACE FUNCTION public.costing_decide_bid(p_matrix_id uuid, p_verdict text, p_reason text, p_go_without_approval boolean DEFAULT false)
  RETURNS uuid
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -13934,6 +14791,7 @@ declare
   v_rate     numeric;
   v_allow    numeric;
   v_revenue  numeric;
+  v_waived   boolean := false;
 begin
   if v_actor is null then
     raise exception 'costing_bid: sign in first' using errcode = '42501';
@@ -13971,7 +14829,17 @@ begin
   if p_verdict = 'go' and not exists (
     select 1 from public.costing_signoffs s
      where s.matrix_id = p_matrix_id and s.role = 'evaluation_approved' and s.cleared_at is null) then
-    raise exception 'costing_bid: approve the Evaluation of Specification first' using errcode = '22023';
+    -- #1514: while the S0 Evaluation approval is Live and a Super Admin has set it to warn, a Go without the approval
+    -- asks first (22023, the caller confirms and sends p_go_without_approval) and goes through once the caller confirms; the Go records that it went without. Otherwise it blocks.
+    if public._approval_mode('eval_approval') = 'live'
+       and not coalesce((select t.no_blocks from public.approval_types t where t.key = 'eval_approval'), true) then
+      if not coalesce(p_go_without_approval, false) then
+        raise exception 'costing_bid: the Evaluation of Specification is not approved. Confirm to take the Go anyway' using errcode = '22023';
+      end if;
+      v_waived := true;
+    else
+      raise exception 'costing_bid: approve the Evaluation of Specification first' using errcode = '22023';
+    end if;
   end if;
 
   -- #880: a Go on a loss (planned revenue below zero) is the Super Admin's or the decider list's to take.
@@ -13994,9 +14862,9 @@ begin
      set cleared_at = now(), cleared_reason = 'Decided again'
    where matrix_id = p_matrix_id and cleared_at is null;
 
-  insert into public.costing_bid_decisions (matrix_id, verdict, reason, decided_by, final_offer_total, abc_total, planned_cost_total)
+  insert into public.costing_bid_decisions (matrix_id, verdict, reason, decided_by, final_offer_total, abc_total, planned_cost_total, evaluation_waived)
   values (p_matrix_id, p_verdict, btrim(p_reason), v_actor, v_totals.final_offer_total, v_totals.abc_total,
-          public.costing_planned_cost_total(p_matrix_id))
+          public.costing_planned_cost_total(p_matrix_id), v_waived)
   returning id into v_id;
 
   if p_verdict in ('no_go', 'revise') then
@@ -16129,6 +16997,25 @@ begin
 
   if not public.costing_on_list('evaluation') then
     raise exception 'costing_sign: only someone on the evaluation list can approve the evaluation' using errcode = '42501';
+  end if;
+
+  -- #1514: once the type is Live the answer goes through the engine (an old copy of the app reaches it here).
+  -- The same refusals as below, in the same words, without the advisory lock (the engine locks the Approval).
+  if public._approval_mode('eval_approval') = 'live' then
+    if exists (select 1 from public.costing_matrices m where m.id = p_matrix_id and m.technical_incharge_id = v_actor) then
+      raise exception 'costing_sign: the Technical in-charge cannot approve the evaluation, so someone else has to' using errcode = '42501';
+    end if;
+    if not exists (select 1 from public.costing_matrices m where m.id = p_matrix_id and m.compliance is not null) then
+      raise exception 'costing_sign: the Technical verdict is not given yet' using errcode = '22023';
+    end if;
+    if exists (select 1 from public.costing_matrices m where m.id = p_matrix_id and m.compliance = 'deviates' and nullif(btrim(m.compliance_note), '') is null) then
+      raise exception 'costing_sign: a deviation needs the Technical note first' using errcode = '22023';
+    end if;
+    perform public._approval_answer_as(v_actor, 'eval_approval', v_opp, 'approve', 'approved', null,
+                                       jsonb_build_object('decline_signature', coalesce(p_decline_signature, false)));
+    select * into v_row from public.costing_signoffs s
+     where s.matrix_id = p_matrix_id and s.role = p_role and s.cleared_at is null;
+    return jsonb_build_object('signoff', to_jsonb(v_row));
   end if;
 
   perform pg_advisory_xact_lock(hashtext('costing_sign:' || p_matrix_id::text));
@@ -36818,6 +37705,7 @@ CREATE TRIGGER costing_check_technical_incharge BEFORE INSERT OR UPDATE OF techn
 CREATE TRIGGER costing_clear_evaluation_matrix AFTER UPDATE OF compliance, compliance_note ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_clear_evaluation_approval();
 CREATE TRIGGER costing_events_write AFTER INSERT OR DELETE OR UPDATE ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_write_events();
 CREATE TRIGGER costing_go_lock_totals BEFORE UPDATE ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_refuse_totals_when_locked();
+CREATE TRIGGER costing_matrices_approval_observe AFTER UPDATE OF compliance ON public.costing_matrices FOR EACH ROW WHEN ((old.compliance IS DISTINCT FROM new.compliance)) EXECUTE FUNCTION _approval_eval_verdict_observe();
 CREATE TRIGGER costing_matrices_touch BEFORE UPDATE ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_touch_updated_at();
 CREATE TRIGGER costing_matrix_verdict_guard BEFORE UPDATE ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_matrix_verdict_guard();
 CREATE TRIGGER trg_zz_costing_matrices_default_addon BEFORE INSERT ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_matrices_default_addon();
@@ -36830,6 +37718,7 @@ CREATE TRIGGER trg_costing_final_acquire_percent AFTER INSERT OR UPDATE OF final
 CREATE TRIGGER costing_settings_stamp BEFORE UPDATE ON public.costing_settings FOR EACH ROW EXECUTE FUNCTION costing_settings_stamp();
 CREATE TRIGGER costing_signer_lists_logged AFTER INSERT OR DELETE ON public.costing_signer_lists FOR EACH ROW EXECUTE FUNCTION _costing_signer_list_logged();
 CREATE TRIGGER costing_events_write AFTER INSERT OR DELETE OR UPDATE ON public.costing_signoffs FOR EACH ROW EXECUTE FUNCTION costing_write_events();
+CREATE TRIGGER costing_signoffs_approval_observe AFTER INSERT OR UPDATE OF cleared_at ON public.costing_signoffs FOR EACH ROW EXECUTE FUNCTION _approval_eval_signoff_observe();
 CREATE TRIGGER costing_signoffs_guard BEFORE UPDATE ON public.costing_signoffs FOR EACH ROW EXECUTE FUNCTION costing_signoffs_guard();
 CREATE TRIGGER costing_abc_moved AFTER INSERT OR DELETE OR UPDATE OF abc_unit ON public.costing_tender_line_prices FOR EACH ROW EXECUTE FUNCTION costing_abc_moved_price();
 CREATE TRIGGER costing_bands BEFORE INSERT OR DELETE OR UPDATE ON public.costing_tender_line_prices FOR EACH ROW EXECUTE FUNCTION costing_enforce_bands();
@@ -36916,6 +37805,8 @@ CREATE TRIGGER ipas_signoffs_lc_fingerprint BEFORE INSERT ON public.ipas_signoff
 CREATE TRIGGER ipas_signoffs_logistics_guard BEFORE INSERT ON public.ipas_signoffs FOR EACH ROW EXECUTE FUNCTION _ipas_signoff_logistics_guard();
 CREATE CONSTRAINT TRIGGER ipas_sor_rule_on_sors AFTER INSERT OR DELETE OR UPDATE ON public.ipas_sors DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION ipas_enforce_sor_rule();
 CREATE TRIGGER ipas_sors_freeze BEFORE INSERT OR DELETE OR UPDATE ON public.ipas_sors FOR EACH ROW EXECUTE FUNCTION ipas_children_freeze_guard();
+CREATE TRIGGER lwop_leaves_approval_ask AFTER INSERT ON public.lwop_leaves REFERENCING NEW TABLE AS newrows FOR EACH STATEMENT EXECUTE FUNCTION _approval_leave_ask('lwop_leave');
+CREATE TRIGGER lwop_leaves_approval_observe AFTER UPDATE ON public.lwop_leaves FOR EACH ROW WHEN (((old.status IS DISTINCT FROM new.status) OR (old.head_status IS DISTINCT FROM new.head_status) OR (old.hr_override IS DISTINCT FROM new.hr_override))) EXECUTE FUNCTION _approval_observe_leave('lwop_leave');
 CREATE TRIGGER lwop_leaves_guard_head_status BEFORE UPDATE ON public.lwop_leaves FOR EACH ROW EXECUTE FUNCTION guard_head_status_change();
 CREATE TRIGGER lwop_leaves_head_decision_pending BEFORE UPDATE ON public.lwop_leaves FOR EACH ROW EXECUTE FUNCTION time_off_head_decision_pending_guard();
 CREATE TRIGGER lwop_leaves_time_off_guard BEFORE INSERT OR UPDATE ON public.lwop_leaves FOR EACH ROW EXECUTE FUNCTION time_off_request_guard();
@@ -36931,6 +37822,8 @@ CREATE CONSTRAINT TRIGGER meeting_requests_meeting_days_check AFTER UPDATE OF ac
 CREATE TRIGGER meeting_requests_touch BEFORE UPDATE ON public.meeting_requests FOR EACH ROW EXECUTE FUNCTION meeting_requests_touch();
 CREATE CONSTRAINT TRIGGER meeting_requests_venue_clash AFTER UPDATE OF venue_id, status ON public.meeting_requests DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION meeting_request_venue_clash_check();
 CREATE TRIGGER trg_odoo_retail_queue_updated_at BEFORE UPDATE ON public.odoo_retail_queue FOR EACH ROW EXECUTE FUNCTION set_odoo_retail_queue_updated_at();
+CREATE TRIGGER offset_leaves_approval_ask AFTER INSERT ON public.offset_leaves REFERENCING NEW TABLE AS newrows FOR EACH STATEMENT EXECUTE FUNCTION _approval_leave_ask('offset_leave');
+CREATE TRIGGER offset_leaves_approval_observe AFTER UPDATE ON public.offset_leaves FOR EACH ROW WHEN (((old.status IS DISTINCT FROM new.status) OR (old.head_status IS DISTINCT FROM new.head_status) OR (old.hr_override IS DISTINCT FROM new.hr_override))) EXECUTE FUNCTION _approval_observe_leave('offset_leave');
 CREATE TRIGGER offset_leaves_guard_head_status BEFORE UPDATE ON public.offset_leaves FOR EACH ROW EXECUTE FUNCTION guard_head_status_change();
 CREATE TRIGGER offset_leaves_head_decision_pending BEFORE UPDATE ON public.offset_leaves FOR EACH ROW EXECUTE FUNCTION time_off_head_decision_pending_guard();
 CREATE TRIGGER offset_leaves_time_off_guard BEFORE INSERT OR UPDATE ON public.offset_leaves FOR EACH ROW EXECUTE FUNCTION time_off_request_guard();
@@ -36999,6 +37892,8 @@ CREATE TRIGGER trg_sales_opportunity_items_touch BEFORE UPDATE ON public.sales_o
 CREATE TRIGGER trg_sor_items_recalc AFTER INSERT OR DELETE OR UPDATE ON public.sales_opportunity_items FOR EACH ROW EXECUTE FUNCTION sor_recalc_expected_value();
 CREATE TRIGGER trg_sor_line_sync_request_item AFTER INSERT OR UPDATE ON public.sales_opportunity_items FOR EACH ROW EXECUTE FUNCTION trg_sor_line_sync_request_item();
 CREATE TRIGGER sor_logs_set_stage_visit BEFORE INSERT ON public.sales_opportunity_logs FOR EACH ROW EXECUTE FUNCTION sor_set_log_stage_visit();
+CREATE TRIGGER sil_leaves_approval_ask AFTER INSERT ON public.sil_leaves REFERENCING NEW TABLE AS newrows FOR EACH STATEMENT EXECUTE FUNCTION _approval_leave_ask('sil_leave');
+CREATE TRIGGER sil_leaves_approval_observe AFTER UPDATE ON public.sil_leaves FOR EACH ROW WHEN (((old.status IS DISTINCT FROM new.status) OR (old.head_status IS DISTINCT FROM new.head_status) OR (old.hr_override IS DISTINCT FROM new.hr_override))) EXECUTE FUNCTION _approval_observe_leave('sil_leave');
 CREATE TRIGGER sil_leaves_guard_head_status BEFORE UPDATE ON public.sil_leaves FOR EACH ROW EXECUTE FUNCTION guard_head_status_change();
 CREATE TRIGGER sil_leaves_head_decision_pending BEFORE UPDATE ON public.sil_leaves FOR EACH ROW EXECUTE FUNCTION time_off_head_decision_pending_guard();
 CREATE TRIGGER sil_leaves_time_off_guard BEFORE INSERT OR UPDATE ON public.sil_leaves FOR EACH ROW EXECUTE FUNCTION time_off_request_guard();

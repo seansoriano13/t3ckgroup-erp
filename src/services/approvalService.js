@@ -26,6 +26,16 @@ export const approvalService = {
     return data || "off";
   },
 
+  /**
+   * Whether a no blocks the module or only warns, while the type is Live (#1514). Anything but "Live and
+   * set to warn" reads as blocking, so a failed read leaves today's rule.
+   */
+  async warnsOnly(type) {
+    const { data, error } = await supabase.from("approval_types").select("mode, no_blocks").eq("key", type).maybeSingle();
+    if (error || !data) return false;
+    return data.mode === "live" && data.no_blocks === false;
+  },
+
   /** An answer at a step. A decline or return needs a reason; the database refuses without one. */
   async answer({ type, recordId, step, answer, reason = null, detail = {}, seenState = null }) {
     const { data, error } = await supabase.rpc("approval_answer", {
@@ -36,6 +46,18 @@ export const approvalService = {
       p_reason: reason,
       p_detail: detail,
       p_seen_state: seenState,
+    });
+    if (error) throw error;
+    return data;
+  },
+
+  /** Take an answer back, with a reason (an undo). Only where the type lets an answer change. */
+  async takeBack({ type, recordId, step, reason }) {
+    const { data, error } = await supabase.rpc("approval_take_back", {
+      p_type: type,
+      p_record: recordId,
+      p_step: step,
+      p_reason: reason,
     });
     if (error) throw error;
     return data;

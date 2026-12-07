@@ -5,6 +5,8 @@ import { MemoryRouter } from "react-router"
 import LeaveApprovalsPage from "@/pages/approvals/leaves/index.jsx"
 import { decideHeadApproval } from "@/services/headApprovalService"
 import { renderWithProviders, setupUser } from "@/test/support"
+import { stubRpc } from "@/test/msw/server"
+vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ user: { id: "head-1", isHead: true }, isAuthLoading: false }) }))
 
 /**
  * #512: the leave row's Decline icon only opens the review sheet, where the
@@ -40,6 +42,7 @@ vi.mock("@/pages/approvals/_components/useApprovalQueues", async (orig) => {
 
 describe("Leave approvals row Decline", () => {
   it("opens the sheet without recording a decision", async () => {
+    stubRpc("approval_mode", () => "off")
     const user = setupUser()
     renderWithProviders(<MemoryRouter><LeaveApprovalsPage /></MemoryRouter>)
 

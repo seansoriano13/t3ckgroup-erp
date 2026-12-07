@@ -40,6 +40,8 @@ export function EngineReview({ item, onAnswer, isSubmitting }) {
   const step = data?.steps?.[(data?.current_step ?? 1) - 1];
   const answers = (step?.answers ?? []).filter((a) => a === "approved" || a === "declined" || a === "returned");
   const needsReason = reason.trim() === "";
+  // A step that only allows a yes has nothing to explain: no reason box.
+  const asksReason = answers.some((a) => a !== "approved");
   const Slot = def?.Slot;
 
   const word = (answer) => def?.labels?.[answer] ?? (answer === "approved" ? step?.word : answer === "declined" ? "Decline" : "Return");
@@ -81,15 +83,15 @@ export function EngineReview({ item, onAnswer, isSubmitting }) {
 
       {data?.can_answer && answers.length > 0 && (
         <SlideOverFooter>
-          <Textarea
+          {asksReason && <Textarea
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             rows={2}
             aria-label={def?.reasonLabel ?? "Reason"}
             placeholder={def?.reasonPlaceholder ?? "Reason (needed to decline or return)."}
             className="min-h-0 resize-none bg-card text-[13px] md:text-[13px]"
-          />
-          {def?.reasonPresets && <NotePresets presets={def.reasonPresets} onPick={(q) => setReason((n) => (n ? `${n} ${q}` : q))} />}
+          />}
+          {asksReason && def?.reasonPresets && <NotePresets presets={def.reasonPresets} onPick={(q) => setReason((n) => (n ? `${n} ${q}` : q))} />}
           <div className="flex gap-2">
             {[...answers].reverse().map((answer) =>
               answer === "approved" ? (

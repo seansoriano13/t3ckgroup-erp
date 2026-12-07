@@ -105,6 +105,10 @@ const purchaseRequestTarget =
  */
 const purchaseRequestApprovalTarget = ({ notif, navigate }) =>
   navigate(`/approvals/purchase-requests?record=${encodeURIComponent(notif.reference_id)}`);
+/** #1514: an S0 Evaluation waiting for approval opens in the Approval Center; once answered, on its sheet. */
+const evaluationApprovalTarget = ({ notif, navigate }) =>
+  navigate(`/approvals/all?record=${encodeURIComponent(notif.reference_id)}`);
+const evaluationSheetTarget = ({ notif, navigate }) => navigate(`/costing-matrix/${encodeURIComponent(notif.reference_id)}`);
 const ipasTarget = ({ notif, navigate }) => navigate(`/purchasing/ipas/${encodeURIComponent(notif.reference_id)}`);
 /** An IPAS chat message or mention opens the IPAS at its chat. */
 const ipasChatTarget = ({ notif, navigate }) =>
@@ -176,6 +180,8 @@ export const NOTIFICATION_TARGETS = {
   SOR_AWARDED: { module: "sors", icon: "Trophy", target: sorTarget },
   SOR_BID_DECISION: { module: "sors", icon: "Briefcase", target: sorPmsTarget },
   SOR_STAGE_PARTICIPANT_ADDED: { module: "sors", icon: "Briefcase", target: sorTarget },
+  EVALUATION_APPROVAL_NEEDED: { module: "sors", icon: "Briefcase", target: evaluationApprovalTarget },
+  EVALUATION_APPROVAL_ANSWERED: { module: "sors", icon: "Briefcase", target: evaluationSheetTarget },
   COSTING_EVALUATION_ASSIGNED: { module: "sors", icon: "Briefcase", target: technicalSheetTarget },
 
   // ---- purchasing ----
@@ -227,6 +233,13 @@ export const NOTIFICATION_TARGETS = {
   // ---- hr ----
   // HR_NOTE is a task-timeline row type, not a notification any page writes; a stray one shows the plain line.
   HR_NOTE: { module: "hr", icon: "History", target: LEGACY },
+  // #1523: Time off in the approval engine. Asked at a step; the person who filed hears each answer.
+  SIL_LEAVE_APPROVAL_NEEDED: { module: "hr", icon: "Clock", target: leaveApprovalTarget },
+  SIL_LEAVE_APPROVAL_ANSWERED: { module: "hr", icon: "CheckCircle2", target: myRequestTarget },
+  LWOP_LEAVE_APPROVAL_NEEDED: { module: "hr", icon: "Clock", target: leaveApprovalTarget },
+  LWOP_LEAVE_APPROVAL_ANSWERED: { module: "hr", icon: "CheckCircle2", target: myRequestTarget },
+  OFFSET_LEAVE_APPROVAL_NEEDED: { module: "hr", icon: "Clock", target: leaveApprovalTarget },
+  OFFSET_LEAVE_APPROVAL_ANSWERED: { module: "hr", icon: "CheckCircle2", target: myRequestTarget },
   SIL_LEAVE_REQUEST: { module: "hr", icon: "Clock", target: leaveApprovalTarget },
   SIL_LEAVE_DECISION: { module: "hr", icon: "CheckCircle2", target: myRequestTarget },
   SIL_LEAVE_HEAD_DECISION: { module: "hr", icon: "CheckCircle2", target: myRequestTarget },
@@ -257,6 +270,8 @@ export const NOTIFICATION_TARGETS = {
   // (chat mentions live with the record they belong to: TASK_MENTION, PURCHASE_REQUEST_MENTION, ...)
 
   // ---- other ----
+  // #1511: the daily approval check found a difference; it has no page of its own, so the click opens Approvals.
+  APPROVAL_DIFFERENCE: { module: "other", icon: "ShieldAlert", target: ({ navigate }) => navigate("/approvals/all") },
   BUG_REPORT_SUBMITTED: { module: "other", icon: "ShieldAlert", target: bugReportTarget },
   BUG_REPORT_NOTE: { module: "other", icon: "ShieldAlert", target: bugReportTarget },
   // Old rows still in people's bells from features that were replaced (spec #1013, A8).

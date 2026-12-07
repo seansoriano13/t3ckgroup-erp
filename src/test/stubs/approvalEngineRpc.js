@@ -15,7 +15,8 @@ export function stubApprovalEngineRpcs({ actorId, approver = true, mode = "live"
   const waiting = () =>
     rowsOf("purchase_requests").filter((r) => r.approval_state === "waiting" && !r.deleted_at)
 
-  stubRpc("approval_mode", () => mode)
+  // Only Request approval is stood in for here; every other type stays off.
+  stubRpc("approval_mode", (args) => (args?.p_type === "request_approval" ? mode : "off"))
 
   stubRpc("approval_waiting_for_me", (args) => {
     if (!approver || mode !== "live") return []
