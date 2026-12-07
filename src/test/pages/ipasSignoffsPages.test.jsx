@@ -337,10 +337,10 @@ describe("IPAS sign-offs", () => {
     });
   });
 
-  describe("the sign-off lists in settings", () => {
+  describe("the sign-off lists in settings, on Settings > Approvers (#1512)", () => {
     const renderSettings = () =>
       renderWithProviders(
-        <MemoryRouter initialEntries={["/settings?tab=purchasing"]}>
+        <MemoryRouter initialEntries={["/settings?tab=approvers"]}>
           <Routes>
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/purchasing/ipas" element={<p>The IPAS list</p>} />
@@ -352,13 +352,15 @@ describe("IPAS sign-offs", () => {
     it("offers the lists to a Super Admin only", async () => {
       signIn(superAdmin);
       const first = renderSettings();
-      expect(await screen.findByRole("tab", { name: "Sign-off lists" })).toBeInTheDocument();
+      expect(await screen.findByRole("tab", { name: "Approvers", hidden: true })).toBeInTheDocument();
+      expect(await screen.findByTestId("approvers-settings")).toBeInTheDocument();
       first.unmount();
 
       signIn(purchaser);
       renderSettings();
-      expect(await screen.findByRole("tab", { name: "Payment methods" })).toBeInTheDocument();
-      expect(screen.queryByRole("tab", { name: "Sign-off lists" })).not.toBeInTheDocument();
+      expect(await screen.findByRole("tab", { name: "Purchasing", hidden: true })).toBeInTheDocument();
+      expect(screen.queryByRole("tab", { name: "Approvers", hidden: true })).not.toBeInTheDocument();
+      expect(screen.queryByTestId("approvers-settings")).not.toBeInTheDocument();
     });
 
     it("shows who is on each list, and takes someone off one", async () => {
@@ -368,19 +370,17 @@ describe("IPAS sign-offs", () => {
       const user = setupUser();
 
       renderSettings();
-      await user.click(await screen.findByRole("tab", { name: "Sign-off lists" }));
-
-      const one = await screen.findByTestId("ipas-signer-list-s1_approved");
+            const one = await screen.findByTestId("approver-list-s1_approved");
       expect(await within(one).findByText("Boss Lito")).toBeInTheDocument();
       expect(within(one).getByText("Co Approver")).toBeInTheDocument();
-      expect(within(screen.getByTestId("ipas-signer-list-s7_noted")).getByText("Nobody yet.")).toBeInTheDocument();
+      expect(within(screen.getByTestId("approver-list-s7_noted")).getByText("Nobody yet.")).toBeInTheDocument();
       expect(within(one).getByText("Approve · 1 Order")).toBeInTheDocument();
-      expect(within(screen.getByTestId("ipas-signer-list-s3_approved")).getByText("Approve · 2 Payments")).toBeInTheDocument();
-      expect(within(screen.getByTestId("ipas-signer-list-s7_noted")).getByText("Check (as Noted)")).toBeInTheDocument();
+      expect(within(screen.getByTestId("approver-list-s3_approved")).getByText("Approve · 2 Payments")).toBeInTheDocument();
+      expect(within(screen.getByTestId("approver-list-s7_noted")).getByText("Check (as Noted)")).toBeInTheDocument();
 
       await user.click(within(one).getByRole("button", { name: "Remove Co Approver" }));
 
-      await waitFor(() => expect(within(screen.getByTestId("ipas-signer-list-s1_approved")).queryByText("Co Approver")).not.toBeInTheDocument());
+      await waitFor(() => expect(within(screen.getByTestId("approver-list-s1_approved")).queryByText("Co Approver")).not.toBeInTheDocument());
       expect(db.rows("ipas_signer_lists").filter((l) => l.list_key === "s1_approved").map((l) => l.employee_id)).toEqual([approver.id]);
       expect(db.rows("ipas_signer_lists").filter((l) => l.list_key === "s3_approved")).toHaveLength(1);
     });
@@ -391,14 +391,12 @@ describe("IPAS sign-offs", () => {
       const user = setupUser();
 
       renderSettings();
-      await user.click(await screen.findByRole("tab", { name: "Sign-off lists" }));
-
-      const payers = await screen.findByTestId("ipas-signer-list-payers");
+            const payers = await screen.findByTestId("approver-list-payers");
       expect(within(payers).getByText("Payers")).toBeInTheDocument();
       expect(await within(payers).findByText("Boss Lito")).toBeInTheDocument();
 
       await user.click(within(payers).getByRole("button", { name: "Remove Co Approver" }));
-      await waitFor(() => expect(within(screen.getByTestId("ipas-signer-list-payers")).queryByText("Co Approver")).not.toBeInTheDocument());
+      await waitFor(() => expect(within(screen.getByTestId("approver-list-payers")).queryByText("Co Approver")).not.toBeInTheDocument());
       expect(db.rows("ipas_signer_lists").filter((l) => l.list_key === "payers").map((l) => l.employee_id)).toEqual([approver.id]);
     });
 
@@ -409,29 +407,24 @@ describe("IPAS sign-offs", () => {
       const user = setupUser();
 
       renderSettings();
-      await user.click(await screen.findByRole("tab", { name: "Sign-off lists" }));
-
-      const history = await screen.findByTestId("ipas-signer-list-log");
-      const first = await within(history).findAllByTestId("ipas-signer-list-log-entry");
+            const history = await screen.findByTestId("approver-log");
+      const first = await within(history).findAllByTestId("approver-log-entry");
       expect(first).toHaveLength(1);
       expect(first[0]).toHaveTextContent("Super Admin added Co Approver to");
 
-      await user.click(within(await screen.findByTestId("ipas-signer-list-s1_approved")).getByRole("button", { name: "Remove Boss Lito" }));
+      await user.click(within(await screen.findByTestId("approver-list-s1_approved")).getByRole("button", { name: "Remove Boss Lito" }));
 
-      await waitFor(() => expect(within(screen.getByTestId("ipas-signer-list-log")).getAllByTestId("ipas-signer-list-log-entry")).toHaveLength(2));
-      expect(within(screen.getByTestId("ipas-signer-list-log")).getAllByTestId("ipas-signer-list-log-entry")[0]).toHaveTextContent(
+      await waitFor(() => expect(within(screen.getByTestId("approver-log")).getAllByTestId("approver-log-entry")).toHaveLength(2));
+      expect(within(screen.getByTestId("approver-log")).getAllByTestId("approver-log-entry")[0]).toHaveTextContent(
         "Super Admin removed Boss Lito from",
       );
     });
 
     it("says there are no changes yet when the log is empty", async () => {
       signIn(superAdmin, { superAdmin: true });
-      const user = setupUser();
 
       renderSettings();
-      await user.click(await screen.findByRole("tab", { name: "Sign-off lists" }));
-
-      expect(await within(await screen.findByTestId("ipas-signer-list-log")).findByText("No changes yet.")).toBeInTheDocument();
+            expect(await within(await screen.findByTestId("approver-log")).findByText("No changes yet.")).toBeInTheDocument();
     });
   });
 
