@@ -105,22 +105,28 @@ export default defineConfig({
         pool: "forks",
         // CI runs only the tests a pull request can affect (`--changed`).
         // Vitest finds them by following imports. These files reach tests some
-        // other way (read from disk, or loaded by a setup file), so a change to
-        // any of them runs the whole suite instead.
+        // other way (read from disk, loaded by a setup file, or the config
+        // itself), so a change to any of them runs the whole suite instead.
+        // Vitest matches these against ABSOLUTE paths, so every pattern starts
+        // with `**/`; its own defaults (`**/vitest.config.*/**`) match nothing
+        // here, hence the config files are listed again.
         forceRerunTriggers: [
             ...configDefaults.forceRerunTriggers,
+            "**/package.json",
             "**/pnpm-lock.yaml",
+            "**/vitest.config.*",
+            "**/vite.config.*",
             "**/.env.test",
-            "supabase/**",
-            "DESIGN.md",
-            "src/index.css",
-            "src/test/setup.*.js",
-            "src/test/env/**",
-            "src/test/msw/**",
-            "src/test/db/**",
-            "src/test/stubs/**",
-            "src/test/factories.js",
-            "src/test/network.js",
+            "**/supabase/**",
+            "**/DESIGN.md",
+            "**/src/index.css",
+            "**/src/test/setup.*.js",
+            "**/src/test/env/**",
+            "**/src/test/msw/**",
+            "**/src/test/db/**",
+            "**/src/test/stubs/**",
+            "**/src/test/factories.js",
+            "**/src/test/network.js",
         ],
         restoreMocks: true,
         clearMocks: true,
