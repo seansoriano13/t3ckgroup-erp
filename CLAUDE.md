@@ -5,6 +5,11 @@ when reporting information to me, be short, but use full sentences and everyday 
 - Once a migration file has run on staging, never rename or edit it. To fix it, write a new migration.
 - Renaming (re-stamping the timestamp) is allowed only before the file has run anywhere, e.g. when another session's migration landed with a later timestamp.
 
+## Staging database
+
+- The staging database is a sandbox. Test there first, and add, change or delete anything in it without asking or warning. Check the target is staging before writing.
+- This never applies to prod: no deleting prod data.
+
 ## Hotfix path (urgent fix straight to prod)
 
 1. Make a git worktree from `main` (not staging), on its own hotfix branch. Leave the staging checkout alone.
