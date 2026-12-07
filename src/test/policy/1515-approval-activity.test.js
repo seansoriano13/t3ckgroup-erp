@@ -2,7 +2,7 @@
  * Activities through the approval engine (#1515, spec #1508, ADR 0057): the shared contract suite for the
  * type, plus the checks only Activities have. The same answer leaves the same Activity, history line and
  * Calendar hold through the engine as through the old way.
- * 20270101170000_1515_approval_activity.sql
+ * 20270101171000_1515_approval_activity.sql
  */
 import { describe, it, expect, afterAll, afterEach, beforeAll } from "vitest"
 import { clientFor, ensureCastLoaded, ids } from "./support/cast.js"
