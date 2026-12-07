@@ -4,7 +4,7 @@ import { useState, useMemo } from "react";
 import { usePaging } from "@/hooks/usePaging";
 import { TablePager } from "@/components/ui/TablePager";
 import QueryError from "@/components/ui/QueryError";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { employeeService } from "../../../services/employeeService";
 import { companyService, matchesCompanyFilter } from "../../../services/companyService";
@@ -221,6 +221,16 @@ export default function EmployeeManagement() {
       "Are you sure you want to delete this employee? This action cannot be undone.",
       () => deleteMutation.mutate(id),
     );
+  };
+
+  // Settings > Approvers links a head or HR person here (`?employee=<id>`): their Edit window opens until it is closed.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const linkedEmployee = employees.find((e) => e.id === searchParams.get("employee"));
+  const closeModal = () => {
+    setIsModalOpen(false);
+    if (searchParams.has("employee")) {
+      setSearchParams((prev) => { const next = new URLSearchParams(prev); next.delete("employee"); return next; }, { replace: true });
+    }
   };
 
   const handleEdit = (employee) => {
@@ -548,9 +558,9 @@ export default function EmployeeManagement() {
         )}
 
         <EmployeeFormModal
-          isOpen={isModalOpen}
-          employee={editingEmployee}
-          onClose={() => setIsModalOpen(false)}
+          isOpen={isModalOpen || !!linkedEmployee}
+          employee={editingEmployee ?? linkedEmployee ?? null}
+          onClose={closeModal}
         />
       </PageShell>
     </ProtectedRoute>
