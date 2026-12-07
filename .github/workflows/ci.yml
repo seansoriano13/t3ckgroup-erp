@@ -16,15 +16,22 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# Lint, build and the three test shards run as parallel jobs. This repo is
-# private, so each job gets a 2-vCPU runner, where Vitest's default worker
-# count (CPUs - 1) is 1: run as one job, the ~10 minute suite ran serially.
+# Every job repeats checkout and install, and GitHub bills each job rounded up
+# to a whole minute, so the short checks share one job. The tests stay in three
+# shards: on a 2-vCPU runner Vitest's default worker count (CPUs - 1) is 1, and
+# run as one job the suite ran serially for ~10+ minutes.
+#
+# A push to staging that is the merge of a pull request is skipped: the pull
+# request already ran this exact suite. Direct commits and local merges
+# ("Merge branch ...") are still tested.
 jobs:
-  lint:
-    name: Lint
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+  checks:
+    name: Lint, build and edge functions
+    if: >-
+      (github.event_name != 'pull_request' || !github.event.pull_request.draft) &&
+      (github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'Merge pull request #'))
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
 
     steps:
       - uses: actions/checkout@v4
@@ -37,6 +44,10 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -63,31 +74,11 @@ jobs:
         if: always()
         run: node scripts/schema-lint.mjs
 
-  build:
-    name: Build
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 11
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
       # ADR 0028: the SOR layout prototype is build-gated. Builds prod and
       # fails if the bundle has any prototype code; on staging it also fails
       # once the prototype passes its 2026-12-31 sunset.
       - name: No prototypes in the prod bundle
+        if: always()
         run: node scripts/check-no-prototypes.mjs ${{ (github.ref == 'refs/heads/staging' || github.base_ref == 'staging') && '--staging' || '' }}
 
       # The suite talks to a fake Supabase, so no secrets are needed here —
@@ -96,9 +87,15 @@ jobs:
         if: always()
         run: pnpm build
 
+      - name: Type-check edge functions
+        if: always()
+        run: node scripts/edge-typecheck.mjs
+
   test:
     name: Test (shard ${{ matrix.shard }}/3)
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    if: >-
+      (github.event_name != 'pull_request' || !github.event.pull_request.draft) &&
+      (github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'Merge pull request #'))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -126,19 +123,3 @@ jobs:
       # two cores locally this ran a shard 1.5x faster than one worker.
       - name: Test
         run: pnpm exec vitest run --shard=${{ matrix.shard }}/3 --maxWorkers=2
-
-  edge-functions:
-    name: Edge functions (deno check)
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: denoland/setup-deno@v2
-        with:
-          deno-version: v2.x
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Type-check edge functions
-        run: node scripts/edge-typecheck.mjs
