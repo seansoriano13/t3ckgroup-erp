@@ -17,6 +17,9 @@ import { ApprovalToolbar } from "../_components/ApprovalToolbar";
 import { ApprovalTable } from "../_components/ApprovalTable";
 import { ApprovalSheet } from "../_components/ApprovalSheet";
 import { MeetingReview } from "../_components/MeetingReview";
+import { EngineQueue } from "../_components/EngineQueue";
+import { useAuth } from "../../../context/AuthContext";
+import { useLiveApprovalTypes } from "../../../components/approval/useApprovalEngine";
 
 const QUEUE = APPROVAL_QUEUES.find((q) => q.key === "meetings");
 const DONE_TEXT = { APPROVE: "Approved.", DECLINE: "Declined.", RETURN: "Returned." };
@@ -28,9 +31,18 @@ const DONE_TEXT = { APPROVE: "Approved.", DECLINE: "Declined.", RETURN: "Returne
 export default function MeetingApprovalsPage() {
   return (
     <ProtectedRoute>
-      <MeetingApprovalsQueue />
+      <MeetingApprovalsByMode />
     </ProtectedRoute>
   );
+}
+
+/** Once Activities are Live this page is the All page narrowed to them (#1515); until then, as before. */
+function MeetingApprovalsByMode() {
+  const { user } = useAuth();
+  const { live, isLoading } = useLiveApprovalTypes(user);
+  if (isLoading) return <PageLoading label="activities" />;
+  if (live.some((d) => d.key === "activity")) return <EngineQueue typeKey="activity" />;
+  return <MeetingApprovalsQueue />;
 }
 
 function MeetingApprovalsQueue() {
