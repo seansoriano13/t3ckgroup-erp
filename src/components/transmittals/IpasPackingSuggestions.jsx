@@ -14,7 +14,7 @@ import { checkPackingFile } from "@/utils/packingFiles";
  * through the IPAS tables' own policies, so a person who may not read an IPAS (the Warehouse) sees nothing.
  *
  *   ipas   `[{ id, number }]` the IPAS on the slip's lines
- *   used   file names already on the slip
+ *   used   ids of the IPAS files already copied onto the slip (never matched by name)
  *   onUse  `async (file: File) => void`
  */
 export default function IpasPackingSuggestions({ ipas, used, onUse }) {
@@ -43,7 +43,7 @@ export default function IpasPackingSuggestions({ ipas, used, onUse }) {
       <p className="text-muted-foreground">On the IPAS</p>
       <ul className="space-y-1">
         {files.map((file) => {
-          const added = used.includes(file.fileName);
+          const added = used.includes(file.id);
           const problem = checkPackingFile({ name: file.fileName, size: 0 });
           return (
             <li key={file.id} className="flex items-center justify-between gap-2">

@@ -371,7 +371,7 @@ export default function TransmittalForm({ existing = null, defaultOrigin = "", o
 
         <div>
           <SectionTitle
-            title={existing ? `Packing List · ${existing.packingFiles.length}` : pendingFiles.length ? `Packing List · ${pendingFiles.length}` : "Packing List"}
+            title={existing ? `Packing List · ${(existing.packingFiles?.length ?? 0)}` : pendingFiles.length ? `Packing List · ${pendingFiles.length}` : "Packing List"}
             note="The supplier's list, as PDF, JPG or PNG. Optional."
           />
           {existing ? (
@@ -384,7 +384,7 @@ export default function TransmittalForm({ existing = null, defaultOrigin = "", o
               note={
                 <IpasPackingSuggestions
                   ipas={[...new Map(lines.filter((l) => l.ipasId).map((l) => [l.ipasId, { id: l.ipasId, number: l.ipasNumber }])).values()]}
-                  used={pendingFiles.map((f) => f.name)}
+                  used={pendingFiles.map((f) => f.sourceIpasFileId).filter(Boolean)}
                   onUse={async (file) => setPendingFiles((prev) => [...prev, file])}
                 />
               }

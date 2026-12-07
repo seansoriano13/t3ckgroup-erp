@@ -56,9 +56,16 @@ describe("Use this file from an IPAS's Packing List", () => {
     expect(transmittalService.ipasPackingFiles).not.toHaveBeenCalled();
   });
 
+  it("does not hide a suggestion because a hand-uploaded file has the same name", async () => {
+    transmittalService.ipasPackingFiles.mockResolvedValue([one("i1", "TGIPAS_1", "list.pdf")]);
+    renderWithProviders(<IpasPackingSuggestions ipas={[{ id: "i1", number: "TGIPAS_1" }]} used={[]} onUse={vi.fn()} />);
+    expect(await screen.findByRole("button", { name: "Use list.pdf" })).toBeInTheDocument();
+    expect(screen.queryByText("Added")).toBeNull();
+  });
+
   it("marks a used file as added and blocks an unsupported type", async () => {
     transmittalService.ipasPackingFiles.mockResolvedValue([one("i1", "TGIPAS_1", "list.pdf"), one("i1", "TGIPAS_1", "sheet.xlsx")]);
-    renderWithProviders(<IpasPackingSuggestions ipas={[{ id: "i1", number: "TGIPAS_1" }]} used={["list.pdf"]} onUse={vi.fn()} />);
+    renderWithProviders(<IpasPackingSuggestions ipas={[{ id: "i1", number: "TGIPAS_1" }]} used={["i1-list.pdf"]} onUse={vi.fn()} />);
 
     expect(await screen.findByText("Added")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Use list.pdf" })).toBeNull();
