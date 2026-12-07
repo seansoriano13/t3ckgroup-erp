@@ -9,10 +9,10 @@ import userEvent from "@testing-library/user-event"
  * To add a record, add ONE entry to RECORDS below:
  *
  *   {
- *     name: "Packing List",                        // the describe title
- *     Page: PackingListDetailPage,                 // the record's route page (list + window)
- *     route: "/purchasing/packing-lists/:id",      // the route pattern
- *     path: "/purchasing/packing-lists/p1",        // the link that opens it
+ *     name: "Transmittal",                         // the describe title
+ *     Page: TransmittalDetailPage,                 // the record's route page (list + window)
+ *     route: "/purchasing/transmittals/:id",       // the route pattern
+ *     path: "/purchasing/transmittals/t1",         // the link that opens it
  *     seed() { ... },                              // stub the data (and mock the service at the top of this file)
  *     title: /^PL-0001\s*·\s*Harbour lights$/,     // reference · name
  *     badge: "Open",                               // the one state badge's text
@@ -31,7 +31,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { screen, within } from "@testing-library/react"
 import { MemoryRouter, Route, Routes } from "react-router"
 
-import PackingListDetailPage from "@/pages/purchasing/packing-lists/[id]"
 import GlobalDetailManager from "@/components/GlobalDetailManager"
 import PurchaseRequestsPage from "@/pages/purchasing/index.jsx"
 import IpasDetailPage from "@/pages/purchasing/ipas/[id]"
@@ -53,24 +52,9 @@ const transmittalService = vi.hoisted(() => ({
   forIpas: vi.fn().mockResolvedValue([]),
 }))
 
-const packingListService = vi.hoisted(() => ({
-  get: vi.fn(),
-  list: vi.fn(),
-  pack: vi.fn(),
-  sorProducts: vi.fn(),
-}))
-
 vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ user: auth.user, isAuthLoading: false }) }))
 vi.mock("@/services/transmittalService", () => ({ transmittalService }))
 vi.mock("../../services/transmittalService", () => ({ transmittalService }))
-vi.mock("@/services/packingListService", async (importOriginal) => ({
-  ...(await importOriginal()),
-  packingListService,
-}))
-vi.mock("../../services/packingListService", async (importOriginal) => ({
-  ...(await importOriginal()),
-  packingListService,
-}))
 
 const PREPARER = "u-prep"
 const CHECKER = { id: "u-check", name: "Maria Check", employee_type: "staff" }
@@ -113,29 +97,6 @@ function seedTransmittal({ raw, lists }) {
   transmittalService.stageListMembers.mockResolvedValue([])
   transmittalService.list.mockResolvedValue([])
   return { employee: CHECKER }
-}
-
-function seedPackingList(over = {}) {
-  auth.user = { id: "u-me", name: "Pat Packer", has_purchasing_flow: true }
-  packingListService.get.mockResolvedValue({
-    id: "00000000-0000-4000-8000-0000000000c1",
-    number: "TG04_0003",
-    state: "draft",
-    sorId: "sor1",
-    sorReference: "SOR-100",
-    projectTitle: "Plant upgrade",
-    odooDeliveryRef: "WH/OUT/0042",
-    createdById: "u-me",
-    creatorName: "Pat Packer",
-    packerName: null,
-    packedAt: null,
-    boxes: [
-      { id: "b1", boxNo: 1, marks: "M1", sealNo: null, grossWeightKg: 12.5, contents: [{ id: "c1", description: "Cutter", quantity: 2, unit: "pc" }] },
-    ],
-    ...over,
-  })
-  packingListService.list.mockResolvedValue([])
-  packingListService.sorProducts.mockResolvedValue([])
 }
 
 // The Purchase Request opens from the list's own link (`?request=`), so its entry seeds a request and builds the link from it.
@@ -211,18 +172,6 @@ const RECORDS = [
       status: "Waiting for you: Check by",
       steps: ["Warehouse checking", "Check by"],
     },
-  },
-  {
-    name: "Packing List",
-    Page: PackingListDetailPage,
-    route: "/purchasing/packing-lists/:id",
-    path: "/purchasing/packing-lists/00000000-0000-4000-8000-0000000000c1",
-    seed: () => seedPackingList(),
-    title: /^TG04_0003\s*·\s*Plant upgrade$/,
-    badge: "Draft",
-    pills: ["SOR", "Odoo delivery", "Made by", "Boxes", "Weight"],
-    hasMore: true,
-    yourMove: { status: "Waiting for you: Packed by", steps: ["Packed by"] },
   },
   {
     // A cancelled slip has nothing to print and nothing to cancel, so More has nothing to hold.

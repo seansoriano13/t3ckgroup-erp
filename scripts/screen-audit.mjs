@@ -55,7 +55,6 @@ async function sampleIds() {
   try {
     return {
       ipas: await one("select id from ipas order by created_at desc limit 1"),
-      packing: await one("select id from packing_lists order by created_at desc limit 1"),
       transmittal: await one("select id from transmittals order by created_at desc limit 1"),
       costingSor: await one("select opportunity_id as id from costing_matrices order by updated_at desc limit 1"),
       snapshot: await one("select id from flow_snapshots order by created_at desc limit 1"),
@@ -125,8 +124,6 @@ export const screens = (id) => [
   { id: "transmittals", path: "/purchasing/transmittals" },
   { id: "transmittal-new", path: "/purchasing/transmittals/new" },
   { id: "transmittal-record", path: `/purchasing/transmittals/${id.transmittal}` },
-  { id: "packing-lists", path: "/purchasing/packing-lists" },
-  { id: "packing-list-record", path: `/purchasing/packing-lists/${id.packing}` },
   { id: "approvals-tasks", path: "/approvals/tasks" },
   { id: "approvals-tasks-sheet", path: "/approvals/tasks", action: clickFirst("table tbody tr") },
   { id: "approvals-leaves", path: "/approvals/leaves" },

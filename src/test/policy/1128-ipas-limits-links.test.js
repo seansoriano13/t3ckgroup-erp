@@ -156,37 +156,3 @@ describe("own-file links", () => {
         expect((await fill(OWN)).error).toBeNull()
     })
 })
-
-describe("Packing List box limits", () => {
-    const box = async (listId, over = {}) =>
-        rpc("warehouse", "packing_list_add_box", { p_packing_list_id: listId, p_marks: "A", p_seal_no: null, p_gross_weight_kg: null, ...over })
-
-    async function list() {
-        const sor = await makeSor({ registeredBy: ids.outsider, dealOwnerId: ids.dealOwner })
-        const made = await rpc("warehouse", "packing_list_create", { p_opportunity_id: sor, p_odoo_delivery_ref: null })
-        if (made.error) throw new Error(made.error.message)
-        return made.data
-    }
-
-    it("refuses 5,001 kg, a negative weight and over-long marks in words", async () => {
-        const made = await list()
-        const heavy = await box(made.id, { p_gross_weight_kg: 5001 })
-        expect(heavy.error?.message).toContain("A box can weigh at most 5,000 kg")
-        const negative = await box(made.id, { p_gross_weight_kg: -1 })
-        expect(negative.error?.message).toContain("A box can't weigh less than 0 kg")
-        const marks = await box(made.id, { p_marks: "m".repeat(201) })
-        expect(marks.error?.message).toContain("Marks can be at most 200 characters")
-        for (const result of [heavy, negative, marks]) expect(result.error?.message).not.toMatch(/Failing row|violates/)
-        expect((await box(made.id, { p_gross_weight_kg: 5000 })).error).toBeNull()
-    })
-
-    it("refuses a contents quantity of 0 or over 100,000, and a blank line, in words", async () => {
-        const made = await list()
-        const added = await box(made.id)
-        const set = (contents) => rpc("warehouse", "packing_list_set_contents", { p_box_id: added.data.id, p_contents: contents })
-        expect((await set([{ description: "Cable", quantity: 0, unit: "m" }])).error?.message).toContain("quantity above zero")
-        expect((await set([{ description: "Cable", quantity: 100001, unit: "m" }])).error?.message).toContain("at most 100,000")
-        expect((await set([{ description: " ", quantity: 1, unit: "m" }])).error?.message).toContain("needs a description")
-        expect((await set([{ description: "Cable", quantity: 100000, unit: "m" }])).error).toBeNull()
-    })
-})
