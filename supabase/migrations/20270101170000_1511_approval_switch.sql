@@ -98,7 +98,7 @@ as $$
 declare
   v_n integer;
 begin
-  create temporary table if not exists _approval_found (like public.approval_known_differences) on commit drop;
+  create temporary table if not exists _approval_found (like public.approval_known_differences including defaults) on commit drop;
   truncate _approval_found;
   insert into _approval_found (type_key, kind, record_id, person_id)
     select c.type_key, c.kind, c.record_id, c.person_id from public.approval_agreement_check() c;
