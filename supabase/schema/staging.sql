@@ -5792,7 +5792,9 @@ begin
   if v_step is null then
     raise exception 'approval_answer: % has no step %', v_type.label, coalesce(p_step, 'null') using errcode = '22023';
   end if;
-  if v_a.state = 'waiting' and (v_step->>'position')::integer <> v_a.current_step then
+  -- >>> TYPE BRANCH: task (#1521). The head may change the grade while the task waits for HR.
+  if v_a.state = 'waiting' and (v_step->>'position')::integer <> v_a.current_step
+     and not (p_type = 'task' and p_step = 'grade') then
     raise exception 'approval_answer: that step is not the one waiting' using errcode = '22023';
   end if;
   if not (v_step->'answers') ? p_answer then
@@ -6003,6 +6005,9 @@ begin
     -- >>> TYPE BRANCH: activity (#1515). Logic lives in _approval_activity_*.
     when 'activity' then
       perform public._approval_activity_apply(p_record, p_answer, p_reason, p_actor);
+    -- >>> TYPE BRANCH: task (#1521). Logic lives in _approval_task_*.
+    when 'task' then
+      perform public._approval_task_apply(p_record, p_step, p_answer, p_reason, p_detail, p_actor);
     else
       raise exception '_approval_apply: unknown approval type %', p_type using errcode = '22023';
   end case;
@@ -6039,6 +6044,9 @@ begin
     -- >>> TYPE BRANCH: activity (#1515). Logic lives in _approval_activity_*.
     when 'activity' then
       return public._approval_activity_can_read(p_record);
+    -- >>> TYPE BRANCH: task (#1521). Logic lives in _approval_task_*.
+    when 'task' then
+      return public._approval_task_can_read(p_record);
     else
       return false;
   end case;
@@ -6104,6 +6112,9 @@ begin
     -- >>> TYPE BRANCH: activity (#1515). Logic lives in _approval_activity_*.
     when 'activity' then
       return public._approval_activity_card(p_record);
+    -- >>> TYPE BRANCH: task (#1521). Logic lives in _approval_task_*.
+    when 'task' then
+      return public._approval_task_card(p_record);
     else
       raise exception '_approval_card: unknown approval type %', p_type using errcode = '22023';
   end case;
@@ -6186,6 +6197,9 @@ begin
     -- >>> TYPE BRANCH: activity (#1515). Logic lives in _approval_activity_*.
     when 'activity' then
       return public._approval_activity_describe(p_record);
+    -- >>> TYPE BRANCH: task (#1521). Logic lives in _approval_task_*.
+    when 'task' then
+      return public._approval_task_describe(p_record);
     else
       raise exception '_approval_describe: unknown approval type %', p_type using errcode = '22023';
   end case;
@@ -6825,6 +6839,66 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._approval_observe_task()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_mode text := public._approval_mode('task');
+  v_a public.approvals;
+  v_desc jsonb;
+  v_steps jsonb;
+  v_id uuid;
+begin
+  if v_mode = 'off' or coalesce(current_setting('approval.engine', true), '') = 'on' then
+    return null;
+  end if;
+  begin
+    if tg_op = 'INSERT' then
+      if new.status in ('INCOMPLETE', 'AWAITING APPROVAL') then
+        perform public._approval_ensure('task', new.id, v_mode = 'live');
+      end if;
+      return null;
+    end if;
+
+    select * into v_a from public.approvals a
+     where a.type_key = 'task' and a.record_id = new.id
+     order by a.round desc limit 1 for update;
+    if v_a.id is null then
+      perform public._approval_ensure('task', new.id);
+      return null;
+    end if;
+    v_desc := public._approval_task_describe(new.id);
+    if v_desc is null then
+      return null;
+    end if;
+    if v_desc->>'state' = 'waiting' and v_desc->>'current' = 'grade' and v_a.state <> 'waiting' then
+      -- Sent again after a Return, or back from hold: a new round. Earlier rounds stay as history.
+      select coalesce(jsonb_agg(jsonb_build_object(
+               'key', s.key, 'position', s.rn, 'word', s.word, 'who_kind', s.who_kind, 'who_ref', s.who_ref,
+               'answers', to_jsonb(s.answers), 'people_needed', s.people_needed,
+               'decline_advances', s.decline_advances) order by s.rn), '[]'::jsonb)
+        into v_steps
+        from (select t.*, row_number() over (order by t.position) as rn
+                from public.approval_steps t where t.type_key = 'task' and t.enabled) s;
+      insert into public.approvals (type_key, record_id, round, state, steps, current_step, opened_by, opened_at)
+      values ('task', new.id, v_a.round + 1, 'waiting', v_steps, 1, new.logged_by, now())
+      returning id into v_id;
+      if v_mode = 'live' then
+        perform public._approval_notify_needed(v_id);
+      end if;
+    else
+      perform public._approval_reconcile(v_a.id, 'task', new.id);
+    end if;
+  exception when others then
+    perform public._approval_log_error('task', coalesce(new.id, null), 'observe', sqlerrm, sqlstate);
+  end;
+  return null;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._approval_old_waiting(p_type text)
  RETURNS TABLE(person_id uuid, record_id uuid)
  LANGUAGE plpgsql
@@ -6868,6 +6942,9 @@ begin
     -- >>> TYPE BRANCH: activity (#1515). Logic lives in _approval_activity_*.
     when 'activity' then
       return query select * from public._approval_activity_old_waiting();
+    -- >>> TYPE BRANCH: task (#1521). Logic lives in _approval_task_*.
+    when 'task' then
+      return query select * from public._approval_task_old_waiting();
     else
       raise exception '_approval_old_waiting: unknown approval type %', p_type using errcode = '22023';
   end case;
@@ -6905,6 +6982,10 @@ begin
     -- >>> TYPE BRANCH: activity (#1515). Logic lives in _approval_activity_*.
     if p_step->>'who_ref' = 'activity' then
       return public._approval_activity_person_on_step(p_record, p_actor);
+    end if;
+    -- >>> TYPE BRANCH: task (#1521). Logic lives in _approval_task_*.
+    if p_step->>'who_ref' = 'task' then
+      return public._approval_task_person_on_step(p_step->>'key', p_record, p_actor);
     end if;
     -- The same people as _approval_step_people, asked about one person (this runs once per waiting row).
     select g.employee_id, g.head_id into v_applicant, v_head
@@ -7053,6 +7134,9 @@ begin
     -- >>> TYPE BRANCH: activity (#1515). Logic lives in _approval_activity_*.
     when 'activity' then
       return query select r from public._approval_activity_records() r;
+    -- >>> TYPE BRANCH: task (#1521). Logic lives in _approval_task_*.
+    when 'task' then
+      return query select r from public._approval_task_records() r;
     else
       raise exception '_approval_records: unknown approval type %', p_type using errcode = '22023';
   end case;
@@ -7101,6 +7185,11 @@ begin
       return query select p from public._approval_activity_step_people(p_record) p;
       return;
     end if;
+    -- >>> TYPE BRANCH: task (#1521). Logic lives in _approval_task_*.
+    if p_step->>'who_ref' = 'task' then
+      return query select p from public._approval_task_step_people(p_step->>'key', p_record) p;
+      return;
+    end if;
     select g.employee_id, g.head_id into v_applicant, v_head
       from public._approval_leave_group(p_step->>'who_ref', p_record) g;
     if v_applicant is null then
@@ -7130,6 +7219,429 @@ AS $function$
   select count(distinct n.answered_by)::integer from public.approval_answers n
    where n.approval_id = p_approval and n.step_key = p_step and n.answer = 'approved'
      and n.cleared_at is null and n.answered_by is not null and coalesce(n.detail->>'filled_in', '') <> 'true';
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_task_apply(p_record uuid, p_step text, p_answer text, p_reason text, p_detail jsonb, p_actor uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the engine).
+declare
+  t public.tasks;
+  v_name text;
+  v_grade integer;
+  v_bulk boolean := coalesce((p_detail->>'bulk')::boolean, false);
+  v_now timestamptz := now();
+begin
+  select * into t from public.tasks where id = p_record for update;
+  if t.id is null then
+    raise exception 'Task not found.' using errcode = 'P0002';
+  end if;
+  -- The engine's own check: the old paths rely on the caller's row access, which does not apply here.
+  if t.logged_by = p_actor then
+    raise exception 'You cannot answer your own task.' using errcode = '42501';
+  end if;
+  select name into v_name from public.employees where id = p_actor;
+
+  if p_step = 'grade' then
+    if p_answer = 'approved' then
+      -- A grade is 1 to 5.
+      begin
+        v_grade := (p_detail->>'grade')::integer;
+      exception when others then
+        v_grade := null;
+      end;
+      if v_grade is null or v_grade < 1 or v_grade > 5 then
+        raise exception 'Pick a grade (1-5) before approving.' using errcode = '22023';
+      end if;
+      if coalesce(t.hr_verified, false) then
+        raise exception 'Cannot edit core details of a task that has already been verified by HR.' using errcode = '22023';
+      end if;
+      if t.status in ('INCOMPLETE', 'AWAITING APPROVAL') then
+        if v_bulk then
+          update public.tasks set status = 'COMPLETED', grade = v_grade, remarks = coalesce(p_reason, ''),
+                 evaluated_by = p_actor, evaluated_at = v_now, edited_by = p_actor, edited_at = v_now
+           where id = p_record;
+        else
+          update public.tasks set status = 'COMPLETED', grade = v_grade, remarks = coalesce(p_reason, ''),
+                 end_at = coalesce(end_at, v_now), evaluated_by = p_actor, evaluated_at = v_now,
+                 hr_verified = false, hr_verified_at = null, hr_remarks = coalesce(hr_remarks, ''),
+                 edited_by = p_actor, edited_at = v_now
+           where id = p_record;
+        end if;
+        perform public._approval_task_log(p_record, p_actor, 'APPROVAL',
+          case when v_bulk then coalesce(p_reason, '') else coalesce(p_reason, 'Task approved by ' || coalesce(v_name, 'a head')) end,
+          jsonb_build_object('event', 'APPROVED', 'grade', v_grade) || case when v_bulk then jsonb_build_object('bulk', true) else '{}'::jsonb end);
+        if v_bulk then
+          perform public._approval_task_log(p_record, null, 'SYSTEM',
+            'Task bulk-approved by ' || coalesce(v_name, 'Admin') || ' — Grade: ' || v_grade,
+            jsonb_build_object('event', 'STATUS_CHANGE', 'old_status', 'BULK', 'new_status', 'COMPLETED', 'grade', v_grade));
+        end if;
+      elsif t.status = 'COMPLETED' then
+        -- A head changes the grade while HR has not verified it.
+        update public.tasks set grade = v_grade, remarks = coalesce(p_reason, ''), end_at = coalesce(end_at, v_now),
+               evaluated_by = p_actor, evaluated_at = v_now,
+               hr_verified = false, hr_verified_at = null, hr_remarks = coalesce(hr_remarks, ''),
+               edited_by = p_actor, edited_at = v_now
+         where id = p_record;
+        perform public._approval_task_log(p_record, p_actor, 'APPROVAL',
+          coalesce(p_reason, coalesce(v_name, 'A head') || ' updated the grade to ' || v_grade || '.'),
+          jsonb_build_object('event', 'GRADE_UPDATED', 'grade', v_grade));
+      else
+        raise exception 'Invalid pipeline transition: can only approve tasks from INCOMPLETE or AWAITING APPROVAL' using errcode = '22023';
+      end if;
+
+    elsif p_answer = 'returned' then
+      if t.status not in ('INCOMPLETE', 'AWAITING APPROVAL') then
+        raise exception 'Invalid pipeline transition: can only reject tasks from INCOMPLETE or AWAITING APPROVAL' using errcode = '22023';
+      end if;
+      if v_bulk then
+        update public.tasks set status = 'NOT APPROVED', grade = 0, remarks = p_reason,
+               evaluated_by = p_actor, evaluated_at = v_now, edited_by = p_actor, edited_at = v_now
+         where id = p_record;
+      else
+        update public.tasks set status = 'NOT APPROVED', grade = 0, remarks = p_reason,
+               evaluated_by = p_actor, evaluated_at = v_now,
+               hr_verified = false, hr_verified_at = null, hr_remarks = '',
+               edited_by = p_actor, edited_at = v_now
+         where id = p_record;
+      end if;
+      perform public._approval_task_log(p_record, p_actor, 'APPROVAL', p_reason,
+        jsonb_build_object('event', 'REJECTED', 'grade', 0) || case when v_bulk then jsonb_build_object('bulk', true) else '{}'::jsonb end);
+      if v_bulk then
+        perform public._approval_task_log(p_record, null, 'SYSTEM', 'Task bulk-rejected by ' || coalesce(v_name, 'Admin') || '.',
+          jsonb_build_object('event', 'STATUS_CHANGE', 'old_status', 'BULK', 'new_status', 'NOT APPROVED', 'grade', 0));
+      end if;
+
+    elsif p_answer = 'taken_back' then
+      -- The head's undo (the old "undo bulk approval"): back to awaiting approval, nothing graded.
+      if t.status not in ('COMPLETED', 'NOT APPROVED') then
+        raise exception 'Nothing to undo: this task has not been graded or returned.' using errcode = '22023';
+      end if;
+      if coalesce(t.hr_verified, false) then
+        raise exception 'Undo the HR verification first.' using errcode = '22023';
+      end if;
+      update public.tasks set status = 'AWAITING APPROVAL', grade = 0, remarks = '', hr_verified = false, hr_verified_at = null,
+             evaluated_by = null, evaluated_at = null, edited_by = p_actor, edited_at = v_now
+       where id = p_record;
+      perform public._approval_task_log(p_record, null, 'SYSTEM', 'Bulk approval reverted by Manager.',
+        jsonb_build_object('event', 'STATUS_CHANGE', 'new_status', 'AWAITING APPROVAL'));
+      -- The task is back at the start: HR's step has no standing answer any more.
+      update public.approval_answers n set cleared_at = now(), cleared_by = p_actor, cleared_reason = 'grade taken back'
+        from public.approvals a
+       where a.type_key = 'task' and a.record_id = p_record and n.approval_id = a.id
+         and n.step_key = 'verify' and n.cleared_at is null;
+    else
+      raise exception 'A task''s grade step takes approve or return.' using errcode = '22023';
+    end if;
+    return;
+  end if;
+
+  -- HR's step
+  if p_answer = 'approved' then
+    if t.status = 'NOT APPROVED' then
+      raise exception 'HR already answered this task: it was returned, and the employee resubmits it first.' using errcode = '22023';
+    end if;
+    if coalesce(t.hr_verified, false) then
+      raise exception 'HR already answered this task: it is verified.' using errcode = '22023';
+    end if;
+    if t.status <> 'COMPLETED' then
+      raise exception 'Invalid pipeline transition: HR verify requires status=COMPLETE and hrVerified=false' using errcode = '22023';
+    end if;
+    if t.evaluated_by is null then
+      raise exception 'Invalid pipeline state: HR verification requires evaluatedBy' using errcode = '22023';
+    end if;
+    update public.tasks set hr_verified = true, hr_verified_at = v_now, hr_remarks = coalesce(p_reason, ''),
+           edited_by = p_actor, edited_at = v_now
+     where id = p_record;
+    perform public._approval_task_log(p_record, p_actor, 'HR_NOTE',
+      coalesce(p_reason, case when v_bulk then 'Bulk verified by HR' else 'Task verified by HR (' || coalesce(v_name, 'HR') || ')' end),
+      jsonb_build_object('event', 'HR_VERIFIED') || case when v_bulk then jsonb_build_object('bulk', true) else '{}'::jsonb end);
+    if v_bulk then
+      perform public._approval_task_log(p_record, null, 'SYSTEM', 'Task bulk-verified by HR (' || coalesce(v_name, 'HR') || ').',
+        jsonb_build_object('event', 'HR_VERIFIED', 'bulk', true));
+    end if;
+
+  elsif p_answer = 'returned' then
+    if t.status <> 'COMPLETED' or coalesce(t.hr_verified, false) then
+      raise exception 'Invalid pipeline transition: HR reject requires status=COMPLETE and hrVerified=false' using errcode = '22023';
+    end if;
+    update public.tasks set status = 'NOT APPROVED', hr_verified = false, hr_verified_at = null, hr_remarks = p_reason,
+           edited_by = p_actor, edited_at = v_now
+     where id = p_record;
+    perform public._approval_task_log(p_record, p_actor, 'HR_NOTE', p_reason, jsonb_build_object('event', 'HR_REJECTED'));
+
+  elsif p_answer = 'taken_back' then
+    -- HR's undo of a verification.
+    if t.status <> 'COMPLETED' or not coalesce(t.hr_verified, false) then
+      raise exception 'Invalid pipeline transition: HR undo requires status=COMPLETE and hrVerified=true' using errcode = '22023';
+    end if;
+    update public.tasks set hr_verified = false, hr_verified_at = null, hr_remarks = '', edited_by = p_actor, edited_at = v_now
+     where id = p_record;
+    perform public._approval_task_log(p_record, null, 'SYSTEM', 'HR verification undone by ' || coalesce(v_name, 'HR') || '.',
+      jsonb_build_object('event', 'HR_UNDO'));
+  else
+    raise exception 'A task''s HR step takes verify or return.' using errcode = '22023';
+  end if;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_task_can_read(p_record uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  select coalesce((
+    select t.logged_by = me.id or t.reported_to = me.id or t.evaluated_by = me.id
+           or coalesce(me.is_hr, false) or coalesce(me.is_super_admin, false)
+           or (coalesce(me.is_head, false) and not (me.department is distinct from c.department))
+      from public.tasks t
+      join public.employees c on c.id = t.logged_by
+      join public.employees me on me.id = public.get_employee_id()
+     where t.id = p_record
+  ), false);
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_task_card(p_record uuid)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  select jsonb_build_object(
+    'noun', 'Task',
+    'ref', to_char(t.created_at at time zone 'Asia/Manila', 'FMDD Mon YYYY'),
+    'title', left(coalesce(nullif(t.project_title, ''),
+                           case when t.task_description ~ '^\s*[\[{]' then 'Checklist task' else nullif(t.task_description, '') end,
+                           'Task'), 120),
+    'person_id', t.logged_by,
+    'person_name', e.name,
+    'summary', left(coalesce(e.name, 'An employee') || ': '
+                    || coalesce(nullif(t.project_title, ''),
+                                case when t.task_description ~ '^\s*[\[{]' then 'Checklist task' else nullif(t.task_description, '') end,
+                                'a task'), 280),
+    -- HR's clock starts when the head's grade lands.
+    'opened_at', case when t.status = 'COMPLETED' then coalesce(t.evaluated_at, t.created_at) else t.created_at end,
+    'listable', t.status in ('INCOMPLETE', 'AWAITING APPROVAL')
+                or (t.status = 'COMPLETED' and not coalesce(t.hr_verified, false) and t.evaluated_by is not null)
+  )
+  from public.tasks t
+  left join public.employees e on e.id = t.logged_by
+  where t.id = p_record;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_task_describe(p_record uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+declare
+  t public.tasks;
+  v_state text;
+  v_current text;
+  v_answers jsonb := '[]'::jsonb;
+  v_by uuid;
+  v_at timestamptz;
+  v_reason text;
+  v_grade jsonb;
+begin
+  select * into t from public.tasks where id = p_record;
+  if t.id is null then
+    return null;
+  end if;
+  v_grade := case when t.evaluated_by is not null and t.status in ('COMPLETED', 'NOT APPROVED') and coalesce(t.grade, 0) > 0
+                  then jsonb_build_array(jsonb_build_object(
+                         'step', 'grade', 'answer', 'approved', 'by', t.evaluated_by, 'reason', nullif(t.remarks, ''),
+                         'at', t.evaluated_at, 'detail', jsonb_build_object('grade', t.grade)))
+                  else '[]'::jsonb end;
+  if t.status in ('INCOMPLETE', 'AWAITING APPROVAL') then
+    v_state := 'waiting';
+    v_current := 'grade';
+  elsif t.status = 'COMPLETED' then
+    if t.evaluated_by is null and not coalesce(t.hr_verified, false) then
+      -- Graded by nobody and not verified: in neither queue today.
+      return null;
+    end if;
+    v_answers := v_grade;
+    if coalesce(t.hr_verified, false) then
+      v_state := 'approved';
+      v_by := t.edited_by;
+      v_at := t.hr_verified_at;
+      v_reason := nullif(t.hr_remarks, '');
+      v_answers := v_answers || jsonb_build_array(jsonb_build_object(
+        'step', 'verify', 'answer', 'approved', 'by', t.edited_by, 'reason', v_reason,
+        'at', coalesce(t.hr_verified_at, t.edited_at)));
+    else
+      v_state := 'waiting';
+      v_current := 'verify';
+    end if;
+  elsif t.status = 'NOT APPROVED' then
+    v_state := 'returned';
+    if coalesce(t.grade, 0) > 0 then
+      -- HR returned it: the head's grade stays on the task.
+      v_by := t.edited_by;
+      v_at := coalesce(t.edited_at, now());
+      v_reason := nullif(t.hr_remarks, '');
+      v_answers := v_grade || jsonb_build_array(jsonb_build_object(
+        'step', 'verify', 'answer', 'returned', 'by', t.edited_by, 'reason', v_reason,
+        'at', greatest(v_at, coalesce(t.evaluated_at, v_at) + interval '1 millisecond')));
+    else
+      v_by := t.evaluated_by;
+      v_at := t.evaluated_at;
+      v_reason := nullif(t.remarks, '');
+      v_answers := jsonb_build_array(jsonb_build_object(
+        'step', 'grade', 'answer', 'returned', 'by', t.evaluated_by, 'reason', v_reason, 'at', t.evaluated_at));
+    end if;
+  elsif t.status in ('DELETED', 'ON_HOLD', 'CANCELLED') then
+    -- Off every list. A task that comes back from hold opens a new round.
+    v_state := 'cancelled';
+  else
+    return null;
+  end if;
+  return jsonb_build_object(
+    'state', v_state,
+    'by', v_by,
+    'at', v_at,
+    'reason', v_reason,
+    'opener', t.logged_by,
+    'notify', (select coalesce(to_jsonb(array_agg(distinct x)), '[]'::jsonb)
+                 from (select t.logged_by as x union all select t.reported_to) s where x is not null),
+    'current', v_current,
+    'answers', case when v_state = 'cancelled' then null else v_answers end
+  );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_task_grade_people(p_record uuid)
+ RETURNS SETOF uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  select e.id
+    from public.tasks t
+    join public.employees c on c.id = t.logged_by
+    join public.employees e on not coalesce(e.is_deleted, false) and e.id is distinct from t.logged_by
+   where t.id = p_record
+     and t.status in ('INCOMPLETE', 'AWAITING APPROVAL')
+     and (
+       (t.reported_to is not null and e.id = t.reported_to and (coalesce(e.is_head, false) or coalesce(e.is_super_admin, false)))
+       or (t.reported_to is null and coalesce(e.is_head, false)
+           and ((nullif(e.sub_department, '') is not null and coalesce(c.sub_department, '') = e.sub_department)
+                or (nullif(e.sub_department, '') is null and c.department = e.department))
+           and (t.status = 'INCOMPLETE'
+                or not (coalesce(c.sub_department, '') = 'MARKETING' or coalesce(c.department, '') = 'MARKETING')))
+     );
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_task_log(p_task uuid, p_author uuid, p_type text, p_content text, p_meta jsonb)
+ RETURNS void
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = Apply).
+  insert into public.task_activity (task_id, author_id, type, content, metadata) values (p_task, p_author, p_type, p_content, p_meta);
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_task_old_waiting()
+ RETURNS TABLE(person_id uuid, record_id uuid)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the agreement check).
+  select g.p, t.id
+    from public.tasks t
+    cross join lateral public._approval_task_grade_people(t.id) g(p)
+   where t.status in ('INCOMPLETE', 'AWAITING APPROVAL')
+  union all
+  select v.p, t.id
+    from public.tasks t
+    cross join lateral public._approval_task_verify_people(t.id) v(p)
+   where t.status = 'COMPLETED' and not coalesce(t.hr_verified, false) and t.evaluated_by is not null;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_task_person_on_step(p_step text, p_record uuid, p_actor uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  select coalesce((
+    select case
+      when t.logged_by = e.id then false
+      when coalesce(e.is_super_admin, false) then true
+      when p_step = 'verify' then coalesce(e.is_hr, false)
+      else
+        (t.reported_to is not null and t.reported_to = e.id and coalesce(e.is_head, false))
+        or (t.evaluated_by = e.id and coalesce(e.is_head, false))
+        or (t.reported_to is null and coalesce(e.is_head, false)
+            and ((nullif(e.sub_department, '') is not null and coalesce(c.sub_department, '') = e.sub_department)
+                 or (nullif(e.sub_department, '') is null and c.department = e.department))
+            and (t.status <> 'AWAITING APPROVAL'
+                 or not (coalesce(c.sub_department, '') = 'MARKETING' or coalesce(c.department, '') = 'MARKETING')))
+    end
+      from public.tasks t
+      join public.employees c on c.id = t.logged_by
+      join public.employees e on e.id = p_actor and not coalesce(e.is_deleted, false)
+     where t.id = p_record
+  ), false);
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_task_records()
+ RETURNS SETOF uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = approval_backfill).
+  select t.id from public.tasks t
+   where t.status in ('INCOMPLETE', 'AWAITING APPROVAL')
+      or (t.status = 'COMPLETED' and t.evaluated_by is not null and not coalesce(t.hr_verified, false))
+      or (t.status = 'COMPLETED' and coalesce(t.hr_verified, false)
+          and coalesce(t.hr_verified_at, t.evaluated_at, t.created_at) >= now() - interval '120 days')
+      or (t.status = 'NOT APPROVED' and coalesce(t.edited_at, t.evaluated_at, t.created_at) >= now() - interval '120 days')
+      or exists (select 1 from public.approvals a where a.type_key = 'task' and a.record_id = t.id and a.state = 'waiting');
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_task_step_people(p_step text, p_record uuid)
+ RETURNS SETOF uuid
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+begin
+  if p_step = 'grade' then
+    return query select p from public._approval_task_grade_people(p_record) p;
+  else
+    return query select p from public._approval_task_verify_people(p_record) p;
+  end if;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_task_verify_people(p_record uuid)
+ RETURNS SETOF uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  select e.id
+    from public.tasks t
+    join public.employees e on not coalesce(e.is_deleted, false) and coalesce(e.is_hr, false) and e.id is distinct from t.logged_by
+   where t.id = p_record
+     and t.status = 'COMPLETED' and not coalesce(t.hr_verified, false) and t.evaluated_by is not null;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._approval_time_off_staff()
@@ -11998,6 +12510,41 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.approval_answer_many(p_type text, p_items jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_item jsonb;
+  v_out jsonb := '[]'::jsonb;
+begin
+  if v_actor is null then
+    raise exception 'approval_answer_many: not signed in' using errcode = '42501';
+  end if;
+  if p_items is null or jsonb_typeof(p_items) <> 'array' then
+    raise exception 'approval_answer_many: items must be a list' using errcode = '22023';
+  end if;
+  if jsonb_array_length(p_items) > 500 then
+    raise exception 'approval_answer_many: at most 500 at a time' using errcode = '22023';
+  end if;
+  for v_item in select x from jsonb_array_elements(p_items) x loop
+    begin
+      perform public._approval_answer_as(
+        v_actor, p_type, (v_item->>'record')::uuid, v_item->>'step', v_item->>'answer', v_item->>'reason',
+        coalesce(v_item->'detail', '{}'::jsonb) || jsonb_build_object('bulk', true), v_item->>'seen_state');
+      v_out := v_out || jsonb_build_array(jsonb_build_object('record', v_item->>'record', 'ok', true));
+    exception when others then
+      v_out := v_out || jsonb_build_array(jsonb_build_object(
+        'record', v_item->>'record', 'ok', false, 'error', sqlerrm, 'code', sqlstate));
+    end;
+  end loop;
+  return v_out;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.approval_backfill(p_type text)
  RETURNS integer
  LANGUAGE plpgsql
@@ -12310,6 +12857,38 @@ begin
    where id = v_id;
 
   return public._approval_read(v_id, v_actor);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.approval_take_back_many(p_type text, p_items jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_item jsonb;
+  v_out jsonb := '[]'::jsonb;
+begin
+  if public.get_employee_id() is null then
+    raise exception 'approval_take_back_many: not signed in' using errcode = '42501';
+  end if;
+  if p_items is null or jsonb_typeof(p_items) <> 'array' then
+    raise exception 'approval_take_back_many: items must be a list' using errcode = '22023';
+  end if;
+  if jsonb_array_length(p_items) > 500 then
+    raise exception 'approval_take_back_many: at most 500 at a time' using errcode = '22023';
+  end if;
+  for v_item in select x from jsonb_array_elements(p_items) x loop
+    begin
+      perform public.approval_take_back(p_type, (v_item->>'record')::uuid, v_item->>'step', v_item->>'reason');
+      v_out := v_out || jsonb_build_array(jsonb_build_object('record', v_item->>'record', 'ok', true));
+    exception when others then
+      v_out := v_out || jsonb_build_array(jsonb_build_object(
+        'record', v_item->>'record', 'ok', false, 'error', sqlerrm, 'code', sqlstate));
+    end;
+  end loop;
+  return v_out;
 end;
 $function$
 ;
@@ -37997,6 +38576,8 @@ $function$
 CREATE TRIGGER activity_general_settings_touch BEFORE UPDATE ON public.activity_general_settings FOR EACH ROW EXECUTE FUNCTION activity_general_settings_touch();
 CREATE TRIGGER activity_type_settings_guard BEFORE UPDATE ON public.activity_type_settings FOR EACH ROW EXECUTE FUNCTION activity_type_settings_guard();
 CREATE TRIGGER approval_steps_guard BEFORE UPDATE ON public.approval_steps FOR EACH ROW EXECUTE FUNCTION _approval_step_guard();
+CREATE TRIGGER tasks_approval_ask AFTER INSERT ON public.tasks FOR EACH ROW EXECUTE FUNCTION _approval_observe_task();
+CREATE TRIGGER tasks_approval_observe AFTER UPDATE ON public.tasks FOR EACH ROW WHEN (((old.status IS DISTINCT FROM new.status) OR (old.hr_verified IS DISTINCT FROM new.hr_verified) OR (old.evaluated_by IS DISTINCT FROM new.evaluated_by) OR (old.grade IS DISTINCT FROM new.grade))) EXECUTE FUNCTION _approval_observe_task();
 CREATE TRIGGER trg_committee_task_activity_update_guard BEFORE UPDATE ON public.committee_task_activity FOR EACH ROW EXECUTE FUNCTION chat_message_update_guard();
 CREATE TRIGGER trg_committee_task_logs_stamp_actor BEFORE INSERT ON public.committee_task_logs FOR EACH ROW EXECUTE FUNCTION committee_task_logs_stamp_actor();
 CREATE TRIGGER trg_committee_task_members_guard_grade BEFORE INSERT OR UPDATE ON public.committee_task_members FOR EACH ROW EXECUTE FUNCTION committee_task_members_guard_grade();
