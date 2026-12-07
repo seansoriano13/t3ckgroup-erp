@@ -16,6 +16,9 @@ import { itemToRecordKey, withRecord } from "../../../utils/recordLink";
 import { purchaseRequestService } from "../../../services/purchaseRequestService";
 import { purchaseRequestToItem } from "../../../utils/approvalItems.js";
 import { APPROVAL_QUEUES, useApprovalRoles } from "../_components/useApprovalQueues";
+import { useAuth } from "../../../context/AuthContext";
+import { useLiveApprovalTypes } from "../../../components/approval/useApprovalEngine";
+import { EngineQueue } from "../_components/EngineQueue";
 import { ApprovalCenterLayout } from "../_components/ApprovalCenterLayout";
 import { ApprovalToolbar } from "../_components/ApprovalToolbar";
 import { ApprovalTable } from "../_components/ApprovalTable";
@@ -35,9 +38,18 @@ const QUEUE = APPROVAL_QUEUES.find((q) => q.key === "purchaseRequests");
 export default function PurchaseRequestApprovalsPage() {
   return (
     <ProtectedRoute>
-      <PurchaseRequestApprovals />
+      <PurchaseRequestApprovalsByMode />
     </ProtectedRoute>
   );
+}
+
+/** Once Request approval is Live this page is the All page narrowed to it (#1513); until then, as before. */
+function PurchaseRequestApprovalsByMode() {
+  const { user } = useAuth();
+  const { live, isLoading } = useLiveApprovalTypes(user);
+  if (isLoading) return <PageLoading label="Purchase Requests" />;
+  if (live.some((d) => d.key === "request_approval")) return <EngineQueue typeKey="request_approval" />;
+  return <PurchaseRequestApprovals />;
 }
 
 function PurchaseRequestApprovals() {
