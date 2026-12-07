@@ -368,7 +368,8 @@ describe("navigation registry", () => {
           ?.links.map((l) => l.label) ?? [];
 
       expect(links({ isIpasApprover: true })).toEqual(["IPAS Sign-offs"]);
-      expect(links({ isRequestApprover: true })).toEqual(["Purchase Requests"]);
+      // All (#1513) is listed for them too; the sidebar hides it until a type is Live.
+      expect(links({ isRequestApprover: true })).toEqual(["All", "Purchase Requests"]);
       expect(links({ isIpasApprover: true })).not.toContain("Purchase Requests");
       expect(links({ isIpasApprover: true, isHr: true })).toEqual(["Task Approvals", "Time Off & Overtime", "Activities", "IPAS Sign-offs"]);
       expect(links({ isIpasApprover: true, isHead: true })).toContain("IPAS Sign-offs");
