@@ -38,7 +38,7 @@ export function getPermissionContext(user) {
   const isIpasApprover = !!(user?.is_ipas_approver ?? user?.isIpasApprover);
   // On a Transmittal staff list (#252): reads Transmittals and the nav entry.
   const isTransmittalStaff = !!(user?.is_transmittal_staff ?? user?.isTransmittalStaff);
-  // On the Transmittal Warehouse list (#255): makes Packing Lists.
+  // On the Transmittal Warehouse list (#255): the Warehouse list.
   const isTransmittalWarehouse = !!(user?.is_transmittal_warehouse ?? user?.isTransmittalWarehouse);
   // On the Transmittal Check by list (#254): the Approval Center's Check by queue.
   const isTransmittalCheckBy = !!(user?.is_transmittal_check_by ?? user?.isTransmittalCheckBy);

@@ -159,7 +159,7 @@ export const SEED_TABLES = [
   "transmittal_cleared_signatures",
   "pms_handoff_events",
   "pms_evidence",
-  // Packing Lists (#255) point at SORs; boxes at the list, contents at the box.
+  // Packing Lists (retired in #1539): the saved rows stay, so the restore still carries them.
   "packing_lists",
   "packing_list_boxes",
   "packing_list_contents",
