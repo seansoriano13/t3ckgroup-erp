@@ -16,21 +16,6 @@
     },
     {
         "date": "2026-12-07",
-        "time": "10:41",
-        "title": "One Approval Center list",
-        "version": "1.25.26",
-        "modules": [
-            "purchasing"
-        ],
-        "changes": [
-            "A new All page in the Approval Center lists everything waiting for you in one place, oldest first, with All Pending, Active and Overdue views and a filter for the kind of approval and who asked.",
-            "Each existing page keeps its address and shows the same list narrowed to its kind.",
-            "Click a row to open one review panel, with who asked, how long it waited, the steps and why you are seeing it. It moves to the next one after you answer.",
-            "The sidebar count matches the list."
-        ]
-    },
-    {
-        "date": "2026-12-07",
         "time": "10:00",
         "title": "Purchase Request approval looks like the IPAS",
         "version": "1.25.24",
