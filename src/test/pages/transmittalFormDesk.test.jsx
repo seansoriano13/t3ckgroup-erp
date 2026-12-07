@@ -69,6 +69,12 @@ describe("Transmittal form, P0 lines beside the slip", () => {
     await waitFor(() => expect(screen.getByLabelText("Description")).toHaveValue("Spare cable"));
   });
 
+  it("ticks both Warehouse and TCA Technical under Checking on a new slip", async () => {
+    renderWithProviders(<MemoryRouter><TransmittalForm /></MemoryRouter>);
+
+    expect(await screen.findByText("Warehouse + TCA Technical")).toBeInTheDocument();
+  });
+
   it("lists everything still missing for Submit, not only the first", async () => {
     renderWithProviders(<MemoryRouter><TransmittalForm /></MemoryRouter>);
 
