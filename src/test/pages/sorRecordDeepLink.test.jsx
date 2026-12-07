@@ -3,7 +3,7 @@
  * global window opens.
  */
 import { screen, waitFor } from "@testing-library/react";
-import { MemoryRouter, useLocation } from "react-router";
+import { MemoryRouter, useLocation, useSearchParams } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import OpportunitiesPage from "@/pages/sors/index";
 import { opportunityService } from "@/services/opportunityService";
@@ -63,7 +63,49 @@ describe("SOR deep link: /sors?record=<id>", () => {
     await waitFor(() => expect(screen.getByTestId("search")).toHaveTextContent(`open=sor%3A${LINKED.id}`));
     expect(screen.getByTestId("search")).not.toHaveTextContent("record=");
   });
+
+  // An SOR opened from a Group Task's "Open SOR" link (`?record=`) reopened every time it
+  // was closed: the page re-ran its one-time rewrite on each address change, and each
+  // reopen read the SOR from the database again. Only a reload got out.
+  it("stays closed after the SOR window opened by a ?record= link is closed", async () => {
+    renderWithProviders(
+      <MemoryRouter initialEntries={[`/sors?record=${LINKED.id}`]}>
+        <OpportunitiesPage />
+        <LocationProbe />
+        <CloseRecordButton />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => expect(screen.getByTestId("search")).toHaveTextContent(`open=sor%3A${LINKED.id}`));
+    await setupUser().click(screen.getByRole("button", { name: "close record" }));
+
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.getByTestId("search")).not.toHaveTextContent("open=");
+  });
 });
+
+// Closes the open record the way GlobalDetailManager does: drop `open` from the address.
+function CloseRecordButton() {
+  const [, setSearchParams] = useSearchParams();
+  return (
+    <button
+      type="button"
+      onClick={() =>
+        setSearchParams(
+          (prev) => {
+            const next = new URLSearchParams(prev);
+            next.delete("open");
+            next.delete("view");
+            return next;
+          },
+          { replace: true },
+        )
+      }
+    >
+      close record
+    </button>
+  );
+}
 
 describe("SOR register addresses", () => {
   beforeEach(() => {
