@@ -1,9 +1,7 @@
 import MarkupPresetsSection from "./MarkupPresetsSection";
 import RatesSection from "./RatesSection";
-import SignerListsSection from "./SignerListsSection";
-import EvaluationSection from "./EvaluationSection";
 import CostGuideSection from "./CostGuideSection";
-import { COSTING_SIGNER_LIST } from "../../../constants/costing";
+import { Link } from "react-router";
 
 /**
  * The Costing Matrix tab of Settings (#269, #270, spec #266). It is only a list of standalone sections,
@@ -13,8 +11,7 @@ import { COSTING_SIGNER_LIST } from "../../../constants/costing";
  *   Markup presets      Super Admins, Purchasing access (told they are not theirs to edit) and the
  *                       Final Acquire list (#269)
  *   Rates               Finance access and Super Admins (#270); Finance access alone sees only this
- *   Final Acquire list  Super Admins (#270)
- *   Evaluation          Super Admins (#271): the task template and the evaluation list
+ *   Lists moved         a pointer to Settings > Approvers (#1512), where the Decider, Evaluation and Markup lists live
  *   Cost guide          Super Admins (#723): each cost category's low and high % of the Final Offer
  *
  * The Settings page offers the tab to anyone who sees at least one section; the database refuses the
@@ -33,31 +30,17 @@ const SECTIONS = [
     render: () => <RatesSection canEdit />,
   },
   {
-    key: "final-acquire-list",
+    key: "lists-moved",
     show: ({ isSuperAdmin }) => isSuperAdmin,
     render: () => (
-      <SignerListsSection
-        listKey={COSTING_SIGNER_LIST.FINAL_ACQUIRE}
-        canEdit
-        description="Writes the markup factor, and reads the summary and the margin. A Super Admin is not on it unless added here. Changing the list never changes figures already typed."
-      />
+      <p className="text-sm text-muted-foreground" data-testid="costing-lists-moved">
+        The Decider, Evaluation and Markup lists moved to{" "}
+        <Link to="/settings?tab=approvers" className="font-medium text-foreground underline underline-offset-2">
+          Settings &gt; Approvers
+        </Link>
+        .
+      </p>
     ),
-  },
-  {
-    key: "markup-list",
-    show: ({ isSuperAdmin }) => isSuperAdmin,
-    render: () => (
-      <SignerListsSection
-        listKey={COSTING_SIGNER_LIST.MARKUP}
-        canEdit
-        description="Changes the default multiplier and any row's multiplier. Nobody else can; the database refuses them. Starts with 101 and 201."
-      />
-    ),
-  },
-  {
-    key: "evaluation",
-    show: ({ isSuperAdmin }) => isSuperAdmin,
-    render: () => <EvaluationSection />,
   },
   {
     key: "cost-guide",

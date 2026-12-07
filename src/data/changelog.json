@@ -1,6 +1,21 @@
 [
     {
         "date": "2026-12-07",
+        "time": "10:48",
+        "title": "Settings > Approvers: one place for who approves what",
+        "version": "1.25.25",
+        "modules": [
+            "administration"
+        ],
+        "changes": [
+            "Super Admins get a new Approvers tab in Settings. It holds every approver list in one place: Purchase Requests, IPAS sign-offs, Transmittals, the Bid Decision and the S0 Evaluation approval.",
+            "Payers, the Transmittal Logistics list and the Markup list are there too, under Other lists. Everyone on a list keeps the same rights as before.",
+            "Heads and HR are shown with a link to each employee. Every change to a list is logged.",
+            "The old list editors in the Purchasing and S0 Evaluation tabs now point to the new tab."
+        ]
+    },
+    {
+        "date": "2026-12-07",
         "time": "10:00",
         "title": "Purchase Request approval looks like the IPAS",
         "version": "1.25.24",
