@@ -1,5 +1,19 @@
 [
     {
+        "date": "2026-12-07",
+        "time": "10:00",
+        "title": "Purchase Request approval looks like the IPAS",
+        "version": "1.25.24",
+        "modules": [
+            "purchasing"
+        ],
+        "changes": [
+            "In a Purchase Request, approval now sits in the Your move card beside the request, like the IPAS sign-offs.",
+            "Approvers get a green Approve button that asks you to confirm first, and Decline, which asks for a reason.",
+            "Everyone else sees where it stands: waiting, or who approved or declined it and when."
+        ]
+    },
+    {
         "date": "2026-12-05",
         "time": "13:45",
         "title": "Approve Purchase Requests from the Approval Center",
