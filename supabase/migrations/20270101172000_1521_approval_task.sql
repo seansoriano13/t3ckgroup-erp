@@ -1320,7 +1320,8 @@ begin
          p_record::text
     from (select distinct (x #>> '{}')::uuid as id from jsonb_array_elements(coalesce(v_desc->'notify', '[]'::jsonb)) x) r
     join public.employees e on e.id = r.id
-   where not coalesce(e.is_deleted, false) and e.id <> p_actor;
+   where not coalesce(e.is_deleted, false) and e.id <> p_actor
+     and not (p_type = 'task' and coalesce((p_detail->>'bulk')::boolean, false));
 
   return public._approval_read(v_id, p_actor);
 end;
