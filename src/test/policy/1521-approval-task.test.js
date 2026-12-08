@@ -44,14 +44,18 @@ const grade = (who, id, g = 4, reason = null) => answer(who, id, "grade", "appro
 const waitingFor = async (who, id) =>
     ((await rpc(who, "approval_waiting_for_me", { p_type: TYPE })).data ?? []).some((r) => r.record_id === id)
 
-// What the old path writes (the Tasks service): the head's grade, then HR's verification, as direct updates.
-const oldGrade = (id, who, g, remarks = "") =>
-    svc().from("tasks").update({
+// What the old path writes (the Tasks service): the head's grade, then HR's verification, as direct updates
+// made by that person (the verification guard reads the signed-in person, so the service role cannot write it).
+const asWho = async (who) => clientFor(who)
+const oldGrade = async (id, who, g, remarks = "") =>
+    (await asWho(who)).from("tasks").update({
         status: "COMPLETED", grade: g, remarks, end_at: new Date().toISOString(), evaluated_by: ids[who],
         evaluated_at: new Date().toISOString(), hr_verified: false, hr_verified_at: null, edited_by: ids[who], edited_at: new Date().toISOString(),
     }).eq("id", id)
-const oldVerify = (id, who, notes = "") =>
-    svc().from("tasks").update({ hr_verified: true, hr_verified_at: new Date().toISOString(), hr_remarks: notes, edited_by: ids[who], edited_at: new Date().toISOString() }).eq("id", id)
+const oldVerify = async (id, who, notes = "") =>
+    (await asWho(who)).from("tasks").update({ hr_verified: true, hr_verified_at: new Date().toISOString(), hr_remarks: notes, edited_by: ids[who], edited_at: new Date().toISOString() }).eq("id", id)
+const oldReturn = async (id, who, reason) =>
+    (await asWho(who)).from("tasks").update({ status: "NOT APPROVED", hr_verified: false, hr_remarks: reason, edited_by: ids[who], edited_at: new Date().toISOString() }).eq("id", id)
 
 const cleanUp = async () => {
     const ours = created.splice(0)
@@ -75,7 +79,9 @@ runApprovalContract({
     asked: "hr",
     notAsked: "outsider",
     cannotRead: "outsider",
-    canChange: true,
+    // A Return sends the task back to the employee, so HR cannot change it to a Verify; the module says it was
+    // already answered. Undoing a verification, and changing a grade, have their own tests below.
+    canChange: false,
     silentBells: 0, // the old way tells people from the app, not the database
     setup: async () => {},
     teardown: cleanUp,
@@ -102,13 +108,11 @@ runApprovalContract({
     bells: async (id, who) =>
         (await svc().from("notifications").select("id").eq("reference_id", id).eq("type", "TASK_APPROVAL_NEEDED").eq("recipient_id", ids[who])).data,
     oldPath: async (id, who, a, reason = null) => {
-        const r = a === "approved"
-            ? await oldVerify(id, who)
-            : await svc().from("tasks").update({ status: "NOT APPROVED", hr_verified: false, hr_remarks: reason ?? "No", edited_by: ids[who], edited_at: new Date().toISOString() }).eq("id", id)
+        const r = a === "approved" ? await oldVerify(id, who) : await oldReturn(id, who, reason ?? "No")
         return { error: r.error }
     },
     oldFieldWrite: async (id, a) => {
-        const r = a === "approved" ? await oldVerify(id, "hr") : await svc().from("tasks").update({ status: "NOT APPROVED", hr_remarks: "No", edited_by: ids.hr, edited_at: new Date().toISOString() }).eq("id", id)
+        const r = a === "approved" ? await oldVerify(id, "hr") : await oldReturn(id, "hr", "No")
         if (r.error) throw r.error
     },
 })

@@ -382,8 +382,8 @@ begin
             'Task bulk-approved by ' || coalesce(v_name, 'Admin') || ' — Grade: ' || v_grade,
             jsonb_build_object('event', 'STATUS_CHANGE', 'old_status', 'BULK', 'new_status', 'COMPLETED', 'grade', v_grade));
         end if;
-      elsif t.status = 'COMPLETED' then
-        -- A head changes the grade while HR has not verified it.
+      elsif t.status = 'COMPLETED' and t.evaluated_by is not null then
+        -- A head changes the grade while HR has not verified it (only a grade a head gave).
         update public.tasks set grade = v_grade, remarks = coalesce(p_reason, ''), end_at = coalesce(end_at, v_now),
                evaluated_by = p_actor, evaluated_at = v_now,
                hr_verified = false, hr_verified_at = null, hr_remarks = coalesce(hr_remarks, ''),

@@ -7279,8 +7279,8 @@ begin
             'Task bulk-approved by ' || coalesce(v_name, 'Admin') || ' — Grade: ' || v_grade,
             jsonb_build_object('event', 'STATUS_CHANGE', 'old_status', 'BULK', 'new_status', 'COMPLETED', 'grade', v_grade));
         end if;
-      elsif t.status = 'COMPLETED' then
-        -- A head changes the grade while HR has not verified it.
+      elsif t.status = 'COMPLETED' and t.evaluated_by is not null then
+        -- A head changes the grade while HR has not verified it (only a grade a head gave).
         update public.tasks set grade = v_grade, remarks = coalesce(p_reason, ''), end_at = coalesce(end_at, v_now),
                evaluated_by = p_actor, evaluated_at = v_now,
                hr_verified = false, hr_verified_at = null, hr_remarks = coalesce(hr_remarks, ''),
@@ -38576,8 +38576,6 @@ $function$
 CREATE TRIGGER activity_general_settings_touch BEFORE UPDATE ON public.activity_general_settings FOR EACH ROW EXECUTE FUNCTION activity_general_settings_touch();
 CREATE TRIGGER activity_type_settings_guard BEFORE UPDATE ON public.activity_type_settings FOR EACH ROW EXECUTE FUNCTION activity_type_settings_guard();
 CREATE TRIGGER approval_steps_guard BEFORE UPDATE ON public.approval_steps FOR EACH ROW EXECUTE FUNCTION _approval_step_guard();
-CREATE TRIGGER tasks_approval_ask AFTER INSERT ON public.tasks FOR EACH ROW EXECUTE FUNCTION _approval_observe_task();
-CREATE TRIGGER tasks_approval_observe AFTER UPDATE ON public.tasks FOR EACH ROW WHEN (((old.status IS DISTINCT FROM new.status) OR (old.hr_verified IS DISTINCT FROM new.hr_verified) OR (old.evaluated_by IS DISTINCT FROM new.evaluated_by) OR (old.grade IS DISTINCT FROM new.grade))) EXECUTE FUNCTION _approval_observe_task();
 CREATE TRIGGER trg_committee_task_activity_update_guard BEFORE UPDATE ON public.committee_task_activity FOR EACH ROW EXECUTE FUNCTION chat_message_update_guard();
 CREATE TRIGGER trg_committee_task_logs_stamp_actor BEFORE INSERT ON public.committee_task_logs FOR EACH ROW EXECUTE FUNCTION committee_task_logs_stamp_actor();
 CREATE TRIGGER trg_committee_task_members_guard_grade BEFORE INSERT OR UPDATE ON public.committee_task_members FOR EACH ROW EXECUTE FUNCTION committee_task_members_guard_grade();
@@ -38834,6 +38832,8 @@ CREATE TRIGGER trg_sor_purchase_order_links_touch BEFORE UPDATE ON public.sor_pu
 CREATE TRIGGER sor_stock_snapshots_flag_short_available AFTER INSERT OR UPDATE OF data ON public.sor_stock_snapshots FOR EACH ROW EXECUTE FUNCTION _flag_short_available_items();
 CREATE TRIGGER trg_task_activity_update_guard BEFORE UPDATE ON public.task_activity FOR EACH ROW EXECUTE FUNCTION chat_message_update_guard();
 CREATE TRIGGER enforce_task_verification_security BEFORE UPDATE ON public.tasks FOR EACH ROW EXECUTE FUNCTION protect_task_verification();
+CREATE TRIGGER tasks_approval_ask AFTER INSERT ON public.tasks FOR EACH ROW EXECUTE FUNCTION _approval_observe_task();
+CREATE TRIGGER tasks_approval_observe AFTER UPDATE ON public.tasks FOR EACH ROW WHEN (((old.status IS DISTINCT FROM new.status) OR (old.hr_verified IS DISTINCT FROM new.hr_verified) OR (old.evaluated_by IS DISTINCT FROM new.evaluated_by) OR (old.grade IS DISTINCT FROM new.grade))) EXECUTE FUNCTION _approval_observe_task();
 CREATE TRIGGER tasks_broadcast_change_trigger AFTER INSERT OR DELETE OR UPDATE ON public.tasks FOR EACH ROW EXECUTE FUNCTION tasks_broadcast_change();
 CREATE TRIGGER tasks_cancel_closes_windows AFTER UPDATE OF status ON public.tasks FOR EACH ROW EXECUTE FUNCTION tasks_cancel_closes_windows();
 CREATE TRIGGER trg_tasks_guard_review BEFORE INSERT OR UPDATE ON public.tasks FOR EACH ROW EXECUTE FUNCTION tasks_guard_review();
