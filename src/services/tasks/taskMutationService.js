@@ -1,5 +1,7 @@
 import { supabase } from "../../lib/supabase";
 import { notificationService } from "../notificationService";
+import { approvalService } from "../approvalService";
+import { taskApprovalEngine } from "./taskApprovalEngine";
 import { taskActivityService } from "./taskActivityService";
 import { TASK_STATUS } from "../../constants/status";
 import { parseChecklist } from "../../utils/checklist";
@@ -18,6 +20,14 @@ function formatTaskDescription(desc, maxLen = 30) {
   }
   return trimmed.length > maxLen ? trimmed.substring(0, maxLen) + "..." : trimmed;
 }
+
+/**
+ * True once tasks are Live in the approval engine (#1521). Then the database tells the heads a new or resent task
+ * needs grading (the engine opens a round and sends TASK_APPROVAL_NEEDED), so the app's own notice for those two
+ * stops and nobody is told twice. Every other notice stays: the engine follows today's writes but does not resend
+ * them. A failed read counts as Off.
+ */
+const taskEngineLive = async () => (await approvalService.mode("task")) === "live";
 
 export const taskMutationService = {
   /**
@@ -166,13 +176,14 @@ export const taskMutationService = {
           reference_id: taskId,
         };
 
-      // NEW: If reported_to is set, notify ONLY that specific head
-      if (payload.reportedTo) {
+      // Live: the engine opened the Approval and told the heads, so the app sends nothing to them.
+      const engineAsked = await taskEngineLive();
+      if (!engineAsked && payload.reportedTo) {
         notificationService.createNotification({
           recipient_id: payload.reportedTo,
           ...notificationPayload,
         });
-      } else {
+      } else if (!engineAsked) {
         // FALLBACK: broadcast to department heads (legacy behavior)
         notificationService.notifyHeadByDepartment(
           creator.department,
@@ -979,7 +990,8 @@ export const taskMutationService = {
         });
       }
 
-      if (isResubmission) {
+      // Live: the engine opened a new round and told the heads.
+      if (isResubmission && !(await taskEngineLive())) {
         // Notify the head that the employee resubmitted for re-evaluation
         const resubNotif = {
           sender_id: payload.editedBy,
@@ -1149,6 +1161,11 @@ export const taskMutationService = {
       );
     }
 
+    // Live: the engine saves each task and refuses the ones it must; the result names those (#1521).
+    if (await taskEngineLive()) {
+      return taskApprovalEngine.gradeMany(taskIds, { grade, remarks, adminId, adminName: admin?.name });
+    }
+
     const { data, error } = await supabase
       .from("tasks")
       .update({
@@ -1234,6 +1251,10 @@ export const taskMutationService = {
       throw new Error("Unauthorized: Only Admins/Heads can bulk reject tasks.");
     }
 
+    if (await taskEngineLive()) {
+      return taskApprovalEngine.returnMany(taskIds, { remarks, adminId });
+    }
+
     const { data, error } = await supabase
       .from("tasks")
       .update({
@@ -1298,6 +1319,8 @@ export const taskMutationService = {
   async undoBulkApproval(taskIds, adminId) {
     if (!taskIds || taskIds.length === 0) return;
 
+    if (await taskEngineLive()) return taskApprovalEngine.undoGradeMany(taskIds);
+
     // Reset workflow to AWAITING_APPROVAL
     const { data, error } = await supabase
       .from("tasks")
@@ -1339,6 +1362,10 @@ export const taskMutationService = {
 
     if (!hr?.is_hr && !hr?.is_super_admin) {
       throw new Error("Unauthorized: Only HR/Admins can bulk verify tasks.");
+    }
+
+    if (await taskEngineLive()) {
+      return taskApprovalEngine.verifyMany(taskIds, { notes, hrId, hrName: hr?.name });
     }
 
     // Guard: only verify tasks that are COMPLETE + not yet hr_verified + have been evaluated
@@ -1407,6 +1434,8 @@ export const taskMutationService = {
 
   async bulkUnverifyTasks(taskIds, hrId) {
     if (!taskIds || taskIds.length === 0) return;
+
+    if (await taskEngineLive()) return taskApprovalEngine.undoVerifyMany(taskIds);
 
     const { data: hr } = await supabase
       .from("employees")

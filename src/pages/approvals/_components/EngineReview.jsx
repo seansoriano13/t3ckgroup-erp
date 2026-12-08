@@ -27,11 +27,14 @@ function stepLine(step, index, approval) {
 /**
  * The one review panel for every engine Approval type (#1513): who asked, how long it has waited, the
  * steps, why you are seeing this, the reason box and the answers in the module's own words, with a slot
- * for what is particular to the type. `onAnswer({ item, step, answer, reason })` records it.
+ * for what is particular to the type. A type whose yes carries more (a task's grade, #1521) gives an
+ * `AnswerDetail` field and `detailReady`; the yes waits until it is ready.
+ * `onAnswer({ item, step, answer, reason, detail })` records it.
  */
 export function EngineReview({ item, onAnswer, isSubmitting }) {
   const def = APPROVAL_TYPES[item.typeKey];
   const [reason, setReason] = useState("");
+  const [detail, setDetail] = useState({});
   const approval = useQuery({
     queryKey: approvalRecordKey(item.typeKey, item.id),
     queryFn: () => approvalService.forRecord(item.typeKey, item.id),
@@ -43,8 +46,10 @@ export function EngineReview({ item, onAnswer, isSubmitting }) {
   // A step that only allows a yes has nothing to explain: no reason box.
   const asksReason = answers.some((a) => a !== "approved");
   const Slot = def?.Slot;
+  const AnswerDetail = def?.AnswerDetail;
+  const detailReady = !def?.detailReady || def.detailReady(step?.key, detail);
 
-  const word = (answer) => def?.labels?.[answer] ?? (answer === "approved" ? step?.word : answer === "declined" ? "Decline" : "Return");
+  const word = (answer) => def?.stepLabels?.[step?.key]?.[answer] ?? def?.labels?.[answer] ?? (answer === "approved" ? step?.word : answer === "declined" ? "Decline" : "Return");
 
   return (
     <>
@@ -83,6 +88,7 @@ export function EngineReview({ item, onAnswer, isSubmitting }) {
 
       {data?.can_answer && answers.length > 0 && (
         <SlideOverFooter>
+          {AnswerDetail && <AnswerDetail stepKey={step.key} value={detail} onChange={setDetail} />}
           {asksReason && <Textarea
             value={reason}
             onChange={(e) => setReason(e.target.value)}
@@ -95,7 +101,12 @@ export function EngineReview({ item, onAnswer, isSubmitting }) {
           <div className="flex gap-2">
             {[...answers].reverse().map((answer) =>
               answer === "approved" ? (
-                <Button key={answer} className={`flex-1 ${APPROVE_CLASS}`} disabled={isSubmitting} onClick={() => onAnswer({ item, step: step.key, answer, reason: null })}>
+                <Button
+                  key={answer}
+                  className={`flex-1 ${APPROVE_CLASS}`}
+                  disabled={isSubmitting || !detailReady}
+                  onClick={() => onAnswer({ item, step: step.key, answer, reason: reason.trim() || null, detail })}
+                >
                   {word(answer)}
                 </Button>
               ) : (

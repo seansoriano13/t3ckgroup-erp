@@ -135,7 +135,8 @@ export function useNavBadges(user) {
       : 0;
 
   return {
-    taskApprovals,
+    // Tasks that are Live are in the engine's own count (#1521), so the old count drops out and nobody is counted twice.
+    taskApprovals: liveKeys.includes("task") ? 0 : taskApprovals,
     allApprovals: engine.rows.length,
     allApprovalsVisible: engineLive,
     purchaseRequestApprovals,
