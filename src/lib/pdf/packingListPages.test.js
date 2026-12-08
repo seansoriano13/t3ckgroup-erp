@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { buildPackingListHtml, loadPackingListPages } from './packingListPages';
+import { buildPackingListHtml, loadPackingListPages, PACKING_PAGES_CSS } from './packingListPages';
 
 const file = (id, name, mime) => ({ id, file_name: name, mime_type: mime, storage_path: `s/${id}` });
 const blob = (type) => new Blob(['x'], { type });
@@ -59,5 +59,12 @@ describe('buildPackingListHtml', () => {
   it('says so when the list of files cannot be read, and prints nothing for no files', () => {
     expect(buildPackingListHtml('TG03-1', null)).toContain('could not be read');
     expect(buildPackingListHtml('TG03-1', [])).toBe('');
+  });
+});
+
+describe('PACKING_PAGES_CSS', () => {
+  it('prints each sheet inside the page margins, so none spills onto a second page', () => {
+    const height = Number(PACKING_PAGES_CSS.match(/@media print \{ \.pk-sheet \{[^}]*height: ([\d.]+)mm/)[1]);
+    expect(height).toBeLessThan(297 - 9 - 8);
   });
 });

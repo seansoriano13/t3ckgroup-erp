@@ -10,7 +10,11 @@
  * The PDF renderer is a dynamic import, so a slip with no PDF never loads it.
  */
 
+import { PAGE_MARGIN } from './paperSet';
 import { escapeHtml as esc } from './sigBlock';
+
+// The paper's `@page` margins take the top and bottom; a taller sheet would spill onto a second page.
+const PRINT_HEIGHT_MM = 297 - PAGE_MARGIN.top - PAGE_MARGIN.bottom - 0.5;
 
 export const PACKING_PAGES_CSS = `
   .pk-sheet { position: relative; box-sizing: border-box; width: 210mm; height: 297mm; padding: 10mm 8mm 14mm; background: #fff; break-before: page; page-break-before: always; overflow: hidden; display: flex; align-items: center; justify-content: center; }
@@ -18,7 +22,7 @@ export const PACKING_PAGES_CSS = `
   .pk-label { position: absolute; left: 8mm; right: 8mm; bottom: 5mm; font: 500 8pt/1.2 "Geist Mono", ui-monospace, Consolas, monospace; color: #4A463F; text-align: center; }
   .pk-bad { text-align: center; font: 12pt/1.5 "Geist", system-ui, sans-serif; color: #221F1A; max-width: 140mm; }
   .pk-bad b { display: block; font-size: 14pt; margin-bottom: 4mm; }
-  @media print { .pk-sheet { margin: 0; } }
+  @media print { .pk-sheet { margin: 0; height: ${PRINT_HEIGHT_MM}mm; padding: 0 5mm 6mm; } .pk-label { bottom: 0; } }
 `;
 
 const isPdf = (f) => (f.mime_type ?? '').toLowerCase() === 'application/pdf' || /\.pdf$/i.test(f.file_name ?? '');
@@ -42,9 +46,12 @@ export async function renderPdfToImages(blob) {
   try {
     for (let n = 1; n <= doc.numPages; n += 1) {
       const page = await doc.getPage(n);
-      const base = page.getViewport({ scale: 1 });
+      // A landscape page is turned to fill the portrait sheet, instead of shrinking to its width.
+      const upright = page.getViewport({ scale: 1 });
+      const rotation = upright.width > upright.height ? (page.rotate + 90) % 360 : page.rotate;
+      const base = page.getViewport({ scale: 1, rotation });
       const scale = Math.min(2.5, 2000 / Math.max(base.width, base.height));
-      const viewport = page.getViewport({ scale });
+      const viewport = page.getViewport({ scale, rotation });
       const canvas = document.createElement('canvas');
       canvas.width = Math.ceil(viewport.width);
       canvas.height = Math.ceil(viewport.height);
