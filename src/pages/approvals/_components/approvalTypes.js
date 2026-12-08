@@ -1,10 +1,11 @@
-import { CalendarClock, CalendarDays, ClipboardCheck, ShoppingCart } from "lucide-react";
+import { CalendarClock, CalendarDays, ClipboardCheck, ListChecks, ShoppingCart } from "lucide-react";
 import { itemToRecordKey, withRecord } from "../../../utils/recordLink";
 import { getPermissionContext, userIsRequestApprover } from "../../../utils/permissions";
 import { isStaleSince } from "../../../utils/approvalQueue.js";
 import { PurchaseRequestItemsSection } from "./PurchaseRequestItemsSection";
 import { LeaveSlot } from "./LeaveSlot";
 import { ActivitySlot } from "./ActivitySlot";
+import { TaskAnswerDetail, TaskSlot } from "./TaskSlot";
 
 /**
  * What the Approval Center knows about each engine Approval type (#1513): the page that used to be its
@@ -126,6 +127,43 @@ APPROVAL_TYPES.activity = {
     return next;
   },
   Slot: ({ item }) => ActivitySlot({ item }),
+};
+
+/**
+ * Tasks (#1521): the head grades, then HR verifies. Either may return it with a reason, which sends it back to the
+ * person who logged it. The head's yes carries a grade, so no row answers in one click. Grading several at once
+ * stays on the Tasks page, which keeps working the old way while the engine follows each answer.
+ */
+APPROVAL_TYPES.task = {
+  key: "task",
+  queue: "tasks",
+  path: "/approvals/all",
+  label: "Tasks",
+  icon: ListChecks,
+  personLabel: "Logged by",
+  isApprover: (user) => {
+    const p = getPermissionContext(user);
+    return p.isHead || p.isHr || p.isSuperAdmin;
+  },
+  oneClick: [],
+  labels: { returned: "Return" },
+  stepLabels: { verify: { approved: "Verify" } },
+  reasonLabel: "Remarks",
+  reasonPlaceholder: "Remarks (needed to return). The person who logged it will see them.",
+  reasonPresets: ["Please add more detail.", "Wrong date.", "Attach the proof of work."],
+  why: (item) =>
+    item.stepKey === "grade"
+      ? "You are the head this task was reported to, or a head of the department it was logged in. Your grade goes on record and to HR."
+      : "You are HR. Your verification makes the head's grade count; a return sends it back to the person who logged it.",
+  openRecord: (params) => {
+    const next = new URLSearchParams(params);
+    next.delete("record");
+    return next;
+  },
+  Slot: ({ item }) => TaskSlot({ item }),
+  AnswerDetail: TaskAnswerDetail,
+  // The head's yes needs a grade from 1 to 5; HR's does not.
+  detailReady: (stepKey, value) => stepKey !== "grade" || (value?.grade >= 1 && value?.grade <= 5),
 };
 
 export const APPROVAL_TYPE_LIST = Object.values(APPROVAL_TYPES);

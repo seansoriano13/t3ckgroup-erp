@@ -62,4 +62,22 @@ export const approvalService = {
     if (error) throw error;
     return data;
   },
+
+  /**
+   * Several answers at once (#1521): one call, one task at a time on the database side, so a task the
+   * engine refuses does not stop the others. `items` are `{ record, step, answer, reason, detail }`.
+   * Returns `[{ record, ok, error }]`.
+   */
+  async answerMany(type, items) {
+    const { data, error } = await supabase.rpc("approval_answer_many", { p_type: type, p_items: items });
+    if (error) throw error;
+    return data || [];
+  },
+
+  /** Several answers taken back at once, the same way. `items` are `{ record, step, reason }`. */
+  async takeBackMany(type, items) {
+    const { data, error } = await supabase.rpc("approval_take_back_many", { p_type: type, p_items: items });
+    if (error) throw error;
+    return data || [];
+  },
 };

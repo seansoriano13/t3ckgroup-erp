@@ -17,6 +17,7 @@ import {
 import { PencilLine, AlertTriangle, Columns2, Users } from "lucide-react"
 import TaskFooter from "./TaskFooter.jsx"
 import ReadOnlyTaskBanner from "./ReadOnlyTaskBanner"
+import TaskYourMove from "./TaskYourMove"
 import { isTaskClosedOff } from "../constants/journey"
 import { TASK_STATUS } from "../constants/status.js"
 import { useQuery } from "@tanstack/react-query"
@@ -601,6 +602,19 @@ export default function TaskDetails({
                   held={task.status === TASK_STATUS.ON_HOLD}
                   heldAt={task.heldAt}
                   cancelReason={task.cancelReason}
+                />
+              )}
+
+              {/* The engine's Your move card (#1521): only while tasks are Live and the viewer grades or verifies. */}
+              {!isEditing && !isReadOnly && (canEvaluate || isHr) && (
+                <TaskYourMove
+                  task={task}
+                  enabled
+                  gradeReady={approvalGrade !== null && !hasUncheckedItems}
+                  busy={isSubmitting}
+                  onGrade={handleApprove}
+                  onReturn={handleReject}
+                  onVerify={handleVerify}
                 />
               )}
 

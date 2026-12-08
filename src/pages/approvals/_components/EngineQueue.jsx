@@ -98,8 +98,8 @@ export function EngineQueue({ typeKey = null, typeKeys = null }) {
   }, [ready, recordId, open]);
 
   const answer = useMutation({
-    mutationFn: ({ item, step, answer: a, reason }) =>
-      approvalService.answer({ type: item.typeKey, recordId: item.id, step, answer: a, reason }),
+    mutationFn: ({ item, step, answer: a, reason, detail = {} }) =>
+      approvalService.answer({ type: item.typeKey, recordId: item.id, step, answer: a, reason, detail }),
     onSuccess: (_data, { answer: a }) => toast.success(ANSWERED[a] ?? "Answered."),
     onError: (err) => toast.error(refusal(err)),
     onSettled: (_data, _err, { item }) => {
