@@ -1,4 +1,4 @@
--- 20261231080100_1535_transmittal_packing_files.sql
+-- 20270102100000_1535_transmittal_packing_files.sql
 -- #1535 (spec #1534): a Transmittal holds the supplier's Packing List as files.
 --
 --   * Private bucket `transmittal-packing-lists` (PDF, JPG, PNG; 50 MB a file) and table
