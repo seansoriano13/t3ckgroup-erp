@@ -71,7 +71,7 @@ export function useNavBadges(user) {
     enabled: !!user?.id && canSeeMeetings,
     staleTime: 0,
   });
-  const meetingApprovals = canSeeMeetings ? pendingMeetings : 0;
+  const meetingApprovalsOld = canSeeMeetings ? pendingMeetings : 0;
 
   // 3. My SORs — deals this person was called into and still has an open
   // window on. Every employee can hold one, so this is not gated on a role.
@@ -127,6 +127,8 @@ export function useNavBadges(user) {
   // 2. (counted here, after the engine) Pending leave/overtime requests routed to this head. A leave type that is
   // Live is in the engine's own count (#1523), so the old queue leaves it out and nobody is counted twice.
   const liveKeys = engine.live.map((d) => d.key);
+  // Activities that are Live are in the engine's own count (#1515), so the old count drops out and nobody is counted twice.
+  const meetingApprovals = liveKeys.includes("activity") ? 0 : meetingApprovalsOld;
   const leaveApprovals =
     isSuperAdmin || isHead || isHr
       ? pendingHeadApprovals.filter((r) => !liveKeys.includes(LEAVE_APPROVAL_TYPE_OF_REQUEST[r.requestType])).length
