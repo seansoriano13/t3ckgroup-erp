@@ -1,9 +1,10 @@
-import { CalendarClock, ClipboardCheck, ShoppingCart } from "lucide-react";
+import { CalendarClock, CalendarDays, ClipboardCheck, ShoppingCart } from "lucide-react";
 import { itemToRecordKey, withRecord } from "../../../utils/recordLink";
 import { getPermissionContext, userIsRequestApprover } from "../../../utils/permissions";
 import { isStaleSince } from "../../../utils/approvalQueue.js";
 import { PurchaseRequestItemsSection } from "./PurchaseRequestItemsSection";
 import { LeaveSlot } from "./LeaveSlot";
+import { ActivitySlot } from "./ActivitySlot";
 
 /**
  * What the Approval Center knows about each engine Approval type (#1513): the page that used to be its
@@ -95,6 +96,37 @@ const leaveType = (key, label) => ({
 APPROVAL_TYPES.sil_leave = leaveType("sil_leave", "SIL leave");
 APPROVAL_TYPES.lwop_leave = leaveType("lwop_leave", "LWOP");
 APPROVAL_TYPES.offset_leave = leaveType("offset_leave", "Offset");
+
+/**
+ * Activities (#1515): HR is the only step. HR or a Super Admin approves, declines or returns; the person who
+ * filed it never answers their own. One click approves; a decline or a return opens the panel for its reason,
+ * which the applicant is told. One step, so there is nothing to take back: a Return is sent again by the applicant.
+ */
+APPROVAL_TYPES.activity = {
+  key: "activity",
+  queue: "meetings",
+  path: "/approvals/meetings",
+  label: "Activities",
+  icon: CalendarDays,
+  personLabel: "Requested by",
+  isApprover: (user) => {
+    const p = getPermissionContext(user);
+    return p.isHr || p.isSuperAdmin;
+  },
+  oneClick: ["approved"],
+  labels: { approved: "Approve", declined: "Decline", returned: "Return" },
+  reasonLabel: "Reason",
+  reasonPlaceholder: "Reason (needed to decline or return). The person who filed it will see it.",
+  reasonPresets: ["Double-booked.", "Please shorten it.", "Please add more detail to the purpose."],
+  why: () => "You are HR or a Super Admin. Your answer goes on record and to the person who filed it; a returned Activity is edited and sent again.",
+  // The Activity's own window is on the Calendar, whose address names the open entry.
+  openRecord: (params) => {
+    const next = new URLSearchParams(params);
+    next.delete("record");
+    return next;
+  },
+  Slot: ({ item }) => ActivitySlot({ item }),
+};
 
 export const APPROVAL_TYPE_LIST = Object.values(APPROVAL_TYPES);
 
