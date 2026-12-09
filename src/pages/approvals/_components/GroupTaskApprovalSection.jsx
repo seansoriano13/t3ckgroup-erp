@@ -53,7 +53,8 @@ function groupTaskToItem(task, now = Date.now()) {
   };
 }
 
-function MemberEvaluation({ member, searchTerm }) {
+/** One member's work and the grade the Evaluator gave. Also used by the engine's review panel (GroupTaskSlot). */
+export function MemberEvaluation({ member, searchTerm }) {
   return (
     <li className="rounded-xl border border-border bg-card p-3">
       <div className="flex items-center justify-between gap-3">

@@ -32,36 +32,39 @@ describe("ApprovalsRedirect", () => {
     );
   }
 
-  it("redirects Department Head to /approvals/tasks", () => {
+  it("redirects Department Head to /approvals/tasks", async () => {
     const user = { id: "h1", isHead: true };
     renderRedirect(user);
-    expect(screen.getByText("Tasks Approval Page")).toBeInTheDocument();
+    expect(await screen.findByText("Tasks Approval Page")).toBeInTheDocument();
   });
 
-  it("redirects HR user to /approvals/tasks, where HR verification lives", () => {
+  it("redirects HR user to /approvals/tasks, where HR verification lives", async () => {
     const user = { id: "hr1", isHr: true, isHead: false, isSuperAdmin: false };
     renderRedirect(user);
-    expect(screen.getByText("Tasks Approval Page")).toBeInTheDocument();
+    expect(await screen.findByText("Tasks Approval Page")).toBeInTheDocument();
   });
 
-  it("sends someone whose only queue is IPAS to the IPAS sign-offs", () => {
+  it("sends someone whose only queue is IPAS to the IPAS sign-offs", async () => {
+    // An IPAS approver is also asked at the engine's IPAS types (#1518), so the redirect waits for their modes.
     renderRedirect({ id: "a1", isIpasApprover: true });
-    expect(screen.getByText("IPAS Sign-offs Page")).toBeInTheDocument();
+    expect(await screen.findByText("IPAS Sign-offs Page")).toBeInTheDocument();
   });
 
-  it("keeps the other queues first for someone who has them and is also an IPAS approver", () => {
+  it("keeps the other queues first for someone who has them and is also an IPAS approver", async () => {
     renderRedirect({ id: "h2", isHead: true, isIpasApprover: true });
-    expect(screen.getByText("Tasks Approval Page")).toBeInTheDocument();
+    expect(await screen.findByText("Tasks Approval Page")).toBeInTheDocument();
   });
 
-  it("sends HR first, then IPAS, when both apply", () => {
+  it("sends HR first, then IPAS, when both apply", async () => {
     renderRedirect({ id: "hr2", isHr: true, isIpasApprover: true });
-    expect(screen.getByText("Tasks Approval Page")).toBeInTheDocument();
+    expect(await screen.findByText("Tasks Approval Page")).toBeInTheDocument();
   });
 
-  it("sends someone on the Final Acquire list, with no other queue, to the Bid Decisions", () => {
+  it("sends someone on the Final Acquire list, with no other queue, to the Bid Decisions", async () => {
+    // Every type's mode is read first (a Group Task's Evaluator and a Transmittal signer are on no list), so the page waits for it.
+    stubApprovalEngineRpcs({ actorId: "f1", mode: "off" });
     renderRedirect({ id: "f1", isFinalAcquire: true });
-    expect(screen.getByText("Bid Decisions Page")).toBeInTheDocument();
+    expect(await screen.findByText("Bid Decisions Page")).toBeInTheDocument();
   });
 
   it("sends someone on the Purchase Request approver list, with no other queue, to Purchase Requests (spec #1493)", async () => {
@@ -76,9 +79,10 @@ describe("ApprovalsRedirect", () => {
     expect(await screen.findByText("All Approvals Page")).toBeInTheDocument();
   });
 
-  it("redirects unauthorized user to /", () => {
+  it("redirects unauthorized user to /", async () => {
+    stubApprovalEngineRpcs({ actorId: "u1", mode: "off" });
     const user = { id: "u1", isHr: false, isHead: false, isSuperAdmin: false };
     renderRedirect(user);
-    expect(screen.getByText("Dashboard Root")).toBeInTheDocument();
+    expect(await screen.findByText("Dashboard Root")).toBeInTheDocument();
   });
 });

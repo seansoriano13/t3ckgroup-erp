@@ -138,7 +138,7 @@ export function buildTransmittalSheetsHtml(vm) {
 }
 
 /** The full printable document: the same HTML the browser prints and "Save as PDF" converts. */
-export function buildTransmittalDocument(vm) {
+export function buildTransmittalDocument(vm, { extraHtml = '', extraCss = '' } = {}) {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -146,10 +146,10 @@ export function buildTransmittalDocument(vm) {
 <title>${esc(vm.number)} · TG03</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Spectral:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap">
-<style>${CSS}${EXTRA_CSS}</style>
+<style>${CSS}${EXTRA_CSS}${extraCss}</style>
 </head>
 <body>
-${buildTransmittalSheetsHtml(vm)}
+${buildTransmittalSheetsHtml(vm)}${extraHtml}
 </body>
 </html>`;
 }

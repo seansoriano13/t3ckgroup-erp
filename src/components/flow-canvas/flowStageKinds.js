@@ -32,7 +32,6 @@ import { ipasSectionNo } from "../../constants/ipas"
 import { CONDITION_KINDS } from "../../constants/stageGate"
 import { SOR_STAGE_FIELDS } from "../../constants/stageFields"
 import { acceptsLabel } from "../../utils/attachments"
-import { packingListNotifySummary } from "../../utils/packingListAction"
 
 /**
  * "Purchasing (group)" / "Ana Reyes" for an assignment condition's `who`
@@ -148,7 +147,9 @@ export const ACTION_KIND_META = {
   request_packing_list: {
     label: "Request Packing List",
     icon: Boxes,
-    hint: "Starts a draft Packing List and tells the Warehouse to pack.",
+    // Retired (#1538): not offered in the picker; kept so old flow versions still open and read.
+    retired: true,
+    hint: "Retired. The Warehouse now gets the supplier's Packing List on the Transmittal.",
     // Saves no title of its own, so it is named by its label.
     titled: false,
   },
@@ -245,11 +246,6 @@ export function actionSummary(action, { employees = [] } = {}) {
       ? employees.find((e) => e.id === config.purchasingIncharge.id)?.name ?? "someone no longer listed"
       : null
     summary = buyer ? `${label} · Purchasing: ${buyer}` : `${label} · no Purchasing in-charge named`
-  } else if (action?.kind === "request_packing_list") {
-    summary = `${label} · ${packingListNotifySummary(
-      config,
-      (id) => employees.find((e) => e.id === id)?.name ?? "someone no longer listed",
-    )}`
   } else if (config.priority) {
     summary = `${label} · ${String(config.priority).toLowerCase()} priority`
   }

@@ -157,9 +157,13 @@ export const SEED_TABLES = [
   "transmittal_sors",
   "transmittal_stages",
   "transmittal_cleared_signatures",
+  // A Transmittal's own Chat (#1565).
+  "transmittal_messages",
   "pms_handoff_events",
   "pms_evidence",
-  // Packing Lists (#255) point at SORs; boxes at the list, contents at the box.
+  // Packing List files on a slip (#1535): rows hold storage paths, never the files (same as pms_evidence).
+  "transmittal_packing_files",
+  // Packing Lists (retired in #1539): the saved rows stay, so the restore still carries them.
   "packing_lists",
   "packing_list_boxes",
   "packing_list_contents",
@@ -201,6 +205,8 @@ export const SEED_EXCLUDED_TABLES = {
     "Approval engine (#1508): answers belong to real people and are filled in from the module's records. A local stack makes its own.",
   approval_errors:
     "Approval engine (#1508): an operator log of engine faults. Nothing to copy.",
+  approval_known_differences:
+    "Approval engine (#1508): differences the daily check has already told Super Admins about. Filled by that check, so a seed would only hide new ones.",
   meal_break_settings:
     "The default meal-break windows (#759) are inserted by the migration itself, so a seed would only replace them with whatever the remote held.",
   calendar_venues:

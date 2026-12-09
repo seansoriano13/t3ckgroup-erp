@@ -13,7 +13,6 @@ import { buildTG11ViewModel, buildTG12ViewModel, buildTG13ViewModel } from './fo
 import { buildCanvassViewModel } from './canvassViewModel';
 import { buildCostingMatrixViewModel } from './costingMatrixViewModel';
 import { buildIpasViewModel } from './ipasViewModel';
-import { buildPackingListViewModel } from './packingListViewModel';
 import { buildTransmittalViewModel } from './transmittalViewModel';
 import { buildTsrViewModel } from './tsrViewModel';
 import { offsetService } from '../../services/offsetService';
@@ -49,13 +48,6 @@ const FORM_TYPES = {
   // no-op that keeps the registry's contract (every type has one).
   IPAS: {
     buildViewModel: buildIpasViewModel,
-    markPrinted: async () => {},
-  },
-  // Issue #260: the Packing List prints as one A4 sheet (packingListDocument.js)
-  // from `packingListService.get`'s shape. Printing stamps nothing, so markPrinted
-  // is a no-op, as for the IPAS.
-  PACKING_LIST: {
-    buildViewModel: buildPackingListViewModel,
     markPrinted: async () => {},
   },
   // Issue #258: the Transmittal prints as TG03 (transmittalDocument.js) from

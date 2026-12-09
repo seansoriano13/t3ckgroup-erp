@@ -4,6 +4,8 @@ import { MemoryRouter, useLocation } from "react-router";
 import toast from "react-hot-toast";
 import LeaveApprovalsPage from "@/pages/approvals/leaves/index.jsx";
 import { renderWithProviders } from "@/test/support";
+import { stubRpc } from "@/test/msw/server"
+vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ user: { id: "head-1", isHead: true }, isAuthLoading: false }) }))
 
 /**
  * #1015 / #1027: a notification's `?record=` is a row id or a leave group id,
@@ -49,7 +51,10 @@ const renderAt = (entry) =>
   );
 
 describe("Leave approvals ?record=", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    stubRpc("approval_mode", () => "off");
+  });
 
   it("a bare leave group id opens the matching row, under the queue's key", async () => {
     renderAt("/approvals/leaves?record=group-7");

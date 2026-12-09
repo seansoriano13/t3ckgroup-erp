@@ -43,6 +43,7 @@ import {
   isLegalMove,
   conditionsForSnapshotStage,
   actionsForSnapshotStage,
+  runnableActionsForSnapshotStage,
   stageActionTaskTitle,
   snapshotRows,
 } from "../constants/salesFlow";
@@ -990,7 +991,7 @@ async function runStageActionsOnEntry({ existing, to, snapshotActions, actorId, 
   const failedStageActions = [];
   let actionsAttempted = false;
   try {
-    const actions = actionsForSnapshotStage(snapshotActions, to.id);
+    const actions = runnableActionsForSnapshotStage(snapshotActions, to.id);
     if (actions.length > 0) {
       const newVisit = await currentVisitFor(existing.id).catch(() => null);
 
@@ -1178,8 +1179,6 @@ async function runStageActionsOnEntry({ existing, to, snapshotActions, actorId, 
               await notePurchaseRequestOpened(existing.id, to, action.id, created.request_id, actorId);
             } else if ((created.kind === "open_costing_matrix" || created.kind === "evaluate_specification") && created.matrix_id) {
               await noteCostingMatrixOpened(existing.id, to, action.id, created.matrix_id, actorId);
-            } else if (created.kind === "request_packing_list") {
-              await notePackingListRequested(existing.id, to, action.id, created.packing_list_id, actorId);
             } else if (created.kind === "create_group_task" && created.group_task_id) {
               await opportunityService.addSystemNote(
                 existing.id,
@@ -1227,7 +1226,7 @@ async function runStageActionsOnEntry({ existing, to, snapshotActions, actorId, 
         dealOwnerName: existing.deal_owner_name || existing.owner_name || null,
         saleType: existing.sale_type || null,
       };
-      for (const action of actionsForSnapshotStage(snapshotActions, to.id)) {
+      for (const action of runnableActionsForSnapshotStage(snapshotActions, to.id)) {
         const name = stageActionName(action, entryContext);
         if (!failedStageActions.includes(name)) failedStageActions.push(name);
       }
@@ -1668,22 +1667,6 @@ function noteCostingMatrixOpened(opportunityId, stage, actionId, matrixId, actor
   );
 }
 
-/**
- * Issue #464 — the SOR's note that a Stage Action asked the Warehouse to pack. `sor_request_packing_list`
- * reads the action's saved config itself and does the notifying, so this note is all the client adds.
- * A run that found an open Packing List created nothing (`packingListId` null) and says so.
- */
-function notePackingListRequested(opportunityId, stage, actionId, packingListId, actorId) {
-  return opportunityService.addSystemNote(
-    opportunityId,
-    packingListId
-      ? `Packing List requested on entering Stage: ${stage.name}.`
-      : `Packing List already open, none requested on entering Stage: ${stage.name}.`,
-    { event: "STAGE_ACTION_PACKING_LIST_REQUESTED", stageId: stage.id, actionId, packingListId: packingListId ?? null },
-    actorId,
-  );
-}
-
 /** How a failed Stage Action is named to the person who moved the SOR. */
 function stageActionName(action, templateContext) {
   const config = action?.config ?? {};
@@ -1695,7 +1678,6 @@ function stageActionName(action, templateContext) {
   if (action?.kind === "open_purchase_request") return "Purchase Request";
   if (action?.kind === "open_costing_matrix") return "S0 Evaluation";
   if (action?.kind === "evaluate_specification") return "Evaluation of Specification";
-  if (action?.kind === "request_packing_list") return "Packing List request";
   return action?.kind === "create_group_task" ? "Group task" : "Individual task";
 }
 
@@ -2027,7 +2009,6 @@ const OPEN_ACTION_LINK = {
   open_purchase_request: "purchase_request_id",
   open_costing_matrix: "costing_matrix_id",
   evaluate_specification: "costing_matrix_id",
-  request_packing_list: "packing_list_id",
 };
 const isStuckOpenRun = (run, action) =>
   run.outcome === "created" &&
@@ -3665,18 +3646,6 @@ export const opportunityService = {
       await noteCostingMatrixOpened(existing.id, stage, action.id, matrixId, actorId).catch(() => {});
       return { outcome: "created" };
     }
-    if (action.kind === "request_packing_list") {
-      const { data: packingListId, error: openError } = await supabase.rpc("sor_request_packing_list", {
-        p_run_id: runId,
-      });
-      if (openError) {
-        const { error: failError } = await supabase.rpc("sor_finish_action_run", { p_run_id: runId, p_outcome: "failed" });
-        if (failError) console.error("Could not mark the Stage Action failed; it can still be created again:", failError);
-        throw openError;
-      }
-      await notePackingListRequested(existing.id, stage, action.id, packingListId, actorId).catch(() => {});
-      return { outcome: "created" };
-    }
     // #788: a task that fails to build is saved as failed and shown to the person, so Create can be tried again.
     const failedNow = [];
     await buildAndCreateActionTask(action, existing, stage, actorId, run, templateContext, failedNow);
@@ -3756,8 +3725,6 @@ export const opportunityService = {
           ? { kind: "purchase_request" }
           : action.kind === "open_costing_matrix" || action.kind === "evaluate_specification"
           ? { kind: "costing_matrix" }
-          : action.kind === "request_packing_list"
-          ? { kind: "packing_list" }
           : action.kind === "create_group_task"
           ? {
               kind: "group",

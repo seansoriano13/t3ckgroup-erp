@@ -1,0 +1,135 @@
+import { supabase } from "../../lib/supabase";
+import { approvalService } from "../approvalService";
+import { notificationService } from "../notificationService";
+
+/**
+ * Tasks in the approval engine (#1521, spec #1508): the bridge the Tasks service uses for bulk grade,
+ * verify, return and undo once the task type is Live. While it is Off or Silent none of this runs.
+ *
+ * The database answers a batch one task at a time, so a task it refuses does not stop the others. The
+ * result names the refused ones (`failed`) so the person is told which. The engine's own per-task notice
+ * is skipped for a bulk answer; the one batched notice per person is sent here, as the old path did.
+ */
+
+/** True once tasks are Live. A read that fails counts as Off, so the old path stays. */
+export const isTaskEngineLive = async () => (await approvalService.mode("task")) === "live";
+
+const short = (task) => task.task_description?.substring(0, 30) || "a task";
+
+/** Splits the database's per-task results into the ids that saved and the ones refused, with the reason. */
+function split(results) {
+  const done = [];
+  const failed = [];
+  for (const r of results) {
+    if (r.ok) done.push(r.record);
+    else failed.push({ id: r.record, message: r.error || "Refused" });
+  }
+  return { done, failed };
+}
+
+/** One notice per person for a batch: "3 task(s) ...: a, b, c…". Never stops the answer. */
+async function noticePerEmployee(taskIds, { senderId, type, title, message }) {
+  if (!taskIds.length) return;
+  const { data } = await supabase.from("tasks").select("id, logged_by, task_description").in("id", taskIds);
+  const byEmployee = {};
+  for (const t of data || []) (byEmployee[t.logged_by] ||= []).push(short(t));
+  await Promise.allSettled(
+    Object.entries(byEmployee).map(([empId, names]) =>
+      notificationService.createNotification({
+        recipient_id: empId,
+        sender_id: senderId,
+        type,
+        title,
+        message: message(names),
+      }),
+    ),
+  );
+}
+
+const listed = (names) => `${names.slice(0, 3).join(", ")}${names.length > 3 ? "…" : ""}`;
+
+/** When none of a batch saved, say why instead of a silent nothing. */
+function throwIfNoneSaved(done, failed) {
+  if (done.length === 0 && failed.length > 0) throw new Error(failed[0].message);
+}
+
+/**
+ * A result the callers read as the old functions' list of saved ids, with `failed` added: the tasks the
+ * engine refused, each with its reason.
+ */
+const result = (done, failed) => Object.assign([...done], { failed });
+
+export const taskApprovalEngine = {
+  /** The head's grade for several tasks. */
+  async gradeMany(ids, { grade, remarks, adminId, adminName }) {
+    const items = ids.map((record) => ({ record, step: "grade", answer: "approved", reason: remarks || null, detail: { grade } }));
+    const { done, failed } = split(await approvalService.answerMany("task", items));
+    throwIfNoneSaved(done, failed);
+    if (done.length) {
+      notificationService
+        .broadcastToRole(["HR"], {
+          sender_id: adminId,
+          type: "TASK_APPROVED_BY_HEAD",
+          title: "Bulk Tasks Approved",
+          message: `${adminName || "An Admin"} bulk-approved ${done.length} task(s). Ready for Verification.`,
+          excludeSuperAdmin: true,
+        })
+        .catch(console.error);
+      await noticePerEmployee(done, {
+        senderId: adminId,
+        type: "TASK_GRADED",
+        title: "Tasks Approved",
+        message: (names) => `${names.length} task(s) bulk-approved with grade ${grade}: ${listed(names)}`,
+      });
+    }
+    return result(done, failed);
+  },
+
+  /** The head's return of several tasks, with one reason. */
+  async returnMany(ids, { remarks, adminId }) {
+    const items = ids.map((record) => ({ record, step: "grade", answer: "returned", reason: remarks, detail: {} }));
+    const { done, failed } = split(await approvalService.answerMany("task", items));
+    throwIfNoneSaved(done, failed);
+    await noticePerEmployee(done, {
+      senderId: adminId,
+      type: "TASK_REJECTED",
+      title: "Tasks Rejected",
+      message: (names) => `${names.length} task(s) bulk-rejected: ${listed(names)}. Check remarks.`,
+    });
+    return result(done, failed);
+  },
+
+  /** HR's verification of several tasks. */
+  async verifyMany(ids, { notes, hrId, hrName }) {
+    const items = ids.map((record) => ({ record, step: "verify", answer: "approved", reason: notes || null, detail: {} }));
+    const { done, failed } = split(await approvalService.answerMany("task", items));
+    throwIfNoneSaved(done, failed);
+    if (done.length) {
+      notificationService
+        .broadcastToRole(["SUPER_ADMIN"], {
+          sender_id: hrId,
+          type: "TASK_COMPLETED",
+          title: "Bulk HR Verification Complete",
+          message: `${hrName || "HR"} bulk-verified ${done.length} task(s) for payroll.`,
+        })
+        .catch(console.error);
+    }
+    return result(done, failed);
+  },
+
+  /** The head's undo of several grades or returns. */
+  async undoGradeMany(ids) {
+    const items = ids.map((record) => ({ record, step: "grade", reason: "Bulk approval reverted by Manager." }));
+    const { done, failed } = split(await approvalService.takeBackMany("task", items));
+    throwIfNoneSaved(done, failed);
+    return result(done, failed);
+  },
+
+  /** HR's undo of several verifications. */
+  async undoVerifyMany(ids) {
+    const items = ids.map((record) => ({ record, step: "verify", reason: "HR verification undone." }));
+    const { done, failed } = split(await approvalService.takeBackMany("task", items));
+    throwIfNoneSaved(done, failed);
+    return result(done, failed);
+  },
+};

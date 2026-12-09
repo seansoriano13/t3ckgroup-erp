@@ -332,7 +332,6 @@ describe("navigation registry", () => {
         "Canvasses",
         "IPAS",
         "Transmittals",
-        "Packing Lists",
       ]);
     });
 
@@ -343,9 +342,9 @@ describe("navigation registry", () => {
     // Purchasing access, Finance access and Super Admins only, so a sign-off
     // list reaches IPAS without it.
     it.each([
-      ["Finance access", { has_finance_flow: true }, ["Purchase Requests", "Purchasing Dashboard", "IPAS", "Transmittals", "Packing Lists"]],
-      ["a sign-off list", { isIpasSigner: true }, ["Purchase Requests", "IPAS", "Transmittals", "Packing Lists"]],
-      ["a Super Admin", { isSuperAdmin: true }, ["Purchase Requests", "Purchasing Dashboard", "Canvasses", "IPAS", "Transmittals", "Packing Lists"]],
+      ["Finance access", { has_finance_flow: true }, ["Purchase Requests", "Purchasing Dashboard", "IPAS", "Transmittals"]],
+      ["a sign-off list", { isIpasSigner: true }, ["Purchase Requests", "IPAS", "Transmittals"]],
+      ["a Super Admin", { isSuperAdmin: true }, ["Purchase Requests", "Purchasing Dashboard", "Canvasses", "IPAS", "Transmittals"]],
     ])("offers IPAS to someone with %s", (_, flags, labels) => {
       const groups = getFilteredNavigationGroups({ id: "reader", ...flags });
       const purchasing = groups.find((g) => g.key === "purchasing");
@@ -361,6 +360,16 @@ describe("navigation registry", () => {
 
     // IPAS sign-offs (#247): the Approval Center link is for the people on a
     // section 1 or 3 approval list, and a Super Admin gets no pass.
+    // All (#1513) is shown by its flag, which the badge hook sets for anyone asked at a Live type.
+    it("shows All only when its flag is on", () => {
+      const labels = (badges) =>
+        getFilteredNavigationGroups({ id: "u" }, badges)
+          .find((g) => g.key === "approvals")
+          ?.links.map((l) => l.label) ?? [];
+      expect(labels({})).toEqual([]);
+      expect(labels({ allApprovalsVisible: true })).toEqual(["All"]);
+    });
+
     it("offers IPAS Sign-offs to someone on an approval list, and to no one else", () => {
       const links = (flags) =>
         getFilteredNavigationGroups({ id: "u", ...flags })
@@ -368,8 +377,7 @@ describe("navigation registry", () => {
           ?.links.map((l) => l.label) ?? [];
 
       expect(links({ isIpasApprover: true })).toEqual(["IPAS Sign-offs"]);
-      // All (#1513) is listed for them too; the sidebar hides it until a type is Live.
-      expect(links({ isRequestApprover: true })).toEqual(["All", "Purchase Requests"]);
+      expect(links({ isRequestApprover: true })).toEqual(["Purchase Requests"]);
       expect(links({ isIpasApprover: true })).not.toContain("Purchase Requests");
       expect(links({ isIpasApprover: true, isHr: true })).toEqual(["Task Approvals", "Time Off & Overtime", "Activities", "IPAS Sign-offs"]);
       expect(links({ isIpasApprover: true, isHead: true })).toContain("IPAS Sign-offs");
@@ -591,6 +599,7 @@ describe("navigation registry", () => {
           module: module.key,
           label: link.label,
           isPermitted: link.isPermitted,
+          requiresBadge: link.requiresBadge,
         })),
       );
     }
@@ -612,8 +621,9 @@ describe("navigation registry", () => {
 
       for (const user of userMatrix()) {
         const ctx = buildUserPermissionContext(user);
+        // A flag-gated link (All, #1513) is decided by the badge hook at run time, not by the rule here.
         const permittedLinks = links
-          .filter((link) => link.isPermitted(ctx))
+          .filter((link) => !link.requiresBadge && link.isPermitted(ctx))
           .map((link) => `${link.module}:${link.label}`);
         const permittedActions = quickActionItems
           .filter((item) => item.isPermitted(ctx))

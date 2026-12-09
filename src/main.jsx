@@ -10,6 +10,7 @@ import { ErrorBoundary } from "react-error-boundary"
 import { useTheme } from "./hooks/useTheme"
 import { CustomToast } from "./components/ui/CustomToast"
 import { VersionUpdateNotifier } from "./components/VersionUpdateNotifier"
+import { ApprovalModeWatcher } from "./components/ApprovalModeWatcher"
 import { StagingBanner } from "./components/StagingBanner"
 import { MaintenanceGate } from "./components/MaintenanceGate"
 import { Button } from "./components/ui/button"
@@ -105,6 +106,7 @@ createRoot(document.getElementById("root")).render(
                 </Toaster>
               </div>
               <VersionUpdateNotifier />
+              <ApprovalModeWatcher />
               <StagingBanner />
               <MaintenanceGate>
                 <Routes />
