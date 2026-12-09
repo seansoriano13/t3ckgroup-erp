@@ -3312,6 +3312,7 @@ CREATE UNIQUE INDEX ipas_signoffs_live_key ON public.ipas_signoffs USING btree (
 CREATE INDEX ipas_signoffs_signed_by_idx ON public.ipas_signoffs USING btree (signed_by);
 CREATE INDEX ipas_sors_opportunity_id_idx ON public.ipas_sors USING btree (opportunity_id);
 CREATE INDEX ipas_status_steps_set_by_idx ON public.ipas_status_steps USING btree (set_by);
+CREATE INDEX lwop_leaves_attachments_gin ON public.lwop_leaves USING gin (attachments jsonb_path_ops);
 CREATE INDEX lwop_leaves_company_id_idx ON public.lwop_leaves USING btree (company_id);
 CREATE INDEX lwop_leaves_employee_id_date_idx ON public.lwop_leaves USING btree (employee_id, date);
 CREATE INDEX lwop_leaves_head_id_idx ON public.lwop_leaves USING btree (head_id);
@@ -3326,6 +3327,7 @@ CREATE UNIQUE INDEX meeting_requests_one_live_per_group_task ON public.meeting_r
 CREATE INDEX meeting_requests_starts_at_idx ON public.meeting_requests USING btree (starts_at);
 CREATE INDEX odoo_retail_queue_created_at_idx ON public.odoo_retail_queue USING btree (created_at DESC);
 CREATE INDEX odoo_retail_queue_status_idx ON public.odoo_retail_queue USING btree (status);
+CREATE INDEX offset_leaves_attachments_gin ON public.offset_leaves USING gin (attachments jsonb_path_ops);
 CREATE INDEX offset_leaves_company_id_idx ON public.offset_leaves USING btree (company_id);
 CREATE INDEX offset_leaves_head_id_idx ON public.offset_leaves USING btree (head_id);
 CREATE INDEX offset_leaves_leave_group_id_idx ON public.offset_leaves USING btree (leave_group_id);
@@ -3334,6 +3336,7 @@ CREATE UNIQUE INDEX opex_line_prices_key ON public.opex_line_prices USING btree 
 CREATE UNIQUE INDEX opex_report_p0s_key ON public.opex_report_p0s USING btree (report_id, p0_number);
 CREATE UNIQUE INDEX opex_reports_s0_number_key ON public.opex_reports USING btree (s0_number);
 CREATE INDEX opex_typed_costs_report_idx ON public.opex_typed_costs USING btree (report_id);
+CREATE INDEX overtime_requests_attachments_gin ON public.overtime_requests USING gin (attachments jsonb_path_ops);
 CREATE INDEX overtime_requests_company_id_idx ON public.overtime_requests USING btree (company_id);
 CREATE INDEX overtime_requests_head_id_idx ON public.overtime_requests USING btree (head_id);
 CREATE INDEX packing_list_boxes_packing_list_id_idx ON public.packing_list_boxes USING btree (packing_list_id);
@@ -3385,6 +3388,7 @@ CREATE INDEX sales_opportunity_items_opp_idx ON public.sales_opportunity_items U
 CREATE INDEX sales_opportunity_logs_opp_idx ON public.sales_opportunity_logs USING btree (opportunity_id, created_at);
 CREATE INDEX sales_opportunity_logs_stage_visit_id_idx ON public.sales_opportunity_logs USING btree (stage_visit_id);
 CREATE INDEX sales_opportunity_members_opp_idx ON public.sales_opportunity_members USING btree (opportunity_id);
+CREATE INDEX sil_leaves_attachments_gin ON public.sil_leaves USING gin (attachments jsonb_path_ops);
 CREATE INDEX sil_leaves_company_id_idx ON public.sil_leaves USING btree (company_id);
 CREATE INDEX sil_leaves_head_id_idx ON public.sil_leaves USING btree (head_id);
 CREATE INDEX sil_leaves_leave_group_id_idx ON public.sil_leaves USING btree (leave_group_id);
@@ -3433,6 +3437,7 @@ CREATE INDEX transmittal_stages_transmittal_id_idx ON public.transmittal_stages 
 CREATE INDEX transmittals_item_location_id_idx ON public.transmittals USING btree (item_location_id);
 CREATE INDEX transmittals_prepared_by_idx ON public.transmittals USING btree (prepared_by);
 CREATE INDEX transmittals_state_idx ON public.transmittals USING btree (state, created_at DESC);
+CREATE INDEX undertime_requests_attachments_gin ON public.undertime_requests USING gin (attachments jsonb_path_ops);
 CREATE INDEX undertime_requests_employee_id_idx ON public.undertime_requests USING btree (employee_id);
 CREATE INDEX undertime_requests_head_id_idx ON public.undertime_requests USING btree (head_id);
 
@@ -25309,6 +25314,40 @@ begin
   end if;
   return '{}'::jsonb;
 end $function$
+;
+CREATE OR REPLACE FUNCTION public.hr_attachment_readable(p_name text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public', 'storage'
+AS $function$
+  select public.get_employee_id() is not null
+    and (
+      (storage.foldername(p_name))[1] = public.get_employee_id()::text
+      or exists (select 1 from public.offset_leaves r where r.attachments @> jsonb_build_array(jsonb_build_object('path', p_name)))
+      or exists (select 1 from public.sil_leaves r where r.attachments @> jsonb_build_array(jsonb_build_object('path', p_name)))
+      or exists (select 1 from public.lwop_leaves r where r.attachments @> jsonb_build_array(jsonb_build_object('path', p_name)))
+      or exists (select 1 from public.overtime_requests r where r.attachments @> jsonb_build_array(jsonb_build_object('path', p_name)))
+      or exists (select 1 from public.undertime_requests r where r.attachments @> jsonb_build_array(jsonb_build_object('path', p_name)))
+    );
+$function$
+;
+CREATE OR REPLACE FUNCTION public.hr_attachment_writable(p_name text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'storage'
+AS $function$
+  select public.get_employee_id() is not null
+    and (
+      (storage.foldername(p_name))[1] = public.get_employee_id()::text
+      or exists (
+        select 1 from public.employees e
+         where e.id = public.get_employee_id()
+           and (e.is_hr or e.is_super_admin or e.can_manage_leaves)
+      )
+    );
+$function$
 ;
 CREATE OR REPLACE FUNCTION public.int2_dist(smallint, smallint)
  RETURNS smallint
