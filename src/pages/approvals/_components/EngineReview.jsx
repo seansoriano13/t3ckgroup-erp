@@ -36,8 +36,8 @@ export function EngineReview({ item, onAnswer, isSubmitting }) {
   const [reason, setReason] = useState("");
   const [detail, setDetail] = useState({});
   const approval = useQuery({
-    queryKey: approvalRecordKey(item.typeKey, item.id),
-    queryFn: () => approvalService.forRecord(item.typeKey, item.id),
+    queryKey: approvalRecordKey(item.typeKey, item.recordId),
+    queryFn: () => approvalService.forRecord(item.typeKey, item.recordId),
   });
   const data = approval.data;
   const step = data?.steps?.[(data?.current_step ?? 1) - 1];
