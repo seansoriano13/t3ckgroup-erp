@@ -47,8 +47,12 @@ function openSor(opportunityId) {
   );
 }
 
-/** The view's toolbar (its own filters) and body, for the register's PageShell. */
-export function useMySorWork() {
+/**
+ * The view's toolbar (its own filters) and body, for the register's PageShell.
+ * `enabled: false` skips the read while another view is showing: the register
+ * mounts this hook on every visit, and the list is costly to read.
+ */
+export function useMySorWork({ enabled = true } = {}) {
   const { user } = useAuth();
   const { initial, hasSavedDefault, saveDefault, clearDefault, isDirty } = useSavedFilters(
     "my_sors",
@@ -61,7 +65,7 @@ export function useMySorWork() {
   const { data: rows = [], isLoading, isError, refetch } = useQuery({
     queryKey: ["mySors", user?.id],
     queryFn: () => opportunityService.getMySors(user.id),
-    enabled: !!user?.id,
+    enabled: enabled && !!user?.id,
   });
 
   const shown = useMemo(() => applyMySorsFilters(rows, filters), [rows, filters]);
