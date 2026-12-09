@@ -7,6 +7,10 @@ import {
   isImageAttachment,
   MAX_ATTACHMENTS,
   MAX_ATTACHMENT_BYTES,
+  MAX_VIDEO_BYTES,
+  isOverLimit,
+  maxBytesFor,
+  sizeLimitMessage,
   toDescriptor,
 } from "./attachments"
 
@@ -156,6 +160,27 @@ describe("isAllowedAttachment", () => {
     expect(isAllowedAttachment({ name: "installer.exe", type: "application/x-msdownload" })).toBe(
       false,
     )
+  })
+})
+
+describe("per-kind limits", () => {
+  it("allows 100 MB for video and 10 MB for everything else", () => {
+    expect(maxBytesFor({ type: "video/mp4", name: "a.mp4" })).toBe(MAX_VIDEO_BYTES)
+    expect(maxBytesFor({ type: "", name: "clip.MOV" })).toBe(MAX_VIDEO_BYTES)
+    expect(maxBytesFor({ type: "application/pdf", name: "a.pdf" })).toBe(MAX_ATTACHMENT_BYTES)
+    expect(MAX_VIDEO_BYTES).toBe(100 * 1024 * 1024)
+  })
+
+  it("names the right limit in the refusal", () => {
+    expect(sizeLimitMessage({ type: "video/mp4", name: "a.mp4" })).toBe("Videos can be up to 100 MB")
+    expect(sizeLimitMessage({ type: "application/pdf", name: "a.pdf" })).toBe("Files can be up to 10 MB")
+  })
+
+  it("checks size against the file's own limit", () => {
+    const mb = (n) => n * 1024 * 1024
+    expect(isOverLimit({ type: "video/mp4", name: "a.mp4", size: mb(90) })).toBe(false)
+    expect(isOverLimit({ type: "video/mp4", name: "a.mp4", size: mb(110) })).toBe(true)
+    expect(isOverLimit({ type: "application/pdf", name: "a.pdf", size: mb(12) })).toBe(true)
   })
 })
 

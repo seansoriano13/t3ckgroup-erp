@@ -125,7 +125,7 @@ describe("useFileAttachments", () => {
 
       expect(result.current.files).toEqual([])
       expect(toast.error).toHaveBeenCalledWith(
-        "huge.png is too large (max 10.0 MB).",
+        "huge.png: Files can be up to 10 MB.",
       )
     })
 
@@ -293,6 +293,40 @@ describe("useFileAttachments with its own limits and uploader", () => {
     expect(result.current.files.map((f) => f.file.name)).toEqual(["dump.har", "app.exe"])
   })
 
+  it("lets a video be up to 100 MB while a PDF stays at 10 MB", () => {
+    const { result } = renderHook(() => useFileAttachments())
+
+    act(() =>
+      result.current.addFiles([
+        sized("ok.mp4", "video/mp4", 90 * 1024 * 1024),
+        sized("long.mp4", "video/mp4", 110 * 1024 * 1024),
+        sized("big.pdf", "application/pdf", 12 * 1024 * 1024),
+      ]),
+    )
+
+    expect(result.current.files.map((f) => f.file.name)).toEqual(["ok.mp4"])
+    expect(toast.error).toHaveBeenCalledWith("long.mp4: Videos can be up to 100 MB.")
+    expect(toast.error).toHaveBeenCalledWith("big.pdf: Files can be up to 10 MB.")
+  })
+
+  it("reports progress and passes a cancel signal to the uploader", async () => {
+    let seen
+    const uploadFile = vi.fn(async (f, opts) => {
+      seen = opts
+      opts.onProgress(0.5)
+      return { url: "u", name: f.name }
+    })
+    const { result } = renderHook(() => useFileAttachments({ uploadFile }))
+    act(() => result.current.addFiles([file("a.pdf", "application/pdf")]))
+
+    await act(async () => {
+      await result.current.upload()
+    })
+
+    expect(seen.signal).toBeInstanceOf(AbortSignal)
+    expect(result.current.uploadProgress).toBeNull()
+  })
+
   it("uses maxBytes in place of the 10 MB default", () => {
     const { result } = renderHook(() => useFileAttachments({ maxBytes: 50 * 1024 * 1024 }))
 
@@ -304,7 +338,7 @@ describe("useFileAttachments with its own limits and uploader", () => {
     )
 
     expect(result.current.files.map((f) => f.file.name)).toEqual(["clip.mp4"])
-    expect(toast.error).toHaveBeenCalledWith("long.mp4 is too large (max 50.0 MB).")
+    expect(toast.error).toHaveBeenCalledWith("long.mp4: Videos can be up to 50 MB.")
   })
 
   it("uploads through the given uploader instead of Cloudinary", async () => {

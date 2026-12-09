@@ -1,4 +1,4 @@
-import imageCompression from "browser-image-compression"
+import { resizePhoto } from "../utils/resizePhoto"
 import { supabase } from "../lib/supabase"
 
 /**
@@ -41,6 +41,35 @@ async function uploadToLocalStorage(file, name) {
   if (error) throw new Error(error.message)
 
   return bucket.getPublicUrl(path).data.publicUrl
+}
+
+/**
+ * POST a FormData with upload progress (fetch cannot report it) and abort
+ * support. Resolves to the parsed JSON body; rejects with an AbortError when
+ * the signal fires.
+ */
+function postWithProgress(url, formData, { onProgress, signal } = {}) {
+  return new Promise((resolve, reject) => {
+    const abortError = () => Object.assign(new Error("Upload cancelled"), { name: "AbortError" })
+    if (signal?.aborted) return reject(abortError())
+    const xhr = new XMLHttpRequest()
+    xhr.open("POST", url)
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onProgress?.(e.loaded / e.total)
+    }
+    xhr.onload = () => {
+      let body = null
+      try {
+        body = JSON.parse(xhr.responseText)
+      } catch { /* not JSON */ }
+      if (xhr.status >= 200 && xhr.status < 300 && body) resolve(body)
+      else reject(new Error(body?.error?.message || "Cloudinary upload failed"))
+    }
+    xhr.onerror = () => reject(new Error("Cloudinary upload failed"))
+    xhr.onabort = () => reject(abortError())
+    signal?.addEventListener("abort", () => xhr.abort(), { once: true })
+    xhr.send(formData)
+  })
 }
 
 export const storageService = {
@@ -110,21 +139,8 @@ export const storageService = {
   async uploadToCloudinary(file) {
     if (!file) throw new Error("No file provided.")
 
-    // Compress client side first to save time and bandwidth
-    const options = {
-      maxSizeMB: 1, // 1 MB limit
-      maxWidthOrHeight: 1920,
-      useWebWorker: true,
-    }
-
-    let fileToUpload = file
-    try {
-      if (file.type?.startsWith("image/")) {
-        fileToUpload = await imageCompression(file, options)
-      }
-    } catch (error) {
-      console.warn("Compression failed, uploading original.", error)
-    }
+    // Shrink big photos in the browser first (GIF and SVG are left alone)
+    const fileToUpload = await resizePhoto(file)
 
     if (usesLocalStorage()) return uploadToLocalStorage(fileToUpload, file.name)
 
@@ -165,7 +181,7 @@ export const storageService = {
    * mangles the public id of raw uploads, so the original filename is carried in
    * the descriptor rather than parsed back out of the URL.
    */
-  async uploadFileToCloudinary(file) {
+  async uploadFileToCloudinary(file, { onProgress, signal } = {}) {
     if (!file) throw new Error("No file provided.")
 
     if (file.type?.startsWith("image/")) {
@@ -189,20 +205,11 @@ export const storageService = {
     formData.append("file", file)
     formData.append("upload_preset", uploadPreset)
 
-    const response = await fetch(
+    const data = await postWithProgress(
       `https://api.cloudinary.com/v1_1/${cloudName}/auto/upload`,
-      {
-        method: "POST",
-        body: formData,
-      },
+      formData,
+      { onProgress, signal },
     )
-
-    if (!response.ok) {
-      const errorData = await response.json().catch(() => null)
-      throw new Error(errorData?.error?.message || "Cloudinary upload failed")
-    }
-
-    const data = await response.json()
     return {
       url: data.secure_url,
       name: file.name,

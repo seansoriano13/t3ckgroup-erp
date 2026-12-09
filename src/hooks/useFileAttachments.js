@@ -1,11 +1,12 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { storageService } from "../services/storageService";
 import {
   MAX_ATTACHMENTS,
   MAX_ATTACHMENT_BYTES,
   isAllowedAttachment,
-  formatBytes,
+  isOverLimit,
+  sizeLimitMessage,
 } from "../utils/attachments";
 
 /** A file already hosted, held as a pick that upload() hands back untouched. */
@@ -22,6 +23,9 @@ const linkedEntry = (descriptor) => ({
  * Cloudinary for a form the user abandons. `upload()` returns the descriptors
  * to persist ({ url, name, type, bytes }).
  *
+ * `maxBytes` overrides the per-kind limit (10 MB, 100 MB for video).
+ * `uploadProgress` (0 to 1, null when idle) and `cancelUpload()` serve large
+ * video uploads; a cancelled upload() rejects with an AbortError.
  * `maxBytes`, `anyType` and `uploadFile` let a caller with its own storage
  * (Bug Reports: a Supabase bucket, 50 MB, any type) keep the same cycle.
  *
@@ -30,14 +34,16 @@ const linkedEntry = (descriptor) => ({
  */
 export function useFileAttachments({
   max = MAX_ATTACHMENTS,
-  maxBytes = MAX_ATTACHMENT_BYTES,
+  maxBytes = null,
   anyType = false,
-  uploadFile = (file) => storageService.uploadFileToCloudinary(file),
+  uploadFile = (file, opts) => storageService.uploadFileToCloudinary(file, opts),
   initial = null,
 } = {}) {
   // [{ file, preview, linked? }]
   const [files, setFiles] = useState(() => (initial ?? []).filter((d) => d?.url).slice(0, max).map(linkedEntry));
   const [isUploading, setIsUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(null);
+  const abortRef = useRef(null);
 
   // Validation runs outside the state updater — toasts and createObjectURL are
   // side effects, and React double-invokes updaters in StrictMode.
@@ -59,10 +65,8 @@ export function useFileAttachments({
           continue;
         }
 
-        if (file.size > maxBytes) {
-          toast.error(
-            `${file.name} is too large (max ${formatBytes(maxBytes)}).`,
-          );
+        if (isOverLimit(file, maxBytes ?? undefined)) {
+          toast.error(`${file.name}: ${sizeLimitMessage(file, maxBytes ?? undefined)}.`);
           continue;
         }
         accepted.push({
@@ -120,14 +124,33 @@ export function useFileAttachments({
   const upload = useCallback(async () => {
     if (files.length === 0) return [];
     setIsUploading(true);
+    setUploadProgress(0);
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const fractions = files.map(() => 0);
+    const report = (i) => (fraction) => {
+      fractions[i] = fraction;
+      setUploadProgress(fractions.reduce((a, b) => a + b, 0) / fractions.length);
+    };
     try {
       return await Promise.all(
-        files.map((f) => f.linked ?? uploadFile(f.file)),
+        files.map((f, i) => {
+          if (f.linked) {
+            fractions[i] = 1;
+            return f.linked;
+          }
+          return uploadFile(f.file, { onProgress: report(i), signal: controller.signal });
+        }),
       );
     } finally {
+      abortRef.current = null;
       setIsUploading(false);
+      setUploadProgress(null);
     }
   }, [files, uploadFile]);
+
+  /** Stops an upload in progress. */
+  const cancelUpload = useCallback(() => abortRef.current?.abort(), []);
 
   /** Pulls files out of a paste event. Returns true when it handled the paste. */
   const addFromPaste = useCallback(
@@ -144,5 +167,5 @@ export function useFileAttachments({
     [addFiles],
   );
 
-  return { files, isUploading, addFiles, addLinked, addFromPaste, removeFile, clear, upload, max, maxBytes, anyType };
+  return { files, isUploading, uploadProgress, cancelUpload, addFiles, addLinked, addFromPaste, removeFile, clear, upload, max, maxBytes: maxBytes ?? MAX_ATTACHMENT_BYTES, anyType };
 }

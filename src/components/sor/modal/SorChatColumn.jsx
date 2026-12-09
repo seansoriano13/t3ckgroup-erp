@@ -5,8 +5,8 @@ import EmojiPicker from "../../ui/EmojiPicker";
 import { cn } from "@/lib/utils";
 import Spinner from "../../ui/Spinner";
 import Avatar from "../../Avatar";
-import { AttachmentPreviews, AttachmentList } from "../../ui/Attachments";
-import { MAX_ATTACHMENT_BYTES, formatBytes, ALLOWED_EXTENSIONS_STRING, listableAttachments } from "../../../utils/attachments";
+import { AttachmentPreviews, AttachmentList, UploadProgress } from "../../ui/Attachments";
+import { MAX_ATTACHMENT_BYTES, MAX_VIDEO_BYTES, formatBytes, ALLOWED_EXTENSIONS_STRING, listableAttachments } from "../../../utils/attachments";
 import MentionTextarea, { NoteText } from "../../ui/MentionTextarea";
 import { Button } from "../../ui/button";
 import TaskCreatedNoteCard from "./TaskCreatedNoteCard";
@@ -204,6 +204,7 @@ export default function SorChatColumn({
               />
             </div>
           )}
+          <UploadProgress attachments={attachments} className="mb-2" />
 
           <div className="flex w-full min-w-0 max-w-full flex-col rounded-2xl border border-border bg-card p-1.5 ring-mauve-8/20 transition-shadow focus-within:ring-2">
             <MentionTextarea
@@ -262,7 +263,7 @@ export default function SorChatColumn({
           )}
           <p className="mt-1.5 text-[10px] text-muted-foreground/70">
             Type <span className="font-bold">@</span> to mention someone · attach or paste up to{" "}
-            {attachments.max} files — {formatBytes(MAX_ATTACHMENT_BYTES)} each.
+            {attachments.max} files — {formatBytes(MAX_ATTACHMENT_BYTES)} each, videos {formatBytes(MAX_VIDEO_BYTES)}.
           </p>
         </form>
       </div>
