@@ -254,7 +254,7 @@ export default function HrLeavesManagerPage() {
       async () => {
         try {
           if (isOT) {
-            await offsetService.undoOvertimeDecision({ requestId: request.id, hrId: user?.id });
+            await offsetService.undoOvertimeDecision({ requestId: request.id, hrId: user?.id, seenStatus: request.status });
           } else if (isOffset) {
             await offsetService.undoOffsetLeaveDecision({ groupId: request.leave_group_id, hrId: user?.id });
           } else if (isSIL) {
@@ -262,7 +262,7 @@ export default function HrLeavesManagerPage() {
           } else if (isLWOP) {
             await lwopService.undoLwopLeaveDecision({ groupId: request.leave_group_id, hrId: user?.id });
           } else if (isUndertime) {
-            await offsetService.undoUndertimeDecision({ requestId: request.id, hrId: user?.id });
+            await offsetService.undoUndertimeDecision({ requestId: request.id, hrId: user?.id, seenStatus: request.status });
           }
           toast.success('Decision undone successfully.');
           queryClient.invalidateQueries({ queryKey: ['hrLeaves'] });

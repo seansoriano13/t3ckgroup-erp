@@ -523,6 +523,11 @@ export const IPAS_FILING_SECTION = 7;
 export const IPAS_COSTING_SECTION = 6;
 /** The stored section that is the Logistics sign-off (shown as 6): one Approved, which Filing waits for (#713). */
 export const IPAS_LOGISTICS_SECTION = 8;
+/**
+ * The approval-engine type of each stored section (#1518, #1519): Order, Payments, Costs, Filing (7) and Delivery. Once a type
+ * is Live the Approval Center answers it, so the old IPAS queue and its count leave that section out.
+ */
+export const IPAS_APPROVAL_TYPE_OF_SECTION = { 1: "ipas_order", 3: "ipas_payments", 6: "ipas_costs", 7: "ipas_filing", 8: "ipas_delivery" };
 /** The stored section that is Purchasing's first sign-off (shown as 1): its Submit is what makes an IPAS Requested. */
 export const IPAS_REQUEST_SECTION = 1;
 /** The sections signed before Filing opens: every sign-off section but Filing. */

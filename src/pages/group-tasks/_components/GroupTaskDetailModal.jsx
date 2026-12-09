@@ -94,6 +94,7 @@ import {
 } from "@/utils/attachments";
 import { TASK_STATUS } from "@/constants/status";
 import ReadOnlyTaskBanner from "@/components/ReadOnlyTaskBanner";
+import GroupTaskYourMove from "@/components/GroupTaskYourMove";
 
 import { Textarea } from "@/components/ui/textarea";
 import { FieldBox } from "@/components/ui/FieldBox";
@@ -1016,6 +1017,17 @@ export default function GroupTaskDetailModal({
                   heldAt={task.held_at}
                   cancelReason={task.cancel_reason}
                   className="animate-content-in stagger-1"
+                />
+              )}
+
+              {/* The engine's Your move card (#1522): only while Group Tasks are Live and the viewer rates or verifies. */}
+              {!isReadOnly && (isEvaluator || isSuperAdmin || isHr) && (
+                <GroupTaskYourMove
+                  task={task}
+                  busy={isVerifying || isRejecting}
+                  onRate={onOpenRateModal}
+                  onVerify={() => onVerify()}
+                  onReturn={() => setShowRejectForm(true)}
                 />
               )}
 

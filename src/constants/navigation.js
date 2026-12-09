@@ -270,14 +270,15 @@ export const NAV_MODULES = {
     links: [
       {
         // #1513: every Live Approval waiting for me, in one list. Shown once a type is Live
-        // (`requiresBadge`) and only to someone who can be asked at one.
+        // (`requiresBadge`); the badge hook shows it only to someone who can be asked at one or has a record waiting
+        // (a Group Task Evaluator is asked without being on any list).
         key: "approvals.all",
         label: "All",
         link: "/approvals/all",
         icon: Inbox,
         badgeKey: "allApprovals",
         requiresBadge: "allApprovalsVisible",
-        isPermitted: (ctx) => ctx.isRequestApprover || ctx.isOnEvaluationList,
+        isPermitted: () => true,
         exactMatch: true,
       },
       {
@@ -449,12 +450,15 @@ export function buildUserPermissionContext(user) {
  * Returns the navigation groups filtered by the given user's permissions.
  * Groups with zero visible links are omitted.
  */
-export function getFilteredNavigationGroups(user) {
+export function getFilteredNavigationGroups(user, badges = {}) {
   const ctx = buildUserPermissionContext(user);
 
   return Object.values(NAV_MODULES)
     .map((module) => {
-      const visibleLinks = module.links.filter((link) => isNavEntryVisible(ctx, link));
+      // A link tied to a flag (the All approvals page, #1513) shows only once the flag is on.
+      const visibleLinks = module.links.filter(
+        (link) => isNavEntryVisible(ctx, link) && (!link.requiresBadge || badges?.[link.requiresBadge]),
+      );
       return {
         key: module.key,
         label: module.label,

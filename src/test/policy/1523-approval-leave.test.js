@@ -2,7 +2,7 @@
  * Time off (SIL leave, LWOP, Offset) through the approval engine (#1523, spec #1508, ADR 0057): the shared
  * contract suite for each type, plus the checks only Time off has. Above all, the same request leaves the
  * same balances and the same records through the engine as through the old way.
- * 20270101152300_1523_approval_leave.sql
+ * 20270101152300_1523_approval_leave.sql, 20270102118000_1523_approval_leave_review_fixes.sql
  */
 import { describe, it, expect, afterAll, afterEach, beforeAll } from "vitest"
 import { clientFor, ensureCastLoaded, ids } from "./support/cast.js"
@@ -340,6 +340,28 @@ describe("Time off through the engine", () => {
                 expect((await rowsOf(type, id))[0]).toMatchObject({ status: "REJECTED", hr_override: type === "lwop_leave" })
                 const { approvals } = await engineRows(type, id)
                 expect(approvals[0].state).toBe("declined")
+            })
+
+            it(`${type}: HR cannot approve over a head who has not answered; nothing is saved (#1523 review)`, async () => {
+                await setBalance(ids.dealOwner, 50)
+                const id = await makeLeave(type, { headId: ids.head })
+                const refused = await answer(type, "hr", id, "hr", "approved", "In a hurry")
+                expect(refused.error?.code).toBe("22023")
+                expect(refused.error.message).toMatch(/not the one waiting/)
+                expect((await rowsOf(type, id))[0]).toMatchObject({ status: "PENDING", head_status: "PENDING", hr_override: false })
+            })
+
+            it(`${type}: an answer from a stale page is refused, and the newer decision stands (#1523 review)`, async () => {
+                await setBalance(ids.dealOwner, 50)
+                const id = await makeLeave(type)
+                // Someone else decided it since the page was opened.
+                expect((await answer(type, "hr", id, "hr", "declined", "No cover")).error).toBeNull()
+                const stale = await rpc("hr", "approval_answer", {
+                    p_type: type, p_record: id, p_step: "hr", p_answer: "approved", p_reason: null, p_detail: {}, p_seen_state: "waiting",
+                })
+                expect(stale.error?.code).toBe("AP409")
+                expect(stale.error.message).toMatch(/already answered/)
+                expect((await rowsOf(type, id))[0]).toMatchObject({ status: "REJECTED", hr_notes: "No cover" })
             })
 
             it(`${type}: someone who is not the head, HR or staff cannot answer the head step`, async () => {

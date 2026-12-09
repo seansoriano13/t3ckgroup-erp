@@ -143,6 +143,12 @@ const calendarMeetingTarget = ({ notif, navigate }) =>
 
 export const NOTIFICATION_TARGETS = {
   // ---- tasks ----
+  // #1521: tasks in the approval engine.
+  TASK_APPROVAL_NEEDED: { module: "tasks", icon: "Clock", target: taskTarget },
+  TASK_APPROVAL_ANSWERED: { module: "tasks", icon: "CheckCircle2", target: taskTarget },
+  // #1522: Group Tasks in the approval engine.
+  GROUP_TASK_APPROVAL_NEEDED: { module: "tasks", icon: "Clock", target: groupTaskTarget },
+  GROUP_TASK_APPROVAL_ANSWERED: { module: "tasks", icon: "CheckCircle2", target: groupTaskTarget },
   NEW_TASK_SUBMITTED: { module: "tasks", icon: "FileText", target: taskTarget },
   TASK_COMMENT: { module: "tasks", icon: "MessageCircle", target: taskTarget },
   TASK_AWAITING_APPROVAL: { module: "tasks", icon: "Clock", target: taskTarget },
@@ -183,6 +189,9 @@ export const NOTIFICATION_TARGETS = {
   SOR_STAGE_PARTICIPANT_ADDED: { module: "sors", icon: "Briefcase", target: sorTarget },
   EVALUATION_APPROVAL_NEEDED: { module: "sors", icon: "Briefcase", target: evaluationApprovalTarget },
   EVALUATION_APPROVAL_ANSWERED: { module: "sors", icon: "Briefcase", target: evaluationSheetTarget },
+  // #1516: the Bid Decision in the approval engine. The bell opens the Approval Center; the sheet is where it is decided.
+  BID_DECISION_APPROVAL_NEEDED: { module: "sors", icon: "Briefcase", target: evaluationApprovalTarget },
+  BID_DECISION_APPROVAL_ANSWERED: { module: "sors", icon: "Briefcase", target: evaluationSheetTarget },
   COSTING_EVALUATION_ASSIGNED: { module: "sors", icon: "Briefcase", target: technicalSheetTarget },
 
   // ---- purchasing ----
@@ -208,6 +217,18 @@ export const NOTIFICATION_TARGETS = {
     icon: "FileText",
     target: purchaseRequestTarget({ focusChat: false }),
   },
+  // #1518: IPAS Order, Payments, Costs and Delivery in the approval engine. Asked at the step; whoever submitted it hears each answer.
+  IPAS_ORDER_APPROVAL_NEEDED: { module: "purchasing", icon: "Clock", target: ipasTarget },
+  IPAS_ORDER_APPROVAL_ANSWERED: { module: "purchasing", icon: "CheckCircle2", target: ipasTarget },
+  IPAS_PAYMENTS_APPROVAL_NEEDED: { module: "purchasing", icon: "Clock", target: ipasTarget },
+  IPAS_PAYMENTS_APPROVAL_ANSWERED: { module: "purchasing", icon: "CheckCircle2", target: ipasTarget },
+  IPAS_COSTS_APPROVAL_NEEDED: { module: "purchasing", icon: "Clock", target: ipasTarget },
+  IPAS_COSTS_APPROVAL_ANSWERED: { module: "purchasing", icon: "CheckCircle2", target: ipasTarget },
+  IPAS_DELIVERY_APPROVAL_NEEDED: { module: "purchasing", icon: "Clock", target: ipasTarget },
+  IPAS_DELIVERY_APPROVAL_ANSWERED: { module: "purchasing", icon: "CheckCircle2", target: ipasTarget },
+  // #1519: IPAS Filing (Check, then Approve and file) in the approval engine.
+  IPAS_FILING_APPROVAL_NEEDED: { module: "purchasing", icon: "Clock", target: ipasTarget },
+  IPAS_FILING_APPROVAL_ANSWERED: { module: "purchasing", icon: "CheckCircle2", target: ipasTarget },
   IPAS_SIGNOFF_READY: { module: "purchasing", icon: "FileText", target: ipasTarget },
   IPAS_PO_CHANGED: { module: "purchasing", icon: "FileText", target: ipasTarget },
   IPAS_ACCOUNT_FLAGGED: { module: "purchasing", icon: "FileText", target: ipasTarget },
@@ -222,6 +243,9 @@ export const NOTIFICATION_TARGETS = {
   PURCHASE_REQUEST_ITEM_ADDED: { module: "purchasing", icon: "FileText", target: purchaseRequestTarget() },
   IPAS_SENT_BACK: { module: "purchasing", icon: "FileText", target: ipasTarget },
   PACKING_LIST_REQUESTED: { module: "purchasing", icon: "FileText", target: packingListTarget },
+  // #1520: Transmittal checks in the approval engine.
+  TRANSMITTAL_APPROVAL_NEEDED: { module: "purchasing", icon: "Clock", target: transmittalTarget },
+  TRANSMITTAL_APPROVAL_ANSWERED: { module: "purchasing", icon: "CheckCircle2", target: transmittalTarget },
   TRANSMITTAL_SUBMITTED: { module: "purchasing", icon: "FileText", target: transmittalTarget },
   TRANSMITTAL_CANCELLED: { module: "purchasing", icon: "FileText", target: transmittalTarget },
   TRANSMITTAL_STAGE_READY: { module: "purchasing", icon: "FileText", target: transmittalTarget },
@@ -241,6 +265,11 @@ export const NOTIFICATION_TARGETS = {
   LWOP_LEAVE_APPROVAL_ANSWERED: { module: "hr", icon: "CheckCircle2", target: myRequestTarget },
   OFFSET_LEAVE_APPROVAL_NEEDED: { module: "hr", icon: "Clock", target: leaveApprovalTarget },
   OFFSET_LEAVE_APPROVAL_ANSWERED: { module: "hr", icon: "CheckCircle2", target: myRequestTarget },
+  // #1524: Overtime and Undertime in the approval engine, the same way.
+  OVERTIME_APPROVAL_NEEDED: { module: "hr", icon: "Clock", target: leaveApprovalTarget },
+  OVERTIME_APPROVAL_ANSWERED: { module: "hr", icon: "CheckCircle2", target: myRequestTarget },
+  UNDERTIME_APPROVAL_NEEDED: { module: "hr", icon: "Clock", target: leaveApprovalTarget },
+  UNDERTIME_APPROVAL_ANSWERED: { module: "hr", icon: "CheckCircle2", target: myRequestTarget },
   SIL_LEAVE_REQUEST: { module: "hr", icon: "Clock", target: leaveApprovalTarget },
   SIL_LEAVE_DECISION: { module: "hr", icon: "CheckCircle2", target: myRequestTarget },
   SIL_LEAVE_HEAD_DECISION: { module: "hr", icon: "CheckCircle2", target: myRequestTarget },

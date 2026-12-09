@@ -58,6 +58,9 @@ export async function decideLeaveThroughEngine({ table, groupId, status, hrNotes
     answer,
     reason: hrNotes || null,
     detail: approvedHours != null ? { approved_hours: approvedHours } : {},
+    // The page decides only what it saw waiting: a request someone answered since is refused (a stale page), not
+    // undone and decided again.
+    seenState: 'waiting',
   });
   return rowsOfGroup(table, groupId);
 }
@@ -80,6 +83,7 @@ export async function decideHeadThroughEngine({ table, groupId, status, headNote
     step: 'head',
     answer,
     reason: headNote || null,
+    seenState: 'waiting',
   });
   return rowsOfGroup(table, groupId);
 }

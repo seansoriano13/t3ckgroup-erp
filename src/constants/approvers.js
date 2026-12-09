@@ -78,7 +78,7 @@ export const APPROVER_GROUPS = [
     module: "costing",
     title: "Costing Matrix",
     entries: [
-      { key: "bid_decision", label: "Bid Decision", lists: [COSTING_SIGNER_LIST.FINAL_ACQUIRE] },
+      { key: "bid_decision", label: "Bid Decision", typeKey: "bid_decision", lists: [COSTING_SIGNER_LIST.FINAL_ACQUIRE] },
       { key: "s0_evaluation", label: "S0 Evaluation approval", lists: [COSTING_SIGNER_LIST.EVALUATION] },
     ],
   },

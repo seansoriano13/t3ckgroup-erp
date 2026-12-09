@@ -204,6 +204,14 @@ function TaskApprovalsQueue() {
     queryClient.invalidateQueries({ queryKey: ["managerReplies"] });
   }, [queryClient]);
 
+  // Live (#1521): a task the engine refused is named; the others saved.
+  const tellRefused = (result) => {
+    const failed = result?.failed ?? [];
+    if (failed.length === 0) return;
+    const nameOf = (id) => items.find((i) => i.id === id)?.title || "A task";
+    toast.error(`${pluralize(failed.length, "task")} not saved: ${failed.slice(0, 3).map((f) => `${nameOf(f.id)} (${f.message})`).join("; ")}${failed.length > 3 ? "…" : ""}`, { duration: 9000 });
+  };
+
   const editTask = useMutation({
     mutationFn: (payload) => taskService.updateTask(payload.id, payload),
     onSuccess: invalidate,
@@ -219,9 +227,10 @@ function TaskApprovalsQueue() {
 
   const undoBulk = async (ids) => {
     try {
-      await taskService.undoBulkApproval(ids, user.id);
+      const res = await taskService.undoBulkApproval(ids, user.id);
       invalidate();
       toast.success("Reverted.");
+      tellRefused(res);
     } catch (err) {
       toast.error(err.message || "Could not revert.");
     }
@@ -229,9 +238,10 @@ function TaskApprovalsQueue() {
 
   const unverify = async (ids) => {
     try {
-      await taskService.bulkUnverifyTasks(ids, user.id);
+      const res = await taskService.bulkUnverifyTasks(ids, user.id);
       invalidate();
       toast.success("Verification undone.");
+      tellRefused(res);
     } catch (err) {
       toast.error(err.message || "Could not undo the verification.");
     }
@@ -250,11 +260,14 @@ function TaskApprovalsQueue() {
     const ids = toGrade.map((i) => i.id);
     setIsBulkPending(true);
     try {
-      await taskService.bulkApproveTasks(ids, user.id, bulkGrade, "");
+      const res = await taskService.bulkApproveTasks(ids, user.id, bulkGrade, "");
       invalidate();
       setSelectedIds((s) => s.filter((id) => !ids.includes(id)));
       setBulkGrade(null);
-      undoableSuccessToast(`${pluralize(ids.length, "task")} approved.`, "Undo", () => undoBulk(ids), 6000);
+      const saved = ids.filter((id) => !(res?.failed ?? []).some((f) => f.id === id));
+      // Every task refused: say which, and offer no Undo for nothing.
+      if (saved.length > 0) undoableSuccessToast(`${pluralize(saved.length, "task")} approved.`, "Undo", () => undoBulk(saved), 6000);
+      tellRefused(res);
     } catch (err) {
       toast.error(err.message || "Bulk approval failed.");
     } finally {
@@ -268,10 +281,13 @@ function TaskApprovalsQueue() {
     setIsBulkDeclineOpen(false);
     setIsBulkPending(true);
     try {
-      await taskService.bulkDeclineTasks(ids, user.id, remarks);
+      const res = await taskService.bulkDeclineTasks(ids, user.id, remarks);
       invalidate();
       setSelectedIds((s) => s.filter((id) => !ids.includes(id)));
-      undoableSuccessToast(`${pluralize(ids.length, "task")} returned.`, "Undo", () => undoBulk(ids), 6000);
+      const saved = ids.filter((id) => !(res?.failed ?? []).some((f) => f.id === id));
+      // Every task refused: say which, and offer no Undo for nothing.
+      if (saved.length > 0) undoableSuccessToast(`${pluralize(saved.length, "task")} returned.`, "Undo", () => undoBulk(saved), 6000);
+      tellRefused(res);
     } catch (err) {
       toast.error(err.message || "Bulk return failed.");
     } finally {
@@ -283,10 +299,13 @@ function TaskApprovalsQueue() {
     if (isBulkPending) return;
     setIsBulkPending(true);
     try {
-      await taskService.bulkVerifyTasks(ids, user.id, notes);
+      const res = await taskService.bulkVerifyTasks(ids, user.id, notes);
       invalidate();
       setSelectedIds((s) => s.filter((id) => !ids.includes(id)));
-      undoableSuccessToast(`${pluralize(ids.length, "task")} verified.`, "Undo", () => unverify(ids), 6000);
+      const saved = ids.filter((id) => !(res?.failed ?? []).some((f) => f.id === id));
+      // Every task refused: say which, and offer no Undo for nothing.
+      if (saved.length > 0) undoableSuccessToast(`${pluralize(saved.length, "task")} verified.`, "Undo", () => unverify(saved), 6000);
+      tellRefused(res);
     } catch (err) {
       toast.error(err.message || "Verification failed.");
     } finally {

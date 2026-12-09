@@ -12,10 +12,11 @@ import { IPAS_VIEW, countIpasView } from "../utils/ipasListViews";
 import { canReadIpas, getPermissionContext, userIsRequestApprover } from "../utils/permissions";
 import { purchaseRequestService } from "../services/purchaseRequestService";
 import { approvalQueueFor } from "../components/purchase-request/queryKeys";
+import { IPAS_APPROVAL_TYPE_OF_SECTION } from "../constants/ipas";
 import { useApprovalWaiting } from "../components/approval/useApprovalEngine";
 
-/** The engine type of each leave request type the head queue returns (#1523). */
-const LEAVE_APPROVAL_TYPE_OF_REQUEST = { SIL: "sil_leave", LWOP: "lwop_leave", OFFSET: "offset_leave" };
+/** The engine type of each leave request type the head queue returns (#1523, #1524). */
+const LEAVE_APPROVAL_TYPE_OF_REQUEST = { SIL: "sil_leave", LWOP: "lwop_leave", OFFSET: "offset_leave", OVERTIME: "overtime", UNDERTIME: "undertime" };
 
 
 /**
@@ -91,7 +92,7 @@ export function useNavBadges(user) {
     enabled: !!user?.id && isIpasApprover,
     staleTime: 30000,
   });
-  const ipasSignoffs = isIpasApprover ? pendingIpas.length : 0;
+  const ipasSignoffsOld = isIpasApprover ? pendingIpas : [];
 
   // 5. IPAS For payment (#1190): the Payment Forecast view's rows, counted from the same cached
   // list and the same view rule, so the number equals the rows on open.
@@ -135,13 +136,16 @@ export function useNavBadges(user) {
       : 0;
 
   return {
-    taskApprovals,
+    // Tasks that are Live are in the engine's own count (#1521), so the old count drops out and nobody is counted twice.
+    taskApprovals: liveKeys.includes("task") ? 0 : taskApprovals,
     allApprovals: engine.rows.length,
-    allApprovalsVisible: engineLive,
+    // Someone asked at a Live type sees All: on an approver list, or with a record waiting (a Group Task Evaluator is on no list).
+    allApprovalsVisible: engineLive && (engine.rows.length > 0 || isRequestApprover || !!(user?.is_on_evaluation_list ?? user?.isOnEvaluationList)),
     purchaseRequestApprovals,
     leaveApprovals,
     meetingApprovals,
-    ipasSignoffs,
+    // A section whose type is Live is counted in the engine's list instead (#1518).
+    ipasSignoffs: ipasSignoffsOld.filter((p) => !liveKeys.includes(IPAS_APPROVAL_TYPE_OF_SECTION[p.section])).length,
     ipasForPayment,
     mySors,
   };
