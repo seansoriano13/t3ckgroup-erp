@@ -4079,20 +4079,22 @@ export const opportunityService = {
     // All three reads are keyed by SOR id, so they run together; an archived
     // SOR's facets are simply never looked up.
     const candidateIds = [...byOpportunity.keys()];
-    const [archivedIds, facets, stageColors] = await Promise.all([
+    // The headlines come in one call for every SOR. Asking once per SOR sent
+    // 151 requests per page open for one person, part of the burst that ran
+    // prod out of memory on 2026-12-09. A failed read leaves the headlines blank, as before.
+    const [archivedIds, facets, stageColors, summaries] = await Promise.all([
       opportunityService.getArchivedAmong(candidateIds),
       opportunityService.getMySorsFacets(candidateIds),
       opportunityService.getMySorsStageColors(candidateIds),
+      opportunityService.getLockedSummaries(candidateIds).catch(() => ({})),
     ]);
     for (const archivedId of archivedIds) {
       byOpportunity.delete(archivedId);
     }
 
-    const rows = await mapWithConcurrency(
-      [...byOpportunity.entries()],
-      8,
-      async ([opportunityId, ownWindows]) => {
-        const summary = await opportunityService.getLockedSummary(opportunityId).catch(() => null);
+    const rows = [...byOpportunity.entries()].map(
+      ([opportunityId, ownWindows]) => {
+        const summary = summaries[opportunityId] ?? null;
         const mentions = mentionsByOpportunity.get(opportunityId) || [];
         const allWindows = [
           ...(dealTeam.has(opportunityId)
@@ -4450,6 +4452,17 @@ export const opportunityService = {
     const { data, error } = await supabase.rpc("sor_locked_summary", { p_opportunity_id: opportunityId });
     if (error) throw error;
     return data?.[0] || null;
+  },
+
+  /**
+   * `getLockedSummary` for many SORs in one call (`sor_locked_summaries`, the
+   * same rule), keyed by SOR. An SOR the person cannot see is simply absent.
+   */
+  async getLockedSummaries(opportunityIds) {
+    if (!opportunityIds?.length) return {};
+    const { data, error } = await supabase.rpc("sor_locked_summaries", { p_opportunity_ids: opportunityIds });
+    if (error) throw error;
+    return Object.fromEntries((data || []).map((r) => [r.opportunity_id, r]));
   },
 
   /**

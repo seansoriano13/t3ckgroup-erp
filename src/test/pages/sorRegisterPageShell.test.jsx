@@ -10,6 +10,7 @@ import OpportunitiesPage from "@/pages/sors/index";
 import { renderWithProviders, setupUser } from "@/test/support";
 import { makeEmployee } from "@/test/factories";
 import { stubRpc } from "@/test/msw/server";
+import { opportunityService } from "@/services/opportunityService";
 
 const mockUser = vi.hoisted(() => ({ current: null }));
 
@@ -57,6 +58,21 @@ describe("SORS opens on My work", () => {
     renderRegister();
 
     expect(await screen.findByRole("tab", { name: /^List/i, selected: true })).toBeInTheDocument();
+  });
+
+  // Hotfix 2026-12-09: My work was read on every visit, whatever view was showing.
+  it("does not read My work while another view is showing, and reads it once it is chosen", async () => {
+    mockUser.current = { ...makeEmployee({ name: "Sales Sam" }), has_sales_flow: true };
+    localStorage.setItem("opportunitiesView", "list");
+    const getMySors = vi.spyOn(opportunityService, "getMySors");
+    renderRegister();
+
+    expect(await screen.findByRole("tab", { name: /^List/i, selected: true })).toBeInTheDocument();
+    expect(getMySors).not.toHaveBeenCalled();
+
+    await setupUser().click(screen.getByRole("tab", { name: /^My work/i }));
+    expect(await screen.findByText(/Nothing on an SOR needs you/i)).toBeInTheDocument();
+    expect(getMySors).toHaveBeenCalledTimes(1);
   });
 
   it("gives someone without register access only My work: no views, no Register SOR", async () => {
