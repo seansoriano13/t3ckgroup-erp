@@ -1,4 +1,4 @@
-import { CalendarClock, CalendarDays, ClipboardCheck, FileText, ListChecks, PackageCheck, ShoppingCart, Truck, Users } from "lucide-react";
+import { CalendarClock, CalendarDays, ClipboardCheck, FileText, Gavel, ListChecks, PackageCheck, ShoppingCart, Truck, Users } from "lucide-react";
 import { itemToRecordKey, withRecord } from "../../../utils/recordLink";
 import { getPermissionContext, userIsRequestApprover } from "../../../utils/permissions";
 import { isStaleSince } from "../../../utils/approvalQueue.js";
@@ -303,6 +303,29 @@ APPROVAL_TYPES.transmittal = {
       : "You are on the list this stage is asked of. Open the slip to rate its lines and sign.",
   // The slip has a page of its own.
   openPath: (id) => `/purchasing/transmittals/${id}`,
+  openRecord: (params) => new URLSearchParams(params),
+};
+
+/**
+ * The Bid Decision (#1516): Go, No-go or Revise, each with a reason, asked of the decider list or a Super Admin. The decision
+ * stays on the Costing Matrix, where the figures are, so no row answers here: the panel opens the sheet. A Go locks the sheet;
+ * deciding again, unlocking and a later price change work there as they always did.
+ */
+APPROVAL_TYPES.bid_decision = {
+  key: "bid_decision",
+  queue: "bidDecisions",
+  path: "/approvals/bid-decisions",
+  label: "Bid Decisions",
+  icon: Gavel,
+  personLabel: "Deal Owner",
+  isApprover: (user) => !!(user?.isSuperAdmin || user?.is_super_admin || user?.isFinalAcquire || user?.is_final_acquire),
+  oneClick: [],
+  answerElsewhere: ["decide"],
+  labels: { approved: "Go", declined: "No-go", returned: "Revise" },
+  reasonLabel: "Reason",
+  reasonPlaceholder: "Reason",
+  why: () => "You are on the decider list, or a Super Admin. Open the Costing Matrix to decide Go, No-go or Revise, with a reason. A Go locks the sheet.",
+  openPath: (id) => `/costing-matrix/${id}`,
   openRecord: (params) => new URLSearchParams(params),
 };
 

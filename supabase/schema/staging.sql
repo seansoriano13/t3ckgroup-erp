@@ -5807,6 +5807,10 @@ begin
   if p_type = 'transmittal' then
     perform public._approval_transmittal_lock(p_record);
   end if;
+  -- >>> TYPE BRANCH: bid_decision (#1516). Lock the Costing Matrix before the Approval, the order today's functions (and Observe after them) take.
+  if p_type = 'bid_decision' then
+    perform public._approval_bid_lock(p_record);
+  end if;
 
   -- >>> TYPE BRANCH: overtime, undertime (#1524). Logic lives in _approval_timeoff_row_*.
   -- Lock the request before the Approval, the order today's decision functions (and Observe after them) take.
@@ -6097,9 +6101,314 @@ begin
     -- >>> TYPE BRANCH: transmittal (#1520). Logic lives in _approval_transmittal_*.
     when 'transmittal' then
       perform public._approval_transmittal_apply(p_record, p_step, p_answer, p_reason, p_detail, p_actor);
+    -- >>> TYPE BRANCH: bid_decision (#1516). Logic lives in _approval_bid_*.
+    when 'bid_decision' then
+      perform public._approval_bid_apply(p_record, p_answer, p_reason, p_detail, p_actor);
     else
       raise exception '_approval_apply: unknown approval type %', p_type using errcode = '22023';
   end case;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_bid_apply(p_record uuid, p_answer text, p_reason text, p_detail jsonb, p_actor uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the engine).
+declare
+  v_matrix uuid;
+  v_id uuid;
+begin
+  select m.id into v_matrix from public.costing_matrices m where m.opportunity_id = p_record;
+  if v_matrix is null then
+    raise exception 'costing_bid: matrix not found' using errcode = '22023';
+  end if;
+  if p_answer = 'taken_back' then
+    v_id := public._costing_unlock_bid_core(p_actor, v_matrix, p_reason);
+  else
+    v_id := public._costing_decide_bid_core(
+      p_actor, v_matrix,
+      case p_answer when 'approved' then 'go' when 'declined' then 'no_go' when 'returned' then 'revise' end,
+      p_reason,
+      coalesce((p_detail->>'go_without_approval')::boolean, false));
+  end if;
+  perform set_config('approval.bid_result', v_id::text, true);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_bid_card(p_record uuid)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  select jsonb_build_object(
+    'noun', 'Bid Decision',
+    'ref', coalesce(nullif(o.sales_reference, ''), o.sor_code, o.opportunity_no, m.s0_number),
+    'title', coalesce(o.project_title, m.s0_number, 'Bid Decision'),
+    'person_id', o.deal_owner_id,
+    'person_name', own.name,
+    'summary', left('Bid on ' || coalesce(o.project_title, m.s0_number, 'this deal')
+                    || coalesce(' for ' || nullif(o.client_name, ''), ''), 280),
+    'opened_at', coalesce(
+      (select max(e.created_at) from public.costing_events e
+        where e.matrix_id = m.id and e.detail ->> 'table' = 'costing_tender_line_prices'),
+      m.created_at),
+    'listable', not coalesce(o.is_deleted, false) and not coalesce(o.is_scratch, false)
+  )
+  from public.costing_matrices m
+  join public.sales_opportunities o on o.id = m.opportunity_id
+  left join public.employees own on own.id = o.deal_owner_id
+  where m.opportunity_id = p_record;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_bid_describe(p_record uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+declare
+  m public.costing_matrices;
+  o public.sales_opportunities;
+  d public.costing_bid_decisions;
+  t record;
+begin
+  select * into m from public.costing_matrices x where x.opportunity_id = p_record;
+  if m.id is null then
+    return null;
+  end if;
+  select * into o from public.sales_opportunities x where x.id = p_record;
+  if o.id is null or coalesce(o.is_deleted, false) or coalesce(o.is_scratch, false) then
+    return null;
+  end if;
+  select * into d from public.costing_bid_decisions x
+   where x.matrix_id = m.id and x.cleared_at is null
+   order by x.decided_at desc, x.id limit 1;
+  if d.id is null then
+    select * into t from public.costing_bid_totals(m.id);
+    if t.line_count is null or t.line_count = 0 or t.missing_offer > 0 then
+      return null;
+    end if;
+  end if;
+  return jsonb_build_object(
+    'state', case d.verdict when 'go' then 'approved' when 'no_go' then 'declined' when 'revise' then 'returned' else 'waiting' end,
+    'by', d.decided_by,
+    'at', d.decided_at,
+    'reason', d.reason,
+    'opener', o.deal_owner_id,
+    -- The Deal Team's notices stay the module's own (a No-go or a Revise tells them), so the engine names nobody.
+    'notify', '[]'::jsonb
+  );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_bid_lock(p_record uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the engine).
+begin
+  perform 1 from public.costing_matrices where opportunity_id = p_record for update;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_bid_observe()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (a trigger).
+declare
+  v_row jsonb;
+  v_matrix uuid;
+begin
+  if public._approval_mode('bid_decision') = 'off' then
+    return null;
+  end if;
+  v_row := case when tg_op = 'DELETE' then to_jsonb(old) else to_jsonb(new) end;
+  v_matrix := case tg_table_name
+    when 'costing_bid_decisions' then (v_row->>'matrix_id')::uuid
+    when 'costing_matrices' then (v_row->>'id')::uuid
+    when 'costing_tender_lines' then (v_row->>'matrix_id')::uuid
+    else (select l.matrix_id from public.costing_tender_lines l where l.id = (v_row->>'tender_line_id')::uuid)
+  end;
+  if v_matrix is not null then
+    perform public._approval_bid_sync(v_matrix);
+  end if;
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_bid_old_waiting()
+ RETURNS TABLE(person_id uuid, record_id uuid)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the agreement check).
+  select p, m.opportunity_id
+    from public.costing_matrices m
+    join public.sales_opportunities o on o.id = m.opportunity_id
+    cross join lateral public.costing_bid_totals(m.id) t
+    cross join lateral public._approval_bid_step_people() p
+   where not coalesce(o.is_deleted, false)
+     and not coalesce(o.is_scratch, false)
+     and t.line_count > 0
+     and t.missing_offer = 0
+     and not exists (select 1 from public.costing_bid_decisions d where d.matrix_id = m.id and d.cleared_at is null);
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_bid_person_on_step(p_actor uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  select p_actor is not null and exists (
+    select 1 from public.employees e
+     where e.id = p_actor
+       and not coalesce(e.is_deleted, false)
+       and (coalesce(e.is_super_admin, false)
+            or exists (select 1 from public.costing_signer_lists l where l.list_key = 'final_acquire' and l.employee_id = e.id)));
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_bid_records()
+ RETURNS SETOF uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = approval_backfill).
+  select m.opportunity_id
+    from public.costing_matrices m
+    join public.sales_opportunities o on o.id = m.opportunity_id
+   where not coalesce(o.is_deleted, false) and not coalesce(o.is_scratch, false)
+     and (exists (select 1 from public.costing_bid_decisions d where d.matrix_id = m.id and d.cleared_at is null)
+          or exists (select 1 from public.costing_bid_totals(m.id) t where t.line_count > 0 and t.missing_offer = 0));
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_bid_step_people()
+ RETURNS SETOF uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  select e.id from public.employees e
+   where not coalesce(e.is_deleted, false)
+     and (coalesce(e.is_super_admin, false)
+          or exists (select 1 from public.costing_signer_lists l where l.list_key = 'final_acquire' and l.employee_id = e.id));
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_bid_sync(p_matrix uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the triggers).
+declare
+  v_mode text := public._approval_mode('bid_decision');
+  v_record uuid;
+  v_desc jsonb;
+  v_state text;
+  v_a public.approvals;
+  v_ans public.approval_answers;
+  v_steps jsonb;
+  v_why text;
+  v_new boolean := false;
+begin
+  if v_mode = 'off' or coalesce(current_setting('approval.engine', true), '') = 'on' then
+    return;
+  end if;
+  begin
+    select m.opportunity_id into v_record from public.costing_matrices m where m.id = p_matrix;
+    if v_record is null then
+      return;
+    end if;
+    v_desc := public._approval_bid_describe(v_record);
+    v_state := v_desc->>'state';
+    select * into v_a from public.approvals a
+     where a.type_key = 'bid_decision' and a.record_id = v_record
+     order by a.round desc limit 1 for update;
+
+    if v_a.id is null then
+      if v_desc is not null then
+        perform public._approval_ensure('bid_decision', v_record, v_mode = 'live');
+      end if;
+      return;
+    end if;
+
+    -- Why the last decision stopped standing, for the answer it leaves behind.
+    select d.cleared_reason into v_why from public.costing_bid_decisions d
+     where d.matrix_id = p_matrix and d.cleared_at is not null
+     order by d.cleared_at desc, d.id limit 1;
+
+    if v_desc is null then
+      -- Nothing to decide any more: the answer stays as history, and the round closes.
+      update public.approval_answers set cleared_at = now(), cleared_reason = coalesce(v_why, 'The sheet is no longer ready to decide')
+       where approval_id = v_a.id and cleared_at is null;
+      if v_a.state <> 'cancelled' then
+        update public.approvals set state = 'cancelled', closed_at = now() where id = v_a.id;
+      end if;
+      return;
+    end if;
+
+    if v_a.state = 'cancelled' then
+      -- Ready again: a new round.
+      select coalesce(jsonb_agg(jsonb_build_object(
+               'key', s.key, 'position', s.position, 'word', s.word, 'who_kind', s.who_kind, 'who_ref', s.who_ref,
+               'answers', to_jsonb(s.answers), 'people_needed', s.people_needed, 'decline_advances', s.decline_advances) order by s.position), '[]'::jsonb)
+        into v_steps from public.approval_steps s where s.type_key = 'bid_decision' and s.enabled;
+      insert into public.approvals (type_key, record_id, round, state, steps, opened_by, opened_at)
+      values ('bid_decision', v_record, v_a.round + 1, 'waiting', v_steps, nullif(v_desc->>'opener', '')::uuid, now())
+      returning * into v_a;
+      v_new := true;
+    end if;
+
+    select * into v_ans from public.approval_answers n
+     where n.approval_id = v_a.id and n.step_key = 'decide' and n.cleared_at is null
+     order by n.answered_at desc, n.id desc limit 1;
+
+    if v_state = 'waiting' then
+      if v_ans.id is not null then
+        -- Cleared by a change or an unlock: the answer stays as history with its reason, and it waits again.
+        update public.approval_answers set cleared_at = now(), cleared_reason = coalesce(v_why, 'The decision was cleared')
+         where id = v_ans.id;
+      end if;
+      if v_a.state <> 'waiting' then
+        update public.approvals set state = 'waiting', current_step = 1, closed_at = null where id = v_a.id;
+        v_new := true;
+      end if;
+      if v_new and v_mode = 'live' then
+        perform public._approval_notify_needed(v_a.id);
+      end if;
+    else
+      if v_ans.id is not null and v_ans.answer is distinct from v_state then
+        update public.approval_answers set cleared_at = now(), cleared_reason = 'Decided again' where id = v_ans.id;
+        v_ans := null;
+      end if;
+      if v_ans.id is null then
+        insert into public.approval_answers (approval_id, step_key, answered_by, answer, reason, detail, answered_at)
+        values (v_a.id, 'decide', nullif(v_desc->>'by', '')::uuid, v_state, nullif(v_desc->>'reason', ''),
+                jsonb_build_object('via', 'old path'), coalesce(nullif(v_desc->>'at', '')::timestamptz, now()));
+      end if;
+      if v_a.state is distinct from v_state then
+        update public.approvals set state = v_state, closed_at = coalesce(nullif(v_desc->>'at', '')::timestamptz, now()) where id = v_a.id;
+      end if;
+    end if;
+  exception when others then
+    perform public._approval_log_error('bid_decision', v_record, 'observe', sqlerrm, sqlstate);
+  end;
 end;
 $function$
 ;
@@ -6148,6 +6457,10 @@ begin
     -- >>> TYPE BRANCH: transmittal (#1520). Logic lives in _approval_transmittal_*.
     when 'transmittal' then
       return public.transmittal_can_read(p_record);
+    -- >>> TYPE BRANCH: bid_decision (#1516). Logic lives in _approval_bid_*.
+    when 'bid_decision' then
+      -- Who may read the Bid Decision on the sheet: not a purchaser with no part in the deal (#1107).
+      return coalesce(public.costing_tier(p_record) = 'closed_book' and public.costing_sees_bid(p_record), false);
     else
       return false;
   end case;
@@ -6228,6 +6541,9 @@ begin
     -- >>> TYPE BRANCH: transmittal (#1520). Logic lives in _approval_transmittal_*.
     when 'transmittal' then
       return public._approval_transmittal_card(p_record);
+    -- >>> TYPE BRANCH: bid_decision (#1516). Logic lives in _approval_bid_*.
+    when 'bid_decision' then
+      return public._approval_bid_card(p_record);
     else
       raise exception '_approval_card: unknown approval type %', p_type using errcode = '22023';
   end case;
@@ -6325,6 +6641,9 @@ begin
     -- >>> TYPE BRANCH: transmittal (#1520). Logic lives in _approval_transmittal_*.
     when 'transmittal' then
       return public._approval_transmittal_describe(p_record);
+    -- >>> TYPE BRANCH: bid_decision (#1516). Logic lives in _approval_bid_*.
+    when 'bid_decision' then
+      return public._approval_bid_describe(p_record);
     else
       raise exception '_approval_describe: unknown approval type %', p_type using errcode = '22023';
   end case;
@@ -8240,6 +8559,9 @@ begin
     -- >>> TYPE BRANCH: transmittal (#1520). Logic lives in _approval_transmittal_*.
     when 'transmittal' then
       return query select * from public._approval_transmittal_old_waiting();
+    -- >>> TYPE BRANCH: bid_decision (#1516). Logic lives in _approval_bid_*.
+    when 'bid_decision' then
+      return query select * from public._approval_bid_old_waiting();
     else
       raise exception '_approval_old_waiting: unknown approval type %', p_type using errcode = '22023';
   end case;
@@ -8259,6 +8581,10 @@ declare
 begin
   if p_actor is null then
     return false;
+  end if;
+  -- >>> TYPE BRANCH: bid_decision (#1516). Logic lives in _approval_bid_*.
+  if p_step->>'who_kind' = 'list' and p_step->>'who_ref' = 'bid_deciders' then
+    return public._approval_bid_person_on_step(p_actor);
   end if;
   -- >>> TYPE BRANCH: transmittal (#1520). Logic lives in _approval_transmittal_*.
   if p_step->>'who_kind' = 'list' and p_step->>'who_ref' in ('transmittal_warehouse', 'transmittal_technical', 'transmittal_check_by') then
@@ -8460,6 +8786,9 @@ begin
     -- >>> TYPE BRANCH: transmittal (#1520). Logic lives in _approval_transmittal_*.
     when 'transmittal' then
       return query select r from public._approval_transmittal_records() r;
+    -- >>> TYPE BRANCH: bid_decision (#1516). Logic lives in _approval_bid_*.
+    when 'bid_decision' then
+      return query select r from public._approval_bid_records() r;
     else
       raise exception '_approval_records: unknown approval type %', p_type using errcode = '22023';
   end case;
@@ -8490,6 +8819,11 @@ declare
   v_applicant uuid;
   v_head uuid;
 begin
+  -- >>> TYPE BRANCH: bid_decision (#1516). Logic lives in _approval_bid_*.
+  if p_step->>'who_kind' = 'list' and p_step->>'who_ref' = 'bid_deciders' then
+    return query select p from public._approval_bid_step_people() p;
+    return;
+  end if;
   -- >>> TYPE BRANCH: transmittal (#1520). Logic lives in _approval_transmittal_*.
   if p_step->>'who_kind' = 'list' and p_step->>'who_ref' in ('transmittal_warehouse', 'transmittal_technical', 'transmittal_check_by') then
     return query select p from public._approval_transmittal_step_people(p_step, p_record) p;
@@ -10103,6 +10437,128 @@ AS $function$
   end
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._costing_decide_bid_core(p_actor uuid, p_matrix_id uuid, p_verdict text, p_reason text, p_go_without_approval boolean)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor  uuid := p_actor;
+  v_opp    uuid := public.costing_matrix_opp(p_matrix_id);
+  v_totals record;
+  v_id     uuid;
+  v_title  text;
+  v_label  text;
+  v_member record;
+  v_cost     numeric;
+  v_rate     numeric;
+  v_allow    numeric;
+  v_revenue  numeric;
+  v_waived   boolean := false;
+begin
+  if v_actor is null then
+    raise exception 'costing_bid: sign in first' using errcode = '42501';
+  end if;
+  if v_opp is null then
+    raise exception 'costing_bid: matrix not found' using errcode = '22023';
+  end if;
+  if public.costing_tier(v_opp) is distinct from 'closed_book' then
+    raise exception 'costing_bid: only a Super Admin or the decider list can decide a bid' using errcode = '42501';
+  end if;
+  -- #1033 (spec #1031): reading the Closed Book is not deciding. Every verdict is the decider list's or a Super Admin's.
+  if not public.costing_can_decide_loss() then
+    raise exception 'costing_bid: only a Super Admin or the decider list can decide a bid' using errcode = '42501';
+  end if;
+  if p_verdict is null or p_verdict not in ('go', 'no_go', 'revise') then
+    raise exception 'costing_bid: the verdict must be Go, No-go or Revise' using errcode = '22023';
+  end if;
+  if p_reason is null or length(btrim(p_reason)) = 0 then
+    raise exception 'costing_bid: write the reason for the decision' using errcode = '22023';
+  end if;
+
+  -- One decision at a time per matrix (ADR 0013).
+  perform 1 from public.costing_matrices where id = p_matrix_id for update;
+
+  if exists (select 1 from public.costing_bid_decisions where matrix_id = p_matrix_id and cleared_at is null and verdict = 'go') then
+    raise exception 'costing_bid: the sheet is locked by a Go. Unlock it first' using errcode = '22023';
+  end if;
+
+  select * into v_totals from public.costing_bid_totals(p_matrix_id);
+  if v_totals.line_count = 0 or v_totals.missing_offer > 0 then
+    raise exception 'costing_bid: every Tender Line needs a Final Offer before the bid can be decided' using errcode = '22023';
+  end if;
+
+  -- #881: a Go waits for the Evaluation of Specification to be approved (No-go and Revise do not).
+  if p_verdict = 'go' and not exists (
+    select 1 from public.costing_signoffs s
+     where s.matrix_id = p_matrix_id and s.role = 'evaluation_approved' and s.cleared_at is null) then
+    -- #1514: while the S0 Evaluation approval is Live and a Super Admin has set it to warn, a Go without the approval
+    -- asks first (22023, the caller confirms and sends p_go_without_approval) and goes through once the caller confirms; the Go records that it went without. Otherwise it blocks.
+    if public._approval_mode('eval_approval') = 'live'
+       and not coalesce((select t.no_blocks from public.approval_types t where t.key = 'eval_approval'), true) then
+      if not coalesce(p_go_without_approval, false) then
+        raise exception 'costing_bid: the Evaluation of Specification is not approved. Confirm to take the Go anyway' using errcode = '22023';
+      end if;
+      v_waived := true;
+    else
+      raise exception 'costing_bid: approve the Evaluation of Specification first' using errcode = '22023';
+    end if;
+  end if;
+
+  -- #880: a Go on a loss (planned revenue below zero) is the Super Admin's or the decider list's to take.
+  if p_verdict = 'go' then
+    v_cost := public.costing_planned_cost_total(p_matrix_id);
+    if v_cost is not null then
+      select coalesce(s.itr_rate, 0.08), coalesce(s.itr_allowance, 250000)
+        into v_rate, v_allow
+        from (select 1) one
+        left join public.costing_settings s on s.id = 1;
+      v_revenue := (v_totals.final_offer_total - v_cost)
+                   - round(greatest(v_totals.final_offer_total - v_allow, 0) * v_rate, 2);
+      if v_revenue < 0 and not public.costing_can_decide_loss() then
+        raise exception 'costing_bid: a Go on a loss needs a Super Admin or the decider list' using errcode = '42501';
+      end if;
+    end if;
+  end if;
+
+  update public.costing_bid_decisions
+     set cleared_at = now(), cleared_reason = 'Decided again'
+   where matrix_id = p_matrix_id and cleared_at is null;
+
+  insert into public.costing_bid_decisions (matrix_id, verdict, reason, decided_by, final_offer_total, abc_total, planned_cost_total, evaluation_waived)
+  values (p_matrix_id, p_verdict, btrim(p_reason), v_actor, v_totals.final_offer_total, v_totals.abc_total,
+          public.costing_planned_cost_total(p_matrix_id), v_waived)
+  returning id into v_id;
+
+  if p_verdict in ('no_go', 'revise') then
+    select o.project_title into v_title from public.sales_opportunities o where o.id = v_opp;
+    v_label := case p_verdict when 'no_go' then 'No-go' else 'Revise' end;
+    for v_member in
+      select distinct t.employee_id
+      from public.sales_opportunities o
+      cross join lateral public._sor_deal_team_roles(o) t
+      join public.employees e on e.id = t.employee_id
+      where o.id = v_opp
+        and t.employee_id <> v_actor
+        and not coalesce(e.is_deleted, false)
+    loop
+      insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+      values (
+        v_member.employee_id,
+        v_actor,
+        'SOR_BID_DECISION',
+        format('Bid decision: %s', v_label),
+        format('The bid on "%s" is %s: %s', coalesce(v_title, 'this deal'), v_label, btrim(p_reason)),
+        v_opp::text
+      );
+    end loop;
+  end if;
+
+  return v_id;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._costing_item_components(p_opportunity_id uuid)
  RETURNS TABLE(item_id uuid, component_id uuid)
  LANGUAGE sql
@@ -10151,6 +10607,43 @@ begin
   insert into public.ipas_signer_list_log (list_key, employee_id, action, actor_id)
   values (v_row.list_key, v_row.employee_id, case when tg_op = 'DELETE' then 'removed' else 'added' end, v_actor);
   return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._costing_unlock_bid_core(p_actor uuid, p_matrix_id uuid, p_reason text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := p_actor;
+  v_opp   uuid := public.costing_matrix_opp(p_matrix_id);
+  v_id    uuid;
+begin
+  if v_actor is null then
+    raise exception 'costing_bid: sign in first' using errcode = '42501';
+  end if;
+  if v_opp is null then
+    raise exception 'costing_bid: matrix not found' using errcode = '22023';
+  end if;
+  if not (coalesce(public.is_super_admin(), false) or public.costing_on_list('final_acquire')) then
+    raise exception 'costing_bid: only a Super Admin or the people on the decider''s list can unlock a bid' using errcode = '42501';
+  end if;
+  if p_reason is null or length(btrim(p_reason)) = 0 then
+    raise exception 'costing_bid: write the reason for unlocking' using errcode = '22023';
+  end if;
+
+  perform 1 from public.costing_matrices where id = p_matrix_id for update;
+
+  update public.costing_bid_decisions
+     set cleared_at = now(), cleared_reason = 'Unlocked: ' || btrim(p_reason), unlocked_by = v_actor
+   where matrix_id = p_matrix_id and cleared_at is null and verdict = 'go'
+  returning id into v_id;
+  if v_id is null then
+    raise exception 'costing_bid: there is no Go to unlock' using errcode = '22023';
+  end if;
+  return v_id;
 end;
 $function$
 ;
@@ -16207,6 +16700,10 @@ begin
   if p_type = 'transmittal' then
     perform public._approval_transmittal_lock(p_record);
   end if;
+  -- >>> TYPE BRANCH: bid_decision (#1516). Lock the Costing Matrix before the Approval, the order today's functions (and Observe after them) take.
+  if p_type = 'bid_decision' then
+    perform public._approval_bid_lock(p_record);
+  end if;
 
   v_id := public._approval_ensure(p_type, p_record);
   if v_id is null then
@@ -19059,118 +19556,24 @@ CREATE OR REPLACE FUNCTION public.costing_decide_bid(p_matrix_id uuid, p_verdict
  SET search_path TO 'public'
 AS $function$
 declare
-  v_actor  uuid := public.get_employee_id();
-  v_opp    uuid := public.costing_matrix_opp(p_matrix_id);
-  v_totals record;
-  v_id     uuid;
-  v_title  text;
-  v_label  text;
-  v_member record;
-  v_cost     numeric;
-  v_rate     numeric;
-  v_allow    numeric;
-  v_revenue  numeric;
-  v_waived   boolean := false;
+  v_actor uuid := public.get_employee_id();
+  v_opp uuid := public.costing_matrix_opp(p_matrix_id);
 begin
-  if v_actor is null then
-    raise exception 'costing_bid: sign in first' using errcode = '42501';
+  if v_actor is not null and v_opp is not null
+     and p_verdict in ('go', 'no_go', 'revise')
+     and nullif(btrim(coalesce(p_reason, '')), '') is not null
+     and coalesce(current_setting('approval.engine', true), '') <> 'on'
+     and public._approval_mode('bid_decision') = 'live'
+     and public._approval_bid_person_on_step(v_actor)
+     and public._approval_describe('bid_decision', v_opp) is not null then
+    perform public._approval_answer_as(
+      v_actor, 'bid_decision', v_opp, 'decide',
+      case p_verdict when 'go' then 'approved' when 'no_go' then 'declined' else 'returned' end,
+      btrim(p_reason),
+      jsonb_build_object('go_without_approval', coalesce(p_go_without_approval, false)));
+    return nullif(current_setting('approval.bid_result', true), '')::uuid;
   end if;
-  if v_opp is null then
-    raise exception 'costing_bid: matrix not found' using errcode = '22023';
-  end if;
-  if public.costing_tier(v_opp) is distinct from 'closed_book' then
-    raise exception 'costing_bid: only a Super Admin or the decider list can decide a bid' using errcode = '42501';
-  end if;
-  -- #1033 (spec #1031): reading the Closed Book is not deciding. Every verdict is the decider list's or a Super Admin's.
-  if not public.costing_can_decide_loss() then
-    raise exception 'costing_bid: only a Super Admin or the decider list can decide a bid' using errcode = '42501';
-  end if;
-  if p_verdict is null or p_verdict not in ('go', 'no_go', 'revise') then
-    raise exception 'costing_bid: the verdict must be Go, No-go or Revise' using errcode = '22023';
-  end if;
-  if p_reason is null or length(btrim(p_reason)) = 0 then
-    raise exception 'costing_bid: write the reason for the decision' using errcode = '22023';
-  end if;
-
-  -- One decision at a time per matrix (ADR 0013).
-  perform 1 from public.costing_matrices where id = p_matrix_id for update;
-
-  if exists (select 1 from public.costing_bid_decisions where matrix_id = p_matrix_id and cleared_at is null and verdict = 'go') then
-    raise exception 'costing_bid: the sheet is locked by a Go. Unlock it first' using errcode = '22023';
-  end if;
-
-  select * into v_totals from public.costing_bid_totals(p_matrix_id);
-  if v_totals.line_count = 0 or v_totals.missing_offer > 0 then
-    raise exception 'costing_bid: every Tender Line needs a Final Offer before the bid can be decided' using errcode = '22023';
-  end if;
-
-  -- #881: a Go waits for the Evaluation of Specification to be approved (No-go and Revise do not).
-  if p_verdict = 'go' and not exists (
-    select 1 from public.costing_signoffs s
-     where s.matrix_id = p_matrix_id and s.role = 'evaluation_approved' and s.cleared_at is null) then
-    -- #1514: while the S0 Evaluation approval is Live and a Super Admin has set it to warn, a Go without the approval
-    -- asks first (22023, the caller confirms and sends p_go_without_approval) and goes through once the caller confirms; the Go records that it went without. Otherwise it blocks.
-    if public._approval_mode('eval_approval') = 'live'
-       and not coalesce((select t.no_blocks from public.approval_types t where t.key = 'eval_approval'), true) then
-      if not coalesce(p_go_without_approval, false) then
-        raise exception 'costing_bid: the Evaluation of Specification is not approved. Confirm to take the Go anyway' using errcode = '22023';
-      end if;
-      v_waived := true;
-    else
-      raise exception 'costing_bid: approve the Evaluation of Specification first' using errcode = '22023';
-    end if;
-  end if;
-
-  -- #880: a Go on a loss (planned revenue below zero) is the Super Admin's or the decider list's to take.
-  if p_verdict = 'go' then
-    v_cost := public.costing_planned_cost_total(p_matrix_id);
-    if v_cost is not null then
-      select coalesce(s.itr_rate, 0.08), coalesce(s.itr_allowance, 250000)
-        into v_rate, v_allow
-        from (select 1) one
-        left join public.costing_settings s on s.id = 1;
-      v_revenue := (v_totals.final_offer_total - v_cost)
-                   - round(greatest(v_totals.final_offer_total - v_allow, 0) * v_rate, 2);
-      if v_revenue < 0 and not public.costing_can_decide_loss() then
-        raise exception 'costing_bid: a Go on a loss needs a Super Admin or the decider list' using errcode = '42501';
-      end if;
-    end if;
-  end if;
-
-  update public.costing_bid_decisions
-     set cleared_at = now(), cleared_reason = 'Decided again'
-   where matrix_id = p_matrix_id and cleared_at is null;
-
-  insert into public.costing_bid_decisions (matrix_id, verdict, reason, decided_by, final_offer_total, abc_total, planned_cost_total, evaluation_waived)
-  values (p_matrix_id, p_verdict, btrim(p_reason), v_actor, v_totals.final_offer_total, v_totals.abc_total,
-          public.costing_planned_cost_total(p_matrix_id), v_waived)
-  returning id into v_id;
-
-  if p_verdict in ('no_go', 'revise') then
-    select o.project_title into v_title from public.sales_opportunities o where o.id = v_opp;
-    v_label := case p_verdict when 'no_go' then 'No-go' else 'Revise' end;
-    for v_member in
-      select distinct t.employee_id
-      from public.sales_opportunities o
-      cross join lateral public._sor_deal_team_roles(o) t
-      join public.employees e on e.id = t.employee_id
-      where o.id = v_opp
-        and t.employee_id <> v_actor
-        and not coalesce(e.is_deleted, false)
-    loop
-      insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
-      values (
-        v_member.employee_id,
-        v_actor,
-        'SOR_BID_DECISION',
-        format('Bid decision: %s', v_label),
-        format('The bid on "%s" is %s: %s', coalesce(v_title, 'this deal'), v_label, btrim(p_reason)),
-        v_opp::text
-      );
-    end loop;
-  end if;
-
-  return v_id;
+  return public._costing_decide_bid_core(v_actor, p_matrix_id, p_verdict, p_reason, p_go_without_approval);
 end;
 $function$
 ;
@@ -21828,32 +22231,19 @@ CREATE OR REPLACE FUNCTION public.costing_unlock_bid(p_matrix_id uuid, p_reason 
 AS $function$
 declare
   v_actor uuid := public.get_employee_id();
-  v_opp   uuid := public.costing_matrix_opp(p_matrix_id);
-  v_id    uuid;
+  v_opp uuid := public.costing_matrix_opp(p_matrix_id);
 begin
-  if v_actor is null then
-    raise exception 'costing_bid: sign in first' using errcode = '42501';
+  if v_actor is not null and v_opp is not null
+     and nullif(btrim(coalesce(p_reason, '')), '') is not null
+     and coalesce(current_setting('approval.engine', true), '') <> 'on'
+     and public._approval_mode('bid_decision') = 'live'
+     and (coalesce(public.is_super_admin(), false) or public.costing_on_list('final_acquire'))
+     and exists (select 1 from public.costing_bid_decisions d where d.matrix_id = p_matrix_id and d.cleared_at is null and d.verdict = 'go')
+     and public._approval_describe('bid_decision', v_opp) is not null then
+    perform public.approval_take_back('bid_decision', v_opp, 'decide', btrim(p_reason));
+    return nullif(current_setting('approval.bid_result', true), '')::uuid;
   end if;
-  if v_opp is null then
-    raise exception 'costing_bid: matrix not found' using errcode = '22023';
-  end if;
-  if not (coalesce(public.is_super_admin(), false) or public.costing_on_list('final_acquire')) then
-    raise exception 'costing_bid: only a Super Admin or the people on the decider''s list can unlock a bid' using errcode = '42501';
-  end if;
-  if p_reason is null or length(btrim(p_reason)) = 0 then
-    raise exception 'costing_bid: write the reason for unlocking' using errcode = '22023';
-  end if;
-
-  perform 1 from public.costing_matrices where id = p_matrix_id for update;
-
-  update public.costing_bid_decisions
-     set cleared_at = now(), cleared_reason = 'Unlocked: ' || btrim(p_reason), unlocked_by = v_actor
-   where matrix_id = p_matrix_id and cleared_at is null and verdict = 'go'
-  returning id into v_id;
-  if v_id is null then
-    raise exception 'costing_bid: there is no Go to unlock' using errcode = '22023';
-  end if;
-  return v_id;
+  return public._costing_unlock_bid_core(v_actor, p_matrix_id, p_reason);
 end;
 $function$
 ;
@@ -41260,6 +41650,7 @@ CREATE TRIGGER committee_tasks_approval_observe AFTER UPDATE ON public.committee
 CREATE TRIGGER committee_tasks_cancel_closes_windows AFTER UPDATE OF status ON public.committee_tasks FOR EACH ROW EXECUTE FUNCTION committee_tasks_cancel_closes_windows();
 CREATE TRIGGER trg_committee_tasks_guard_manage BEFORE UPDATE ON public.committee_tasks FOR EACH ROW EXECUTE FUNCTION committee_tasks_guard_manage();
 CREATE TRIGGER trg_committee_tasks_guard_review BEFORE UPDATE ON public.committee_tasks FOR EACH ROW EXECUTE FUNCTION committee_tasks_guard_review();
+CREATE TRIGGER costing_bid_decisions_approval_observe AFTER INSERT OR UPDATE OF cleared_at ON public.costing_bid_decisions FOR EACH ROW EXECUTE FUNCTION _approval_bid_observe();
 CREATE TRIGGER costing_events_write AFTER INSERT OR DELETE OR UPDATE ON public.costing_bid_decisions FOR EACH ROW EXECUTE FUNCTION costing_write_events();
 CREATE TRIGGER costing_bands BEFORE INSERT OR DELETE OR UPDATE ON public.costing_component_costs FOR EACH ROW EXECUTE FUNCTION costing_enforce_bands();
 CREATE TRIGGER costing_bid_clear_component AFTER INSERT OR DELETE OR UPDATE ON public.costing_component_costs FOR EACH ROW EXECUTE FUNCTION costing_bid_decisions_clear('A Final Acquire changed', 'final_acquire_unit');
@@ -41309,6 +41700,7 @@ CREATE TRIGGER costing_clear_evaluation_matrix AFTER UPDATE OF compliance, compl
 CREATE TRIGGER costing_events_write AFTER INSERT OR DELETE OR UPDATE ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_write_events();
 CREATE TRIGGER costing_go_lock_totals BEFORE UPDATE ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_refuse_totals_when_locked();
 CREATE TRIGGER costing_matrices_approval_observe AFTER UPDATE OF compliance ON public.costing_matrices FOR EACH ROW WHEN ((old.compliance IS DISTINCT FROM new.compliance)) EXECUTE FUNCTION _approval_eval_verdict_observe();
+CREATE TRIGGER costing_matrices_bid_approval_observe AFTER UPDATE OF offer_mode, offer_total ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION _approval_bid_observe();
 CREATE TRIGGER costing_matrices_touch BEFORE UPDATE ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_touch_updated_at();
 CREATE TRIGGER costing_matrix_verdict_guard BEFORE UPDATE ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_matrix_verdict_guard();
 CREATE TRIGGER trg_zz_costing_matrices_default_addon BEFORE INSERT ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_matrices_default_addon();
@@ -41330,6 +41722,7 @@ CREATE TRIGGER costing_events_write AFTER INSERT OR DELETE OR UPDATE ON public.c
 CREATE TRIGGER costing_final_offer_log AFTER INSERT OR UPDATE OF final_offer_unit ON public.costing_tender_line_prices FOR EACH ROW EXECUTE FUNCTION costing_log_final_offer_change();
 CREATE TRIGGER costing_go_lock BEFORE INSERT OR DELETE OR UPDATE ON public.costing_tender_line_prices FOR EACH ROW EXECUTE FUNCTION costing_refuse_when_locked();
 CREATE TRIGGER costing_print_clear_offer AFTER INSERT OR DELETE OR UPDATE ON public.costing_tender_line_prices FOR EACH ROW EXECUTE FUNCTION costing_clear_print_signoffs('prepared,final_approved', 'The Final Offer changed', 'final_offer_unit');
+CREATE TRIGGER costing_tender_line_prices_bid_approval_observe AFTER INSERT OR DELETE OR UPDATE OF final_offer_unit ON public.costing_tender_line_prices FOR EACH ROW EXECUTE FUNCTION _approval_bid_observe();
 CREATE TRIGGER costing_abc_moved AFTER INSERT OR DELETE OR UPDATE OF quantity ON public.costing_tender_lines FOR EACH ROW EXECUTE FUNCTION costing_abc_moved_line();
 CREATE TRIGGER costing_bands BEFORE INSERT OR DELETE OR UPDATE ON public.costing_tender_lines FOR EACH ROW EXECUTE FUNCTION costing_enforce_bands();
 CREATE TRIGGER costing_bid_clear_quantity AFTER UPDATE ON public.costing_tender_lines FOR EACH ROW EXECUTE FUNCTION costing_bid_decisions_clear('The Final Offer changed', 'quantity');
@@ -41341,6 +41734,7 @@ CREATE TRIGGER costing_tender_line_delete_guard BEFORE DELETE ON public.costing_
 CREATE TRIGGER costing_tender_line_derive AFTER DELETE ON public.costing_tender_lines FOR EACH ROW EXECUTE FUNCTION costing_tender_line_derive_trigger();
 CREATE TRIGGER costing_tender_line_product_guard BEFORE UPDATE OF odoo_product_id ON public.costing_tender_lines FOR EACH ROW EXECUTE FUNCTION costing_tender_line_product_guard();
 CREATE TRIGGER costing_tender_line_removal_guard BEFORE DELETE ON public.costing_tender_lines FOR EACH ROW EXECUTE FUNCTION costing_tender_line_removal_guard();
+CREATE TRIGGER costing_tender_lines_bid_approval_observe AFTER INSERT OR DELETE ON public.costing_tender_lines FOR EACH ROW EXECUTE FUNCTION _approval_bid_observe();
 CREATE TRIGGER costing_tender_lines_cleanup BEFORE DELETE ON public.costing_tender_lines FOR EACH ROW EXECUTE FUNCTION costing_tender_lines_cleanup();
 CREATE TRIGGER purchase_request_access_changed AFTER UPDATE OF has_purchasing_flow, is_deleted ON public.employees FOR EACH ROW WHEN (((old.has_purchasing_flow IS DISTINCT FROM new.has_purchasing_flow) OR (old.is_deleted IS DISTINCT FROM new.is_deleted))) EXECUTE FUNCTION _purchase_request_purchasing_access_changed();
 CREATE TRIGGER purchase_request_access_granted_on_insert AFTER INSERT ON public.employees FOR EACH ROW EXECUTE FUNCTION _purchase_request_purchasing_access_changed();

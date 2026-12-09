@@ -189,6 +189,9 @@ export const NOTIFICATION_TARGETS = {
   SOR_STAGE_PARTICIPANT_ADDED: { module: "sors", icon: "Briefcase", target: sorTarget },
   EVALUATION_APPROVAL_NEEDED: { module: "sors", icon: "Briefcase", target: evaluationApprovalTarget },
   EVALUATION_APPROVAL_ANSWERED: { module: "sors", icon: "Briefcase", target: evaluationSheetTarget },
+  // #1516: the Bid Decision in the approval engine. The bell opens the Approval Center; the sheet is where it is decided.
+  BID_DECISION_APPROVAL_NEEDED: { module: "sors", icon: "Briefcase", target: evaluationApprovalTarget },
+  BID_DECISION_APPROVAL_ANSWERED: { module: "sors", icon: "Briefcase", target: evaluationSheetTarget },
   COSTING_EVALUATION_ASSIGNED: { module: "sors", icon: "Briefcase", target: technicalSheetTarget },
 
   // ---- purchasing ----
