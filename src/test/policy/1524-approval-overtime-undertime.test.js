@@ -2,7 +2,7 @@
  * Overtime and Undertime through the approval engine (#1524, spec #1508, ADR 0057): the shared contract suite for
  * each type, plus the checks only these two have. Above all, the same request leaves the same hours, credits and
  * records through the engine as through the old way: approved, fewer hours, declined, undone, and a head overridden.
- * 20270101180000_1524_approval_overtime_undertime.sql
+ * 20270102113000_1524_approval_overtime_undertime.sql
  *
  * NOTE: written without a local database; the first run is the PR check.
  */

@@ -2,7 +2,7 @@
  * Group Task rating and HR verification through the approval engine (#1522, spec #1508, ADR 0057): the shared
  * contract suite for the type, plus the checks only Group Tasks have. The same answer leaves the same Group
  * Task, members and history lines as the old path (the rating function, and HR's direct writes).
- * 20270101173000_1522_approval_group_task.sql
+ * 20270102112000_1522_approval_group_task.sql
  *
  * NOTE: written without a local database; the first run is the PR check. Cast: hr created the Group Task (HR sees
  * only the Group Tasks they are on, so the old path's direct writes need that); ordinary is its Evaluator;
