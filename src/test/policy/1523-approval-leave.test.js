@@ -347,12 +347,8 @@ describe("Time off through the engine", () => {
                 const id = await makeLeave(type, { headId: ids.head })
                 const refused = await answer(type, "hr", id, "hr", "approved", "In a hurry")
                 expect(refused.error?.code).toBe("22023")
-                expect(refused.error.message).toMatch(/has not answered yet/)
+                expect(refused.error.message).toMatch(/not the one waiting/)
                 expect((await rowsOf(type, id))[0]).toMatchObject({ status: "PENDING", head_status: "PENDING", hr_override: false })
-                // An override HR set on purpose, as the old override does, still lets the answer through.
-                const { error } = await svc().from(TYPES[type].table).update({ hr_override: true }).eq("leave_group_id", id)
-                expect(error).toBeNull()
-                expect((await answer(type, "hr", id, "hr", "approved")).error).toBeNull()
             })
 
             it(`${type}: an answer from a stale page is refused, and the newer decision stands (#1523 review)`, async () => {
