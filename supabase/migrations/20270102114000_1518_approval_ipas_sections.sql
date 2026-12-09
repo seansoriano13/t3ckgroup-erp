@@ -23,7 +23,7 @@
 --           own checks: an approval already given, a section not submitted).
 --   Filing  Section 7 (Filing) is not in this ticket: the old function still gives it, and the filing gate reads the same
 --           sign-offs it always read.
--- Shared part functions carry one clearly marked "TYPE BRANCH: ipas" each, on top of the latest definitions (20270101180000).
+-- Shared part functions carry one clearly marked "TYPE BRANCH: ipas" each, on top of the latest definitions (20270102113000).
 -- Never raises errcode 40001. SAFE TO RUN more than once.
 -- ============================================================================
 
@@ -535,7 +535,7 @@ revoke all on function public._approval_ipas_observe_state() from public, anon, 
 
 
 -- ---------------------------------------------------------------------------
--- The shared part functions: the latest definitions (20270101180000), plus one TYPE BRANCH: the four IPAS types
+-- The shared part functions: the latest definitions (20270102113000), plus one TYPE BRANCH: the four IPAS types
 -- ---------------------------------------------------------------------------
 create or replace function public._approval_step_people(p_step jsonb, p_record uuid)
 returns setof uuid

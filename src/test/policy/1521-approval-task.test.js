@@ -2,7 +2,7 @@
  * Task grades and HR verification through the approval engine (#1521, spec #1508, ADR 0057): the shared
  * contract suite for the type, plus the checks only tasks have. The same answer leaves the same task row as
  * the old path (a direct write by the head or HR, as the Tasks service does it).
- * 20270101172000_1521_approval_task.sql
+ * 20270102111000_1521_approval_task.sql
  *
  * NOTE: written without a local database; the first run is the PR check. Cast: ordinary (SALES / NGO) logs the
  * task; subHead (NGO) and head (SALES, no sub-department) are the heads asked; hr verifies; outsider is nobody.

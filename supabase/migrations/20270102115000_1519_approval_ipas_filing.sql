@@ -19,7 +19,7 @@
 --           at a time through ipas_sign (an old copy) are caught by Observe.
 --   Notices The Check list is told when the last of sections 1, 2, 3 and Logistics is approved (as "Filing is ready for
 --           Received" was); the Filing approvers are told when the Check is given.
--- Shared part functions carry the "TYPE BRANCH: ... ipas_filing (#1519)" on top of the latest definitions (20270101181000).
+-- Shared part functions carry the "TYPE BRANCH: ... ipas_filing (#1519)" on top of the latest definitions (20270102114000).
 -- Never raises errcode 40001. SAFE TO RUN more than once.
 -- ============================================================================
 
@@ -751,7 +751,7 @@ $$;
 revoke all on function public._approval_ipas_observe_state() from public, anon, authenticated;
 
 -- ---------------------------------------------------------------------------
--- The shared part functions: the latest definitions (20270101181000), plus ipas_filing in the IPAS branch
+-- The shared part functions: the latest definitions (20270102114000), plus ipas_filing in the IPAS branch
 -- ---------------------------------------------------------------------------
 create or replace function public._approval_step_people(p_step jsonb, p_record uuid)
 returns setof uuid
