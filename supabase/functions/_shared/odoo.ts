@@ -311,7 +311,7 @@ export async function fetchProductStock(uid, productIds) {
 
   const [allWarehouses, totals, quants, moves] = await Promise.all([
     executeKw(uid, "stock.warehouse", "search_read", [[], ["id", "name"]]),
-    executeKw(uid, "product.product", "read", [ids, fields]),
+    executeKw(uid, "product.product", "read", [ids, [...fields, "is_storable"]]),
     executeKw(uid, "stock.quant", "search_read", [
       [["product_id", "in", ids], ["location_id.usage", "=", "internal"]],
       ["location_id"],
@@ -342,7 +342,9 @@ export async function fetchProductStock(uid, productIds) {
   const products = {};
   for (const p of totals) {
     products[p.id] = {
-      type: p.type || "product",
+      // "product" means stock-tracked to the app and the database. Odoo 18+
+      // dropped that type: a tracked item is now "consu" with is_storable set.
+      type: p.is_storable ? "product" : p.type || "product",
       free: Number(p.free_qty) || 0,
       onHand: Number(p.qty_available) || 0,
       forecast: Number(p.virtual_available) || 0,
