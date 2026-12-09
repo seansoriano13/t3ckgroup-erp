@@ -5899,11 +5899,6 @@ begin
     end if;
   end if;
 
-  -- >>> TYPE BRANCH: sil_leave, lwop_leave, offset_leave (#1523). HR cannot answer over a department head who has not answered.
-  if p_type in ('sil_leave', 'lwop_leave', 'offset_leave') and p_step = 'hr' then
-    perform public._approval_leave_head_gate(p_type, p_record, p_answer);
-  end if;
-
   -- The module's work. It may refuse; then nothing below is saved.
   perform set_config('approval.engine', 'on', true);
   perform public._approval_apply(p_type, p_record, p_step, p_answer, v_reason, coalesce(p_detail, '{}'::jsonb), p_actor);
@@ -8183,25 +8178,6 @@ begin
              (select array_agg(x.date order by x.date) from public.offset_leaves x where x.leave_group_id = p_record),
              f.created_at
         from public.offset_leaves f where f.leave_group_id = p_record order by f.id limit 1;
-  end if;
-end;
-$function$
-;
-CREATE OR REPLACE FUNCTION public._approval_leave_head_gate(p_type text, p_record uuid, p_answer text)
- RETURNS void
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO 'public'
-AS $function$
--- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the engine).
-declare
-  v_table text := public._approval_leave_table(p_type);
-  g record;
-begin
-  select * into g from public._approval_leave_group(v_table, p_record);
-  if g.employee_id is not null and g.head_status = 'PENDING' and not coalesce(g.hr_override, false)
-     and (p_answer = 'approved' or v_table = 'lwop_leaves') then
-    raise exception 'The department head has not answered yet. Answer for the head, or wait for them.' using errcode = '22023';
   end if;
 end;
 $function$

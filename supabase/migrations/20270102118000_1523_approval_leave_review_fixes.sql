@@ -2,8 +2,9 @@
 -- #1523, #1514, #1516 (spec #1508, ADR 0057): review fixes to the Time off, S0 Evaluation and Bid Decision types.
 --   Leave   (a) a leave answer from a stale page is refused (the pages send what they saw waiting; the engine refuses a
 --               changed Approval) instead of undoing the newer decision and deciding again: see the app services;
---           (b) HR cannot answer over a department head who has not answered at all (approve, or any answer for LWOP,
---               as the decision functions refuse it today); a head's no is overridden with a reason, as before;
+--           (b) HR cannot answer over a department head who has not answered at all: the Approval is still at the head's
+--               step, so the engine already refuses HR's step ("not the one waiting"), as today's decision functions do
+--               (this needs no change here, and the policy test below holds it); a head's no is overridden with a reason;
 --           (c) the answer and the take-back lock the leave rows before the Approval, the order the old decision
 --               functions (and Observe after them) take.
 --   Locks   S0 Evaluation: the answer and the take-back lock the Costing Matrix before the Approval, and so does Observe
@@ -38,30 +39,6 @@ begin
 end;
 $$;
 revoke all on function public._approval_eval_lock(uuid) from public, anon, authenticated;
-
--- HR's answer over a department head who has not answered at all. Today's decision functions refuse it unless HR set the
--- override first; here the override is a head's no, answered with a reason in the same step. A request filed with no
--- routed head reads as the head approved.
-create or replace function public._approval_leave_head_gate(p_type text, p_record uuid, p_answer text)
-returns void
-language plpgsql
-stable
-security definer
-set search_path = public
-as $$
--- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the engine).
-declare
-  v_table text := public._approval_leave_table(p_type);
-  g record;
-begin
-  select * into g from public._approval_leave_group(v_table, p_record);
-  if g.employee_id is not null and g.head_status = 'PENDING' and not coalesce(g.hr_override, false)
-     and (p_answer = 'approved' or v_table = 'lwop_leaves') then
-    raise exception 'The department head has not answered yet. Answer for the head, or wait for them.' using errcode = '22023';
-  end if;
-end;
-$$;
-revoke all on function public._approval_leave_head_gate(text, uuid, text) from public, anon, authenticated;
 
 create or replace function public._approval_answer_as(
   p_actor uuid, p_type text, p_record uuid, p_step text, p_answer text,
@@ -201,11 +178,6 @@ begin
       values (v_id, p_step, p_actor, p_answer, v_reason, coalesce(p_detail, '{}'::jsonb));
       return public._approval_read(v_id, p_actor);
     end if;
-  end if;
-
-  -- >>> TYPE BRANCH: sil_leave, lwop_leave, offset_leave (#1523). HR cannot answer over a department head who has not answered.
-  if p_type in ('sil_leave', 'lwop_leave', 'offset_leave') and p_step = 'hr' then
-    perform public._approval_leave_head_gate(p_type, p_record, p_answer);
   end if;
 
   -- The module's work. It may refuse; then nothing below is saved.
