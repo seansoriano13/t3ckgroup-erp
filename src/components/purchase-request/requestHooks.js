@@ -6,7 +6,9 @@ import { purchaseRequestService } from "@/services/purchaseRequestService";
 import { CANVASS_LIST_KEY } from "@/constants/canvass";
 import { deletedRequestsKey, procurementQueueKey, purchaseRequestKeys } from "./queryKeys";
 
-export { refusal } from "@/utils/refusal";
+import { refusal } from "@/utils/refusal";
+
+export { refusal };
 
 /** One request's header (a `listQueue`-shaped row), shared by every part that needs it. */
 export function usePurchaseRequest(requestId) {
