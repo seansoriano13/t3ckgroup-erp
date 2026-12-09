@@ -246,6 +246,11 @@ export const NOTIFICATION_TARGETS = {
   LWOP_LEAVE_APPROVAL_ANSWERED: { module: "hr", icon: "CheckCircle2", target: myRequestTarget },
   OFFSET_LEAVE_APPROVAL_NEEDED: { module: "hr", icon: "Clock", target: leaveApprovalTarget },
   OFFSET_LEAVE_APPROVAL_ANSWERED: { module: "hr", icon: "CheckCircle2", target: myRequestTarget },
+  // #1524: Overtime and Undertime in the approval engine, the same way.
+  OVERTIME_APPROVAL_NEEDED: { module: "hr", icon: "Clock", target: leaveApprovalTarget },
+  OVERTIME_APPROVAL_ANSWERED: { module: "hr", icon: "CheckCircle2", target: myRequestTarget },
+  UNDERTIME_APPROVAL_NEEDED: { module: "hr", icon: "Clock", target: leaveApprovalTarget },
+  UNDERTIME_APPROVAL_ANSWERED: { module: "hr", icon: "CheckCircle2", target: myRequestTarget },
   SIL_LEAVE_REQUEST: { module: "hr", icon: "Clock", target: leaveApprovalTarget },
   SIL_LEAVE_DECISION: { module: "hr", icon: "CheckCircle2", target: myRequestTarget },
   SIL_LEAVE_HEAD_DECISION: { module: "hr", icon: "CheckCircle2", target: myRequestTarget },

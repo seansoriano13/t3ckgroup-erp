@@ -4,6 +4,7 @@ import { getPermissionContext, userIsRequestApprover } from "../../../utils/perm
 import { isStaleSince } from "../../../utils/approvalQueue.js";
 import { PurchaseRequestItemsSection } from "./PurchaseRequestItemsSection";
 import { LeaveSlot } from "./LeaveSlot";
+import { OvertimeAnswerDetail, TimeOffRowSlot, UndertimeAnswerDetail } from "./TimeOffRowSlot";
 import { ActivitySlot } from "./ActivitySlot";
 import { TaskAnswerDetail, TaskSlot } from "./TaskSlot";
 import { GroupTaskSlot } from "./GroupTaskSlot";
@@ -98,6 +99,27 @@ const leaveType = (key, label) => ({
 APPROVAL_TYPES.sil_leave = leaveType("sil_leave", "SIL leave");
 APPROVAL_TYPES.lwop_leave = leaveType("lwop_leave", "LWOP");
 APPROVAL_TYPES.offset_leave = leaveType("offset_leave", "Offset");
+
+/**
+ * Overtime and Undertime (#1524): the department head, then HR, as Time off. A head's no needs a reason and leaves it
+ * with HR, who may override it with a reason. HR's yes may approve fewer hours; overtime's also says how the hours are
+ * credited (Offset or paid), so it never answers in one click. Undertime moves no balance, so a yes is one click.
+ */
+const timeOffRowType = (key, label, { oneClick, credit }) => ({
+  ...leaveType(key, label),
+  oneClick,
+  reasonPresets: ["Not enough cover that day.", "Please file it for the right hours.", "Approved after talking to the department head."],
+  why: (item) =>
+    item.stepKey === "head"
+      ? "You are the department head this request was routed to, or you run Time off for HR. Your answer goes on record and to the person who asked."
+      : `You are HR, or you may manage leaves. HR's answer ${credit ? "credits the hours" : "settles the hours"}, and a no ends the request.`,
+  Slot: ({ item }) => TimeOffRowSlot({ item }),
+  AnswerDetail: credit ? OvertimeAnswerDetail : UndertimeAnswerDetail,
+  // Overtime's yes at HR's step must say how the hours are credited.
+  detailReady: (stepKey, value) => !credit || stepKey !== "hr" || value?.credit === "offset" || value?.credit === "paid",
+});
+APPROVAL_TYPES.overtime = timeOffRowType("overtime", "Overtime", { oneClick: [], credit: true });
+APPROVAL_TYPES.undertime = timeOffRowType("undertime", "Undertime", { oneClick: ["approved"], credit: false });
 
 /**
  * Activities (#1515): HR is the only step. HR or a Super Admin approves, declines or returns; the person who
