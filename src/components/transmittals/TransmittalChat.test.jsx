@@ -7,6 +7,7 @@ import { screen, waitFor } from "@testing-library/react"
 import { renderWithProviders, setupUser } from "@/test/support"
 import { db } from "@/test/db/store"
 import { makeEmployee } from "@/test/factories"
+import { stubRpc } from "@/test/msw/server"
 import TransmittalChat from "./TransmittalChat"
 
 let authUser
@@ -27,6 +28,10 @@ beforeEach(() => {
     created_at: "2026-11-01T00:00:00Z",
   })
   authUser = { id: buyer.id, name: "Ben Cruz" }
+  // Who can be mentioned is the database's call (transmittal_chat_people): the fake returns its answer.
+  stubRpc("transmittal_chat_people", () =>
+    [buyer, warehouse].map(({ id, name }) => ({ id, name, avatar_path: null })),
+  )
 })
 
 describe("the Transmittal chat", () => {
@@ -52,5 +57,38 @@ describe("the Transmittal chat", () => {
     await user.type(await screen.findByLabelText("Message"), "@")
     expect(await screen.findByText("Wes Tan")).toBeInTheDocument()
     expect(screen.queryByText("Sam Ong")).not.toBeInTheDocument()
+  })
+
+  it("keeps the mention picked from the list when it posts", async () => {
+    const user = setupUser()
+    renderWithProviders(<TransmittalChat transmittalId={slipId} />)
+    await screen.findByText("Line 3 is missing")
+    const box = screen.getByLabelText("Message")
+    await user.type(box, "@We")
+    // "Wes Tan" is on screen twice now: his message's byline, then the mention list.
+    await waitFor(() => expect(screen.getAllByText("Wes Tan")).toHaveLength(2))
+    await user.click(screen.getAllByText("Wes Tan").at(-1))
+    await user.type(box, "please check")
+    await user.click(screen.getByRole("button", { name: /send/i }))
+    await waitFor(() =>
+      expect(db.rows("transmittal_messages").at(-1)).toMatchObject({
+        transmittal_id: slipId,
+        author_id: buyer.id,
+        content: "@Wes Tan please check",
+        metadata: { mentions: [{ id: warehouse.id, name: "Wes Tan" }] },
+      }),
+    )
+  })
+
+  it("puts the cursor in the box when a chat notification opened the slip", async () => {
+    renderWithProviders(<TransmittalChat transmittalId={slipId} focusOnMount />)
+    await screen.findByText("Line 3 is missing")
+    await waitFor(() => expect(screen.getByLabelText("Message")).toHaveFocus())
+  })
+
+  it("leaves the cursor alone otherwise", async () => {
+    renderWithProviders(<TransmittalChat transmittalId={slipId} />)
+    await screen.findByText("Line 3 is missing")
+    expect(screen.getByLabelText("Message")).not.toHaveFocus()
   })
 })

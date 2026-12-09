@@ -19,6 +19,7 @@
  */
 import { getPermissionContext } from "./permissions";
 import { openRecordWindow } from "./recordLink";
+import { TRANSMITTAL_CHAT_QUERY } from "./transmittals";
 
 export const MODULES = ["tasks", "sors", "purchasing", "hr", "meetings", "chat", "other"];
 
@@ -118,7 +119,7 @@ const transmittalTarget = ({ notif, navigate }) =>
   navigate(`/purchasing/transmittals/${encodeURIComponent(notif.reference_id)}`);
 /** #1566: a Transmittal chat message or mention opens the slip with the chat box focused. */
 const transmittalChatTarget = ({ notif, navigate }) =>
-  navigate(`/purchasing/transmittals/${encodeURIComponent(notif.reference_id)}?view=chat`);
+  navigate(`/purchasing/transmittals/${encodeURIComponent(notif.reference_id)}?${TRANSMITTAL_CHAT_QUERY}`);
 /** #1539: Packing Lists are retired; an old notification opens the page that says so, with a way to Transmittals. */
 const packingListTarget = ({ notif, navigate }) =>
   navigate(`/purchasing/packing-lists/${encodeURIComponent(notif.reference_id)}`);
