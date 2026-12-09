@@ -79,7 +79,8 @@ export const fmtHours = (v) => Math.round(num(v) * 100) / 100;
 export function hoursOf(r) {
   const requested = fmtHours(r.hours);
   const approved = r.approved_hours == null ? null : fmtHours(r.approved_hours);
-  const changed = (r.type === 'OVERTIME' || r.type === 'OFFSET') && approved != null && approved !== requested;
+  // HR may approve fewer hours on Overtime, Offset and Undertime (#1526: undertime showed the hours asked for).
+  const changed = ['OVERTIME', 'OFFSET', 'UNDERTIME'].includes(r.type) && approved != null && approved !== requested;
   return { requested, granted: changed ? approved : requested, changed };
 }
 
