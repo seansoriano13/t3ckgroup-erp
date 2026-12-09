@@ -12,6 +12,7 @@ import { IPAS_VIEW, countIpasView } from "../utils/ipasListViews";
 import { canReadIpas, getPermissionContext, userIsRequestApprover } from "../utils/permissions";
 import { purchaseRequestService } from "../services/purchaseRequestService";
 import { approvalQueueFor } from "../components/purchase-request/queryKeys";
+import { IPAS_APPROVAL_TYPE_OF_SECTION } from "../constants/ipas";
 import { useApprovalWaiting } from "../components/approval/useApprovalEngine";
 
 /** The engine type of each leave request type the head queue returns (#1523, #1524). */
@@ -91,7 +92,7 @@ export function useNavBadges(user) {
     enabled: !!user?.id && isIpasApprover,
     staleTime: 30000,
   });
-  const ipasSignoffs = isIpasApprover ? pendingIpas.length : 0;
+  const ipasSignoffsOld = isIpasApprover ? pendingIpas : [];
 
   // 5. IPAS For payment (#1190): the Payment Forecast view's rows, counted from the same cached
   // list and the same view rule, so the number equals the rows on open.
@@ -142,7 +143,8 @@ export function useNavBadges(user) {
     purchaseRequestApprovals,
     leaveApprovals,
     meetingApprovals,
-    ipasSignoffs,
+    // A section whose type is Live is counted in the engine's list instead (#1518).
+    ipasSignoffs: ipasSignoffsOld.filter((p) => !liveKeys.includes(IPAS_APPROVAL_TYPE_OF_SECTION[p.section])).length,
     ipasForPayment,
     mySors,
   };

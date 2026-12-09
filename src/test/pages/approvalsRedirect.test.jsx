@@ -44,9 +44,10 @@ describe("ApprovalsRedirect", () => {
     expect(await screen.findByText("Tasks Approval Page")).toBeInTheDocument();
   });
 
-  it("sends someone whose only queue is IPAS to the IPAS sign-offs", () => {
+  it("sends someone whose only queue is IPAS to the IPAS sign-offs", async () => {
+    // An IPAS approver is also asked at the engine's IPAS types (#1518), so the redirect waits for their modes.
     renderRedirect({ id: "a1", isIpasApprover: true });
-    expect(screen.getByText("IPAS Sign-offs Page")).toBeInTheDocument();
+    expect(await screen.findByText("IPAS Sign-offs Page")).toBeInTheDocument();
   });
 
   it("keeps the other queues first for someone who has them and is also an IPAS approver", async () => {
