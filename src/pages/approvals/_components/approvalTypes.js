@@ -201,10 +201,8 @@ APPROVAL_TYPES.group_task = {
   label: "Group Tasks",
   icon: Users,
   personLabel: "Created by",
-  isApprover: (user) => {
-    const p = getPermissionContext(user);
-    return p.isHead || p.isHr || p.isSuperAdmin;
-  },
+  // The Evaluator is any employee a head named, on no list and not a head or HR; the engine's own list says who is asked.
+  isApprover: () => true,
   oneClick: [],
   answerElsewhere: ["rate"],
   labels: { returned: "Return" },
@@ -328,6 +326,17 @@ APPROVAL_TYPES.bid_decision = {
   openPath: (id) => `/costing-matrix/${id}`,
   openRecord: (params) => new URLSearchParams(params),
 };
+
+/**
+ * The words on an answer's button. The type's own word for that step comes first, then the type's word for the
+ * answer, then the plain one: the step's word for a yes, "Decline" for a no, "Return" for a return.
+ */
+export function answerWord(def, step, answer) {
+  const own = def?.stepLabels?.[step?.key]?.[answer] ?? def?.labels?.[answer];
+  if (own) return own;
+  if (answer === "approved") return step?.word;
+  return answer === "declined" ? "Decline" : "Return";
+}
 
 export const APPROVAL_TYPE_LIST = Object.values(APPROVAL_TYPES);
 

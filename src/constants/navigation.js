@@ -270,14 +270,15 @@ export const NAV_MODULES = {
     links: [
       {
         // #1513: every Live Approval waiting for me, in one list. Shown once a type is Live
-        // (`requiresBadge`) and only to someone who can be asked at one.
+        // (`requiresBadge`); the badge hook shows it only to someone who can be asked at one or has a record waiting
+        // (a Group Task Evaluator is asked without being on any list).
         key: "approvals.all",
         label: "All",
         link: "/approvals/all",
         icon: Inbox,
         badgeKey: "allApprovals",
         requiresBadge: "allApprovalsVisible",
-        isPermitted: (ctx) => ctx.isRequestApprover || ctx.isOnEvaluationList,
+        isPermitted: () => true,
         exactMatch: true,
       },
       {

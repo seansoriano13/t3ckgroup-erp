@@ -9,7 +9,7 @@ import { approvalRecordKey } from "../../../components/approval/approvalKeys";
 import { approvalService } from "../../../services/approvalService";
 import { formatDate } from "../../../utils/formatDate.js";
 import { relativeAge } from "../../../utils/approvalItems.js";
-import { APPROVAL_TYPES } from "./approvalTypes";
+import { APPROVAL_TYPES, answerWord } from "./approvalTypes";
 
 const ANSWER_WORD = { approved: "Approved", declined: "Declined", returned: "Returned" };
 
@@ -52,7 +52,7 @@ export function EngineReview({ item, onAnswer, isSubmitting }) {
   const AnswerDetail = def?.AnswerDetail;
   const detailReady = !def?.detailReady || def.detailReady(step?.key, detail);
 
-  const word = (answer) => def?.stepLabels?.[step?.key]?.[answer] ?? def?.labels?.[answer] ?? (answer === "approved" ? step?.word : answer === "declined" ? "Decline" : "Return");
+  const word = (answer) => answerWord(def, step, answer);
 
   return (
     <>

@@ -5818,6 +5818,17 @@ begin
     perform public._approval_timeoff_row_lock(p_type, p_record);
   end if;
 
+  -- >>> TYPE BRANCH: sil_leave, lwop_leave, offset_leave (#1523). Lock the leave rows before the Approval, the order today's decision
+  -- functions (and Observe after them) take, so the two paths cannot wait on each other.
+  if p_type in ('sil_leave', 'lwop_leave', 'offset_leave') then
+    perform public._approval_leave_lock(p_type, p_record);
+  end if;
+
+  -- >>> TYPE BRANCH: eval_approval (#1514). Lock the Costing Matrix before the Approval, the order a Technical verdict change (and Observe after it) takes.
+  if p_type = 'eval_approval' then
+    perform public._approval_eval_lock(p_record);
+  end if;
+
   -- >>> TYPE BRANCH: ipas_order, ipas_payments, ipas_costs, ipas_delivery, ipas_filing (#1518, #1519). Logic lives in _approval_ipas_*.
   -- Lock the IPAS before the Approval, the order today's functions (and Observe after them) take.
   if p_type in ('ipas_order', 'ipas_payments', 'ipas_costs', 'ipas_delivery', 'ipas_filing') then
@@ -5886,6 +5897,11 @@ begin
       values (v_id, p_step, p_actor, p_answer, v_reason, coalesce(p_detail, '{}'::jsonb));
       return public._approval_read(v_id, p_actor);
     end if;
+  end if;
+
+  -- >>> TYPE BRANCH: sil_leave, lwop_leave, offset_leave (#1523). HR cannot answer over a department head who has not answered.
+  if p_type in ('sil_leave', 'lwop_leave', 'offset_leave') and p_step = 'hr' then
+    perform public._approval_leave_head_gate(p_type, p_record, p_answer);
   end if;
 
   -- The module's work. It may refuse; then nothing below is saved.
@@ -6337,6 +6353,8 @@ begin
     end if;
     v_desc := public._approval_bid_describe(v_record);
     v_state := v_desc->>'state';
+    -- The Costing Matrix first, then the Approval: the order the answer takes, so a price change and an answer cannot wait on each other.
+    perform 1 from public.costing_matrices m where m.id = p_matrix for update;
     select * into v_a from public.approvals a
      where a.type_key = 'bid_decision' and a.record_id = v_record
      order by a.round desc limit 1 for update;
@@ -6835,6 +6853,18 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._approval_eval_lock(p_record uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the engine).
+begin
+  perform 1 from public.costing_matrices where id = public.costing_subject_matrix(p_record) for update;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._approval_eval_old_waiting()
  RETURNS TABLE(person_id uuid, record_id uuid)
  LANGUAGE sql
@@ -6941,6 +6971,8 @@ begin
     end if;
     v_desc := public._approval_eval_describe(v_record);
     v_state := v_desc->>'state';
+    -- The Costing Matrix first, then the Approval: the order the answer takes, so a verdict change and an answer cannot wait on each other.
+    perform 1 from public.costing_matrices m where m.id = p_matrix for update;
     select * into v_a from public.approvals a
      where a.type_key = 'eval_approval' and a.record_id = v_record
      order by a.round desc limit 1 for update;
@@ -8155,6 +8187,37 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._approval_leave_head_gate(p_type text, p_record uuid, p_answer text)
+ RETURNS void
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the engine).
+declare
+  v_table text := public._approval_leave_table(p_type);
+  g record;
+begin
+  select * into g from public._approval_leave_group(v_table, p_record);
+  if g.employee_id is not null and g.head_status = 'PENDING' and not coalesce(g.hr_override, false)
+     and (p_answer = 'approved' or v_table = 'lwop_leaves') then
+    raise exception 'The department head has not answered yet. Answer for the head, or wait for them.' using errcode = '22023';
+  end if;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_leave_lock(p_type text, p_record uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the engine).
+begin
+  execute format('select 1 from public.%I where leave_group_id = $1 order by id for update', public._approval_leave_table(p_type)) using p_record;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._approval_leave_table(p_type text)
  RETURNS text
  LANGUAGE sql
@@ -8896,6 +8959,112 @@ AS $function$
   select count(distinct n.answered_by)::integer from public.approval_answers n
    where n.approval_id = p_approval and n.step_key = p_step and n.answer = 'approved'
      and n.cleared_at is null and n.answered_by is not null and coalesce(n.detail->>'filled_in', '') <> 'true';
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_take_back_as(p_actor uuid, p_type text, p_record uuid, p_step text, p_reason text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = approval_take_back and approval_take_back_many,
+-- which look the caller up once).
+declare
+  v_actor uuid := p_actor;
+  v_type public.approval_types;
+  v_a public.approvals;
+  v_id uuid;
+  v_reason text := nullif(btrim(coalesce(p_reason, '')), '');
+  v_step jsonb;
+  v_answerer uuid;
+begin
+  if v_actor is null then
+    raise exception 'approval_take_back: not signed in' using errcode = '42501';
+  end if;
+  select * into v_type from public.approval_types where key = p_type;
+  if v_type.key is null then
+    raise exception 'approval_take_back: unknown approval type %', coalesce(p_type, 'null') using errcode = '22023';
+  end if;
+  if v_type.mode <> 'live' then
+    raise exception 'approval_take_back: % is not live', v_type.label using errcode = '55000';
+  end if;
+  if not v_type.can_change then
+    raise exception 'approval_take_back: % answers cannot be taken back', v_type.label using errcode = '22023';
+  end if;
+  if v_reason is null then
+    raise exception 'approval_take_back: taking back an answer needs a reason' using errcode = '22023';
+  end if;
+
+  -- >>> TYPE BRANCH: overtime, undertime (#1524). Logic lives in _approval_timeoff_row_*.
+  -- Lock the request before the Approval, the order today's decision functions (and Observe after them) take.
+  if p_type in ('overtime', 'undertime') then
+    perform public._approval_timeoff_row_lock(p_type, p_record);
+  end if;
+
+  -- >>> TYPE BRANCH: sil_leave, lwop_leave, offset_leave (#1523). Lock the leave rows before the Approval, the order today's decision
+  -- functions (and Observe after them) take, so the two paths cannot wait on each other.
+  if p_type in ('sil_leave', 'lwop_leave', 'offset_leave') then
+    perform public._approval_leave_lock(p_type, p_record);
+  end if;
+
+  -- >>> TYPE BRANCH: eval_approval (#1514). Lock the Costing Matrix before the Approval, the order a Technical verdict change (and Observe after it) takes.
+  if p_type = 'eval_approval' then
+    perform public._approval_eval_lock(p_record);
+  end if;
+
+  -- >>> TYPE BRANCH: ipas_order, ipas_payments, ipas_costs, ipas_delivery, ipas_filing (#1518, #1519). Logic lives in _approval_ipas_*.
+  -- Lock the IPAS before the Approval, the order today's functions (and Observe after them) take.
+  if p_type in ('ipas_order', 'ipas_payments', 'ipas_costs', 'ipas_delivery', 'ipas_filing') then
+    perform public._approval_ipas_lock(p_record);
+  end if;
+
+  -- >>> TYPE BRANCH: transmittal (#1520). Lock the slip before the Approval, the order today's functions (and Observe after them) take.
+  if p_type = 'transmittal' then
+    perform public._approval_transmittal_lock(p_record);
+  end if;
+  -- >>> TYPE BRANCH: bid_decision (#1516). Lock the Costing Matrix before the Approval, the order today's functions (and Observe after them) take.
+  if p_type = 'bid_decision' then
+    perform public._approval_bid_lock(p_record);
+  end if;
+
+  v_id := public._approval_ensure(p_type, p_record);
+  if v_id is null then
+    raise exception 'approval_take_back: this record was not found, or never waits for approval' using errcode = 'P0002';
+  end if;
+  select * into v_a from public.approvals where id = v_id for update;
+  if v_a.state = 'waiting' and not exists (select 1 from public.approval_answers n where n.approval_id = v_id and n.step_key = p_step and n.cleared_at is null) then
+    raise exception 'approval_take_back: nothing has been answered' using errcode = 'AP409';
+  end if;
+
+  select s into v_step from jsonb_array_elements(v_a.steps) s where s->>'key' = p_step;
+  if v_step is null then
+    raise exception 'approval_take_back: % has no step %', v_type.label, coalesce(p_step, 'null') using errcode = '22023';
+  end if;
+  select n.answered_by into v_answerer from public.approval_answers n
+   where n.approval_id = v_id and n.step_key = p_step and n.cleared_at is null
+   order by n.answered_at desc, n.id desc limit 1;
+  if v_answerer is distinct from v_actor and not coalesce((select e.is_super_admin from public.employees e where e.id = v_actor), false)
+     -- >>> TYPE BRANCH: ipas_order, ipas_payments, ipas_costs (#1518). Undo approval asks only for the list, not "never the submitter".
+     and not (v_type.anyone_takes_back and (public._approval_person_on_step(v_step, p_record, v_actor)
+                                            or public._approval_ipas_may_answer_no(p_type, v_actor)
+                                            -- >>> TYPE BRANCH: transmittal (#1520). Whoever may sign the step may undo it, as the old undo asks.
+                                            or public._approval_transmittal_may_undo(p_type, v_step, p_record, v_actor))) then
+    raise exception 'approval_take_back: only the person who answered, or a Super Admin, takes an answer back' using errcode = '42501';
+  end if;
+
+  perform set_config('approval.engine', 'on', true);
+  perform public._approval_apply(p_type, p_record, p_step, 'taken_back', v_reason, '{}'::jsonb, v_actor);
+  perform set_config('approval.engine', 'off', true);
+
+  update public.approval_answers
+     set cleared_at = now(), cleared_by = v_actor, cleared_reason = v_reason
+   where approval_id = v_id and step_key = p_step and cleared_at is null;
+  update public.approvals
+     set state = 'waiting', current_step = (v_step->>'position')::integer, closed_at = null
+   where id = v_id;
+
+  return public._approval_read(v_id, v_actor);
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._approval_task_apply(p_record uuid, p_step text, p_answer text, p_reason text, p_detail jsonb, p_actor uuid)
@@ -15002,6 +15171,23 @@ AS $function$
   end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._transmittal_actor_on_list(p_actor uuid, p_list_key text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the cores).
+  select exists (
+    select 1
+      from public.ipas_signer_lists l
+      join public.employees e on e.id = l.employee_id
+     where l.list_key = p_list_key
+       and l.employee_id = p_actor
+       and not coalesce(e.is_deleted, false)
+  );
+$function$
+;
 CREATE OR REPLACE FUNCTION public._transmittal_check_core(p_actor uuid, p_transmittal_id uuid, p_slot integer)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -15024,7 +15210,7 @@ begin
   if not found then
     raise exception 'transmittal_check: that Transmittal doesn''t exist' using errcode = '22023';
   end if;
-  if not public.transmittal_on_list('transmittal_check_by') then
+  if not public._transmittal_actor_on_list(v_actor, 'transmittal_check_by') then
     raise exception 'transmittal_check: only the Check by list signs a Transmittal' using errcode = '42501';
   end if;
   if p_slot is null or p_slot not in (1, 2) then
@@ -15184,10 +15370,10 @@ begin
       using errcode = '22023';
   end if;
   if v_tech then
-    if not public.transmittal_on_list('transmittal_technical') then
+    if not public._transmittal_actor_on_list(v_actor, 'transmittal_technical') then
       raise exception 'transmittal_complete_stage: only the Technical list signs Technical inspection' using errcode = '42501';
     end if;
-  elsif not public.transmittal_on_list('transmittal_warehouse') then
+  elsif not public._transmittal_actor_on_list(v_actor, 'transmittal_warehouse') then
     raise exception 'transmittal_complete_stage: only the Warehouse list signs the Warehouse stages' using errcode = '42501';
   end if;
 
@@ -15702,11 +15888,11 @@ begin
     end if;
     -- Whoever may sign the stage may undo it.
     if p_stage = 'technical_inspection' then
-      if not public.transmittal_on_list('transmittal_technical') then
+      if not public._transmittal_actor_on_list(v_actor, 'transmittal_technical') then
         raise exception 'transmittal_undo_signature: only the Technical list undoes Technical inspection'
           using errcode = '42501';
       end if;
-    elsif not public.transmittal_on_list('transmittal_warehouse') then
+    elsif not public._transmittal_actor_on_list(v_actor, 'transmittal_warehouse') then
       raise exception 'transmittal_undo_signature: only the Warehouse list undoes a Warehouse stage'
         using errcode = '42501';
     end if;
@@ -15775,7 +15961,7 @@ begin
     perform set_config('app.transmittal_undo', 'off', true);
 
   elsif p_kind = 'odoo' then
-    if not (public.transmittal_on_list('transmittal_warehouse') or coalesce(public.has_purchasing_access(), false)) then
+    if not (public._transmittal_actor_on_list(v_actor, 'transmittal_warehouse') or coalesce(public.has_purchasing_access(), false)) then
       raise exception 'transmittal_undo_signature: only the Warehouse list or Purchasing undoes the Odoo receipt'
         using errcode = '42501';
     end if;
@@ -15806,7 +15992,7 @@ begin
     v_state := v_row.state;
 
   else
-    if not public.transmittal_on_list('transmittal_check_by') then
+    if not public._transmittal_actor_on_list(v_actor, 'transmittal_check_by') then
       raise exception 'transmittal_undo_signature: only the Check by list undoes a Check by' using errcode = '42501';
     end if;
     if v_row.prepared_by = v_actor then
@@ -16658,90 +16844,8 @@ CREATE OR REPLACE FUNCTION public.approval_take_back(p_type text, p_record uuid,
  SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-declare
-  v_actor uuid := public.get_employee_id();
-  v_type public.approval_types;
-  v_a public.approvals;
-  v_id uuid;
-  v_reason text := nullif(btrim(coalesce(p_reason, '')), '');
-  v_step jsonb;
-  v_answerer uuid;
 begin
-  if v_actor is null then
-    raise exception 'approval_take_back: not signed in' using errcode = '42501';
-  end if;
-  select * into v_type from public.approval_types where key = p_type;
-  if v_type.key is null then
-    raise exception 'approval_take_back: unknown approval type %', coalesce(p_type, 'null') using errcode = '22023';
-  end if;
-  if v_type.mode <> 'live' then
-    raise exception 'approval_take_back: % is not live', v_type.label using errcode = '55000';
-  end if;
-  if not v_type.can_change then
-    raise exception 'approval_take_back: % answers cannot be taken back', v_type.label using errcode = '22023';
-  end if;
-  if v_reason is null then
-    raise exception 'approval_take_back: taking back an answer needs a reason' using errcode = '22023';
-  end if;
-
-  -- >>> TYPE BRANCH: overtime, undertime (#1524). Logic lives in _approval_timeoff_row_*.
-  -- Lock the request before the Approval, the order today's decision functions (and Observe after them) take.
-  if p_type in ('overtime', 'undertime') then
-    perform public._approval_timeoff_row_lock(p_type, p_record);
-  end if;
-
-  -- >>> TYPE BRANCH: ipas_order, ipas_payments, ipas_costs, ipas_delivery, ipas_filing (#1518, #1519). Logic lives in _approval_ipas_*.
-  -- Lock the IPAS before the Approval, the order today's functions (and Observe after them) take.
-  if p_type in ('ipas_order', 'ipas_payments', 'ipas_costs', 'ipas_delivery', 'ipas_filing') then
-    perform public._approval_ipas_lock(p_record);
-  end if;
-
-  -- >>> TYPE BRANCH: transmittal (#1520). Lock the slip before the Approval, the order today's functions (and Observe after them) take.
-  if p_type = 'transmittal' then
-    perform public._approval_transmittal_lock(p_record);
-  end if;
-  -- >>> TYPE BRANCH: bid_decision (#1516). Lock the Costing Matrix before the Approval, the order today's functions (and Observe after them) take.
-  if p_type = 'bid_decision' then
-    perform public._approval_bid_lock(p_record);
-  end if;
-
-  v_id := public._approval_ensure(p_type, p_record);
-  if v_id is null then
-    raise exception 'approval_take_back: this record was not found, or never waits for approval' using errcode = 'P0002';
-  end if;
-  select * into v_a from public.approvals where id = v_id for update;
-  if v_a.state = 'waiting' and not exists (select 1 from public.approval_answers n where n.approval_id = v_id and n.step_key = p_step and n.cleared_at is null) then
-    raise exception 'approval_take_back: nothing has been answered' using errcode = 'AP409';
-  end if;
-
-  select s into v_step from jsonb_array_elements(v_a.steps) s where s->>'key' = p_step;
-  if v_step is null then
-    raise exception 'approval_take_back: % has no step %', v_type.label, coalesce(p_step, 'null') using errcode = '22023';
-  end if;
-  select n.answered_by into v_answerer from public.approval_answers n
-   where n.approval_id = v_id and n.step_key = p_step and n.cleared_at is null
-   order by n.answered_at desc, n.id desc limit 1;
-  if v_answerer is distinct from v_actor and not coalesce(public.is_super_admin(), false)
-     -- >>> TYPE BRANCH: ipas_order, ipas_payments, ipas_costs (#1518). Undo approval asks only for the list, not "never the submitter".
-     and not (v_type.anyone_takes_back and (public._approval_person_on_step(v_step, p_record, v_actor)
-                                            or public._approval_ipas_may_answer_no(p_type, v_actor)
-                                            -- >>> TYPE BRANCH: transmittal (#1520). Whoever may sign the step may undo it, as the old undo asks.
-                                            or public._approval_transmittal_may_undo(p_type, v_step, p_record, v_actor))) then
-    raise exception 'approval_take_back: only the person who answered, or a Super Admin, takes an answer back' using errcode = '42501';
-  end if;
-
-  perform set_config('approval.engine', 'on', true);
-  perform public._approval_apply(p_type, p_record, p_step, 'taken_back', v_reason, '{}'::jsonb, v_actor);
-  perform set_config('approval.engine', 'off', true);
-
-  update public.approval_answers
-     set cleared_at = now(), cleared_by = v_actor, cleared_reason = v_reason
-   where approval_id = v_id and step_key = p_step and cleared_at is null;
-  update public.approvals
-     set state = 'waiting', current_step = (v_step->>'position')::integer, closed_at = null
-   where id = v_id;
-
-  return public._approval_read(v_id, v_actor);
+  return public._approval_take_back_as(public.get_employee_id(), p_type, p_record, p_step, p_reason);
 end;
 $function$
 ;
@@ -16752,10 +16856,11 @@ CREATE OR REPLACE FUNCTION public.approval_take_back_many(p_type text, p_items j
  SET search_path TO 'public'
 AS $function$
 declare
+  v_actor uuid := public.get_employee_id();
   v_item jsonb;
   v_out jsonb := '[]'::jsonb;
 begin
-  if public.get_employee_id() is null then
+  if v_actor is null then
     raise exception 'approval_take_back_many: not signed in' using errcode = '42501';
   end if;
   if p_items is null or jsonb_typeof(p_items) <> 'array' then
@@ -16766,7 +16871,7 @@ begin
   end if;
   for v_item in select x from jsonb_array_elements(p_items) x loop
     begin
-      perform public.approval_take_back(p_type, (v_item->>'record')::uuid, v_item->>'step', v_item->>'reason');
+      perform public._approval_take_back_as(v_actor, p_type, (v_item->>'record')::uuid, v_item->>'step', v_item->>'reason');
       v_out := v_out || jsonb_build_array(jsonb_build_object('record', v_item->>'record', 'ok', true));
     exception when others then
       v_out := v_out || jsonb_build_array(jsonb_build_object(

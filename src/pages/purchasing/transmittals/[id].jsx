@@ -75,6 +75,8 @@ function TransmittalPage({ onClose }) {
   // The signature being undone: { kind, stage?, slot?, label, from }; its reason is asked in a dialog.
   const [undoing, setUndoing] = useState(null);
   const [undoReason, setUndoReason] = useState("");
+  const [declining, setDeclining] = useState(null);
+  const [declineReason, setDeclineReason] = useState("");
   const [busy, setBusy] = useState(false);
   // The sign form of each stage and the Odoo receipt reference: the card's move and the drawer's bar read the same fields.
   const [forms, setForms] = useState({});
@@ -227,11 +229,14 @@ function TransmittalPage({ onClose }) {
         { success: null, error: "The stage could not be signed.", after: () => showSignedToast(stage) },
       ),
     confirmStage: (stageId, value, from) => {
-      // A co-signer's decline needs a reason (#1520).
-      const reason = value ? null : String(window.prompt("Why are you declining this signature? A reason is needed.") ?? "").trim();
-      if (!value && !reason) return undefined;
-      return perform(from, () => transmittalService.confirmSignature(stageId, value, reason), {
-        success: () => (value ? "Signature confirmed." : "Signature declined."),
+      // A co-signer's decline needs a reason (#1520): ask in the shared dialog, not a browser prompt.
+      if (!value) {
+        setDeclineReason("");
+        setDeclining({ stageId, from });
+        return undefined;
+      }
+      return perform(from, () => transmittalService.confirmSignature(stageId, true, null), {
+        success: () => "Signature confirmed.",
         error: "The signature could not be updated.",
       });
     },
@@ -329,6 +334,16 @@ function TransmittalPage({ onClose }) {
       () => transmittalService.undoSignature(t.id, { kind, stage, slot, reason: undoReason }),
       { success: () => "Signature undone.", error: "The signature could not be undone." },
     );
+  };
+
+  const decline = async () => {
+    const { stageId, from } = declining;
+    const reason = declineReason.trim();
+    setDeclining(null);
+    await perform(from, () => transmittalService.confirmSignature(stageId, false, reason), {
+      success: () => "Signature declined.",
+      error: "The signature could not be updated.",
+    });
   };
 
   const menuItems = [];
@@ -446,6 +461,26 @@ function TransmittalPage({ onClose }) {
           </p>
           <FieldBox label="Reason" bare>
             <Textarea rows={3} value={undoReason} onChange={(e) => setUndoReason(e.target.value)} />
+          </FieldBox>
+        </ModalShell>
+      )}
+
+      {declining !== null && (
+        <ModalShell
+          open
+          onOpenChange={(open) => !open && setDeclining(null)}
+          crumbs={["Transmittal", t.number, "Decline signature"]}
+          title="Decline this signature?"
+          cancelLabel="Keep it"
+          actions={
+            <Button variant="destructive" onClick={decline} disabled={busy || declineReason.trim() === ""}>
+              Decline signature
+            </Button>
+          }
+        >
+          <p className="text-sm text-muted-foreground">Decline this signature? Give the reason.</p>
+          <FieldBox label="Reason" required bare>
+            <Textarea rows={3} value={declineReason} onChange={(e) => setDeclineReason(e.target.value)} />
           </FieldBox>
         </ModalShell>
       )}

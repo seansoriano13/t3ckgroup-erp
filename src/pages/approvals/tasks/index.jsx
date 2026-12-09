@@ -265,7 +265,8 @@ function TaskApprovalsQueue() {
       setSelectedIds((s) => s.filter((id) => !ids.includes(id)));
       setBulkGrade(null);
       const saved = ids.filter((id) => !(res?.failed ?? []).some((f) => f.id === id));
-      undoableSuccessToast(`${pluralize(saved.length, "task")} approved.`, "Undo", () => undoBulk(saved), 6000);
+      // Every task refused: say which, and offer no Undo for nothing.
+      if (saved.length > 0) undoableSuccessToast(`${pluralize(saved.length, "task")} approved.`, "Undo", () => undoBulk(saved), 6000);
       tellRefused(res);
     } catch (err) {
       toast.error(err.message || "Bulk approval failed.");
@@ -284,7 +285,8 @@ function TaskApprovalsQueue() {
       invalidate();
       setSelectedIds((s) => s.filter((id) => !ids.includes(id)));
       const saved = ids.filter((id) => !(res?.failed ?? []).some((f) => f.id === id));
-      undoableSuccessToast(`${pluralize(saved.length, "task")} returned.`, "Undo", () => undoBulk(saved), 6000);
+      // Every task refused: say which, and offer no Undo for nothing.
+      if (saved.length > 0) undoableSuccessToast(`${pluralize(saved.length, "task")} returned.`, "Undo", () => undoBulk(saved), 6000);
       tellRefused(res);
     } catch (err) {
       toast.error(err.message || "Bulk return failed.");
@@ -301,7 +303,8 @@ function TaskApprovalsQueue() {
       invalidate();
       setSelectedIds((s) => s.filter((id) => !ids.includes(id)));
       const saved = ids.filter((id) => !(res?.failed ?? []).some((f) => f.id === id));
-      undoableSuccessToast(`${pluralize(saved.length, "task")} verified.`, "Undo", () => unverify(saved), 6000);
+      // Every task refused: say which, and offer no Undo for nothing.
+      if (saved.length > 0) undoableSuccessToast(`${pluralize(saved.length, "task")} verified.`, "Undo", () => unverify(saved), 6000);
       tellRefused(res);
     } catch (err) {
       toast.error(err.message || "Verification failed.");
