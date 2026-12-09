@@ -502,10 +502,12 @@ export const transmittalService = {
   },
 
   /** The co-signer confirms (or declines) the signature stored for them on a signed stage. */
-  async confirmSignature(stageId, confirm = true) {
+  async confirmSignature(stageId, confirm = true, reason = null) {
     const { data, error } = await supabase.rpc("transmittal_confirm_signature", {
       p_stage_id: stageId,
       p_confirm: !!confirm,
+      // A decline needs a reason once the Transmittal is in the approval engine (#1520).
+      p_reason: reason,
     });
     if (error) throw error;
 

@@ -5,9 +5,12 @@ import { Gavel } from "lucide-react";
 import PageLoading from "@/components/ui/PageLoading";
 import QueryError from "@/components/ui/QueryError";
 import ProtectedRoute from "../../../components/ProtectedRoute";
+import { useAuth } from "../../../context/AuthContext";
+import { useLiveApprovalTypes } from "../../../components/approval/useApprovalEngine";
 import { costingMatrixService } from "../../../services/costingMatrixService";
 import { bidDecisionToItem } from "../../../utils/approvalItems.js";
 import { APPROVAL_QUEUES, useApprovalRoles } from "../_components/useApprovalQueues";
+import { EngineQueue } from "../_components/EngineQueue";
 import { ApprovalCenterLayout } from "../_components/ApprovalCenterLayout";
 import { ApprovalToolbar } from "../_components/ApprovalToolbar";
 import { ApprovalTable } from "../_components/ApprovalTable";
@@ -26,9 +29,18 @@ const bidDecisionQueueKey = (userId) => ["bidDecisionQueue", userId];
 export default function BidDecisionsPage() {
   return (
     <ProtectedRoute>
-      <BidDecisionsQueue />
+      <BidDecisionsByMode />
     </ProtectedRoute>
   );
+}
+
+/** Once the Bid Decision is Live this page is the All page narrowed to it (#1516); a row opens the Costing Matrix. Until then, as before. */
+function BidDecisionsByMode() {
+  const { user } = useAuth();
+  const { live, isLoading } = useLiveApprovalTypes(user);
+  if (isLoading) return <PageLoading label="Bid Decisions" />;
+  if (live.some((d) => d.key === "bid_decision")) return <EngineQueue typeKey="bid_decision" />;
+  return <BidDecisionsQueue />;
 }
 
 function BidDecisionsQueue() {

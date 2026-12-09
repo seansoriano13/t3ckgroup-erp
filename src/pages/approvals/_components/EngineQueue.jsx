@@ -98,8 +98,9 @@ export function EngineQueue({ typeKey = null, typeKeys = null }) {
   }, [ready, recordId, open]);
 
   const answer = useMutation({
-    mutationFn: ({ item, step, answer: a, reason }) =>
-      approvalService.answer({ type: item.typeKey, recordId: item.id, step, answer: a, reason }),
+    mutationFn: ({ item, step, answer: a, reason, detail = {} }) =>
+      // Every row here waits: an answer from a list that is out of date is refused, not applied over the newer one.
+      approvalService.answer({ type: item.typeKey, recordId: item.id, step, answer: a, reason, detail, seenState: "waiting" }),
     onSuccess: (_data, { answer: a }) => toast.success(ANSWERED[a] ?? "Answered."),
     onError: (err) => toast.error(refusal(err)),
     onSettled: (_data, _err, { item }) => {

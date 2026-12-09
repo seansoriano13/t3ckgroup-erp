@@ -1,4 +1,5 @@
 import { checklistDueDateError } from "@/utils/checklist";
+import { engineTakes, groupTaskApprovalEngine, isGroupTaskEngineLive } from "./groupTaskApprovalEngine";
 import { supabase } from "../lib/supabase";
 import { notificationService } from "./notificationService";
 import { groupTaskActivityService } from "./groupTaskActivityService";
@@ -86,7 +87,8 @@ const enterAwaitingEvaluation = async (task, actorId, { automatic }) => {
     .catch(console.error);
 
   const evaluatorId = evaluatorOf(task);
-  if (evaluatorId && evaluatorId !== actorId) {
+  // Live (#1522): the engine told the evaluator when the task went to them.
+  if (evaluatorId && evaluatorId !== actorId && !(await isGroupTaskEngineLive())) {
     notificationService.createNotification({
       recipient_id: evaluatorId,
       sender_id: actorId,
@@ -606,6 +608,11 @@ export const groupTaskService = {
   async rateMembers(groupTaskId, ratings, actorId) {
     // ratings = [{ memberId, grade, gradeRemarks }]
     // One step: every grade is saved and the group task moves to HR_PENDING together.
+    // Live (#1522): the engine takes the rating; it writes the history and tells HR.
+    if (await engineTakes(groupTaskId, "rate")) {
+      await groupTaskApprovalEngine.rate(groupTaskId, ratings);
+      return true;
+    }
     const { error } = await supabase.rpc("group_task_rate_members", {
       p_group_task_id: groupTaskId,
       p_ratings: ratings.map((r) => ({
@@ -788,6 +795,10 @@ export const groupTaskService = {
 
   // HR VERIFICATION
   async verifyGroupTask(id, actorId, remarks = "") {
+    if (await engineTakes(id, "verify")) {
+      await groupTaskApprovalEngine.verify(id, remarks);
+      return true;
+    }
     const { error } = await supabase
       .from("committee_tasks")
       .update({
@@ -813,6 +824,10 @@ export const groupTaskService = {
   },
 
   async rejectGroupTask(id, actorId, remarks) {
+    if (await engineTakes(id, "verify")) {
+      await groupTaskApprovalEngine.returnIt(id, remarks);
+      return true;
+    }
     // Reset member statuses to PENDING so they can resubmit
     const { data: members } = await supabase
       .from("committee_task_members")

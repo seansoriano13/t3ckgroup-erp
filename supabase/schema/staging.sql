@@ -5798,6 +5798,43 @@ begin
     raise exception 'approval_answer: a % needs a reason', case when p_answer = 'declined' then 'decline' else 'return' end using errcode = '22023';
   end if;
 
+  -- >>> TYPE BRANCH: transmittal (#1520). The co-signer's Confirm or Decline is kept beside the signature; it is not a step answer.
+  if p_type = 'transmittal' and coalesce((p_detail->>'cosign')::boolean, false) then
+    return public._approval_transmittal_cosign(p_actor, p_record, p_step, p_answer, v_reason, p_seen_state);
+  end if;
+
+  -- >>> TYPE BRANCH: transmittal (#1520). Lock the slip before the Approval, the order today's functions (and Observe after them) take.
+  if p_type = 'transmittal' then
+    perform public._approval_transmittal_lock(p_record);
+  end if;
+  -- >>> TYPE BRANCH: bid_decision (#1516). Lock the Costing Matrix before the Approval, the order today's functions (and Observe after them) take.
+  if p_type = 'bid_decision' then
+    perform public._approval_bid_lock(p_record);
+  end if;
+
+  -- >>> TYPE BRANCH: overtime, undertime (#1524). Logic lives in _approval_timeoff_row_*.
+  -- Lock the request before the Approval, the order today's decision functions (and Observe after them) take.
+  if p_type in ('overtime', 'undertime') then
+    perform public._approval_timeoff_row_lock(p_type, p_record);
+  end if;
+
+  -- >>> TYPE BRANCH: sil_leave, lwop_leave, offset_leave (#1523). Lock the leave rows before the Approval, the order today's decision
+  -- functions (and Observe after them) take, so the two paths cannot wait on each other.
+  if p_type in ('sil_leave', 'lwop_leave', 'offset_leave') then
+    perform public._approval_leave_lock(p_type, p_record);
+  end if;
+
+  -- >>> TYPE BRANCH: eval_approval (#1514). Lock the Costing Matrix before the Approval, the order a Technical verdict change (and Observe after it) takes.
+  if p_type = 'eval_approval' then
+    perform public._approval_eval_lock(p_record);
+  end if;
+
+  -- >>> TYPE BRANCH: ipas_order, ipas_payments, ipas_costs, ipas_delivery, ipas_filing (#1518, #1519). Logic lives in _approval_ipas_*.
+  -- Lock the IPAS before the Approval, the order today's functions (and Observe after them) take.
+  if p_type in ('ipas_order', 'ipas_payments', 'ipas_costs', 'ipas_delivery', 'ipas_filing') then
+    perform public._approval_ipas_lock(p_record);
+  end if;
+
   v_id := public._approval_ensure(p_type, p_record);
   if v_id is null then
     raise exception 'approval_answer: this record was not found, or never waits for approval' using errcode = 'P0002';
@@ -5820,14 +5857,28 @@ begin
   if v_step is null then
     raise exception 'approval_answer: % has no step %', v_type.label, coalesce(p_step, 'null') using errcode = '22023';
   end if;
-  if v_a.state = 'waiting' and (v_step->>'position')::integer <> v_a.current_step then
+  -- >>> TYPE BRANCH: task (#1521). The head may change the grade while the task waits for HR.
+  -- >>> TYPE BRANCH: group_task (#1522). The Evaluator may rate again while the Group Task waits for HR.
+  -- >>> TYPE BRANCH: ipas_filing (#1519). Filing is not pre-judged by its step: the module's own refusal says what is missing
+  -- (the gate, Received first, the pesos, LC Odoo Done, "already checked"), as today's functions do.
+  if v_a.state = 'waiting' and (v_step->>'position')::integer <> v_a.current_step
+     and not (p_type = 'task' and p_step = 'grade')
+     and not (p_type = 'group_task' and p_step = 'rate')
+     and p_type <> 'ipas_filing' then
     raise exception 'approval_answer: that step is not the one waiting' using errcode = '22023';
   end if;
   if not (v_step->'answers') ? p_answer then
     raise exception 'approval_answer: % does not allow %', v_step->>'word', p_answer using errcode = '22023';
   end if;
-  if not public._approval_person_on_step(v_step, p_record, p_actor) then
-    raise exception 'approval_answer: you are not asked to answer this' using errcode = '42501';
+  -- >>> TYPE BRANCH: group_task (#1522). Whoever may manage Group Tasks may rate, as the old function lets them.
+  -- >>> TYPE BRANCH: ipas_order, ipas_payments, ipas_costs (#1518). Return asks only for the list; Approve also refuses the submitter.
+  if not (public._approval_person_on_step(v_step, p_record, p_actor)
+          or (p_type = 'group_task' and p_step = 'rate' and public._approval_group_task_can_rate(p_record, p_actor))
+          or (p_answer <> 'approved' and public._approval_ipas_may_answer_no(p_type, p_actor))) then
+    -- >>> TYPE BRANCH: ipas_filing (#1519). Someone who gave the Check is told, in the old words, why they cannot also file.
+    raise exception '%', coalesce(
+      case when p_type = 'ipas_filing' then public._approval_ipas_filing_refusal(p_record, p_step, p_actor) end,
+      'approval_answer: you are not asked to answer this') using errcode = '42501';
   end if;
 
   v_needed := coalesce((v_step->>'people_needed')::integer, 1);
@@ -5861,8 +5912,15 @@ begin
   insert into public.approval_answers (approval_id, step_key, answered_by, answer, reason, detail)
   values (v_id, p_step, p_actor, p_answer, v_reason, coalesce(p_detail, '{}'::jsonb));
 
+  -- >>> TYPE BRANCH: ipas_filing (#1519). A Return sends Filing back to its first step: the Check it cleared is cleared here
+  -- too (the answers are kept, marked cleared), and the Check list is asked again.
+  if p_type = 'ipas_filing' and p_answer = 'returned' then
+    update public.approval_answers
+       set cleared_at = now(), cleared_by = p_actor, cleared_reason = 'returned'
+     where approval_id = v_id and cleared_at is null;
+    v_next := 1;
   -- The next step, for a yes, or for a no on a step whose no moves on.
-  if p_answer = 'approved' or coalesce((v_step->>'decline_advances')::boolean, false) then
+  elsif p_answer = 'approved' or coalesce((v_step->>'decline_advances')::boolean, false) then
     select min((s->>'position')::integer) into v_next
       from jsonb_array_elements(v_a.steps) s
      where (s->>'position')::integer > (v_step->>'position')::integer;
@@ -5882,7 +5940,12 @@ begin
 
   v_card := public._approval_card(p_type, p_record);
   if v_new_state = 'waiting' then
-    perform public._approval_notify_needed(v_id);
+    -- >>> TYPE BRANCH: transmittal (#1520). A stage signature's notices are held for the quick-undo window.
+    if p_type = 'transmittal' and p_step in ('warehouse_checking', 'warehouse_releasing', 'technical_inspection') then
+      perform public._approval_transmittal_hold(v_id, p_record, p_step);
+    else
+      perform public._approval_notify_needed(v_id);
+    end if;
   end if;
   -- The people on the record hear every answer, with its reason.
   v_desc := public._approval_describe(p_type, p_record);
@@ -5893,7 +5956,10 @@ begin
          p_record::text
     from (select distinct (x #>> '{}')::uuid as id from jsonb_array_elements(coalesce(v_desc->'notify', '[]'::jsonb)) x) r
     join public.employees e on e.id = r.id
-   where not coalesce(e.is_deleted, false) and e.id <> p_actor;
+   where not coalesce(e.is_deleted, false) and e.id <> p_actor
+     and not (p_type = 'task' and coalesce((p_detail->>'bulk')::boolean, false))
+     -- >>> TYPE BRANCH: transmittal (#1520). A stage signature tells nobody until its quick-undo window has passed.
+     and not (p_type = 'transmittal' and p_step in ('warehouse_checking', 'warehouse_releasing', 'technical_inspection'));
 
   return public._approval_read(v_id, p_actor);
 end;
@@ -6031,9 +6097,331 @@ begin
     -- >>> TYPE BRANCH: activity (#1515). Logic lives in _approval_activity_*.
     when 'activity' then
       perform public._approval_activity_apply(p_record, p_answer, p_reason, p_actor);
+    -- >>> TYPE BRANCH: task (#1521). Logic lives in _approval_task_*.
+    when 'task' then
+      perform public._approval_task_apply(p_record, p_step, p_answer, p_reason, p_detail, p_actor);
+    -- >>> TYPE BRANCH: group_task (#1522). Logic lives in _approval_group_task_*.
+    when 'group_task' then
+      perform public._approval_group_task_apply(p_record, p_step, p_answer, p_reason, p_detail, p_actor);
+    -- >>> TYPE BRANCH: overtime, undertime (#1524). Logic lives in _approval_timeoff_row_*.
+    when 'overtime', 'undertime' then
+      perform public._approval_timeoff_row_apply(p_type, p_record, p_step, p_answer, p_reason, p_detail, p_actor);
+    -- >>> TYPE BRANCH: ipas_order, ipas_payments, ipas_costs, ipas_delivery, ipas_filing (#1518, #1519). Logic lives in _approval_ipas_*.
+    when 'ipas_order', 'ipas_payments', 'ipas_costs', 'ipas_delivery', 'ipas_filing' then
+      perform public._approval_ipas_apply(p_type, p_record, p_step, p_answer, p_reason, p_detail, p_actor);
+    -- >>> TYPE BRANCH: transmittal (#1520). Logic lives in _approval_transmittal_*.
+    when 'transmittal' then
+      perform public._approval_transmittal_apply(p_record, p_step, p_answer, p_reason, p_detail, p_actor);
+    -- >>> TYPE BRANCH: bid_decision (#1516). Logic lives in _approval_bid_*.
+    when 'bid_decision' then
+      perform public._approval_bid_apply(p_record, p_answer, p_reason, p_detail, p_actor);
     else
       raise exception '_approval_apply: unknown approval type %', p_type using errcode = '22023';
   end case;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_bid_apply(p_record uuid, p_answer text, p_reason text, p_detail jsonb, p_actor uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the engine).
+declare
+  v_matrix uuid;
+  v_id uuid;
+begin
+  select m.id into v_matrix from public.costing_matrices m where m.opportunity_id = p_record;
+  if v_matrix is null then
+    raise exception 'costing_bid: matrix not found' using errcode = '22023';
+  end if;
+  if p_answer = 'taken_back' then
+    v_id := public._costing_unlock_bid_core(p_actor, v_matrix, p_reason);
+  else
+    v_id := public._costing_decide_bid_core(
+      p_actor, v_matrix,
+      case p_answer when 'approved' then 'go' when 'declined' then 'no_go' when 'returned' then 'revise' end,
+      p_reason,
+      coalesce((p_detail->>'go_without_approval')::boolean, false));
+  end if;
+  perform set_config('approval.bid_result', v_id::text, true);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_bid_card(p_record uuid)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  select jsonb_build_object(
+    'noun', 'Bid Decision',
+    'ref', coalesce(nullif(o.sales_reference, ''), o.sor_code, o.opportunity_no, m.s0_number),
+    'title', coalesce(o.project_title, m.s0_number, 'Bid Decision'),
+    'person_id', o.deal_owner_id,
+    'person_name', own.name,
+    'summary', left('Bid on ' || coalesce(o.project_title, m.s0_number, 'this deal')
+                    || coalesce(' for ' || nullif(o.client_name, ''), ''), 280),
+    'opened_at', coalesce(
+      (select max(e.created_at) from public.costing_events e
+        where e.matrix_id = m.id and e.detail ->> 'table' = 'costing_tender_line_prices'),
+      m.created_at),
+    'listable', not coalesce(o.is_deleted, false) and not coalesce(o.is_scratch, false)
+  )
+  from public.costing_matrices m
+  join public.sales_opportunities o on o.id = m.opportunity_id
+  left join public.employees own on own.id = o.deal_owner_id
+  where m.opportunity_id = p_record;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_bid_describe(p_record uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+declare
+  m public.costing_matrices;
+  o public.sales_opportunities;
+  d public.costing_bid_decisions;
+  t record;
+begin
+  select * into m from public.costing_matrices x where x.opportunity_id = p_record;
+  if m.id is null then
+    return null;
+  end if;
+  select * into o from public.sales_opportunities x where x.id = p_record;
+  if o.id is null or coalesce(o.is_deleted, false) or coalesce(o.is_scratch, false) then
+    return null;
+  end if;
+  select * into d from public.costing_bid_decisions x
+   where x.matrix_id = m.id and x.cleared_at is null
+   order by x.decided_at desc, x.id limit 1;
+  if d.id is null then
+    select * into t from public.costing_bid_totals(m.id);
+    if t.line_count is null or t.line_count = 0 or t.missing_offer > 0 then
+      return null;
+    end if;
+  end if;
+  return jsonb_build_object(
+    'state', case d.verdict when 'go' then 'approved' when 'no_go' then 'declined' when 'revise' then 'returned' else 'waiting' end,
+    'by', d.decided_by,
+    'at', d.decided_at,
+    'reason', d.reason,
+    'opener', o.deal_owner_id,
+    -- The Deal Team's notices stay the module's own (a No-go or a Revise tells them), so the engine names nobody.
+    'notify', '[]'::jsonb
+  );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_bid_lock(p_record uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the engine).
+begin
+  perform 1 from public.costing_matrices where opportunity_id = p_record for update;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_bid_observe()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (a trigger).
+declare
+  v_row jsonb;
+  v_matrix uuid;
+begin
+  if public._approval_mode('bid_decision') = 'off' then
+    return null;
+  end if;
+  v_row := case when tg_op = 'DELETE' then to_jsonb(old) else to_jsonb(new) end;
+  v_matrix := case tg_table_name
+    when 'costing_bid_decisions' then (v_row->>'matrix_id')::uuid
+    when 'costing_matrices' then (v_row->>'id')::uuid
+    when 'costing_tender_lines' then (v_row->>'matrix_id')::uuid
+    else (select l.matrix_id from public.costing_tender_lines l where l.id = (v_row->>'tender_line_id')::uuid)
+  end;
+  if v_matrix is not null then
+    perform public._approval_bid_sync(v_matrix);
+  end if;
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_bid_old_waiting()
+ RETURNS TABLE(person_id uuid, record_id uuid)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the agreement check).
+  select p, m.opportunity_id
+    from public.costing_matrices m
+    join public.sales_opportunities o on o.id = m.opportunity_id
+    cross join lateral public.costing_bid_totals(m.id) t
+    cross join lateral public._approval_bid_step_people() p
+   where not coalesce(o.is_deleted, false)
+     and not coalesce(o.is_scratch, false)
+     and t.line_count > 0
+     and t.missing_offer = 0
+     and not exists (select 1 from public.costing_bid_decisions d where d.matrix_id = m.id and d.cleared_at is null);
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_bid_person_on_step(p_actor uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  select p_actor is not null and exists (
+    select 1 from public.employees e
+     where e.id = p_actor
+       and not coalesce(e.is_deleted, false)
+       and (coalesce(e.is_super_admin, false)
+            or exists (select 1 from public.costing_signer_lists l where l.list_key = 'final_acquire' and l.employee_id = e.id)));
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_bid_records()
+ RETURNS SETOF uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = approval_backfill).
+  select m.opportunity_id
+    from public.costing_matrices m
+    join public.sales_opportunities o on o.id = m.opportunity_id
+   where not coalesce(o.is_deleted, false) and not coalesce(o.is_scratch, false)
+     and (exists (select 1 from public.costing_bid_decisions d where d.matrix_id = m.id and d.cleared_at is null)
+          or exists (select 1 from public.costing_bid_totals(m.id) t where t.line_count > 0 and t.missing_offer = 0));
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_bid_step_people()
+ RETURNS SETOF uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  select e.id from public.employees e
+   where not coalesce(e.is_deleted, false)
+     and (coalesce(e.is_super_admin, false)
+          or exists (select 1 from public.costing_signer_lists l where l.list_key = 'final_acquire' and l.employee_id = e.id));
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_bid_sync(p_matrix uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the triggers).
+declare
+  v_mode text := public._approval_mode('bid_decision');
+  v_record uuid;
+  v_desc jsonb;
+  v_state text;
+  v_a public.approvals;
+  v_ans public.approval_answers;
+  v_steps jsonb;
+  v_why text;
+  v_new boolean := false;
+begin
+  if v_mode = 'off' or coalesce(current_setting('approval.engine', true), '') = 'on' then
+    return;
+  end if;
+  begin
+    select m.opportunity_id into v_record from public.costing_matrices m where m.id = p_matrix;
+    if v_record is null then
+      return;
+    end if;
+    v_desc := public._approval_bid_describe(v_record);
+    v_state := v_desc->>'state';
+    -- The Costing Matrix first, then the Approval: the order the answer takes, so a price change and an answer cannot wait on each other.
+    perform 1 from public.costing_matrices m where m.id = p_matrix for update;
+    select * into v_a from public.approvals a
+     where a.type_key = 'bid_decision' and a.record_id = v_record
+     order by a.round desc limit 1 for update;
+
+    if v_a.id is null then
+      if v_desc is not null then
+        perform public._approval_ensure('bid_decision', v_record, v_mode = 'live');
+      end if;
+      return;
+    end if;
+
+    -- Why the last decision stopped standing, for the answer it leaves behind.
+    select d.cleared_reason into v_why from public.costing_bid_decisions d
+     where d.matrix_id = p_matrix and d.cleared_at is not null
+     order by d.cleared_at desc, d.id limit 1;
+
+    if v_desc is null then
+      -- Nothing to decide any more: the answer stays as history, and the round closes.
+      update public.approval_answers set cleared_at = now(), cleared_reason = coalesce(v_why, 'The sheet is no longer ready to decide')
+       where approval_id = v_a.id and cleared_at is null;
+      if v_a.state <> 'cancelled' then
+        update public.approvals set state = 'cancelled', closed_at = now() where id = v_a.id;
+      end if;
+      return;
+    end if;
+
+    if v_a.state = 'cancelled' then
+      -- Ready again: a new round.
+      select coalesce(jsonb_agg(jsonb_build_object(
+               'key', s.key, 'position', s.position, 'word', s.word, 'who_kind', s.who_kind, 'who_ref', s.who_ref,
+               'answers', to_jsonb(s.answers), 'people_needed', s.people_needed, 'decline_advances', s.decline_advances) order by s.position), '[]'::jsonb)
+        into v_steps from public.approval_steps s where s.type_key = 'bid_decision' and s.enabled;
+      insert into public.approvals (type_key, record_id, round, state, steps, opened_by, opened_at)
+      values ('bid_decision', v_record, v_a.round + 1, 'waiting', v_steps, nullif(v_desc->>'opener', '')::uuid, now())
+      returning * into v_a;
+      v_new := true;
+    end if;
+
+    select * into v_ans from public.approval_answers n
+     where n.approval_id = v_a.id and n.step_key = 'decide' and n.cleared_at is null
+     order by n.answered_at desc, n.id desc limit 1;
+
+    if v_state = 'waiting' then
+      if v_ans.id is not null then
+        -- Cleared by a change or an unlock: the answer stays as history with its reason, and it waits again.
+        update public.approval_answers set cleared_at = now(), cleared_reason = coalesce(v_why, 'The decision was cleared')
+         where id = v_ans.id;
+      end if;
+      if v_a.state <> 'waiting' then
+        update public.approvals set state = 'waiting', current_step = 1, closed_at = null where id = v_a.id;
+        v_new := true;
+      end if;
+      if v_new and v_mode = 'live' then
+        perform public._approval_notify_needed(v_a.id);
+      end if;
+    else
+      if v_ans.id is not null and v_ans.answer is distinct from v_state then
+        update public.approval_answers set cleared_at = now(), cleared_reason = 'Decided again' where id = v_ans.id;
+        v_ans := null;
+      end if;
+      if v_ans.id is null then
+        insert into public.approval_answers (approval_id, step_key, answered_by, answer, reason, detail, answered_at)
+        values (v_a.id, 'decide', nullif(v_desc->>'by', '')::uuid, v_state, nullif(v_desc->>'reason', ''),
+                jsonb_build_object('via', 'old path'), coalesce(nullif(v_desc->>'at', '')::timestamptz, now()));
+      end if;
+      if v_a.state is distinct from v_state then
+        update public.approvals set state = v_state, closed_at = coalesce(nullif(v_desc->>'at', '')::timestamptz, now()) where id = v_a.id;
+      end if;
+    end if;
+  exception when others then
+    perform public._approval_log_error('bid_decision', v_record, 'observe', sqlerrm, sqlstate);
+  end;
 end;
 $function$
 ;
@@ -6067,6 +6455,25 @@ begin
     -- >>> TYPE BRANCH: activity (#1515). Logic lives in _approval_activity_*.
     when 'activity' then
       return public._approval_activity_can_read(p_record);
+    -- >>> TYPE BRANCH: task (#1521). Logic lives in _approval_task_*.
+    when 'task' then
+      return public._approval_task_can_read(p_record);
+    -- >>> TYPE BRANCH: group_task (#1522). Logic lives in _approval_group_task_*.
+    when 'group_task' then
+      return public._approval_group_task_can_read(p_record);
+    -- >>> TYPE BRANCH: overtime, undertime (#1524). Logic lives in _approval_timeoff_row_*.
+    when 'overtime', 'undertime' then
+      return public._approval_timeoff_row_can_read(p_type, p_record);
+    -- >>> TYPE BRANCH: ipas_order, ipas_payments, ipas_costs, ipas_delivery, ipas_filing (#1518, #1519). Logic lives in _approval_ipas_*.
+    when 'ipas_order', 'ipas_payments', 'ipas_costs', 'ipas_delivery', 'ipas_filing' then
+      return public.ipas_can_read();
+    -- >>> TYPE BRANCH: transmittal (#1520). Logic lives in _approval_transmittal_*.
+    when 'transmittal' then
+      return public.transmittal_can_read(p_record);
+    -- >>> TYPE BRANCH: bid_decision (#1516). Logic lives in _approval_bid_*.
+    when 'bid_decision' then
+      -- Who may read the Bid Decision on the sheet: not a purchaser with no part in the deal (#1107).
+      return coalesce(public.costing_tier(p_record) = 'closed_book' and public.costing_sees_bid(p_record), false);
     else
       return false;
   end case;
@@ -6132,6 +6539,24 @@ begin
     -- >>> TYPE BRANCH: activity (#1515). Logic lives in _approval_activity_*.
     when 'activity' then
       return public._approval_activity_card(p_record);
+    -- >>> TYPE BRANCH: task (#1521). Logic lives in _approval_task_*.
+    when 'task' then
+      return public._approval_task_card(p_record);
+    -- >>> TYPE BRANCH: group_task (#1522). Logic lives in _approval_group_task_*.
+    when 'group_task' then
+      return public._approval_group_task_card(p_record);
+    -- >>> TYPE BRANCH: overtime, undertime (#1524). Logic lives in _approval_timeoff_row_*.
+    when 'overtime', 'undertime' then
+      return public._approval_timeoff_row_card(p_type, p_record);
+    -- >>> TYPE BRANCH: ipas_order, ipas_payments, ipas_costs, ipas_delivery, ipas_filing (#1518, #1519). Logic lives in _approval_ipas_*.
+    when 'ipas_order', 'ipas_payments', 'ipas_costs', 'ipas_delivery', 'ipas_filing' then
+      return public._approval_ipas_card(p_type, p_record);
+    -- >>> TYPE BRANCH: transmittal (#1520). Logic lives in _approval_transmittal_*.
+    when 'transmittal' then
+      return public._approval_transmittal_card(p_record);
+    -- >>> TYPE BRANCH: bid_decision (#1516). Logic lives in _approval_bid_*.
+    when 'bid_decision' then
+      return public._approval_bid_card(p_record);
     else
       raise exception '_approval_card: unknown approval type %', p_type using errcode = '22023';
   end case;
@@ -6214,6 +6639,24 @@ begin
     -- >>> TYPE BRANCH: activity (#1515). Logic lives in _approval_activity_*.
     when 'activity' then
       return public._approval_activity_describe(p_record);
+    -- >>> TYPE BRANCH: task (#1521). Logic lives in _approval_task_*.
+    when 'task' then
+      return public._approval_task_describe(p_record);
+    -- >>> TYPE BRANCH: group_task (#1522). Logic lives in _approval_group_task_*.
+    when 'group_task' then
+      return public._approval_group_task_describe(p_record);
+    -- >>> TYPE BRANCH: overtime, undertime (#1524). Logic lives in _approval_timeoff_row_*.
+    when 'overtime', 'undertime' then
+      return public._approval_timeoff_row_describe(p_type, p_record);
+    -- >>> TYPE BRANCH: ipas_order, ipas_payments, ipas_costs, ipas_delivery, ipas_filing (#1518, #1519). Logic lives in _approval_ipas_*.
+    when 'ipas_order', 'ipas_payments', 'ipas_costs', 'ipas_delivery', 'ipas_filing' then
+      return public._approval_ipas_describe(p_type, p_record);
+    -- >>> TYPE BRANCH: transmittal (#1520). Logic lives in _approval_transmittal_*.
+    when 'transmittal' then
+      return public._approval_transmittal_describe(p_record);
+    -- >>> TYPE BRANCH: bid_decision (#1516). Logic lives in _approval_bid_*.
+    when 'bid_decision' then
+      return public._approval_bid_describe(p_record);
     else
       raise exception '_approval_describe: unknown approval type %', p_type using errcode = '22023';
   end case;
@@ -6405,6 +6848,18 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._approval_eval_lock(p_record uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the engine).
+begin
+  perform 1 from public.costing_matrices where id = public.costing_subject_matrix(p_record) for update;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._approval_eval_old_waiting()
  RETURNS TABLE(person_id uuid, record_id uuid)
  LANGUAGE sql
@@ -6511,6 +6966,8 @@ begin
     end if;
     v_desc := public._approval_eval_describe(v_record);
     v_state := v_desc->>'state';
+    -- The Costing Matrix first, then the Approval: the order the answer takes, so a verdict change and an answer cannot wait on each other.
+    perform 1 from public.costing_matrices m where m.id = p_matrix for update;
     select * into v_a from public.approvals a
      where a.type_key = 'eval_approval' and a.record_id = v_record
      order by a.round desc limit 1 for update;
@@ -6592,6 +7049,1076 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._approval_group_task_apply(p_record uuid, p_step text, p_answer text, p_reason text, p_detail jsonb, p_actor uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the engine).
+declare
+  t public.committee_tasks;
+  v_rating jsonb;
+  v_changed integer;
+  v_done jsonb := '[]'::jsonb;
+begin
+  select * into t from public.committee_tasks where id = p_record for update;
+  if t.id is null then
+    raise exception 'Group Task not found' using errcode = 'P0002';
+  end if;
+
+  if p_step = 'rate' then
+    if p_answer <> 'approved' then
+      raise exception 'A Group Task''s rating step takes a rating.' using errcode = '22023';
+    end if;
+    -- The engine's own check: the old function relies on the caller's identity, which does not apply here.
+    if not public._approval_group_task_can_rate(p_record, p_actor) then
+      raise exception 'Only the evaluator can rate this Group Task' using errcode = '42501';
+    end if;
+    if t.status in ('HR_VERIFIED', 'CANCELLED') then
+      raise exception 'This Group Task can no longer be rated' using errcode = 'P0001';
+    end if;
+    if jsonb_typeof(p_detail->'ratings') is distinct from 'array' or jsonb_array_length(p_detail->'ratings') = 0 then
+      raise exception 'Give at least one rating' using errcode = '22023';
+    end if;
+    for v_rating in select r from jsonb_array_elements(p_detail->'ratings') r loop
+      update public.committee_task_members
+         set grade = (v_rating->>'grade')::integer,
+             grade_remarks = v_rating->>'grade_remarks',
+             rated_at = now(),
+             rated_by = p_actor
+       where id = (v_rating->>'member_id')::uuid
+         and committee_task_id = p_record;
+      get diagnostics v_changed = row_count;
+      if v_changed <> 1 then
+        raise exception 'Member % is not on this Group Task', v_rating->>'member_id' using errcode = '22023';
+      end if;
+      v_done := v_done || jsonb_build_array(jsonb_build_object('memberId', v_rating->>'member_id', 'grade', (v_rating->>'grade')::integer));
+    end loop;
+    update public.committee_tasks set status = 'HR_PENDING', hr_remarks = null where id = p_record;
+    perform public._approval_group_task_log(p_record, p_actor, 'RATED', jsonb_build_object('ratings', v_done),
+      'APPROVAL', 'Members graded. Submitted to HR for verification.', jsonb_build_object('event', 'RATED', 'ratings', v_done));
+    return;
+  end if;
+
+  -- HR's step
+  if p_step <> 'verify' then
+    raise exception 'A Group Task has no step %.', p_step using errcode = '22023';
+  end if;
+  if p_answer not in ('approved', 'returned') then
+    raise exception 'A Group Task''s HR step takes verify or return.' using errcode = '22023';
+  end if;
+  -- The engine's own check: the old guard relies on the caller's identity, which does not apply here.
+  if not exists (select 1 from public.employees e where e.id = p_actor and not coalesce(e.is_deleted, false)
+                  and (coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false))) then
+    raise exception 'Only HR can verify a Group Task' using errcode = '42501';
+  end if;
+  if t.status = 'HR_VERIFIED' then
+    raise exception 'HR already answered this Group Task: it is verified.' using errcode = '22023';
+  end if;
+  if t.status <> 'HR_PENDING' then
+    raise exception 'Invalid pipeline transition: HR verification requires status=HR_PENDING' using errcode = '22023';
+  end if;
+
+  if p_answer = 'approved' then
+    update public.committee_tasks
+       set status = 'HR_VERIFIED', hr_verified = true, hr_verified_at = now(), hr_verified_by = p_actor,
+           hr_remarks = coalesce(p_reason, '')
+     where id = p_record;
+    perform public._approval_group_task_log(p_record, p_actor, 'HR_VERIFIED', jsonb_build_object('remarks', coalesce(p_reason, '')),
+      'HR_NOTE',
+      case when p_reason is not null then 'HR verified. Remarks: ' || p_reason else 'HR verified the group task.' end,
+      jsonb_build_object('event', 'HR_VERIFIED', 'remarks', coalesce(p_reason, '')));
+  else
+    -- Back to ACTIVE so the members can send it again: every member to PENDING with no grade.
+    update public.committee_task_members
+       set status = 'PENDING', grade = null, grade_remarks = null, rated_at = null, rated_by = null
+     where committee_task_id = p_record;
+    update public.committee_tasks set status = 'ACTIVE', hr_remarks = p_reason where id = p_record;
+    perform public._approval_group_task_log(p_record, p_actor, 'HR_REJECTED', jsonb_build_object('remarks', p_reason),
+      'SYSTEM', 'HR rejected — task returned for revision. Remarks: ' || p_reason,
+      jsonb_build_object('event', 'HR_REJECTED', 'remarks', p_reason));
+  end if;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_group_task_can_rate(p_record uuid, p_actor uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  select coalesce((
+    select coalesce(t.evaluator_id, t.created_by) = e.id
+           or coalesce(e.is_head, false) or coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false)
+      from public.committee_tasks t
+      join public.employees e on e.id = p_actor and not coalesce(e.is_deleted, false)
+     where t.id = p_record
+  ), false);
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_group_task_can_read(p_record uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  select coalesce((
+    select t.created_by = me.id or t.evaluator_id = me.id
+           or coalesce(me.is_hr, false) or coalesce(me.is_super_admin, false)
+           or exists (select 1 from public.committee_task_members m where m.committee_task_id = t.id and m.employee_id = me.id)
+      from public.committee_tasks t
+      join public.employees me on me.id = public.get_employee_id()
+     where t.id = p_record
+  ), false);
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_group_task_card(p_record uuid)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  select jsonb_build_object(
+    'noun', 'Group Task',
+    'ref', 'GRP-' || upper(right(regexp_replace(t.id::text, '[^a-zA-Z0-9]', '', 'g'), 5)),
+    'title', left(coalesce(nullif(t.title, ''), 'Group Task'), 120),
+    'person_id', t.created_by,
+    'person_name', e.name,
+    'summary', left(coalesce(e.name, 'A head') || ': ' || coalesce(nullif(t.title, ''), 'a Group Task'), 280),
+    -- HR's clock starts when the Evaluator's ratings land; the Evaluator's, when the task went to them.
+    'opened_at', case when t.status = 'HR_PENDING'
+                      then coalesce((select max(m.rated_at) from public.committee_task_members m where m.committee_task_id = t.id), t.created_at)
+                      else coalesce(t.awaiting_evaluation_at, t.created_at) end,
+    'listable', t.status in ('AWAITING_EVALUATION', 'HR_PENDING')
+  )
+  from public.committee_tasks t
+  left join public.employees e on e.id = t.created_by
+  where t.id = p_record;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_group_task_describe(p_record uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+declare
+  t public.committee_tasks;
+  v_state text;
+  v_current text;
+  v_answers jsonb := '[]'::jsonb;
+  v_by uuid;
+  v_at timestamptz;
+  v_reason text;
+  v_rater uuid;
+  v_rated_at timestamptz;
+  v_rated integer;
+  v_rate jsonb := '[]'::jsonb;
+begin
+  select * into t from public.committee_tasks where id = p_record;
+  if t.id is null then
+    return null;
+  end if;
+  -- The Evaluator's one answer: the last member rated, and by whom.
+  select m.rated_by, m.rated_at into v_rater, v_rated_at
+    from public.committee_task_members m
+   where m.committee_task_id = p_record and m.rated_at is not null
+   order by m.rated_at desc, m.id desc limit 1;
+  if v_rated_at is not null then
+    select count(*) into v_rated from public.committee_task_members m where m.committee_task_id = p_record and m.rated_at is not null;
+    v_rate := jsonb_build_array(jsonb_build_object(
+      'step', 'rate', 'answer', 'approved', 'by', v_rater, 'reason', null, 'at', v_rated_at,
+      'detail', jsonb_build_object('rated', v_rated)));
+  end if;
+
+  if t.status = 'AWAITING_EVALUATION' then
+    v_state := 'waiting';
+    v_current := 'rate';
+  elsif t.status = 'HR_PENDING' then
+    v_state := 'waiting';
+    v_current := 'verify';
+    v_answers := v_rate;
+  elsif t.status = 'HR_VERIFIED' then
+    v_state := 'approved';
+    v_by := t.hr_verified_by;
+    v_at := t.hr_verified_at;
+    v_reason := nullif(t.hr_remarks, '');
+    v_answers := v_rate || jsonb_build_array(jsonb_build_object(
+      'step', 'verify', 'answer', 'approved', 'by', t.hr_verified_by, 'reason', v_reason,
+      'at', coalesce(t.hr_verified_at, now())));
+  elsif t.status = 'ACTIVE' then
+    if nullif(btrim(coalesce(t.hr_remarks, '')), '') is not null then
+      -- HR returned it: back to ACTIVE with the reason on the task (the old screens read it as a return).
+      v_state := 'returned';
+      v_reason := nullif(btrim(t.hr_remarks), '');
+      select l.actor_id, l.created_at into v_by, v_at from public.committee_task_logs l
+       where l.committee_task_id = p_record and l.action = 'HR_REJECTED'
+       order by l.created_at desc limit 1;
+      v_at := coalesce(v_at, now());
+      v_answers := jsonb_build_array(jsonb_build_object(
+        'step', 'verify', 'answer', 'returned', 'by', v_by, 'reason', v_reason, 'at', v_at));
+    elsif exists (select 1 from public.approvals a where a.type_key = 'group_task' and a.record_id = p_record and a.state = 'waiting') then
+      -- Sent back to its members (one of them undid their part): no longer waiting for anyone.
+      v_state := 'cancelled';
+    else
+      return null;
+    end if;
+  elsif t.status in ('ON_HOLD', 'CANCELLED') then
+    -- Off every list. A task that comes back from hold opens a new round.
+    v_state := 'cancelled';
+  else
+    return null;
+  end if;
+  return jsonb_build_object(
+    'state', v_state,
+    'by', v_by,
+    'at', v_at,
+    'reason', v_reason,
+    'opener', public.get_employee_id(),
+    'notify', (select coalesce(to_jsonb(array_agg(distinct x)), '[]'::jsonb)
+                 from (select t.created_by as x union all select t.evaluator_id) s where x is not null),
+    'current', v_current,
+    'answers', case when v_state = 'cancelled' then null else v_answers end
+  );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_group_task_log(p_task uuid, p_actor uuid, p_action text, p_details jsonb, p_type text, p_content text, p_meta jsonb)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = Apply).
+begin
+  insert into public.committee_task_logs (committee_task_id, action, details, actor_id)
+  values (p_task, p_action, coalesce(p_details, '{}'::jsonb), p_actor);
+  insert into public.committee_task_activity (task_id, author_id, type, content, metadata)
+  values (p_task, case when p_type = 'SYSTEM' then null else p_actor end, p_type, coalesce(p_content, ''), p_meta);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_group_task_old_waiting()
+ RETURNS TABLE(person_id uuid, record_id uuid)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the agreement check).
+  select p.p, t.id
+    from public.committee_tasks t
+    cross join lateral public._approval_group_task_step_people('rate', t.id) p(p)
+   where t.status = 'AWAITING_EVALUATION'
+  union all
+  select p.p, t.id
+    from public.committee_tasks t
+    cross join lateral public._approval_group_task_step_people('verify', t.id) p(p)
+   where t.status = 'HR_PENDING';
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_group_task_person_on_step(p_step text, p_record uuid, p_actor uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  select coalesce((
+    select case
+      when coalesce(e.is_super_admin, false) then true
+      when p_step = 'verify' then coalesce(e.is_hr, false)
+      else coalesce(t.evaluator_id, t.created_by) = e.id
+    end
+      from public.committee_tasks t
+      join public.employees e on e.id = p_actor and not coalesce(e.is_deleted, false)
+     where t.id = p_record
+  ), false);
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_group_task_records()
+ RETURNS SETOF uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = approval_backfill).
+  select t.id from public.committee_tasks t
+   where t.status in ('AWAITING_EVALUATION', 'HR_PENDING')
+      or (t.status = 'ACTIVE' and nullif(btrim(coalesce(t.hr_remarks, '')), '') is not null)
+      or (t.status = 'HR_VERIFIED' and coalesce(t.hr_verified_at, t.created_at) >= now() - interval '120 days')
+      or exists (select 1 from public.approvals a where a.type_key = 'group_task' and a.record_id = t.id and a.state = 'waiting');
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_group_task_step_people(p_step text, p_record uuid)
+ RETURNS SETOF uuid
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+begin
+  if p_step = 'rate' then
+    return query
+      select e.id
+        from public.committee_tasks t
+        join public.employees e on e.id = coalesce(t.evaluator_id, t.created_by) and not coalesce(e.is_deleted, false)
+       where t.id = p_record and t.status = 'AWAITING_EVALUATION';
+  else
+    return query
+      select e.id
+        from public.committee_tasks t
+        join public.employees e on not coalesce(e.is_deleted, false) and coalesce(e.is_hr, false)
+       where t.id = p_record and t.status = 'HR_PENDING';
+  end if;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_ipas_apply(p_type text, p_record uuid, p_step text, p_answer text, p_reason text, p_detail jsonb, p_actor uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the engine).
+declare
+  v_section integer := public._approval_ipas_section(p_type);
+  v_decline boolean := coalesce((p_detail->>'decline_signature')::boolean, false);
+  v_res jsonb;
+begin
+  -- Lock the IPAS first, as today's functions do (the answer already holds it).
+  perform public._approval_ipas_lock(p_record);
+  if p_type = 'ipas_filing' and p_step = 'check' and p_answer = 'approved' then
+    v_res := public._ipas_sign_check_core(p_actor, p_record, v_decline);
+  elsif p_answer = 'approved' then
+    v_res := public._ipas_sign_core(p_actor, p_record, v_section, 'approved', v_decline);
+  elsif p_answer = 'returned' and v_section <> 8 then
+    v_res := public._ipas_send_back_core(p_actor, p_record, v_section, p_reason);
+  elsif p_answer = 'taken_back' and v_section not in (7, 8) then
+    v_res := public._ipas_undo_approval_core(p_actor, p_record, v_section, p_reason);
+  else
+    raise exception 'This IPAS step cannot be answered with %.', p_answer using errcode = '22023';
+  end if;
+  -- The last of sections 1, 2, 3 and Logistics approved opens Filing: once it is Live the engine tells its Check list.
+  if p_answer = 'approved' and v_section in (1, 3, 6, 8) and public._approval_mode('ipas_filing') = 'live' then
+    perform public._approval_ipas_filing_opened(p_record);
+    if v_res->>'stage' = 'received_ready' then
+      v_res := v_res || jsonb_build_object('notify_ids', '[]'::jsonb);
+    end if;
+  end if;
+  perform set_config('approval.ipas_result', v_res::text, true);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_ipas_ask()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_type text;
+begin
+  foreach v_type in array array['ipas_delivery', 'ipas_filing'] loop
+    if public._approval_mode(v_type) <> 'off' then
+      begin
+        perform public._approval_ensure(v_type, new.id, false);
+      exception when others then
+        perform public._approval_log_error(v_type, new.id, 'ask', sqlerrm, sqlstate);
+      end;
+    end if;
+  end loop;
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_ipas_card(p_type text, p_record uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+declare
+  v_section integer := public._approval_ipas_section(p_type);
+  v_ipas public.ipas;
+  p public.ipas_signoffs;
+  a public.ipas_signoffs;
+  v_label text;
+  v_person uuid;
+  v_name text;
+  v_listable boolean;
+begin
+  if p_type = 'ipas_filing' then
+    return public._approval_ipas_filing_card(p_record);
+  end if;
+  select * into v_ipas from public.ipas where id = p_record;
+  if v_ipas.id is null then
+    return null;
+  end if;
+  select t.label into v_label from public.approval_types t where t.key = p_type;
+  select * into a from public.ipas_signoffs s
+   where s.ipas_id = p_record and s.section = v_section and s.role = 'approved' and s.cleared_at is null;
+  if v_section <> 8 then
+    select * into p from public.ipas_signoffs s
+     where s.ipas_id = p_record and s.section = v_section and s.role = 'prepared' and s.cleared_at is null;
+  end if;
+  v_person := coalesce(p.signed_by, v_ipas.created_by);
+  select e.name into v_name from public.employees e where e.id = v_person;
+  -- Waiting for someone: Submitted and not approved; Delivery once it has what the sign-off asks for first.
+  v_listable := v_ipas.state = 'open' and a.id is null
+                and case when v_section = 8 then coalesce(array_length(public._ipas_logistics_missing(p_record), 1), 0) = 0
+                         else p.id is not null end;
+  return jsonb_build_object(
+    'noun', v_label,
+    'ref', v_ipas.number,
+    'title', v_ipas.number || ' (' || v_ipas.po_number || ')',
+    'person_id', v_person,
+    'person_name', v_name,
+    'summary', left(v_label || ' ' || v_ipas.number || ' (' || v_ipas.po_number || ')'
+                    || case when v_section = 8 then ' is ready to sign' else ' is ready for approval' end, 280),
+    'opened_at', coalesce(p.signed_at, v_ipas.created_at),
+    'listable', v_listable
+  );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_ipas_describe(p_type text, p_record uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+declare
+  v_section integer := public._approval_ipas_section(p_type);
+  v_step text := public._approval_ipas_step(p_type);
+  v_ipas public.ipas;
+  p public.ipas_signoffs;
+  a public.ipas_signoffs;
+  c public.ipas_signoffs;
+begin
+  if p_type = 'ipas_filing' then
+    return public._approval_ipas_filing_describe(p_record);
+  end if;
+  select * into v_ipas from public.ipas where id = p_record;
+  if v_ipas.id is null then
+    return null;
+  end if;
+  select * into a from public.ipas_signoffs s
+   where s.ipas_id = p_record and s.section = v_section and s.role = 'approved' and s.cleared_at is null;
+  if v_section <> 8 then
+    select * into p from public.ipas_signoffs s
+     where s.ipas_id = p_record and s.section = v_section and s.role = 'prepared' and s.cleared_at is null;
+  end if;
+
+  -- Approved: the sign-off stands. The submitter hears it.
+  if a.id is not null then
+    return jsonb_build_object(
+      'state', 'approved', 'by', a.signed_by, 'at', a.signed_at, 'reason', null,
+      'opener', coalesce(p.signed_by, v_ipas.created_by, a.signed_by),
+      'notify', case when p.id is not null then jsonb_build_array(p.signed_by) else '[]'::jsonb end,
+      'current', v_step, 'skip', '[]'::jsonb,
+      'answers', jsonb_build_array(jsonb_build_object(
+        'step', v_step, 'answer', 'approved', 'by', a.signed_by, 'at', a.signed_at,
+        'detail', jsonb_build_object('decline_signature', a.signature_declined)))
+    );
+  end if;
+
+  -- A cancelled IPAS stops waiting (a section that was never submitted has no Approval).
+  if v_ipas.state = 'cancelled'
+     and (v_section = 8 or exists (
+            select 1 from public.ipas_signoffs s where s.ipas_id = p_record and s.section = v_section and s.role = 'prepared')) then
+    return jsonb_build_object(
+      'state', 'cancelled', 'opener', coalesce(p.signed_by, v_ipas.created_by),
+      'notify', '[]'::jsonb, 'current', v_step, 'skip', '[]'::jsonb, 'answers', null
+    );
+  end if;
+
+  if v_section = 8 then
+    -- Filed without a Logistics sign-off (before it was asked for): nothing waits.
+    if v_ipas.state = 'filed' then
+      return null;
+    end if;
+    return jsonb_build_object(
+      'state', 'waiting', 'opener', v_ipas.created_by, 'notify', '[]'::jsonb,
+      'current', v_step, 'skip', '[]'::jsonb, 'answers', '[]'::jsonb
+    );
+  end if;
+
+  -- Submitted, not yet approved.
+  if p.id is not null then
+    return jsonb_build_object(
+      'state', 'waiting', 'opener', p.signed_by, 'notify', jsonb_build_array(p.signed_by),
+      'current', v_step, 'skip', '[]'::jsonb, 'answers', '[]'::jsonb
+    );
+  end if;
+
+  -- Not submitted now. One that was, and was cleared (returned, or cleared by a change in Odoo or in costs), is a return
+  -- with the reason kept on the sign-off; one that never was has no Approval.
+  select * into c from public.ipas_signoffs s
+   where s.ipas_id = p_record and s.section = v_section and s.role = 'prepared' and s.cleared_at is not null
+   order by s.cleared_at desc, s.signed_at desc limit 1;
+  if c.id is null then
+    return null;
+  end if;
+  return jsonb_build_object(
+    'state', 'returned', 'by', c.cleared_by, 'at', c.cleared_at,
+    'reason', regexp_replace(c.cleared_reason, '^Returned: ', ''),
+    'opener', c.signed_by, 'notify', jsonb_build_array(c.signed_by),
+    'current', v_step, 'skip', '[]'::jsonb,
+    'answers', jsonb_build_array(jsonb_build_object(
+      'step', v_step, 'answer', 'returned', 'by', c.cleared_by, 'at', c.cleared_at,
+      'reason', regexp_replace(c.cleared_reason, '^Returned: ', '')))
+  );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_ipas_filing_card(p_record uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+declare
+  v_ipas public.ipas;
+  v_label text;
+  v_name text;
+  v_step text;
+  v_at timestamptz;
+  v_filed boolean;
+begin
+  select * into v_ipas from public.ipas where id = p_record;
+  if v_ipas.id is null then
+    return null;
+  end if;
+  select t.label into v_label from public.approval_types t where t.key = 'ipas_filing';
+  select e.name into v_name from public.employees e where e.id = v_ipas.created_by;
+  v_step := case when public._approval_ipas_filing_checked(p_record) then 'file' else 'check' end;
+  v_filed := exists (select 1 from public.ipas_signoffs s
+                      where s.ipas_id = p_record and s.section = 7 and s.role = 'approved' and s.cleared_at is null);
+  -- The clock runs from when Filing became ready for this step.
+  v_at := case when v_step = 'file'
+               then (select max(s.signed_at) from public.ipas_signoffs s
+                      where s.ipas_id = p_record and s.section = 7 and s.role in ('received', 'noted', 'checked') and s.cleared_at is null)
+               else (select max(s.signed_at) from public.ipas_signoffs s
+                      where s.ipas_id = p_record and s.section in (1, 3, 6, 8) and s.role = 'approved' and s.cleared_at is null) end;
+  return jsonb_build_object(
+    'noun', v_label,
+    'ref', v_ipas.number,
+    'title', v_ipas.number || ' (' || v_ipas.po_number || ')',
+    'person_id', v_ipas.created_by,
+    'person_name', v_name,
+    'summary', left(v_label || ' ' || v_ipas.number || ' (' || v_ipas.po_number || ')'
+                    || case v_step when 'check' then ' is ready to check' else ' is ready to approve and file' end, 280),
+    'opened_at', coalesce(v_at, v_ipas.created_at),
+    -- Waiting for someone: open, not filed, and everything Filing waits for is signed.
+    'listable', v_ipas.state = 'open' and not v_filed and public._ipas_filing_open(p_record)
+  );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_ipas_filing_checked(p_ipas uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated (caller = the engine).
+  select (select count(distinct s.role) from public.ipas_signoffs s
+           where s.ipas_id = p_ipas and s.section = 7 and s.role in ('received', 'noted', 'checked') and s.cleared_at is null) = 3;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_ipas_filing_describe(p_record uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+declare
+  v_ipas public.ipas;
+  a public.ipas_signoffs;
+  c public.ipas_signoffs;
+  v_step text;
+  v_notify jsonb;
+  v_check jsonb;
+begin
+  select * into v_ipas from public.ipas where id = p_record;
+  if v_ipas.id is null then
+    return null;
+  end if;
+  select * into a from public.ipas_signoffs s
+   where s.ipas_id = p_record and s.section = 7 and s.role = 'approved' and s.cleared_at is null;
+  select * into c from public.ipas_signoffs s
+   where s.ipas_id = p_record and s.section = 7 and s.role = 'checked' and s.cleared_at is null;
+  v_step := case when public._approval_ipas_filing_checked(p_record) then 'file' else 'check' end;
+
+  -- The people who gave the Check hear what happens to it, and so do the ones a Return just cleared.
+  select coalesce(jsonb_agg(distinct s.signed_by), '[]'::jsonb) into v_notify
+    from public.ipas_signoffs s
+   where s.ipas_id = p_record and s.section = 7 and s.role in ('received', 'noted', 'checked')
+     and (s.cleared_at is null
+          or (s.cleared_reason like 'Returned: %'
+              and s.cleared_at = (select max(x.cleared_at) from public.ipas_signoffs x
+                                   where x.ipas_id = p_record and x.section = 7 and x.cleared_reason like 'Returned: %')));
+
+  v_check := case when v_step = 'file' and c.id is not null
+                  then jsonb_build_array(jsonb_build_object(
+                         'step', 'check', 'answer', 'approved', 'by', c.signed_by, 'at', c.signed_at,
+                         'detail', jsonb_build_object('decline_signature', c.signature_declined)))
+                  else '[]'::jsonb end;
+
+  -- Filed: the approval stands.
+  if a.id is not null then
+    return jsonb_build_object(
+      'state', 'approved', 'by', a.signed_by, 'at', a.signed_at, 'reason', null,
+      'opener', coalesce(v_ipas.created_by, a.signed_by),
+      'notify', v_notify,
+      'current', 'file', 'skip', '[]'::jsonb,
+      'answers', v_check || jsonb_build_array(jsonb_build_object(
+        'step', 'file', 'answer', 'approved', 'by', a.signed_by, 'at', a.signed_at,
+        'detail', jsonb_build_object('decline_signature', a.signature_declined)))
+    );
+  end if;
+
+  if v_ipas.state = 'cancelled' then
+    return jsonb_build_object(
+      'state', 'cancelled', 'opener', v_ipas.created_by,
+      'notify', '[]'::jsonb, 'current', v_step, 'skip', '[]'::jsonb, 'answers', null
+    );
+  end if;
+
+  -- Filed without a Filing sign-off (before it was asked for): nothing waits.
+  if v_ipas.state = 'filed' then
+    return null;
+  end if;
+
+  return jsonb_build_object(
+    'state', 'waiting', 'opener', v_ipas.created_by, 'notify', v_notify,
+    'current', v_step, 'skip', '[]'::jsonb, 'answers', v_check
+  );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_ipas_filing_old_waiting()
+ RETURNS TABLE(person_id uuid, record_id uuid)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the agreement check).
+begin
+  return query
+    select distinct l.employee_id, i.id
+      from public.ipas i
+      cross join public.ipas_signer_lists l
+      join public.employees e on e.id = l.employee_id
+     where not coalesce(e.is_deleted, false)
+       and i.state = 'open'
+       and public._ipas_filing_open(i.id)
+       and not exists (select 1 from public.ipas_signoffs s
+                        where s.ipas_id = i.id and s.section = 7 and s.role = 'approved' and s.cleared_at is null)
+       and (
+         (not public._approval_ipas_filing_checked(i.id) and l.list_key in ('s7_received', 's7_noted', 's7_checked'))
+         or (public._approval_ipas_filing_checked(i.id) and l.list_key = 's7_approved'
+             and not exists (select 1 from public.ipas_signoffs s
+                              where s.ipas_id = i.id and s.section = 7 and s.role in ('received', 'noted', 'checked')
+                                and s.cleared_at is null and s.signed_by = l.employee_id))
+       );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_ipas_filing_opened(p_ipas uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = Observe and Apply).
+declare
+  v_id uuid;
+  v_a public.approvals;
+begin
+  if not exists (select 1 from public.ipas i where i.id = p_ipas and i.state = 'open')
+     or not public._ipas_filing_open(p_ipas)
+     or exists (select 1 from public.ipas_signoffs s where s.ipas_id = p_ipas and s.section = 7 and s.cleared_at is null) then
+    return;
+  end if;
+  v_id := public._approval_ensure('ipas_filing', p_ipas, false);
+  if v_id is null then
+    return;
+  end if;
+  select * into v_a from public.approvals where id = v_id;
+  if v_a.state = 'waiting' and v_a.current_step = 1 then
+    perform public._approval_notify_needed(v_id);
+  end if;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_ipas_filing_person_on_step(p_step jsonb, p_record uuid, p_actor uuid)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+begin
+  if p_actor is null then
+    return false;
+  end if;
+  if p_step->>'who_ref' = 's7_check' then
+    return public._ipas_on_list('s7_received', p_actor) or public._ipas_on_list('s7_noted', p_actor)
+        or public._ipas_on_list('s7_checked', p_actor);
+  end if;
+  return public._ipas_on_list('s7_approved', p_actor)
+     and not exists (select 1 from public.ipas_signoffs s
+                      where s.ipas_id = p_record and s.section = 7 and s.role in ('received', 'noted', 'checked')
+                        and s.cleared_at is null and s.signed_by = p_actor);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_ipas_filing_refusal(p_record uuid, p_step text, p_actor uuid)
+ RETURNS text
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the engine).
+declare
+  v_number text;
+begin
+  if p_step = 'file'
+     and public._ipas_on_list('s7_approved', p_actor)
+     and exists (select 1 from public.ipas_signoffs s
+                  where s.ipas_id = p_record and s.section = 7 and s.role in ('received', 'noted', 'checked')
+                    and s.cleared_at is null and s.signed_by = p_actor) then
+    select i.number into v_number from public.ipas i where i.id = p_record;
+    return 'approval_answer: you checked ' || coalesce(v_number, 'this IPAS') || ', so someone else on the Filing approvers list files it';
+  end if;
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_ipas_filing_step_people(p_step jsonb, p_record uuid)
+ RETURNS SETOF uuid
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+begin
+  if p_step->>'who_ref' = 's7_check' then
+    return query
+      select distinct l.employee_id from public.ipas_signer_lists l
+        join public.employees e on e.id = l.employee_id
+       where l.list_key in ('s7_received', 's7_noted', 's7_checked') and not coalesce(e.is_deleted, false);
+    return;
+  end if;
+  return query
+    select distinct l.employee_id from public.ipas_signer_lists l
+      join public.employees e on e.id = l.employee_id
+     where l.list_key = 's7_approved' and not coalesce(e.is_deleted, false)
+       and not exists (select 1 from public.ipas_signoffs s
+                        where s.ipas_id = p_record and s.section = 7 and s.role in ('received', 'noted', 'checked')
+                          and s.cleared_at is null and s.signed_by = l.employee_id);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_ipas_lock(p_record uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the engine).
+begin
+  perform 1 from public.ipas where id = p_record for update;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_ipas_may_answer_no(p_type text, p_actor uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select p_actor is not null
+     and p_type in ('ipas_order', 'ipas_payments', 'ipas_costs', 'ipas_filing')
+     and public._ipas_can_sign_section(public._approval_ipas_section(p_type), p_actor);
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_ipas_observe(p_type text, p_ipas uuid, p_submit boolean)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the Observe triggers).
+declare
+  v_mode text := public._approval_mode(p_type);
+  v_a public.approvals;
+  v_desc jsonb;
+  v_steps jsonb;
+  v_id uuid;
+begin
+  select * into v_a from public.approvals a
+   where a.type_key = p_type and a.record_id = p_ipas
+   order by a.round desc limit 1 for update;
+  if v_a.id is null then
+    -- Submitting opens the Approval. Live tells the section's approvers; Silent opens it with no bell.
+    perform public._approval_ensure(p_type, p_ipas, v_mode = 'live' and p_submit);
+    return;
+  end if;
+  v_desc := public._approval_ipas_describe(p_type, p_ipas);
+  if v_desc is null then
+    return;
+  end if;
+  if v_desc->>'state' = 'waiting' and v_a.state in ('returned', 'declined', 'cancelled') then
+    -- Submitted again after a return: a new round. Earlier rounds stay as history.
+    select coalesce(jsonb_agg(jsonb_build_object(
+             'key', s.key, 'position', s.rn, 'word', s.word, 'who_kind', s.who_kind, 'who_ref', s.who_ref,
+             'answers', to_jsonb(s.answers), 'people_needed', s.people_needed,
+             'decline_advances', s.decline_advances) order by s.rn), '[]'::jsonb)
+      into v_steps
+      from (select t.*, row_number() over (order by t.position) as rn
+              from public.approval_steps t where t.type_key = p_type and t.enabled) s;
+    insert into public.approvals (type_key, record_id, round, state, steps, current_step, opened_by, opened_at)
+    values (p_type, p_ipas, v_a.round + 1, 'waiting', v_steps, 1, nullif(v_desc->>'opener', '')::uuid, now())
+    returning id into v_id;
+    if v_mode = 'live' and p_submit then
+      perform public._approval_notify_needed(v_id);
+    end if;
+  else
+    perform public._approval_reconcile(v_a.id, p_type, p_ipas);
+  end if;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_ipas_observe_signoff()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_type text := public._approval_ipas_type(new.section::integer);
+begin
+  if coalesce(current_setting('approval.engine', true), '') = 'on' then
+    return null;
+  end if;
+  if v_type is not null and public._approval_mode(v_type) <> 'off' then
+    begin
+      perform public._approval_ipas_observe(v_type, new.ipas_id, tg_op = 'INSERT' and new.role = 'prepared');
+    exception when others then
+      perform public._approval_log_error(v_type, new.ipas_id, 'observe', sqlerrm, sqlstate);
+    end;
+  end if;
+  -- The last of sections 1, 2, 3 and Logistics approved: Filing opens, and (Live) its Check list is told.
+  if tg_op = 'INSERT' and new.role = 'approved' and new.section in (1, 3, 6, 8)
+     and public._approval_mode('ipas_filing') = 'live' then
+    begin
+      perform public._approval_ipas_filing_opened(new.ipas_id);
+    exception when others then
+      perform public._approval_log_error('ipas_filing', new.ipas_id, 'observe', sqlerrm, sqlstate);
+    end;
+  end if;
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_ipas_observe_state()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_type text;
+begin
+  if coalesce(current_setting('approval.engine', true), '') = 'on' then
+    return null;
+  end if;
+  foreach v_type in array array['ipas_order', 'ipas_payments', 'ipas_costs', 'ipas_delivery', 'ipas_filing'] loop
+    -- Filing's own sign-off already told Observe when the IPAS was filed; only a cancel or a reopen is news to it.
+    if v_type = 'ipas_filing' and new.state = 'filed' then
+      continue;
+    end if;
+    if public._approval_mode(v_type) <> 'off' then
+      begin
+        perform public._approval_ipas_observe(v_type, new.id, false);
+      exception when others then
+        perform public._approval_log_error(v_type, new.id, 'observe', sqlerrm, sqlstate);
+      end;
+    end if;
+  end loop;
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_ipas_old_waiting(p_type text)
+ RETURNS TABLE(person_id uuid, record_id uuid)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the agreement check).
+declare
+  v_section integer := public._approval_ipas_section(p_type);
+  v_list text := case v_section when 1 then 's1_approved' when 3 then 's3_approved' when 6 then 's6_approved' else 'logistics_signed' end;
+begin
+  if p_type = 'ipas_filing' then
+    return query select * from public._approval_ipas_filing_old_waiting();
+    return;
+  end if;
+  if v_section = 8 then
+    return query
+      select l.employee_id, i.id
+        from public.ipas i
+        cross join public.ipas_signer_lists l
+        join public.employees e on e.id = l.employee_id
+       where l.list_key = v_list and not coalesce(e.is_deleted, false)
+         and i.state = 'open'
+         and not exists (select 1 from public.ipas_signoffs s
+                          where s.ipas_id = i.id and s.section = 8 and s.role = 'approved' and s.cleared_at is null)
+         and coalesce(array_length(public._ipas_logistics_missing(i.id), 1), 0) = 0;
+    return;
+  end if;
+  return query
+    select l.employee_id, i.id
+      from public.ipas i
+      join public.ipas_signoffs p on p.ipas_id = i.id and p.section = v_section and p.role = 'prepared' and p.cleared_at is null
+      cross join public.ipas_signer_lists l
+      join public.employees e on e.id = l.employee_id
+     where l.list_key = v_list and not coalesce(e.is_deleted, false)
+       and i.state = 'open'
+       and l.employee_id <> p.signed_by
+       and not exists (select 1 from public.ipas_signoffs s
+                        where s.ipas_id = i.id and s.section = v_section and s.role = 'approved' and s.cleared_at is null);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_ipas_person_on_step(p_step jsonb, p_record uuid, p_actor uuid)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+declare
+  v_section integer := public._approval_ipas_section(public._approval_ipas_type_of_list(p_step->>'who_ref'));
+begin
+  if p_step->>'who_ref' in ('s7_check', 's7_approved') then
+    return public._approval_ipas_filing_person_on_step(p_step, p_record, p_actor);
+  end if;
+  if p_actor is null then
+    return false;
+  end if;
+  return exists (
+    select 1 from public.ipas_signer_lists l
+      join public.employees e on e.id = l.employee_id
+     where l.list_key = p_step->>'who_ref' and l.employee_id = p_actor
+       and not coalesce(e.is_deleted, false)
+       and not exists (
+         select 1 from public.ipas_signoffs s
+          where s.ipas_id = p_record and s.section = v_section and s.role = 'prepared'
+            and s.cleared_at is null and s.signed_by = p_actor)
+  );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_ipas_records()
+ RETURNS SETOF uuid
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = approval_backfill).
+begin
+  return query select i.id from public.ipas i;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_ipas_return_step(p_type text, p_ipas uuid)
+ RETURNS text
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated (caller = the engine).
+  select case when p_type = 'ipas_filing'
+              then case when public._approval_ipas_filing_checked(p_ipas) then 'file' else 'check' end
+              else public._approval_ipas_step(p_type) end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_ipas_section(p_type text)
+ RETURNS integer
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+  select case p_type when 'ipas_order' then 1 when 'ipas_payments' then 3 when 'ipas_costs' then 6 when 'ipas_delivery' then 8 when 'ipas_filing' then 7 end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_ipas_step(p_type text)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+  select case p_type when 'ipas_delivery' then 'sign' when 'ipas_filing' then 'file' else 'approve' end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_ipas_step_people(p_step jsonb, p_record uuid)
+ RETURNS SETOF uuid
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+declare
+  v_section integer := public._approval_ipas_section(public._approval_ipas_type_of_list(p_step->>'who_ref'));
+  v_prepared uuid;
+begin
+  if p_step->>'who_ref' in ('s7_check', 's7_approved') then
+    return query select p from public._approval_ipas_filing_step_people(p_step, p_record) p;
+    return;
+  end if;
+  select s.signed_by into v_prepared from public.ipas_signoffs s
+   where s.ipas_id = p_record and s.section = v_section and s.role = 'prepared' and s.cleared_at is null;
+  return query
+    select distinct l.employee_id from public.ipas_signer_lists l
+      join public.employees e on e.id = l.employee_id
+     where l.list_key = p_step->>'who_ref'
+       and not coalesce(e.is_deleted, false)
+       and l.employee_id is distinct from v_prepared;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_ipas_type(p_section integer)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+  select case p_section when 1 then 'ipas_order' when 3 then 'ipas_payments' when 6 then 'ipas_costs' when 8 then 'ipas_delivery' when 7 then 'ipas_filing' end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_ipas_type_of_list(p_list text)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+  select case p_list when 's1_approved' then 'ipas_order' when 's3_approved' then 'ipas_payments'
+                     when 's6_approved' then 'ipas_costs' when 'logistics_signed' then 'ipas_delivery' end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._approval_leave_ask()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -6654,6 +8181,18 @@ begin
              f.created_at
         from public.offset_leaves f where f.leave_group_id = p_record order by f.id limit 1;
   end if;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_leave_lock(p_type text, p_record uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the engine).
+begin
+  execute format('select 1 from public.%I where leave_group_id = $1 order by id for update', public._approval_leave_table(p_type)) using p_record;
 end;
 $function$
 ;
@@ -6782,6 +8321,96 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._approval_observe_group_task()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_mode text := public._approval_mode('group_task');
+  v_a public.approvals;
+  v_desc jsonb;
+  v_steps jsonb;
+  v_id uuid;
+begin
+  if v_mode = 'off' or coalesce(current_setting('approval.engine', true), '') = 'on' then
+    return null;
+  end if;
+  begin
+    if tg_op = 'INSERT' then
+      if new.status in ('AWAITING_EVALUATION', 'HR_PENDING', 'HR_VERIFIED') then
+        perform public._approval_ensure('group_task', new.id, v_mode = 'live');
+      end if;
+      return null;
+    end if;
+
+    select * into v_a from public.approvals a
+     where a.type_key = 'group_task' and a.record_id = new.id
+     order by a.round desc limit 1 for update;
+    if v_a.id is null then
+      -- The first time it waits: opened here, and the Evaluator told when it has just gone to them.
+      perform public._approval_ensure('group_task', new.id, v_mode = 'live' and old.status is distinct from new.status);
+      return null;
+    end if;
+    v_desc := public._approval_group_task_describe(new.id);
+    if v_desc is null then
+      return null;
+    end if;
+    if v_desc->>'state' = 'waiting' and v_a.state <> 'waiting' then
+      -- Back at the Evaluator or HR after a Return, a verification or a hold: a new round. Earlier rounds stay as history.
+      select coalesce(jsonb_agg(jsonb_build_object(
+               'key', s.key, 'position', s.rn, 'word', s.word, 'who_kind', s.who_kind, 'who_ref', s.who_ref,
+               'answers', to_jsonb(s.answers), 'people_needed', s.people_needed,
+               'decline_advances', s.decline_advances) order by s.rn), '[]'::jsonb)
+        into v_steps
+        from (select t.*, row_number() over (order by t.position) as rn
+                from public.approval_steps t where t.type_key = 'group_task' and t.enabled) s;
+      insert into public.approvals (type_key, record_id, round, state, steps, current_step, opened_by, opened_at)
+      values ('group_task', new.id, v_a.round + 1, 'waiting', v_steps, 1, nullif(v_desc->>'opener', '')::uuid, now())
+      returning id into v_id;
+      -- The step it is at, and the Evaluator's answer when it is already with HR.
+      perform public._approval_reconcile(v_id, 'group_task', new.id);
+      if v_mode = 'live' then
+        perform public._approval_notify_needed(v_id);
+      end if;
+    else
+      perform public._approval_reconcile(v_a.id, 'group_task', new.id);
+    end if;
+  exception when others then
+    perform public._approval_log_error('group_task', coalesce(new.id, null), 'observe', sqlerrm, sqlstate);
+  end;
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_observe_group_task_log()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_mode text := public._approval_mode('group_task');
+  v_a public.approvals;
+begin
+  if v_mode = 'off' or coalesce(current_setting('approval.engine', true), '') = 'on' then
+    return null;
+  end if;
+  begin
+    select * into v_a from public.approvals a
+     where a.type_key = 'group_task' and a.record_id = new.committee_task_id
+     order by a.round desc limit 1 for update;
+    if v_a.id is not null then
+      perform public._approval_reconcile(v_a.id, 'group_task', new.committee_task_id);
+    end if;
+  exception when others then
+    perform public._approval_log_error('group_task', new.committee_task_id, 'observe', sqlerrm, sqlstate);
+  end;
+  return null;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._approval_observe_leave()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -6853,6 +8482,66 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._approval_observe_task()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_mode text := public._approval_mode('task');
+  v_a public.approvals;
+  v_desc jsonb;
+  v_steps jsonb;
+  v_id uuid;
+begin
+  if v_mode = 'off' or coalesce(current_setting('approval.engine', true), '') = 'on' then
+    return null;
+  end if;
+  begin
+    if tg_op = 'INSERT' then
+      if new.status in ('INCOMPLETE', 'AWAITING APPROVAL', 'COMPLETED') then
+        perform public._approval_ensure('task', new.id, v_mode = 'live');
+      end if;
+      return null;
+    end if;
+
+    select * into v_a from public.approvals a
+     where a.type_key = 'task' and a.record_id = new.id
+     order by a.round desc limit 1 for update;
+    if v_a.id is null then
+      perform public._approval_ensure('task', new.id);
+      return null;
+    end if;
+    v_desc := public._approval_task_describe(new.id);
+    if v_desc is null then
+      return null;
+    end if;
+    if v_desc->>'state' = 'waiting' and v_desc->>'current' = 'grade' and v_a.state <> 'waiting' then
+      -- Sent again after a Return, or back from hold: a new round. Earlier rounds stay as history.
+      select coalesce(jsonb_agg(jsonb_build_object(
+               'key', s.key, 'position', s.rn, 'word', s.word, 'who_kind', s.who_kind, 'who_ref', s.who_ref,
+               'answers', to_jsonb(s.answers), 'people_needed', s.people_needed,
+               'decline_advances', s.decline_advances) order by s.rn), '[]'::jsonb)
+        into v_steps
+        from (select t.*, row_number() over (order by t.position) as rn
+                from public.approval_steps t where t.type_key = 'task' and t.enabled) s;
+      insert into public.approvals (type_key, record_id, round, state, steps, current_step, opened_by, opened_at)
+      values ('task', new.id, v_a.round + 1, 'waiting', v_steps, 1, new.logged_by, now())
+      returning id into v_id;
+      if v_mode = 'live' then
+        perform public._approval_notify_needed(v_id);
+      end if;
+    else
+      perform public._approval_reconcile(v_a.id, 'task', new.id);
+    end if;
+  exception when others then
+    perform public._approval_log_error('task', coalesce(new.id, null), 'observe', sqlerrm, sqlstate);
+  end;
+  return null;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._approval_old_waiting(p_type text)
  RETURNS TABLE(person_id uuid, record_id uuid)
  LANGUAGE plpgsql
@@ -6896,6 +8585,24 @@ begin
     -- >>> TYPE BRANCH: activity (#1515). Logic lives in _approval_activity_*.
     when 'activity' then
       return query select * from public._approval_activity_old_waiting();
+    -- >>> TYPE BRANCH: task (#1521). Logic lives in _approval_task_*.
+    when 'task' then
+      return query select * from public._approval_task_old_waiting();
+    -- >>> TYPE BRANCH: group_task (#1522). Logic lives in _approval_group_task_*.
+    when 'group_task' then
+      return query select * from public._approval_group_task_old_waiting();
+    -- >>> TYPE BRANCH: overtime, undertime (#1524). Logic lives in _approval_timeoff_row_*.
+    when 'overtime', 'undertime' then
+      return query select * from public._approval_timeoff_row_old_waiting(p_type);
+    -- >>> TYPE BRANCH: ipas_order, ipas_payments, ipas_costs, ipas_delivery, ipas_filing (#1518, #1519). Logic lives in _approval_ipas_*.
+    when 'ipas_order', 'ipas_payments', 'ipas_costs', 'ipas_delivery', 'ipas_filing' then
+      return query select * from public._approval_ipas_old_waiting(p_type);
+    -- >>> TYPE BRANCH: transmittal (#1520). Logic lives in _approval_transmittal_*.
+    when 'transmittal' then
+      return query select * from public._approval_transmittal_old_waiting();
+    -- >>> TYPE BRANCH: bid_decision (#1516). Logic lives in _approval_bid_*.
+    when 'bid_decision' then
+      return query select * from public._approval_bid_old_waiting();
     else
       raise exception '_approval_old_waiting: unknown approval type %', p_type using errcode = '22023';
   end case;
@@ -6916,6 +8623,26 @@ begin
   if p_actor is null then
     return false;
   end if;
+  -- >>> TYPE BRANCH: bid_decision (#1516). Logic lives in _approval_bid_*.
+  if p_step->>'who_kind' = 'list' and p_step->>'who_ref' = 'bid_deciders' then
+    return public._approval_bid_person_on_step(p_actor);
+  end if;
+  -- >>> TYPE BRANCH: transmittal (#1520). Logic lives in _approval_transmittal_*.
+  if p_step->>'who_kind' = 'list' and p_step->>'who_ref' in ('transmittal_warehouse', 'transmittal_technical', 'transmittal_check_by') then
+    return public._approval_transmittal_person_on_step(p_step, p_record, p_actor);
+  end if;
+  -- >>> TYPE BRANCH: group_task (#1522). Logic lives in _approval_group_task_*.
+  if p_step->>'who_ref' = 'group_task' then
+    return public._approval_group_task_person_on_step(p_step->>'key', p_record, p_actor);
+  end if;
+  -- >>> TYPE BRANCH: overtime, undertime (#1524). Logic lives in _approval_timeoff_row_*.
+  if p_step->>'who_ref' in ('overtime_requests', 'undertime_requests') then
+    return public._approval_timeoff_row_person_on_step(p_step, p_record, p_actor);
+  end if;
+  -- >>> TYPE BRANCH: ipas_order, ipas_payments, ipas_costs, ipas_delivery, ipas_filing (#1518, #1519). Logic lives in _approval_ipas_*.
+  if p_step->>'who_kind' = 'list' and p_step->>'who_ref' in ('s1_approved', 's3_approved', 's6_approved', 'logistics_signed', 's7_check', 's7_approved') then
+    return public._approval_ipas_person_on_step(p_step, p_record, p_actor);
+  end if;
   if p_step->>'who_kind' = 'list' then
     -- >>> TYPE BRANCH: eval_approval (#1514)
     if p_step->>'who_ref' = 'evaluation' then
@@ -6933,6 +8660,10 @@ begin
     -- >>> TYPE BRANCH: activity (#1515). Logic lives in _approval_activity_*.
     if p_step->>'who_ref' = 'activity' then
       return public._approval_activity_person_on_step(p_record, p_actor);
+    end if;
+    -- >>> TYPE BRANCH: task (#1521). Logic lives in _approval_task_*.
+    if p_step->>'who_ref' = 'task' then
+      return public._approval_task_person_on_step(p_step->>'key', p_record, p_actor);
     end if;
     -- The same people as _approval_step_people, asked about one person (this runs once per waiting row).
     select g.employee_id, g.head_id into v_applicant, v_head
@@ -7081,6 +8812,24 @@ begin
     -- >>> TYPE BRANCH: activity (#1515). Logic lives in _approval_activity_*.
     when 'activity' then
       return query select r from public._approval_activity_records() r;
+    -- >>> TYPE BRANCH: task (#1521). Logic lives in _approval_task_*.
+    when 'task' then
+      return query select r from public._approval_task_records() r;
+    -- >>> TYPE BRANCH: group_task (#1522). Logic lives in _approval_group_task_*.
+    when 'group_task' then
+      return query select r from public._approval_group_task_records() r;
+    -- >>> TYPE BRANCH: overtime, undertime (#1524). Logic lives in _approval_timeoff_row_*.
+    when 'overtime', 'undertime' then
+      return query select r from public._approval_timeoff_row_records(p_type) r;
+    -- >>> TYPE BRANCH: ipas_order, ipas_payments, ipas_costs, ipas_delivery, ipas_filing (#1518, #1519). Logic lives in _approval_ipas_*.
+    when 'ipas_order', 'ipas_payments', 'ipas_costs', 'ipas_delivery', 'ipas_filing' then
+      return query select r from public._approval_ipas_records() r;
+    -- >>> TYPE BRANCH: transmittal (#1520). Logic lives in _approval_transmittal_*.
+    when 'transmittal' then
+      return query select r from public._approval_transmittal_records() r;
+    -- >>> TYPE BRANCH: bid_decision (#1516). Logic lives in _approval_bid_*.
+    when 'bid_decision' then
+      return query select r from public._approval_bid_records() r;
     else
       raise exception '_approval_records: unknown approval type %', p_type using errcode = '22023';
   end case;
@@ -7111,6 +8860,31 @@ declare
   v_applicant uuid;
   v_head uuid;
 begin
+  -- >>> TYPE BRANCH: bid_decision (#1516). Logic lives in _approval_bid_*.
+  if p_step->>'who_kind' = 'list' and p_step->>'who_ref' = 'bid_deciders' then
+    return query select p from public._approval_bid_step_people() p;
+    return;
+  end if;
+  -- >>> TYPE BRANCH: transmittal (#1520). Logic lives in _approval_transmittal_*.
+  if p_step->>'who_kind' = 'list' and p_step->>'who_ref' in ('transmittal_warehouse', 'transmittal_technical', 'transmittal_check_by') then
+    return query select p from public._approval_transmittal_step_people(p_step, p_record) p;
+    return;
+  end if;
+  -- >>> TYPE BRANCH: group_task (#1522). Logic lives in _approval_group_task_*.
+  if p_step->>'who_ref' = 'group_task' then
+    return query select p from public._approval_group_task_step_people(p_step->>'key', p_record) p;
+    return;
+  end if;
+  -- >>> TYPE BRANCH: overtime, undertime (#1524). Logic lives in _approval_timeoff_row_*.
+  if p_step->>'who_ref' in ('overtime_requests', 'undertime_requests') then
+    return query select p from public._approval_timeoff_row_step_people(p_step, p_record) p;
+    return;
+  end if;
+  -- >>> TYPE BRANCH: ipas_order, ipas_payments, ipas_costs, ipas_delivery, ipas_filing (#1518, #1519). Logic lives in _approval_ipas_*.
+  if p_step->>'who_kind' = 'list' and p_step->>'who_ref' in ('s1_approved', 's3_approved', 's6_approved', 'logistics_signed', 's7_check', 's7_approved') then
+    return query select p from public._approval_ipas_step_people(p_step, p_record) p;
+    return;
+  end if;
   if p_step->>'who_kind' = 'list' then
     -- >>> TYPE BRANCH: eval_approval (#1514)
     if p_step->>'who_ref' = 'evaluation' then
@@ -7127,6 +8901,11 @@ begin
     -- >>> TYPE BRANCH: activity (#1515). Logic lives in _approval_activity_*.
     if p_step->>'who_ref' = 'activity' then
       return query select p from public._approval_activity_step_people(p_record) p;
+      return;
+    end if;
+    -- >>> TYPE BRANCH: task (#1521). Logic lives in _approval_task_*.
+    if p_step->>'who_ref' = 'task' then
+      return query select p from public._approval_task_step_people(p_step->>'key', p_record) p;
       return;
     end if;
     select g.employee_id, g.head_id into v_applicant, v_head
@@ -7160,6 +8939,535 @@ AS $function$
      and n.cleared_at is null and n.answered_by is not null and coalesce(n.detail->>'filled_in', '') <> 'true';
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._approval_take_back_as(p_actor uuid, p_type text, p_record uuid, p_step text, p_reason text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = approval_take_back and approval_take_back_many,
+-- which look the caller up once).
+declare
+  v_actor uuid := p_actor;
+  v_type public.approval_types;
+  v_a public.approvals;
+  v_id uuid;
+  v_reason text := nullif(btrim(coalesce(p_reason, '')), '');
+  v_step jsonb;
+  v_answerer uuid;
+begin
+  if v_actor is null then
+    raise exception 'approval_take_back: not signed in' using errcode = '42501';
+  end if;
+  select * into v_type from public.approval_types where key = p_type;
+  if v_type.key is null then
+    raise exception 'approval_take_back: unknown approval type %', coalesce(p_type, 'null') using errcode = '22023';
+  end if;
+  if v_type.mode <> 'live' then
+    raise exception 'approval_take_back: % is not live', v_type.label using errcode = '55000';
+  end if;
+  if not v_type.can_change then
+    raise exception 'approval_take_back: % answers cannot be taken back', v_type.label using errcode = '22023';
+  end if;
+  if v_reason is null then
+    raise exception 'approval_take_back: taking back an answer needs a reason' using errcode = '22023';
+  end if;
+
+  -- >>> TYPE BRANCH: overtime, undertime (#1524). Logic lives in _approval_timeoff_row_*.
+  -- Lock the request before the Approval, the order today's decision functions (and Observe after them) take.
+  if p_type in ('overtime', 'undertime') then
+    perform public._approval_timeoff_row_lock(p_type, p_record);
+  end if;
+
+  -- >>> TYPE BRANCH: sil_leave, lwop_leave, offset_leave (#1523). Lock the leave rows before the Approval, the order today's decision
+  -- functions (and Observe after them) take, so the two paths cannot wait on each other.
+  if p_type in ('sil_leave', 'lwop_leave', 'offset_leave') then
+    perform public._approval_leave_lock(p_type, p_record);
+  end if;
+
+  -- >>> TYPE BRANCH: eval_approval (#1514). Lock the Costing Matrix before the Approval, the order a Technical verdict change (and Observe after it) takes.
+  if p_type = 'eval_approval' then
+    perform public._approval_eval_lock(p_record);
+  end if;
+
+  -- >>> TYPE BRANCH: ipas_order, ipas_payments, ipas_costs, ipas_delivery, ipas_filing (#1518, #1519). Logic lives in _approval_ipas_*.
+  -- Lock the IPAS before the Approval, the order today's functions (and Observe after them) take.
+  if p_type in ('ipas_order', 'ipas_payments', 'ipas_costs', 'ipas_delivery', 'ipas_filing') then
+    perform public._approval_ipas_lock(p_record);
+  end if;
+
+  -- >>> TYPE BRANCH: transmittal (#1520). Lock the slip before the Approval, the order today's functions (and Observe after them) take.
+  if p_type = 'transmittal' then
+    perform public._approval_transmittal_lock(p_record);
+  end if;
+  -- >>> TYPE BRANCH: bid_decision (#1516). Lock the Costing Matrix before the Approval, the order today's functions (and Observe after them) take.
+  if p_type = 'bid_decision' then
+    perform public._approval_bid_lock(p_record);
+  end if;
+
+  v_id := public._approval_ensure(p_type, p_record);
+  if v_id is null then
+    raise exception 'approval_take_back: this record was not found, or never waits for approval' using errcode = 'P0002';
+  end if;
+  select * into v_a from public.approvals where id = v_id for update;
+  if v_a.state = 'waiting' and not exists (select 1 from public.approval_answers n where n.approval_id = v_id and n.step_key = p_step and n.cleared_at is null) then
+    raise exception 'approval_take_back: nothing has been answered' using errcode = 'AP409';
+  end if;
+
+  select s into v_step from jsonb_array_elements(v_a.steps) s where s->>'key' = p_step;
+  if v_step is null then
+    raise exception 'approval_take_back: % has no step %', v_type.label, coalesce(p_step, 'null') using errcode = '22023';
+  end if;
+  select n.answered_by into v_answerer from public.approval_answers n
+   where n.approval_id = v_id and n.step_key = p_step and n.cleared_at is null
+   order by n.answered_at desc, n.id desc limit 1;
+  if v_answerer is distinct from v_actor and not coalesce((select e.is_super_admin from public.employees e where e.id = v_actor), false)
+     -- >>> TYPE BRANCH: ipas_order, ipas_payments, ipas_costs (#1518). Undo approval asks only for the list, not "never the submitter".
+     and not (v_type.anyone_takes_back and (public._approval_person_on_step(v_step, p_record, v_actor)
+                                            or public._approval_ipas_may_answer_no(p_type, v_actor)
+                                            -- >>> TYPE BRANCH: transmittal (#1520). Whoever may sign the step may undo it, as the old undo asks.
+                                            or public._approval_transmittal_may_undo(p_type, v_step, p_record, v_actor))) then
+    raise exception 'approval_take_back: only the person who answered, or a Super Admin, takes an answer back' using errcode = '42501';
+  end if;
+
+  perform set_config('approval.engine', 'on', true);
+  perform public._approval_apply(p_type, p_record, p_step, 'taken_back', v_reason, '{}'::jsonb, v_actor);
+  perform set_config('approval.engine', 'off', true);
+
+  update public.approval_answers
+     set cleared_at = now(), cleared_by = v_actor, cleared_reason = v_reason
+   where approval_id = v_id and step_key = p_step and cleared_at is null;
+  update public.approvals
+     set state = 'waiting', current_step = (v_step->>'position')::integer, closed_at = null
+   where id = v_id;
+
+  return public._approval_read(v_id, v_actor);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_task_apply(p_record uuid, p_step text, p_answer text, p_reason text, p_detail jsonb, p_actor uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the engine).
+declare
+  t public.tasks;
+  v_name text;
+  v_grade integer;
+  v_bulk boolean := coalesce((p_detail->>'bulk')::boolean, false);
+  v_now timestamptz := now();
+begin
+  select * into t from public.tasks where id = p_record for update;
+  if t.id is null then
+    raise exception 'Task not found.' using errcode = 'P0002';
+  end if;
+  -- The engine's own check: the old paths rely on the caller's row access, which does not apply here.
+  if t.logged_by = p_actor then
+    raise exception 'You cannot answer your own task.' using errcode = '42501';
+  end if;
+  select name into v_name from public.employees where id = p_actor;
+
+  if p_step = 'grade' then
+    if p_answer = 'approved' then
+      -- A grade is 1 to 5.
+      begin
+        v_grade := (p_detail->>'grade')::integer;
+      exception when others then
+        v_grade := null;
+      end;
+      if v_grade is null or v_grade < 1 or v_grade > 5 then
+        raise exception 'Pick a grade (1-5) before approving.' using errcode = '22023';
+      end if;
+      if coalesce(t.hr_verified, false) then
+        raise exception 'Cannot edit core details of a task that has already been verified by HR.' using errcode = '22023';
+      end if;
+      if t.status in ('INCOMPLETE', 'AWAITING APPROVAL') then
+        if v_bulk then
+          update public.tasks set status = 'COMPLETED', grade = v_grade, remarks = coalesce(p_reason, ''),
+                 evaluated_by = p_actor, evaluated_at = v_now, edited_by = p_actor, edited_at = v_now
+           where id = p_record;
+        else
+          update public.tasks set status = 'COMPLETED', grade = v_grade, remarks = coalesce(p_reason, ''),
+                 end_at = coalesce(end_at, v_now), evaluated_by = p_actor, evaluated_at = v_now,
+                 hr_verified = false, hr_verified_at = null, hr_remarks = coalesce(hr_remarks, ''),
+                 edited_by = p_actor, edited_at = v_now
+           where id = p_record;
+        end if;
+        perform public._approval_task_log(p_record, p_actor, 'APPROVAL',
+          case when v_bulk then coalesce(p_reason, '') else coalesce(p_reason, 'Task approved by ' || coalesce(v_name, 'a head')) end,
+          jsonb_build_object('event', 'APPROVED', 'grade', v_grade) || case when v_bulk then jsonb_build_object('bulk', true) else '{}'::jsonb end);
+        if v_bulk then
+          perform public._approval_task_log(p_record, null, 'SYSTEM',
+            'Task bulk-approved by ' || coalesce(v_name, 'Admin') || ' — Grade: ' || v_grade,
+            jsonb_build_object('event', 'STATUS_CHANGE', 'old_status', 'BULK', 'new_status', 'COMPLETED', 'grade', v_grade));
+        end if;
+      elsif t.status = 'COMPLETED' and t.evaluated_by is not null then
+        -- A head changes the grade while HR has not verified it (only a grade a head gave).
+        update public.tasks set grade = v_grade, remarks = coalesce(p_reason, ''), end_at = coalesce(end_at, v_now),
+               evaluated_by = p_actor, evaluated_at = v_now,
+               hr_verified = false, hr_verified_at = null, hr_remarks = coalesce(hr_remarks, ''),
+               edited_by = p_actor, edited_at = v_now
+         where id = p_record;
+        perform public._approval_task_log(p_record, p_actor, 'APPROVAL',
+          coalesce(p_reason, coalesce(v_name, 'A head') || ' updated the grade to ' || v_grade || '.'),
+          jsonb_build_object('event', 'GRADE_UPDATED', 'grade', v_grade));
+      else
+        raise exception 'Invalid pipeline transition: can only approve tasks from INCOMPLETE or AWAITING APPROVAL' using errcode = '22023';
+      end if;
+
+    elsif p_answer = 'returned' then
+      if t.status not in ('INCOMPLETE', 'AWAITING APPROVAL') then
+        raise exception 'Invalid pipeline transition: can only reject tasks from INCOMPLETE or AWAITING APPROVAL' using errcode = '22023';
+      end if;
+      if v_bulk then
+        update public.tasks set status = 'NOT APPROVED', grade = 0, remarks = p_reason,
+               evaluated_by = p_actor, evaluated_at = v_now, edited_by = p_actor, edited_at = v_now
+         where id = p_record;
+      else
+        update public.tasks set status = 'NOT APPROVED', grade = 0, remarks = p_reason,
+               evaluated_by = p_actor, evaluated_at = v_now,
+               hr_verified = false, hr_verified_at = null, hr_remarks = '',
+               edited_by = p_actor, edited_at = v_now
+         where id = p_record;
+      end if;
+      perform public._approval_task_log(p_record, p_actor, 'APPROVAL', p_reason,
+        jsonb_build_object('event', 'REJECTED', 'grade', 0) || case when v_bulk then jsonb_build_object('bulk', true) else '{}'::jsonb end);
+      if v_bulk then
+        perform public._approval_task_log(p_record, null, 'SYSTEM', 'Task bulk-rejected by ' || coalesce(v_name, 'Admin') || '.',
+          jsonb_build_object('event', 'STATUS_CHANGE', 'old_status', 'BULK', 'new_status', 'NOT APPROVED', 'grade', 0));
+      end if;
+
+    elsif p_answer = 'taken_back' then
+      -- The head's undo (the old "undo bulk approval"): back to awaiting approval, nothing graded.
+      if t.status not in ('COMPLETED', 'NOT APPROVED') then
+        raise exception 'Nothing to undo: this task has not been graded or returned.' using errcode = '22023';
+      end if;
+      if coalesce(t.hr_verified, false) then
+        raise exception 'Undo the HR verification first.' using errcode = '22023';
+      end if;
+      update public.tasks set status = 'AWAITING APPROVAL', grade = 0, remarks = '', hr_verified = false, hr_verified_at = null,
+             evaluated_by = null, evaluated_at = null, edited_by = p_actor, edited_at = v_now
+       where id = p_record;
+      perform public._approval_task_log(p_record, null, 'SYSTEM', 'Bulk approval reverted by Manager.',
+        jsonb_build_object('event', 'STATUS_CHANGE', 'new_status', 'AWAITING APPROVAL'));
+      -- The task is back at the start: HR's step has no standing answer any more.
+      update public.approval_answers n set cleared_at = now(), cleared_by = p_actor, cleared_reason = 'grade taken back'
+        from public.approvals a
+       where a.type_key = 'task' and a.record_id = p_record and n.approval_id = a.id
+         and n.step_key = 'verify' and n.cleared_at is null;
+    else
+      raise exception 'A task''s grade step takes approve or return.' using errcode = '22023';
+    end if;
+    return;
+  end if;
+
+  -- HR's step
+  if p_answer = 'approved' then
+    if t.status = 'NOT APPROVED' then
+      raise exception 'HR already answered this task: it was returned, and the employee resubmits it first.' using errcode = '22023';
+    end if;
+    if coalesce(t.hr_verified, false) then
+      raise exception 'HR already answered this task: it is verified.' using errcode = '22023';
+    end if;
+    if t.status <> 'COMPLETED' then
+      raise exception 'Invalid pipeline transition: HR verify requires status=COMPLETE and hrVerified=false' using errcode = '22023';
+    end if;
+    if t.evaluated_by is null then
+      raise exception 'Invalid pipeline state: HR verification requires evaluatedBy' using errcode = '22023';
+    end if;
+    update public.tasks set hr_verified = true, hr_verified_at = v_now, hr_remarks = coalesce(p_reason, ''),
+           edited_by = p_actor, edited_at = v_now
+     where id = p_record;
+    perform public._approval_task_log(p_record, p_actor, 'HR_NOTE',
+      coalesce(p_reason, case when v_bulk then 'Bulk verified by HR' else 'Task verified by HR (' || coalesce(v_name, 'HR') || ')' end),
+      jsonb_build_object('event', 'HR_VERIFIED') || case when v_bulk then jsonb_build_object('bulk', true) else '{}'::jsonb end);
+    if v_bulk then
+      perform public._approval_task_log(p_record, null, 'SYSTEM', 'Task bulk-verified by HR (' || coalesce(v_name, 'HR') || ').',
+        jsonb_build_object('event', 'HR_VERIFIED', 'bulk', true));
+    end if;
+
+  elsif p_answer = 'returned' then
+    if t.status <> 'COMPLETED' or coalesce(t.hr_verified, false) then
+      raise exception 'Invalid pipeline transition: HR reject requires status=COMPLETE and hrVerified=false' using errcode = '22023';
+    end if;
+    update public.tasks set status = 'NOT APPROVED', hr_verified = false, hr_verified_at = null, hr_remarks = p_reason,
+           edited_by = p_actor, edited_at = v_now
+     where id = p_record;
+    perform public._approval_task_log(p_record, p_actor, 'HR_NOTE', p_reason, jsonb_build_object('event', 'HR_REJECTED'));
+
+  elsif p_answer = 'taken_back' then
+    -- HR's undo of a verification.
+    if t.status <> 'COMPLETED' or not coalesce(t.hr_verified, false) then
+      raise exception 'Invalid pipeline transition: HR undo requires status=COMPLETE and hrVerified=true' using errcode = '22023';
+    end if;
+    update public.tasks set hr_verified = false, hr_verified_at = null, hr_remarks = '', edited_by = p_actor, edited_at = v_now
+     where id = p_record;
+    perform public._approval_task_log(p_record, null, 'SYSTEM', 'HR verification undone by ' || coalesce(v_name, 'HR') || '.',
+      jsonb_build_object('event', 'HR_UNDO'));
+  else
+    raise exception 'A task''s HR step takes verify or return.' using errcode = '22023';
+  end if;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_task_can_read(p_record uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  select coalesce((
+    select t.logged_by = me.id or t.reported_to = me.id or t.evaluated_by = me.id
+           or coalesce(me.is_hr, false) or coalesce(me.is_super_admin, false)
+           or (coalesce(me.is_head, false) and not (me.department is distinct from c.department))
+      from public.tasks t
+      join public.employees c on c.id = t.logged_by
+      join public.employees me on me.id = public.get_employee_id()
+     where t.id = p_record
+  ), false);
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_task_card(p_record uuid)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  select jsonb_build_object(
+    'noun', 'Task',
+    'ref', to_char(t.created_at at time zone 'Asia/Manila', 'FMDD Mon YYYY'),
+    'title', left(coalesce(nullif(t.project_title, ''),
+                           case when t.task_description ~ '^\s*[\[{]' then 'Checklist task' else nullif(t.task_description, '') end,
+                           'Task'), 120),
+    'person_id', t.logged_by,
+    'person_name', e.name,
+    'summary', left(coalesce(e.name, 'An employee') || ': '
+                    || coalesce(nullif(t.project_title, ''),
+                                case when t.task_description ~ '^\s*[\[{]' then 'Checklist task' else nullif(t.task_description, '') end,
+                                'a task'), 280),
+    -- HR's clock starts when the head's grade lands.
+    'opened_at', case when t.status = 'COMPLETED' then coalesce(t.evaluated_at, t.created_at) else t.created_at end,
+    'listable', t.status in ('INCOMPLETE', 'AWAITING APPROVAL')
+                or (t.status = 'COMPLETED' and not coalesce(t.hr_verified, false) and t.evaluated_by is not null)
+  )
+  from public.tasks t
+  left join public.employees e on e.id = t.logged_by
+  where t.id = p_record;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_task_describe(p_record uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+declare
+  t public.tasks;
+  v_state text;
+  v_current text;
+  v_answers jsonb := '[]'::jsonb;
+  v_by uuid;
+  v_at timestamptz;
+  v_reason text;
+  v_grade jsonb;
+begin
+  select * into t from public.tasks where id = p_record;
+  if t.id is null then
+    return null;
+  end if;
+  v_grade := case when t.evaluated_by is not null and t.status in ('COMPLETED', 'NOT APPROVED') and coalesce(t.grade, 0) > 0
+                  then jsonb_build_array(jsonb_build_object(
+                         'step', 'grade', 'answer', 'approved', 'by', t.evaluated_by, 'reason', nullif(t.remarks, ''),
+                         'at', t.evaluated_at, 'detail', jsonb_build_object('grade', t.grade)))
+                  else '[]'::jsonb end;
+  if t.status in ('INCOMPLETE', 'AWAITING APPROVAL') then
+    v_state := 'waiting';
+    v_current := 'grade';
+  elsif t.status = 'COMPLETED' then
+    if t.evaluated_by is null and not coalesce(t.hr_verified, false) then
+      -- Graded by nobody and not verified: in neither queue today.
+      return null;
+    end if;
+    v_answers := v_grade;
+    if coalesce(t.hr_verified, false) then
+      v_state := 'approved';
+      v_by := t.edited_by;
+      v_at := t.hr_verified_at;
+      v_reason := nullif(t.hr_remarks, '');
+      v_answers := v_answers || jsonb_build_array(jsonb_build_object(
+        'step', 'verify', 'answer', 'approved', 'by', t.edited_by, 'reason', v_reason,
+        'at', coalesce(t.hr_verified_at, t.edited_at)));
+    else
+      v_state := 'waiting';
+      v_current := 'verify';
+    end if;
+  elsif t.status = 'NOT APPROVED' then
+    v_state := 'returned';
+    if coalesce(t.grade, 0) > 0 then
+      -- HR returned it: the head's grade stays on the task.
+      v_by := t.edited_by;
+      v_at := coalesce(t.edited_at, now());
+      v_reason := nullif(t.hr_remarks, '');
+      v_answers := v_grade || jsonb_build_array(jsonb_build_object(
+        'step', 'verify', 'answer', 'returned', 'by', t.edited_by, 'reason', v_reason,
+        'at', greatest(v_at, coalesce(t.evaluated_at, v_at) + interval '1 millisecond')));
+    else
+      v_by := t.evaluated_by;
+      v_at := t.evaluated_at;
+      v_reason := nullif(t.remarks, '');
+      v_answers := jsonb_build_array(jsonb_build_object(
+        'step', 'grade', 'answer', 'returned', 'by', t.evaluated_by, 'reason', v_reason, 'at', t.evaluated_at));
+    end if;
+  elsif t.status in ('DELETED', 'ON_HOLD', 'CANCELLED') then
+    -- Off every list. A task that comes back from hold opens a new round.
+    v_state := 'cancelled';
+  else
+    return null;
+  end if;
+  return jsonb_build_object(
+    'state', v_state,
+    'by', v_by,
+    'at', v_at,
+    'reason', v_reason,
+    'opener', t.logged_by,
+    'notify', (select coalesce(to_jsonb(array_agg(distinct x)), '[]'::jsonb)
+                 from (select t.logged_by as x union all select t.reported_to) s where x is not null),
+    'current', v_current,
+    'answers', case when v_state = 'cancelled' then null else v_answers end
+  );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_task_grade_people(p_record uuid)
+ RETURNS SETOF uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  select e.id
+    from public.tasks t
+    join public.employees c on c.id = t.logged_by
+    join public.employees e on not coalesce(e.is_deleted, false) and e.id is distinct from t.logged_by
+   where t.id = p_record
+     and t.status in ('INCOMPLETE', 'AWAITING APPROVAL')
+     and (
+       (t.reported_to is not null and e.id = t.reported_to and (coalesce(e.is_head, false) or coalesce(e.is_super_admin, false)))
+       or (t.reported_to is null and coalesce(e.is_head, false)
+           and ((nullif(e.sub_department, '') is not null and coalesce(c.sub_department, '') = e.sub_department)
+                or (nullif(e.sub_department, '') is null and c.department = e.department))
+           and (t.status = 'INCOMPLETE'
+                or not (coalesce(c.sub_department, '') = 'MARKETING' or coalesce(c.department, '') = 'MARKETING')))
+     );
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_task_log(p_task uuid, p_author uuid, p_type text, p_content text, p_meta jsonb)
+ RETURNS void
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = Apply).
+  insert into public.task_activity (task_id, author_id, type, content, metadata) values (p_task, p_author, p_type, p_content, p_meta);
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_task_old_waiting()
+ RETURNS TABLE(person_id uuid, record_id uuid)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the agreement check).
+  select g.p, t.id
+    from public.tasks t
+    cross join lateral public._approval_task_grade_people(t.id) g(p)
+   where t.status in ('INCOMPLETE', 'AWAITING APPROVAL')
+  union all
+  select v.p, t.id
+    from public.tasks t
+    cross join lateral public._approval_task_verify_people(t.id) v(p)
+   where t.status = 'COMPLETED' and not coalesce(t.hr_verified, false) and t.evaluated_by is not null;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_task_person_on_step(p_step text, p_record uuid, p_actor uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  select coalesce((
+    select case
+      when t.logged_by = e.id then false
+      when coalesce(e.is_super_admin, false) then true
+      when p_step = 'verify' then coalesce(e.is_hr, false)
+      else
+        (t.reported_to is not null and t.reported_to = e.id and coalesce(e.is_head, false))
+        or (t.evaluated_by = e.id and coalesce(e.is_head, false))
+        or (t.reported_to is null and coalesce(e.is_head, false)
+            and ((nullif(e.sub_department, '') is not null and coalesce(c.sub_department, '') = e.sub_department)
+                 or (nullif(e.sub_department, '') is null and c.department = e.department))
+            and (t.status <> 'AWAITING APPROVAL'
+                 or not (coalesce(c.sub_department, '') = 'MARKETING' or coalesce(c.department, '') = 'MARKETING')))
+    end
+      from public.tasks t
+      join public.employees c on c.id = t.logged_by
+      join public.employees e on e.id = p_actor and not coalesce(e.is_deleted, false)
+     where t.id = p_record
+  ), false);
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_task_records()
+ RETURNS SETOF uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = approval_backfill).
+  select t.id from public.tasks t
+   where t.status in ('INCOMPLETE', 'AWAITING APPROVAL')
+      or (t.status = 'COMPLETED' and t.evaluated_by is not null and not coalesce(t.hr_verified, false))
+      or (t.status = 'COMPLETED' and coalesce(t.hr_verified, false)
+          and coalesce(t.hr_verified_at, t.evaluated_at, t.created_at) >= now() - interval '120 days')
+      or (t.status = 'NOT APPROVED' and coalesce(t.edited_at, t.evaluated_at, t.created_at) >= now() - interval '120 days')
+      or exists (select 1 from public.approvals a where a.type_key = 'task' and a.record_id = t.id and a.state = 'waiting');
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_task_step_people(p_step text, p_record uuid)
+ RETURNS SETOF uuid
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+begin
+  if p_step = 'grade' then
+    return query select p from public._approval_task_grade_people(p_record) p;
+  else
+    return query select p from public._approval_task_verify_people(p_record) p;
+  end if;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_task_verify_people(p_record uuid)
+ RETURNS SETOF uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  select e.id
+    from public.tasks t
+    join public.employees e on not coalesce(e.is_deleted, false) and coalesce(e.is_hr, false) and e.id is distinct from t.logged_by
+   where t.id = p_record
+     and t.status = 'COMPLETED' and not coalesce(t.hr_verified, false) and t.evaluated_by is not null;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._approval_time_off_staff()
  RETURNS SETOF uuid
  LANGUAGE sql
@@ -7170,6 +9478,928 @@ AS $function$
   select e.id from public.employees e
    where not coalesce(e.is_deleted, false)
      and (coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false) or coalesce(e.can_manage_leaves, false));
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_timeoff_row(p_table text, p_record uuid)
+ RETURNS TABLE(employee_id uuid, head_id uuid, head_status text, head_note text, head_decided_at timestamp with time zone, hr_override boolean, status text, hr_notes text, hr_processed_by uuid, hr_processed_at timestamp with time zone, hours numeric, approved_hours numeric, work_date date, created_at timestamp with time zone)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+#variable_conflict use_column
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+begin
+  if p_table = 'overtime_requests' then
+    return query
+      select f.employee_id, f.head_id, f.head_status, f.head_note, f.head_decided_at, f.hr_override, f.status,
+             f.hr_notes, f.hr_processed_by, f.hr_processed_at, f.hours, f.approved_hours, f.date, f.created_at
+        from public.overtime_requests f where f.id = p_record;
+  elsif p_table = 'undertime_requests' then
+    return query
+      select f.employee_id, f.head_id, f.head_status, f.head_note, f.head_decided_at, f.hr_override, f.status,
+             f.hr_notes, f.hr_processed_by, f.hr_processed_at, f.hours, f.approved_hours, f.date, f.created_at
+        from public.undertime_requests f where f.id = p_record;
+  end if;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_timeoff_row_apply(p_type text, p_record uuid, p_step text, p_answer text, p_reason text, p_detail jsonb, p_actor uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the engine).
+declare
+  v_table text := public._approval_timeoff_row_table(p_type);
+  g record;
+  v_status text;
+  v_sig text;
+  v_hours numeric;
+begin
+  -- Lock the request first, as today's decision functions do.
+  perform public._approval_timeoff_row_lock(p_type, p_record);
+  select * into g from public._approval_timeoff_row(v_table, p_record);
+  if g.employee_id is null then
+    raise exception 'Request not found.' using errcode = 'P0002';
+  end if;
+  -- The engine's own check: today some of these rely on the caller's row access, which does not apply here.
+  if g.employee_id = p_actor then
+    raise exception 'You cannot answer your own request.' using errcode = '42501';
+  end if;
+
+  if p_step = 'head' then
+    if p_answer = 'taken_back' then
+      raise exception 'The department head''s answer stands. HR can override it.' using errcode = '22023';
+    end if;
+    if g.status = 'CANCELLED' then
+      raise exception 'This request was withdrawn.' using errcode = '22023';
+    end if;
+    if g.status <> 'PENDING' or g.head_status <> 'PENDING' then
+      raise exception 'The department head has already answered.' using errcode = '22023';
+    end if;
+    select signature_path into v_sig from public.employees where id = p_actor;
+    -- As the head decision is written today: the decider becomes the routed head on the record.
+    execute format('update public.%I set head_status = $1, head_note = $2, head_decided_at = now(), '
+                   'head_signature_version = $3, head_id = $4 where id = $5', v_table)
+      using case p_answer when 'approved' then 'APPROVED' else 'REJECTED' end, p_reason, v_sig, p_actor, p_record;
+    return;
+  end if;
+
+  -- The HR step.
+  if g.status = 'CANCELLED' then
+    raise exception 'This request was withdrawn.' using errcode = '22023';
+  end if;
+  if p_answer = 'taken_back' or g.status <> 'PENDING' then
+    -- Undo, as HR does today (a change of mind is an undo, then the new decision). Overtime whose credited hours
+    -- were already spent is refused here, and nothing is saved.
+    if p_type = 'overtime' then
+      perform public.undo_overtime_decision(p_record, p_actor);
+    else
+      perform public.undo_undertime_decision(p_record, p_actor);
+    end if;
+    if p_answer = 'taken_back' then
+      return;
+    end if;
+    select * into g from public._approval_timeoff_row(v_table, p_record);
+  end if;
+
+  -- Approving before the head said yes, or over the head's no, is HR's override, and it needs a reason.
+  -- A head who has not answered at all is not a no: today's decision function refuses that, and so does this.
+  if p_answer = 'approved' and g.head_status <> 'APPROVED' and not g.hr_override then
+    if g.head_status = 'PENDING' then
+      raise exception 'The department head has not answered yet. Answer for the head, or wait for them.' using errcode = '22023';
+    end if;
+    if p_reason is null then
+      raise exception 'Approving over the department head needs a reason.' using errcode = '22023';
+    end if;
+    execute format('update public.%I set hr_override = true where id = $1', v_table) using p_record;
+  end if;
+
+  v_hours := case when p_answer = 'approved' then nullif(p_detail->>'approved_hours', '')::numeric end;
+  if p_type = 'overtime' then
+    v_status := case when p_answer <> 'approved' then 'REJECTED'
+                     when p_detail->>'credit' = 'offset' then 'APPROVED_OFFSET'
+                     when p_detail->>'credit' = 'paid' then 'APPROVED_PAID' end;
+    if v_status is null then
+      raise exception 'Say whether the approved hours are credited as Offset or paid.' using errcode = '22023';
+    end if;
+    perform public.decide_overtime_request(p_record, v_status, v_hours, p_reason, p_actor);
+  else
+    perform public.decide_undertime_request(p_record, case p_answer when 'approved' then 'APPROVED' else 'REJECTED' end,
+                                            v_hours, p_reason, p_actor);
+  end if;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_timeoff_row_ask()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_type text := tg_argv[0];
+  v_mode text := public._approval_mode(tg_argv[0]);
+  v_id uuid;
+begin
+  if v_mode = 'off' then
+    return null;
+  end if;
+  for v_id in select n.id from newrows n loop
+    begin
+      perform public._approval_ensure(v_type, v_id, v_mode = 'live');
+    exception when others then
+      perform public._approval_log_error(v_type, v_id, 'ask', sqlerrm, sqlstate);
+    end;
+  end loop;
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_timeoff_row_can_read(p_type text, p_record uuid)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+declare
+  v_me uuid;
+begin
+  -- The person who filed it, the routed head, and the people who run Time off.
+  v_me := public.get_employee_id();
+  if v_me is null then
+    return false;
+  end if;
+  return exists (
+    select 1 from public._approval_timeoff_row(public._approval_timeoff_row_table(p_type), p_record) g
+     where g.employee_id = v_me or g.head_id = v_me
+        or exists (select 1 from public._approval_time_off_staff() s where s = v_me)
+  );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_timeoff_row_card(p_type text, p_record uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+declare
+  g record;
+  v_name text;
+  v_label text;
+  v_day text;
+begin
+  select * into g from public._approval_timeoff_row(public._approval_timeoff_row_table(p_type), p_record);
+  if g.employee_id is null then
+    return null;
+  end if;
+  select e.name into v_name from public.employees e where e.id = g.employee_id;
+  select t.label into v_label from public.approval_types t where t.key = p_type;
+  v_day := to_char(g.work_date, 'FMDD Mon YYYY');
+  return jsonb_build_object(
+    'noun', v_label,
+    'ref', v_day,
+    'title', trim_scale(g.hours)::text || ' hrs ' || v_label,
+    'person_id', g.employee_id,
+    'person_name', v_name,
+    'summary', left(coalesce(v_name, 'An employee') || ': ' || trim_scale(g.hours)::text || ' hrs ' || v_label || ' (' || v_day || ')', 280),
+    'opened_at', g.created_at,
+    'listable', g.status = 'PENDING'
+  );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_timeoff_row_describe(p_type text, p_record uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+declare
+  g record;
+  v_has_head boolean;
+  v_state text;
+  v_closed boolean;
+  v_answers jsonb := '[]'::jsonb;
+begin
+  select * into g from public._approval_timeoff_row(public._approval_timeoff_row_table(p_type), p_record);
+  if g.employee_id is null then
+    return null;
+  end if;
+  v_state := case when g.status = 'PENDING' then 'waiting'
+                  when g.status like 'APPROVED%' then 'approved'
+                  when g.status = 'REJECTED' then 'declined'
+                  when g.status = 'CANCELLED' then 'cancelled' end;
+  if v_state is null then
+    return null;
+  end if;
+  v_closed := v_state in ('approved', 'declined');
+  -- A request filed without a routed head has no head step.
+  v_has_head := g.head_id is not null or g.head_status <> 'APPROVED';
+  if v_has_head and g.head_status in ('APPROVED', 'REJECTED') then
+    v_answers := v_answers || jsonb_build_array(jsonb_build_object(
+      'step', 'head', 'answer', case g.head_status when 'APPROVED' then 'approved' else 'declined' end,
+      'by', g.head_id, 'reason', g.head_note, 'at', g.head_decided_at));
+  end if;
+  if v_closed then
+    v_answers := v_answers || jsonb_build_array(jsonb_build_object(
+      'step', 'hr', 'answer', case v_state when 'approved' then 'approved' else 'declined' end,
+      'by', g.hr_processed_by, 'reason', g.hr_notes, 'at', g.hr_processed_at,
+      'detail', (case when g.approved_hours is not null then jsonb_build_object('approved_hours', g.approved_hours) else '{}'::jsonb end)
+                || (case when p_type = 'overtime' and g.status = 'APPROVED_OFFSET' then jsonb_build_object('credit', 'offset')
+                         when p_type = 'overtime' and g.status = 'APPROVED_PAID' then jsonb_build_object('credit', 'paid')
+                         else '{}'::jsonb end)
+                || (case when g.hr_override then jsonb_build_object('override', true) else '{}'::jsonb end)));
+  end if;
+  return jsonb_build_object(
+    'state', v_state,
+    'by', case when v_closed then g.hr_processed_by end,
+    'at', case when v_closed then g.hr_processed_at end,
+    'reason', case when v_closed then g.hr_notes end,
+    'opener', g.employee_id,
+    'notify', jsonb_build_array(g.employee_id),
+    'current', case when v_has_head and g.head_status = 'PENDING' then 'head' else 'hr' end,
+    'skip', case when v_has_head then '[]'::jsonb else jsonb_build_array('head') end,
+    -- A withdrawn request keeps the answers it had; they are not re-read.
+    'answers', case when v_state = 'cancelled' then null else v_answers end
+  );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_timeoff_row_lock(p_type text, p_record uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the engine).
+begin
+  execute format('select 1 from public.%I where id = $1 for update', public._approval_timeoff_row_table(p_type)) using p_record;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_timeoff_row_observe()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_type text := tg_argv[0];
+  v_id uuid;
+  v_had boolean;
+begin
+  if public._approval_mode(tg_argv[0]) = 'off'
+     or coalesce(current_setting('approval.engine', true), '') = 'on' then
+    return null;
+  end if;
+  begin
+    v_had := exists (select 1 from public.approvals a where a.type_key = v_type and a.record_id = new.id);
+    v_id := public._approval_ensure(v_type, new.id);
+    if v_id is null or not v_had then
+      -- Not an Approval yet: filling it in from Describe already holds this.
+      return null;
+    end if;
+    perform public._approval_reconcile(v_id, v_type, new.id);
+  exception when others then
+    perform public._approval_log_error(v_type, new.id, 'observe', sqlerrm, sqlstate);
+  end;
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_timeoff_row_old_waiting(p_type text)
+ RETURNS TABLE(person_id uuid, record_id uuid)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the agreement check).
+begin
+  return query execute format($q$
+    select p.person, w.id
+      from (select l.id, l.employee_id as applicant,
+                   case when l.head_id is not null and l.head_status = 'PENDING' then l.head_id end as head
+              from public.%I l where l.status = 'PENDING') w
+      cross join lateral (
+        select s as person from public._approval_time_off_staff() s
+        union select w.head where w.head is not null
+      ) p
+     where p.person <> w.applicant
+       and exists (select 1 from public.employees e where e.id = p.person and not coalesce(e.is_deleted, false))
+  $q$, public._approval_timeoff_row_table(p_type));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_timeoff_row_person_on_step(p_step jsonb, p_record uuid, p_actor uuid)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+declare
+  v_applicant uuid;
+  v_head uuid;
+begin
+  select g.employee_id, g.head_id into v_applicant, v_head
+    from public._approval_timeoff_row(p_step->>'who_ref', p_record) g;
+  if v_applicant is null or p_actor = v_applicant then
+    return false;
+  end if;
+  return exists (
+    select 1 from public.employees e
+     where e.id = p_actor and not coalesce(e.is_deleted, false)
+       and ((p_step->>'who_kind' = 'head' and v_head = p_actor)
+            or coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false) or coalesce(e.can_manage_leaves, false)));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_timeoff_row_records(p_type text)
+ RETURNS SETOF uuid
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = approval_backfill).
+begin
+  return query execute format('select r.id from public.%I r', public._approval_timeoff_row_table(p_type));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_timeoff_row_step_people(p_step jsonb, p_record uuid)
+ RETURNS SETOF uuid
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+declare
+  v_applicant uuid;
+  v_head uuid;
+begin
+  select g.employee_id, g.head_id into v_applicant, v_head
+    from public._approval_timeoff_row(p_step->>'who_ref', p_record) g;
+  if v_applicant is null then
+    return;
+  end if;
+  -- The routed head, then (on their behalf, as today) the people who run Time off. HR's step: those people.
+  return query
+    select distinct x from (
+      select v_head as x where p_step->>'who_kind' = 'head'
+      union all select s from public._approval_time_off_staff() s
+    ) q
+    where x is not null and x <> v_applicant
+      and exists (select 1 from public.employees e where e.id = x and not coalesce(e.is_deleted, false));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_timeoff_row_table(p_type text)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+  select case p_type
+    when 'overtime' then 'overtime_requests'
+    when 'undertime' then 'undertime_requests'
+  end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_transmittal_apply(p_record uuid, p_step text, p_answer text, p_reason text, p_detail jsonb, p_actor uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the engine).
+declare
+  v_t public.transmittals;
+  v_res jsonb;
+  v_slot integer;
+  v_signer uuid;
+begin
+  -- The slip first, as today's functions lock it (the answer already holds it).
+  perform public._approval_transmittal_lock(p_record);
+  select * into v_t from public.transmittals where id = p_record;
+
+  if p_step in ('warehouse_checking', 'warehouse_releasing', 'technical_inspection') then
+    if p_answer = 'approved' then
+      v_res := public._transmittal_complete_stage_core(
+        p_actor, p_record, p_step,
+        nullif(p_detail->>'other_signer_id', '')::uuid, p_detail->>'other_signer_name',
+        p_detail->>'remarks', p_detail->>'no_pictures_reason',
+        coalesce((p_detail->>'sign_as_second')::boolean, false));
+    elsif p_answer = 'taken_back' then
+      v_res := public._transmittal_undo_signature_core(p_actor, p_record, 'stage', p_reason, p_step, null);
+      -- The co-signer's answer belonged to the signature that was undone.
+      update public.approval_answers n
+         set cleared_at = now(), cleared_by = p_actor, cleared_reason = 'stage undone'
+       where n.step_key = 'cosign:' || p_step and n.cleared_at is null
+         and n.approval_id in (select a.id from public.approvals a where a.type_key = 'transmittal' and a.record_id = p_record);
+    else
+      raise exception 'This Transmittal step cannot be answered with %.', p_answer using errcode = '22023';
+    end if;
+  elsif p_step in ('check_by_first', 'check_by_second') then
+    if p_answer = 'approved' then
+      -- The first free slot, or the one an old copy of the app asked for.
+      v_slot := coalesce(nullif(p_detail->>'slot', '')::integer, case when v_t.check_by_first_id is null then 1 else 2 end);
+      v_res := public._transmittal_check_core(p_actor, p_record, v_slot);
+    elsif p_answer = 'taken_back' then
+      if p_step = 'check_by_first' and v_t.check_by_first_id is not null and v_t.check_by_second_id is not null then
+        raise exception 'Undo the second Check by first.' using errcode = '22023';
+      end if;
+      select n.answered_by into v_signer
+        from public.approval_answers n
+        join public.approvals a on a.id = n.approval_id
+       where a.type_key = 'transmittal' and a.record_id = p_record and n.step_key = p_step and n.cleared_at is null
+       order by a.round desc, n.answered_at desc, n.id desc limit 1;
+      v_slot := case when v_signer is not null and v_signer = v_t.check_by_first_id then 1
+                     when v_signer is not null and v_signer = v_t.check_by_second_id then 2
+                     when v_t.check_by_second_id is not null then 2
+                     else 1 end;
+      v_res := public._transmittal_undo_signature_core(p_actor, p_record, 'check_by', p_reason, null, v_slot);
+    else
+      raise exception 'This Transmittal step cannot be answered with %.', p_answer using errcode = '22023';
+    end if;
+  else
+    raise exception 'This Transmittal step cannot be answered here.' using errcode = '22023';
+  end if;
+  perform set_config('approval.transmittal_result', coalesce(v_res::text, ''), true);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_transmittal_card(p_record uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+declare
+  t public.transmittals;
+  v_name text;
+  v_word text;
+  v_at timestamptz;
+begin
+  select * into t from public.transmittals where id = p_record;
+  if t.id is null then
+    return null;
+  end if;
+  select e.name into v_name from public.employees e where e.id = t.prepared_by;
+  v_word := case t.state
+              when 'warehouse_checking' then 'Warehouse checking'
+              when 'warehouse_releasing' then 'releasing'
+              when 'technical_inspection' then 'Technical inspection'
+              when 'awaiting_check' then 'Check by'
+            end;
+  -- The clock runs from when the slip last moved: its submit or its latest signature.
+  v_at := greatest(t.submitted_at,
+                   (select max(st.completed_at) from public.transmittal_stages st where st.transmittal_id = p_record),
+                   t.check_by_first_at, t.check_by_second_at);
+  return jsonb_build_object(
+    'noun', 'Transmittal',
+    'ref', t.number,
+    'title', t.number,
+    'person_id', t.prepared_by,
+    'person_name', v_name,
+    'summary', left(t.number || coalesce(' is ready for ' || v_word, ''), 280),
+    'opened_at', coalesce(v_at, t.created_at),
+    'listable', t.submitted_at is not null and t.state in ('warehouse_checking', 'warehouse_releasing', 'technical_inspection', 'awaiting_check')
+  );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_transmittal_cosign(p_actor uuid, p_record uuid, p_step text, p_answer text, p_reason text, p_seen_state text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the engine).
+declare
+  v_stage public.transmittal_stages;
+  v_id uuid;
+  v_a public.approvals;
+  v_res jsonb;
+  v_number text;
+begin
+  if p_step not in ('warehouse_checking', 'warehouse_releasing', 'technical_inspection') then
+    raise exception 'approval_answer: only a signed stage is confirmed or declined' using errcode = '22023';
+  end if;
+  if p_answer not in ('approved', 'declined') then
+    raise exception 'approval_answer: the co-signer confirms or declines' using errcode = '22023';
+  end if;
+  perform public._approval_transmittal_lock(p_record);
+  select * into v_stage from public.transmittal_stages s where s.transmittal_id = p_record and s.stage = p_step;
+  if v_stage.id is null then
+    raise exception 'approval_answer: that stage doesn''t exist' using errcode = '22023';
+  end if;
+  v_id := public._approval_ensure('transmittal', p_record);
+  if v_id is null then
+    raise exception 'approval_answer: this record was not found, or never waits for approval' using errcode = 'P0002';
+  end if;
+  select * into v_a from public.approvals where id = v_id for update;
+  if p_seen_state is not null and v_a.state is distinct from p_seen_state then
+    raise exception 'approval_answer: someone already answered this; reload to see it' using errcode = 'AP409';
+  end if;
+
+  perform set_config('approval.engine', 'on', true);
+  v_res := public._transmittal_confirm_signature_core(p_actor, v_stage.id, p_answer = 'approved');
+  perform set_config('approval.engine', 'off', true);
+
+  update public.approval_answers
+     set cleared_at = now(), cleared_by = p_actor, cleared_reason = 'changed'
+   where approval_id = v_id and step_key = 'cosign:' || p_step and answered_by = p_actor and cleared_at is null;
+  insert into public.approval_answers (approval_id, step_key, answered_by, answer, reason, detail)
+  values (v_id, 'cosign:' || p_step, p_actor, p_answer, p_reason, jsonb_build_object('cosign', true));
+
+  -- The person who signed hears a decline, with its reason.
+  if p_answer = 'declined' and v_stage.completed_by is not null and v_stage.completed_by <> p_actor then
+    select t.number into v_number from public.transmittals t where t.id = p_record;
+    insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+    values (v_stage.completed_by, p_actor, 'TRANSMITTAL_APPROVAL_ANSWERED',
+            'Transmittal signature declined',
+            left(coalesce(v_number, 'A Transmittal') || ': ' || p_reason, 280), p_record::text);
+  end if;
+
+  perform set_config('approval.transmittal_result', (v_res || jsonb_build_object('notify_id', null))::text, true);
+  return public._approval_read(v_id, p_actor);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_transmittal_describe(p_record uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+declare
+  t public.transmittals;
+  s record;
+  c record;
+  v_state text;
+  v_skip jsonb;
+  v_cur text;
+  v_answers jsonb := '[]'::jsonb;
+  v_by uuid;
+  v_at timestamptz;
+  n integer := 0;
+begin
+  select * into t from public.transmittals where id = p_record;
+  -- A draft is not an Approval yet.
+  if t.id is null or t.submitted_at is null then
+    return null;
+  end if;
+  v_state := case t.state when 'closed' then 'approved' when 'cancelled' then 'cancelled' else 'waiting' end;
+  -- The steps this slip does not use.
+  select coalesce(jsonb_agg(k), '[]'::jsonb) into v_skip
+    from unnest(array[
+      case when not t.check_warehouse then 'warehouse_checking' end,
+      case when not (t.check_warehouse and t.check_technical) then 'warehouse_releasing' end,
+      case when not t.check_technical then 'technical_inspection' end
+    ]) k
+   where k is not null;
+  v_cur := case t.state
+             when 'warehouse_checking' then 'warehouse_checking'
+             when 'warehouse_releasing' then 'warehouse_releasing'
+             when 'technical_inspection' then 'technical_inspection'
+             when 'closed' then 'check_by_second'
+             else case when t.check_by_first_id is null and t.check_by_second_id is null then 'check_by_first' else 'check_by_second' end
+           end;
+
+  for s in
+    select st.stage, st.completed_by, st.completed_at from public.transmittal_stages st
+     where st.transmittal_id = p_record and st.completed_at is not null and not (v_skip ? st.stage)
+     order by st.completed_at
+  loop
+    v_answers := v_answers || jsonb_build_array(jsonb_build_object(
+      'step', s.stage, 'answer', 'approved', 'by', s.completed_by, 'at', s.completed_at, 'detail', '{}'::jsonb));
+  end loop;
+  -- The two Check by signatures, in the order they were given.
+  for c in
+    select v.sig_id, v.sig_at from (values (t.check_by_first_id, t.check_by_first_at, 1), (t.check_by_second_id, t.check_by_second_at, 2)) v(sig_id, sig_at, slot_no)
+     where v.sig_id is not null
+     order by v.sig_at, v.slot_no
+  loop
+    n := n + 1;
+    v_answers := v_answers || jsonb_build_array(jsonb_build_object(
+      'step', case n when 1 then 'check_by_first' else 'check_by_second' end,
+      'answer', 'approved', 'by', c.sig_id, 'at', c.sig_at, 'detail', '{}'::jsonb));
+    v_by := c.sig_id;
+    v_at := c.sig_at;
+  end loop;
+
+  return jsonb_build_object(
+    'state', v_state,
+    'by', case when v_state = 'approved' then v_by end,
+    'at', case when v_state = 'approved' then coalesce(t.closed_at, v_at) end,
+    'reason', null,
+    'opener', t.prepared_by,
+    'notify', jsonb_build_array(t.prepared_by),
+    'current', v_cur,
+    'skip', v_skip,
+    'answers', case when v_state = 'cancelled' then null else v_answers end
+  );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_transmittal_handles(p_record uuid, p_stage text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated (caller = the engine).
+  select p_stage in ('warehouse_checking', 'warehouse_releasing', 'technical_inspection')
+     and exists (select 1 from public.transmittals t where t.id = p_record and t.submitted_at is not null and t.state = p_stage);
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_transmittal_hold(p_approval uuid, p_record uuid, p_stage text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the engine).
+declare
+  v_a public.approvals;
+  v_t public.transmittals;
+  v_st public.transmittal_stages;
+  v_type public.approval_types;
+  v_card jsonb;
+  v_notices jsonb := '[]'::jsonb;
+  v_other uuid;
+  v_na integer := 0;
+begin
+  select * into v_a from public.approvals where id = p_approval;
+  select * into v_t from public.transmittals where id = p_record;
+  select * into v_st from public.transmittal_stages s where s.transmittal_id = p_record and s.stage = p_stage;
+  if v_st.completed_at is null then
+    return;
+  end if;
+  select * into v_type from public.approval_types where key = 'transmittal';
+  v_card := public._approval_card('transmittal', p_record);
+
+  if v_a.state = 'waiting' then
+    v_notices := coalesce((
+      select jsonb_agg(jsonb_build_object(
+               'recipient_id', p.id,
+               'type', v_type.notify_base || '_NEEDED',
+               'title', 'A ' || coalesce(v_card->>'noun', v_type.label) || ' needs your approval',
+               'message', left(coalesce(v_card->>'summary', v_type.label), 280),
+               'reference_id', p_record::text))
+        from (select distinct x as id from public._approval_step_people(v_a.steps -> (v_a.current_step - 1), p_record) x) p
+       where p.id is distinct from v_a.opened_by
+    ), '[]'::jsonb);
+  end if;
+
+  -- The registered co-signer who still has to confirm.
+  v_other := case
+    when v_st.first_confirmed is false then v_st.first_signer_id
+    when v_st.second_confirmed is false then v_st.second_signer_id
+  end;
+  if v_other is not null and v_other <> v_st.completed_by then
+    v_notices := v_notices || jsonb_build_array(jsonb_build_object(
+      'recipient_id', v_other,
+      'type', 'TRANSMITTAL_CONFIRM_SIGNATURE',
+      'title', 'Confirm your signature on ' || v_t.number,
+      'message', 'You are the second signatory on ' || v_t.number || '. Confirm or decline it.',
+      'reference_id', p_record::text));
+  end if;
+
+  -- NA lines: the preparer and the Check by list hear of them.
+  if p_stage = 'warehouse_checking' then
+    select count(*) into v_na from public.transmittal_lines l where l.transmittal_id = p_record and l.wh_rating = 'na';
+  elsif p_stage = 'technical_inspection' then
+    select count(*) into v_na from public.transmittal_lines l where l.transmittal_id = p_record and l.tech_rating = 'na';
+  end if;
+  if v_na > 0 then
+    v_notices := v_notices || coalesce((
+      select jsonb_agg(jsonb_build_object(
+               'recipient_id', r.u,
+               'type', 'TRANSMITTAL_NA_RAISED',
+               'title', v_t.number || ' has NA lines',
+               'message', v_t.number || ' was checked with ' || v_na || ' line' || case when v_na = 1 then '' else 's' end || ' rated NA.',
+               'reference_id', p_record::text))
+        from (
+          select v_t.prepared_by as u
+          union
+          select l.employee_id from public.ipas_signer_lists l
+            join public.employees e on e.id = l.employee_id
+           where l.list_key = 'transmittal_check_by' and not coalesce(e.is_deleted, false)
+        ) r
+       where r.u is not null
+    ), '[]'::jsonb);
+  end if;
+
+  insert into public.transmittal_pending_notices (transmittal_id, stage_id, signer_id, signed_at, notices, due_at)
+  values (p_record, v_st.id, v_st.completed_by, v_st.completed_at, v_notices, v_st.completed_at + public.transmittal_quick_undo_window())
+  on conflict (stage_id, signed_at) do nothing;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_transmittal_lock(p_record uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the engine).
+begin
+  perform 1 from public.transmittals where id = p_record for update;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_transmittal_may_undo(p_type text, p_step jsonb, p_record uuid, p_actor uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select p_type = 'transmittal' and p_actor is not null
+     and exists (
+       select 1 from public.ipas_signer_lists l
+         join public.employees e on e.id = l.employee_id
+        where l.list_key = p_step->>'who_ref' and l.employee_id = p_actor and not coalesce(e.is_deleted, false)
+          and (p_step->>'who_ref' <> 'transmittal_check_by'
+               or not exists (select 1 from public.transmittals t where t.id = p_record and t.prepared_by = p_actor)));
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_transmittal_observe()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_mode text := public._approval_mode('transmittal');
+  v_a public.approvals;
+begin
+  if v_mode = 'off' or coalesce(current_setting('approval.engine', true), '') = 'on' then
+    return null;
+  end if;
+  begin
+    select * into v_a from public.approvals a
+     where a.type_key = 'transmittal' and a.record_id = new.id
+     order by a.round desc limit 1 for update;
+    if v_a.id is null then
+      -- Submitting opens the Approval. Live tells the first step's list; Silent opens it with no bell.
+      perform public._approval_ensure('transmittal', new.id, v_mode = 'live' and old.state = 'draft');
+      return null;
+    end if;
+    perform public._approval_reconcile(v_a.id, 'transmittal', new.id);
+    -- A co-signer's answer belongs to a signature: gone with it.
+    update public.approval_answers n
+       set cleared_at = now(), cleared_reason = 'stage undone on the old path'
+     where n.approval_id = v_a.id and n.step_key like 'cosign:%' and n.cleared_at is null
+       and not exists (select 1 from public.transmittal_stages s
+                        where s.transmittal_id = new.id and 'cosign:' || s.stage = n.step_key and s.completed_at is not null);
+  exception when others then
+    perform public._approval_log_error('transmittal', new.id, 'observe', sqlerrm, sqlstate);
+  end;
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_transmittal_observe_cosign()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_id uuid;
+  v_declined boolean;
+begin
+  if public._approval_mode('transmittal') = 'off' or coalesce(current_setting('approval.engine', true), '') = 'on'
+     or new.completed_at is null or old.completed_at is distinct from new.completed_at or v_actor is null then
+    return null;
+  end if;
+  begin
+    select a.id into v_id from public.approvals a
+     where a.type_key = 'transmittal' and a.record_id = new.transmittal_id
+     order by a.round desc limit 1;
+    if v_id is null then
+      return null;
+    end if;
+    v_declined := (new.first_signature_declined and not old.first_signature_declined)
+               or (new.second_signature_declined and not old.second_signature_declined);
+    update public.approval_answers
+       set cleared_at = now(), cleared_by = v_actor, cleared_reason = 'changed on the old path'
+     where approval_id = v_id and step_key = 'cosign:' || new.stage and answered_by = v_actor and cleared_at is null;
+    insert into public.approval_answers (approval_id, step_key, answered_by, answer, detail)
+    values (v_id, 'cosign:' || new.stage, v_actor, case when v_declined then 'declined' else 'approved' end,
+            jsonb_build_object('cosign', true, 'via', 'old path'));
+  exception when others then
+    perform public._approval_log_error('transmittal', new.transmittal_id, 'observe', sqlerrm, sqlstate);
+  end;
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_transmittal_old_waiting()
+ RETURNS TABLE(person_id uuid, record_id uuid)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the agreement check).
+begin
+  return query
+    select distinct l.employee_id, t.id
+      from public.transmittals t
+      join public.ipas_signer_lists l
+        on l.list_key = case t.state when 'technical_inspection' then 'transmittal_technical'
+                                     when 'awaiting_check' then 'transmittal_check_by'
+                                     else 'transmittal_warehouse' end
+      join public.employees e on e.id = l.employee_id
+     where t.submitted_at is not null
+       and t.state in ('warehouse_checking', 'warehouse_releasing', 'technical_inspection', 'awaiting_check')
+       and not coalesce(e.is_deleted, false)
+       and (t.state <> 'awaiting_check'
+            or (l.employee_id <> t.prepared_by
+                and l.employee_id is distinct from t.check_by_first_id
+                and l.employee_id is distinct from t.check_by_second_id));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_transmittal_person_on_step(p_step jsonb, p_record uuid, p_actor uuid)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+begin
+  if p_actor is null then
+    return false;
+  end if;
+  return exists (
+    select 1 from public.ipas_signer_lists l
+      join public.employees e on e.id = l.employee_id
+     where l.list_key = p_step->>'who_ref' and l.employee_id = p_actor and not coalesce(e.is_deleted, false)
+       and (p_step->>'who_ref' <> 'transmittal_check_by'
+            or not exists (select 1 from public.transmittals t
+                            where t.id = p_record
+                              and (p_actor = t.prepared_by
+                                   or p_actor = t.check_by_first_id
+                                   or p_actor = t.check_by_second_id))));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_transmittal_records()
+ RETURNS SETOF uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated (caller = the engine).
+  select t.id from public.transmittals t where t.submitted_at is not null;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_transmittal_stage_taken(p_record uuid, p_stage text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated (caller = the engine).
+  select exists (
+    select 1 from public.transmittals t
+     where t.id = p_record and t.submitted_at is not null
+       and case p_stage when 'warehouse_checking' then t.check_warehouse
+                        when 'warehouse_releasing' then t.check_warehouse and t.check_technical
+                        when 'technical_inspection' then t.check_technical
+                        else false end);
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_transmittal_step_people(p_step jsonb, p_record uuid)
+ RETURNS SETOF uuid
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+begin
+  return query
+    select distinct l.employee_id from public.ipas_signer_lists l
+      join public.employees e on e.id = l.employee_id
+     where l.list_key = p_step->>'who_ref' and not coalesce(e.is_deleted, false)
+       and (p_step->>'who_ref' <> 'transmittal_check_by'
+            or not exists (select 1 from public.transmittals t
+                            where t.id = p_record
+                              and (l.employee_id = t.prepared_by
+                                   or l.employee_id = t.check_by_first_id
+                                   or l.employee_id = t.check_by_second_id)));
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._canvass_item_component(p_requested_item_id uuid)
@@ -7357,6 +10587,128 @@ AS $function$
   end
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._costing_decide_bid_core(p_actor uuid, p_matrix_id uuid, p_verdict text, p_reason text, p_go_without_approval boolean)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor  uuid := p_actor;
+  v_opp    uuid := public.costing_matrix_opp(p_matrix_id);
+  v_totals record;
+  v_id     uuid;
+  v_title  text;
+  v_label  text;
+  v_member record;
+  v_cost     numeric;
+  v_rate     numeric;
+  v_allow    numeric;
+  v_revenue  numeric;
+  v_waived   boolean := false;
+begin
+  if v_actor is null then
+    raise exception 'costing_bid: sign in first' using errcode = '42501';
+  end if;
+  if v_opp is null then
+    raise exception 'costing_bid: matrix not found' using errcode = '22023';
+  end if;
+  if public.costing_tier(v_opp) is distinct from 'closed_book' then
+    raise exception 'costing_bid: only a Super Admin or the decider list can decide a bid' using errcode = '42501';
+  end if;
+  -- #1033 (spec #1031): reading the Closed Book is not deciding. Every verdict is the decider list's or a Super Admin's.
+  if not public.costing_can_decide_loss() then
+    raise exception 'costing_bid: only a Super Admin or the decider list can decide a bid' using errcode = '42501';
+  end if;
+  if p_verdict is null or p_verdict not in ('go', 'no_go', 'revise') then
+    raise exception 'costing_bid: the verdict must be Go, No-go or Revise' using errcode = '22023';
+  end if;
+  if p_reason is null or length(btrim(p_reason)) = 0 then
+    raise exception 'costing_bid: write the reason for the decision' using errcode = '22023';
+  end if;
+
+  -- One decision at a time per matrix (ADR 0013).
+  perform 1 from public.costing_matrices where id = p_matrix_id for update;
+
+  if exists (select 1 from public.costing_bid_decisions where matrix_id = p_matrix_id and cleared_at is null and verdict = 'go') then
+    raise exception 'costing_bid: the sheet is locked by a Go. Unlock it first' using errcode = '22023';
+  end if;
+
+  select * into v_totals from public.costing_bid_totals(p_matrix_id);
+  if v_totals.line_count = 0 or v_totals.missing_offer > 0 then
+    raise exception 'costing_bid: every Tender Line needs a Final Offer before the bid can be decided' using errcode = '22023';
+  end if;
+
+  -- #881: a Go waits for the Evaluation of Specification to be approved (No-go and Revise do not).
+  if p_verdict = 'go' and not exists (
+    select 1 from public.costing_signoffs s
+     where s.matrix_id = p_matrix_id and s.role = 'evaluation_approved' and s.cleared_at is null) then
+    -- #1514: while the S0 Evaluation approval is Live and a Super Admin has set it to warn, a Go without the approval
+    -- asks first (22023, the caller confirms and sends p_go_without_approval) and goes through once the caller confirms; the Go records that it went without. Otherwise it blocks.
+    if public._approval_mode('eval_approval') = 'live'
+       and not coalesce((select t.no_blocks from public.approval_types t where t.key = 'eval_approval'), true) then
+      if not coalesce(p_go_without_approval, false) then
+        raise exception 'costing_bid: the Evaluation of Specification is not approved. Confirm to take the Go anyway' using errcode = '22023';
+      end if;
+      v_waived := true;
+    else
+      raise exception 'costing_bid: approve the Evaluation of Specification first' using errcode = '22023';
+    end if;
+  end if;
+
+  -- #880: a Go on a loss (planned revenue below zero) is the Super Admin's or the decider list's to take.
+  if p_verdict = 'go' then
+    v_cost := public.costing_planned_cost_total(p_matrix_id);
+    if v_cost is not null then
+      select coalesce(s.itr_rate, 0.08), coalesce(s.itr_allowance, 250000)
+        into v_rate, v_allow
+        from (select 1) one
+        left join public.costing_settings s on s.id = 1;
+      v_revenue := (v_totals.final_offer_total - v_cost)
+                   - round(greatest(v_totals.final_offer_total - v_allow, 0) * v_rate, 2);
+      if v_revenue < 0 and not public.costing_can_decide_loss() then
+        raise exception 'costing_bid: a Go on a loss needs a Super Admin or the decider list' using errcode = '42501';
+      end if;
+    end if;
+  end if;
+
+  update public.costing_bid_decisions
+     set cleared_at = now(), cleared_reason = 'Decided again'
+   where matrix_id = p_matrix_id and cleared_at is null;
+
+  insert into public.costing_bid_decisions (matrix_id, verdict, reason, decided_by, final_offer_total, abc_total, planned_cost_total, evaluation_waived)
+  values (p_matrix_id, p_verdict, btrim(p_reason), v_actor, v_totals.final_offer_total, v_totals.abc_total,
+          public.costing_planned_cost_total(p_matrix_id), v_waived)
+  returning id into v_id;
+
+  if p_verdict in ('no_go', 'revise') then
+    select o.project_title into v_title from public.sales_opportunities o where o.id = v_opp;
+    v_label := case p_verdict when 'no_go' then 'No-go' else 'Revise' end;
+    for v_member in
+      select distinct t.employee_id
+      from public.sales_opportunities o
+      cross join lateral public._sor_deal_team_roles(o) t
+      join public.employees e on e.id = t.employee_id
+      where o.id = v_opp
+        and t.employee_id <> v_actor
+        and not coalesce(e.is_deleted, false)
+    loop
+      insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+      values (
+        v_member.employee_id,
+        v_actor,
+        'SOR_BID_DECISION',
+        format('Bid decision: %s', v_label),
+        format('The bid on "%s" is %s: %s', coalesce(v_title, 'this deal'), v_label, btrim(p_reason)),
+        v_opp::text
+      );
+    end loop;
+  end if;
+
+  return v_id;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._costing_item_components(p_opportunity_id uuid)
  RETURNS TABLE(item_id uuid, component_id uuid)
  LANGUAGE sql
@@ -7405,6 +10757,43 @@ begin
   insert into public.ipas_signer_list_log (list_key, employee_id, action, actor_id)
   values (v_row.list_key, v_row.employee_id, case when tg_op = 'DELETE' then 'removed' else 'added' end, v_actor);
   return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._costing_unlock_bid_core(p_actor uuid, p_matrix_id uuid, p_reason text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := p_actor;
+  v_opp   uuid := public.costing_matrix_opp(p_matrix_id);
+  v_id    uuid;
+begin
+  if v_actor is null then
+    raise exception 'costing_bid: sign in first' using errcode = '42501';
+  end if;
+  if v_opp is null then
+    raise exception 'costing_bid: matrix not found' using errcode = '22023';
+  end if;
+  if not (coalesce(public.is_super_admin(), false) or public.costing_on_list('final_acquire')) then
+    raise exception 'costing_bid: only a Super Admin or the people on the decider''s list can unlock a bid' using errcode = '42501';
+  end if;
+  if p_reason is null or length(btrim(p_reason)) = 0 then
+    raise exception 'costing_bid: write the reason for unlocking' using errcode = '22023';
+  end if;
+
+  perform 1 from public.costing_matrices where id = p_matrix_id for update;
+
+  update public.costing_bid_decisions
+     set cleared_at = now(), cleared_reason = 'Unlocked: ' || btrim(p_reason), unlocked_by = v_actor
+   where matrix_id = p_matrix_id and cleared_at is null and verdict = 'go'
+  returning id into v_id;
+  if v_id is null then
+    raise exception 'costing_bid: there is no Go to unlock' using errcode = '22023';
+  end if;
+  return v_id;
 end;
 $function$
 ;
@@ -9319,6 +12708,397 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._ipas_send_back_core(p_actor uuid, p_ipas_id uuid, p_section integer, p_reason text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := p_actor;
+  v_reason text := nullif(btrim(p_reason), '');
+  v_ipas public.ipas;
+  v_roles text[];
+  v_preparers uuid[];
+  v_notify uuid[];
+  v_cascade text[] := '{}'::text[];
+  v_cascade_ids uuid[] := '{}'::uuid[];
+begin
+  if v_actor is null then
+    raise exception 'ipas_send_back: not signed in' using errcode = '42501';
+  end if;
+  if v_reason is null then
+    raise exception 'ipas_send_back: give a reason, so the people who signed know what to fix' using errcode = '22023';
+  end if;
+  if length(v_reason) > 500 then
+    raise exception 'ipas_send_back: the reason is 500 characters at most' using errcode = '22023';
+  end if;
+  if p_section is null or p_section not in (1, 3, 6, 7) then
+    raise exception 'ipas_send_back: only sections 1, 2, 3 and 4 can be returned' using errcode = '22023';
+  end if;
+
+  -- Refuses a filed or cancelled IPAS (55000): a filed one is reopened, not returned.
+  v_ipas := public._ipas_lock_open('ipas_send_back', p_ipas_id);
+
+  if p_section = 7 then
+    -- Anyone on a section 7 list, whichever sign-off they give.
+    if not public._ipas_can_sign_section(7, v_actor) then
+      raise exception 'ipas_send_back: only a signer of section % returns it', public._ipas_section_no(7) using errcode = '42501';
+    end if;
+
+    -- Section 7 is open once sections 1, 2 and 3 are approved (#590: the Filing gate
+    -- now includes section 3, stored 6).
+    if not public._ipas_filing_open(v_ipas.id) then
+      raise exception 'ipas_send_back: section % isn''t open yet; sections %, % and % must be approved first', public._ipas_section_no(7), public._ipas_section_no(1), public._ipas_section_no(3), public._ipas_section_no(6) using errcode = '22023';
+    end if;
+
+    with cleared as (
+      update public.ipas_signoffs s
+         set cleared_at = now(), cleared_by = v_actor, cleared_reason = 'Returned: ' || v_reason
+       where s.ipas_id = v_ipas.id
+         and s.section = 7
+         and s.role in ('received', 'noted', 'checked')
+         and s.cleared_at is null
+      returning s.role, s.signed_by
+    )
+    select coalesce(array_agg(role order by role), '{}'::text[]),
+           coalesce(array_agg(distinct signed_by) filter (where signed_by is distinct from v_actor), '{}'::uuid[])
+      into v_roles, v_notify
+      from cleared;
+
+    v_preparers := '{}'::uuid[];
+  else
+    if not public._ipas_can_sign_section(p_section, v_actor) then
+      raise exception 'ipas_send_back: only a signer of section % returns it', public._ipas_section_no(p_section) using errcode = '42501';
+    end if;
+
+    with cleared as (
+      update public.ipas_signoffs s
+         set cleared_at = now(), cleared_by = v_actor, cleared_reason = 'Returned: ' || v_reason
+       where s.ipas_id = v_ipas.id
+         and s.section = p_section
+         and s.role in ('prepared', 'approved')
+         and s.cleared_at is null
+      returning s.role, s.signed_by
+    )
+    select coalesce(array_agg(role order by role), '{}'::text[]),
+           coalesce(array_agg(distinct signed_by) filter (where role = 'prepared'), '{}'::uuid[])
+      into v_roles, v_preparers
+      from cleared;
+
+    v_notify := v_preparers;
+
+    -- Section 4 no longer has two approved sections behind it: its open sign-offs go too.
+    if cardinality(v_roles) > 0 then
+      with cleared as (
+        update public.ipas_signoffs s
+           set cleared_at = now(), cleared_by = v_actor,
+               cleared_reason = 'Section ' || public._ipas_section_no(p_section) || ' returned: ' || v_reason
+         where s.ipas_id = v_ipas.id
+           and s.section = 7
+           and s.role in ('received', 'noted', 'checked')
+           and s.cleared_at is null
+        returning s.role, s.signed_by
+      )
+      select coalesce(array_agg(role order by role), '{}'::text[]),
+             coalesce(array_agg(distinct signed_by) filter (where signed_by is distinct from v_actor), '{}'::uuid[])
+        into v_cascade, v_cascade_ids
+        from cleared;
+      v_notify := (select coalesce(array_agg(distinct x), '{}'::uuid[]) from unnest(v_notify || v_cascade_ids) as x);
+    end if;
+  end if;
+
+  if cardinality(v_roles) = 0 then
+    raise exception 'ipas_send_back: section % has nothing to return', public._ipas_section_no(p_section) using errcode = '22023';
+  end if;
+
+  perform public._ipas_write_event(v_ipas.id, v_actor, 'sent_back', jsonb_build_object(
+    'section', p_section,
+    'reason', v_reason,
+    'cleared', to_jsonb(v_roles),
+    'cleared_section_7', to_jsonb(v_cascade)
+  ));
+
+  return jsonb_build_object(
+    'ipas', to_jsonb(v_ipas),
+    'section', p_section,
+    'actor_id', v_actor,
+    'cleared_roles', to_jsonb(v_roles),
+    'cleared_section_7', to_jsonb(v_cascade),
+    'preparer_ids', to_jsonb(v_preparers),
+    'notify_ids', to_jsonb(v_notify)
+  );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._ipas_sign_check_core(p_actor uuid, p_ipas_id uuid, p_decline_signature boolean)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := p_actor;
+  v_ipas public.ipas;
+  v_row public.ipas_signoffs;
+  v_role text;
+  v_signature text;
+  v_given text[] := '{}';
+  v_notify uuid[] := '{}';
+begin
+  if v_actor is null then
+    raise exception 'ipas_sign_check: not signed in' using errcode = '42501';
+  end if;
+
+  v_ipas := public._ipas_lock_open('ipas_sign_check', p_ipas_id);
+
+  if not (
+    public._ipas_on_list('s7_received', v_actor)
+    or public._ipas_on_list('s7_noted', v_actor)
+    or public._ipas_on_list('s7_checked', v_actor)
+  ) then
+    raise exception 'ipas_sign_check: you are not on the Received, Noted or Checked list' using errcode = '42501';
+  end if;
+
+  if not public._ipas_filing_open(v_ipas.id) then
+    raise exception 'ipas_sign_check: the IPAS can be checked once sections %, %, % and Logistics are signed',
+      public._ipas_section_no(1), public._ipas_section_no(3), public._ipas_section_no(6)
+      using errcode = '22023';
+  end if;
+
+  if p_decline_signature then
+    v_signature := null;
+  else
+    select e.signature_path into v_signature from public.employees e where e.id = v_actor;
+  end if;
+
+  foreach v_role in array array['received', 'noted', 'checked'] loop
+    if not exists (
+      select 1 from public.ipas_signoffs s
+       where s.ipas_id = v_ipas.id and s.section = 7 and s.role = v_role and s.cleared_at is null
+    ) then
+      insert into public.ipas_signoffs (ipas_id, section, role, signed_by, signature_declined, signature_version)
+      values (v_ipas.id, 7, v_role, v_actor, coalesce(p_decline_signature, false), v_signature)
+      returning * into v_row;
+
+      perform public._ipas_write_event(v_ipas.id, v_actor, 'signed', jsonb_build_object(
+        'section', 7,
+        'role', v_role,
+        'signoff_id', v_row.id,
+        'signature_declined', v_row.signature_declined
+      ));
+      v_given := v_given || v_role;
+    end if;
+  end loop;
+
+  if array_length(v_given, 1) is null then
+    raise exception 'ipas_sign_check: % is already checked', v_ipas.number using errcode = '22023';
+  end if;
+
+  v_notify := public._ipas_list_members(array['s7_approved'], v_actor);
+
+  return jsonb_build_object(
+    'signoff', to_jsonb(v_row),
+    'ipas', to_jsonb(v_ipas),
+    'section', 7,
+    'role', 'checked',
+    'given', to_jsonb(v_given),
+    'stage', 'approve_ready',
+    'filed', false,
+    'notify_ids', to_jsonb(v_notify)
+  );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._ipas_sign_core(p_actor uuid, p_ipas_id uuid, p_section integer, p_role text, p_decline_signature boolean)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := p_actor;
+  v_ipas public.ipas;
+  v_prepared public.ipas_signoffs;
+  v_row public.ipas_signoffs;
+  v_list_key text;
+  v_signature text;
+  v_notify uuid[] := '{}';
+  v_stage text;
+  v_filed boolean := false;
+  v_waiting text;
+begin
+  if v_actor is null then
+    raise exception 'ipas_sign: not signed in' using errcode = '42501';
+  end if;
+  if p_section is null or p_role is null or not public._ipas_signoff_pair_ok(p_section, p_role) then
+    raise exception 'ipas_sign: section % has no % sign-off', coalesce(public._ipas_section_no(p_section)::text, 'null'), coalesce(p_role, 'null')
+      using errcode = '22023';
+  end if;
+
+  v_ipas := public._ipas_lock_open('ipas_sign', p_ipas_id);
+  v_list_key := public._ipas_signoff_list_key(p_section, p_role);
+
+  if p_role = 'prepared' then
+    if not public.has_purchasing_access() then
+      raise exception 'ipas_sign: only Purchasing prepares a section' using errcode = '42501';
+    end if;
+  elsif not public._ipas_on_list(v_list_key, v_actor) then
+    -- Every other sign-off belongs to its list, and a Super Admin is no
+    -- exception: they sign when they are on it.
+    raise exception 'ipas_sign: you are not on the list that may give this sign-off' using errcode = '42501';
+  end if;
+
+  -- Section 3 (stored 6) is the Landed Cost check: Purchasing submits it once the
+  -- Computation status is LC Odoo Done, and not before.
+  if p_section = 6 and p_role = 'prepared'
+     and v_ipas.computation_status is distinct from 'lc_odoo_done' then
+    raise exception 'ipas_sign: section % can be submitted once the Computation status is LC Odoo Done', public._ipas_section_no(6)
+      using errcode = '22023';
+  end if;
+
+  if exists (
+    select 1 from public.ipas_signoffs s
+     where s.ipas_id = v_ipas.id and s.section = p_section and s.role = p_role and s.cleared_at is null
+  ) then
+    raise exception 'ipas_sign: section % is already % on %', public._ipas_section_no(p_section), p_role, v_ipas.number using errcode = '22023';
+  end if;
+
+  if p_role = 'approved' and p_section in (1, 3, 6) then
+    select * into v_prepared
+      from public.ipas_signoffs s
+     where s.ipas_id = v_ipas.id and s.section = p_section and s.role = 'prepared' and s.cleared_at is null;
+    if v_prepared.id is null then
+      raise exception 'ipas_sign: section % hasn''t been prepared yet', public._ipas_section_no(p_section) using errcode = '22023';
+    end if;
+    if v_prepared.signed_by = v_actor then
+      raise exception 'ipas_sign: you prepared section %, so someone else approves it', public._ipas_section_no(p_section) using errcode = '42501';
+    end if;
+  end if;
+
+  if p_section = 7 then
+    -- Section 7 (Filing, screen section 4) opens once sections 1, 2 and 3 are
+    -- approved (stored 1, 3 and 6). Checked at every step: an approval undone by an
+    -- Odoo change closes it again. The gate runs for every section 7 role, so
+    -- Approved waits for section 3 too, and so does a Noted or Checked not yet given
+    -- (#590); the ones already given stay.
+    if not public._ipas_filing_open(v_ipas.id) then
+      raise exception 'ipas_sign: section % opens once sections %, %, % and Logistics are signed', public._ipas_section_no(7), public._ipas_section_no(1), public._ipas_section_no(3), public._ipas_section_no(6) using errcode = '22023';
+    end if;
+
+    -- Received first; Noted and Checked after it, in any order.
+    if p_role in ('noted', 'checked') and not exists (
+      select 1 from public.ipas_signoffs s
+       where s.ipas_id = v_ipas.id and s.section = 7 and s.role = 'received' and s.cleared_at is null
+    ) then
+      raise exception 'ipas_sign: Received comes first; % can only be given after it', initcap(p_role) using errcode = '22023';
+    end if;
+
+    if p_role = 'approved' then
+      if (
+        select count(*) from public.ipas_signoffs s
+         where s.ipas_id = v_ipas.id and s.section = 7 and s.role in ('received', 'noted', 'checked') and s.cleared_at is null
+      ) < 3 then
+        raise exception 'ipas_sign: Approved needs Received, Noted and Checked first' using errcode = '22023';
+      end if;
+      -- #921: whoever gave the Check cannot also file. One person on both lists
+      -- could otherwise check and file the same IPAS alone.
+      if exists (
+        select 1 from public.ipas_signoffs s
+         where s.ipas_id = v_ipas.id and s.section = 7 and s.role in ('received', 'noted', 'checked')
+           and s.cleared_at is null and s.signed_by = v_actor
+      ) then
+        raise exception 'ipas_sign: you checked %, so someone else on the Filing approvers list files it', v_ipas.number
+          using errcode = '42501';
+      end if;
+      -- #1124: Filing freezes Landed Cost as final, so no foreign payment may still be waiting for its pesos.
+      v_waiting := public._ipas_payments_missing_pesos(v_ipas.id);
+      if v_waiting is not null then
+        raise exception 'ipas_sign: Filing waits for the pesos of %: %', v_ipas.number, v_waiting
+          using errcode = '22023';
+      end if;
+      if v_ipas.computation_status not in ('lc_odoo_done', 'checked') then
+        raise exception 'ipas_sign: % can''t be filed until LC Odoo Done: Landed Cost is still provisional, and Filing freezes it as final', v_ipas.number
+          using errcode = '22023';
+      end if;
+    end if;
+  end if;
+
+  if p_decline_signature then
+    v_signature := null;
+  else
+    select e.signature_path into v_signature from public.employees e where e.id = v_actor;
+  end if;
+
+  insert into public.ipas_signoffs (ipas_id, section, role, signed_by, signature_declined, signature_version)
+  values (v_ipas.id, p_section, p_role, v_actor, coalesce(p_decline_signature, false), v_signature)
+  returning * into v_row;
+
+  perform public._ipas_write_event(v_ipas.id, v_actor, 'signed', jsonb_build_object(
+    'section', p_section,
+    'role', p_role,
+    'signoff_id', v_row.id,
+    'signature_declined', v_row.signature_declined
+  ));
+
+  if p_section = 7 and p_role = 'approved' then
+    -- The one point that locks the IPAS. The freeze lets this update through:
+    -- the row is still open until it is made.
+    update public.ipas
+       set state = 'filed', filed_at = now()
+     where id = v_ipas.id
+    returning * into v_ipas;
+    v_filed := true;
+    v_stage := 'filed';
+
+    perform public._ipas_write_event(v_ipas.id, v_actor, 'filed', jsonb_build_object(
+      'computation_status', v_ipas.computation_status,
+      'signoff_id', v_row.id
+    ));
+  elsif p_role = 'prepared' then
+    -- Prepared is ready for approval: tell that section's approval list (never
+    -- the person who just prepared it).
+    v_stage := 'section_prepared';
+    v_notify := public._ipas_list_members(array[public._ipas_signoff_list_key(p_section, 'approved')], v_actor);
+  elsif p_section in (1, 3, 6, 8) then
+    -- This section is approved. When it was the last of sections 1, 2 and 3 and
+    -- section 7 hasn't started, section 7 is ready for Received (#590).
+    if public._ipas_filing_open(v_ipas.id)
+       and not exists (
+         select 1 from public.ipas_signoffs s
+          where s.ipas_id = v_ipas.id and s.section = 7 and s.cleared_at is null
+       ) then
+      v_stage := 'received_ready';
+      v_notify := public._ipas_list_members(array['s7_received'], v_actor);
+    end if;
+  elsif p_role = 'received' then
+    v_stage := 'noted_checked_ready';
+    v_notify := public._ipas_list_members(array['s7_noted', 's7_checked'], v_actor);
+  elsif p_role in ('noted', 'checked') then
+    -- Noted and Checked both given: Approved is ready.
+    if exists (
+      select 1 from public.ipas_signoffs s
+       where s.ipas_id = v_ipas.id and s.section = 7
+         and s.role = case p_role when 'noted' then 'checked' else 'noted' end
+         and s.cleared_at is null
+    ) then
+      v_stage := 'approve_ready';
+      v_notify := public._ipas_list_members(array['s7_approved'], v_actor);
+    end if;
+  end if;
+
+  return jsonb_build_object(
+    'signoff', to_jsonb(v_row),
+    'ipas', to_jsonb(v_ipas),
+    'section', p_section,
+    'role', p_role,
+    'stage', v_stage,
+    'filed', v_filed,
+    'notify_ids', to_jsonb(v_notify)
+  );
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._ipas_signoff_charges_guard()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -9690,6 +13470,89 @@ CREATE OR REPLACE FUNCTION public._ipas_today()
  SET search_path TO 'public'
 AS $function$
   select (now() at time zone 'Asia/Manila')::date;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._ipas_undo_approval_core(p_actor uuid, p_ipas_id uuid, p_section integer, p_reason text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := p_actor;
+  v_reason text := nullif(btrim(p_reason), '');
+  v_ipas public.ipas;
+  v_approver uuid;
+  v_cascade text[] := '{}'::text[];
+  v_cascade_ids uuid[] := '{}'::uuid[];
+  v_notify uuid[] := '{}'::uuid[];
+begin
+  if v_actor is null then
+    raise exception 'ipas_undo_approval: not signed in' using errcode = '42501';
+  end if;
+  if v_reason is null then
+    raise exception 'ipas_undo_approval: give a reason, so the approver knows why' using errcode = '22023';
+  end if;
+  if length(v_reason) > 500 then
+    raise exception 'ipas_undo_approval: the reason is 500 characters at most' using errcode = '22023';
+  end if;
+  if p_section is null or p_section not in (1, 3, 6) then
+    raise exception 'ipas_undo_approval: only sections 1, 2 and 3 have an approval to undo' using errcode = '22023';
+  end if;
+
+  v_ipas := public._ipas_lock_open('ipas_undo_approval', p_ipas_id);
+
+  if not public._ipas_can_sign_section(p_section, v_actor) then
+    raise exception 'ipas_undo_approval: only a signer of section % undoes its approval', public._ipas_section_no(p_section) using errcode = '42501';
+  end if;
+
+  update public.ipas_signoffs s
+     set cleared_at = now(), cleared_by = v_actor, cleared_reason = 'Approval undone: ' || v_reason
+   where s.ipas_id = v_ipas.id and s.section = p_section and s.role = 'approved' and s.cleared_at is null
+  returning s.signed_by into v_approver;
+
+  if not found then
+    raise exception 'ipas_undo_approval: section % has no approval to undo', public._ipas_section_no(p_section) using errcode = '22023';
+  end if;
+
+  -- Section 4 stood on both approvals: its open sign-offs go too.
+  with cleared as (
+    update public.ipas_signoffs s
+       set cleared_at = now(), cleared_by = v_actor,
+           cleared_reason = 'Section ' || public._ipas_section_no(p_section) || ' approval undone: ' || v_reason
+     where s.ipas_id = v_ipas.id
+       and s.section = 7
+       and s.role in ('received', 'noted', 'checked')
+       and s.cleared_at is null
+    returning s.role, s.signed_by
+  )
+  select coalesce(array_agg(role order by role), '{}'::text[]),
+         coalesce(array_agg(distinct signed_by) filter (where signed_by is distinct from v_actor), '{}'::uuid[])
+    into v_cascade, v_cascade_ids
+    from cleared;
+
+  v_notify := v_cascade_ids;
+  if v_approver is not null and v_approver is distinct from v_actor then
+    v_notify := v_notify || v_approver;
+  end if;
+  v_notify := (select coalesce(array_agg(distinct x), '{}'::uuid[]) from unnest(v_notify) as x);
+
+  perform public._ipas_write_event(v_ipas.id, v_actor, 'approval_undone', jsonb_build_object(
+    'section', p_section,
+    'reason', v_reason,
+    'approver_id', v_approver,
+    'cleared_section_7', to_jsonb(v_cascade)
+  ));
+
+  return jsonb_build_object(
+    'ipas', to_jsonb(v_ipas),
+    'section', p_section,
+    'actor_id', v_actor,
+    'approver_id', v_approver,
+    'cleared_section_7', to_jsonb(v_cascade),
+    'notify_ids', to_jsonb(v_notify)
+  );
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._ipas_write_event(p_ipas_id uuid, p_actor uuid, p_kind text, p_detail jsonb DEFAULT '{}'::jsonb)
@@ -11289,6 +15152,111 @@ AS $function$
   end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._transmittal_actor_on_list(p_actor uuid, p_list_key text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the cores).
+  select exists (
+    select 1
+      from public.ipas_signer_lists l
+      join public.employees e on e.id = l.employee_id
+     where l.list_key = p_list_key
+       and l.employee_id = p_actor
+       and not coalesce(e.is_deleted, false)
+  );
+$function$
+;
+CREATE OR REPLACE FUNCTION public._transmittal_check_core(p_actor uuid, p_transmittal_id uuid, p_slot integer)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the engine and transmittal_check).
+declare
+  v_actor uuid := p_actor;
+  v_row public.transmittals;
+  v_open_stages int;
+  v_po_lines int;
+  v_closed boolean := false;
+begin
+  if v_actor is null then
+    raise exception 'transmittal_check: not signed in' using errcode = '42501';
+  end if;
+
+  select * into v_row from public.transmittals t where t.id = p_transmittal_id for update;
+  if not found then
+    raise exception 'transmittal_check: that Transmittal doesn''t exist' using errcode = '22023';
+  end if;
+  if not public._transmittal_actor_on_list(v_actor, 'transmittal_check_by') then
+    raise exception 'transmittal_check: only the Check by list signs a Transmittal' using errcode = '42501';
+  end if;
+  if p_slot is null or p_slot not in (1, 2) then
+    raise exception 'transmittal_check: the slot is 1 or 2' using errcode = '22023';
+  end if;
+  if v_row.state <> 'awaiting_check' then
+    raise exception 'transmittal_check: % is %, not awaiting Check by', v_row.number, v_row.state using errcode = '42501';
+  end if;
+  if v_row.prepared_by = v_actor then
+    raise exception 'transmittal_check: the preparer can''t check their own slip' using errcode = '42501';
+  end if;
+
+  if p_slot = 1 and v_row.check_by_first_id is not null
+     or p_slot = 2 and v_row.check_by_second_id is not null then
+    raise exception 'transmittal_check: that Check by slot is signed already' using errcode = '22023';
+  end if;
+  if (v_row.check_by_first_id = v_actor and p_slot = 2)
+     or (v_row.check_by_second_id = v_actor and p_slot = 1) then
+    raise exception 'transmittal_check: the same person can''t sign both Check by slots' using errcode = '42501';
+  end if;
+
+  select count(*) into v_open_stages from public.transmittal_stages s
+   where s.transmittal_id = p_transmittal_id and s.completed_at is null;
+  if v_open_stages > 0 then
+    raise exception 'transmittal_check: % has a stage still open', v_row.number using errcode = '22023';
+  end if;
+
+  select count(*) into v_po_lines from public.transmittal_lines l
+   where l.transmittal_id = p_transmittal_id and l.kind = 'po_line';
+  if v_po_lines > 0 and v_row.odoo_received_at is null then
+    raise exception 'transmittal_check: % is a PO slip; record Received in Odoo first', v_row.number using errcode = '22023';
+  end if;
+
+  -- The second signature closes the slip; one write, so the engine's observer hears it once.
+  v_closed := (p_slot = 1 and v_row.check_by_second_id is not null)
+           or (p_slot = 2 and v_row.check_by_first_id is not null);
+  if p_slot = 1 then
+    update public.transmittals
+       set check_by_first_id = v_actor, check_by_first_at = now(), check_by_first_signature_declined = false,
+           state = case when v_closed then 'closed' else state end,
+           closed_at = case when v_closed then now() else closed_at end
+     where id = p_transmittal_id;
+  else
+    update public.transmittals
+       set check_by_second_id = v_actor, check_by_second_at = now(), check_by_second_signature_declined = false,
+           state = case when v_closed then 'closed' else state end,
+           closed_at = case when v_closed then now() else closed_at end
+     where id = p_transmittal_id;
+  end if;
+
+  perform public._transmittal_event(p_transmittal_id, v_actor,
+    case when v_closed then 'closed' else 'check_signed' end,
+    jsonb_build_object('number', v_row.number, 'slot', p_slot));
+
+  return jsonb_build_object(
+    'id', p_transmittal_id,
+    'number', v_row.number,
+    'slot', p_slot,
+    'state', case when v_closed then 'closed' else 'awaiting_check' end,
+    'closed', v_closed,
+    'notify_id', case when v_closed then v_row.prepared_by else null end
+  );
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._transmittal_clean_header(p_fields jsonb)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -11338,6 +15306,294 @@ begin
     'entity', v_entity,
     'product_other', v_product_other,
     'item_location_id', v_location
+  );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._transmittal_complete_stage_core(p_actor uuid, p_transmittal_id uuid, p_stage text, p_other_signer_id uuid, p_other_signer_name text, p_remarks text, p_no_pictures_reason text, p_sign_as_second boolean)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the engine and transmittal_complete_stage).
+declare
+  v_actor uuid := p_actor;
+  v_row public.transmittals;
+  v_stage public.transmittal_stages;
+  v_other_name text;
+  v_reason text := nullif(btrim(coalesce(p_no_pictures_reason, '')), '');
+  v_remarks text := nullif(btrim(coalesce(p_remarks, '')), '');
+  v_unrated int;
+  v_na int := 0;
+  v_pictures int;
+  v_next_state text;
+  v_next_list text := null;
+  v_next_ids jsonb := '[]'::jsonb;
+  v_na_ids uuid[] := '{}';
+  v_tech boolean := p_stage = 'technical_inspection';
+  v_as_second boolean := coalesce(p_sign_as_second, false);
+  v_actor_name text;
+begin
+  if v_actor is null then
+    raise exception 'transmittal_complete_stage: not signed in' using errcode = '42501';
+  end if;
+
+  select * into v_row from public.transmittals t where t.id = p_transmittal_id for update;
+  if not found then
+    raise exception 'transmittal_complete_stage: that Transmittal doesn''t exist' using errcode = '22023';
+  end if;
+  if v_row.state in ('closed', 'cancelled') then
+    raise exception 'transmittal_complete_stage: % is %', v_row.number, v_row.state using errcode = '42501';
+  end if;
+  if p_stage not in ('warehouse_checking', 'warehouse_releasing', 'technical_inspection') then
+    raise exception 'transmittal_complete_stage: the stage is Warehouse checking, releasing or Technical inspection'
+      using errcode = '22023';
+  end if;
+  if v_tech then
+    if not public._transmittal_actor_on_list(v_actor, 'transmittal_technical') then
+      raise exception 'transmittal_complete_stage: only the Technical list signs Technical inspection' using errcode = '42501';
+    end if;
+  elsif not public._transmittal_actor_on_list(v_actor, 'transmittal_warehouse') then
+    raise exception 'transmittal_complete_stage: only the Warehouse list signs the Warehouse stages' using errcode = '42501';
+  end if;
+
+  select * into v_stage from public.transmittal_stages s
+   where s.transmittal_id = p_transmittal_id and s.stage = p_stage
+   for update;
+  if not found then
+    if p_stage = 'warehouse_releasing' and not v_row.check_technical then
+      insert into public.transmittal_stages (transmittal_id, stage)
+      values (p_transmittal_id, p_stage)
+      returning * into v_stage;
+    else
+      raise exception 'transmittal_complete_stage: % has no % stage', v_row.number, p_stage using errcode = '22023';
+    end if;
+  end if;
+
+  if v_stage.completed_at is not null then
+    raise exception 'transmittal_complete_stage: the % stage of % is already signed', p_stage, v_row.number
+      using errcode = '42501';
+  end if;
+  if p_stage = 'warehouse_checking' and v_row.state <> 'warehouse_checking' then
+    raise exception 'transmittal_complete_stage: Warehouse checking is not open on %', v_row.number using errcode = '42501';
+  end if;
+  if p_stage = 'warehouse_releasing' and v_row.check_technical and v_row.state <> 'warehouse_releasing' then
+    raise exception 'transmittal_complete_stage: releasing is not open on %', v_row.number using errcode = '42501';
+  end if;
+  if v_tech and v_row.state <> 'technical_inspection' then
+    raise exception 'transmittal_complete_stage: Technical inspection is not open on %', v_row.number using errcode = '42501';
+  end if;
+
+  -- Releasing's caller is Released by: Received by is the receiving side.
+  if v_as_second and p_stage = 'warehouse_releasing' then
+    raise exception 'transmittal_complete_stage: the Warehouse signs releasing as Released by' using errcode = '22023';
+  end if;
+
+  -- The other signatory.
+  if p_stage = 'warehouse_checking' then
+    if p_other_signer_id is null or not exists (
+         select 1 from public.ipas_signer_lists l
+          where l.list_key = 'transmittal_warehouse' and l.employee_id = p_other_signer_id
+       ) then
+      raise exception 'transmittal_complete_stage: name the other signatory from the Warehouse list' using errcode = '22023';
+    end if;
+  elsif v_tech or v_row.check_technical then
+    if p_other_signer_id is null or not exists (
+         select 1 from public.ipas_signer_lists l
+          where l.list_key = 'transmittal_technical' and l.employee_id = p_other_signer_id
+       ) then
+      raise exception 'transmittal_complete_stage: the other signatory is on the Technical list' using errcode = '22023';
+    end if;
+  end if;
+
+  if p_other_signer_id is not null then
+    select e.name into v_other_name from public.employees e where e.id = p_other_signer_id;
+    if not found then
+      raise exception 'transmittal_complete_stage: that signatory doesn''t exist' using errcode = '22023';
+    end if;
+  else
+    v_other_name := nullif(btrim(coalesce(p_other_signer_name, '')), '');
+  end if;
+  if v_other_name is null then
+    raise exception 'transmittal_complete_stage: name who signs with you' using errcode = '22023';
+  end if;
+
+  select e.name into v_actor_name from public.employees e where e.id = v_actor;
+
+  select count(*) into v_pictures from public.pms_evidence e
+   where e.record_type = 'transmittal_stage' and e.record_id = v_stage.id;
+
+  if p_stage = 'warehouse_checking' then
+    select count(*) into v_unrated from public.transmittal_lines l
+     where l.transmittal_id = p_transmittal_id and (l.wh_rating is null or l.wh_in_charge_id is null);
+    if v_unrated > 0 then
+      raise exception 'transmittal_complete_stage: % line(s) of % still need a GC or NA rating',
+        v_unrated, v_row.number using errcode = '22023';
+    end if;
+  elsif v_tech then
+    select count(*) into v_unrated from public.transmittal_lines l
+     where l.transmittal_id = p_transmittal_id and (l.tech_rating is null or l.tech_in_charge_id is null);
+    if v_unrated > 0 then
+      raise exception 'transmittal_complete_stage: % line(s) of % still need a GC or NA rating from Technical',
+        v_unrated, v_row.number using errcode = '22023';
+    end if;
+  end if;
+
+  -- Every stage: "Provided Pictures & Videos" is No only with a reason (spec #251).
+  if v_pictures = 0 and v_reason is null then
+    raise exception 'transmittal_complete_stage: attach a picture or video, or give the reason none' using errcode = '22023';
+  end if;
+
+  if p_stage = 'warehouse_checking' then
+    select count(*) into v_na from public.transmittal_lines l
+     where l.transmittal_id = p_transmittal_id and l.wh_rating = 'na';
+  elsif v_tech then
+    select count(*) into v_na from public.transmittal_lines l
+     where l.transmittal_id = p_transmittal_id and l.tech_rating = 'na';
+  end if;
+
+  update public.transmittal_stages
+     set remarks = v_remarks,
+         no_pictures_reason = case when v_pictures > 0 then null else v_reason end,
+         completed_by = v_actor,
+         completed_at = now(),
+         first_signer_id = case when v_as_second then p_other_signer_id else v_actor end,
+         first_signed_at = now(),
+         first_confirmed = not v_as_second,
+         second_signer_id = case when v_as_second then v_actor else p_other_signer_id end,
+         second_signer_name = case when v_as_second then v_actor_name else v_other_name end,
+         second_signed_at = now(),
+         second_confirmed = v_as_second
+   where id = v_stage.id;
+
+  -- Advance the slip.
+  if p_stage = 'warehouse_checking' then
+    if v_row.check_technical then
+      v_next_state := 'warehouse_releasing';
+      v_next_list := 'transmittal_warehouse';
+    else
+      v_next_state := 'awaiting_check';
+      v_next_list := 'transmittal_check_by';
+    end if;
+  elsif v_tech then
+    v_next_state := 'awaiting_check';
+    v_next_list := 'transmittal_check_by';
+  elsif v_row.check_technical then
+    v_next_state := 'technical_inspection';
+    v_next_list := 'transmittal_technical';
+  else
+    v_next_state := v_row.state;
+  end if;
+
+  if v_next_state is distinct from v_row.state then
+    update public.transmittals set state = v_next_state where id = p_transmittal_id;
+  end if;
+
+  if v_next_list is not null then
+    v_next_ids := public._transmittal_list_ids(v_next_list);
+  end if;
+
+  if v_na > 0 then
+    v_na_ids := array(
+      select distinct u from unnest(
+        array_cat(
+          array[v_row.prepared_by],
+          array(
+            select l.employee_id from public.ipas_signer_lists l
+              join public.employees e on e.id = l.employee_id
+             where l.list_key = 'transmittal_check_by' and not coalesce(e.is_deleted, false)
+          )
+        )
+      ) as u
+    );
+  end if;
+
+  perform public._transmittal_event(p_transmittal_id, v_actor, 'stage_signed', jsonb_build_object(
+    'number', v_row.number,
+    'stage', p_stage,
+    'state_to', v_next_state,
+    'na_count', v_na,
+    'other_signer', v_other_name
+  ));
+
+  return jsonb_build_object(
+    'id', p_transmittal_id,
+    'number', v_row.number,
+    'stage', p_stage,
+    'state', v_next_state,
+    'na_count', v_na,
+    'notify_next_list', v_next_list,
+    'notify_next_ids', v_next_ids,
+    'notify_confirm_id', p_other_signer_id,
+    'notify_na_ids', case when v_na > 0 then to_jsonb(v_na_ids) else '[]'::jsonb end
+  );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._transmittal_confirm_signature_core(p_actor uuid, p_stage_id uuid, p_confirm boolean)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the engine and transmittal_confirm_signature).
+declare
+  v_actor uuid := p_actor;
+  v_stage public.transmittal_stages;
+  v_number text;
+  v_first boolean;
+begin
+  if v_actor is null then
+    raise exception 'transmittal_confirm_signature: not signed in' using errcode = '42501';
+  end if;
+
+  select * into v_stage from public.transmittal_stages s where s.id = p_stage_id for update;
+  if not found then
+    raise exception 'transmittal_confirm_signature: that stage doesn''t exist' using errcode = '22023';
+  end if;
+  if v_stage.completed_at is null then
+    raise exception 'transmittal_confirm_signature: the stage isn''t signed yet' using errcode = '22023';
+  end if;
+  -- The co-signer is whichever slot the completer didn't sign: the second,
+  -- or the first when the completer signed as the second.
+  -- When one person holds both slots, the co-signer's is the one still open.
+  if v_stage.first_signer_id = v_actor and v_stage.second_signer_id = v_actor then
+    if not v_stage.first_confirmed or v_stage.first_signature_declined then
+      v_first := true;
+    elsif not v_stage.second_confirmed or v_stage.second_signature_declined then
+      v_first := false;
+    else
+      raise exception 'transmittal_confirm_signature: both signatures are already confirmed' using errcode = '22023';
+    end if;
+  elsif v_stage.second_signer_id = v_actor and v_actor is distinct from v_stage.completed_by then
+    v_first := false;
+  elsif v_stage.first_signer_id = v_actor and v_actor is distinct from v_stage.completed_by then
+    v_first := true;
+  else
+    raise exception 'transmittal_confirm_signature: only the co-signer confirms this signature' using errcode = '42501';
+  end if;
+
+  if v_first then
+    update public.transmittal_stages
+       set first_confirmed = coalesce(p_confirm, false), first_signature_declined = not coalesce(p_confirm, false)
+     where id = p_stage_id;
+  else
+    update public.transmittal_stages
+       set second_confirmed = coalesce(p_confirm, false), second_signature_declined = not coalesce(p_confirm, false)
+     where id = p_stage_id;
+  end if;
+
+  select number into v_number from public.transmittals where id = v_stage.transmittal_id;
+  perform public._transmittal_event(v_stage.transmittal_id, v_actor,
+    case when coalesce(p_confirm, false) then 'signature_confirmed' else 'signature_declined' end,
+    jsonb_build_object('number', v_number, 'stage', v_stage.stage));
+
+  return jsonb_build_object(
+    'id', v_stage.transmittal_id,
+    'stage_id', p_stage_id,
+    'confirmed', coalesce(p_confirm, false),
+    'notify_id', case when coalesce(p_confirm, false) then null else v_stage.completed_by end
   );
 end;
 $function$
@@ -11563,6 +15819,218 @@ begin
   select distinct p_transmittal_id, l.opportunity_id
     from public.transmittal_lines l
    where l.transmittal_id = p_transmittal_id and l.opportunity_id is not null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._transmittal_undo_signature_core(p_actor uuid, p_transmittal_id uuid, p_kind text, p_reason text, p_stage text, p_slot integer)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the engine and transmittal_undo_signature).
+declare
+  v_actor uuid := p_actor;
+  v_row public.transmittals;
+  v_stage public.transmittal_stages;
+  v_reason text := nullif(btrim(coalesce(p_reason, '')), '');
+  v_order int;
+  v_state text;
+  v_notify uuid[] := '{}';
+  v_signer uuid;
+  v_signer_name text;
+  v_signed_at timestamptz;
+  v_other uuid;
+  v_other_name text;
+  v_ref text;
+begin
+  if v_actor is null then
+    raise exception 'transmittal_undo_signature: not signed in' using errcode = '42501';
+  end if;
+  if v_reason is null then
+    raise exception 'transmittal_undo_signature: give the reason for undoing the signature' using errcode = '22023';
+  end if;
+  if p_kind is null or p_kind not in ('stage', 'odoo', 'check_by') then
+    raise exception 'transmittal_undo_signature: undo a stage, Received in Odoo or a Check by' using errcode = '22023';
+  end if;
+
+  select * into v_row from public.transmittals t where t.id = p_transmittal_id for update;
+  if not found then
+    raise exception 'transmittal_undo_signature: that Transmittal doesn''t exist' using errcode = '22023';
+  end if;
+  if v_row.state in ('draft', 'cancelled') then
+    raise exception 'transmittal_undo_signature: % is %; nothing is signed', v_row.number, v_row.state
+      using errcode = '42501';
+  end if;
+
+  if p_kind = 'stage' then
+    if p_stage is null or p_stage not in ('warehouse_checking', 'warehouse_releasing', 'technical_inspection') then
+      raise exception 'transmittal_undo_signature: name the stage' using errcode = '22023';
+    end if;
+    -- Whoever may sign the stage may undo it.
+    if p_stage = 'technical_inspection' then
+      if not public._transmittal_actor_on_list(v_actor, 'transmittal_technical') then
+        raise exception 'transmittal_undo_signature: only the Technical list undoes Technical inspection'
+          using errcode = '42501';
+      end if;
+    elsif not public._transmittal_actor_on_list(v_actor, 'transmittal_warehouse') then
+      raise exception 'transmittal_undo_signature: only the Warehouse list undoes a Warehouse stage'
+        using errcode = '42501';
+    end if;
+    if v_row.state = 'closed' or v_row.check_by_first_id is not null or v_row.check_by_second_id is not null then
+      raise exception 'transmittal_undo_signature: % has a Check by signed; undo that first', v_row.number
+        using errcode = '42501';
+    end if;
+
+    select * into v_stage from public.transmittal_stages s
+     where s.transmittal_id = p_transmittal_id and s.stage = p_stage
+     for update;
+    if not found or v_stage.completed_at is null then
+      raise exception 'transmittal_undo_signature: the % stage of % isn''t signed', p_stage, v_row.number
+        using errcode = '22023';
+    end if;
+
+    v_order := case p_stage when 'warehouse_checking' then 1 when 'warehouse_releasing' then 2 else 3 end;
+    if exists (
+      select 1 from public.transmittal_stages s
+       where s.transmittal_id = p_transmittal_id
+         and s.completed_at is not null
+         and (case s.stage when 'warehouse_checking' then 1 when 'warehouse_releasing' then 2 else 3 end) > v_order
+    ) then
+      raise exception 'transmittal_undo_signature: a later stage of % is signed; undo that first', v_row.number
+        using errcode = '42501';
+    end if;
+
+    v_signer := v_stage.first_signer_id;
+    v_signed_at := v_stage.completed_at;
+    v_other := v_stage.second_signer_id;
+    v_other_name := v_stage.second_signer_name;
+    select e.name into v_signer_name from public.employees e where e.id = v_signer;
+    v_notify := array_remove(array[v_stage.first_signer_id, v_stage.second_signer_id, v_stage.completed_by], null);
+
+    insert into public.transmittal_cleared_signatures
+      (transmittal_id, kind, stage, signer_id, signer_name, signed_at, other_signer_id, other_signer_name,
+       cleared_by, cleared_reason)
+    values
+      (p_transmittal_id, 'stage', p_stage, v_signer, v_signer_name, v_signed_at, v_other, v_other_name,
+       v_actor, v_reason);
+
+    perform set_config('app.transmittal_undo', 'on', true);
+    update public.transmittal_stages
+       set completed_by = null,
+           completed_at = null,
+           first_signer_id = null,
+           first_signed_at = null,
+           first_confirmed = false,
+           first_signature_declined = false,
+           second_signer_id = null,
+           second_signer_name = null,
+           second_signed_at = null,
+           second_confirmed = false,
+           second_signature_declined = false
+     where id = v_stage.id;
+
+    -- The stage is the one being worked again. Warehouse releasing on a
+    -- Warehouse-only slip is optional and leaves the state where it is.
+    v_state := case
+      when p_stage = 'warehouse_releasing' and not v_row.check_technical then v_row.state
+      else p_stage
+    end;
+    if v_state is distinct from v_row.state then
+      update public.transmittals set state = v_state where id = p_transmittal_id;
+    end if;
+    perform set_config('app.transmittal_undo', 'off', true);
+
+  elsif p_kind = 'odoo' then
+    if not (public._transmittal_actor_on_list(v_actor, 'transmittal_warehouse') or coalesce(public.has_purchasing_access(), false)) then
+      raise exception 'transmittal_undo_signature: only the Warehouse list or Purchasing undoes the Odoo receipt'
+        using errcode = '42501';
+    end if;
+    if v_row.odoo_received_at is null then
+      raise exception 'transmittal_undo_signature: % has no Odoo receipt to undo', v_row.number using errcode = '22023';
+    end if;
+    if v_row.state = 'closed' or v_row.check_by_first_id is not null or v_row.check_by_second_id is not null then
+      raise exception 'transmittal_undo_signature: % has a Check by signed; undo that first', v_row.number
+        using errcode = '42501';
+    end if;
+
+    v_signer := v_row.odoo_received_by;
+    v_signed_at := v_row.odoo_received_at;
+    v_ref := v_row.odoo_receipt_ref;
+    select e.name into v_signer_name from public.employees e where e.id = v_signer;
+    v_notify := array_remove(array[v_signer], null);
+
+    insert into public.transmittal_cleared_signatures
+      (transmittal_id, kind, signer_id, signer_name, signed_at, receipt_ref, cleared_by, cleared_reason)
+    values
+      (p_transmittal_id, 'odoo', v_signer, v_signer_name, v_signed_at, v_ref, v_actor, v_reason);
+
+    perform set_config('app.transmittal_undo', 'on', true);
+    update public.transmittals
+       set odoo_received_by = null, odoo_received_at = null, odoo_receipt_ref = null
+     where id = p_transmittal_id;
+    perform set_config('app.transmittal_undo', 'off', true);
+    v_state := v_row.state;
+
+  else
+    if not public._transmittal_actor_on_list(v_actor, 'transmittal_check_by') then
+      raise exception 'transmittal_undo_signature: only the Check by list undoes a Check by' using errcode = '42501';
+    end if;
+    if v_row.prepared_by = v_actor then
+      raise exception 'transmittal_undo_signature: the preparer can''t check their own slip' using errcode = '42501';
+    end if;
+    if p_slot is null or p_slot not in (1, 2) then
+      raise exception 'transmittal_undo_signature: the slot is 1 or 2' using errcode = '22023';
+    end if;
+
+    v_signer := case p_slot when 1 then v_row.check_by_first_id else v_row.check_by_second_id end;
+    v_signed_at := case p_slot when 1 then v_row.check_by_first_at else v_row.check_by_second_at end;
+    if v_signer is null then
+      raise exception 'transmittal_undo_signature: Check by (%) of % isn''t signed', p_slot, v_row.number
+        using errcode = '22023';
+    end if;
+    select e.name into v_signer_name from public.employees e where e.id = v_signer;
+    v_notify := array[v_signer];
+
+    insert into public.transmittal_cleared_signatures
+      (transmittal_id, kind, slot, signer_id, signer_name, signed_at, cleared_by, cleared_reason)
+    values
+      (p_transmittal_id, 'check_by', p_slot, v_signer, v_signer_name, v_signed_at, v_actor, v_reason);
+
+    -- One statement: the slot goes and, on a closed slip, the slip reopens with it (a closed slip
+    -- must hold its second signature, so the two can't be separate updates).
+    perform set_config('app.transmittal_undo', 'on', true);
+    update public.transmittals
+       set check_by_first_id = case when p_slot = 1 then null else check_by_first_id end,
+           check_by_first_at = case when p_slot = 1 then null else check_by_first_at end,
+           check_by_second_id = case when p_slot = 2 then null else check_by_second_id end,
+           check_by_second_at = case when p_slot = 2 then null else check_by_second_at end,
+           state = case when state = 'closed' then 'awaiting_check' else state end,
+           closed_at = case when state = 'closed' then null else closed_at end
+     where id = p_transmittal_id
+     returning state into v_state;
+    perform set_config('app.transmittal_undo', 'off', true);
+  end if;
+
+  perform public._transmittal_event(p_transmittal_id, v_actor, 'signature_undone', jsonb_build_object(
+    'number', v_row.number,
+    'kind', p_kind,
+    'stage', p_stage,
+    'slot', p_slot,
+    'state_to', v_state,
+    'reason', v_reason
+  ));
+
+  return jsonb_build_object(
+    'id', p_transmittal_id,
+    'number', v_row.number,
+    'kind', p_kind,
+    'state', v_state,
+    'notify_ids', to_jsonb(array(
+      select distinct u from unnest(array_append(v_notify, v_row.prepared_by)) as u
+       where u is not null and u <> v_actor
+    ))
+  );
 end;
 $function$
 ;
@@ -11968,6 +16436,7 @@ begin
         select p.rid, p.d, p.ap,
                (select x from public.approval_answers x
                  where x.approval_id = (p.ap).id and x.cleared_at is null
+                   and x.step_key not like 'cosign:%'
                  order by x.answered_at desc, x.id desc limit 1) as ans
           from pairs p
       )
@@ -12065,6 +16534,41 @@ CREATE OR REPLACE FUNCTION public.approval_answer(p_type text, p_record uuid, p_
 AS $function$
 begin
   return public._approval_answer_as(public.get_employee_id(), p_type, p_record, p_step, p_answer, p_reason, p_detail, p_seen_state);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.approval_answer_many(p_type text, p_items jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_item jsonb;
+  v_out jsonb := '[]'::jsonb;
+begin
+  if v_actor is null then
+    raise exception 'approval_answer_many: not signed in' using errcode = '42501';
+  end if;
+  if p_items is null or jsonb_typeof(p_items) <> 'array' then
+    raise exception 'approval_answer_many: items must be a list' using errcode = '22023';
+  end if;
+  if jsonb_array_length(p_items) > 500 then
+    raise exception 'approval_answer_many: at most 500 at a time' using errcode = '22023';
+  end if;
+  for v_item in select x from jsonb_array_elements(p_items) x loop
+    begin
+      perform public._approval_answer_as(
+        v_actor, p_type, (v_item->>'record')::uuid, v_item->>'step', v_item->>'answer', v_item->>'reason',
+        coalesce(v_item->'detail', '{}'::jsonb) || jsonb_build_object('bulk', true), v_item->>'seen_state');
+      v_out := v_out || jsonb_build_array(jsonb_build_object('record', v_item->>'record', 'ok', true));
+    exception when others then
+      v_out := v_out || jsonb_build_array(jsonb_build_object(
+        'record', v_item->>'record', 'ok', false, 'error', sqlerrm, 'code', sqlstate));
+    end;
+  end loop;
+  return v_out;
 end;
 $function$
 ;
@@ -12321,65 +16825,41 @@ CREATE OR REPLACE FUNCTION public.approval_take_back(p_type text, p_record uuid,
  SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
+begin
+  return public._approval_take_back_as(public.get_employee_id(), p_type, p_record, p_step, p_reason);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.approval_take_back_many(p_type text, p_items jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
 declare
   v_actor uuid := public.get_employee_id();
-  v_type public.approval_types;
-  v_a public.approvals;
-  v_id uuid;
-  v_reason text := nullif(btrim(coalesce(p_reason, '')), '');
-  v_step jsonb;
-  v_answerer uuid;
+  v_item jsonb;
+  v_out jsonb := '[]'::jsonb;
 begin
   if v_actor is null then
-    raise exception 'approval_take_back: not signed in' using errcode = '42501';
+    raise exception 'approval_take_back_many: not signed in' using errcode = '42501';
   end if;
-  select * into v_type from public.approval_types where key = p_type;
-  if v_type.key is null then
-    raise exception 'approval_take_back: unknown approval type %', coalesce(p_type, 'null') using errcode = '22023';
+  if p_items is null or jsonb_typeof(p_items) <> 'array' then
+    raise exception 'approval_take_back_many: items must be a list' using errcode = '22023';
   end if;
-  if v_type.mode <> 'live' then
-    raise exception 'approval_take_back: % is not live', v_type.label using errcode = '55000';
+  if jsonb_array_length(p_items) > 500 then
+    raise exception 'approval_take_back_many: at most 500 at a time' using errcode = '22023';
   end if;
-  if not v_type.can_change then
-    raise exception 'approval_take_back: % answers cannot be taken back', v_type.label using errcode = '22023';
-  end if;
-  if v_reason is null then
-    raise exception 'approval_take_back: taking back an answer needs a reason' using errcode = '22023';
-  end if;
-
-  v_id := public._approval_ensure(p_type, p_record);
-  if v_id is null then
-    raise exception 'approval_take_back: this record was not found, or never waits for approval' using errcode = 'P0002';
-  end if;
-  select * into v_a from public.approvals where id = v_id for update;
-  if v_a.state = 'waiting' and not exists (select 1 from public.approval_answers n where n.approval_id = v_id and n.step_key = p_step and n.cleared_at is null) then
-    raise exception 'approval_take_back: nothing has been answered' using errcode = 'AP409';
-  end if;
-
-  select s into v_step from jsonb_array_elements(v_a.steps) s where s->>'key' = p_step;
-  if v_step is null then
-    raise exception 'approval_take_back: % has no step %', v_type.label, coalesce(p_step, 'null') using errcode = '22023';
-  end if;
-  select n.answered_by into v_answerer from public.approval_answers n
-   where n.approval_id = v_id and n.step_key = p_step and n.cleared_at is null
-   order by n.answered_at desc, n.id desc limit 1;
-  if v_answerer is distinct from v_actor and not coalesce(public.is_super_admin(), false)
-     and not (v_type.anyone_takes_back and public._approval_person_on_step(v_step, p_record, v_actor)) then
-    raise exception 'approval_take_back: only the person who answered, or a Super Admin, takes an answer back' using errcode = '42501';
-  end if;
-
-  perform set_config('approval.engine', 'on', true);
-  perform public._approval_apply(p_type, p_record, p_step, 'taken_back', v_reason, '{}'::jsonb, v_actor);
-  perform set_config('approval.engine', 'off', true);
-
-  update public.approval_answers
-     set cleared_at = now(), cleared_by = v_actor, cleared_reason = v_reason
-   where approval_id = v_id and step_key = p_step and cleared_at is null;
-  update public.approvals
-     set state = 'waiting', current_step = (v_step->>'position')::integer, closed_at = null
-   where id = v_id;
-
-  return public._approval_read(v_id, v_actor);
+  for v_item in select x from jsonb_array_elements(p_items) x loop
+    begin
+      perform public._approval_take_back_as(v_actor, p_type, (v_item->>'record')::uuid, v_item->>'step', v_item->>'reason');
+      v_out := v_out || jsonb_build_array(jsonb_build_object('record', v_item->>'record', 'ok', true));
+    exception when others then
+      v_out := v_out || jsonb_build_array(jsonb_build_object(
+        'record', v_item->>'record', 'ok', false, 'error', sqlerrm, 'code', sqlstate));
+    end;
+  end loop;
+  return v_out;
 end;
 $function$
 ;
@@ -15162,118 +19642,24 @@ CREATE OR REPLACE FUNCTION public.costing_decide_bid(p_matrix_id uuid, p_verdict
  SET search_path TO 'public'
 AS $function$
 declare
-  v_actor  uuid := public.get_employee_id();
-  v_opp    uuid := public.costing_matrix_opp(p_matrix_id);
-  v_totals record;
-  v_id     uuid;
-  v_title  text;
-  v_label  text;
-  v_member record;
-  v_cost     numeric;
-  v_rate     numeric;
-  v_allow    numeric;
-  v_revenue  numeric;
-  v_waived   boolean := false;
+  v_actor uuid := public.get_employee_id();
+  v_opp uuid := public.costing_matrix_opp(p_matrix_id);
 begin
-  if v_actor is null then
-    raise exception 'costing_bid: sign in first' using errcode = '42501';
+  if v_actor is not null and v_opp is not null
+     and p_verdict in ('go', 'no_go', 'revise')
+     and nullif(btrim(coalesce(p_reason, '')), '') is not null
+     and coalesce(current_setting('approval.engine', true), '') <> 'on'
+     and public._approval_mode('bid_decision') = 'live'
+     and public._approval_bid_person_on_step(v_actor)
+     and public._approval_describe('bid_decision', v_opp) is not null then
+    perform public._approval_answer_as(
+      v_actor, 'bid_decision', v_opp, 'decide',
+      case p_verdict when 'go' then 'approved' when 'no_go' then 'declined' else 'returned' end,
+      btrim(p_reason),
+      jsonb_build_object('go_without_approval', coalesce(p_go_without_approval, false)));
+    return nullif(current_setting('approval.bid_result', true), '')::uuid;
   end if;
-  if v_opp is null then
-    raise exception 'costing_bid: matrix not found' using errcode = '22023';
-  end if;
-  if public.costing_tier(v_opp) is distinct from 'closed_book' then
-    raise exception 'costing_bid: only a Super Admin or the decider list can decide a bid' using errcode = '42501';
-  end if;
-  -- #1033 (spec #1031): reading the Closed Book is not deciding. Every verdict is the decider list's or a Super Admin's.
-  if not public.costing_can_decide_loss() then
-    raise exception 'costing_bid: only a Super Admin or the decider list can decide a bid' using errcode = '42501';
-  end if;
-  if p_verdict is null or p_verdict not in ('go', 'no_go', 'revise') then
-    raise exception 'costing_bid: the verdict must be Go, No-go or Revise' using errcode = '22023';
-  end if;
-  if p_reason is null or length(btrim(p_reason)) = 0 then
-    raise exception 'costing_bid: write the reason for the decision' using errcode = '22023';
-  end if;
-
-  -- One decision at a time per matrix (ADR 0013).
-  perform 1 from public.costing_matrices where id = p_matrix_id for update;
-
-  if exists (select 1 from public.costing_bid_decisions where matrix_id = p_matrix_id and cleared_at is null and verdict = 'go') then
-    raise exception 'costing_bid: the sheet is locked by a Go. Unlock it first' using errcode = '22023';
-  end if;
-
-  select * into v_totals from public.costing_bid_totals(p_matrix_id);
-  if v_totals.line_count = 0 or v_totals.missing_offer > 0 then
-    raise exception 'costing_bid: every Tender Line needs a Final Offer before the bid can be decided' using errcode = '22023';
-  end if;
-
-  -- #881: a Go waits for the Evaluation of Specification to be approved (No-go and Revise do not).
-  if p_verdict = 'go' and not exists (
-    select 1 from public.costing_signoffs s
-     where s.matrix_id = p_matrix_id and s.role = 'evaluation_approved' and s.cleared_at is null) then
-    -- #1514: while the S0 Evaluation approval is Live and a Super Admin has set it to warn, a Go without the approval
-    -- asks first (22023, the caller confirms and sends p_go_without_approval) and goes through once the caller confirms; the Go records that it went without. Otherwise it blocks.
-    if public._approval_mode('eval_approval') = 'live'
-       and not coalesce((select t.no_blocks from public.approval_types t where t.key = 'eval_approval'), true) then
-      if not coalesce(p_go_without_approval, false) then
-        raise exception 'costing_bid: the Evaluation of Specification is not approved. Confirm to take the Go anyway' using errcode = '22023';
-      end if;
-      v_waived := true;
-    else
-      raise exception 'costing_bid: approve the Evaluation of Specification first' using errcode = '22023';
-    end if;
-  end if;
-
-  -- #880: a Go on a loss (planned revenue below zero) is the Super Admin's or the decider list's to take.
-  if p_verdict = 'go' then
-    v_cost := public.costing_planned_cost_total(p_matrix_id);
-    if v_cost is not null then
-      select coalesce(s.itr_rate, 0.08), coalesce(s.itr_allowance, 250000)
-        into v_rate, v_allow
-        from (select 1) one
-        left join public.costing_settings s on s.id = 1;
-      v_revenue := (v_totals.final_offer_total - v_cost)
-                   - round(greatest(v_totals.final_offer_total - v_allow, 0) * v_rate, 2);
-      if v_revenue < 0 and not public.costing_can_decide_loss() then
-        raise exception 'costing_bid: a Go on a loss needs a Super Admin or the decider list' using errcode = '42501';
-      end if;
-    end if;
-  end if;
-
-  update public.costing_bid_decisions
-     set cleared_at = now(), cleared_reason = 'Decided again'
-   where matrix_id = p_matrix_id and cleared_at is null;
-
-  insert into public.costing_bid_decisions (matrix_id, verdict, reason, decided_by, final_offer_total, abc_total, planned_cost_total, evaluation_waived)
-  values (p_matrix_id, p_verdict, btrim(p_reason), v_actor, v_totals.final_offer_total, v_totals.abc_total,
-          public.costing_planned_cost_total(p_matrix_id), v_waived)
-  returning id into v_id;
-
-  if p_verdict in ('no_go', 'revise') then
-    select o.project_title into v_title from public.sales_opportunities o where o.id = v_opp;
-    v_label := case p_verdict when 'no_go' then 'No-go' else 'Revise' end;
-    for v_member in
-      select distinct t.employee_id
-      from public.sales_opportunities o
-      cross join lateral public._sor_deal_team_roles(o) t
-      join public.employees e on e.id = t.employee_id
-      where o.id = v_opp
-        and t.employee_id <> v_actor
-        and not coalesce(e.is_deleted, false)
-    loop
-      insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
-      values (
-        v_member.employee_id,
-        v_actor,
-        'SOR_BID_DECISION',
-        format('Bid decision: %s', v_label),
-        format('The bid on "%s" is %s: %s', coalesce(v_title, 'this deal'), v_label, btrim(p_reason)),
-        v_opp::text
-      );
-    end loop;
-  end if;
-
-  return v_id;
+  return public._costing_decide_bid_core(v_actor, p_matrix_id, p_verdict, p_reason, p_go_without_approval);
 end;
 $function$
 ;
@@ -17931,32 +22317,19 @@ CREATE OR REPLACE FUNCTION public.costing_unlock_bid(p_matrix_id uuid, p_reason 
 AS $function$
 declare
   v_actor uuid := public.get_employee_id();
-  v_opp   uuid := public.costing_matrix_opp(p_matrix_id);
-  v_id    uuid;
+  v_opp uuid := public.costing_matrix_opp(p_matrix_id);
 begin
-  if v_actor is null then
-    raise exception 'costing_bid: sign in first' using errcode = '42501';
+  if v_actor is not null and v_opp is not null
+     and nullif(btrim(coalesce(p_reason, '')), '') is not null
+     and coalesce(current_setting('approval.engine', true), '') <> 'on'
+     and public._approval_mode('bid_decision') = 'live'
+     and (coalesce(public.is_super_admin(), false) or public.costing_on_list('final_acquire'))
+     and exists (select 1 from public.costing_bid_decisions d where d.matrix_id = p_matrix_id and d.cleared_at is null and d.verdict = 'go')
+     and public._approval_describe('bid_decision', v_opp) is not null then
+    perform public.approval_take_back('bid_decision', v_opp, 'decide', btrim(p_reason));
+    return nullif(current_setting('approval.bid_result', true), '')::uuid;
   end if;
-  if v_opp is null then
-    raise exception 'costing_bid: matrix not found' using errcode = '22023';
-  end if;
-  if not (coalesce(public.is_super_admin(), false) or public.costing_on_list('final_acquire')) then
-    raise exception 'costing_bid: only a Super Admin or the people on the decider''s list can unlock a bid' using errcode = '42501';
-  end if;
-  if p_reason is null or length(btrim(p_reason)) = 0 then
-    raise exception 'costing_bid: write the reason for unlocking' using errcode = '22023';
-  end if;
-
-  perform 1 from public.costing_matrices where id = p_matrix_id for update;
-
-  update public.costing_bid_decisions
-     set cleared_at = now(), cleared_reason = 'Unlocked: ' || btrim(p_reason), unlocked_by = v_actor
-   where matrix_id = p_matrix_id and cleared_at is null and verdict = 'go'
-  returning id into v_id;
-  if v_id is null then
-    raise exception 'costing_bid: there is no Go to unlock' using errcode = '22023';
-  end if;
-  return v_id;
+  return public._costing_unlock_bid_core(v_actor, p_matrix_id, p_reason);
 end;
 $function$
 ;
@@ -22963,118 +27336,27 @@ CREATE OR REPLACE FUNCTION public.ipas_send_back(p_ipas_id uuid, p_section integ
 AS $function$
 declare
   v_actor uuid := public.get_employee_id();
+  v_type text := case when p_section in (1, 3, 6, 7) then public._approval_ipas_type(p_section) end;
   v_reason text := nullif(btrim(p_reason), '');
-  v_ipas public.ipas;
-  v_roles text[];
-  v_preparers uuid[];
-  v_notify uuid[];
-  v_cascade text[] := '{}'::text[];
-  v_cascade_ids uuid[] := '{}'::uuid[];
+  v_res jsonb;
 begin
-  if v_actor is null then
-    raise exception 'ipas_send_back: not signed in' using errcode = '42501';
-  end if;
-  if v_reason is null then
-    raise exception 'ipas_send_back: give a reason, so the people who signed know what to fix' using errcode = '22023';
-  end if;
-  if length(v_reason) > 500 then
-    raise exception 'ipas_send_back: the reason is 500 characters at most' using errcode = '22023';
-  end if;
-  if p_section is null or p_section not in (1, 3, 6, 7) then
-    raise exception 'ipas_send_back: only sections 1, 2, 3 and 4 can be returned' using errcode = '22023';
-  end if;
-
-  -- Refuses a filed or cancelled IPAS (55000): a filed one is reopened, not returned.
-  v_ipas := public._ipas_lock_open('ipas_send_back', p_ipas_id);
-
-  if p_section = 7 then
-    -- Anyone on a section 7 list, whichever sign-off they give.
-    if not public._ipas_can_sign_section(7, v_actor) then
-      raise exception 'ipas_send_back: only a signer of section % returns it', public._ipas_section_no(7) using errcode = '42501';
+  if v_type is not null and v_actor is not null and v_reason is not null and length(v_reason) <= 500
+     and coalesce(current_setting('approval.engine', true), '') <> 'on'
+     and public._approval_mode(v_type) = 'live' then
+    perform public._approval_answer_as(v_actor, v_type, p_ipas_id, public._approval_ipas_return_step(v_type, p_ipas_id), 'returned', v_reason);
+    v_res := nullif(current_setting('approval.ipas_result', true), '')::jsonb;
+    if v_type = 'ipas_filing' then
+      -- The engine tells the people whose Check was cleared, with the reason.
+      return v_res || jsonb_build_object('preparer_ids', '[]'::jsonb, 'notify_ids', '[]'::jsonb);
     end if;
-
-    -- Section 7 is open once sections 1, 2 and 3 are approved (#590: the Filing gate
-    -- now includes section 3, stored 6).
-    if not public._ipas_filing_open(v_ipas.id) then
-      raise exception 'ipas_send_back: section % isn''t open yet; sections %, % and % must be approved first', public._ipas_section_no(7), public._ipas_section_no(1), public._ipas_section_no(3), public._ipas_section_no(6) using errcode = '22023';
-    end if;
-
-    with cleared as (
-      update public.ipas_signoffs s
-         set cleared_at = now(), cleared_by = v_actor, cleared_reason = 'Returned: ' || v_reason
-       where s.ipas_id = v_ipas.id
-         and s.section = 7
-         and s.role in ('received', 'noted', 'checked')
-         and s.cleared_at is null
-      returning s.role, s.signed_by
-    )
-    select coalesce(array_agg(role order by role), '{}'::text[]),
-           coalesce(array_agg(distinct signed_by) filter (where signed_by is distinct from v_actor), '{}'::uuid[])
-      into v_roles, v_notify
-      from cleared;
-
-    v_preparers := '{}'::uuid[];
-  else
-    if not public._ipas_can_sign_section(p_section, v_actor) then
-      raise exception 'ipas_send_back: only a signer of section % returns it', public._ipas_section_no(p_section) using errcode = '42501';
-    end if;
-
-    with cleared as (
-      update public.ipas_signoffs s
-         set cleared_at = now(), cleared_by = v_actor, cleared_reason = 'Returned: ' || v_reason
-       where s.ipas_id = v_ipas.id
-         and s.section = p_section
-         and s.role in ('prepared', 'approved')
-         and s.cleared_at is null
-      returning s.role, s.signed_by
-    )
-    select coalesce(array_agg(role order by role), '{}'::text[]),
-           coalesce(array_agg(distinct signed_by) filter (where role = 'prepared'), '{}'::uuid[])
-      into v_roles, v_preparers
-      from cleared;
-
-    v_notify := v_preparers;
-
-    -- Section 4 no longer has two approved sections behind it: its open sign-offs go too.
-    if cardinality(v_roles) > 0 then
-      with cleared as (
-        update public.ipas_signoffs s
-           set cleared_at = now(), cleared_by = v_actor,
-               cleared_reason = 'Section ' || public._ipas_section_no(p_section) || ' returned: ' || v_reason
-         where s.ipas_id = v_ipas.id
-           and s.section = 7
-           and s.role in ('received', 'noted', 'checked')
-           and s.cleared_at is null
-        returning s.role, s.signed_by
-      )
-      select coalesce(array_agg(role order by role), '{}'::text[]),
-             coalesce(array_agg(distinct signed_by) filter (where signed_by is distinct from v_actor), '{}'::uuid[])
-        into v_cascade, v_cascade_ids
-        from cleared;
-      v_notify := (select coalesce(array_agg(distinct x), '{}'::uuid[]) from unnest(v_notify || v_cascade_ids) as x);
-    end if;
+    -- The engine tells the person who submitted it, with the reason; whoever else the old function names still hears.
+    return v_res || jsonb_build_object(
+      'preparer_ids', '[]'::jsonb,
+      'notify_ids', coalesce((
+        select jsonb_agg(x) from jsonb_array_elements(coalesce(v_res->'notify_ids', '[]'::jsonb)) x
+         where not coalesce(v_res->'preparer_ids', '[]'::jsonb) @> jsonb_build_array(x)), '[]'::jsonb));
   end if;
-
-  if cardinality(v_roles) = 0 then
-    raise exception 'ipas_send_back: section % has nothing to return', public._ipas_section_no(p_section) using errcode = '22023';
-  end if;
-
-  perform public._ipas_write_event(v_ipas.id, v_actor, 'sent_back', jsonb_build_object(
-    'section', p_section,
-    'reason', v_reason,
-    'cleared', to_jsonb(v_roles),
-    'cleared_section_7', to_jsonb(v_cascade)
-  ));
-
-  return jsonb_build_object(
-    'ipas', to_jsonb(v_ipas),
-    'section', p_section,
-    'actor_id', v_actor,
-    'cleared_roles', to_jsonb(v_roles),
-    'cleared_section_7', to_jsonb(v_cascade),
-    'preparer_ids', to_jsonb(v_preparers),
-    'notify_ids', to_jsonb(v_notify)
-  );
+  return public._ipas_send_back_core(v_actor, p_ipas_id, p_section, p_reason);
 end;
 $function$
 ;
@@ -24380,184 +28662,35 @@ CREATE OR REPLACE FUNCTION public.ipas_sign(p_ipas_id uuid, p_section integer, p
 AS $function$
 declare
   v_actor uuid := public.get_employee_id();
-  v_ipas public.ipas;
-  v_prepared public.ipas_signoffs;
-  v_row public.ipas_signoffs;
-  v_list_key text;
-  v_signature text;
-  v_notify uuid[] := '{}';
-  v_stage text;
-  v_filed boolean := false;
-  v_waiting text;
+  v_type text := public._approval_ipas_type(p_section);
+  v_res jsonb;
 begin
-  if v_actor is null then
-    raise exception 'ipas_sign: not signed in' using errcode = '42501';
-  end if;
-  if p_section is null or p_role is null or not public._ipas_signoff_pair_ok(p_section, p_role) then
-    raise exception 'ipas_sign: section % has no % sign-off', coalesce(public._ipas_section_no(p_section)::text, 'null'), coalesce(p_role, 'null')
-      using errcode = '22023';
-  end if;
-
-  v_ipas := public._ipas_lock_open('ipas_sign', p_ipas_id);
-  v_list_key := public._ipas_signoff_list_key(p_section, p_role);
-
-  if p_role = 'prepared' then
-    if not public.has_purchasing_access() then
-      raise exception 'ipas_sign: only Purchasing prepares a section' using errcode = '42501';
-    end if;
-  elsif not public._ipas_on_list(v_list_key, v_actor) then
-    -- Every other sign-off belongs to its list, and a Super Admin is no
-    -- exception: they sign when they are on it.
-    raise exception 'ipas_sign: you are not on the list that may give this sign-off' using errcode = '42501';
-  end if;
-
-  -- Section 3 (stored 6) is the Landed Cost check: Purchasing submits it once the
-  -- Computation status is LC Odoo Done, and not before.
-  if p_section = 6 and p_role = 'prepared'
-     and v_ipas.computation_status is distinct from 'lc_odoo_done' then
-    raise exception 'ipas_sign: section % can be submitted once the Computation status is LC Odoo Done', public._ipas_section_no(6)
-      using errcode = '22023';
-  end if;
-
-  if exists (
-    select 1 from public.ipas_signoffs s
-     where s.ipas_id = v_ipas.id and s.section = p_section and s.role = p_role and s.cleared_at is null
-  ) then
-    raise exception 'ipas_sign: section % is already % on %', public._ipas_section_no(p_section), p_role, v_ipas.number using errcode = '22023';
-  end if;
-
-  if p_role = 'approved' and p_section in (1, 3, 6) then
-    select * into v_prepared
-      from public.ipas_signoffs s
-     where s.ipas_id = v_ipas.id and s.section = p_section and s.role = 'prepared' and s.cleared_at is null;
-    if v_prepared.id is null then
-      raise exception 'ipas_sign: section % hasn''t been prepared yet', public._ipas_section_no(p_section) using errcode = '22023';
-    end if;
-    if v_prepared.signed_by = v_actor then
-      raise exception 'ipas_sign: you prepared section %, so someone else approves it', public._ipas_section_no(p_section) using errcode = '42501';
-    end if;
-  end if;
-
-  if p_section = 7 then
-    -- Section 7 (Filing, screen section 4) opens once sections 1, 2 and 3 are
-    -- approved (stored 1, 3 and 6). Checked at every step: an approval undone by an
-    -- Odoo change closes it again. The gate runs for every section 7 role, so
-    -- Approved waits for section 3 too, and so does a Noted or Checked not yet given
-    -- (#590); the ones already given stay.
-    if not public._ipas_filing_open(v_ipas.id) then
-      raise exception 'ipas_sign: section % opens once sections %, %, % and Logistics are signed', public._ipas_section_no(7), public._ipas_section_no(1), public._ipas_section_no(3), public._ipas_section_no(6) using errcode = '22023';
-    end if;
-
-    -- Received first; Noted and Checked after it, in any order.
-    if p_role in ('noted', 'checked') and not exists (
-      select 1 from public.ipas_signoffs s
-       where s.ipas_id = v_ipas.id and s.section = 7 and s.role = 'received' and s.cleared_at is null
-    ) then
-      raise exception 'ipas_sign: Received comes first; % can only be given after it', initcap(p_role) using errcode = '22023';
-    end if;
-
+  if v_type is not null and v_actor is not null
+     and coalesce(current_setting('approval.engine', true), '') <> 'on'
+     and public._approval_mode(v_type) = 'live' then
     if p_role = 'approved' then
-      if (
-        select count(*) from public.ipas_signoffs s
-         where s.ipas_id = v_ipas.id and s.section = 7 and s.role in ('received', 'noted', 'checked') and s.cleared_at is null
-      ) < 3 then
-        raise exception 'ipas_sign: Approved needs Received, Noted and Checked first' using errcode = '22023';
-      end if;
-      -- #921: whoever gave the Check cannot also file. One person on both lists
-      -- could otherwise check and file the same IPAS alone.
-      if exists (
-        select 1 from public.ipas_signoffs s
-         where s.ipas_id = v_ipas.id and s.section = 7 and s.role in ('received', 'noted', 'checked')
-           and s.cleared_at is null and s.signed_by = v_actor
-      ) then
-        raise exception 'ipas_sign: you checked %, so someone else on the Filing approvers list files it', v_ipas.number
-          using errcode = '42501';
-      end if;
-      -- #1124: Filing freezes Landed Cost as final, so no foreign payment may still be waiting for its pesos.
-      v_waiting := public._ipas_payments_missing_pesos(v_ipas.id);
-      if v_waiting is not null then
-        raise exception 'ipas_sign: Filing waits for the pesos of %: %', v_ipas.number, v_waiting
-          using errcode = '22023';
-      end if;
-      if v_ipas.computation_status not in ('lc_odoo_done', 'checked') then
-        raise exception 'ipas_sign: % can''t be filed until LC Odoo Done: Landed Cost is still provisional, and Filing freezes it as final', v_ipas.number
-          using errcode = '22023';
-      end if;
+      perform public._approval_answer_as(
+        v_actor, v_type, p_ipas_id, public._approval_ipas_step(v_type), 'approved', null,
+        jsonb_build_object('decline_signature', coalesce(p_decline_signature, false)));
+      -- What the old function returns; the engine told the people it asks.
+      return nullif(current_setting('approval.ipas_result', true), '')::jsonb;
     end if;
-  end if;
-
-  if p_decline_signature then
-    v_signature := null;
-  else
-    select e.signature_path into v_signature from public.employees e where e.id = v_actor;
-  end if;
-
-  insert into public.ipas_signoffs (ipas_id, section, role, signed_by, signature_declined, signature_version)
-  values (v_ipas.id, p_section, p_role, v_actor, coalesce(p_decline_signature, false), v_signature)
-  returning * into v_row;
-
-  perform public._ipas_write_event(v_ipas.id, v_actor, 'signed', jsonb_build_object(
-    'section', p_section,
-    'role', p_role,
-    'signoff_id', v_row.id,
-    'signature_declined', v_row.signature_declined
-  ));
-
-  if p_section = 7 and p_role = 'approved' then
-    -- The one point that locks the IPAS. The freeze lets this update through:
-    -- the row is still open until it is made.
-    update public.ipas
-       set state = 'filed', filed_at = now()
-     where id = v_ipas.id
-    returning * into v_ipas;
-    v_filed := true;
-    v_stage := 'filed';
-
-    perform public._ipas_write_event(v_ipas.id, v_actor, 'filed', jsonb_build_object(
-      'computation_status', v_ipas.computation_status,
-      'signoff_id', v_row.id
-    ));
-  elsif p_role = 'prepared' then
-    -- Prepared is ready for approval: tell that section's approval list (never
-    -- the person who just prepared it).
-    v_stage := 'section_prepared';
-    v_notify := public._ipas_list_members(array[public._ipas_signoff_list_key(p_section, 'approved')], v_actor);
-  elsif p_section in (1, 3, 6, 8) then
-    -- This section is approved. When it was the last of sections 1, 2 and 3 and
-    -- section 7 hasn't started, section 7 is ready for Received (#590).
-    if public._ipas_filing_open(v_ipas.id)
-       and not exists (
-         select 1 from public.ipas_signoffs s
-          where s.ipas_id = v_ipas.id and s.section = 7 and s.cleared_at is null
-       ) then
-      v_stage := 'received_ready';
-      v_notify := public._ipas_list_members(array['s7_received'], v_actor);
+    v_res := public._ipas_sign_core(v_actor, p_ipas_id, p_section, p_role, p_decline_signature);
+    if p_role = 'prepared' then
+      -- Submit opened the Approval and the engine told the section's approvers.
+      v_res := v_res || jsonb_build_object('notify_ids', '[]'::jsonb);
     end if;
-  elsif p_role = 'received' then
-    v_stage := 'noted_checked_ready';
-    v_notify := public._ipas_list_members(array['s7_noted', 's7_checked'], v_actor);
-  elsif p_role in ('noted', 'checked') then
-    -- Noted and Checked both given: Approved is ready.
-    if exists (
-      select 1 from public.ipas_signoffs s
-       where s.ipas_id = v_ipas.id and s.section = 7
-         and s.role = case p_role when 'noted' then 'checked' else 'noted' end
-         and s.cleared_at is null
-    ) then
-      v_stage := 'approve_ready';
-      v_notify := public._ipas_list_members(array['s7_approved'], v_actor);
-    end if;
+    return v_res;
   end if;
-
-  return jsonb_build_object(
-    'signoff', to_jsonb(v_row),
-    'ipas', to_jsonb(v_ipas),
-    'section', p_section,
-    'role', p_role,
-    'stage', v_stage,
-    'filed', v_filed,
-    'notify_ids', to_jsonb(v_notify)
-  );
+  v_res := public._ipas_sign_core(v_actor, p_ipas_id, p_section, p_role, p_decline_signature);
+  -- A section whose type is not Live was approved, and Filing is: the engine told its Check list (Observe), so the old
+  -- notice "Filing is ready for Received" is left out.
+  if v_res->>'stage' = 'received_ready'
+     and coalesce(current_setting('approval.engine', true), '') <> 'on'
+     and public._approval_mode('ipas_filing') = 'live' then
+    v_res := v_res || jsonb_build_object('notify_ids', '[]'::jsonb);
+  end if;
+  return v_res;
 end;
 $function$
 ;
@@ -24569,74 +28702,17 @@ CREATE OR REPLACE FUNCTION public.ipas_sign_check(p_ipas_id uuid, p_decline_sign
 AS $function$
 declare
   v_actor uuid := public.get_employee_id();
-  v_ipas public.ipas;
-  v_row public.ipas_signoffs;
-  v_role text;
-  v_signature text;
-  v_given text[] := '{}';
-  v_notify uuid[] := '{}';
 begin
-  if v_actor is null then
-    raise exception 'ipas_sign_check: not signed in' using errcode = '42501';
+  if v_actor is not null
+     and coalesce(current_setting('approval.engine', true), '') <> 'on'
+     and public._approval_mode('ipas_filing') = 'live' then
+    perform public._approval_answer_as(
+      v_actor, 'ipas_filing', p_ipas_id, 'check', 'approved', null,
+      jsonb_build_object('decline_signature', coalesce(p_decline_signature, false)));
+    -- The engine told the Filing approvers.
+    return nullif(current_setting('approval.ipas_result', true), '')::jsonb || jsonb_build_object('notify_ids', '[]'::jsonb);
   end if;
-
-  v_ipas := public._ipas_lock_open('ipas_sign_check', p_ipas_id);
-
-  if not (
-    public._ipas_on_list('s7_received', v_actor)
-    or public._ipas_on_list('s7_noted', v_actor)
-    or public._ipas_on_list('s7_checked', v_actor)
-  ) then
-    raise exception 'ipas_sign_check: you are not on the Received, Noted or Checked list' using errcode = '42501';
-  end if;
-
-  if not public._ipas_filing_open(v_ipas.id) then
-    raise exception 'ipas_sign_check: the IPAS can be checked once sections %, %, % and Logistics are signed',
-      public._ipas_section_no(1), public._ipas_section_no(3), public._ipas_section_no(6)
-      using errcode = '22023';
-  end if;
-
-  if p_decline_signature then
-    v_signature := null;
-  else
-    select e.signature_path into v_signature from public.employees e where e.id = v_actor;
-  end if;
-
-  foreach v_role in array array['received', 'noted', 'checked'] loop
-    if not exists (
-      select 1 from public.ipas_signoffs s
-       where s.ipas_id = v_ipas.id and s.section = 7 and s.role = v_role and s.cleared_at is null
-    ) then
-      insert into public.ipas_signoffs (ipas_id, section, role, signed_by, signature_declined, signature_version)
-      values (v_ipas.id, 7, v_role, v_actor, coalesce(p_decline_signature, false), v_signature)
-      returning * into v_row;
-
-      perform public._ipas_write_event(v_ipas.id, v_actor, 'signed', jsonb_build_object(
-        'section', 7,
-        'role', v_role,
-        'signoff_id', v_row.id,
-        'signature_declined', v_row.signature_declined
-      ));
-      v_given := v_given || v_role;
-    end if;
-  end loop;
-
-  if array_length(v_given, 1) is null then
-    raise exception 'ipas_sign_check: % is already checked', v_ipas.number using errcode = '22023';
-  end if;
-
-  v_notify := public._ipas_list_members(array['s7_approved'], v_actor);
-
-  return jsonb_build_object(
-    'signoff', to_jsonb(v_row),
-    'ipas', to_jsonb(v_ipas),
-    'section', 7,
-    'role', 'checked',
-    'given', to_jsonb(v_given),
-    'stage', 'approve_ready',
-    'filed', false,
-    'notify_ids', to_jsonb(v_notify)
-  );
+  return public._ipas_sign_check_core(v_actor, p_ipas_id, p_decline_signature);
 end;
 $function$
 ;
@@ -25172,78 +29248,16 @@ CREATE OR REPLACE FUNCTION public.ipas_undo_approval(p_ipas_id uuid, p_section i
 AS $function$
 declare
   v_actor uuid := public.get_employee_id();
+  v_type text := case when p_section in (1, 3, 6) then public._approval_ipas_type(p_section) end;
   v_reason text := nullif(btrim(p_reason), '');
-  v_ipas public.ipas;
-  v_approver uuid;
-  v_cascade text[] := '{}'::text[];
-  v_cascade_ids uuid[] := '{}'::uuid[];
-  v_notify uuid[] := '{}'::uuid[];
 begin
-  if v_actor is null then
-    raise exception 'ipas_undo_approval: not signed in' using errcode = '42501';
+  if v_type is not null and v_actor is not null and v_reason is not null and length(v_reason) <= 500
+     and coalesce(current_setting('approval.engine', true), '') <> 'on'
+     and public._approval_mode(v_type) = 'live' then
+    perform public.approval_take_back(v_type, p_ipas_id, 'approve', v_reason);
+    return nullif(current_setting('approval.ipas_result', true), '')::jsonb;
   end if;
-  if v_reason is null then
-    raise exception 'ipas_undo_approval: give a reason, so the approver knows why' using errcode = '22023';
-  end if;
-  if length(v_reason) > 500 then
-    raise exception 'ipas_undo_approval: the reason is 500 characters at most' using errcode = '22023';
-  end if;
-  if p_section is null or p_section not in (1, 3, 6) then
-    raise exception 'ipas_undo_approval: only sections 1, 2 and 3 have an approval to undo' using errcode = '22023';
-  end if;
-
-  v_ipas := public._ipas_lock_open('ipas_undo_approval', p_ipas_id);
-
-  if not public._ipas_can_sign_section(p_section, v_actor) then
-    raise exception 'ipas_undo_approval: only a signer of section % undoes its approval', public._ipas_section_no(p_section) using errcode = '42501';
-  end if;
-
-  update public.ipas_signoffs s
-     set cleared_at = now(), cleared_by = v_actor, cleared_reason = 'Approval undone: ' || v_reason
-   where s.ipas_id = v_ipas.id and s.section = p_section and s.role = 'approved' and s.cleared_at is null
-  returning s.signed_by into v_approver;
-
-  if not found then
-    raise exception 'ipas_undo_approval: section % has no approval to undo', public._ipas_section_no(p_section) using errcode = '22023';
-  end if;
-
-  -- Section 4 stood on both approvals: its open sign-offs go too.
-  with cleared as (
-    update public.ipas_signoffs s
-       set cleared_at = now(), cleared_by = v_actor,
-           cleared_reason = 'Section ' || public._ipas_section_no(p_section) || ' approval undone: ' || v_reason
-     where s.ipas_id = v_ipas.id
-       and s.section = 7
-       and s.role in ('received', 'noted', 'checked')
-       and s.cleared_at is null
-    returning s.role, s.signed_by
-  )
-  select coalesce(array_agg(role order by role), '{}'::text[]),
-         coalesce(array_agg(distinct signed_by) filter (where signed_by is distinct from v_actor), '{}'::uuid[])
-    into v_cascade, v_cascade_ids
-    from cleared;
-
-  v_notify := v_cascade_ids;
-  if v_approver is not null and v_approver is distinct from v_actor then
-    v_notify := v_notify || v_approver;
-  end if;
-  v_notify := (select coalesce(array_agg(distinct x), '{}'::uuid[]) from unnest(v_notify) as x);
-
-  perform public._ipas_write_event(v_ipas.id, v_actor, 'approval_undone', jsonb_build_object(
-    'section', p_section,
-    'reason', v_reason,
-    'approver_id', v_approver,
-    'cleared_section_7', to_jsonb(v_cascade)
-  ));
-
-  return jsonb_build_object(
-    'ipas', to_jsonb(v_ipas),
-    'section', p_section,
-    'actor_id', v_actor,
-    'approver_id', v_approver,
-    'cleared_section_7', to_jsonb(v_cascade),
-    'notify_ids', to_jsonb(v_notify)
-  );
+  return public._ipas_undo_approval_core(v_actor, p_ipas_id, p_section, p_reason);
 end;
 $function$
 ;
@@ -35578,84 +39592,22 @@ CREATE OR REPLACE FUNCTION public.transmittal_check(p_transmittal_id uuid, p_slo
 AS $function$
 declare
   v_actor uuid := public.get_employee_id();
-  v_row public.transmittals;
-  v_open_stages int;
-  v_po_lines int;
-  v_closed boolean := false;
+  v_t public.transmittals;
 begin
-  if v_actor is null then
-    raise exception 'transmittal_check: not signed in' using errcode = '42501';
+  if v_actor is not null and p_slot in (1, 2)
+     and coalesce(current_setting('approval.engine', true), '') <> 'on'
+     and public._approval_mode('transmittal') = 'live' then
+    select * into v_t from public.transmittals t where t.id = p_transmittal_id;
+    if v_t.id is not null and v_t.submitted_at is not null and v_t.state = 'awaiting_check' then
+      perform public._approval_answer_as(
+        v_actor, 'transmittal', p_transmittal_id,
+        case when v_t.check_by_first_id is null and v_t.check_by_second_id is null then 'check_by_first' else 'check_by_second' end,
+        'approved', null, jsonb_build_object('slot', p_slot));
+      -- The engine tells the preparer.
+      return (nullif(current_setting('approval.transmittal_result', true), '')::jsonb) || jsonb_build_object('notify_id', null);
+    end if;
   end if;
-
-  select * into v_row from public.transmittals t where t.id = p_transmittal_id for update;
-  if not found then
-    raise exception 'transmittal_check: that Transmittal doesn''t exist' using errcode = '22023';
-  end if;
-  if not public.transmittal_on_list('transmittal_check_by') then
-    raise exception 'transmittal_check: only the Check by list signs a Transmittal' using errcode = '42501';
-  end if;
-  if p_slot is null or p_slot not in (1, 2) then
-    raise exception 'transmittal_check: the slot is 1 or 2' using errcode = '22023';
-  end if;
-  if v_row.state <> 'awaiting_check' then
-    raise exception 'transmittal_check: % is %, not awaiting Check by', v_row.number, v_row.state using errcode = '42501';
-  end if;
-  if v_row.prepared_by = v_actor then
-    raise exception 'transmittal_check: the preparer can''t check their own slip' using errcode = '42501';
-  end if;
-
-  if p_slot = 1 and v_row.check_by_first_id is not null
-     or p_slot = 2 and v_row.check_by_second_id is not null then
-    raise exception 'transmittal_check: that Check by slot is signed already' using errcode = '22023';
-  end if;
-  if (v_row.check_by_first_id = v_actor and p_slot = 2)
-     or (v_row.check_by_second_id = v_actor and p_slot = 1) then
-    raise exception 'transmittal_check: the same person can''t sign both Check by slots' using errcode = '42501';
-  end if;
-
-  select count(*) into v_open_stages from public.transmittal_stages s
-   where s.transmittal_id = p_transmittal_id and s.completed_at is null;
-  if v_open_stages > 0 then
-    raise exception 'transmittal_check: % has a stage still open', v_row.number using errcode = '22023';
-  end if;
-
-  select count(*) into v_po_lines from public.transmittal_lines l
-   where l.transmittal_id = p_transmittal_id and l.kind = 'po_line';
-  if v_po_lines > 0 and v_row.odoo_received_at is null then
-    raise exception 'transmittal_check: % is a PO slip; record Received in Odoo first', v_row.number using errcode = '22023';
-  end if;
-
-  if p_slot = 1 then
-    update public.transmittals
-       set check_by_first_id = v_actor, check_by_first_at = now(), check_by_first_signature_declined = false
-     where id = p_transmittal_id;
-  else
-    update public.transmittals
-       set check_by_second_id = v_actor, check_by_second_at = now(), check_by_second_signature_declined = false
-     where id = p_transmittal_id;
-  end if;
-
-  -- The second signature closes the slip.
-  if (p_slot = 1 and v_row.check_by_second_id is not null)
-     or (p_slot = 2 and v_row.check_by_first_id is not null) then
-    v_closed := true;
-    update public.transmittals
-       set state = 'closed', closed_at = now()
-     where id = p_transmittal_id;
-  end if;
-
-  perform public._transmittal_event(p_transmittal_id, v_actor,
-    case when v_closed then 'closed' else 'check_signed' end,
-    jsonb_build_object('number', v_row.number, 'slot', p_slot));
-
-  return jsonb_build_object(
-    'id', p_transmittal_id,
-    'number', v_row.number,
-    'slot', p_slot,
-    'state', case when v_closed then 'closed' else 'awaiting_check' end,
-    'closed', v_closed,
-    'notify_id', case when v_closed then v_row.prepared_by else null end
-  );
+  return public._transmittal_check_core(v_actor, p_transmittal_id, p_slot);
 end;
 $function$
 ;
@@ -35738,219 +39690,26 @@ CREATE OR REPLACE FUNCTION public.transmittal_complete_stage(p_transmittal_id uu
 AS $function$
 declare
   v_actor uuid := public.get_employee_id();
-  v_row public.transmittals;
-  v_stage public.transmittal_stages;
-  v_other_name text;
-  v_reason text := nullif(btrim(coalesce(p_no_pictures_reason, '')), '');
-  v_remarks text := nullif(btrim(coalesce(p_remarks, '')), '');
-  v_unrated int;
-  v_na int := 0;
-  v_pictures int;
-  v_next_state text;
-  v_next_list text := null;
-  v_next_ids jsonb := '[]'::jsonb;
-  v_na_ids uuid[] := '{}';
-  v_tech boolean := p_stage = 'technical_inspection';
-  v_as_second boolean := coalesce(p_sign_as_second, false);
-  v_actor_name text;
+  v_res jsonb;
 begin
-  if v_actor is null then
-    raise exception 'transmittal_complete_stage: not signed in' using errcode = '42501';
+  if v_actor is not null
+     and coalesce(current_setting('approval.engine', true), '') <> 'on'
+     and public._approval_mode('transmittal') = 'live'
+     and public._approval_transmittal_handles(p_transmittal_id, p_stage) then
+    perform public._approval_answer_as(
+      v_actor, 'transmittal', p_transmittal_id, p_stage, 'approved', null,
+      jsonb_build_object('other_signer_id', p_other_signer_id, 'other_signer_name', p_other_signer_name,
+                         'remarks', p_remarks, 'no_pictures_reason', p_no_pictures_reason,
+                         'sign_as_second', coalesce(p_sign_as_second, false)));
+    v_res := nullif(current_setting('approval.transmittal_result', true), '')::jsonb;
+    -- The engine holds the next step's, the co-signer's and the NA notices for the quick-undo window.
+    return v_res || jsonb_build_object('notify_next_ids', '[]'::jsonb, 'notify_confirm_id', null, 'notify_na_ids', '[]'::jsonb);
   end if;
-
-  select * into v_row from public.transmittals t where t.id = p_transmittal_id for update;
-  if not found then
-    raise exception 'transmittal_complete_stage: that Transmittal doesn''t exist' using errcode = '22023';
-  end if;
-  if v_row.state in ('closed', 'cancelled') then
-    raise exception 'transmittal_complete_stage: % is %', v_row.number, v_row.state using errcode = '42501';
-  end if;
-  if p_stage not in ('warehouse_checking', 'warehouse_releasing', 'technical_inspection') then
-    raise exception 'transmittal_complete_stage: the stage is Warehouse checking, releasing or Technical inspection'
-      using errcode = '22023';
-  end if;
-  if v_tech then
-    if not public.transmittal_on_list('transmittal_technical') then
-      raise exception 'transmittal_complete_stage: only the Technical list signs Technical inspection' using errcode = '42501';
-    end if;
-  elsif not public.transmittal_on_list('transmittal_warehouse') then
-    raise exception 'transmittal_complete_stage: only the Warehouse list signs the Warehouse stages' using errcode = '42501';
-  end if;
-
-  select * into v_stage from public.transmittal_stages s
-   where s.transmittal_id = p_transmittal_id and s.stage = p_stage
-   for update;
-  if not found then
-    if p_stage = 'warehouse_releasing' and not v_row.check_technical then
-      insert into public.transmittal_stages (transmittal_id, stage)
-      values (p_transmittal_id, p_stage)
-      returning * into v_stage;
-    else
-      raise exception 'transmittal_complete_stage: % has no % stage', v_row.number, p_stage using errcode = '22023';
-    end if;
-  end if;
-
-  if v_stage.completed_at is not null then
-    raise exception 'transmittal_complete_stage: the % stage of % is already signed', p_stage, v_row.number
-      using errcode = '42501';
-  end if;
-  if p_stage = 'warehouse_checking' and v_row.state <> 'warehouse_checking' then
-    raise exception 'transmittal_complete_stage: Warehouse checking is not open on %', v_row.number using errcode = '42501';
-  end if;
-  if p_stage = 'warehouse_releasing' and v_row.check_technical and v_row.state <> 'warehouse_releasing' then
-    raise exception 'transmittal_complete_stage: releasing is not open on %', v_row.number using errcode = '42501';
-  end if;
-  if v_tech and v_row.state <> 'technical_inspection' then
-    raise exception 'transmittal_complete_stage: Technical inspection is not open on %', v_row.number using errcode = '42501';
-  end if;
-
-  -- Releasing's caller is Released by: Received by is the receiving side.
-  if v_as_second and p_stage = 'warehouse_releasing' then
-    raise exception 'transmittal_complete_stage: the Warehouse signs releasing as Released by' using errcode = '22023';
-  end if;
-
-  -- The other signatory.
-  if p_stage = 'warehouse_checking' then
-    if p_other_signer_id is null or not exists (
-         select 1 from public.ipas_signer_lists l
-          where l.list_key = 'transmittal_warehouse' and l.employee_id = p_other_signer_id
-       ) then
-      raise exception 'transmittal_complete_stage: name the other signatory from the Warehouse list' using errcode = '22023';
-    end if;
-  elsif v_tech or v_row.check_technical then
-    if p_other_signer_id is null or not exists (
-         select 1 from public.ipas_signer_lists l
-          where l.list_key = 'transmittal_technical' and l.employee_id = p_other_signer_id
-       ) then
-      raise exception 'transmittal_complete_stage: the other signatory is on the Technical list' using errcode = '22023';
-    end if;
-  end if;
-
-  if p_other_signer_id is not null then
-    select e.name into v_other_name from public.employees e where e.id = p_other_signer_id;
-    if not found then
-      raise exception 'transmittal_complete_stage: that signatory doesn''t exist' using errcode = '22023';
-    end if;
-  else
-    v_other_name := nullif(btrim(coalesce(p_other_signer_name, '')), '');
-  end if;
-  if v_other_name is null then
-    raise exception 'transmittal_complete_stage: name who signs with you' using errcode = '22023';
-  end if;
-
-  select e.name into v_actor_name from public.employees e where e.id = v_actor;
-
-  select count(*) into v_pictures from public.pms_evidence e
-   where e.record_type = 'transmittal_stage' and e.record_id = v_stage.id;
-
-  if p_stage = 'warehouse_checking' then
-    select count(*) into v_unrated from public.transmittal_lines l
-     where l.transmittal_id = p_transmittal_id and (l.wh_rating is null or l.wh_in_charge_id is null);
-    if v_unrated > 0 then
-      raise exception 'transmittal_complete_stage: % line(s) of % still need a GC or NA rating',
-        v_unrated, v_row.number using errcode = '22023';
-    end if;
-  elsif v_tech then
-    select count(*) into v_unrated from public.transmittal_lines l
-     where l.transmittal_id = p_transmittal_id and (l.tech_rating is null or l.tech_in_charge_id is null);
-    if v_unrated > 0 then
-      raise exception 'transmittal_complete_stage: % line(s) of % still need a GC or NA rating from Technical',
-        v_unrated, v_row.number using errcode = '22023';
-    end if;
-  end if;
-
-  -- Every stage: "Provided Pictures & Videos" is No only with a reason (spec #251).
-  if v_pictures = 0 and v_reason is null then
-    raise exception 'transmittal_complete_stage: attach a picture or video, or give the reason none' using errcode = '22023';
-  end if;
-
-  if p_stage = 'warehouse_checking' then
-    select count(*) into v_na from public.transmittal_lines l
-     where l.transmittal_id = p_transmittal_id and l.wh_rating = 'na';
-  elsif v_tech then
-    select count(*) into v_na from public.transmittal_lines l
-     where l.transmittal_id = p_transmittal_id and l.tech_rating = 'na';
-  end if;
-
-  update public.transmittal_stages
-     set remarks = v_remarks,
-         no_pictures_reason = case when v_pictures > 0 then null else v_reason end,
-         completed_by = v_actor,
-         completed_at = now(),
-         first_signer_id = case when v_as_second then p_other_signer_id else v_actor end,
-         first_signed_at = now(),
-         first_confirmed = not v_as_second,
-         second_signer_id = case when v_as_second then v_actor else p_other_signer_id end,
-         second_signer_name = case when v_as_second then v_actor_name else v_other_name end,
-         second_signed_at = now(),
-         second_confirmed = v_as_second
-   where id = v_stage.id;
-
-  -- Advance the slip.
-  if p_stage = 'warehouse_checking' then
-    if v_row.check_technical then
-      v_next_state := 'warehouse_releasing';
-      v_next_list := 'transmittal_warehouse';
-    else
-      v_next_state := 'awaiting_check';
-      v_next_list := 'transmittal_check_by';
-    end if;
-  elsif v_tech then
-    v_next_state := 'awaiting_check';
-    v_next_list := 'transmittal_check_by';
-  elsif v_row.check_technical then
-    v_next_state := 'technical_inspection';
-    v_next_list := 'transmittal_technical';
-  else
-    v_next_state := v_row.state;
-  end if;
-
-  if v_next_state is distinct from v_row.state then
-    update public.transmittals set state = v_next_state where id = p_transmittal_id;
-  end if;
-
-  if v_next_list is not null then
-    v_next_ids := public._transmittal_list_ids(v_next_list);
-  end if;
-
-  if v_na > 0 then
-    v_na_ids := array(
-      select distinct u from unnest(
-        array_cat(
-          array[v_row.prepared_by],
-          array(
-            select l.employee_id from public.ipas_signer_lists l
-              join public.employees e on e.id = l.employee_id
-             where l.list_key = 'transmittal_check_by' and not coalesce(e.is_deleted, false)
-          )
-        )
-      ) as u
-    );
-  end if;
-
-  perform public._transmittal_event(p_transmittal_id, v_actor, 'stage_signed', jsonb_build_object(
-    'number', v_row.number,
-    'stage', p_stage,
-    'state_to', v_next_state,
-    'na_count', v_na,
-    'other_signer', v_other_name
-  ));
-
-  return jsonb_build_object(
-    'id', p_transmittal_id,
-    'number', v_row.number,
-    'stage', p_stage,
-    'state', v_next_state,
-    'na_count', v_na,
-    'notify_next_list', v_next_list,
-    'notify_next_ids', v_next_ids,
-    'notify_confirm_id', p_other_signer_id,
-    'notify_na_ids', case when v_na > 0 then to_jsonb(v_na_ids) else '[]'::jsonb end
-  );
+  return public._transmittal_complete_stage_core(v_actor, p_transmittal_id, p_stage, p_other_signer_id, p_other_signer_name, p_remarks, p_no_pictures_reason, p_sign_as_second);
 end;
 $function$
 ;
-CREATE OR REPLACE FUNCTION public.transmittal_confirm_signature(p_stage_id uuid, p_confirm boolean)
+CREATE OR REPLACE FUNCTION public.transmittal_confirm_signature(p_stage_id uuid, p_confirm boolean, p_reason text DEFAULT NULL::text)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -35959,60 +39718,21 @@ AS $function$
 declare
   v_actor uuid := public.get_employee_id();
   v_stage public.transmittal_stages;
-  v_number text;
-  v_first boolean;
 begin
-  if v_actor is null then
-    raise exception 'transmittal_confirm_signature: not signed in' using errcode = '42501';
-  end if;
-
-  select * into v_stage from public.transmittal_stages s where s.id = p_stage_id for update;
-  if not found then
-    raise exception 'transmittal_confirm_signature: that stage doesn''t exist' using errcode = '22023';
-  end if;
-  if v_stage.completed_at is null then
-    raise exception 'transmittal_confirm_signature: the stage isn''t signed yet' using errcode = '22023';
-  end if;
-  -- The co-signer is whichever slot the completer didn't sign: the second,
-  -- or the first when the completer signed as the second.
-  -- When one person holds both slots, the co-signer's is the one still open.
-  if v_stage.first_signer_id = v_actor and v_stage.second_signer_id = v_actor then
-    if not v_stage.first_confirmed or v_stage.first_signature_declined then
-      v_first := true;
-    elsif not v_stage.second_confirmed or v_stage.second_signature_declined then
-      v_first := false;
-    else
-      raise exception 'transmittal_confirm_signature: both signatures are already confirmed' using errcode = '22023';
+  if v_actor is not null
+     and coalesce(current_setting('approval.engine', true), '') <> 'on'
+     and public._approval_mode('transmittal') = 'live' then
+    select * into v_stage from public.transmittal_stages s where s.id = p_stage_id;
+    if v_stage.id is not null and v_stage.completed_at is not null
+       and v_stage.stage in ('warehouse_checking', 'warehouse_releasing', 'technical_inspection')
+       and exists (select 1 from public.transmittals t where t.id = v_stage.transmittal_id and t.submitted_at is not null) then
+      perform public._approval_answer_as(
+        v_actor, 'transmittal', v_stage.transmittal_id, v_stage.stage,
+        case when coalesce(p_confirm, false) then 'approved' else 'declined' end, p_reason, jsonb_build_object('cosign', true));
+      return nullif(current_setting('approval.transmittal_result', true), '')::jsonb;
     end if;
-  elsif v_stage.second_signer_id = v_actor and v_actor is distinct from v_stage.completed_by then
-    v_first := false;
-  elsif v_stage.first_signer_id = v_actor and v_actor is distinct from v_stage.completed_by then
-    v_first := true;
-  else
-    raise exception 'transmittal_confirm_signature: only the co-signer confirms this signature' using errcode = '42501';
   end if;
-
-  if v_first then
-    update public.transmittal_stages
-       set first_confirmed = coalesce(p_confirm, false), first_signature_declined = not coalesce(p_confirm, false)
-     where id = p_stage_id;
-  else
-    update public.transmittal_stages
-       set second_confirmed = coalesce(p_confirm, false), second_signature_declined = not coalesce(p_confirm, false)
-     where id = p_stage_id;
-  end if;
-
-  select number into v_number from public.transmittals where id = v_stage.transmittal_id;
-  perform public._transmittal_event(v_stage.transmittal_id, v_actor,
-    case when coalesce(p_confirm, false) then 'signature_confirmed' else 'signature_declined' end,
-    jsonb_build_object('number', v_number, 'stage', v_stage.stage));
-
-  return jsonb_build_object(
-    'id', v_stage.transmittal_id,
-    'stage_id', p_stage_id,
-    'confirmed', coalesce(p_confirm, false),
-    'notify_id', case when coalesce(p_confirm, false) then null else v_stage.completed_by end
-  );
+  return public._transmittal_confirm_signature_core(v_actor, p_stage_id, p_confirm);
 end;
 $function$
 ;
@@ -36137,6 +39857,10 @@ begin
 
   select * into v_row from public.transmittals t where t.id = p_transmittal_id;
   v_number := v_row.number;
+  -- Live: the engine held this signature's notices when it was signed (a stage the engine does not take is held here as before).
+  if public._approval_mode('transmittal') = 'live' and public._approval_transmittal_stage_taken(v_row.id, p_stage) then
+    return jsonb_build_object('due_at', v_due);
+  end if;
 
   -- Who is next, as transmittal_complete_stage decided it.
   if p_stage = 'warehouse_checking' then
@@ -36901,13 +40625,14 @@ begin
     'state', v_first,
     'notify_list', v_notify,
     'warnings', public._transmittal_over_claims(p_transmittal_id),
-    'notify_ids', coalesce((
+    -- Live: the engine tells the first step's list when the slip opens.
+    'notify_ids', case when public._approval_mode('transmittal') = 'live' then '[]'::jsonb else coalesce((
       select jsonb_agg(l.employee_id)
         from public.ipas_signer_lists l
         join public.employees e on e.id = l.employee_id
        where l.list_key = v_notify
          and not coalesce(e.is_deleted, false)
-    ), '[]'::jsonb)
+    ), '[]'::jsonb) end
   );
 end;
 $function$
@@ -36918,208 +40643,8 @@ CREATE OR REPLACE FUNCTION public.transmittal_undo_signature(p_transmittal_id uu
  SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-declare
-  v_actor uuid := public.get_employee_id();
-  v_row public.transmittals;
-  v_stage public.transmittal_stages;
-  v_reason text := nullif(btrim(coalesce(p_reason, '')), '');
-  v_order int;
-  v_state text;
-  v_notify uuid[] := '{}';
-  v_signer uuid;
-  v_signer_name text;
-  v_signed_at timestamptz;
-  v_other uuid;
-  v_other_name text;
-  v_ref text;
 begin
-  if v_actor is null then
-    raise exception 'transmittal_undo_signature: not signed in' using errcode = '42501';
-  end if;
-  if v_reason is null then
-    raise exception 'transmittal_undo_signature: give the reason for undoing the signature' using errcode = '22023';
-  end if;
-  if p_kind is null or p_kind not in ('stage', 'odoo', 'check_by') then
-    raise exception 'transmittal_undo_signature: undo a stage, Received in Odoo or a Check by' using errcode = '22023';
-  end if;
-
-  select * into v_row from public.transmittals t where t.id = p_transmittal_id for update;
-  if not found then
-    raise exception 'transmittal_undo_signature: that Transmittal doesn''t exist' using errcode = '22023';
-  end if;
-  if v_row.state in ('draft', 'cancelled') then
-    raise exception 'transmittal_undo_signature: % is %; nothing is signed', v_row.number, v_row.state
-      using errcode = '42501';
-  end if;
-
-  if p_kind = 'stage' then
-    if p_stage is null or p_stage not in ('warehouse_checking', 'warehouse_releasing', 'technical_inspection') then
-      raise exception 'transmittal_undo_signature: name the stage' using errcode = '22023';
-    end if;
-    -- Whoever may sign the stage may undo it.
-    if p_stage = 'technical_inspection' then
-      if not public.transmittal_on_list('transmittal_technical') then
-        raise exception 'transmittal_undo_signature: only the Technical list undoes Technical inspection'
-          using errcode = '42501';
-      end if;
-    elsif not public.transmittal_on_list('transmittal_warehouse') then
-      raise exception 'transmittal_undo_signature: only the Warehouse list undoes a Warehouse stage'
-        using errcode = '42501';
-    end if;
-    if v_row.state = 'closed' or v_row.check_by_first_id is not null or v_row.check_by_second_id is not null then
-      raise exception 'transmittal_undo_signature: % has a Check by signed; undo that first', v_row.number
-        using errcode = '42501';
-    end if;
-
-    select * into v_stage from public.transmittal_stages s
-     where s.transmittal_id = p_transmittal_id and s.stage = p_stage
-     for update;
-    if not found or v_stage.completed_at is null then
-      raise exception 'transmittal_undo_signature: the % stage of % isn''t signed', p_stage, v_row.number
-        using errcode = '22023';
-    end if;
-
-    v_order := case p_stage when 'warehouse_checking' then 1 when 'warehouse_releasing' then 2 else 3 end;
-    if exists (
-      select 1 from public.transmittal_stages s
-       where s.transmittal_id = p_transmittal_id
-         and s.completed_at is not null
-         and (case s.stage when 'warehouse_checking' then 1 when 'warehouse_releasing' then 2 else 3 end) > v_order
-    ) then
-      raise exception 'transmittal_undo_signature: a later stage of % is signed; undo that first', v_row.number
-        using errcode = '42501';
-    end if;
-
-    v_signer := v_stage.first_signer_id;
-    v_signed_at := v_stage.completed_at;
-    v_other := v_stage.second_signer_id;
-    v_other_name := v_stage.second_signer_name;
-    select e.name into v_signer_name from public.employees e where e.id = v_signer;
-    v_notify := array_remove(array[v_stage.first_signer_id, v_stage.second_signer_id, v_stage.completed_by], null);
-
-    insert into public.transmittal_cleared_signatures
-      (transmittal_id, kind, stage, signer_id, signer_name, signed_at, other_signer_id, other_signer_name,
-       cleared_by, cleared_reason)
-    values
-      (p_transmittal_id, 'stage', p_stage, v_signer, v_signer_name, v_signed_at, v_other, v_other_name,
-       v_actor, v_reason);
-
-    perform set_config('app.transmittal_undo', 'on', true);
-    update public.transmittal_stages
-       set completed_by = null,
-           completed_at = null,
-           first_signer_id = null,
-           first_signed_at = null,
-           first_confirmed = false,
-           first_signature_declined = false,
-           second_signer_id = null,
-           second_signer_name = null,
-           second_signed_at = null,
-           second_confirmed = false,
-           second_signature_declined = false
-     where id = v_stage.id;
-
-    -- The stage is the one being worked again. Warehouse releasing on a
-    -- Warehouse-only slip is optional and leaves the state where it is.
-    v_state := case
-      when p_stage = 'warehouse_releasing' and not v_row.check_technical then v_row.state
-      else p_stage
-    end;
-    if v_state is distinct from v_row.state then
-      update public.transmittals set state = v_state where id = p_transmittal_id;
-    end if;
-    perform set_config('app.transmittal_undo', 'off', true);
-
-  elsif p_kind = 'odoo' then
-    if not (public.transmittal_on_list('transmittal_warehouse') or coalesce(public.has_purchasing_access(), false)) then
-      raise exception 'transmittal_undo_signature: only the Warehouse list or Purchasing undoes the Odoo receipt'
-        using errcode = '42501';
-    end if;
-    if v_row.odoo_received_at is null then
-      raise exception 'transmittal_undo_signature: % has no Odoo receipt to undo', v_row.number using errcode = '22023';
-    end if;
-    if v_row.state = 'closed' or v_row.check_by_first_id is not null or v_row.check_by_second_id is not null then
-      raise exception 'transmittal_undo_signature: % has a Check by signed; undo that first', v_row.number
-        using errcode = '42501';
-    end if;
-
-    v_signer := v_row.odoo_received_by;
-    v_signed_at := v_row.odoo_received_at;
-    v_ref := v_row.odoo_receipt_ref;
-    select e.name into v_signer_name from public.employees e where e.id = v_signer;
-    v_notify := array_remove(array[v_signer], null);
-
-    insert into public.transmittal_cleared_signatures
-      (transmittal_id, kind, signer_id, signer_name, signed_at, receipt_ref, cleared_by, cleared_reason)
-    values
-      (p_transmittal_id, 'odoo', v_signer, v_signer_name, v_signed_at, v_ref, v_actor, v_reason);
-
-    perform set_config('app.transmittal_undo', 'on', true);
-    update public.transmittals
-       set odoo_received_by = null, odoo_received_at = null, odoo_receipt_ref = null
-     where id = p_transmittal_id;
-    perform set_config('app.transmittal_undo', 'off', true);
-    v_state := v_row.state;
-
-  else
-    if not public.transmittal_on_list('transmittal_check_by') then
-      raise exception 'transmittal_undo_signature: only the Check by list undoes a Check by' using errcode = '42501';
-    end if;
-    if v_row.prepared_by = v_actor then
-      raise exception 'transmittal_undo_signature: the preparer can''t check their own slip' using errcode = '42501';
-    end if;
-    if p_slot is null or p_slot not in (1, 2) then
-      raise exception 'transmittal_undo_signature: the slot is 1 or 2' using errcode = '22023';
-    end if;
-
-    v_signer := case p_slot when 1 then v_row.check_by_first_id else v_row.check_by_second_id end;
-    v_signed_at := case p_slot when 1 then v_row.check_by_first_at else v_row.check_by_second_at end;
-    if v_signer is null then
-      raise exception 'transmittal_undo_signature: Check by (%) of % isn''t signed', p_slot, v_row.number
-        using errcode = '22023';
-    end if;
-    select e.name into v_signer_name from public.employees e where e.id = v_signer;
-    v_notify := array[v_signer];
-
-    insert into public.transmittal_cleared_signatures
-      (transmittal_id, kind, slot, signer_id, signer_name, signed_at, cleared_by, cleared_reason)
-    values
-      (p_transmittal_id, 'check_by', p_slot, v_signer, v_signer_name, v_signed_at, v_actor, v_reason);
-
-    -- One statement: the slot goes and, on a closed slip, the slip reopens with it (a closed slip
-    -- must hold its second signature, so the two can't be separate updates).
-    perform set_config('app.transmittal_undo', 'on', true);
-    update public.transmittals
-       set check_by_first_id = case when p_slot = 1 then null else check_by_first_id end,
-           check_by_first_at = case when p_slot = 1 then null else check_by_first_at end,
-           check_by_second_id = case when p_slot = 2 then null else check_by_second_id end,
-           check_by_second_at = case when p_slot = 2 then null else check_by_second_at end,
-           state = case when state = 'closed' then 'awaiting_check' else state end,
-           closed_at = case when state = 'closed' then null else closed_at end
-     where id = p_transmittal_id
-     returning state into v_state;
-    perform set_config('app.transmittal_undo', 'off', true);
-  end if;
-
-  perform public._transmittal_event(p_transmittal_id, v_actor, 'signature_undone', jsonb_build_object(
-    'number', v_row.number,
-    'kind', p_kind,
-    'stage', p_stage,
-    'slot', p_slot,
-    'state_to', v_state,
-    'reason', v_reason
-  ));
-
-  return jsonb_build_object(
-    'id', p_transmittal_id,
-    'number', v_row.number,
-    'kind', p_kind,
-    'state', v_state,
-    'notify_ids', to_jsonb(array(
-      select distinct u from unnest(array_append(v_notify, v_row.prepared_by)) as u
-       where u is not null and u <> v_actor
-    ))
-  );
+  return public._transmittal_undo_signature_core(public.get_employee_id(), p_transmittal_id, p_kind, p_reason, p_stage, p_slot);
 end;
 $function$
 ;
@@ -38202,12 +41727,16 @@ CREATE TRIGGER activity_general_settings_touch BEFORE UPDATE ON public.activity_
 CREATE TRIGGER activity_type_settings_guard BEFORE UPDATE ON public.activity_type_settings FOR EACH ROW EXECUTE FUNCTION activity_type_settings_guard();
 CREATE TRIGGER approval_steps_guard BEFORE UPDATE ON public.approval_steps FOR EACH ROW EXECUTE FUNCTION _approval_step_guard();
 CREATE TRIGGER trg_committee_task_activity_update_guard BEFORE UPDATE ON public.committee_task_activity FOR EACH ROW EXECUTE FUNCTION chat_message_update_guard();
+CREATE TRIGGER committee_task_logs_approval_observe AFTER INSERT ON public.committee_task_logs FOR EACH ROW WHEN ((new.action = 'HR_REJECTED'::text)) EXECUTE FUNCTION _approval_observe_group_task_log();
 CREATE TRIGGER trg_committee_task_logs_stamp_actor BEFORE INSERT ON public.committee_task_logs FOR EACH ROW EXECUTE FUNCTION committee_task_logs_stamp_actor();
 CREATE TRIGGER trg_committee_task_members_guard_grade BEFORE INSERT OR UPDATE ON public.committee_task_members FOR EACH ROW EXECUTE FUNCTION committee_task_members_guard_grade();
 CREATE TRIGGER committee_task_title_to_activities AFTER UPDATE OF title ON public.committee_tasks FOR EACH ROW WHEN ((old.title IS DISTINCT FROM new.title)) EXECUTE FUNCTION committee_task_title_to_activities();
+CREATE TRIGGER committee_tasks_approval_ask AFTER INSERT ON public.committee_tasks FOR EACH ROW EXECUTE FUNCTION _approval_observe_group_task();
+CREATE TRIGGER committee_tasks_approval_observe AFTER UPDATE ON public.committee_tasks FOR EACH ROW WHEN (((old.status IS DISTINCT FROM new.status) OR (old.hr_verified IS DISTINCT FROM new.hr_verified) OR (old.hr_remarks IS DISTINCT FROM new.hr_remarks))) EXECUTE FUNCTION _approval_observe_group_task();
 CREATE TRIGGER committee_tasks_cancel_closes_windows AFTER UPDATE OF status ON public.committee_tasks FOR EACH ROW EXECUTE FUNCTION committee_tasks_cancel_closes_windows();
 CREATE TRIGGER trg_committee_tasks_guard_manage BEFORE UPDATE ON public.committee_tasks FOR EACH ROW EXECUTE FUNCTION committee_tasks_guard_manage();
 CREATE TRIGGER trg_committee_tasks_guard_review BEFORE UPDATE ON public.committee_tasks FOR EACH ROW EXECUTE FUNCTION committee_tasks_guard_review();
+CREATE TRIGGER costing_bid_decisions_approval_observe AFTER INSERT OR UPDATE OF cleared_at ON public.costing_bid_decisions FOR EACH ROW EXECUTE FUNCTION _approval_bid_observe();
 CREATE TRIGGER costing_events_write AFTER INSERT OR DELETE OR UPDATE ON public.costing_bid_decisions FOR EACH ROW EXECUTE FUNCTION costing_write_events();
 CREATE TRIGGER costing_bands BEFORE INSERT OR DELETE OR UPDATE ON public.costing_component_costs FOR EACH ROW EXECUTE FUNCTION costing_enforce_bands();
 CREATE TRIGGER costing_bid_clear_component AFTER INSERT OR DELETE OR UPDATE ON public.costing_component_costs FOR EACH ROW EXECUTE FUNCTION costing_bid_decisions_clear('A Final Acquire changed', 'final_acquire_unit');
@@ -38257,6 +41786,7 @@ CREATE TRIGGER costing_clear_evaluation_matrix AFTER UPDATE OF compliance, compl
 CREATE TRIGGER costing_events_write AFTER INSERT OR DELETE OR UPDATE ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_write_events();
 CREATE TRIGGER costing_go_lock_totals BEFORE UPDATE ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_refuse_totals_when_locked();
 CREATE TRIGGER costing_matrices_approval_observe AFTER UPDATE OF compliance ON public.costing_matrices FOR EACH ROW WHEN ((old.compliance IS DISTINCT FROM new.compliance)) EXECUTE FUNCTION _approval_eval_verdict_observe();
+CREATE TRIGGER costing_matrices_bid_approval_observe AFTER UPDATE OF offer_mode, offer_total ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION _approval_bid_observe();
 CREATE TRIGGER costing_matrices_touch BEFORE UPDATE ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_touch_updated_at();
 CREATE TRIGGER costing_matrix_verdict_guard BEFORE UPDATE ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_matrix_verdict_guard();
 CREATE TRIGGER trg_zz_costing_matrices_default_addon BEFORE INSERT ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_matrices_default_addon();
@@ -38278,6 +41808,7 @@ CREATE TRIGGER costing_events_write AFTER INSERT OR DELETE OR UPDATE ON public.c
 CREATE TRIGGER costing_final_offer_log AFTER INSERT OR UPDATE OF final_offer_unit ON public.costing_tender_line_prices FOR EACH ROW EXECUTE FUNCTION costing_log_final_offer_change();
 CREATE TRIGGER costing_go_lock BEFORE INSERT OR DELETE OR UPDATE ON public.costing_tender_line_prices FOR EACH ROW EXECUTE FUNCTION costing_refuse_when_locked();
 CREATE TRIGGER costing_print_clear_offer AFTER INSERT OR DELETE OR UPDATE ON public.costing_tender_line_prices FOR EACH ROW EXECUTE FUNCTION costing_clear_print_signoffs('prepared,final_approved', 'The Final Offer changed', 'final_offer_unit');
+CREATE TRIGGER costing_tender_line_prices_bid_approval_observe AFTER INSERT OR DELETE OR UPDATE OF final_offer_unit ON public.costing_tender_line_prices FOR EACH ROW EXECUTE FUNCTION _approval_bid_observe();
 CREATE TRIGGER costing_abc_moved AFTER INSERT OR DELETE OR UPDATE OF quantity ON public.costing_tender_lines FOR EACH ROW EXECUTE FUNCTION costing_abc_moved_line();
 CREATE TRIGGER costing_bands BEFORE INSERT OR DELETE OR UPDATE ON public.costing_tender_lines FOR EACH ROW EXECUTE FUNCTION costing_enforce_bands();
 CREATE TRIGGER costing_bid_clear_quantity AFTER UPDATE ON public.costing_tender_lines FOR EACH ROW EXECUTE FUNCTION costing_bid_decisions_clear('The Final Offer changed', 'quantity');
@@ -38289,6 +41820,7 @@ CREATE TRIGGER costing_tender_line_delete_guard BEFORE DELETE ON public.costing_
 CREATE TRIGGER costing_tender_line_derive AFTER DELETE ON public.costing_tender_lines FOR EACH ROW EXECUTE FUNCTION costing_tender_line_derive_trigger();
 CREATE TRIGGER costing_tender_line_product_guard BEFORE UPDATE OF odoo_product_id ON public.costing_tender_lines FOR EACH ROW EXECUTE FUNCTION costing_tender_line_product_guard();
 CREATE TRIGGER costing_tender_line_removal_guard BEFORE DELETE ON public.costing_tender_lines FOR EACH ROW EXECUTE FUNCTION costing_tender_line_removal_guard();
+CREATE TRIGGER costing_tender_lines_bid_approval_observe AFTER INSERT OR DELETE ON public.costing_tender_lines FOR EACH ROW EXECUTE FUNCTION _approval_bid_observe();
 CREATE TRIGGER costing_tender_lines_cleanup BEFORE DELETE ON public.costing_tender_lines FOR EACH ROW EXECUTE FUNCTION costing_tender_lines_cleanup();
 CREATE TRIGGER purchase_request_access_changed AFTER UPDATE OF has_purchasing_flow, is_deleted ON public.employees FOR EACH ROW WHEN (((old.has_purchasing_flow IS DISTINCT FROM new.has_purchasing_flow) OR (old.is_deleted IS DISTINCT FROM new.is_deleted))) EXECUTE FUNCTION _purchase_request_purchasing_access_changed();
 CREATE TRIGGER purchase_request_access_granted_on_insert AFTER INSERT ON public.employees FOR EACH ROW EXECUTE FUNCTION _purchase_request_purchasing_access_changed();
@@ -38298,6 +41830,8 @@ CREATE TRIGGER trg_prevent_role_escalation BEFORE UPDATE ON public.employees FOR
 CREATE TRIGGER group_task_templates_block_delete_in_use BEFORE DELETE ON public.group_task_templates FOR EACH ROW EXECUTE FUNCTION group_task_templates_block_delete_in_use();
 CREATE TRIGGER trg_group_task_templates_touch BEFORE UPDATE ON public.group_task_templates FOR EACH ROW EXECUTE FUNCTION group_task_templates_touch();
 CREATE TRIGGER ipas_actual_checking_hand_guard BEFORE UPDATE ON public.ipas FOR EACH ROW EXECUTE FUNCTION ipas_actual_checking_hand_guard();
+CREATE TRIGGER ipas_approval_ask AFTER INSERT ON public.ipas FOR EACH ROW EXECUTE FUNCTION _approval_ipas_ask();
+CREATE TRIGGER ipas_approval_observe AFTER UPDATE OF state ON public.ipas FOR EACH ROW WHEN ((old.state IS DISTINCT FROM new.state)) EXECUTE FUNCTION _approval_ipas_observe_state();
 CREATE TRIGGER ipas_file_rules_snapshot BEFORE UPDATE ON public.ipas FOR EACH ROW EXECUTE FUNCTION ipas_file_rules_snapshot_guard();
 CREATE TRIGGER ipas_filing_clears_hold BEFORE UPDATE OF state ON public.ipas FOR EACH ROW EXECUTE FUNCTION ipas_filing_clears_hold();
 CREATE TRIGGER ipas_fill_from_odoo_copy BEFORE INSERT OR UPDATE OF odoo_copy ON public.ipas FOR EACH ROW EXECUTE FUNCTION ipas_fill_from_odoo_copy();
@@ -38349,6 +41883,7 @@ CREATE TRIGGER ipas_payments_paid_before_approval BEFORE INSERT OR UPDATE ON pub
 CREATE TRIGGER ipas_payments_updated_at BEFORE UPDATE ON public.ipas_payments FOR EACH ROW EXECUTE FUNCTION set_ipas_updated_at();
 CREATE TRIGGER ipas_signer_list_log_no_change BEFORE DELETE OR UPDATE ON public.ipas_signer_list_log FOR EACH ROW EXECUTE FUNCTION ipas_signer_list_log_append_only();
 CREATE TRIGGER ipas_signer_list_log_no_truncate BEFORE TRUNCATE ON public.ipas_signer_list_log FOR EACH STATEMENT EXECUTE FUNCTION ipas_signer_list_log_append_only();
+CREATE TRIGGER ipas_signoffs_approval_observe AFTER INSERT OR UPDATE OF cleared_at ON public.ipas_signoffs FOR EACH ROW EXECUTE FUNCTION _approval_ipas_observe_signoff();
 CREATE TRIGGER ipas_signoffs_charges_guard BEFORE INSERT ON public.ipas_signoffs FOR EACH ROW EXECUTE FUNCTION _ipas_signoff_charges_guard();
 CREATE TRIGGER ipas_signoffs_documents_guard BEFORE INSERT ON public.ipas_signoffs FOR EACH ROW EXECUTE FUNCTION _ipas_signoff_documents_guard();
 CREATE TRIGGER ipas_signoffs_guard BEFORE UPDATE ON public.ipas_signoffs FOR EACH ROW EXECUTE FUNCTION ipas_signoffs_guard();
@@ -38382,6 +41917,8 @@ CREATE TRIGGER offset_leaves_head_decision_pending BEFORE UPDATE ON public.offse
 CREATE TRIGGER offset_leaves_time_off_guard BEFORE INSERT OR UPDATE ON public.offset_leaves FOR EACH ROW EXECUTE FUNCTION time_off_request_guard();
 CREATE TRIGGER order_ageing_rules_stamp BEFORE INSERT OR UPDATE ON public.order_ageing_rules FOR EACH ROW EXECUTE FUNCTION order_ageing_rules_stamp();
 CREATE TRIGGER order_deadline_setting_stamp BEFORE INSERT OR UPDATE ON public.order_deadline_setting FOR EACH ROW EXECUTE FUNCTION order_deadline_setting_stamp();
+CREATE TRIGGER overtime_requests_approval_ask AFTER INSERT ON public.overtime_requests REFERENCING NEW TABLE AS newrows FOR EACH STATEMENT EXECUTE FUNCTION _approval_timeoff_row_ask('overtime');
+CREATE TRIGGER overtime_requests_approval_observe AFTER UPDATE ON public.overtime_requests FOR EACH ROW WHEN (((old.status IS DISTINCT FROM new.status) OR (old.head_status IS DISTINCT FROM new.head_status) OR (old.hr_override IS DISTINCT FROM new.hr_override))) EXECUTE FUNCTION _approval_timeoff_row_observe('overtime');
 CREATE TRIGGER overtime_requests_guard_head_status BEFORE UPDATE ON public.overtime_requests FOR EACH ROW EXECUTE FUNCTION guard_head_status_change();
 CREATE TRIGGER overtime_requests_head_decision_pending BEFORE UPDATE ON public.overtime_requests FOR EACH ROW EXECUTE FUNCTION time_off_head_decision_pending_guard();
 CREATE TRIGGER overtime_requests_time_off_guard BEFORE INSERT OR UPDATE ON public.overtime_requests FOR EACH ROW EXECUTE FUNCTION time_off_request_guard();
@@ -38458,6 +41995,8 @@ CREATE TRIGGER trg_sor_purchase_order_links_touch BEFORE UPDATE ON public.sor_pu
 CREATE TRIGGER sor_stock_snapshots_flag_short_available AFTER INSERT OR UPDATE OF data ON public.sor_stock_snapshots FOR EACH ROW EXECUTE FUNCTION _flag_short_available_items();
 CREATE TRIGGER trg_task_activity_update_guard BEFORE UPDATE ON public.task_activity FOR EACH ROW EXECUTE FUNCTION chat_message_update_guard();
 CREATE TRIGGER enforce_task_verification_security BEFORE UPDATE ON public.tasks FOR EACH ROW EXECUTE FUNCTION protect_task_verification();
+CREATE TRIGGER tasks_approval_ask AFTER INSERT ON public.tasks FOR EACH ROW EXECUTE FUNCTION _approval_observe_task();
+CREATE TRIGGER tasks_approval_observe AFTER UPDATE ON public.tasks FOR EACH ROW WHEN (((old.status IS DISTINCT FROM new.status) OR (old.hr_verified IS DISTINCT FROM new.hr_verified) OR (old.evaluated_by IS DISTINCT FROM new.evaluated_by) OR (old.grade IS DISTINCT FROM new.grade))) EXECUTE FUNCTION _approval_observe_task();
 CREATE TRIGGER tasks_broadcast_change_trigger AFTER INSERT OR DELETE OR UPDATE ON public.tasks FOR EACH ROW EXECUTE FUNCTION tasks_broadcast_change();
 CREATE TRIGGER tasks_cancel_closes_windows AFTER UPDATE OF status ON public.tasks FOR EACH ROW EXECUTE FUNCTION tasks_cancel_closes_windows();
 CREATE TRIGGER trg_tasks_guard_review BEFORE INSERT OR UPDATE ON public.tasks FOR EACH ROW EXECUTE FUNCTION tasks_guard_review();
@@ -38467,9 +42006,13 @@ CREATE TRIGGER transmittal_lines_sync_links AFTER INSERT OR DELETE OR UPDATE ON 
 CREATE TRIGGER transmittal_packing_files_guard BEFORE INSERT OR DELETE OR UPDATE ON public.transmittal_packing_files FOR EACH ROW EXECUTE FUNCTION transmittal_packing_files_guard();
 CREATE TRIGGER transmittal_products_guard BEFORE INSERT OR DELETE OR UPDATE ON public.transmittal_products FOR EACH ROW EXECUTE FUNCTION transmittal_children_guard();
 CREATE TRIGGER transmittal_references_guard BEFORE INSERT OR DELETE OR UPDATE ON public.transmittal_references FOR EACH ROW EXECUTE FUNCTION transmittal_children_guard();
+CREATE TRIGGER transmittal_stages_approval_observe AFTER UPDATE ON public.transmittal_stages FOR EACH ROW WHEN (((old.first_confirmed IS DISTINCT FROM new.first_confirmed) OR (old.first_signature_declined IS DISTINCT FROM new.first_signature_declined) OR (old.second_confirmed IS DISTINCT FROM new.second_confirmed) OR (old.second_signature_declined IS DISTINCT FROM new.second_signature_declined))) EXECUTE FUNCTION _approval_transmittal_observe_cosign();
 CREATE TRIGGER transmittal_stages_guard BEFORE DELETE OR UPDATE ON public.transmittal_stages FOR EACH ROW EXECUTE FUNCTION transmittal_stages_guard();
+CREATE TRIGGER transmittals_approval_observe AFTER UPDATE ON public.transmittals FOR EACH ROW WHEN (((old.state IS DISTINCT FROM new.state) OR (old.check_by_first_id IS DISTINCT FROM new.check_by_first_id) OR (old.check_by_second_id IS DISTINCT FROM new.check_by_second_id))) EXECUTE FUNCTION _approval_transmittal_observe();
 CREATE TRIGGER transmittals_guard BEFORE DELETE OR UPDATE ON public.transmittals FOR EACH ROW EXECUTE FUNCTION transmittals_guard();
 CREATE TRIGGER transmittals_receipt_ref_guard BEFORE UPDATE OF odoo_receipt_ref ON public.transmittals FOR EACH ROW EXECUTE FUNCTION transmittals_receipt_ref_guard();
+CREATE TRIGGER undertime_requests_approval_ask AFTER INSERT ON public.undertime_requests REFERENCING NEW TABLE AS newrows FOR EACH STATEMENT EXECUTE FUNCTION _approval_timeoff_row_ask('undertime');
+CREATE TRIGGER undertime_requests_approval_observe AFTER UPDATE ON public.undertime_requests FOR EACH ROW WHEN (((old.status IS DISTINCT FROM new.status) OR (old.head_status IS DISTINCT FROM new.head_status) OR (old.hr_override IS DISTINCT FROM new.hr_override))) EXECUTE FUNCTION _approval_timeoff_row_observe('undertime');
 CREATE TRIGGER undertime_requests_guard_head_status BEFORE UPDATE ON public.undertime_requests FOR EACH ROW EXECUTE FUNCTION guard_head_status_change();
 CREATE TRIGGER undertime_requests_head_decision_pending BEFORE UPDATE ON public.undertime_requests FOR EACH ROW EXECUTE FUNCTION time_off_head_decision_pending_guard();
 CREATE TRIGGER undertime_requests_time_off_guard BEFORE INSERT OR UPDATE ON public.undertime_requests FOR EACH ROW EXECUTE FUNCTION time_off_request_guard();
