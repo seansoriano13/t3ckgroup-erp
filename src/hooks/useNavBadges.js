@@ -17,6 +17,16 @@ import { useApprovalWaiting } from "../components/approval/useApprovalEngine";
 /** The engine type of each leave request type the head queue returns (#1523). */
 const LEAVE_APPROVAL_TYPE_OF_REQUEST = { SIL: "sil_leave", LWOP: "lwop_leave", OFFSET: "offset_leave" };
 
+/**
+ * How long a badge count is trusted before a tab return reads it again. The
+ * counts were re-read on every tab return after 30 s (the Activities one every
+ * time), a burst of about fifteen requests that helped run prod out of memory
+ * on 2026-12-09. Acting on an item still refreshes its count at once (the
+ * pages invalidate these keys), and Activities stay live through realtime; only
+ * a change someone else makes can take up to five minutes to show.
+ */
+export const NAV_BADGE_STALE_MS = 5 * 60 * 1000;
+
 
 /**
  * Custom hook that fetches live pending badge counts for navigation links.
@@ -58,7 +68,7 @@ export function useNavBadges(user) {
     queryKey: ["navHeadPendingApprovals", user?.id],
     queryFn: () => headApprovalService.getPendingForHead(user.id, { all: isSuperAdmin || isHr }),
     enabled: !!user?.id && (isSuperAdmin || isHead || isHr),
-    staleTime: 30000,
+    staleTime: NAV_BADGE_STALE_MS,
   });
 
   // 2b. Activities waiting on HR (#748): only HR / Super Admin decide them.
@@ -69,7 +79,7 @@ export function useNavBadges(user) {
     queryKey: ["meeting-requests", "nav-badge", isHr, isSuperAdmin],
     queryFn: () => meetingRequestService.countPendingForApprover({ isHr, isSuperAdmin }),
     enabled: !!user?.id && canSeeMeetings,
-    staleTime: 0,
+    staleTime: NAV_BADGE_STALE_MS,
   });
   const meetingApprovalsOld = canSeeMeetings ? pendingMeetings : 0;
 
@@ -79,7 +89,7 @@ export function useNavBadges(user) {
     queryKey: ["navMySors", user?.id],
     queryFn: () => opportunityService.countMyOpenSors(user.id),
     enabled: !!user?.id,
-    staleTime: 30000,
+    staleTime: NAV_BADGE_STALE_MS,
   });
 
   // 4. IPAS sections 1 and 3 waiting on this person's signature (#247). Only
@@ -89,7 +99,7 @@ export function useNavBadges(user) {
     queryKey: ipasPendingKey(user?.id),
     queryFn: () => ipasService.pendingSignoffsFor(user.id),
     enabled: !!user?.id && isIpasApprover,
-    staleTime: 30000,
+    staleTime: NAV_BADGE_STALE_MS,
   });
   const ipasSignoffs = isIpasApprover ? pendingIpas.length : 0;
 
@@ -102,7 +112,7 @@ export function useNavBadges(user) {
     queryKey: ipasListKey,
     queryFn: () => ipasService.list(),
     enabled: !!user?.id && mayReadIpas,
-    staleTime: 30000,
+    staleTime: NAV_BADGE_STALE_MS,
   });
   const ipasForPayment = useMemo(
     () =>
@@ -121,7 +131,7 @@ export function useNavBadges(user) {
     queryKey: approvalQueueFor(user?.id),
     queryFn: () => purchaseRequestService.listApprovalQueue(),
     enabled: !!user?.id && isRequestApprover && !engine.isLoading && !engine.live.some((d) => d.key === "request_approval"),
-    staleTime: 30000,
+    staleTime: NAV_BADGE_STALE_MS,
   });
   const purchaseRequestApprovals = isRequestApprover && !engine.live.some((d) => d.key === "request_approval") ? waitingRequests.length : 0;
   // 2. (counted here, after the engine) Pending leave/overtime requests routed to this head. A leave type that is

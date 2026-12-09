@@ -4959,14 +4959,15 @@ describe("getMySors", () => {
     deal = makeOpportunity({ sale_type_id: saleType.id })
     stubRpc("sor_my_deal_team_sor_ids", () => [])
     stubRpc("sor_my_sors_facets", () => [])
-    stubRpc("sor_locked_summary", () => [
-      {
+    stubRpc("sor_locked_summaries", ({ p_opportunity_ids }) =>
+      p_opportunity_ids.map((opportunity_id) => ({
+        opportunity_id,
         sales_reference: "S01234",
         project_title: "Supply of Equipment",
         current_stage_name: "Bid Submitted",
         is_restricted: false,
-      },
-    ])
+      })),
+    )
   })
 
   it("lists a deal the person was called into, naming the Stage that called them", async () => {
@@ -5012,6 +5013,48 @@ describe("getMySors", () => {
     // A mention is Watching, not work: it does not count toward the badge.
     expect(rows[0].moves).toEqual([])
     expect(await opportunityService.countMyOpenSors(me.id)).toBe(0)
+  })
+
+  // Hotfix 2026-12-09: one call per SOR sent 151 requests per page open for one
+  // person, part of the burst that ran prod out of memory.
+  it("reads every SOR's headline in one call, however many SORs there are", async () => {
+    const asked = []
+    stubRpc("sor_locked_summaries", ({ p_opportunity_ids }) => {
+      asked.push(p_opportunity_ids)
+      return p_opportunity_ids.map((opportunity_id) => ({
+        opportunity_id,
+        sales_reference: `REF-${opportunity_id}`,
+        project_title: null,
+        current_stage_name: null,
+        is_restricted: false,
+      }))
+    })
+    stubRpc("sor_locked_summary", () => {
+      throw new Error("asked one SOR at a time")
+    })
+    const deals = [deal, makeOpportunity({ sale_type_id: deal.sale_type_id }), makeOpportunity({ sale_type_id: deal.sale_type_id })]
+    for (const d of deals) {
+      db.seed("sor_mention_viewers", { opportunity_id: d.id, employee_id: me.id, granted_by: me.id, created_at: new Date().toISOString() })
+    }
+
+    const rows = await opportunityService.getMySors(me.id)
+
+    expect(rows).toHaveLength(3)
+    expect(asked).toHaveLength(1)
+    expect([...asked[0]].sort()).toEqual(deals.map((d) => d.id).sort())
+    for (const row of rows) expect(row.salesReference).toBe(`REF-${row.opportunityId}`)
+  })
+
+  it("still lists the SORs, without headlines, when the headline read fails", async () => {
+    stubRpc("sor_locked_summaries", () => {
+      throw new Error("statement timeout")
+    })
+    db.seed("sor_mention_viewers", { opportunity_id: deal.id, employee_id: me.id, granted_by: me.id, created_at: new Date().toISOString() })
+
+    const rows = await opportunityService.getMySors(me.id)
+
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ opportunityId: deal.id, salesReference: null, projectTitle: null })
   })
 
   it("puts an open task on the SOR as its move, and counts it on the badge", async () => {
