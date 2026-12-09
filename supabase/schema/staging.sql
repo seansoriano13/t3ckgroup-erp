@@ -7629,6 +7629,7 @@ CREATE OR REPLACE FUNCTION public._approval_ipas_filing_checked(p_ipas uuid)
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated (caller = the engine).
   select (select count(distinct s.role) from public.ipas_signoffs s
            where s.ipas_id = p_ipas and s.section = 7 and s.role in ('received', 'noted', 'checked') and s.cleared_at is null) = 3;
 $function$
@@ -8049,6 +8050,7 @@ CREATE OR REPLACE FUNCTION public._approval_ipas_return_step(p_type text, p_ipas
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated (caller = the engine).
   select case when p_type = 'ipas_filing'
               then case when public._approval_ipas_filing_checked(p_ipas) then 'file' else 'check' end
               else public._approval_ipas_step(p_type) end;
@@ -10114,6 +10116,7 @@ CREATE OR REPLACE FUNCTION public._approval_transmittal_handles(p_record uuid, p
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated (caller = the engine).
   select p_stage in ('warehouse_checking', 'warehouse_releasing', 'technical_inspection')
      and exists (select 1 from public.transmittals t where t.id = p_record and t.submitted_at is not null and t.state = p_stage);
 $function$
@@ -10358,6 +10361,7 @@ CREATE OR REPLACE FUNCTION public._approval_transmittal_records()
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated (caller = the engine).
   select t.id from public.transmittals t where t.submitted_at is not null;
 $function$
 ;
@@ -10367,6 +10371,7 @@ CREATE OR REPLACE FUNCTION public._approval_transmittal_stage_taken(p_record uui
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated (caller = the engine).
   select exists (
     select 1 from public.transmittals t
      where t.id = p_record and t.submitted_at is not null
