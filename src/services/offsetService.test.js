@@ -1618,6 +1618,11 @@ describe("cleanAttachments", () => {
     expect(cleanAttachments(undefined)).toBeNull()
     expect(cleanAttachments([{ name: "failed.pdf" }])).toBeNull()
   })
+
+  it("keeps a file stored in the private bucket (a path, no link)", () => {
+    const file = { path: "emp-1/u-a.pdf", bucket: "hr-attachments", name: "a.pdf" }
+    expect(cleanAttachments([file])).toEqual([file])
+  })
 })
 
 async function setOffsetBalance(employeeId, hours) {

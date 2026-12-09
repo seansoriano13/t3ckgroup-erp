@@ -1,5 +1,18 @@
 [
     {
+        "date": "2026-12-10",
+        "time": "01:11",
+        "title": "HR attachments are now private",
+        "version": "1.25.30",
+        "modules": [
+            "hr"
+        ],
+        "changes": [
+            "Files attached to leave, offset, undertime and overtime applications (medical certificates and the like) are no longer open to anyone with the link.",
+            "Only the employee, their head and HR can open them, and each time you open one you get a link that stops working after a few minutes."
+        ]
+    },
+    {
         "date": "2026-12-07",
         "time": "17:54",
         "title": "Transmittal Packing List files and print",

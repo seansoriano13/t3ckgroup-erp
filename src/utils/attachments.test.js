@@ -190,3 +190,20 @@ describe("attachment limits", () => {
     expect(MAX_ATTACHMENT_BYTES).toBe(10 * 1024 * 1024)
   })
 })
+
+describe("toDescriptor for private files (#1620)", () => {
+  it("keeps a bucket path and has no link", () => {
+    expect(toDescriptor({ path: "emp/u-a.pdf", bucket: "hr-attachments", name: "a.pdf", type: "application/pdf", bytes: 5 })).toEqual({
+      url: undefined,
+      path: "emp/u-a.pdf",
+      bucket: "hr-attachments",
+      name: "a.pdf",
+      type: "application/pdf",
+      bytes: 5,
+    })
+  })
+
+  it("still drops an entry with neither a link nor a path", () => {
+    expect(toDescriptor({ name: "failed.pdf" })).toBeNull()
+  })
+})
