@@ -240,6 +240,9 @@ export const NOTIFICATION_TARGETS = {
   PURCHASE_REQUEST_ITEM_ADDED: { module: "purchasing", icon: "FileText", target: purchaseRequestTarget() },
   IPAS_SENT_BACK: { module: "purchasing", icon: "FileText", target: ipasTarget },
   PACKING_LIST_REQUESTED: { module: "purchasing", icon: "FileText", target: packingListTarget },
+  // #1520: Transmittal checks in the approval engine.
+  TRANSMITTAL_APPROVAL_NEEDED: { module: "purchasing", icon: "Clock", target: transmittalTarget },
+  TRANSMITTAL_APPROVAL_ANSWERED: { module: "purchasing", icon: "CheckCircle2", target: transmittalTarget },
   TRANSMITTAL_SUBMITTED: { module: "purchasing", icon: "FileText", target: transmittalTarget },
   TRANSMITTAL_CANCELLED: { module: "purchasing", icon: "FileText", target: transmittalTarget },
   TRANSMITTAL_STAGE_READY: { module: "purchasing", icon: "FileText", target: transmittalTarget },

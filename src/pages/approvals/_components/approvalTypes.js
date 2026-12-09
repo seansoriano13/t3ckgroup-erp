@@ -1,4 +1,4 @@
-import { CalendarClock, CalendarDays, ClipboardCheck, FileText, ListChecks, ShoppingCart, Truck, Users } from "lucide-react";
+import { CalendarClock, CalendarDays, ClipboardCheck, FileText, ListChecks, PackageCheck, ShoppingCart, Truck, Users } from "lucide-react";
 import { itemToRecordKey, withRecord } from "../../../utils/recordLink";
 import { getPermissionContext, userIsRequestApprover } from "../../../utils/permissions";
 import { isStaleSince } from "../../../utils/approvalQueue.js";
@@ -274,6 +274,36 @@ APPROVAL_TYPES.ipas_filing = {
     item.stepKey === "check"
       ? "You are on the Received, Noted or Checked list. Your Check says you reviewed the final IPAS form; it gives all three at once."
       : "You are on the Filing approvers list, and you did not give the Check. Approving files the IPAS and locks it.",
+};
+
+/**
+ * Transmittal checks (#1520): Warehouse checking, Releasing, Technical inspection, then Check by with two signers. Each step is asked
+ * of its own list; the Check by steps never the preparer, and the second never the first signer. A stage is signed in the slip
+ * (it names the other signatory and the pictures), so no row answers in one click. The co-signer's Confirm or Decline and an
+ * undo are made on the slip. GC / NA ratings stay on the lines and never block closing.
+ */
+APPROVAL_TYPES.transmittal = {
+  key: "transmittal",
+  queue: "transmittals",
+  path: "/approvals/transmittals",
+  label: "Transmittals",
+  icon: PackageCheck,
+  personLabel: "Prepared by",
+  // The staff lists are not on the user; the engine's own list says who is asked, so the mode is read for everyone.
+  isApprover: () => true,
+  oneClick: [],
+  answerElsewhere: ["warehouse_checking", "warehouse_releasing", "technical_inspection"],
+  labels: { approved: "Sign" },
+  stepLabels: { check_by_first: { approved: "Check by" }, check_by_second: { approved: "Check by" } },
+  reasonLabel: "Reason",
+  reasonPlaceholder: "Reason",
+  why: (item) =>
+    item.stepKey === "check_by_first" || item.stepKey === "check_by_second"
+      ? "You are on the Check by list, and you did not prepare this slip. Two different people sign it; the second closes it."
+      : "You are on the list this stage is asked of. Open the slip to rate its lines and sign.",
+  // The slip has a page of its own.
+  openPath: (id) => `/purchasing/transmittals/${id}`,
+  openRecord: (params) => new URLSearchParams(params),
 };
 
 export const APPROVAL_TYPE_LIST = Object.values(APPROVAL_TYPES);

@@ -5798,6 +5798,16 @@ begin
     raise exception 'approval_answer: a % needs a reason', case when p_answer = 'declined' then 'decline' else 'return' end using errcode = '22023';
   end if;
 
+  -- >>> TYPE BRANCH: transmittal (#1520). The co-signer's Confirm or Decline is kept beside the signature; it is not a step answer.
+  if p_type = 'transmittal' and coalesce((p_detail->>'cosign')::boolean, false) then
+    return public._approval_transmittal_cosign(p_actor, p_record, p_step, p_answer, v_reason, p_seen_state);
+  end if;
+
+  -- >>> TYPE BRANCH: transmittal (#1520). Lock the slip before the Approval, the order today's functions (and Observe after them) take.
+  if p_type = 'transmittal' then
+    perform public._approval_transmittal_lock(p_record);
+  end if;
+
   -- >>> TYPE BRANCH: overtime, undertime (#1524). Logic lives in _approval_timeoff_row_*.
   -- Lock the request before the Approval, the order today's decision functions (and Observe after them) take.
   if p_type in ('overtime', 'undertime') then
@@ -5915,7 +5925,12 @@ begin
 
   v_card := public._approval_card(p_type, p_record);
   if v_new_state = 'waiting' then
-    perform public._approval_notify_needed(v_id);
+    -- >>> TYPE BRANCH: transmittal (#1520). A stage signature's notices are held for the quick-undo window.
+    if p_type = 'transmittal' and p_step in ('warehouse_checking', 'warehouse_releasing', 'technical_inspection') then
+      perform public._approval_transmittal_hold(v_id, p_record, p_step);
+    else
+      perform public._approval_notify_needed(v_id);
+    end if;
   end if;
   -- The people on the record hear every answer, with its reason.
   v_desc := public._approval_describe(p_type, p_record);
@@ -5927,7 +5942,9 @@ begin
     from (select distinct (x #>> '{}')::uuid as id from jsonb_array_elements(coalesce(v_desc->'notify', '[]'::jsonb)) x) r
     join public.employees e on e.id = r.id
    where not coalesce(e.is_deleted, false) and e.id <> p_actor
-     and not (p_type = 'task' and coalesce((p_detail->>'bulk')::boolean, false));
+     and not (p_type = 'task' and coalesce((p_detail->>'bulk')::boolean, false))
+     -- >>> TYPE BRANCH: transmittal (#1520). A stage signature tells nobody until its quick-undo window has passed.
+     and not (p_type = 'transmittal' and p_step in ('warehouse_checking', 'warehouse_releasing', 'technical_inspection'));
 
   return public._approval_read(v_id, p_actor);
 end;
@@ -6077,6 +6094,9 @@ begin
     -- >>> TYPE BRANCH: ipas_order, ipas_payments, ipas_costs, ipas_delivery, ipas_filing (#1518, #1519). Logic lives in _approval_ipas_*.
     when 'ipas_order', 'ipas_payments', 'ipas_costs', 'ipas_delivery', 'ipas_filing' then
       perform public._approval_ipas_apply(p_type, p_record, p_step, p_answer, p_reason, p_detail, p_actor);
+    -- >>> TYPE BRANCH: transmittal (#1520). Logic lives in _approval_transmittal_*.
+    when 'transmittal' then
+      perform public._approval_transmittal_apply(p_record, p_step, p_answer, p_reason, p_detail, p_actor);
     else
       raise exception '_approval_apply: unknown approval type %', p_type using errcode = '22023';
   end case;
@@ -6125,6 +6145,9 @@ begin
     -- >>> TYPE BRANCH: ipas_order, ipas_payments, ipas_costs, ipas_delivery, ipas_filing (#1518, #1519). Logic lives in _approval_ipas_*.
     when 'ipas_order', 'ipas_payments', 'ipas_costs', 'ipas_delivery', 'ipas_filing' then
       return public.ipas_can_read();
+    -- >>> TYPE BRANCH: transmittal (#1520). Logic lives in _approval_transmittal_*.
+    when 'transmittal' then
+      return public.transmittal_can_read(p_record);
     else
       return false;
   end case;
@@ -6202,6 +6225,9 @@ begin
     -- >>> TYPE BRANCH: ipas_order, ipas_payments, ipas_costs, ipas_delivery, ipas_filing (#1518, #1519). Logic lives in _approval_ipas_*.
     when 'ipas_order', 'ipas_payments', 'ipas_costs', 'ipas_delivery', 'ipas_filing' then
       return public._approval_ipas_card(p_type, p_record);
+    -- >>> TYPE BRANCH: transmittal (#1520). Logic lives in _approval_transmittal_*.
+    when 'transmittal' then
+      return public._approval_transmittal_card(p_record);
     else
       raise exception '_approval_card: unknown approval type %', p_type using errcode = '22023';
   end case;
@@ -6296,6 +6322,9 @@ begin
     -- >>> TYPE BRANCH: ipas_order, ipas_payments, ipas_costs, ipas_delivery, ipas_filing (#1518, #1519). Logic lives in _approval_ipas_*.
     when 'ipas_order', 'ipas_payments', 'ipas_costs', 'ipas_delivery', 'ipas_filing' then
       return public._approval_ipas_describe(p_type, p_record);
+    -- >>> TYPE BRANCH: transmittal (#1520). Logic lives in _approval_transmittal_*.
+    when 'transmittal' then
+      return public._approval_transmittal_describe(p_record);
     else
       raise exception '_approval_describe: unknown approval type %', p_type using errcode = '22023';
   end case;
@@ -8208,6 +8237,9 @@ begin
     -- >>> TYPE BRANCH: ipas_order, ipas_payments, ipas_costs, ipas_delivery, ipas_filing (#1518, #1519). Logic lives in _approval_ipas_*.
     when 'ipas_order', 'ipas_payments', 'ipas_costs', 'ipas_delivery', 'ipas_filing' then
       return query select * from public._approval_ipas_old_waiting(p_type);
+    -- >>> TYPE BRANCH: transmittal (#1520). Logic lives in _approval_transmittal_*.
+    when 'transmittal' then
+      return query select * from public._approval_transmittal_old_waiting();
     else
       raise exception '_approval_old_waiting: unknown approval type %', p_type using errcode = '22023';
   end case;
@@ -8227,6 +8259,10 @@ declare
 begin
   if p_actor is null then
     return false;
+  end if;
+  -- >>> TYPE BRANCH: transmittal (#1520). Logic lives in _approval_transmittal_*.
+  if p_step->>'who_kind' = 'list' and p_step->>'who_ref' in ('transmittal_warehouse', 'transmittal_technical', 'transmittal_check_by') then
+    return public._approval_transmittal_person_on_step(p_step, p_record, p_actor);
   end if;
   -- >>> TYPE BRANCH: group_task (#1522). Logic lives in _approval_group_task_*.
   if p_step->>'who_ref' = 'group_task' then
@@ -8421,6 +8457,9 @@ begin
     -- >>> TYPE BRANCH: ipas_order, ipas_payments, ipas_costs, ipas_delivery, ipas_filing (#1518, #1519). Logic lives in _approval_ipas_*.
     when 'ipas_order', 'ipas_payments', 'ipas_costs', 'ipas_delivery', 'ipas_filing' then
       return query select r from public._approval_ipas_records() r;
+    -- >>> TYPE BRANCH: transmittal (#1520). Logic lives in _approval_transmittal_*.
+    when 'transmittal' then
+      return query select r from public._approval_transmittal_records() r;
     else
       raise exception '_approval_records: unknown approval type %', p_type using errcode = '22023';
   end case;
@@ -8451,6 +8490,11 @@ declare
   v_applicant uuid;
   v_head uuid;
 begin
+  -- >>> TYPE BRANCH: transmittal (#1520). Logic lives in _approval_transmittal_*.
+  if p_step->>'who_kind' = 'list' and p_step->>'who_ref' in ('transmittal_warehouse', 'transmittal_technical', 'transmittal_check_by') then
+    return query select p from public._approval_transmittal_step_people(p_step, p_record) p;
+    return;
+  end if;
   -- >>> TYPE BRANCH: group_task (#1522). Logic lives in _approval_group_task_*.
   if p_step->>'who_ref' = 'group_task' then
     return query select p from public._approval_group_task_step_people(p_step->>'key', p_record) p;
@@ -9344,6 +9388,534 @@ AS $function$
     when 'overtime' then 'overtime_requests'
     when 'undertime' then 'undertime_requests'
   end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_transmittal_apply(p_record uuid, p_step text, p_answer text, p_reason text, p_detail jsonb, p_actor uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the engine).
+declare
+  v_t public.transmittals;
+  v_res jsonb;
+  v_slot integer;
+  v_signer uuid;
+begin
+  -- The slip first, as today's functions lock it (the answer already holds it).
+  perform public._approval_transmittal_lock(p_record);
+  select * into v_t from public.transmittals where id = p_record;
+
+  if p_step in ('warehouse_checking', 'warehouse_releasing', 'technical_inspection') then
+    if p_answer = 'approved' then
+      v_res := public._transmittal_complete_stage_core(
+        p_actor, p_record, p_step,
+        nullif(p_detail->>'other_signer_id', '')::uuid, p_detail->>'other_signer_name',
+        p_detail->>'remarks', p_detail->>'no_pictures_reason',
+        coalesce((p_detail->>'sign_as_second')::boolean, false));
+    elsif p_answer = 'taken_back' then
+      v_res := public._transmittal_undo_signature_core(p_actor, p_record, 'stage', p_reason, p_step, null);
+      -- The co-signer's answer belonged to the signature that was undone.
+      update public.approval_answers n
+         set cleared_at = now(), cleared_by = p_actor, cleared_reason = 'stage undone'
+       where n.step_key = 'cosign:' || p_step and n.cleared_at is null
+         and n.approval_id in (select a.id from public.approvals a where a.type_key = 'transmittal' and a.record_id = p_record);
+    else
+      raise exception 'This Transmittal step cannot be answered with %.', p_answer using errcode = '22023';
+    end if;
+  elsif p_step in ('check_by_first', 'check_by_second') then
+    if p_answer = 'approved' then
+      -- The first free slot, or the one an old copy of the app asked for.
+      v_slot := coalesce(nullif(p_detail->>'slot', '')::integer, case when v_t.check_by_first_id is null then 1 else 2 end);
+      v_res := public._transmittal_check_core(p_actor, p_record, v_slot);
+    elsif p_answer = 'taken_back' then
+      if p_step = 'check_by_first' and v_t.check_by_first_id is not null and v_t.check_by_second_id is not null then
+        raise exception 'Undo the second Check by first.' using errcode = '22023';
+      end if;
+      select n.answered_by into v_signer
+        from public.approval_answers n
+        join public.approvals a on a.id = n.approval_id
+       where a.type_key = 'transmittal' and a.record_id = p_record and n.step_key = p_step and n.cleared_at is null
+       order by a.round desc, n.answered_at desc, n.id desc limit 1;
+      v_slot := case when v_signer is not null and v_signer = v_t.check_by_first_id then 1
+                     when v_signer is not null and v_signer = v_t.check_by_second_id then 2
+                     when v_t.check_by_second_id is not null then 2
+                     else 1 end;
+      v_res := public._transmittal_undo_signature_core(p_actor, p_record, 'check_by', p_reason, null, v_slot);
+    else
+      raise exception 'This Transmittal step cannot be answered with %.', p_answer using errcode = '22023';
+    end if;
+  else
+    raise exception 'This Transmittal step cannot be answered here.' using errcode = '22023';
+  end if;
+  perform set_config('approval.transmittal_result', coalesce(v_res::text, ''), true);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_transmittal_card(p_record uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+declare
+  t public.transmittals;
+  v_name text;
+  v_word text;
+  v_at timestamptz;
+begin
+  select * into t from public.transmittals where id = p_record;
+  if t.id is null then
+    return null;
+  end if;
+  select e.name into v_name from public.employees e where e.id = t.prepared_by;
+  v_word := case t.state
+              when 'warehouse_checking' then 'Warehouse checking'
+              when 'warehouse_releasing' then 'releasing'
+              when 'technical_inspection' then 'Technical inspection'
+              when 'awaiting_check' then 'Check by'
+            end;
+  -- The clock runs from when the slip last moved: its submit or its latest signature.
+  v_at := greatest(t.submitted_at,
+                   (select max(st.completed_at) from public.transmittal_stages st where st.transmittal_id = p_record),
+                   t.check_by_first_at, t.check_by_second_at);
+  return jsonb_build_object(
+    'noun', 'Transmittal',
+    'ref', t.number,
+    'title', t.number,
+    'person_id', t.prepared_by,
+    'person_name', v_name,
+    'summary', left(t.number || coalesce(' is ready for ' || v_word, ''), 280),
+    'opened_at', coalesce(v_at, t.created_at),
+    'listable', t.submitted_at is not null and t.state in ('warehouse_checking', 'warehouse_releasing', 'technical_inspection', 'awaiting_check')
+  );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_transmittal_cosign(p_actor uuid, p_record uuid, p_step text, p_answer text, p_reason text, p_seen_state text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the engine).
+declare
+  v_stage public.transmittal_stages;
+  v_id uuid;
+  v_a public.approvals;
+  v_res jsonb;
+  v_number text;
+begin
+  if p_step not in ('warehouse_checking', 'warehouse_releasing', 'technical_inspection') then
+    raise exception 'approval_answer: only a signed stage is confirmed or declined' using errcode = '22023';
+  end if;
+  if p_answer not in ('approved', 'declined') then
+    raise exception 'approval_answer: the co-signer confirms or declines' using errcode = '22023';
+  end if;
+  perform public._approval_transmittal_lock(p_record);
+  select * into v_stage from public.transmittal_stages s where s.transmittal_id = p_record and s.stage = p_step;
+  if v_stage.id is null then
+    raise exception 'approval_answer: that stage doesn''t exist' using errcode = '22023';
+  end if;
+  v_id := public._approval_ensure('transmittal', p_record);
+  if v_id is null then
+    raise exception 'approval_answer: this record was not found, or never waits for approval' using errcode = 'P0002';
+  end if;
+  select * into v_a from public.approvals where id = v_id for update;
+  if p_seen_state is not null and v_a.state is distinct from p_seen_state then
+    raise exception 'approval_answer: someone already answered this; reload to see it' using errcode = 'AP409';
+  end if;
+
+  perform set_config('approval.engine', 'on', true);
+  v_res := public._transmittal_confirm_signature_core(p_actor, v_stage.id, p_answer = 'approved');
+  perform set_config('approval.engine', 'off', true);
+
+  update public.approval_answers
+     set cleared_at = now(), cleared_by = p_actor, cleared_reason = 'changed'
+   where approval_id = v_id and step_key = 'cosign:' || p_step and answered_by = p_actor and cleared_at is null;
+  insert into public.approval_answers (approval_id, step_key, answered_by, answer, reason, detail)
+  values (v_id, 'cosign:' || p_step, p_actor, p_answer, p_reason, jsonb_build_object('cosign', true));
+
+  -- The person who signed hears a decline, with its reason.
+  if p_answer = 'declined' and v_stage.completed_by is not null and v_stage.completed_by <> p_actor then
+    select t.number into v_number from public.transmittals t where t.id = p_record;
+    insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+    values (v_stage.completed_by, p_actor, 'TRANSMITTAL_APPROVAL_ANSWERED',
+            'Transmittal signature declined',
+            left(coalesce(v_number, 'A Transmittal') || ': ' || p_reason, 280), p_record::text);
+  end if;
+
+  perform set_config('approval.transmittal_result', (v_res || jsonb_build_object('notify_id', null))::text, true);
+  return public._approval_read(v_id, p_actor);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_transmittal_describe(p_record uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+declare
+  t public.transmittals;
+  s record;
+  c record;
+  v_state text;
+  v_skip jsonb;
+  v_cur text;
+  v_answers jsonb := '[]'::jsonb;
+  v_by uuid;
+  v_at timestamptz;
+  n integer := 0;
+begin
+  select * into t from public.transmittals where id = p_record;
+  -- A draft is not an Approval yet.
+  if t.id is null or t.submitted_at is null then
+    return null;
+  end if;
+  v_state := case t.state when 'closed' then 'approved' when 'cancelled' then 'cancelled' else 'waiting' end;
+  -- The steps this slip does not use.
+  select coalesce(jsonb_agg(k), '[]'::jsonb) into v_skip
+    from unnest(array[
+      case when not t.check_warehouse then 'warehouse_checking' end,
+      case when not (t.check_warehouse and t.check_technical) then 'warehouse_releasing' end,
+      case when not t.check_technical then 'technical_inspection' end
+    ]) k
+   where k is not null;
+  v_cur := case t.state
+             when 'warehouse_checking' then 'warehouse_checking'
+             when 'warehouse_releasing' then 'warehouse_releasing'
+             when 'technical_inspection' then 'technical_inspection'
+             when 'closed' then 'check_by_second'
+             else case when t.check_by_first_id is null and t.check_by_second_id is null then 'check_by_first' else 'check_by_second' end
+           end;
+
+  for s in
+    select st.stage, st.completed_by, st.completed_at from public.transmittal_stages st
+     where st.transmittal_id = p_record and st.completed_at is not null and not (v_skip ? st.stage)
+     order by st.completed_at
+  loop
+    v_answers := v_answers || jsonb_build_array(jsonb_build_object(
+      'step', s.stage, 'answer', 'approved', 'by', s.completed_by, 'at', s.completed_at, 'detail', '{}'::jsonb));
+  end loop;
+  -- The two Check by signatures, in the order they were given.
+  for c in
+    select v.sig_id, v.sig_at from (values (t.check_by_first_id, t.check_by_first_at, 1), (t.check_by_second_id, t.check_by_second_at, 2)) v(sig_id, sig_at, slot_no)
+     where v.sig_id is not null
+     order by v.sig_at, v.slot_no
+  loop
+    n := n + 1;
+    v_answers := v_answers || jsonb_build_array(jsonb_build_object(
+      'step', case n when 1 then 'check_by_first' else 'check_by_second' end,
+      'answer', 'approved', 'by', c.sig_id, 'at', c.sig_at, 'detail', '{}'::jsonb));
+    v_by := c.sig_id;
+    v_at := c.sig_at;
+  end loop;
+
+  return jsonb_build_object(
+    'state', v_state,
+    'by', case when v_state = 'approved' then v_by end,
+    'at', case when v_state = 'approved' then coalesce(t.closed_at, v_at) end,
+    'reason', null,
+    'opener', t.prepared_by,
+    'notify', jsonb_build_array(t.prepared_by),
+    'current', v_cur,
+    'skip', v_skip,
+    'answers', case when v_state = 'cancelled' then null else v_answers end
+  );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_transmittal_handles(p_record uuid, p_stage text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select p_stage in ('warehouse_checking', 'warehouse_releasing', 'technical_inspection')
+     and exists (select 1 from public.transmittals t where t.id = p_record and t.submitted_at is not null and t.state = p_stage);
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_transmittal_hold(p_approval uuid, p_record uuid, p_stage text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the engine).
+declare
+  v_a public.approvals;
+  v_t public.transmittals;
+  v_st public.transmittal_stages;
+  v_type public.approval_types;
+  v_card jsonb;
+  v_notices jsonb := '[]'::jsonb;
+  v_other uuid;
+  v_na integer := 0;
+begin
+  select * into v_a from public.approvals where id = p_approval;
+  select * into v_t from public.transmittals where id = p_record;
+  select * into v_st from public.transmittal_stages s where s.transmittal_id = p_record and s.stage = p_stage;
+  if v_st.completed_at is null then
+    return;
+  end if;
+  select * into v_type from public.approval_types where key = 'transmittal';
+  v_card := public._approval_card('transmittal', p_record);
+
+  if v_a.state = 'waiting' then
+    v_notices := coalesce((
+      select jsonb_agg(jsonb_build_object(
+               'recipient_id', p.id,
+               'type', v_type.notify_base || '_NEEDED',
+               'title', 'A ' || coalesce(v_card->>'noun', v_type.label) || ' needs your approval',
+               'message', left(coalesce(v_card->>'summary', v_type.label), 280),
+               'reference_id', p_record::text))
+        from (select distinct x as id from public._approval_step_people(v_a.steps -> (v_a.current_step - 1), p_record) x) p
+       where p.id is distinct from v_a.opened_by
+    ), '[]'::jsonb);
+  end if;
+
+  -- The registered co-signer who still has to confirm.
+  v_other := case
+    when v_st.first_confirmed is false then v_st.first_signer_id
+    when v_st.second_confirmed is false then v_st.second_signer_id
+  end;
+  if v_other is not null and v_other <> v_st.completed_by then
+    v_notices := v_notices || jsonb_build_array(jsonb_build_object(
+      'recipient_id', v_other,
+      'type', 'TRANSMITTAL_CONFIRM_SIGNATURE',
+      'title', 'Confirm your signature on ' || v_t.number,
+      'message', 'You are the second signatory on ' || v_t.number || '. Confirm or decline it.',
+      'reference_id', p_record::text));
+  end if;
+
+  -- NA lines: the preparer and the Check by list hear of them.
+  if p_stage = 'warehouse_checking' then
+    select count(*) into v_na from public.transmittal_lines l where l.transmittal_id = p_record and l.wh_rating = 'na';
+  elsif p_stage = 'technical_inspection' then
+    select count(*) into v_na from public.transmittal_lines l where l.transmittal_id = p_record and l.tech_rating = 'na';
+  end if;
+  if v_na > 0 then
+    v_notices := v_notices || coalesce((
+      select jsonb_agg(jsonb_build_object(
+               'recipient_id', r.u,
+               'type', 'TRANSMITTAL_NA_RAISED',
+               'title', v_t.number || ' has NA lines',
+               'message', v_t.number || ' was checked with ' || v_na || ' line' || case when v_na = 1 then '' else 's' end || ' rated NA.',
+               'reference_id', p_record::text))
+        from (
+          select v_t.prepared_by as u
+          union
+          select l.employee_id from public.ipas_signer_lists l
+            join public.employees e on e.id = l.employee_id
+           where l.list_key = 'transmittal_check_by' and not coalesce(e.is_deleted, false)
+        ) r
+       where r.u is not null
+    ), '[]'::jsonb);
+  end if;
+
+  insert into public.transmittal_pending_notices (transmittal_id, stage_id, signer_id, signed_at, notices, due_at)
+  values (p_record, v_st.id, v_st.completed_by, v_st.completed_at, v_notices, v_st.completed_at + public.transmittal_quick_undo_window())
+  on conflict (stage_id, signed_at) do nothing;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_transmittal_lock(p_record uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the engine).
+begin
+  perform 1 from public.transmittals where id = p_record for update;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_transmittal_may_undo(p_type text, p_step jsonb, p_record uuid, p_actor uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select p_type = 'transmittal' and p_actor is not null
+     and exists (
+       select 1 from public.ipas_signer_lists l
+         join public.employees e on e.id = l.employee_id
+        where l.list_key = p_step->>'who_ref' and l.employee_id = p_actor and not coalesce(e.is_deleted, false)
+          and (p_step->>'who_ref' <> 'transmittal_check_by'
+               or not exists (select 1 from public.transmittals t where t.id = p_record and t.prepared_by = p_actor)));
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_transmittal_observe()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_mode text := public._approval_mode('transmittal');
+  v_a public.approvals;
+begin
+  if v_mode = 'off' or coalesce(current_setting('approval.engine', true), '') = 'on' then
+    return null;
+  end if;
+  begin
+    select * into v_a from public.approvals a
+     where a.type_key = 'transmittal' and a.record_id = new.id
+     order by a.round desc limit 1 for update;
+    if v_a.id is null then
+      -- Submitting opens the Approval. Live tells the first step's list; Silent opens it with no bell.
+      perform public._approval_ensure('transmittal', new.id, v_mode = 'live' and old.state = 'draft');
+      return null;
+    end if;
+    perform public._approval_reconcile(v_a.id, 'transmittal', new.id);
+    -- A co-signer's answer belongs to a signature: gone with it.
+    update public.approval_answers n
+       set cleared_at = now(), cleared_reason = 'stage undone on the old path'
+     where n.approval_id = v_a.id and n.step_key like 'cosign:%' and n.cleared_at is null
+       and not exists (select 1 from public.transmittal_stages s
+                        where s.transmittal_id = new.id and 'cosign:' || s.stage = n.step_key and s.completed_at is not null);
+  exception when others then
+    perform public._approval_log_error('transmittal', new.id, 'observe', sqlerrm, sqlstate);
+  end;
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_transmittal_observe_cosign()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_id uuid;
+  v_declined boolean;
+begin
+  if public._approval_mode('transmittal') = 'off' or coalesce(current_setting('approval.engine', true), '') = 'on'
+     or new.completed_at is null or old.completed_at is distinct from new.completed_at or v_actor is null then
+    return null;
+  end if;
+  begin
+    select a.id into v_id from public.approvals a
+     where a.type_key = 'transmittal' and a.record_id = new.transmittal_id
+     order by a.round desc limit 1;
+    if v_id is null then
+      return null;
+    end if;
+    v_declined := (new.first_signature_declined and not old.first_signature_declined)
+               or (new.second_signature_declined and not old.second_signature_declined);
+    update public.approval_answers
+       set cleared_at = now(), cleared_by = v_actor, cleared_reason = 'changed on the old path'
+     where approval_id = v_id and step_key = 'cosign:' || new.stage and answered_by = v_actor and cleared_at is null;
+    insert into public.approval_answers (approval_id, step_key, answered_by, answer, detail)
+    values (v_id, 'cosign:' || new.stage, v_actor, case when v_declined then 'declined' else 'approved' end,
+            jsonb_build_object('cosign', true, 'via', 'old path'));
+  exception when others then
+    perform public._approval_log_error('transmittal', new.transmittal_id, 'observe', sqlerrm, sqlstate);
+  end;
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_transmittal_old_waiting()
+ RETURNS TABLE(person_id uuid, record_id uuid)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the agreement check).
+begin
+  return query
+    select distinct l.employee_id, t.id
+      from public.transmittals t
+      join public.ipas_signer_lists l
+        on l.list_key = case t.state when 'technical_inspection' then 'transmittal_technical'
+                                     when 'awaiting_check' then 'transmittal_check_by'
+                                     else 'transmittal_warehouse' end
+      join public.employees e on e.id = l.employee_id
+     where t.submitted_at is not null
+       and t.state in ('warehouse_checking', 'warehouse_releasing', 'technical_inspection', 'awaiting_check')
+       and not coalesce(e.is_deleted, false)
+       and (t.state <> 'awaiting_check'
+            or (l.employee_id <> t.prepared_by
+                and l.employee_id is distinct from t.check_by_first_id
+                and l.employee_id is distinct from t.check_by_second_id));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_transmittal_person_on_step(p_step jsonb, p_record uuid, p_actor uuid)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+begin
+  if p_actor is null then
+    return false;
+  end if;
+  return exists (
+    select 1 from public.ipas_signer_lists l
+      join public.employees e on e.id = l.employee_id
+     where l.list_key = p_step->>'who_ref' and l.employee_id = p_actor and not coalesce(e.is_deleted, false)
+       and (p_step->>'who_ref' <> 'transmittal_check_by'
+            or not exists (select 1 from public.transmittals t
+                            where t.id = p_record
+                              and (p_actor = t.prepared_by
+                                   or p_actor = t.check_by_first_id
+                                   or p_actor = t.check_by_second_id))));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_transmittal_records()
+ RETURNS SETOF uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select t.id from public.transmittals t where t.submitted_at is not null;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_transmittal_stage_taken(p_record uuid, p_stage text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select exists (
+    select 1 from public.transmittals t
+     where t.id = p_record and t.submitted_at is not null
+       and case p_stage when 'warehouse_checking' then t.check_warehouse
+                        when 'warehouse_releasing' then t.check_warehouse and t.check_technical
+                        when 'technical_inspection' then t.check_technical
+                        else false end);
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_transmittal_step_people(p_step jsonb, p_record uuid)
+ RETURNS SETOF uuid
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+begin
+  return query
+    select distinct l.employee_id from public.ipas_signer_lists l
+      join public.employees e on e.id = l.employee_id
+     where l.list_key = p_step->>'who_ref' and not coalesce(e.is_deleted, false)
+       and (p_step->>'who_ref' <> 'transmittal_check_by'
+            or not exists (select 1 from public.transmittals t
+                            where t.id = p_record
+                              and (l.employee_id = t.prepared_by
+                                   or l.employee_id = t.check_by_first_id
+                                   or l.employee_id = t.check_by_second_id)));
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._canvass_item_component(p_requested_item_id uuid)
@@ -13937,6 +14509,96 @@ AS $function$
   end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._transmittal_check_core(p_actor uuid, p_transmittal_id uuid, p_slot integer)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the engine and transmittal_check).
+declare
+  v_actor uuid := p_actor;
+  v_row public.transmittals;
+  v_open_stages int;
+  v_po_lines int;
+  v_closed boolean := false;
+begin
+  if v_actor is null then
+    raise exception 'transmittal_check: not signed in' using errcode = '42501';
+  end if;
+
+  select * into v_row from public.transmittals t where t.id = p_transmittal_id for update;
+  if not found then
+    raise exception 'transmittal_check: that Transmittal doesn''t exist' using errcode = '22023';
+  end if;
+  if not public.transmittal_on_list('transmittal_check_by') then
+    raise exception 'transmittal_check: only the Check by list signs a Transmittal' using errcode = '42501';
+  end if;
+  if p_slot is null or p_slot not in (1, 2) then
+    raise exception 'transmittal_check: the slot is 1 or 2' using errcode = '22023';
+  end if;
+  if v_row.state <> 'awaiting_check' then
+    raise exception 'transmittal_check: % is %, not awaiting Check by', v_row.number, v_row.state using errcode = '42501';
+  end if;
+  if v_row.prepared_by = v_actor then
+    raise exception 'transmittal_check: the preparer can''t check their own slip' using errcode = '42501';
+  end if;
+
+  if p_slot = 1 and v_row.check_by_first_id is not null
+     or p_slot = 2 and v_row.check_by_second_id is not null then
+    raise exception 'transmittal_check: that Check by slot is signed already' using errcode = '22023';
+  end if;
+  if (v_row.check_by_first_id = v_actor and p_slot = 2)
+     or (v_row.check_by_second_id = v_actor and p_slot = 1) then
+    raise exception 'transmittal_check: the same person can''t sign both Check by slots' using errcode = '42501';
+  end if;
+
+  select count(*) into v_open_stages from public.transmittal_stages s
+   where s.transmittal_id = p_transmittal_id and s.completed_at is null;
+  if v_open_stages > 0 then
+    raise exception 'transmittal_check: % has a stage still open', v_row.number using errcode = '22023';
+  end if;
+
+  select count(*) into v_po_lines from public.transmittal_lines l
+   where l.transmittal_id = p_transmittal_id and l.kind = 'po_line';
+  if v_po_lines > 0 and v_row.odoo_received_at is null then
+    raise exception 'transmittal_check: % is a PO slip; record Received in Odoo first', v_row.number using errcode = '22023';
+  end if;
+
+  if p_slot = 1 then
+    update public.transmittals
+       set check_by_first_id = v_actor, check_by_first_at = now(), check_by_first_signature_declined = false
+     where id = p_transmittal_id;
+  else
+    update public.transmittals
+       set check_by_second_id = v_actor, check_by_second_at = now(), check_by_second_signature_declined = false
+     where id = p_transmittal_id;
+  end if;
+
+  -- The second signature closes the slip.
+  if (p_slot = 1 and v_row.check_by_second_id is not null)
+     or (p_slot = 2 and v_row.check_by_first_id is not null) then
+    v_closed := true;
+    update public.transmittals
+       set state = 'closed', closed_at = now()
+     where id = p_transmittal_id;
+  end if;
+
+  perform public._transmittal_event(p_transmittal_id, v_actor,
+    case when v_closed then 'closed' else 'check_signed' end,
+    jsonb_build_object('number', v_row.number, 'slot', p_slot));
+
+  return jsonb_build_object(
+    'id', p_transmittal_id,
+    'number', v_row.number,
+    'slot', p_slot,
+    'state', case when v_closed then 'closed' else 'awaiting_check' end,
+    'closed', v_closed,
+    'notify_id', case when v_closed then v_row.prepared_by else null end
+  );
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._transmittal_clean_header(p_fields jsonb)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -13986,6 +14648,294 @@ begin
     'entity', v_entity,
     'product_other', v_product_other,
     'item_location_id', v_location
+  );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._transmittal_complete_stage_core(p_actor uuid, p_transmittal_id uuid, p_stage text, p_other_signer_id uuid, p_other_signer_name text, p_remarks text, p_no_pictures_reason text, p_sign_as_second boolean)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the engine and transmittal_complete_stage).
+declare
+  v_actor uuid := p_actor;
+  v_row public.transmittals;
+  v_stage public.transmittal_stages;
+  v_other_name text;
+  v_reason text := nullif(btrim(coalesce(p_no_pictures_reason, '')), '');
+  v_remarks text := nullif(btrim(coalesce(p_remarks, '')), '');
+  v_unrated int;
+  v_na int := 0;
+  v_pictures int;
+  v_next_state text;
+  v_next_list text := null;
+  v_next_ids jsonb := '[]'::jsonb;
+  v_na_ids uuid[] := '{}';
+  v_tech boolean := p_stage = 'technical_inspection';
+  v_as_second boolean := coalesce(p_sign_as_second, false);
+  v_actor_name text;
+begin
+  if v_actor is null then
+    raise exception 'transmittal_complete_stage: not signed in' using errcode = '42501';
+  end if;
+
+  select * into v_row from public.transmittals t where t.id = p_transmittal_id for update;
+  if not found then
+    raise exception 'transmittal_complete_stage: that Transmittal doesn''t exist' using errcode = '22023';
+  end if;
+  if v_row.state in ('closed', 'cancelled') then
+    raise exception 'transmittal_complete_stage: % is %', v_row.number, v_row.state using errcode = '42501';
+  end if;
+  if p_stage not in ('warehouse_checking', 'warehouse_releasing', 'technical_inspection') then
+    raise exception 'transmittal_complete_stage: the stage is Warehouse checking, releasing or Technical inspection'
+      using errcode = '22023';
+  end if;
+  if v_tech then
+    if not public.transmittal_on_list('transmittal_technical') then
+      raise exception 'transmittal_complete_stage: only the Technical list signs Technical inspection' using errcode = '42501';
+    end if;
+  elsif not public.transmittal_on_list('transmittal_warehouse') then
+    raise exception 'transmittal_complete_stage: only the Warehouse list signs the Warehouse stages' using errcode = '42501';
+  end if;
+
+  select * into v_stage from public.transmittal_stages s
+   where s.transmittal_id = p_transmittal_id and s.stage = p_stage
+   for update;
+  if not found then
+    if p_stage = 'warehouse_releasing' and not v_row.check_technical then
+      insert into public.transmittal_stages (transmittal_id, stage)
+      values (p_transmittal_id, p_stage)
+      returning * into v_stage;
+    else
+      raise exception 'transmittal_complete_stage: % has no % stage', v_row.number, p_stage using errcode = '22023';
+    end if;
+  end if;
+
+  if v_stage.completed_at is not null then
+    raise exception 'transmittal_complete_stage: the % stage of % is already signed', p_stage, v_row.number
+      using errcode = '42501';
+  end if;
+  if p_stage = 'warehouse_checking' and v_row.state <> 'warehouse_checking' then
+    raise exception 'transmittal_complete_stage: Warehouse checking is not open on %', v_row.number using errcode = '42501';
+  end if;
+  if p_stage = 'warehouse_releasing' and v_row.check_technical and v_row.state <> 'warehouse_releasing' then
+    raise exception 'transmittal_complete_stage: releasing is not open on %', v_row.number using errcode = '42501';
+  end if;
+  if v_tech and v_row.state <> 'technical_inspection' then
+    raise exception 'transmittal_complete_stage: Technical inspection is not open on %', v_row.number using errcode = '42501';
+  end if;
+
+  -- Releasing's caller is Released by: Received by is the receiving side.
+  if v_as_second and p_stage = 'warehouse_releasing' then
+    raise exception 'transmittal_complete_stage: the Warehouse signs releasing as Released by' using errcode = '22023';
+  end if;
+
+  -- The other signatory.
+  if p_stage = 'warehouse_checking' then
+    if p_other_signer_id is null or not exists (
+         select 1 from public.ipas_signer_lists l
+          where l.list_key = 'transmittal_warehouse' and l.employee_id = p_other_signer_id
+       ) then
+      raise exception 'transmittal_complete_stage: name the other signatory from the Warehouse list' using errcode = '22023';
+    end if;
+  elsif v_tech or v_row.check_technical then
+    if p_other_signer_id is null or not exists (
+         select 1 from public.ipas_signer_lists l
+          where l.list_key = 'transmittal_technical' and l.employee_id = p_other_signer_id
+       ) then
+      raise exception 'transmittal_complete_stage: the other signatory is on the Technical list' using errcode = '22023';
+    end if;
+  end if;
+
+  if p_other_signer_id is not null then
+    select e.name into v_other_name from public.employees e where e.id = p_other_signer_id;
+    if not found then
+      raise exception 'transmittal_complete_stage: that signatory doesn''t exist' using errcode = '22023';
+    end if;
+  else
+    v_other_name := nullif(btrim(coalesce(p_other_signer_name, '')), '');
+  end if;
+  if v_other_name is null then
+    raise exception 'transmittal_complete_stage: name who signs with you' using errcode = '22023';
+  end if;
+
+  select e.name into v_actor_name from public.employees e where e.id = v_actor;
+
+  select count(*) into v_pictures from public.pms_evidence e
+   where e.record_type = 'transmittal_stage' and e.record_id = v_stage.id;
+
+  if p_stage = 'warehouse_checking' then
+    select count(*) into v_unrated from public.transmittal_lines l
+     where l.transmittal_id = p_transmittal_id and (l.wh_rating is null or l.wh_in_charge_id is null);
+    if v_unrated > 0 then
+      raise exception 'transmittal_complete_stage: % line(s) of % still need a GC or NA rating',
+        v_unrated, v_row.number using errcode = '22023';
+    end if;
+  elsif v_tech then
+    select count(*) into v_unrated from public.transmittal_lines l
+     where l.transmittal_id = p_transmittal_id and (l.tech_rating is null or l.tech_in_charge_id is null);
+    if v_unrated > 0 then
+      raise exception 'transmittal_complete_stage: % line(s) of % still need a GC or NA rating from Technical',
+        v_unrated, v_row.number using errcode = '22023';
+    end if;
+  end if;
+
+  -- Every stage: "Provided Pictures & Videos" is No only with a reason (spec #251).
+  if v_pictures = 0 and v_reason is null then
+    raise exception 'transmittal_complete_stage: attach a picture or video, or give the reason none' using errcode = '22023';
+  end if;
+
+  if p_stage = 'warehouse_checking' then
+    select count(*) into v_na from public.transmittal_lines l
+     where l.transmittal_id = p_transmittal_id and l.wh_rating = 'na';
+  elsif v_tech then
+    select count(*) into v_na from public.transmittal_lines l
+     where l.transmittal_id = p_transmittal_id and l.tech_rating = 'na';
+  end if;
+
+  update public.transmittal_stages
+     set remarks = v_remarks,
+         no_pictures_reason = case when v_pictures > 0 then null else v_reason end,
+         completed_by = v_actor,
+         completed_at = now(),
+         first_signer_id = case when v_as_second then p_other_signer_id else v_actor end,
+         first_signed_at = now(),
+         first_confirmed = not v_as_second,
+         second_signer_id = case when v_as_second then v_actor else p_other_signer_id end,
+         second_signer_name = case when v_as_second then v_actor_name else v_other_name end,
+         second_signed_at = now(),
+         second_confirmed = v_as_second
+   where id = v_stage.id;
+
+  -- Advance the slip.
+  if p_stage = 'warehouse_checking' then
+    if v_row.check_technical then
+      v_next_state := 'warehouse_releasing';
+      v_next_list := 'transmittal_warehouse';
+    else
+      v_next_state := 'awaiting_check';
+      v_next_list := 'transmittal_check_by';
+    end if;
+  elsif v_tech then
+    v_next_state := 'awaiting_check';
+    v_next_list := 'transmittal_check_by';
+  elsif v_row.check_technical then
+    v_next_state := 'technical_inspection';
+    v_next_list := 'transmittal_technical';
+  else
+    v_next_state := v_row.state;
+  end if;
+
+  if v_next_state is distinct from v_row.state then
+    update public.transmittals set state = v_next_state where id = p_transmittal_id;
+  end if;
+
+  if v_next_list is not null then
+    v_next_ids := public._transmittal_list_ids(v_next_list);
+  end if;
+
+  if v_na > 0 then
+    v_na_ids := array(
+      select distinct u from unnest(
+        array_cat(
+          array[v_row.prepared_by],
+          array(
+            select l.employee_id from public.ipas_signer_lists l
+              join public.employees e on e.id = l.employee_id
+             where l.list_key = 'transmittal_check_by' and not coalesce(e.is_deleted, false)
+          )
+        )
+      ) as u
+    );
+  end if;
+
+  perform public._transmittal_event(p_transmittal_id, v_actor, 'stage_signed', jsonb_build_object(
+    'number', v_row.number,
+    'stage', p_stage,
+    'state_to', v_next_state,
+    'na_count', v_na,
+    'other_signer', v_other_name
+  ));
+
+  return jsonb_build_object(
+    'id', p_transmittal_id,
+    'number', v_row.number,
+    'stage', p_stage,
+    'state', v_next_state,
+    'na_count', v_na,
+    'notify_next_list', v_next_list,
+    'notify_next_ids', v_next_ids,
+    'notify_confirm_id', p_other_signer_id,
+    'notify_na_ids', case when v_na > 0 then to_jsonb(v_na_ids) else '[]'::jsonb end
+  );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._transmittal_confirm_signature_core(p_actor uuid, p_stage_id uuid, p_confirm boolean)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the engine and transmittal_confirm_signature).
+declare
+  v_actor uuid := p_actor;
+  v_stage public.transmittal_stages;
+  v_number text;
+  v_first boolean;
+begin
+  if v_actor is null then
+    raise exception 'transmittal_confirm_signature: not signed in' using errcode = '42501';
+  end if;
+
+  select * into v_stage from public.transmittal_stages s where s.id = p_stage_id for update;
+  if not found then
+    raise exception 'transmittal_confirm_signature: that stage doesn''t exist' using errcode = '22023';
+  end if;
+  if v_stage.completed_at is null then
+    raise exception 'transmittal_confirm_signature: the stage isn''t signed yet' using errcode = '22023';
+  end if;
+  -- The co-signer is whichever slot the completer didn't sign: the second,
+  -- or the first when the completer signed as the second.
+  -- When one person holds both slots, the co-signer's is the one still open.
+  if v_stage.first_signer_id = v_actor and v_stage.second_signer_id = v_actor then
+    if not v_stage.first_confirmed or v_stage.first_signature_declined then
+      v_first := true;
+    elsif not v_stage.second_confirmed or v_stage.second_signature_declined then
+      v_first := false;
+    else
+      raise exception 'transmittal_confirm_signature: both signatures are already confirmed' using errcode = '22023';
+    end if;
+  elsif v_stage.second_signer_id = v_actor and v_actor is distinct from v_stage.completed_by then
+    v_first := false;
+  elsif v_stage.first_signer_id = v_actor and v_actor is distinct from v_stage.completed_by then
+    v_first := true;
+  else
+    raise exception 'transmittal_confirm_signature: only the co-signer confirms this signature' using errcode = '42501';
+  end if;
+
+  if v_first then
+    update public.transmittal_stages
+       set first_confirmed = coalesce(p_confirm, false), first_signature_declined = not coalesce(p_confirm, false)
+     where id = p_stage_id;
+  else
+    update public.transmittal_stages
+       set second_confirmed = coalesce(p_confirm, false), second_signature_declined = not coalesce(p_confirm, false)
+     where id = p_stage_id;
+  end if;
+
+  select number into v_number from public.transmittals where id = v_stage.transmittal_id;
+  perform public._transmittal_event(v_stage.transmittal_id, v_actor,
+    case when coalesce(p_confirm, false) then 'signature_confirmed' else 'signature_declined' end,
+    jsonb_build_object('number', v_number, 'stage', v_stage.stage));
+
+  return jsonb_build_object(
+    'id', v_stage.transmittal_id,
+    'stage_id', p_stage_id,
+    'confirmed', coalesce(p_confirm, false),
+    'notify_id', case when coalesce(p_confirm, false) then null else v_stage.completed_by end
   );
 end;
 $function$
@@ -14211,6 +15161,218 @@ begin
   select distinct p_transmittal_id, l.opportunity_id
     from public.transmittal_lines l
    where l.transmittal_id = p_transmittal_id and l.opportunity_id is not null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._transmittal_undo_signature_core(p_actor uuid, p_transmittal_id uuid, p_kind text, p_reason text, p_stage text, p_slot integer)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the engine and transmittal_undo_signature).
+declare
+  v_actor uuid := p_actor;
+  v_row public.transmittals;
+  v_stage public.transmittal_stages;
+  v_reason text := nullif(btrim(coalesce(p_reason, '')), '');
+  v_order int;
+  v_state text;
+  v_notify uuid[] := '{}';
+  v_signer uuid;
+  v_signer_name text;
+  v_signed_at timestamptz;
+  v_other uuid;
+  v_other_name text;
+  v_ref text;
+begin
+  if v_actor is null then
+    raise exception 'transmittal_undo_signature: not signed in' using errcode = '42501';
+  end if;
+  if v_reason is null then
+    raise exception 'transmittal_undo_signature: give the reason for undoing the signature' using errcode = '22023';
+  end if;
+  if p_kind is null or p_kind not in ('stage', 'odoo', 'check_by') then
+    raise exception 'transmittal_undo_signature: undo a stage, Received in Odoo or a Check by' using errcode = '22023';
+  end if;
+
+  select * into v_row from public.transmittals t where t.id = p_transmittal_id for update;
+  if not found then
+    raise exception 'transmittal_undo_signature: that Transmittal doesn''t exist' using errcode = '22023';
+  end if;
+  if v_row.state in ('draft', 'cancelled') then
+    raise exception 'transmittal_undo_signature: % is %; nothing is signed', v_row.number, v_row.state
+      using errcode = '42501';
+  end if;
+
+  if p_kind = 'stage' then
+    if p_stage is null or p_stage not in ('warehouse_checking', 'warehouse_releasing', 'technical_inspection') then
+      raise exception 'transmittal_undo_signature: name the stage' using errcode = '22023';
+    end if;
+    -- Whoever may sign the stage may undo it.
+    if p_stage = 'technical_inspection' then
+      if not public.transmittal_on_list('transmittal_technical') then
+        raise exception 'transmittal_undo_signature: only the Technical list undoes Technical inspection'
+          using errcode = '42501';
+      end if;
+    elsif not public.transmittal_on_list('transmittal_warehouse') then
+      raise exception 'transmittal_undo_signature: only the Warehouse list undoes a Warehouse stage'
+        using errcode = '42501';
+    end if;
+    if v_row.state = 'closed' or v_row.check_by_first_id is not null or v_row.check_by_second_id is not null then
+      raise exception 'transmittal_undo_signature: % has a Check by signed; undo that first', v_row.number
+        using errcode = '42501';
+    end if;
+
+    select * into v_stage from public.transmittal_stages s
+     where s.transmittal_id = p_transmittal_id and s.stage = p_stage
+     for update;
+    if not found or v_stage.completed_at is null then
+      raise exception 'transmittal_undo_signature: the % stage of % isn''t signed', p_stage, v_row.number
+        using errcode = '22023';
+    end if;
+
+    v_order := case p_stage when 'warehouse_checking' then 1 when 'warehouse_releasing' then 2 else 3 end;
+    if exists (
+      select 1 from public.transmittal_stages s
+       where s.transmittal_id = p_transmittal_id
+         and s.completed_at is not null
+         and (case s.stage when 'warehouse_checking' then 1 when 'warehouse_releasing' then 2 else 3 end) > v_order
+    ) then
+      raise exception 'transmittal_undo_signature: a later stage of % is signed; undo that first', v_row.number
+        using errcode = '42501';
+    end if;
+
+    v_signer := v_stage.first_signer_id;
+    v_signed_at := v_stage.completed_at;
+    v_other := v_stage.second_signer_id;
+    v_other_name := v_stage.second_signer_name;
+    select e.name into v_signer_name from public.employees e where e.id = v_signer;
+    v_notify := array_remove(array[v_stage.first_signer_id, v_stage.second_signer_id, v_stage.completed_by], null);
+
+    insert into public.transmittal_cleared_signatures
+      (transmittal_id, kind, stage, signer_id, signer_name, signed_at, other_signer_id, other_signer_name,
+       cleared_by, cleared_reason)
+    values
+      (p_transmittal_id, 'stage', p_stage, v_signer, v_signer_name, v_signed_at, v_other, v_other_name,
+       v_actor, v_reason);
+
+    perform set_config('app.transmittal_undo', 'on', true);
+    update public.transmittal_stages
+       set completed_by = null,
+           completed_at = null,
+           first_signer_id = null,
+           first_signed_at = null,
+           first_confirmed = false,
+           first_signature_declined = false,
+           second_signer_id = null,
+           second_signer_name = null,
+           second_signed_at = null,
+           second_confirmed = false,
+           second_signature_declined = false
+     where id = v_stage.id;
+
+    -- The stage is the one being worked again. Warehouse releasing on a
+    -- Warehouse-only slip is optional and leaves the state where it is.
+    v_state := case
+      when p_stage = 'warehouse_releasing' and not v_row.check_technical then v_row.state
+      else p_stage
+    end;
+    if v_state is distinct from v_row.state then
+      update public.transmittals set state = v_state where id = p_transmittal_id;
+    end if;
+    perform set_config('app.transmittal_undo', 'off', true);
+
+  elsif p_kind = 'odoo' then
+    if not (public.transmittal_on_list('transmittal_warehouse') or coalesce(public.has_purchasing_access(), false)) then
+      raise exception 'transmittal_undo_signature: only the Warehouse list or Purchasing undoes the Odoo receipt'
+        using errcode = '42501';
+    end if;
+    if v_row.odoo_received_at is null then
+      raise exception 'transmittal_undo_signature: % has no Odoo receipt to undo', v_row.number using errcode = '22023';
+    end if;
+    if v_row.state = 'closed' or v_row.check_by_first_id is not null or v_row.check_by_second_id is not null then
+      raise exception 'transmittal_undo_signature: % has a Check by signed; undo that first', v_row.number
+        using errcode = '42501';
+    end if;
+
+    v_signer := v_row.odoo_received_by;
+    v_signed_at := v_row.odoo_received_at;
+    v_ref := v_row.odoo_receipt_ref;
+    select e.name into v_signer_name from public.employees e where e.id = v_signer;
+    v_notify := array_remove(array[v_signer], null);
+
+    insert into public.transmittal_cleared_signatures
+      (transmittal_id, kind, signer_id, signer_name, signed_at, receipt_ref, cleared_by, cleared_reason)
+    values
+      (p_transmittal_id, 'odoo', v_signer, v_signer_name, v_signed_at, v_ref, v_actor, v_reason);
+
+    perform set_config('app.transmittal_undo', 'on', true);
+    update public.transmittals
+       set odoo_received_by = null, odoo_received_at = null, odoo_receipt_ref = null
+     where id = p_transmittal_id;
+    perform set_config('app.transmittal_undo', 'off', true);
+    v_state := v_row.state;
+
+  else
+    if not public.transmittal_on_list('transmittal_check_by') then
+      raise exception 'transmittal_undo_signature: only the Check by list undoes a Check by' using errcode = '42501';
+    end if;
+    if v_row.prepared_by = v_actor then
+      raise exception 'transmittal_undo_signature: the preparer can''t check their own slip' using errcode = '42501';
+    end if;
+    if p_slot is null or p_slot not in (1, 2) then
+      raise exception 'transmittal_undo_signature: the slot is 1 or 2' using errcode = '22023';
+    end if;
+
+    v_signer := case p_slot when 1 then v_row.check_by_first_id else v_row.check_by_second_id end;
+    v_signed_at := case p_slot when 1 then v_row.check_by_first_at else v_row.check_by_second_at end;
+    if v_signer is null then
+      raise exception 'transmittal_undo_signature: Check by (%) of % isn''t signed', p_slot, v_row.number
+        using errcode = '22023';
+    end if;
+    select e.name into v_signer_name from public.employees e where e.id = v_signer;
+    v_notify := array[v_signer];
+
+    insert into public.transmittal_cleared_signatures
+      (transmittal_id, kind, slot, signer_id, signer_name, signed_at, cleared_by, cleared_reason)
+    values
+      (p_transmittal_id, 'check_by', p_slot, v_signer, v_signer_name, v_signed_at, v_actor, v_reason);
+
+    -- One statement: the slot goes and, on a closed slip, the slip reopens with it (a closed slip
+    -- must hold its second signature, so the two can't be separate updates).
+    perform set_config('app.transmittal_undo', 'on', true);
+    update public.transmittals
+       set check_by_first_id = case when p_slot = 1 then null else check_by_first_id end,
+           check_by_first_at = case when p_slot = 1 then null else check_by_first_at end,
+           check_by_second_id = case when p_slot = 2 then null else check_by_second_id end,
+           check_by_second_at = case when p_slot = 2 then null else check_by_second_at end,
+           state = case when state = 'closed' then 'awaiting_check' else state end,
+           closed_at = case when state = 'closed' then null else closed_at end
+     where id = p_transmittal_id
+     returning state into v_state;
+    perform set_config('app.transmittal_undo', 'off', true);
+  end if;
+
+  perform public._transmittal_event(p_transmittal_id, v_actor, 'signature_undone', jsonb_build_object(
+    'number', v_row.number,
+    'kind', p_kind,
+    'stage', p_stage,
+    'slot', p_slot,
+    'state_to', v_state,
+    'reason', v_reason
+  ));
+
+  return jsonb_build_object(
+    'id', p_transmittal_id,
+    'number', v_row.number,
+    'kind', p_kind,
+    'state', v_state,
+    'notify_ids', to_jsonb(array(
+      select distinct u from unnest(array_append(v_notify, v_row.prepared_by)) as u
+       where u is not null and u <> v_actor
+    ))
+  );
 end;
 $function$
 ;
@@ -14616,6 +15778,7 @@ begin
         select p.rid, p.d, p.ap,
                (select x from public.approval_answers x
                  where x.approval_id = (p.ap).id and x.cleared_at is null
+                   and x.step_key not like 'cosign:%'
                  order by x.answered_at desc, x.id desc limit 1) as ans
           from pairs p
       )
@@ -15042,6 +16205,11 @@ begin
     perform public._approval_ipas_lock(p_record);
   end if;
 
+  -- >>> TYPE BRANCH: transmittal (#1520). Lock the slip before the Approval, the order today's functions (and Observe after them) take.
+  if p_type = 'transmittal' then
+    perform public._approval_transmittal_lock(p_record);
+  end if;
+
   v_id := public._approval_ensure(p_type, p_record);
   if v_id is null then
     raise exception 'approval_take_back: this record was not found, or never waits for approval' using errcode = 'P0002';
@@ -15061,7 +16229,9 @@ begin
   if v_answerer is distinct from v_actor and not coalesce(public.is_super_admin(), false)
      -- >>> TYPE BRANCH: ipas_order, ipas_payments, ipas_costs (#1518). Undo approval asks only for the list, not "never the submitter".
      and not (v_type.anyone_takes_back and (public._approval_person_on_step(v_step, p_record, v_actor)
-                                            or public._approval_ipas_may_answer_no(p_type, v_actor))) then
+                                            or public._approval_ipas_may_answer_no(p_type, v_actor)
+                                            -- >>> TYPE BRANCH: transmittal (#1520). Whoever may sign the step may undo it, as the old undo asks.
+                                            or public._approval_transmittal_may_undo(p_type, v_step, p_record, v_actor))) then
     raise exception 'approval_take_back: only the person who answered, or a Super Admin, takes an answer back' using errcode = '42501';
   end if;
 
@@ -37948,84 +39118,22 @@ CREATE OR REPLACE FUNCTION public.transmittal_check(p_transmittal_id uuid, p_slo
 AS $function$
 declare
   v_actor uuid := public.get_employee_id();
-  v_row public.transmittals;
-  v_open_stages int;
-  v_po_lines int;
-  v_closed boolean := false;
+  v_t public.transmittals;
 begin
-  if v_actor is null then
-    raise exception 'transmittal_check: not signed in' using errcode = '42501';
+  if v_actor is not null and p_slot in (1, 2)
+     and coalesce(current_setting('approval.engine', true), '') <> 'on'
+     and public._approval_mode('transmittal') = 'live' then
+    select * into v_t from public.transmittals t where t.id = p_transmittal_id;
+    if v_t.id is not null and v_t.submitted_at is not null and v_t.state = 'awaiting_check' then
+      perform public._approval_answer_as(
+        v_actor, 'transmittal', p_transmittal_id,
+        case when v_t.check_by_first_id is null and v_t.check_by_second_id is null then 'check_by_first' else 'check_by_second' end,
+        'approved', null, jsonb_build_object('slot', p_slot));
+      -- The engine tells the preparer.
+      return (nullif(current_setting('approval.transmittal_result', true), '')::jsonb) || jsonb_build_object('notify_id', null);
+    end if;
   end if;
-
-  select * into v_row from public.transmittals t where t.id = p_transmittal_id for update;
-  if not found then
-    raise exception 'transmittal_check: that Transmittal doesn''t exist' using errcode = '22023';
-  end if;
-  if not public.transmittal_on_list('transmittal_check_by') then
-    raise exception 'transmittal_check: only the Check by list signs a Transmittal' using errcode = '42501';
-  end if;
-  if p_slot is null or p_slot not in (1, 2) then
-    raise exception 'transmittal_check: the slot is 1 or 2' using errcode = '22023';
-  end if;
-  if v_row.state <> 'awaiting_check' then
-    raise exception 'transmittal_check: % is %, not awaiting Check by', v_row.number, v_row.state using errcode = '42501';
-  end if;
-  if v_row.prepared_by = v_actor then
-    raise exception 'transmittal_check: the preparer can''t check their own slip' using errcode = '42501';
-  end if;
-
-  if p_slot = 1 and v_row.check_by_first_id is not null
-     or p_slot = 2 and v_row.check_by_second_id is not null then
-    raise exception 'transmittal_check: that Check by slot is signed already' using errcode = '22023';
-  end if;
-  if (v_row.check_by_first_id = v_actor and p_slot = 2)
-     or (v_row.check_by_second_id = v_actor and p_slot = 1) then
-    raise exception 'transmittal_check: the same person can''t sign both Check by slots' using errcode = '42501';
-  end if;
-
-  select count(*) into v_open_stages from public.transmittal_stages s
-   where s.transmittal_id = p_transmittal_id and s.completed_at is null;
-  if v_open_stages > 0 then
-    raise exception 'transmittal_check: % has a stage still open', v_row.number using errcode = '22023';
-  end if;
-
-  select count(*) into v_po_lines from public.transmittal_lines l
-   where l.transmittal_id = p_transmittal_id and l.kind = 'po_line';
-  if v_po_lines > 0 and v_row.odoo_received_at is null then
-    raise exception 'transmittal_check: % is a PO slip; record Received in Odoo first', v_row.number using errcode = '22023';
-  end if;
-
-  if p_slot = 1 then
-    update public.transmittals
-       set check_by_first_id = v_actor, check_by_first_at = now(), check_by_first_signature_declined = false
-     where id = p_transmittal_id;
-  else
-    update public.transmittals
-       set check_by_second_id = v_actor, check_by_second_at = now(), check_by_second_signature_declined = false
-     where id = p_transmittal_id;
-  end if;
-
-  -- The second signature closes the slip.
-  if (p_slot = 1 and v_row.check_by_second_id is not null)
-     or (p_slot = 2 and v_row.check_by_first_id is not null) then
-    v_closed := true;
-    update public.transmittals
-       set state = 'closed', closed_at = now()
-     where id = p_transmittal_id;
-  end if;
-
-  perform public._transmittal_event(p_transmittal_id, v_actor,
-    case when v_closed then 'closed' else 'check_signed' end,
-    jsonb_build_object('number', v_row.number, 'slot', p_slot));
-
-  return jsonb_build_object(
-    'id', p_transmittal_id,
-    'number', v_row.number,
-    'slot', p_slot,
-    'state', case when v_closed then 'closed' else 'awaiting_check' end,
-    'closed', v_closed,
-    'notify_id', case when v_closed then v_row.prepared_by else null end
-  );
+  return public._transmittal_check_core(v_actor, p_transmittal_id, p_slot);
 end;
 $function$
 ;
@@ -38108,219 +39216,26 @@ CREATE OR REPLACE FUNCTION public.transmittal_complete_stage(p_transmittal_id uu
 AS $function$
 declare
   v_actor uuid := public.get_employee_id();
-  v_row public.transmittals;
-  v_stage public.transmittal_stages;
-  v_other_name text;
-  v_reason text := nullif(btrim(coalesce(p_no_pictures_reason, '')), '');
-  v_remarks text := nullif(btrim(coalesce(p_remarks, '')), '');
-  v_unrated int;
-  v_na int := 0;
-  v_pictures int;
-  v_next_state text;
-  v_next_list text := null;
-  v_next_ids jsonb := '[]'::jsonb;
-  v_na_ids uuid[] := '{}';
-  v_tech boolean := p_stage = 'technical_inspection';
-  v_as_second boolean := coalesce(p_sign_as_second, false);
-  v_actor_name text;
+  v_res jsonb;
 begin
-  if v_actor is null then
-    raise exception 'transmittal_complete_stage: not signed in' using errcode = '42501';
+  if v_actor is not null
+     and coalesce(current_setting('approval.engine', true), '') <> 'on'
+     and public._approval_mode('transmittal') = 'live'
+     and public._approval_transmittal_handles(p_transmittal_id, p_stage) then
+    perform public._approval_answer_as(
+      v_actor, 'transmittal', p_transmittal_id, p_stage, 'approved', null,
+      jsonb_build_object('other_signer_id', p_other_signer_id, 'other_signer_name', p_other_signer_name,
+                         'remarks', p_remarks, 'no_pictures_reason', p_no_pictures_reason,
+                         'sign_as_second', coalesce(p_sign_as_second, false)));
+    v_res := nullif(current_setting('approval.transmittal_result', true), '')::jsonb;
+    -- The engine holds the next step's, the co-signer's and the NA notices for the quick-undo window.
+    return v_res || jsonb_build_object('notify_next_ids', '[]'::jsonb, 'notify_confirm_id', null, 'notify_na_ids', '[]'::jsonb);
   end if;
-
-  select * into v_row from public.transmittals t where t.id = p_transmittal_id for update;
-  if not found then
-    raise exception 'transmittal_complete_stage: that Transmittal doesn''t exist' using errcode = '22023';
-  end if;
-  if v_row.state in ('closed', 'cancelled') then
-    raise exception 'transmittal_complete_stage: % is %', v_row.number, v_row.state using errcode = '42501';
-  end if;
-  if p_stage not in ('warehouse_checking', 'warehouse_releasing', 'technical_inspection') then
-    raise exception 'transmittal_complete_stage: the stage is Warehouse checking, releasing or Technical inspection'
-      using errcode = '22023';
-  end if;
-  if v_tech then
-    if not public.transmittal_on_list('transmittal_technical') then
-      raise exception 'transmittal_complete_stage: only the Technical list signs Technical inspection' using errcode = '42501';
-    end if;
-  elsif not public.transmittal_on_list('transmittal_warehouse') then
-    raise exception 'transmittal_complete_stage: only the Warehouse list signs the Warehouse stages' using errcode = '42501';
-  end if;
-
-  select * into v_stage from public.transmittal_stages s
-   where s.transmittal_id = p_transmittal_id and s.stage = p_stage
-   for update;
-  if not found then
-    if p_stage = 'warehouse_releasing' and not v_row.check_technical then
-      insert into public.transmittal_stages (transmittal_id, stage)
-      values (p_transmittal_id, p_stage)
-      returning * into v_stage;
-    else
-      raise exception 'transmittal_complete_stage: % has no % stage', v_row.number, p_stage using errcode = '22023';
-    end if;
-  end if;
-
-  if v_stage.completed_at is not null then
-    raise exception 'transmittal_complete_stage: the % stage of % is already signed', p_stage, v_row.number
-      using errcode = '42501';
-  end if;
-  if p_stage = 'warehouse_checking' and v_row.state <> 'warehouse_checking' then
-    raise exception 'transmittal_complete_stage: Warehouse checking is not open on %', v_row.number using errcode = '42501';
-  end if;
-  if p_stage = 'warehouse_releasing' and v_row.check_technical and v_row.state <> 'warehouse_releasing' then
-    raise exception 'transmittal_complete_stage: releasing is not open on %', v_row.number using errcode = '42501';
-  end if;
-  if v_tech and v_row.state <> 'technical_inspection' then
-    raise exception 'transmittal_complete_stage: Technical inspection is not open on %', v_row.number using errcode = '42501';
-  end if;
-
-  -- Releasing's caller is Released by: Received by is the receiving side.
-  if v_as_second and p_stage = 'warehouse_releasing' then
-    raise exception 'transmittal_complete_stage: the Warehouse signs releasing as Released by' using errcode = '22023';
-  end if;
-
-  -- The other signatory.
-  if p_stage = 'warehouse_checking' then
-    if p_other_signer_id is null or not exists (
-         select 1 from public.ipas_signer_lists l
-          where l.list_key = 'transmittal_warehouse' and l.employee_id = p_other_signer_id
-       ) then
-      raise exception 'transmittal_complete_stage: name the other signatory from the Warehouse list' using errcode = '22023';
-    end if;
-  elsif v_tech or v_row.check_technical then
-    if p_other_signer_id is null or not exists (
-         select 1 from public.ipas_signer_lists l
-          where l.list_key = 'transmittal_technical' and l.employee_id = p_other_signer_id
-       ) then
-      raise exception 'transmittal_complete_stage: the other signatory is on the Technical list' using errcode = '22023';
-    end if;
-  end if;
-
-  if p_other_signer_id is not null then
-    select e.name into v_other_name from public.employees e where e.id = p_other_signer_id;
-    if not found then
-      raise exception 'transmittal_complete_stage: that signatory doesn''t exist' using errcode = '22023';
-    end if;
-  else
-    v_other_name := nullif(btrim(coalesce(p_other_signer_name, '')), '');
-  end if;
-  if v_other_name is null then
-    raise exception 'transmittal_complete_stage: name who signs with you' using errcode = '22023';
-  end if;
-
-  select e.name into v_actor_name from public.employees e where e.id = v_actor;
-
-  select count(*) into v_pictures from public.pms_evidence e
-   where e.record_type = 'transmittal_stage' and e.record_id = v_stage.id;
-
-  if p_stage = 'warehouse_checking' then
-    select count(*) into v_unrated from public.transmittal_lines l
-     where l.transmittal_id = p_transmittal_id and (l.wh_rating is null or l.wh_in_charge_id is null);
-    if v_unrated > 0 then
-      raise exception 'transmittal_complete_stage: % line(s) of % still need a GC or NA rating',
-        v_unrated, v_row.number using errcode = '22023';
-    end if;
-  elsif v_tech then
-    select count(*) into v_unrated from public.transmittal_lines l
-     where l.transmittal_id = p_transmittal_id and (l.tech_rating is null or l.tech_in_charge_id is null);
-    if v_unrated > 0 then
-      raise exception 'transmittal_complete_stage: % line(s) of % still need a GC or NA rating from Technical',
-        v_unrated, v_row.number using errcode = '22023';
-    end if;
-  end if;
-
-  -- Every stage: "Provided Pictures & Videos" is No only with a reason (spec #251).
-  if v_pictures = 0 and v_reason is null then
-    raise exception 'transmittal_complete_stage: attach a picture or video, or give the reason none' using errcode = '22023';
-  end if;
-
-  if p_stage = 'warehouse_checking' then
-    select count(*) into v_na from public.transmittal_lines l
-     where l.transmittal_id = p_transmittal_id and l.wh_rating = 'na';
-  elsif v_tech then
-    select count(*) into v_na from public.transmittal_lines l
-     where l.transmittal_id = p_transmittal_id and l.tech_rating = 'na';
-  end if;
-
-  update public.transmittal_stages
-     set remarks = v_remarks,
-         no_pictures_reason = case when v_pictures > 0 then null else v_reason end,
-         completed_by = v_actor,
-         completed_at = now(),
-         first_signer_id = case when v_as_second then p_other_signer_id else v_actor end,
-         first_signed_at = now(),
-         first_confirmed = not v_as_second,
-         second_signer_id = case when v_as_second then v_actor else p_other_signer_id end,
-         second_signer_name = case when v_as_second then v_actor_name else v_other_name end,
-         second_signed_at = now(),
-         second_confirmed = v_as_second
-   where id = v_stage.id;
-
-  -- Advance the slip.
-  if p_stage = 'warehouse_checking' then
-    if v_row.check_technical then
-      v_next_state := 'warehouse_releasing';
-      v_next_list := 'transmittal_warehouse';
-    else
-      v_next_state := 'awaiting_check';
-      v_next_list := 'transmittal_check_by';
-    end if;
-  elsif v_tech then
-    v_next_state := 'awaiting_check';
-    v_next_list := 'transmittal_check_by';
-  elsif v_row.check_technical then
-    v_next_state := 'technical_inspection';
-    v_next_list := 'transmittal_technical';
-  else
-    v_next_state := v_row.state;
-  end if;
-
-  if v_next_state is distinct from v_row.state then
-    update public.transmittals set state = v_next_state where id = p_transmittal_id;
-  end if;
-
-  if v_next_list is not null then
-    v_next_ids := public._transmittal_list_ids(v_next_list);
-  end if;
-
-  if v_na > 0 then
-    v_na_ids := array(
-      select distinct u from unnest(
-        array_cat(
-          array[v_row.prepared_by],
-          array(
-            select l.employee_id from public.ipas_signer_lists l
-              join public.employees e on e.id = l.employee_id
-             where l.list_key = 'transmittal_check_by' and not coalesce(e.is_deleted, false)
-          )
-        )
-      ) as u
-    );
-  end if;
-
-  perform public._transmittal_event(p_transmittal_id, v_actor, 'stage_signed', jsonb_build_object(
-    'number', v_row.number,
-    'stage', p_stage,
-    'state_to', v_next_state,
-    'na_count', v_na,
-    'other_signer', v_other_name
-  ));
-
-  return jsonb_build_object(
-    'id', p_transmittal_id,
-    'number', v_row.number,
-    'stage', p_stage,
-    'state', v_next_state,
-    'na_count', v_na,
-    'notify_next_list', v_next_list,
-    'notify_next_ids', v_next_ids,
-    'notify_confirm_id', p_other_signer_id,
-    'notify_na_ids', case when v_na > 0 then to_jsonb(v_na_ids) else '[]'::jsonb end
-  );
+  return public._transmittal_complete_stage_core(v_actor, p_transmittal_id, p_stage, p_other_signer_id, p_other_signer_name, p_remarks, p_no_pictures_reason, p_sign_as_second);
 end;
 $function$
 ;
-CREATE OR REPLACE FUNCTION public.transmittal_confirm_signature(p_stage_id uuid, p_confirm boolean)
+CREATE OR REPLACE FUNCTION public.transmittal_confirm_signature(p_stage_id uuid, p_confirm boolean, p_reason text DEFAULT NULL::text)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -38329,60 +39244,21 @@ AS $function$
 declare
   v_actor uuid := public.get_employee_id();
   v_stage public.transmittal_stages;
-  v_number text;
-  v_first boolean;
 begin
-  if v_actor is null then
-    raise exception 'transmittal_confirm_signature: not signed in' using errcode = '42501';
-  end if;
-
-  select * into v_stage from public.transmittal_stages s where s.id = p_stage_id for update;
-  if not found then
-    raise exception 'transmittal_confirm_signature: that stage doesn''t exist' using errcode = '22023';
-  end if;
-  if v_stage.completed_at is null then
-    raise exception 'transmittal_confirm_signature: the stage isn''t signed yet' using errcode = '22023';
-  end if;
-  -- The co-signer is whichever slot the completer didn't sign: the second,
-  -- or the first when the completer signed as the second.
-  -- When one person holds both slots, the co-signer's is the one still open.
-  if v_stage.first_signer_id = v_actor and v_stage.second_signer_id = v_actor then
-    if not v_stage.first_confirmed or v_stage.first_signature_declined then
-      v_first := true;
-    elsif not v_stage.second_confirmed or v_stage.second_signature_declined then
-      v_first := false;
-    else
-      raise exception 'transmittal_confirm_signature: both signatures are already confirmed' using errcode = '22023';
+  if v_actor is not null
+     and coalesce(current_setting('approval.engine', true), '') <> 'on'
+     and public._approval_mode('transmittal') = 'live' then
+    select * into v_stage from public.transmittal_stages s where s.id = p_stage_id;
+    if v_stage.id is not null and v_stage.completed_at is not null
+       and v_stage.stage in ('warehouse_checking', 'warehouse_releasing', 'technical_inspection')
+       and exists (select 1 from public.transmittals t where t.id = v_stage.transmittal_id and t.submitted_at is not null) then
+      perform public._approval_answer_as(
+        v_actor, 'transmittal', v_stage.transmittal_id, v_stage.stage,
+        case when coalesce(p_confirm, false) then 'approved' else 'declined' end, p_reason, jsonb_build_object('cosign', true));
+      return nullif(current_setting('approval.transmittal_result', true), '')::jsonb;
     end if;
-  elsif v_stage.second_signer_id = v_actor and v_actor is distinct from v_stage.completed_by then
-    v_first := false;
-  elsif v_stage.first_signer_id = v_actor and v_actor is distinct from v_stage.completed_by then
-    v_first := true;
-  else
-    raise exception 'transmittal_confirm_signature: only the co-signer confirms this signature' using errcode = '42501';
   end if;
-
-  if v_first then
-    update public.transmittal_stages
-       set first_confirmed = coalesce(p_confirm, false), first_signature_declined = not coalesce(p_confirm, false)
-     where id = p_stage_id;
-  else
-    update public.transmittal_stages
-       set second_confirmed = coalesce(p_confirm, false), second_signature_declined = not coalesce(p_confirm, false)
-     where id = p_stage_id;
-  end if;
-
-  select number into v_number from public.transmittals where id = v_stage.transmittal_id;
-  perform public._transmittal_event(v_stage.transmittal_id, v_actor,
-    case when coalesce(p_confirm, false) then 'signature_confirmed' else 'signature_declined' end,
-    jsonb_build_object('number', v_number, 'stage', v_stage.stage));
-
-  return jsonb_build_object(
-    'id', v_stage.transmittal_id,
-    'stage_id', p_stage_id,
-    'confirmed', coalesce(p_confirm, false),
-    'notify_id', case when coalesce(p_confirm, false) then null else v_stage.completed_by end
-  );
+  return public._transmittal_confirm_signature_core(v_actor, p_stage_id, p_confirm);
 end;
 $function$
 ;
@@ -38507,6 +39383,10 @@ begin
 
   select * into v_row from public.transmittals t where t.id = p_transmittal_id;
   v_number := v_row.number;
+  -- Live: the engine held this signature's notices when it was signed (a stage the engine does not take is held here as before).
+  if public._approval_mode('transmittal') = 'live' and public._approval_transmittal_stage_taken(v_row.id, p_stage) then
+    return jsonb_build_object('due_at', v_due);
+  end if;
 
   -- Who is next, as transmittal_complete_stage decided it.
   if p_stage = 'warehouse_checking' then
@@ -39271,13 +40151,14 @@ begin
     'state', v_first,
     'notify_list', v_notify,
     'warnings', public._transmittal_over_claims(p_transmittal_id),
-    'notify_ids', coalesce((
+    -- Live: the engine tells the first step's list when the slip opens.
+    'notify_ids', case when public._approval_mode('transmittal') = 'live' then '[]'::jsonb else coalesce((
       select jsonb_agg(l.employee_id)
         from public.ipas_signer_lists l
         join public.employees e on e.id = l.employee_id
        where l.list_key = v_notify
          and not coalesce(e.is_deleted, false)
-    ), '[]'::jsonb)
+    ), '[]'::jsonb) end
   );
 end;
 $function$
@@ -39288,208 +40169,8 @@ CREATE OR REPLACE FUNCTION public.transmittal_undo_signature(p_transmittal_id uu
  SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-declare
-  v_actor uuid := public.get_employee_id();
-  v_row public.transmittals;
-  v_stage public.transmittal_stages;
-  v_reason text := nullif(btrim(coalesce(p_reason, '')), '');
-  v_order int;
-  v_state text;
-  v_notify uuid[] := '{}';
-  v_signer uuid;
-  v_signer_name text;
-  v_signed_at timestamptz;
-  v_other uuid;
-  v_other_name text;
-  v_ref text;
 begin
-  if v_actor is null then
-    raise exception 'transmittal_undo_signature: not signed in' using errcode = '42501';
-  end if;
-  if v_reason is null then
-    raise exception 'transmittal_undo_signature: give the reason for undoing the signature' using errcode = '22023';
-  end if;
-  if p_kind is null or p_kind not in ('stage', 'odoo', 'check_by') then
-    raise exception 'transmittal_undo_signature: undo a stage, Received in Odoo or a Check by' using errcode = '22023';
-  end if;
-
-  select * into v_row from public.transmittals t where t.id = p_transmittal_id for update;
-  if not found then
-    raise exception 'transmittal_undo_signature: that Transmittal doesn''t exist' using errcode = '22023';
-  end if;
-  if v_row.state in ('draft', 'cancelled') then
-    raise exception 'transmittal_undo_signature: % is %; nothing is signed', v_row.number, v_row.state
-      using errcode = '42501';
-  end if;
-
-  if p_kind = 'stage' then
-    if p_stage is null or p_stage not in ('warehouse_checking', 'warehouse_releasing', 'technical_inspection') then
-      raise exception 'transmittal_undo_signature: name the stage' using errcode = '22023';
-    end if;
-    -- Whoever may sign the stage may undo it.
-    if p_stage = 'technical_inspection' then
-      if not public.transmittal_on_list('transmittal_technical') then
-        raise exception 'transmittal_undo_signature: only the Technical list undoes Technical inspection'
-          using errcode = '42501';
-      end if;
-    elsif not public.transmittal_on_list('transmittal_warehouse') then
-      raise exception 'transmittal_undo_signature: only the Warehouse list undoes a Warehouse stage'
-        using errcode = '42501';
-    end if;
-    if v_row.state = 'closed' or v_row.check_by_first_id is not null or v_row.check_by_second_id is not null then
-      raise exception 'transmittal_undo_signature: % has a Check by signed; undo that first', v_row.number
-        using errcode = '42501';
-    end if;
-
-    select * into v_stage from public.transmittal_stages s
-     where s.transmittal_id = p_transmittal_id and s.stage = p_stage
-     for update;
-    if not found or v_stage.completed_at is null then
-      raise exception 'transmittal_undo_signature: the % stage of % isn''t signed', p_stage, v_row.number
-        using errcode = '22023';
-    end if;
-
-    v_order := case p_stage when 'warehouse_checking' then 1 when 'warehouse_releasing' then 2 else 3 end;
-    if exists (
-      select 1 from public.transmittal_stages s
-       where s.transmittal_id = p_transmittal_id
-         and s.completed_at is not null
-         and (case s.stage when 'warehouse_checking' then 1 when 'warehouse_releasing' then 2 else 3 end) > v_order
-    ) then
-      raise exception 'transmittal_undo_signature: a later stage of % is signed; undo that first', v_row.number
-        using errcode = '42501';
-    end if;
-
-    v_signer := v_stage.first_signer_id;
-    v_signed_at := v_stage.completed_at;
-    v_other := v_stage.second_signer_id;
-    v_other_name := v_stage.second_signer_name;
-    select e.name into v_signer_name from public.employees e where e.id = v_signer;
-    v_notify := array_remove(array[v_stage.first_signer_id, v_stage.second_signer_id, v_stage.completed_by], null);
-
-    insert into public.transmittal_cleared_signatures
-      (transmittal_id, kind, stage, signer_id, signer_name, signed_at, other_signer_id, other_signer_name,
-       cleared_by, cleared_reason)
-    values
-      (p_transmittal_id, 'stage', p_stage, v_signer, v_signer_name, v_signed_at, v_other, v_other_name,
-       v_actor, v_reason);
-
-    perform set_config('app.transmittal_undo', 'on', true);
-    update public.transmittal_stages
-       set completed_by = null,
-           completed_at = null,
-           first_signer_id = null,
-           first_signed_at = null,
-           first_confirmed = false,
-           first_signature_declined = false,
-           second_signer_id = null,
-           second_signer_name = null,
-           second_signed_at = null,
-           second_confirmed = false,
-           second_signature_declined = false
-     where id = v_stage.id;
-
-    -- The stage is the one being worked again. Warehouse releasing on a
-    -- Warehouse-only slip is optional and leaves the state where it is.
-    v_state := case
-      when p_stage = 'warehouse_releasing' and not v_row.check_technical then v_row.state
-      else p_stage
-    end;
-    if v_state is distinct from v_row.state then
-      update public.transmittals set state = v_state where id = p_transmittal_id;
-    end if;
-    perform set_config('app.transmittal_undo', 'off', true);
-
-  elsif p_kind = 'odoo' then
-    if not (public.transmittal_on_list('transmittal_warehouse') or coalesce(public.has_purchasing_access(), false)) then
-      raise exception 'transmittal_undo_signature: only the Warehouse list or Purchasing undoes the Odoo receipt'
-        using errcode = '42501';
-    end if;
-    if v_row.odoo_received_at is null then
-      raise exception 'transmittal_undo_signature: % has no Odoo receipt to undo', v_row.number using errcode = '22023';
-    end if;
-    if v_row.state = 'closed' or v_row.check_by_first_id is not null or v_row.check_by_second_id is not null then
-      raise exception 'transmittal_undo_signature: % has a Check by signed; undo that first', v_row.number
-        using errcode = '42501';
-    end if;
-
-    v_signer := v_row.odoo_received_by;
-    v_signed_at := v_row.odoo_received_at;
-    v_ref := v_row.odoo_receipt_ref;
-    select e.name into v_signer_name from public.employees e where e.id = v_signer;
-    v_notify := array_remove(array[v_signer], null);
-
-    insert into public.transmittal_cleared_signatures
-      (transmittal_id, kind, signer_id, signer_name, signed_at, receipt_ref, cleared_by, cleared_reason)
-    values
-      (p_transmittal_id, 'odoo', v_signer, v_signer_name, v_signed_at, v_ref, v_actor, v_reason);
-
-    perform set_config('app.transmittal_undo', 'on', true);
-    update public.transmittals
-       set odoo_received_by = null, odoo_received_at = null, odoo_receipt_ref = null
-     where id = p_transmittal_id;
-    perform set_config('app.transmittal_undo', 'off', true);
-    v_state := v_row.state;
-
-  else
-    if not public.transmittal_on_list('transmittal_check_by') then
-      raise exception 'transmittal_undo_signature: only the Check by list undoes a Check by' using errcode = '42501';
-    end if;
-    if v_row.prepared_by = v_actor then
-      raise exception 'transmittal_undo_signature: the preparer can''t check their own slip' using errcode = '42501';
-    end if;
-    if p_slot is null or p_slot not in (1, 2) then
-      raise exception 'transmittal_undo_signature: the slot is 1 or 2' using errcode = '22023';
-    end if;
-
-    v_signer := case p_slot when 1 then v_row.check_by_first_id else v_row.check_by_second_id end;
-    v_signed_at := case p_slot when 1 then v_row.check_by_first_at else v_row.check_by_second_at end;
-    if v_signer is null then
-      raise exception 'transmittal_undo_signature: Check by (%) of % isn''t signed', p_slot, v_row.number
-        using errcode = '22023';
-    end if;
-    select e.name into v_signer_name from public.employees e where e.id = v_signer;
-    v_notify := array[v_signer];
-
-    insert into public.transmittal_cleared_signatures
-      (transmittal_id, kind, slot, signer_id, signer_name, signed_at, cleared_by, cleared_reason)
-    values
-      (p_transmittal_id, 'check_by', p_slot, v_signer, v_signer_name, v_signed_at, v_actor, v_reason);
-
-    -- One statement: the slot goes and, on a closed slip, the slip reopens with it (a closed slip
-    -- must hold its second signature, so the two can't be separate updates).
-    perform set_config('app.transmittal_undo', 'on', true);
-    update public.transmittals
-       set check_by_first_id = case when p_slot = 1 then null else check_by_first_id end,
-           check_by_first_at = case when p_slot = 1 then null else check_by_first_at end,
-           check_by_second_id = case when p_slot = 2 then null else check_by_second_id end,
-           check_by_second_at = case when p_slot = 2 then null else check_by_second_at end,
-           state = case when state = 'closed' then 'awaiting_check' else state end,
-           closed_at = case when state = 'closed' then null else closed_at end
-     where id = p_transmittal_id
-     returning state into v_state;
-    perform set_config('app.transmittal_undo', 'off', true);
-  end if;
-
-  perform public._transmittal_event(p_transmittal_id, v_actor, 'signature_undone', jsonb_build_object(
-    'number', v_row.number,
-    'kind', p_kind,
-    'stage', p_stage,
-    'slot', p_slot,
-    'state_to', v_state,
-    'reason', v_reason
-  ));
-
-  return jsonb_build_object(
-    'id', p_transmittal_id,
-    'number', v_row.number,
-    'kind', p_kind,
-    'state', v_state,
-    'notify_ids', to_jsonb(array(
-      select distinct u from unnest(array_append(v_notify, v_row.prepared_by)) as u
-       where u is not null and u <> v_actor
-    ))
-  );
+  return public._transmittal_undo_signature_core(public.get_employee_id(), p_transmittal_id, p_kind, p_reason, p_stage, p_slot);
 end;
 $function$
 ;
@@ -40847,7 +41528,9 @@ CREATE TRIGGER transmittal_lines_sync_links AFTER INSERT OR DELETE OR UPDATE ON 
 CREATE TRIGGER transmittal_packing_files_guard BEFORE INSERT OR DELETE OR UPDATE ON public.transmittal_packing_files FOR EACH ROW EXECUTE FUNCTION transmittal_packing_files_guard();
 CREATE TRIGGER transmittal_products_guard BEFORE INSERT OR DELETE OR UPDATE ON public.transmittal_products FOR EACH ROW EXECUTE FUNCTION transmittal_children_guard();
 CREATE TRIGGER transmittal_references_guard BEFORE INSERT OR DELETE OR UPDATE ON public.transmittal_references FOR EACH ROW EXECUTE FUNCTION transmittal_children_guard();
+CREATE TRIGGER transmittal_stages_approval_observe AFTER UPDATE ON public.transmittal_stages FOR EACH ROW WHEN (((old.first_confirmed IS DISTINCT FROM new.first_confirmed) OR (old.first_signature_declined IS DISTINCT FROM new.first_signature_declined) OR (old.second_confirmed IS DISTINCT FROM new.second_confirmed) OR (old.second_signature_declined IS DISTINCT FROM new.second_signature_declined))) EXECUTE FUNCTION _approval_transmittal_observe_cosign();
 CREATE TRIGGER transmittal_stages_guard BEFORE DELETE OR UPDATE ON public.transmittal_stages FOR EACH ROW EXECUTE FUNCTION transmittal_stages_guard();
+CREATE TRIGGER transmittals_approval_observe AFTER UPDATE ON public.transmittals FOR EACH ROW WHEN (((old.state IS DISTINCT FROM new.state) OR (old.check_by_first_id IS DISTINCT FROM new.check_by_first_id) OR (old.check_by_second_id IS DISTINCT FROM new.check_by_second_id))) EXECUTE FUNCTION _approval_transmittal_observe();
 CREATE TRIGGER transmittals_guard BEFORE DELETE OR UPDATE ON public.transmittals FOR EACH ROW EXECUTE FUNCTION transmittals_guard();
 CREATE TRIGGER transmittals_receipt_ref_guard BEFORE UPDATE OF odoo_receipt_ref ON public.transmittals FOR EACH ROW EXECUTE FUNCTION transmittals_receipt_ref_guard();
 CREATE TRIGGER undertime_requests_approval_ask AFTER INSERT ON public.undertime_requests REFERENCING NEW TABLE AS newrows FOR EACH STATEMENT EXECUTE FUNCTION _approval_timeoff_row_ask('undertime');
