@@ -1,9 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHookWithQuery } from "../test/support";
-import { useNavBadges } from "./useNavBadges";
+import { NAV_BADGE_STALE_MS, useNavBadges } from "./useNavBadges";
 import { taskService } from "../services/taskService";
 import { ipasService } from "../services/ipasService";
 import { purchaseRequestService } from "../services/purchaseRequestService";
+import { headApprovalService } from "../services/headApprovalService";
+import { meetingRequestService } from "../services/meetingRequestService";
+import { act } from "@testing-library/react";
+import { QueryClient, focusManager } from "@tanstack/react-query";
 
 vi.mock("../services/taskService", () => ({
   taskService: {
@@ -27,6 +31,12 @@ vi.mock("../services/ipasService", () => ({
 vi.mock("../services/purchaseRequestService", () => ({
   purchaseRequestService: {
     listApprovalQueue: vi.fn().mockResolvedValue([]),
+  },
+}));
+
+vi.mock("../services/meetingRequestService", () => ({
+  meetingRequestService: {
+    countPendingForApprover: vi.fn().mockResolvedValue(0),
   },
 }));
 
@@ -172,5 +182,51 @@ describe("useNavBadges", () => {
     const { result } = renderHookWithQuery(() => useNavBadges({ id: "plain" }));
     await vi.waitFor(() => expect(result.current.taskApprovals).toBe(0));
     expect(taskService.getApprovalCandidates).not.toHaveBeenCalled();
+  });
+// Hotfix 2026-12-09: every tab return re-read the counts after 30 s (Activities every
+  // time), a burst that helped run prod out of memory. The app refetches on focus.
+  describe("on a tab return", () => {
+    const focusClient = () =>
+      new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: true } } });
+    beforeEach(() => {
+      headApprovalService.getPendingForHead.mockResolvedValue([]);
+      meetingRequestService.countPendingForApprover.mockResolvedValue(0);
+    });
+    // Let the first read finish, so the tab return is not folded into it.
+    const settled = () => new Promise((r) => setTimeout(r, 20));
+    const returnToTab = () =>
+      act(() => {
+        focusManager.setFocused(false);
+        focusManager.setFocused(true);
+      });
+
+    it("does not read the counts again a minute later", async () => {
+      const user = { id: "hr1", isHr: true };
+      renderHookWithQuery(() => useNavBadges(user), { client: focusClient() });
+      await vi.waitFor(() => expect(headApprovalService.getPendingForHead).toHaveBeenCalledTimes(1));
+      await vi.waitFor(() => expect(meetingRequestService.countPendingForApprover).toHaveBeenCalledTimes(1));
+      await settled();
+      vi.spyOn(Date, "now").mockReturnValue(Date.now() + 60 * 1000);
+      returnToTab();
+      await new Promise((r) => setTimeout(r, 20));
+
+      expect(headApprovalService.getPendingForHead).toHaveBeenCalledTimes(1);
+      expect(meetingRequestService.countPendingForApprover).toHaveBeenCalledTimes(1);
+      focusManager.setFocused(undefined);
+    });
+
+    it("reads them again once they are five minutes old", async () => {
+      const user = { id: "hr1", isHr: true };
+      renderHookWithQuery(() => useNavBadges(user), { client: focusClient() });
+      await vi.waitFor(() => expect(headApprovalService.getPendingForHead).toHaveBeenCalledTimes(1));
+
+      await settled();
+
+      vi.spyOn(Date, "now").mockReturnValue(Date.now() + NAV_BADGE_STALE_MS + 1000);
+      returnToTab();
+
+      await vi.waitFor(() => expect(headApprovalService.getPendingForHead).toHaveBeenCalledTimes(2));
+      focusManager.setFocused(undefined);
+    });
   });
 });
