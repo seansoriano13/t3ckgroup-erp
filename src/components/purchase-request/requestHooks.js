@@ -6,8 +6,9 @@ import { purchaseRequestService } from "@/services/purchaseRequestService";
 import { CANVASS_LIST_KEY } from "@/constants/canvass";
 import { deletedRequestsKey, procurementQueueKey, purchaseRequestKeys } from "./queryKeys";
 
-/** The database's refusal, without the function name it leads with. */
-export const refusal = (error) => (error?.message || "Something went wrong.").replace(/^[a-z_]+: /, "");
+import { refusal } from "@/utils/refusal";
+
+export { refusal };
 
 /** One request's header (a `listQueue`-shaped row), shared by every part that needs it. */
 export function usePurchaseRequest(requestId) {
