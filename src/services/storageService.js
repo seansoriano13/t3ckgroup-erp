@@ -84,6 +84,14 @@ async function signedUploadFields(uploadPreset) {
  * the signal fires.
  */
 function postWithProgress(url, formData, { onProgress, signal } = {}) {
+  // Where XMLHttpRequest is missing (Node, some tests), fall back to fetch: same answer, no progress.
+  if (typeof XMLHttpRequest === "undefined") {
+    return fetch(url, { method: "POST", body: formData, signal }).then(async (res) => {
+      const body = await res.json().catch(() => null)
+      if (res.ok && body) return body
+      throw new Error(body?.error?.message || "Cloudinary upload failed")
+    })
+  }
   return new Promise((resolve, reject) => {
     const abortError = () => Object.assign(new Error("Upload cancelled"), { name: "AbortError" })
     if (signal?.aborted) return reject(abortError())
