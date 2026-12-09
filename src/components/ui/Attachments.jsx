@@ -8,6 +8,7 @@
 import { FileInput } from "./FileInput";
 import { Button } from "./button";
 import { useRef } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { FileText, Paperclip, X } from "lucide-react";
 import {
   formatBytes,
@@ -16,6 +17,7 @@ import {
   ALLOWED_EXTENSIONS_STRING,
 } from "../../utils/attachments";
 import { cloudinaryThumb } from "../../lib/cloudinaryThumb";
+import { privateFileService, isPrivateFile } from "../../services/privateFileService";
 
 /** An already-hosted image (a linked file) previews from its own address. */
 const previewOf = (f) => f.preview ?? (f.linked?.type?.startsWith("image/") ? cloudinaryThumb(f.linked.url, { width: 112, height: 112 }) : null);
@@ -145,20 +147,23 @@ export function AttachmentField({
   );
 }
 
-/**
- * Uploaded attachments on a saved record. `compact` renders name-only chips for
- * table cells; the default renders image thumbnails inline.
- */
-export function AttachmentList({ attachments, className = "", compact = false }) {
-  const files = (attachments || []).map(toDescriptor).filter(Boolean);
-  if (!files.length) return null;
+/** A file's link; a private file whose link is still being signed, or that the caller may not open, has none. */
+function FileLink({ href, children, ...rest }) {
+  if (!href) {
+    const { className = "", title } = rest;
+    return <span title={title} className={`${className} opacity-60`}>{children}</span>;
+  }
+  return <a href={href} {...rest}>{children}</a>;
+}
+
+function AttachmentFiles({ files, className = "", compact = false }) {
 
   if (compact) {
     return (
       <div className={`flex flex-wrap items-center gap-1.5 ${className}`}>
         {files.map((f) => (
-          <a
-            key={f.url}
+          <FileLink
+            key={f.path || f.url}
             href={f.url}
             target="_blank"
             rel="noopener noreferrer"
@@ -170,7 +175,7 @@ export function AttachmentList({ attachments, className = "", compact = false })
             <span className="text-[10px] font-bold text-foreground truncate">
               {f.name}
             </span>
-          </a>
+          </FileLink>
         ))}
       </div>
     );
@@ -179,9 +184,9 @@ export function AttachmentList({ attachments, className = "", compact = false })
   return (
     <div className={`flex flex-wrap gap-2 ${className}`}>
       {files.map((f) =>
-        isImageAttachment(f) ? (
-          <a
-            key={f.url}
+        isImageAttachment(f) && f.url ? (
+          <FileLink
+            key={f.path || f.url}
             href={f.url}
             target="_blank"
             rel="noopener noreferrer"
@@ -194,10 +199,10 @@ export function AttachmentList({ attachments, className = "", compact = false })
               loading="lazy"
               className="max-w-[160px] max-h-[160px] object-cover"
             />
-          </a>
+          </FileLink>
         ) : (
-          <a
-            key={f.url}
+          <FileLink
+            key={f.path || f.url}
             href={f.url}
             target="_blank"
             rel="noopener noreferrer"
@@ -213,9 +218,37 @@ export function AttachmentList({ attachments, className = "", compact = false })
                 {formatBytes(f.bytes)}
               </span>
             ) : null}
-          </a>
+          </FileLink>
         ),
       )}
     </div>
+  );
+}
+
+/** Private files get a fresh short-lived link; it is minted when the list shows and again after it is stale. */
+function SignedAttachmentList({ files, ...props }) {
+  const paths = files.filter(isPrivateFile).map((f) => f.path).join("|");
+  const { data } = useQuery({
+    queryKey: ["privateFileUrls", paths],
+    queryFn: () => privateFileService.withUrls(files),
+    staleTime: 4 * 60 * 1000,
+    gcTime: 5 * 60 * 1000,
+  });
+  return <AttachmentFiles files={data || files} {...props} />;
+}
+
+/**
+ * Uploaded attachments on a saved record. `compact` renders name-only chips for
+ * table cells; the default renders image thumbnails inline. A file kept in a
+ * private bucket (`path` instead of `url`) is opened through a short-lived signed link.
+ */
+export function AttachmentList({ attachments, className = "", compact = false }) {
+  const files = (attachments || []).map(toDescriptor).filter(Boolean);
+  if (!files.length) return null;
+  const props = { className, compact };
+  return files.some(isPrivateFile) ? (
+    <SignedAttachmentList files={files} {...props} />
+  ) : (
+    <AttachmentFiles files={files} {...props} />
   );
 }

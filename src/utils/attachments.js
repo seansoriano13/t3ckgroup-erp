@@ -99,12 +99,14 @@ export function toDescriptor(attachment) {
   if (typeof attachment === "string") {
     return { url: attachment, name: fileNameFromUrl(attachment), type: "" };
   }
-  if (!attachment.url) return null;
+  // A private file (#1620) has a bucket path and no link; its link is signed when it is opened.
+  if (!attachment.url && !attachment.path) return null;
   return {
     url: attachment.url,
-    name: attachment.name || fileNameFromUrl(attachment.url),
+    name: attachment.name || (attachment.url ? fileNameFromUrl(attachment.url) : "Attachment"),
     type: attachment.type || "",
     bytes: attachment.bytes,
+    ...(attachment.path ? { path: attachment.path, bucket: attachment.bucket } : {}),
   };
 }
 
