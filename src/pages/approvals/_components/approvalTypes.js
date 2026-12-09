@@ -1,4 +1,4 @@
-import { CalendarClock, CalendarDays, ClipboardCheck, ListChecks, ShoppingCart } from "lucide-react";
+import { CalendarClock, CalendarDays, ClipboardCheck, ListChecks, ShoppingCart, Users } from "lucide-react";
 import { itemToRecordKey, withRecord } from "../../../utils/recordLink";
 import { getPermissionContext, userIsRequestApprover } from "../../../utils/permissions";
 import { isStaleSince } from "../../../utils/approvalQueue.js";
@@ -6,6 +6,7 @@ import { PurchaseRequestItemsSection } from "./PurchaseRequestItemsSection";
 import { LeaveSlot } from "./LeaveSlot";
 import { ActivitySlot } from "./ActivitySlot";
 import { TaskAnswerDetail, TaskSlot } from "./TaskSlot";
+import { GroupTaskSlot } from "./GroupTaskSlot";
 
 /**
  * What the Approval Center knows about each engine Approval type (#1513): the page that used to be its
@@ -164,6 +165,41 @@ APPROVAL_TYPES.task = {
   AnswerDetail: TaskAnswerDetail,
   // The head's yes needs a grade from 1 to 5; HR's does not.
   detailReady: (stepKey, value) => stepKey !== "grade" || (value?.grade >= 1 && value?.grade <= 5),
+};
+
+/**
+ * Group Tasks (#1522): the Evaluator rates every member, then HR verifies or returns it with a reason (back to its
+ * members). The rating is made in the Group Task's own window (it needs every member's grade), so the panel answers
+ * only HR's step; the Evaluator's row opens the window. No row answers in one click.
+ */
+APPROVAL_TYPES.group_task = {
+  key: "group_task",
+  queue: "groupTasks",
+  path: "/approvals/all",
+  label: "Group Tasks",
+  icon: Users,
+  personLabel: "Created by",
+  isApprover: (user) => {
+    const p = getPermissionContext(user);
+    return p.isHead || p.isHr || p.isSuperAdmin;
+  },
+  oneClick: [],
+  answerElsewhere: ["rate"],
+  labels: { returned: "Return" },
+  stepLabels: { verify: { approved: "Verify" } },
+  reasonLabel: "Reason",
+  reasonPlaceholder: "Reason (needed to return). It goes back to its members.",
+  reasonPresets: ["Please recount.", "Wrong date.", "Attach the proof of work."],
+  why: (item) =>
+    item.stepKey === "rate"
+      ? "You are the Evaluator of this Group Task, or you may manage Group Tasks. Rate every member in one answer."
+      : "You are HR. Your verification makes the ratings count; a return sends it back to its members.",
+  openRecord: (params, id) => {
+    const next = withRecord(params, itemToRecordKey({ id, type: "GROUP_TASK" }));
+    next.delete("record");
+    return next;
+  },
+  Slot: ({ item }) => GroupTaskSlot({ item }),
 };
 
 export const APPROVAL_TYPE_LIST = Object.values(APPROVAL_TYPES);

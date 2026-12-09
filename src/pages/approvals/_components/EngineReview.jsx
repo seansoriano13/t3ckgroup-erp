@@ -41,7 +41,10 @@ export function EngineReview({ item, onAnswer, isSubmitting }) {
   });
   const data = approval.data;
   const step = data?.steps?.[(data?.current_step ?? 1) - 1];
-  const answers = (step?.answers ?? []).filter((a) => a === "approved" || a === "declined" || a === "returned");
+  // A step the type answers in the record's own window (a Group Task's rating) has no buttons here.
+  const answers = def?.answerElsewhere?.includes(step?.key)
+    ? []
+    : (step?.answers ?? []).filter((a) => a === "approved" || a === "declined" || a === "returned");
   const needsReason = reason.trim() === "";
   // A step that only allows a yes has nothing to explain: no reason box.
   const asksReason = answers.some((a) => a !== "approved");
