@@ -508,7 +508,7 @@ describe("handleNotificationRoute", () => {
   })
 })
 
-describe("Transmittal and Packing List notifications (#1017)", () => {
+describe("Transmittal and retired Packing List notifications (#1017, #1539)", () => {
   it.each(["TRANSMITTAL_SUBMITTED", "TRANSMITTAL_CLOSED"])("%s opens the Transmittal page", (type) => {
     const navigate = vi.fn()
     const onClose = vi.fn()
@@ -517,7 +517,7 @@ describe("Transmittal and Packing List notifications (#1017)", () => {
     expect(onClose).toHaveBeenCalled()
   })
 
-  it("PACKING_LIST_REQUESTED opens the Packing List page", () => {
+  it("PACKING_LIST_REQUESTED opens the page that says Packing Lists are no longer used", () => {
     const navigate = vi.fn()
     const onClose = vi.fn()
     handleNotificationRoute({ type: "PACKING_LIST_REQUESTED", reference_id: "pl-1" }, { id: "u1" }, navigate, onClose)

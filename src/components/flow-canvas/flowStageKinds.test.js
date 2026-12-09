@@ -99,16 +99,8 @@ describe("flowStageKinds", () => {
       ).toBe("Individual Task · high priority")
     })
 
-    it("says who a Request Packing List tells: the Warehouse list, or the people named", () => {
-      expect(actionSummary({ kind: "request_packing_list", config: {} })).toBe(
-        "Request Packing List · tells the Warehouse list",
-      )
-      expect(
-        actionSummary(
-          { kind: "request_packing_list", config: { notify: [{ type: "employee", id: "p-1" }] } },
-          { employees: [{ id: "p-1", name: "Pia Reyes" }] },
-        ),
-      ).toBe("Request Packing List · tells Pia Reyes")
+    it("still names a retired Request Packing List so an old flow version reads", () => {
+      expect(actionSummary({ kind: "request_packing_list", config: {} })).toBe("Request Packing List")
     })
 
     it("names the Purchasing in-charge an Open S0 Evaluation will set, or says there is none", () => {

@@ -116,6 +116,7 @@ const ipasChatTarget = ({ notif, navigate }) =>
 
 const transmittalTarget = ({ notif, navigate }) =>
   navigate(`/purchasing/transmittals/${encodeURIComponent(notif.reference_id)}`);
+/** #1539: Packing Lists are retired; an old notification opens the page that says so, with a way to Transmittals. */
 const packingListTarget = ({ notif, navigate }) =>
   navigate(`/purchasing/packing-lists/${encodeURIComponent(notif.reference_id)}`);
 /**

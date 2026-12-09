@@ -1,6 +1,6 @@
 /**
  * The SOR shows its handoffs (#257, spec #251): `handoffs_for_sor` returns the
- * Transmittals naming an SOR and its Packing Lists, to anyone who can read the
+ * Transmittals naming an SOR (and the Packing Lists saved before they were retired, #1539), to anyone who can read the
  * SOR and to nobody else, and never a remark, file or evidence path. Builds on
  * 68 to 72 (the same cast and helpers).
  *
@@ -76,23 +76,14 @@ afterAll(async () => {
 })
 
 describe("the SOR's handoffs, to a reader of the SOR only", () => {
-    it("shows the Transmittals naming the SOR, and its Packing Lists, to the deal owner", async () => {
+    it("shows the Transmittals naming the SOR to the deal owner", async () => {
         const sor = await makeSor({ registeredBy: ids.outsider, dealOwnerId: ids.dealOwner })
         const slip = await submittedSlipFor(sor)
-        const { data: packingList, error: listError } = await rpc("warehouse", "packing_list_create", {
-            p_opportunity_id: sor,
-            p_odoo_delivery_ref: "TG En/OUT/04410",
-        })
-        expect(listError).toBeNull()
-
         const { data, error } = await rpc("dealOwner", "handoffs_for_sor", { p_opportunity_id: sor })
         expect(error).toBeNull()
 
         expect(data.transmittals).toEqual([
             expect.objectContaining({ id: slip.id, number: slip.number, state: "warehouse_checking", na_count: 0, can_open: false }),
-        ])
-        expect(data.packing_lists).toEqual([
-            expect.objectContaining({ id: packingList.id, number: packingList.number, state: "draft", box_count: 0, odoo_delivery_ref: "TG En/OUT/04410" }),
         ])
     })
 
@@ -109,31 +100,6 @@ describe("the SOR's handoffs, to a reader of the SOR only", () => {
         const { data, error } = await rpc("dealOwner", "handoffs_for_sor", { p_opportunity_id: sor })
         expect(error).toBeNull()
         expect(data.transmittals).toEqual([])
-    })
-
-    it("lets the Warehouse list find the SOR and read its Product List without prices; refuses anyone else", async () => {
-        const sor = await makeSor({ registeredBy: ids.outsider, dealOwnerId: ids.dealOwner })
-        const ref = { sales_reference: `S9${String(Date.now()).slice(-5)}` }
-        const { error: refError } = await svc().from("sales_opportunities").update(ref).eq("id", sor)
-        expect(refError).toBeNull()
-        const { error: itemError } = await svc()
-            .from("sales_opportunity_items")
-            .insert({ opportunity_id: sor, product_name: "Rope kit", quantity: 3, unit: "set", unit_price: 999, sort_order: 1 })
-        expect(itemError).toBeNull()
-
-        const found = await rpc("warehouse", "ipas_find_sors", { p_refs: [ref.sales_reference], p_search: null })
-        expect(found.error).toBeNull()
-        expect(found.data.map((r) => r.opportunity_id)).toContain(sor)
-
-        const products = await rpc("warehouse", "packing_list_sor_products", { p_opportunity_id: sor })
-        expect(products.error).toBeNull()
-        expect(products.data).toEqual([expect.objectContaining({ product_name: "Rope kit", quantity: 3, unit: "set" })])
-        expect(Object.keys(products.data[0])).not.toContain("unit_price")
-
-        for (const who of ["ordinary", "dealOwner"]) {
-            const refused = await rpc(who, "packing_list_sor_products", { p_opportunity_id: sor })
-            expect(refused.error?.code, who).toBe("42501")
-        }
     })
 
     it("returns nothing to an employee who cannot read the SOR", async () => {
@@ -153,18 +119,16 @@ describe("the SOR's handoffs, to a reader of the SOR only", () => {
         const { data, error } = await rpc(outsiderOfSor, "handoffs_for_sor", { p_opportunity_id: sor })
         expect(error).toBeNull()
         expect(data.transmittals, outsiderOfSor).toEqual([])
-        expect(data.packing_lists, outsiderOfSor).toEqual([])
     })
 
     it("carries no remark, file or evidence path, in any row", async () => {
         const sor = await makeSor({ registeredBy: ids.outsider, dealOwnerId: ids.dealOwner })
         await submittedSlipFor(sor)
-        await rpc("warehouse", "packing_list_create", { p_opportunity_id: sor, p_odoo_delivery_ref: null })
 
         const { data, error } = await rpc("dealOwner", "handoffs_for_sor", { p_opportunity_id: sor })
         expect(error).toBeNull()
 
-        const rows = [...data.transmittals, ...data.packing_lists]
+        const rows = data.transmittals
         expect(rows.length).toBeGreaterThan(0)
         const allowed = new Set(["id", "number", "prepared_on", "priority", "state", "na_count", "can_open", "box_count", "odoo_delivery_ref"])
         for (const row of rows) {
