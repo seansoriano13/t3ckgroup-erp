@@ -18,8 +18,8 @@
 --        limited to the caller's own rows, which is exactly what that rule allows.
 --
 -- 3. sor_locked_summaries(ids): sor_locked_summary for many SORs in one call. My work asked it once per
---    SOR (7,074 calls on the morning of 2026-12-09, 151 for one person per page open). sor_locked_summary
---    now answers through it, so the two can never differ.
+--    SOR (7,074 calls on the morning of 2026-12-09, 151 for one person per page open). Same rule as
+--    sor_locked_summary, which stays as it is for the one-SOR modal; policy test 14 holds the two equal.
 --
 -- SAFE TO RUN more than once. Never raises errcode 40001.
 -- ============================================================================
@@ -163,13 +163,3 @@ $function$;
 
 revoke all on function public.sor_locked_summaries(uuid[]) from public, anon;
 grant execute on function public.sor_locked_summaries(uuid[]) to authenticated, service_role;
-
-create or replace function public.sor_locked_summary(p_opportunity_id uuid)
- returns table(sales_reference text, project_title text, current_stage_name text, is_restricted boolean)
- language sql
- stable security definer
- set search_path to 'public'
-as $function$
-  select s.sales_reference, s.project_title, s.current_stage_name, s.is_restricted
-  from public.sor_locked_summaries(array[p_opportunity_id]) s
-$function$;
