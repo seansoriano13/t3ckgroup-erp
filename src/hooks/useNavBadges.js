@@ -14,8 +14,8 @@ import { purchaseRequestService } from "../services/purchaseRequestService";
 import { approvalQueueFor } from "../components/purchase-request/queryKeys";
 import { useApprovalWaiting } from "../components/approval/useApprovalEngine";
 
-/** The engine type of each leave request type the head queue returns (#1523). */
-const LEAVE_APPROVAL_TYPE_OF_REQUEST = { SIL: "sil_leave", LWOP: "lwop_leave", OFFSET: "offset_leave" };
+/** The engine type of each leave request type the head queue returns (#1523, #1524). */
+const LEAVE_APPROVAL_TYPE_OF_REQUEST = { SIL: "sil_leave", LWOP: "lwop_leave", OFFSET: "offset_leave", OVERTIME: "overtime", UNDERTIME: "undertime" };
 
 
 /**

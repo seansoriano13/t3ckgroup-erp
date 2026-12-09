@@ -5770,6 +5770,12 @@ begin
     raise exception 'approval_answer: a % needs a reason', case when p_answer = 'declined' then 'decline' else 'return' end using errcode = '22023';
   end if;
 
+  -- >>> TYPE BRANCH: overtime, undertime (#1524). Logic lives in _approval_timeoff_row_*.
+  -- Lock the request before the Approval, the order today's decision functions (and Observe after them) take.
+  if p_type in ('overtime', 'undertime') then
+    perform public._approval_timeoff_row_lock(p_type, p_record);
+  end if;
+
   v_id := public._approval_ensure(p_type, p_record);
   if v_id is null then
     raise exception 'approval_answer: this record was not found, or never waits for approval' using errcode = 'P0002';
@@ -6016,6 +6022,9 @@ begin
     -- >>> TYPE BRANCH: group_task (#1522). Logic lives in _approval_group_task_*.
     when 'group_task' then
       perform public._approval_group_task_apply(p_record, p_step, p_answer, p_reason, p_detail, p_actor);
+    -- >>> TYPE BRANCH: overtime, undertime (#1524). Logic lives in _approval_timeoff_row_*.
+    when 'overtime', 'undertime' then
+      perform public._approval_timeoff_row_apply(p_type, p_record, p_step, p_answer, p_reason, p_detail, p_actor);
     else
       raise exception '_approval_apply: unknown approval type %', p_type using errcode = '22023';
   end case;
@@ -6058,6 +6067,9 @@ begin
     -- >>> TYPE BRANCH: group_task (#1522). Logic lives in _approval_group_task_*.
     when 'group_task' then
       return public._approval_group_task_can_read(p_record);
+    -- >>> TYPE BRANCH: overtime, undertime (#1524). Logic lives in _approval_timeoff_row_*.
+    when 'overtime', 'undertime' then
+      return public._approval_timeoff_row_can_read(p_type, p_record);
     else
       return false;
   end case;
@@ -6129,6 +6141,9 @@ begin
     -- >>> TYPE BRANCH: group_task (#1522). Logic lives in _approval_group_task_*.
     when 'group_task' then
       return public._approval_group_task_card(p_record);
+    -- >>> TYPE BRANCH: overtime, undertime (#1524). Logic lives in _approval_timeoff_row_*.
+    when 'overtime', 'undertime' then
+      return public._approval_timeoff_row_card(p_type, p_record);
     else
       raise exception '_approval_card: unknown approval type %', p_type using errcode = '22023';
   end case;
@@ -6217,6 +6232,9 @@ begin
     -- >>> TYPE BRANCH: group_task (#1522). Logic lives in _approval_group_task_*.
     when 'group_task' then
       return public._approval_group_task_describe(p_record);
+    -- >>> TYPE BRANCH: overtime, undertime (#1524). Logic lives in _approval_timeoff_row_*.
+    when 'overtime', 'undertime' then
+      return public._approval_timeoff_row_describe(p_type, p_record);
     else
       raise exception '_approval_describe: unknown approval type %', p_type using errcode = '22023';
   end case;
@@ -7384,6 +7402,9 @@ begin
     -- >>> TYPE BRANCH: group_task (#1522). Logic lives in _approval_group_task_*.
     when 'group_task' then
       return query select * from public._approval_group_task_old_waiting();
+    -- >>> TYPE BRANCH: overtime, undertime (#1524). Logic lives in _approval_timeoff_row_*.
+    when 'overtime', 'undertime' then
+      return query select * from public._approval_timeoff_row_old_waiting(p_type);
     else
       raise exception '_approval_old_waiting: unknown approval type %', p_type using errcode = '22023';
   end case;
@@ -7407,6 +7428,10 @@ begin
   -- >>> TYPE BRANCH: group_task (#1522). Logic lives in _approval_group_task_*.
   if p_step->>'who_ref' = 'group_task' then
     return public._approval_group_task_person_on_step(p_step->>'key', p_record, p_actor);
+  end if;
+  -- >>> TYPE BRANCH: overtime, undertime (#1524). Logic lives in _approval_timeoff_row_*.
+  if p_step->>'who_ref' in ('overtime_requests', 'undertime_requests') then
+    return public._approval_timeoff_row_person_on_step(p_step, p_record, p_actor);
   end if;
   if p_step->>'who_kind' = 'list' then
     -- >>> TYPE BRANCH: eval_approval (#1514)
@@ -7583,6 +7608,9 @@ begin
     -- >>> TYPE BRANCH: group_task (#1522). Logic lives in _approval_group_task_*.
     when 'group_task' then
       return query select r from public._approval_group_task_records() r;
+    -- >>> TYPE BRANCH: overtime, undertime (#1524). Logic lives in _approval_timeoff_row_*.
+    when 'overtime', 'undertime' then
+      return query select r from public._approval_timeoff_row_records(p_type) r;
     else
       raise exception '_approval_records: unknown approval type %', p_type using errcode = '22023';
   end case;
@@ -7616,6 +7644,11 @@ begin
   -- >>> TYPE BRANCH: group_task (#1522). Logic lives in _approval_group_task_*.
   if p_step->>'who_ref' = 'group_task' then
     return query select p from public._approval_group_task_step_people(p_step->>'key', p_record) p;
+    return;
+  end if;
+  -- >>> TYPE BRANCH: overtime, undertime (#1524). Logic lives in _approval_timeoff_row_*.
+  if p_step->>'who_ref' in ('overtime_requests', 'undertime_requests') then
+    return query select p from public._approval_timeoff_row_step_people(p_step, p_record) p;
     return;
   end if;
   if p_step->>'who_kind' = 'list' then
@@ -8105,6 +8138,397 @@ AS $function$
   select e.id from public.employees e
    where not coalesce(e.is_deleted, false)
      and (coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false) or coalesce(e.can_manage_leaves, false));
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_timeoff_row(p_table text, p_record uuid)
+ RETURNS TABLE(employee_id uuid, head_id uuid, head_status text, head_note text, head_decided_at timestamp with time zone, hr_override boolean, status text, hr_notes text, hr_processed_by uuid, hr_processed_at timestamp with time zone, hours numeric, approved_hours numeric, work_date date, created_at timestamp with time zone)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+#variable_conflict use_column
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+begin
+  if p_table = 'overtime_requests' then
+    return query
+      select f.employee_id, f.head_id, f.head_status, f.head_note, f.head_decided_at, f.hr_override, f.status,
+             f.hr_notes, f.hr_processed_by, f.hr_processed_at, f.hours, f.approved_hours, f.date, f.created_at
+        from public.overtime_requests f where f.id = p_record;
+  elsif p_table = 'undertime_requests' then
+    return query
+      select f.employee_id, f.head_id, f.head_status, f.head_note, f.head_decided_at, f.hr_override, f.status,
+             f.hr_notes, f.hr_processed_by, f.hr_processed_at, f.hours, f.approved_hours, f.date, f.created_at
+        from public.undertime_requests f where f.id = p_record;
+  end if;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_timeoff_row_apply(p_type text, p_record uuid, p_step text, p_answer text, p_reason text, p_detail jsonb, p_actor uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the engine).
+declare
+  v_table text := public._approval_timeoff_row_table(p_type);
+  g record;
+  v_status text;
+  v_sig text;
+  v_hours numeric;
+begin
+  -- Lock the request first, as today's decision functions do.
+  perform public._approval_timeoff_row_lock(p_type, p_record);
+  select * into g from public._approval_timeoff_row(v_table, p_record);
+  if g.employee_id is null then
+    raise exception 'Request not found.' using errcode = 'P0002';
+  end if;
+  -- The engine's own check: today some of these rely on the caller's row access, which does not apply here.
+  if g.employee_id = p_actor then
+    raise exception 'You cannot answer your own request.' using errcode = '42501';
+  end if;
+
+  if p_step = 'head' then
+    if p_answer = 'taken_back' then
+      raise exception 'The department head''s answer stands. HR can override it.' using errcode = '22023';
+    end if;
+    if g.status = 'CANCELLED' then
+      raise exception 'This request was withdrawn.' using errcode = '22023';
+    end if;
+    if g.status <> 'PENDING' or g.head_status <> 'PENDING' then
+      raise exception 'The department head has already answered.' using errcode = '22023';
+    end if;
+    select signature_path into v_sig from public.employees where id = p_actor;
+    -- As the head decision is written today: the decider becomes the routed head on the record.
+    execute format('update public.%I set head_status = $1, head_note = $2, head_decided_at = now(), '
+                   'head_signature_version = $3, head_id = $4 where id = $5', v_table)
+      using case p_answer when 'approved' then 'APPROVED' else 'REJECTED' end, p_reason, v_sig, p_actor, p_record;
+    return;
+  end if;
+
+  -- The HR step.
+  if g.status = 'CANCELLED' then
+    raise exception 'This request was withdrawn.' using errcode = '22023';
+  end if;
+  if p_answer = 'taken_back' or g.status <> 'PENDING' then
+    -- Undo, as HR does today (a change of mind is an undo, then the new decision). Overtime whose credited hours
+    -- were already spent is refused here, and nothing is saved.
+    if p_type = 'overtime' then
+      perform public.undo_overtime_decision(p_record, p_actor);
+    else
+      perform public.undo_undertime_decision(p_record, p_actor);
+    end if;
+    if p_answer = 'taken_back' then
+      return;
+    end if;
+    select * into g from public._approval_timeoff_row(v_table, p_record);
+  end if;
+
+  -- Approving before the head said yes, or over the head's no, is HR's override, and it needs a reason.
+  -- A head who has not answered at all is not a no: today's decision function refuses that, and so does this.
+  if p_answer = 'approved' and g.head_status <> 'APPROVED' and not g.hr_override then
+    if g.head_status = 'PENDING' then
+      raise exception 'The department head has not answered yet. Answer for the head, or wait for them.' using errcode = '22023';
+    end if;
+    if p_reason is null then
+      raise exception 'Approving over the department head needs a reason.' using errcode = '22023';
+    end if;
+    execute format('update public.%I set hr_override = true where id = $1', v_table) using p_record;
+  end if;
+
+  v_hours := case when p_answer = 'approved' then nullif(p_detail->>'approved_hours', '')::numeric end;
+  if p_type = 'overtime' then
+    v_status := case when p_answer <> 'approved' then 'REJECTED'
+                     when p_detail->>'credit' = 'offset' then 'APPROVED_OFFSET'
+                     when p_detail->>'credit' = 'paid' then 'APPROVED_PAID' end;
+    if v_status is null then
+      raise exception 'Say whether the approved hours are credited as Offset or paid.' using errcode = '22023';
+    end if;
+    perform public.decide_overtime_request(p_record, v_status, v_hours, p_reason, p_actor);
+  else
+    perform public.decide_undertime_request(p_record, case p_answer when 'approved' then 'APPROVED' else 'REJECTED' end,
+                                            v_hours, p_reason, p_actor);
+  end if;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_timeoff_row_ask()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_type text := tg_argv[0];
+  v_mode text := public._approval_mode(tg_argv[0]);
+  v_id uuid;
+begin
+  if v_mode = 'off' then
+    return null;
+  end if;
+  for v_id in select n.id from newrows n loop
+    begin
+      perform public._approval_ensure(v_type, v_id, v_mode = 'live');
+    exception when others then
+      perform public._approval_log_error(v_type, v_id, 'ask', sqlerrm, sqlstate);
+    end;
+  end loop;
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_timeoff_row_can_read(p_type text, p_record uuid)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+declare
+  v_me uuid;
+begin
+  -- The person who filed it, the routed head, and the people who run Time off.
+  v_me := public.get_employee_id();
+  if v_me is null then
+    return false;
+  end if;
+  return exists (
+    select 1 from public._approval_timeoff_row(public._approval_timeoff_row_table(p_type), p_record) g
+     where g.employee_id = v_me or g.head_id = v_me
+        or exists (select 1 from public._approval_time_off_staff() s where s = v_me)
+  );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_timeoff_row_card(p_type text, p_record uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+declare
+  g record;
+  v_name text;
+  v_label text;
+  v_day text;
+begin
+  select * into g from public._approval_timeoff_row(public._approval_timeoff_row_table(p_type), p_record);
+  if g.employee_id is null then
+    return null;
+  end if;
+  select e.name into v_name from public.employees e where e.id = g.employee_id;
+  select t.label into v_label from public.approval_types t where t.key = p_type;
+  v_day := to_char(g.work_date, 'FMDD Mon YYYY');
+  return jsonb_build_object(
+    'noun', v_label,
+    'ref', v_day,
+    'title', trim_scale(g.hours)::text || ' hrs ' || v_label,
+    'person_id', g.employee_id,
+    'person_name', v_name,
+    'summary', left(coalesce(v_name, 'An employee') || ': ' || trim_scale(g.hours)::text || ' hrs ' || v_label || ' (' || v_day || ')', 280),
+    'opened_at', g.created_at,
+    'listable', g.status = 'PENDING'
+  );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_timeoff_row_describe(p_type text, p_record uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+declare
+  g record;
+  v_has_head boolean;
+  v_state text;
+  v_closed boolean;
+  v_answers jsonb := '[]'::jsonb;
+begin
+  select * into g from public._approval_timeoff_row(public._approval_timeoff_row_table(p_type), p_record);
+  if g.employee_id is null then
+    return null;
+  end if;
+  v_state := case when g.status = 'PENDING' then 'waiting'
+                  when g.status like 'APPROVED%' then 'approved'
+                  when g.status = 'REJECTED' then 'declined'
+                  when g.status = 'CANCELLED' then 'cancelled' end;
+  if v_state is null then
+    return null;
+  end if;
+  v_closed := v_state in ('approved', 'declined');
+  -- A request filed without a routed head has no head step.
+  v_has_head := g.head_id is not null or g.head_status <> 'APPROVED';
+  if v_has_head and g.head_status in ('APPROVED', 'REJECTED') then
+    v_answers := v_answers || jsonb_build_array(jsonb_build_object(
+      'step', 'head', 'answer', case g.head_status when 'APPROVED' then 'approved' else 'declined' end,
+      'by', g.head_id, 'reason', g.head_note, 'at', g.head_decided_at));
+  end if;
+  if v_closed then
+    v_answers := v_answers || jsonb_build_array(jsonb_build_object(
+      'step', 'hr', 'answer', case v_state when 'approved' then 'approved' else 'declined' end,
+      'by', g.hr_processed_by, 'reason', g.hr_notes, 'at', g.hr_processed_at,
+      'detail', (case when g.approved_hours is not null then jsonb_build_object('approved_hours', g.approved_hours) else '{}'::jsonb end)
+                || (case when p_type = 'overtime' and g.status = 'APPROVED_OFFSET' then jsonb_build_object('credit', 'offset')
+                         when p_type = 'overtime' and g.status = 'APPROVED_PAID' then jsonb_build_object('credit', 'paid')
+                         else '{}'::jsonb end)
+                || (case when g.hr_override then jsonb_build_object('override', true) else '{}'::jsonb end)));
+  end if;
+  return jsonb_build_object(
+    'state', v_state,
+    'by', case when v_closed then g.hr_processed_by end,
+    'at', case when v_closed then g.hr_processed_at end,
+    'reason', case when v_closed then g.hr_notes end,
+    'opener', g.employee_id,
+    'notify', jsonb_build_array(g.employee_id),
+    'current', case when v_has_head and g.head_status = 'PENDING' then 'head' else 'hr' end,
+    'skip', case when v_has_head then '[]'::jsonb else jsonb_build_array('head') end,
+    -- A withdrawn request keeps the answers it had; they are not re-read.
+    'answers', case when v_state = 'cancelled' then null else v_answers end
+  );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_timeoff_row_lock(p_type text, p_record uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the engine).
+begin
+  execute format('select 1 from public.%I where id = $1 for update', public._approval_timeoff_row_table(p_type)) using p_record;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_timeoff_row_observe()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_type text := tg_argv[0];
+  v_id uuid;
+  v_had boolean;
+begin
+  if public._approval_mode(tg_argv[0]) = 'off'
+     or coalesce(current_setting('approval.engine', true), '') = 'on' then
+    return null;
+  end if;
+  begin
+    v_had := exists (select 1 from public.approvals a where a.type_key = v_type and a.record_id = new.id);
+    v_id := public._approval_ensure(v_type, new.id);
+    if v_id is null or not v_had then
+      -- Not an Approval yet: filling it in from Describe already holds this.
+      return null;
+    end if;
+    perform public._approval_reconcile(v_id, v_type, new.id);
+  exception when others then
+    perform public._approval_log_error(v_type, new.id, 'observe', sqlerrm, sqlstate);
+  end;
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_timeoff_row_old_waiting(p_type text)
+ RETURNS TABLE(person_id uuid, record_id uuid)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the agreement check).
+begin
+  return query execute format($q$
+    select p.person, w.id
+      from (select l.id, l.employee_id as applicant,
+                   case when l.head_id is not null and l.head_status = 'PENDING' then l.head_id end as head
+              from public.%I l where l.status = 'PENDING') w
+      cross join lateral (
+        select s as person from public._approval_time_off_staff() s
+        union select w.head where w.head is not null
+      ) p
+     where p.person <> w.applicant
+       and exists (select 1 from public.employees e where e.id = p.person and not coalesce(e.is_deleted, false))
+  $q$, public._approval_timeoff_row_table(p_type));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_timeoff_row_person_on_step(p_step jsonb, p_record uuid, p_actor uuid)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+declare
+  v_applicant uuid;
+  v_head uuid;
+begin
+  select g.employee_id, g.head_id into v_applicant, v_head
+    from public._approval_timeoff_row(p_step->>'who_ref', p_record) g;
+  if v_applicant is null or p_actor = v_applicant then
+    return false;
+  end if;
+  return exists (
+    select 1 from public.employees e
+     where e.id = p_actor and not coalesce(e.is_deleted, false)
+       and ((p_step->>'who_kind' = 'head' and v_head = p_actor)
+            or coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false) or coalesce(e.can_manage_leaves, false)));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_timeoff_row_records(p_type text)
+ RETURNS SETOF uuid
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = approval_backfill).
+begin
+  return query execute format('select r.id from public.%I r', public._approval_timeoff_row_table(p_type));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_timeoff_row_step_people(p_step jsonb, p_record uuid)
+ RETURNS SETOF uuid
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+declare
+  v_applicant uuid;
+  v_head uuid;
+begin
+  select g.employee_id, g.head_id into v_applicant, v_head
+    from public._approval_timeoff_row(p_step->>'who_ref', p_record) g;
+  if v_applicant is null then
+    return;
+  end if;
+  -- The routed head, then (on their behalf, as today) the people who run Time off. HR's step: those people.
+  return query
+    select distinct x from (
+      select v_head as x where p_step->>'who_kind' = 'head'
+      union all select s from public._approval_time_off_staff() s
+    ) q
+    where x is not null and x <> v_applicant
+      and exists (select 1 from public.employees e where e.id = x and not coalesce(e.is_deleted, false));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_timeoff_row_table(p_type text)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+  select case p_type
+    when 'overtime' then 'overtime_requests'
+    when 'undertime' then 'undertime_requests'
+  end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._canvass_item_component(p_requested_item_id uuid)
@@ -13273,6 +13697,12 @@ begin
   end if;
   if v_reason is null then
     raise exception 'approval_take_back: taking back an answer needs a reason' using errcode = '22023';
+  end if;
+
+  -- >>> TYPE BRANCH: overtime, undertime (#1524). Logic lives in _approval_timeoff_row_*.
+  -- Lock the request before the Approval, the order today's decision functions (and Observe after them) take.
+  if p_type in ('overtime', 'undertime') then
+    perform public._approval_timeoff_row_lock(p_type, p_record);
   end if;
 
   v_id := public._approval_ensure(p_type, p_record);
@@ -39211,6 +39641,8 @@ CREATE TRIGGER offset_leaves_head_decision_pending BEFORE UPDATE ON public.offse
 CREATE TRIGGER offset_leaves_time_off_guard BEFORE INSERT OR UPDATE ON public.offset_leaves FOR EACH ROW EXECUTE FUNCTION time_off_request_guard();
 CREATE TRIGGER order_ageing_rules_stamp BEFORE INSERT OR UPDATE ON public.order_ageing_rules FOR EACH ROW EXECUTE FUNCTION order_ageing_rules_stamp();
 CREATE TRIGGER order_deadline_setting_stamp BEFORE INSERT OR UPDATE ON public.order_deadline_setting FOR EACH ROW EXECUTE FUNCTION order_deadline_setting_stamp();
+CREATE TRIGGER overtime_requests_approval_ask AFTER INSERT ON public.overtime_requests REFERENCING NEW TABLE AS newrows FOR EACH STATEMENT EXECUTE FUNCTION _approval_timeoff_row_ask('overtime');
+CREATE TRIGGER overtime_requests_approval_observe AFTER UPDATE ON public.overtime_requests FOR EACH ROW WHEN (((old.status IS DISTINCT FROM new.status) OR (old.head_status IS DISTINCT FROM new.head_status) OR (old.hr_override IS DISTINCT FROM new.hr_override))) EXECUTE FUNCTION _approval_timeoff_row_observe('overtime');
 CREATE TRIGGER overtime_requests_guard_head_status BEFORE UPDATE ON public.overtime_requests FOR EACH ROW EXECUTE FUNCTION guard_head_status_change();
 CREATE TRIGGER overtime_requests_head_decision_pending BEFORE UPDATE ON public.overtime_requests FOR EACH ROW EXECUTE FUNCTION time_off_head_decision_pending_guard();
 CREATE TRIGGER overtime_requests_time_off_guard BEFORE INSERT OR UPDATE ON public.overtime_requests FOR EACH ROW EXECUTE FUNCTION time_off_request_guard();
@@ -39299,6 +39731,8 @@ CREATE TRIGGER transmittal_references_guard BEFORE INSERT OR DELETE OR UPDATE ON
 CREATE TRIGGER transmittal_stages_guard BEFORE DELETE OR UPDATE ON public.transmittal_stages FOR EACH ROW EXECUTE FUNCTION transmittal_stages_guard();
 CREATE TRIGGER transmittals_guard BEFORE DELETE OR UPDATE ON public.transmittals FOR EACH ROW EXECUTE FUNCTION transmittals_guard();
 CREATE TRIGGER transmittals_receipt_ref_guard BEFORE UPDATE OF odoo_receipt_ref ON public.transmittals FOR EACH ROW EXECUTE FUNCTION transmittals_receipt_ref_guard();
+CREATE TRIGGER undertime_requests_approval_ask AFTER INSERT ON public.undertime_requests REFERENCING NEW TABLE AS newrows FOR EACH STATEMENT EXECUTE FUNCTION _approval_timeoff_row_ask('undertime');
+CREATE TRIGGER undertime_requests_approval_observe AFTER UPDATE ON public.undertime_requests FOR EACH ROW WHEN (((old.status IS DISTINCT FROM new.status) OR (old.head_status IS DISTINCT FROM new.head_status) OR (old.hr_override IS DISTINCT FROM new.hr_override))) EXECUTE FUNCTION _approval_timeoff_row_observe('undertime');
 CREATE TRIGGER undertime_requests_guard_head_status BEFORE UPDATE ON public.undertime_requests FOR EACH ROW EXECUTE FUNCTION guard_head_status_change();
 CREATE TRIGGER undertime_requests_head_decision_pending BEFORE UPDATE ON public.undertime_requests FOR EACH ROW EXECUTE FUNCTION time_off_head_decision_pending_guard();
 CREATE TRIGGER undertime_requests_time_off_guard BEFORE INSERT OR UPDATE ON public.undertime_requests FOR EACH ROW EXECUTE FUNCTION time_off_request_guard();

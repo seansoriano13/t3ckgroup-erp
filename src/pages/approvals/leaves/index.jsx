@@ -21,6 +21,10 @@ import { EngineQueue } from "../_components/EngineQueue";
 import { useAuth } from "../../../context/AuthContext";
 import { useLiveApprovalTypes } from "../../../components/approval/useApprovalEngine";
 import { LEAVE_APPROVAL_TYPE_KEYS } from "../../../services/leaveApprovalEngine";
+import { TIME_OFF_ROW_APPROVAL_TYPE_KEYS } from "../../../services/timeOffRowApprovalEngine";
+
+// Time off, in the engine, is the three leave types and overtime and undertime (#1523, #1524).
+const TIME_OFF_APPROVAL_TYPE_KEYS = [...LEAVE_APPROVAL_TYPE_KEYS, ...TIME_OFF_ROW_APPROVAL_TYPE_KEYS];
 
 const QUEUE = APPROVAL_QUEUES.find((q) => q.key === "leaves");
 
@@ -42,14 +46,13 @@ export default function LeaveApprovalsPage() {
 
 /**
  * Once a Time off type is Live this page is the All page narrowed to Time off (#1523), for the head, HR and
- * whoever may manage leaves; until then it is the head's queue, as before. Overtime and undertime stay
- * on the old queue until they move too.
+ * whoever may manage leaves; until then it is the head's queue, as before. Overtime and undertime join it (#1524).
  */
 function LeaveApprovalsByMode() {
   const { user } = useAuth();
   const { live, isLoading } = useLiveApprovalTypes(user);
   if (isLoading) return <PageLoading label="leave approvals" />;
-  if (live.some((d) => LEAVE_APPROVAL_TYPE_KEYS.includes(d.key))) return <EngineQueue typeKeys={LEAVE_APPROVAL_TYPE_KEYS} />;
+  if (live.some((d) => TIME_OFF_APPROVAL_TYPE_KEYS.includes(d.key))) return <EngineQueue typeKeys={TIME_OFF_APPROVAL_TYPE_KEYS} />;
   return (
     <ProtectedRoute requireHead>
       <LeaveApprovalsQueue />
