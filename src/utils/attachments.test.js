@@ -7,6 +7,10 @@ import {
   isImageAttachment,
   MAX_ATTACHMENTS,
   MAX_ATTACHMENT_BYTES,
+  MAX_VIDEO_BYTES,
+  isOverLimit,
+  maxBytesFor,
+  sizeLimitMessage,
   toDescriptor,
 } from "./attachments"
 
@@ -159,9 +163,47 @@ describe("isAllowedAttachment", () => {
   })
 })
 
+describe("per-kind limits", () => {
+  it("allows 100 MB for video and 10 MB for everything else", () => {
+    expect(maxBytesFor({ type: "video/mp4", name: "a.mp4" })).toBe(MAX_VIDEO_BYTES)
+    expect(maxBytesFor({ type: "", name: "clip.MOV" })).toBe(MAX_VIDEO_BYTES)
+    expect(maxBytesFor({ type: "application/pdf", name: "a.pdf" })).toBe(MAX_ATTACHMENT_BYTES)
+    expect(MAX_VIDEO_BYTES).toBe(100 * 1024 * 1024)
+  })
+
+  it("names the right limit in the refusal", () => {
+    expect(sizeLimitMessage({ type: "video/mp4", name: "a.mp4" })).toBe("Videos can be up to 100 MB")
+    expect(sizeLimitMessage({ type: "application/pdf", name: "a.pdf" })).toBe("Files can be up to 10 MB")
+  })
+
+  it("checks size against the file's own limit", () => {
+    const mb = (n) => n * 1024 * 1024
+    expect(isOverLimit({ type: "video/mp4", name: "a.mp4", size: mb(90) })).toBe(false)
+    expect(isOverLimit({ type: "video/mp4", name: "a.mp4", size: mb(110) })).toBe(true)
+    expect(isOverLimit({ type: "application/pdf", name: "a.pdf", size: mb(12) })).toBe(true)
+  })
+})
+
 describe("attachment limits", () => {
   it("caps an upload set at five files of ten megabytes", () => {
     expect(MAX_ATTACHMENTS).toBe(5)
     expect(MAX_ATTACHMENT_BYTES).toBe(10 * 1024 * 1024)
+  })
+})
+
+describe("toDescriptor for private files (#1620)", () => {
+  it("keeps a bucket path and has no link", () => {
+    expect(toDescriptor({ path: "emp/u-a.pdf", bucket: "hr-attachments", name: "a.pdf", type: "application/pdf", bytes: 5 })).toEqual({
+      url: undefined,
+      path: "emp/u-a.pdf",
+      bucket: "hr-attachments",
+      name: "a.pdf",
+      type: "application/pdf",
+      bytes: 5,
+    })
+  })
+
+  it("still drops an entry with neither a link nor a path", () => {
+    expect(toDescriptor({ name: "failed.pdf" })).toBeNull()
   })
 })

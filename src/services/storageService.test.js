@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { isLocalSupabaseUrl, LOCAL_UPLOAD_BUCKET, storageService } from "./storageService"
 import { supabase } from "@/lib/supabase"
 import { stubCloudinaryUpload } from "@/test/msw/server"
@@ -9,7 +9,8 @@ import { stubCloudinaryUpload } from "@/test/msw/server"
  * keep Cloudinary. The Supabase client is replaced with a fake so the test can
  * see exactly which bucket and path received the file.
  */
-const { upload, getPublicUrl } = vi.hoisted(() => ({
+const { upload, getPublicUrl, invoke } = vi.hoisted(() => ({
+  invoke: vi.fn(),
   upload: vi.fn(),
   getPublicUrl: vi.fn(),
 }))
@@ -19,6 +20,7 @@ vi.mock("@/lib/supabase", () => ({
     storage: {
       from: vi.fn(() => ({ upload, getPublicUrl })),
     },
+    functions: { invoke },
   },
 }))
 
@@ -28,6 +30,22 @@ vi.mock("browser-image-compression", () => ({ default: vi.fn(async (file) => fil
 const LOCAL_URL = "http://127.0.0.1:54321"
 const file = (name = "receipt.pdf", type = "application/pdf", size = 2048) =>
   new File(["x".repeat(size)], name, { type })
+
+/** The test environment has no XMLHttpRequest; this fake records the form and answers like Cloudinary. */
+const sentForms = []
+class FakeXhr {
+  upload = {}
+  open() {}
+  addEventListener() {}
+  send(form) {
+    const fields = {}
+    form.forEach((v, k) => (fields[k] = v))
+    sentForms.push(fields)
+    this.status = 200
+    this.responseText = JSON.stringify({ secure_url: "https://res.cloudinary.test/raw/receipt.pdf", bytes: 2048 })
+    queueMicrotask(() => this.onload())
+  }
+}
 
 describe("isLocalSupabaseUrl", () => {
   it("recognises the local stack on every loopback spelling", () => {
@@ -51,9 +69,16 @@ describe("isLocalSupabaseUrl", () => {
 })
 
 describe("storageService upload routing", () => {
+  beforeEach(() => {
+    sentForms.length = 0
+    vi.stubGlobal("XMLHttpRequest", FakeXhr)
+    invoke.mockResolvedValue({ data: { success: true, signature: "sig", timestamp: 123, api_key: "k" }, error: null })
+  })
   afterEach(() => {
+    vi.unstubAllGlobals()
     vi.unstubAllEnvs()
     upload.mockReset()
+    invoke.mockReset()
     getPublicUrl.mockReset()
     supabase.storage.from.mockClear()
   })
@@ -123,6 +148,39 @@ describe("storageService upload routing", () => {
       expect(descriptor.url).toBe("https://res.cloudinary.test/raw/receipt.pdf")
       expect(supabase.storage.from).not.toHaveBeenCalled()
       expect(upload).not.toHaveBeenCalled()
+    })
+  })
+  describe("signed uploads (#1621)", () => {
+    const useRemote = () => {
+      vi.stubEnv("VITE_SUPABASE_URL", "http://supabase.test")
+      vi.stubEnv("VITE_CLOUDINARY_CLOUD_NAME", "test-cloud")
+      vi.stubEnv("VITE_CLOUDINARY_UPLOAD_PRESET", "test-preset")
+    }
+    it("sends the signature, key and timestamp with the file", async () => {
+      useRemote()
+      await storageService.uploadFileToCloudinary(file())
+      expect(invoke).toHaveBeenCalledWith("cloudinary-upload-sign", { body: { uploadPreset: "test-preset" } })
+      expect(sentForms[0]).toMatchObject({ upload_preset: "test-preset", signature: "sig", timestamp: "123", api_key: "k" })
+    })
+
+    it("does not fall back when the person is not signed in", async () => {
+      useRemote()
+      invoke.mockResolvedValue({ data: null, error: { context: { status: 401 } } })
+      await expect(storageService.uploadFileToCloudinary(file())).rejects.toThrow("signed in")
+    })
+
+    it("falls back to an unsigned upload when the function is down, unless signing is required", async () => {
+      useRemote()
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+      invoke.mockResolvedValue({ data: null, error: { context: { status: 500 } } })
+      const d = await storageService.uploadFileToCloudinary(file())
+      expect(d.url).toContain("res.cloudinary")
+      expect(sentForms[0]).toEqual({ file: expect.anything(), upload_preset: "test-preset" })
+      expect(warn).toHaveBeenCalled()
+
+      vi.stubEnv("VITE_CLOUDINARY_REQUIRE_SIGNED", "true")
+      await expect(storageService.uploadFileToCloudinary(file())).rejects.toThrow("Could not prepare")
+      warn.mockRestore()
     })
   })
 })

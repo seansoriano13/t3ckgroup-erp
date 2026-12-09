@@ -23,6 +23,7 @@ const CHECKS = [
 const ALLOWED_WITHOUT_CHECK = [];
 
 const EMPLOYEE_GATED = [
+  "cloudinary-upload-sign",
   "brochure-search",
   "odoo-po-rollup",
   "odoo-po-suggest",
