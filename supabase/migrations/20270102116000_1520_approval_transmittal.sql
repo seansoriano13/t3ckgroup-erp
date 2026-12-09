@@ -913,22 +913,20 @@ begin
     raise exception 'transmittal_check: % is a PO slip; record Received in Odoo first', v_row.number using errcode = '22023';
   end if;
 
+  -- The second signature closes the slip; one write, so the engine's observer hears it once.
+  v_closed := (p_slot = 1 and v_row.check_by_second_id is not null)
+           or (p_slot = 2 and v_row.check_by_first_id is not null);
   if p_slot = 1 then
     update public.transmittals
-       set check_by_first_id = v_actor, check_by_first_at = now(), check_by_first_signature_declined = false
+       set check_by_first_id = v_actor, check_by_first_at = now(), check_by_first_signature_declined = false,
+           state = case when v_closed then 'closed' else state end,
+           closed_at = case when v_closed then now() else closed_at end
      where id = p_transmittal_id;
   else
     update public.transmittals
-       set check_by_second_id = v_actor, check_by_second_at = now(), check_by_second_signature_declined = false
-     where id = p_transmittal_id;
-  end if;
-
-  -- The second signature closes the slip.
-  if (p_slot = 1 and v_row.check_by_second_id is not null)
-     or (p_slot = 2 and v_row.check_by_first_id is not null) then
-    v_closed := true;
-    update public.transmittals
-       set state = 'closed', closed_at = now()
+       set check_by_second_id = v_actor, check_by_second_at = now(), check_by_second_signature_declined = false,
+           state = case when v_closed then 'closed' else state end,
+           closed_at = case when v_closed then now() else closed_at end
      where id = p_transmittal_id;
   end if;
 
