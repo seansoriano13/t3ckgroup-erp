@@ -16,6 +16,8 @@
 --   Old     ipas_sign (an approval), ipas_send_back and ipas_undo_approval hand the answer to the engine once the type is
 --           Live, so an old copy of the app reaches it. They return what they return today; the notices the engine sends
 --           (needs approval, answered) are taken out of notify_ids, so nobody is told twice.
+--   Roles   Approve is asked of the list and never of the submitter. Return and Undo approval ask only for the list, as
+--           today's functions do, so a submitter who is on the list may return their own section or undo its approval.
 --   Locks   The answer and the take-back lock the IPAS before the Approval, the order the old functions (and Observe after
 --           them) take, so the two paths cannot wait on each other. A stale answer is refused (seen state, and the core's
 --           own checks: an approval already given, a section not submitted).
@@ -144,6 +146,21 @@ begin
 end;
 $$;
 revoke all on function public._approval_ipas_person_on_step(jsonb, uuid, uuid) from public, anon, authenticated;
+
+-- Return and Undo approval ask only for the section's list, as today's functions do: the person who submitted a section
+-- may return it or undo its approval when they are on the list. Only Approve refuses the submitter (the step above).
+create or replace function public._approval_ipas_may_answer_no(p_type text, p_actor uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select p_actor is not null
+     and p_type in ('ipas_order', 'ipas_payments', 'ipas_costs')
+     and public._ipas_can_sign_section(public._approval_ipas_section(p_type), p_actor);
+$$;
+revoke all on function public._approval_ipas_may_answer_no(text, uuid) from public, anon, authenticated;
 
 -- The approval type a step's list belongs to.
 create or replace function public._approval_ipas_type_of_list(p_list text)
@@ -1223,8 +1240,10 @@ begin
     raise exception 'approval_answer: % does not allow %', v_step->>'word', p_answer using errcode = '22023';
   end if;
   -- >>> TYPE BRANCH: group_task (#1522). Whoever may manage Group Tasks may rate, as the old function lets them.
+  -- >>> TYPE BRANCH: ipas_order, ipas_payments, ipas_costs (#1518). Return asks only for the list; Approve also refuses the submitter.
   if not (public._approval_person_on_step(v_step, p_record, p_actor)
-          or (p_type = 'group_task' and p_step = 'rate' and public._approval_group_task_can_rate(p_record, p_actor))) then
+          or (p_type = 'group_task' and p_step = 'rate' and public._approval_group_task_can_rate(p_record, p_actor))
+          or (p_answer <> 'approved' and public._approval_ipas_may_answer_no(p_type, p_actor))) then
     raise exception 'approval_answer: you are not asked to answer this' using errcode = '42501';
   end if;
 
@@ -1360,7 +1379,9 @@ begin
    where n.approval_id = v_id and n.step_key = p_step and n.cleared_at is null
    order by n.answered_at desc, n.id desc limit 1;
   if v_answerer is distinct from v_actor and not coalesce(public.is_super_admin(), false)
-     and not (v_type.anyone_takes_back and public._approval_person_on_step(v_step, p_record, v_actor)) then
+     -- >>> TYPE BRANCH: ipas_order, ipas_payments, ipas_costs (#1518). Undo approval asks only for the list, not "never the submitter".
+     and not (v_type.anyone_takes_back and (public._approval_person_on_step(v_step, p_record, v_actor)
+                                            or public._approval_ipas_may_answer_no(p_type, v_actor))) then
     raise exception 'approval_take_back: only the person who answered, or a Super Admin, takes an answer back' using errcode = '42501';
   end if;
 
