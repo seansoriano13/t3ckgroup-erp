@@ -182,6 +182,7 @@ export default function DetailsTab({ ctx }) {
     handleDownloadQuotation,
     onClose,
     accessLevel,
+    reloadEditItems,
   } = ctx;
 
   // ADR 0021 / #297: Expected Value and commission stay Deal Team only, even
@@ -657,7 +658,7 @@ export default function DetailsTab({ ctx }) {
 
               <Detail label="Sales Reference">
                 {isEditing && opportunity.id ? (
-                  <S0Card opportunityId={opportunity.id} />
+                  <S0Card opportunityId={opportunity.id} onSaved={reloadEditItems} />
                 ) : opportunity.sales_reference ? (
                   <span className="font-mono text-foreground font-bold">{opportunity.sales_reference}</span>
                 ) : opportunity.status === "LEAD" ? (
