@@ -9,7 +9,32 @@
  */
 
 export const MAX_ATTACHMENTS = 5;
-export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024; // 10 MB
+export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024; // 10 MB: photos and documents
+export const MAX_VIDEO_BYTES = 100 * 1024 * 1024; // 100 MB: about 1 to 1.5 minutes of phone video
+export const MAX_PHOTO_SIDE = 2000; // px, longest side, applied in the browser before upload
+
+/** True for a video file or descriptor, by MIME type first, extension as a fallback. */
+export function isVideoFile(file) {
+  if (!file) return false;
+  if (file.type?.startsWith("video/")) return true;
+  return /\.(mp4|webm|mov|avi)$/i.test(file.name || "");
+}
+
+/** The size limit that applies to this file's kind. */
+export function maxBytesFor(file) {
+  return isVideoFile(file) ? MAX_VIDEO_BYTES : MAX_ATTACHMENT_BYTES;
+}
+
+/** The refusal shown when a file is over its limit, naming the limit for its kind. */
+export function sizeLimitMessage(file, limit = maxBytesFor(file)) {
+  const mb = Math.round(limit / (1024 * 1024));
+  return isVideoFile(file) ? `Videos can be up to ${mb} MB` : `Files can be up to ${mb} MB`;
+}
+
+/** True when the file is over the limit for its kind (or an explicit limit). */
+export function isOverLimit(file, limit = maxBytesFor(file)) {
+  return (file?.size ?? 0) > limit;
+}
 
 export const ALLOWED_MIME_TYPES = [
   // Images
@@ -74,12 +99,14 @@ export function toDescriptor(attachment) {
   if (typeof attachment === "string") {
     return { url: attachment, name: fileNameFromUrl(attachment), type: "" };
   }
-  if (!attachment.url) return null;
+  // A private file (#1620) has a bucket path and no link; its link is signed when it is opened.
+  if (!attachment.url && !attachment.path) return null;
   return {
     url: attachment.url,
-    name: attachment.name || fileNameFromUrl(attachment.url),
+    name: attachment.name || (attachment.url ? fileNameFromUrl(attachment.url) : "Attachment"),
     type: attachment.type || "",
     bytes: attachment.bytes,
+    ...(attachment.path ? { path: attachment.path, bucket: attachment.bucket } : {}),
   };
 }
 

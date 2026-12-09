@@ -1,7 +1,7 @@
 import toast from "react-hot-toast";
 
 import { storageService } from "../../services/storageService";
-import { MAX_ATTACHMENT_BYTES, formatBytes, isAllowedAttachment } from "../../utils/attachments";
+import { isAllowedAttachment, isOverLimit, sizeLimitMessage } from "../../utils/attachments";
 
 /**
  * Uploads a document's file to Cloudinary, as a payment's proof of payment is,
@@ -14,8 +14,8 @@ export async function uploadDocumentFile(file) {
     toast.error(`${file.name} is not a supported file type.`);
     return null;
   }
-  if (file.size > MAX_ATTACHMENT_BYTES) {
-    toast.error(`${file.name} is too large (max ${formatBytes(MAX_ATTACHMENT_BYTES)}).`);
+  if (isOverLimit(file)) {
+    toast.error(`${file.name}: ${sizeLimitMessage(file)}.`);
     return null;
   }
   try {
