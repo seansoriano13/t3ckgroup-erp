@@ -303,3 +303,6 @@ export function slipGaps({ header, lines }) {
   if (typed.some((line) => !line.unit.trim())) gaps.push({ key: "unit", text: "Every typed line needs a unit" });
   return gaps;
 }
+
+/** A chat notification opens the slip with this query string; the Desk focuses the chat box. */
+export const TRANSMITTAL_CHAT_QUERY = "view=chat";

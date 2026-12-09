@@ -57,3 +57,11 @@ describe("NOTIFICATION_TARGETS", () => {
     }
   });
 });
+
+describe("Transmittal chat notifications (#1566)", () => {
+  it.each(["TRANSMITTAL_MESSAGE", "TRANSMITTAL_MENTION"])("%s opens the slip with the chat focused", (type) => {
+    const calls = [];
+    NOTIFICATION_TARGETS[type].target({ notif: { reference_id: "abc 1" }, navigate: (p) => calls.push(p) });
+    expect(calls).toEqual(["/purchasing/transmittals/abc%201?view=chat"]);
+  });
+});
