@@ -1,8 +1,8 @@
 /**
- * Cleaning up Transmittal and Packing List fixtures (#252 to #257).
+ * Cleaning up Transmittal fixtures (#252 to #257).
  *
- * A Transmittal and a Packing List are never deleted by the front door: triggers
- * refuse it, and the stages, lines and boxes hang off them. Teardown removes
+ * A Transmittal is never deleted by the front door: triggers
+ * refuse it, and the stages and lines hang off it. Teardown removes
  * what the fixture's employees raised by the one route that switches the
  * triggers off, the superuser connection this tier already uses for seeding,
  * as support/ipas.js does. Children go first, by hand, because the cascade is
@@ -19,7 +19,7 @@ async function transmittalChildTables(client) {
     return rows.map((r) => r.table_name)
 }
 
-/** Removes the Transmittals and Packing Lists the fixture's employees made, with everything under them. */
+/** Removes the Transmittals the fixture's employees made, with everything under them. */
 export async function purgeFixtureTransmittals(emailLike) {
     const client = await sql().connect()
     try {
@@ -36,24 +36,6 @@ export async function purgeFixtureTransmittals(emailLike) {
             await client.query(`delete from public.${table} where transmittal_id = any($1::uuid[])`, [slipIds])
         }
         await client.query(`delete from public.transmittals where id = any($1::uuid[])`, [slipIds])
-
-        const { rows: lists } = await client.query(
-            `select id from public.packing_lists
-              where created_by in (select id from public.employees where email like $1)`,
-            [emailLike],
-        )
-        const listIds = lists.map((r) => r.id)
-        await client.query(
-            `delete from public.packing_list_contents
-              where box_id in (select id from public.packing_list_boxes where packing_list_id = any($1::uuid[]))`,
-            [listIds],
-        )
-        await client.query(`delete from public.packing_list_boxes where packing_list_id = any($1::uuid[])`, [listIds])
-        await client.query(
-            `delete from public.pms_handoff_events where record_type = 'packing_list' and record_id = any($1::uuid[])`,
-            [listIds],
-        )
-        await client.query(`delete from public.packing_lists where id = any($1::uuid[])`, [listIds])
 
         // The event trails the fixture's employees acted in, and evidence they uploaded.
         await client.query(
