@@ -6,6 +6,7 @@
  */
 
 import { FileInput } from "./FileInput";
+import { Button } from "./button";
 import { useRef } from "react";
 import { FileText, Paperclip, X } from "lucide-react";
 import {
@@ -60,6 +61,34 @@ export function AttachmentPreviews({ files, onRemove, disabled }) {
 }
 
 /**
+ * Progress of an upload in flight, with a way to stop it. Shows nothing when
+ * `progress` is null (idle). `attachments` is the useFileAttachments state.
+ */
+export function UploadProgress({ attachments, className = "" }) {
+  const progress = attachments?.uploadProgress;
+  if (progress === null || progress === undefined) return null;
+  const percent = Math.round(progress * 100);
+  return (
+    <div className={`flex items-center gap-2 ${className}`} role="status" aria-live="polite">
+      <div
+        className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"
+        role="progressbar"
+        aria-label="Upload progress"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={percent}
+      >
+        <div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${percent}%` }} />
+      </div>
+      <span className="w-9 text-right text-[10px] font-bold tabular-nums text-muted-foreground">{percent}%</span>
+      <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-[11px]" onClick={attachments.cancelUpload}>
+        Cancel
+      </Button>
+    </div>
+  );
+}
+
+/**
  * Full-width dashed picker with the preview strip above it — for forms, where
  * attaching is a labelled step rather than an icon next to a message box.
  */
@@ -105,6 +134,8 @@ export function AttachmentField({
         <Paperclip size={14} />
         {isFull ? `Maximum ${max} files attached` : "Attach files"}
       </button>
+
+      <UploadProgress attachments={attachments} className="mt-2" />
 
       <p className="text-[10px] text-muted-foreground/70 mt-1.5">
         {hint ||
