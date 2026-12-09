@@ -60,14 +60,15 @@ describe("SORS: My work view", () => {
 
     stubRpc("sor_my_deal_team_sor_ids", () => []);
     stubRpc("sor_my_sors_facets", () => []);
-    stubRpc("sor_locked_summary", () => [
-      {
+    stubRpc("sor_locked_summaries", ({ p_opportunity_ids }) =>
+      p_opportunity_ids.map((opportunity_id) => ({
+        opportunity_id,
         sales_reference: "S01234",
         project_title: "Supply of Equipment",
         current_stage_name: "Bid Submitted",
         is_restricted: false,
-      },
-    ]);
+      })),
+    );
   });
 
   it("tells someone who was never called in that there is nothing, without an error", async () => {
@@ -188,9 +189,9 @@ describe("SORS: My work view", () => {
   });
 
   it("shows — when there is no Sales Reference", async () => {
-    stubRpc("sor_locked_summary", () => [
-      { sales_reference: null, project_title: "Unreferenced job", current_stage_name: "Bid Submitted", is_restricted: false },
-    ]);
+    stubRpc("sor_locked_summaries", ({ p_opportunity_ids }) =>
+      p_opportunity_ids.map((opportunity_id) => ({ opportunity_id, sales_reference: null, project_title: "Unreferenced job", current_stage_name: "Bid Submitted", is_restricted: false })),
+    );
     const visit = makeStageVisit({ opportunity_id: deal.id, flow_stage_id: technical.id, sequence: 1 });
     makeStageParticipant({ opportunity_id: deal.id, employee_id: me.id, opened_visit_id: visit.id });
 

@@ -1,8 +1,8 @@
 import { render, screen, waitFor } from "@testing-library/react"
 import { setupUser } from "@/test/support"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import toast from "react-hot-toast"
-import { AuthProvider, useAuth } from "./AuthContext"
+import { AuthProvider, PROFILE_REFRESH_MS, PROFILE_RETRY_MS, useAuth } from "./AuthContext"
 import { supabase } from "@/lib/supabase"
 import { markRecoveryActive } from "@/lib/recoveryFlag"
 import { makeEmployee, makeHrEmployee } from "@/test/factories"
@@ -229,6 +229,121 @@ describe("AuthContext", () => {
 
       await waitFor(() => expect(screen.getByTestId("loading")).toHaveTextContent("false"))
       expect(screen.getByTestId("name")).toHaveTextContent("anonymous")
+    })
+  })
+
+  /**
+   * Reading the profile is seven requests. On 2026-12-09 it ran on every tab
+   * return, about a quarter of all prod traffic, and helped run the database
+   * out of memory. A read profile is trusted for ten minutes.
+   */
+  describe("reading the profile again", () => {
+    const lookupSpy = async () =>
+      vi.spyOn(
+        await import("@/services/employeeService").then((m) => m.employeeService),
+        "getEmployeeByEmail",
+      )
+
+    function returnToTab(session) {
+      vi.spyOn(supabase.auth, "getSession").mockResolvedValue({ data: { session } })
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "visible" })
+      document.dispatchEvent(new Event("visibilitychange"))
+    }
+
+    async function signedIn(email = "ana@t3ckgroup.test") {
+      makeEmployee({ name: "Ana Reyes", email })
+      const lookup = await lookupSpy()
+      const session = sessionFor(email)
+      const auth = stubAuthState(session)
+      renderAuth()
+      await waitFor(() => expect(screen.getByTestId("name")).toHaveTextContent("Ana Reyes"))
+      return { lookup, session, auth }
+    }
+
+    afterEach(() => {
+      delete document.visibilityState
+      vi.useRealTimers()
+    })
+
+    it("does not read it again when the tab comes back within ten minutes", async () => {
+      const { lookup, session } = await signedIn()
+      expect(lookup).toHaveBeenCalledTimes(1)
+
+      returnToTab(session)
+      returnToTab(session)
+
+      await new Promise((r) => setTimeout(r, 20))
+      expect(lookup).toHaveBeenCalledTimes(1)
+    })
+
+    it("does not read it again on a token refresh within ten minutes", async () => {
+      const { lookup, session, auth } = await signedIn()
+
+      auth.emit("TOKEN_REFRESHED", session)
+      auth.emit("SIGNED_IN", session)
+
+      await new Promise((r) => setTimeout(r, 20))
+      expect(lookup).toHaveBeenCalledTimes(1)
+    })
+
+    it("reads it again when the tab comes back after ten minutes", async () => {
+      const { lookup, session } = await signedIn()
+      const later = Date.now() + PROFILE_REFRESH_MS + 1000
+      vi.spyOn(Date, "now").mockReturnValue(later)
+
+      returnToTab(session)
+
+      await waitFor(() => expect(lookup).toHaveBeenCalledTimes(2))
+    })
+
+    it("shares one read between two events that arrive together", async () => {
+      makeEmployee({ name: "Ana Reyes", email: "ana@t3ckgroup.test" })
+      const lookup = await lookupSpy()
+      const session = sessionFor("ana@t3ckgroup.test")
+      const auth = stubAuthState(session)
+      renderAuth()
+      auth.emit("SIGNED_IN", session)
+
+      await waitFor(() => expect(screen.getByTestId("name")).toHaveTextContent("Ana Reyes"))
+      expect(lookup).toHaveBeenCalledTimes(1)
+    })
+
+    it("reads it at once when a different account signs in", async () => {
+      const { lookup, auth } = await signedIn()
+      makeEmployee({ name: "Ben Cruz", email: "ben@t3ckgroup.test" })
+
+      auth.emit("SIGNED_IN", sessionFor("ben@t3ckgroup.test"))
+
+      await waitFor(() => expect(screen.getByTestId("name")).toHaveTextContent("Ben Cruz"))
+      expect(lookup).toHaveBeenCalledTimes(2)
+    })
+
+    it("reads it afresh after a sign-out, even for the same person", async () => {
+      const { lookup, session, auth } = await signedIn()
+
+      await waitFor(() => auth.emit("SIGNED_OUT", null))
+      await waitFor(() => expect(screen.getByTestId("name")).toHaveTextContent("anonymous"))
+      auth.emit("SIGNED_IN", session)
+
+      await waitFor(() => expect(screen.getByTestId("name")).toHaveTextContent("Ana Reyes"))
+      expect(lookup).toHaveBeenCalledTimes(2)
+    })
+
+    it("waits a minute after a failed read before asking again", async () => {
+      const lookup = (await lookupSpy()).mockRejectedValue(new Error("Network down"))
+      const session = sessionFor("ana@t3ckgroup.test")
+      stubAuthState(session)
+      renderAuth()
+      await waitFor(() => expect(lookup).toHaveBeenCalledTimes(1))
+      await waitFor(() => expect(screen.getByTestId("loading")).toHaveTextContent("false"))
+
+      returnToTab(session)
+      await new Promise((r) => setTimeout(r, 20))
+      expect(lookup).toHaveBeenCalledTimes(1)
+
+      vi.spyOn(Date, "now").mockReturnValue(Date.now() + PROFILE_RETRY_MS + 1000)
+      returnToTab(session)
+      await waitFor(() => expect(lookup).toHaveBeenCalledTimes(2))
     })
   })
 
