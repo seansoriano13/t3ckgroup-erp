@@ -12,12 +12,26 @@ const AuthContext = createContext(null);
 const PROFILE_CACHE_KEY = "t3ck_user_profile";
 const HTTP_URL_RE = /^https?:\/\//i;
 
+/**
+ * How long a read profile is trusted before a tab return or a token refresh
+ * reads it again. Reading it is seven requests, and it used to happen on every
+ * tab return: about a quarter of all prod traffic on 2026-12-09, part of the
+ * burst that ran the database out of memory. A changed role or list still
+ * shows within ten minutes, or at once on a page reload.
+ */
+export const PROFILE_REFRESH_MS = 10 * 60 * 1000;
+/** After a failed read, wait this long before trying again, so a struggling database is not asked on every tab return. */
+export const PROFILE_RETRY_MS = 60 * 1000;
+
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [isAuthLoading, setIsAuthLoading] = useState(true); // Always start loading to verify session integrity
-  const [initFinished, setInitFinished] = useState(false); // New flag to prevent infinite loops
-  const userEmailRef = useRef(null);
   const settledRef = useRef(false); // ensures setIsAuthLoading(false) only fires once
+  // The last profile read: whose, when, and whether it worked. A ref, not state:
+  // the auth listeners are set up once and would only ever see the first value.
+  const lastReadRef = useRef({ email: null, at: 0, ok: false });
+  // A read in flight, so two events arriving together share one read.
+  const inflightRef = useRef(null);
 
   const resolveProfileMediaUrl = async (path) => {
     if (!path) return null;
@@ -30,22 +44,30 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  useEffect(() => {
-    userEmailRef.current = user?.email;
-  }, [user]);
-
   // Error reports carry who it happened to (id, role, department), nothing else.
   useEffect(() => {
     setErrorTrackingUser(user);
   }, [user?.id, user?.role, user?.department, user?.subDepartment]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const resolveEmployee = async (sessionUser, isMounted) => {
-    if (!isMounted) return;
-    // Skip if we already resolved this user and initialization is finished
-    if (userEmailRef.current === sessionUser.email && initFinished) return;
+  const resolveEmployee = (sessionUser, isMounted) => {
+    if (!isMounted) return undefined;
+    const email = sessionUser.email;
+    if (inflightRef.current?.email === email) return inflightRef.current.promise;
+    const last = lastReadRef.current;
+    const freshFor = last.ok ? PROFILE_REFRESH_MS : PROFILE_RETRY_MS;
+    if (last.email === email && Date.now() - last.at < freshFor) return undefined;
 
+    const promise = readEmployee(sessionUser, isMounted).finally(() => {
+      if (inflightRef.current?.promise === promise) inflightRef.current = null;
+    });
+    inflightRef.current = { email, promise };
+    return promise;
+  };
+
+  const readEmployee = async (sessionUser, isMounted) => {
     try {
       const employee = await employeeService.getEmployeeByEmail(sessionUser.email);
+      lastReadRef.current = { email: sessionUser.email, at: Date.now(), ok: true };
       if (!isMounted) return;
 
       if (employee) {
@@ -73,6 +95,7 @@ export const AuthProvider = ({ children }) => {
       }
     } catch (err) {
       console.error("Auth: resolveEmployee failed:", err);
+      lastReadRef.current = { email: sessionUser.email, at: Date.now(), ok: false };
       const cached = localStorage.getItem(PROFILE_CACHE_KEY);
       if (cached) {
         const parsed = JSON.parse(cached);
@@ -83,7 +106,6 @@ export const AuthProvider = ({ children }) => {
     } finally {
       if (isMounted) {
         setIsAuthLoading(false);
-        setInitFinished(true);
         settledRef.current = true;
       }
     }
@@ -122,18 +144,18 @@ export const AuthProvider = ({ children }) => {
         if (skipForRecovery()) {
           if (isMounted) {
             setIsAuthLoading(false);
-            setInitFinished(true);
             settledRef.current = true;
           }
           return;
         }
         resolveEmployee(session.user, isMounted);
       } else {
+        // The next sign-in, even by the same person, reads the profile afresh.
+        lastReadRef.current = { email: null, at: 0, ok: false };
         if (isMounted) {
           setUser(null);
           localStorage.removeItem(PROFILE_CACHE_KEY);
           setIsAuthLoading(false);
-          setInitFinished(true);
           settledRef.current = true;
         }
       }
