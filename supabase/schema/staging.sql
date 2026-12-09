@@ -2111,6 +2111,15 @@ create table if not exists public."transmittal_lines" (
   "over_claim_remark" text
 );
 
+create table if not exists public."transmittal_messages" (
+  "id" uuid not null default gen_random_uuid(),
+  "transmittal_id" uuid not null,
+  "author_id" uuid,
+  "content" text not null,
+  "metadata" jsonb not null default '{}'::jsonb,
+  "created_at" timestamp with time zone not null default now()
+);
+
 create table if not exists public."transmittal_packing_files" (
   "id" uuid not null default gen_random_uuid(),
   "transmittal_id" uuid not null,
@@ -2413,6 +2422,7 @@ alter table tasks add constraint "tasks_pkey" PRIMARY KEY (id);
 alter table transmittal_cleared_signatures add constraint "transmittal_cleared_signatures_pkey" PRIMARY KEY (id);
 alter table transmittal_ipas add constraint "transmittal_ipas_pkey" PRIMARY KEY (id);
 alter table transmittal_lines add constraint "transmittal_lines_pkey" PRIMARY KEY (id);
+alter table transmittal_messages add constraint "transmittal_messages_pkey" PRIMARY KEY (id);
 alter table transmittal_packing_files add constraint "transmittal_packing_files_pkey" PRIMARY KEY (id);
 alter table transmittal_pending_notices add constraint "transmittal_pending_notices_pkey" PRIMARY KEY (id);
 alter table transmittal_products add constraint "transmittal_products_pkey" PRIMARY KEY (id);
@@ -3160,6 +3170,8 @@ alter table transmittal_lines add constraint "transmittal_lines_opportunity_id_f
 alter table transmittal_lines add constraint "transmittal_lines_tech_in_charge_id_fkey" FOREIGN KEY (tech_in_charge_id) REFERENCES employees(id);
 alter table transmittal_lines add constraint "transmittal_lines_transmittal_id_fkey" FOREIGN KEY (transmittal_id) REFERENCES transmittals(id) ON DELETE CASCADE;
 alter table transmittal_lines add constraint "transmittal_lines_wh_in_charge_id_fkey" FOREIGN KEY (wh_in_charge_id) REFERENCES employees(id);
+alter table transmittal_messages add constraint "transmittal_messages_author_id_fkey" FOREIGN KEY (author_id) REFERENCES employees(id);
+alter table transmittal_messages add constraint "transmittal_messages_transmittal_id_fkey" FOREIGN KEY (transmittal_id) REFERENCES transmittals(id) ON DELETE CASCADE;
 alter table transmittal_packing_files add constraint "transmittal_packing_files_added_by_fkey" FOREIGN KEY (added_by) REFERENCES employees(id);
 alter table transmittal_packing_files add constraint "transmittal_packing_files_transmittal_id_fkey" FOREIGN KEY (transmittal_id) REFERENCES transmittals(id);
 alter table transmittal_pending_notices add constraint "transmittal_pending_notices_signer_id_fkey" FOREIGN KEY (signer_id) REFERENCES employees(id) ON DELETE SET NULL;
@@ -3408,6 +3420,7 @@ CREATE INDEX transmittal_ipas_ipas_id_idx ON public.transmittal_ipas USING btree
 CREATE INDEX transmittal_lines_ipas_id_idx ON public.transmittal_lines USING btree (ipas_id);
 CREATE INDEX transmittal_lines_opportunity_id_idx ON public.transmittal_lines USING btree (opportunity_id);
 CREATE INDEX transmittal_lines_transmittal_id_idx ON public.transmittal_lines USING btree (transmittal_id);
+CREATE INDEX transmittal_messages_transmittal_id_idx ON public.transmittal_messages USING btree (transmittal_id, created_at);
 CREATE INDEX transmittal_packing_files_added_by_idx ON public.transmittal_packing_files USING btree (added_by);
 CREATE INDEX transmittal_packing_files_slip_idx ON public.transmittal_packing_files USING btree (transmittal_id, created_at);
 CREATE INDEX transmittal_packing_files_source_idx ON public.transmittal_packing_files USING btree (source_ipas_document_file_id) WHERE (source_ipas_document_file_id IS NOT NULL);
@@ -3583,6 +3596,7 @@ alter table public."tasks" enable row level security;
 alter table public."transmittal_cleared_signatures" enable row level security;
 alter table public."transmittal_ipas" enable row level security;
 alter table public."transmittal_lines" enable row level security;
+alter table public."transmittal_messages" enable row level security;
 alter table public."transmittal_packing_files" enable row level security;
 alter table public."transmittal_pending_notices" enable row level security;
 alter table public."transmittal_products" enable row level security;
@@ -5460,6 +5474,16 @@ create policy "transmittal_ipas_read" on public."transmittal_ipas"
   to authenticated
   using (transmittal_can_read(transmittal_id));
 create policy "transmittal_lines_read" on public."transmittal_lines"
+  as permissive
+  for select
+  to authenticated
+  using (transmittal_can_read(transmittal_id));
+create policy "transmittal_messages_insert" on public."transmittal_messages"
+  as permissive
+  for insert
+  to authenticated
+  with check (((author_id = get_employee_id()) AND (NOT (metadata ? 'event'::text)) AND transmittal_can_read(transmittal_id)));
+create policy "transmittal_messages_read" on public."transmittal_messages"
   as permissive
   for select
   to authenticated
@@ -15598,6 +15622,23 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._transmittal_employee_can_read(p_employee uuid, p_transmittal uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select exists (select 1 from public.employees e where e.id = p_employee and not coalesce(e.is_deleted, false))
+    and (
+      public._ipas_employee_can_read(p_employee)
+      or public._transmittal_actor_on_list(p_employee, 'transmittal_warehouse')
+      or public._transmittal_actor_on_list(p_employee, 'transmittal_technical')
+      or public._transmittal_actor_on_list(p_employee, 'transmittal_logistics')
+      or public._transmittal_actor_on_list(p_employee, 'transmittal_check_by')
+      or exists (select 1 from public.transmittals t where t.id = p_transmittal and t.prepared_by = p_employee)
+    );
+$function$
+;
 CREATE OR REPLACE FUNCTION public._transmittal_event(p_transmittal_id uuid, p_actor uuid, p_kind text, p_detail jsonb DEFAULT '{}'::jsonb)
  RETURNS void
  LANGUAGE sql
@@ -15619,6 +15660,62 @@ AS $function$
     join public.employees e on e.id = l.employee_id
    where l.list_key = p_list_key
      and not coalesce(e.is_deleted, false);
+$function$
+;
+CREATE OR REPLACE FUNCTION public._transmittal_message_notify()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_slip public.transmittals;
+  v_author text;
+  v_mentioned uuid[] := '{}';
+  v_others uuid[] := '{}';
+begin
+  select * into v_slip from public.transmittals where id = new.transmittal_id;
+  if v_slip.id is null then
+    return null;
+  end if;
+  select name into v_author from public.employees where id = new.author_id;
+
+  if jsonb_typeof(new.metadata->'mentions') = 'array' then
+    select coalesce(array_agg(distinct e.id), '{}') into v_mentioned
+    from jsonb_array_elements(new.metadata->'mentions') x
+    join public.employees e on e.id::text = x->>'id'
+    where jsonb_typeof(x) = 'object'
+      and e.id is distinct from new.author_id
+      and public._transmittal_employee_can_read(e.id, v_slip.id);
+
+    insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+    select r, new.author_id, 'TRANSMITTAL_MENTION',
+           coalesce(v_author, 'Someone') || ' mentioned you',
+           left(v_slip.number || ': ' || new.content, 280),
+           v_slip.id::text
+    from unnest(v_mentioned) r;
+  end if;
+
+  select coalesce(array_agg(distinct x), '{}') into v_others
+  from (
+    select v_slip.prepared_by as x
+    union
+    select m.author_id from public.transmittal_messages m where m.transmittal_id = v_slip.id and m.id <> new.id
+  ) q
+  where x is not null
+    and x is distinct from new.author_id
+    and not (x = any (v_mentioned))
+    and public._transmittal_employee_can_read(x, v_slip.id);
+
+  insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+  select r, new.author_id, 'TRANSMITTAL_MESSAGE',
+         'New message from ' || coalesce(v_author, 'someone'),
+         left(v_slip.number || ': ' || new.content, 280),
+         v_slip.id::text
+  from unnest(v_others) r;
+
+  return null;
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._transmittal_over_claims(p_transmittal_id uuid)
@@ -39622,6 +39719,23 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.transmittal_chat_people()
+ RETURNS TABLE(id uuid, name text, avatar_path text)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select e.id, e.name, e.avatar_path
+    from public.employees e
+   where public._transmittal_employee_can_read(e.id, null)
+     and exists (
+       select 1 from public.employees me
+        where me.id = public.get_employee_id()
+          and public._transmittal_employee_can_read(me.id, null)
+     )
+   order by e.name;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.transmittal_check(p_transmittal_id uuid, p_slot integer)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -40131,6 +40245,27 @@ begin
   if tg_op = 'DELETE' or (tg_op = 'UPDATE' and old.transmittal_id is distinct from new.transmittal_id) then
     perform public._transmittal_sync_links(old.transmittal_id);
   end if;
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.transmittal_messages_broadcast_change()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+  begin
+    perform realtime.send(
+      jsonb_build_object('id', new.id, 'transmittal_id', new.transmittal_id),
+      tg_op,
+      'transmittal_messages-changes',
+      true -- private: gated by the realtime.messages policy, not public
+    );
+  exception when others then
+    null;
+  end;
   return null;
 end;
 $function$
@@ -42041,6 +42176,8 @@ CREATE TRIGGER trg_tasks_guard_review BEFORE INSERT OR UPDATE ON public.tasks FO
 CREATE TRIGGER transmittal_cleared_signatures_no_change BEFORE DELETE OR UPDATE ON public.transmittal_cleared_signatures FOR EACH ROW EXECUTE FUNCTION transmittal_cleared_signatures_append_only();
 CREATE TRIGGER transmittal_lines_guard BEFORE INSERT OR DELETE OR UPDATE ON public.transmittal_lines FOR EACH ROW EXECUTE FUNCTION transmittal_lines_guard();
 CREATE TRIGGER transmittal_lines_sync_links AFTER INSERT OR DELETE OR UPDATE ON public.transmittal_lines FOR EACH ROW EXECUTE FUNCTION transmittal_lines_sync_links();
+CREATE TRIGGER transmittal_messages_broadcast_change_trigger AFTER INSERT ON public.transmittal_messages FOR EACH ROW EXECUTE FUNCTION transmittal_messages_broadcast_change();
+CREATE TRIGGER transmittal_messages_notify AFTER INSERT ON public.transmittal_messages FOR EACH ROW EXECUTE FUNCTION _transmittal_message_notify();
 CREATE TRIGGER transmittal_packing_files_guard BEFORE INSERT OR DELETE OR UPDATE ON public.transmittal_packing_files FOR EACH ROW EXECUTE FUNCTION transmittal_packing_files_guard();
 CREATE TRIGGER transmittal_products_guard BEFORE INSERT OR DELETE OR UPDATE ON public.transmittal_products FOR EACH ROW EXECUTE FUNCTION transmittal_children_guard();
 CREATE TRIGGER transmittal_references_guard BEFORE INSERT OR DELETE OR UPDATE ON public.transmittal_references FOR EACH ROW EXECUTE FUNCTION transmittal_children_guard();

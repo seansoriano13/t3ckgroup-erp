@@ -25,6 +25,11 @@ import { transmittalChatService } from "@/services/transmittalChatService";
 import { refusal } from "@/utils/refusal";
 import { transmittalChatPeopleKey, transmittalMessagesKey } from "./transmittalKeys";
 
+function formatWhen(iso) {
+  if (!iso) return "";
+  return formatDateWith(iso, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }, { time: true });
+}
+
 // A message is only what a person wrote: no event lines on a slip's Chat.
 const Message = memo(function Message({ message, highlighted = false }) {
   return (
