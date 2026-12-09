@@ -94,10 +94,10 @@ async function fetchLines(uid: number, orderId: number) {
         "name",
         "product_qty",
         "qty_received",
-        "product_uom",
+        "product_uom_id",
         "price_unit",
         "price_subtotal",
-        "taxes_id",
+        "tax_ids",
         "analytic_distribution",
       ],
     ],
@@ -108,7 +108,7 @@ async function fetchLines(uid: number, orderId: number) {
   const items = rows.filter((l) => !l.display_type);
 
   const [taxes, analytics, brands] = await Promise.all([
-    taxNames(uid, [...new Set(items.flatMap((l) => (l.taxes_id as number[]) || []))]),
+    taxNames(uid, [...new Set(items.flatMap((l) => (l.tax_ids as number[]) || []))]),
     analyticNames(uid, [...new Set(items.flatMap((l) => analyticIds(l.analytic_distribution)))]),
     brandsByProduct(uid, [...new Set(items.map((l) => pairId(l.product_id)).filter((id): id is number => id !== null))]),
   ]);
@@ -123,11 +123,11 @@ async function fetchLines(uid: number, orderId: number) {
       quantity: Number(l.product_qty) || 0,
       // What Odoo's receipts have brought in so far (#726): read on every refresh.
       received: Number(l.qty_received) || 0,
-      unit: pairName(l.product_uom),
+      unit: pairName(l.product_uom_id),
       // Before VAT and withholding: the figure Landed Cost starts from.
       price_unit: Number(l.price_unit) || 0,
       price_subtotal: Number(l.price_subtotal) || 0,
-      taxes: ((l.taxes_id as number[]) || []).map((id) => taxes.get(id)).filter(Boolean),
+      taxes: ((l.tax_ids as number[]) || []).map((id) => taxes.get(id)).filter(Boolean),
       analytic: analyticIds(l.analytic_distribution)
         .map((id) => analytics.get(id))
         .filter(Boolean),

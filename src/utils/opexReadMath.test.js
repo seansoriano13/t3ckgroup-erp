@@ -97,7 +97,7 @@ describe("expenses", () => {
     while (items.length) results.push(next());
     return results.every(Boolean);
   }
-  const plain = { purchase_line_id: false, tax_line_id: false, move_id: { stock_move_id: false } };
+  const plain = { purchase_line_id: false, tax_line_id: false, move_id: { stock_move_ids: false } };
   const line = (amount, move_line_id) => ({ amount, move_line_id });
 
   it("leaves out P0-bill lines, tax lines, stock entries and zero-amount notes", () => {
@@ -105,7 +105,7 @@ describe("expenses", () => {
     expect(matches(EXPENSE_DOMAIN, line(0, plain))).toBe(true);
     expect(matches(EXPENSE_DOMAIN, line(-100, { ...plain, purchase_line_id: 7 }))).toBe(false);
     expect(matches(EXPENSE_DOMAIN, line(-100, { ...plain, tax_line_id: 3 }))).toBe(false);
-    expect(matches(EXPENSE_DOMAIN, line(-100, { ...plain, move_id: { stock_move_id: 9 } }))).toBe(false);
+    expect(matches(EXPENSE_DOMAIN, line(-100, { ...plain, move_id: { stock_move_ids: [9] } }))).toBe(false);
     expect(matches(EXPENSE_DOMAIN, line(0, false))).toBe(false);
     expect(matches(EXPENSE_DOMAIN, line(-5, false))).toBe(true);
   });
