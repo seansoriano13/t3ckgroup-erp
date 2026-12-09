@@ -226,11 +226,15 @@ function TransmittalPage({ onClose }) {
         },
         { success: null, error: "The stage could not be signed.", after: () => showSignedToast(stage) },
       ),
-    confirmStage: (stageId, value, from) =>
-      perform(from, () => transmittalService.confirmSignature(stageId, value), {
+    confirmStage: (stageId, value, from) => {
+      // A co-signer's decline needs a reason (#1520).
+      const reason = value ? null : String(window.prompt("Why are you declining this signature? A reason is needed.") ?? "").trim();
+      if (!value && !reason) return undefined;
+      return perform(from, () => transmittalService.confirmSignature(stageId, value, reason), {
         success: () => (value ? "Signature confirmed." : "Signature declined."),
         error: "The signature could not be updated.",
-      }),
+      });
+    },
     recordOdoo: (ref, from) =>
       perform(from, () => transmittalService.receivedInOdoo(t.id, ref), {
         success: () => "Received in Odoo recorded.",

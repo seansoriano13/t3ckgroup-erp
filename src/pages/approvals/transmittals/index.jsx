@@ -1,11 +1,12 @@
 import { useMemo, useState } from "react";
-import { useNavigate } from "react-router";
+import { Navigate, useNavigate } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { PackageCheck } from "lucide-react";
 import PageLoading from "@/components/ui/PageLoading";
 import QueryError from "@/components/ui/QueryError";
 import ProtectedRoute, { NoAccess } from "../../../components/ProtectedRoute";
 import { transmittalService } from "../../../services/transmittalService";
+import { useLiveApprovalTypes } from "../../../components/approval/useApprovalEngine";
 import { TRANSMITTAL_STATE } from "../../../constants/transmittals";
 import { transmittalToItem } from "../../../utils/approvalItems.js";
 import { APPROVAL_QUEUES, useApprovalRoles } from "../_components/useApprovalQueues";
@@ -33,6 +34,9 @@ function TransmittalCheckByQueue() {
   const navigate = useNavigate();
   const { user, isTransmittalCheckBy, isTransmittalListsLoading } = useApprovalRoles();
   const [search, setSearch] = useState("");
+  // Once the Transmittal is Live (#1520) every step that waits for the person is on the All page, not only Check by.
+  const { live } = useLiveApprovalTypes(user);
+  const engineLive = live.some((d) => d.key === "transmittal");
 
   const slipsQuery = useQuery({
     queryKey: ["transmittalCheckByQueue", user?.id],
@@ -48,6 +52,7 @@ function TransmittalCheckByQueue() {
       [i.ref, i.title, i.typeLabel, i.person.name].some((f) => (f || "").toLowerCase().includes(needle)),
   );
 
+  if (engineLive) return <Navigate to="/approvals/all" replace />;
   if (isTransmittalListsLoading) return <PageLoading label="Transmittal Check by" />;
   if (!isTransmittalCheckBy) return <NoAccess needs="a place on the Transmittal Check by list" grantedBy="a Super Admin" />;
 
