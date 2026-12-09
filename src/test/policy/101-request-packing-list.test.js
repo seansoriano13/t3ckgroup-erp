@@ -12,19 +12,17 @@
  * also sends a decoy that would change the outcome if it were read.
  */
 import { describe, it, expect, beforeAll, afterAll } from "vitest"
-import { ids, clientFor, anonymousClient, ensureCastLoaded } from "./support/cast.js"
+import { ids, clientFor, ensureCastLoaded } from "./support/cast.js"
 import { serviceClient, sql } from "./support/stack.js"
 import { MARKER, makeSor } from "./support/rows.js"
 
 const svc = () => serviceClient()
 
 const NO_ID = "00000000-0000-0000-0000-000000000000"
-const NOTE = "PACKING_LIST_REQUESTED"
 
-let saleTypeId, flowId, stageId, laterStageId, defaultActionId, overrideActionId, taskActionId
+let saleTypeId, flowId, stageId, defaultActionId, overrideActionId, taskActionId
 let snapshotVersion = 10100
 const sorIds = []
-let listMembers = []
 
 async function one(query, what) {
     const { data, error } = await query.select("id").single()
@@ -34,24 +32,17 @@ async function one(query, what) {
 
 const employee = (id) => ({ type: "employee", id })
 
-async function warehouseMembers() {
-    const { data, error } = await svc().from("ipas_signer_lists").select("employee_id").eq("list_key", "transmittal_warehouse")
-    if (error) throw error
-    return data.map((r) => r.employee_id)
-}
-
 beforeAll(async () => {
     await ensureCastLoaded()
     const { error } = await svc()
         .from("ipas_signer_lists")
         .upsert({ list_key: "transmittal_warehouse", employee_id: ids.warehouse }, { onConflict: "list_key,employee_id" })
     if (error) throw new Error(`Seeding the Warehouse list: ${error.message}`)
-    listMembers = await warehouseMembers()
 
     saleTypeId = await one(svc().from("sale_types").insert({ name: `${MARKER} Request Packing List` }), "sale type")
     flowId = await one(svc().from("sales_flows").insert({ sale_type_id: saleTypeId }), "flow")
     stageId = await one(svc().from("flow_stages").insert({ flow_id: flowId, name: `${MARKER} Stage`, sort_order: 10 }), "stage")
-    laterStageId = await one(
+    await one(
         svc().from("flow_stages").insert({ flow_id: flowId, name: `${MARKER} Later Stage`, sort_order: 20 }),
         "later stage",
     )
@@ -175,12 +166,6 @@ async function runOf(sorId, actionId) {
 
 async function listsOf(sorId) {
     const { data, error } = await svc().from("packing_lists").select("*").eq("opportunity_id", sorId).order("created_at")
-    if (error) throw error
-    return data
-}
-
-async function toldAbout(listId) {
-    const { data, error } = await svc().from("notifications").select("recipient_id, type, sender_id").eq("reference_id", listId).eq("type", NOTE)
     if (error) throw error
     return data
 }
