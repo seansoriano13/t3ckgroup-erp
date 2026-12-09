@@ -755,6 +755,25 @@ export default function SorModal({
     }
   };
 
+  // Saving the S0 from inside the Edit form replaces the Product List on the server (or marks the
+  // old S0's lines removed). The form still holds the list it copied when Edit opened, and Save
+  // writes that list back whole, so without this reload Save put the old S0's lines and prices
+  // back (SOR-619, 2026-12-09). Read fresh, never the cache.
+  const reloadEditItems = async () => {
+    try {
+      const fresh = await queryClient.fetchQuery({
+        queryKey: ["opportunityItems", id],
+        queryFn: () => opportunityService.getItems(id),
+        staleTime: 0,
+      });
+      setEditForm((f) => (f && f.items ? { ...f, items: fresh.map(toRow) } : f));
+    } catch (err) {
+      setIsEditing(false);
+      setEditForm({});
+      toast.error(err.message || "Could not reload the Product List. Open Edit again before saving.");
+    }
+  };
+
   const handleEditToggle = async () => {
     if (isEditing) {
       setIsEditing(false);
@@ -863,6 +882,7 @@ export default function SorModal({
   const goNext = () => hasNext && onNavigate(siblingIds[siblingIndex + 1]);
 
   const tabCtx = {
+    reloadEditItems,
     opportunity,
     id,
     accessLevel,
