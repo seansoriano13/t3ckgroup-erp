@@ -38,7 +38,7 @@ import {
   IPAS_WITHHOLDING_LABELS,
   ipasSectionLabel,
 } from "@/constants/ipas";
-import { ALLOWED_EXTENSIONS_STRING, MAX_ATTACHMENT_BYTES, formatBytes, isAllowedAttachment } from "@/utils/attachments";
+import { ALLOWED_EXTENSIONS_STRING, isAllowedAttachment, isOverLimit, sizeLimitMessage } from "@/utils/attachments";
 import { formatAmount } from "@/utils/ipas";
 import { ipasFigures, odooPoTotal } from "@/utils/ipasFigures";
 import { afterPercentEdit, formatPercent, parsePercentInput, paymentWarnings, percentApplies, percentBase, refillAmountsFromPercent } from "@/utils/ipasPaymentPercent";
@@ -256,8 +256,8 @@ function ProofField({ row, disabled, required, onPatch }) {
           toast.error(`${file.name} is not a supported file type.`);
           continue;
         }
-        if (file.size > MAX_ATTACHMENT_BYTES) {
-          toast.error(`${file.name} is too large (max ${formatBytes(MAX_ATTACHMENT_BYTES)}).`);
+        if (isOverLimit(file)) {
+          toast.error(`${file.name}: ${sizeLimitMessage(file)}.`);
           continue;
         }
         try {

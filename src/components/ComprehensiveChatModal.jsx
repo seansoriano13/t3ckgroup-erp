@@ -52,7 +52,7 @@ import { buildReplySnapshot } from "../utils/chatReply";
 import { canUnsend, isMessageRemoved } from "../utils/chatUnsend";
 import { chatUnsendService } from "../services/chatUnsendService";
 import { useFileAttachments } from "../hooks/useFileAttachments";
-import { AttachmentPreviews, AttachmentList } from "./ui/Attachments";
+import { AttachmentPreviews, AttachmentList, UploadProgress } from "./ui/Attachments";
 import { ALLOWED_MIME_TYPES } from "../utils/attachments";
 import { Checkbox } from "@/components/ui/checkbox";
 import { splitKindId } from "@/utils/recordLink";
@@ -1486,6 +1486,7 @@ export default function ComprehensiveChatModal({
                         <AttachmentPreviews files={attachments} onRemove={removeAttachment} disabled={isUploading || sendMessageMutation.isPending} />
                       </div>
                     )}
+                    <UploadProgress attachments={attachmentState} className="mb-2" />
 
                     <MentionTextarea
                       value={messageContent}

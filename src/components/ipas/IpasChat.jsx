@@ -13,7 +13,7 @@ import Spinner from "@/components/ui/Spinner";
 import { Button } from "@/components/ui/button";
 import { FileInput } from "@/components/ui/FileInput";
 import BrochureLibraryPicker from "@/components/BrochureLibraryPicker";
-import { AttachmentList, AttachmentPreviews } from "@/components/ui/Attachments";
+import { AttachmentList, AttachmentPreviews, UploadProgress } from "@/components/ui/Attachments";
 import MentionTextarea, { NoteText } from "@/components/ui/MentionTextarea";
 import ChatScroller from "@/components/ui/ChatScroller";
 import { useFileAttachments } from "@/hooks/useFileAttachments";
@@ -279,6 +279,7 @@ export default function IpasChat({ ipasId, focusOnMount = false, className = "" 
             <AttachmentPreviews files={files} onRemove={attachments.removeFile} disabled={isPosting} />
           </div>
         )}
+        <UploadProgress attachments={attachments} className="mb-2" />
         <div className="flex w-full min-w-0 max-w-full flex-col rounded-2xl border border-border bg-card p-1.5 ring-mauve-8/20 transition-shadow focus-within:ring-2">
           <MentionTextarea
             rows={2}

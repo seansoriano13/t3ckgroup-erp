@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest"
-import { render, screen } from "@testing-library/react"
+import { render, screen, waitFor } from "@testing-library/react"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { storageObjects, resetStorageStubs } from "@/test/msw/storage"
 import { AttachmentList } from "./Attachments"
 import { AttachmentEvidence } from "./AttachmentEvidence"
 import Avatar from "../Avatar"
@@ -42,5 +44,29 @@ describe("Cloudinary thumbnails", () => {
     render(<Avatar name="Ana Reyes" src={google} />)
 
     expect(screen.getByAltText("Ana Reyes")).toHaveAttribute("src", google)
+  })
+})
+
+describe("private attachments (#1620)", () => {
+  it("opens a private file through a freshly signed link, and a public one as before", async () => {
+    resetStorageStubs()
+    storageObjects.set("hr-attachments/emp-1/u-med.pdf", { bytes: new ArrayBuffer(4), contentType: "application/pdf" })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+
+    render(
+      <QueryClientProvider client={client}>
+        <AttachmentList
+          compact
+          attachments={[
+            { path: "emp-1/u-med.pdf", bucket: "hr-attachments", name: "med.pdf", type: "application/pdf" },
+            { url: "https://example.test/public.pdf", name: "public.pdf" },
+          ]}
+        />
+      </QueryClientProvider>,
+    )
+
+    await waitFor(() => expect(screen.getByTitle("med.pdf").closest("a")).not.toBeNull())
+    expect(screen.getByTitle("med.pdf").closest("a").getAttribute("href")).toContain("/object/sign/hr-attachments/emp-1/u-med.pdf?token=")
+    expect(screen.getByTitle("public.pdf").closest("a")).toHaveAttribute("href", "https://example.test/public.pdf")
   })
 })

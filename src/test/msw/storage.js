@@ -18,6 +18,8 @@ const BUCKETS = {
   // Bug Reports: any type (`allowedMimeTypes: null`, as in the real bucket).
   "bug-reports": { maxBytes: 52428800, allowedMimeTypes: null },
   // Transmittal stage pictures and videos (#253): any image or video, 50 MB.
+  // HR attachments (#1620): private, any type, 100 MB.
+  "hr-attachments": { maxBytes: 104857600, allowedMimeTypes: null },
   "pms-evidence": { maxBytes: 52428800, allowedMimeTypes: null },
 }
 

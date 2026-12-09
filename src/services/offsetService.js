@@ -11,11 +11,11 @@ import { assertNotWeekend, applyLunchDeduction, deriveLeaveHours, deriveUndertim
 import { assertHeadCleared } from './headApprovalService';
 
 /**
- * Keeps only usable Cloudinary descriptors, and stores null rather than an
+ * Keeps only usable descriptors (a link, or a private-bucket path), and stores null rather than an
  * empty array so "no attachments" reads the same on old and new rows.
  */
 export function cleanAttachments(attachments) {
-  const files = (attachments || []).filter((a) => a?.url);
+  const files = (attachments || []).filter((a) => a?.url || a?.path);
   return files.length > 0 ? files : null;
 }
 
