@@ -119,6 +119,16 @@ export const externalHandlers = [
   // ── Supabase Edge Functions ──────────────────────────────────────────────
   http.post(`${BASE_URL}/functions/v1/:name`, async ({ request, params }) => {
     const stub = stubs.edgeFunctions.get(params.name)
+    // Signing a Cloudinary upload (#1621) happens on every upload, so it has a default.
+    if (!stub && params.name === "cloudinary-upload-sign") {
+      return HttpResponse.json({
+        success: true,
+        signature: "test-signature",
+        timestamp: 1767225600,
+        api_key: "test-key",
+        upload_preset: "test-preset",
+      })
+    }
     if (!stub) {
       return HttpResponse.json(
         { error: `No edge-function stub registered for "${params.name}" — call stubEdgeFunction().` },

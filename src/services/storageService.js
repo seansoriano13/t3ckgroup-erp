@@ -44,6 +44,41 @@ async function uploadToLocalStorage(file, name) {
 }
 
 /**
+ * Asks the server to sign a Cloudinary upload (#1621), so only a signed-in
+ * employee can upload. Returns the form fields to send alongside the file.
+ *
+ * Fallback if the signing function itself is down (network error, 5xx): while
+ * the preset is still unsigned the upload goes ahead unsigned and a warning is
+ * logged, so a function outage does not stop people attaching files. A refusal
+ * (401/403, the person is not signed in) never falls back. Set
+ * VITE_CLOUDINARY_REQUIRE_SIGNED=true once the preset is switched to signed:
+ * then any signing failure stops the upload with a clear message.
+ */
+async function signedUploadFields(uploadPreset) {
+  const requireSigned = import.meta.env.VITE_CLOUDINARY_REQUIRE_SIGNED === "true"
+  const { data, error } = await supabase.functions.invoke("cloudinary-upload-sign", {
+    body: { uploadPreset },
+  })
+  if (!error && data?.success && data.signature) {
+    return {
+      upload_preset: uploadPreset,
+      api_key: data.api_key,
+      timestamp: String(data.timestamp),
+      signature: data.signature,
+    }
+  }
+  const status = error?.context?.status
+  if (status === 401 || status === 403) {
+    throw new Error("You need to be signed in to upload files.")
+  }
+  if (requireSigned) {
+    throw new Error("Could not prepare the upload. Please try again in a moment.")
+  }
+  console.warn("cloudinary-upload-sign failed; uploading unsigned while the preset is still unsigned", error)
+  return { upload_preset: uploadPreset }
+}
+
+/**
  * POST a FormData with upload progress (fetch cannot report it) and abort
  * support. Resolves to the parsed JSON body; rejects with an AbortError when
  * the signal fires.
@@ -134,7 +169,7 @@ export const storageService = {
   },
 
   /**
-   * Upload an image directly to Cloudinary using an unsigned preset.
+   * Upload an image directly to Cloudinary with a server-signed request (see signedUploadFields).
    */
   async uploadToCloudinary(file) {
     if (!file) throw new Error("No file provided.")
@@ -153,7 +188,9 @@ export const storageService = {
 
     const formData = new FormData()
     formData.append("file", fileToUpload)
-    formData.append("upload_preset", uploadPreset)
+    for (const [key, value] of Object.entries(await signedUploadFields(uploadPreset))) {
+      formData.append(key, value)
+    }
 
     const response = await fetch(
       `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`,
@@ -177,7 +214,7 @@ export const storageService = {
    * descriptor shape stored in log metadata.
    *
    * Images reuse uploadToCloudinary() so they still get compressed; everything
-   * else goes to /auto/upload, which the same unsigned preset serves. Cloudinary
+   * else goes to /auto/upload, which the same preset serves. Cloudinary
    * mangles the public id of raw uploads, so the original filename is carried in
    * the descriptor rather than parsed back out of the URL.
    */
@@ -203,7 +240,9 @@ export const storageService = {
 
     const formData = new FormData()
     formData.append("file", file)
-    formData.append("upload_preset", uploadPreset)
+    for (const [key, value] of Object.entries(await signedUploadFields(uploadPreset))) {
+      formData.append(key, value)
+    }
 
     const data = await postWithProgress(
       `https://api.cloudinary.com/v1_1/${cloudName}/auto/upload`,
