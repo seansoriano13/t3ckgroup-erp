@@ -122,6 +122,10 @@ enabled = true
 
 [functions.send-push]
 
+# Signs Cloudinary uploads for signed-in employees (#1621). Needs the function
+# secrets CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET; JWT check stays on.
+[functions.cloudinary-upload-sign]
+
 # The two cron-driven functions authenticate themselves (Bearer CRON_SECRET or the
 # service-role key, _shared/cronAuth.ts). With the gateway's JWT check on, a
 # CRON_SECRET bearer is refused before the function runs, and the public anon key
