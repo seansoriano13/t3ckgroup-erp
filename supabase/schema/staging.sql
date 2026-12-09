@@ -35450,7 +35450,7 @@ begin
   end if;
   select * into v_row from public.transmittals t where t.id = p_transmittal_id;
   if not found then
-    raise exception 'transmittal_attach_packing_file: that Transmittal doesn''t exist' using errcode = 'P0002';
+    raise exception 'transmittal_attach_packing_file: that Transmittal doesn''t exist' using errcode = '22023';
   end if;
   if not public._transmittal_packing_editor(p_transmittal_id) then
     raise exception 'transmittal_attach_packing_file: only the preparer, Purchasing or the Warehouse add Packing List files'
@@ -36727,7 +36727,7 @@ begin
   end if;
   select * into v_file from public.transmittal_packing_files f where f.id = p_file_id for update;
   if not found then
-    raise exception 'transmittal_remove_packing_file: that file doesn''t exist' using errcode = 'P0002';
+    raise exception 'transmittal_remove_packing_file: that file doesn''t exist' using errcode = '22023';
   end if;
   if not public._transmittal_packing_editor(v_file.transmittal_id) then
     raise exception 'transmittal_remove_packing_file: only the preparer, Purchasing or the Warehouse remove Packing List files'
