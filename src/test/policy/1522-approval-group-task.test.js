@@ -2,7 +2,7 @@
  * Group Task rating and HR verification through the approval engine (#1522, spec #1508, ADR 0057): the shared
  * contract suite for the type, plus the checks only Group Tasks have. The same answer leaves the same Group
  * Task, members and history lines as the old path (the rating function, and HR's direct writes).
- * 20270102112000_1522_approval_group_task.sql
+ * 20270102112000_1522_approval_group_task.sql, and the panel's read 20270102121000_1526_approval_group_task_ratings.sql
  *
  * NOTE: written without a local database; the first run is the PR check. Cast: hr created the Group Task (HR sees
  * only the Group Tasks they are on, so the old path's direct writes need that); ordinary is its Evaluator;
@@ -168,6 +168,26 @@ describe("Group Tasks through the engine", () => {
         expect(await waitingFor("hr", bare.id)).toBe(true)
         const active = await seed("ACTIVE")
         expect(await waitingFor("ordinary", active.id)).toBe(false)
+    })
+
+    it("shows HR the members and ratings it verifies, only while the Group Task waits for them (#1526)", async () => {
+        // Made by a head, so HR is not on it and cannot read it (committee_tasks_read has no HR clause).
+        const g = await seed("AWAITING_EVALUATION", { createdBy: "head" })
+        const ratings = (who) => rpc(who, "approval_group_task_ratings", { p_record: g.id })
+        expect((await ratings("hr")).error?.code).toBe("42501") // the Evaluator's step: HR is not asked yet
+        const byEvaluator = await ratings("ordinary") // may read it as its Evaluator
+        expect(byEvaluator.error).toBeNull()
+        expect(byEvaluator.data.members).toHaveLength(2)
+        expect((await rate("ordinary", g.id, g.members, 4, "Good")).error).toBeNull()
+        const byHr = await ratings("hr")
+        expect(byHr.error).toBeNull()
+        expect(byHr.data.description).toContain(MARKER)
+        expect(byHr.data.members.map((m) => m.grade)).toEqual([4, 4])
+        expect(byHr.data.members[0]).toMatchObject({ grade_remarks: "Good" })
+        expect((await ratings("outsider")).error?.code).toBe("42501")
+        // Once HR has answered, nothing waits for them, and they are back to the table's own rule.
+        expect((await answer("hr", g.id, "verify", "approved")).error).toBeNull()
+        expect((await ratings("hr")).error?.code).toBe("42501")
     })
 
     it("tells the Evaluator once when the Group Task goes to them", async () => {

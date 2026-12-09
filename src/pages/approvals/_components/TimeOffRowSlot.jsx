@@ -60,6 +60,9 @@ export function OvertimeAnswerDetail(props) {
   return <HrAnswerDetail credit {...props} />;
 }
 
-export function UndertimeAnswerDetail(props) {
+/** Undertime and Offset: HR's yes may approve fewer hours than asked (#1526 for Offset, as on the HR page). */
+export function ApprovedHoursAnswerDetail(props) {
   return <HrAnswerDetail credit={false} {...props} />;
 }
+
+export const UndertimeAnswerDetail = ApprovedHoursAnswerDetail;

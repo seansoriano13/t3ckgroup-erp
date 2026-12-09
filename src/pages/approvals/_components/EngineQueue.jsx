@@ -115,7 +115,8 @@ export function EngineQueue({ typeKey = null, typeKeys = null }) {
     mutationFn: ({ item, step, answer: a, reason, detail = {} }) =>
       // Every row here waits: an answer from a list that is out of date is refused, not applied over the newer one.
       approvalService.answer({ type: item.typeKey, recordId: item.recordId, step, answer: a, reason, detail, seenState: "waiting" }),
-    onSuccess: (_data, { answer: a }) => toast.success(ANSWERED[a] ?? "Answered."),
+    onSuccess: (_data, { item, step, answer: a }) =>
+      toast.success(APPROVAL_TYPES[item.typeKey]?.stepDone?.[step]?.[a] ?? ANSWERED[a] ?? "Answered."),
     onError: (err) => toast.error(refusal(err)),
     onSettled: (_data, _err, { item }) => {
       queryClient.invalidateQueries({ queryKey: approvalQueueKey });

@@ -4,7 +4,7 @@ import { getPermissionContext, userIsRequestApprover } from "../../../utils/perm
 import { isStaleSince } from "../../../utils/approvalQueue.js";
 import { PurchaseRequestItemsSection } from "./PurchaseRequestItemsSection";
 import { LeaveSlot } from "./LeaveSlot";
-import { OvertimeAnswerDetail, TimeOffRowSlot, UndertimeAnswerDetail } from "./TimeOffRowSlot";
+import { ApprovedHoursAnswerDetail, OvertimeAnswerDetail, TimeOffRowSlot, UndertimeAnswerDetail } from "./TimeOffRowSlot";
 import { ActivitySlot } from "./ActivitySlot";
 import { TaskAnswerDetail, TaskSlot } from "./TaskSlot";
 import { GroupTaskSlot } from "./GroupTaskSlot";
@@ -21,6 +21,7 @@ import { GroupTaskSlot } from "./GroupTaskSlot";
  * - `openRecord(params, id)` is the address of the record's own window, for an Approval already answered.
  * - `openPath(id)`, where the record has a page of its own and not a window, is that page's route; it wins over `openRecord`.
  * - `Slot` is the part particular to the type, shown inside the shared review panel.
+ * - `stepDone`, where a step has its own word for a yes (Verify), is the confirmation shown after it (Verified.).
  */
 export const APPROVAL_TYPES = {
   request_approval: {
@@ -98,7 +99,8 @@ const leaveType = (key, label) => ({
 });
 APPROVAL_TYPES.sil_leave = leaveType("sil_leave", "SIL leave");
 APPROVAL_TYPES.lwop_leave = leaveType("lwop_leave", "LWOP");
-APPROVAL_TYPES.offset_leave = leaveType("offset_leave", "Offset");
+// HR may approve fewer Offset hours than asked, as on the HR Time Off page (#1526): a one-click yes approves them all.
+APPROVAL_TYPES.offset_leave = { ...leaveType("offset_leave", "Offset"), AnswerDetail: ApprovedHoursAnswerDetail };
 
 /**
  * Overtime and Undertime (#1524): the department head, then HR, as Time off. A head's no needs a reason and leaves it
@@ -171,6 +173,7 @@ APPROVAL_TYPES.task = {
   oneClick: [],
   labels: { returned: "Return" },
   stepLabels: { verify: { approved: "Verify" } },
+  stepDone: { verify: { approved: "Verified." } },
   reasonLabel: "Remarks",
   reasonPlaceholder: "Remarks (needed to return). The person who logged it will see them.",
   reasonPresets: ["Please add more detail.", "Wrong date.", "Attach the proof of work."],
@@ -207,6 +210,7 @@ APPROVAL_TYPES.group_task = {
   answerElsewhere: ["rate"],
   labels: { returned: "Return" },
   stepLabels: { verify: { approved: "Verify" } },
+  stepDone: { verify: { approved: "Verified." } },
   reasonLabel: "Reason",
   reasonPlaceholder: "Reason (needed to return). It goes back to its members.",
   reasonPresets: ["Please recount.", "Wrong date.", "Attach the proof of work."],
