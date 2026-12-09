@@ -145,6 +145,9 @@ export const NOTIFICATION_TARGETS = {
   // #1521: tasks in the approval engine.
   TASK_APPROVAL_NEEDED: { module: "tasks", icon: "Clock", target: taskTarget },
   TASK_APPROVAL_ANSWERED: { module: "tasks", icon: "CheckCircle2", target: taskTarget },
+  // #1522: Group Tasks in the approval engine.
+  GROUP_TASK_APPROVAL_NEEDED: { module: "tasks", icon: "Clock", target: groupTaskTarget },
+  GROUP_TASK_APPROVAL_ANSWERED: { module: "tasks", icon: "CheckCircle2", target: groupTaskTarget },
   NEW_TASK_SUBMITTED: { module: "tasks", icon: "FileText", target: taskTarget },
   TASK_COMMENT: { module: "tasks", icon: "MessageCircle", target: taskTarget },
   TASK_AWAITING_APPROVAL: { module: "tasks", icon: "Clock", target: taskTarget },
