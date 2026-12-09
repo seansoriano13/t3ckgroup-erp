@@ -31580,8 +31580,22 @@ CREATE OR REPLACE FUNCTION public.sor_locked_summary(p_opportunity_id uuid)
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select s.sales_reference, s.project_title, s.current_stage_name, s.is_restricted
-  from public.sor_locked_summaries(array[p_opportunity_id]) s
+  select
+    o.sales_reference,
+    o.project_title,
+    fs.name,
+    (
+      (
+        public.sor_is_deal_team(o, public.get_employee_id())
+        or public.sor_always_sees(o, public.get_employee_id())
+      )
+      and public.sor_is_stage_shut_out(o, public.get_employee_id(), o.flow_stage_id)
+      and not public.is_super_admin()
+    )
+  from public.sales_opportunities o
+  left join public.flow_stages fs on fs.id = o.flow_stage_id
+  where o.id = p_opportunity_id
+    and public.sor_access_level(p_opportunity_id) in ('full', 'participant', 'locked')
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.sor_logs_for_sors(p_opportunity_ids uuid[])
