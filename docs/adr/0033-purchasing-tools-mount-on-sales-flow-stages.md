@@ -1,6 +1,6 @@
 # Purchasing's one-per-SOR tools mount on Sales Flow stages
 
-**Status:** accepted (2026-10-05)
+**Status:** accepted (2026-10-05). Request Packing List retired (2026-12, spec #1534): see the note at the end.
 
 Purchasing's tools that exist once per SOR, which are the **Purchase Request**,
 the **Costing Matrix** and a **Packing List request**, mount on Sales Flow
@@ -80,3 +80,13 @@ only when the stage knows enough to fill it.
 - **Keep the matrix from registration and mount only its call-in.** Rejected:
   every SOR on every Sale Type would carry an empty matrix. The flows that buy
   nothing, such as Legacy Pipeline, would show a tool nobody uses.
+
+## Update: Request Packing List is retired (#1534)
+
+The **Request Packing List** action is gone. The Warehouse-made Packing List it
+created was not needed, because the supplier already provides the list, and the
+supplier's Packing List now goes on the Transmittal as files. Live flows had the
+action archived (#1538), and a flow version saved earlier moves normally past it
+without a question or a draft. The database refuses a new Packing List (#1539);
+saved rows stay. The rest of this decision, the Purchase Request and the Costing
+Matrix mounting on stages, stands.

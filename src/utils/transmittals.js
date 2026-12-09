@@ -70,6 +70,8 @@ export function shapeTransmittal(row) {
     cancelReason: row.cancel_reason ?? null,
     stages: row.stages ?? [],
     evidence: row.evidence ?? [],
+    // The supplier's Packing List files (#1535), in the order added.
+    packingFiles: [...(row.packing_files ?? [])].sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))),
     checkBy: {
       first: checkBySlot(row.check_by_first_id, row.check_by_first, row.check_by_first_at, row.check_by_first_signature_declined),
       second: checkBySlot(row.check_by_second_id, row.check_by_second, row.check_by_second_at, row.check_by_second_signature_declined),

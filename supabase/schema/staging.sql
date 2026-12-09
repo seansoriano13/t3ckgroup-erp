@@ -2111,6 +2111,18 @@ create table if not exists public."transmittal_lines" (
   "over_claim_remark" text
 );
 
+create table if not exists public."transmittal_packing_files" (
+  "id" uuid not null default gen_random_uuid(),
+  "transmittal_id" uuid not null,
+  "storage_path" text not null,
+  "file_name" text not null,
+  "mime_type" text not null,
+  "size_bytes" bigint not null,
+  "added_by" uuid,
+  "created_at" timestamp with time zone not null default now(),
+  "source_ipas_document_file_id" uuid
+);
+
 create table if not exists public."transmittal_pending_notices" (
   "id" uuid not null default gen_random_uuid(),
   "transmittal_id" uuid not null,
@@ -2401,6 +2413,7 @@ alter table tasks add constraint "tasks_pkey" PRIMARY KEY (id);
 alter table transmittal_cleared_signatures add constraint "transmittal_cleared_signatures_pkey" PRIMARY KEY (id);
 alter table transmittal_ipas add constraint "transmittal_ipas_pkey" PRIMARY KEY (id);
 alter table transmittal_lines add constraint "transmittal_lines_pkey" PRIMARY KEY (id);
+alter table transmittal_packing_files add constraint "transmittal_packing_files_pkey" PRIMARY KEY (id);
 alter table transmittal_pending_notices add constraint "transmittal_pending_notices_pkey" PRIMARY KEY (id);
 alter table transmittal_products add constraint "transmittal_products_pkey" PRIMARY KEY (id);
 alter table transmittal_references add constraint "transmittal_references_pkey" PRIMARY KEY (id);
@@ -2460,6 +2473,7 @@ alter table sor_stage_field_values add constraint "sor_stage_field_values_unique
 alter table sor_stage_visits add constraint "sor_stage_visits_unique_sequence" UNIQUE (opportunity_id, sequence);
 alter table transmittal_ipas add constraint "transmittal_ipas_key" UNIQUE (transmittal_id, ipas_id);
 alter table transmittal_lines add constraint "transmittal_lines_position_key" UNIQUE (transmittal_id, "position");
+alter table transmittal_packing_files add constraint "transmittal_packing_files_path_key" UNIQUE (storage_path);
 alter table transmittal_products add constraint "transmittal_products_key" UNIQUE (transmittal_id, option_id);
 alter table transmittal_references add constraint "transmittal_references_key" UNIQUE (transmittal_id, option_id);
 alter table transmittal_sors add constraint "transmittal_sors_key" UNIQUE (transmittal_id, opportunity_id);
@@ -2772,6 +2786,9 @@ alter table transmittal_lines add constraint "transmittal_lines_tech_na_remark_c
 alter table transmittal_lines add constraint "transmittal_lines_tech_rating_chk" CHECK (((tech_rating IS NULL) OR (tech_rating = ANY (ARRAY['gc'::text, 'na'::text]))));
 alter table transmittal_lines add constraint "transmittal_lines_wh_na_remark_chk" CHECK (((wh_rating IS DISTINCT FROM 'na'::text) OR ((wh_remark IS NOT NULL) AND (length(btrim(wh_remark)) > 0))));
 alter table transmittal_lines add constraint "transmittal_lines_wh_rating_chk" CHECK (((wh_rating IS NULL) OR (wh_rating = ANY (ARRAY['gc'::text, 'na'::text]))));
+alter table transmittal_packing_files add constraint "transmittal_packing_files_mime_chk" CHECK ((mime_type = ANY (ARRAY['application/pdf'::text, 'image/jpeg'::text, 'image/png'::text])));
+alter table transmittal_packing_files add constraint "transmittal_packing_files_name_chk" CHECK ((length(btrim(file_name)) > 0));
+alter table transmittal_packing_files add constraint "transmittal_packing_files_size_chk" CHECK (((size_bytes > 0) AND (size_bytes <= 52428800)));
 alter table transmittal_stages add constraint "transmittal_stages_completed_chk" CHECK (((completed_at IS NULL) OR (completed_by IS NOT NULL)));
 alter table transmittal_stages add constraint "transmittal_stages_stage_chk" CHECK ((stage = ANY (ARRAY['warehouse_checking'::text, 'warehouse_releasing'::text, 'technical_inspection'::text])));
 alter table transmittals add constraint "transmittals_cancelled_chk" CHECK (((state <> 'cancelled'::text) OR ((cancelled_at IS NOT NULL) AND (cancel_reason IS NOT NULL) AND (length(btrim(cancel_reason)) > 0))));
@@ -3143,6 +3160,8 @@ alter table transmittal_lines add constraint "transmittal_lines_opportunity_id_f
 alter table transmittal_lines add constraint "transmittal_lines_tech_in_charge_id_fkey" FOREIGN KEY (tech_in_charge_id) REFERENCES employees(id);
 alter table transmittal_lines add constraint "transmittal_lines_transmittal_id_fkey" FOREIGN KEY (transmittal_id) REFERENCES transmittals(id) ON DELETE CASCADE;
 alter table transmittal_lines add constraint "transmittal_lines_wh_in_charge_id_fkey" FOREIGN KEY (wh_in_charge_id) REFERENCES employees(id);
+alter table transmittal_packing_files add constraint "transmittal_packing_files_added_by_fkey" FOREIGN KEY (added_by) REFERENCES employees(id);
+alter table transmittal_packing_files add constraint "transmittal_packing_files_transmittal_id_fkey" FOREIGN KEY (transmittal_id) REFERENCES transmittals(id);
 alter table transmittal_pending_notices add constraint "transmittal_pending_notices_signer_id_fkey" FOREIGN KEY (signer_id) REFERENCES employees(id) ON DELETE SET NULL;
 alter table transmittal_pending_notices add constraint "transmittal_pending_notices_stage_id_fkey" FOREIGN KEY (stage_id) REFERENCES transmittal_stages(id) ON DELETE CASCADE;
 alter table transmittal_pending_notices add constraint "transmittal_pending_notices_transmittal_id_fkey" FOREIGN KEY (transmittal_id) REFERENCES transmittals(id) ON DELETE CASCADE;
@@ -3389,6 +3408,9 @@ CREATE INDEX transmittal_ipas_ipas_id_idx ON public.transmittal_ipas USING btree
 CREATE INDEX transmittal_lines_ipas_id_idx ON public.transmittal_lines USING btree (ipas_id);
 CREATE INDEX transmittal_lines_opportunity_id_idx ON public.transmittal_lines USING btree (opportunity_id);
 CREATE INDEX transmittal_lines_transmittal_id_idx ON public.transmittal_lines USING btree (transmittal_id);
+CREATE INDEX transmittal_packing_files_added_by_idx ON public.transmittal_packing_files USING btree (added_by);
+CREATE INDEX transmittal_packing_files_slip_idx ON public.transmittal_packing_files USING btree (transmittal_id, created_at);
+CREATE INDEX transmittal_packing_files_source_idx ON public.transmittal_packing_files USING btree (source_ipas_document_file_id) WHERE (source_ipas_document_file_id IS NOT NULL);
 CREATE INDEX transmittal_pending_notices_due_idx ON public.transmittal_pending_notices USING btree (due_at) WHERE ((sent_at IS NULL) AND (cancelled_at IS NULL));
 CREATE UNIQUE INDEX transmittal_pending_notices_signature_key ON public.transmittal_pending_notices USING btree (stage_id, signed_at);
 CREATE INDEX transmittal_products_option_id_idx ON public.transmittal_products USING btree (option_id);
@@ -3561,6 +3583,7 @@ alter table public."tasks" enable row level security;
 alter table public."transmittal_cleared_signatures" enable row level security;
 alter table public."transmittal_ipas" enable row level security;
 alter table public."transmittal_lines" enable row level security;
+alter table public."transmittal_packing_files" enable row level security;
 alter table public."transmittal_pending_notices" enable row level security;
 alter table public."transmittal_products" enable row level security;
 alter table public."transmittal_references" enable row level security;
@@ -5437,6 +5460,11 @@ create policy "transmittal_ipas_read" on public."transmittal_ipas"
   to authenticated
   using (transmittal_can_read(transmittal_id));
 create policy "transmittal_lines_read" on public."transmittal_lines"
+  as permissive
+  for select
+  to authenticated
+  using (transmittal_can_read(transmittal_id));
+create policy "transmittal_packing_files_read" on public."transmittal_packing_files"
   as permissive
   for select
   to authenticated
@@ -14013,6 +14041,48 @@ AS $function$
     join public.ipas i on i.id = m.ipas_id
    where m.po_left is not null
      and m.carrying > greatest(m.po_left, 0);
+$function$
+;
+CREATE OR REPLACE FUNCTION public._transmittal_packing_editor(p_transmittal_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select coalesce(public.has_purchasing_access(), false)
+    or public.transmittal_on_list('transmittal_warehouse')
+    or exists (
+      select 1 from public.transmittals t
+       where t.id = p_transmittal_id
+         and t.prepared_by = public.get_employee_id()
+    );
+$function$
+;
+CREATE OR REPLACE FUNCTION public._transmittal_packing_open_editor(p_transmittal_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select public.get_employee_id() is not null
+     and public._transmittal_packing_editor(p_transmittal_id)
+     and exists (
+       select 1 from public.transmittals t
+        where t.id = p_transmittal_id and t.state not in ('closed', 'cancelled')
+     );
+$function$
+;
+CREATE OR REPLACE FUNCTION public._transmittal_packing_slip_id(p_name text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO 'public', 'storage'
+AS $function$
+begin
+  return (storage.foldername(p_name))[1]::uuid;
+exception when others then
+  return null;
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._transmittal_po_line_left(p_ipas_id uuid, p_line_id integer, p_exclude uuid DEFAULT NULL::uuid)
@@ -29045,6 +29115,18 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.packing_lists_refuse_new()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  raise exception 'packing_lists: Packing Lists are no longer used. The supplier''s Packing List goes on the Transmittal.'
+    using errcode = '42501';
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.pms_evidence_guard()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -36853,6 +36935,12 @@ begin
 
   for v_action in select * from jsonb_array_elements(coalesce(p_actions, '[]'::jsonb))
   loop
+    -- #1538: Request Packing List is retired. An older Flow Snapshot may still carry it; skip it
+    -- before any run, notification or question exists.
+    if v_action->>'kind' = 'request_packing_list' then
+      continue;
+    end if;
+
     v_run := public.sor_begin_action_run(
       p_opportunity_id,
       p_stage_id,
@@ -37714,6 +37802,54 @@ begin
   returning id into v_id;
 
   return jsonb_build_object('id', v_id, 'transmittal_id', v_row.id, 'stage_id', p_stage_id);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.transmittal_attach_packing_file(p_transmittal_id uuid, p_path text, p_file_name text, p_mime text, p_size bigint, p_source_file_id uuid DEFAULT NULL::uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'storage'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_row public.transmittals;
+  v_id uuid;
+begin
+  if v_actor is null then
+    raise exception 'transmittal_attach_packing_file: not signed in' using errcode = '42501';
+  end if;
+  select * into v_row from public.transmittals t where t.id = p_transmittal_id;
+  if not found then
+    raise exception 'transmittal_attach_packing_file: that Transmittal doesn''t exist' using errcode = '22023';
+  end if;
+  if not public._transmittal_packing_editor(p_transmittal_id) then
+    raise exception 'transmittal_attach_packing_file: only the preparer, Purchasing or the Warehouse add Packing List files'
+      using errcode = '42501';
+  end if;
+  if v_row.state in ('closed', 'cancelled') then
+    raise exception 'transmittal_attach_packing_file: % is closed or cancelled; its Packing List files can''t change', v_row.number
+      using errcode = '42501';
+  end if;
+  if p_mime is null or p_mime not in ('application/pdf', 'image/jpeg', 'image/png') then
+    raise exception 'transmittal_attach_packing_file: a Packing List file is a PDF, JPG or PNG' using errcode = '22023';
+  end if;
+  if p_size is null or p_size <= 0 or p_size > 52428800 then
+    raise exception 'transmittal_attach_packing_file: a file is 50 MB or less' using errcode = '22023';
+  end if;
+  if p_path is null or public._transmittal_packing_slip_id(p_path) is distinct from p_transmittal_id then
+    raise exception 'transmittal_attach_packing_file: that file isn''t stored for this Transmittal' using errcode = '22023';
+  end if;
+
+  insert into public.transmittal_packing_files
+    (transmittal_id, storage_path, file_name, mime_type, size_bytes, added_by, source_ipas_document_file_id)
+  values (p_transmittal_id, p_path, coalesce(nullif(btrim(p_file_name), ''), 'file'), p_mime, p_size, v_actor, p_source_file_id)
+  returning id into v_id;
+
+  perform public._transmittal_event(p_transmittal_id, v_actor, 'packing_file_added',
+    jsonb_build_object('file_name', p_file_name));
+
+  return jsonb_build_object('id', v_id, 'transmittal_id', p_transmittal_id);
 end;
 $function$
 ;
@@ -38623,6 +38759,36 @@ AS $function$
   );
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.transmittal_packing_files_guard()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_state text;
+  v_number text;
+begin
+  if tg_op = 'UPDATE' then
+    raise exception 'transmittal_packing_files: a file is added or removed, never changed' using errcode = '42501';
+  end if;
+
+  select t.state, t.number into v_state, v_number
+    from public.transmittals t
+   where t.id = coalesce(new.transmittal_id, old.transmittal_id);
+
+  if v_state in ('closed', 'cancelled') then
+    raise exception 'transmittal: % is closed or cancelled; its Packing List files can''t change', v_number
+      using errcode = '42501';
+  end if;
+
+  if tg_op = 'DELETE' then
+    return old;
+  end if;
+  return new;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.transmittal_pickable_po_lines(p_search text DEFAULT NULL::text)
  RETURNS TABLE(ipas_id uuid, ipas_number text, po_number text, odoo_po_line_id integer, product_name text, quantity numeric, unit text, entity text, sors jsonb, "left" numeric)
  LANGUAGE plpgsql
@@ -38912,6 +39078,44 @@ begin
   ));
 
   return jsonb_build_object('id', p_evidence_id, 'storage_path', v_ev.storage_path);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.transmittal_remove_packing_file(p_file_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_file public.transmittal_packing_files;
+  v_state text;
+  v_number text;
+begin
+  if v_actor is null then
+    raise exception 'transmittal_remove_packing_file: not signed in' using errcode = '42501';
+  end if;
+  select * into v_file from public.transmittal_packing_files f where f.id = p_file_id for update;
+  if not found then
+    raise exception 'transmittal_remove_packing_file: that file doesn''t exist' using errcode = '22023';
+  end if;
+  if not public._transmittal_packing_editor(v_file.transmittal_id) then
+    raise exception 'transmittal_remove_packing_file: only the preparer, Purchasing or the Warehouse remove Packing List files'
+      using errcode = '42501';
+  end if;
+  select t.state, t.number into v_state, v_number from public.transmittals t where t.id = v_file.transmittal_id;
+  if v_state in ('closed', 'cancelled') then
+    raise exception 'transmittal_remove_packing_file: % is closed or cancelled; its Packing List files can''t change', v_number
+      using errcode = '42501';
+  end if;
+
+  delete from public.transmittal_packing_files where id = p_file_id;
+
+  perform public._transmittal_event(v_file.transmittal_id, v_actor, 'packing_file_removed',
+    jsonb_build_object('file_name', v_file.file_name));
+
+  return jsonb_build_object('id', p_file_id, 'storage_path', v_file.storage_path);
 end;
 $function$
 ;
@@ -40562,6 +40766,7 @@ CREATE TRIGGER overtime_requests_time_off_guard BEFORE INSERT OR UPDATE ON publi
 CREATE TRIGGER packing_list_boxes_guard BEFORE INSERT OR DELETE OR UPDATE ON public.packing_list_boxes FOR EACH ROW EXECUTE FUNCTION packing_list_boxes_guard();
 CREATE TRIGGER packing_list_contents_guard BEFORE INSERT OR DELETE OR UPDATE ON public.packing_list_contents FOR EACH ROW EXECUTE FUNCTION packing_list_contents_guard();
 CREATE TRIGGER packing_lists_guard BEFORE DELETE OR UPDATE ON public.packing_lists FOR EACH ROW EXECUTE FUNCTION packing_lists_guard();
+CREATE TRIGGER packing_lists_refuse_new BEFORE INSERT ON public.packing_lists FOR EACH ROW EXECUTE FUNCTION packing_lists_refuse_new();
 CREATE TRIGGER pms_evidence_guard BEFORE INSERT OR DELETE OR UPDATE ON public.pms_evidence FOR EACH ROW EXECUTE FUNCTION pms_evidence_guard();
 CREATE TRIGGER pms_handoff_events_no_change BEFORE DELETE OR UPDATE ON public.pms_handoff_events FOR EACH ROW EXECUTE FUNCTION pms_handoff_events_append_only();
 CREATE TRIGGER pms_handoff_events_no_truncate BEFORE TRUNCATE ON public.pms_handoff_events FOR EACH STATEMENT EXECUTE FUNCTION pms_handoff_events_append_only();
@@ -40639,6 +40844,7 @@ CREATE TRIGGER trg_tasks_guard_review BEFORE INSERT OR UPDATE ON public.tasks FO
 CREATE TRIGGER transmittal_cleared_signatures_no_change BEFORE DELETE OR UPDATE ON public.transmittal_cleared_signatures FOR EACH ROW EXECUTE FUNCTION transmittal_cleared_signatures_append_only();
 CREATE TRIGGER transmittal_lines_guard BEFORE INSERT OR DELETE OR UPDATE ON public.transmittal_lines FOR EACH ROW EXECUTE FUNCTION transmittal_lines_guard();
 CREATE TRIGGER transmittal_lines_sync_links AFTER INSERT OR DELETE OR UPDATE ON public.transmittal_lines FOR EACH ROW EXECUTE FUNCTION transmittal_lines_sync_links();
+CREATE TRIGGER transmittal_packing_files_guard BEFORE INSERT OR DELETE OR UPDATE ON public.transmittal_packing_files FOR EACH ROW EXECUTE FUNCTION transmittal_packing_files_guard();
 CREATE TRIGGER transmittal_products_guard BEFORE INSERT OR DELETE OR UPDATE ON public.transmittal_products FOR EACH ROW EXECUTE FUNCTION transmittal_children_guard();
 CREATE TRIGGER transmittal_references_guard BEFORE INSERT OR DELETE OR UPDATE ON public.transmittal_references FOR EACH ROW EXECUTE FUNCTION transmittal_children_guard();
 CREATE TRIGGER transmittal_stages_guard BEFORE DELETE OR UPDATE ON public.transmittal_stages FOR EACH ROW EXECUTE FUNCTION transmittal_stages_guard();

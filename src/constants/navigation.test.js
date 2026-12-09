@@ -332,7 +332,6 @@ describe("navigation registry", () => {
         "Canvasses",
         "IPAS",
         "Transmittals",
-        "Packing Lists",
       ]);
     });
 
@@ -343,9 +342,9 @@ describe("navigation registry", () => {
     // Purchasing access, Finance access and Super Admins only, so a sign-off
     // list reaches IPAS without it.
     it.each([
-      ["Finance access", { has_finance_flow: true }, ["Purchase Requests", "Purchasing Dashboard", "IPAS", "Transmittals", "Packing Lists"]],
-      ["a sign-off list", { isIpasSigner: true }, ["Purchase Requests", "IPAS", "Transmittals", "Packing Lists"]],
-      ["a Super Admin", { isSuperAdmin: true }, ["Purchase Requests", "Purchasing Dashboard", "Canvasses", "IPAS", "Transmittals", "Packing Lists"]],
+      ["Finance access", { has_finance_flow: true }, ["Purchase Requests", "Purchasing Dashboard", "IPAS", "Transmittals"]],
+      ["a sign-off list", { isIpasSigner: true }, ["Purchase Requests", "IPAS", "Transmittals"]],
+      ["a Super Admin", { isSuperAdmin: true }, ["Purchase Requests", "Purchasing Dashboard", "Canvasses", "IPAS", "Transmittals"]],
     ])("offers IPAS to someone with %s", (_, flags, labels) => {
       const groups = getFilteredNavigationGroups({ id: "reader", ...flags });
       const purchasing = groups.find((g) => g.key === "purchasing");

@@ -50,7 +50,6 @@ function openModal(deal, extraProps = {}) {
   stubRpc("ipas_standing_for_sor", []);
   stubRpc("handoffs_for_sor", {
     transmittals: [{ id: "t-1", number: "TG03-901", prepared_on: "2026-10-15", priority: "high", state: "awaiting_check", na_count: 0, can_open: false }],
-    packing_lists: [],
   });
   renderWithProviders(
     <MemoryRouter initialEntries={["/sors"]}>
@@ -93,7 +92,7 @@ describe("the PMS tab", () => {
     // The moved sections.
     expect(await screen.findByText("TGIPAS_052")).toBeInTheDocument();
     expect(await screen.findByText("TG03-901")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: /Transmittals and Packing Lists/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /^Transmittals$/ })).toBeInTheDocument();
   });
 
   it("opens the Costing Desk at the matrix's own address, remembering the SOR it came from", async () => {
@@ -208,7 +207,7 @@ describe("the SOR window over the S0 Evaluation sheet (#886)", () => {
     authUser = { id: owner.id, isSuperAdmin: true };
     stubRpc("ipas_summaries_for_sor", []);
     stubRpc("ipas_standing_for_sor", []);
-    stubRpc("handoffs_for_sor", { transmittals: [], packing_lists: [] });
+    stubRpc("handoffs_for_sor", { transmittals: [] });
     stubEdgeFunction("odoo-sor-lookup", { success: true, found: true, order: { id: 1, name: "S1", state: "sale" }, customer: {}, items: [] });
     stubCostingMatrixRpcs({ tier: "price", bands: ["sales"] });
 

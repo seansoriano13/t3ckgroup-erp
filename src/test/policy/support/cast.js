@@ -275,7 +275,7 @@ export async function teardownCast() {
 
     // IPAS history can't be deleted by anyone, so IPAS go by the one route
     // that switches the triggers off (support/ipas.js), before their employees.
-    // Transmittals and Packing Lists hold IPAS, SORs and employees, so they go first.
+    // Transmittals hold IPAS, SORs and employees, so they go first.
     await purgeFixtureTransmittals(`%@${FIXTURE_DOMAIN}`)
     // Costing history is append-only too (support/costing.js).
     await purgeFixtureCosting(`%@${FIXTURE_DOMAIN}`)

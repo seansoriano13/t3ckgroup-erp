@@ -7,7 +7,6 @@ import { parseChecklist } from "../../utils/checklist";
 import { Switch } from "../ui/switch";
 import { extraRequesters, purchaseRequestSummary } from "../../utils/purchaseRequestAction";
 import { costingMatrixSummary } from "../../utils/costingMatrixAction";
-import { packingListSummary } from "../../utils/packingListAction";
 
 /**
  * What an action will actually create, read back from the config it was saved
@@ -82,8 +81,6 @@ export default function StageActionDetail({
       ? "Purchasing members"
       : action.kind === "open_costing_matrix" || action.kind === "evaluate_specification"
       ? "Extra members"
-      : action.kind === "request_packing_list"
-      ? "Told to pack"
       : assigneeNames.length === 0
       ? null
       : assigneeNames.length <= 2
@@ -110,7 +107,7 @@ export default function StageActionDetail({
       </Field>
 
       {action.kind === "request_packing_list" ? (
-        <Field label="Packing List">{packingListSummary(config, nameOf)}</Field>
+        <Field label="Retired">This action does nothing any more. A move skips it.</Field>
       ) : action.kind === "open_costing_matrix" || action.kind === "evaluate_specification" ? (
         <>
           <Field label="S0 Evaluation">{costingMatrixSummary(config, nameOf)}</Field>

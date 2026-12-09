@@ -9,8 +9,8 @@ import PurchaseRequestCard from "./PurchaseRequestCard";
 /**
  * The sections of one SOR's PMS file, shared by the SOR window's PMS tab and the PMS page
  * (`/purchasing/pms/:id`, #1021) so the two cannot drift apart. PMS (#267): one SOR's purchasing file. The Costing Matrix, then the Purchase
- * Request card (#310), the IPAS summaries (#249, #265) and the Transmittals and
- * Packing Lists (#257), which moved here from the Summary and This stage
+ * Request card (#310), the IPAS summaries (#249, #265) and the Transmittals
+ * (#257), which moved here from the Summary and This stage
  * unchanged. Each section but the matrix renders nothing when it has nothing to
  * show; before the matrix opens it says so in one plain line. Either way an SOR
  * with no matrix yet and no orders shows a calm page, not an error.
@@ -35,7 +35,7 @@ export default function PmsSections({ opportunityId, opportunity, headerAction =
       {/* #249: renders nothing when no IPAS names this SOR (or the viewer cannot read it). */}
       <IpasSorSection opportunityId={opportunityId} />
 
-      {/* #257: renders nothing when no Transmittal or Packing List names this SOR. */}
+      {/* #257: renders nothing when no Transmittal names this SOR. */}
       <HandoffsSorSection opportunityId={opportunityId} />
 
       {/* #689: renders nothing when no Direct request names this SOR (or the viewer cannot read it). */}
