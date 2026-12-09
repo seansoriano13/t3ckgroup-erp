@@ -63,6 +63,7 @@ stable
 security definer
 set search_path = public
 as $$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated (caller = the engine).
   select p_stage in ('warehouse_checking', 'warehouse_releasing', 'technical_inspection')
      and exists (select 1 from public.transmittals t where t.id = p_record and t.submitted_at is not null and t.state = p_stage);
 $$;
@@ -270,6 +271,7 @@ stable
 security definer
 set search_path = public
 as $$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated (caller = the engine).
   select t.id from public.transmittals t where t.submitted_at is not null;
 $$;
 revoke all on function public._approval_transmittal_records() from public, anon, authenticated;
@@ -311,6 +313,7 @@ stable
 security definer
 set search_path = public
 as $$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated (caller = the engine).
   select exists (
     select 1 from public.transmittals t
      where t.id = p_record and t.submitted_at is not null

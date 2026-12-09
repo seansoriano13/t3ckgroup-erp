@@ -257,10 +257,7 @@ export default function SideNav() {
   });
 
   // Get domain-driven filtered groups and quick actions from declarative registry
-  const activeGroups = getFilteredNavigationGroups(user)
-    // A link tied to a flag (the All approvals page, #1513) shows only once the flag is on.
-    .map((g) => ({ ...g, links: g.links.filter((l) => !l.requiresBadge || badges?.[l.requiresBadge]) }))
-    .filter((g) => g.links.length > 0);
+  const activeGroups = getFilteredNavigationGroups(user, badges);
   const releaseNotesDot = useReleaseNotesDot(user);
   // A nav item's `dot` names which "something new" dot it shows.
   const navDots = { releaseNotes: releaseNotesDot };

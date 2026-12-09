@@ -85,6 +85,7 @@ stable
 security definer
 set search_path = public
 as $$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated (caller = the engine).
   select (select count(distinct s.role) from public.ipas_signoffs s
            where s.ipas_id = p_ipas and s.section = 7 and s.role in ('received', 'noted', 'checked') and s.cleared_at is null) = 3;
 $$;
@@ -98,6 +99,7 @@ stable
 security definer
 set search_path = public
 as $$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated (caller = the engine).
   select case when p_type = 'ipas_filing'
               then case when public._approval_ipas_filing_checked(p_ipas) then 'file' else 'check' end
               else public._approval_ipas_step(p_type) end;
