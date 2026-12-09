@@ -173,6 +173,21 @@ describe("Stage 2 shuts out the support_sales role", () => {
         expect(data[0]).toHaveProperty("current_stage_name")
     })
 
+    // Hotfix 2026-12-09: My work reads every headline in one call. It must answer
+    // exactly as the one-SOR call does, for everyone.
+    it("the many-SOR summary answers exactly as the one-SOR summary, keyed by SOR", async () => {
+        for (const who of ["support", "dealOwner", "superAdmin", "outsider"]) {
+            const client = await clientFor(who)
+            const one = await client.rpc("sor_locked_summary", { p_opportunity_id: sorId })
+            const many = await client.rpc("sor_locked_summaries", { p_opportunity_ids: [sorId] })
+            if (one.error) throw one.error
+            if (many.error) throw many.error
+            expect(many.data.map(({ opportunity_id, ...rest }) => ({ opportunity_id, rest })), who).toEqual(
+                one.data.map((rest) => ({ opportunity_id: sorId, rest })),
+            )
+        }
+    })
+
     it("the Support Salesperson cannot move the SOR out of Stage 2", async () => {
         const client = await clientFor("support")
         const { data, error } = await client

@@ -14,6 +14,15 @@ import { purchaseRequestService } from "../services/purchaseRequestService";
 import { approvalQueueFor } from "../components/purchase-request/queryKeys";
 import { useApprovalWaiting } from "../components/approval/useApprovalEngine";
 
+/**
+ * How long a badge count is trusted before a tab return reads it again. The
+ * counts were re-read on every tab return after 30 s (the Activities one every
+ * time), a burst of about fifteen requests that helped run prod out of memory
+ * on 2026-12-09. Acting on an item still refreshes its count at once (the
+ * pages invalidate these keys), and Activities stay live through realtime; only
+ * a change someone else makes can take up to five minutes to show.
+ */
+export const NAV_BADGE_STALE_MS = 5 * 60 * 1000;
 
 /**
  * Custom hook that fetches live pending badge counts for navigation links.
@@ -55,7 +64,7 @@ export function useNavBadges(user) {
     queryKey: ["navHeadPendingApprovals", user?.id],
     queryFn: () => headApprovalService.getPendingForHead(user.id, { all: isSuperAdmin || isHr }),
     enabled: !!user?.id && (isSuperAdmin || isHead || isHr),
-    staleTime: 30000,
+    staleTime: NAV_BADGE_STALE_MS,
   });
   const leaveApprovals = isSuperAdmin || isHead || isHr ? pendingHeadApprovals.length : 0;
 
@@ -67,7 +76,7 @@ export function useNavBadges(user) {
     queryKey: ["meeting-requests", "nav-badge", isHr, isSuperAdmin],
     queryFn: () => meetingRequestService.countPendingForApprover({ isHr, isSuperAdmin }),
     enabled: !!user?.id && canSeeMeetings,
-    staleTime: 0,
+    staleTime: NAV_BADGE_STALE_MS,
   });
   const meetingApprovals = canSeeMeetings ? pendingMeetings : 0;
 
@@ -77,7 +86,7 @@ export function useNavBadges(user) {
     queryKey: ["navMySors", user?.id],
     queryFn: () => opportunityService.countMyOpenSors(user.id),
     enabled: !!user?.id,
-    staleTime: 30000,
+    staleTime: NAV_BADGE_STALE_MS,
   });
 
   // 4. IPAS sections 1 and 3 waiting on this person's signature (#247). Only
@@ -87,7 +96,7 @@ export function useNavBadges(user) {
     queryKey: ipasPendingKey(user?.id),
     queryFn: () => ipasService.pendingSignoffsFor(user.id),
     enabled: !!user?.id && isIpasApprover,
-    staleTime: 30000,
+    staleTime: NAV_BADGE_STALE_MS,
   });
   const ipasSignoffs = isIpasApprover ? pendingIpas.length : 0;
 
@@ -100,7 +109,7 @@ export function useNavBadges(user) {
     queryKey: ipasListKey,
     queryFn: () => ipasService.list(),
     enabled: !!user?.id && mayReadIpas,
-    staleTime: 30000,
+    staleTime: NAV_BADGE_STALE_MS,
   });
   const ipasForPayment = useMemo(
     () =>
@@ -119,7 +128,7 @@ export function useNavBadges(user) {
     queryKey: approvalQueueFor(user?.id),
     queryFn: () => purchaseRequestService.listApprovalQueue(),
     enabled: !!user?.id && isRequestApprover && !engine.isLoading && !engine.live.some((d) => d.key === "request_approval"),
-    staleTime: 30000,
+    staleTime: NAV_BADGE_STALE_MS,
   });
   const purchaseRequestApprovals = isRequestApprover && !engine.live.some((d) => d.key === "request_approval") ? waitingRequests.length : 0;
 
