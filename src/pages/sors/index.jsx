@@ -256,7 +256,8 @@ export default function OpportunitiesPage() {
     return saved || "mine";
   });
   const view = hasRegister ? chosenView : "mine";
-  const mySorWork = useMySorWork();
+  // Read My work only while it is the view on screen.
+  const mySorWork = useMySorWork({ enabled: view === "mine" });
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   // One way to open an SOR: the global window reads `?open=sor:<id>`, so a row

@@ -9339,7 +9339,7 @@ $function$
 CREATE OR REPLACE FUNCTION public.can_edit_sales_flows()
  RETURNS boolean
  LANGUAGE sql
- SECURITY DEFINER
+ STABLE SECURITY DEFINER
 AS $function$
   SELECT can_edit_sales_flows FROM public.employees WHERE email = auth.jwt() ->> 'email';
 $function$
@@ -9387,7 +9387,7 @@ $function$
 CREATE OR REPLACE FUNCTION public.can_manage_leaves()
  RETURNS boolean
  LANGUAGE sql
- SECURITY DEFINER
+ STABLE SECURITY DEFINER
 AS $function$
   SELECT can_manage_leaves FROM public.employees WHERE email = auth.jwt() ->> 'email';
 $function$
@@ -12180,7 +12180,7 @@ CREATE OR REPLACE FUNCTION public.costing_is_open_anywhere()
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  with me as (select public.get_employee_id() as id)
+  with me as materialized (select public.get_employee_id() as id)
   select coalesce(public.is_super_admin(), false)
     or public.has_purchasing_access()
     or exists (
@@ -21092,7 +21092,7 @@ $function$
 CREATE OR REPLACE FUNCTION public.is_head()
  RETURNS boolean
  LANGUAGE sql
- SECURITY DEFINER
+ STABLE SECURITY DEFINER
 AS $function$
   SELECT is_head FROM public.employees WHERE email = auth.jwt() ->> 'email';
 $function$
@@ -21100,7 +21100,7 @@ $function$
 CREATE OR REPLACE FUNCTION public.is_hr()
  RETURNS boolean
  LANGUAGE sql
- SECURITY DEFINER
+ STABLE SECURITY DEFINER
 AS $function$
   SELECT is_hr FROM public.employees WHERE email = auth.jwt() ->> 'email';
 $function$
@@ -21121,7 +21121,7 @@ $function$
 CREATE OR REPLACE FUNCTION public.is_role_simulator()
  RETURNS boolean
  LANGUAGE sql
- SECURITY DEFINER
+ STABLE SECURITY DEFINER
 AS $function$
   select is_role_simulator from public.employees where email = auth.jwt() ->> 'email';
 $function$
@@ -21129,7 +21129,7 @@ $function$
 CREATE OR REPLACE FUNCTION public.is_super_admin()
  RETURNS boolean
  LANGUAGE sql
- SECURITY DEFINER
+ STABLE SECURITY DEFINER
 AS $function$
   SELECT is_super_admin FROM public.employees WHERE email = auth.jwt() ->> 'email';
 $function$
@@ -21749,10 +21749,11 @@ $function$
 CREATE OR REPLACE FUNCTION public.my_unread_notification_count()
  RETURNS integer
  LANGUAGE sql
- STABLE
+ STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  with mine as (
+  with me as materialized (select public.get_employee_id() as id),
+  mine as (
     select n.type, n.reference_id, n.is_read,
       case
         when n.reference_id is null then null
@@ -21762,7 +21763,7 @@ AS $function$
         else null
       end as chat_key
     from public.notifications n
-    where n.recipient_id = public.get_employee_id()
+    join me on n.recipient_id = me.id
   )
   select (
     (select count(*) from mine where chat_key is null and not coalesce(is_read, false))
@@ -27953,28 +27954,50 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.sor_locked_summaries(p_opportunity_ids uuid[])
+ RETURNS TABLE(opportunity_id uuid, sales_reference text, project_title text, current_stage_name text, is_restricted boolean)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  with me as materialized (
+    select
+      public.get_employee_id() as employee_id,
+      public.is_super_admin() as is_super_admin,
+      public.costing_on_list('final_acquire') or public.costing_on_list('evaluation') as costing_lister
+  )
+  select
+    o.id,
+    o.sales_reference,
+    o.project_title,
+    fs.name,
+    (
+      (
+        public.sor_is_deal_team(o, me.employee_id)
+        or public.sor_always_sees(o, me.employee_id)
+      )
+      and public.sor_is_stage_shut_out(o, me.employee_id, o.flow_stage_id)
+      and not me.is_super_admin
+    )
+  from me
+  cross join public.sales_opportunities o
+  cross join lateral (
+    select public._sor_access_level_as(o.id, me.employee_id, me.is_super_admin, me.costing_lister) as level
+    offset 0
+  ) a
+  left join public.flow_stages fs on fs.id = o.flow_stage_id
+  where o.id = any (p_opportunity_ids)
+    and a.level in ('full', 'participant', 'locked')
+$function$
+;
 CREATE OR REPLACE FUNCTION public.sor_locked_summary(p_opportunity_id uuid)
  RETURNS TABLE(sales_reference text, project_title text, current_stage_name text, is_restricted boolean)
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select
-    o.sales_reference,
-    o.project_title,
-    fs.name,
-    (
-      (
-        public.sor_is_deal_team(o, public.get_employee_id())
-        or public.sor_always_sees(o, public.get_employee_id())
-      )
-      and public.sor_is_stage_shut_out(o, public.get_employee_id(), o.flow_stage_id)
-      and not public.is_super_admin()
-    )
-  from public.sales_opportunities o
-  left join public.flow_stages fs on fs.id = o.flow_stage_id
-  where o.id = p_opportunity_id
-    and public.sor_access_level(p_opportunity_id) in ('full', 'participant', 'locked')
+  select s.sales_reference, s.project_title, s.current_stage_name, s.is_restricted
+  from public.sor_locked_summaries(array[p_opportunity_id]) s
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.sor_logs_for_sors(p_opportunity_ids uuid[])
@@ -28142,23 +28165,12 @@ CREATE OR REPLACE FUNCTION public.sor_my_deal_team_sor_ids()
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select o.id from public.sales_opportunities o
-  where o.registered_by = public.get_employee_id() and not o.is_deleted and not o.is_scratch
-  union
-  select o.id from public.sales_opportunities o
-  where o.deal_owner_id = public.get_employee_id() and not o.is_deleted and not o.is_scratch
-  union
-  select o.id from public.sales_opportunities o
-  where o.closing_sales_id = public.get_employee_id() and not o.is_deleted and not o.is_scratch
-  union
-  select o.id from public.sales_opportunities o
-  where o.support_sales_1_id = public.get_employee_id() and not o.is_deleted and not o.is_scratch
-  union
-  select o.id from public.sales_opportunities o
-  where o.support_sales_2_id = public.get_employee_id() and not o.is_deleted and not o.is_scratch
-  union
-  select o.id from public.sales_opportunities o
-  where o.sales_director_id = public.get_employee_id() and not o.is_deleted and not o.is_scratch
+  with me as materialized (select public.get_employee_id() as id)
+  select o.id
+  from public.sales_opportunities o, me
+  where not o.is_deleted and not o.is_scratch
+    and me.id in (o.registered_by, o.deal_owner_id, o.closing_sales_id,
+                  o.support_sales_1_id, o.support_sales_2_id, o.sales_director_id)
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.sor_my_sors_facets(p_opportunity_ids uuid[])
@@ -28167,21 +28179,33 @@ CREATE OR REPLACE FUNCTION public.sor_my_sors_facets(p_opportunity_ids uuid[])
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
+  with me as materialized (
+    select
+      public.get_employee_id() as employee_id,
+      public.is_super_admin() as is_super_admin,
+      public.costing_on_list('final_acquire') or public.costing_on_list('evaluation') as costing_lister
+  )
   select o.id, o.sor_code, st.name,
     -- Last activity and the client are shown to Full and Participant readers
     -- only, as elsewhere; a locked reader gets neither.
-    case when public.sor_access_level(o.id) in ('full', 'participant') then
+    case when a.level in ('full', 'participant') then
       greatest(
         o.updated_at,
         (select max(greatest(v.entered_at, v.left_at)) from public.sor_stage_visits v where v.opportunity_id = o.id),
         (select max(l.created_at) from public.sales_opportunity_logs l where l.opportunity_id = o.id)
       )
     end,
-    case when public.sor_access_level(o.id) in ('full', 'participant') then o.client_name end
-  from public.sales_opportunities o
+    case when a.level in ('full', 'participant') then o.client_name end
+  from me
+  cross join public.sales_opportunities o
+  -- offset 0 keeps the level worked out once per SOR, not once per place it is used.
+  cross join lateral (
+    select public._sor_access_level_as(o.id, me.employee_id, me.is_super_admin, me.costing_lister) as level
+    offset 0
+  ) a
   left join public.sale_types st on st.id = o.sale_type_id
   where o.id = any (p_opportunity_ids)
-    and public.sor_access_level(o.id) <> 'none'
+    and a.level <> 'none'
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.sor_open_costing_matrix(p_run_id uuid, p_config jsonb DEFAULT '{}'::jsonb)
