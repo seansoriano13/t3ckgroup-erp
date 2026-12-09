@@ -80,4 +80,14 @@ export const approvalService = {
     if (error) throw error;
     return data || [];
   },
+
+  /**
+   * What HR verifies on a Group Task (#1526): its brief and each member's work and rating. Answers whoever may
+   * read the Group Task, or whom its Approval waits for now (plain HR cannot read Group Tasks themselves).
+   */
+  async groupTaskRatings(recordId) {
+    const { data, error } = await supabase.rpc("approval_group_task_ratings", { p_record: recordId });
+    if (error) throw error;
+    return { description: data?.description ?? null, members: data?.members ?? [] };
+  },
 };

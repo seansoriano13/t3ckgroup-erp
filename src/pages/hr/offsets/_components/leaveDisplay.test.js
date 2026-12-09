@@ -25,4 +25,13 @@ describe('hoursOf', () => {
     const h = hoursOf({ type: 'OVERTIME', hours: 2.0000000001, approved_hours: 1.4999999999 });
     expect(h).toEqual({ requested: 2, granted: 1.5, changed: true });
   });
+
+  it('shows the undertime hours HR approved when fewer than asked (#1526)', () => {
+    expect(hoursOf({ type: 'UNDERTIME', hours: 2, approved_hours: 1.5 })).toEqual({ requested: 2, granted: 1.5, changed: true });
+    expect(hoursOf({ type: 'UNDERTIME', hours: 2, approved_hours: 2 }).changed).toBe(false);
+  });
+
+  it('leaves SIL and LWOP at the hours asked for', () => {
+    expect(hoursOf({ type: 'SIL', hours: 8, approved_hours: 4 }).changed).toBe(false);
+  });
 });
