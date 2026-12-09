@@ -139,7 +139,8 @@ export function useNavBadges(user) {
     // Tasks that are Live are in the engine's own count (#1521), so the old count drops out and nobody is counted twice.
     taskApprovals: liveKeys.includes("task") ? 0 : taskApprovals,
     allApprovals: engine.rows.length,
-    allApprovalsVisible: engineLive,
+    // Someone asked at a Live type sees All: on an approver list, or with a record waiting (a Group Task Evaluator is on no list).
+    allApprovalsVisible: engineLive && (engine.rows.length > 0 || isRequestApprover || !!(user?.is_on_evaluation_list ?? user?.isOnEvaluationList)),
     purchaseRequestApprovals,
     leaveApprovals,
     meetingApprovals,

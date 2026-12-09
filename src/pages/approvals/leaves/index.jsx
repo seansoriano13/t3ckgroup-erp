@@ -20,11 +20,14 @@ import { LeaveReview } from "../_components/LeaveReview";
 import { EngineQueue } from "../_components/EngineQueue";
 import { useAuth } from "../../../context/AuthContext";
 import { useLiveApprovalTypes } from "../../../components/approval/useApprovalEngine";
-import { LEAVE_APPROVAL_TYPE_KEYS } from "../../../services/leaveApprovalEngine";
-import { TIME_OFF_ROW_APPROVAL_TYPE_KEYS } from "../../../services/timeOffRowApprovalEngine";
+import { LEAVE_APPROVAL_TYPE, LEAVE_APPROVAL_TYPE_KEYS } from "../../../services/leaveApprovalEngine";
+import { TIME_OFF_ROW_APPROVAL_TYPE, TIME_OFF_ROW_APPROVAL_TYPE_KEYS } from "../../../services/timeOffRowApprovalEngine";
 
 // Time off, in the engine, is the three leave types and overtime and undertime (#1523, #1524).
 const TIME_OFF_APPROVAL_TYPE_KEYS = [...LEAVE_APPROVAL_TYPE_KEYS, ...TIME_OFF_ROW_APPROVAL_TYPE_KEYS];
+
+// The engine type of each request table, so the old queue can leave out what the engine queue now shows.
+const TABLE_APPROVAL_TYPE = { ...LEAVE_APPROVAL_TYPE, ...TIME_OFF_ROW_APPROVAL_TYPE };
 
 const QUEUE = APPROVAL_QUEUES.find((q) => q.key === "leaves");
 
@@ -52,15 +55,25 @@ function LeaveApprovalsByMode() {
   const { user } = useAuth();
   const { live, isLoading } = useLiveApprovalTypes(user);
   if (isLoading) return <PageLoading label="leave approvals" />;
-  if (live.some((d) => TIME_OFF_APPROVAL_TYPE_KEYS.includes(d.key))) return <EngineQueue typeKeys={TIME_OFF_APPROVAL_TYPE_KEYS} />;
-  return (
+  const liveKeys = live.map((d) => d.key).filter((k) => TIME_OFF_APPROVAL_TYPE_KEYS.includes(k));
+  // Every type Live: the engine queue alone. Some Live: the engine queue for those and the old queue for the
+  // rest, so a request of an Off or Silent type is never hidden.
+  if (liveKeys.length === TIME_OFF_APPROVAL_TYPE_KEYS.length) return <EngineQueue typeKeys={TIME_OFF_APPROVAL_TYPE_KEYS} />;
+  const oldQueue = (
     <ProtectedRoute requireHead>
-      <LeaveApprovalsQueue />
+      <LeaveApprovalsQueue skipTypeKeys={liveKeys} />
     </ProtectedRoute>
+  );
+  if (liveKeys.length === 0) return oldQueue;
+  return (
+    <>
+      <EngineQueue typeKeys={liveKeys} />
+      {oldQueue}
+    </>
   );
 }
 
-function LeaveApprovalsQueue() {
+function LeaveApprovalsQueue({ skipTypeKeys = [] }) {
   const queryClient = useQueryClient();
   const q = useApprovalQueues();
   const { user } = q.roles;
@@ -71,7 +84,15 @@ function LeaveApprovalsQueue() {
   const [person, setPerson] = useState("ALL");
   const [type, setType] = useState("ALL");
 
-  const all = useMemo(() => q.leavesPending.map((r) => leaveToItem(r)).sort((a, b) => new Date(a.clockAt) - new Date(b.clockAt)), [q.leavesPending]);
+  const all = useMemo(
+    () =>
+      q.leavesPending
+        .filter((r) => !skipTypeKeys.includes(TABLE_APPROVAL_TYPE[r.table]))
+        .map((r) => leaveToItem(r))
+        .sort((a, b) => new Date(a.clockAt) - new Date(b.clockAt)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [q.leavesPending, skipTypeKeys.join(",")],
+  );
   const stale = all.filter((i) => i.isStale);
   const active = all.filter((i) => !i.isStale);
   const source = view === "STALE" ? stale : view === "ACTIVE" ? active : all;

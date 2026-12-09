@@ -635,6 +635,27 @@ create trigger transmittal_stages_approval_observe after update on public.transm
 -- ---------------------------------------------------------------------------
 -- The cores: today's functions (20270101 and later bodies), with the person who acts handed in
 -- ---------------------------------------------------------------------------
+-- Is this person on the list? The old transmittal_on_list asks it of whoever is signed in, which looks the caller up
+-- again; the cores already hold the actor, so they ask about that person and read nothing twice.
+create or replace function public._transmittal_actor_on_list(p_actor uuid, p_list_key text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the cores).
+  select exists (
+    select 1
+      from public.ipas_signer_lists l
+      join public.employees e on e.id = l.employee_id
+     where l.list_key = p_list_key
+       and l.employee_id = p_actor
+       and not coalesce(e.is_deleted, false)
+  );
+$$;
+revoke all on function public._transmittal_actor_on_list(uuid, text) from public, anon, authenticated;
+
 create or replace function public._transmittal_complete_stage_core(p_actor uuid, p_transmittal_id uuid, p_stage text, p_other_signer_id uuid, p_other_signer_name text, p_remarks text, p_no_pictures_reason text, p_sign_as_second boolean)
 returns jsonb
 language plpgsql
@@ -676,10 +697,10 @@ begin
       using errcode = '22023';
   end if;
   if v_tech then
-    if not public.transmittal_on_list('transmittal_technical') then
+    if not public._transmittal_actor_on_list(v_actor, 'transmittal_technical') then
       raise exception 'transmittal_complete_stage: only the Technical list signs Technical inspection' using errcode = '42501';
     end if;
-  elsif not public.transmittal_on_list('transmittal_warehouse') then
+  elsif not public._transmittal_actor_on_list(v_actor, 'transmittal_warehouse') then
     raise exception 'transmittal_complete_stage: only the Warehouse list signs the Warehouse stages' using errcode = '42501';
   end if;
 
@@ -879,7 +900,7 @@ begin
   if not found then
     raise exception 'transmittal_check: that Transmittal doesn''t exist' using errcode = '22023';
   end if;
-  if not public.transmittal_on_list('transmittal_check_by') then
+  if not public._transmittal_actor_on_list(v_actor, 'transmittal_check_by') then
     raise exception 'transmittal_check: only the Check by list signs a Transmittal' using errcode = '42501';
   end if;
   if p_slot is null or p_slot not in (1, 2) then
@@ -1061,11 +1082,11 @@ begin
     end if;
     -- Whoever may sign the stage may undo it.
     if p_stage = 'technical_inspection' then
-      if not public.transmittal_on_list('transmittal_technical') then
+      if not public._transmittal_actor_on_list(v_actor, 'transmittal_technical') then
         raise exception 'transmittal_undo_signature: only the Technical list undoes Technical inspection'
           using errcode = '42501';
       end if;
-    elsif not public.transmittal_on_list('transmittal_warehouse') then
+    elsif not public._transmittal_actor_on_list(v_actor, 'transmittal_warehouse') then
       raise exception 'transmittal_undo_signature: only the Warehouse list undoes a Warehouse stage'
         using errcode = '42501';
     end if;
@@ -1134,7 +1155,7 @@ begin
     perform set_config('app.transmittal_undo', 'off', true);
 
   elsif p_kind = 'odoo' then
-    if not (public.transmittal_on_list('transmittal_warehouse') or coalesce(public.has_purchasing_access(), false)) then
+    if not (public._transmittal_actor_on_list(v_actor, 'transmittal_warehouse') or coalesce(public.has_purchasing_access(), false)) then
       raise exception 'transmittal_undo_signature: only the Warehouse list or Purchasing undoes the Odoo receipt'
         using errcode = '42501';
     end if;
@@ -1165,7 +1186,7 @@ begin
     v_state := v_row.state;
 
   else
-    if not public.transmittal_on_list('transmittal_check_by') then
+    if not public._transmittal_actor_on_list(v_actor, 'transmittal_check_by') then
       raise exception 'transmittal_undo_signature: only the Check by list undoes a Check by' using errcode = '42501';
     end if;
     if v_row.prepared_by = v_actor then

@@ -60,9 +60,11 @@ describe("ApprovalsRedirect", () => {
     expect(await screen.findByText("Tasks Approval Page")).toBeInTheDocument();
   });
 
-  it("sends someone on the Final Acquire list, with no other queue, to the Bid Decisions", () => {
+  it("sends someone on the Final Acquire list, with no other queue, to the Bid Decisions", async () => {
+    // Every type's mode is read first (a Group Task's Evaluator and a Transmittal signer are on no list), so the page waits for it.
+    stubApprovalEngineRpcs({ actorId: "f1", mode: "off" });
     renderRedirect({ id: "f1", isFinalAcquire: true });
-    expect(screen.getByText("Bid Decisions Page")).toBeInTheDocument();
+    expect(await screen.findByText("Bid Decisions Page")).toBeInTheDocument();
   });
 
   it("sends someone on the Purchase Request approver list, with no other queue, to Purchase Requests (spec #1493)", async () => {
@@ -77,9 +79,10 @@ describe("ApprovalsRedirect", () => {
     expect(await screen.findByText("All Approvals Page")).toBeInTheDocument();
   });
 
-  it("redirects unauthorized user to /", () => {
+  it("redirects unauthorized user to /", async () => {
+    stubApprovalEngineRpcs({ actorId: "u1", mode: "off" });
     const user = { id: "u1", isHr: false, isHead: false, isSuperAdmin: false };
     renderRedirect(user);
-    expect(screen.getByText("Dashboard Root")).toBeInTheDocument();
+    expect(await screen.findByText("Dashboard Root")).toBeInTheDocument();
   });
 });
