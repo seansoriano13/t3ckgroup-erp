@@ -15,6 +15,7 @@ import { Button } from '../ui/button';
 import { Checkbox } from '../ui/checkbox';
 import { AttachmentField } from '../ui/Attachments';
 import { useFileAttachments } from '../../hooks/useFileAttachments';
+import { privateFileService } from '../../services/privateFileService';
 import { safeDeriveHours } from '../../utils/time';
 import { applyLunchDeduction, previewLeaveHours, computeAvailableHours, deriveUndertimeHours, assertNotWeekend } from '../../services/leaveRules';
 import { enumerateDateRange } from '../../utils/dateUtils';
@@ -214,6 +215,12 @@ export default function ApplyLeaveModal({ isOpen, onClose, onSuccess, showEmploy
   // Set by the first filing attempt on a tab: from then on its missing fields show a red line.
   const [attempted, setAttempted] = useState(false);
 
+  // HR attachments go to a private bucket, under the applicant's id (#1620).
+  const uploadHrFile = useMemo(
+    () => privateFileService.hrUploader(showEmployeeSelector ? selectedEmployeeId : user.id),
+    [showEmployeeSelector, selectedEmployeeId, user.id],
+  );
+
   // Overtime State
   const [otDate, setOtDate] = useState('');
   const [otStartTime, setOtStartTime] = useState('');
@@ -222,7 +229,7 @@ export default function ApplyLeaveModal({ isOpen, onClose, onSuccess, showEmploy
   const [otHeadId, setOtHeadId] = useState('');
   const [otSubmitting, setOtSubmitting] = useState(false);
   const [confirmOvernightOpen, setConfirmOvernightOpen] = useState(false);
-  const otFiles = useFileAttachments();
+  const otFiles = useFileAttachments({ uploadFile: uploadHrFile });
 
   // Offset Leave State
   const [offsetApplyMode, setOffsetApplyMode] = useState('single'); // 'single' | 'range'
@@ -235,7 +242,7 @@ export default function ApplyLeaveModal({ isOpen, onClose, onSuccess, showEmploy
   const [offsetReason, setOffsetReason] = useState('');
   const [offsetHeadId, setOffsetHeadId] = useState('');
   const [offsetSubmitting, setOffsetSubmitting] = useState(false);
-  const offsetFiles = useFileAttachments();
+  const offsetFiles = useFileAttachments({ uploadFile: uploadHrFile });
 
   // SIL Leave State
   const [leavePay, setLeavePay] = useState('sil'); // 'sil' (with pay) | 'lwop' (without pay) — the Leave tab files either
@@ -251,7 +258,7 @@ export default function ApplyLeaveModal({ isOpen, onClose, onSuccess, showEmploy
   const [silHeadId, setSilHeadId] = useState('');
   const [recordAbsent, setRecordAbsent] = useState(false); // HR only: save the LWOP as already approved (#620)
   const [silSubmitting, setSilSubmitting] = useState(false);
-  const silFiles = useFileAttachments();
+  const silFiles = useFileAttachments({ uploadFile: uploadHrFile });
 
   // Undertime State
   const [utDate, setUtDate] = useState('');
@@ -262,7 +269,7 @@ export default function ApplyLeaveModal({ isOpen, onClose, onSuccess, showEmploy
   const [utReason, setUtReason] = useState('');
   const [utHeadId, setUtHeadId] = useState('');
   const [utSubmitting, setUtSubmitting] = useState(false);
-  const utFiles = useFileAttachments();
+  const utFiles = useFileAttachments({ uploadFile: uploadHrFile });
 
   const currentOtHours = previewLeaveHours(otStartTime, otEndTime, { allowOvernight: true });
   // End before start: an overnight shift. Allowed, but said out loud (#1320).

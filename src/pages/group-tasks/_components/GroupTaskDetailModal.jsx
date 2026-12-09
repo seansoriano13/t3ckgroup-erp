@@ -89,7 +89,10 @@ import {
   ALLOWED_MIME_TYPES,
   ALLOWED_EXTENSIONS_STRING,
   MAX_ATTACHMENT_BYTES,
+  MAX_VIDEO_BYTES,
   isAllowedAttachment,
+  isOverLimit,
+  sizeLimitMessage,
   formatBytes,
 } from "@/utils/attachments";
 import { TASK_STATUS } from "@/constants/status";
@@ -1308,10 +1311,8 @@ export default function GroupTaskDetailModal({
                                           toast.error(`${file.name} is not a supported file type.`);
                                           continue;
                                         }
-                                        if (file.size > MAX_ATTACHMENT_BYTES) {
-                                          toast.error(
-                                            `${file.name} is too large (max ${formatBytes(MAX_ATTACHMENT_BYTES)}).`,
-                                          );
+                                        if (isOverLimit(file)) {
+                                          toast.error(`${file.name}: ${sizeLimitMessage(file)}.`);
                                           continue;
                                         }
                                         try {
@@ -1343,7 +1344,7 @@ export default function GroupTaskDetailModal({
                                 <p className="text-[13px] text-muted-foreground">No attachments yet</p>
                                 {isMe && member.status === "PENDING" && isOpenForWork && (
                                   <p className="text-[11px] text-muted-foreground/70">
-                                    Images, documents, and short videos — up to {formatBytes(MAX_ATTACHMENT_BYTES)} each.
+                                    Images and documents up to {formatBytes(MAX_ATTACHMENT_BYTES)} each, videos up to {formatBytes(MAX_VIDEO_BYTES)}.
                                   </p>
                                 )}
                               </div>

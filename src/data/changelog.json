@@ -1,5 +1,32 @@
 [
     {
+        "date": "2026-12-10",
+        "time": "02:00",
+        "title": "Longer videos, lighter photos and private HR files",
+        "version": "1.25.30",
+        "changes": [
+            "You can now attach videos up to 100 MB, about a minute of phone video. Photos and documents stay at 10 MB.",
+            "Big photos are made smaller before they upload, so they send faster. They still look sharp on screen and in print.",
+            "A large upload shows how far along it is, and you can cancel it.",
+            "New files attached to leave, offset, undertime and overtime applications are now private. Only people who can open the application can open its files.",
+            "Only signed-in employees can upload files."
+        ],
+        "link": "/release-notes"
+    },
+    {
+        "date": "2026-12-10",
+        "time": "01:11",
+        "title": "HR attachments are now private",
+        "version": "1.25.30",
+        "modules": [
+            "hr"
+        ],
+        "changes": [
+            "Files attached to leave, offset, undertime and overtime applications (medical certificates and the like) are no longer open to anyone with the link.",
+            "Only the employee, their head and HR can open them, and each time you open one you get a link that stops working after a few minutes."
+        ]
+    },
+    {
         "date": "2026-12-07",
         "time": "17:54",
         "title": "Transmittal Packing List files and print",

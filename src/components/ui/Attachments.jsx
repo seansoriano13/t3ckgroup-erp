@@ -6,7 +6,9 @@
  */
 
 import { FileInput } from "./FileInput";
+import { Button } from "./button";
 import { useRef } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { FileText, Paperclip, X } from "lucide-react";
 import {
   formatBytes,
@@ -15,6 +17,7 @@ import {
   ALLOWED_EXTENSIONS_STRING,
 } from "../../utils/attachments";
 import { cloudinaryThumb } from "../../lib/cloudinaryThumb";
+import { privateFileService, isPrivateFile } from "../../services/privateFileService";
 
 /** An already-hosted image (a linked file) previews from its own address. */
 const previewOf = (f) => f.preview ?? (f.linked?.type?.startsWith("image/") ? cloudinaryThumb(f.linked.url, { width: 112, height: 112 }) : null);
@@ -55,6 +58,34 @@ export function AttachmentPreviews({ files, onRemove, disabled }) {
           </button>
         </div>
       ))}
+    </div>
+  );
+}
+
+/**
+ * Progress of an upload in flight, with a way to stop it. Shows nothing when
+ * `progress` is null (idle). `attachments` is the useFileAttachments state.
+ */
+export function UploadProgress({ attachments, className = "" }) {
+  const progress = attachments?.uploadProgress;
+  if (progress === null || progress === undefined) return null;
+  const percent = Math.round(progress * 100);
+  return (
+    <div className={`flex items-center gap-2 ${className}`} role="status" aria-live="polite">
+      <div
+        className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"
+        role="progressbar"
+        aria-label="Upload progress"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={percent}
+      >
+        <div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${percent}%` }} />
+      </div>
+      <span className="w-9 text-right text-[10px] font-bold tabular-nums text-muted-foreground">{percent}%</span>
+      <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-[11px]" onClick={attachments.cancelUpload}>
+        Cancel
+      </Button>
     </div>
   );
 }
@@ -106,6 +137,8 @@ export function AttachmentField({
         {isFull ? `Maximum ${max} files attached` : "Attach files"}
       </button>
 
+      <UploadProgress attachments={attachments} className="mt-2" />
+
       <p className="text-[10px] text-muted-foreground/70 mt-1.5">
         {hint ||
           `Optional — up to ${max} files, ${formatBytes(maxBytes)} each. Images, documents, and short videos.`}
@@ -114,20 +147,23 @@ export function AttachmentField({
   );
 }
 
-/**
- * Uploaded attachments on a saved record. `compact` renders name-only chips for
- * table cells; the default renders image thumbnails inline.
- */
-export function AttachmentList({ attachments, className = "", compact = false }) {
-  const files = (attachments || []).map(toDescriptor).filter(Boolean);
-  if (!files.length) return null;
+/** A file's link; a private file whose link is still being signed, or that the caller may not open, has none. */
+function FileLink({ href, children, ...rest }) {
+  if (!href) {
+    const { className = "", title } = rest;
+    return <span title={title} className={`${className} opacity-60`}>{children}</span>;
+  }
+  return <a href={href} {...rest}>{children}</a>;
+}
+
+function AttachmentFiles({ files, className = "", compact = false }) {
 
   if (compact) {
     return (
       <div className={`flex flex-wrap items-center gap-1.5 ${className}`}>
         {files.map((f) => (
-          <a
-            key={f.url}
+          <FileLink
+            key={f.path || f.url}
             href={f.url}
             target="_blank"
             rel="noopener noreferrer"
@@ -139,7 +175,7 @@ export function AttachmentList({ attachments, className = "", compact = false })
             <span className="text-[10px] font-bold text-foreground truncate">
               {f.name}
             </span>
-          </a>
+          </FileLink>
         ))}
       </div>
     );
@@ -148,9 +184,9 @@ export function AttachmentList({ attachments, className = "", compact = false })
   return (
     <div className={`flex flex-wrap gap-2 ${className}`}>
       {files.map((f) =>
-        isImageAttachment(f) ? (
-          <a
-            key={f.url}
+        isImageAttachment(f) && f.url ? (
+          <FileLink
+            key={f.path || f.url}
             href={f.url}
             target="_blank"
             rel="noopener noreferrer"
@@ -163,10 +199,10 @@ export function AttachmentList({ attachments, className = "", compact = false })
               loading="lazy"
               className="max-w-[160px] max-h-[160px] object-cover"
             />
-          </a>
+          </FileLink>
         ) : (
-          <a
-            key={f.url}
+          <FileLink
+            key={f.path || f.url}
             href={f.url}
             target="_blank"
             rel="noopener noreferrer"
@@ -182,9 +218,37 @@ export function AttachmentList({ attachments, className = "", compact = false })
                 {formatBytes(f.bytes)}
               </span>
             ) : null}
-          </a>
+          </FileLink>
         ),
       )}
     </div>
+  );
+}
+
+/** Private files get a fresh short-lived link; it is minted when the list shows and again after it is stale. */
+function SignedAttachmentList({ files, ...props }) {
+  const paths = files.filter(isPrivateFile).map((f) => f.path).join("|");
+  const { data } = useQuery({
+    queryKey: ["privateFileUrls", paths],
+    queryFn: () => privateFileService.withUrls(files),
+    staleTime: 4 * 60 * 1000,
+    gcTime: 5 * 60 * 1000,
+  });
+  return <AttachmentFiles files={data || files} {...props} />;
+}
+
+/**
+ * Uploaded attachments on a saved record. `compact` renders name-only chips for
+ * table cells; the default renders image thumbnails inline. A file kept in a
+ * private bucket (`path` instead of `url`) is opened through a short-lived signed link.
+ */
+export function AttachmentList({ attachments, className = "", compact = false }) {
+  const files = (attachments || []).map(toDescriptor).filter(Boolean);
+  if (!files.length) return null;
+  const props = { className, compact };
+  return files.some(isPrivateFile) ? (
+    <SignedAttachmentList files={files} {...props} />
+  ) : (
+    <AttachmentFiles files={files} {...props} />
   );
 }
