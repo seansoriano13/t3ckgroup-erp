@@ -26,6 +26,16 @@ export const approvalService = {
     return data || "off";
   },
 
+  /**
+   * Whether a no blocks the module or only warns, while the type is Live (#1514). Anything but "Live and
+   * set to warn" reads as blocking, so a failed read leaves today's rule.
+   */
+  async warnsOnly(type) {
+    const { data, error } = await supabase.from("approval_types").select("mode, no_blocks").eq("key", type).maybeSingle();
+    if (error || !data) return false;
+    return data.mode === "live" && data.no_blocks === false;
+  },
+
   /** An answer at a step. A decline or return needs a reason; the database refuses without one. */
   async answer({ type, recordId, step, answer, reason = null, detail = {}, seenState = null }) {
     const { data, error } = await supabase.rpc("approval_answer", {
@@ -39,5 +49,45 @@ export const approvalService = {
     });
     if (error) throw error;
     return data;
+  },
+
+  /** Take an answer back, with a reason (an undo). Only where the type lets an answer change. */
+  async takeBack({ type, recordId, step, reason }) {
+    const { data, error } = await supabase.rpc("approval_take_back", {
+      p_type: type,
+      p_record: recordId,
+      p_step: step,
+      p_reason: reason,
+    });
+    if (error) throw error;
+    return data;
+  },
+
+  /**
+   * Several answers at once (#1521): one call, one task at a time on the database side, so a task the
+   * engine refuses does not stop the others. `items` are `{ record, step, answer, reason, detail }`.
+   * Returns `[{ record, ok, error }]`.
+   */
+  async answerMany(type, items) {
+    const { data, error } = await supabase.rpc("approval_answer_many", { p_type: type, p_items: items });
+    if (error) throw error;
+    return data || [];
+  },
+
+  /** Several answers taken back at once, the same way. `items` are `{ record, step, reason }`. */
+  async takeBackMany(type, items) {
+    const { data, error } = await supabase.rpc("approval_take_back_many", { p_type: type, p_items: items });
+    if (error) throw error;
+    return data || [];
+  },
+
+  /**
+   * What HR verifies on a Group Task (#1526): its brief and each member's work and rating. Answers whoever may
+   * read the Group Task, or whom its Approval waits for now (plain HR cannot read Group Tasks themselves).
+   */
+  async groupTaskRatings(recordId) {
+    const { data, error } = await supabase.rpc("approval_group_task_ratings", { p_record: recordId });
+    if (error) throw error;
+    return { description: data?.description ?? null, members: data?.members ?? [] };
   },
 };

@@ -12,6 +12,8 @@ import {
   TRANSMITTAL_RATING,
 } from "../constants/transmittals";
 import { shapeTransmittal, transmittalStateLabel, tsrOf } from "../utils/transmittals";
+import { checkPackingFile, packingMimeOf } from "../utils/packingFiles";
+import { fetchIpasFile, ipasPackingFiles } from "./ipasDocumentFileService";
 
 /** The raw lines of a list row that either stage rated NA. */
 const naLines = (row) =>
@@ -20,6 +22,16 @@ const naLines = (row) =>
 /** The private bucket for stage pictures and videos (#253). Paths: <transmittal>/<stage>/<uuid>-<name>. */
 export const PMS_EVIDENCE_BUCKET = "pms-evidence";
 export const PMS_EVIDENCE_MAX_BYTES = 52428800;
+
+/** The private bucket for the supplier's Packing List files (#1535). Paths: <transmittal>/<uuid>-<name>. */
+export const PACKING_LIST_BUCKET = "transmittal-packing-lists";
+
+/** A time-limited link to a file in a private bucket; the bucket's policies decide who may ask. */
+async function signedUrl(bucket, storagePath, expiresIn) {
+  const { data, error } = await supabase.storage.from(bucket).createSignedUrl(storagePath, expiresIn);
+  if (error) throw error;
+  return data.signedUrl;
+}
 
 const TRANSMITTAL_SELECT =
   "*, preparer:employees!transmittals_prepared_by_fkey(id, name)," +
@@ -32,6 +44,7 @@ const TRANSMITTAL_SELECT =
   " stages:transmittal_stages(*, first_signer:employees!transmittal_stages_first_signer_id_fkey(id, name, signature_path)," +
   " second_signer:employees!transmittal_stages_second_signer_id_fkey(id, name, signature_path))," +
   " evidence:pms_evidence(id, record_id, kind, storage_path, file_name, mime_type, size_bytes, uploaded_by, created_at)," +
+  " packing_files:transmittal_packing_files(id, storage_path, file_name, mime_type, size_bytes, added_by, created_at, source_ipas_document_file_id)," +
   " cleared:transmittal_cleared_signatures(id, kind, stage, slot, signer_id, signer_name, signed_at, other_signer_id," +
   " other_signer_name, receipt_ref, cleared_by, cleared_at, cleared_reason," +
   " clearer:employees!transmittal_cleared_signatures_cleared_by_fkey(id, name))," +
@@ -489,10 +502,12 @@ export const transmittalService = {
   },
 
   /** The co-signer confirms (or declines) the signature stored for them on a signed stage. */
-  async confirmSignature(stageId, confirm = true) {
+  async confirmSignature(stageId, confirm = true, reason = null) {
     const { data, error } = await supabase.rpc("transmittal_confirm_signature", {
       p_stage_id: stageId,
       p_confirm: !!confirm,
+      // A decline needs a reason once the Transmittal is in the approval engine (#1520).
+      p_reason: reason,
     });
     if (error) throw error;
 
@@ -629,11 +644,83 @@ export const transmittalService = {
     return data;
   },
 
-  /** A time-limited link to a picture or video the bucket holds for a reader of the slip. */
-  async evidenceUrl(storagePath, expiresIn = 3600) {
-    const { data, error } = await supabase.storage.from(PMS_EVIDENCE_BUCKET).createSignedUrl(storagePath, expiresIn);
+  /**
+   * Uploads one Packing List file to a slip and records it (#1535). The file is checked here for kind and
+   * size; the database checks who may add it and that the slip is still open. A file the database then
+   * refuses is removed again. A file copied from an IPAS (`file.sourceIpasFileId`, set by fetchIpasFile)
+   * records where it came from.
+   */
+  async attachPackingFile(transmittalId, file) {
+    const problem = file ? checkPackingFile(file) : "Pick a file.";
+    if (problem) throw new TransmittalError(TRANSMITTAL_ERROR.INVALID, problem);
+
+    const safeName = file.name.replace(/[^\w.\- ]+/g, "_");
+    const path = `${transmittalId}/${crypto.randomUUID()}-${safeName}`;
+    const mime = packingMimeOf(file);
+    const { error: uploadError } = await supabase.storage
+      .from(PACKING_LIST_BUCKET)
+      .upload(path, file, { contentType: mime, upsert: false });
+    if (uploadError) throw uploadError;
+
+    const { data, error } = await supabase.rpc("transmittal_attach_packing_file", {
+      p_transmittal_id: transmittalId,
+      p_path: path,
+      p_file_name: file.name,
+      p_mime: mime,
+      p_size: file.size,
+      p_source_file_id: file.sourceIpasFileId ?? null,
+    });
+    if (error) {
+      await supabase.storage.from(PACKING_LIST_BUCKET).remove([path]);
+      throw error;
+    }
+    return data;
+  },
+
+  /**
+   * Adds several Packing List files one by one. Never throws for a single file: returns
+   * `{ added, failed: [{ file, error }] }` so the caller can say which file failed and retry it.
+   */
+  async attachPackingFiles(transmittalId, files) {
+    const added = [];
+    const failed = [];
+    for (const file of files) {
+      try {
+        await this.attachPackingFile(transmittalId, file);
+        added.push(file);
+      } catch (error) {
+        failed.push({ file, error });
+      }
+    }
+    return { added, failed };
+  },
+
+  /** The IPAS Packing List files for Use this file (#1537). The queries live in the IPAS module. */
+  ipasPackingFiles(ipas) {
+    return ipasPackingFiles(ipas);
+  },
+
+  /** Downloads an IPAS file as a File that remembers its source, ready to be copied into the slip's storage. */
+  fetchIpasFile(file) {
+    return fetchIpasFile(file);
+  },
+
+  /** Removes a Packing List file, whoever added it: its record first (the database decides), then the stored file. */
+  async removePackingFile(file) {
+    const { error } = await supabase.rpc("transmittal_remove_packing_file", { p_file_id: file.id });
     if (error) throw error;
-    return data.signedUrl;
+    // The record is gone; a stored file left behind is unreachable and harmless.
+    await supabase.storage.from(PACKING_LIST_BUCKET).remove([file.storage_path]);
+  },
+
+  /** A time-limited link to a Packing List file the bucket holds for a reader of the slip. */
+  packingFileUrl(storagePath, expiresIn = 3600) {
+    return signedUrl(PACKING_LIST_BUCKET, storagePath, expiresIn);
+  },
+
+  /** A time-limited link to a picture or video the bucket holds for a reader of the slip. */
+  evidenceUrl(storagePath, expiresIn = 3600) {
+    return signedUrl(PMS_EVIDENCE_BUCKET, storagePath, expiresIn);
   },
 
   /** Super Admins only, and only before any Transmittal exists: the first TG03 number. */

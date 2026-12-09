@@ -82,7 +82,7 @@ async function ipasListMembership(employee) {
       isIpasPayer: keys.includes(IPAS_PAYERS_LIST),
       isIpasApprover: ipasKeys.some((key) => IPAS_SIGNER_LISTS.includes(key)),
       isTransmittalStaff: keys.some((key) => TRANSMITTAL_STAFF_LISTS.includes(key)),
-      // On the Transmittal Warehouse list (#255): makes Packing Lists.
+      // On the Transmittal Warehouse list (#255): the Warehouse list.
       isTransmittalWarehouse: keys.includes(TRANSMITTAL_STAFF_LIST.WAREHOUSE),
       // On the Check by list: the Approval Center's Transmittal queue.
       isTransmittalCheckBy: keys.includes(TRANSMITTAL_STAFF_LIST.CHECK_BY),
@@ -217,7 +217,7 @@ export const employeeService = {
       isIpasApprover: ipasLists.isIpasApprover,
       // On a Transmittal staff list (#252): the nav shows Transmittals.
       isTransmittalStaff: ipasLists.isTransmittalStaff,
-      // On the Transmittal Warehouse list (#255): the nav shows Packing Lists.
+      // On the Transmittal Warehouse list (#255): the Warehouse list.
       isTransmittalWarehouse: ipasLists.isTransmittalWarehouse,
       // On the Transmittal Check by list: the nav shows the Check by queue.
       isTransmittalCheckBy: ipasLists.isTransmittalCheckBy,

@@ -1,6 +1,22 @@
 [
     {
         "date": "2026-12-07",
+        "time": "17:54",
+        "title": "Transmittal Packing List files and print",
+        "version": "1.25.29",
+        "modules": [
+            "purchasing"
+        ],
+        "changes": [
+            "A Transmittal now holds the supplier's Packing List as PDF, JPG or PNG files. Add several at once, open one with a click, or remove it.",
+            "On a Transmittal made from an IPAS, Use this file copies the IPAS's Packing List file onto the slip.",
+            "Print on a Transmittal gives the slip, then every page of its Packing List files, in one print job. Printing waits until every picture has loaded.",
+            "The Warehouse-made Packing List is retired. Saved ones stay readable, and the Request Packing List Stage Action no longer appears."
+        ],
+        "link": "/release-notes"
+    },
+    {
+        "date": "2026-12-07",
         "time": "14:30",
         "title": "Settings > Approvers: one place for who approves what",
         "version": "1.25.28",

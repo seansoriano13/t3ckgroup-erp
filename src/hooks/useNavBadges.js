@@ -12,7 +12,11 @@ import { IPAS_VIEW, countIpasView } from "../utils/ipasListViews";
 import { canReadIpas, getPermissionContext, userIsRequestApprover } from "../utils/permissions";
 import { purchaseRequestService } from "../services/purchaseRequestService";
 import { approvalQueueFor } from "../components/purchase-request/queryKeys";
+import { IPAS_APPROVAL_TYPE_OF_SECTION } from "../constants/ipas";
 import { useApprovalWaiting } from "../components/approval/useApprovalEngine";
+
+/** The engine type of each leave request type the head queue returns (#1523, #1524). */
+const LEAVE_APPROVAL_TYPE_OF_REQUEST = { SIL: "sil_leave", LWOP: "lwop_leave", OFFSET: "offset_leave", OVERTIME: "overtime", UNDERTIME: "undertime" };
 
 /**
  * How long a badge count is trusted before a tab return reads it again. The
@@ -23,6 +27,7 @@ import { useApprovalWaiting } from "../components/approval/useApprovalEngine";
  * a change someone else makes can take up to five minutes to show.
  */
 export const NAV_BADGE_STALE_MS = 5 * 60 * 1000;
+
 
 /**
  * Custom hook that fetches live pending badge counts for navigation links.
@@ -66,7 +71,6 @@ export function useNavBadges(user) {
     enabled: !!user?.id && (isSuperAdmin || isHead || isHr),
     staleTime: NAV_BADGE_STALE_MS,
   });
-  const leaveApprovals = isSuperAdmin || isHead || isHr ? pendingHeadApprovals.length : 0;
 
   // 2b. Activities waiting on HR (#748): only HR / Super Admin decide them.
   const canSeeMeetings = isSuperAdmin || isHr;
@@ -78,7 +82,7 @@ export function useNavBadges(user) {
     enabled: !!user?.id && canSeeMeetings,
     staleTime: NAV_BADGE_STALE_MS,
   });
-  const meetingApprovals = canSeeMeetings ? pendingMeetings : 0;
+  const meetingApprovalsOld = canSeeMeetings ? pendingMeetings : 0;
 
   // 3. My SORs — deals this person was called into and still has an open
   // window on. Every employee can hold one, so this is not gated on a role.
@@ -98,7 +102,7 @@ export function useNavBadges(user) {
     enabled: !!user?.id && isIpasApprover,
     staleTime: NAV_BADGE_STALE_MS,
   });
-  const ipasSignoffs = isIpasApprover ? pendingIpas.length : 0;
+  const ipasSignoffsOld = isIpasApprover ? pendingIpas : [];
 
   // 5. IPAS For payment (#1190): the Payment Forecast view's rows, counted from the same cached
   // list and the same view rule, so the number equals the rows on open.
@@ -131,15 +135,27 @@ export function useNavBadges(user) {
     staleTime: NAV_BADGE_STALE_MS,
   });
   const purchaseRequestApprovals = isRequestApprover && !engine.live.some((d) => d.key === "request_approval") ? waitingRequests.length : 0;
+  // 2. (counted here, after the engine) Pending leave/overtime requests routed to this head. A leave type that is
+  // Live is in the engine's own count (#1523), so the old queue leaves it out and nobody is counted twice.
+  const liveKeys = engine.live.map((d) => d.key);
+  // Activities that are Live are in the engine's own count (#1515), so the old count drops out and nobody is counted twice.
+  const meetingApprovals = liveKeys.includes("activity") ? 0 : meetingApprovalsOld;
+  const leaveApprovals =
+    isSuperAdmin || isHead || isHr
+      ? pendingHeadApprovals.filter((r) => !liveKeys.includes(LEAVE_APPROVAL_TYPE_OF_REQUEST[r.requestType])).length
+      : 0;
 
   return {
-    taskApprovals,
+    // Tasks that are Live are in the engine's own count (#1521), so the old count drops out and nobody is counted twice.
+    taskApprovals: liveKeys.includes("task") ? 0 : taskApprovals,
     allApprovals: engine.rows.length,
-    allApprovalsVisible: engineLive,
+    // Someone asked at a Live type sees All: on an approver list, or with a record waiting (a Group Task Evaluator is on no list).
+    allApprovalsVisible: engineLive && (engine.rows.length > 0 || isRequestApprover || !!(user?.is_on_evaluation_list ?? user?.isOnEvaluationList)),
     purchaseRequestApprovals,
     leaveApprovals,
     meetingApprovals,
-    ipasSignoffs,
+    // A section whose type is Live is counted in the engine's list instead (#1518).
+    ipasSignoffs: ipasSignoffsOld.filter((p) => !liveKeys.includes(IPAS_APPROVAL_TYPE_OF_SECTION[p.section])).length,
     ipasForPayment,
     mySors,
   };

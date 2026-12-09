@@ -1,6 +1,7 @@
 import { supabase } from '../lib/supabase';
 import { notificationService } from './notificationService';
 import { systemAuditLogService } from './systemAuditLogService';
+import { approvalService } from './approvalService';
 import { formatManilaDateTime, formatManilaTime, manilaTime } from '../lib/manilaDate.js';
 
 /**
@@ -163,6 +164,13 @@ async function pendingCount({ isHr = false, isSuperAdmin = false } = {}) {
   return count ?? 0;
 }
 
+/**
+ * True once Activities are Live in the approval engine (#1515). Then the database tells HR a request needs
+ * answering, tells the person who filed it each answer, tells the Lead and Participants it is on, and writes the
+ * audit line, so the app's own notices for those stop and nobody is told twice. A failed read counts as Off.
+ */
+const engineLive = async () => (await approvalService.mode('activity')) === 'live';
+
 export const meetingRequestService = {
   /** Open Venues by default (what the request form offers); `includeInactive` is for Settings. */
   async listVenues({ includeInactive = false } = {}) {
@@ -305,7 +313,7 @@ export const meetingRequestService = {
     const slot = slotText(request, when);
 
     if (request.status === MEETING_STATUS.PENDING_HR) {
-      await notificationService.broadcastToRole(['HR', 'SUPER_ADMIN'], {
+      if (!(await engineLive())) await notificationService.broadcastToRole(['HR', 'SUPER_ADMIN'], {
         type: 'MEETING_REQUEST',
         title: 'Activity awaiting approval',
         message: `${applicantName} requested ${slot}: ${request.purpose}`,
@@ -512,7 +520,10 @@ export const meetingRequestService = {
     if (!cancelled && [MEETING_STATUS.PENDING_HEAD, MEETING_STATUS.PENDING_HR].includes(result.to_status) && result.to_status !== result.from_status) {
       const message = `${actorName} ${result.action === 'RESENT' ? 'sent again' : 'changed'}: ${slot}: ${request.purpose}`;
       const base = { type: 'MEETING_REQUEST', title: 'Activity back for approval', message, reference_id: request.id, sender_id: senderId };
-      if (result.to_status === MEETING_STATUS.PENDING_HR) await notificationService.broadcastToRole(['HR', 'SUPER_ADMIN'], base);
+      if (result.to_status === MEETING_STATUS.PENDING_HR) {
+        // Live: the engine opened a new round and told HR.
+        if (!(await engineLive())) await notificationService.broadcastToRole(['HR', 'SUPER_ADMIN'], base);
+      }
       else if (request.head_id) await notificationService.createNotification({ ...base, recipient_id: request.head_id });
     }
 
@@ -616,6 +627,9 @@ export const meetingRequestService = {
     const senderId = actor?.id ?? null;
     const verb = DECISION_VERB[result.action] ?? 'updated';
     const withNote = note ? ` Note: ${note}` : '';
+
+    // Live: the engine told the person who filed it and the Lead and Participants, and wrote the audit line.
+    if (await engineLive()) return;
 
     if (result.to_status === MEETING_STATUS.PENDING_HR) {
       await notificationService.broadcastToRole(['HR', 'SUPER_ADMIN'], {

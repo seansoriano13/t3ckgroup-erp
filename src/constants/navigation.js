@@ -17,7 +17,6 @@ import {
   ShoppingBag,
   Sparkles,
   Bug,
-  PackageOpen,
   ReceiptText,
   PackageCheck,
   Gavel,
@@ -245,21 +244,6 @@ export const NAV_MODULES = {
           ctx.isIpasApprover ||
           ctx.isTransmittalStaff,
       },
-      // Packing Lists (#255): the boxes packed for an SOR. Read by the IPAS
-      // readers and the Warehouse list; the database refuses everyone else.
-      {
-        key: "purchasing.packing_lists",
-        label: "Packing Lists",
-        link: "/purchasing/packing-lists",
-        icon: PackageOpen,
-        isPermitted: (ctx) =>
-          ctx.isSuperAdmin ||
-          ctx.hasPurchasingFlow ||
-          ctx.hasFinanceFlow ||
-          ctx.hasLogisticsFlow ||
-          ctx.isIpasSigner ||
-          ctx.isTransmittalWarehouse,
-      },
     ],
   },
   // Finance (#1244, spec #1241): the OPEX Reports, one per S0, read from Odoo. Finance
@@ -286,14 +270,15 @@ export const NAV_MODULES = {
     links: [
       {
         // #1513: every Live Approval waiting for me, in one list. Shown once a type is Live
-        // (`requiresBadge`) and only to someone who can be asked at one.
+        // (`requiresBadge`); the badge hook shows it only to someone who can be asked at one or has a record waiting
+        // (a Group Task Evaluator is asked without being on any list).
         key: "approvals.all",
         label: "All",
         link: "/approvals/all",
         icon: Inbox,
         badgeKey: "allApprovals",
         requiresBadge: "allApprovalsVisible",
-        isPermitted: (ctx) => ctx.isRequestApprover,
+        isPermitted: () => true,
         exactMatch: true,
       },
       {
@@ -465,12 +450,15 @@ export function buildUserPermissionContext(user) {
  * Returns the navigation groups filtered by the given user's permissions.
  * Groups with zero visible links are omitted.
  */
-export function getFilteredNavigationGroups(user) {
+export function getFilteredNavigationGroups(user, badges = {}) {
   const ctx = buildUserPermissionContext(user);
 
   return Object.values(NAV_MODULES)
     .map((module) => {
-      const visibleLinks = module.links.filter((link) => isNavEntryVisible(ctx, link));
+      // A link tied to a flag (the All approvals page, #1513) shows only once the flag is on.
+      const visibleLinks = module.links.filter(
+        (link) => isNavEntryVisible(ctx, link) && (!link.requiresBadge || badges?.[link.requiresBadge]),
+      );
       return {
         key: module.key,
         label: module.label,

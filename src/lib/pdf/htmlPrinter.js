@@ -233,12 +233,41 @@ export function printIntoWindow(printWindow, html) {
   printWindow.document.write(html);
   printWindow.document.close();
 
-  // Wait briefly for fonts to load from Google Fonts, then print.
+  // Print only once every picture on the page has loaded (or failed), so no page prints half-empty.
+  // A short pause first lets fonts settle; the cap keeps a stuck image from holding the print forever.
   return new Promise((resolve) => {
-    setTimeout(() => {
+    setTimeout(async () => {
+      await waitForImages(printWindow.document, IMAGE_WAIT_MAX_MS);
       printWindow.print();
       resolve();
-    }, 750);
+    }, FONT_SETTLE_MS);
+  });
+}
+
+const FONT_SETTLE_MS = 750;
+export const IMAGE_WAIT_MAX_MS = 15000;
+
+/**
+ * Resolves when every <img> in the document has loaded or failed, or after `maxMs`, whichever is first.
+ * Never rejects: a broken picture must not stop the print.
+ */
+export function waitForImages(doc, maxMs = IMAGE_WAIT_MAX_MS) {
+  const pending = [...(doc?.images ?? [])].filter((img) => !img.complete);
+  if (pending.length === 0) return Promise.resolve();
+  return new Promise((resolve) => {
+    let left = pending.length;
+    const timer = setTimeout(resolve, maxMs);
+    const done = () => {
+      left -= 1;
+      if (left <= 0) {
+        clearTimeout(timer);
+        resolve();
+      }
+    };
+    for (const img of pending) {
+      img.addEventListener('load', done, { once: true });
+      img.addEventListener('error', done, { once: true });
+    }
   });
 }
 

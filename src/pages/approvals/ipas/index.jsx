@@ -12,7 +12,8 @@ import SendBackDialog from "../../../components/ipas/SendBackDialog";
 import FilingDialog from "../../../components/ipas/FilingDialog";
 import { ipasKey, ipasListKey, ipasPendingKey, ipasPendingPrefix } from "../../../components/ipas/ipasKeys";
 import { ipasService } from "../../../services/ipasService";
-import { IPAS_SIGNOFF_ROLE, IPAS_SIGNOFF_ROLE_ACTIONS, IPAS_SIGNOFF_ROLE_LABELS, ipasSectionLabel, ipasSectionNo } from "../../../constants/ipas";
+import { useLiveApprovalTypes } from "../../../components/approval/useApprovalEngine";
+import { IPAS_APPROVAL_TYPE_OF_SECTION, IPAS_SIGNOFF_ROLE, IPAS_SIGNOFF_ROLE_ACTIONS, IPAS_SIGNOFF_ROLE_LABELS, ipasSectionLabel, ipasSectionNo } from "../../../constants/ipas";
 import { ipasToItem } from "../../../utils/approvalItems.js";
 import { ipasErrorMessage } from "../../../utils/ipas";
 import { canSendBackItem } from "../../../utils/ipasSignoffs";
@@ -63,7 +64,12 @@ function IpasSignoffsQueue() {
     enabled: !!user?.id,
   });
 
-  const all = useMemo(() => (pendingQuery.data || []).map((p) => ipasToItem(p)), [pendingQuery.data]);
+  // A section whose type is Live is answered in the engine's list (#1518); Filing stays here.
+  const { live } = useLiveApprovalTypes(user);
+  const all = useMemo(
+    () => (pendingQuery.data || []).filter((p) => !live.some((d) => d.key === IPAS_APPROVAL_TYPE_OF_SECTION[p.section])).map((p) => ipasToItem(p)),
+    [pendingQuery.data, live],
+  );
   const stale = all.filter((i) => i.isStale);
   const active = all.filter((i) => !i.isStale);
   const source = view === "STALE" ? stale : view === "ACTIVE" ? active : all;

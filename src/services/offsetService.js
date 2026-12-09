@@ -1,4 +1,6 @@
 import { supabase } from '../lib/supabase';
+import { broadcastToHrUnlessEngine, decideLeaveThroughEngine, isLeaveEngineLive, undoLeaveThroughEngine } from './leaveApprovalEngine';
+import { decideTimeOffRowThroughEngine, isTimeOffRowEngineLive, undoTimeOffRowThroughEngine } from './timeOffRowApprovalEngine';
 import { notificationService } from './notificationService';
 import { systemAuditLogService } from './systemAuditLogService';
 import { deriveHours, describeLeaveRange, formatWindow, windowsOverlap } from '../utils/time';
@@ -159,8 +161,8 @@ export const offsetService = {
 
     if (error) throw new Error(error.message);
 
-    // Notify HR
-    notificationService.broadcastToRole(['HR', 'SUPER_ADMIN'], {
+    // Notify HR (once Live, the engine sends it, #1524)
+    broadcastToHrUnlessEngine('overtime', {
       sender_id: employeeId,
       type: 'OVERTIME_REQUEST',
       title: 'New Overtime Application',
@@ -245,7 +247,7 @@ export const offsetService = {
     if (error) throw new Error(error.message);
 
     // Notify HR
-    notificationService.broadcastToRole(['HR', 'SUPER_ADMIN'], {
+    broadcastToHrUnlessEngine('offset_leave', {
       sender_id: employeeId,
       type: 'OFFSET_LEAVE_REQUEST',
       title: 'New Offset Request',
@@ -352,7 +354,7 @@ export const offsetService = {
       ? `${normalizedDays[0].date} to ${normalizedDays[normalizedDays.length - 1].date} (${normalizedDays.length} days)`
       : normalizedDays[0].date;
 
-    notificationService.broadcastToRole(['HR', 'SUPER_ADMIN'], {
+    broadcastToHrUnlessEngine('offset_leave', {
       sender_id: employeeId,
       type: 'OFFSET_LEAVE_REQUEST',
       title: 'New Offset Request',
@@ -581,6 +583,9 @@ export const offsetService = {
    * pre-read `assertHeadCleared` call.
    */
   async handleOvertimeDecision({ requestId, status, approvedHours, hrNotes, hrId }) {
+    if (await isTimeOffRowEngineLive('overtime')) {
+      return decideTimeOffRowThroughEngine({ table: 'overtime_requests', requestId, status, approvedHours: status === 'REJECTED' ? null : approvedHours, hrNotes });
+    }
     const { data: updatedReq, error } = await supabase.rpc('decide_overtime_request', {
       p_request_id: requestId,
       p_status: status,
@@ -626,7 +631,10 @@ export const offsetService = {
    * See `undo_overtime_decision` (atomic-overtime migration, ADR 0013) for
    * where the balance check and the row revert now happen together.
    */
-  async undoOvertimeDecision({ requestId, hrId }) {
+  async undoOvertimeDecision({ requestId, hrId, seenStatus = null }) {
+    if (await isTimeOffRowEngineLive('overtime')) {
+      return undoTimeOffRowThroughEngine({ table: 'overtime_requests', requestId, seenStatus });
+    }
     // Read-only, and only for the audit label below — the actual "already
     // pending" guard, the balance math, and every write happen inside the
     // RPC's lock, so a stale read here can at worst mislabel what the
@@ -684,6 +692,9 @@ export const offsetService = {
    * day-rows' `approved_hours` and spends exactly that.
    */
   async handleOffsetLeaveDecision({ groupId, status, approvedHours, hrNotes, hrId }) {
+    if (await isLeaveEngineLive('offset_leave')) {
+      return decideLeaveThroughEngine({ table: 'offset_leaves', groupId, status, hrNotes, approvedHours: status === 'APPROVED' ? approvedHours : null });
+    }
     // decide_offset_leave_decision enforces the head-status gate under its
     // own lock (#328); this pre-read just fails fast with the same message.
     if (status === 'APPROVED') {
@@ -744,6 +755,9 @@ export const offsetService = {
    * to refuse.
    */
   async undoOffsetLeaveDecision({ groupId, hrId }) {
+    if (await isLeaveEngineLive('offset_leave')) {
+      return undoLeaveThroughEngine({ table: 'offset_leaves', groupId });
+    }
     const { data: result, error } = await supabase.rpc('undo_offset_leave_decision', {
       p_group_id: groupId,
       p_hr_id: hrId || null,
@@ -965,7 +979,7 @@ export const offsetService = {
 
     if (error) throw new Error(error.message);
 
-    notificationService.broadcastToRole(['HR', 'SUPER_ADMIN'], {
+    broadcastToHrUnlessEngine('undertime', {
       sender_id: employeeId,
       type: 'UNDERTIME_REQUEST',
       title: 'New Undertime Application',
@@ -1080,6 +1094,9 @@ export const offsetService = {
    * one for this request type.
    */
   async handleUndertimeDecision({ requestId, status, approvedHours, hrNotes, hrId }) {
+    if (await isTimeOffRowEngineLive('undertime')) {
+      return decideTimeOffRowThroughEngine({ table: 'undertime_requests', requestId, status, approvedHours: status === 'REJECTED' ? null : approvedHours, hrNotes });
+    }
     const { data: updatedReq, error } = await supabase.rpc('decide_undertime_request', {
       p_request_id: requestId,
       p_status: status,
@@ -1117,7 +1134,10 @@ export const offsetService = {
    * undo_undertime_decision (undertime never touches offset_hours_balance or
    * sil_hours_balance).
    */
-  async undoUndertimeDecision({ requestId, hrId }) {
+  async undoUndertimeDecision({ requestId, hrId, seenStatus = null }) {
+    if (await isTimeOffRowEngineLive('undertime')) {
+      return undoTimeOffRowThroughEngine({ table: 'undertime_requests', requestId, seenStatus });
+    }
     const { data: before } = await supabase
       .from('undertime_requests')
       .select('status')

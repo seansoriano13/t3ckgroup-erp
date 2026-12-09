@@ -226,9 +226,15 @@ describe("Transmittal record page", () => {
 
     await user.click(await screen.findByRole("button", { name: "Decline my signature on Warehouse checking" }));
     expect(service.confirmSignature).not.toHaveBeenCalled();
-    await confirmMove(user, "Decline my signature on Warehouse checking", "Decline");
+    // The reason is asked in the shared dialog, marked required, and nothing is sent without it.
+    const dialog = await screen.findByRole("dialog", { name: "Decline this signature?" });
+    const confirm = within(dialog).getByRole("button", { name: "Decline signature" });
+    expect(confirm).toBeDisabled();
+    expect(within(dialog).getByText("*")).toBeInTheDocument();
+    await user.type(within(dialog).getByRole("textbox", { name: /Reason/ }), "That is not my signature");
+    await user.click(confirm);
 
-    await waitFor(() => expect(service.confirmSignature).toHaveBeenCalledWith("s1", false));
+    await waitFor(() => expect(service.confirmSignature).toHaveBeenCalledWith("s1", false, "That is not my signature"));
   });
 
   it("undoes a Check by with a reason, asked in a dialog", async () => {

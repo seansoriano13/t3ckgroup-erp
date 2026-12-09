@@ -8,6 +8,7 @@ import SlideOver, { SlideOverBody, SlideOverFooter } from '@/components/ui/Slide
 import { DetailRow, DetailSection, PersonChip } from '@/components/ui/DetailParts';
 import { AttachmentList } from '../../../../components/ui/Attachments';
 import { APPROVE_CLASS } from '@/components/ui/approveClass';
+import TimeOffYourMove from '@/components/TimeOffYourMove';
 import { StatusPill } from './LeaveParts';
 import { LABEL, TYPE_META, ago, balanceFor, fmtDay, fmtRange, fmtHours, hoursOf, recordKey, statusOf, windowOf } from './leaveDisplay';
 
@@ -79,6 +80,9 @@ function LeaveSheetContent({ request, actions, overtimeAs, onOvertimeAs, availab
           person={{ id: request.employee_id, name: request.employee?.name, avatarPath: request.employee?.avatar_path }}
           detail={[request.employee?.department, request.company?.name].filter(Boolean).join(' · ')}
         />
+
+        {/* The engine's Your move card (#1523, #1524): nothing while the type is Off or Silent. */}
+        <TimeOffYourMove request={request} />
 
         <DetailSection title="Request">
           <dl className="divide-y divide-border/70">

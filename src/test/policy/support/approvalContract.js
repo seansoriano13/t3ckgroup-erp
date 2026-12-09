@@ -19,7 +19,20 @@
  *   setup()/teardown()  once per file (who is asked, and so on)
  *   oldPath(id, who, answer, reason)  answers through the module's old path (the old function)
  *   oldFieldWrite(id, answer)         writes the module's fields directly, as an old copy of the app does
+ *   yesDetail      optional: the detail sent with every yes (a task's grade)
+ *   yesReason      optional: the reason sent with every yes that is given none (a Go needs one)
  *   canChange      whether an answer can change or be taken back
+ *   no             null for a type whose step only allows a yes (the no checks are skipped)
+ *   oldBell        false when the old way sends no "needs your approval" notice (default true)
+ *   twoStep        optional, for a type with more than one step: { open(), answerFirst(id), answerLast(id), steps: [first, last] }.
+ *                  open() makes a record that waits at the first step; answerFirst/answerLast answer each step through
+ *                  the module's old path (no engine). The catch-up check then proves every step is caught up, not only the first.
+ *                  The checks count only the answers of stepKey, so a record that opens with an earlier step already
+ *                  answered (a task the head graded, waiting for HR) is read the same as a one-step record.
+ *   openBell       false for a type whose Approval opens without telling anyone (IPAS Delivery opens when the IPAS is raised and
+ *                  is listed once the sign-off can be given), which skips the "tells the people asked once" check
+ *   silentBells    optional: how many "needs your approval" notices the old way holds in the database (default 1;
+ *                  0 where the old way tells people from the app, not the database)
  */
 import { describe, it, expect, beforeAll, afterAll } from "vitest"
 import { clientFor, ensureCastLoaded, ids } from "./cast.js"
@@ -45,15 +58,16 @@ export const purgeEngine = async (typeKey) => {
 
 export function runApprovalContract(fx) {
     const answer = (who, id, a, reason = null, extra = {}) =>
-        rpc(who, "approval_answer", { p_type: fx.typeKey, p_record: id, p_step: fx.stepKey, p_answer: a, p_reason: reason, ...extra })
+        rpc(who, "approval_answer", { p_type: fx.typeKey, p_record: id, p_step: fx.stepKey, p_answer: a, p_reason: reason ?? (a === fx.yes ? (fx.yesReason ?? null) : null), ...(a === fx.yes && fx.yesDetail ? { p_detail: fx.yesDetail } : {}), ...extra })
     const forRecord = async (who, id) => (await rpc(who, "approval_for_record", { p_type: fx.typeKey, p_record: id })).data
-    const engineRows = async (id) => {
+    // The answers of the step under test only, unless allSteps (the two-step catch-up check).
+    const engineRows = async (id, { allSteps = false } = {}) => {
         const { data: approvals } = await svc().from("approvals").select("*").eq("type_key", fx.typeKey).eq("record_id", id)
         const ap = approvals ?? []
         const { data: answers } = ap.length
             ? await svc().from("approval_answers").select("*").in("approval_id", ap.map((a) => a.id)).order("answered_at")
             : { data: [] }
-        return { approvals: ap, answers: answers ?? [] }
+        return { approvals: ap, answers: (answers ?? []).filter((a) => allSteps || a.step_key === fx.stepKey) }
     }
     const waitingFor = async (who, id) =>
         ((await rpc(who, "approval_waiting_for_me", { p_type: fx.typeKey })).data ?? []).some((r) => r.record_id === id)
@@ -81,7 +95,7 @@ export function runApprovalContract(fx) {
             expect(view.can_answer).toBe(true)
         })
 
-        it("tells the people asked once when a record opens, and not the opener", async () => {
+        it.skipIf(fx.openBell === false)("tells the people asked once when a record opens, and not the opener", async () => {
             const id = await fx.open()
             expect(await fx.bells(id, fx.asked)).toHaveLength(1)
         })
@@ -95,7 +109,7 @@ export function runApprovalContract(fx) {
             expect((await engineRows(id)).answers.filter((a) => a.answered_by && a.detail?.filled_in !== true)).toHaveLength(0)
         })
 
-        it("refuses a no without a reason", async () => {
+        it.skipIf(!fx.no)("refuses a no without a reason", async () => {
             const id = await fx.open()
             for (const reason of [null, "   "]) {
                 const { error } = await answer(fx.asked, id, fx.no, reason)
@@ -121,7 +135,7 @@ export function runApprovalContract(fx) {
             expect(await waitingFor(fx.asked, id)).toBe(false)
         })
 
-        it("saves a no with its reason, and tells the others", async () => {
+        it.skipIf(!fx.no)("saves a no with its reason, and tells the others", async () => {
             const id = await fx.open()
             expect((await answer(fx.asked, id, fx.no, "Not now")).error).toBeNull()
             const f = await fx.fields(id)
@@ -148,7 +162,9 @@ export function runApprovalContract(fx) {
             const id = await fx.open()
             const both = await Promise.all([
                 answer(fx.asked, id, fx.yes, null, { p_seen_state: "waiting" }),
-                answer(fx.asked, id, fx.no, "Too dear", { p_seen_state: "waiting" }),
+                fx.no
+                    ? answer(fx.asked, id, fx.no, "Too dear", { p_seen_state: "waiting" })
+                    : answer(fx.asked, id, fx.yes, null, { p_seen_state: "waiting" }),
             ])
             const failed = both.filter((r) => r.error)
             expect(failed).toHaveLength(1)
@@ -159,6 +175,11 @@ export function runApprovalContract(fx) {
 
         it("lets an answer change or be taken back where the type allows it", async () => {
             const id = await fx.open()
+            if (!fx.no) {
+                expect((await answer(fx.asked, id, fx.yes)).error).toBeNull()
+                if (!fx.canChange) expect((await answer(fx.asked, id, fx.yes)).error?.message).toMatch(/already answered/)
+                return
+            }
             await answer(fx.asked, id, fx.no, "Not now")
             if (!fx.canChange) {
                 expect((await answer(fx.asked, id, fx.yes)).error?.message).toMatch(/already answered/)
@@ -249,7 +270,7 @@ export function runApprovalContract(fx) {
             await setMode(fx.typeKey, "silent")
 
             const id = await fx.open()
-            expect((await fx.bells(id, fx.asked)).length).toBe(1) // the old bell only, not doubled
+            expect((await fx.bells(id, fx.asked)).length).toBe(fx.oldBell === false ? 0 : (fx.silentBells ?? 1)) // the old bell only, not doubled
             expect((await fx.oldPath(id, fx.asked, fx.yes)).error).toBeNull()
             expect((await fx.fields(id)).state).toBe(fx.yes)
             const { approvals, answers } = await engineRows(id)
@@ -260,7 +281,7 @@ export function runApprovalContract(fx) {
             // Nothing on screen: the lists and the record's card stay empty, and the engine takes no answer.
             expect(await forRecord(fx.asked, id)).toBeNull()
             expect(await waitingFor(fx.asked, id)).toBe(false)
-            expect((await answer(fx.asked, id, fx.no, "x")).error?.code).toBe("55000")
+            expect((await answer(fx.asked, id, fx.no ?? fx.yes, "x")).error?.code).toBe("55000")
             expect(await engineErrors(id)).toHaveLength(0)
         })
 
@@ -335,6 +356,27 @@ export function runApprovalContract(fx) {
             expect(await check(id)).toEqual([])
         })
 
+        if (fx.twoStep) {
+            it("catches up every step of a two-step type answered while the type was Off", async () => {
+                const t = fx.twoStep
+                await setMode(fx.typeKey, "live")
+                const id = await t.open()
+                expect((await engineRows(id)).approvals.map((a) => a.state)).toEqual(["waiting"])
+                await setMode(fx.typeKey, "off")
+                await t.answerFirst(id)
+                await t.answerLast(id)
+                await setMode(fx.typeKey, "silent")
+                const { approvals, answers } = await engineRows(id, { allSteps: true })
+                expect(approvals.map((a) => a.state)).toEqual([fx.yes])
+                const held = answers.filter((a) => a.cleared_at === null)
+                expect(held.map((a) => a.step_key).sort()).toEqual([...t.steps].sort())
+                expect(held.every((a) => a.answer === fx.yes)).toBe(true)
+                expect(await check(id)).toEqual([])
+                // Run again: nothing more to do.
+                expect((await svc().rpc("approval_backfill", { p_type: fx.typeKey })).data).toBe(0)
+            })
+        }
+
         it("reports nothing when the engine and the module agree", async () => {
             const id = await fx.open()
             expect(await check(id)).toEqual([])
@@ -351,9 +393,10 @@ export function runApprovalContract(fx) {
             expect(error).toBeNull()
             const rows = await check(id)
             expect(rows.find((r) => r.kind === "state" && r.person_id === null)).toMatchObject({ engine: fx.yes, describe: "waiting" })
-            expect(rows.find((r) => r.kind === "old page only")?.person_id).toBe(ids[fx.asked])
+            expect(rows.filter((r) => r.kind === "old page only").map((r) => r.person_id)).toContain(ids[fx.asked])
             // The daily run writes the same differences to the engine's log.
-            const { data: n } = await svc().rpc("approval_agreement_log")
+            const { data: n, error: logError } = await svc().rpc("approval_agreement_log")
+            expect(logError).toBeNull()
             expect(n).toBeGreaterThanOrEqual(rows.length)
             expect((await engineErrors(id)).filter((e) => e.source === "agreement").length).toBe(rows.length)
         })
