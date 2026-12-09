@@ -1,4 +1,4 @@
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import MoveButton from "@/components/record/MoveButton";
 import { CHROME } from "@/components/record/sectionChrome";
 import RecordHeader from "@/components/record/RecordHeader";
@@ -9,6 +9,7 @@ import { formatPreparedAt } from "@/utils/preparedAt";
 import { transmittalStateLabel } from "@/utils/transmittals";
 import PackingListSection from "../PackingListSection";
 import SectionTitle from "../SectionTitle";
+import TransmittalChat from "../TransmittalChat";
 import LineRatings from "./LineRatings";
 import SlipFacts from "./SlipFacts";
 import { footerMovesFor, slipMovesFor } from "./transmittalMoves";
@@ -36,6 +37,8 @@ function MoveList({ items, run, busy, failure }) {
  */
 export default function TransmittalDesk({ ctx }) {
   const { t, built, gates, summaries, status, nextSlip, busy, failure } = ctx;
+  // A chat notification opens the slip with ?view=chat: the cursor goes to the chat box.
+  const chatFocus = useSearchParams()[0].get("view") === "chat";
   const { run, dialog } = useMoveConfirm({ restate: ctx.restate, viewer: ctx.user?.name, origin: CHROME.CARD });
   const steps = railStepsOf(t, gates, summaries).map((step) => {
     const moves = footerMovesFor(built, step.key);
@@ -87,6 +90,7 @@ export default function TransmittalDesk({ ctx }) {
           <SectionTitle title={t.packingFiles.length ? `Packing List · ${t.packingFiles.length}` : "Packing List"} />
           <PackingListSection transmittal={t} canChange={ctx.rights.canChangePackingFiles} onChanged={ctx.refresh} />
         </section>
+        <TransmittalChat transmittalId={t.id} focusOnMount={chatFocus} />
       </RecordWithRail>
       {dialog}
     </div>
