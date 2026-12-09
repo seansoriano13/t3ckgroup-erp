@@ -71,7 +71,7 @@ async function fetchOrderProducts(uid: number, orderId: number) {
     "search_read",
     [
       [["order_id", "=", orderId]],
-      ["product_id", "name", "product_qty", "product_uom", "price_unit", "date_planned"],
+      ["product_id", "name", "product_qty", "product_uom_id", "price_unit", "date_planned"],
     ],
     { order: "sequence asc" },
   );
@@ -84,7 +84,7 @@ async function fetchOrderProducts(uid: number, orderId: number) {
       id: Array.isArray(l.product_id) ? l.product_id[0] : null,
       name: Array.isArray(l.product_id) ? l.product_id[1] : l.name || "",
       quantity: l.product_qty || 0,
-      unit: Array.isArray(l.product_uom) ? l.product_uom[1] : "",
+      unit: Array.isArray(l.product_uom_id) ? l.product_uom_id[1] : "",
       price_unit: Number(l.price_unit) || 0,
       date_planned: l.date_planned ? String(l.date_planned).slice(0, 10) : null,
     }))

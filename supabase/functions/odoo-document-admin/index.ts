@@ -1,5 +1,7 @@
-// Inspects and flips `product.document.attached_on` in Odoo — the setting that
-// decides whether a brochure gets merged into Odoo's own PDF Quote.
+// Inspects and flips `product.document.attached_on_sale` in Odoo — the setting that
+// decides whether a brochure gets merged into Odoo's own PDF Quote. Odoo 17 named
+// it `attached_on`; requests and replies here still use that name. Odoo 18+ has
+// 'hidden' where 17 had false (not set).
 //
 //   'inside'    — Odoo merges it into the quotation PDF, BEFORE the quotation
 //                 pages. This is the ordering we cannot fix on Odoo Online.
@@ -39,7 +41,7 @@ import {
 } from "../_shared/odoo.ts";
 import { sameSecret } from "../_shared/cronAuth.ts";
 
-const VALID_VISIBILITY = ["inside", "quotation", "sale_order", false];
+const VALID_VISIBILITY = ["inside", "quotation", "sale_order", "hidden"];
 
 const ADMIN_TOKEN = Deno.env.get("ODOO_ADMIN_TOKEN");
 
@@ -54,21 +56,24 @@ function adminTokenRejection(req) {
   return null;
 }
 
-const DOC_FIELDS = ["id", "name", "attached_on", "res_model", "res_id", "file_size"];
+const DOC_FIELDS = ["id", "name", "attached_on_sale", "res_model", "res_id", "file_size"];
 
-/** Counts every product.document by its attached_on value. */
+/** Odoo's document, with attached_on_sale under the name this function's replies use. */
+const asReply = ({ attached_on_sale, ...doc }) => ({ ...doc, attached_on: attached_on_sale });
+
+/** Counts every product.document by its attached_on_sale value. */
 async function auditAll(uid) {
   const groups = await executeKw(
     uid,
     "product.document",
     "read_group",
-    [[], ["id"], ["attached_on"]],
+    [[], ["id"], ["attached_on_sale"]],
     { lazy: false },
   );
 
   return groups.map((g) => ({
-    attached_on: g.attached_on || "(not set)",
-    count: g.__count ?? g.attached_on_count ?? 0,
+    attached_on: g.attached_on_sale || "(not set)",
+    count: g.__count ?? g.attached_on_sale_count ?? 0,
   }));
 }
 
@@ -119,20 +124,20 @@ async function documentsForOrder(uid, ref) {
     { order: "name asc" },
   );
 
-  return { order, documents };
+  return { order, documents: documents.map(asReply) };
 }
 
 /**
- * Sets attached_on on the named documents, returning what each one was before
+ * Sets attached_on_sale on the named documents, returning what each one was before
  * so the change can be undone precisely.
  */
 async function setVisibility(uid, documentIds, attachedOn) {
-  const before = await executeKw(
+  const before = (await executeKw(
     uid,
     "product.document",
     "read",
-    [documentIds, ["id", "name", "attached_on"]],
-  );
+    [documentIds, ["id", "name", "attached_on_sale"]],
+  )).map(asReply);
 
   const missing = documentIds.filter((id) => !before.some((d) => d.id === id));
   if (missing.length) {
@@ -141,15 +146,15 @@ async function setVisibility(uid, documentIds, attachedOn) {
 
   await executeKw(uid, "product.document", "write", [
     documentIds,
-    { attached_on: attachedOn },
+    { attached_on_sale: attachedOn },
   ]);
 
-  const after = await executeKw(
+  const after = (await executeKw(
     uid,
     "product.document",
     "read",
-    [documentIds, ["id", "name", "attached_on"]],
-  );
+    [documentIds, ["id", "name", "attached_on_sale"]],
+  )).map(asReply);
 
   return {
     // Feed this straight back into setVisibility to undo, one value per group.
