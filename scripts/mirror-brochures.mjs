@@ -380,8 +380,8 @@ async function main() {
     "product.document",
     "search_read",
     [
-      [["attached_on", "in", MERGEABLE_VISIBILITY]],
-      ["id", "name", "checksum", "write_date", "attached_on", "mimetype", "file_size", "res_model", "res_id"],
+      [["attached_on_sale", "in", MERGEABLE_VISIBILITY]],
+      ["id", "name", "checksum", "write_date", "attached_on_sale", "mimetype", "file_size", "res_model", "res_id"],
     ],
     { order: "id asc" },
   );
@@ -517,7 +517,7 @@ async function main() {
     console.log(
       `\nEach one blocks any quotation containing its product, because a missing\n` +
         `brochure hard-refuses the download. Try a harder PDF_QUALITY (/screen),\n` +
-        `exclude them by setting attached_on to false, or raise the ceiling with a\n` +
+        `exclude them by setting attached_on_sale to hidden, or raise the ceiling with a\n` +
         `paid Cloudinary plan.`,
     );
   }
