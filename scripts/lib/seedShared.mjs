@@ -157,6 +157,8 @@ export const SEED_TABLES = [
   "transmittal_sors",
   "transmittal_stages",
   "transmittal_cleared_signatures",
+  // A Transmittal's own Chat (#1565).
+  "transmittal_messages",
   "pms_handoff_events",
   "pms_evidence",
   // Packing List files on a slip (#1535): rows hold storage paths, never the files (same as pms_evidence).
