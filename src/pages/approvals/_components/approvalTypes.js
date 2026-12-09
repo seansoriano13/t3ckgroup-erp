@@ -1,4 +1,4 @@
-import { CalendarClock, CalendarDays, ClipboardCheck, ListChecks, ShoppingCart, Users } from "lucide-react";
+import { CalendarClock, CalendarDays, ClipboardCheck, FileText, ListChecks, ShoppingCart, Truck, Users } from "lucide-react";
 import { itemToRecordKey, withRecord } from "../../../utils/recordLink";
 import { getPermissionContext, userIsRequestApprover } from "../../../utils/permissions";
 import { isStaleSince } from "../../../utils/approvalQueue.js";
@@ -223,6 +223,38 @@ APPROVAL_TYPES.group_task = {
   },
   Slot: ({ item }) => GroupTaskSlot({ item }),
 };
+
+/**
+ * IPAS Order, Payments and Costs (#1518): one step, Approve, asked of that section's approver list and never the person
+ * who submitted it (Submit opens the Approval and is not an answer). Approve or Return with a reason; an approval is
+ * undone from the IPAS (Undo approval). No row answers in one click: the section's files are looked at first. IPAS
+ * Delivery has one step, Sign Logistics, asked of the Logistics list, and nothing undoes it. A no blocks Filing.
+ */
+const ipasType = (key, label, { delivery = false } = {}) => ({
+  key,
+  queue: "ipas",
+  path: "/approvals/all",
+  label,
+  icon: delivery ? Truck : FileText,
+  personLabel: delivery ? "Raised by" : "Submitted by",
+  isApprover: (user) => !!(user?.is_ipas_approver ?? user?.isIpasApprover),
+  oneClick: [],
+  labels: delivery ? { approved: "Sign" } : { approved: "Approve", returned: "Return" },
+  reasonLabel: "Reason",
+  reasonPlaceholder: "Reason (needed to return). The person who submitted it will see it.",
+  reasonPresets: ["Please attach the missing file.", "The amount does not match the document.", "Please check the supplier details."],
+  why: () =>
+    delivery
+      ? "You are on the Logistics list. Your sign-off says the goods are delivered; Filing waits for it."
+      : "You are on this section's approver list, and you did not submit it. Your answer goes on record and to the person who submitted it; Filing waits for it.",
+  // The IPAS has a page of its own.
+  openPath: (id) => `/purchasing/ipas/${id}`,
+  openRecord: (params) => new URLSearchParams(params),
+});
+APPROVAL_TYPES.ipas_order = ipasType("ipas_order", "IPAS Order");
+APPROVAL_TYPES.ipas_payments = ipasType("ipas_payments", "IPAS Payments");
+APPROVAL_TYPES.ipas_costs = ipasType("ipas_costs", "IPAS Costs");
+APPROVAL_TYPES.ipas_delivery = ipasType("ipas_delivery", "IPAS Delivery", { delivery: true });
 
 export const APPROVAL_TYPE_LIST = Object.values(APPROVAL_TYPES);
 

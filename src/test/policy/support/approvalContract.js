@@ -28,6 +28,8 @@
  *                  the module's old path (no engine). The catch-up check then proves every step is caught up, not only the first.
  *                  The checks count only the answers of stepKey, so a record that opens with an earlier step already
  *                  answered (a task the head graded, waiting for HR) is read the same as a one-step record.
+ *   openBell       false for a type whose Approval opens without telling anyone (IPAS Delivery opens when the IPAS is raised and
+ *                  is listed once the sign-off can be given), which skips the "tells the people asked once" check
  *   silentBells    optional: how many "needs your approval" notices the old way holds in the database (default 1;
  *                  0 where the old way tells people from the app, not the database)
  */
@@ -92,7 +94,7 @@ export function runApprovalContract(fx) {
             expect(view.can_answer).toBe(true)
         })
 
-        it("tells the people asked once when a record opens, and not the opener", async () => {
+        it.skipIf(fx.openBell === false)("tells the people asked once when a record opens, and not the opener", async () => {
             const id = await fx.open()
             expect(await fx.bells(id, fx.asked)).toHaveLength(1)
         })
