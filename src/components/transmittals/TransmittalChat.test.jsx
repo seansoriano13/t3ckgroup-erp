@@ -61,8 +61,10 @@ describe("the Transmittal chat", () => {
   it("offers only people who can open Transmittals when mentioning", async () => {
     const user = setupUser()
     renderWithProviders(<TransmittalChat transmittalId={slipId} />)
-    await user.type(await screen.findByLabelText("Message"), "@")
-    expect(await screen.findByText("Wes Tan")).toBeInTheDocument()
+    await screen.findByText("Line 3 is missing")
+    await user.type(screen.getByLabelText("Message"), "@")
+    // "Wes Tan" is on screen twice: his message's byline, then the mention list.
+    await waitFor(() => expect(screen.getAllByText("Wes Tan")).toHaveLength(2))
     expect(screen.queryByText("Sam Ong")).not.toBeInTheDocument()
   })
 
