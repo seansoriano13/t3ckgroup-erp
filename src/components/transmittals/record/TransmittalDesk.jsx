@@ -6,7 +6,7 @@ import YourMoveCard from "@/components/record/YourMoveCard";
 import RecordWithRail from "@/components/record/RecordWithRail";
 import { useMoveConfirm } from "@/components/record/useMoveConfirm";
 import { formatPreparedAt } from "@/utils/preparedAt";
-import { transmittalStateLabel } from "@/utils/transmittals";
+import { transmittalStateLabel, TRANSMITTAL_CHAT_QUERY } from "@/utils/transmittals";
 import PackingListSection from "../PackingListSection";
 import SectionTitle from "../SectionTitle";
 import TransmittalChat from "../TransmittalChat";
@@ -38,7 +38,8 @@ function MoveList({ items, run, busy, failure }) {
 export default function TransmittalDesk({ ctx }) {
   const { t, built, gates, summaries, status, nextSlip, busy, failure } = ctx;
   // A chat notification opens the slip with ?view=chat: the cursor goes to the chat box.
-  const chatFocus = useSearchParams()[0].get("view") === "chat";
+  const [chatKey, chatValue] = TRANSMITTAL_CHAT_QUERY.split("=");
+  const chatFocus = useSearchParams()[0].get(chatKey) === chatValue;
   const { run, dialog } = useMoveConfirm({ restate: ctx.restate, viewer: ctx.user?.name, origin: CHROME.CARD });
   const steps = railStepsOf(t, gates, summaries).map((step) => {
     const moves = footerMovesFor(built, step.key);

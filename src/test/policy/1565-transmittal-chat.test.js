@@ -147,3 +147,15 @@ describe("who hears a post (#1566)", () => {
         expect(await heard(s.id, "ordinary", "TRANSMITTAL_MENTION")).toHaveLength(0)
     })
 })
+
+describe("who can be mentioned (transmittal_chat_people)", () => {
+    it("lists readers (a Transmittal list member) and leaves out a non-reader; a non-reader gets nothing", async () => {
+        const { data, error } = await rpc("warehouse", "transmittal_chat_people", {})
+        expect(error).toBeNull()
+        const got = data.map((p) => p.id)
+        expect(got).toContain(ids.technical)
+        expect(got).not.toContain(ids.ordinary)
+        const refused = await rpc("ordinary", "transmittal_chat_people", {})
+        expect(refused.data ?? []).toHaveLength(0)
+    })
+})
