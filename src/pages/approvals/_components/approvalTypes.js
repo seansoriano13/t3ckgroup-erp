@@ -256,6 +256,26 @@ APPROVAL_TYPES.ipas_payments = ipasType("ipas_payments", "IPAS Payments");
 APPROVAL_TYPES.ipas_costs = ipasType("ipas_costs", "IPAS Costs");
 APPROVAL_TYPES.ipas_delivery = ipasType("ipas_delivery", "IPAS Delivery", { delivery: true });
 
+/**
+ * IPAS Filing (#1519): Check, then Approve and file. The Check is given by anyone on the Received, Noted or Checked list
+ * (it gives all three at once); Approve and file by the Filing approvers, never by someone who gave the Check. Filing
+ * opens once Order, Payments, Costs and Delivery are signed; the module's own message says what is missing. A Return
+ * clears the Check and sends Filing back to it. Neither step can be turned off. A no blocks Filing.
+ */
+APPROVAL_TYPES.ipas_filing = {
+  ...ipasType("ipas_filing", "IPAS Filing"),
+  personLabel: "Raised by",
+  icon: ClipboardCheck,
+  labels: { returned: "Return" },
+  stepLabels: { check: { approved: "Check" }, file: { approved: "Approve and file" } },
+  reasonPlaceholder: "Reason (needed to return). The people who checked it will see it.",
+  reasonPresets: ["Please attach the missing file.", "The landed cost does not match the documents.", "Please check the supplier details."],
+  why: (item) =>
+    item.stepKey === "check"
+      ? "You are on the Received, Noted or Checked list. Your Check says you reviewed the final IPAS form; it gives all three at once."
+      : "You are on the Filing approvers list, and you did not give the Check. Approving files the IPAS and locks it.",
+};
+
 export const APPROVAL_TYPE_LIST = Object.values(APPROVAL_TYPES);
 
 /** A "waiting for me" row from the engine as the ApprovalItem the shared table and panel read. */

@@ -222,6 +222,9 @@ export const NOTIFICATION_TARGETS = {
   IPAS_COSTS_APPROVAL_ANSWERED: { module: "purchasing", icon: "CheckCircle2", target: ipasTarget },
   IPAS_DELIVERY_APPROVAL_NEEDED: { module: "purchasing", icon: "Clock", target: ipasTarget },
   IPAS_DELIVERY_APPROVAL_ANSWERED: { module: "purchasing", icon: "CheckCircle2", target: ipasTarget },
+  // #1519: IPAS Filing (Check, then Approve and file) in the approval engine.
+  IPAS_FILING_APPROVAL_NEEDED: { module: "purchasing", icon: "Clock", target: ipasTarget },
+  IPAS_FILING_APPROVAL_ANSWERED: { module: "purchasing", icon: "CheckCircle2", target: ipasTarget },
   IPAS_SIGNOFF_READY: { module: "purchasing", icon: "FileText", target: ipasTarget },
   IPAS_PO_CHANGED: { module: "purchasing", icon: "FileText", target: ipasTarget },
   IPAS_ACCOUNT_FLAGGED: { module: "purchasing", icon: "FileText", target: ipasTarget },
