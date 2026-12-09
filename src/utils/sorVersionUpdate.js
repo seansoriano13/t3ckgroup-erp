@@ -4,7 +4,7 @@
  * mirrors it so the screen only offers what will be accepted.
  */
 
-import { snapshotRows } from "../constants/salesFlow";
+import { isRetiredActionKind, snapshotRows } from "../constants/salesFlow";
 import { ACTION_KIND_META, actionTitle } from "../components/flow-canvas/flowStageKinds";
 
 export const UPDATE_MODE = { ALL: "all", ONLY: "only", ALL_BUT: "allBut" };
@@ -78,14 +78,13 @@ export function addedActionsForStage({ source, target, stageId }) {
   if (!isForwardUpdate(source, target) || !stageId) return [];
   const rows = (snap) => snapshotRows(snap?.snapshot_data?.actions);
   const had = new Set(rows(source).filter((a) => a.stage_id === stageId).map((a) => a.id));
-  return rows(target).filter((a) => a.stage_id === stageId && !had.has(a.id));
+  return rows(target).filter((a) => a.stage_id === stageId && !had.has(a.id) && !isRetiredActionKind(a.kind));
 }
 
 const NOTIFIES = {
   open_purchase_request: "notify Purchasing",
   open_costing_matrix: "notify Purchasing",
   evaluate_specification: "notify Purchasing",
-  request_packing_list: "notify the Warehouse",
 };
 
 /**

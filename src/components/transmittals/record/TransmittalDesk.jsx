@@ -7,6 +7,7 @@ import RecordWithRail from "@/components/record/RecordWithRail";
 import { useMoveConfirm } from "@/components/record/useMoveConfirm";
 import { formatPreparedAt } from "@/utils/preparedAt";
 import { transmittalStateLabel } from "@/utils/transmittals";
+import PackingListSection from "../PackingListSection";
 import SectionTitle from "../SectionTitle";
 import LineRatings from "./LineRatings";
 import SlipFacts from "./SlipFacts";
@@ -81,6 +82,10 @@ export default function TransmittalDesk({ ctx }) {
         <section>
           <SectionTitle title={`Lines · ${t.lines.length}`} />
           <LineRatings ctx={ctx} />
+        </section>
+        <section>
+          <SectionTitle title={t.packingFiles.length ? `Packing List · ${t.packingFiles.length}` : "Packing List"} />
+          <PackingListSection transmittal={t} canChange={ctx.rights.canChangePackingFiles} onChanged={ctx.refresh} />
         </section>
       </RecordWithRail>
       {dialog}

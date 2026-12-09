@@ -6,7 +6,7 @@ import { makeEmployee, makeOpportunity } from "@/test/factories";
 import { transmittalStateLabel } from "@/utils/transmittals";
 
 /**
- * The SOR's Transmittals and Packing Lists (#257, spec #251) through the
+ * The SOR's Transmittals (#257, spec #251) through the
  * service, against the fake database with `handoffs_for_sor` re-implemented on
  * its store (stubSorHandoffsRpc). The SOR read rule and the no-remark columns
  * are the policy tier's (73-sor-handoffs). This proves the wiring: the rows the
@@ -47,18 +47,11 @@ describe("sorHandoffsService", () => {
     stubSorHandoffsRpc({ canReadSor: true, canReadRecord: true });
   });
 
-  it("shows the Transmittals naming the SOR with their stage and NA count, and its Packing Lists", async () => {
+  it("shows the Transmittals naming the SOR with their stage and NA count", async () => {
     const sor = makeOpportunity();
     const other = makeOpportunity();
     const slip = seedSlip(sor.id, { number: "TG03-901", state: "technical_inspection", lines: 2, na: 1 });
     seedSlip(other.id, { number: "TG03-902" });
-    db.seed("packing_lists", {
-      number: "PKL_001",
-      created_by: makeEmployee().id,
-      state: "packed",
-      opportunity_id: sor.id,
-      odoo_delivery_ref: "TG En/OUT/03390",
-    });
 
     const handoffs = await sorHandoffsService.forSor(sor.id);
 
@@ -73,25 +66,15 @@ describe("sorHandoffsService", () => {
         canOpen: true,
       }),
     ]);
-    expect(handoffs.packingLists).toEqual([
-      expect.objectContaining({
-        number: "PKL_001",
-        state: "packed",
-        stateLabel: "Packed",
-        boxCount: 0,
-        odooDeliveryRef: "TG En/OUT/03390",
-        canOpen: true,
-      }),
-    ]);
   });
 
-  it("is hidden, with no rows, on an SOR with no Transmittals or Packing Lists", async () => {
+  it("is hidden, with no rows, on an SOR with no Transmittals", async () => {
     const sor = makeOpportunity();
     seedSlip(makeOpportunity().id, { number: "TG03-903" });
 
     const handoffs = await sorHandoffsService.forSor(sor.id);
 
-    expect(handoffs).toEqual({ transmittals: [], packingLists: [] });
+    expect(handoffs).toEqual({ transmittals: [] });
   });
 
   it("returns nothing to someone who cannot read the SOR", async () => {
@@ -99,24 +82,23 @@ describe("sorHandoffsService", () => {
     seedSlip(sor.id, { number: "TG03-904" });
     stubSorHandoffsRpc({ canReadSor: false });
 
-    expect(await sorHandoffsService.forSor(sor.id)).toEqual({ transmittals: [], packingLists: [] });
+    expect(await sorHandoffsService.forSor(sor.id)).toEqual({ transmittals: [] });
   });
 
   it("carries no remark, file or evidence path on any row", async () => {
     const sor = makeOpportunity();
     seedSlip(sor.id, { number: "TG03-905", na: 1 });
-    db.seed("packing_lists", { number: "PKL_002", state: "draft", opportunity_id: sor.id, created_by: makeEmployee().id });
 
     const handoffs = await sorHandoffsService.forSor(sor.id);
-    const rows = [...handoffs.transmittals, ...handoffs.packingLists];
+    const rows = handoffs.transmittals;
 
-    expect(rows).toHaveLength(2);
+    expect(rows).toHaveLength(1);
     for (const row of rows) {
       expect(Object.keys(row).join(" ")).not.toMatch(/remark|file|evidence|storage/i);
     }
   });
 
   it("asks for nothing when there is no SOR", async () => {
-    expect(await sorHandoffsService.forSor(null)).toEqual({ transmittals: [], packingLists: [] });
+    expect(await sorHandoffsService.forSor(null)).toEqual({ transmittals: [] });
   });
 });

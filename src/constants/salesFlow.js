@@ -437,6 +437,21 @@ export function actionsForSnapshotStage(snapshotActions, stageId) {
 }
 
 /**
+ * Stage Action kinds that no flow can add any more (#1538: Request Packing List). An older Flow
+ * Snapshot may still carry one; it still opens and shows, but a move skips it.
+ */
+export const RETIRED_ACTION_KINDS = ["request_packing_list"]
+
+export function isRetiredActionKind(kind) {
+  return RETIRED_ACTION_KINDS.includes(kind)
+}
+
+/** The Stage's Actions in a Flow Snapshot that a move will actually run: retired kinds are left out. */
+export function runnableActionsForSnapshotStage(snapshotActions, stageId) {
+  return actionsForSnapshotStage(snapshotActions, stageId).filter((a) => !isRetiredActionKind(a.kind))
+}
+
+/**
  * The title a Stage Action automation gives the task it creates: the deal's
  * Sales Reference then its project name, each bracketed (issue #178). Shared
  * by both automation kinds — the one creating an individual task and the one

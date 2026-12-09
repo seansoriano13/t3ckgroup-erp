@@ -33,7 +33,6 @@ import { MemoryRouter, Route, Routes } from "react-router"
 
 import PurchaseRequestsPage from "@/pages/purchasing/index.jsx"
 import TransmittalsPage from "@/pages/purchasing/transmittals/index.jsx"
-import PackingListsPage from "@/pages/purchasing/packing-lists/index.jsx"
 import IpasListPage from "@/pages/purchasing/ipas/index.jsx"
 import { stubIpasRpcs } from "@/test/stubs/ipasRpc"
 import PurchasingDashboardPage from "@/pages/purchasing/dashboard/index.jsx"
@@ -46,15 +45,13 @@ import { stubProcurementQueueRpcs } from "@/test/stubs/procurementQueueRpc"
 const auth = vi.hoisted(() => ({ user: null }))
 vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ user: auth.user, isAuthLoading: false }) }))
 
-// Transmittals and Packing Lists read through their services; their rows are handed over as the services shape them.
+// Transmittals read through their services; their rows are handed over as the services shape them.
 const transmittalService = vi.hoisted(() => ({
   list: vi.fn(),
   canPrepare: vi.fn(),
   myStaffLists: vi.fn(),
 }))
-const packingListService = vi.hoisted(() => ({ list: vi.fn() }))
 vi.mock("@/services/transmittalService", () => ({ transmittalService }))
-vi.mock("@/services/packingListService", () => ({ packingListService }))
 
 const LISTS = [
   {
@@ -125,30 +122,6 @@ const LISTS = [
         },
       ])
       return { employee, reference: "TG03_0007", name: "Store CDO", state: "Waiting on Warehouse" }
-    },
-  },
-  {
-    name: "Packing Lists",
-    Page: PackingListsPage,
-    route: "/purchasing/packing-lists",
-    pills: ["Draft", "Packed", "Cancelled", "All"],
-    counts: { Draft: 1, All: 1 },
-    noun: "Packing Lists",
-    seed() {
-      const employee = makeEmployee({ name: "Pia Buyer", department: "OPERATIONS", has_purchasing_flow: true })
-      packingListService.list.mockResolvedValue([
-        {
-          id: "p1",
-          number: "PL-0001",
-          state: "draft",
-          odooDeliveryRef: "TG En/OUT/03390",
-          sorId: "s1",
-          sorReference: "S01001",
-          projectTitle: "Harbour lights",
-          boxCount: 2,
-        },
-      ])
-      return { employee, reference: "PL-0001", name: "Harbour lights", state: "Draft" }
     },
   },
   {
