@@ -42,7 +42,7 @@ export const APPROVAL_TYPES = {
       next.delete("record");
       return next;
     },
-    Slot: ({ item }) => PurchaseRequestItemsSection({ requestId: item.id }),
+    Slot: ({ item }) => PurchaseRequestItemsSection({ requestId: item.recordId }),
   },
   // #1514: the S0 Evaluation approval. One step; the Evaluation list answers, never the Technical in-charge. There is
   // no old page, so it shows on All; its record is the Costing Matrix, opened by route, not by a window address.
@@ -341,10 +341,16 @@ export function answerWord(def, step, answer) {
 export const APPROVAL_TYPE_LIST = Object.values(APPROVAL_TYPES);
 
 /** A "waiting for me" row from the engine as the ApprovalItem the shared table and panel read. */
+/** A row of the engine's list: the type and the record, since one record can wait under several types. */
+export const engineRowId = (typeKey, recordId) => `${typeKey}~${recordId}`;
+
 export function waitingToItem(row, now = Date.now()) {
   const def = APPROVAL_TYPES[row.type_key];
   return {
-    id: row.record_id,
+    // One record can wait under several types at once (an IPAS's Order and Payments), so a row is
+    // the type and the record together; `recordId` is what the engine and the record window take.
+    id: engineRowId(row.type_key, row.record_id),
+    recordId: row.record_id,
     approvalId: row.approval_id,
     typeKey: row.type_key,
     queue: def?.queue ?? row.type_key,
