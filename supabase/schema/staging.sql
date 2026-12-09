@@ -11416,7 +11416,8 @@ CREATE OR REPLACE FUNCTION public._transmittal_packing_open_editor(p_transmittal
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select public._transmittal_packing_editor(p_transmittal_id)
+  select public.get_employee_id() is not null
+     and public._transmittal_packing_editor(p_transmittal_id)
      and exists (
        select 1 from public.transmittals t
         where t.id = p_transmittal_id and t.state not in ('closed', 'cancelled')

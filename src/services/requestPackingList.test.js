@@ -22,14 +22,13 @@ import { stubActionRunRpcs } from "@/test/stubs/actionRunRpc"
  * does the same, and who may call it, is the policy tier's (101-request-packing-list).
  */
 describe("A retired Request Packing List action (#1538)", () => {
-  let owner, packer, other, lead, packing, saleType
+  let owner, packer, lead, packing, saleType
 
   beforeEach(() => {
     seedPipeline()
     stubActionRunRpcs()
     owner = makeEmployee({ name: "Ben Cruz", department: "SALES" })
     packer = makeEmployee({ name: "Pia Reyes", department: "OPERATIONS" })
-    other = makeEmployee({ name: "Omar Diaz", department: "OPERATIONS" })
     saleType = makeSaleType({ name: "Government" })
     const flow = makeSalesFlow({ sale_type_id: saleType.id })
     lead = makeFlowStage({ flow_id: flow.id, name: "Lead", sort_order: 0 })
