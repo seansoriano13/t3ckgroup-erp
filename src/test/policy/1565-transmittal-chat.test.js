@@ -34,7 +34,7 @@ async function forceState(id, state) {
         if (state === "closed") {
             // A Closed slip carries two different Check by signatories (transmittals_check_by_chk).
             await client.query(
-                `update public.transmittals set state = $2,
+                `update public.transmittals set state = $2, closed_at = now(), submitted_at = coalesce(submitted_at, now()),
                     check_by_first_id = $3, check_by_first_at = now(),
                     check_by_second_id = $4, check_by_second_at = now()
                  where id = $1`,
