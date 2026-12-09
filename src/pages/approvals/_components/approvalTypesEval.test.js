@@ -24,7 +24,7 @@ describe("S0 Evaluation approval in the Approval Center", () => {
       step_key: "approve", step_word: "Approve", ref: "S0-001", title: "Rescue gear", person_id: "p1", person_name: "Tech",
       opened_at: new Date().toISOString(),
     });
-    expect(item).toMatchObject({ id: "r1", typeKey: "eval_approval", ref: "S0-001", title: "Rescue gear" });
+    expect(item).toMatchObject({ id: "eval_approval~r1", recordId: "r1", typeKey: "eval_approval", ref: "S0-001", title: "Rescue gear" });
     expect(def.openPath("r1")).toBe("/costing-matrix/r1");
   });
 

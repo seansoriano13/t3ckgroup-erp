@@ -81,6 +81,19 @@ export function EngineQueue({ typeKey = null, typeKeys = null }) {
   const ready = query.isSuccess;
   useEffect(() => {
     if (!ready || !recordId || open) return;
+    // A notification's link names the record alone: open its row.
+    const byRecord = all.filter((i) => String(i.recordId) === recordId);
+    if (byRecord.length) {
+      const shown = byRecord.find((i) => items.includes(i));
+      if (shown) stepRecord(shown.id, { replace: true });
+      else {
+        setView("ALL");
+        setPerson("ALL");
+        setType("ALL");
+        setSearch("");
+      }
+      return;
+    }
     const elsewhere = all.find((i) => String(i.id) === recordId);
     if (elsewhere) {
       // Waiting, but hidden by a view or filter: show everything so it can open.
@@ -91,22 +104,23 @@ export function EngineQueue({ typeKey = null, typeKeys = null }) {
       return;
     }
     // Answered already, or never waiting for me: the record's own window shows it and its answer.
-    const def = narrowed ?? Object.values(APPROVAL_TYPES).find((d) => live.some((l) => l.key === d.key));
+    const [rowType, rowRecord] = recordId.includes("~") ? recordId.split("~") : [null, recordId];
+    const def = (rowType && APPROVAL_TYPES[rowType]) ?? narrowed ?? Object.values(APPROVAL_TYPES).find((d) => live.some((l) => l.key === d.key));
     if (!def) return;
-    showRecord(def, recordId, { replace: true });
+    showRecord(def, rowRecord, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, recordId, open]);
 
   const answer = useMutation({
     mutationFn: ({ item, step, answer: a, reason, detail = {} }) =>
       // Every row here waits: an answer from a list that is out of date is refused, not applied over the newer one.
-      approvalService.answer({ type: item.typeKey, recordId: item.id, step, answer: a, reason, detail, seenState: "waiting" }),
+      approvalService.answer({ type: item.typeKey, recordId: item.recordId, step, answer: a, reason, detail, seenState: "waiting" }),
     onSuccess: (_data, { answer: a }) => toast.success(ANSWERED[a] ?? "Answered."),
     onError: (err) => toast.error(refusal(err)),
     onSettled: (_data, _err, { item }) => {
       queryClient.invalidateQueries({ queryKey: approvalQueueKey });
-      queryClient.invalidateQueries({ queryKey: approvalRecordKey(item.typeKey, item.id) });
-      queryClient.invalidateQueries({ queryKey: purchaseRequestKeys.all(item.id) });
+      queryClient.invalidateQueries({ queryKey: approvalRecordKey(item.typeKey, item.recordId) });
+      queryClient.invalidateQueries({ queryKey: purchaseRequestKeys.all(item.recordId) });
       queryClient.invalidateQueries({ queryKey: ["costing"] });
     },
   });
@@ -221,7 +235,7 @@ export function EngineQueue({ typeKey = null, typeKeys = null }) {
         }}
         onClose={closeRecord}
         onOpenDetails={
-          open && openItemDef ? () => showRecord(openItemDef, open.id) : undefined
+          open && openItemDef ? () => showRecord(openItemDef, open.recordId) : undefined
         }
       >
         {(item) => <EngineReview key={item.id} item={item} onAnswer={onAnswer} isSubmitting={answer.isPending} />}
