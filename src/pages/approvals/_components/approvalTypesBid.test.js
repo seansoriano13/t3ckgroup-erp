@@ -26,7 +26,7 @@ describe("Bid Decision in the Approval Center", () => {
       step_key: "decide", step_word: "Decide", ref: "S0-001", title: "Rescue gear", person_id: "p1", person_name: "Owner",
       opened_at: new Date().toISOString(),
     });
-    expect(item).toMatchObject({ id: "r1", typeKey: "bid_decision", queue: "bidDecisions", ref: "S0-001", title: "Rescue gear" });
+    expect(item).toMatchObject({ id: "bid_decision~r1", recordId: "r1", typeKey: "bid_decision", queue: "bidDecisions", ref: "S0-001", title: "Rescue gear" });
     expect(def.openPath("r1")).toBe("/costing-matrix/r1");
   });
 
