@@ -11,7 +11,8 @@
 // the variant (product.product) or the template (product.template). Both are
 // checked.
 //
-// `attached_on` values accepted here are BOTH 'inside' and 'quotation':
+// `attached_on_sale` values accepted here are BOTH 'inside' and 'quotation'
+// (Odoo 17 named the field `attached_on`; it is still returned under that name):
 //   'inside'    — what Odoo merges into its own PDF Quote (today's setting)
 //   'quotation' — customer-visible on the portal, NOT merged (after the flip)
 // Accepting both means this works before and after that change, so the flip is
@@ -34,7 +35,7 @@ const DOCUMENT_FIELDS = [
   "id",
   "name",
   "mimetype",
-  "attached_on",
+  "attached_on_sale",
   "res_model",
   "res_id",
   "file_size",
@@ -90,7 +91,7 @@ async function fetchDocuments(uid, productIds) {
     "search_read",
     [
       [
-        ["attached_on", "in", MERGEABLE_VISIBILITY],
+        ["attached_on_sale", "in", MERGEABLE_VISIBILITY],
         "|",
         "&",
         ["res_model", "=", "product.product"],
@@ -115,8 +116,9 @@ async function fetchDocuments(uid, productIds) {
     }
   }
 
-  const ranked = documents.map((doc) => ({
+  const ranked = documents.map(({ attached_on_sale, ...doc }) => ({
     ...doc,
+    attached_on: attached_on_sale,
     rank:
       doc.res_model === "product.product"
         ? rankOfProduct.get(doc.res_id) ?? Number.MAX_SAFE_INTEGER

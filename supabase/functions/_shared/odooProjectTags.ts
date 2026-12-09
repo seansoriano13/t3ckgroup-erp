@@ -9,7 +9,8 @@ export * from "./projectTagMath.ts";
 
 type Row = Record<string, unknown>;
 
-export const PROJECTS_PLAN_NAME = "Projects";
+// The Odoo 19 upgrade renamed the plan "Projects" to "Project" (same id), so both are accepted.
+export const PROJECTS_PLAN_NAMES = ["Projects", "Project"];
 
 /** Analytic account ids -> names. */
 export async function analyticNames(uid: number, ids: number[]) {
@@ -22,8 +23,9 @@ export async function analyticNames(uid: number, ids: number[]) {
 
 /** The id of the "Projects" analytic plan, or null if Odoo has none. */
 export async function findProjectsPlanId(uid: number): Promise<number | null> {
-  const plans: Row[] = await executeKw(uid, "account.analytic.plan", "search_read", [[["name", "=", PROJECTS_PLAN_NAME]], ["id"]], {
+  const plans: Row[] = await executeKw(uid, "account.analytic.plan", "search_read", [[["name", "in", PROJECTS_PLAN_NAMES]], ["id"]], {
     limit: 1,
+    order: "id asc",
   });
   return plans.length ? (plans[0].id as number) : null;
 }

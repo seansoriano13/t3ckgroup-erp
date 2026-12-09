@@ -70,7 +70,8 @@ export function readP0Line(input: P0LineInput, s0: string): P0LineRead {
  * extra calls, reading each journal item and then its entry). Kept: a line with no
  * journal item and a non-zero amount (a zero one is a project note), or a line whose
  * journal item is not from a P0's bill, not a tax line (VAT or withholding) and not
- * part of a stock valuation entry.
+ * part of a stock valuation entry. Odoo 19 replaced the entry's `stock_move_id` with
+ * the list `stock_move_ids`; `= false` on a list means "has none".
  */
 export const EXPENSE_DOMAIN: unknown[] = [
   "|",
@@ -83,7 +84,7 @@ export const EXPENSE_DOMAIN: unknown[] = [
   ["move_line_id", "!=", false],
   ["move_line_id.purchase_line_id", "=", false],
   ["move_line_id.tax_line_id", "=", false],
-  ["move_line_id.move_id.stock_move_id", "=", false],
+  ["move_line_id.move_id.stock_move_ids", "=", false],
 ];
 
 /** "623010 Fuel Expenses" -> "623010". Odoo shows an account as its code, then its name. */
