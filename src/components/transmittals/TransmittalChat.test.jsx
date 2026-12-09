@@ -20,7 +20,14 @@ beforeEach(() => {
   warehouse = makeEmployee({ name: "Wes Tan" })
   makeEmployee({ name: "Sam Ong", department: "SALES" })
   db.seed("ipas_signer_lists", { list_key: "transmittal_warehouse", employee_id: warehouse.id })
-  slipId = db.seed("transmittals", { number: "TG03-1" }).id
+  slipId = db.seed("transmittals", {
+    number: "TG03-1",
+    origin: "purchasing",
+    priority: "high",
+    entity: "T3ck Trading",
+    prepared_by: buyer.id,
+    state: "draft",
+  }).id
   db.seed("transmittal_messages", {
     transmittal_id: slipId,
     author_id: warehouse.id,
