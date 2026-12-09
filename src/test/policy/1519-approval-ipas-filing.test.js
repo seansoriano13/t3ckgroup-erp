@@ -59,7 +59,12 @@ const insertSignoff = async (ipasId, section, role, signedBy) => {
 /** Sections 1, 2, 3 (stored 1, 3, 6) and Logistics (8) approved, one sign-off at a time. */
 async function approveSections(ipasId) {
     for (const section of [1, 3, 6, 8]) {
-        if (section !== 8) await insertSignoff(ipasId, section, "prepared", ids.outsider)
+        // A sign-off asks for what it needs first (documents, proofs, goods placed): give it that, then write it.
+        if (section !== 8) {
+            await readyToSign(ipasId, section, "prepared")
+            await insertSignoff(ipasId, section, "prepared", ids.outsider)
+        }
+        await readyToSign(ipasId, section, "approved")
         await insertSignoff(ipasId, section, "approved", ids.ipasSigner)
     }
 }
@@ -201,14 +206,18 @@ describe("IPAS Filing through the engine", () => {
         expect(early.error?.code).toBe("22023")
         expect(early.error.message).toMatch(/can be checked once sections 1, 2, 3 and Logistics are signed/)
         expect(await live(id)).toHaveLength(0)
+        await sql().query(`update public.ipas set computation_status = 'lc_odoo_done' where id = $1`, [id])
         // Three of the four is not enough.
         for (const section of [1, 3, 6]) {
+            await readyToSign(id, section, "prepared")
             await insertSignoff(id, section, "prepared", ids.outsider)
+            await readyToSign(id, section, "approved")
             await insertSignoff(id, section, "approved", ids.ipasSigner)
         }
         expect(await waitingFor("finance", id)).toBe(false)
         expect((await notices(id, "IPAS_FILING_APPROVAL_NEEDED")).length).toBe(0)
         // The last one opens it, and tells the Check list once.
+        await readyToSign(id, 8, "approved")
         await insertSignoff(id, 8, "approved", ids.ipasSigner)
         expect(await waitingFor("finance", id)).toBe(true)
         expect(await waitingFor("ipasSigner", id)).toBe(false) // not on a Check list
