@@ -206,6 +206,36 @@ describe("IPAS sections through the engine", () => {
         expect(await live(id, 1)).toHaveLength(1)
     })
 
+    it("lets the submitter, when on the list, return their own section and undo its approval, but never approve it", async () => {
+        const id = await openSection("ipas_order")
+        // Today's functions ask only for the list when returning or undoing; only Approve refuses the submitter.
+        await svc().from("ipas_signer_lists").insert({ list_key: "s1_approved", employee_id: ids.outsider })
+        expect((await answer("ipas_order", "outsider", id, "approved")).error?.code).toBe("42501")
+        // Someone on no list is refused a return, as today.
+        expect((await answer("ipas_order", "ordinary", id, "returned", "Not mine")).error?.code).toBe("42501")
+        expect((await live(id, 1)).map((r) => r.role)).toEqual(["prepared"])
+
+        const returned = await answer("ipas_order", "outsider", id, "returned", "Mine to fix")
+        expect(returned.error).toBeNull()
+        expect(await live(id, 1)).toHaveLength(0)
+        expect((await cleared(id, 1)).map((r) => r.cleared_reason)).toEqual(["Returned: Mine to fix"])
+
+        // Submit again, someone else approves, and the submitter undoes the approval through the engine.
+        expect((await sign("outsider", id, 1, "prepared")).error).toBeNull()
+        expect((await answer("ipas_order", "ipasSigner", id, "approved")).error).toBeNull()
+        const back = await rpc("outsider", "approval_take_back", { p_type: "ipas_order", p_record: id, p_step: "approve", p_reason: "Wrong total" })
+        expect(back.error).toBeNull()
+        expect((await live(id, 1)).map((r) => r.role)).toEqual(["prepared"])
+
+        // And through the old functions, which hand the answer to the engine.
+        expect((await answer("ipas_order", "ipasSigner", id, "approved")).error).toBeNull()
+        const undone = await rpc("outsider", "ipas_undo_approval", { p_ipas_id: id, p_section: 1, p_reason: "Wrong again" })
+        expect(undone.error).toBeNull()
+        const sent = await rpc("outsider", "ipas_send_back", { p_ipas_id: id, p_section: 1, p_reason: "Send it back" })
+        expect(sent.error).toBeNull()
+        expect(await live(id, 1)).toHaveLength(0)
+    })
+
     it("approves, with the signature as the sign-off holds it today", async () => {
         const id = await openSection("ipas_payments")
         const { error } = await answer("ipas_payments", "ipasSigner", id, "approved")
