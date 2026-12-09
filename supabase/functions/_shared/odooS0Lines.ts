@@ -28,7 +28,7 @@ export async function fetchOrderItems(uid, orderId) {
     "search_read",
     [
       [["order_id", "=", orderId]],
-      ["id", "product_id", "name", "product_uom_qty", "price_unit", "product_uom", "display_type"],
+      ["id", "product_id", "name", "product_uom_qty", "price_unit", "product_uom_id", "display_type"],
     ],
     { order: "sequence asc" },
   );
@@ -48,7 +48,7 @@ export async function fetchOrderItems(uid, orderId) {
       // field rather than folded into product_name so the existing Product
       // List mapping (and everything downstream of it) is untouched.
       description: l.name || "",
-      unit: (l.product_uom && l.product_uom[1]) || "",
+      unit: (l.product_uom_id && l.product_uom_id[1]) || "",
       quantity: l.product_uom_qty || 0,
       unit_price: l.price_unit || 0,
     }))
