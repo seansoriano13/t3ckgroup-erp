@@ -31,7 +31,18 @@ async function forceState(id, state) {
     try {
         await client.query("begin")
         await client.query("set local session_replication_role = replica")
-        await client.query("update public.transmittals set state = $2 where id = $1", [id, state])
+        if (state === "closed") {
+            // A Closed slip carries two different Check by signatories (transmittals_check_by_chk).
+            await client.query(
+                `update public.transmittals set state = $2,
+                    check_by_first_id = $3, check_by_first_at = now(),
+                    check_by_second_id = $4, check_by_second_at = now()
+                 where id = $1`,
+                [id, state, ids.warehouse, ids.technical],
+            )
+        } else {
+            await client.query("update public.transmittals set state = $2 where id = $1", [id, state])
+        }
         await client.query("commit")
     } finally {
         client.release()

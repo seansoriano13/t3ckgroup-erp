@@ -13,12 +13,12 @@ import TransmittalChat from "./TransmittalChat"
 let authUser
 vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ user: authUser }) }))
 
-let buyer, warehouse, sales, slipId
+let buyer, warehouse, slipId
 
 beforeEach(() => {
   buyer = makeEmployee({ name: "Ben Cruz", has_purchasing_flow: true })
   warehouse = makeEmployee({ name: "Wes Tan" })
-  sales = makeEmployee({ name: "Sam Ong", department: "SALES" })
+  makeEmployee({ name: "Sam Ong", department: "SALES" })
   db.seed("ipas_signer_lists", { list_key: "transmittal_warehouse", employee_id: warehouse.id })
   slipId = db.seed("transmittals", { number: "TG03-1" }).id
   db.seed("transmittal_messages", {
