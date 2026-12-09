@@ -112,3 +112,38 @@ describe("the chat stays open whatever the slip's state", () => {
         expect((await post("warehouse", gone.id, "Why was it cancelled?")).error).toBeNull()
     })
 })
+
+describe("who hears a post (#1566)", () => {
+    const heard = async (slipId, who, type) => {
+        const { data, error } = await svc().from("notifications").select("id,type").eq("reference_id", slipId).eq("recipient_id", ids[who]).eq("type", type)
+        if (error) throw error
+        return data
+    }
+
+    it("tells the preparer about a message, and never the author", async () => {
+        const s = await raiseSlip()
+        expect((await post("technical", s.id, "Box 2 is open")).error).toBeNull()
+        expect(await heard(s.id, "warehouse", "TRANSMITTAL_MESSAGE")).toHaveLength(1)
+        expect(await heard(s.id, "technical", "TRANSMITTAL_MESSAGE")).toHaveLength(0)
+        expect(await heard(s.id, "technical", "TRANSMITTAL_MENTION")).toHaveLength(0)
+    })
+
+    it("tells a mentioned reader once, with no extra message notice, and tells an earlier poster of a plain message", async () => {
+        const s = await raiseSlip()
+        await post("technical", s.id, "First")
+        const mention = { mentions: [{ id: ids.technical, name: "Technical" }] }
+        expect((await post("warehouse", s.id, "Please look", { metadata: mention })).error).toBeNull()
+        expect(await heard(s.id, "technical", "TRANSMITTAL_MENTION")).toHaveLength(1)
+        expect(await heard(s.id, "technical", "TRANSMITTAL_MESSAGE")).toHaveLength(0)
+        expect(await heard(s.id, "warehouse", "TRANSMITTAL_MENTION")).toHaveLength(0)
+
+        await post("warehouse", s.id, "Plain follow-up")
+        expect(await heard(s.id, "technical", "TRANSMITTAL_MESSAGE")).toHaveLength(1)
+    })
+
+    it("does not tell a mentioned person who cannot open the slip", async () => {
+        const s = await raiseSlip()
+        await post("warehouse", s.id, "Hello", { metadata: { mentions: [{ id: ids.ordinary, name: "Ordinary" }] } })
+        expect(await heard(s.id, "ordinary", "TRANSMITTAL_MENTION")).toHaveLength(0)
+    })
+})

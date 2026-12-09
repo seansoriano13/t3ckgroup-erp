@@ -116,6 +116,9 @@ const ipasChatTarget = ({ notif, navigate }) =>
 
 const transmittalTarget = ({ notif, navigate }) =>
   navigate(`/purchasing/transmittals/${encodeURIComponent(notif.reference_id)}`);
+/** #1566: a Transmittal chat message or mention opens the slip with the chat box focused. */
+const transmittalChatTarget = ({ notif, navigate }) =>
+  navigate(`/purchasing/transmittals/${encodeURIComponent(notif.reference_id)}?view=chat`);
 /** #1539: Packing Lists are retired; an old notification opens the page that says so, with a way to Transmittals. */
 const packingListTarget = ({ notif, navigate }) =>
   navigate(`/purchasing/packing-lists/${encodeURIComponent(notif.reference_id)}`);
@@ -246,6 +249,8 @@ export const NOTIFICATION_TARGETS = {
   // #1520: Transmittal checks in the approval engine.
   TRANSMITTAL_APPROVAL_NEEDED: { module: "purchasing", icon: "Clock", target: transmittalTarget },
   TRANSMITTAL_APPROVAL_ANSWERED: { module: "purchasing", icon: "CheckCircle2", target: transmittalTarget },
+  TRANSMITTAL_MESSAGE: { module: "purchasing", icon: "MessageCircle", target: transmittalChatTarget },
+  TRANSMITTAL_MENTION: { module: "purchasing", icon: "MessageCircle", target: transmittalChatTarget },
   TRANSMITTAL_SUBMITTED: { module: "purchasing", icon: "FileText", target: transmittalTarget },
   TRANSMITTAL_CANCELLED: { module: "purchasing", icon: "FileText", target: transmittalTarget },
   TRANSMITTAL_STAGE_READY: { module: "purchasing", icon: "FileText", target: transmittalTarget },
