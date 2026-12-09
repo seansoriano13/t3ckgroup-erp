@@ -100,6 +100,8 @@ async function openAtSecondCheck() {
     await toAwaitingCheck(slip)
     const first = await rpc("dealOwner", "transmittal_check", { p_transmittal_id: slip, p_slot: 1 })
     if (first.error) throw new Error(`first check by: ${first.error.message}`)
+    // The contract counts answer notices from here on; the ones earlier steps made are not part of it.
+    await svc().from("notifications").delete().eq("reference_id", slip).like("type", "%_ANSWERED")
     return slip
 }
 async function toAwaitingCheck(slip) {
