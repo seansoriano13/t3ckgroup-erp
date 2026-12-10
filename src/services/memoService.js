@@ -52,10 +52,15 @@ export const memoService = {
     return (data || []).map((memo) => {
       const version = (memo.versions || []).find((v) => v.version === memo.current_version) || null;
       const ack = version ? mine.find((a) => a.version_id === version.id) : null;
+      // The newest Version this person signed (it may be older than the current one).
+      const signedVersions = (memo.versions || [])
+        .filter((v) => mine.some((a) => a.version_id === v.id && a.signed_at))
+        .map((v) => v.version);
       return {
         ...memo,
         version,
         toSign: !!ack && !ack.signed_at,
+        signedVersion: signedVersions.length ? Math.max(...signedVersions) : null,
         signedAt: ack?.signed_at ?? null,
         signaturePath: ack?.signature_path ?? null,
       };
@@ -77,6 +82,48 @@ export const memoService = {
     });
     if (error) throw new Error(error.message);
     return data;
+  },
+
+  /**
+   * Saves an edit. `kind` is "small" (the current Version, in place; every acknowledgement stays) or "new"
+   * (the next Version, everyone in the audience signs again). `pdf` is the PDF to keep ({url,name}) or null;
+   * a picked `pdfFile` replaces it.
+   */
+  async edit(memoId, { kind, subject, body, pinnedHours, pdf, pdfFile }) {
+    let file = pdf ?? null;
+    if (pdfFile) file = await storageService.uploadFileToCloudinary(pdfFile);
+    const args = {
+      p_memo_id: memoId,
+      p_subject: (subject || "").trim(),
+      p_body: (body || "").trim(),
+      p_pdf_url: file?.url ?? null,
+      p_pdf_name: file?.name ?? null,
+      p_pinned_hours: pinnedHours ?? null,
+    };
+    const { data, error } = await supabase.rpc(kind === "new" ? "post_memo_version" : "edit_memo_small", args);
+    if (error) throw new Error(error.message);
+    return data;
+  },
+
+  /** Changes who the Memo is for (HR and Super Admin). Added people are asked to sign; removed people lose unsigned rows. */
+  async setAudience(memoId, { audienceAll, departments }) {
+    const { error } = await supabase.rpc("set_memo_audience", {
+      p_memo_id: memoId,
+      p_audience_all: !!audienceAll,
+      p_departments: audienceAll ? [] : departments || [],
+    });
+    if (error) throw new Error(error.message);
+  },
+
+  /** The edit record of Small fixes on a Memo (HR and Super Admin read it), newest first. */
+  async edits(memoId) {
+    const { data, error } = await supabase
+      .from("memo_version_edits")
+      .select("*, editor:employees!memo_version_edits_edited_by_fkey(name)")
+      .eq("memo_id", memoId)
+      .order("edited_at", { ascending: false });
+    if (error) throw new Error(error.message);
+    return data || [];
   },
 
   /** Signs the caller's acknowledgement of the Memo's current Version with their saved signature. */

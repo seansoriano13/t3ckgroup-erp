@@ -237,4 +237,92 @@ describe("Memos page", () => {
       expect(mockUpdatePrefs).toHaveBeenCalledWith({ signaturePath: "me/new.png" });
     });
   });
+
+  describe("editing (#1586)", () => {
+    it("asks Small fix or New version before saving, and sends the one picked", async () => {
+      mockUser.current = hr;
+      const m = memo({ number: "HR-2026-020", subject: "Old subject", body: "Old text.", poster: hr });
+      const small = [];
+      const fresh = [];
+      stubRpc("edit_memo_small", (args) => {
+        small.push(args);
+        return null;
+      });
+      stubRpc("post_memo_version", (args) => {
+        fresh.push(args);
+        return 2;
+      });
+      const user = setupUser();
+
+      renderPage(`/memos?record=${m.id}`);
+      await user.click(await screen.findByRole("button", { name: /Edit/ }));
+      const form = (await screen.findAllByRole("dialog")).find((d) => within(d).queryByText("Save as"));
+      const subject = within(form).getByLabelText("Subject", { exact: false });
+      await user.clear(subject);
+      await user.type(subject, "New subject");
+
+      // No choice yet: nothing is sent.
+      await user.click(within(form).getByRole("button", { name: "Save" }));
+      expect(small).toHaveLength(0);
+      expect(fresh).toHaveLength(0);
+      expect(within(form).getByText("Pick Small fix or New version.")).toBeInTheDocument();
+
+      await user.click(within(form).getByRole("radio", { name: /Small fix/ }));
+      await user.click(within(form).getByRole("button", { name: "Save" }));
+      await waitFor(() => expect(small).toHaveLength(1));
+      expect(small[0]).toMatchObject({ p_memo_id: m.id, p_subject: "New subject", p_body: "Old text.", p_pinned_hours: 24 });
+      expect(fresh).toHaveLength(0);
+    });
+
+    it("sends a New version when that is picked", async () => {
+      mockUser.current = hr;
+      const m = memo({ number: "HR-2026-021", subject: "Rules", poster: hr });
+      const fresh = [];
+      stubRpc("post_memo_version", (args) => {
+        fresh.push(args);
+        return 2;
+      });
+      const user = setupUser();
+
+      renderPage(`/memos?record=${m.id}`);
+      await user.click(await screen.findByRole("button", { name: /Edit/ }));
+      const form = (await screen.findAllByRole("dialog")).find((d) => within(d).queryByText("Save as"));
+      await user.click(within(form).getByRole("radio", { name: /New version/ }));
+      await user.click(within(form).getByRole("button", { name: "Save" }));
+      await waitFor(() => expect(fresh).toHaveLength(1));
+      expect(fresh[0]).toMatchObject({ p_memo_id: m.id, p_subject: "Rules" });
+    });
+
+    it("hides Edit from people who are not HR", async () => {
+      mockUser.current = ana;
+      const m = memo({ number: "HR-2026-022", subject: "Hello", poster: hr });
+      renderPage(`/memos?record=${m.id}`);
+      const sheet = await screen.findByRole("dialog");
+      expect(within(sheet).queryByRole("button", { name: /Edit/ })).not.toBeInTheDocument();
+    });
+
+    it("shows Edited with the date, and tells someone who signed an older Version that the new one needs them", async () => {
+      mockUser.current = ana;
+      const m = db.seed("memos", {
+        number: "HR-2026-023",
+        audience_all: true,
+        audience_departments: [],
+        pinned_hours: 24,
+        pinned_until: new Date(Date.now() + 86400000).toISOString(),
+        current_version: 2,
+        edited_at: "2026-12-11T01:00:00Z",
+        posted_by: hr.id,
+        posted_at: new Date().toISOString(),
+      });
+      const v1 = db.seed("memo_versions", { memo_id: m.id, version: 1, subject: "Policy", body: "First.", created_by: hr.id });
+      const v2 = db.seed("memo_versions", { memo_id: m.id, version: 2, subject: "Policy v2", body: "Changed.", created_by: hr.id });
+      db.seed("memo_acknowledgements", { memo_id: m.id, version_id: v1.id, employee_id: ana.id, signed_at: "2026-12-10T02:30:00Z", signature_path: "ana/sig.png" });
+      db.seed("memo_acknowledgements", { memo_id: m.id, version_id: v2.id, employee_id: ana.id, signed_at: null });
+
+      renderPage(`/memos?record=${m.id}`);
+      const sheet = await screen.findByRole("dialog");
+      expect(await within(sheet).findByText(/You signed Version 1\. Version 2 needs your signature\./)).toBeInTheDocument();
+      expect(within(sheet).getByText("Edited")).toBeInTheDocument();
+    });
+  });
 });

@@ -165,6 +165,7 @@ export default function MemosPage() {
           if (next) step(next.id);
         }}
         onClose={close}
+        canEdit={canPost}
       />
       {canPost && <NewMemoDialog open={posting} onOpenChange={setPosting} onPosted={(id) => open(id)} />}
       {canPost && <DefaultHoursDialog open={settingHours} onOpenChange={setSettingHours} employeeId={user?.id} />}
