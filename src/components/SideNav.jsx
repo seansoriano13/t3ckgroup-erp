@@ -57,11 +57,13 @@ import OpportunityFormModal from "./sor/OpportunityFormModal";
 import NewPurchaseRequestDialog from "./purchase-request/NewPurchaseRequestDialog";
 import { opportunityService } from "../services/opportunityService";
 import {
+  applyBeta,
   getFilteredNavigationGroups,
   getFilteredQuickActions,
 } from "../constants/navigation";
 import { useActivitySettings } from "../hooks/useActivitySettings";
 import { useMemosToSign } from "../hooks/useMemosToSign";
+import { useNavBeta } from "../hooks/useNavBeta";
 import { useNavBadges } from "../hooks/useNavBadges";
 import { CAPTION_BASE } from "@/lib/captionStyle";
 import { activeGroupKey } from "@/lib/navSection";
@@ -81,6 +83,8 @@ export default function SideNav() {
   const envLabel = isStaging ? "STAGING" : isLocal ? "LOCAL" : null;
   const envColor = isStaging ? "#f97316" : "#22c55e";
   usePushNotificationClick(user, navigate);
+  // Which entries carry the Beta tag (Settings > Beta tags).
+  const { data: navBeta } = useNavBeta();
   const navBadges = useNavBadges(user);
   // Memos still to sign (#1585): the count stays on the Memos entry until the person signs.
   const { count: memosToSign } = useMemosToSign(user);
@@ -261,11 +265,11 @@ export default function SideNav() {
   });
 
   // Get domain-driven filtered groups and quick actions from declarative registry
-  const activeGroups = getFilteredNavigationGroups(user, badges);
+  const activeGroups = applyBeta(getFilteredNavigationGroups(user, badges), navBeta, "links");
   const releaseNotesDot = useReleaseNotesDot(user);
   // A nav item's `dot` names which "something new" dot it shows.
   const navDots = { releaseNotes: releaseNotesDot };
-  const quickActionGroups = getFilteredQuickActions(user);
+  const quickActionGroups = applyBeta(getFilteredQuickActions(user), navBeta, "items");
   const currentGroupKey = activeGroupKey(activeGroups, location.pathname);
 
   // React Select setup for Profile Dropdown
@@ -313,7 +317,7 @@ export default function SideNav() {
                             >
                               <Icon size={14} className="text-sidebar-foreground/70" />
                               <span>{item.label}</span>
-                              {item.beta && <BetaTag />}
+                              {item.beta && <BetaTag hover={item.betaHover} />}
                             </Button>
                           );
                         })}
@@ -514,7 +518,7 @@ export default function SideNav() {
                     <span className="text-[11px] font-black tracking-widest uppercase">
                       {group.label}
                     </span>
-                    {group.beta && <BetaTag className="mr-auto ml-2" />}
+                    {group.beta && <BetaTag hover={group.betaHover} className="mr-auto ml-2" />}
                     <div className="flex items-center gap-2">
                       {!isExpanded && groupBadgeCount > 0 && (
                         <span
@@ -570,7 +574,7 @@ export default function SideNav() {
                               {navLink.dot && navDots[navLink.dot] && (
                                 <span data-testid="release-notes-dot" aria-label="New release" className="h-2 w-2 shrink-0 rounded-full bg-sidebar-primary" />
                               )}
-                              {navLink.beta && <BetaTag className={collapsed ? "md:hidden" : ""} />}
+                              {navLink.beta && <BetaTag hover={navLink.betaHover} className={collapsed ? "md:hidden" : ""} />}
                               {linkBadge > 0 && (
                                 <span
                                   data-testid={`link-badge-${navLink.label}`}

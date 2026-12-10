@@ -566,6 +566,36 @@ export function getAllOverridableEntries() {
   return [...navEntries, ...quickActionEntries];
 }
 
+/** The key a Beta tag is saved under. A link with no `key` uses its address. */
+const betaKey = (entry) => entry.key ?? entry.link;
+
+/** Whether an entry carries the Beta tag: what a Super Admin saved, else its `beta` above. */
+export function isBeta(entry, saved) {
+  const choice = saved?.[betaKey(entry)];
+  return typeof choice === "boolean" ? choice : !!entry.beta;
+}
+
+/**
+ * Puts the saved Beta tags on menu groups (`listKey` "links") or quick actions ("items").
+ * An entry the code does not mark gets the plain hover, not the purchasing one.
+ */
+export function applyBeta(groups, saved, listKey) {
+  const tag = (entry) => ({ ...entry, beta: isBeta(entry, saved), betaHover: entry.beta ? undefined : "Still being built." });
+  return groups.map((group) => ({ ...tag(group), [listKey]: group[listKey].map(tag) }));
+}
+
+/** Every entry that can carry a Beta tag, by menu group, for Settings > Beta tags. */
+export function getBetaSections() {
+  const entry = (item) => ({ key: betaKey(item), label: item.label, beta: !!item.beta });
+  return [
+    ...Object.values(NAV_MODULES).map((module) => ({
+      label: module.label,
+      entries: [{ ...entry(module), label: "Whole group" }, ...module.links.map(entry)],
+    })),
+    { label: "New (+) menu", entries: QUICK_ACTIONS.flatMap((group) => group.items.map(entry)) },
+  ];
+}
+
 /**
  * Returns categorized quick actions filtered by user role.
  * Categories with zero permitted items are excluded.

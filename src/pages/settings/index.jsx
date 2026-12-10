@@ -24,6 +24,7 @@ import ActivitySettings from "../../components/settings/ActivitySettings";
 import DayShiftConfig from "../../components/settings/DayShiftConfig";
 import LeadSourceManager from "../../components/settings/LeadSourceManager";
 import EmployeeGroupManager from "../../components/settings/EmployeeGroupManager";
+import BetaTagSettings from "../../components/settings/BetaTagSettings";
 import BetaTag from "@/components/ui/BetaTag";
 import PurchasingSettings from "../../components/settings/PurchasingSettings";
 import ApproversSettings from "../../components/settings/approvers/ApproversSettings";
@@ -277,6 +278,7 @@ const TAB_DEFS = [
   { value: "costing", label: "S0 Evaluation", isPermitted: (c) => c.isSuperAdmin || c.hasFinanceFlow || c.hasPurchasingFlow || c.managesCostingMarkup, Panel: CostingMatrixPanel },
   { value: "approvers", label: "Approvers", isPermitted: (c) => c.isSuperAdmin, Panel: ApproversSettings },
   { value: "groups", label: "Employee Groups", isPermitted: (c) => c.isSuperAdmin, Panel: EmployeeGroupManager },
+  { value: "beta", label: "Beta tags", isPermitted: (c) => c.isSuperAdmin, Panel: BetaTagSettings },
   { value: "announcements", label: "System Announcements", isPermitted: (c) => c.isSuperAdmin, Panel: AnnouncementsPanel },
 ];
 
