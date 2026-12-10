@@ -29,4 +29,26 @@ describe("RecordWithRail (#1376)", () => {
     render(page(true));
     expect(screen.getByText("Card")).toBeInTheDocument();
   });
+
+  it("narrow inline: under the wide breakpoint the card sits above the body as a block, with no button or bar", () => {
+    phone = true;
+    render(
+      <RecordWithRail status="Grade" rail={<p>Card</p>} narrow="inline">
+        <p>Body</p>
+      </RecordWithRail>,
+    );
+    expect(screen.getByText("Card")).toBeInTheDocument();
+    expect(screen.queryByText(/Your move/)).not.toBeInTheDocument();
+  });
+
+  it("with no rail draws only the body", () => {
+    phone = false;
+    render(
+      <RecordWithRail rail={null} narrow="inline">
+        <p>Body</p>
+      </RecordWithRail>,
+    );
+    expect(screen.getByText("Body")).toBeInTheDocument();
+    expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
+  });
 });

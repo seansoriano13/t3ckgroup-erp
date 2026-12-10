@@ -15,6 +15,15 @@ import TaskDetails from "./TaskDetails"
 import { TASK_STATUS } from "../constants/status.js"
 
 const mockUser = vi.hoisted(() => ({ current: null }))
+// The engine's view of this task: does the Your move card show, and which step is the viewer asked at.
+const mockApproval = vi.hoisted(() => ({ current: { shows: false, askedStep: null } }))
+
+vi.mock("@/components/approval/useRecordApproval", () => ({
+  useRecordApproval: () => mockApproval.current,
+}))
+vi.mock("./TaskYourMove", () => ({
+  default: ({ gradeWork }) => <div>TaskYourMove{gradeWork ? " with grade work" : ""}</div>,
+}))
 
 vi.mock("../context/AuthContext", () => ({
   useAuth: () => ({ user: mockUser.current }),
@@ -59,7 +68,10 @@ vi.mock("./StandardDetailsSection", () => ({ default: () => <div>StandardDetails
 vi.mock("./TaskBodySection", () => ({
   default: ({ canEdit }) => <div>TaskBodySection canEdit:{String(canEdit)}</div>,
 }))
-vi.mock("./TaskEvaluationSection", () => ({ default: () => <div>TaskEvaluationSection</div> }))
+vi.mock("./TaskEvaluationSection", () => ({
+  default: ({ gradeInCard }) => <div>TaskEvaluationSection gradeInCard:{String(gradeInCard)}</div>,
+  TaskGradeWork: () => <div>TaskGradeWork</div>,
+}))
 vi.mock("./TaskActivityTimeline", () => ({
   default: ({ taskId }) => <div>TaskActivityTimeline for {taskId}</div>,
 }))
@@ -74,6 +86,7 @@ vi.mock("./TaskFooter.jsx", () => ({
       <span>isHr:{String(permissions.isHr)}</span>
       <span>isManagement:{String(permissions.isManagement)}</span>
       <span>hasUncheckedItems:{String(state.hasUncheckedItems)}</span>
+      <span>decisionsInCard:{String(!!state.decisionsInCard)}</span>
     </div>
   ),
 }))
@@ -109,6 +122,7 @@ function renderModal({ as = head, ...props } = {}) {
 
 beforeEach(() => {
   mockUser.current = null
+  mockApproval.current = { shows: false, askedStep: null }
 })
 
 describe("TaskDetails read-only gating", () => {
@@ -227,5 +241,35 @@ describe("TaskDetails checklist gating", () => {
     await hydrated()
 
     expect(screen.getByText("hasUncheckedItems:true")).toBeInTheDocument()
+  })
+})
+
+describe("TaskDetails with tasks Live: the decisions live only in the Your move card", () => {
+  it("someone the engine does not ask (the task's author, another team's head) gets no grade box, no footer buttons and no shortcuts", () => {
+    mockApproval.current = { shows: true, askedStep: null }
+    renderModal({ as: head })
+
+    expect(screen.getByText("TaskYourMove")).toBeInTheDocument()
+    expect(screen.getByText("TaskEvaluationSection gradeInCard:true")).toBeInTheDocument()
+    expect(screen.getByText("decisionsInCard:true")).toBeInTheDocument()
+    expect(screen.queryByText(/Shortcuts:/)).not.toBeInTheDocument()
+  })
+
+  it("the head asked to grade gets the grade work inside the card, and the grade keys", () => {
+    mockApproval.current = { shows: true, askedStep: "grade" }
+    renderModal({ as: head })
+
+    expect(screen.getByText("TaskYourMove with grade work")).toBeInTheDocument()
+    expect(screen.getByText("decisionsInCard:true")).toBeInTheDocument()
+    expect(screen.getByText(/Select Grade/)).toBeInTheDocument()
+  })
+
+  it("while tasks are not Live the window is as before: grade box, footer buttons and shortcuts", () => {
+    renderModal({ as: head })
+
+    expect(screen.queryByText(/TaskYourMove/)).not.toBeInTheDocument()
+    expect(screen.getByText("TaskEvaluationSection gradeInCard:false")).toBeInTheDocument()
+    expect(screen.getByText("decisionsInCard:false")).toBeInTheDocument()
+    expect(screen.getByText(/Select Grade/)).toBeInTheDocument()
   })
 })
