@@ -451,6 +451,12 @@ export function stubIpasRpcs({
     return null
   })
 
+  // The IPAS's asks for the Landed Cost maths (#1642), each with its charge kind's label.
+  const askRowsFor = (ipasId) =>
+    rowsOf("ipas_payment_asks")
+      .filter((a) => a.ipas_id === ipasId)
+      .map((a) => ({ ...a, kind: rowsOf("ipas_options").find((o) => o.id === a.charge_kind_id)?.label ?? null }))
+
   // ipas_landed_cost (#283): the IPAS page's Landed Cost, for whoever may read the IPAS. The real
   // maths is the database's; this answers with the fake's copy (landedCostFake.js).
   stubRpc("ipas_landed_cost", (args) => {
@@ -462,6 +468,7 @@ export function stubIpasRpcs({
       payments: rowsOf("ipas_payments").filter((p) => p.ipas_id === row.id),
       charges: rowsOf("ipas_charges").filter((p) => p.ipas_id === row.id),
       freight: { amount: row.freight_amount, currency: row.freight_currency, billedBySupplier: row.freight_billed_by_supplier },
+      asks: askRowsFor(row.id),
       split: row.landed_cost_split || "value",
       computationStatus: row.computation_status || "encoding",
       filed: row.state === "filed",
@@ -531,6 +538,7 @@ export function stubIpasRpcs({
       payments: rowsOf("ipas_payments").filter((p) => p.ipas_id === row.id),
       charges: rowsOf("ipas_charges").filter((p) => p.ipas_id === row.id),
       freight: { amount: row.freight_amount, currency: row.freight_currency, billedBySupplier: row.freight_billed_by_supplier },
+      asks: askRowsFor(row.id),
       split: row.landed_cost_split || "value",
       computationStatus: row.computation_status || "encoding",
       filed: row.state === "filed",

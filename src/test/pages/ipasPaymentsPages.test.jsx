@@ -370,6 +370,22 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
         expect(screen.queryByTestId("ipas-payment-ask-row")).not.toBeInTheDocument();
       });
 
+      it("adds the grey rows to the Spread over the lines total, and leaves a third-currency ask out (#1642)", async () => {
+        const row = ipas({ po_number: "P02552", created_by: purchaser.id });
+        db.seed("ipas_charges", { ipas_id: row.id, kind_id: options.charge_kind["Brokerage Fee"].id, charged_on: "2026-11-03", amount_php: 1000, created_by: purchaser.id });
+        seedChargeAsk(row, { amount: 4000 });
+        seedChargeAsk(row, { amount: 700, currency: "EUR", note: "Forwarder bill" });
+
+        renderDetail(row.id, "costs");
+        const table = await screen.findByTestId("ipas-charges-table");
+        // The rows stay grey and say "Not paid yet", both of them.
+        expect(within(table).getAllByTestId("ipas-charge-ask-row")).toHaveLength(2);
+        expect(within(table).getAllByText("Not paid yet")).toHaveLength(2);
+        // 1,000 recorded + 4,000 asked in pesos; the euro ask is not a peso figure, so it is not in the total.
+        const foot = within(table).getByText("Spread over the lines").closest("tr");
+        await waitFor(() => expect(foot).toHaveTextContent(/5,000\.00/));
+      });
+
       it("gives the grey row Record as paid, Edit and Withdraw to a writer, and a Charge ask has no % of order", async () => {
         const row = ipas({ po_number: "P02552", created_by: purchaser.id });
         const open = seedChargeAsk(row, { amount: 4000 });
