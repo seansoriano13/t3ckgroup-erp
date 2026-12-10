@@ -94,7 +94,7 @@ export default function CanvassSupplierDialog({ open, onOpenChange, supplier = n
       crumbs={["Canvass", heading]}
       title={heading}
       onSubmit={submit}
-      className="z-[90]"
+      layer="dialog-over"
       actions={
         <Button type="submit" size="sm" disabled={!canSubmit}>
           {busy ? "Saving…" : editing ? "Save supplier" : "Add supplier"}

@@ -125,7 +125,7 @@ export default function BulkStatusBar({ requestId, items, side, stockSnapshot, o
         cancelLabel="Keep them"
         tone={isWayOut ? "destructive" : "default"}
         confirmDisabled={!reason.trim() || mutation.isPending}
-        className={OVER_REQUEST_MODAL}
+        layer={OVER_REQUEST_MODAL}
         onConfirm={() => mutation.mutate({ status: asking, why: reason.trim() })}
       >
         <FieldBox bare label="Reason">

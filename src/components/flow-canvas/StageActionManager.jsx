@@ -267,7 +267,7 @@ export default function StageActionManager({ stageId, disabled = false }) {
           <Dropdown
             usePortal
             placement="bottom-start"
-            popoverClassName="popover-enter z-[10001] w-[19rem] rounded-2xl bg-popover p-1.5 shadow-2xl ring-1 ring-mauve-6"
+            popoverClassName="popover-enter z-popover w-[19rem] rounded-2xl bg-popover p-1.5 shadow-2xl ring-1 ring-mauve-6"
             trigger={({ isOpen }) => (
               <Button
                 type="button"

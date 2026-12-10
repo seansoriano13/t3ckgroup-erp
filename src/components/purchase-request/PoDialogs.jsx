@@ -216,7 +216,7 @@ export function AttachP0Dialog({ open, onOpenChange, item, request }) {
     <ModalShell
       open={open}
       onOpenChange={(next) => (next ? onOpenChange(true) : close())}
-      className={OVER_REQUEST_MODAL}
+      layer={OVER_REQUEST_MODAL}
       crumbs={["Purchase Requests", "Attach P0"]}
       onSubmit={(e) => {
         e.preventDefault();
@@ -320,7 +320,7 @@ export function CorrectPoDialog({ open, onOpenChange, item, requestId }) {
     <ModalShell
       open={open}
       onOpenChange={(next) => (next ? onOpenChange(true) : close())}
-      className={OVER_REQUEST_MODAL}
+      layer={OVER_REQUEST_MODAL}
       crumbs={["Purchase Requests", "Correct PO"]}
       onSubmit={(e) => {
         e.preventDefault();
@@ -383,7 +383,7 @@ export function PickPoLinesDialog({ open, onOpenChange, item, requestId, lines }
     <ModalShell
       open={open}
       onOpenChange={onOpenChange}
-      className={OVER_REQUEST_MODAL}
+      layer={OVER_REQUEST_MODAL}
       crumbs={["Purchase Requests", "Pick the P0 line"]}
       actions={
         <Button

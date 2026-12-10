@@ -4,13 +4,19 @@ import { setupUser } from "@/test/support";
 import { Dialog, DialogContent, DialogTitle } from "./dialog";
 import { RecordModalContent } from "./record-modal";
 import { SelectField } from "./SelectField";
+import { LAYERS } from "@/lib/layers";
 
-// The layer a Tailwind class list puts an element on: the number in its `z-[n]`, or 50 for `z-50`.
-const layerOf = (element) => {
-  const className = element.closest("[class*='z-']")?.className ?? "";
-  const match = className.match(/(?:^|\s)!?z-\[(\d+)\]/) ?? className.match(/(?:^|\s)z-(\d+)/);
-  return match ? Number(match[1]) : 0;
+// The layer an element sits on: its name from the stacking ladder (ADR 0058).
+const layerNameOf = (element) => {
+  for (let el = element; el; el = el.parentElement) {
+    const classes = (el.getAttribute("class") ?? "").split(/\s+/);
+    const names = classes.map((c) => c.match(/^!?z-([a-z-]+)$/)?.[1]).filter((name) => LAYERS.includes(name));
+    if (names.length) return names.at(-1);
+  }
+  return undefined;
 };
+// Its height on the ladder, for comparing two layers.
+const layerOf = (element) => LAYERS.indexOf(layerNameOf(element));
 const popup = () => document.querySelector("[data-slot='dialog-content']");
 const backdrop = () => document.querySelector("[data-slot='dialog-overlay']");
 
@@ -24,32 +30,60 @@ describe("Dialog layers", () => {
         </DialogContent>
       </Dialog>,
     );
-    expect(layerOf(popup())).toBe(80);
-    expect(layerOf(backdrop())).toBe(80);
+    expect(layerNameOf(popup())).toBe("dialog");
+    expect(layerNameOf(backdrop())).toBe("dialog");
+    expect(layerOf(popup())).toBeGreaterThan(LAYERS.indexOf("record-drawer"));
   });
 
   it("keeps a record window on its own layer, under the dialogs opened from it", () => {
     render(
       <Dialog open>
-        <RecordModalContent className="z-[70]">
+        <RecordModalContent layer="record">
           <DialogTitle>SOR</DialogTitle>
         </RecordModalContent>
       </Dialog>,
     );
-    expect(layerOf(popup())).toBe(70);
-    expect(layerOf(backdrop())).toBe(70);
+    expect(layerNameOf(popup())).toBe("record");
+    expect(layerNameOf(backdrop())).toBe("record");
+    expect(layerOf(popup())).toBeLessThan(LAYERS.indexOf("dialog"));
   });
 
-  it("keeps a dialog that names z-[80] itself on that layer, with one backdrop", () => {
+  it("keeps a dialog on its layer with one backdrop", () => {
     render(
       <Dialog open>
-        <DialogContent className="z-[80] sm:max-w-md">
+        <DialogContent layer="dialog-over" className="sm:max-w-md">
           <DialogTitle>Confirm</DialogTitle>
         </DialogContent>
       </Dialog>,
     );
-    expect(layerOf(popup())).toBe(80);
+    expect(layerNameOf(popup())).toBe("dialog-over");
     expect(document.querySelectorAll("[data-slot='dialog-overlay']")).toHaveLength(1);
+  });
+
+  // Hotfix: the Broadcast window wrote `z-70`. Its backdrop stayed at 80, on top of it,
+  // and blurred the whole window.
+  it("never puts the backdrop above its own dialog", () => {
+    render(
+      <Dialog open>
+        <DialogContent className="z-70">
+          <DialogTitle>Broadcast</DialogTitle>
+        </DialogContent>
+      </Dialog>,
+    );
+    expect(layerNameOf(backdrop())).toBe(layerNameOf(popup()));
+    expect(popup().className.split(/\s+/)).not.toContain("z-70");
+  });
+
+  it("refuses a layer that is not on the ladder", () => {
+    expect(() =>
+      render(
+        <Dialog open>
+          <DialogContent layer="z-[70]">
+            <DialogTitle>Typo</DialogTitle>
+          </DialogContent>
+        </Dialog>,
+      ),
+    ).toThrow(/Unknown layer/);
   });
 
   it("opens a select's list above the dialog it sits in", async () => {

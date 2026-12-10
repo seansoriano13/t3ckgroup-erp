@@ -40,7 +40,7 @@ export function Tooltip({
             side={side} 
             align={align} 
             sideOffset={8} 
-            className="z-[999999]"
+            className="z-tooltip"
           >
             <TooltipPrimitive.Popup
               className="outline-none"
@@ -54,7 +54,7 @@ export function Tooltip({
                       exit={{ opacity: 0, scale: 0.9, y: side === 'top' ? 5 : -5 }}
                       transition={{ duration: 0.15, ease: "easeOut" }}
                       className={cn(
-                        "z-[999999] overflow-visible rounded-lg bg-slate-900 px-3 py-2 text-[11px] font-bold text-white shadow-2xl select-none max-w-[260px] break-words border border-slate-800",
+                        "z-tooltip overflow-visible rounded-lg bg-slate-900 px-3 py-2 text-[11px] font-bold text-white shadow-2xl select-none max-w-[260px] break-words border border-slate-800",
                         className
                       )}
                     >

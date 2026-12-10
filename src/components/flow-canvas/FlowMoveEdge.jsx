@@ -88,7 +88,7 @@ export default function FlowMoveEdge({
                 onClose={() => setInsertOpen(false)}
                 usePortal
                 placement="bottom-start"
-                popoverClassName="popover-enter z-[10001] w-72 rounded-2xl bg-popover p-3 shadow-2xl ring-1 ring-mauve-6"
+                popoverClassName="popover-enter z-popover w-72 rounded-2xl bg-popover p-3 shadow-2xl ring-1 ring-mauve-6"
                 trigger={
                   <Button
                     type="button"

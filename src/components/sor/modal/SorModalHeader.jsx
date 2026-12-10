@@ -328,7 +328,7 @@ export default function SorModalHeader({
         onToggle={() => setStagePopoverOpen((v) => !v)}
         onClose={() => setStagePopoverOpen(false)}
         matchTriggerWidth={false}
-        popoverClassName="popover-enter z-[10001] w-[min(92vw,56rem)] rounded-xl bg-popover p-3 shadow-2xl ring-1 ring-mauve-6"
+        popoverClassName="popover-enter z-popover w-[min(92vw,56rem)] rounded-xl bg-popover p-3 shadow-2xl ring-1 ring-mauve-6"
         className="min-w-0 max-w-full"
         trigger={
           <Button type="button" variant="outline" size="sm" className="max-w-full gap-1.5" aria-label={`Stage: ${currentStageLabel}. Open the stage ribbon`}>
@@ -472,7 +472,7 @@ export default function SorModalHeader({
               <Dropdown
                 usePortal
                 placement="bottom-end"
-                popoverClassName="popover-enter z-[10001] w-max min-w-52 rounded-xl bg-popover p-1.5 shadow-2xl ring-1 ring-mauve-6"
+                popoverClassName="popover-enter z-popover w-max min-w-52 rounded-xl bg-popover p-1.5 shadow-2xl ring-1 ring-mauve-6"
                 trigger={
                   <Button
                     type="button"
