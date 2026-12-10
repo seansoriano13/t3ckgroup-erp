@@ -16,11 +16,12 @@ import { useIsPhone } from "@/hooks/useScreenBand";
  * comes back when editing ends. Wider screens are unchanged.
  *
  * `narrow="inline"`: the record's own width decides, not the screen's. When the body has room
- * (60rem) the rail sits on the right; with less, the card is a block above the body (at most
- * 42rem wide), with no button and no phone bar. For a window whose width the screen does not tell (the task window,
- * where the chat panel takes part of it) and that has its own footer pinned at the bottom, which
- * the phone bar would cover. With no `rail` it draws just the body, in the same place, so the body
- * is not rebuilt when the card arrives.
+ * (54rem: a 25rem rail, the gap and about 27rem of body) the rail sits on the right; with less,
+ * the card is a block above the body (at most 42rem wide), with no button and no phone bar.
+ * For a window whose width the screen does not tell (the task window, where the chat panel
+ * takes part of it) and that has its own footer pinned at the bottom, which the phone bar would
+ * cover. With no `rail` it draws just the body, in the same place, so the body is not rebuilt
+ * when the card arrives.
  */
 export default function RecordWithRail({
   status,
@@ -35,11 +36,11 @@ export default function RecordWithRail({
   if (narrow === "inline") {
     return (
       <div className={cn("@container/record min-w-0", className)}>
-        <div className={cn("flex min-w-0 flex-col gap-4", rail && "@[60rem]/record:flex-row @[60rem]/record:gap-8")}>
+        <div className={cn("flex min-w-0 flex-col gap-4", rail && "@[54rem]/record:flex-row @[54rem]/record:gap-8")}>
           <div className="min-w-0 flex-1 space-y-6">{children}</div>
           {rail && (
             // Above the body the card keeps a readable width (42rem) rather than spanning the window.
-            <div className="order-first min-w-0 max-w-2xl @[60rem]/record:sticky @[60rem]/record:top-2 @[60rem]/record:order-last @[60rem]/record:w-[25rem] @[60rem]/record:shrink-0 @[60rem]/record:self-start">
+            <div className="order-first min-w-0 max-w-2xl @[54rem]/record:sticky @[54rem]/record:top-2 @[54rem]/record:order-last @[54rem]/record:w-[25rem] @[54rem]/record:shrink-0 @[54rem]/record:self-start">
               {rail}
             </div>
           )}

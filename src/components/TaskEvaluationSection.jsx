@@ -48,8 +48,8 @@ export function TaskGradeWork({ grade, setGrade, remarks, setRemarks, timelineMe
 }
 
 /**
- * `gradeInCard`: the head is grading in the Your move card, so the grade box here is left out until the task is
- * graded, when it shows the grade read-only as before.
+ * `gradeInCard`: the Your move card shows, so grading happens there (for whoever the engine asks) and the grade
+ * box here is left out until the task is graded, when it shows the grade read-only as before.
  */
 export default function TaskEvaluationSection({
   isEditing,
