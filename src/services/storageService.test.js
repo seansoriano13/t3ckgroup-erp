@@ -33,6 +33,7 @@ const file = (name = "receipt.pdf", type = "application/pdf", size = 2048) =>
 
 /** The test environment has no XMLHttpRequest; this fake records the form and answers like Cloudinary. */
 const sentForms = []
+const xhrAnswers = [] // queued { status, body } answers; empty means success
 class FakeXhr {
   upload = {}
   open() {}
@@ -41,8 +42,11 @@ class FakeXhr {
     const fields = {}
     form.forEach((v, k) => (fields[k] = v))
     sentForms.push(fields)
-    this.status = 200
-    this.responseText = JSON.stringify({ secure_url: "https://res.cloudinary.test/raw/receipt.pdf", bytes: 2048 })
+    const answer = xhrAnswers.shift()
+    this.status = answer?.status ?? 200
+    this.responseText = JSON.stringify(
+      answer?.body ?? { secure_url: "https://res.cloudinary.test/raw/receipt.pdf", bytes: 2048 },
+    )
     queueMicrotask(() => this.onload())
   }
 }
@@ -71,6 +75,7 @@ describe("isLocalSupabaseUrl", () => {
 describe("storageService upload routing", () => {
   beforeEach(() => {
     sentForms.length = 0
+    xhrAnswers.length = 0
     vi.stubGlobal("XMLHttpRequest", FakeXhr)
     invoke.mockResolvedValue({ data: { success: true, signature: "sig", timestamp: 123, api_key: "k" }, error: null })
   })
@@ -182,5 +187,60 @@ describe("storageService upload routing", () => {
       await expect(storageService.uploadFileToCloudinary(file())).rejects.toThrow("Could not prepare")
       warn.mockRestore()
     })
+
+  describe("720p videos", () => {
+    const MB = 1024 * 1024
+    const video = (mb) => {
+      const f = new File(["v"], "clip.mp4", { type: "video/mp4" })
+      Object.defineProperty(f, "size", { value: mb * MB })
+      return f
+    }
+    const signWith720 = ({ body }) =>
+      Promise.resolve({
+        data: {
+          success: true,
+          signature: body.video ? "sig-720" : "sig",
+          timestamp: 123,
+          api_key: "k",
+          ...(body.video ? { transformation: "c_limit,w_1280,h_1280,q_auto" } : {}),
+        },
+        error: null,
+      })
+    beforeEach(() => {
+      vi.stubEnv("VITE_SUPABASE_URL", "http://supabase.test")
+      vi.stubEnv("VITE_CLOUDINARY_CLOUD_NAME", "test-cloud")
+      vi.stubEnv("VITE_CLOUDINARY_UPLOAD_PRESET", "test-preset")
+      invoke.mockImplementation((_name, opts) => signWith720(opts))
+    })
+
+    it("asks for the 720p rule for a video of 40 MB or less and sends it as signed", async () => {
+      await storageService.uploadFileToCloudinary(video(40))
+      expect(invoke).toHaveBeenCalledWith("cloudinary-upload-sign", { body: { uploadPreset: "test-preset", video: true } })
+      expect(sentForms[0]).toMatchObject({ signature: "sig-720", transformation: "c_limit,w_1280,h_1280,q_auto" })
+    })
+
+    it("stores bigger videos and other files as uploaded", async () => {
+      await storageService.uploadFileToCloudinary(video(41))
+      await storageService.uploadFileToCloudinary(file())
+      expect(invoke).not.toHaveBeenCalledWith("cloudinary-upload-sign", expect.objectContaining({ body: expect.objectContaining({ video: true }) }))
+      expect(sentForms.every((f) => !("transformation" in f))).toBe(true)
+    })
+
+    it("sends the video again without the rule when Cloudinary cannot shrink it", async () => {
+      xhrAnswers.push({ status: 400, body: { error: { message: "Video is too large to process synchronously, please use an eager transformation with eager_async=true to resolve" } } })
+      const d = await storageService.uploadFileToCloudinary(video(30))
+      expect(d.url).toContain("res.cloudinary")
+      expect(sentForms).toHaveLength(2)
+      expect(sentForms[0].transformation).toBeDefined()
+      expect(sentForms[1].transformation).toBeUndefined()
+      expect(sentForms[1].signature).toBe("sig")
+    })
+
+    it("does not retry other Cloudinary errors", async () => {
+      xhrAnswers.push({ status: 400, body: { error: { message: "Invalid Signature" } } })
+      await expect(storageService.uploadFileToCloudinary(video(30))).rejects.toThrow("Invalid Signature")
+      expect(sentForms).toHaveLength(1)
+    })
   })
+})
 })

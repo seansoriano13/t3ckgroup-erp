@@ -1,5 +1,16 @@
 [
     {
+    "date": "2026-12-10",
+    "time": "09:00",
+    "title": "Smaller videos and old HR files made private",
+    "version": "1.25.31",
+    "changes": [
+      "Videos up to 40 MB are shrunk to 720p as they upload, so they play faster and take less space. Bigger videos are kept as they are.",
+      "Files attached to older leave, offset, undertime and overtime applications are now private too. Only people who can open the application can open its files."
+    ],
+    "link": "/release-notes"
+  },
+  {
         "date": "2026-12-10",
         "time": "02:00",
         "title": "Longer videos, lighter photos and private HR files",
