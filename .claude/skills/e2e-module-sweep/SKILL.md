@@ -27,7 +27,7 @@ Options: `--days N` (window), `--module <id>` (user chose one), `--seed N`, `--n
 
 ## 3. Test on staging with playwright-cli
 
-Staging, logins and cleanup rules: memory notes `staging-e2e-playwright` and `playwright-cli-setup`. Logins are in `docs/mock-employees.md` (`<login>@staging` / `staging`). Skill: `playwright-cli`.
+Staging, logins and cleanup rules: memory notes `staging-e2e-playwright` and `playwright-cli-setup`. Logins are in `docs/mock-employees.md` (`<login>@staging`; password `MOCK_STAGING_PASSWORD` in `.env.local`). Skill: `playwright-cli`.
 
 - One named session per person: `playwright-cli -s=<name> open <url>`. Pick people that cover each role the module has (employee, head, HR, Super Admin, a person with no access).
 - Use `run-code --filename=x.js` for multi-step flows; keep reusable scripts in `scratch/<module>-e2e-<date>/` (git ignores `scratch/`).

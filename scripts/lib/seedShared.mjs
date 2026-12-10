@@ -289,6 +289,20 @@ export function loadDotEnvLocal(repoRoot) {
   return env
 }
 
+/**
+ * A staging test-login password, from .env.local or the environment. Never written in the repo: the
+ * repo is public, and staging holds copies of real records. Twelve characters at least.
+ *   MOCK_STAGING_PASSWORD   the mock employees, <login>@staging (seed-mock-employees.mjs)
+ *   DEMO_STAGING_PASSWORD   the Purchasing demo cast, <name>@demo (demo-purchasing-setup.mjs)
+ */
+export function stagingPassword(env, name) {
+  const value = env[name] ?? process.env[name]
+  if (!value || value.length < 12) {
+    throw new Error(`${name} is not set in .env.local (or is shorter than 12 characters). Ask Sean for it.`)
+  }
+  return value
+}
+
 // Plain sequences behind the document numbers (PR_0001, CNV_0001, PKL_001,
 // TG03-1). The restore inserts rows with their numbers already set, so the
 // sequences stay at 1 and the first new row collides (issue #794).

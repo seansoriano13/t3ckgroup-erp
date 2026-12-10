@@ -17,7 +17,7 @@ Check before starting: log in as `ayla@staging`, open IPAS list, start a new IPA
 
 ## 2. The cast
 
-Password for all: `staging`. Email is the person's login with `@staging` (see docs/mock-employees.md), for example `ayla@staging` for the purchaser.
+Password for all: `MOCK_STAGING_PASSWORD` in `.env.local` (ask Sean; never written in the repo, which is public). Email is the person's login with `@staging` (see docs/mock-employees.md), for example `ayla@staging` for the purchaser.
 
 | Key | Used as |
 |---|---|
