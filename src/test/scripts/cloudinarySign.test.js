@@ -1,6 +1,6 @@
 import { createHash } from "crypto";
 import { describe, expect, it } from "vitest";
-import { handleSignRequest, signParams } from "../../../supabase/functions/_shared/cloudinarySign.ts";
+import { handleSignRequest, signParams, VIDEO_INCOMING_TRANSFORMATION } from "../../../supabase/functions/_shared/cloudinarySign.ts";
 
 // #1621: only a signed-in employee gets a signature, and the secret is never returned.
 const SECRET = "s3cret-value-for-tests";
@@ -51,6 +51,21 @@ describe("cloudinary-upload-sign", () => {
       .update(`timestamp=1767225600&upload_preset=my_preset${SECRET}`)
       .digest("hex");
     expect(body).toMatchObject({ success: true, signature: expected, timestamp: 1767225600, api_key: "key-123" });
+  });
+
+  it("signs the 720p rule into a video upload, and only when asked", async () => {
+    const res = await handleSignRequest(post({ uploadPreset: "my_preset", video: true }), deps(), {});
+    const body = await res.json();
+    expect(body.transformation).toBe(VIDEO_INCOMING_TRANSFORMATION);
+    const expected = createHash("sha1")
+      .update(`timestamp=1767225600&transformation=${VIDEO_INCOMING_TRANSFORMATION}&upload_preset=my_preset${SECRET}`)
+      .digest("hex");
+    expect(body.signature).toBe(expected);
+
+    for (const video of [undefined, false, "true", 1]) {
+      const plain = await (await handleSignRequest(post({ uploadPreset: "my_preset", video }), deps(), {})).json();
+      expect(plain.transformation).toBeUndefined();
+    }
   });
 
   it("signs params in sorted order", async () => {
