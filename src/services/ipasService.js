@@ -1048,6 +1048,21 @@ export const ipasService = {
   },
 
   /**
+   * What an unanswered, open IPAS starts with, from the S0 Evaluation (#1591, spec #1579): the Components named by the
+   * Requested Items bought on its PO. `{ state: "kinds", kinds: [{ kindId, label, active }] }`, `{ state: "none", kinds: [] }`
+   * or `null` (ask as usual). Writes nothing; a person saves the answer through `setCompliance`.
+   */
+  async complianceFromS0(id) {
+    const { data, error } = await supabase.rpc("ipas_compliance_from_s0", { p_ipas_id: id });
+    if (error) throw error;
+    if (!data || (data.state !== "kinds" && data.state !== "none")) return null;
+    return {
+      state: data.state,
+      kinds: (data.kinds ?? []).map((kind) => ({ kindId: kind.kind_id, label: kind.label, active: kind.active !== false })),
+    };
+  },
+
+  /**
    * Answers "Does this order need a Compliance Requirement?" (Purchasing access, Logistics access or a
    * Super Admin, until Filing). `needed` true needs at least one kind id; false removes the kinds. A kind
    * left out of `kindIds` is removed. Returns the IPAS row.
