@@ -69,6 +69,22 @@ describe("Approval Center, All", () => {
     expect(order).toEqual(["Older", "Newer"])
   })
 
+  it("shows 25 at a time, with a page bar for the rest", async () => {
+    stubApprovalEngineRpcs({ actorId: grace.id })
+    for (let i = 1; i <= 30; i++) {
+      const n = String(i).padStart(2, "0")
+      seedRequest({ title: `Item ${n}`, created_at: new Date(Date.now() - (40 - i) * 3600_000).toISOString() })
+    }
+    renderAll()
+    expect(await screen.findByText("Item 01")).toBeInTheDocument()
+    expect(screen.getByText("Item 25")).toBeInTheDocument()
+    expect(screen.queryByText("Item 26")).not.toBeInTheDocument()
+    expect(screen.getByText("Page 1 of 2")).toBeInTheDocument()
+    await setupUser().click(screen.getByRole("button", { name: "Next page" }))
+    expect(await screen.findByText("Item 30")).toBeInTheDocument()
+    expect(screen.queryByText("Item 01")).not.toBeInTheDocument()
+  })
+
   it("is not for someone with nothing to approve", async () => {
     auth.user = makeEmployee({ name: "Bea Buyer" })
     stubApprovalEngineRpcs({ actorId: auth.user.id, approver: false })
