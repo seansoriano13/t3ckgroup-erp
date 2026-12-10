@@ -165,7 +165,7 @@ export function S0Input({ opportunityId, value = "", needsReason = false, onSave
  * read, how many products came from it, an Edit button while it can still change, and a lock icon
  * once it is locked. Reasons show on hover only.
  */
-export default function S0Card({ opportunityId }) {
+export default function S0Card({ opportunityId, onSaved }) {
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
 
@@ -186,6 +186,8 @@ export default function S0Card({ opportunityId }) {
     queryClient.invalidateQueries({ queryKey: ["opportunities"] });
     queryClient.invalidateQueries({ queryKey: ["opportunityItems", opportunityId] });
     queryClient.invalidateQueries({ queryKey: ["opportunityNotes", opportunityId] });
+    // The S0 just replaced the Product List: a caller holding a copy of it (the SOR's Edit form) reloads it.
+    onSaved?.(result);
   };
 
   const locked = card.lock === "locked";
