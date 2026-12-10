@@ -195,13 +195,15 @@ export default function TaskDetails({
   )
 
   // The engine's Your move card (#1521) shows while tasks are Live and the viewer grades or verifies. When it does,
-  // the window is laid out like IPAS: the task on the left, the card in a right rail on a wide screen, holding the
-  // grade picker, the remarks and the buttons of the step the viewer is asked at (the footer leaves its copy out).
+  // the window is laid out like IPAS: the task on the left, the card in a right rail on a wide screen. The decisions
+  // then live only in the card, as the engine decides who answers: the grade picker, the remarks and the buttons sit
+  // in the step the viewer is asked at, and someone not asked (the task's own author, a head of another team) gets
+  // no grade box and no footer buttons, only the card saying who is next.
   const yourMoveWanted = !isEditing && !isReadOnly && (canEvaluate || isHr)
   const { shows: yourMoveShows, askedStep } = useRecordApproval("task", task?.id, isOpen && yourMoveWanted)
   const withRail = yourMoveWanted && yourMoveShows
   const moveInCard = withRail ? askedStep : null
-  const gradeInCard = moveInCard === "grade" && canEvaluate
+  const gradeInCard = moveInCard === "grade"
 
   // Reset states when closed
   useEffect(() => {
@@ -277,6 +279,12 @@ export default function TaskDetails({
 
   const isNotApproved = task.status === TASK_STATUS.NOT_APPROVED
   const isFinalized = isComplete || isNotApproved
+  // Which keys work: the step the card asks the viewer at; without the card, the old rule.
+  const shortcuts = withRail
+    ? moveInCard
+    : !isFinalized && canEvaluate
+      ? isHr ? "verify" : "grade"
+      : null
   const timelineLegacyRemarks = isCategoryMetadataRemarks(task?.remarks)
     ? ""
     : task?.remarks
@@ -423,9 +431,9 @@ export default function TaskDetails({
     // Ignore keyboard shortcuts if a modifier key is pressed (e.g. Ctrl+V for paste)
     if (e.ctrlKey || e.metaKey || e.altKey) return
 
-    if (isFinalized || !canEvaluate) return
+    if (!shortcuts) return
 
-    if (!isHr) {
+    if (shortcuts === "grade") {
       const keyMap = { 1: 1, 2: 2, 3: 3, 4: 4, 5: 5 }
       if (
         keyMap[e.key] &&
@@ -708,7 +716,7 @@ export default function TaskDetails({
                     approvalRemarks={approvalRemarks}
                     setApprovalRemarks={setApprovalRemarks}
                     timelineMessageRef={timelineMessageRef}
-                    gradeInCard={gradeInCard}
+                    gradeInCard={withRail}
                   />
 
                   {!isEditing && (
@@ -746,11 +754,11 @@ export default function TaskDetails({
                   )}
 
                   {/* KEYBOARD SHORTCUTS HINT */}
-                  {!isFinalized && !isEditing && canEvaluate && (
+                  {shortcuts && !isEditing && (
                     <div className="pt-2 flex justify-center opacity-70 mb-4 pb-4">
                       <p className="text-label text-muted-foreground font-bold tracking-widest uppercase flex items-center gap-2">
                         Shortcuts:
-                        {!isHr ? (
+                        {shortcuts === "grade" ? (
                           <>
                             <span className="bg-muted/50 text-foreground px-1.5 py-0.5 rounded border border-border">
                               1-5
@@ -863,7 +871,7 @@ export default function TaskDetails({
                 hasUncheckedItems,
                 isHrRejected,
                 isDelayed,
-                moveInCard,
+                decisionsInCard: withRail,
               }}
             />
           </div>
