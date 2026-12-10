@@ -135,6 +135,7 @@
     "ipas_payments_waiting_for_pesos",
     "ipas_signature_readable",
     "mark_bug_report_files_purged",
+    "memo_audience_covers",
     "packing_list_box_can_read",
     "packing_list_can_create",
     "pr_can_add_substitute",

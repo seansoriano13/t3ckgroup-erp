@@ -1206,6 +1206,68 @@ create table if not exists public."meeting_requests" (
   "group_task_id" uuid
 );
 
+create table if not exists public."memo_acknowledgements" (
+  "id" uuid not null default gen_random_uuid(),
+  "memo_id" uuid not null,
+  "version_id" uuid not null,
+  "employee_id" uuid not null,
+  "signed_at" timestamp with time zone,
+  "signature_path" text,
+  "created_at" timestamp with time zone not null default now()
+);
+
+create table if not exists public."memo_number_counters" (
+  "year" integer not null,
+  "last_number" integer not null default 0
+);
+
+create table if not exists public."memo_settings" (
+  "id" integer not null,
+  "default_pinned_hours" integer not null default 24,
+  "updated_at" timestamp with time zone not null default now(),
+  "updated_by" uuid
+);
+
+create table if not exists public."memo_version_edits" (
+  "id" uuid not null default gen_random_uuid(),
+  "memo_id" uuid not null,
+  "version_id" uuid not null,
+  "edited_by" uuid not null,
+  "edited_at" timestamp with time zone not null default now(),
+  "old_subject" text not null,
+  "old_body" text not null,
+  "old_pdf_path" text,
+  "old_pdf_name" text,
+  "old_pinned_hours" integer not null
+);
+
+create table if not exists public."memo_versions" (
+  "id" uuid not null default gen_random_uuid(),
+  "memo_id" uuid not null,
+  "version" integer not null,
+  "subject" text not null,
+  "body" text not null,
+  "pdf_path" text,
+  "pdf_name" text,
+  "created_by" uuid not null,
+  "created_at" timestamp with time zone not null default now()
+);
+
+create table if not exists public."memos" (
+  "id" uuid not null default gen_random_uuid(),
+  "number" text not null,
+  "audience_all" boolean not null default false,
+  "audience_departments" text[] not null default '{}'::text[],
+  "pinned_hours" integer not null,
+  "pinned_until" timestamp with time zone not null,
+  "current_version" integer not null default 1,
+  "posted_by" uuid not null,
+  "posted_at" timestamp with time zone not null default now(),
+  "edited_at" timestamp with time zone,
+  "last_reminded_at" timestamp with time zone,
+  "last_reminded_by" uuid
+);
+
 create table if not exists public."notifications" (
   "id" uuid not null default gen_random_uuid(),
   "recipient_id" uuid not null,
@@ -2372,6 +2434,12 @@ alter table meeting_request_days add constraint "meeting_request_days_pkey" PRIM
 alter table meeting_request_events add constraint "meeting_request_events_pkey" PRIMARY KEY (id);
 alter table meeting_request_participants add constraint "meeting_request_participants_pkey" PRIMARY KEY (request_id, employee_id);
 alter table meeting_requests add constraint "meeting_requests_pkey" PRIMARY KEY (id);
+alter table memo_acknowledgements add constraint "memo_acknowledgements_pkey" PRIMARY KEY (id);
+alter table memo_number_counters add constraint "memo_number_counters_pkey" PRIMARY KEY (year);
+alter table memo_settings add constraint "memo_settings_pkey" PRIMARY KEY (id);
+alter table memo_version_edits add constraint "memo_version_edits_pkey" PRIMARY KEY (id);
+alter table memo_versions add constraint "memo_versions_pkey" PRIMARY KEY (id);
+alter table memos add constraint "memos_pkey" PRIMARY KEY (id);
 alter table notifications add constraint "notifications_pkey" PRIMARY KEY (id);
 alter table odoo_retail_queue add constraint "odoo_retail_queue_pkey" PRIMARY KEY (id);
 alter table offset_leaves add constraint "offset_leaves_pkey" PRIMARY KEY (id);
@@ -2467,6 +2535,9 @@ alter table ipas_compliance_requirements add constraint "ipas_compliance_require
 alter table ipas_signer_lists add constraint "ipas_signer_lists_key_employee_key" UNIQUE (list_key, employee_id);
 alter table ipas_sors add constraint "ipas_sors_ipas_opportunity_key" UNIQUE (ipas_id, opportunity_id);
 alter table lwop_leaves add constraint "lwop_leaves_verification_token_key" UNIQUE (verification_token);
+alter table memo_acknowledgements add constraint "memo_acknowledgements_version_id_employee_id_key" UNIQUE (version_id, employee_id);
+alter table memo_versions add constraint "memo_versions_memo_id_version_key" UNIQUE (memo_id, version);
+alter table memos add constraint "memos_number_key" UNIQUE (number);
 alter table odoo_retail_queue add constraint "odoo_retail_queue_odoo_so_number_key" UNIQUE (odoo_so_number);
 alter table offset_leaves add constraint "offset_leaves_verification_token_key" UNIQUE (verification_token);
 alter table overtime_requests add constraint "overtime_requests_verification_token_key" UNIQUE (verification_token);
@@ -2720,6 +2791,12 @@ CASE
     END
     ELSE ((venue_id IS NULL) AND (meeting_type IS NULL) AND (meeting_link IS NULL))
 END);
+alter table memo_settings add constraint "memo_settings_default_pinned_hours_check" CHECK (((default_pinned_hours >= 1) AND (default_pinned_hours <= 720)));
+alter table memo_settings add constraint "memo_settings_id_check" CHECK ((id = 1));
+alter table memo_versions add constraint "memo_versions_body_check" CHECK ((btrim(body) <> ''::text));
+alter table memo_versions add constraint "memo_versions_subject_check" CHECK ((btrim(subject) <> ''::text));
+alter table memos add constraint "memos_audience_named" CHECK ((audience_all OR (cardinality(audience_departments) > 0)));
+alter table memos add constraint "memos_pinned_hours_check" CHECK (((pinned_hours >= 1) AND (pinned_hours <= 720)));
 alter table odoo_retail_queue add constraint "odoo_retail_queue_status_check" CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'dismissed'::text])));
 alter table offset_leaves add constraint "offset_leaves_date_range_check" CHECK (((date >= ((COALESCE(created_at, now()))::date - 366)) AND (date <= ((COALESCE(created_at, now()))::date + 366)))) NOT VALID;
 alter table offset_leaves add constraint "offset_leaves_head_status_check" CHECK ((head_status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text])));
@@ -3001,6 +3078,17 @@ alter table meeting_requests add constraint "meeting_requests_head_id_fkey" FORE
 alter table meeting_requests add constraint "meeting_requests_hr_decided_by_fkey" FOREIGN KEY (hr_decided_by) REFERENCES employees(id);
 alter table meeting_requests add constraint "meeting_requests_returned_by_fkey" FOREIGN KEY (returned_by) REFERENCES employees(id);
 alter table meeting_requests add constraint "meeting_requests_venue_id_fkey" FOREIGN KEY (venue_id) REFERENCES calendar_venues(id) ON DELETE RESTRICT;
+alter table memo_acknowledgements add constraint "memo_acknowledgements_employee_id_fkey" FOREIGN KEY (employee_id) REFERENCES employees(id);
+alter table memo_acknowledgements add constraint "memo_acknowledgements_memo_id_fkey" FOREIGN KEY (memo_id) REFERENCES memos(id);
+alter table memo_acknowledgements add constraint "memo_acknowledgements_version_id_fkey" FOREIGN KEY (version_id) REFERENCES memo_versions(id);
+alter table memo_settings add constraint "memo_settings_updated_by_fkey" FOREIGN KEY (updated_by) REFERENCES employees(id) ON DELETE SET NULL;
+alter table memo_version_edits add constraint "memo_version_edits_edited_by_fkey" FOREIGN KEY (edited_by) REFERENCES employees(id);
+alter table memo_version_edits add constraint "memo_version_edits_memo_id_fkey" FOREIGN KEY (memo_id) REFERENCES memos(id);
+alter table memo_version_edits add constraint "memo_version_edits_version_id_fkey" FOREIGN KEY (version_id) REFERENCES memo_versions(id);
+alter table memo_versions add constraint "memo_versions_created_by_fkey" FOREIGN KEY (created_by) REFERENCES employees(id);
+alter table memo_versions add constraint "memo_versions_memo_id_fkey" FOREIGN KEY (memo_id) REFERENCES memos(id);
+alter table memos add constraint "memos_last_reminded_by_fkey" FOREIGN KEY (last_reminded_by) REFERENCES employees(id) ON DELETE SET NULL;
+alter table memos add constraint "memos_posted_by_fkey" FOREIGN KEY (posted_by) REFERENCES employees(id);
 alter table notifications add constraint "notifications_recipient_id_fkey" FOREIGN KEY (recipient_id) REFERENCES employees(id);
 alter table notifications add constraint "notifications_sender_id_fkey" FOREIGN KEY (sender_id) REFERENCES employees(id);
 alter table odoo_retail_queue add constraint "odoo_retail_queue_deal_owner_id_fkey" FOREIGN KEY (deal_owner_id) REFERENCES employees(id);
@@ -3348,6 +3436,11 @@ CREATE INDEX meeting_requests_applicant_idx ON public.meeting_requests USING btr
 CREATE INDEX meeting_requests_head_idx ON public.meeting_requests USING btree (head_id) WHERE (head_id IS NOT NULL);
 CREATE UNIQUE INDEX meeting_requests_one_live_per_group_task ON public.meeting_requests USING btree (group_task_id) WHERE ((group_task_id IS NOT NULL) AND (status <> ALL (ARRAY['DECLINED'::text, 'CANCELLED'::text])));
 CREATE INDEX meeting_requests_starts_at_idx ON public.meeting_requests USING btree (starts_at);
+CREATE INDEX memo_acknowledgements_employee_idx ON public.memo_acknowledgements USING btree (employee_id);
+CREATE INDEX memo_acknowledgements_memo_idx ON public.memo_acknowledgements USING btree (memo_id);
+CREATE INDEX memo_version_edits_memo_idx ON public.memo_version_edits USING btree (memo_id);
+CREATE INDEX memo_versions_pdf_path_idx ON public.memo_versions USING btree (pdf_path) WHERE (pdf_path IS NOT NULL);
+CREATE INDEX memos_posted_at_idx ON public.memos USING btree (posted_at DESC);
 CREATE INDEX odoo_retail_queue_created_at_idx ON public.odoo_retail_queue USING btree (created_at DESC);
 CREATE INDEX odoo_retail_queue_status_idx ON public.odoo_retail_queue USING btree (status);
 CREATE INDEX offset_leaves_attachments_gin ON public.offset_leaves USING gin (attachments jsonb_path_ops);
@@ -3562,6 +3655,12 @@ alter table public."meeting_request_days" enable row level security;
 alter table public."meeting_request_events" enable row level security;
 alter table public."meeting_request_participants" enable row level security;
 alter table public."meeting_requests" enable row level security;
+alter table public."memo_acknowledgements" enable row level security;
+alter table public."memo_number_counters" enable row level security;
+alter table public."memo_settings" enable row level security;
+alter table public."memo_version_edits" enable row level security;
+alter table public."memo_versions" enable row level security;
+alter table public."memos" enable row level security;
 alter table public."notifications" enable row level security;
 alter table public."odoo_retail_queue" enable row level security;
 alter table public."offset_leaves" enable row level security;
@@ -4673,6 +4772,41 @@ create policy "meeting_requests_read" on public."meeting_requests"
   for select
   to authenticated
   using (true);
+create policy "memo_acknowledgements_read" on public."memo_acknowledgements"
+  as permissive
+  for select
+  to authenticated
+  using (((employee_id = get_employee_id()) OR memo_is_poster()));
+create policy "memo_settings_read" on public."memo_settings"
+  as permissive
+  for select
+  to authenticated
+  using (true);
+create policy "memo_settings_update" on public."memo_settings"
+  as permissive
+  for update
+  to authenticated
+  using (memo_is_poster())
+  with check (memo_is_poster());
+create policy "memo_version_edits_read" on public."memo_version_edits"
+  as permissive
+  for select
+  to authenticated
+  using (memo_is_poster());
+create policy "memo_versions_read" on public."memo_versions"
+  as permissive
+  for select
+  to authenticated
+  using ((EXISTS ( SELECT 1
+   FROM memos m
+  WHERE (m.id = memo_versions.memo_id))));
+create policy "memos_read" on public."memos"
+  as permissive
+  for select
+  to authenticated
+  using ((memo_is_poster() OR (EXISTS ( SELECT 1
+   FROM memo_acknowledgements a
+  WHERE ((a.memo_id = memos.id) AND (a.employee_id = get_employee_id())))) OR memo_audience_covers(audience_all, audience_departments, get_employee_id())));
 create policy "Authenticated users can dispatch a notification as themselves" on public."notifications"
   as permissive
   for insert
@@ -24071,6 +24205,57 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.edit_memo_small(p_memo_id uuid, p_subject text, p_body text, p_pdf_path text DEFAULT NULL::text, p_pdf_name text DEFAULT NULL::text, p_pinned_hours integer DEFAULT NULL::integer)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_memo public.memos;
+  v_version public.memo_versions;
+  v_hours integer;
+begin
+  if v_actor is null or not public.memo_is_poster() then
+    raise exception 'Only HR and Super Admin can edit a Memo.' using errcode = '42501';
+  end if;
+  select * into v_memo from public.memos where id = p_memo_id for update;
+  if not found then
+    raise exception 'Memo not found.' using errcode = '42501';
+  end if;
+  select * into v_version from public.memo_versions where memo_id = p_memo_id and version = v_memo.current_version;
+  if btrim(coalesce(p_subject, '')) = '' then
+    raise exception 'A Memo needs a subject.' using errcode = '22023';
+  end if;
+  if btrim(coalesce(p_body, '')) = '' then
+    raise exception 'A Memo needs its text.' using errcode = '22023';
+  end if;
+  v_hours := coalesce(p_pinned_hours, v_memo.pinned_hours);
+  if v_hours < 1 or v_hours > 720 then
+    raise exception 'Pinned hours are whole hours from 1 to 720.' using errcode = '22023';
+  end if;
+
+  insert into public.memo_version_edits
+    (memo_id, version_id, edited_by, old_subject, old_body, old_pdf_path, old_pdf_name, old_pinned_hours)
+  values
+    (p_memo_id, v_version.id, v_actor, v_version.subject, v_version.body, v_version.pdf_path, v_version.pdf_name, v_memo.pinned_hours);
+
+  update public.memo_versions
+     set subject = btrim(p_subject), body = btrim(p_body),
+         pdf_path = nullif(btrim(coalesce(p_pdf_path, '')), ''), pdf_name = nullif(btrim(coalesce(p_pdf_name, '')), '')
+   where id = v_version.id;
+
+  -- The pin runs from when this Version was posted; only changed hours move it.
+  update public.memos
+     set edited_at = now(),
+         pinned_hours = v_hours,
+         pinned_until = case when v_hours <> v_memo.pinned_hours
+                             then v_version.created_at + make_interval(hours => v_hours) else pinned_until end
+   where id = p_memo_id;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.employee_group_member_ids(p_group_id uuid)
  RETURNS SETOF uuid
  LANGUAGE sql
@@ -30945,6 +31130,75 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.memo_acknowledgements_guard()
+ RETURNS trigger
+ LANGUAGE plpgsql
+AS $function$
+begin
+  if tg_op = 'DELETE' then
+    if old.signed_at is not null then
+      raise exception 'memo_acknowledgements: a signed acknowledgement can never be deleted' using errcode = '42501';
+    end if;
+    return old;
+  end if;
+
+  if old.signed_at is not null then
+    raise exception 'memo_acknowledgements: a signed acknowledgement can never be changed' using errcode = '42501';
+  end if;
+  if new.memo_id is distinct from old.memo_id
+     or new.version_id is distinct from old.version_id
+     or new.employee_id is distinct from old.employee_id then
+    raise exception 'memo_acknowledgements: who and what to sign cannot be changed' using errcode = '42501';
+  end if;
+  if new.signed_at is not null and nullif(btrim(coalesce(new.signature_path, '')), '') is null then
+    raise exception 'memo_acknowledgements: a signature is needed to sign' using errcode = '22023';
+  end if;
+  if new.signed_at is null and new.signature_path is not null then
+    raise exception 'memo_acknowledgements: a signature goes with the time it was signed' using errcode = '22023';
+  end if;
+  return new;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.memo_audience_covers(p_all boolean, p_departments text[], p_employee uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select exists (
+    select 1
+      from public.employees e
+     where e.id = p_employee
+       and not coalesce(e.is_deleted, false)
+       and (
+         coalesce(p_all, false)
+         or lower(btrim(coalesce(e.department, ''))) in (
+              select lower(btrim(d)) from unnest(coalesce(p_departments, '{}'::text[])) as d
+            )
+       )
+  );
+$function$
+;
+CREATE OR REPLACE FUNCTION public.memo_is_poster()
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select coalesce(public.is_hr(), false) or coalesce(public.is_super_admin(), false);
+$function$
+;
+CREATE OR REPLACE FUNCTION public.memo_pdf_readable(p_name text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public', 'storage'
+AS $function$
+  select public.get_employee_id() is not null
+    and exists (select 1 from public.memo_versions v where v.pdf_path = p_name);
+$function$
+;
 CREATE OR REPLACE FUNCTION public.move_opportunities_to_flow_snapshot(p_opportunity_ids uuid[], p_target_snapshot_id uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -31671,6 +31925,146 @@ AS $function$
 begin
   raise exception 'pms_handoff_events is append-only: history can''t be changed (% refused)', tg_op
     using errcode = '42501';
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.post_memo(p_subject text, p_body text, p_audience_all boolean, p_departments text[], p_pinned_hours integer DEFAULT NULL::integer, p_pdf_path text DEFAULT NULL::text, p_pdf_name text DEFAULT NULL::text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_year integer := extract(year from (now() at time zone 'Asia/Manila'))::integer;
+  v_count integer;
+  v_hours integer;
+  v_departments text[];
+  v_memo_id uuid;
+  v_version_id uuid;
+  v_number text;
+  v_posted timestamptz := now();
+begin
+  if v_actor is null or not public.memo_is_poster() then
+    raise exception 'Only HR and Super Admin can post a Memo.' using errcode = '42501';
+  end if;
+  if btrim(coalesce(p_subject, '')) = '' then
+    raise exception 'A Memo needs a subject.' using errcode = '22023';
+  end if;
+  if btrim(coalesce(p_body, '')) = '' then
+    raise exception 'A Memo needs its text.' using errcode = '22023';
+  end if;
+
+  -- Department names, trimmed and without repeats (capitals ignored).
+  select coalesce(array_agg(x.name order by x.name), '{}'::text[])
+    into v_departments
+    from (
+      select distinct on (lower(btrim(d))) btrim(d) as name
+        from unnest(coalesce(p_departments, '{}'::text[])) as d
+       where btrim(d) <> ''
+       order by lower(btrim(d)), btrim(d)
+    ) x;
+  if coalesce(p_audience_all, false) then
+    v_departments := '{}';
+  elsif cardinality(v_departments) = 0 then
+    raise exception 'Pick who the Memo is for.' using errcode = '22023';
+  end if;
+
+  v_hours := coalesce(p_pinned_hours, (select s.default_pinned_hours from public.memo_settings s where s.id = 1), 24);
+  if v_hours < 1 or v_hours > 720 then
+    raise exception 'Pinned hours are whole hours from 1 to 720.' using errcode = '22023';
+  end if;
+
+  insert into public.memo_number_counters as c (year, last_number)
+  values (v_year, 1)
+  on conflict (year) do update set last_number = c.last_number + 1
+  returning c.last_number into v_count;
+  v_number := format('HR-%s-%s', v_year, lpad(v_count::text, 3, '0'));
+
+  insert into public.memos (number, audience_all, audience_departments, pinned_hours, pinned_until, posted_by, posted_at)
+  values (v_number, coalesce(p_audience_all, false), v_departments, v_hours,
+          v_posted + make_interval(hours => v_hours), v_actor, v_posted)
+  returning id into v_memo_id;
+
+  insert into public.memo_versions (memo_id, version, subject, body, pdf_path, pdf_name, created_by, created_at)
+  values (v_memo_id, 1, btrim(p_subject), btrim(p_body), nullif(btrim(p_pdf_path), ''), nullif(btrim(p_pdf_name), ''), v_actor, v_posted)
+  returning id into v_version_id;
+
+  -- Who must sign is fixed now: active employees in the audience, never the poster.
+  insert into public.memo_acknowledgements (memo_id, version_id, employee_id)
+  select v_memo_id, v_version_id, e.id
+    from public.employees e
+   where not coalesce(e.is_deleted, false)
+     and e.id <> v_actor
+     and (
+       coalesce(p_audience_all, false)
+       or lower(btrim(coalesce(e.department, ''))) in (select lower(btrim(d)) from unnest(v_departments) as d)
+     );
+
+  insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+  select a.employee_id, v_actor, 'MEMO_POSTED', 'New Memo ' || v_number, btrim(p_subject), v_memo_id::text
+    from public.memo_acknowledgements a
+   where a.version_id = v_version_id;
+
+  return v_memo_id;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.post_memo_version(p_memo_id uuid, p_subject text, p_body text, p_pdf_path text DEFAULT NULL::text, p_pdf_name text DEFAULT NULL::text, p_pinned_hours integer DEFAULT NULL::integer)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_memo public.memos;
+  v_hours integer;
+  v_next integer;
+  v_version_id uuid;
+  v_now timestamptz := now();
+begin
+  if v_actor is null or not public.memo_is_poster() then
+    raise exception 'Only HR and Super Admin can edit a Memo.' using errcode = '42501';
+  end if;
+  select * into v_memo from public.memos where id = p_memo_id for update;
+  if not found then
+    raise exception 'Memo not found.' using errcode = '42501';
+  end if;
+  if btrim(coalesce(p_subject, '')) = '' then
+    raise exception 'A Memo needs a subject.' using errcode = '22023';
+  end if;
+  if btrim(coalesce(p_body, '')) = '' then
+    raise exception 'A Memo needs its text.' using errcode = '22023';
+  end if;
+  v_hours := coalesce(p_pinned_hours, v_memo.pinned_hours);
+  if v_hours < 1 or v_hours > 720 then
+    raise exception 'Pinned hours are whole hours from 1 to 720.' using errcode = '22023';
+  end if;
+
+  v_next := v_memo.current_version + 1;
+  insert into public.memo_versions (memo_id, version, subject, body, pdf_path, pdf_name, created_by, created_at)
+  values (p_memo_id, v_next, btrim(p_subject), btrim(p_body),
+          nullif(btrim(coalesce(p_pdf_path, '')), ''), nullif(btrim(coalesce(p_pdf_name, '')), ''), v_actor, v_now)
+  returning id into v_version_id;
+
+  update public.memos
+     set current_version = v_next, pinned_hours = v_hours, pinned_until = v_now + make_interval(hours => v_hours)
+   where id = p_memo_id;
+
+  insert into public.memo_acknowledgements (memo_id, version_id, employee_id)
+  select p_memo_id, v_version_id, e.id
+    from public.employees e
+   where not coalesce(e.is_deleted, false)
+     and e.id <> v_memo.posted_by
+     and public.memo_audience_covers(v_memo.audience_all, v_memo.audience_departments, e.id);
+
+  insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+  select a.employee_id, v_actor, 'MEMO_POSTED', 'New Memo ' || v_memo.number, btrim(p_subject), p_memo_id::text
+    from public.memo_acknowledgements a
+   where a.version_id = v_version_id;
+
+  return v_next;
 end;
 $function$
 ;
@@ -34480,6 +34874,53 @@ AS $function$
   limit 1;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.remind_memo(p_memo_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_memo public.memos;
+  v_subject text;
+  v_version_id uuid;
+  v_sent integer;
+  v_now timestamptz := now();
+begin
+  if v_actor is null or not public.memo_is_poster() then
+    raise exception 'Only HR and Super Admin can remind people about a Memo.' using errcode = '42501';
+  end if;
+
+  select * into v_memo from public.memos m where m.id = p_memo_id for update;
+  if not found then
+    raise exception 'remind_memo: Memo not found' using errcode = '42501';
+  end if;
+
+  select v.id, v.subject into v_version_id, v_subject
+    from public.memo_versions v
+   where v.memo_id = v_memo.id and v.version = v_memo.current_version;
+
+  with sent as (
+    insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+    select a.employee_id, v_actor, 'MEMO_REMINDER', 'Please sign Memo ' || v_memo.number, v_subject, v_memo.id::text
+      from public.memo_acknowledgements a
+      join public.employees e on e.id = a.employee_id
+     where a.version_id = v_version_id
+       and a.signed_at is null
+       and not coalesce(e.is_deleted, false)
+    returning 1
+  )
+  select count(*)::integer into v_sent from sent;
+
+  update public.memos
+     set last_reminded_at = v_now, last_reminded_by = v_actor
+   where id = v_memo.id;
+
+  return jsonb_build_object('sent', v_sent, 'reminded_at', v_now);
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.reopen_opportunity(p_opportunity_id uuid)
  RETURNS sales_opportunities
  LANGUAGE plpgsql
@@ -35921,6 +36362,84 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.set_memo_audience(p_memo_id uuid, p_audience_all boolean, p_departments text[])
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_memo public.memos;
+  v_departments text[];
+  v_version_id uuid;
+begin
+  if v_actor is null or not public.memo_is_poster() then
+    raise exception 'Only HR and Super Admin can change who a Memo is for.' using errcode = '42501';
+  end if;
+  select * into v_memo from public.memos where id = p_memo_id for update;
+  if not found then
+    raise exception 'Memo not found.' using errcode = '42501';
+  end if;
+
+  select coalesce(array_agg(x.name order by x.name), '{}'::text[])
+    into v_departments
+    from (
+      select distinct on (lower(btrim(d))) btrim(d) as name
+        from unnest(coalesce(p_departments, '{}'::text[])) as d
+       where btrim(d) <> ''
+       order by lower(btrim(d)), btrim(d)
+    ) x;
+  if coalesce(p_audience_all, false) then
+    v_departments := '{}';
+  elsif cardinality(v_departments) = 0 then
+    raise exception 'Pick who the Memo is for.' using errcode = '22023';
+  end if;
+
+  update public.memos
+     set audience_all = coalesce(p_audience_all, false), audience_departments = v_departments
+   where id = p_memo_id;
+
+  select id into v_version_id from public.memo_versions where memo_id = p_memo_id and version = v_memo.current_version;
+
+  -- Added: "to sign" rows on the current Version, and the notification, for people who have no row yet.
+  with added as (
+    insert into public.memo_acknowledgements (memo_id, version_id, employee_id)
+    select p_memo_id, v_version_id, e.id
+      from public.employees e
+     where not coalesce(e.is_deleted, false)
+       and e.id <> v_memo.posted_by
+       and public.memo_audience_covers(coalesce(p_audience_all, false), v_departments, e.id)
+       and not exists (
+         select 1 from public.memo_acknowledgements a where a.version_id = v_version_id and a.employee_id = e.id
+       )
+    returning employee_id
+  )
+  insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+  select a.employee_id, v_actor, 'MEMO_POSTED', 'New Memo ' || v_memo.number,
+         (select subject from public.memo_versions where id = v_version_id), p_memo_id::text
+    from added a;
+
+  -- Removed: only the unsigned rows of people in a department that was taken off the audience (or, when the
+  -- Memo goes from everyone to named departments, of people outside them). Anyone else keeps their row, even if
+  -- they changed department since the Memo was posted.
+  if not coalesce(p_audience_all, false) then
+    delete from public.memo_acknowledgements a
+     using public.employees e
+     where e.id = a.employee_id
+       and a.memo_id = p_memo_id
+       and a.signed_at is null
+       and lower(btrim(coalesce(e.department, ''))) not in (select lower(btrim(d)) from unnest(v_departments) as d)
+       and (
+         v_memo.audience_all
+         or lower(btrim(coalesce(e.department, ''))) in (
+              select lower(btrim(d)) from unnest(coalesce(v_memo.audience_departments, '{}'::text[])) as d
+            )
+       );
+  end if;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.set_odoo_retail_queue_updated_at()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -36111,6 +36630,57 @@ begin
   values (v_actor, 'OPPORTUNITY', v_opp.id::text, v_content, 'SYSTEM', v_meta);
 
   return jsonb_build_object('sales_reference', v_new, 'odoo_state', v_state, 'checked_at', v_checked);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.sign_memo(p_memo_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_version_id uuid;
+  v_ack public.memo_acknowledgements;
+  v_signature text;
+begin
+  if v_actor is null then
+    raise exception 'sign_memo: not signed in' using errcode = '42501';
+  end if;
+
+  select v.id into v_version_id
+    from public.memos m
+    join public.memo_versions v on v.memo_id = m.id and v.version = m.current_version
+   where m.id = p_memo_id;
+  if v_version_id is null then
+    raise exception 'sign_memo: Memo not found' using errcode = '42501';
+  end if;
+
+  select * into v_ack
+    from public.memo_acknowledgements a
+   where a.version_id = v_version_id and a.employee_id = v_actor
+   for update;
+  if not found then
+    raise exception 'sign_memo: you were not asked to sign this Memo' using errcode = '42501';
+  end if;
+  if v_ack.signed_at is not null then
+    raise exception 'sign_memo: you already signed this Memo' using errcode = '55000';
+  end if;
+
+  select nullif(btrim(coalesce(e.signature_path, '')), '') into v_signature
+    from public.employees e
+   where e.id = v_actor and not coalesce(e.is_deleted, false);
+  if v_signature is null then
+    raise exception 'sign_memo: save your signature first' using errcode = '22023';
+  end if;
+
+  update public.memo_acknowledgements a
+     set signed_at = now(), signature_path = v_signature
+   where a.id = v_ack.id
+  returning * into v_ack;
+
+  return to_jsonb(v_ack);
 end;
 $function$
 ;
@@ -42864,6 +43434,7 @@ CREATE TRIGGER meeting_requests_guard_insert BEFORE INSERT ON public.meeting_req
 CREATE CONSTRAINT TRIGGER meeting_requests_meeting_days_check AFTER UPDATE OF activity_type ON public.meeting_requests DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION meeting_request_days_meeting_check();
 CREATE TRIGGER meeting_requests_touch BEFORE UPDATE ON public.meeting_requests FOR EACH ROW EXECUTE FUNCTION meeting_requests_touch();
 CREATE CONSTRAINT TRIGGER meeting_requests_venue_clash AFTER UPDATE OF venue_id, status ON public.meeting_requests DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION meeting_request_venue_clash_check();
+CREATE TRIGGER memo_acknowledgements_guard BEFORE DELETE OR UPDATE ON public.memo_acknowledgements FOR EACH ROW EXECUTE FUNCTION memo_acknowledgements_guard();
 CREATE TRIGGER trg_odoo_retail_queue_updated_at BEFORE UPDATE ON public.odoo_retail_queue FOR EACH ROW EXECUTE FUNCTION set_odoo_retail_queue_updated_at();
 CREATE TRIGGER offset_leaves_approval_ask AFTER INSERT ON public.offset_leaves REFERENCING NEW TABLE AS newrows FOR EACH STATEMENT EXECUTE FUNCTION _approval_leave_ask('offset_leave');
 CREATE TRIGGER offset_leaves_approval_observe AFTER UPDATE ON public.offset_leaves FOR EACH ROW WHEN (((old.status IS DISTINCT FROM new.status) OR (old.head_status IS DISTINCT FROM new.head_status) OR (old.hr_override IS DISTINCT FROM new.hr_override))) EXECUTE FUNCTION _approval_observe_leave('offset_leave');

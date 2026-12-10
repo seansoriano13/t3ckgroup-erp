@@ -69,6 +69,8 @@ const PUSH_NOTIFICATION_TYPES = new Set([
   "UNDERTIME_REQUEST",
   "MEETING_REQUEST",
   "OPPORTUNITY_FOLLOW_UP_DUE",
+  "MEMO_POSTED",
+  "MEMO_REMINDER",
 ]);
 
 const corsHeaders = {

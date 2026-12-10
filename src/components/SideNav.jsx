@@ -38,7 +38,7 @@ import ComprehensiveChatModal from "./ComprehensiveChatModal";
 import GlobalDetailManager from "./GlobalDetailManager";
 import { useNavigate, useLocation, NavLink } from "react-router";
 import Avatar from "./Avatar";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import LogTaskModal from "./LogTaskModal";
 import CreateGroupTaskModal from "../pages/group-tasks/_components/CreateGroupTaskModal";
 import Dropdown from "./ui/Dropdown";
@@ -61,6 +61,7 @@ import {
   getFilteredQuickActions,
 } from "../constants/navigation";
 import { useActivitySettings } from "../hooks/useActivitySettings";
+import { useMemosToSign } from "../hooks/useMemosToSign";
 import { useNavBadges } from "../hooks/useNavBadges";
 import { CAPTION_BASE } from "@/lib/captionStyle";
 import { activeGroupKey } from "@/lib/navSection";
@@ -80,7 +81,10 @@ export default function SideNav() {
   const envLabel = isStaging ? "STAGING" : isLocal ? "LOCAL" : null;
   const envColor = isStaging ? "#f97316" : "#22c55e";
   usePushNotificationClick(user, navigate);
-  const badges = useNavBadges(user);
+  const navBadges = useNavBadges(user);
+  // Memos still to sign (#1585): the count stays on the Memos entry until the person signs.
+  const { count: memosToSign } = useMemosToSign(user);
+  const badges = useMemo(() => ({ ...navBadges, memos: memosToSign }), [navBadges, memosToSign]);
 
   const handleQuickAction = (actionId) => {
     setIsMobileOpen(false);
