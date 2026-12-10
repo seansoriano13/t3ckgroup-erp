@@ -34,7 +34,7 @@ export const memoService = {
     const { data, error } = await supabase
       .from("memos")
       .select(
-        "*, poster:employees!memos_posted_by_fkey(name), versions:memo_versions(id, version, subject, body, pdf_url, pdf_name, created_at)",
+        "*, poster:employees!memos_posted_by_fkey(name), reminder:employees!memos_last_reminded_by_fkey(name), versions:memo_versions(id, version, subject, body, pdf_url, pdf_name, created_at)",
       )
       .order("posted_at", { ascending: false });
     if (error) throw new Error(error.message);
@@ -82,6 +82,36 @@ export const memoService = {
   /** Signs the caller's acknowledgement of the Memo's current Version with their saved signature. */
   async sign(memoId) {
     const { data, error } = await supabase.rpc("sign_memo", { p_memo_id: memoId });
+    if (error) throw new Error(error.message);
+    return data;
+  },
+
+  /**
+   * HR and Super Admin: everyone asked to sign the Memo's current Version, with their signature if signed.
+   * Deleted employees who have not signed are left out. The database refuses anyone else.
+   */
+  async signingList(versionId) {
+    const { data, error } = await supabase
+      .from("memo_acknowledgements")
+      .select("id, employee_id, signed_at, signature_path, employee:employees!memo_acknowledgements_employee_id_fkey(name, department, is_deleted)")
+      .eq("version_id", versionId);
+    if (error) throw new Error(error.message);
+    return (data || [])
+      .filter((a) => a.signed_at || !a.employee?.is_deleted)
+      .map((a) => ({
+        id: a.id,
+        employeeId: a.employee_id,
+        name: a.employee?.name ?? "—",
+        department: a.employee?.department ?? "",
+        signedAt: a.signed_at,
+        signaturePath: a.signature_path,
+      }))
+      .sort((x, y) => Number(!!x.signedAt) - Number(!!y.signedAt) || x.name.localeCompare(y.name));
+  },
+
+  /** "Remind all": notifies everyone who has not signed the current Version. Returns { sent, reminded_at }. */
+  async remindUnsigned(memoId) {
+    const { data, error } = await supabase.rpc("remind_memo", { p_memo_id: memoId });
     if (error) throw new Error(error.message);
     return data;
   },

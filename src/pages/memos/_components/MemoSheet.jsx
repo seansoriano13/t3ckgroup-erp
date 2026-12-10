@@ -11,6 +11,8 @@ import { signatureService } from "@/services/signatureService";
 import StatusBadge from "@/components/StatusBadge";
 import { ExternalLink } from "@/components/ui/external-link";
 import { DetailRow, DetailSection } from "@/components/ui/DetailParts";
+import SigningList from "./SigningList";
+import { getPermissionContext } from "@/utils/permissions";
 import { formatWhen } from "./memoFormat";
 import { audienceLabel, memoService } from "@/services/memoService";
 
@@ -78,6 +80,9 @@ function SignFooter({ memo }) {
 
 /** One Memo opened over the list: number, subject, text, PDF, who posted it and when. */
 export default function MemoSheet({ memo, index, total, onStep, onClose }) {
+  const { user } = useAuth();
+  const { isHr, isSuperAdmin } = getPermissionContext(user);
+  const canSeeList = !!(isHr || isSuperAdmin);
   return (
     <SlideOver
       record={memo}
@@ -116,6 +121,7 @@ export default function MemoSheet({ memo, index, total, onStep, onClose }) {
             <DetailRow label="Version">{String(m.current_version)}</DetailRow>
           </dl></DetailSection>
           {m.signedAt && <SignedBlock memo={m} />}
+          {canSeeList && <SigningList memo={m} />}
         </SlideOverBody>
         {m.toSign && <SignFooter memo={m} />}
         </>

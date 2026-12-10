@@ -35,7 +35,7 @@ function renderPage(entry = "/memos") {
 }
 
 /** One Memo with its Version 1, and a "to sign" row for each person given. */
-function memo({ number, subject, body = "Please read.", poster, toSign = [], signed = [], audience_all = true, departments = [] }) {
+function memo({ number, subject, body = "Please read.", poster, toSign = [], signed = [], audience_all = true, departments = [], extra = {} }) {
   const m = db.seed("memos", {
     number,
     audience_all,
@@ -45,6 +45,7 @@ function memo({ number, subject, body = "Please read.", poster, toSign = [], sig
     current_version: 1,
     posted_by: poster.id,
     posted_at: new Date().toISOString(),
+    ...extra,
   });
   const v = db.seed("memo_versions", { memo_id: m.id, version: 1, subject, body, created_by: poster.id });
   for (const who of toSign) db.seed("memo_acknowledgements", { memo_id: m.id, version_id: v.id, employee_id: who.id, signed_at: null });
@@ -235,6 +236,72 @@ describe("Memos page", () => {
       await user.click(await screen.findByRole("button", { name: "Save signature" }));
       await waitFor(() => expect(calls).toEqual([{ p_memo_id: m.id }]));
       expect(mockUpdatePrefs).toHaveBeenCalledWith({ signaturePath: "me/new.png" });
+    });
+  });
+
+  describe("signing list (HR and Super Admin)", () => {
+    it("shows counts, who signed and who has not, leaving out deleted employees who have not signed", async () => {
+      mockUser.current = hr;
+      const ben = makeEmployee({ name: "Ben Cruz", department: "Sales" });
+      const gone = makeEmployee({ name: "Gone Person", department: "Sales", is_deleted: true });
+      const m = memo({ number: "HR-2026-020", subject: "Dress code", poster: hr, signed: [ana], toSign: [ben, gone] });
+
+      renderPage(`/memos?record=${m.id}`);
+
+      expect(await screen.findByText("1 signed")).toBeInTheDocument();
+      expect(screen.getByText(/1 not signed · 2 asked/)).toBeInTheDocument();
+      expect(screen.getByText("Ana Reyes")).toBeInTheDocument();
+      expect(screen.getByText("Ben Cruz")).toBeInTheDocument();
+      expect(screen.queryByText("Gone Person")).not.toBeInTheDocument();
+      expect(screen.getByText("Nobody has been reminded yet.")).toBeInTheDocument();
+    });
+
+    it("does not show the list to someone who is not HR", async () => {
+      mockUser.current = ana;
+      const m = memo({ number: "HR-2026-021", subject: "Dress code", poster: hr, toSign: [ana] });
+      renderPage(`/memos?record=${m.id}`);
+      await screen.findByRole("dialog");
+      expect(screen.queryByText("Signing list")).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Remind all/ })).not.toBeInTheDocument();
+    });
+
+    it("sends Remind all and shows when it was last used and by whom", async () => {
+      mockUser.current = hr;
+      const ben = makeEmployee({ name: "Ben Cruz", department: "Sales" });
+      const m = memo({ number: "HR-2026-022", subject: "Dress code", poster: hr, toSign: [ben], extra: { last_reminded_at: "2026-12-10T02:30:00Z", last_reminded_by: hr.id } });
+      const calls = [];
+      stubRpc("remind_memo", (args) => {
+        calls.push(args);
+        return { sent: 1, reminded_at: new Date().toISOString() };
+      });
+      const user = setupUser();
+
+      renderPage(`/memos?record=${m.id}`);
+      expect(await screen.findByText(/Last reminded .* by Hanna HR/)).toBeInTheDocument();
+      await user.click(await screen.findByRole("button", { name: /Remind all/ }));
+      await waitFor(() => expect(calls).toEqual([{ p_memo_id: m.id }]));
+    });
+
+    it("exports the list as a CSV file", async () => {
+      mockUser.current = hr;
+      const ben = makeEmployee({ name: "Ben Cruz", department: "Sales" });
+      const m = memo({ number: "HR-2026-023", subject: "Dress code", poster: hr, signed: [ana], toSign: [ben] });
+      let blob;
+      URL.createObjectURL = vi.fn((b) => ((blob = b), "blob:x"));
+      URL.revokeObjectURL = vi.fn();
+      const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+      const user = setupUser();
+
+      renderPage(`/memos?record=${m.id}`);
+      await screen.findByText("Ben Cruz");
+      await user.click(screen.getByRole("button", { name: /Export/ }));
+
+      expect(click).toHaveBeenCalled();
+      const text = await blob.text();
+      expect(text).toContain('"Memo number","Subject","Version","Name","Department","Status","Signed at (Manila)"');
+      expect(text).toContain('"HR-2026-023","Dress code","1","Ben Cruz","Sales","Not signed",""');
+      expect(text).toContain('"Ana Reyes","Sales","Signed","2026-12-10 10:30"');
+      click.mockRestore();
     });
   });
 });
