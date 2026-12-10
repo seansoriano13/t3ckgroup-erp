@@ -1,6 +1,25 @@
 [
     {
         "date": "2026-12-10",
+        "time": "17:30",
+        "title": "Draft and Final Landed Cost, and quicker links on the IPAS",
+        "version": "1.26.0",
+        "modules": [
+            "purchasing",
+            "sales.costingMatrix",
+            "sales.sors"
+        ],
+        "changes": [
+            "Landed Cost now counts a charge or freight that has been asked for but not paid yet, at the amount asked. Once it is paid, the amount paid takes its place.",
+            "Landed Cost is marked Draft or Final everywhere it shows, with one line under a Draft saying why. It turns Final on its own once it is marked final, every payment has its pesos and no ask is still open.",
+            "The 3 · Costs total now includes the grey \"Not paid yet\" rows, so it matches the Draft.",
+            "An IPAS can be filed only once every ask on it is paid or withdrawn. The filing window names the open asks.",
+            "In the IPAS header, each S0 number now opens that SOR's purchasing file, and Close brings you back to the IPAS.",
+            "A new Transmittal pill beside it lists the IPAS's Transmittals, and each number opens that Transmittal. The numbers in Your move's \"Raise a Transmittal\" step open it too."
+        ]
+    },
+    {
+        "date": "2026-12-10",
         "time": "09:13",
         "title": "Broadcast window shows clearly again",
         "version": "1.25.32",
