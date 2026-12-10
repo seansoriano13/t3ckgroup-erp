@@ -59,7 +59,8 @@ create table if not exists public."activity_type_settings" (
 create table if not exists public."app_settings" (
   "id" boolean not null default true,
   "updated_at" timestamp with time zone not null default now(),
-  "retail_storefronts" text[] not null default '{Shopee,Lazada}'::text[]
+  "retail_storefronts" text[] not null default '{Shopee,Lazada}'::text[],
+  "nav_beta" jsonb not null default '{}'::jsonb
 );
 
 create table if not exists public."approval_answers" (
