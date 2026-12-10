@@ -4250,10 +4250,10 @@ create policy "Allow Super Admin and HR to update employees" on public."employee
   to public
   using (((is_super_admin() = true) OR (is_hr() = true) OR (is_role_simulator() = true) OR (can_manage_leaves() = true)))
   with check (((is_super_admin() = true) OR (is_hr() = true) OR (is_role_simulator() = true) OR (can_manage_leaves() = true)));
-create policy "Allow public read of employees" on public."employees"
+create policy "Allow signed-in read of employees" on public."employees"
   as permissive
   for select
-  to public
+  to authenticated
   using (true);
 create policy "Employees can update their own profile" on public."employees"
   as permissive
