@@ -35,7 +35,9 @@ export default defineConfig({
         // and the refusals (the assertions that matter) would pass for the
         // wrong reason.
         pool: "forks",
-        poolOptions: { forks: { singleFork: true } },
+        // Vitest 4 form of the old forks.singleFork: one worker, shared modules.
+        maxWorkers: 1,
+        isolate: false,
         fileParallelism: false,
         // Filenames are numbered so the fixture assertions run first: a broken
         // cast should fail as a broken cast, not as forty confusing permission
