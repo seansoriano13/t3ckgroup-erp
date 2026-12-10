@@ -3,7 +3,8 @@
  * Gets STAGING ready for the Purchasing demo (docs/demos/purchasing-demo-run-sheet.html).
  * Staging only. Three jobs, in one transaction:
  *
- *   1. Demo cast: one-word logins `<first name>@demo`, password `demo`, for every
+ *   1. Demo cast: one-word logins `<first name>@demo`, password DEMO_STAGING_PASSWORD
+ *      from .env.local (never in the repo: it is public), for every
  *      person the SOR happy path needs (sales, purchaser, finance, signers,
  *      warehouse, technical). Idempotent, like seed-mock-employees.mjs.
  *   2. Purchasing settings back to the demo's: IPAS sign-off lists, Transmittal
@@ -29,12 +30,11 @@ import pg from "pg"
 import { randomUUID } from "crypto"
 import { fileURLToPath } from "url"
 import { dirname, join } from "path"
-import { loadDotEnvLocal } from "./lib/seedShared.mjs"
+import { loadDotEnvLocal, stagingPassword } from "./lib/seedShared.mjs"
 import { prepareDemoActions, DEMO_LISTS } from "./lib/demoActions.mjs"
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..")
 
-export const DEMO_PASSWORD = "demo"
 export const DEMO_DOMAIN = "demo"
 export const DEMO_SALE_TYPE = "Project [FOR DEMO]"
 const PROD_SALE_TYPE = "Project"
@@ -72,7 +72,7 @@ async function connect(url) {
   return client
 }
 
-async function seedCast(c) {
+async function seedCast(c, password) {
   for (const [key, spec] of Object.entries(DEMO)) {
     const email = `${key}@${DEMO_DOMAIN}`
     const existing = await c.query("select id from auth.users where email = $1", [email])
@@ -88,7 +88,7 @@ async function seedCast(c) {
     if (id) {
       await c.query(
         "update auth.users set encrypted_password = crypt($2, gen_salt('bf')), email_confirmed_at = coalesce(email_confirmed_at, now()), updated_at = now() where id = $1",
-        [id, DEMO_PASSWORD],
+        [id, password],
       )
     } else {
       id = (
@@ -99,7 +99,7 @@ async function seedCast(c) {
            values (gen_random_uuid(), '00000000-0000-0000-0000-000000000000', $1, crypt($2, gen_salt('bf')), now(), now(), now(),
              '', '', '', '', '', '', '{"provider":"email","providers":["email"]}', '{}', 'authenticated', 'authenticated')
            returning id`,
-          [email, DEMO_PASSWORD],
+          [email, password],
         )
       ).rows[0].id
       await c.query(
@@ -426,6 +426,7 @@ async function main() {
   const env = loadDotEnvLocal(repoRoot)
   const stagingUrl = env.STAGING_DB_URL ?? process.env.STAGING_DB_URL
   const prodUrl = env.PROD_DB_URL ?? process.env.PROD_DB_URL
+  const demoPassword = stagingPassword(env, "DEMO_STAGING_PASSWORD")
   if (!stagingUrl || !prodUrl) throw new Error("STAGING_DB_URL and PROD_DB_URL must be set (.env.local or the environment).")
   if (stagingUrl === prodUrl) throw new Error("STAGING_DB_URL and PROD_DB_URL are the same database.")
   if (stagingUrl.includes("epqmberwewztzbrkhhss")) throw new Error("STAGING_DB_URL points at the production project. This script only writes to staging.")
@@ -436,7 +437,7 @@ async function main() {
   try {
     await c.query("begin")
     console.log("1. Demo cast")
-    await seedCast(c)
+    await seedCast(c, demoPassword)
     console.log("2. Purchasing settings reset")
     await resetSettings(c)
     console.log(`3. ${DEMO_SALE_TYPE}`)
