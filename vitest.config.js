@@ -129,6 +129,9 @@ export default defineConfig({
             "**/src/test/network.js",
         ],
         restoreMocks: true,
+        // Vitest 4: restoreMocks only restores vi.spyOn spies. mockReset puts every vi.fn back to the
+        // implementation it was created with before each test, as restoreMocks did in Vitest 3.
+        mockReset: true,
         clearMocks: true,
         unstubEnvs: true,
         unstubGlobals: true,
