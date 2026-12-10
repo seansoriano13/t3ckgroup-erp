@@ -188,6 +188,7 @@ export function EngineQueue({ typeKey = null, typeKeys = null }) {
           onOpen={(item) => openRecord(item.id)}
           searchTerm={search}
           keyboard={!open}
+          paginate
           renderRowAction={(item) => {
             const def = APPROVAL_TYPES[item.typeKey];
             const oneClick = def?.oneClick ?? [];
