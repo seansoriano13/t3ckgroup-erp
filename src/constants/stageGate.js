@@ -47,6 +47,8 @@ export const CONDITION_KINDS = {
   // Issue #707: the Costing Matrix's Evaluation of Specification is approved. The Evaluation of
   // Specification Stage Action adds it to its Stage, so the deal waits there until approval.
   COSTING_EVALUATION_APPROVED: "costing_evaluation_approved",
+  // Issue #1590 (spec #1579): the S0 Evaluation has products and every one has a Compliance Requirements answer.
+  COSTING_COMPLIANCE_ANSWERED: "costing_compliance_answered",
   // Issue #465: every submitted, uncancelled Transmittal naming the SOR is Closed.
   GOODS_CHECKED: "goods_checked",
   // Issue #466: every uncancelled IPAS naming the SOR is filed. Not mounted on Government yet.
@@ -70,6 +72,7 @@ export const NEW_CONDITION_KINDS = [
   CONDITION_KINDS.COSTING_SETTLED,
   CONDITION_KINDS.COSTING_PRICED,
   CONDITION_KINDS.COSTING_EVALUATION_APPROVED,
+  CONDITION_KINDS.COSTING_COMPLIANCE_ANSWERED,
   CONDITION_KINDS.GOODS_CHECKED,
   CONDITION_KINDS.ORDERS_FILED,
 ]
@@ -264,7 +267,8 @@ export function evaluateCondition(condition, {
     }
     case CONDITION_KINDS.COSTING_SETTLED:
     case CONDITION_KINDS.COSTING_PRICED:
-    case CONDITION_KINDS.COSTING_EVALUATION_APPROVED: {
+    case CONDITION_KINDS.COSTING_EVALUATION_APPROVED:
+    case CONDITION_KINDS.COSTING_COMPLIANCE_ANSWERED: {
       const { met, failing, messages } = evaluateCostingCondition(condition.kind, costingInputs)
       return met ? satisfied() : unsatisfied({ failing, messages })
     }
