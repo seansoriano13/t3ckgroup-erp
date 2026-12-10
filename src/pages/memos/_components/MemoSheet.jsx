@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
-import { FileText, Megaphone, PenLine } from "lucide-react";
+import { FileText, Megaphone, PenLine, Pencil, Users } from "lucide-react";
 import SlideOver, { SlideOverBody, SlideOverFooter } from "@/components/ui/SlideOver";
 import { Button } from "@/components/ui/button";
 import { Image } from "@/components/ui/image";
@@ -15,6 +15,8 @@ import SigningList from "./SigningList";
 import { getPermissionContext } from "@/utils/permissions";
 import { formatWhen } from "./memoFormat";
 import { audienceLabel, memoService } from "@/services/memoService";
+import EditMemoDialog from "./EditMemoDialog";
+import AudienceDialog from "./AudienceDialog";
 
 export function MemoMark({ memo }) {
   if (memo.toSign) return <StatusBadge theme="amber" label="To sign" />;
@@ -78,8 +80,44 @@ function SignFooter({ memo }) {
   );
 }
 
+/** HR and Super Admin: edit the Memo, change who it is for, and read the record of Small fixes. */
+function ManageBlock({ memo }) {
+  const [editing, setEditing] = useState(false);
+  const [audience, setAudience] = useState(false);
+  const { data: edits = [] } = useQuery({
+    queryKey: ["memoEdits", memo.id],
+    queryFn: () => memoService.edits(memo.id),
+    enabled: !!memo.edited_at,
+  });
+  return (
+    <DetailSection title="Manage">
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+          <Pencil size={14} /> Edit
+        </Button>
+        <Button variant="outline" size="sm" onClick={() => setAudience(true)}>
+          <Users size={14} /> Who it is for
+        </Button>
+      </div>
+      {edits.length > 0 && (
+        <ul className="mt-3 space-y-2 text-xs text-muted-foreground">
+          {edits.map((e) => (
+            <li key={e.id} className="rounded-lg border border-border bg-muted/30 p-2.5">
+              <span className="font-semibold text-foreground">Small fix</span> by {e.editor?.name ?? "HR"} · {formatWhen(e.edited_at)}
+              <span className="mt-1 block break-words">Before: {e.old_subject}</span>
+              <span className="block whitespace-pre-wrap break-words">{e.old_body}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <EditMemoDialog memo={memo} open={editing} onOpenChange={setEditing} />
+      <AudienceDialog memo={memo} open={audience} onOpenChange={setAudience} />
+    </DetailSection>
+  );
+}
+
 /** One Memo opened over the list: number, subject, text, PDF, who posted it and when. */
-export default function MemoSheet({ memo, index, total, onStep, onClose }) {
+export default function MemoSheet({ memo, index, total, onStep, onClose, canEdit = false }) {
   const { user } = useAuth();
   const { isHr, isSuperAdmin } = getPermissionContext(user);
   const canSeeList = !!(isHr || isSuperAdmin);
@@ -119,8 +157,15 @@ export default function MemoSheet({ memo, index, total, onStep, onClose }) {
             <DetailRow label="Posted">{formatWhen(m.posted_at)}</DetailRow>
             <DetailRow label="For">{audienceLabel(m)}</DetailRow>
             <DetailRow label="Version">{String(m.current_version)}</DetailRow>
+            {m.edited_at && <DetailRow label="Edited">{formatWhen(m.edited_at)}</DetailRow>}
           </dl></DetailSection>
+          {m.toSign && m.signedVersion != null && m.signedVersion < m.current_version && (
+            <p className="mt-4 rounded-lg border border-amber-6 bg-amber-3 px-3 py-2 text-sm text-foreground">
+              You signed Version {m.signedVersion}. Version {m.current_version} needs your signature.
+            </p>
+          )}
           {m.signedAt && <SignedBlock memo={m} />}
+          {canEdit && <ManageBlock memo={m} />}
           {canSeeList && <SigningList memo={m} />}
         </SlideOverBody>
         {m.toSign && <SignFooter memo={m} />}
