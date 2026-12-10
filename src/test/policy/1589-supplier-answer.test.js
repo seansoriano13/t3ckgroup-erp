@@ -91,7 +91,7 @@ describe("who writes Purchasing's answer", () => {
         }
         for (const who of ["dealOwner", "ipasSigner", "outsider", "technical"]) {
             const direct = await tryUpdate(await clientFor(who), "costing_components", productA, { pr_answer: "has" })
-            expect(direct.ok, who).toBe(false)
+            expect(direct.affected, who).toBe(0)
         }
     })
 
@@ -167,10 +167,16 @@ describe("the notices", () => {
 
     it("never tells the person who made the change", async () => {
         await clearNotices()
-        await setIncharge(ids.superAdmin)
-        expect((await kinds("superAdmin", productB, [kindB])).error).toBeNull()
-        expect(await notices("COSTING_COMPLIANCE_REQUIRED")).toEqual([])
-        await setIncharge(ids.outsider)
+        // The Purchasing incharge must have Purchasing access, so the Super Admin is given it for this one test.
+        await asSvc(svc().from("employees").update({ has_purchasing_flow: true }).eq("id", ids.superAdmin), "purchasing flag for the Super Admin")
+        try {
+            await setIncharge(ids.superAdmin)
+            expect((await kinds("superAdmin", productB, [kindB])).error).toBeNull()
+            expect(await notices("COSTING_COMPLIANCE_REQUIRED")).toEqual([])
+        } finally {
+            await setIncharge(ids.outsider)
+            await svc().from("employees").update({ has_purchasing_flow: false }).eq("id", ids.superAdmin)
+        }
     })
 
     it("tells the Deal Owner when Purchasing answers Supplier doesn't have it, and only then", async () => {

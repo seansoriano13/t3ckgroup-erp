@@ -125,16 +125,24 @@ describe("who may write a product's Compliance Requirements", () => {
         }
         for (const who of ["dealOwner", "outsider", "ipasSigner", "technical"]) {
             const direct = await tryUpdate(await clientFor(who), "costing_components", productA, { cr_answer: "none" })
-            expect(direct.ok, who).toBe(false)
+            // A refusal is an error, or an update that reaches no row: neither writes the answer.
+            expect(direct.affected, who).toBe(0)
         }
+        expect((await stored(productA)).cr_answer).not.toBe(null)
     })
 
     it("refuses to answer while no Compliance Officer is named, except for a Super Admin", async () => {
         await setOfficer(null)
-        const { error } = await answer("ipasSigner", productA, { p_answer: "none" })
-        expect(error?.message).toBe("costing_requirements: name the Compliance Officer first")
-        expect((await answer("superAdmin", productA, { p_answer: "none" })).error).toBeNull()
-        await setOfficer(ids.ipasSigner)
+        try {
+            // Someone who can read the S0 Evaluation is told what to do; an Admin employee not yet named cannot read it at all.
+            const { error } = await answer("dealOwner", productA, { p_answer: "none" })
+            expect(error?.code).toBe(NOT_ALLOWED)
+            expect(error?.message).toBe("costing_requirements: name the Compliance Officer first")
+            expect((await answer("ipasSigner", productA, { p_answer: "none" })).error?.code).toBe(NOT_ALLOWED)
+            expect((await answer("superAdmin", productA, { p_answer: "none" })).error).toBeNull()
+        } finally {
+            await setOfficer(ids.ipasSigner)
+        }
     })
 
     it("does not offer a retired kind for a new answer, but keeps one an old answer holds", async () => {
@@ -148,10 +156,13 @@ describe("who may write a product's Compliance Requirements", () => {
     })
 
     it("keeps the answers when the Compliance Officer changes", async () => {
-        await answer("ipasSigner", productA, { p_answer: "none" })
+        expect((await answer("ipasSigner", productA, { p_answer: "none" })).error).toBeNull()
         await setOfficer(null)
-        expect((await stored(productA)).cr_answer).toBe("none")
-        await setOfficer(ids.ipasSigner)
+        try {
+            expect((await stored(productA)).cr_answer).toBe("none")
+        } finally {
+            await setOfficer(ids.ipasSigner)
+        }
     })
 })
 
@@ -184,10 +195,11 @@ describe("the officer's read, the history and the approval", () => {
 
     it("lets the officer write nothing but the column", async () => {
         const client = await clientFor("ipasSigner")
-        expect(await tryUpdate(client, "costing_components", productA, { name: "Renamed" })).toMatchObject({ ok: false })
-        expect(await tryUpdate(client, "costing_components", productA, { compliance: "complies" })).toMatchObject({ ok: false })
-        const matrixWrite = await client.from("costing_matrices").update({ abc_total: 5 }).eq("id", matrix)
-        expect(matrixWrite.error?.code).toBe(NOT_ALLOWED)
+        // A refusal is an error, or an update that reaches no row.
+        expect((await tryUpdate(client, "costing_components", productA, { name: "Renamed" })).affected).toBe(0)
+        expect((await tryUpdate(client, "costing_components", productA, { compliance: "complies" })).affected).toBe(0)
+        const matrixWrite = await client.from("costing_matrices").update({ abc_total: 5 }).eq("id", matrix).select("id")
+        expect(matrixWrite.error ? matrixWrite.error.code : matrixWrite.data.length).toBeOneOf([NOT_ALLOWED, 0])
     })
 
     it("writes every change to the history with who, and does not clear Evaluation approved", async () => {
