@@ -323,7 +323,7 @@ export default function TaskFilters({
               <Dropdown
                 usePortal={true}
                 className="min-w-[150px] shrink-0"
-                /* popoverClassName="absolute top-full left-0 mt-1 bg-card border border-border rounded-lg shadow-xl z-[50] min-w-full popover-enter" */
+                /* popoverClassName="absolute top-full left-0 mt-1 bg-card border border-border rounded-lg shadow-xl z-popover min-w-full popover-enter" */
                 trigger={({ isOpen }) => (
                   <FilterTrigger
                     label={currentSortLabel}
@@ -389,7 +389,7 @@ export default function TaskFilters({
             <Dropdown
               disabled={disableStatusFilter}
               className="flex-1 min-w-[170px]"
-              /* popoverClassName="absolute top-full left-0 mt-1 bg-card border border-border rounded-lg shadow-xl z-[50] min-w-full popover-enter" */
+              /* popoverClassName="absolute top-full left-0 mt-1 bg-card border border-border rounded-lg shadow-xl z-popover min-w-full popover-enter" */
               trigger={({ isOpen, disabled }) => (
                 <FilterTrigger
                   label={currentStatusLabel}
@@ -456,7 +456,7 @@ export default function TaskFilters({
                 : !isHr || isFiltersReadOnly
             }
             className="flex-1 min-w-[180px]"
-            /* popoverClassName="absolute top-full left-0 mt-1 bg-card border border-border rounded-lg shadow-xl z-[50] min-w-full popover-enter max-h-[300px] overflow-y-auto" */
+            /* popoverClassName="absolute top-full left-0 mt-1 bg-card border border-border rounded-lg shadow-xl z-popover min-w-full popover-enter max-h-[300px] overflow-y-auto" */
             trigger={({ isOpen, disabled }) => (
               <FilterTrigger
                 label={currentDeptLabel}
@@ -484,7 +484,7 @@ export default function TaskFilters({
           <Dropdown
             disabled={deptFilter === "ALL" || isFiltersReadOnly}
             className="flex-1 min-w-[180px]"
-            /* popoverClassName="absolute top-full left-0 mt-1 bg-card border border-border rounded-lg shadow-xl z-[50] min-w-full popover-enter max-h-[300px] overflow-y-auto" */
+            /* popoverClassName="absolute top-full left-0 mt-1 bg-card border border-border rounded-lg shadow-xl z-popover min-w-full popover-enter max-h-[300px] overflow-y-auto" */
             trigger={({ isOpen, disabled }) => (
               <FilterTrigger
                 label={currentSubDeptLabel}

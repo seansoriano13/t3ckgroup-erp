@@ -10,6 +10,7 @@ import { defaultSelectStyles } from "../styles/selectStyles";
 import { getPermissionContext } from "../utils/permissions";
 import { Button } from "./ui/button";
 import { FieldBox } from "@/components/ui/FieldBox";
+import { layerZ } from "@/lib/layers";
 
 // Custom sleek toggle switch
 const Toggle = ({ checked, onChange }) => (
@@ -232,7 +233,7 @@ export default function RoleSwitcher() {
   };
 
   return (
-    <div className="w-full relative z-100 mt-auto">
+    <div className="w-full relative z-popover mt-auto">
       {isOpen &&
         coords &&
         createPortal(
@@ -243,7 +244,7 @@ export default function RoleSwitcher() {
               left: `${coords.left}px`,
               bottom: `${coords.bottom}px`,
               width: "260px",
-              zIndex: 100002,
+              zIndex: layerZ("popover"),
             }}
             className="role-switcher-popover bg-card border border-border rounded-xl shadow-2xl animate-in fade-in slide-in-from-bottom-2 duration-300 overflow-visible"
           >

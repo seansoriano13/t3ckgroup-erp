@@ -65,7 +65,7 @@ export function MoveButtons({ p, size = "sm", align = "start" }) {
     <Dropdown
       usePortal
       placement={align === "end" ? "bottom-end" : "bottom-start"}
-      popoverClassName="popover-enter z-[10001] w-max min-w-52 rounded-xl bg-popover p-1.5 shadow-2xl ring-1 ring-mauve-6"
+      popoverClassName="popover-enter z-popover w-max min-w-52 rounded-xl bg-popover p-1.5 shadow-2xl ring-1 ring-mauve-6"
       trigger={
         <Button type="button" variant="outline" size={size} disabled={!m.canMove} className="gap-1">
           {label}

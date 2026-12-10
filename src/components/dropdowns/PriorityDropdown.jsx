@@ -26,8 +26,8 @@ export default function PriorityDropdown({
       disabled={disabled}
       usePortal={usePortal}
       onClose={onClose}
-      className={`z-100 ${className}`}
-      /* popoverClassName="absolute top-full left-0 mt-1.5 bg-muted border border-border rounded-xl shadow-2xl z-[110] min-w-[150px] popover-enter p-1" */
+      className={`z-popover ${className}`}
+      /* popoverClassName="absolute top-full left-0 mt-1.5 bg-muted border border-border rounded-xl shadow-2xl z-popover min-w-[150px] popover-enter p-1" */
       trigger={({ isOpen, disabled }) => {
         if (customTrigger) return customTrigger({ isOpen, currentPriority });
 

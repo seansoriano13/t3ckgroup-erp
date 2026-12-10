@@ -458,7 +458,7 @@ export function FlowVersionStatusChip({ flow, saleTypeName, versionPreview, sale
         <span>{text}</span>
       </Button>
       {open && canShowChanges && (
-        <div className="popover-enter absolute right-0 top-full z-[10001] mt-2 w-84 rounded-2xl bg-popover p-3.5 shadow-2xl ring-1 ring-mauve-6">
+        <div className="popover-enter absolute right-0 top-full z-popover mt-2 w-84 rounded-2xl bg-popover p-3.5 shadow-2xl ring-1 ring-mauve-6">
           <div className="flex items-center justify-between border-b border-border pb-2 mb-2.5">
             <p className="text-[11px] font-black uppercase tracking-wider text-muted-foreground">
               Unpublished changes

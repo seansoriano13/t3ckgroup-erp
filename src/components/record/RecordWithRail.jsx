@@ -44,7 +44,7 @@ export default function RecordWithRail({
             trigger="sticky"
             width="25rem"
             inlineFrom={1440}
-            layer="z-[75]"
+            layer="record-drawer"
           >
             {rail}
           </SidePanel>

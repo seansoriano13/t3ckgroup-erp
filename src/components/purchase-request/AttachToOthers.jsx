@@ -67,7 +67,7 @@ export function AttachToOthers({ open, onClose, requestId, poNumber, offer, orde
       <ModalShell
         open={open}
         onOpenChange={(next) => { if (!next) onClose(); }}
-        className={OVER_REQUEST_MODAL}
+        layer={OVER_REQUEST_MODAL}
         crumbs={["Purchase Requests", "Attach P0"]}
         actions={
           <Button type="button" onClick={onClose}>
@@ -104,7 +104,7 @@ export function AttachToOthers({ open, onClose, requestId, poNumber, offer, orde
     <ModalShell
       open={open}
       onOpenChange={(next) => { if (!next) onClose(); }}
-      className={OVER_REQUEST_MODAL}
+      layer={OVER_REQUEST_MODAL}
       crumbs={["Purchase Requests", "Attach P0"]}
       onSubmit={(e) => {
         e.preventDefault();

@@ -174,7 +174,8 @@ export default function SorFormBuilder({ flow }) {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent
           showCloseButton={false}
-          className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-popover text-sm text-popover-foreground ring-1 ring-foreground/10 outline-none p-0 gap-0 z-70 shadow-[0_10px_40px_-10px_rgba(79,70,229,0.15)] flex flex-col w-full max-w-[95vw] sm:max-w-[680px] rounded-2xl max-h-[90vh] overflow-hidden"
+          layer="record"
+          className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-popover text-sm text-popover-foreground ring-1 ring-foreground/10 outline-none p-0 gap-0 shadow-[0_10px_40px_-10px_rgba(79,70,229,0.15)] flex flex-col w-full max-w-[95vw] sm:max-w-[680px] rounded-2xl max-h-[90vh] overflow-hidden"
         >
           <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-border/60 shrink-0">
             <div className="flex items-center gap-2.5 text-xs text-muted-foreground">

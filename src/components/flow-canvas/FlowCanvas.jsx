@@ -1244,7 +1244,7 @@ function FlowCanvasInner() {
           return (
             <div
               key={peer.userId}
-              className="pointer-events-none fixed z-[9999] flex items-center gap-1 transition-all duration-75 ease-linear"
+              className="pointer-events-none fixed z-cover flex items-center gap-1 transition-all duration-75 ease-linear"
               style={{
                 left: screenPos.x,
                 top: screenPos.y,
@@ -1381,7 +1381,7 @@ function FlowCanvasInner() {
                 <Dropdown
                   usePortal
                   placement="bottom-start"
-                  popoverClassName="popover-enter z-[10001] w-64 rounded-2xl bg-popover p-2 shadow-2xl ring-1 ring-mauve-6"
+                  popoverClassName="popover-enter z-popover w-64 rounded-2xl bg-popover p-2 shadow-2xl ring-1 ring-mauve-6"
                   trigger={
                     <Button
                       type="button"
@@ -1487,7 +1487,7 @@ function FlowCanvasInner() {
                       <Dropdown
                         usePortal
                         placement="bottom-start"
-                        popoverClassName="popover-enter z-[10001] w-48 rounded-2xl bg-popover p-2 shadow-2xl ring-1 ring-mauve-6"
+                        popoverClassName="popover-enter z-popover w-48 rounded-2xl bg-popover p-2 shadow-2xl ring-1 ring-mauve-6"
                         trigger={
                           <Button variant="ghost" size="icon-sm" aria-label="Restore or delete archived Sale Type" title="Restore or delete">
                             <ArchiveRestore size={14} className="text-muted-foreground" />
@@ -1570,7 +1570,7 @@ function FlowCanvasInner() {
                 <Dropdown
                   usePortal
                   placement="bottom-start"
-                  popoverClassName="popover-enter z-[10001] w-80 rounded-2xl bg-popover p-3 shadow-2xl ring-1 ring-mauve-6"
+                  popoverClassName="popover-enter z-popover w-80 rounded-2xl bg-popover p-3 shadow-2xl ring-1 ring-mauve-6"
                   trigger={
                     <Button variant="ghost" size="icon-sm" aria-label="New Sale Type">
                       <Plus size={14} />
@@ -1708,7 +1708,7 @@ function FlowCanvasInner() {
                 <Dropdown
                   usePortal
                   placement="bottom-start"
-                  popoverClassName="popover-enter z-[10001] w-80 rounded-2xl bg-popover p-3 shadow-2xl ring-1 ring-mauve-6"
+                  popoverClassName="popover-enter z-popover w-80 rounded-2xl bg-popover p-3 shadow-2xl ring-1 ring-mauve-6"
                   trigger={
                     <Tooltip content="View as">
                       <Button
@@ -1835,7 +1835,7 @@ function FlowCanvasInner() {
           <Dropdown
             usePortal
             placement="top-start"
-            popoverClassName="popover-enter z-[10001] w-80 rounded-2xl bg-popover p-3 shadow-2xl ring-1 ring-mauve-6"
+            popoverClassName="popover-enter z-popover w-80 rounded-2xl bg-popover p-3 shadow-2xl ring-1 ring-mauve-6"
             trigger={
               <Button
                 size="sm"

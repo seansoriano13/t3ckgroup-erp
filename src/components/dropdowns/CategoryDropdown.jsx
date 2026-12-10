@@ -33,8 +33,8 @@ export default function CategoryDropdown({
       disabled={disabled}
       usePortal={usePortal}
       onClose={onClose}
-      className={`z-100 ${className}`}
-      /* popoverClassName="absolute top-full left-0 mt-1.5 bg-muted border border-border rounded-xl shadow-2xl z-[110] w-[280px] popover-enter" */
+      className={`z-popover ${className}`}
+      /* popoverClassName="absolute top-full left-0 mt-1.5 bg-muted border border-border rounded-xl shadow-2xl z-popover w-[280px] popover-enter" */
       trigger={({ isOpen, disabled }) => 
         triggerClassName ? (
           <Button

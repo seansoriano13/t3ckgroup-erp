@@ -19,7 +19,7 @@ const CHECK_OPTIONS = [
   { value: "technical", label: "TCA Technical" },
 ];
 
-const POPOVER = "popover-enter z-[10001] max-h-[70vh] w-64 overflow-y-auto rounded-xl bg-popover p-1 shadow-2xl ring-1 ring-mauve-6";
+const POPOVER = "popover-enter z-popover max-h-[70vh] w-64 overflow-y-auto rounded-xl bg-popover p-1 shadow-2xl ring-1 ring-mauve-6";
 
 /** One header property: a pill that names its value and opens its options. A property the slip still needs reads dashed. */
 function Property({ label, value, needed, required = false, children }) {

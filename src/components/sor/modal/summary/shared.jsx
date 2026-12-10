@@ -279,7 +279,7 @@ export function HeaderActions({ p, extra = null }) {
           <Dropdown
             usePortal
             placement="bottom-end"
-            popoverClassName="popover-enter z-[10001] w-max min-w-52 rounded-xl bg-popover p-1.5 shadow-2xl ring-1 ring-mauve-6"
+            popoverClassName="popover-enter z-popover w-max min-w-52 rounded-xl bg-popover p-1.5 shadow-2xl ring-1 ring-mauve-6"
             trigger={
               <Button type="button" variant="ghost" size="icon-sm" aria-label="More actions" className="text-muted-foreground">
                 <MoreHorizontal size={15} />
