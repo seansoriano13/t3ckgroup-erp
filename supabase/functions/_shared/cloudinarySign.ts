@@ -7,6 +7,12 @@
 // run the refusals (src/test/scripts/cloudinarySign.test.js).
 
 export const SIGNATURE_LIFETIME_SECONDS = 600;
+// Videos are shrunk by Cloudinary as they arrive: at most 1280 px on the long
+// side (720p for a 16:9 clip, either way up), automatic quality. Signed only
+// when the app asks for it (`video: true`), because the preset also serves
+// photos and documents. Cloudinary does this only for videos under about
+// 40 MB on the current plan; the app asks for it below that size only.
+export const VIDEO_INCOMING_TRANSFORMATION = "c_limit,w_1280,h_1280,q_auto";
 const PRESET_PATTERN = /^[A-Za-z0-9_-]{1,100}$/;
 
 type Caller = { id: string; email: string } | null;
@@ -52,8 +58,9 @@ export async function handleSignRequest(req: Request, deps: SignDeps, cors: Reco
   }
 
   let uploadPreset = "";
+  let video = false;
   try {
-    ({ uploadPreset } = await req.json());
+    ({ uploadPreset, video = false } = await req.json());
   } catch {
     return json({ success: false, message: "Invalid request body." }, 400, cors);
   }
@@ -62,7 +69,9 @@ export async function handleSignRequest(req: Request, deps: SignDeps, cors: Reco
   }
 
   const timestamp = Math.floor((deps.now ? deps.now() : Date.now()) / 1000);
-  const signature = await signParams({ timestamp, upload_preset: uploadPreset }, deps.apiSecret);
+  const params: Record<string, string | number> = { timestamp, upload_preset: uploadPreset };
+  if (video === true) params.transformation = VIDEO_INCOMING_TRANSFORMATION;
+  const signature = await signParams(params, deps.apiSecret);
   // The secret itself is never part of the answer.
   return json(
     {
@@ -71,6 +80,7 @@ export async function handleSignRequest(req: Request, deps: SignDeps, cors: Reco
       timestamp,
       api_key: deps.apiKey,
       upload_preset: uploadPreset,
+      ...(params.transformation ? { transformation: params.transformation } : {}),
       expires_in: SIGNATURE_LIFETIME_SECONDS,
     },
     200,
