@@ -113,9 +113,11 @@ function KindPicker({ ipasId, held, onSave, onNo, onCancel, saving, changing }) 
             No, none needed
           </Button>
         )}
-        <Button size="sm" variant="ghost" disabled={saving} onClick={onCancel}>
-          Cancel
-        </Button>
+        {onCancel && (
+          <Button size="sm" variant="ghost" disabled={saving} onClick={onCancel}>
+            Cancel
+          </Button>
+        )}
       </div>
     </div>
   );
@@ -249,6 +251,13 @@ function EditableBlock({ ipas, compliance }) {
   const detach = (kind, file) => removeFile.mutate({ kind, file });
 
   const { state, kinds, open } = compliance;
+  // The S0 Evaluation's start (#1591): only while the question is unanswered. Nothing is saved until a person saves.
+  const fromS0 = useQuery({
+    queryKey: ["ipas", ipas.id, "compliance-from-s0"],
+    queryFn: () => ipasService.complianceFromS0(ipas.id),
+    enabled: state === "unanswered",
+  });
+  const start = state === "unanswered" ? fromS0.data ?? null : null;
   const done = kinds.filter((kind) => kind.doneOn);
   const answered = state !== "unanswered";
   const saving = answer.isPending;
@@ -267,7 +276,34 @@ function EditableBlock({ ipas, compliance }) {
           {needsMe ? <Circle size={16} className="text-amber-11" /> : <Check size={16} className="text-green-11" />}
         </span>
         <div className="min-w-0 flex-1">
-          {state === "unanswered" && !picking && (
+          {state === "unanswered" && !picking && start?.state === "kinds" && (
+            <>
+              <p className="text-sm font-semibold text-foreground">{IPAS_COMPLIANCE_QUESTION}</p>
+              <p className="mt-0.5 text-xs font-medium text-amber-11" data-testid="ipas-compliance-from-s0">
+                From the S0 Evaluation
+              </p>
+              <KindPicker ipasId={ipas.id} held={start.kinds} changing saving={saving} onSave={(ids) => choose(true, ids)} onNo={() => choose(false)} />
+            </>
+          )}
+
+          {state === "unanswered" && !picking && start?.state === "none" && (
+            <>
+              <p className="text-sm font-semibold text-foreground">{IPAS_COMPLIANCE_QUESTION}</p>
+              <p className="mt-0.5 text-xs font-medium text-amber-11" data-testid="ipas-compliance-from-s0">
+                From the S0 Evaluation: none needed
+              </p>
+              <div className="mt-2 flex gap-2">
+                <Button size="sm" disabled={saving} onClick={() => choose(false)}>
+                  Save No
+                </Button>
+                <Button size="sm" variant="outline" disabled={saving} onClick={() => setPicking(true)}>
+                  Yes
+                </Button>
+              </div>
+            </>
+          )}
+
+          {state === "unanswered" && !picking && !start && (
             <>
               <p className="text-sm font-semibold text-foreground">{IPAS_COMPLIANCE_QUESTION}</p>
               <div className="mt-2 flex gap-2">

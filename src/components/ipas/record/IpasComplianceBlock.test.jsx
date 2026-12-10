@@ -10,6 +10,7 @@ import { complianceFor } from "@/utils/ipasCompliance"
 
 const service = vi.hoisted(() => ({
   complianceKinds: vi.fn(),
+  complianceFromS0: vi.fn(),
   setCompliance: vi.fn(),
   tickCompliance: vi.fn(),
   untickCompliance: vi.fn(),
@@ -34,6 +35,7 @@ function show(ipas) {
 
 beforeEach(() => {
   service.complianceKinds.mockReset().mockResolvedValue(KINDS)
+  service.complianceFromS0.mockReset().mockResolvedValue(null)
   service.setCompliance.mockReset().mockResolvedValue({})
   service.tickCompliance.mockReset().mockResolvedValue({})
   service.untickCompliance.mockReset().mockResolvedValue({})
@@ -224,5 +226,42 @@ describe("after No, or when every kind is done", () => {
     expect(screen.queryByTestId("ipas-compliance-open-kind")).toBeNull()
     expect(screen.getByText(/none needed/)).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Change answer or kinds" })).toBeInTheDocument()
+  })
+})
+
+describe("an unanswered IPAS that starts from the S0 Evaluation (#1591)", () => {
+  it("shows the kinds its products need, ticked and marked, and saves them as typed", async () => {
+    const user = setupUser()
+    service.complianceFromS0.mockResolvedValue({ state: "kinds", kinds: [{ kindId: "k-NTC", label: "NTC", active: true }, { kindId: "k-FDA", label: "FDA", active: true }] })
+    show({})
+    expect(await screen.findByTestId("ipas-compliance-from-s0")).toHaveTextContent("From the S0 Evaluation")
+    const picker = screen.getByTestId("ipas-compliance-picker-ipas-1")
+    const ticked = within(picker).getAllByRole("checkbox").filter((box) => box.getAttribute("aria-checked") === "true")
+    expect(ticked).toHaveLength(2)
+    expect(service.setCompliance).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole("button", { name: "Save kinds" }))
+    await waitFor(() => expect(service.setCompliance).toHaveBeenCalledWith("ipas-1", true, expect.arrayContaining(["k-NTC", "k-FDA"])))
+  })
+
+  it("starts as No when every linked product is None needed, and saves it only on Save", async () => {
+    const user = setupUser()
+    service.complianceFromS0.mockResolvedValue({ state: "none", kinds: [] })
+    show({})
+    expect(await screen.findByTestId("ipas-compliance-from-s0")).toHaveTextContent("none needed")
+    expect(service.setCompliance).not.toHaveBeenCalled()
+    await user.click(screen.getByRole("button", { name: "Save No" }))
+    await waitFor(() => expect(service.setCompliance).toHaveBeenCalledWith("ipas-1", false, []))
+  })
+
+  it("asks as today when no product is linked or answered", async () => {
+    show({})
+    expect(await screen.findByRole("button", { name: "Yes" })).toBeInTheDocument()
+    expect(screen.queryByTestId("ipas-compliance-from-s0")).toBeNull()
+  })
+
+  it("does not look when the IPAS is already answered", () => {
+    show({ compliance_needed: false })
+    expect(service.complianceFromS0).not.toHaveBeenCalled()
   })
 })
