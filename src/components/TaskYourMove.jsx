@@ -12,16 +12,17 @@ const LINES = {
 
 /**
  * The task window's "Your move" card (#1521): the head's Grade, then HR's verification. The moves use the window's own
- * handlers, so the grade and the remarks are picked where they always were and the card never asks twice.
+ * handlers, so the card never asks twice.
  *
- * `onGrade`, `onReturn`, `onVerify` are the window's handlers; `gradeReady` says a grade is picked.
+ * `gradeWork` is the grade picker and the remarks, drawn inside the Grade step above its buttons. `onGrade`,
+ * `onReturn`, `onVerify` are the window's handlers; `gradeReady` says a grade is picked.
  */
-export default function TaskYourMove({ task, enabled, gradeReady, busy, onGrade, onReturn, onVerify }) {
+export default function TaskYourMove({ task, enabled, gradeReady, gradeWork, busy, onGrade, onReturn, onVerify }) {
   const movesAt = (step, move) =>
     step === "grade"
       ? [
-          move("grade", Check, "Approve with the grade picked", "approve", gradeReady ? "Saves the grade and sends it to HR." : "Pick a grade (1 to 5) below first.", onGrade, !gradeReady),
-          move("return", X, "Return", "return", "Needs remarks in the timeline. The person who logged it is told.", onReturn),
+          move("grade", Check, "Approve with the grade picked", "approve", gradeReady ? "Saves the grade and sends it to HR." : "Pick a grade (1 to 5) first.", onGrade, !gradeReady),
+          move("return", X, "Return", "return", "Needs remarks. The person who logged it is told.", onReturn),
         ]
       : step === "verify"
         ? [
@@ -37,6 +38,7 @@ export default function TaskYourMove({ task, enabled, gradeReady, busy, onGrade,
       busy={busy}
       lines={LINES}
       movesAt={movesAt}
+      bodyAt={(step) => (step === "grade" ? gradeWork : null)}
       detailOf={(answer) => (answer.detail?.grade ? ` · grade ${answer.detail.grade}` : "")}
     />
   );
