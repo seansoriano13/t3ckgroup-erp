@@ -1,6 +1,18 @@
 [
     {
         "date": "2026-12-10",
+        "time": "17:46",
+        "title": "Approvals in one list, and a roomier task window",
+        "version": "1.25.33",
+        "changes": [
+            "Approvals: everything waiting for you is on one page, All, oldest first, 25 at a time. The Tasks, Time Off, Activities, IPAS, Purchase Requests, Transmittals and Bid Decisions pages show the same list, narrowed to that kind.",
+            "Approvals: open a row and answer in the Your move card. Returning or declining needs a reason. The number in the sidebar matches the list.",
+            "HR: task and Group Task verification, and leave, overtime and undertime decisions, are in the same list. You can still approve fewer hours on overtime, undertime and offset.",
+            "Tasks: the task window shows the task on the left and Your move on the right. Pick the grade and write your remarks in the Grade step, then Approve or Return there."
+        ]
+    },
+    {
+        "date": "2026-12-10",
         "time": "09:13",
         "title": "Broadcast window shows clearly again",
         "version": "1.25.32",
@@ -13,17 +25,17 @@
         ]
     },
     {
-    "date": "2026-12-10",
-    "time": "09:00",
-    "title": "Smaller videos and old HR files made private",
-    "version": "1.25.31",
-    "changes": [
-      "Videos up to 40 MB are shrunk to 720p as they upload, so they play faster and take less space. Bigger videos are kept as they are.",
-      "Files attached to older leave, offset, undertime and overtime applications are now private too. Only people who can open the application can open its files."
-    ],
-    "link": "/release-notes"
-  },
-  {
+        "date": "2026-12-10",
+        "time": "09:00",
+        "title": "Smaller videos and old HR files made private",
+        "version": "1.25.31",
+        "changes": [
+            "Videos up to 40 MB are shrunk to 720p as they upload, so they play faster and take less space. Bigger videos are kept as they are.",
+            "Files attached to older leave, offset, undertime and overtime applications are now private too. Only people who can open the application can open its files."
+        ],
+        "link": "/release-notes"
+    },
+    {
         "date": "2026-12-10",
         "time": "02:00",
         "title": "Longer videos, lighter photos and private HR files",
