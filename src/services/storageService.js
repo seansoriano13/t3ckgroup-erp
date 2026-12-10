@@ -1,4 +1,5 @@
 import { resizePhoto } from "../utils/resizePhoto"
+import { shrinksOnUpload } from "../utils/attachments"
 import { supabase } from "../lib/supabase"
 
 /**
@@ -54,10 +55,10 @@ async function uploadToLocalStorage(file, name) {
  * VITE_CLOUDINARY_REQUIRE_SIGNED=true once the preset is switched to signed:
  * then any signing failure stops the upload with a clear message.
  */
-async function signedUploadFields(uploadPreset) {
+async function signedUploadFields(uploadPreset, { video = false } = {}) {
   const requireSigned = import.meta.env.VITE_CLOUDINARY_REQUIRE_SIGNED === "true"
   const { data, error } = await supabase.functions.invoke("cloudinary-upload-sign", {
-    body: { uploadPreset },
+    body: video ? { uploadPreset, video: true } : { uploadPreset },
   })
   if (!error && data?.success && data.signature) {
     return {
@@ -65,6 +66,8 @@ async function signedUploadFields(uploadPreset) {
       api_key: data.api_key,
       timestamp: String(data.timestamp),
       signature: data.signature,
+      // The 720p video rule, when the server signed one; it must be sent exactly as signed.
+      ...(data.transformation ? { transformation: data.transformation } : {}),
     }
   }
   const status = error?.context?.status
@@ -246,17 +249,29 @@ export const storageService = {
       throw new Error("Missing Cloudinary configuration in .env")
     }
 
-    const formData = new FormData()
-    formData.append("file", file)
-    for (const [key, value] of Object.entries(await signedUploadFields(uploadPreset))) {
-      formData.append(key, value)
+    const send = async (video) => {
+      const formData = new FormData()
+      formData.append("file", file)
+      for (const [key, value] of Object.entries(await signedUploadFields(uploadPreset, { video }))) {
+        formData.append(key, value)
+      }
+      return postWithProgress(`https://api.cloudinary.com/v1_1/${cloudName}/auto/upload`, formData, {
+        onProgress,
+        signal,
+      })
     }
 
-    const data = await postWithProgress(
-      `https://api.cloudinary.com/v1_1/${cloudName}/auto/upload`,
-      formData,
-      { onProgress, signal },
-    )
+    // Small videos are shrunk to 720p by Cloudinary as they arrive. If Cloudinary
+    // will not shrink this one (too big to process during the upload), send it
+    // again as it is rather than fail.
+    const shrink = shrinksOnUpload(file)
+    let data
+    try {
+      data = await send(shrink)
+    } catch (err) {
+      if (!shrink || !/too large to process synchronously/i.test(err?.message || "")) throw err
+      data = await send(false)
+    }
     return {
       url: data.secure_url,
       name: file.name,
