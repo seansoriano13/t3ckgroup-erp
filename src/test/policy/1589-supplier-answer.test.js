@@ -55,7 +55,7 @@ beforeAll(async () => {
     await asSvc(svc().from("costing_matrices").update({ compliance_officer_id: ids.ipasSigner, purchasing_incharge_id: ids.outsider }).eq("id", matrix), "incharges")
     lineA = (await asSvc(svc().from("costing_tender_lines").insert({ matrix_id: matrix, position: 1, tender_specification: "Line A", quantity: 1, created_by: ids.dealOwner }).select("id").single(), "line A")).id
     const products = await asSvc(
-        svc().from("costing_components").insert([{ tender_line_id: lineA, position: 1, name: "Hose", quantity: 1 }, { tender_line_id: lineA, position: 2, name: "Gauge", quantity: 1 }, { tender_line_id: lineA, position: 3, name: "Valve", quantity: 1 }]).select("id").order("position"),
+        svc().from("costing_components").insert([{ tender_line_id: lineA, position: 1, name: "Hose", quantity: 1 }, { tender_line_id: lineA, position: 2, name: "Gauge", quantity: 1 }, { tender_line_id: lineA, position: 3, name: "Valve", quantity: 1 }]).select("id, position").order("position"),
         "products",
     )
     ;[productA, productB, productC] = products.map((p) => p.id)

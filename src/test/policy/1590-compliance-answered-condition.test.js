@@ -33,7 +33,7 @@ const asSvc = async (query, what) => {
 /** Products of a matrix, one Tender Line, `names.length` Components. */
 async function addProducts(matrix, names) {
     const line = (await asSvc(svc().from("costing_tender_lines").insert({ matrix_id: matrix, position: 1, tender_specification: "Line", quantity: 1, created_by: ids.dealOwner }).select("id").single(), "line")).id
-    const rows = await asSvc(svc().from("costing_components").insert(names.map((name, i) => ({ tender_line_id: line, position: i + 1, name, quantity: 1 }))).select("id").order("position"), "products")
+    const rows = await asSvc(svc().from("costing_components").insert(names.map((name, i) => ({ tender_line_id: line, position: i + 1, name, quantity: 1 }))).select("id, position").order("position"), "products")
     return rows.map((r) => r.id)
 }
 

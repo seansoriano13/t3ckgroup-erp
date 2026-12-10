@@ -45,7 +45,7 @@ beforeAll(async () => {
     sorIds.push(sor)
     const matrix = (await svc().rpc("costing_open_matrix", { p_opportunity_id: sor })).data
     const line = (await asSvc(svc().from("costing_tender_lines").insert({ matrix_id: matrix, position: 1, tender_specification: "L", quantity: 1, created_by: ids.dealOwner }).select("id").single(), "line")).id
-    const products = await asSvc(svc().from("costing_components").insert([{ tender_line_id: line, position: 1, name: "Hose", quantity: 1 }, { tender_line_id: line, position: 2, name: "Gauge", quantity: 1 }]).select("id").order("position"), "products")
+    const products = await asSvc(svc().from("costing_components").insert([{ tender_line_id: line, position: 1, name: "Hose", quantity: 1 }, { tender_line_id: line, position: 2, name: "Gauge", quantity: 1 }]).select("id, position").order("position"), "products")
     ;[productA, productB] = products.map((p) => p.id)
     requestId = (await asSvc(svc().from("purchase_requests").insert({ opportunity_id: sor, created_by: ids.dealOwner }).select("id").single(), "request")).id
     kindA = (await asSvc(svc().from("ipas_options").insert({ list: "compliance_kind", label: `${MARKER} DENR 1591` }).select("id").single(), "kind A")).id

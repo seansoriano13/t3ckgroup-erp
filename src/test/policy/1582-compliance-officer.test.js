@@ -54,7 +54,7 @@ beforeAll(async () => {
     await asSvc(svc().from("sor_stage_participants").insert({ opportunity_id: sor, employee_id: ids.checkByTwo, source: "action", opened_visit_id: visit.id, until_rule: "stage_left" }), "participant window")
     matrix = (await svc().rpc("costing_open_matrix", { p_opportunity_id: sor })).data
     lineA = (await asSvc(svc().from("costing_tender_lines").insert({ matrix_id: matrix, position: 1, tender_specification: "Line A", quantity: 1, created_by: ids.dealOwner }).select("id").single(), "line A")).id
-    const products = await asSvc(svc().from("costing_components").insert([{ tender_line_id: lineA, position: 1, name: "Hose", quantity: 1 }, { tender_line_id: lineA, position: 2, name: "Gauge", quantity: 1 }]).select("id").order("position"), "products")
+    const products = await asSvc(svc().from("costing_components").insert([{ tender_line_id: lineA, position: 1, name: "Hose", quantity: 1 }, { tender_line_id: lineA, position: 2, name: "Gauge", quantity: 1 }]).select("id, position").order("position"), "products")
     ;[productA, productB] = products.map((p) => p.id)
     kindActive = (await asSvc(svc().from("ipas_options").insert({ list: "compliance_kind", label: `${MARKER} DENR` }).select("id").single(), "active kind")).id
     kindRetired = (await asSvc(svc().from("ipas_options").insert({ list: "compliance_kind", label: `${MARKER} Old`, active: false }).select("id").single(), "retired kind")).id

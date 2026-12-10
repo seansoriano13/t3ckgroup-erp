@@ -19725,7 +19725,7 @@ $function$
 CREATE OR REPLACE FUNCTION public.costing_compliance_answered_met(p_matrix_id uuid)
  RETURNS boolean
  LANGUAGE sql
- STABLE SECURITY DEFINER
+ STABLE
  SET search_path TO 'public'
 AS $function$
   select count(c.id) > 0 and count(c.id) filter (where c.cr_answer is null) = 0
