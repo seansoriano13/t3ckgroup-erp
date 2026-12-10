@@ -181,22 +181,28 @@ describe("journeyFor: Raise a Transmittal links (#1646)", () => {
 describe("rail: Mark Landed Cost final, with a Draft figure (#1643)", () => {
   const withDigest = (over) =>
     landed(journeyFor({ ipas: { charges: [], slips: [], source: "local" }, digest: { ...baseDigest, ...over }, lists: {}, userId: "u1", can: { change: true, record: true } }));
-  const openAsks = { count: 2, leftOut: 0, names: ["Freight", "Brokerage Fee"] };
+  const openAsks = { count: 2, counted: 2, leftOut: 0, supplier: 0, names: ["Freight", "Brokerage Fee"] };
 
   it("shows the draft figure and what it counts before it is marked", () => {
-    const item = withDigest({ money: { landedText: "₱100.00 (Draft)", landedFigureText: "₱100.00", landedMark: "Draft", landedOpenAsks: openAsks } });
+    const item = withDigest({ money: { landedText: "₱100.00 (Draft)", landedFigureText: "₱100.00", landedStatus: "provisional", landedOpenAsks: openAsks } });
     expect(item.line).toBe("Now ₱100.00 (Draft). Check 3 · Costs, then mark it final. It counts the open asks at the amount asked (Freight, Brokerage Fee).");
     expect(item.action).toMatchObject({ kind: "landed" });
   });
 
   it("says the figure stays a Draft until the named asks are paid once it is marked", () => {
-    const item = withDigest({ costsComplete: true, money: { landedFigureText: "₱100.00", landedMark: "Draft", landedOpenAsks: openAsks } });
+    const item = withDigest({ costsComplete: true, money: { landedFigureText: "₱100.00", landedStatus: "provisional", landedOpenAsks: openAsks } });
     expect(item.done).toBe(true);
     expect(item.line).toBe("Marked final. It stays a Draft at ₱100.00 until the open asks are paid: Freight, Brokerage Fee.");
   });
 
   it("reads Final once nothing holds it back", () => {
-    const item = withDigest({ costsComplete: true, money: { landedFigureText: "₱100.00", landedMark: "Final", landedOpenAsks: { count: 0, leftOut: 0, names: [] } } });
+    const item = withDigest({ costsComplete: true, money: { landedFigureText: "₱100.00", landedStatus: "final", landedOpenAsks: { count: 0, counted: 0, leftOut: 0, supplier: 0, names: [] } } });
     expect(item.line).toBe("Final at ₱100.00.");
+  });
+
+  it("never reads a figure that is not available as Final", () => {
+    const item = withDigest({ costsComplete: true, money: { landedFigureText: "Not available yet", landedStatus: "unavailable", landedOpenAsks: { count: 0, counted: 0, leftOut: 0, supplier: 0, names: [] } } });
+    expect(item.line).not.toMatch(/Final/);
+    expect(item.line).toBe("Not available yet.");
   });
 });

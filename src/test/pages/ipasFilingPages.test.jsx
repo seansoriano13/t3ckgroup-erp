@@ -349,7 +349,8 @@ describe("IPAS section 7 and Filing", () => {
 
       renderDetail(row.id);
 
-      expect(await screen.findByText(/Filing waits until every ask is paid or withdrawn/)).toBeInTheDocument();
+      // Worded exactly as the filing dialog and the database word the ask (#1641).
+      expect(await screen.findByText(/Filing waits until every ask is paid or withdrawn: Brokerage Fee of PHP 4,200\.00\./)).toBeInTheDocument();
     });
 
     it("offers Approve and file once every payment has its pesos (#1124)", async () => {

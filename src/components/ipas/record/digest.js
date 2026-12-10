@@ -24,7 +24,7 @@ import { ipasFigures } from "@/utils/ipasFigures";
 import { filingChecklist, fileRulesOf, missingDocumentsByPart } from "@/utils/ipasDocuments";
 import { FILING_STATUS, SIGNOFF_STATUS, isLandedCostFinal } from "@/utils/ipasSignoffs";
 import { formatDay } from "@/utils/ipasPayments";
-import { forexRate, landedCostMarkLabel, landedCostOpenAsks, landedCostWhy } from "@/utils/landedCost";
+import { forexRate, LANDED_COST_MARK_LABEL, landedCostMarkLabel, landedCostOpenAsks, landedCostWhy } from "@/utils/landedCost";
 import { formatDate } from "@/utils/formatDate.js";
 import { filingWaitsOn, gatesFor } from "./gates";
 import { orderProgress, paymentsProgress } from "./sectionRules";
@@ -43,12 +43,6 @@ const FILING_DETAIL = {
   [FILING_STATUS.READY]: "Ready to receive",
   [FILING_STATUS.IN_PROGRESS]: "In progress",
   [FILING_STATUS.FILED]: "Filed",
-};
-
-export const LANDED_BADGE = {
-  [IPAS_LANDED_COST_STATUS.PROVISIONAL]: { label: "Draft" },
-  [IPAS_LANDED_COST_STATUS.FINAL]: { label: "Final" },
-  [IPAS_LANDED_COST_STATUS.UNAVAILABLE]: { label: "Not available" },
 };
 
 const PLAIN_TITLE = { header: "Header", history: "History" };
@@ -288,7 +282,7 @@ function gateSectionState(key, digest) {
   const done = (yes, doneWord, notYet) => ({ state: yes ? STATE.DONE : STATE.WAITING, detail: yes ? doneWord : notYet });
   if (key === "order") return done(digest.order.done, "Filled in", digest.order.detail);
   if (key === "payments") return done(digest.paymentsProgress.done, "Complete", digest.paymentsProgress.detail);
-  if (key === "costs") return done(digest.costsComplete, digest.money.landedMark === "Draft" ? "Draft" : "Final", digest.landedUnavailable ? "No figure yet" : "Draft");
+  if (key === "costs") return done(digest.costsComplete, LANDED_COST_MARK_LABEL[digest.money.landedStatus] ?? LANDED_COST_MARK_LABEL.unavailable, digest.landedUnavailable ? "No figure yet" : LANDED_COST_MARK_LABEL.provisional);
   if (key === "delivery") return done(Boolean(digest.s8?.approved), "Signed", "Not delivered yet");
   if (key === "documents") return done(digest.missingFiles.length === 0, "All in", `${digest.missingFiles.length} missing`);
   if (key === "signoffs") return done(digest.filed, "Filed", `${digest.signedCount} of 5 signed`);

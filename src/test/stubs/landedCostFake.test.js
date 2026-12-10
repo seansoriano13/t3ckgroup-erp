@@ -460,19 +460,20 @@ describe("open asks in the pool (#1642)", () => {
     expect(result.reasons.openAsks.leftOutCount).toBe(1)
   })
 
-  it("never counts a closed, withdrawn or supplier ask", () => {
+  it("never counts a closed or withdrawn ask, and a supplier ask adds nothing to the pool but is still open", () => {
     const result = computeLandedCost({
       ...phpPo,
       asks: [
         ask(10, { closed_at: "2026-11-01T00:00:00Z", closed_reason: "paid" }),
         ask(20, { closed_at: "2026-11-01T00:00:00Z", closed_reason: "withdrawn" }),
-        ask(30, { purpose: "down_payment", charge_kind_id: null, currency: null }),
-        ask(40, { purpose: "balance", charge_kind_id: null, currency: null }),
-        ask(50, { purpose: "full_payment", charge_kind_id: null, currency: null }),
+        ask(30, { purpose: "down_payment", charge_kind_id: null, kind: null, currency: null }),
+        ask(40, { purpose: "balance", charge_kind_id: null, kind: null, currency: null }),
+        ask(50, { purpose: "full_payment", charge_kind_id: null, kind: null, currency: null }),
       ],
     })
     expect(result.totals.asksPhp).toBe(0)
-    expect(result.reasons.openAsks.count).toBe(0)
+    expect(result.reasons.openAsks).toMatchObject({ count: 3, countedCount: 0, leftOutCount: 0 })
+    expect(result.reasons.openAsks.items.map((i) => [i.kind, i.inPool])).toEqual([["Down payment", false], ["Balance", false], ["Full payment", false]])
   })
 
   it("counts the paid part and the rest asked again, once each, when an ask is paid for less", () => {
@@ -499,6 +500,8 @@ describe("open asks in the pool (#1642)", () => {
     expect(computeLandedCost({ ...marked, asks: [ask(5)] }).status).toBe(IPAS_LANDED_COST_STATUS.PROVISIONAL)
     // An ask left out for its currency still holds it back.
     expect(computeLandedCost({ ...marked, asks: [ask(5, { currency: "EUR" })] }).status).toBe(IPAS_LANDED_COST_STATUS.PROVISIONAL)
+    // A supplier ask (Down payment, Balance) holds it back too, though it adds nothing to the pool.
+    expect(computeLandedCost({ ...marked, asks: [ask(5, { purpose: "down_payment", charge_kind_id: null, currency: null })] }).status).toBe(IPAS_LANDED_COST_STATUS.PROVISIONAL)
     // The ask paid (closed): Final again with no new mark.
     expect(computeLandedCost({ ...marked, asks: [ask(5, { closed_at: "2026-11-01T00:00:00Z", closed_reason: "paid" })] }).status).toBe(IPAS_LANDED_COST_STATUS.FINAL)
     // Not marked: Draft.

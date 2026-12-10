@@ -1,4 +1,5 @@
--- #1642 (spec #1641, ADR 0059): the Draft Landed Cost counts every open Charge or Freight ask.
+-- #1642 + #1643 (spec #1641, ADR 0059): the Draft Landed Cost counts every open Charge or Freight ask, and Landed Cost
+-- is Final only with no ask of any kind open.
 --
 --   * _ipas_landed_cost: an open ask (no close date) with a charge kind, or the Freight purpose, joins the
 --     pool at the amount asked. In pesos it is taken as it is; in the PO's currency it converts at the
@@ -7,7 +8,12 @@
 --     Down payment, balance and full payment asks never count (the goods are counted at the PO price).
 --   * The result gains `reasons` (what keeps the figure a Draft: not marked final, payments without pesos,
 --     open asks and asks left out for their currency) and `totals.asksPhp` (the counted asks, in pesos).
---     The status code itself is unchanged here; the Draft/Final words and rule are #1643.
+--   * `status` is 'final' only when all three hold: marked final (LC Odoo Done, or the IPAS is filed), every payment
+--     has its pesos, and no ask of any kind is open (a Charge or Freight ask, one left out for its currency, or a
+--     Down payment / Balance / Full payment ask: paying one moves the blended rate). A supplier ask adds nothing to
+--     the pool; it only keeps the figure a Draft. Marking LC Odoo Done with an ask open is still allowed; the figure
+--     reads Draft until the ask is paid, then Final with no new mark. The stored code stays 'provisional' for a
+--     Draft; every word a person reads says Draft.
 --   * An ask opened, changed, withdrawn, paid or removed runs the same "clear section 3 when Landed Cost
 --     moved" step a charge change runs. It compares fingerprints, so a payment that matches its ask exactly
 --     clears nothing.
@@ -55,6 +61,7 @@ declare
   v_ask_c     numeric;
   v_ask_items jsonb := '[]'::jsonb;
   v_ask_n     integer := 0;
+  v_ask_pool  integer := 0;
   v_ask_in    integer := 0;
 begin
   select * into v_ipas from public.ipas where id = p_ipas_id;
@@ -166,33 +173,39 @@ begin
       v_freight := round(v_ipas.freight_amount * v_rate * 100);
     end if;
   end if;
-  -- Open asks (#1642): every open Charge or Freight ask, at the amount asked. A supplier ask never counts.
+  -- Open asks (#1642, #1643): every open Charge or Freight ask joins the pool at the amount asked. A supplier ask
+  -- never joins it, but any open ask keeps the figure a Draft.
   for r in
     select a.id, a.amount,
            upper(btrim(coalesce(nullif(btrim(a.currency), ''), v_currency, ''))) as cur,
-           coalesce(o.label, 'Freight') as kind_label
+           coalesce(o.label, case a.purpose when 'full_payment' then 'Full payment' when 'charge' then 'Charge' else public._ipas_ask_purpose_label(a.purpose) end) as kind_label,
+           (a.charge_kind_id is not null or a.purpose in ('charge', 'freight')) as in_pool
       from public.ipas_payment_asks a
       left join public.ipas_options o on o.id = a.charge_kind_id
      where a.ipas_id = p_ipas_id
        and a.closed_at is null
-       and (a.charge_kind_id is not null or a.purpose in ('charge', 'freight'))
      order by a.asked_at, a.id
   loop
     v_ask_cur := r.cur;
     v_ask_c := null;
-    if v_ask_cur = 'PHP' then
+    if not r.in_pool then
+      null;
+    elsif v_ask_cur = 'PHP' then
       v_ask_c := round(r.amount * 100);
     elsif not v_php and v_ask_cur = upper(btrim(coalesce(v_currency, ''))) then
       v_ask_c := round(r.amount * v_rate * 100);
     end if;
     v_ask_n := v_ask_n + 1;
+    if r.in_pool then
+      v_ask_pool := v_ask_pool + 1;
+    end if;
     if v_ask_c is not null then
       v_asks := v_asks + v_ask_c;
       v_ask_in := v_ask_in + 1;
     end if;
     v_ask_items := v_ask_items || jsonb_build_object(
       'askId', r.id, 'kind', r.kind_label, 'currency', r.cur, 'amount', r.amount,
-      'counted', v_ask_c is not null);
+      'inPool', r.in_pool, 'counted', v_ask_c is not null);
   end loop;
   v_pool := v_charges + v_freight + v_fees + v_shipping + v_asks;
 
@@ -250,7 +263,7 @@ begin
   from shared;
 
   return v_base || jsonb_build_object(
-    'status', case when v_final and v_est_n = 0 then 'final' else 'provisional' end,
+    'status', case when v_final and v_est_n = 0 and v_ask_n = 0 then 'final' else 'provisional' end,
     'estimate', v_est_n > 0,
     'estimates', v_estimates,
     'reason', null,
@@ -261,7 +274,7 @@ begin
         'count', v_ask_n,
         'countedCount', v_ask_in,
         'countedPhp', v_asks / 100,
-        'leftOutCount', v_ask_n - v_ask_in,
+        'leftOutCount', v_ask_pool - v_ask_in,
         'items', v_ask_items)),
     'rate', v_rate_json,
     'usedSplit', v_used,
@@ -280,7 +293,7 @@ begin
 end;
 $$;
 
-comment on function public._ipas_landed_cost(uuid) is '#1642: open Charge and Freight asks join the pool (Draft Landed Cost, ADR 0059); the result carries reasons. Latest before: 20261224120100.';
+comment on function public._ipas_landed_cost(uuid) is '#1642/#1643: open Charge and Freight asks join the pool; Final needs LC Odoo Done, every payment with its pesos and no open ask of any kind (ADR 0059). Latest before: 20261224120100.';
 
 -- ---------------------------------------------------------------------------
 -- An ask that moves the figure clears section 3, the way a charge change does.

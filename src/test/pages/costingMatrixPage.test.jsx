@@ -107,8 +107,8 @@ describe("the S0 Evaluation page", () => {
 
     expect(await rowFor("SOR-102")).toHaveAttribute("data-lower", "true");
     expect(await rowFor("SOR-101")).toHaveAttribute("data-lower", "false");
-    expect(within(await rowFor("SOR-102")).getByTestId("costing-matrix-estimate")).toHaveTextContent("Draft");
-    expect(within(await rowFor("SOR-101")).queryByTestId("costing-matrix-estimate")).not.toBeInTheDocument();
+    expect(within(await rowFor("SOR-102")).getByTestId("costing-matrix-draft")).toHaveTextContent("Draft");
+    expect(within(await rowFor("SOR-101")).queryByTestId("costing-matrix-draft")).not.toBeInTheDocument();
   });
 
   it("shows a dash, never a zero, for a SOR whose Revenue cannot be worked yet", async () => {
@@ -118,7 +118,7 @@ describe("the S0 Evaluation page", () => {
     expect(within(row).getByTestId("costing-matrix-planned")).toHaveTextContent("—");
     expect(within(row).getByTestId("costing-matrix-actual")).toHaveTextContent("—");
     expect(within(row).getByTestId("costing-matrix-difference")).toHaveTextContent("—");
-    expect(within(row).queryByTestId("costing-matrix-estimate")).not.toBeInTheDocument();
+    expect(within(row).queryByTestId("costing-matrix-draft")).not.toBeInTheDocument();
   });
 
   it("totals the rows shown, leaving out a SOR with no figure yet", async () => {
@@ -133,7 +133,7 @@ describe("the S0 Evaluation page", () => {
     expect(within(totals).getByTestId("costing-matrix-total-difference")).toHaveTextContent("-₱100,000.00");
     expect(within(totals).getByTestId("costing-matrix-total-offer")).toHaveTextContent("₱5,960,000.00");
     expect(within(totals).getByTestId("costing-matrix-total-items")).toHaveTextContent("1 of 4");
-    expect(within(totals).getByTestId("costing-matrix-total-estimate")).toBeInTheDocument();
+    expect(within(totals).getByTestId("costing-matrix-total-draft")).toBeInTheDocument();
   });
 
   it("searches by SOR number, SO number or project, highlights the match, and totals what is left", async () => {

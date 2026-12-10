@@ -18,6 +18,9 @@ import {
 } from "@/constants/ipas"
 import { finiteNumber, isPhpCurrency, paymentPesos, paymentPhp } from "@/utils/landedCost"
 
+// The words the database gives an ask with no charge kind (`_ipas_ask_purpose_label`).
+const ASK_PURPOSE_WORD = { down_payment: "Down payment", balance: "Balance", full_payment: "Full payment", charge: "Charge", freight: "Freight" }
+
 const FINAL_STATUSES = new Set([IPAS_COMPUTATION_STATUS.LC_ODOO_DONE, IPAS_COMPUTATION_STATUS.CHECKED])
 
 const centavos = (pesos) => Math.round((finiteNumber(pesos) ?? 0) * 100)
@@ -248,19 +251,23 @@ export function computeLandedCost({
   let askCounted = 0;
   const askItems = [];
   const openAsks = asks
-    .filter((ask) => ask && !ask.closed_at && (ask.charge_kind_id || ["charge", "freight"].includes(ask.purpose)))
+    .filter((ask) => ask && !ask.closed_at)
     .sort((a, b) => String(a.asked_at ?? "").localeCompare(String(b.asked_at ?? "")) || String(a.id ?? "").localeCompare(String(b.id ?? "")));
+  let askPool = 0;
   for (const ask of openAsks) {
+    const inPool = Boolean(ask.charge_kind_id) || ["charge", "freight"].includes(ask.purpose);
+    if (inPool) askPool += 1;
     const askCurrency = String(ask.currency || currency || "").trim().toUpperCase();
     const amount = finiteNumber(ask.amount) ?? 0;
     let askC = null;
-    if (askCurrency === "PHP") askC = centavos(amount);
+    if (!inPool) askC = null;
+    else if (askCurrency === "PHP") askC = centavos(amount);
     else if (!isPhp && askCurrency === String(currency ?? "").trim().toUpperCase()) askC = Math.round(amount * rate * 100);
     if (askC !== null) {
       asksC += askC;
       askCounted += 1;
     }
-    askItems.push({ askId: ask.id ?? null, kind: ask.kind || "Freight", currency: askCurrency, amount, counted: askC !== null });
+    askItems.push({ askId: ask.id ?? null, kind: ask.kind || (ASK_PURPOSE_WORD[ask.purpose] ?? ask.purpose), currency: askCurrency, amount, inPool, counted: askC !== null });
   }
   const poolC = chargesC + freightC + feesC + shippingC + asksC;
 
@@ -325,7 +332,7 @@ export function computeLandedCost({
         count: askItems.length,
         countedCount: askCounted,
         countedPhp: pesos(asksC),
-        leftOutCount: askItems.length - askCounted,
+        leftOutCount: askPool - askCounted,
         items: askItems,
       },
     },

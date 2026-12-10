@@ -27,7 +27,7 @@ import { formatAmount } from "../../utils/ipas";
 import { isBlankCharge } from "../../utils/ipasDocuments";
 import { payableAsks } from "../../utils/ipasPaymentAsk";
 import { optionsForPicker } from "../../utils/ipasPayments";
-import { forexRate, isPhpCurrency, landedCostWhy } from "../../utils/landedCost";
+import { forexRate, isPhpCurrency, LANDED_COST_MARK_LABEL, landedCostWhy } from "../../utils/landedCost";
 
 const SPLIT_OPTIONS = IPAS_LANDED_COST_SPLITS.map((value) => ({
   value,
@@ -204,20 +204,14 @@ export function IpasChargesSection({
   );
 }
 
-const LANDED_BADGE = {
-  [IPAS_LANDED_COST_STATUS.PROVISIONAL]: { label: "Draft" },
-  [IPAS_LANDED_COST_STATUS.FINAL]: { label: "Final" },
-  [IPAS_LANDED_COST_STATUS.UNAVAILABLE]: { label: "Not available" },
-};
-
 /**
  * The mark Landed Cost carries wherever it is read: Draft, Final or not available (ADR 0059).
  */
 export function LandedCostBadge({ status }) {
-  const known = status in LANDED_BADGE ? status : IPAS_LANDED_COST_STATUS.UNAVAILABLE;
+  const known = status in LANDED_COST_MARK_LABEL ? status : IPAS_LANDED_COST_STATUS.UNAVAILABLE;
   // Unavailable is registered as "not available" in status.js, so it is not read as the procurement outcome of that name.
   const registered = known === IPAS_LANDED_COST_STATUS.UNAVAILABLE ? "not_available" : known;
-  return <StatusBadge status={registered} label={LANDED_BADGE[known].label} />;
+  return <StatusBadge status={registered} label={LANDED_COST_MARK_LABEL[known]} />;
 }
 
 /**
@@ -333,7 +327,7 @@ export function IpasCostingSection({ ipas, canChange: granted = false, canSetSta
                   {lc.reason === IPAS_LANDED_COST_REASON.NO_PAYMENTS
                     ? `This Odoo PO is in ${lc.currency || "a foreign currency"}. Landed Cost converts at the rate actually paid, so it needs a payment. It is never guessed or taken from Odoo's rate.`
                     : lc.reason === IPAS_LANDED_COST_REASON.NO_REFERENCE_RATE
-                      ? `A payment has no pesos taken from the bank yet, and there is no ${lc.currency || "Reference"} Reference Rate on or before its date to estimate with. Fill the pesos in to get Landed Cost.`
+                      ? `A payment has no pesos taken from the bank yet, and there is no ${lc.currency || "Reference"} Reference Rate on or before its date to work out its pesos. Fill the pesos in to get Landed Cost.`
                       : lc.reason === IPAS_LANDED_COST_REASON.FREIGHT_CURRENCY
                         ? "The freight is in a currency that is neither pesos nor the PO's currency, so it can't be converted. Enter the freight in pesos or in the PO's currency."
                         : "The Odoo PO has no item lines to cost."}
@@ -356,7 +350,7 @@ export function IpasCostingSection({ ipas, canChange: granted = false, canSetSta
                 <p className="text-xs text-muted-foreground" data-testid="ipas-forex-rate">
                   Forex rate{" "}
                   <span className="font-semibold text-foreground tabular-nums">{forex.text}</span>
-                  {forex.estimate && ", an estimate until every payment has its pesos taken from the bank"}.
+                  {forex.estimate && ", a Draft until every payment has its pesos taken from the bank"}.
                 </p>
               )}
               {foreign && lc.rate && (

@@ -31,7 +31,7 @@ function PlannedVsActual({ comparison }) {
   const { planned, actual, difference, actualLower, estimate, notBought, itemsTotal, plannedCost, actualCost } = comparison;
   const figure = (value) => (value === null || value === undefined ? <span className="font-normal text-muted-foreground">—</span> : pesos(value));
   const actualMark = estimate && (
-    <span className="ml-1.5 rounded bg-amber-a3 px-1.5 py-0.5 text-xs font-normal text-amber-12" data-testid="summary-actual-estimate" title="An IPAS of this SOR is still a Draft">
+    <span className="ml-1.5 rounded bg-amber-a3 px-1.5 py-0.5 text-xs font-normal text-amber-12" data-testid="summary-actual-draft" title="An IPAS of this SOR is still a Draft">
       Draft
     </span>
   );

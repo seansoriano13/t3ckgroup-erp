@@ -100,32 +100,36 @@ export function paymentPhp(payment, isPhp) {
 }
 
 /**
- * Whether a Landed Cost (the shape `ipas_landed_cost` returns) is an estimate (#604): a
- * foreign-currency payment's "Pesos taken from the bank" is still blank, so that payment was
- * taken at its payment date's Reference Rate. An estimate is never stored, and is never final.
+ * The one map of Landed Cost's status code to the word a person reads (ADR 0059): Draft, Final or Not available.
+ * Nothing else. The stored code for a Draft stays "provisional".
  */
-export function isLandedCostEstimate(landedCost) {
-  return Boolean(landedCost?.estimate) && landedCost?.status !== "unavailable";
-}
+export const LANDED_COST_MARK_LABEL = { provisional: "Draft", final: "Final", unavailable: "Not available" };
 
 /** The mark Landed Cost carries wherever it is read (ADR 0059): Draft, Final or Not available. Nothing else. */
 export function landedCostMarkLabel(landedCost) {
-  if (!landedCost || landedCost.status === "unavailable") return "Not available";
-  return landedCost.status === "final" ? "Final" : "Draft";
+  if (!landedCost || landedCost.status === "unavailable") return LANDED_COST_MARK_LABEL.unavailable;
+  return landedCost.status === "final" ? LANDED_COST_MARK_LABEL.final : LANDED_COST_MARK_LABEL.provisional;
 }
 
-/** The open asks behind a Draft (#1643): `{ count, leftOut, names }`, names being each ask's kind, once. */
+/**
+ * The open asks behind a Draft (#1643): `{ count, counted, leftOut, supplier, names }`. `counted` joined the pool,
+ * `leftOut` could not for their currency, `supplier` (Down payment, Balance, Full payment) add nothing to the pool.
+ * All of them keep the figure a Draft. Names are each ask's kind, once.
+ */
 export function landedCostOpenAsks(landedCost) {
   const open = landedCost?.reasons?.openAsks;
   const items = open?.items ?? [];
   const names = [...new Set(items.map((item) => item.kind).filter(Boolean))];
-  return { count: open?.count ?? 0, leftOut: open?.leftOutCount ?? 0, names };
+  const count = open?.count ?? 0;
+  const counted = open?.countedCount ?? 0;
+  const leftOut = open?.leftOutCount ?? 0;
+  return { count, counted, leftOut, supplier: Math.max(count - counted - leftOut, 0), names };
 }
 
 /**
  * The one line under a Draft saying why it is still a Draft (#1643, ADR 0059), or null when the figure is Final or
  * not available. Each reason that holds is said, in the same order everywhere: an ask not paid yet, an ask left out
- * for its currency, a payment without pesos, not marked final yet.
+ * for its currency, a supplier ask not paid yet, a payment without pesos, not marked final yet.
  */
 export function landedCostWhy(landedCost) {
   if (!landedCost || landedCost.status !== "provisional") return null;
@@ -133,10 +137,10 @@ export function landedCostWhy(landedCost) {
   const asks = landedCostOpenAsks(landedCost);
   const noPesos = reasons.paymentsWithoutPesos ?? landedCost.estimates?.length ?? 0;
   const notMarked = reasons.notMarkedFinal ?? true;
-  const counted = asks.count - asks.leftOut;
   const parts = [];
-  if (counted > 0) parts.push(`${counted === 1 ? "an ask is" : `${counted} asks are`} not paid yet and counted at the amount asked`);
-  if (asks.leftOut > 0) parts.push(`${asks.leftOut === 1 ? "an ask is" : `${asks.leftOut} asks are`} left out because of its currency`);
+  if (asks.counted > 0) parts.push(`${asks.counted === 1 ? "an ask is" : `${asks.counted} asks are`} not paid yet and counted at the amount asked`);
+  if (asks.leftOut > 0) parts.push(`${asks.leftOut === 1 ? "an ask is left out because of its currency" : `${asks.leftOut} asks are left out because of their currency`}`);
+  if (asks.supplier > 0) parts.push(`${asks.supplier === 1 ? "an ask for the supplier is" : `${asks.supplier} asks for the supplier are`} not paid yet`);
   if (noPesos > 0) parts.push(`${noPesos === 1 ? "a payment has" : `${noPesos} payments have`} no pesos taken from the bank yet`);
   if (notMarked) parts.push("it is not marked final yet");
   if (parts.length === 0) return null;

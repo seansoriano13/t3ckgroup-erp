@@ -4,23 +4,24 @@
 -- the database say the same thing. Reopening a filed IPAS is not touched. Body of _ipas_sign_core otherwise as
 -- in 20270102114000.
 
--- The open asks, one phrase each ("Freight of USD 500.00"), joined by "; ". Null when none is open.
-create or replace function public._ipas_open_asks_text(p_ipas_id uuid)
-returns text
+-- The open asks, one phrase each ("Freight of USD 500.00"). Empty when none is open.
+create or replace function public._ipas_open_asks_list(p_ipas_id uuid)
+returns text[]
 language sql
 stable
 security definer
 set search_path = public
 as $$
-  select string_agg(
-           coalesce(nullif(m ->> 'kind', ''), m ->> 'purpose_label')
-             || ' of ' || btrim((m ->> 'currency') || ' ' || trim(to_char((m ->> 'amount')::numeric, 'FM999G999G999G990.00'))),
-           '; ' order by a.asked_at, a.id)
+  select coalesce(array_agg(
+           coalesce(nullif(m ->> 'kind', ''),
+                    case m ->> 'purpose' when 'full_payment' then 'Full payment' when 'charge' then 'Charge' else m ->> 'purpose_label' end)
+             || ' of ' || btrim((m ->> 'currency') || ' ' || trim(to_char((m ->> 'amount')::numeric, 'FM999G999G999G990.00')))
+           order by a.asked_at, a.id), '{}'::text[])
     from public.ipas_payment_asks a
    cross join lateral public._ipas_ask_meta(a) as m
    where a.ipas_id = p_ipas_id and a.closed_at is null;
 $$;
-revoke all on function public._ipas_open_asks_text(uuid) from public, anon, authenticated;
+revoke all on function public._ipas_open_asks_list(uuid) from public, anon, authenticated;
 
 -- The filing question's list: the open asks as phrases. Empty when none is open.
 create or replace function public.ipas_open_asks(p_ipas_id uuid)
@@ -30,17 +31,11 @@ stable
 security definer
 set search_path = public
 as $$
-declare
-  v_open text;
 begin
   if not public.ipas_can_read() then
     raise exception 'ipas_open_asks: you may not read IPAS' using errcode = '42501';
   end if;
-  v_open := public._ipas_open_asks_text(p_ipas_id);
-  if v_open is null then
-    return '{}'::text[];
-  end if;
-  return string_to_array(v_open, '; ');
+  return public._ipas_open_asks_list(p_ipas_id);
 end;
 $$;
 
@@ -67,7 +62,7 @@ declare
   v_stage text;
   v_filed boolean := false;
   v_waiting text;
-  v_open_asks text;
+  v_open_asks text[];
 begin
   if v_actor is null then
     raise exception 'ipas_sign: not signed in' using errcode = '42501';
@@ -159,13 +154,13 @@ begin
           using errcode = '22023';
       end if;
       -- #1644 (ADR 0059): a filed IPAS is frozen, so an ask still open could never be paid on it.
-      v_open_asks := public._ipas_open_asks_text(v_ipas.id);
-      if v_open_asks is not null then
-        raise exception 'ipas_sign: Filing waits for the open asks of %: %', v_ipas.number, v_open_asks
+      v_open_asks := public._ipas_open_asks_list(v_ipas.id);
+      if cardinality(v_open_asks) > 0 then
+        raise exception 'ipas_sign: Filing waits for the open asks of %: %', v_ipas.number, array_to_string(v_open_asks, '; ')
           using errcode = '22023';
       end if;
       if v_ipas.computation_status not in ('lc_odoo_done', 'checked') then
-        raise exception 'ipas_sign: % can''t be filed until LC Odoo Done: Landed Cost is still provisional, and Filing freezes it as final', v_ipas.number
+        raise exception 'ipas_sign: % can''t be filed until LC Odoo Done: Landed Cost is still a Draft, and Filing freezes it as final', v_ipas.number
           using errcode = '22023';
       end if;
     end if;

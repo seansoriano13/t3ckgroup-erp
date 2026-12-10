@@ -15,7 +15,7 @@ const asks = (items) => ({
   openAsks: {
     count: items.length,
     countedCount: items.filter((i) => i.counted).length,
-    leftOutCount: items.filter((i) => !i.counted).length,
+    leftOutCount: items.filter((i) => i.inPool !== false && !i.counted).length,
     items,
   },
 })
@@ -39,6 +39,13 @@ describe("the mark Landed Cost carries (#1643, ADR 0059)", () => {
       "Draft because 2 asks are not paid yet and counted at the amount asked.",
     )
     expect(landedCostWhy(draft(asks([{ kind: "Freight", counted: false }])))).toBe("Draft because an ask is left out because of its currency.")
+    expect(landedCostWhy(draft(asks([{ kind: "Freight", counted: false }, { kind: "Duties", counted: false }])))).toBe("Draft because 2 asks are left out because of their currency.")
+  })
+
+  it("says a supplier ask not paid yet keeps it a Draft, though it adds nothing to the pool", () => {
+    expect(landedCostWhy(draft(asks([{ kind: "Down payment", counted: false, inPool: false }])))).toBe("Draft because an ask for the supplier is not paid yet.")
+    expect(landedCostWhy(draft(asks([{ kind: "Balance", counted: false, inPool: false }, { kind: "Down payment", counted: false, inPool: false }])))).toBe("Draft because 2 asks for the supplier are not paid yet.")
+    expect(landedCostOpenAsks(draft(asks([{ kind: "Balance", counted: false, inPool: false }])))).toMatchObject({ count: 1, counted: 0, leftOut: 0, supplier: 1 })
   })
 
   it("joins every reason that holds, asks first and not marked final last", () => {
@@ -54,8 +61,8 @@ describe("the mark Landed Cost carries (#1643, ADR 0059)", () => {
 
   it("lists the open asks by kind, once each", () => {
     const lc = draft(asks([{ kind: "Freight", counted: true }, { kind: "Freight", counted: true }, { kind: "Duties", counted: false }]))
-    expect(landedCostOpenAsks(lc)).toEqual({ count: 3, leftOut: 1, names: ["Freight", "Duties"] })
-    expect(landedCostOpenAsks(final)).toEqual({ count: 0, leftOut: 0, names: [] })
+    expect(landedCostOpenAsks(lc)).toEqual({ count: 3, counted: 2, leftOut: 1, supplier: 0, names: ["Freight", "Duties"] })
+    expect(landedCostOpenAsks(final)).toEqual({ count: 0, counted: 0, leftOut: 0, supplier: 0, names: [] })
   })
 })
 

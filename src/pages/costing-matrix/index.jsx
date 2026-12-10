@@ -86,7 +86,7 @@ const figure = (value) => (value === null || value === undefined ? blank : pesos
 const signed = (value) => (value === null || value === undefined ? blank : `${value > 0 ? "+" : ""}${pesos(value)}`);
 
 /** Actual reads Draft while any IPAS of the SOR is still a Draft (the same mark as the SOR's summary). */
-function EstimateMark({ testId }) {
+function DraftMark({ testId }) {
   return (
     <span
       className="ml-1.5 rounded bg-amber-a3 px-1.5 py-0.5 text-xs font-normal text-amber-12"
@@ -158,7 +158,7 @@ function MatrixRow({ row, search, stageTones }) {
       </TableCell>
       <TableCell className={`${RIGHT} text-xs tabular-nums max-md:text-left`} data-testid="costing-matrix-actual">
         {figure(comparison.actual)}
-        {comparison.estimate && comparison.actual !== null && <EstimateMark testId="costing-matrix-estimate" />}
+        {comparison.estimate && comparison.actual !== null && <DraftMark testId="costing-matrix-draft" />}
       </TableCell>
       <TableCell
         className={`${RIGHT} text-xs tabular-nums ${lower ? "font-semibold text-destructive" : "text-muted-foreground"}`}
@@ -195,7 +195,7 @@ function TotalsRow({ totals }) {
       </TableCell>
       <TableCell className={`${RIGHT} text-xs tabular-nums`} data-testid="costing-matrix-total-actual">
         {figure(totals.actual)}
-        {totals.estimate && <EstimateMark testId="costing-matrix-total-estimate" />}
+        {totals.estimate && <DraftMark testId="costing-matrix-total-draft" />}
       </TableCell>
       <TableCell className={`${RIGHT} text-xs tabular-nums ${lower ? "text-destructive" : ""}`} data-testid="costing-matrix-total-difference">
         {signed(totals.difference)}

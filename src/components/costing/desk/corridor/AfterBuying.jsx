@@ -7,7 +7,8 @@ import StatusBadge from "../../../StatusBadge";
 import { Cell } from "../../GridCell";
 import { pesos } from "../../gridFormat";
 import { costingMatrixService } from "../../../../services/costingMatrixService";
-import { COSTING_BAND, COSTING_TIER, LANDED_COST_MARK_LABEL, tierReadsCost, tierReadsLandedCost } from "../../../../constants/costing";
+import { COSTING_BAND, COSTING_TIER, tierReadsCost, tierReadsLandedCost } from "../../../../constants/costing";
+import { LANDED_COST_MARK_LABEL } from "../../../../utils/landedCost";
 import { IPAS_STATE_LABELS } from "../../../../constants/ipas";
 import { lineLanded } from "../../../../utils/costingMath";
 

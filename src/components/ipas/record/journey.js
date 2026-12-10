@@ -6,6 +6,7 @@
 
 import {
   IPAS_COMPUTATION_STATUS,
+  IPAS_LANDED_COST_STATUS,
   IPAS_LANDED_COST_REASON,
   IPAS_SIGNER_LIST,
 } from "@/constants/ipas";
@@ -13,12 +14,13 @@ import { TRANSMITTAL_STAFF_LIST } from "@/constants/transmittals";
 import { hasDelivered } from "@/utils/ipasLogistics";
 import { isPhpCurrency, paymentRate } from "@/utils/landedCost";
 import { chargesLackingFile, isBlankCharge } from "@/utils/ipasDocuments";
-import { askLine } from "@/utils/ipasPaymentAsk";
+import { openAskPhrases } from "@/utils/ipasPaymentAsk";
 import { slipLinks } from "./slipLinks";
 
 /** "Marked final" with an ask still open (#1643): the figure stays a Draft until the named asks are paid. */
 function landedDoneLine(money) {
-  if (money.landedMark !== "Draft") return `Final at ${money.landedFigureText}.`;
+  if (money.landedStatus === IPAS_LANDED_COST_STATUS.UNAVAILABLE) return "Not available yet.";
+  if (money.landedStatus === IPAS_LANDED_COST_STATUS.FINAL) return `Final at ${money.landedFigureText}.`;
   const { count, names } = money.landedOpenAsks ?? { count: 0, names: [] };
   if (count > 0) return `Marked final. It stays a Draft at ${money.landedFigureText} until the open ${count === 1 ? "ask is" : "asks are"} paid${names.length ? `: ${names.join(", ")}` : ""}.`;
   return `Marked final. Still a Draft at ${money.landedFigureText}.${money.landedWhy ? ` ${money.landedWhy}` : ""}`;
@@ -26,8 +28,8 @@ function landedDoneLine(money) {
 
 /** What an open ask does to the figure before it is marked (#1643). */
 function asksNote(money) {
-  const { count, names } = money.landedOpenAsks ?? { count: 0, names: [] };
-  return count > 0 ? ` It counts the open ${count === 1 ? "ask" : "asks"} at the amount asked${names.length ? ` (${names.join(", ")})` : ""}.` : "";
+  const { counted, names } = money.landedOpenAsks ?? { counted: 0, names: [] };
+  return counted > 0 ? ` It counts the open ${counted === 1 ? "ask" : "asks"} at the amount asked${names.length ? ` (${names.join(", ")})` : ""}.` : "";
 }
 
 const LIST_NAME = {
@@ -238,8 +240,7 @@ export function journeyFor({ ipas, digest, lists, userId, can }) {
   const checkedByMe = Boolean(userId) && [s7.received, s7.noted, s7.checked].some((row) => row?.signedBy?.id === userId);
   const fileWho = who([IPAS_SIGNER_LIST.S7_APPROVED]);
   // An ask still open stops Filing (#1644, ADR 0059): a filed IPAS is frozen, so it could never be paid.
-  const poCurrency = ipas.odoo_copy?.po?.currency;
-  const openAsks = (ipas.payment_asks ?? []).filter((ask) => ask && !ask.closed_at).map((ask) => askLine(ask, poCurrency));
+  const openAsks = openAskPhrases(ipas);
   const othersWhoFile = [...members([IPAS_SIGNER_LIST.S7_APPROVED])].filter(([id]) => id !== userId).map(([, name]) => name);
   const approverWho = who(toApprove.length > 0 ? toApprove.map(([, list]) => list) : SIGN_SECTIONS.map(([, list]) => list));
 

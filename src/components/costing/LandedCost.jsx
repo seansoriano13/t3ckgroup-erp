@@ -1,5 +1,6 @@
 import StatusBadge from "../StatusBadge";
-import { LANDED_COST_BLANK_LABEL, LANDED_COST_MARK_LABEL } from "../../constants/costing";
+import { LANDED_COST_BLANK_LABEL } from "../../constants/costing";
+import { LANDED_COST_MARK_LABEL } from "../../utils/landedCost";
 import { pesos } from "./gridFormat";
 
 /**

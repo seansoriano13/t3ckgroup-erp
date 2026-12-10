@@ -9,7 +9,7 @@
  *   Sheet 1, the money sheet   Closed Book only (Super Admins and the Management list): one row per
  *                              Tender Line, the cost-only rows, the summary (or why it is incomplete),
  *                              the margin strip, the Bid Decision, deviations in prose, a Landed Cost
- *                              column (each Tender Line's figure with "provisional" or "final", or
+ *                              column (each Tender Line's figure with "Draft" or "Final", or
  *                              "awaiting purchase" while blank, #283), and the four signature blocks.
  *   Sheet 2, the appendix      every tier that can read the matrix: each Tender Specification in full
  *                              against its Components' Offer Specifications, Compliance and notes, then
@@ -27,6 +27,7 @@
 import { ABC_MODE, COSTING_TIER, BID_VERDICT_LABEL, COMPONENT_SOURCE_LABEL, COMPONENT_STATUS_LABEL, summaryLineShown } from '../../constants/costing';
 import { costIncomplete, expensesIncomplete, factorLabel, finalAcquireTotal, marketingIncomplete, offerIncomplete, opexIncomplete, revenueIncomplete } from '../../utils/costingMath';
 import { printAmount, printDate, printDateTime } from './ipasViewModel';
+import { LANDED_COST_MARK_LABEL } from '../../utils/landedCost';
 
 const BLANK = '—';
 const LANDED_COST = 'awaiting purchase';
@@ -34,11 +35,11 @@ const LANDED_COST = 'awaiting purchase';
 const IN_THE_TOTAL = 'in the total';
 
 /**
- * A Landed Cost roll-up as the print shows it (#283): the figure and its mark ('provisional' or
- * 'final'), or "awaiting purchase" with no mark while it is blank. One layout before and after.
+ * A Landed Cost roll-up as the print shows it (#283): the figure and its mark ("Draft" or
+ * "Final", ADR 0059), or "awaiting purchase" with no mark while it is blank. One layout before and after.
  */
 const landedOf = (rollup, format) =>
-  rollup ? { landedCost: format(rollup.total), landedCostMark: rollup.mark } : { landedCost: LANDED_COST, landedCostMark: null };
+  rollup ? { landedCost: format(rollup.total), landedCostMark: LANDED_COST_MARK_LABEL[rollup.mark] ?? LANDED_COST_MARK_LABEL.provisional } : { landedCost: LANDED_COST, landedCostMark: null };
 
 const text = (value) => {
   const out = typeof value === 'string' ? value.trim() : '';
