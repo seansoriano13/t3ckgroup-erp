@@ -58,6 +58,10 @@ export const PUSH_NOTIFICATION_TYPES = new Set([
   // may not have the portal open, the same reason a request-awaiting-your-
   // approval type pushes.
   "OPPORTUNITY_FOLLOW_UP_DUE",
+
+  // A new Memo, and HR reminding you to sign one (spec #1580).
+  "MEMO_POSTED",
+  "MEMO_REMINDER",
 ]);
 
 export function isPushNotificationType(type) {

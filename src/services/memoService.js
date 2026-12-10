@@ -1,0 +1,103 @@
+import { supabase } from "../lib/supabase";
+import { storageService } from "./storageService";
+
+/** Whole hours a Memo can stay pinned (spec #1580): 1 to 720, 24 to start. */
+export const MEMO_MIN_PINNED_HOURS = 1;
+export const MEMO_MAX_PINNED_HOURS = 720;
+export const MEMO_FALLBACK_PINNED_HOURS = 24;
+
+/** The key a department is matched by: spaces trimmed, capitals ignored. */
+export const departmentKey = (name) => String(name ?? "").trim().toLowerCase();
+
+/** True when the audience covers this department (what the database's memo_audience_covers does). */
+export function audienceCovers(memo, department) {
+  if (memo.audience_all) return true;
+  const key = departmentKey(department);
+  return key !== "" && (memo.audience_departments ?? []).some((d) => departmentKey(d) === key);
+}
+
+/** "Everyone" or the department names, as one short phrase. */
+export function audienceLabel(memo) {
+  return memo.audience_all ? "Everyone" : (memo.audience_departments ?? []).join(", ");
+}
+
+/**
+ * Memos (CONTEXT.md, spec #1580). Posting goes through `post_memo`; the tables are read-only to the app and the
+ * database decides who may read what, so every list here is already what the caller may see.
+ */
+export const memoService = {
+  /**
+   * Every Memo the caller may read, newest first. Each carries its current Version (`version`) and
+   * `toSign`: the caller was asked to sign the current Version and has not.
+   */
+  async list(employeeId) {
+    const { data, error } = await supabase
+      .from("memos")
+      .select(
+        "*, poster:employees!memos_posted_by_fkey(name), versions:memo_versions(id, version, subject, body, pdf_url, pdf_name, created_at)",
+      )
+      .order("posted_at", { ascending: false });
+    if (error) throw new Error(error.message);
+
+    let mine = [];
+    if (employeeId) {
+      const acks = await supabase
+        .from("memo_acknowledgements")
+        .select("memo_id, version_id, signed_at")
+        .eq("employee_id", employeeId);
+      if (acks.error) throw new Error(acks.error.message);
+      mine = acks.data || [];
+    }
+
+    return (data || []).map((memo) => {
+      const version = (memo.versions || []).find((v) => v.version === memo.current_version) || null;
+      const ack = version ? mine.find((a) => a.version_id === version.id) : null;
+      return { ...memo, version, toSign: !!ack && !ack.signed_at, signedAt: ack?.signed_at ?? null };
+    });
+  },
+
+  /** Posts a Memo and returns its id. A PDF is uploaded first, if one was picked. */
+  async post({ subject, body, audienceAll, departments, pinnedHours, pdfFile }) {
+    let pdf = null;
+    if (pdfFile) pdf = await storageService.uploadFileToCloudinary(pdfFile);
+    const { data, error } = await supabase.rpc("post_memo", {
+      p_subject: (subject || "").trim(),
+      p_body: (body || "").trim(),
+      p_audience_all: !!audienceAll,
+      p_departments: audienceAll ? [] : departments || [],
+      p_pinned_hours: pinnedHours ?? null,
+      p_pdf_url: pdf?.url ?? null,
+      p_pdf_name: pdf?.name ?? null,
+    });
+    if (error) throw new Error(error.message);
+    return data;
+  },
+
+  /** The Department values active employees have today, one per spelling, sorted. */
+  async departments() {
+    const { data, error } = await supabase.from("employees").select("department, is_deleted");
+    if (error) throw new Error(error.message);
+    const seen = new Map();
+    for (const row of data || []) {
+      if (row.is_deleted) continue;
+      const name = String(row.department ?? "").trim();
+      if (name && !seen.has(departmentKey(name))) seen.set(departmentKey(name), name);
+    }
+    return [...seen.values()].sort((a, b) => a.localeCompare(b));
+  },
+
+  /** The default pinned hours (the one-row Memo settings record). */
+  async getDefaultPinnedHours() {
+    const { data, error } = await supabase.from("memo_settings").select("default_pinned_hours").eq("id", 1).maybeSingle();
+    if (error) throw new Error(error.message);
+    return data?.default_pinned_hours ?? MEMO_FALLBACK_PINNED_HOURS;
+  },
+
+  async setDefaultPinnedHours(hours, employeeId) {
+    const { error } = await supabase
+      .from("memo_settings")
+      .update({ default_pinned_hours: hours, updated_at: new Date().toISOString(), updated_by: employeeId ?? null })
+      .eq("id", 1);
+    if (error) throw new Error(error.message);
+  },
+};

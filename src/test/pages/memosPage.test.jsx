@@ -1,0 +1,169 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
+import MemosPage from "@/pages/memos/index";
+import { renderWithProviders, setupUser } from "@/test/support";
+import { makeEmployee, makeHrEmployee } from "@/test/factories";
+import { db } from "@/test/db/store";
+import { stubRpc } from "@/test/msw/server";
+
+const mockUser = vi.hoisted(() => ({ current: null }));
+
+vi.mock("react-hot-toast", () => ({ default: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
+vi.mock("@/context/AuthContext", () => ({
+  useAuth: () => ({ user: mockUser.current, isAuthLoading: false }),
+}));
+
+function renderPage(entry = "/memos") {
+  return renderWithProviders(
+    <MemoryRouter initialEntries={[entry]}>
+      <MemosPage />
+    </MemoryRouter>,
+  );
+}
+
+/** One Memo with its Version 1, and a "to sign" row for each person given. */
+function memo({ number, subject, body = "Please read.", poster, toSign = [], audience_all = true, departments = [] }) {
+  const m = db.seed("memos", {
+    number,
+    audience_all,
+    audience_departments: departments,
+    pinned_hours: 24,
+    pinned_until: new Date(Date.now() + 86400000).toISOString(),
+    current_version: 1,
+    posted_by: poster.id,
+    posted_at: new Date().toISOString(),
+  });
+  const v = db.seed("memo_versions", { memo_id: m.id, version: 1, subject, body, created_by: poster.id });
+  for (const who of toSign) db.seed("memo_acknowledgements", { memo_id: m.id, version_id: v.id, employee_id: who.id, signed_at: null });
+  return m;
+}
+
+describe("Memos page", () => {
+  let hr;
+  let ana;
+
+  beforeEach(() => {
+    hr = makeHrEmployee({ name: "Hanna HR" });
+    ana = makeEmployee({ name: "Ana Reyes", department: "Sales" });
+  });
+
+  it("lists the Memos newest first and marks the ones to sign", async () => {
+    mockUser.current = ana;
+    memo({ number: "HR-2026-001", subject: "Office closed Friday", poster: hr, toSign: [ana] });
+    memo({ number: "HR-2026-002", subject: "New parking rules", poster: hr });
+
+    renderPage();
+
+    expect(await screen.findByText("Office closed Friday")).toBeInTheDocument();
+    expect(screen.getByText("New parking rules")).toBeInTheDocument();
+    expect(screen.getByText("HR-2026-001")).toBeInTheDocument();
+    expect(screen.getAllByText("To sign")).toHaveLength(2); // the filter label and the one badge
+  });
+
+  it("filters to the Memos still to sign", async () => {
+    mockUser.current = ana;
+    memo({ number: "HR-2026-001", subject: "Office closed Friday", poster: hr, toSign: [ana] });
+    memo({ number: "HR-2026-002", subject: "New parking rules", poster: hr });
+    const user = setupUser();
+
+    renderPage();
+    await screen.findByText("New parking rules");
+    await user.click(screen.getByRole("switch", { name: "To sign" }));
+
+    expect(screen.queryByText("New parking rules")).not.toBeInTheDocument();
+    expect(screen.getByText("Office closed Friday")).toBeInTheDocument();
+  });
+
+  it("opens a Memo with its number, subject, text and who posted it", async () => {
+    mockUser.current = ana;
+    const m = memo({ number: "HR-2026-007", subject: "Holiday pay", body: "Double pay on Dec 25.", poster: hr });
+
+    renderPage(`/memos?record=${m.id}`);
+
+    const sheet = await screen.findByRole("dialog");
+    expect(within(sheet).getByText("HR-2026-007")).toBeInTheDocument();
+    expect(within(sheet).getByText("Holiday pay")).toBeInTheDocument();
+    expect(within(sheet).getByText("Double pay on Dec 25.")).toBeInTheDocument();
+    expect(within(sheet).getAllByText(/Hanna HR/).length).toBeGreaterThan(0);
+  });
+
+  it("shows New Memo to HR but not to anyone else", async () => {
+    mockUser.current = ana;
+    const { unmount } = renderPage();
+    await screen.findByText("No Memos yet");
+    expect(screen.queryByRole("button", { name: /New Memo/ })).not.toBeInTheDocument();
+    unmount();
+
+    mockUser.current = hr;
+    renderPage();
+    expect(await screen.findByRole("button", { name: /New Memo/ })).toBeInTheDocument();
+  });
+
+  it("posts a Memo from the form, with the default pinned hours filled in and a red asterisk on each required field", async () => {
+    mockUser.current = hr;
+    makeEmployee({ department: "Sales" });
+    makeEmployee({ department: " sales " });
+    makeEmployee({ department: "Accounting" });
+    makeEmployee({ department: "Gone", is_deleted: true });
+    db.seed("memo_settings", { id: 1, default_pinned_hours: 48 });
+    const calls = [];
+    stubRpc("post_memo", (args) => {
+      calls.push(args);
+      return "memo-new";
+    });
+    const user = setupUser();
+
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: /New Memo/ }));
+    const form = await screen.findByRole("dialog");
+
+    expect(await within(form).findByLabelText("Pinned for (hours)", { exact: false })).toHaveValue(48);
+    expect(form.querySelectorAll('[aria-hidden="true"].text-red-11').length).toBeGreaterThanOrEqual(4);
+    expect(await within(form).findByText("Accounting")).toBeInTheDocument();
+    expect(within(form).getAllByText("Sales")).toHaveLength(1); // one spelling per department
+    expect(within(form).queryByText("Gone")).not.toBeInTheDocument();
+
+    // Required fields stop the post.
+    await user.click(within(form).getByRole("button", { name: "Post Memo" }));
+    expect(calls).toHaveLength(0);
+
+    await user.type(within(form).getByLabelText("Subject", { exact: false }), "Fire drill");
+    await user.type(within(form).getByLabelText("Memo text", { exact: false }), "Tomorrow at 10.");
+    await user.click(within(form).getByRole("checkbox", { name: "Sales" }));
+    await user.click(within(form).getByRole("button", { name: "Post Memo" }));
+
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]).toMatchObject({
+      p_subject: "Fire drill",
+      p_body: "Tomorrow at 10.",
+      p_audience_all: false,
+      p_departments: ["Sales"],
+      p_pinned_hours: 48,
+      p_pdf_url: null,
+    });
+  });
+
+  it("refuses pinned hours outside 1 to 720", async () => {
+    mockUser.current = hr;
+    const calls = [];
+    stubRpc("post_memo", (args) => {
+      calls.push(args);
+      return "x";
+    });
+    const user = setupUser();
+
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: /New Memo/ }));
+    const form = await screen.findByRole("dialog");
+    await user.type(within(form).getByLabelText("Subject", { exact: false }), "S");
+    await user.type(within(form).getByLabelText("Memo text", { exact: false }), "T");
+    await user.click(within(form).getByRole("checkbox", { name: "Everyone" }));
+    const hours = within(form).getByLabelText("Pinned for (hours)", { exact: false });
+    await user.clear(hours);
+    await user.type(hours, "721");
+    await user.click(within(form).getByRole("button", { name: "Post Memo" }));
+
+    expect(calls).toHaveLength(0);
+  });
+});

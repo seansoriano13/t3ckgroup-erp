@@ -1,6 +1,17 @@
 [
     {
         "date": "2026-12-10",
+        "time": "12:00",
+        "title": "Memos from HR",
+        "version": "1.26.0",
+        "changes": [
+            "HR can now post a Memo to everyone or to chosen departments, with a number made by the app and an optional PDF.",
+            "The new Memos page lists the Memos meant for you, newest first. You also get a notification when a new one is posted."
+        ],
+        "link": "/memos"
+    },
+    {
+        "date": "2026-12-10",
         "time": "09:13",
         "title": "Broadcast window shows clearly again",
         "version": "1.25.32",

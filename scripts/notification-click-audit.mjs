@@ -54,6 +54,7 @@ const TYPES = {
   overtime: ["OVERTIME_REQUEST", "OVERTIME_DECISION", "OVERTIME_HEAD_DECISION"],
   undertime: ["UNDERTIME_REQUEST", "UNDERTIME_DECISION", "UNDERTIME_HEAD_DECISION"],
   bug: ["BUG_REPORT_SUBMITTED", "BUG_REPORT_NOTE"],
+  memo: ["MEMO_POSTED", "MEMO_REMINDER"],
   // Old rows still in people's bells from features that were replaced.
   legacy: ["UNPLANNED_ACTIVITY", "SALES_PLAN_SUBMITTED", "SALES_DAY_CONQUERED", "SALES_COMMENT", "DAY_DELETE_REQUESTED", "ACTIVITY_DELETE_REQUESTED", "EXPENSE_APPROVED", "PLAN_AMENDMENT_RESULT", "DAY_DELETE_RESULT", "SALES_QUOTA_PUBLISHED"],
   // A real type that arrives with no reference_id.
@@ -74,6 +75,7 @@ const SAMPLE_SQL = {
   overtime: "select id from overtime_requests order by created_at desc limit 1",
   undertime: "select id from undertime_requests order by created_at desc limit 1",
   bug: "select id from bug_reports order by created_at desc limit 1",
+  memo: "select id from memos order by posted_at desc limit 1",
 };
 
 const db = new pg.Client({ connectionString: DB_URL });

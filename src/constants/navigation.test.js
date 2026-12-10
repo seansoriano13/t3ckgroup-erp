@@ -63,6 +63,7 @@ describe("navigation registry", () => {
         "My Requests",
         "Calendar",
         // Open to everyone (ADR 0030).
+        "Memos",
         "Release Notes",
       ]);
       expect(groups[1].key).toBe("sales");
@@ -124,6 +125,7 @@ describe("navigation registry", () => {
         "My Tasks",
         "My Requests",
         "Calendar",
+        "Memos",
         "Release Notes",
       ]);
     });

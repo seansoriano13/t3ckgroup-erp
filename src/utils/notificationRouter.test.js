@@ -314,6 +314,13 @@ describe("handleNotificationRoute", () => {
       expect(navigate).toHaveBeenCalledWith("/approvals/purchase-requests?record=pr-1")
     })
 
+    it("opens a new Memo, and a Memo reminder, on the Memos page (spec #1580)", () => {
+      handleNotificationRoute({ type: "MEMO_POSTED", reference_id: "memo-1" }, employee, navigate, onClose)
+      expect(navigate).toHaveBeenLastCalledWith("/memos?record=memo-1")
+      handleNotificationRoute({ type: "MEMO_REMINDER", reference_id: "memo-2" }, employee, navigate, onClose)
+      expect(navigate).toHaveBeenLastCalledWith("/memos?record=memo-2")
+    })
+
     it("sends procurement notifications to the deal, not to purchasing's task", () => {
       // The naming is load-bearing. The branch above this one is
       // `type.includes("TASK")`, so calling these PROCUREMENT_TASK_* would
