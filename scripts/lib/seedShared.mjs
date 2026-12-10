@@ -211,6 +211,18 @@ export const SEED_EXCLUDED_TABLES = {
     "The default meal-break windows (#759) are inserted by the migration itself, so a seed would only replace them with whatever the remote held.",
   calendar_venues:
     "The two Venues (#619) are inserted by the migration itself, so a seed would only replace them with whatever the remote held.",
+  memos:
+    "Memos (#1580) are posted by HR to real people and carry a private PDF. A local stack posts its own.",
+  memo_versions:
+    "The numbered versions of a Memo (#1580). Belongs to memos, which the seed leaves out.",
+  memo_version_edits:
+    "The edit history of a Memo (#1580). Belongs to memos, which the seed leaves out.",
+  memo_acknowledgements:
+    "Who acknowledged a Memo (#1580). Belongs to real people and memos, which the seed leaves out.",
+  memo_number_counters:
+    "The Memo number counters (#1580). Follow the Memos, which the seed leaves out.",
+  memo_settings:
+    "The Memo settings (#1580) are inserted by the migration itself, so a seed would only replace them with whatever the remote held.",
   meeting_requests:
     "Meeting Requests (#619) are transactional bookings tied to real people and dates. A local stack files its own.",
   meeting_request_participants:

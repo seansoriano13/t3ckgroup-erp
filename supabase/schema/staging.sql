@@ -4749,37 +4749,6 @@ create policy "meeting_requests_read" on public."meeting_requests"
   for select
   to authenticated
   using (true);
-create policy "Authenticated users can dispatch a notification as themselves" on public."notifications"
-  as permissive
-  for insert
-  to authenticated
-  with check (((sender_id IS NULL) OR (sender_id = get_employee_id())));
-create policy "Users can delete own notifications" on public."notifications"
-  as permissive
-  for delete
-  to public
-  using ((recipient_id = get_employee_id()));
-create policy "Users can update own notifications" on public."notifications"
-  as permissive
-  for update
-  to public
-  using ((recipient_id = get_employee_id()));
-create policy "Users can view own notifications" on public."notifications"
-  as permissive
-  for select
-  to public
-  using ((recipient_id = get_employee_id()));
-create policy "Retail handlers can dismiss queue items" on public."odoo_retail_queue"
-  as permissive
-  for update
-  to authenticated
-  using ((can_handle_retail_queue() AND (status = 'pending'::text)))
-  with check (can_handle_retail_queue());
-create policy "Retail handlers can view queue" on public."odoo_retail_queue"
-  as permissive
-  for select
-  to authenticated
-  using (can_handle_retail_queue());
 create policy "memo_acknowledgements_read" on public."memo_acknowledgements"
   as permissive
   for select
@@ -4815,6 +4784,37 @@ create policy "memos_read" on public."memos"
   using ((memo_is_poster() OR (EXISTS ( SELECT 1
    FROM memo_acknowledgements a
   WHERE ((a.memo_id = memos.id) AND (a.employee_id = get_employee_id())))) OR memo_audience_covers(audience_all, audience_departments, get_employee_id())));
+create policy "Authenticated users can dispatch a notification as themselves" on public."notifications"
+  as permissive
+  for insert
+  to authenticated
+  with check (((sender_id IS NULL) OR (sender_id = get_employee_id())));
+create policy "Users can delete own notifications" on public."notifications"
+  as permissive
+  for delete
+  to public
+  using ((recipient_id = get_employee_id()));
+create policy "Users can update own notifications" on public."notifications"
+  as permissive
+  for update
+  to public
+  using ((recipient_id = get_employee_id()));
+create policy "Users can view own notifications" on public."notifications"
+  as permissive
+  for select
+  to public
+  using ((recipient_id = get_employee_id()));
+create policy "Retail handlers can dismiss queue items" on public."odoo_retail_queue"
+  as permissive
+  for update
+  to authenticated
+  using ((can_handle_retail_queue() AND (status = 'pending'::text)))
+  with check (can_handle_retail_queue());
+create policy "Retail handlers can view queue" on public."odoo_retail_queue"
+  as permissive
+  for select
+  to authenticated
+  using (can_handle_retail_queue());
 create policy "offset_leaves_head_select" on public."offset_leaves"
   as permissive
   for select
