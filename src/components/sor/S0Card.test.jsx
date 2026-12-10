@@ -69,6 +69,21 @@ describe("S0Card", () => {
     )
   })
 
+  it("tells its caller once the S0 is saved, so an open Edit form reloads its Product List (SOR-619)", async () => {
+    const opportunity = sor()
+    stubSalesReferenceCard({ lock: "open", canEdit: true })
+    stubSalesReferenceSave()
+    const saved = []
+    const user = setupUser()
+    renderWithProviders(<S0Card opportunityId={opportunity.id} onSaved={(result) => saved.push(result)} />)
+
+    await user.click(await screen.findByRole("button", { name: /add s0/i }))
+    await user.type(screen.getByLabelText("S0"), "S01300")
+    await user.click(screen.getByRole("button", { name: "Save" }))
+
+    await waitFor(() => expect(saved).toHaveLength(1))
+  })
+
   it("shows the refusal when the save is refused", async () => {
     const opportunity = sor()
     stubSalesReferenceCard({ lock: "open", canEdit: true })
