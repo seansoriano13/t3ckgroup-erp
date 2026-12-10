@@ -243,6 +243,16 @@ _Avoid_: Lunch deduction, Break time
 Time an employee was away with no pay and no balance spent, whether they filed for it ahead or simply did not come in. Kept for records only. HR may record one after the fact for an employee who never filed, and it stands as approved.
 _Avoid_: Absent, AWOL, Unpaid leave
 
+### Memos
+
+**Memo**:
+A numbered notice HR posts to everyone or to chosen departments. It stays pinned on every page for a set number of hours (24 unless HR picks another), then lives on the Memos page. Not a Broadcast, which is a short system message that expires.
+_Avoid_: Announcement, Broadcast, Notice
+
+**Memo Acknowledgement**:
+An employee's e-signature on a Memo, saying they have read and understood it. A small fix to a Memo keeps the acknowledgements; a new version asks everyone again.
+_Avoid_: Read receipt, Seen
+
 ### Meetings & Calendar
 
 **Calendar**:
@@ -291,12 +301,16 @@ The Pool Rate applied to an Opportunity's Commissionable Revenue — everything 
 _Avoid_: Payout, Bonus Pool
 
 **Department Allocation**:
-A Commission Department's fixed percentage of the Commission Pool (starting values: Sales 50, Operations 25, Administration 15, Human Resources 5, Finance & Accounting 5). Edited in place by a Super Admin on the Commission Dashboard's Formula tab (Commission Rates and position splits too; a Sales Director edits Commission Splits); the set must always sum to 100.
+A Commission Department's fixed percentage of the Commission Pool (starting values: Sales 50, Operations 25, Administration 15, Human Resources 5, Finance & Accounting 5). Edited in place by a Super Admin on the Commission Dashboard's Formula tab (Commission Rates and position splits too; a Sales Director edits Commission Splits); the set must always sum to 100. One SOR may override the company set for itself; the company set stays the default.
 _Avoid_: Department Share
 
 **Commission Department** / **Commission Position**:
 Standalone tables holding the names and allocation percentages the Commission Pool splits across. Not the same thing as an employee's Department or Role — those are freeform fields used throughout the rest of the app; these exist only to drive commission math.
 _Avoid_: Department, Position, Role (when meaning the employee-record fields)
+
+**Position Holder**:
+An employee named as holding a Commission Position. Set once per person and used on every SOR, unless one SOR names someone else for it. Several holders of one Position split its share evenly unless other percentages are typed.
+_Avoid_: Assignee, Member
 
 **Commission Split**:
 The percentage of the Sales Department's share attributed to each Sales role for a given Project Type:
@@ -327,15 +341,35 @@ The estimated future Commission Pool derived from pipeline opportunities before 
 _Avoid_: Forecasted Bonus, Unearned Pool
 
 **Privacy Masking**:
-Role-based UI presentation masking where standard employees view only their own attributed monetary values (₱) and relative percentage splits, while peer earnings and full company monetary totals are displayed only to Super Admin, Management, and Finance & Accounting. (Note: Client-side UI masking per ADR 0002).
+What a standard employee may see of commission: only their own peso amount per SOR and per Commission Release, never a contract value, a pool total, or anyone else's amount. Percentages may show, since the policy publishes them. Super Admin, Management, and Finance & Accounting see everything.
 
-Not implemented, and out of scope for the current feature: any actual payout/disbursement mechanism, eligibility computation, or a release/holdback stage. The Commission Pool is always a live estimate, never a payout.
+**Commission Release**:
+One of the company's two yearly releases of commission: May (covering October to March) and November (covering April to September), plus a one-time 2026 catch-up. Holds one line per project whose Release Conditions are all met and whose Full Collection date falls in its coverage. Moves Draft → Approved → Released; approving keeps a fixed copy of each line's figures, so later rate changes never move them.
+_Avoid_: Payout, Disbursement, Payroll
+
+**Release Conditions**:
+The five things a project needs before it can join a Commission Release: Full Collection and Finance Validation (ticked by Finance), Project Completion (Operations), HR Clearance (HR), and Management Approval, which is given by approving the project's line in a Commission Release rather than by a tick. Each keeps who and when.
+_Avoid_: Gates, Requirements
+
+**Received Confirmation**:
+An employee's own confirmation that they got their amount from a Released Commission Release. Together with the reference number Finance types when releasing, it is what makes the record trustworthy; the app never sees the bank.
+_Avoid_: Proof of Payment, Receipt
+
+**Commission Adjustment**:
+A percentage and a reason Management types onto a draft Commission Release line, for KPI eligibility, a sales quota deduction or a negligence penalty.
+_Avoid_: Deduction (alone), Penalty (alone)
+
+Out of scope for now: retention by project class, the yearly sales target, automatic KPI / quota / penalty rules, and any bank transfer.
 
 ### SORS Flow
 
 Terms introduced by the Flow Canvas (issue #36). These supersede the Deal Type
 vocabulary in ADR 0004 and deprecate `docs/crm-pipeline-redesign.md` as an
 authority — that document is retained as history only.
+
+**Phase**:
+One of three spans of an SOR's life, named for the team that owns it: the Sales phase (Lead to Proposal Submitted, where Sales registers the opportunity); the Admin phase (from Qualified to NTP: Admin decides whether the SOR is Qualified and checks each product line's Compliance Requirements); and the Operations phase (from CA / PO, when buying, sourcing and fulfilling start). A Phase spans several Stages.
+_Avoid_: Stage (for the span), Step
 
 **Sale Type**:
 What kind of sale an SOR is. The set is configured by Operations, never fixed
@@ -1491,10 +1525,18 @@ _Avoid_: Compliant (as a status name), Conformity, Spec match
 A government clearance (DENR, MARINA, OMB, NTC, FDA) that an order needs before
 the goods move or are handed over. Each IPAS asks once, in section 5 · Documents, whether its
 order needs one; a Yes picks the kinds, and each kind stays a to-do until it is
-ticked done. It blocks nothing: Filing only warns while a kind is open. Distinct
+ticked done. It blocks nothing: Filing only warns while a kind is open. Earlier,
+in the Admin Phase, Admin marks on the S0 Evaluation which kinds each product line
+needs, or none. Distinct
 from **Compliance**, whether our offer matches the client's specification; screens
 never say "Compliance" on its own, always "Compliance Requirement(s)". The kinds are
 kept in Settings > Purchasing, on the "Compliance kinds" tab.
+
+**Compliance Officer**:
+The one Admin employee named on an SOR to mark, on the S0 Evaluation, which
+Compliance Requirements each product line needs, or none. Starts as whoever holds
+the Compliance Officer Commission Position; can be changed per SOR. A person, not a team.
+_Avoid_: Admin (alone), Admin in-charge, BAC
 
 **Technical in-charge**:
 The one employee named on an SOR to give its Compliance verdict, picked by
