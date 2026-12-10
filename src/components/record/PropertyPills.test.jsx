@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
 
 import { setupUser } from "@/test/support";
 import PropertyPills from "./PropertyPills";
@@ -104,5 +105,32 @@ describe("PropertyPills", () => {
   it("renders nothing when no pill has a value", () => {
     const { container } = render(<PropertyPills items={[{ label: "IPAS", value: "" }]} />);
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it("shows a link pill with one link per value, and plain text for a value with no way in", () => {
+    render(
+      <MemoryRouter>
+        <PropertyPills
+          items={[
+            {
+              key: "sor",
+              label: "SOR",
+              links: [
+                { text: "S07920", to: "/purchasing/pms/a", state: { returnTo: { path: "/back" } } },
+                { text: "S07921", to: "/purchasing/pms/b" },
+                { text: "S07922" },
+              ],
+            },
+            { key: "none", label: "Transmittal", links: [] },
+          ]}
+        />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole("link", { name: "S07920" })).toHaveAttribute("href", "/purchasing/pms/a");
+    expect(screen.getByRole("link", { name: "S07921" })).toHaveAttribute("href", "/purchasing/pms/b");
+    expect(screen.getByText("S07922")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "S07922" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Transmittal")).not.toBeInTheDocument();
   });
 });

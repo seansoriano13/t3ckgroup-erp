@@ -30,15 +30,29 @@ const statusFact = (figures) => {
 
 /**
  * The headline pills, in order. A fact with no value is left out by PropertyPills. `status` is merged
- * into the Status pill: the picker's options, onChange, footer and the guide beside it.
+ * into the Status pill: the picker's options, onChange, footer and the guide beside it. `returnTo` is the
+ * IPAS's own path, so Close on an SOR's PMS file lands back here. Each S0 number links to that SOR's PMS
+ * file. The app cannot tell beforehand who may open it, so the link stays and the PMS page shows its own
+ * "not found, or not yours to see" block to a reader who may not.
  */
-export function ipasPills(ipas, figures, status = {}) {
+export function ipasPills(ipas, figures, status = {}, returnTo = null) {
   return [
     { key: "entity", label: "Entity", value: ipas.entity },
     { key: "priority", label: "Priority", value: IPAS_PRIORITY_LABELS[ipas.priority] },
     { key: "source", label: "Source", value: IPAS_SOURCE_LABELS[ipas.source] },
     { key: "purpose", label: "Purpose", value: IPAS_PURPOSE_LABELS[ipas.purpose] },
     { key: "status", label: "Status", value: statusFact(figures), ...status },
-    { key: "sor", label: "SOR", value: (ipas.sors ?? []).map((sor) => sor.salesReference).join(", ") },
+    {
+      key: "sor",
+      label: "SOR",
+      links: (ipas.sors ?? [])
+        .filter((sor) => sor.salesReference)
+        .map((sor) => ({
+          key: sor.id,
+          text: sor.salesReference,
+          to: sor.id ? `/purchasing/pms/${sor.id}` : undefined,
+          state: returnTo ? { returnTo: { path: returnTo } } : undefined,
+        })),
+    },
   ];
 }
