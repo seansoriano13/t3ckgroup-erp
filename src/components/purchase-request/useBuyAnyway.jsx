@@ -61,7 +61,7 @@ export function useBuyAnyway(requestId) {
       description={question ?? ""}
       confirmLabel="Buy anyway"
       cancelLabel="Cancel"
-      className={OVER_REQUEST_MODAL}
+      layer={OVER_REQUEST_MODAL}
       onConfirm={() => {
         const go = pending;
         setPending(null);

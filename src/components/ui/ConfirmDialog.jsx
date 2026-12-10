@@ -20,8 +20,9 @@ import { APPROVE_CLASS } from "@/components/ui/approveClass";
  * consequence is the part worth reading. Pass `children` to collect something
  * alongside the question, such as the reason a locked flow is being reopened.
  *
- * It sits at z-80 so it shows above a ModalShell record (z-70) and that record's
- * section drawer (z-75); a caller may pass its own `z-[n]` in `className`.
+ * It sits on the `dialog` layer, above a ModalShell record (`record`) and that
+ * record's section drawer (`record-drawer`); a caller may pass another `layer`
+ * (src/lib/layers.js).
  *
  * Controlled: the caller owns `open`, so the same dialog serves a queue of
  * different questions without remounting. `tone`: "destructive" (red confirm),
@@ -41,11 +42,12 @@ export default function ConfirmDialog({
   hideCancel = false,
   className,
   footerClassName,
+  layer = "dialog",
   children,
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent sheet={false} className={cn("z-[80] sm:max-w-md", className)}>
+      <DialogContent sheet={false} layer={layer} className={cn("sm:max-w-md", className)}>
         {/* `pr-10` keeps the title clear of DialogContent's own close button,
             which is absolutely positioned at top-2 right-2 — on a dialog with
             roomier padding it otherwise sits on top of the title text and

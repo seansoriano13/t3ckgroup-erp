@@ -72,7 +72,7 @@ export default function SidePanel({
       {sticky ? (
         <div
           data-slot="side-panel-bar"
-          className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+          className="fixed inset-x-0 bottom-0 z-bar border-t border-border bg-card p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
         >
           <DrawerTrigger
             render={<Button type="button" variant="outline" className="h-auto min-h-9 w-full justify-between whitespace-normal py-1.5 text-left" />}
@@ -90,7 +90,8 @@ export default function SidePanel({
       <DrawerContent
         side={phone ? "bottom" : "right"}
         style={phone ? undefined : { width }}
-        className={cn(layer, !phone && "max-w-[90vw]")}
+        layer={layer}
+        className={cn(!phone && "max-w-[90vw]")}
       >
         <div className="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
           <DrawerTitle>{label}</DrawerTitle>

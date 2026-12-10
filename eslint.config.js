@@ -6,14 +6,16 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 import noPrimaryDecoration from './src/lib/linting/no-primary-decoration.js'
 import noRawHtml, { DISABLE_MESSAGE as NO_RAW_HTML_DISABLE, isExempt as isSharedUi } from './src/lib/linting/no-raw-html.js'
 import noIsoDateSlice from './src/lib/linting/no-iso-date-slice.js'
+import noRawZIndex, { DISABLE_MESSAGE as NO_RAW_Z_INDEX_DISABLE } from './src/lib/linting/no-raw-z-index.js'
 import requirePageShell, { DISABLE_MESSAGE as PAGE_SHELL_DISABLE } from './src/lib/linting/require-page-shell.js'
 import { createRefuseDisableProcessor } from './src/lib/linting/refuse-disable.js'
 
-// Neither guard rule can be switched off inline in feature code.
+// No guard rule can be switched off inline in feature code.
 const refuseDisableProcessor = createRefuseDisableProcessor(
   {
     'no-raw-html': NO_RAW_HTML_DISABLE,
     'require-page-shell': PAGE_SHELL_DISABLE,
+    'no-raw-z-index': NO_RAW_Z_INDEX_DISABLE,
   },
   isSharedUi,
 )
@@ -47,6 +49,7 @@ export default defineConfig([
           'no-primary-decoration': noPrimaryDecoration,
           'no-raw-html': noRawHtml,
           'no-iso-date-slice': noIsoDateSlice,
+          'no-raw-z-index': noRawZIndex,
           'require-page-shell': requirePageShell,
         },
       },
@@ -68,6 +71,8 @@ export default defineConfig([
       // ADR 0039: dates are Manila dates; use src/lib/manilaDate.js.
       'local/no-iso-date-slice': 'error',
       'local/require-page-shell': 'error',
+      // ADR 0058: one stacking ladder; no raw z-index above 30 (src/lib/layers.js).
+      'local/no-raw-z-index': 'error',
     },
   },
   {
