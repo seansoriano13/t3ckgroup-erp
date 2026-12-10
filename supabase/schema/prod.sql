@@ -3500,11 +3500,11 @@ create policy "Allow insert on committee_task_logs" on public."committee_task_lo
   for insert
   to authenticated
   with check (true);
-create policy "Allow read on committee_task_logs" on public."committee_task_logs"
+create policy "Group Task history follows the Group Task read rule" on public."committee_task_logs"
   as permissive
   for select
   to authenticated
-  using (true);
+  using (committee_task_visible(committee_task_id));
 create policy "committee_task_members_delete" on public."committee_task_members"
   as permissive
   for delete
