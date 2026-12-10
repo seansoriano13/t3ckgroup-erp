@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Megaphone, Plus, Timer } from "lucide-react";
 import toast from "react-hot-toast";
+import { useSearchParams } from "react-router";
 import PageShell from "@/components/ui/PageShell";
 import PageLoading from "@/components/ui/PageLoading";
 import QueryError from "@/components/ui/QueryError";
@@ -65,7 +66,9 @@ export default function MemosPage() {
   const { isHr, isSuperAdmin } = getPermissionContext(user);
   const canPost = !!(isHr || isSuperAdmin);
   const { recordId, open, step, close } = useRecordParam();
-  const [onlyToSign, setOnlyToSign] = useState(false);
+  const [searchParams] = useSearchParams();
+  // The slim reminder opens the list already filtered to what still needs a signature (#1585).
+  const [onlyToSign, setOnlyToSign] = useState(searchParams.get("filter") === "to-sign");
   const [posting, setPosting] = useState(false);
   const [settingHours, setSettingHours] = useState(false);
 

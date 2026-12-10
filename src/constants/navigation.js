@@ -74,6 +74,8 @@ export const NAV_MODULES = {
         label: "Memos",
         link: "/memos",
         icon: Megaphone,
+        // Memos still to sign (#1585): stays until the person signs.
+        badgeKey: "memos",
         isPermitted: () => true,
       },
       // What changed in the ERP, for everyone (ADR 0030). The What's new
