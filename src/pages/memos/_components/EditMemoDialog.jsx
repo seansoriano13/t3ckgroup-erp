@@ -115,15 +115,23 @@ function EditMemoForm({ memo, onOpenChange }) {
             Save as
             <span className="text-red-11" aria-hidden="true">*</span>
           </legend>
-          {KINDS.map((k) => (
-            <label key={k.value} className={`flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5 ${kind === k.value ? "border-primary bg-muted/40" : "border-border"}`}>
-              <input type="radio" name="memo-edit-kind" value={k.value} checked={kind === k.value} onChange={() => setKind(k.value)} disabled={busy} className="mt-1" />
-              <span>
-                <span className="block text-sm font-semibold text-foreground">{k.label}</span>
-                <span className="block text-xs text-muted-foreground">{k.hint}</span>
-              </span>
-            </label>
-          ))}
+          <div role="radiogroup" aria-label="Save as" className="space-y-2">
+            {KINDS.map((k) => (
+              <Button
+                key={k.value}
+                type="button"
+                role="radio"
+                aria-checked={kind === k.value}
+                variant="outline"
+                disabled={busy}
+                onClick={() => setKind(k.value)}
+                className={`h-auto w-full flex-col items-start gap-0.5 whitespace-normal px-3 py-2.5 text-left ${kind === k.value ? "border-primary bg-muted/40" : ""}`}
+              >
+                <span className="text-sm font-semibold text-foreground">{k.label}</span>
+                <span className="text-xs font-normal text-muted-foreground">{k.hint}</span>
+              </Button>
+            ))}
+          </div>
           {tried && !kind && <p className="text-xs text-red-11">Pick Small fix or New version.</p>}
         </fieldset>
       </div>
