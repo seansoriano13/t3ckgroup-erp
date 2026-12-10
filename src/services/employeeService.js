@@ -128,6 +128,19 @@ async function onTechnicalInchargeSomewhere(employee) {
 }
 
 /**
+ * Is the employee the Compliance Officer of at least one S0 Evaluation (#1582)? They get the Technical entry in the
+ * menu, where their S0 Evaluations are listed. A failure reads as "no": a convenience for the navigation, never the gate.
+ */
+async function complianceOfficerSomewhere(employee) {
+  try {
+    const { data, error } = await supabase.from("costing_matrices").select("id").eq("compliance_officer_id", employee.id).limit(1);
+    return !error && (data || []).length > 0;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Is the employee on the Evaluation list, the people who approve an S0 Evaluation? They get the Technical entry in
  * the menu, where the evaluations waiting for approval are. A failure reads as "no": this is a convenience for the
  * navigation, never the gate (the database is).
@@ -199,6 +212,7 @@ export const employeeService = {
     const isStandaloneReader = await readsStandaloneEvaluation();
     const isTechnicalIncharge = await onTechnicalInchargeSomewhere(data);
     const isOnEvaluationList = await onEvaluationList(data);
+    const isComplianceOfficer = await complianceOfficerSomewhere(data);
     return {
       id: data.id,
       email: data.email,
@@ -231,6 +245,8 @@ export const employeeService = {
       isStandaloneReader,
       // Named the Technical in-charge of an S0 Evaluation: the nav shows Technical.
       isTechnicalIncharge,
+      // Named the Compliance Officer of an S0 Evaluation (#1582): the nav shows Technical, where their S0 Evaluations are.
+      isComplianceOfficer,
       // On the Evaluation list: the nav shows Technical, where the evaluations waiting for approval are.
       isOnEvaluationList,
       // The What's New popup's seen flag lives on the account, so a new browser stays quiet (#1041).

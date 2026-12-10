@@ -451,6 +451,12 @@ export function stubIpasRpcs({
     return null
   })
 
+  // The IPAS's asks for the Landed Cost maths (#1642), each with its charge kind's label.
+  const askRowsFor = (ipasId) =>
+    rowsOf("ipas_payment_asks")
+      .filter((a) => a.ipas_id === ipasId)
+      .map((a) => ({ ...a, kind: rowsOf("ipas_options").find((o) => o.id === a.charge_kind_id)?.label ?? null }))
+
   // ipas_landed_cost (#283): the IPAS page's Landed Cost, for whoever may read the IPAS. The real
   // maths is the database's; this answers with the fake's copy (landedCostFake.js).
   stubRpc("ipas_landed_cost", (args) => {
@@ -462,6 +468,7 @@ export function stubIpasRpcs({
       payments: rowsOf("ipas_payments").filter((p) => p.ipas_id === row.id),
       charges: rowsOf("ipas_charges").filter((p) => p.ipas_id === row.id),
       freight: { amount: row.freight_amount, currency: row.freight_currency, billedBySupplier: row.freight_billed_by_supplier },
+      asks: askRowsFor(row.id),
       split: row.landed_cost_split || "value",
       computationStatus: row.computation_status || "encoding",
       filed: row.state === "filed",
@@ -531,6 +538,7 @@ export function stubIpasRpcs({
       payments: rowsOf("ipas_payments").filter((p) => p.ipas_id === row.id),
       charges: rowsOf("ipas_charges").filter((p) => p.ipas_id === row.id),
       freight: { amount: row.freight_amount, currency: row.freight_currency, billedBySupplier: row.freight_billed_by_supplier },
+      asks: askRowsFor(row.id),
       split: row.landed_cost_split || "value",
       computationStatus: row.computation_status || "encoding",
       filed: row.state === "filed",
@@ -1700,6 +1708,22 @@ export function stubIpasRpcs({
     if (![1, 3, 6, 7].includes(section)) refuse("22023", `${fn}: only sections 1, 2, 3 and 4 can be sent back`)
   }
 
+  // #1644: the asks still open on an IPAS, one phrase each, as the database words them.
+  const openAskPhrases = (ipasId) => {
+    const ipas = rowsOf("ipas").find((row) => row.id === ipasId)
+    const poCurrency = String(ipas?.odoo_copy?.po?.currency ?? "").trim().toUpperCase()
+    const purposeLabel = { down_payment: "Down payment", balance: "Balance", full_payment: "Full payment", charge: "Charge" }
+    return rowsOf("ipas_payment_asks")
+      .filter((ask) => ask.ipas_id === ipasId && !ask.closed_at)
+      .sort((a, b) => String(a.asked_at).localeCompare(String(b.asked_at)))
+      .map((ask) => {
+        const kind = ask.charge_kind_id ? rowsOf("ipas_options").find((o) => o.id === ask.charge_kind_id)?.label : null
+        const amount = Number(ask.amount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+        return `${kind || purposeLabel[ask.purpose] || ask.purpose} of ${`${ask.currency || poCurrency} ${amount}`.trim()}`
+      })
+  }
+  stubRpc("ipas_open_asks", (args) => openAskPhrases(args.p_ipas_id))
+
   // #1124: the payments Filing waits on, as the database words them.
   stubRpc("ipas_payments_waiting_for_pesos", (args) => {
     const ipas = rowsOf("ipas").find((row) => row.id === args.p_ipas_id)
@@ -1759,10 +1783,14 @@ export function stubIpasRpcs({
         if (!has(7, "received") || !has(7, "noted") || !has(7, "checked")) {
           refuse("55000", "ipas_sign: Approved needs Received, Noted and Checked first")
         }
+        const openAsks = openAskPhrases(ipas.id)
+        if (openAsks.length > 0) {
+          refuse("22023", `ipas_sign: Filing waits for the open asks of ${ipas.number}: ${openAsks.join("; ")}`)
+        }
         if (ipas.computation_status !== "lc_odoo_done") {
           refuse(
             "55000",
-            `ipas_sign: ${ipas.number} can't be filed until LC Odoo Done: Landed Cost is still provisional, and Filing freezes it as final`,
+            `ipas_sign: ${ipas.number} can't be filed until LC Odoo Done: Landed Cost is still a Draft, and Filing freezes it as final`,
           )
         }
       }

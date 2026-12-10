@@ -26,6 +26,7 @@ import {
   ClipboardCheck,
   Banknote,
   Inbox,
+  Megaphone,
 } from "lucide-react";
 import { canManageGroupTasks, getPermissionContext, isNavEntryVisible } from "@/utils/permissions";
 import { fileableActivityTypes, newActivityLabel } from "@/utils/activityFiling";
@@ -65,6 +66,16 @@ export const NAV_MODULES = {
         label: "Calendar",
         link: "/calendar",
         icon: CalendarDays,
+        isPermitted: () => true,
+      },
+      // Memos from HR, for everyone (spec #1580): the Memos meant for you, and the ones to sign.
+      {
+        key: "workspace.memos",
+        label: "Memos",
+        link: "/memos",
+        icon: Megaphone,
+        // Memos still to sign (#1585): stays until the person signs.
+        badgeKey: "memos",
         isPermitted: () => true,
       },
       // What changed in the ERP, for everyone (ADR 0030). The What's new

@@ -55,6 +55,16 @@ export function askLine(ask, currency) {
   return `${askWhat(ask)} · ${amount}${percentText}${priorityText}${note}`;
 }
 
+/** One open ask as the database words it for the filing refusal: "Freight of USD 500.00" (`_ipas_open_asks_list`). */
+export function openAskPhrase(ask, currency) {
+  const amount = Number(ask.amount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const what = ask.charge_kind?.label || (ask.purpose === "freight" ? "Freight" : askWhat(ask));
+  return `${what} of ${`${askCurrency(ask, currency) ?? ""} ${amount}`.trim()}`;
+}
+
+/** Every open ask on the IPAS, oldest first, worded as `ipas_open_asks` words them; Your move and the filing dialog say the same. */
+export const openAskPhrases = (ipas) => openAsksByAge(ipas, () => true).map((ask) => openAskPhrase(ask, ipas.currency));
+
 const openAsksByAge = (ipas, wanted) =>
   (ipas?.payment_asks ?? [])
     .filter((ask) => ask && !ask.closed_at && wanted(ask))

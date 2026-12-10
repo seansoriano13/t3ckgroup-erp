@@ -322,6 +322,37 @@ describe("IPAS section 7 and Filing", () => {
       expect(within(dialog).getByRole("button", { name: "Approve and file" })).toBeDisabled();
     });
 
+    it("names the asks still open and turns Approve and file off (#1644)", async () => {
+      const row = ipas();
+      approvedFirstSections(row);
+      givenThroughChecked(row);
+      db.seed("ipas_payment_asks", { ipas_id: row.id, purpose: "charge", charge_kind_id: options.charge_kind["Brokerage Fee"].id, currency: "PHP", amount: 4200, priority: "high" });
+      signIn(boss);
+      const user = setupUser();
+
+      renderDetail(row.id);
+      await openSignReview(user, "file");
+
+      const dialog = await screen.findByRole("dialog", { name: "Approve and file" });
+      const open = await within(dialog).findByTestId("ipas-filing-open-asks");
+      expect(open).toHaveTextContent("Filing waits for the open asks");
+      expect(open).toHaveTextContent("Brokerage Fee of PHP 4,200.00");
+      expect(within(dialog).getByRole("button", { name: "Approve and file" })).toBeDisabled();
+    });
+
+    it("says on Your move's filing step that it waits for the open asks (#1644)", async () => {
+      const row = ipas();
+      approvedFirstSections(row);
+      givenThroughChecked(row);
+      db.seed("ipas_payment_asks", { ipas_id: row.id, purpose: "charge", charge_kind_id: options.charge_kind["Brokerage Fee"].id, currency: "PHP", amount: 4200, priority: "high" });
+      signIn(boss);
+
+      renderDetail(row.id);
+
+      // Worded exactly as the filing dialog and the database word the ask (#1641).
+      expect(await screen.findByText(/Filing waits until every ask is paid or withdrawn: Brokerage Fee of PHP 4,200\.00\./)).toBeInTheDocument();
+    });
+
     it("offers Approve and file once every payment has its pesos (#1124)", async () => {
       stubEdgeFunction("odoo-po-ipas", (body) => ({ success: true, found: true, ...usdCopy(body.poNumber) }));
       const foreign = ipas({ po_number: "P03101", odoo_copy: usdCopy("P03101") });

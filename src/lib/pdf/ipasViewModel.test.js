@@ -102,7 +102,7 @@ describe("Landed Cost mark", () => {
     const { landedCost } = vm({ row: { computation_status: "encoded" } }).section6
 
     expect(landedCost.status).toBe("provisional")
-    expect(landedCost.label).toBe("Provisional")
+    expect(landedCost.label).toBe("Draft")
   })
 
   it("turns final once LC Odoo Done is reached", () => {
@@ -120,22 +120,23 @@ describe("Landed Cost mark", () => {
     expect(buildIpasViewModel(stale).section6.landedCost.status).toBe("final")
   })
 
-  it("is marked an estimate while a payment's pesos taken from the bank are blank (#604)", () => {
+  it("is a Draft while a payment's pesos taken from the bank are blank, and says why (#604, #1643)", () => {
     const base = makePrintableIpas({ row: { computation_status: "encoded" } })
     const estimating = {
       ...base,
       landedCost: {
         ...base.landedCost,
         estimate: true,
+        reasons: { notMarkedFinal: false, paymentsWithoutPesos: 1, openAsks: { count: 0, leftOut: 0, items: [] } },
         estimates: [{ paymentId: "p1", kind: "payment", paidOn: "2026-10-01", amount: 640, referenceRate: 56, rateDate: "2026-09-28", php: 35840 }],
       },
     }
     const lc = buildIpasViewModel(estimating).section6.landedCost
-    expect(lc.label).toBe("Estimate")
+    expect(lc.label).toBe("Draft")
     expect(lc.status).toBe("provisional")
-    expect(lc.note).toMatch(/^Estimate: A payment is taken at the Reference Rate of its payment date/)
+    expect(lc.note).toMatch(/^Draft because a payment has no pesos taken from the bank yet/)
     expect(lc.note).not.toMatch(/the rate actually paid/)
-    expect(buildIpasViewModel(estimating).footer.landedCost).toBe("Landed Cost estimate")
+    expect(buildIpasViewModel(estimating).footer.landedCost).toBe("Landed Cost draft")
   })
 
   it("prints per unit and in total, converted at the rate paid", () => {
@@ -480,3 +481,20 @@ describe("payment share (#1192)", () => {
     expect(kinds.some((k) => /%/.test(k))).toBe(true);
   });
 });
+
+describe("Landed Cost with an ask still open (#1643)", () => {
+  it("prints Draft with the why line, even marked final, until the ask is paid", () => {
+    const base = makePrintableIpas({ row: { computation_status: "lc_odoo_done" } })
+    const asking = {
+      ...base,
+      landedCost: {
+        ...base.landedCost,
+        status: "provisional",
+        reasons: { notMarkedFinal: false, paymentsWithoutPesos: 0, openAsks: { count: 1, countedCount: 1, leftOutCount: 0, items: [{ kind: "Freight", counted: true }] } },
+      },
+    }
+    const lc = buildIpasViewModel(asking).section6.landedCost
+    expect(lc.label).toBe("Draft")
+    expect(lc.note).toMatch(/^Draft because an ask is not paid yet and counted at the amount asked\./)
+  })
+})

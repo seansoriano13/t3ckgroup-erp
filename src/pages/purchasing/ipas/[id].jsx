@@ -1,7 +1,7 @@
 import RecordNotFound from "@/components/ui/RecordNotFound";
 import { isRecordId } from "@/utils/recordLink";
 import { useEffect, useRef, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 
@@ -134,7 +134,7 @@ function typingInitialValue(field, ipas) {
  * #244 adds the money: payments in section 1 and charges in section 3
  * (Purchasing or Finance), the typed P.I/QT Amount and the freight service,
  * and, in section 6, the computation status and Landed Cost with its
- * provisional or final mark.
+ * Draft or Final mark.
  *
  * #245 adds bank details to section 3, with the changed-account flag beside the
  * Account #. Purchasing types them; Finance and the section 1 and 3 approvers
@@ -159,6 +159,7 @@ function IpasPage({ onClose }) {
   const { id } = useParams();
   // A chat notification opens `?view=chat`: the page jumps to the chat.
   const [searchParams] = useSearchParams();
+  const location = useLocation();
   const chatFocus = searchParams.get("view") === "chat";
   const queryClient = useQueryClient();
   const { user } = useAuth();
@@ -1177,7 +1178,7 @@ function IpasPage({ onClose }) {
                       }
                     : {}),
                   after: ipas.status ? <IpasStatusGuideButton open={statusGuide} onOpenChange={setStatusGuide} /> : null,
-                })}
+                }, `${location.pathname}${location.search}`)}
               />
               {/* The Payment status (ADR 0055), beside the IPAS Status and separate from it. */}
               {digest.figures.paymentStatus && digest.figures.paymentStatus !== "not_due_yet" && (

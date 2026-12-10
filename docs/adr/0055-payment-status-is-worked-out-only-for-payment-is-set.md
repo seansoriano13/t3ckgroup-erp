@@ -39,7 +39,7 @@ Re-asked whether the Payment status should fold into the IPAS Status. Kept apart
 
 ## Amendment, 2026-11-25: "For payment" is added like a payment, several at once, and leaves the IPAS Status
 
-Ma'am Girly (201) found TGIPAS_063 reading "DP paid · 10% paid, 90% left" when nothing had been paid: with "Ask for payment" tucked in the record's More menu, Purchasing had recorded the down payment as a payment so the GM would see it. The list also showed money in two columns that looked alike (amber Payment Approval beside blue DP paid). Changes:
+Purchasing found TGIPAS_063 reading "DP paid · 10% paid, 90% left" when nothing had been paid: with "Ask for payment" tucked in the record's More menu, Purchasing had recorded the down payment as a payment so the GM would see it. The list also showed money in two columns that looked alike (amber Payment Approval beside blue DP paid). Changes:
 
 - **An ask is added where payments are added.** "Add payment" and "Add charge" first ask "Paid already" or "For payment (not paid yet)", with nothing picked. The More menu item goes. An open ask shows as a grey row among the payments (or charges) with "Record as paid", which opens the form filled in. A Balance ask fills in Full payment when it pays off what is left, else Payment.
 - **Anything that needs paying can be asked, not only the supplier.** Down payment, Balance, or any Charge kind (freight, duties and taxes, brokerage), because the GM pays the forwarder and the customs too. A Charge's ask is in the currency it is billed in.

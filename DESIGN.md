@@ -300,7 +300,9 @@ Headings are stable anchors; a lint message links to the heading of the Primitiv
 `components/record/RecordHeader.jsx`. The top of every Purchasing record window. Props: `reference` (mono, or a word with `mono={false}`), `name`, `badge` (`{ label, theme?, status? }`: one StatusBadge, a record has exactly one), `line` (the one quiet line: who and when). The title reads "reference · name".
 
 #### Property pills
-`components/record/PropertyPills.jsx`. A record's headline facts as a row of round pills under the header. A pill the viewer may change opens a small picker (`options`, `onChange`); the rest are read-only. A second status (an IPAS's Paid) is a pill, never a second badge. Built on `PropertyPill` and `Dropdown`.
+`components/record/PropertyPills.jsx`. A record's headline facts as a row of round pills under the header. A pill the viewer may change opens a small picker (`options`, `onChange`); the rest are read-only. A second status (an IPAS's Paid) is a pill, never a second badge. A pill whose value is links to other records (an IPAS's SORs, its Transmittals) takes `links` (`[{ key?, text, to?, state? }]`) instead of `value`, in the same size and outline as the read-only ones; a link with no `to` is plain text. Built on `PropertyPill` and `Dropdown`.
+
+`components/record/RecordLinks.jsx`. The one comma-separated list of links to other records: a link pill's value in `PropertyPills` and a done line in Your move. Text colour with an underline on hover (the Button `link` variant), real anchors so Ctrl+click opens a new tab. Props: `links` (`[{ key?, text, to?, state? }]`), `className` (on each item).
 
 #### Detail grid
 `components/record/DetailGrid.jsx`. A record's fields in an auto-fill grid: an 11px uppercase label above each value. Props: `items` (`{ label, value, mono? }`), `hideEmpty`, `min`. A missing value reads as a dash. It replaces label-beside-value and grey normal-case labels, so the read view matches the edit forms.

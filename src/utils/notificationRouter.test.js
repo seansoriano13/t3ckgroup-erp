@@ -314,6 +314,13 @@ describe("handleNotificationRoute", () => {
       expect(navigate).toHaveBeenCalledWith("/approvals/purchase-requests?record=pr-1")
     })
 
+    it("opens a new Memo, and a Memo reminder, on the Memos page (spec #1580)", () => {
+      handleNotificationRoute({ type: "MEMO_POSTED", reference_id: "memo-1" }, employee, navigate, onClose)
+      expect(navigate).toHaveBeenLastCalledWith("/memos?record=memo-1")
+      handleNotificationRoute({ type: "MEMO_REMINDER", reference_id: "memo-2" }, employee, navigate, onClose)
+      expect(navigate).toHaveBeenLastCalledWith("/memos?record=memo-2")
+    })
+
     it("sends procurement notifications to the deal, not to purchasing's task", () => {
       // The naming is load-bearing. The branch above this one is
       // `type.includes("TASK")`, so calling these PROCUREMENT_TASK_* would
@@ -428,6 +435,25 @@ describe("handleNotificationRoute", () => {
       navigate,
       onClose,
     )
+
+    expect(navigate).toHaveBeenCalledWith("/technical/sor-1")
+    expect(onClose).toHaveBeenCalled()
+  })
+
+  it("opens the S0 Evaluation sheet of the SOR a Compliance Officer notice names (#1582)", () => {
+    handleNotificationRoute(
+      { type: "COSTING_COMPLIANCE_OFFICER_NAMED", reference_id: "sor-1" },
+      employee,
+      navigate,
+      onClose,
+    )
+
+    expect(navigate).toHaveBeenCalledWith("/technical/sor-1")
+    expect(onClose).toHaveBeenCalled()
+  })
+
+  it.each(["COSTING_COMPLIANCE_REQUIRED", "COSTING_SUPPLIER_LACKS_CERT"])("opens the S0 Evaluation sheet of the SOR a %s notice names (#1589)", (type) => {
+    handleNotificationRoute({ type, reference_id: "sor-1" }, employee, navigate, onClose)
 
     expect(navigate).toHaveBeenCalledWith("/technical/sor-1")
     expect(onClose).toHaveBeenCalled()

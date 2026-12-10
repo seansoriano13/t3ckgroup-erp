@@ -211,7 +211,7 @@ export function flowPublishWarnings({ stages = [], edges = [], conditionsByStage
   if (!entry) return []
 
   const opensMatrix = (id) => (actionsByStage[id] ?? []).some((a) => a.kind === "open_costing_matrix" || a.kind === "evaluate_specification")
-  const costingKinds = ["costing_priced", "costing_settled", "costing_evaluation_approved"]
+  const costingKinds = ["costing_priced", "costing_settled", "costing_evaluation_approved", "costing_compliance_answered"]
 
   // Walk from the entry, never through (or onto) a Stage that opens the matrix.
   const seen = new Set()

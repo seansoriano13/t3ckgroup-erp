@@ -57,6 +57,8 @@ export function dealTeamIds(opportunity) {
 
 /** Is the employee in the Technical sub-department? Trimmed and case-insensitive, as the database checks (#908). */
 export const isTechnicalEmployee = (employee) => String(employee?.subDepartment ?? "").trim().toLowerCase() === "technical";
+/** The Compliance Officer is an Admin employee (#1582), the same trimmed, any-case rule the database checks. */
+export const isAdminEmployee = (employee) => String(employee?.subDepartment ?? "").trim().toLowerCase() === "admin";
 
 /**
  * Who can be named incharge, and what to call them (#268): the Sales in-charge is picked from the
@@ -79,6 +81,7 @@ export function useInchargeOptions(opportunity) {
       salesOptions: employees.filter((e) => team.has(e.id)).map(option),
       purchasingOptions: employees.filter((e) => e.has_purchasing_flow).map(option),
       technicalOptions: employees.filter(isTechnicalEmployee).map(option),
+      complianceOfficerOptions: employees.filter(isAdminEmployee).map(option),
       nameOf: (id) => employees.find((e) => e.id === id)?.name ?? null,
     };
   }, [employees, opportunity]);

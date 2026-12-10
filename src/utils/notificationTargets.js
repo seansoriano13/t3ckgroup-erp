@@ -138,6 +138,8 @@ const myRequestTarget = ({ notif, navigate }) =>
 const bugReportTarget = ({ notif, navigate }) =>
   navigate(`/bug-reports?record=${encodeURIComponent(notif.reference_id)}`);
 
+const memoTarget = ({ notif, navigate }) => navigate(`/memos?record=${encodeURIComponent(notif.reference_id)}`);
+
 /** A new Activity goes to the approver, whose page reads `?record=`. */
 const meetingApprovalTarget = ({ notif, navigate }) =>
   navigate(`/approvals/meetings?record=${encodeURIComponent(notif.reference_id)}`);
@@ -197,6 +199,11 @@ export const NOTIFICATION_TARGETS = {
   BID_DECISION_APPROVAL_NEEDED: { module: "sors", icon: "Briefcase", target: evaluationApprovalTarget },
   BID_DECISION_APPROVAL_ANSWERED: { module: "sors", icon: "Briefcase", target: evaluationSheetTarget },
   COSTING_EVALUATION_ASSIGNED: { module: "sors", icon: "Briefcase", target: technicalSheetTarget },
+  // #1582: named the Compliance Officer of an S0 Evaluation. reference_id is the SOR; opens the S0 Evaluation sheet.
+  COSTING_COMPLIANCE_OFFICER_NAMED: { module: "sors", icon: "Briefcase", target: technicalSheetTarget },
+  // #1589: a product needs Compliance Requirements kinds (to the Purchasing Incharge), and the supplier does not have them (to the Deal Owner). reference_id is the SOR; opens the S0 Evaluation sheet.
+  COSTING_COMPLIANCE_REQUIRED: { module: "sors", icon: "Briefcase", target: technicalSheetTarget },
+  COSTING_SUPPLIER_LACKS_CERT: { module: "sors", icon: "Briefcase", target: technicalSheetTarget },
 
   // ---- purchasing ----
   PURCHASE_REQUEST_OPENED: { module: "purchasing", icon: "FileText", target: purchaseRequestTarget() },
@@ -311,6 +318,9 @@ export const NOTIFICATION_TARGETS = {
   // ---- other ----
   // #1511: the daily approval check found a difference; it has no page of its own, so the click opens Approvals.
   APPROVAL_DIFFERENCE: { module: "other", icon: "ShieldAlert", target: ({ navigate }) => navigate("/approvals/all") },
+  // #1581: a new Memo (and its reminder, #1588) opens on the Memos page.
+  MEMO_POSTED: { module: "other", icon: "Megaphone", target: memoTarget },
+  MEMO_REMINDER: { module: "other", icon: "Megaphone", target: memoTarget },
   BUG_REPORT_SUBMITTED: { module: "other", icon: "ShieldAlert", target: bugReportTarget },
   BUG_REPORT_NOTE: { module: "other", icon: "ShieldAlert", target: bugReportTarget },
   // Old rows still in people's bells from features that were replaced (spec #1013, A8).
