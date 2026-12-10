@@ -201,7 +201,7 @@
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
     background-color: rgba(0, 0, 0, 0.2);
-    z-index: 5000;
+    z-index: var(--z-index-cover);
   }
 
   /* PROPERTY PILL */
@@ -313,7 +313,7 @@
 }
 
 .react-datepicker-popper {
-  z-index: 9999 !important;
+  z-index: var(--z-index-popover) !important;
   animation: popover-in 0.15s ease-out;
 }
 
@@ -632,6 +632,29 @@
 
   /* Uppercase tracked key-label role (DESIGN.md typography "label"): field keys, status badges. */
   --text-label: 11px;
+}
+
+/*
+ * The stacking ladder (ADR 0058), lowest first. Each line makes a `z-<name>` class;
+ * src/lib/layers.js lists the same names for code. Anything that floats over the page
+ * sits on one of these. A plain number (up to 30) only orders things inside one
+ * component. Lint (local/no-raw-z-index) refuses any other number.
+ * `static`: the variables are always written out, so style objects can use them.
+ */
+@theme static {
+  --z-index-bar: 40; /* fixed page bars: selection toolbar, phone bottom bar, phone top bar */
+  --z-index-nav: 50; /* the side menu */
+  --z-index-drawer: 60; /* side panel (Drawer) opened from a page */
+  --z-index-record: 70; /* record window: SOR, task, request, big forms */
+  --z-index-record-drawer: 75; /* side panel opened from a record window */
+  --z-index-dialog: 80; /* every other dialog, including confirms opened from a record */
+  --z-index-dialog-over: 90; /* a dialog opened from a dialog, the chat window, image preview */
+  --z-index-floating: 95; /* a floating tool window that stays open while you work */
+  --z-index-popover: 100; /* menus, select lists, date pickers, mention lists: above any window */
+  --z-index-cover: 110; /* full-screen covers: loading screen, image viewer, drag preview */
+  --z-index-tooltip: 120;
+  --z-index-banner: 130; /* the staging banner */
+  --z-index-toast: 140;
 }
 
 /* 

@@ -70,7 +70,7 @@ export default function ReplaceItemDialog({ open, onOpenChange, item, requestId 
     <ModalShell
       open={open}
       onOpenChange={(next) => (next ? onOpenChange(true) : close())}
-      className={OVER_REQUEST_MODAL}
+      layer={OVER_REQUEST_MODAL}
       crumbs={["Purchase Requests", "Replace a product"]}
       actions={
         <Button disabled={!valid || busy} onClick={() => replaceMutation.mutate()}>

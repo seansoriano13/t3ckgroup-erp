@@ -493,7 +493,8 @@ export default function TaskDetails({
       <RecordModalContent
         showCloseButton={false}
         onKeyDown={handleKeyDown}
-        className="z-[70] flex flex-col transition-all duration-300"
+        layer="record"
+        className="flex flex-col transition-all duration-300"
       >
         {/* CONTENT WRAPPER */}
         <div

@@ -51,7 +51,7 @@ export default function SaveGroupTaskTemplateModal({
     <Dialog open={isOpen} onOpenChange={(open) => !open && !isSaving && onClose()}>
       <DialogContent
         showCloseButton={false}
-        className="p-0 gap-0 z-[80] shadow-2xl flex flex-col w-[480px] max-w-[95vw] rounded-2xl overflow-hidden border border-border bg-card"
+        className="p-0 gap-0 shadow-2xl flex flex-col w-[480px] max-w-[95vw] rounded-2xl overflow-hidden border border-border bg-card"
       >
         {/* Header */}
         <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-border/70 shrink-0">

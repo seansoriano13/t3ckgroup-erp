@@ -11,7 +11,8 @@ export default function SorWindowSkeleton({ isOpen, onClose }) {
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose?.()}>
       <RecordModalContent
         showCloseButton={false}
-        className="z-[70] flex flex-col shadow-[0_12px_40px_-12px_rgba(0,0,0,0.22)]"
+        layer="record"
+        className="flex flex-col shadow-[0_12px_40px_-12px_rgba(0,0,0,0.22)]"
       >
         <div role="status" aria-label="Loading SOR" className="flex min-h-0 flex-1 flex-col gap-5 p-6">
           <span className="sr-only">Loading SOR…</span>

@@ -4,6 +4,7 @@ import * as React from "react";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 
 import { cn } from "@/lib/utils";
+import { layerClass } from "@/lib/layers";
 import { Button } from "@/components/ui/button";
 import { XIcon } from "lucide-react";
 
@@ -23,14 +24,15 @@ function DialogClose({ ...props }) {
   return <DialogPrimitive.Close data-slot="dialog-close" {...props} />;
 }
 
-function DialogOverlay({ className, ...props }) {
+function DialogOverlay({ className, layer = "dialog", ...props }) {
   return (
     <DialogPrimitive.Backdrop
       data-slot="dialog-overlay"
       forceRender
       className={cn(
-        "fixed inset-0 isolate z-[80] bg-black/30 backdrop-blur-sm duration-100 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fill-mode-forwards data-closed:fade-out-0",
+        "fixed inset-0 isolate bg-black/30 backdrop-blur-sm duration-100 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fill-mode-forwards data-closed:fade-out-0",
         className,
+        layerClass(layer),
       )}
       {...props}
     />
@@ -42,22 +44,23 @@ function DialogContent({
   children,
   showCloseButton = true,
   sheet = true,
+  layer = "dialog",
   ...props
 }) {
-  // Every dialog sits on the dialog layer, z-[80], above the record windows (z-[70],
-  // ModalShell and RecordModalContent) and slide-overs opened over them (z-[75]), so
-  // one opened from a record window shows on top of it (#929). Dropdowns, selects,
-  // tooltips and toasts sit far above (z-[10001] and up). A dialog with its own layer
-  // (`z-[70]` for a record window) lifts or lowers its backdrop to match, so the
-  // backdrop always dims what is beneath the dialog, never the dialog itself.
-  const layer = typeof className === "string" ? className.match(/(?:^|\s)(z-\[\d+\])/)?.[1] : undefined;
+  // `layer` is a name from the stacking ladder (src/lib/layers.js, ADR 0058). Every
+  // dialog sits on `dialog`, above the record windows (`record`) and the side panels
+  // opened over them (`record-drawer`), so one opened from a record window shows on
+  // top of it (#929). Menus, tooltips and toasts sit above every dialog.
+  // The backdrop and the dialog get the same layer, and it goes last so a z class in
+  // `className` cannot override it: the backdrop never covers its own dialog.
+  const z = layerClass(layer);
   return (
     <DialogPortal>
-      <DialogOverlay className={layer} />
+      <DialogOverlay layer={layer} />
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-[80] grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 max-h-[calc(100vh-2rem)] supports-[height:1dvh]:max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-lg",
+          "fixed top-1/2 left-1/2 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 max-h-[calc(100vh-2rem)] supports-[height:1dvh]:max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-lg",
           // Phones (below 640px): a full-height sheet, inset 0, rounded top corners (#980).
           // Header and footer stay pinned (they are sticky) while the body scrolls. A
           // flex column here so the footer can sit at the bottom of a short form.
@@ -65,6 +68,7 @@ function DialogContent({
             "max-md:!top-0 max-md:!left-0 max-md:!translate-x-0 max-md:!translate-y-0 max-md:!bottom-0 max-md:!h-auto max-md:!max-h-none max-md:!w-full max-md:!max-w-none max-md:flex max-md:flex-col max-md:rounded-t-2xl max-md:rounded-b-none max-md:[&>*]:shrink-0",
           " data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fill-mode-forwards data-closed:fade-out-0 data-closed:zoom-out-95",
           className,
+          z,
         )}
         {...props}
       >

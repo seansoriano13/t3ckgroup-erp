@@ -1,13 +1,14 @@
 /**
  * A processor that refuses eslint-disable for the local rules that guard the
- * design system (no-raw-html, ADR 0025; require-page-shell, ADR 0029).
+ * design system (no-raw-html, ADR 0025; require-page-shell, ADR 0029;
+ * no-raw-z-index, ADR 0058).
  *
  * A disable directive filters the rule's own report, so the refusal cannot be a
  * rule report. A processor's postprocess runs after directives are applied.
  */
 
 /** The guard rules. Their findings, and refusals of their disables, fail the gate. */
-export const GUARDED_RULES = ['local/no-raw-html', 'local/require-page-shell']
+export const GUARDED_RULES = ['local/no-raw-html', 'local/require-page-shell', 'local/no-raw-z-index']
 
 /** True for a lint message the Primitive / PageShell gate reports. */
 export const isGuardFinding = (m) =>

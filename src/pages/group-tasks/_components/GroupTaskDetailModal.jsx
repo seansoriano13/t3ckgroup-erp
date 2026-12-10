@@ -822,7 +822,8 @@ export default function GroupTaskDetailModal({
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <RecordModalContent
         showCloseButton={false}
-        className="z-[70] flex flex-col transition-all duration-300"
+        layer="record"
+        className="flex flex-col transition-all duration-300"
       >
         {/* CONTENT WRAPPER — split when isSplitScreen */}
         <div className={cn("flex flex-1 min-h-0 overflow-hidden", isSplitScreen ? "flex-row" : "flex-col")}>

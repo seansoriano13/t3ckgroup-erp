@@ -228,8 +228,8 @@ describe("the SOR window over the S0 Evaluation sheet (#886)", () => {
     }, { timeout: 5000 });
     const sheet = dialogs.find((d) => d.getAttribute("data-modal-shell") === "record");
     const sor = dialogs.find((d) => d !== sheet);
-    expect(sheet).toHaveClass("z-[70]");
-    expect(sor).toHaveClass("z-[70]");
+    expect(sheet).toHaveClass("z-record");
+    expect(sor).toHaveClass("z-record");
     // Portals append in mount order and the same layer paints later content on top.
     expect(sheet.compareDocumentPosition(sor) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });

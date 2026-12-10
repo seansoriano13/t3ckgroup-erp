@@ -10,6 +10,7 @@ import React, {
 } from "react";
 import { createPortal } from "react-dom";
 import { DropdownNestingContext } from "./dropdownNesting";
+import { layerZ } from "@/lib/layers";
 
 /**
  * Nested Dropdowns both portal to document.body, so an inner popover is a
@@ -34,7 +35,7 @@ const Dropdown = forwardRef(
       onToggle,
       onClose,
       className = "",
-      popoverClassName = "absolute top-full left-0 mt-1.5 bg-muted border border-border rounded-xl shadow-2xl z-[10001] min-w-[150px] popover-enter p-1",
+      popoverClassName = "absolute top-full left-0 mt-1.5 bg-muted border border-border rounded-xl shadow-2xl z-popover min-w-[150px] popover-enter p-1",
       placement = "bottom-start", // bottom-start, bottom-end, etc.
       disabled = false,
       usePortal = false,
@@ -320,7 +321,7 @@ const Dropdown = forwardRef(
                 className={popoverClassName}
                 style={{
                   position: "fixed",
-                  zIndex: 10001,
+                  zIndex: layerZ("popover"),
                   top: coords.shouldFlipTop ? "auto" : coords.top + 6,
                   bottom: coords.shouldFlipTop
                     ? coords.windowHeight - coords.rectTop + 6
