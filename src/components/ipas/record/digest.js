@@ -24,7 +24,7 @@ import { ipasFigures } from "@/utils/ipasFigures";
 import { filingChecklist, fileRulesOf, missingDocumentsByPart } from "@/utils/ipasDocuments";
 import { FILING_STATUS, SIGNOFF_STATUS, isLandedCostFinal } from "@/utils/ipasSignoffs";
 import { formatDay } from "@/utils/ipasPayments";
-import { forexRate, isLandedCostEstimate } from "@/utils/landedCost";
+import { forexRate, landedCostMarkLabel, landedCostOpenAsks, landedCostWhy } from "@/utils/landedCost";
 import { formatDate } from "@/utils/formatDate.js";
 import { filingWaitsOn, gatesFor } from "./gates";
 import { orderProgress, paymentsProgress } from "./sectionRules";
@@ -46,7 +46,7 @@ const FILING_DETAIL = {
 };
 
 export const LANDED_BADGE = {
-  [IPAS_LANDED_COST_STATUS.PROVISIONAL]: { label: "Provisional" },
+  [IPAS_LANDED_COST_STATUS.PROVISIONAL]: { label: "Draft" },
   [IPAS_LANDED_COST_STATUS.FINAL]: { label: "Final" },
   [IPAS_LANDED_COST_STATUS.UNAVAILABLE]: { label: "Not available" },
 };
@@ -81,10 +81,12 @@ export function digestIpas(ipas, signerLists = null) {
     missingPhp: sum.missingPhp,
     landedStatus: lc.status,
     landedPhp: lc.totals?.landedPhp ?? null,
-    landedEstimate: isLandedCostEstimate(lc),
-    // An estimate (a payment's pesos still blank) is said so wherever the figure shows (#604).
+    // The one mark and its why line (#1643): Draft or Final, said the same wherever the figure shows.
+    landedMark: landedCostMarkLabel(lc),
+    landedWhy: landedCostWhy(lc),
+    landedOpenAsks: landedCostOpenAsks(lc),
     landedFigureText: lc.totals ? pesos(lc.totals.landedPhp) : "Not available yet",
-    landedText: lc.totals ? `${pesos(lc.totals.landedPhp)}${isLandedCostEstimate(lc) ? " (estimate)" : ""}` : "Not available yet",
+    landedText: lc.totals ? `${pesos(lc.totals.landedPhp)} (${landedCostMarkLabel(lc)})` : "Not available yet",
     forex: forexRate(ipas.payments ?? [], ipas.currency),
     rateText: lc.rate ? `${lc.rate.rate.toFixed(4)} PHP per ${lc.currency}` : null,
   };
@@ -286,14 +288,14 @@ function gateSectionState(key, digest) {
   const done = (yes, doneWord, notYet) => ({ state: yes ? STATE.DONE : STATE.WAITING, detail: yes ? doneWord : notYet });
   if (key === "order") return done(digest.order.done, "Filled in", digest.order.detail);
   if (key === "payments") return done(digest.paymentsProgress.done, "Complete", digest.paymentsProgress.detail);
-  if (key === "costs") return done(digest.costsComplete, digest.money.landedEstimate ? "Estimate" : "Final", digest.landedUnavailable ? "No figure yet" : "Provisional");
+  if (key === "costs") return done(digest.costsComplete, digest.money.landedMark === "Draft" ? "Draft" : "Final", digest.landedUnavailable ? "No figure yet" : "Draft");
   if (key === "delivery") return done(Boolean(digest.s8?.approved), "Signed", "Not delivered yet");
   if (key === "documents") return done(digest.missingFiles.length === 0, "All in", `${digest.missingFiles.length} missing`);
   if (key === "signoffs") return done(digest.filed, "Filed", `${digest.signedCount} of 5 signed`);
   const gate = (gateKey) => digest.gates.find((g) => g.key === gateKey);
   if (key === "purchasing") return { state: gate("purchasing").state, detail: SIGNOFF_DETAIL[digest.s1.status] };
   if (key === "finance") return { state: gate("finance").state, detail: SIGNOFF_DETAIL[digest.s3.status] };
-  // Its Landed Cost mark (Provisional, Final) is said once, in the section body beside Landed Cost.
+  // Its Landed Cost mark (Draft, Final) is said once, in the section body beside Landed Cost.
   // The section is done when both its LC Odoo Done step and its sign-off are.
   if (key === "costing") {
     const parts = [gate("costs"), gate("costing-signoff")];

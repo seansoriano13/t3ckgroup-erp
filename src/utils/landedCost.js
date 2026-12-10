@@ -108,18 +108,38 @@ export function isLandedCostEstimate(landedCost) {
   return Boolean(landedCost?.estimate) && landedCost?.status !== "unavailable";
 }
 
-/** The mark Landed Cost carries: Estimate, Provisional, Final or Not available. */
+/** The mark Landed Cost carries wherever it is read (ADR 0059): Draft, Final or Not available. Nothing else. */
 export function landedCostMarkLabel(landedCost) {
   if (!landedCost || landedCost.status === "unavailable") return "Not available";
-  if (isLandedCostEstimate(landedCost)) return "Estimate";
-  return landedCost.status === "final" ? "Final" : "Provisional";
+  return landedCost.status === "final" ? "Final" : "Draft";
 }
 
-/** One sentence saying why a Landed Cost is an estimate and what makes it final, or null. */
-export function landedCostEstimateNote(landedCost) {
-  if (!isLandedCostEstimate(landedCost)) return null;
-  const count = landedCost.estimates?.length ?? landedCost.rate?.estimatedPayments ?? 0;
-  const which = count === 1 ? "A payment is" : `${count} payments are`;
-  return `Estimate: ${which} taken at the Reference Rate of its payment date, because the pesos taken from the bank are not filled in. It becomes final when they are.`;
+/** The open asks behind a Draft (#1643): `{ count, leftOut, names }`, names being each ask's kind, once. */
+export function landedCostOpenAsks(landedCost) {
+  const open = landedCost?.reasons?.openAsks;
+  const items = open?.items ?? [];
+  const names = [...new Set(items.map((item) => item.kind).filter(Boolean))];
+  return { count: open?.count ?? 0, leftOut: open?.leftOutCount ?? 0, names };
 }
 
+/**
+ * The one line under a Draft saying why it is still a Draft (#1643, ADR 0059), or null when the figure is Final or
+ * not available. Each reason that holds is said, in the same order everywhere: an ask not paid yet, an ask left out
+ * for its currency, a payment without pesos, not marked final yet.
+ */
+export function landedCostWhy(landedCost) {
+  if (!landedCost || landedCost.status !== "provisional") return null;
+  const reasons = landedCost.reasons ?? {};
+  const asks = landedCostOpenAsks(landedCost);
+  const noPesos = reasons.paymentsWithoutPesos ?? landedCost.estimates?.length ?? 0;
+  const notMarked = reasons.notMarkedFinal ?? true;
+  const counted = asks.count - asks.leftOut;
+  const parts = [];
+  if (counted > 0) parts.push(`${counted === 1 ? "an ask is" : `${counted} asks are`} not paid yet and counted at the amount asked`);
+  if (asks.leftOut > 0) parts.push(`${asks.leftOut === 1 ? "an ask is" : `${asks.leftOut} asks are`} left out because of its currency`);
+  if (noPesos > 0) parts.push(`${noPesos === 1 ? "a payment has" : `${noPesos} payments have`} no pesos taken from the bank yet`);
+  if (notMarked) parts.push("it is not marked final yet");
+  if (parts.length === 0) return null;
+  const last = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0];
+  return `Draft because ${last}.`;
+}

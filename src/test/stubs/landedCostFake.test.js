@@ -491,4 +491,17 @@ describe("open asks in the pool (#1642)", () => {
     expect(marked.reasons.notMarkedFinal).toBe(false)
     expect(marked.reasons.openAsks.count).toBe(1)
   })
+
+  it("is Final only with all three: marked final, every payment with its pesos, no open ask (#1643)", () => {
+    const marked = { ...phpPo, computationStatus: "lc_odoo_done" }
+    expect(computeLandedCost(marked).status).toBe(IPAS_LANDED_COST_STATUS.FINAL)
+    // An ask open: Draft, though marked.
+    expect(computeLandedCost({ ...marked, asks: [ask(5)] }).status).toBe(IPAS_LANDED_COST_STATUS.PROVISIONAL)
+    // An ask left out for its currency still holds it back.
+    expect(computeLandedCost({ ...marked, asks: [ask(5, { currency: "EUR" })] }).status).toBe(IPAS_LANDED_COST_STATUS.PROVISIONAL)
+    // The ask paid (closed): Final again with no new mark.
+    expect(computeLandedCost({ ...marked, asks: [ask(5, { closed_at: "2026-11-01T00:00:00Z", closed_reason: "paid" })] }).status).toBe(IPAS_LANDED_COST_STATUS.FINAL)
+    // Not marked: Draft.
+    expect(computeLandedCost(phpPo).status).toBe(IPAS_LANDED_COST_STATUS.PROVISIONAL)
+  })
 })

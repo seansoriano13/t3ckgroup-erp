@@ -291,7 +291,7 @@ function status(vm) {
     <div><div class="group-k">IPAS Status · ${esc(now)}${direct}</div><div class="stat">${s.steps.map(statusChip).join('')}</div></div></div>`;
 }
 
-/** The computation status and Landed Cost per line, with its provisional or final mark. */
+/** The computation status and Landed Cost per line, with its Draft or Final mark. */
 function costing(vm) {
   const s = vm.section6;
   const lc = s.landedCost;

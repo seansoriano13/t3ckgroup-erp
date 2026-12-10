@@ -107,7 +107,7 @@ describe("the S0 Evaluation page", () => {
 
     expect(await rowFor("SOR-102")).toHaveAttribute("data-lower", "true");
     expect(await rowFor("SOR-101")).toHaveAttribute("data-lower", "false");
-    expect(within(await rowFor("SOR-102")).getByTestId("costing-matrix-estimate")).toHaveTextContent("estimate");
+    expect(within(await rowFor("SOR-102")).getByTestId("costing-matrix-estimate")).toHaveTextContent("Draft");
     expect(within(await rowFor("SOR-101")).queryByTestId("costing-matrix-estimate")).not.toBeInTheDocument();
   });
 

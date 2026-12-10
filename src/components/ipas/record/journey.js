@@ -16,6 +16,20 @@ import { chargesLackingFile, isBlankCharge } from "@/utils/ipasDocuments";
 import { askLine } from "@/utils/ipasPaymentAsk";
 import { slipLinks } from "./slipLinks";
 
+/** "Marked final" with an ask still open (#1643): the figure stays a Draft until the named asks are paid. */
+function landedDoneLine(money) {
+  if (money.landedMark !== "Draft") return `Final at ${money.landedFigureText}.`;
+  const { count, names } = money.landedOpenAsks ?? { count: 0, names: [] };
+  if (count > 0) return `Marked final. It stays a Draft at ${money.landedFigureText} until the open ${count === 1 ? "ask is" : "asks are"} paid${names.length ? `: ${names.join(", ")}` : ""}.`;
+  return `Marked final. Still a Draft at ${money.landedFigureText}.${money.landedWhy ? ` ${money.landedWhy}` : ""}`;
+}
+
+/** What an open ask does to the figure before it is marked (#1643). */
+function asksNote(money) {
+  const { count, names } = money.landedOpenAsks ?? { count: 0, names: [] };
+  return count > 0 ? ` It counts the open ${count === 1 ? "ask" : "asks"} at the amount asked${names.length ? ` (${names.join(", ")})` : ""}.` : "";
+}
+
 const LIST_NAME = {
   [IPAS_SIGNER_LIST.S1_APPROVED]: "Order approvers",
   [IPAS_SIGNER_LIST.S3_APPROVED]: "Payments approvers",
@@ -141,12 +155,12 @@ export function journeyFor({ ipas, digest, lists, userId, can }) {
       label: "Mark Landed Cost final",
       done: Boolean(digest.costsComplete),
       line: digest.costsComplete
-        ? `${digest.money.landedEstimate ? "Estimate" : "Final"} at ${digest.money.landedFigureText}.`
+        ? landedDoneLine(digest.money)
         : blankCharges > 0
           ? `Can't be marked final while ${blankCharges} ${blankCharges === 1 ? "charge has" : "charges have"} no amount. Fill in or remove ${blankCharges === 1 ? "it" : "them"} in 3 · Costs.`
         : digest.landedUnavailable
           ? noFigure.line
-          : `Now ${digest.money.landedText}. Check 3 · Costs, then mark it final.`,
+          : `Now ${digest.money.landedText}. Check 3 · Costs, then mark it final.${asksNote(digest.money)}`,
       who: buyer,
       action: !(can.change || can.record) || digest.costsComplete
         ? null

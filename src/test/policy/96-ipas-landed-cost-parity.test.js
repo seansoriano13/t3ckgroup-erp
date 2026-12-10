@@ -174,6 +174,10 @@ const FIXTURES = {
         asks: [{ purpose: "charge", amount: 20, currency: "USD" }, { purpose: "charge", amount: 150.5, currency: "PHP" }, { purpose: "charge", amount: 9, currency: "EUR" }],
     },
     "final at LC Odoo Done": { status: "lc_odoo_done", lines: [line(1, 1, 10)] },
+    // #1643: Final needs LC Odoo Done, every payment with its pesos and no open ask.
+    "a Draft at LC Odoo Done while a Charge ask is open": { status: "lc_odoo_done", lines: [line(1, 1, 10)], asks: [{ purpose: "charge", amount: 40, currency: "PHP" }] },
+    "a Draft at LC Odoo Done while an ask is left out for its currency": { status: "lc_odoo_done", lines: [line(1, 1, 10)], asks: [{ purpose: "charge", amount: 40, currency: "USD" }] },
+    "final at LC Odoo Done once the ask is closed": { status: "lc_odoo_done", lines: [line(1, 1, 10)], asks: [{ purpose: "charge", amount: 40, currency: "PHP", closed: true }] },
     "final when filed, whatever the status": { filed: true, lines: [line(1, 1, 10)] },
 }
 

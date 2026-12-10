@@ -666,7 +666,7 @@ describe("IPAS pages", () => {
       expect(screen.getByRole("button", { name: /^2 · Payments/ })).toHaveTextContent("no payments yet");
       const costs = screen.getByRole("button", { name: /^3 · Costs/ });
       expect(costs).toHaveTextContent("Waiting");
-      expect(costs).toHaveTextContent("Provisional");
+      expect(costs).toHaveTextContent("Draft");
       expect(screen.getByRole("button", { name: /^4 · Delivery/ })).toHaveTextContent("Not delivered yet");
       expect(screen.getByRole("button", { name: /^5 · Documents/ })).toHaveTextContent(/\d+ missing/);
       expect(screen.getByRole("button", { name: /^6 · Sign-offs/ })).toHaveTextContent("0 of 5 signed");
