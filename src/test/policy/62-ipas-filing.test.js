@@ -648,6 +648,37 @@ describe("reopening", () => {
     })
 })
 
+describe("Filing waits for the open asks (#1644)", () => {
+    /** A peso IPAS at LC Odoo Done, signed through Checked, with a supplier ask open. */
+    async function readyWithAsk() {
+        const ipas = await raise()
+        expect((await setStatus(ipas.id, "lc_odoo_done")).error).toBeNull()
+        const ask = await rpc("outsider", "ipas_ask_for_payment", { p_ipas_id: ipas.id, p_amount: 500, p_purpose: "down_payment", p_note: null })
+        expect(ask.error).toBeNull()
+        await approvedThrough(ipas)
+        await receivedNotedChecked(ipas)
+        return { ipas, ask: ask.data }
+    }
+
+    it("refuses Approve and file while an ask is open, and names it", async () => {
+        const { ipas } = await readyWithAsk()
+        const refused = await sign("ipasSigner", ipas.id, 7, "approved")
+        expect(refused.error?.code).toBe("22023")
+        expect(refused.error?.message).toMatch(/Filing waits for the open asks of .*Down payment of .*500\.00/)
+        expect((await rowOf(ipas.id)).state).toBe("open")
+        const listed = await rpc("outsider", "ipas_open_asks", { p_ipas_id: ipas.id })
+        expect(listed.data).toHaveLength(1)
+    })
+
+    it("files once the ask is withdrawn", async () => {
+        const { ipas, ask } = await readyWithAsk()
+        expect((await rpc("outsider", "ipas_withdraw_payment_ask", { p_ask_id: ask.id })).error).toBeNull()
+        expect((await rpc("outsider", "ipas_open_asks", { p_ipas_id: ipas.id })).data).toEqual([])
+        expect((await sign("ipasSigner", ipas.id, 7, "approved")).error).toBeNull()
+        expect((await rowOf(ipas.id)).state).toBe("filed")
+    })
+})
+
 describe("Filing waits for the pesos (#1124)", () => {
     const addUsd = (ipasId, over = {}) =>
         rpc("outsider", "ipas_add_payment", {

@@ -13,6 +13,8 @@ import {
 import { ipasFilingWarningsKey } from "./ipasKeys";
 import { WaitingPesosNotice } from "./FilingWaitingPesos";
 import { useWaitingPesos } from "./useWaitingPesos";
+import { OpenAsksNotice } from "./FilingOpenAsks";
+import { useOpenAsks } from "./useOpenAsks";
 
 /**
  * Approving section 7 files the IPAS (#248): one deliberate act that freezes
@@ -53,6 +55,9 @@ function Body({ ipasId, number, onConfirm, summary, signer, onClose }) {
   // #1124: Filing waits for the pesos. Each foreign payment with them blank is named; the button is off.
   const waiting = useWaitingPesos(ipasId);
 
+  // #1644: Filing waits until no ask is open. Each open ask is named; the button is off.
+  const openAsks = useOpenAsks(ipasId);
+
   const submit = async () => {
     setSaving(true);
     try {
@@ -74,7 +79,7 @@ function Body({ ipasId, number, onConfirm, summary, signer, onClose }) {
       crumbs={["IPAS", number, "File"]}
       title={`File ${number}?`}
       actions={
-        <Button disabled={saving || warnings.isLoading || waiting.isLoading || waiting.blocked} onClick={submit}>
+        <Button disabled={saving || warnings.isLoading || waiting.isLoading || waiting.blocked || openAsks.isLoading || openAsks.blocked} onClick={submit}>
           {saving ? "Filing…" : unticked.length > 0 ? "File anyway" : "Approve and file"}
         </Button>
       }
@@ -91,6 +96,7 @@ function Body({ ipasId, number, onConfirm, summary, signer, onClose }) {
       </div>
 
       <WaitingPesosNotice payments={waiting.payments} />
+      <OpenAsksNotice asks={openAsks.asks} />
 
       {warnings.isLoading ? (
         <p className="text-sm text-muted-foreground" role="status">
