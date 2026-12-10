@@ -43,7 +43,7 @@ export function YoursDialog({ open, onOpenChange, item, other, requestId }) {
     <ModalShell
       open={open}
       onOpenChange={onOpenChange}
-      className={OVER_REQUEST_MODAL}
+      layer={OVER_REQUEST_MODAL}
       crumbs={["Purchase Requests", "Is this from your purchase request?"]}
       title="Is this from your purchase request?"
       cancelLabel={null}

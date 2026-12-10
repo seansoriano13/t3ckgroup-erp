@@ -41,7 +41,7 @@ export default function CanvassReasonDialog({ open, onOpenChange, crumbs, title,
       crumbs={crumbs}
       title={title}
       onSubmit={submit}
-      className="z-[90]"
+      layer="dialog-over"
       actions={
         <Button type="submit" size="sm" disabled={!reason.trim() || busy}>
           {busy ? "Saving…" : confirmLabel}

@@ -17,7 +17,7 @@ function PickerPill({ label, value, options, onChange, footer }) {
     <Dropdown
       usePortal
       matchTriggerWidth={false}
-      popoverClassName="popover-enter z-[10001] w-max min-w-40 rounded-xl bg-popover shadow-lg ring-1 ring-mauve-6"
+      popoverClassName="popover-enter z-popover w-max min-w-40 rounded-xl bg-popover shadow-lg ring-1 ring-mauve-6"
       trigger={
         // Same outline, size and height as the read-only pills beside it (#1379); the arrow says it opens.
         <PropertyPill size="md">

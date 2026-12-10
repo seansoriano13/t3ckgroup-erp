@@ -4,6 +4,7 @@ import * as React from "react";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 
 import { cn } from "@/lib/utils";
+import { layerClass } from "@/lib/layers";
 
 // Side panel. Same focus trap, Escape and backdrop click as Dialog, pinned to
 // a viewport edge instead of centred.
@@ -30,26 +31,28 @@ function DrawerClose({ ...props }) {
   return <DialogPrimitive.Close data-slot="drawer-close" {...props} />;
 }
 
-function DrawerContent({ side = "right", className, children, ...props }) {
-  // A drawer opened over a modal (`z-[75]`) lifts its backdrop to the same layer, as Dialog does.
-  const layer = typeof className === "string" ? className.match(/(?:^|\s)(z-\[\d+\])/)?.[1] : undefined;
+function DrawerContent({ side = "right", className, layer = "drawer", children, ...props }) {
+  // `layer` is a name from the stacking ladder (src/lib/layers.js): `record-drawer` for a
+  // drawer opened over a record window. The backdrop gets the same layer, last, as Dialog does.
+  const z = layerClass(layer);
   return (
     <DialogPrimitive.Portal data-slot="drawer-portal">
       <DialogPrimitive.Backdrop
         data-slot="drawer-overlay"
         forceRender
         className={cn(
-          "fixed inset-0 isolate z-50 bg-black/40 backdrop-blur-sm duration-200 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fill-mode-forwards data-closed:fade-out-0",
-          layer,
+          "fixed inset-0 isolate bg-black/40 backdrop-blur-sm duration-200 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fill-mode-forwards data-closed:fade-out-0",
+          z,
         )}
       />
       <DialogPrimitive.Popup
         data-slot="drawer-content"
         className={cn(
-          "fixed z-50 flex flex-col border-border bg-card text-foreground shadow-2xl outline-none duration-300 data-open:animate-in data-closed:animate-out data-closed:fill-mode-forwards",
+          "fixed flex flex-col border-border bg-card text-foreground shadow-2xl outline-none duration-300 data-open:animate-in data-closed:animate-out data-closed:fill-mode-forwards",
           side === "bottom" ? null : "top-0 h-full w-[500px] max-w-full",
           SIDES[side],
           className,
+          z,
         )}
         {...props}
       >

@@ -619,7 +619,7 @@ export default function SideNav() {
           button that sat over page titles. */}
       <header
         data-testid="mobile-top-bar"
-        className="md:hidden flex shrink-0 items-center gap-2 border-b border-sidebar-border bg-sidebar px-2 pt-[env(safe-area-inset-top)] h-[calc(3rem+env(safe-area-inset-top))] sticky top-0 z-40"
+        className="md:hidden flex shrink-0 items-center gap-2 border-b border-sidebar-border bg-sidebar px-2 pt-[env(safe-area-inset-top)] h-[calc(3rem+env(safe-area-inset-top))] sticky top-0 z-bar"
       >
         <Button
           ref={menuButtonRef}
@@ -694,7 +694,7 @@ export default function SideNav() {
       {/* Desktop sidebar: sticky, collapsible to an icon rail. */}
       <aside
         className={`
-          hidden md:flex sticky top-0 left-0 h-screen z-50 flex-col
+          hidden md:flex sticky top-0 left-0 h-screen z-nav flex-col
           bg-sidebar   text-sm font-sans
           transition-[width] duration-300 ease-in-out
           ${isCollapsed ? "w-[68px]" : "w-[240px] laptop:w-[216px]"} shrink-0 overflow-y-auto scrollbar-hide

@@ -96,7 +96,7 @@ export default function SwipeToReplyWrapper({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, scale: 0.95 }}
             className={cn(
-              "absolute bottom-full mb-1 z-[100] flex flex-col gap-1 min-w-[150px]",
+              "absolute bottom-full mb-1 z-popover flex flex-col gap-1 min-w-[150px]",
               isMe ? "right-0 items-end" : "left-0 items-start",
             )}
             onPointerDown={(e) => e.stopPropagation()} // Prevent closing immediately

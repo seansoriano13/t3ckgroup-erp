@@ -197,7 +197,7 @@ export function NewProductDialog({ open, onOpenChange, requestId }) {
     <ModalShell
       open={open}
       onOpenChange={(next) => (next ? onOpenChange(true) : close())}
-      className={OVER_REQUEST_MODAL}
+      layer={OVER_REQUEST_MODAL}
       crumbs={["Purchase Requests", "Ask for a product"]}
       actions={
         <Button disabled={!valid || busy} onClick={() => addMutation.mutate()}>

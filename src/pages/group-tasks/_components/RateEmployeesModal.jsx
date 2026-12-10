@@ -86,7 +86,7 @@ export default function RateEmployeesModal({
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         showCloseButton={false}
-        className="p-0 gap-0 z-[80] flex flex-col transition-all duration-300 sm:max-w-4xl max-h-[90vh] overflow-hidden"
+        className="p-0 gap-0 flex flex-col transition-all duration-300 sm:max-w-4xl max-h-[90vh] overflow-hidden"
       >
         {/* HEADER */}
         <div className="flex items-start justify-between px-6 pt-5 pb-4 border-b border-mauve-3/40 shrink-0 relative overflow-hidden bg-card">

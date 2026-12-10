@@ -58,7 +58,7 @@ export default function ConvertToGroupTaskDialog({ open, onOpenChange, task, onC
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="z-[80] sm:max-w-md">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Convert to Group Task</DialogTitle>
           <DialogDescription>

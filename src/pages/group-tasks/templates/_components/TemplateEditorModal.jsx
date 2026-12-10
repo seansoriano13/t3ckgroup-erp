@@ -187,7 +187,8 @@ export default function TemplateEditorModal({
       <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
         <DialogContent
           showCloseButton={false}
-          className="p-0 gap-0 z-[70] flex flex-col sm:max-w-5xl max-h-[90vh] overflow-hidden"
+          layer="record"
+          className="p-0 gap-0 flex flex-col sm:max-w-5xl max-h-[90vh] overflow-hidden"
         >
           {/* HEADER */}
           <div className="flex items-center justify-between px-5 pt-4 pb-2 border-b border-mauve-3/40 shrink-0">

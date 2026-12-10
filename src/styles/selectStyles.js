@@ -1,3 +1,5 @@
+import { layerZ } from "@/lib/layers";
+
 /**
  * Shared react-select styles to ensure UI consistency across the application.
  * All colors use Radix UI CSS variables — no hardcoded hex values.
@@ -24,9 +26,9 @@ export const defaultSelectStyles = {
     borderRadius: "8px",
     boxShadow:
       "0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)",
-    zIndex: 1000000,
+    zIndex: layerZ("popover"),
   }),
-  menuPortal: (base) => ({ ...base, zIndex: 1000000 }),
+  menuPortal: (base) => ({ ...base, zIndex: layerZ("popover") }),
   option: (base, state) => ({
     ...base,
     fontSize: "13px",
@@ -96,7 +98,7 @@ export const sidebarSelectStyles = {
     boxShadow: "0 4px 6px -1px rgba(0, 0, 0, 0.1)",
     borderRadius: "6px",
     overflow: "hidden",
-    zIndex: 100,
+    zIndex: layerZ("popover"),
     marginTop: "4px",
     animation: "popover-in 0.15s ease-out forwards",
     transformOrigin: "top",
@@ -160,7 +162,7 @@ export const inlineSelectStyles = (isFilled) => ({
     marginTop: "4px",
     overflow: "hidden",
     backgroundColor: "var(--mauve-2)",
-    zIndex: 50,
+    zIndex: layerZ("popover"),
   }),
   groupHeading: (base) => ({
     ...base,
@@ -214,4 +216,4 @@ export const logTaskSelectClassNames = {
     `${secondarySelectClassNames.control(state)} min-h-[44px]`, // Log task uses taller controls
 };
 
-export const portalStyles = { menuPortal: (base) => ({ ...base, zIndex: 9999 }) };
+export const portalStyles = { menuPortal: (base) => ({ ...base, zIndex: layerZ("popover") }) };

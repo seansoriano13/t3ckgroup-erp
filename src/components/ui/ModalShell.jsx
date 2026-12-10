@@ -66,6 +66,10 @@ function writeExpanded(value) {
  * `actionsRef` (a callback ref) hands back the footer's actions node, so a form
  * that owns its own buttons can portal them into the footer.
  *
+ * `layer` (src/lib/layers.js): a wide or record window sits on `record`, so its section
+ * drawer (`record-drawer`) and the small dialogs opened from it (`dialog`) stack above it;
+ * any other size sits on `dialog`. Pass `dialog-over` for one opened from a dialog.
+ *
  * `dirty` (with `discardWhat`, e.g. "IPAS") makes every way of closing (Esc, the X, Cancel, a
  * click outside) ask "Discard this IPAS?" first while anything was set on a raise form.
  */
@@ -87,6 +91,7 @@ export default function ModalShell({
   onSubmit,
   className,
   bodyClassName,
+  layer,
   children,
 }) {
   const [expanded, setExpanded] = useState(readExpanded);
@@ -121,11 +126,10 @@ export default function ModalShell({
         initialFocus={windowRef}
         showCloseButton={false}
         data-modal-shell={size}
+        layer={layer ?? (size === "wide" || isRecord ? "record" : "dialog")}
         className={cn(
           "flex flex-col gap-0 overflow-hidden rounded-2xl p-0 shadow-[0_10px_40px_-10px_rgba(0,0,0,0.15)] transition-all duration-300 sm:max-w-none max-w-[95vw] max-h-[90dvh]",
           SIZE_CLASS[size],
-          // A record sits at 70 so its section drawer (75) and the small dialogs opened from it (80) stack above it.
-          size === "wide" || isRecord ? "z-[70]" : "z-[80]",
           expandable && !isRecord && expanded && EXPANDED_CLASS,
           className,
         )}

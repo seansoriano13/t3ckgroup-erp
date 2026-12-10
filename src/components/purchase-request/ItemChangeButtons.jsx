@@ -62,7 +62,7 @@ function EditProductDialog({ open, onOpenChange, item, requestId }) {
     <ModalShell
       open={open}
       onOpenChange={onOpenChange}
-      className={OVER_REQUEST_MODAL}
+      layer={OVER_REQUEST_MODAL}
       crumbs={["Purchase Requests", "Edit product"]}
       actions={
         <Button disabled={!filled || busy} onClick={() => save.mutate()}>
@@ -152,7 +152,7 @@ export default function ItemChangeButtons({ item, request }) {
         confirmLabel="Remove"
         cancelLabel="Keep it"
         tone="destructive"
-        className={OVER_REQUEST_MODAL}
+        layer={OVER_REQUEST_MODAL}
         onConfirm={() => remove.mutate()}
       />
     </div>
