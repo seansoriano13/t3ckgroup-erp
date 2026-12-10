@@ -14,6 +14,8 @@ import { ipasService } from "@/services/ipasService";
 import { ipasFilingWarningsKey } from "../ipasKeys";
 import { WaitingPesosNotice } from "../FilingWaitingPesos";
 import { useWaitingPesos } from "../useWaitingPesos";
+import { OpenAsksNotice } from "../FilingOpenAsks";
+import { useOpenAsks } from "../useOpenAsks";
 import { PreviewFrame } from "./PrintPreview";
 
 /** What signing an item does, by the kind of its action. */
@@ -67,6 +69,7 @@ export default function SignReview({ ctx, item, onClose, onSign }) {
   const action = item?.action;
   // #1124: Filing waits for the pesos; the button is off while a foreign payment has them blank.
   const waiting = useWaitingPesos(ipas.id, action?.kind === "file");
+  const openAsks = useOpenAsks(ipas.id, action?.kind === "file");
   return (
     <ModalShell
       open={Boolean(item)}
@@ -86,7 +89,7 @@ export default function SignReview({ ctx, item, onClose, onSign }) {
           <Button
            
             className={APPROVE_CLASS}
-            disabled={working || (action?.kind === "file" && (waiting.isLoading || waiting.blocked))}
+            disabled={working || (action?.kind === "file" && (waiting.isLoading || waiting.blocked || openAsks.isLoading || openAsks.blocked))}
             onClick={async () => {
               setWorking(true);
               setProblem(null);
@@ -110,6 +113,7 @@ export default function SignReview({ ctx, item, onClose, onSign }) {
         {viewer ? ` You sign as ${viewer}.` : ""}
       </p>
       {action?.kind === "file" && <WaitingPesosNotice payments={waiting.payments} className="m-3" />}
+      {action?.kind === "file" && <OpenAsksNotice asks={openAsks.asks} className="m-3" />}
       {action?.kind === "file" && <FilingWarning ipas={ipas} />}
       {problem && (
         <p role="alert" className="border-b border-red-7 bg-red-3/40 px-5 py-2 text-sm font-medium text-red-11">

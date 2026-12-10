@@ -13,6 +13,7 @@ import { TRANSMITTAL_STAFF_LIST } from "@/constants/transmittals";
 import { hasDelivered } from "@/utils/ipasLogistics";
 import { isPhpCurrency, paymentRate } from "@/utils/landedCost";
 import { chargesLackingFile, isBlankCharge } from "@/utils/ipasDocuments";
+import { askLine } from "@/utils/ipasPaymentAsk";
 
 const LIST_NAME = {
   [IPAS_SIGNER_LIST.S1_APPROVED]: "Order approvers",
@@ -220,6 +221,9 @@ export function journeyFor({ ipas, digest, lists, userId, can }) {
   // Whoever gave the Check cannot also file (#921): the database refuses it, so the rail doesn't offer it.
   const checkedByMe = Boolean(userId) && [s7.received, s7.noted, s7.checked].some((row) => row?.signedBy?.id === userId);
   const fileWho = who([IPAS_SIGNER_LIST.S7_APPROVED]);
+  // An ask still open stops Filing (#1644, ADR 0059): a filed IPAS is frozen, so it could never be paid.
+  const poCurrency = ipas.odoo_copy?.po?.currency;
+  const openAsks = (ipas.payment_asks ?? []).filter((ask) => ask && !ask.closed_at).map((ask) => askLine(ask, poCurrency));
   const othersWhoFile = [...members([IPAS_SIGNER_LIST.S7_APPROVED])].filter(([id]) => id !== userId).map(([, name]) => name);
   const approverWho = who(toApprove.length > 0 ? toApprove.map(([, list]) => list) : SIGN_SECTIONS.map(([, list]) => list));
 
@@ -288,7 +292,9 @@ export function journeyFor({ ipas, digest, lists, userId, can }) {
         ? `Filed by ${s7.approved?.signedBy?.name ?? "someone"}.`
         : checkedByMe && onList([IPAS_SIGNER_LIST.S7_APPROVED])
           ? `Checked by you, so someone else on the list files it.${othersWhoFile.length > 0 ? ` Others who can file: ${andList(othersWhoFile)}.` : ""}`
-          : "Files the IPAS. It can't be changed after that.",
+          : openAsks.length > 0
+            ? `Filing waits until every ask is paid or withdrawn: ${openAsks.join("; ")}.`
+            : "Files the IPAS. It can't be changed after that.",
       who: fileWho,
       action: readyDone && checked && !filed && onList([IPAS_SIGNER_LIST.S7_APPROVED]) && !checkedByMe
         ? { kind: "file", label: "Review and file", confirm: "Approve and file", what: "the IPAS is filed and frozen" }

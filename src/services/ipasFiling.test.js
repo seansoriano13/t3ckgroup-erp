@@ -337,6 +337,36 @@ describe("ipasService: section 7 and Filing", () => {
       expect(labels).not.toContain("Customer's approval")
     })
 
+    it("refuses Approved while an ask is open, names it, and files once it is paid or withdrawn (#1644)", async () => {
+      const ipas = await raise()
+      await costsComplete(ipas)
+      tickEverything()
+      await approveFirstSections(ipas)
+      await receivedNotedChecked(ipas)
+      const brokerage = db.rows("ipas_options").find((o) => o.list === "charge_kind" && o.label === "Brokerage Fee")
+      db.seed("ipas_payment_asks", { ipas_id: ipas.id, purpose: "charge", charge_kind_id: brokerage.id, currency: "PHP", amount: 4200 })
+      db.seed("ipas_payment_asks", { ipas_id: ipas.id, purpose: "balance", currency: null, amount: 1000 })
+
+      expect(await ipasService.openAsks(ipas.id)).toEqual(["Brokerage Fee of PHP 4,200.00", "Balance of PHP 1,000.00"])
+      as(approver)
+      await expect(ipasService.sign(ipas.id, 7, "approved", { confirm: true })).rejects.toMatchObject({
+        code: "22023",
+        message: expect.stringMatching(/Filing waits for the open asks of .*Brokerage Fee of PHP 4,200\.00/),
+      })
+      expect(rowOf(ipas.id).state).toBe("open")
+      expect(live(ipas.id)).not.toContain("7/approved")
+
+      // One paid, one withdrawn: nothing is open, and filing works as before.
+      const [paid, withdrawn] = db.internal.rowsOf("ipas_payment_asks").filter((a) => a.ipas_id === ipas.id)
+      paid.closed_at = new Date().toISOString()
+      paid.closed_reason = "paid"
+      withdrawn.closed_at = new Date().toISOString()
+      withdrawn.closed_reason = "withdrawn"
+      expect(await ipasService.openAsks(ipas.id)).toEqual([])
+      expect(await ipasService.sign(ipas.id, 7, "approved", { confirm: true })).toMatchObject({ filed: true })
+      expect(rowOf(ipas.id).state).toBe("filed")
+    })
+
     it("files with nothing to confirm when every required document is ticked", async () => {
       const ipas = await filed()
       expect(rowOf(ipas.id).state).toBe("filed")

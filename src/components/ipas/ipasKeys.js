@@ -37,6 +37,7 @@ export const ipasPendingKey = (employeeId) => [...ipasPendingPrefix, employeeId]
 export const ipasFilingWarningsKey = (id) => ["ipas", "filing-warnings", id];
 /** The foreign payments whose pesos are still blank, read when the filing question opens (#1124). */
 export const ipasWaitingPesosKey = (id) => ["ipas", "waiting-pesos", id];
+export const ipasOpenAsksKey = (id) => ["ipas", "open-asks", id];
 /** An SOR's IPAS summaries (#249). */
 export const ipasSorSummariesKey = (opportunityId) => ["ipas", "sor-summaries", opportunityId];
 /** The number the next IPAS will take (#600). */
