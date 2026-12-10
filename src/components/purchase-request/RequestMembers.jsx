@@ -161,7 +161,7 @@ export default function RequestMembers({ request, rail = false }) {
         description="They stop seeing this request and its chat. Purchasing members also lose their window into the SOR."
         confirmLabel="Remove"
         tone="destructive"
-        className={OVER_REQUEST_MODAL}
+        layer={OVER_REQUEST_MODAL}
         onConfirm={() => removing && remove.mutate(removing.id)}
       />
     </section>

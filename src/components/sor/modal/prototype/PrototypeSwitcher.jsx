@@ -107,7 +107,7 @@ export default function PrototypeSwitcher({ variant, setVariant }) {
       <Dropdown
         usePortal
         placement="top"
-        popoverClassName="popover-enter z-[10001] max-h-[70vh] w-80 overflow-y-auto rounded-xl bg-popover p-1.5 shadow-2xl ring-1 ring-mauve-6"
+        popoverClassName="popover-enter z-popover max-h-[70vh] w-80 overflow-y-auto rounded-xl bg-popover p-1.5 shadow-2xl ring-1 ring-mauve-6"
         trigger={
           <Button type="button" variant="ghost" size="xs" className="min-w-[170px] gap-1.5 font-bold text-mauve-1 hover:bg-mauve-11 hover:text-mauve-1">
             {current.key} · {current.name}

@@ -100,7 +100,7 @@ function EvidenceViewer({ images, index, onClose, onNavigate }) {
       aria-modal="true"
       aria-label={current.name}
       onClick={onClose}
-      className="fixed inset-0 z-[9999999] flex items-center justify-center bg-black/90 p-4 backdrop-blur-sm animate-in fade-in duration-150"
+      className="fixed inset-0 z-cover flex items-center justify-center bg-black/90 p-4 backdrop-blur-sm animate-in fade-in duration-150"
     >
       <button
         type="button"

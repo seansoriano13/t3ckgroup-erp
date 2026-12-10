@@ -170,7 +170,7 @@ export default function PeoplePicker({
           usePortal
           placement="bottom-start"
           onClose={() => setSearch("")}
-          popoverClassName="popover-enter z-[10001] w-[18rem] rounded-2xl bg-popover p-1.5 shadow-2xl ring-1 ring-mauve-6"
+          popoverClassName="popover-enter z-popover w-[18rem] rounded-2xl bg-popover p-1.5 shadow-2xl ring-1 ring-mauve-6"
           trigger={({ isOpen }) => (
             <button
               type="button"

@@ -77,7 +77,7 @@ export function ApprovalToolbar({
 export function SelectionBar({ count, onClear, children }) {
   if (!count) return null;
   return (
-    <div role="region" aria-label="Selection" aria-live="polite" className="fixed bottom-6 left-1/2 z-40 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center gap-3 rounded-2xl border border-border bg-card px-4 py-2.5 shadow-lg max-md:bottom-0 max-md:left-0 max-md:right-0 max-md:max-w-none max-md:translate-x-0 max-md:rounded-none max-md:border-x-0 max-md:border-b-0 max-md:pb-[calc(0.625rem+env(safe-area-inset-bottom))]">
+    <div role="region" aria-label="Selection" aria-live="polite" className="fixed bottom-6 left-1/2 z-bar flex max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center gap-3 rounded-2xl border border-border bg-card px-4 py-2.5 shadow-lg max-md:bottom-0 max-md:left-0 max-md:right-0 max-md:max-w-none max-md:translate-x-0 max-md:rounded-none max-md:border-x-0 max-md:border-b-0 max-md:pb-[calc(0.625rem+env(safe-area-inset-bottom))]">
       <span className="text-[13px] font-bold">{count} selected</span>
       {children}
       <Button variant="ghost" size="sm" onClick={onClear}>

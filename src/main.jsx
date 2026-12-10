@@ -15,6 +15,7 @@ import { StagingBanner } from "./components/StagingBanner"
 import { MaintenanceGate } from "./components/MaintenanceGate"
 import { Button } from "./components/ui/button"
 import { initErrorTracking, reportRenderError } from "./lib/errorTracking"
+import { layerZ } from "./lib/layers"
 
 initErrorTracking()
 
@@ -93,7 +94,7 @@ createRoot(document.getElementById("root")).render(
                   position="top-center"
                   reverseOrder={false}
                   gutter={12}
-                  containerStyle={{ zIndex: 99999999 }}
+                  containerStyle={{ zIndex: layerZ("toast") }}
                   toastOptions={{ duration: 3000 }}
                 >
                   {(t) =>

@@ -217,7 +217,7 @@ export default function RequestedItemActions({ item, request, actor }) {
         confirmLabel={confirm?.confirmLabel}
         cancelLabel="Keep it"
         tone="destructive"
-        className={OVER_REQUEST_MODAL}
+        layer={OVER_REQUEST_MODAL}
         onConfirm={() => moveMutation.mutate({ status: confirming })}
       />
       {short && (
@@ -234,7 +234,7 @@ export default function RequestedItemActions({ item, request, actor }) {
           confirmLabel="Mark Available"
           cancelLabel="Keep it"
           confirmDisabled={!shortReason.trim()}
-          className={OVER_REQUEST_MODAL}
+          layer={OVER_REQUEST_MODAL}
           onConfirm={() => moveMutation.mutate({ status: ITEM_STATUS.AVAILABLE, details: { reason: shortReason.trim() } })}
         >
           <FieldBox bare label="Reason">
@@ -269,7 +269,7 @@ export default function RequestedItemActions({ item, request, actor }) {
         placement="bottom-end"
         matchTriggerWidth={false}
         disabled={busy}
-        popoverClassName="bg-muted border border-border rounded-xl shadow-lg z-[10001] min-w-[180px] p-1 popover-enter"
+        popoverClassName="bg-muted border border-border rounded-xl shadow-lg z-popover min-w-[180px] p-1 popover-enter"
         trigger={
           <Button
             type="button"

@@ -60,7 +60,7 @@ export default function Spinner({
 
   if (fullScreen) {
     return (
-      <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-mauve-1/60 backdrop-blur-sm dropdown-backdrop">
+      <div className="fixed inset-0 z-cover flex items-center justify-center bg-mauve-1/60 backdrop-blur-sm dropdown-backdrop">
         {spinnerContent}
       </div>
     );

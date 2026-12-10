@@ -6,7 +6,6 @@ import { LockOpen } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { CAPTION_BASE } from "@/lib/captionStyle";
 import ModalShell from "./ui/ModalShell";
-import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
 import { canvassService } from "../services/canvassService";
 
@@ -33,7 +32,8 @@ export default function CanvassUnlockDialog({ open, onOpenChange, canvass, onUnl
       onOpenChange={onOpenChange}
       crumbs={["Canvass", canvass?.number, "Unlock"].filter(Boolean)}
       title={`Unlock Canvass ${canvass?.number ?? ""}`.trim()}
-      className={cn("z-[90]", className)}
+      layer="dialog-over"
+      className={className}
       actions={
         <Button type="button" disabled={!reason.trim() || unlock.isPending} onClick={() => unlock.mutate()}>
           {unlock.isPending ? "Unlocking…" : "Unlock"}

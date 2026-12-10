@@ -342,7 +342,7 @@ function CategoryStylePicker({ cat, onChange }) {
       </Button>
 
       {open && (
-        <div className="absolute top-full right-0 md:right-auto md:left-0 mt-2 z-50 bg-card border border-border rounded-xl shadow-xl p-3 w-56 animate-slide-down">
+        <div className="absolute top-full right-0 md:right-auto md:left-0 mt-2 z-popover bg-card border border-border rounded-xl shadow-xl p-3 w-56 animate-slide-down">
           <p className={`${CAPTION_BASE} tracking-widest text-muted-foreground mb-2`}>
             Icon
           </p>

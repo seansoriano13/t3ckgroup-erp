@@ -20,7 +20,7 @@ export function StagingBanner() {
   // every Page's main action sits top right (DESIGN.md "Main action"), and a
   // ribbon there covered it. The strip fits in the app frame's top margin.
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-0 z-[9999999] flex flex-col items-center">
+    <div className="pointer-events-none fixed inset-x-0 top-0 z-banner flex flex-col items-center">
       <div className="h-[3px] w-full" style={{ backgroundColor: bannerColor }} />
       <div
         className="hidden md:flex items-center gap-1.5 rounded-b-md px-2.5 py-0.5 text-[10px] font-black tracking-wide text-white shadow-sm"

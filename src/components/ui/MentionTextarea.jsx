@@ -92,7 +92,7 @@ export default function MentionTextarea({
         <ul
           role="listbox"
           aria-label="Mention someone"
-          className="popover-enter absolute bottom-full left-0 z-[60] mb-2 max-h-[200px] w-full overflow-y-auto rounded-xl border border-border bg-popover p-1 shadow-2xl"
+          className="popover-enter absolute bottom-full left-0 z-popover mb-2 max-h-[200px] w-full overflow-y-auto rounded-xl border border-border bg-popover p-1 shadow-2xl"
         >
           {matches.map((p, i) => (
             <li key={p.id}>

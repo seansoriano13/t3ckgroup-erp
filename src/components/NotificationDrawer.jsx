@@ -456,7 +456,7 @@ function NotifItem({
           <Dropdown
             placement="bottom-end"
             usePortal={true}
-            popoverClassName="bg-card border border-border rounded-xl shadow-2xl z-[10001] popover-enter"
+            popoverClassName="bg-card border border-border rounded-xl shadow-2xl z-popover popover-enter"
             trigger={({ isOpen }) => (
               <Button
                 variant="ghost"

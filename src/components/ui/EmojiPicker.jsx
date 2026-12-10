@@ -158,7 +158,7 @@ export default function EmojiPicker({ onSelect, className, align = "start", disa
               visibility: pos ? "visible" : "hidden",
               pointerEvents: "auto",
             }}
-            className="popover-enter z-[90] w-[264px] max-w-[calc(100vw-16px)] rounded-xl border border-border bg-popover shadow-2xl overflow-hidden"
+            className="popover-enter z-popover w-[264px] max-w-[calc(100vw-16px)] rounded-xl border border-border bg-popover shadow-2xl overflow-hidden"
           >
           <div className="flex items-center gap-0.5 border-b border-border p-1.5 overflow-x-auto custom-scrollbar">
             {EMOJI_CATEGORIES.map((cat, i) => (
