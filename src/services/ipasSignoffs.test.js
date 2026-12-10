@@ -45,7 +45,7 @@ describe("ipasService: sections 1 and 3 sign-offs", () => {
 
   beforeEach(() => {
     buyer = makeEmployee({ name: "Buyer", department: "OPERATIONS", has_purchasing_flow: true })
-    approver = makeEmployee({ name: "Boss Lito" })
+    approver = makeEmployee({ name: "Approver Uno" })
     otherApprover = makeEmployee({ name: "Co Approver" })
     bystander = makeEmployee({ name: "Bystander" })
     superAdmin = makeEmployee({ name: "Super Admin", is_super_admin: true })
@@ -98,7 +98,7 @@ describe("ipasService: sections 1 and 3 sign-offs", () => {
 
       const opened = await read(ipas.id)
       expect(opened.signoffSections[1]).toMatchObject({ status: "approved" })
-      expect(opened.signoffSections[1].approved.signedBy).toMatchObject({ id: approver.id, name: "Boss Lito" })
+      expect(opened.signoffSections[1].approved.signedBy).toMatchObject({ id: approver.id, name: "Approver Uno" })
       expect(opened.signoffSections[3].status).toBe("approved")
       expect(live()).toEqual(["1/approved", "1/prepared", "3/approved", "3/prepared"])
       expect(events("signed").map((e) => `${e.detail.section}/${e.detail.role}`)).toEqual([
@@ -680,7 +680,7 @@ describe("ipasService: sections 1 and 3 sign-offs", () => {
       expect(Object.keys(lists).sort()).toEqual([...IPAS_SIGNER_LISTS, "payers", "request_approvers", "transmittal_check_by", "transmittal_logistics", "transmittal_technical", "transmittal_warehouse"].sort())
       expect(lists.s7_noted).toEqual([])
       expect(lists.s1_approved.map((m) => [m.employeeId, m.name, m.callSign])).toEqual([
-        [approver.id, "Boss Lito", "101"],
+        [approver.id, "Approver Uno", "101"],
         [otherApprover.id, "Co Approver", null],
       ])
     })
@@ -753,8 +753,8 @@ describe("ipasService: sections 1 and 3 sign-offs", () => {
         expect.arrayContaining([
           ["s1_approved", "added", "Co Approver", "Super Admin"],
           ["s1_approved", "added", "Bystander", "Super Admin"],
-          ["s1_approved", "removed", "Boss Lito", "Super Admin"],
-          ["s7_noted", "added", "Boss Lito", "Super Admin"],
+          ["s1_approved", "removed", "Approver Uno", "Super Admin"],
+          ["s7_noted", "added", "Approver Uno", "Super Admin"],
         ]),
       )
       expect(new Date(log[0].at) >= new Date(log[3].at)).toBe(true)

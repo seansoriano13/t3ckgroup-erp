@@ -211,7 +211,7 @@ The workforce register and profile repository for company personnel.
 _Avoid_: HR Management, User List
 
 **Call Sign**:
-The short number each person goes by inside the company — 101 for Boss Lito, 1001 for Ma'am Raquel, 102 for Ma'am Grace — kept on their employee record. Paper forms name signers by it ("Check by … 1001"), so printed forms print it under a signature, and signer lists are seeded by it. The IPAS sheet's "Created By" column is the raiser's call sign. An identifier people say aloud, not a login or payroll number. The full list is in docs/call-signs.md.
+The short number each person goes by inside the company — 101 is the boss, so "as per 101" means the boss asked for it — kept on their employee record. Paper forms name signers by it ("Check by … 1001"), so printed forms print it under a signature, and signer lists are seeded by it. The IPAS sheet's "Created By" column is the raiser's call sign. An identifier people say aloud, not a login or payroll number. The list of who holds which call sign is private and is never kept in this repo.
 _Avoid_: Employee code, Employee ID
 
 ### Time Off & Overtime
@@ -1068,8 +1068,9 @@ _Avoid_: Shipping fee (the old payment kind), Shipping Cost (as an Odoo line)
 **Filing**:
 The last sign-off on an IPAS — section 4's Approved, given once Finance has
 received the IPAS and it has been noted and checked, and only after sections 1,
-2 and 3 are approved, the Computation status is LC Odoo Done and every foreign-currency payment has its pesos, since filing
-freezes a Landed Cost that would otherwise still be provisional. Section 4 does
+2 and 3 are approved, the Computation status is LC Odoo Done, every foreign-currency payment has its pesos and no ask is
+open, since filing freezes a Landed Cost that would otherwise still be a Draft, and
+an ask left open on a frozen IPAS could never be paid there. Section 4 does
 not open until sections 1, 2 and 3 are all approved; sign-offs already given on
 an IPAS before the gate existed stay, and only the ones still to be given wait. A filed IPAS is frozen: its copy of the Odoo purchase order,
 its payments and charges, its Purpose and its SORs no longer change. Earlier
@@ -1151,9 +1152,10 @@ _Avoid_: Attachment (when meaning the paper), Filing item
 **Computation status**:
 Where an IPAS's cost work stands, in order: Encoding, Encoded, LC GS Done, LC
 Odoo Done. Only Purchasing moves it, to any step, forward or back; LC Odoo Done
-may be reached while Landed Cost is still an estimate (a payment's pesos still
-blank), which is also when section 3 can be submitted. Landed Cost is called
-final only once Filing has the pesos. The old last step,
+may be reached while Landed Cost is still a Draft (a payment's pesos still
+blank, or an ask not paid yet), which is also when section 3 can be submitted.
+Landed Cost is called final only once every payment has its pesos and no ask is
+open. The old last step,
 Checked by, is gone: section 3's sign-off is the check. Shown on the record, the
 IPAS list (with a filter, plus "Section 3 approved") and the printed IPAS.
 _Avoid_: Costs complete (the old name for LC Odoo Done), Costing status, Checked by (the old step)
@@ -1296,11 +1298,23 @@ An item's true unit cost once everything is apportioned onto it —
 `unit price + duties/item + freight/item + other charges/item` — worked out the
 same way for Local and Import purchases. The unit price is the purchase order's,
 before VAT and withholding, turned into PHP at the IPAS's Forex rate;
-Charges and Freight are spread over the order's lines. Provisional until
-the IPAS's Computation status reaches LC Odoo Done, final after. The basis every
+Charges and Freight are spread over the order's lines. One figure, the same on
+every screen, in one of two states: the **Draft Landed Cost** until it is
+confirmed, then the **Final Landed Cost**. The draft also counts every Charge or
+Freight asked for and not paid yet, at the amount asked; once it is paid, the
+amount paid takes its place. An ask in the PO's currency is turned into pesos at
+the IPAS's Forex rate; one in any other currency is left out of the draft, which
+says so. It is final only while all three hold: Purchasing has marked it final
+(Computation status LC Odoo Done), every payment has its pesos, and no ask is
+open. Purchasing may mark it final with an ask still open; it reads Draft until
+that ask is paid. An ask opened after it is final turns it back into a Draft.
+The screen says only Draft or Final, with one line saying why a draft is still a
+draft. The basis every
 markup and income figure is taken from. Section 3's approval vouches for one
 Landed Cost: when it changes, section 3 is cleared and approved again.
-_Avoid_: Cost, Unit Cost, Acquire Cost, Local Cost
+_Avoid_: Cost, Unit Cost, Acquire Cost, Local Cost, Provisional and Estimate (the
+old words for the draft), Confirmed Landed Cost (the team's "final and confirmed"
+is the Final Landed Cost)
 
 **PMS (Purchasing Monitoring System)**:
 One SOR's whole purchasing file — Sales asking Purchasing about products, the
