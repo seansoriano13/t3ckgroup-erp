@@ -6,7 +6,7 @@ Sign in with **email + password** on the login page (not Google).
 ## Staging
 
 - Email: the person in the Login column, with `@staging`, for example `dani@staging`, `101@staging`, `ayla@staging`.
-- Password: `staging`
+- Password: `MOCK_STAGING_PASSWORD` in `.env.local` (ask Sean; never written in the repo, which is public). Change it with `node scripts/rotate-staging-test-passwords.mjs --apply` after editing `.env.local`.
 - Every staging name ends in "(staging)", for example "Dani (staging)".
 - Seed: `node scripts/seed-mock-employees.mjs` (needs `STAGING_DB_URL` in `.env.local`).
 
