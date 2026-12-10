@@ -20,7 +20,7 @@ import {
 } from "../../constants/costing";
 import { refusalMessage } from "./gridFormat";
 
-export const complianceKindsKey = ["costing", "compliance-kinds"];
+const complianceKindsKey = ["costing", "compliance-kinds"];
 
 /** The files of an answer as DocumentFiles reads them: `cr_files` (Compliance Requirements) or `pr_files` (the supplier's). */
 const filesOf = (component, column = "cr_files") => (component[column] ?? []).map((file) => ({ id: file.id, url: file.url, fileName: file.file_name }));
