@@ -3832,11 +3832,11 @@ create policy "committee_task_activity_update" on public."committee_task_activit
   to authenticated
   using ((is_super_admin() OR (author_id = get_employee_id()) OR ((author_id IS NULL) AND (type = 'SYSTEM'::text) AND committee_task_visible(task_id))))
   with check ((is_super_admin() OR (author_id = get_employee_id()) OR ((author_id IS NULL) AND (type = 'SYSTEM'::text) AND committee_task_visible(task_id))));
-create policy "Allow read on committee_task_logs" on public."committee_task_logs"
+create policy "Group Task history follows the Group Task read rule" on public."committee_task_logs"
   as permissive
   for select
   to authenticated
-  using (true);
+  using (committee_task_visible(committee_task_id));
 create policy "committee_task_logs_insert" on public."committee_task_logs"
   as permissive
   for insert
