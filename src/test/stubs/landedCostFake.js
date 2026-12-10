@@ -146,6 +146,7 @@ export function allocate(total, weights) {
  * @param {object[]} [input.payments]      ipas_payments rows
  * @param {object[]} [input.charges]       ipas_charges rows
  * @param {object}   [input.freight]       { amount, currency, billedBySupplier } (#709)
+ * @param {object[]} [input.asks]          ipas_payment_asks rows, each with its charge kind's `kind` label (#1642)
  * @param {string}   [input.split]         value | quantity | equal
  * @param {string}   [input.computationStatus]
  * @param {boolean}  [input.filed]         a filed IPAS is always final
@@ -169,6 +170,7 @@ export function computeLandedCost({
   payments = [],
   charges = [],
   freight = null,
+  asks = [],
   split = IPAS_LANDED_COST_SPLIT.VALUE,
   computationStatus = IPAS_COMPUTATION_STATUS.ENCODING,
   filed = false,
@@ -186,6 +188,7 @@ export function computeLandedCost({
     usedSplit: wanted,
     estimate: false,
     estimates: [],
+    reasons: null,
     lines: [],
     totals: null,
   };
@@ -238,7 +241,28 @@ export function computeLandedCost({
     // #1192: supplier-billed or not, Freight joins the pool once.
     freightC = isPhpCurrency(freightCurrency) ? centavos(freightAmount) : Math.round(freightAmount * rate * 100);
   }
-  const poolC = chargesC + freightC + feesC + shippingC;
+  // Open asks (#1642): every open Charge or Freight ask counts at the amount asked. In pesos it is taken as it is;
+  // in the PO's currency it converts at the blended rate; in any other currency it is left out and reported. A
+  // supplier ask (down payment, balance, full payment) never counts.
+  let asksC = 0;
+  let askCounted = 0;
+  const askItems = [];
+  const openAsks = asks
+    .filter((ask) => ask && !ask.closed_at && (ask.charge_kind_id || ["charge", "freight"].includes(ask.purpose)))
+    .sort((a, b) => String(a.asked_at ?? "").localeCompare(String(b.asked_at ?? "")) || String(a.id ?? "").localeCompare(String(b.id ?? "")));
+  for (const ask of openAsks) {
+    const askCurrency = String(ask.currency || currency || "").trim().toUpperCase();
+    const amount = finiteNumber(ask.amount) ?? 0;
+    let askC = null;
+    if (askCurrency === "PHP") askC = centavos(amount);
+    else if (!isPhp && askCurrency === String(currency ?? "").trim().toUpperCase()) askC = Math.round(amount * rate * 100);
+    if (askC !== null) {
+      asksC += askC;
+      askCounted += 1;
+    }
+    askItems.push({ askId: ask.id ?? null, kind: ask.kind || "Freight", currency: askCurrency, amount, counted: askC !== null });
+  }
+  const poolC = chargesC + freightC + feesC + shippingC + asksC;
 
   // Each line's goods, in PHP.
   const items = poLines.map((line) => {
@@ -284,7 +308,8 @@ export function computeLandedCost({
 
   const goodsC = items.reduce((sum, item) => sum + item.goodsC, 0);
   // An estimate is never final.
-  const final = (filed || FINAL_STATUSES.has(computationStatus)) && estimates.length === 0;
+  const markedFinal = filed || FINAL_STATUSES.has(computationStatus);
+  const final = markedFinal && estimates.length === 0;
 
   return {
     ...base,
@@ -292,6 +317,18 @@ export function computeLandedCost({
     estimate: estimates.length > 0,
     estimates,
     reason: null,
+    // What keeps the figure a Draft so far (#1642). The Draft/Final words and the three-part rule are #1643.
+    reasons: {
+      notMarkedFinal: !markedFinal,
+      paymentsWithoutPesos: estimates.length,
+      openAsks: {
+        count: askItems.length,
+        countedCount: askCounted,
+        countedPhp: pesos(asksC),
+        leftOutCount: askItems.length - askCounted,
+        items: askItems,
+      },
+    },
     rate: paid,
     usedSplit,
     lines,
@@ -299,6 +336,7 @@ export function computeLandedCost({
       goodsPhp: pesos(goodsC),
       chargesPhp: pesos(chargesC),
       freightPhp: pesos(freightC),
+      asksPhp: pesos(asksC),
       chargeFeesPhp: pesos(feesC),
       shippingFeesPhp: pesos(shippingC),
       spreadPhp: pesos(poolC),

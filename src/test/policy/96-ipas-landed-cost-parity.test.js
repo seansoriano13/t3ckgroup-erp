@@ -17,11 +17,11 @@ const svc = () => serviceClient()
 const RUN = Date.now() % 100000
 let seq = 0
 const made = []
-let method, kind
+let method, kind, kindLabel
 
 const line = (id, quantity, price_unit, over = {}) => ({ line_id: id, name: `Item ${id}`, quantity, unit: "Unit", price_unit, brand: null, ...over })
 
-async function makeIpas({ currency = "Php", lines, split = "value", status = "encoding", payments = [], charges = [], filed = false, freight = null }) {
+async function makeIpas({ currency = "Php", lines, split = "value", status = "encoding", payments = [], charges = [], filed = false, freight = null, asks = [] }) {
     seq += 1
     const po = `P96${RUN}${String(seq).padStart(2, "0")}`
     const copy = { po: { name: po, currency }, supplier: { id: 1, name: "Supplier" }, lines }
@@ -56,6 +56,15 @@ async function makeIpas({ currency = "Php", lines, split = "value", status = "en
                 ids.outsider,
             ])
         }
+        // #1642: asks. `kind` is the charge kind (or none: a supplier ask); `closed` marks one already paid or withdrawn.
+        for (const a of asks) {
+            const isCharge = a.purpose === "charge"
+            await client.query(
+                `insert into public.ipas_payment_asks (ipas_id, amount, purpose, priority, asked_by, charge_kind_id, currency, closed_at, closed_reason)
+                 values ($1, $2, $3, 'high', $4, $5, $6, $7, $8)`,
+                [id, a.amount, a.purpose, ids.outsider, isCharge ? kind : null, a.currency ?? null, a.closed ? new Date() : null, a.closed ? "withdrawn" : null],
+            )
+        }
         await client.query("commit")
         made.push(id)
         return { id, copy }
@@ -81,6 +90,14 @@ const norm = (value) => {
 // order there: compare them by kind, without the ids.
 const sameOrder = (result) => ({
     ...result,
+    reasons: result.reasons && {
+        ...result.reasons,
+        openAsks: {
+            ...result.reasons.openAsks,
+            // Asks open in one go share a timestamp, so the database has no fixed order for them; and the ask ids are its own.
+            items: result.reasons.openAsks.items.map(({ askId: _askId, ...rest }) => rest).sort((a, b) => a.amount - b.amount || a.currency.localeCompare(b.currency)),
+        },
+    },
     estimates: (result.estimates ?? []).map(({ paymentId: _paymentId, ...rest }) => rest).sort((a, b) => a.kind.localeCompare(b.kind)),
 })
 
@@ -89,6 +106,7 @@ beforeAll(async () => {
     const option = async (list) => (await sql().query(`select id from public.ipas_options where list = $1 order by sort limit 1`, [list])).rows[0].id
     method = await option("payment_method")
     kind = await option("charge_kind")
+    kindLabel = (await sql().query(`select label from public.ipas_options where id = $1`, [kind])).rows[0].label
     // A currency of this test's own, for the estimate fixtures (#604); "YYY" is left without any rate.
     await svc().from("currency_rates").delete().eq("currency", "ZZZ")
     await svc().from("currency_rate_currencies").delete().eq("currency", "ZZZ")
@@ -138,6 +156,23 @@ const FIXTURES = {
     "an estimate mixed with a payment actually paid": { currency: "ZZZ", lines: [line(1, 10, 20), line(2, 3, 7)], payments: [{ kind: "down_payment", amount: 100, php_debited: 5000 }, { kind: "payment", amount: 50 }] },
     "an estimate is never final, even at LC Odoo Done": { currency: "ZZZ", status: "lc_odoo_done", lines: [line(1, 1, 10)], payments: [{ kind: "payment", amount: 10 }] },
     "a blank payment with no Reference Rate": { currency: "YYY", lines: [line(1, 1, 10)], payments: [{ kind: "payment", amount: 10 }] },
+    // #1642: open Charge and Freight asks join the pool; supplier, closed and third-currency asks do not.
+    "a peso PO with an open peso Charge ask": { lines: [line(1, 3, 1000), line(2, 1, 333.33)], asks: [{ purpose: "charge", amount: 700.55, currency: "PHP" }] },
+    "a peso PO: a closed ask and supplier asks never count": {
+        lines: [line(1, 2, 500)],
+        asks: [
+            { purpose: "charge", amount: 50, currency: "PHP", closed: true },
+            { purpose: "down_payment", amount: 400 },
+            { purpose: "balance", amount: 300, currency: "PHP" },
+        ],
+    },
+    "a peso PO: an ask in another currency is left out": { lines: [line(1, 2, 500)], asks: [{ purpose: "charge", amount: 20, currency: "USD" }, { purpose: "charge", amount: 80, currency: "PHP" }] },
+    "a USD PO with a USD ask and a peso ask": {
+        currency: "USD",
+        lines: [line(1, 4, 25)],
+        payments: [{ kind: "payment", amount: 100, php_debited: 5600 }],
+        asks: [{ purpose: "charge", amount: 20, currency: "USD" }, { purpose: "charge", amount: 150.5, currency: "PHP" }, { purpose: "charge", amount: 9, currency: "EUR" }],
+    },
     "final at LC Odoo Done": { status: "lc_odoo_done", lines: [line(1, 1, 10)] },
     "final when filed, whatever the status": { filed: true, lines: [line(1, 1, 10)] },
 }
@@ -154,6 +189,14 @@ describe("the database and the fake give the same Landed Cost", () => {
             computationStatus: fixture.status ?? "encoding",
             filed: Boolean(fixture.filed),
             freight: fixture.freight ?? null,
+            asks: (fixture.asks ?? []).map((a, i) => ({
+                id: `ask${i}`,
+                charge_kind_id: a.purpose === "charge" ? "kind" : null,
+                kind: a.purpose === "charge" ? kindLabel : null,
+                closed_at: a.closed ? "2026-01-01" : null,
+                currency: a.currency ?? null,
+                ...a,
+            })),
             referenceRates: REFERENCE_RATES,
         })
         expect(sameOrder(norm(await fromDb(id)))).toEqual(sameOrder(norm(fake)))

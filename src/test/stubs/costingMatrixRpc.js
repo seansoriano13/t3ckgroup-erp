@@ -477,6 +477,7 @@ export function stubCostingMatrixRpcs({ tier = COSTING_TIER.PRICE, bands = ["sal
         copy: ipas.odoo_copy,
         payments: rowsOf("ipas_payments").filter((p) => p.ipas_id === ipas.id),
         charges: rowsOf("ipas_charges").filter((p) => p.ipas_id === ipas.id),
+        asks: rowsOf("ipas_payment_asks").filter((a) => a.ipas_id === ipas.id),
         split: ipas.landed_cost_split || "value",
         computationStatus: ipas.computation_status || "encoding",
         filed: ipas.state === "filed",
