@@ -97,7 +97,7 @@ export class CostingRuleError extends Error {
   }
 }
 
-const RULE_MESSAGE = /^costing_(?:inclusion|move_inclusion|incharge|technical|bid|team|line|cost_row): (.+)$/;
+const RULE_MESSAGE = /^costing_(?:inclusion|move_inclusion|incharge|technical|requirements|bid|team|line|cost_row): (.+)$/;
 // The CHECK on costing_components that wants a note whenever the verdict is Deviates (#271).
 const DEVIATION_NOTE_CHECK = /costing_components_deviation_note_chk/;
 
@@ -108,7 +108,7 @@ const DEVIATION_NOTE_CHECK = /costing_components_deviation_note_chk/;
 export function toRuleError(error) {
   // A CHECK violation (23514), a rule a matrix function refuses (22023, #556), or a Bid Decision refused to someone who may not take it (42501).
   const ruleRefusal = error?.code === REFUSAL.INVALID && RULE_MESSAGE.test(error?.message ?? "");
-  if (error?.code !== "23514" && !ruleRefusal && !(error?.code === REFUSAL.NOT_ALLOWED && /^costing_(?:bid|team|technical): /.test(error?.message ?? ""))) return null;
+  if (error?.code !== "23514" && !ruleRefusal && !(error?.code === REFUSAL.NOT_ALLOWED && /^costing_(?:bid|team|technical|requirements): /.test(error?.message ?? ""))) return null;
   if (DEVIATION_NOTE_CHECK.test(error.message ?? "")) return new CostingRuleError("A deviation needs a note.", error.code);
   const match = RULE_MESSAGE.exec(error.message ?? "");
   if (!match) return null;
@@ -1076,13 +1076,15 @@ export const costingMatrixService = {
    * `{ sales, purchasing, technical }` (an employee id, or null for the default). The Sales in-charge must be
    * on the Deal Team (written by Sales) and the Purchasing incharge must have Purchasing access
    * (written by Purchasing). The Technical in-charge (#908) must be in the Technical sub-department
-   * and is set on the matrix only. It grants nothing and notifies nobody.
+   * and is set on the matrix only. It grants nothing and notifies nobody. The Compliance Officer (#1582) must be in
+   * the Admin sub-department and is set on the matrix only; the person named is told once.
    */
-  async setIncharge(target, { sales, purchasing, technical } = {}) {
+  async setIncharge(target, { sales, purchasing, technical, complianceOfficer } = {}) {
     const columns = {};
     if (sales !== undefined) columns.sales_incharge_id = blankToNull(sales);
     if (purchasing !== undefined) columns.purchasing_incharge_id = blankToNull(purchasing);
     if (technical !== undefined) columns.technical_incharge_id = blankToNull(technical);
+    if (complianceOfficer !== undefined) columns.compliance_officer_id = blankToNull(complianceOfficer);
     if (Object.keys(columns).length === 0) return;
     const table = target?.componentId ? "costing_components" : "costing_matrices";
     const id = target?.componentId ?? target?.matrixId;
@@ -1221,6 +1223,54 @@ export const costingMatrixService = {
     const { data, error } = await supabase.from("costing_components").update(columns).eq("id", componentId).select("id");
     if (error) fail(error);
     if (!data?.length) throw new Error("That Component could not be changed.");
+  },
+
+  /**
+   * Answers a product's Compliance Requirements (#1582): `{ answer, kindIds, note }`. `answer` is `"none"` (None needed),
+   * `"kinds"` (with one or more `kindIds`) or null (back to not answered). Only the named Compliance Officer or a Super
+   * Admin may; the database refuses anyone else (a `CostingRuleError`). Never clears "Evaluation approved".
+   */
+  async setComplianceRequirements(componentId, { answer = null, kindIds = [], note = "" } = {}) {
+    if (answer !== null && answer !== "none" && answer !== "kinds") {
+      throw new CostingRuleError("The answer is None needed, or one or more kinds.", "22023");
+    }
+    const kinds = answer === "kinds" ? [...new Set((kindIds ?? []).filter(Boolean))] : [];
+    if (answer === "kinds" && kinds.length === 0) throw new CostingRuleError("Pick at least one kind.", "22023");
+    const text = blankText(note);
+    if (text && text.length > 500) throw new CostingRuleError("The note is up to 500 characters.", "22023");
+    const { data, error } = await supabase.rpc("costing_set_compliance_requirements", {
+      p_component_id: componentId,
+      p_answer: answer,
+      p_kind_ids: kinds,
+      p_note: text,
+    });
+    if (error) fail(error);
+    return data;
+  },
+
+  /** Attaches a certificate file to a product's Compliance Requirements: `{ url, fileName }`, the link from the upload (#1582). */
+  async addRequirementFile(componentId, { url = "", fileName = "" } = {}) {
+    const { data, error } = await supabase.rpc("costing_add_requirement_file", {
+      p_component_id: componentId,
+      p_url: (url || "").trim(),
+      p_file_name: (fileName || "").trim() || null,
+    });
+    if (error) fail(error);
+    return data;
+  },
+
+  /** Removes one certificate file of a product's Compliance Requirements; its other files stay (#1582). */
+  async removeRequirementFile(componentId, fileId) {
+    const { data, error } = await supabase.rpc("costing_remove_requirement_file", { p_component_id: componentId, p_file_id: fileId });
+    if (error) fail(error);
+    return data;
+  },
+
+  /** The Compliance kinds for the picker, `[{ id, label, active }]` in list order; a retired kind has `active: false` (#1582). */
+  async complianceKinds() {
+    const { data, error } = await supabase.rpc("costing_compliance_kinds");
+    if (error) throw error;
+    return (data ?? []).map((kind) => ({ id: kind.id, label: kind.label, active: kind.active !== false }));
   },
 
   /**

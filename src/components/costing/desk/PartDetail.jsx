@@ -21,6 +21,7 @@ import { cn } from "../../../lib/utils";
 import { Cell, Readout, SelectCell, StockBadge } from "../GridCell";
 import { factorLabel, percentLabel, pesos } from "../gridFormat";
 import ComplianceCell from "../ComplianceCell";
+import ComplianceRequirementsCell from "../ComplianceRequirementsCell";
 import InchargeSelects from "../InchargeSelects";
 import InclusionList from "../InclusionList";
 import ComponentRequests from "../ComponentRequests";
@@ -316,6 +317,12 @@ export default function PartDetail({ component, line, matrix, writes, incharge, 
       <Band title="Technical">
         <Field label="Compliance" wide>
           <ComplianceCell component={component} number={component.number} readOnly={!canEvaluate} onChanged={refresh} />
+        </Field>
+      </Band>
+
+      <Band title="Compliance Requirements">
+        <Field label="Compliance Requirements" wide>
+          <ComplianceRequirementsCell component={component} onChanged={refresh} />
         </Field>
       </Band>
 

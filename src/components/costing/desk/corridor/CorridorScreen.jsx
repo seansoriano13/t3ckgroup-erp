@@ -649,6 +649,7 @@ export default function CorridorScreen({ data, opportunity, onOverview, onOpenLi
     ["Sales", matrix.matrix?.sales_incharge_id ?? opportunity?.deal_owner_id],
     ["Purchasing", matrix.matrix?.purchasing_incharge_id],
     ["Technical", matrix.matrix?.technical_incharge_id],
+    ["Compliance Officer", matrix.matrix?.compliance_officer_id],
   ]
     .map(([role, id]) => `${role}: ${(id && nameOf(id)) || "not named"}`)
     .join(" · ");
@@ -688,6 +689,9 @@ export default function CorridorScreen({ data, opportunity, onOverview, onOpenLi
             technical={matrix.matrix?.technical_incharge_id}
             technicalOptions={incharge.technicalOptions}
             canTechnical={inAnyBand(matrix.allBands ?? bands, [COSTING_BAND.SALES, COSTING_BAND.PURCHASING])}
+            complianceOfficer={matrix.matrix?.compliance_officer_id}
+            complianceOfficerOptions={incharge.complianceOfficerOptions}
+            canComplianceOfficer={inAnyBand(matrix.allBands ?? bands, [COSTING_BAND.SALES, COSTING_BAND.PURCHASING])}
             onSave={async (who) => {
               await costingMatrixService.setIncharge({ matrixId: matrix.matrixId }, who);
               await writes.refresh();

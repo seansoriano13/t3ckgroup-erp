@@ -197,6 +197,8 @@ export const NOTIFICATION_TARGETS = {
   BID_DECISION_APPROVAL_NEEDED: { module: "sors", icon: "Briefcase", target: evaluationApprovalTarget },
   BID_DECISION_APPROVAL_ANSWERED: { module: "sors", icon: "Briefcase", target: evaluationSheetTarget },
   COSTING_EVALUATION_ASSIGNED: { module: "sors", icon: "Briefcase", target: technicalSheetTarget },
+  // #1582: named the Compliance Officer of an S0 Evaluation. reference_id is the SOR; opens the S0 Evaluation sheet.
+  COSTING_COMPLIANCE_OFFICER_NAMED: { module: "sors", icon: "Briefcase", target: technicalSheetTarget },
 
   // ---- purchasing ----
   PURCHASE_REQUEST_OPENED: { module: "purchasing", icon: "FileText", target: purchaseRequestTarget() },

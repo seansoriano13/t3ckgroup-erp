@@ -121,8 +121,9 @@ function TechnicalRow({ row, selected, onOpen, search, stageTones }) {
 export default function TechnicalList({ selectedId = null }) {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { isOnEvaluationList: approves, isTechnicalIncharge: givesVerdicts } = getPermissionContext(user);
-  const firstTab = approves && !givesVerdicts ? TECHNICAL_TAB.TO_APPROVE : TECHNICAL_TAB.TO_CHECK;
+  const { isOnEvaluationList: approves, isTechnicalIncharge: givesVerdicts, isComplianceOfficer: answersRequirements } = getPermissionContext(user);
+  // A Compliance Officer with no verdict to give (#1582) starts on every S0 Evaluation they answer, not on the Technical queue.
+  const firstTab = answersRequirements && !approves && !givesVerdicts ? TECHNICAL_TAB.ALL : approves && !givesVerdicts ? TECHNICAL_TAB.TO_APPROVE : TECHNICAL_TAB.TO_CHECK;
   const [tab, setTab] = useState(firstTab);
   const [search, setSearch] = useState("");
 

@@ -9,10 +9,11 @@ import PageLoading from "../ui/PageLoading";
 import EvaluationBar from "../costing/EvaluationBar";
 import TechnicalVerdict from "../costing/TechnicalVerdict";
 import ItemVerdict from "./ItemVerdict";
+import ComplianceRequirementsCell from "../costing/ComplianceRequirementsCell";
 import BulkVerdictBar from "./BulkVerdictBar";
 import { Checkbox } from "../ui/checkbox";
 import LinerList from "../record/LinerList";
-import { COMPLIANCE_LABEL, COMPLIANCE_THEME } from "../../constants/costing";
+import { COMPLIANCE_LABEL, COMPLIANCE_REQUIREMENTS_LABEL, COMPLIANCE_THEME } from "../../constants/costing";
 import { useCostingWrites, useInchargeOptions } from "../costing/useCostingWrites";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 import { useAuth } from "../../context/AuthContext";
@@ -31,7 +32,7 @@ const HEAD = "text-label font-bold uppercase tracking-wider";
 
 // On a phone a product is one Liner row: item and quantity on top, the verdict badge on the right, then what the
 // client asks for and what we offer. The row opens to the verdict and remark.
-function phoneRows(lines, canWriteVerdict, refresh) {
+function phoneRows(lines, canWriteVerdict, canWriteRequirements, refresh) {
   return lines.flatMap((line) =>
     line.components.map((component, index) => {
       const offer = [component.offer_specification, component.brand].filter(Boolean).join(" · ");
@@ -51,7 +52,15 @@ function phoneRows(lines, canWriteVerdict, refresh) {
             <span className="block break-words">We offer: {offer || "Not entered yet"}</span>
           </>
         ),
-        children: <ItemVerdict component={component} canWrite={canWriteVerdict} onChanged={refresh} />,
+        children: (
+          <div className="space-y-3">
+            <ItemVerdict component={component} canWrite={canWriteVerdict} onChanged={refresh} />
+            <div>
+              <p className="mb-1 text-xs font-medium text-muted-foreground">{COMPLIANCE_REQUIREMENTS_LABEL}</p>
+              <ComplianceRequirementsCell component={component} canWrite={canWriteRequirements} onChanged={refresh} />
+            </div>
+          </div>
+        ),
       };
     }),
   );
@@ -85,6 +94,8 @@ export default function TechnicalSheet({ opportunityId, onBack }) {
   const header = sheet.data?.header ?? null;
   const lines = matrix?.tenderLines ?? [];
   const canWriteVerdict = Boolean(user?.id) && user.id === (matrix?.matrix?.technical_incharge_id ?? null);
+  // Compliance Requirements (#1582): the named Compliance Officer or a Super Admin writes it; the database refuses anyone else.
+  const canWriteRequirements = Boolean(user?.id) && (user.id === (matrix?.matrix?.compliance_officer_id ?? null) || Boolean(user?.isSuperAdmin ?? user?.is_super_admin));
   const allIds = lines.flatMap((line) => line.components.map((component) => component.id));
   const checkedIds = allIds.filter((id) => checked.has(id));
   const allChecked = allIds.length > 0 && checkedIds.length === allIds.length;
@@ -139,11 +150,11 @@ export default function TechnicalSheet({ opportunityId, onBack }) {
           {lines.length === 0 ? (
             <p className="text-sm text-muted-foreground">This S0 Evaluation has no rows yet.</p>
           ) : phone ? (
-            <LinerList label="Products" rows={phoneRows(lines, canWriteVerdict, refresh)} />
+            <LinerList label="Products" rows={phoneRows(lines, canWriteVerdict, canWriteRequirements, refresh)} />
           ) : (
             <div className="overflow-hidden rounded-xl border border-border bg-card">
               <div className="overflow-x-auto">
-                <Table tableId="technical-sheet" className="lg:min-w-[56rem]">
+                <Table tableId="technical-sheet" className="lg:min-w-[72rem]">
                   <TableHeader>
                     <TableRow className="bg-muted/40 hover:bg-muted/40">
                       {canWriteVerdict && (
@@ -156,6 +167,7 @@ export default function TechnicalSheet({ opportunityId, onBack }) {
                       <TableHead className={HEAD}>Client asks for</TableHead>
                       <TableHead className={HEAD}>We offer</TableHead>
                       <TableHead className={HEAD}>Verdict and remark</TableHead>
+                      <TableHead className={HEAD}>{COMPLIANCE_REQUIREMENTS_LABEL}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -186,6 +198,9 @@ export default function TechnicalSheet({ opportunityId, onBack }) {
                           </TableCell>
                           <TableCell className="min-w-56 align-top">
                             <ItemVerdict component={component} canWrite={canWriteVerdict} onChanged={refresh} />
+                          </TableCell>
+                          <TableCell className="min-w-56 align-top">
+                            <ComplianceRequirementsCell component={component} canWrite={canWriteRequirements} onChanged={refresh} />
                           </TableCell>
                         </TableRow>
                       )),
