@@ -44,7 +44,7 @@ function createMemoryStorage() {
 
 export default {
     name: "jsdom-node-fetch",
-    transformMode: "web",
+    viteEnvironment: "client",
     async setup(global, options) {
         const { teardown } = await builtinEnvironments.jsdom.setup(global, options)
 
