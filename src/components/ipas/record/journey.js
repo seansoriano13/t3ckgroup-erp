@@ -13,6 +13,7 @@ import { TRANSMITTAL_STAFF_LIST } from "@/constants/transmittals";
 import { hasDelivered } from "@/utils/ipasLogistics";
 import { isPhpCurrency, paymentRate } from "@/utils/landedCost";
 import { chargesLackingFile, isBlankCharge } from "@/utils/ipasDocuments";
+import { slipLinks } from "./slipLinks";
 
 const LIST_NAME = {
   [IPAS_SIGNER_LIST.S1_APPROVED]: "Order approvers",
@@ -168,6 +169,7 @@ export function journeyFor({ ipas, digest, lists, userId, can }) {
       key: "transmittal",
       label: "Raise a Transmittal",
       done: carried,
+      links: slipLinks(ipas),
       line: carried ? ((ipas.slips ?? []).map((slip) => slip.number).join(", ") || "Done.") :"Logistics can only be signed once a Transmittal carries this IPAS.",
       who: who([TRANSMITTAL_STAFF_LIST.LOGISTICS, TRANSMITTAL_STAFF_LIST.WAREHOUSE]).empty
         ? buyer

@@ -10,6 +10,7 @@ import {
   IPAS_STATUS_LABELS,
 } from "@/constants/ipas";
 import { formatDate } from "@/utils/formatDate.js";
+import { slipLinks } from "./slipLinks";
 
 /** The one state badge: Open, Filed or Cancelled. */
 export function ipasBadge(ipas) {
@@ -54,5 +55,7 @@ export function ipasPills(ipas, figures, status = {}, returnTo = null) {
           state: returnTo ? { returnTo: { path: returnTo } } : undefined,
         })),
     },
+    // Every submitted Transmittal that carries this IPAS, each number opening its record window (#1646).
+    { key: "transmittal", label: "Transmittal", links: slipLinks(ipas) },
   ];
 }

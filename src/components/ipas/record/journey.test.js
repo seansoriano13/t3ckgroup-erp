@@ -160,3 +160,20 @@ describe("rail: Filing's Compliance Requirements warning (#1257)", () => {
     expect(fileItem(null).warning).toBeNull();
   });
 });
+
+describe("journeyFor: Raise a Transmittal links (#1646)", () => {
+  it("carries one link per slip, in number order, to its record window", () => {
+    const slips = [{ id: "b", number: "TG03-0020" }, { id: "a", number: "TG03-0012" }];
+    expect(item(run({ ipas: ipasOf({ slips }) }), "transmittal").links).toEqual([
+      { key: "a", text: "TG03-0012", to: "/purchasing/transmittals/a" },
+      { key: "b", text: "TG03-0020", to: "/purchasing/transmittals/b" },
+    ]);
+  });
+
+  it("is plain text for a slip with no id, and empty with no slips", () => {
+    expect(item(run({ ipas: ipasOf({ slips: [{ number: "TG03-0012" }] }) }), "transmittal").links).toEqual([
+      { key: "TG03-0012", text: "TG03-0012", to: undefined },
+    ]);
+    expect(item(run(), "transmittal").links).toEqual([]);
+  });
+});
