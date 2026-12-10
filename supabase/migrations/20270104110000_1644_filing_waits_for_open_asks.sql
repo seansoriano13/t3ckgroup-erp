@@ -4,12 +4,13 @@
 -- the database say the same thing. Reopening a filed IPAS is not touched. Body of _ipas_sign_core otherwise as
 -- in 20270102114000.
 
--- The open asks, one phrase each ("Freight of USD 500.00"). Empty when none is open.
+-- The open asks, one phrase each ("Freight of USD 500.00"). Empty when none is open. Security invoker: it is
+-- only called from inside _ipas_sign_core and ipas_open_asks, which already run as the owner, and nobody else
+-- may call it.
 create or replace function public._ipas_open_asks_list(p_ipas_id uuid)
 returns text[]
 language sql
 stable
-security definer
 set search_path = public
 as $$
   select coalesce(array_agg(
@@ -32,6 +33,9 @@ security definer
 set search_path = public
 as $$
 begin
+  if auth.uid() is null then
+    raise exception 'ipas_open_asks: not signed in' using errcode = '42501';
+  end if;
   if not public.ipas_can_read() then
     raise exception 'ipas_open_asks: you may not read IPAS' using errcode = '42501';
   end if;

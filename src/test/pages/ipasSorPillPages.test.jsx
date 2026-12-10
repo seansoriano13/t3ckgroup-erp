@@ -55,8 +55,6 @@ function renderDetail(id) {
   );
 }
 
-const header = () => screen.getAllByRole("dialog").find((dialog) => dialog.dataset.modalShell === "record");
-
 describe("the SOR pill on the IPAS record", () => {
   let purchaser, salesperson;
 

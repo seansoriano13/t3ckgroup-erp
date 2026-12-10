@@ -12422,7 +12422,7 @@ $function$
 CREATE OR REPLACE FUNCTION public._ipas_open_asks_list(p_ipas_id uuid)
  RETURNS text[]
  LANGUAGE sql
- STABLE SECURITY DEFINER
+ STABLE
  SET search_path TO 'public'
 AS $function$
   select coalesce(array_agg(
@@ -26731,6 +26731,9 @@ CREATE OR REPLACE FUNCTION public.ipas_open_asks(p_ipas_id uuid)
  SET search_path TO 'public'
 AS $function$
 begin
+  if auth.uid() is null then
+    raise exception 'ipas_open_asks: not signed in' using errcode = '42501';
+  end if;
   if not public.ipas_can_read() then
     raise exception 'ipas_open_asks: you may not read IPAS' using errcode = '42501';
   end if;
