@@ -6,7 +6,8 @@
         "version": "1.26.0",
         "changes": [
             "HR can now post a Memo to everyone or to chosen departments, with a number made by the app and an optional PDF.",
-            "The new Memos page lists the Memos meant for you, newest first. You also get a notification when a new one is posted."
+            "The new Memos page lists the Memos meant for you, newest first. You also get a notification when a new one is posted.",
+            "Open a Memo and press Sign to acknowledge it with your saved e-signature. If you have none yet, you can draw one first. A signed Memo cannot be changed."
         ],
         "link": "/memos"
     },

@@ -8,10 +8,22 @@ import { db } from "@/test/db/store";
 import { stubRpc } from "@/test/msw/server";
 
 const mockUser = vi.hoisted(() => ({ current: null }));
+const mockUpdatePrefs = vi.hoisted(() => vi.fn());
 
 vi.mock("react-hot-toast", () => ({ default: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
 vi.mock("@/context/AuthContext", () => ({
-  useAuth: () => ({ user: mockUser.current, isAuthLoading: false }),
+  useAuth: () => ({ user: mockUser.current, isAuthLoading: false, updateUserPreferences: mockUpdatePrefs }),
+}));
+vi.mock("@/components/profile/SignatureCaptureModal", () => ({
+  default: ({ isOpen, onSuccess }) =>
+    isOpen ? (
+      <div role="dialog" aria-label="Signature window">
+        <button onClick={() => onSuccess({ signature_path: "me/new.png" })}>Save signature</button>
+      </div>
+    ) : null,
+}));
+vi.mock("@/services/signatureService", () => ({
+  signatureService: { getSignatureUrl: vi.fn(async (p) => `https://files.test/${p}`) },
 }));
 
 function renderPage(entry = "/memos") {
@@ -23,7 +35,7 @@ function renderPage(entry = "/memos") {
 }
 
 /** One Memo with its Version 1, and a "to sign" row for each person given. */
-function memo({ number, subject, body = "Please read.", poster, toSign = [], audience_all = true, departments = [] }) {
+function memo({ number, subject, body = "Please read.", poster, toSign = [], signed = [], audience_all = true, departments = [] }) {
   const m = db.seed("memos", {
     number,
     audience_all,
@@ -36,6 +48,8 @@ function memo({ number, subject, body = "Please read.", poster, toSign = [], aud
   });
   const v = db.seed("memo_versions", { memo_id: m.id, version: 1, subject, body, created_by: poster.id });
   for (const who of toSign) db.seed("memo_acknowledgements", { memo_id: m.id, version_id: v.id, employee_id: who.id, signed_at: null });
+  for (const who of signed)
+    db.seed("memo_acknowledgements", { memo_id: m.id, version_id: v.id, employee_id: who.id, signed_at: "2026-12-10T02:30:00Z", signature_path: "ana/sig.png" });
   return m;
 }
 
@@ -165,5 +179,62 @@ describe("Memos page", () => {
     await user.click(within(form).getByRole("button", { name: "Post Memo" }));
 
     expect(calls).toHaveLength(0);
+  });
+
+  describe("signing", () => {
+    it("shows Sign only to someone who still has to sign, and signs with the saved signature", async () => {
+      ana.signaturePath = "ana/sig.png";
+      mockUser.current = ana;
+      const m = memo({ number: "HR-2026-010", subject: "Dress code", poster: hr, toSign: [ana] });
+      const calls = [];
+      stubRpc("sign_memo", (args) => {
+        calls.push(args);
+        return {};
+      });
+      const user = setupUser();
+
+      renderPage(`/memos?record=${m.id}`);
+      const sheet = await screen.findByRole("dialog");
+      await user.click(within(sheet).getByRole("button", { name: /Sign/ }));
+
+      await waitFor(() => expect(calls).toEqual([{ p_memo_id: m.id }]));
+    });
+
+    it("has no Sign button for someone not on the list or who already signed", async () => {
+      mockUser.current = ana;
+      const open = memo({ number: "HR-2026-011", subject: "Not for me", poster: hr });
+      const { unmount } = renderPage(`/memos?record=${open.id}`);
+      const sheet = await screen.findByRole("dialog");
+      expect(within(sheet).queryByRole("button", { name: /^Sign$/ })).not.toBeInTheDocument();
+      unmount();
+
+      const signed = memo({ number: "HR-2026-012", subject: "Done already", poster: hr, signed: [ana] });
+      renderPage(`/memos?record=${signed.id}`);
+      const sheet2 = await screen.findByRole("dialog");
+      expect(within(sheet2).queryByRole("button", { name: /^Sign$/ })).not.toBeInTheDocument();
+      expect(await within(sheet2).findByText(/^Signed /)).toBeInTheDocument();
+      expect(await within(sheet2).findByAltText("Your signature")).toHaveAttribute("src", "https://files.test/ana/sig.png");
+    });
+
+    it("opens the signature window when none is saved, and signs once it is saved", async () => {
+      ana.signaturePath = null;
+      mockUser.current = ana;
+      const m = memo({ number: "HR-2026-013", subject: "Safety", poster: hr, toSign: [ana] });
+      const calls = [];
+      stubRpc("sign_memo", (args) => {
+        calls.push(args);
+        return {};
+      });
+      const user = setupUser();
+
+      renderPage(`/memos?record=${m.id}`);
+      const sheet = await screen.findByRole("dialog");
+      await user.click(within(sheet).getByRole("button", { name: /Sign/ }));
+      expect(calls).toHaveLength(0);
+
+      await user.click(await screen.findByRole("button", { name: "Save signature" }));
+      await waitFor(() => expect(calls).toEqual([{ p_memo_id: m.id }]));
+      expect(mockUpdatePrefs).toHaveBeenCalledWith({ signaturePath: "me/new.png" });
+    });
   });
 });

@@ -43,7 +43,7 @@ export const memoService = {
     if (employeeId) {
       const acks = await supabase
         .from("memo_acknowledgements")
-        .select("memo_id, version_id, signed_at")
+        .select("memo_id, version_id, signed_at, signature_path")
         .eq("employee_id", employeeId);
       if (acks.error) throw new Error(acks.error.message);
       mine = acks.data || [];
@@ -52,7 +52,13 @@ export const memoService = {
     return (data || []).map((memo) => {
       const version = (memo.versions || []).find((v) => v.version === memo.current_version) || null;
       const ack = version ? mine.find((a) => a.version_id === version.id) : null;
-      return { ...memo, version, toSign: !!ack && !ack.signed_at, signedAt: ack?.signed_at ?? null };
+      return {
+        ...memo,
+        version,
+        toSign: !!ack && !ack.signed_at,
+        signedAt: ack?.signed_at ?? null,
+        signaturePath: ack?.signature_path ?? null,
+      };
     });
   },
 
@@ -69,6 +75,13 @@ export const memoService = {
       p_pdf_url: pdf?.url ?? null,
       p_pdf_name: pdf?.name ?? null,
     });
+    if (error) throw new Error(error.message);
+    return data;
+  },
+
+  /** Signs the caller's acknowledgement of the Memo's current Version with their saved signature. */
+  async sign(memoId) {
+    const { data, error } = await supabase.rpc("sign_memo", { p_memo_id: memoId });
     if (error) throw new Error(error.message);
     return data;
   },
