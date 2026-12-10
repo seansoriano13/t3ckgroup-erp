@@ -343,6 +343,11 @@ export const COMPLIANCE_REQUIREMENTS_LABEL = "Compliance Requirements";
 export const COMPLIANCE_REQUIREMENTS_NOT_ANSWERED = "Not answered";
 export const COMPLIANCE_REQUIREMENTS_NONE = "None needed";
 
+/** Purchasing's answer for a product that needs kinds (#1589): asked of the supplier, one answer per product. */
+export const SUPPLIER_ANSWER_LABEL = { checking: "Checking", has: "Supplier has it", lacks: "Supplier doesn't have it" };
+export const SUPPLIER_ANSWER_THEME = { checking: "blue", has: "green", lacks: "red" };
+export const SUPPLIER_ANSWER_NOT_ANSWERED = "Supplier not asked yet";
+
 /** What a refused column is called on screen: `table.column` -> words. */
 export const COSTING_COLUMN_LABEL = {
   "costing_tender_lines.*": "Adding or removing a Tender Line",
@@ -395,6 +400,11 @@ export const COSTING_COLUMN_LABEL = {
   "costing_components.cr_files": "A Compliance Requirements file",
   "costing_components.cr_by": "Who answered Compliance Requirements",
   "costing_components.cr_at": "When Compliance Requirements was answered",
+  "costing_components.pr_answer": "Purchasing's Compliance Requirements answer",
+  "costing_components.pr_note": "A note on Purchasing's Compliance Requirements answer",
+  "costing_components.pr_files": "A supplier certificate file",
+  "costing_components.pr_by": "Who answered for the supplier",
+  "costing_components.pr_at": "When the supplier's answer was given",
   "costing_component_costs.*": "A Component's costs",
   "costing_component_costs.acquire_unit": "Acquire",
   "costing_component_costs.odoo_unit": "Odoo SRP",

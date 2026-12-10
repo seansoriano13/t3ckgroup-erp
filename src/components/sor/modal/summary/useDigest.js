@@ -73,6 +73,22 @@ export function complianceRequirementsAttention(matrix, actorId) {
   };
 }
 
+/**
+ * The Purchasing Incharge's reminder (#1589, spec #1579): how many products need Compliance Requirements kinds and
+ * wait for the supplier's answer. Shown to the S0 Evaluation's Purchasing Incharge only.
+ */
+export function supplierAnswerAttention(matrix, actorId) {
+  if (!matrix?.matrix || !actorId || matrix.matrix.purchasing_incharge_id !== actorId) return null;
+  const waiting = (matrix.tenderLines ?? []).flatMap((line) => line.components ?? []).filter((c) => c.cr_answer === "kinds" && !c.pr_answer).length;
+  if (waiting === 0) return null;
+  return {
+    key: "supplier-answer",
+    tone: "amber",
+    text: `${waiting} product${waiting === 1 ? " waits" : "s wait"} for the supplier's Compliance Requirements answer.`,
+    go: "pms",
+  };
+}
+
 export function useDigest(p) {
   const { opportunity, id, ctx } = p;
   const stageCode = opportunity?.flow_stage_id || opportunity?.status;
@@ -118,6 +134,8 @@ export function useDigest(p) {
   if (inchargeItem) attention.push(inchargeItem);
   const requirementsItem = complianceRequirementsAttention(costingMatrix, actorId);
   if (requirementsItem) attention.push(requirementsItem);
+  const supplierItem = supplierAnswerAttention(costingMatrix, actorId);
+  if (supplierItem) attention.push(supplierItem);
   if (followUpOverdue) attention.push({ key: "followup", tone: "red", text: "Follow-up is overdue.", go: "now" });
   if (overdueTasks.length) attention.push({ key: "overdue", tone: "red", text: `${overdueTasks.length} task${overdueTasks.length === 1 ? " is" : "s are"} past due.`, go: "now" });
   if (!opportunity.sales_reference && opportunity.status === "LEAD" && !p.isFlowDeal) attention.push({ key: "ref", tone: "amber", text: "No Sales Reference yet — needed to qualify.", go: "details" });

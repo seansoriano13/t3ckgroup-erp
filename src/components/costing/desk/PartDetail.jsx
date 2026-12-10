@@ -322,7 +322,7 @@ export default function PartDetail({ component, line, matrix, writes, incharge, 
 
       <Band title="Compliance Requirements">
         <Field label="Compliance Requirements" wide>
-          <ComplianceRequirementsCell component={component} onChanged={refresh} />
+          <ComplianceRequirementsCell component={component} canAnswerSupplier={inAnyBand(matrix.allBands ?? bands, [COSTING_BAND.PURCHASING])} onChanged={refresh} />
         </Field>
       </Band>
 
