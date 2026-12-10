@@ -5,18 +5,19 @@ import { makePrintableIpas } from "@/test/ipasPrint";
 
 /** #1124: a Landed Cost taken from estimates is never called Final. */
 describe("sectionState: the Costs card", () => {
-  const costs = (over) => sectionState("costs", { costsComplete: true, landedUnavailable: false, money: { landedEstimate: false }, ...over });
+  const costs = (over) => sectionState("costs", { costsComplete: true, landedUnavailable: false, money: { landedStatus: "final" }, ...over });
 
   it("reads Final once the pesos are all in", () => {
     expect(costs({})).toMatchObject({ detail: "Final" });
   });
 
-  it("reads Estimate while a payment's pesos are blank", () => {
-    expect(costs({ money: { landedEstimate: true } })).toMatchObject({ detail: "Estimate" });
+  it("reads Draft while the figure is still a Draft, even once marked final", () => {
+    expect(costs({ money: { landedStatus: "provisional" } })).toMatchObject({ detail: "Draft" });
+    expect(costs({ money: { landedStatus: "unavailable" } })).toMatchObject({ detail: "Not available" });
   });
 
-  it("reads Provisional before LC Odoo Done", () => {
-    expect(costs({ costsComplete: false })).toMatchObject({ detail: "Provisional" });
+  it("reads Draft before LC Odoo Done", () => {
+    expect(costs({ costsComplete: false })).toMatchObject({ detail: "Draft" });
   });
 });
 

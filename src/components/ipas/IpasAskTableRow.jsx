@@ -1,5 +1,5 @@
 // An open ask as a grey row at the top of a read-only money table (#1225 Payments, #1227 Charges): not paid yet,
-// so it adds to no total. The first cell says what it is for (and the % when it has one), "Not paid yet" and its
+// so the money rows add it to no total (the Charges table adds it to its own, #1642). The first cell says what it is for (and the % when it has one), "Not paid yet" and its
 // priority; the second (Method or Date) has nothing for an ask; the asked amount (muted, in the ask's own currency)
 // sits in Amount. The rest of the row is one wide cell: Record as paid, Edit and Withdraw first, so they are in view
 // even when the table scrolls sideways (#1236), then the note. The same three the record's edit form offers (AskLiners).

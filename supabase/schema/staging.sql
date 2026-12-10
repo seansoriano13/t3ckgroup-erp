@@ -12077,6 +12077,13 @@ declare
   v_est_php_t numeric := 0;
   v_estimates jsonb := '[]'::jsonb;
   v_ship_c    numeric := 0;
+  v_asks      numeric := 0;
+  v_ask_cur   text;
+  v_ask_c     numeric;
+  v_ask_items jsonb := '[]'::jsonb;
+  v_ask_n     integer := 0;
+  v_ask_pool  integer := 0;
+  v_ask_in    integer := 0;
 begin
   select * into v_ipas from public.ipas where id = p_ipas_id;
   if not found then
@@ -12096,6 +12103,7 @@ begin
     'usedSplit', v_split,
     'estimate', false,
     'estimates', '[]'::jsonb,
+    'reasons', null,
     'lines', '[]'::jsonb,
     'totals', null
   );
@@ -12186,7 +12194,41 @@ begin
       v_freight := round(v_ipas.freight_amount * v_rate * 100);
     end if;
   end if;
-  v_pool := v_charges + v_freight + v_fees + v_shipping;
+  -- Open asks (#1642, #1643): every open Charge or Freight ask joins the pool at the amount asked. A supplier ask
+  -- never joins it, but any open ask keeps the figure a Draft.
+  for r in
+    select a.id, a.amount,
+           upper(btrim(coalesce(nullif(btrim(a.currency), ''), v_currency, ''))) as cur,
+           coalesce(o.label, case a.purpose when 'full_payment' then 'Full payment' when 'charge' then 'Charge' else public._ipas_ask_purpose_label(a.purpose) end) as kind_label,
+           (a.charge_kind_id is not null or a.purpose in ('charge', 'freight')) as in_pool
+      from public.ipas_payment_asks a
+      left join public.ipas_options o on o.id = a.charge_kind_id
+     where a.ipas_id = p_ipas_id
+       and a.closed_at is null
+     order by a.asked_at, a.id
+  loop
+    v_ask_cur := r.cur;
+    v_ask_c := null;
+    if not r.in_pool then
+      null;
+    elsif v_ask_cur = 'PHP' then
+      v_ask_c := round(r.amount * 100);
+    elsif not v_php and v_ask_cur = upper(btrim(coalesce(v_currency, ''))) then
+      v_ask_c := round(r.amount * v_rate * 100);
+    end if;
+    v_ask_n := v_ask_n + 1;
+    if r.in_pool then
+      v_ask_pool := v_ask_pool + 1;
+    end if;
+    if v_ask_c is not null then
+      v_asks := v_asks + v_ask_c;
+      v_ask_in := v_ask_in + 1;
+    end if;
+    v_ask_items := v_ask_items || jsonb_build_object(
+      'askId', r.id, 'kind', r.kind_label, 'currency', r.cur, 'amount', r.amount,
+      'inPool', r.in_pool, 'counted', v_ask_c is not null);
+  end loop;
+  v_pool := v_charges + v_freight + v_fees + v_shipping + v_asks;
 
   with lines as (
     select e.ord, e.l as line,
@@ -12242,10 +12284,19 @@ begin
   from shared;
 
   return v_base || jsonb_build_object(
-    'status', case when v_final and v_est_n = 0 then 'final' else 'provisional' end,
+    'status', case when v_final and v_est_n = 0 and v_ask_n = 0 then 'final' else 'provisional' end,
     'estimate', v_est_n > 0,
     'estimates', v_estimates,
     'reason', null,
+    'reasons', jsonb_build_object(
+      'notMarkedFinal', not v_final,
+      'paymentsWithoutPesos', v_est_n,
+      'openAsks', jsonb_build_object(
+        'count', v_ask_n,
+        'countedCount', v_ask_in,
+        'countedPhp', v_asks / 100,
+        'leftOutCount', v_ask_pool - v_ask_in,
+        'items', v_ask_items)),
     'rate', v_rate_json,
     'usedSplit', v_used,
     'lines', v_lines,
@@ -12253,6 +12304,7 @@ begin
       'goodsPhp', v_goods / 100,
       'chargesPhp', v_charges / 100,
       'freightPhp', v_freight / 100,
+      'asksPhp', v_asks / 100,
       'chargeFeesPhp', v_fees / 100,
       'shippingFeesPhp', v_shipping / 100,
       'spreadPhp', v_pool / 100,
@@ -12751,6 +12803,22 @@ AS $function$
        and l.employee_id = p_employee_id
        and not coalesce(e.is_deleted, false)
   );
+$function$
+;
+CREATE OR REPLACE FUNCTION public._ipas_open_asks_list(p_ipas_id uuid)
+ RETURNS text[]
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  select coalesce(array_agg(
+           coalesce(nullif(m ->> 'kind', ''),
+                    case m ->> 'purpose' when 'full_payment' then 'Full payment' when 'charge' then 'Charge' else m ->> 'purpose_label' end)
+             || ' of ' || btrim((m ->> 'currency') || ' ' || trim(to_char((m ->> 'amount')::numeric, 'FM999G999G999G990.00')))
+           order by a.asked_at, a.id), '{}'::text[])
+    from public.ipas_payment_asks a
+   cross join lateral public._ipas_ask_meta(a) as m
+   where a.ipas_id = p_ipas_id and a.closed_at is null;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._ipas_payers_notify_ask()
@@ -13342,6 +13410,7 @@ declare
   v_stage text;
   v_filed boolean := false;
   v_waiting text;
+  v_open_asks text[];
 begin
   if v_actor is null then
     raise exception 'ipas_sign: not signed in' using errcode = '42501';
@@ -13432,8 +13501,14 @@ begin
         raise exception 'ipas_sign: Filing waits for the pesos of %: %', v_ipas.number, v_waiting
           using errcode = '22023';
       end if;
+      -- #1644 (ADR 0059): a filed IPAS is frozen, so an ask still open could never be paid on it.
+      v_open_asks := public._ipas_open_asks_list(v_ipas.id);
+      if cardinality(v_open_asks) > 0 then
+        raise exception 'ipas_sign: Filing waits for the open asks of %: %', v_ipas.number, array_to_string(v_open_asks, '; ')
+          using errcode = '22023';
+      end if;
       if v_ipas.computation_status not in ('lc_odoo_done', 'checked') then
-        raise exception 'ipas_sign: % can''t be filed until LC Odoo Done: Landed Cost is still provisional, and Filing freezes it as final', v_ipas.number
+        raise exception 'ipas_sign: % can''t be filed until LC Odoo Done: Landed Cost is still a Draft, and Filing freezes it as final', v_ipas.number
           using errcode = '22023';
       end if;
     end if;
@@ -27229,6 +27304,34 @@ AS $function$
   select case when coalesce(public.ipas_can_read(), false) then public._ipas_landed_cost(p_ipas_id) end
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.ipas_lc_ask_changed()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_reason text;
+begin
+  if tg_op = 'DELETE' then
+    v_reason := 'Ask for payment removed';
+  elsif tg_op = 'INSERT' then
+    v_reason := 'Ask for payment opened';
+  elsif old.closed_at is null and new.closed_at is not null then
+    v_reason := case when new.closed_reason = 'withdrawn' then 'Ask for payment withdrawn' else 'Ask for payment paid' end;
+  elsif old.closed_at is not null and new.closed_at is null then
+    v_reason := 'Ask for payment reopened';
+  else
+    v_reason := 'Ask for payment changed';
+  end if;
+  perform public._ipas_clear_section_3_for_lc(
+    case when tg_op = 'DELETE' then old.ipas_id else new.ipas_id end,
+    v_reason
+  );
+  return null;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.ipas_lc_final_needs_charges()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -27466,6 +27569,23 @@ begin
     'number_format', public.ipas_format_number(v_next),
     'highest_given', public.ipas_highest_number_given()
   );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.ipas_open_asks(p_ipas_id uuid)
+ RETURNS text[]
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if auth.uid() is null then
+    raise exception 'ipas_open_asks: not signed in' using errcode = '42501';
+  end if;
+  if not public.ipas_can_read() then
+    raise exception 'ipas_open_asks: you may not read IPAS' using errcode = '42501';
+  end if;
+  return public._ipas_open_asks_list(p_ipas_id);
 end;
 $function$
 ;
@@ -43397,6 +43517,7 @@ CREATE TRIGGER ipas_options_guard BEFORE UPDATE ON public.ipas_options FOR EACH 
 CREATE TRIGGER ipas_options_required_before_guard BEFORE INSERT OR UPDATE ON public.ipas_options FOR EACH ROW EXECUTE FUNCTION ipas_options_required_before_guard();
 CREATE TRIGGER ipas_options_system_key_guard BEFORE INSERT OR UPDATE ON public.ipas_options FOR EACH ROW EXECUTE FUNCTION ipas_options_system_key_guard();
 CREATE TRIGGER ipas_options_updated_at BEFORE UPDATE ON public.ipas_options FOR EACH ROW EXECUTE FUNCTION set_ipas_updated_at();
+CREATE TRIGGER ipas_payment_asks_lc_clear AFTER INSERT OR DELETE OR UPDATE OF amount, currency, purpose, charge_kind_id, closed_at ON public.ipas_payment_asks FOR EACH ROW EXECUTE FUNCTION ipas_lc_ask_changed();
 CREATE TRIGGER ipas_payment_asks_notify_payers AFTER INSERT ON public.ipas_payment_asks FOR EACH ROW EXECUTE FUNCTION _ipas_payers_notify_ask();
 CREATE TRIGGER ipas_payment_asks_status_back AFTER DELETE OR UPDATE OF closed_at ON public.ipas_payment_asks FOR EACH ROW EXECUTE FUNCTION _ipas_payment_asks_status_back();
 CREATE TRIGGER ipas_payment_files_file_link BEFORE INSERT OR UPDATE OF url ON public.ipas_payment_files FOR EACH ROW EXECUTE FUNCTION ipas_file_link_guard('url');

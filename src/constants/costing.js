@@ -229,9 +229,6 @@ export const LANDED_COST_BLANK_LABEL = {
   line_removed: "Pick the P0 line again",
 };
 
-/** A Landed Cost's mark: provisional until every IPAS it draws from has Costs complete. */
-export const LANDED_COST_MARK_LABEL = { provisional: "Provisional", final: "Final" };
-
 /** Does this tier receive the summary? Only Closed Book does: the figures it works from are Closed Book's. */
 export const tierReadsSummary = (tier) => tier === COSTING_TIER.CLOSED_BOOK;
 

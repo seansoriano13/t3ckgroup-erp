@@ -125,7 +125,7 @@ function Stat({ label, value, sub, onOpen }) {
 /**
  * The money at the top of the record (#603), as one panel: the Supplier bill
  * check on the left; Paid, Remaining balance (ADR 0036: 0 once settled) and
- * Landed Cost, which carries its Estimate mark, on the right. Each figure opens
+ * Landed Cost, which carries its Draft or Final mark, on the right. Each figure opens
  * the section it comes from. Side by side only on very wide screens (the decision rail takes the right of the page); stacked otherwise.
  */
 export default function MoneySummary({ digest, onOpen }) {

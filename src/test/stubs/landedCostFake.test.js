@@ -418,3 +418,93 @@ describe("paidRate and paymentPhp", () => {
     expect(["USD", "", null, undefined].some(isPhpCurrency)).toBe(false)
   })
 })
+
+// #1642: the Draft counts every open Charge or Freight ask at the amount asked.
+describe("open asks in the pool (#1642)", () => {
+  const ask = (amount, over = {}) => ({ id: `a${amount}`, purpose: "charge", charge_kind_id: "k1", kind: "Brokerage Fee", currency: "PHP", amount, closed_at: null, ...over })
+  const phpPo = { copy: copy("PHP", [line(1, 2, 500)]) }
+  const usdPo = {
+    copy: copy("USD", [line(1, 4, 25)]),
+    payments: [pay("payment", 100, { php_debited: 5600 })],
+  }
+
+  it("counts an open peso Charge ask as it is, spread over the lines, and reports it", () => {
+    const result = computeLandedCost({ ...phpPo, asks: [ask(300)] })
+    expect(result.totals).toMatchObject({ asksPhp: 300, spreadPhp: 300, landedPhp: 1300 })
+    expect(result.reasons.openAsks).toMatchObject({ count: 1, countedCount: 1, countedPhp: 300, leftOutCount: 0 })
+    expect(result.reasons.openAsks.items[0]).toMatchObject({ kind: "Brokerage Fee", currency: "PHP", amount: 300, counted: true })
+  })
+
+  it("counts a Freight ask by its purpose too", () => {
+    const result = computeLandedCost({ ...phpPo, asks: [ask(120, { purpose: "freight", charge_kind_id: null, kind: null })] })
+    expect(result.totals.asksPhp).toBe(120)
+  })
+
+  it("converts an ask in the PO's currency at the blended rate", () => {
+    const result = computeLandedCost({ ...usdPo, asks: [ask(20, { currency: "USD" })] })
+    expect(result.totals.asksPhp).toBe(1120)
+    expect(result.totals.landedPhp).toBe(5600 + 1120)
+  })
+
+  it("leaves a third-currency ask out, says so, and still shows the figure", () => {
+    const result = computeLandedCost({ ...usdPo, asks: [ask(20, { currency: "EUR" }), ask(100)] })
+    expect(result.status).not.toBe(IPAS_LANDED_COST_STATUS.UNAVAILABLE)
+    expect(result.totals.asksPhp).toBe(100)
+    expect(result.reasons.openAsks).toMatchObject({ count: 2, countedCount: 1, leftOutCount: 1 })
+    expect(result.reasons.openAsks.items.find((i) => i.currency === "EUR").counted).toBe(false)
+  })
+
+  it("leaves out a PO-currency ask on a peso PO, as a currency it cannot convert", () => {
+    const result = computeLandedCost({ ...phpPo, asks: [ask(20, { currency: "USD" })] })
+    expect(result.totals.asksPhp).toBe(0)
+    expect(result.reasons.openAsks.leftOutCount).toBe(1)
+  })
+
+  it("never counts a closed or withdrawn ask, and a supplier ask adds nothing to the pool but is still open", () => {
+    const result = computeLandedCost({
+      ...phpPo,
+      asks: [
+        ask(10, { closed_at: "2026-11-01T00:00:00Z", closed_reason: "paid" }),
+        ask(20, { closed_at: "2026-11-01T00:00:00Z", closed_reason: "withdrawn" }),
+        ask(30, { purpose: "down_payment", charge_kind_id: null, kind: null, currency: null }),
+        ask(40, { purpose: "balance", charge_kind_id: null, kind: null, currency: null }),
+        ask(50, { purpose: "full_payment", charge_kind_id: null, kind: null, currency: null }),
+      ],
+    })
+    expect(result.totals.asksPhp).toBe(0)
+    expect(result.reasons.openAsks).toMatchObject({ count: 3, countedCount: 0, leftOutCount: 0 })
+    expect(result.reasons.openAsks.items.map((i) => [i.kind, i.inPool])).toEqual([["Down payment", false], ["Balance", false], ["Full payment", false]])
+  })
+
+  it("counts the paid part and the rest asked again, once each, when an ask is paid for less", () => {
+    // A 1,000 ask paid with a 600 charge closes; the 400 left is asked again.
+    const result = computeLandedCost({
+      ...phpPo,
+      charges: [charge(600)],
+      asks: [ask(1000, { closed_at: "2026-11-01T00:00:00Z", closed_reason: "paid" }), ask(400)],
+    })
+    expect(result.totals).toMatchObject({ chargesPhp: 600, asksPhp: 400, spreadPhp: 1000 })
+  })
+
+  it("says what keeps the figure a draft: not marked final, and open asks", () => {
+    expect(computeLandedCost({ ...phpPo }).reasons).toMatchObject({ notMarkedFinal: true, paymentsWithoutPesos: 0 })
+    const marked = computeLandedCost({ ...phpPo, computationStatus: "lc_odoo_done", asks: [ask(5)] })
+    expect(marked.reasons.notMarkedFinal).toBe(false)
+    expect(marked.reasons.openAsks.count).toBe(1)
+  })
+
+  it("is Final only with all three: marked final, every payment with its pesos, no open ask (#1643)", () => {
+    const marked = { ...phpPo, computationStatus: "lc_odoo_done" }
+    expect(computeLandedCost(marked).status).toBe(IPAS_LANDED_COST_STATUS.FINAL)
+    // An ask open: Draft, though marked.
+    expect(computeLandedCost({ ...marked, asks: [ask(5)] }).status).toBe(IPAS_LANDED_COST_STATUS.PROVISIONAL)
+    // An ask left out for its currency still holds it back.
+    expect(computeLandedCost({ ...marked, asks: [ask(5, { currency: "EUR" })] }).status).toBe(IPAS_LANDED_COST_STATUS.PROVISIONAL)
+    // A supplier ask (Down payment, Balance) holds it back too, though it adds nothing to the pool.
+    expect(computeLandedCost({ ...marked, asks: [ask(5, { purpose: "down_payment", charge_kind_id: null, currency: null })] }).status).toBe(IPAS_LANDED_COST_STATUS.PROVISIONAL)
+    // The ask paid (closed): Final again with no new mark.
+    expect(computeLandedCost({ ...marked, asks: [ask(5, { closed_at: "2026-11-01T00:00:00Z", closed_reason: "paid" })] }).status).toBe(IPAS_LANDED_COST_STATUS.FINAL)
+    // Not marked: Draft.
+    expect(computeLandedCost(phpPo).status).toBe(IPAS_LANDED_COST_STATUS.PROVISIONAL)
+  })
+})

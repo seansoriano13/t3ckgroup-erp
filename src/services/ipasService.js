@@ -1506,6 +1506,13 @@ export const ipasService = {
     return data ?? [];
   },
 
+  /** The asks still open on an IPAS, as phrases: Filing waits for them (#1644). */
+  async openAsks(id) {
+    const { data, error } = await supabase.rpc("ipas_open_asks", { p_ipas_id: id });
+    if (error) throw error;
+    return data ?? [];
+  },
+
   /**
    * Reopens a filed IPAS (Super Admin only: the database refuses everyone else),
    * with a reason that is kept in history. Clears section 7's sign-offs and

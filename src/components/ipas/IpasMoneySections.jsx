@@ -27,7 +27,7 @@ import { formatAmount } from "../../utils/ipas";
 import { isBlankCharge } from "../../utils/ipasDocuments";
 import { payableAsks } from "../../utils/ipasPaymentAsk";
 import { optionsForPicker } from "../../utils/ipasPayments";
-import { forexRate, isLandedCostEstimate, isPhpCurrency, landedCostEstimateNote } from "../../utils/landedCost";
+import { forexRate, isPhpCurrency, LANDED_COST_MARK_LABEL, landedCostWhy } from "../../utils/landedCost";
 
 const SPLIT_OPTIONS = IPAS_LANDED_COST_SPLITS.map((value) => ({
   value,
@@ -204,28 +204,20 @@ export function IpasChargesSection({
   );
 }
 
-const LANDED_BADGE = {
-  [IPAS_LANDED_COST_STATUS.PROVISIONAL]: { label: "Provisional" },
-  [IPAS_LANDED_COST_STATUS.FINAL]: { label: "Final" },
-  [IPAS_LANDED_COST_STATUS.UNAVAILABLE]: { label: "Not available" },
-};
-
 /**
- * The mark Landed Cost carries wherever it is read: estimate, provisional, final or not
- * available. `estimate` (#604) is a provisional figure with a payment's pesos still blank.
+ * The mark Landed Cost carries wherever it is read: Draft, Final or not available (ADR 0059).
  */
-export function LandedCostBadge({ status, estimate = false }) {
-  const known = status in LANDED_BADGE ? status : IPAS_LANDED_COST_STATUS.UNAVAILABLE;
+export function LandedCostBadge({ status }) {
+  const known = status in LANDED_COST_MARK_LABEL ? status : IPAS_LANDED_COST_STATUS.UNAVAILABLE;
   // Unavailable is registered as "not available" in status.js, so it is not read as the procurement outcome of that name.
   const registered = known === IPAS_LANDED_COST_STATUS.UNAVAILABLE ? "not_available" : known;
-  const label = estimate && known !== IPAS_LANDED_COST_STATUS.UNAVAILABLE ? "Estimate" : LANDED_BADGE[known].label;
-  return <StatusBadge status={registered} label={label} />;
+  return <StatusBadge status={registered} label={LANDED_COST_MARK_LABEL[known]} />;
 }
 
 /**
  * Section 3's costing: the computation status (Encoding, Encoded, LC GS Done,
- * LC Odoo Done) and Landed Cost per line and per unit with its provisional or
- * final mark and how it was spread.
+ * LC Odoo Done) and Landed Cost per line and per unit with its Draft or
+ * Final mark and how it was spread.
  *
  * The status jumps to any step, either way, by Purchasing (`canSetStatus(from, to)`
  * says; feedback on #595: the steps mean little until Purchasing says so). The current step looks selected for everyone and carries a tick like
@@ -239,7 +231,7 @@ export function IpasCostingSection({ ipas, canChange: granted = false, canSetSta
   const currentIndex = IPAS_COMPUTATION_STATUSES.indexOf(ipas.computationStatus);
   const unavailable = lc.status === IPAS_LANDED_COST_STATUS.UNAVAILABLE;
   const foreign = lc.isForeign;
-  const estimate = isLandedCostEstimate(lc);
+  const why = landedCostWhy(lc);
   const forex = forexRate(ipas.payments ?? [], ipas.currency);
   const mayStep = (status, index) =>
     index !== currentIndex && (canSetStatus ? canSetStatus(ipas.computationStatus, status) : granted);
@@ -248,7 +240,7 @@ export function IpasCostingSection({ ipas, canChange: granted = false, canSetSta
   return (
     <IpasSection title={ipasSectionLabel("costing")}>
       <div className="space-y-4">
-        {/* The four computation steps are kept for the edit view only; the record says Provisional or Final. */}
+        {/* The four computation steps are kept for the edit view only; the record says Draft or Final. */}
         {showStatus && (
         <div>
           <SectionHeader title="Computation status" className="border-b-0 pb-2" />
@@ -303,7 +295,7 @@ export function IpasCostingSection({ ipas, canChange: granted = false, canSetSta
 
         <div className="space-y-3">
           <SectionHeader title="Landed Cost" className="border-b-0 pb-2">
-            <LandedCostBadge status={lc.status} estimate={estimate} />
+            <LandedCostBadge status={lc.status} />
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               <span>Spread charges</span>
               {canChange ? (
@@ -335,7 +327,7 @@ export function IpasCostingSection({ ipas, canChange: granted = false, canSetSta
                   {lc.reason === IPAS_LANDED_COST_REASON.NO_PAYMENTS
                     ? `This Odoo PO is in ${lc.currency || "a foreign currency"}. Landed Cost converts at the rate actually paid, so it needs a payment. It is never guessed or taken from Odoo's rate.`
                     : lc.reason === IPAS_LANDED_COST_REASON.NO_REFERENCE_RATE
-                      ? `A payment has no pesos taken from the bank yet, and there is no ${lc.currency || "Reference"} Reference Rate on or before its date to estimate with. Fill the pesos in to get Landed Cost.`
+                      ? `A payment has no pesos taken from the bank yet, and there is no ${lc.currency || "Reference"} Reference Rate on or before its date to work out its pesos. Fill the pesos in to get Landed Cost.`
                       : lc.reason === IPAS_LANDED_COST_REASON.FREIGHT_CURRENCY
                         ? "The freight is in a currency that is neither pesos nor the PO's currency, so it can't be converted. Enter the freight in pesos or in the PO's currency."
                         : "The Odoo PO has no item lines to cost."}
@@ -344,28 +336,28 @@ export function IpasCostingSection({ ipas, canChange: granted = false, canSetSta
             </div>
           ) : (
             <>
-              {estimate && (
+              {why && (
                 <p
                   role="status"
-                  data-testid="landed-cost-estimate-note"
+                  data-testid="landed-cost-why"
                   className="flex items-start gap-2 rounded-lg border border-amber-a4 bg-amber-a2 p-3 text-xs text-amber-11"
                 >
                   <CircleAlert size={14} className="mt-px shrink-0" aria-hidden="true" />
-                  <span>{landedCostEstimateNote(lc)}</span>
+                  <span>{why}</span>
                 </p>
               )}
               {foreign && forex && (
                 <p className="text-xs text-muted-foreground" data-testid="ipas-forex-rate">
                   Forex rate{" "}
                   <span className="font-semibold text-foreground tabular-nums">{forex.text}</span>
-                  {forex.estimate && ", an estimate until every payment has its pesos taken from the bank"}.
+                  {forex.estimate && ", a Draft until every payment has its pesos taken from the bank"}.
                 </p>
               )}
               {foreign && lc.rate && (
                 <p className="text-xs text-muted-foreground">
-                  {estimate ? "Estimated at" : "Converted at"}{" "}
+                  Converted at{" "}
                   <span className="font-semibold text-foreground tabular-nums">{lc.rate.rate.toFixed(4)}</span> PHP per {lc.currency}:{" "}
-                  <Amt>{pesos(lc.rate.phpDebited)}</Amt> {estimate ? "(taken from the bank, plus the Reference Rate for the rest)" : "taken from the bank"} for{" "}
+                  <Amt>{pesos(lc.rate.phpDebited)}</Amt> {lc.estimate ? "(taken from the bank, plus the Reference Rate for the rest)" : "taken from the bank"} for{" "}
                   <Amt>{formatAmount(lc.rate.foreignPaid, lc.currency)}</Amt> across {lc.rate.payments}{" "}
                   {lc.rate.payments === 1 ? "payment" : "payments"}.
                 </p>

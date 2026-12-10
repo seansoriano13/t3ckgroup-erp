@@ -195,6 +195,49 @@ describe("a Landed Cost change clears section 3 only", () => {
         await expectClearedOnly3(ipas, "Charge removed")
     })
 
+    // #1642: an open Charge or Freight ask is in the Draft Landed Cost, so it moves the figure.
+    const askCharge = (ipasId, amount, over = {}) =>
+        rpc("outsider", "ipas_ask_for_payment", { p_ipas_id: ipasId, p_amount: amount, p_purpose: "charge", p_charge_kind_id: chargeKindId, p_currency: "PHP", ...over })
+
+    it("an ask opened, changed and withdrawn", async () => {
+        const ipas = await approvedAll()
+        const { data: ask, error } = await askCharge(ipas.id, 400)
+        expect(error).toBeNull()
+        await expectClearedOnly3(ipas, "Ask for payment opened")
+
+        for (const role of ["prepared", "approved"]) await signOk(role === "prepared" ? "outsider" : "ipasSigner", ipas.id, 6, role)
+        const edited = await rpc("outsider", "ipas_edit_payment_ask", { p_ask_id: ask.id, p_amount: 900, p_priority: "high", p_note: null })
+        expect(edited.error).toBeNull()
+        await expectClearedOnly3(ipas, "Ask for payment changed")
+
+        for (const role of ["prepared", "approved"]) await signOk(role === "prepared" ? "outsider" : "ipasSigner", ipas.id, 6, role)
+        const withdrawn = await rpc("outsider", "ipas_withdraw_payment_ask", { p_ask_id: ask.id })
+        expect(withdrawn.error).toBeNull()
+        await expectClearedOnly3(ipas, "Ask for payment withdrawn")
+    })
+
+    it("an ask in a currency Landed Cost cannot count leaves section 3 standing (the figure did not move)", async () => {
+        const ipas = await approvedAll()
+        expect((await askCharge(ipas.id, 400, { p_currency: "EUR" })).error).toBeNull()
+        expect(await liveKeys(ipas.id)).toEqual(ALL)
+    })
+
+    it("a charge that pays an ask for exactly the amount asked leaves section 3 standing", async () => {
+        const ipas = await approvedAll()
+        const { data: ask } = await askCharge(ipas.id, 400)
+        for (const role of ["prepared", "approved"]) await signOk(role === "prepared" ? "outsider" : "ipasSigner", ipas.id, 6, role)
+        const paid = await rpc("outsider", "ipas_add_charge", { p_ipas_id: ipas.id, p_kind_id: chargeKindId, p_charged_on: "2026-10-05", p_amount_php: 400, p_ask_id: ask.id })
+        expect(paid.error).toBeNull()
+        expect(await liveKeys(ipas.id)).toEqual(ALL)
+
+        // Paid for a different amount, the figure moved, so it clears.
+        const { data: second } = await askCharge(ipas.id, 100)
+        for (const role of ["prepared", "approved"]) await signOk(role === "prepared" ? "outsider" : "ipasSigner", ipas.id, 6, role)
+        const less = await rpc("outsider", "ipas_add_charge", { p_ipas_id: ipas.id, p_kind_id: chargeKindId, p_charged_on: "2026-10-05", p_amount_php: 60, p_ask_id: second.id })
+        expect(less.error).toBeNull()
+        expect(await liveKeys(ipas.id)).toEqual([...OTHERS].sort())
+    })
+
     it("the spread changed, when it moves the money", async () => {
         const ipas = await approvedAll()
         // A charge first, so there is something to spread, then approve again on that number.

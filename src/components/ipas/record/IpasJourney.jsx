@@ -8,6 +8,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { Check, Circle, Lock } from "lucide-react";
 
+import RecordLinks from "@/components/record/RecordLinks";
 import MoveButton from "@/components/record/MoveButton";
 import { CHROME } from "@/components/record/sectionChrome";
 import { useMoveConfirm } from "@/components/record/useMoveConfirm";
@@ -39,7 +40,9 @@ function Item({ item, number, locked, onAct, onGo, busy }) {
             {item.label}
             <span className="sr-only">{done ? ", done" : mine ? ", your turn" : ", waiting"}</span>
           </p>
-          <p className="mt-0.5 text-xs text-muted-foreground">{item.line}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {done && item.links?.length > 0 ? <RecordLinks links={item.links} /> : item.line}
+          </p>
           {item.warning && !done && <p className="mt-1 text-xs font-medium text-red-11">{item.warning}</p>}
           {!done && (
             <p className={`mt-1 text-xs ${item.who.empty ? "font-medium text-red-11" : "text-muted-foreground"}`}>
