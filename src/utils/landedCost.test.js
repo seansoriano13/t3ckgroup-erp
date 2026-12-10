@@ -1,42 +1,61 @@
 import { describe, expect, it } from "vitest"
-import { blendedRate, forexRate, isLandedCostEstimate, landedCostEstimateNote, landedCostMarkLabel, paymentPesos, paymentRate, pesosFromRate } from "./landedCost"
+import { blendedRate, forexRate, landedCostMarkLabel, landedCostOpenAsks, landedCostWhy, paymentPesos, paymentRate, pesosFromRate } from "./landedCost"
 
-// What `ipas_landed_cost` returns, trimmed to what the marks read (#604).
-const provisional = { status: "provisional", estimate: false, estimates: [] }
-const estimate = (count = 1) => ({
-  status: "provisional",
-  estimate: true,
-  estimates: Array.from({ length: count }, (_, i) => ({ paymentId: `p${i}` })),
+// What `ipas_landed_cost` returns, trimmed to what the marks read (#1643).
+const reasons = (over = {}) => ({
+  notMarkedFinal: false,
+  paymentsWithoutPesos: 0,
+  openAsks: { count: 0, countedCount: 0, leftOutCount: 0, items: [] },
+  ...over,
 })
-const final = { status: "final", estimate: false, estimates: [] }
+const draft = (over = {}) => ({ status: "provisional", estimate: false, estimates: [], reasons: reasons(over) })
+const final = { status: "final", estimate: false, estimates: [], reasons: reasons() }
 const unavailable = { status: "unavailable", estimate: false, reason: "no_payments" }
+const asks = (items) => ({
+  openAsks: {
+    count: items.length,
+    countedCount: items.filter((i) => i.counted).length,
+    leftOutCount: items.filter((i) => !i.counted).length,
+    items,
+  },
+})
 
-describe("the mark Landed Cost carries", () => {
-  it("is an estimate only while a payment's pesos taken from the bank are blank", () => {
-    expect(isLandedCostEstimate(estimate())).toBe(true)
-    expect(isLandedCostEstimate(provisional)).toBe(false)
-    expect(isLandedCostEstimate(final)).toBe(false)
-    expect(isLandedCostEstimate(null)).toBe(false)
-  })
-
-  it("is never an estimate when it isn't available, whatever the flag says", () => {
-    expect(isLandedCostEstimate({ ...unavailable, estimate: true })).toBe(false)
-  })
-
-  it("reads Estimate, Provisional, Final or Not available", () => {
-    expect(landedCostMarkLabel(estimate())).toBe("Estimate")
-    expect(landedCostMarkLabel(provisional)).toBe("Provisional")
+describe("the mark Landed Cost carries (#1643, ADR 0059)", () => {
+  it("reads only Draft, Final or Not available", () => {
+    expect(landedCostMarkLabel(draft({ notMarkedFinal: true }))).toBe("Draft")
+    expect(landedCostMarkLabel(draft(asks([{ kind: "Freight", counted: true }])))).toBe("Draft")
+    expect(landedCostMarkLabel({ ...draft({ paymentsWithoutPesos: 1 }), estimate: true })).toBe("Draft")
     expect(landedCostMarkLabel(final)).toBe("Final")
     expect(landedCostMarkLabel(unavailable)).toBe("Not available")
     expect(landedCostMarkLabel(undefined)).toBe("Not available")
   })
 
-  it("explains an estimate in one sentence that counts the payments, and says nothing of a final figure", () => {
-    expect(landedCostEstimateNote(estimate(1))).toMatch(/^Estimate: A payment is taken at the Reference Rate of its payment date/)
-    expect(landedCostEstimateNote(estimate(3))).toMatch(/^Estimate: 3 payments are taken at the Reference Rate/)
-    expect(landedCostEstimateNote(estimate())).toMatch(/becomes final when they are\.$/)
-    expect(landedCostEstimateNote(final)).toBeNull()
-    expect(landedCostEstimateNote(provisional)).toBeNull()
+  it("says why a Draft is still a Draft, one line, one reason at a time", () => {
+    expect(landedCostWhy(draft({ notMarkedFinal: true }))).toBe("Draft because it is not marked final yet.")
+    expect(landedCostWhy(draft({ paymentsWithoutPesos: 1 }))).toBe("Draft because a payment has no pesos taken from the bank yet.")
+    expect(landedCostWhy(draft({ paymentsWithoutPesos: 3 }))).toBe("Draft because 3 payments have no pesos taken from the bank yet.")
+    expect(landedCostWhy(draft(asks([{ kind: "Freight", counted: true }])))).toBe("Draft because an ask is not paid yet and counted at the amount asked.")
+    expect(landedCostWhy(draft(asks([{ kind: "Freight", counted: true }, { kind: "Brokerage Fee", counted: true }])))).toBe(
+      "Draft because 2 asks are not paid yet and counted at the amount asked.",
+    )
+    expect(landedCostWhy(draft(asks([{ kind: "Freight", counted: false }])))).toBe("Draft because an ask is left out because of its currency.")
+  })
+
+  it("joins every reason that holds, asks first and not marked final last", () => {
+    const why = landedCostWhy(draft({ notMarkedFinal: true, paymentsWithoutPesos: 1, ...asks([{ kind: "Freight", counted: true }]) }))
+    expect(why).toBe("Draft because an ask is not paid yet and counted at the amount asked, a payment has no pesos taken from the bank yet and it is not marked final yet.")
+  })
+
+  it("says nothing of a Final figure or one that is not available", () => {
+    expect(landedCostWhy(final)).toBeNull()
+    expect(landedCostWhy(unavailable)).toBeNull()
+    expect(landedCostWhy(null)).toBeNull()
+  })
+
+  it("lists the open asks by kind, once each", () => {
+    const lc = draft(asks([{ kind: "Freight", counted: true }, { kind: "Freight", counted: true }, { kind: "Duties", counted: false }]))
+    expect(landedCostOpenAsks(lc)).toEqual({ count: 3, leftOut: 1, names: ["Freight", "Duties"] })
+    expect(landedCostOpenAsks(final)).toEqual({ count: 0, leftOut: 0, names: [] })
   })
 })
 

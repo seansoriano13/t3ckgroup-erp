@@ -3,7 +3,7 @@ import { LANDED_COST_BLANK_LABEL, LANDED_COST_MARK_LABEL } from "../../constants
 import { pesos } from "./gridFormat";
 
 /**
- * Landed Cost's mark (#283): Provisional until every IPAS it draws from has Costs complete, then
+ * Landed Cost's mark (#283): Draft until every IPAS it draws from has Costs complete, then
  * Final. It travels with the figure wherever it is read.
  */
 export function LandedCostMark({ mark }) {

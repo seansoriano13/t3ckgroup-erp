@@ -10,7 +10,7 @@
  *   - A sign-off prints three ways: a stored signature prints as the signature,
  *     a signer with none (or who declined) as the name only, and a box still
  *     waiting as "Signature required".
- *   - Landed Cost carries its mark: provisional until LC Odoo Done, final
+ *   - Landed Cost carries its mark: Draft until Final: LC Odoo Done, every payment with its pesos and no open ask
  *     after, and a filed IPAS is always final.
  *   - Statuses Odoo stamped carry a mark; the Odoo read time goes in the footer.
  *   - Account numbers print as the last four, in full only on the filing copy.
@@ -47,7 +47,7 @@ import { toCents } from '../../utils/landedCost';
 import { landedTable } from '../../utils/ipasLandedTable';
 import { formatDay, numberPayments } from '../../utils/ipasPayments';
 import { isLandedCostFinal } from '../../utils/ipasSignoffs';
-import { isLandedCostEstimate, isPhpCurrency, landedCostEstimateNote, landedCostMarkLabel } from '../../utils/landedCost';
+import { isPhpCurrency, landedCostMarkLabel, landedCostWhy } from '../../utils/landedCost';
 
 /** The printed form is read in the company's own timezone, wherever it is printed. */
 const PRINT_TIMEZONE = 'Asia/Manila';
@@ -194,11 +194,10 @@ function landedCostOf(ipas, filed, charges) {
   // A filed IPAS is final whatever the computation status says.
   const status = filed ? IPAS_LANDED_COST_STATUS.FINAL : lc.status;
   const notes = [];
-  // An estimate (a payment's pesos still blank, #604) is never final, filed or not.
-  const estimate = !filed && isLandedCostEstimate(lc);
-  if (estimate) {
-    notes.push(landedCostEstimateNote(lc));
-  } else if (lc.isForeign && lc.rate) {
+  // One line under a Draft says why it is still one (#1643); a filed IPAS is frozen, so it is Final.
+  const why = filed ? null : landedCostWhy(lc);
+  if (why) notes.push(why);
+  if (lc.isForeign && lc.rate && !(lc.estimate && !filed)) {
     notes.push(`Converted at ${lc.rate.rate.toFixed(4)} PHP per ${lc.currency}, the rate actually paid.`);
   }
   notes.push(`Charges, charge fees and shipping fees spread ${(IPAS_LANDED_COST_SPLIT_LABELS[lc.usedSplit] ?? '').toLowerCase()}.`);
@@ -224,7 +223,7 @@ function landedCostOf(ipas, filed, charges) {
     build,
     perUnit: only ? peso(only.landedPerUnitPhp) : null,
     units: only ? `${only.quantity}${text(only.unit) ? ` ${only.unit}` : ''}` : `${lc.lines.length} lines`,
-    label: landedCostMarkLabel({ ...lc, status, estimate }),
+    label: landedCostMarkLabel({ ...lc, status }),
     note: notes.join(' '),
     lines: lc.lines.map((line) => ({
       name: line.name || BLANK,

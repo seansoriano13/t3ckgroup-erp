@@ -386,6 +386,19 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
         await waitFor(() => expect(foot).toHaveTextContent(/5,000\.00/));
       });
 
+      it("reads Draft with its why line while an ask is open, even marked final, and never says Estimate (#1643)", async () => {
+        const row = ipas({ po_number: "P02552", created_by: purchaser.id, computation_status: "lc_odoo_done" });
+        seedChargeAsk(row, { amount: 4000 });
+
+        renderDetail(row.id, "costs");
+        const why = await screen.findByTestId("landed-cost-why");
+        expect(why).toHaveTextContent("Draft because an ask is not paid yet and counted at the amount asked.");
+        expect(why).not.toHaveTextContent(/marked final/);
+        expect(screen.getAllByText("Draft").length).toBeGreaterThan(0);
+        expect(screen.queryByText("Final")).not.toBeInTheDocument();
+        expect(screen.queryByText(/Estimate|Provisional/)).not.toBeInTheDocument();
+      });
+
       it("gives the grey row Record as paid, Edit and Withdraw to a writer, and a Charge ask has no % of order", async () => {
         const row = ipas({ po_number: "P02552", created_by: purchaser.id });
         const open = seedChargeAsk(row, { amount: 4000 });
@@ -955,7 +968,7 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
       expect(screen.getByRole("button", { name: /^Save all/ })).toBeDisabled();
     });
 
-    it("takes the pesos taken from the bank as optional on a foreign-currency PO, and shows Landed Cost as an estimate until it is filled", { timeout: 20000 }, async () => {
+    it("takes the pesos taken from the bank as optional on a foreign-currency PO, and shows Landed Cost as a Draft until it is filled", { timeout: 20000 }, async () => {
       const row = ipas({ po_number: "P02445", source: "import", odoo_copy: poCopy("P02445", { currency: "USD" }), created_by: purchaser.id });
       stubEdgeFunction("odoo-po-ipas", { success: true, found: true, ...poCopy("P02445", { currency: "USD" }) });
       // A Reference Rate older than any payment date, so the estimate has something to stand on.
@@ -993,8 +1006,9 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
       if (costs.getAttribute("aria-expanded") !== "true") await user.click(costs);
       expect(await screen.findByTestId("ipas-landed-line")).toBeInTheDocument();
       // Worked out at the Reference Rate, marked as an estimate; the payment's column stays blank.
-      expect(screen.getByTestId("landed-cost-estimate-note")).toHaveTextContent(/Estimate: A payment is taken at the Reference Rate/);
-      expect(screen.getByText("Estimate")).toBeInTheDocument();
+      expect(screen.getByTestId("landed-cost-why")).toHaveTextContent(/Draft because a payment has no pesos taken from the bank yet/);
+      expect(screen.getAllByText("Draft").length).toBeGreaterThan(0);
+      expect(screen.queryByText("Estimate")).not.toBeInTheDocument();
       expect(db.rows("ipas_payments")[0].php_debited).toBeNull();
     });
 
@@ -1241,20 +1255,20 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
       await waitFor(() => expect(db.rows("ipas")[0].computation_status).toBe("lc_odoo_done"));
     });
 
-    it("reads Landed Cost as Provisional until LC Odoo Done and then as Final, for a reader too", async () => {
+    it("reads Landed Cost as Draft until LC Odoo Done and then as Final, for a reader too", async () => {
       mockUser.current = reader;
       stubIpasRpcs({ actorId: reader.id, purchasing: false, money: false });
       const early = ipas({ po_number: "P02552", computation_status: "lc_gs_done" });
 
       const view = renderDetail(early.id, "costs");
-      expect((await screen.findAllByText("Provisional")).length).toBeGreaterThan(0);
+      expect((await screen.findAllByText("Draft")).length).toBeGreaterThan(0);
       expect(screen.queryByText("Final")).not.toBeInTheDocument();
       view.unmount();
 
       const done = ipas({ po_number: "P02553", computation_status: "lc_odoo_done" });
       renderDetail(done.id, "costs");
       expect((await screen.findAllByText("Final")).length).toBeGreaterThan(0);
-      expect(screen.queryByText("Provisional")).not.toBeInTheDocument();
+      expect(screen.queryByText("Draft")).not.toBeInTheDocument();
     });
 
     it("gives a reader with neither access no way to record anything", async () => {
@@ -1292,7 +1306,7 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
       renderDetail(row.id, "costs", "edit");
       expect(await screen.findByRole("button", { name: "Done" })).toBeInTheDocument();
       expect(screen.getAllByText("Final").length).toBeGreaterThan(0);
-      expect(screen.queryByText("Provisional")).not.toBeInTheDocument();
+      expect(screen.queryByText("Draft")).not.toBeInTheDocument();
       cleanup();
 
       renderDetail(row.id, "costs", "edit");
@@ -1302,7 +1316,7 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
   });
 
   describe("Landed Cost", () => {
-    it("shows each line per unit, provisional until LC Odoo Done and then final", async () => {
+    it("shows each line per unit, Draft until LC Odoo Done and then Final", async () => {
       const row = ipas({ po_number: "P02552", created_by: purchaser.id, computation_status: "lc_gs_done" });
       db.seed("ipas_charges", {
         ipas_id: row.id,
@@ -1318,7 +1332,7 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
       const line = await screen.findByTestId("ipas-landed-line");
       // 6 x 1,250 + 600 of charges: 1,350 a unit.
       expect(within(line).getByText(/1,350\.00/)).toBeInTheDocument();
-      expect(screen.getAllByText("Provisional").length).toBeGreaterThan(0);
+      expect(screen.getAllByText("Draft").length).toBeGreaterThan(0);
       expect(screen.queryByText("Final")).not.toBeInTheDocument();
 
       // Marked final from the rail, in one click.
@@ -1326,7 +1340,7 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
 
       await waitFor(() => expect(db.rows("ipas")[0].computation_status).toBe("lc_odoo_done"));
       expect((await screen.findAllByText("Final")).length).toBeGreaterThan(0);
-      expect(screen.queryByText("Provisional")).not.toBeInTheDocument();
+      expect(screen.queryByText("Draft")).not.toBeInTheDocument();
     });
 
     it("starts the Item column narrow, and the grip on its edge resizes it with the arrow keys", async () => {

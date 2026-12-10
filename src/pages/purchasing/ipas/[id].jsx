@@ -134,7 +134,7 @@ function typingInitialValue(field, ipas) {
  * #244 adds the money: payments in section 1 and charges in section 3
  * (Purchasing or Finance), the typed P.I/QT Amount and the freight service,
  * and, in section 6, the computation status and Landed Cost with its
- * provisional or final mark.
+ * Draft or Final mark.
  *
  * #245 adds bank details to section 3, with the changed-account flag beside the
  * Account #. Purchasing types them; Finance and the section 1 and 3 approvers

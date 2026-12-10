@@ -307,9 +307,9 @@ export function computeLandedCost({
   });
 
   const goodsC = items.reduce((sum, item) => sum + item.goodsC, 0);
-  // An estimate is never final.
   const markedFinal = filed || FINAL_STATUSES.has(computationStatus);
-  const final = markedFinal && estimates.length === 0;
+  // Final needs all three (#1643, ADR 0059): marked final, every payment with its pesos, no open ask.
+  const final = markedFinal && estimates.length === 0 && askItems.length === 0;
 
   return {
     ...base,
@@ -317,7 +317,7 @@ export function computeLandedCost({
     estimate: estimates.length > 0,
     estimates,
     reason: null,
-    // What keeps the figure a Draft so far (#1642). The Draft/Final words and the three-part rule are #1643.
+    // What keeps the figure a Draft (#1642, #1643).
     reasons: {
       notMarkedFinal: !markedFinal,
       paymentsWithoutPesos: estimates.length,
