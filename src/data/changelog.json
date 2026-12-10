@@ -1,5 +1,18 @@
 [
     {
+        "date": "2026-12-10",
+        "time": "09:13",
+        "title": "Broadcast window shows clearly again",
+        "version": "1.25.32",
+        "modules": [
+            "admin.flowCanvas"
+        ],
+        "changes": [
+            "Opening Broadcast no longer blurs the whole screen. The window shows clearly, with only the page behind it dimmed.",
+            "The Registration form in Flow Canvas had the same problem and is fixed too."
+        ]
+    },
+    {
     "date": "2026-12-10",
     "time": "09:00",
     "title": "Smaller videos and old HR files made private",
