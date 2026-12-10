@@ -1266,6 +1266,40 @@ export const costingMatrixService = {
     return data;
   },
 
+  /**
+   * Purchasing's answer for a product that needs kinds (#1589): `{ answer, note }`. `answer` is `"checking"`, `"has"`
+   * (Supplier has it), `"lacks"` (Supplier doesn't have it) or null (not answered). Only the Purchasing side or a Super
+   * Admin may, and only on a product whose Compliance Requirements are kinds; the database refuses the rest.
+   */
+  async setSupplierAnswer(componentId, { answer = null, note = "" } = {}) {
+    if (answer !== null && !["checking", "has", "lacks"].includes(answer)) {
+      throw new CostingRuleError("The answer is Checking, Supplier has it or Supplier doesn't have it.", "22023");
+    }
+    const text = blankText(note);
+    if (text && text.length > 500) throw new CostingRuleError("The note is up to 500 characters.", "22023");
+    const { data, error } = await supabase.rpc("costing_set_supplier_answer", { p_component_id: componentId, p_answer: answer, p_note: text });
+    if (error) fail(error);
+    return data;
+  },
+
+  /** Attaches the supplier's certificate to Purchasing's answer: `{ url, fileName }`, the link from the upload (#1589). */
+  async addSupplierFile(componentId, { url = "", fileName = "" } = {}) {
+    const { data, error } = await supabase.rpc("costing_add_supplier_file", {
+      p_component_id: componentId,
+      p_url: (url || "").trim(),
+      p_file_name: (fileName || "").trim() || null,
+    });
+    if (error) fail(error);
+    return data;
+  },
+
+  /** Removes one supplier certificate file of Purchasing's answer; its other files stay (#1589). */
+  async removeSupplierFile(componentId, fileId) {
+    const { data, error } = await supabase.rpc("costing_remove_supplier_file", { p_component_id: componentId, p_file_id: fileId });
+    if (error) fail(error);
+    return data;
+  },
+
   /** The Compliance kinds for the picker, `[{ id, label, active }]` in list order; a retired kind has `active: false` (#1582). */
   async complianceKinds() {
     const { data, error } = await supabase.rpc("costing_compliance_kinds");

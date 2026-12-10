@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { complianceRequirementsAttention } from "./useDigest";
+import { complianceRequirementsAttention, supplierAnswerAttention } from "./useDigest";
 
 const matrix = (overrides = {}, bands = ["sales"], components = []) => ({
   matrix: { id: "m1", compliance_officer_id: null, ...overrides },
@@ -38,5 +38,29 @@ describe("complianceRequirementsAttention (#1582)", () => {
   it("stays quiet with no matrix", () => {
     expect(complianceRequirementsAttention(null, "u1")).toBeNull();
     expect(complianceRequirementsAttention({ matrix: null, bands: ["sales"] }, "u1")).toBeNull();
+  });
+});
+
+describe("supplierAnswerAttention (#1589)", () => {
+  const withProducts = (purchasing, components) => ({ matrix: { id: "m1", purchasing_incharge_id: purchasing }, bands: [], tenderLines: [{ components }] });
+
+  it("tells the Purchasing Incharge how many products wait for the supplier's answer", () => {
+    const m = withProducts("u1", [
+      { cr_answer: "kinds", pr_answer: null },
+      { cr_answer: "kinds", pr_answer: "checking" },
+      { cr_answer: "kinds", pr_answer: null },
+      { cr_answer: "none", pr_answer: null },
+      { cr_answer: null, pr_answer: null },
+    ]);
+    expect(supplierAnswerAttention(m, "u1")?.text).toBe("2 products wait for the supplier's Compliance Requirements answer.");
+    expect(supplierAnswerAttention(withProducts("u1", [{ cr_answer: "kinds", pr_answer: null }]), "u1")?.text).toBe("1 product waits for the supplier's Compliance Requirements answer.");
+  });
+
+  it("stays quiet for anyone else, with nobody named, or once every product is answered", () => {
+    const waiting = [{ cr_answer: "kinds", pr_answer: null }];
+    expect(supplierAnswerAttention(withProducts("u1", waiting), "u2")).toBeNull();
+    expect(supplierAnswerAttention(withProducts(null, waiting), "u1")).toBeNull();
+    expect(supplierAnswerAttention(withProducts("u1", [{ cr_answer: "kinds", pr_answer: "has" }]), "u1")).toBeNull();
+    expect(supplierAnswerAttention(null, "u1")).toBeNull();
   });
 });

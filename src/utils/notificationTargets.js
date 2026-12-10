@@ -199,6 +199,9 @@ export const NOTIFICATION_TARGETS = {
   COSTING_EVALUATION_ASSIGNED: { module: "sors", icon: "Briefcase", target: technicalSheetTarget },
   // #1582: named the Compliance Officer of an S0 Evaluation. reference_id is the SOR; opens the S0 Evaluation sheet.
   COSTING_COMPLIANCE_OFFICER_NAMED: { module: "sors", icon: "Briefcase", target: technicalSheetTarget },
+  // #1589: a product needs Compliance Requirements kinds (to the Purchasing Incharge), and the supplier does not have them (to the Deal Owner). reference_id is the SOR; opens the S0 Evaluation sheet.
+  COSTING_COMPLIANCE_REQUIRED: { module: "sors", icon: "Briefcase", target: technicalSheetTarget },
+  COSTING_SUPPLIER_LACKS_CERT: { module: "sors", icon: "Briefcase", target: technicalSheetTarget },
 
   // ---- purchasing ----
   PURCHASE_REQUEST_OPENED: { module: "purchasing", icon: "FileText", target: purchaseRequestTarget() },

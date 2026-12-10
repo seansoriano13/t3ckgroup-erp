@@ -26,9 +26,9 @@ describe("Compliance Requirements on the S0 Evaluation sheet", () => {
   let retired;
   let component;
 
-  const mount = (who) => {
+  const mount = (who, bands = []) => {
     authUser = { id: who.id, ...(who.is_super_admin ? { isSuperAdmin: true } : {}) };
-    stubCostingMatrixRpcs({ tier: "participant", bands: [], actorId: who.id });
+    stubCostingMatrixRpcs({ tier: "participant", bands, actorId: who.id });
     renderWithProviders(<TechnicalSheet opportunityId={deal.id} />);
     return setupUser();
   };
@@ -48,6 +48,11 @@ describe("Compliance Requirements on the S0 Evaluation sheet", () => {
       { id: kindA, label: "DENR", sort: 1, active: true },
       { id: retired, label: "Old permit", sort: 2, active: false },
     ]);
+    stubRpc("costing_set_supplier_answer", (args) => {
+      const row = db.internal.rowsOf("costing_components").find((c) => c.id === args.p_component_id);
+      Object.assign(row, { pr_answer: args.p_answer, pr_note: args.p_note });
+      return row;
+    });
     stubRpc("costing_set_compliance_requirements", (args) => {
       const row = db.internal.rowsOf("costing_components").find((c) => c.id === args.p_component_id);
       Object.assign(row, { cr_answer: args.p_answer, cr_kind_ids: args.p_kind_ids, cr_note: args.p_note });
@@ -96,5 +101,49 @@ describe("Compliance Requirements on the S0 Evaluation sheet", () => {
   it("gives a Super Admin the controls too", async () => {
     mount({ ...reader, is_super_admin: true });
     expect(await screen.findByRole("button", { name: /^Answer Compliance Requirements/ })).toBeInTheDocument();
+  });
+
+  describe("Purchasing's answer for the supplier (#1589)", () => {
+    beforeEach(() => {
+      Object.assign(stored(), { cr_answer: "kinds", cr_kind_ids: [kindA] });
+    });
+
+    it("shows Supplier not asked yet to a reader, with no controls", async () => {
+      mount(reader);
+      const box = await screen.findByTestId("supplier-answer");
+      expect(within(box).getByText("Supplier not asked yet")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^Answer for the supplier/ })).not.toBeInTheDocument();
+    });
+
+    it("shows the answer and note to a reader", async () => {
+      Object.assign(stored(), { pr_answer: "lacks", pr_note: "Only a quote, no certificate" });
+      mount(reader);
+      const box = await screen.findByTestId("supplier-answer");
+      expect(within(box).getByText("Supplier doesn't have it")).toBeInTheDocument();
+      expect(within(box).getByText("Only a quote, no certificate")).toBeInTheDocument();
+    });
+
+    it("shows no supplier answer on a product that needs no kinds", async () => {
+      Object.assign(stored(), { cr_answer: "none", cr_kind_ids: [] });
+      mount(reader);
+      await screen.findByTestId("compliance-requirements");
+      expect(screen.queryByTestId("supplier-answer")).not.toBeInTheDocument();
+    });
+
+    it("lets the Purchasing side pick Checking, Supplier has it or Supplier doesn't have it", async () => {
+      const user = mount(reader, ["purchasing"]);
+      await user.click(await screen.findByRole("button", { name: /^Answer for the supplier/ }));
+      const picker = screen.getByRole("group", { name: /^Supplier answer for/ });
+      expect(within(picker).getAllByRole("button").map((b) => b.textContent)).toEqual(["Supplier not asked yet", "Checking", "Supplier has it", "Supplier doesn't have it"]);
+      await user.click(within(picker).getByRole("button", { name: "Supplier has it" }));
+      await user.click(screen.getByRole("button", { name: "Save" }));
+      await waitFor(() => expect(stored()).toMatchObject({ pr_answer: "has" }));
+    });
+
+    it("does not give the Compliance Officer the supplier controls", async () => {
+      mount(officer);
+      await screen.findByTestId("supplier-answer");
+      expect(screen.queryByRole("button", { name: /^Answer for the supplier/ })).not.toBeInTheDocument();
+    });
   });
 });
