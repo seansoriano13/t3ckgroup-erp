@@ -1790,7 +1790,7 @@ export function stubIpasRpcs({
         if (ipas.computation_status !== "lc_odoo_done") {
           refuse(
             "55000",
-            `ipas_sign: ${ipas.number} can't be filed until LC Odoo Done: Landed Cost is still provisional, and Filing freezes it as final`,
+            `ipas_sign: ${ipas.number} can't be filed until LC Odoo Done: Landed Cost is still a Draft, and Filing freezes it as final`,
           )
         }
       }

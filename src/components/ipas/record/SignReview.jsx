@@ -12,10 +12,7 @@ import { ipasErrorMessage } from "@/utils/ipas";
 import { fileRulesOf, missingDocumentsByPart } from "@/utils/ipasDocuments";
 import { ipasService } from "@/services/ipasService";
 import { ipasFilingWarningsKey } from "../ipasKeys";
-import { WaitingPesosNotice } from "../FilingWaitingPesos";
-import { useWaitingPesos } from "../useWaitingPesos";
-import { OpenAsksNotice } from "../FilingOpenAsks";
-import { useOpenAsks } from "../useOpenAsks";
+import { FilingBlockersNotice, useFilingBlockers } from "../FilingBlockers";
 import { PreviewFrame } from "./PrintPreview";
 
 /** What signing an item does, by the kind of its action. */
@@ -67,9 +64,8 @@ export default function SignReview({ ctx, item, onClose, onSign }) {
   const [problem, setProblem] = useState(null);
   const { ipas, viewer } = ctx;
   const action = item?.action;
-  // #1124: Filing waits for the pesos; the button is off while a foreign payment has them blank.
-  const waiting = useWaitingPesos(ipas.id, action?.kind === "file");
-  const openAsks = useOpenAsks(ipas.id, action?.kind === "file");
+  // #1124, #1644: Filing waits for the pesos and until no ask is open; the button is off meanwhile.
+  const blockers = useFilingBlockers(ipas.id, action?.kind === "file");
   return (
     <ModalShell
       open={Boolean(item)}
@@ -89,7 +85,7 @@ export default function SignReview({ ctx, item, onClose, onSign }) {
           <Button
            
             className={APPROVE_CLASS}
-            disabled={working || (action?.kind === "file" && (waiting.isLoading || waiting.blocked || openAsks.isLoading || openAsks.blocked))}
+            disabled={working || (action?.kind === "file" && (blockers.isLoading || blockers.blocked))}
             onClick={async () => {
               setWorking(true);
               setProblem(null);
@@ -112,8 +108,7 @@ export default function SignReview({ ctx, item, onClose, onSign }) {
         Read the final IPAS below. When you press <span className="font-semibold text-foreground">{action?.confirm}</span>, {action?.what}.
         {viewer ? ` You sign as ${viewer}.` : ""}
       </p>
-      {action?.kind === "file" && <WaitingPesosNotice payments={waiting.payments} className="m-3" />}
-      {action?.kind === "file" && <OpenAsksNotice asks={openAsks.asks} className="m-3" />}
+      {action?.kind === "file" && <FilingBlockersNotice blockers={blockers} className="m-3" />}
       {action?.kind === "file" && <FilingWarning ipas={ipas} />}
       {problem && (
         <p role="alert" className="border-b border-red-7 bg-red-3/40 px-5 py-2 text-sm font-medium text-red-11">

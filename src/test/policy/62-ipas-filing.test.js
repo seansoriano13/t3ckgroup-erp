@@ -667,7 +667,9 @@ describe("Filing waits for the open asks (#1644)", () => {
         expect(refused.error?.message).toMatch(/Filing waits for the open asks of .*Down payment of .*500\.00/)
         expect((await rowOf(ipas.id)).state).toBe("open")
         const listed = await rpc("outsider", "ipas_open_asks", { p_ipas_id: ipas.id })
+        // One phrase per ask, straight from the database as an array (nothing joined and split again).
         expect(listed.data).toHaveLength(1)
+        expect(listed.data[0]).toMatch(/^Down payment of .*500\.00$/)
     })
 
     it("files once the ask is withdrawn", async () => {

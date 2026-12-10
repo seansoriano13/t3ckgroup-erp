@@ -1,7 +1,7 @@
-import { Link } from "react-router";
 import PropertyPill from "@/components/ui/PropertyPill";
 import Dropdown from "@/components/ui/Dropdown";
 import { Button } from "@/components/ui/button";
+import RecordLinks from "@/components/record/RecordLinks";
 import { cn } from "@/lib/utils";
 
 function ReadOnlyPill({ label, value }) {
@@ -15,30 +15,14 @@ function ReadOnlyPill({ label, value }) {
 
 /**
  * A pill whose value is one or more links (#1645): the same size and outline as the read-only pills.
- * Each link is a real anchor, so a click opens it in this tab and Ctrl+click or middle-click in a new one.
- * A link with no `to` (the reader cannot open it) shows as plain text.
+ * The list itself is the shared `RecordLinks`.
  */
 function LinkPill({ label, links }) {
   return (
     <span className="property-pill size-md static max-w-full">
       <span className="shrink-0 text-muted-foreground">{label}</span>
       <span className="flex min-w-0 flex-wrap items-center gap-x-1 font-semibold text-foreground">
-        {links.map((link, index) => (
-          <span key={link.key ?? link.text} className="min-w-0 truncate">
-            {link.to ? (
-              <Link
-                to={link.to}
-                state={link.state}
-                className="rounded-sm underline decoration-mauve-7 underline-offset-2 hover:decoration-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              >
-                {link.text}
-              </Link>
-            ) : (
-              link.text
-            )}
-            {index < links.length - 1 && ","}
-          </span>
-        ))}
+        <RecordLinks links={links} className="min-w-0 truncate" />
       </span>
     </span>
   );
