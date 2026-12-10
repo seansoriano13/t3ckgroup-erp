@@ -6,7 +6,8 @@ import { SelectCell } from "./GridCell";
  * alone gives the one Technical verdict; the picker lists the Technical sub-department. Names only: it
  * grants no access and notifies nobody. `emptyLabel` is what unset means here ("Not set" on the matrix,
  * "Matrix default" on a row that can override it). A select is read-only outside the column's band.
- * The Technical picker is drawn only when `technicalOptions` is passed (the matrix, not a row).
+ * The Technical picker is drawn only when `technicalOptions` is passed (the matrix, not a row). So is the Compliance
+ * Officer picker (#1582), from the Admin sub-department, named by the same sides; the person named is told once.
  * `purchasingLabel` renames the second picker: a standalone evaluation (#966) calls it the Purchasing in-charge.
  */
 export default function InchargeSelects({
@@ -22,6 +23,9 @@ export default function InchargeSelects({
   technical,
   technicalOptions,
   canTechnical = false,
+  complianceOfficer,
+  complianceOfficerOptions,
+  canComplianceOfficer = false,
   purchasingLabel = "Purchasing in-charge",
 }) {
   // A named person who is no longer an option (left the Deal Team) still reads by name.
@@ -71,10 +75,29 @@ export default function InchargeSelects({
             />
           </div>
         )}
+        {complianceOfficerOptions && (
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
+            <span className="text-xs font-medium text-muted-foreground">Compliance Officer</span>
+            <SelectCell
+              label="Compliance Officer"
+              className="w-full sm:w-44"
+              clearable={false}
+              readOnly={!canComplianceOfficer}
+              value={complianceOfficer ?? "__empty__"}
+              options={withEmpty(withCurrent(complianceOfficerOptions, complianceOfficer))}
+              onSave={pick("complianceOfficer")}
+            />
+          </div>
+        )}
       </div>
       {technicalOptions && technicalOptions.length === 0 && (
         <p className="text-xs text-muted-foreground" data-testid="technical-empty">
           No one in Technical. Ask HR to set the sub-department.
+        </p>
+      )}
+      {complianceOfficerOptions && complianceOfficerOptions.length === 0 && (
+        <p className="text-xs text-muted-foreground" data-testid="compliance-officer-empty">
+          No one in Admin. Ask HR to set the sub-department.
         </p>
       )}
     </div>

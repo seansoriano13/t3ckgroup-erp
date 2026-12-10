@@ -1,11 +1,8 @@
-import { useQuery } from "@tanstack/react-query";
-
 import MoveButton from "@/components/record/MoveButton";
 import YourMoveCard from "@/components/record/YourMoveCard";
 import { CHROME } from "@/components/record/sectionChrome";
 import { STATE } from "@/components/record/statePalette";
-import { approvalModeKey, approvalRecordKey } from "@/components/approval/approvalKeys";
-import { approvalService } from "@/services/approvalService";
+import { useRecordApproval } from "@/components/approval/useRecordApproval";
 import { formatDate } from "@/utils/formatDate.js";
 
 const DEFAULT_ANSWER_WORD = { approved: "Done", returned: "Returned" };
@@ -28,26 +25,16 @@ function summary(step, approval, { answerWord, detailOf }) {
  * The type supplies only what is its own: `lines` (the status line for a finished Approval, `done`, `returned`,
  * `cancelled`, and for an open one `asked` and `waiting`, each keyed by step), `movesAt(current, move)` which
  * returns the moves the viewer has at that step (using the window's own handlers, so nothing is asked twice),
- * `answerWord` for the answers' names and `detailOf(answer)` for a suffix such as a grade.
+ * `answerWord` for the answers' names and `detailOf(answer)` for a suffix such as a grade. `bodyAt(stepKey)` is
+ * optional: the work the viewer does at the step they are asked at (a grade picker), drawn above its moves.
  */
-export default function ApprovalYourMove({ type, recordId, enabled = true, busy, lines, movesAt, answerWord = DEFAULT_ANSWER_WORD, detailOf }) {
-  const { data: mode } = useQuery({
-    queryKey: approvalModeKey(type),
-    queryFn: () => approvalService.mode(type),
-    enabled,
-    staleTime: 60_000,
-  });
-  const live = enabled && mode === "live";
-  const { data: approval } = useQuery({
-    queryKey: approvalRecordKey(type, recordId),
-    queryFn: () => approvalService.forRecord(type, recordId),
-    enabled: live && !!recordId,
-  });
+export default function ApprovalYourMove({ type, recordId, enabled = true, busy, lines, movesAt, answerWord = DEFAULT_ANSWER_WORD, detailOf, bodyAt }) {
+  const { approval, shows, askedStep } = useRecordApproval(type, recordId, enabled);
 
-  if (!live || !approval?.steps?.length) return null;
+  if (!shows) return null;
 
   const current = approval.steps[(approval.current_step ?? 1) - 1];
-  const asked = approval.can_answer && approval.state === "waiting";
+  const asked = !!askedStep;
   const move = (key, icon, label, kind, hint, run, disabled = false) => ({ key, icon, label, kind, hint, run, disabled, section: current?.key });
   const moves = asked ? movesAt(current?.key, move) : [];
 
@@ -69,7 +56,7 @@ export default function ApprovalYourMove({ type, recordId, enabled = true, busy,
       summary: summary(step, approval, { answerWord, detailOf }),
       state: answered ? STATE.DONE : isCurrent ? STATE.CURRENT : STATE.WAITING,
       needsMe: mine,
-      body: null,
+      body: mine ? (bodyAt?.(step.key) ?? null) : null,
       moves: mine ? (
         <ul className="space-y-3">
           {moves.map((m) => (

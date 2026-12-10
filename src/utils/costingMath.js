@@ -1003,6 +1003,27 @@ export function costingPriced(inputs) {
 }
 
 // ---------------------------------------------------------------------------
+// Compliance Requirements answered (#1590, spec #1579)
+// ---------------------------------------------------------------------------
+
+/**
+ * Whether every product of the S0 Evaluation has a Compliance Requirements answer ("None needed" or
+ * kinds): at least one product, none unanswered. Purchasing's answer is not part of it. Reads the
+ * counts of `costing_condition_inputs`: `component_count` (the products), `compliance_unanswered`
+ * and `has_compliance_officer`. "No Compliance Officer" is reported only while a product is
+ * unanswered. Missing counts fail closed. Returns `{ met, failing }`.
+ */
+export function costingComplianceAnswered(inputs) {
+  if (!inputs || inputs.has_matrix !== true) return { met: false, failing: ["no_matrix"] };
+  if (!(Number(inputs.component_count) > 0)) return { met: false, failing: ["no_products"] };
+  const unanswered = Number(inputs.compliance_unanswered);
+  if (unanswered === 0) return { met: true, failing: [] };
+  const failing = ["unanswered_requirements"];
+  if (inputs.has_compliance_officer !== true) failing.push("no_compliance_officer");
+  return { met: false, failing };
+}
+
+// ---------------------------------------------------------------------------
 // Where a row's cost came from (#701)
 // ---------------------------------------------------------------------------
 

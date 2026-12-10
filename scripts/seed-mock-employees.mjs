@@ -4,7 +4,8 @@
  * with --local) — one sign-in per
  * role shape the app discriminates on, for manual and AI-driven testing.
  *
- * Credentials live in docs/mock-employees.md. They are staging-only test
+ * Logins are listed in docs/mock-employees.md; the staging password is
+ * MOCK_STAGING_PASSWORD in .env.local (the repo is public). They are staging-only test
  * accounts; this script runs only against STAGING_DB_URL or, with --local,
  * LOCAL_DB_URL / the default `supabase start` database.
  * Idempotent: re-running resets each password and flag to what's below.
@@ -14,12 +15,12 @@
 import pg from "pg"
 import path from "path"
 import { fileURLToPath } from "url"
-import { DEFAULT_LOCAL_DB_URL, loadDotEnvLocal } from "./lib/seedShared.mjs"
+import { DEFAULT_LOCAL_DB_URL, loadDotEnvLocal, stagingPassword } from "./lib/seedShared.mjs"
 
 const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..")
 
-// Short and easy to type: dani@staging / staging, dani@local / local.
-export const MOCK_PASSWORD = "staging"
+// The local stack's password is short and easy to type: dani@local / local. Staging's is
+// MOCK_STAGING_PASSWORD in .env.local, never in the repo.
 export const LOCAL_MOCK_PASSWORD = "local"
 export const MOCK_DOMAIN = "staging"
 export const LOCAL_MOCK_DOMAIN = "local"
@@ -101,7 +102,7 @@ async function main() {
     ? process.env.LOCAL_DB_URL || env.LOCAL_DB_URL || DEFAULT_LOCAL_DB_URL
     : env.STAGING_DB_URL ?? process.env.STAGING_DB_URL
   if (!url) throw new Error("STAGING_DB_URL is not set (.env.local or the environment).")
-  const password = local ? LOCAL_MOCK_PASSWORD : MOCK_PASSWORD
+  const password = local ? LOCAL_MOCK_PASSWORD : stagingPassword(env, "MOCK_STAGING_PASSWORD")
   const domain = local ? LOCAL_MOCK_DOMAIN : MOCK_DOMAIN
   console.log(local ? "Target: LOCAL stack" : "Target: STAGING")
   const c = new pg.Client({ connectionString: url })

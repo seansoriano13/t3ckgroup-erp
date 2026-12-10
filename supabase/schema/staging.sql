@@ -384,7 +384,18 @@ create table if not exists public."costing_components" (
   "recommended_alternative" text,
   "offer_specification_from_offer_id" uuid,
   "documents" jsonb not null default '[]'::jsonb,
-  "complied_by" uuid
+  "complied_by" uuid,
+  "cr_answer" text,
+  "cr_kind_ids" uuid[] not null default '{}'::uuid[],
+  "cr_note" text,
+  "cr_files" jsonb not null default '[]'::jsonb,
+  "cr_by" uuid,
+  "cr_at" timestamp with time zone,
+  "pr_answer" text,
+  "pr_note" text,
+  "pr_files" jsonb not null default '[]'::jsonb,
+  "pr_by" uuid,
+  "pr_at" timestamp with time zone
 );
 
 create table if not exists public."costing_cost_categories" (
@@ -470,7 +481,8 @@ create table if not exists public."costing_matrices" (
   "s0_number" text,
   "created_by" uuid,
   "offer_mode" text not null default 'by_line'::text,
-  "offer_total" numeric(18,2)
+  "offer_total" numeric(18,2),
+  "compliance_officer_id" uuid
 );
 
 create table if not exists public."costing_matrix_money" (
@@ -1192,6 +1204,68 @@ create table if not exists public."meeting_requests" (
   "activity_type" text not null default 'MEETING'::text,
   "cancelled_at" timestamp with time zone,
   "group_task_id" uuid
+);
+
+create table if not exists public."memo_acknowledgements" (
+  "id" uuid not null default gen_random_uuid(),
+  "memo_id" uuid not null,
+  "version_id" uuid not null,
+  "employee_id" uuid not null,
+  "signed_at" timestamp with time zone,
+  "signature_path" text,
+  "created_at" timestamp with time zone not null default now()
+);
+
+create table if not exists public."memo_number_counters" (
+  "year" integer not null,
+  "last_number" integer not null default 0
+);
+
+create table if not exists public."memo_settings" (
+  "id" integer not null,
+  "default_pinned_hours" integer not null default 24,
+  "updated_at" timestamp with time zone not null default now(),
+  "updated_by" uuid
+);
+
+create table if not exists public."memo_version_edits" (
+  "id" uuid not null default gen_random_uuid(),
+  "memo_id" uuid not null,
+  "version_id" uuid not null,
+  "edited_by" uuid not null,
+  "edited_at" timestamp with time zone not null default now(),
+  "old_subject" text not null,
+  "old_body" text not null,
+  "old_pdf_path" text,
+  "old_pdf_name" text,
+  "old_pinned_hours" integer not null
+);
+
+create table if not exists public."memo_versions" (
+  "id" uuid not null default gen_random_uuid(),
+  "memo_id" uuid not null,
+  "version" integer not null,
+  "subject" text not null,
+  "body" text not null,
+  "pdf_path" text,
+  "pdf_name" text,
+  "created_by" uuid not null,
+  "created_at" timestamp with time zone not null default now()
+);
+
+create table if not exists public."memos" (
+  "id" uuid not null default gen_random_uuid(),
+  "number" text not null,
+  "audience_all" boolean not null default false,
+  "audience_departments" text[] not null default '{}'::text[],
+  "pinned_hours" integer not null,
+  "pinned_until" timestamp with time zone not null,
+  "current_version" integer not null default 1,
+  "posted_by" uuid not null,
+  "posted_at" timestamp with time zone not null default now(),
+  "edited_at" timestamp with time zone,
+  "last_reminded_at" timestamp with time zone,
+  "last_reminded_by" uuid
 );
 
 create table if not exists public."notifications" (
@@ -2360,6 +2434,12 @@ alter table meeting_request_days add constraint "meeting_request_days_pkey" PRIM
 alter table meeting_request_events add constraint "meeting_request_events_pkey" PRIMARY KEY (id);
 alter table meeting_request_participants add constraint "meeting_request_participants_pkey" PRIMARY KEY (request_id, employee_id);
 alter table meeting_requests add constraint "meeting_requests_pkey" PRIMARY KEY (id);
+alter table memo_acknowledgements add constraint "memo_acknowledgements_pkey" PRIMARY KEY (id);
+alter table memo_number_counters add constraint "memo_number_counters_pkey" PRIMARY KEY (year);
+alter table memo_settings add constraint "memo_settings_pkey" PRIMARY KEY (id);
+alter table memo_version_edits add constraint "memo_version_edits_pkey" PRIMARY KEY (id);
+alter table memo_versions add constraint "memo_versions_pkey" PRIMARY KEY (id);
+alter table memos add constraint "memos_pkey" PRIMARY KEY (id);
 alter table notifications add constraint "notifications_pkey" PRIMARY KEY (id);
 alter table odoo_retail_queue add constraint "odoo_retail_queue_pkey" PRIMARY KEY (id);
 alter table offset_leaves add constraint "offset_leaves_pkey" PRIMARY KEY (id);
@@ -2455,6 +2535,9 @@ alter table ipas_compliance_requirements add constraint "ipas_compliance_require
 alter table ipas_signer_lists add constraint "ipas_signer_lists_key_employee_key" UNIQUE (list_key, employee_id);
 alter table ipas_sors add constraint "ipas_sors_ipas_opportunity_key" UNIQUE (ipas_id, opportunity_id);
 alter table lwop_leaves add constraint "lwop_leaves_verification_token_key" UNIQUE (verification_token);
+alter table memo_acknowledgements add constraint "memo_acknowledgements_version_id_employee_id_key" UNIQUE (version_id, employee_id);
+alter table memo_versions add constraint "memo_versions_memo_id_version_key" UNIQUE (memo_id, version);
+alter table memos add constraint "memos_number_key" UNIQUE (number);
 alter table odoo_retail_queue add constraint "odoo_retail_queue_odoo_so_number_key" UNIQUE (odoo_so_number);
 alter table offset_leaves add constraint "offset_leaves_verification_token_key" UNIQUE (verification_token);
 alter table overtime_requests add constraint "overtime_requests_verification_token_key" UNIQUE (verification_token);
@@ -2530,7 +2613,15 @@ alter table costing_component_costs add constraint "costing_component_costs_fina
 alter table costing_component_costs add constraint "costing_component_costs_odoo_chk" CHECK (((odoo_unit IS NULL) OR (odoo_unit >= (0)::numeric)));
 alter table costing_components add constraint "costing_components_availability_chk" CHECK (((availability IS NULL) OR (availability = ANY (ARRAY['available'::text, 'for_order'::text]))));
 alter table costing_components add constraint "costing_components_compliance_chk" CHECK (((compliance IS NULL) OR (compliance = ANY (ARRAY['complies'::text, 'deviates'::text]))));
+alter table costing_components add constraint "costing_components_cr_answer_chk" CHECK (((cr_answer IS NULL) OR (cr_answer = ANY (ARRAY['none'::text, 'kinds'::text]))));
+alter table costing_components add constraint "costing_components_cr_files_chk" CHECK ((jsonb_typeof(cr_files) = 'array'::text));
+alter table costing_components add constraint "costing_components_cr_kinds_chk" CHECK ((((cr_answer = 'kinds'::text) AND (cardinality(cr_kind_ids) > 0)) OR ((cr_answer IS DISTINCT FROM 'kinds'::text) AND (cardinality(cr_kind_ids) = 0))));
+alter table costing_components add constraint "costing_components_cr_note_chk" CHECK (((cr_note IS NULL) OR ((btrim(cr_note) <> ''::text) AND (char_length(cr_note) <= 500))));
 alter table costing_components add constraint "costing_components_deviation_note_chk" CHECK (((compliance IS DISTINCT FROM 'deviates'::text) OR (NULLIF(btrim(compliance_note), ''::text) IS NOT NULL)));
+alter table costing_components add constraint "costing_components_pr_answer_chk" CHECK (((pr_answer IS NULL) OR (pr_answer = ANY (ARRAY['checking'::text, 'has'::text, 'lacks'::text]))));
+alter table costing_components add constraint "costing_components_pr_files_chk" CHECK ((jsonb_typeof(pr_files) = 'array'::text));
+alter table costing_components add constraint "costing_components_pr_needs_kinds_chk" CHECK (((cr_answer = 'kinds'::text) OR ((pr_answer IS NULL) AND (pr_note IS NULL) AND (pr_files = '[]'::jsonb) AND (pr_by IS NULL) AND (pr_at IS NULL))));
+alter table costing_components add constraint "costing_components_pr_note_chk" CHECK (((pr_note IS NULL) OR ((btrim(pr_note) <> ''::text) AND (char_length(pr_note) <= 500))));
 alter table costing_components add constraint "costing_components_quantity_chk" CHECK ((quantity > (0)::numeric));
 alter table costing_components add constraint "costing_components_source_chk" CHECK (((source IS NULL) OR (source = ANY (ARRAY['local'::text, 'import'::text]))));
 alter table costing_components add constraint "costing_components_status_chk" CHECK (((status IS NULL) OR (status = ANY (ARRAY['source_out'::text, 'stockable'::text]))));
@@ -2700,6 +2791,12 @@ CASE
     END
     ELSE ((venue_id IS NULL) AND (meeting_type IS NULL) AND (meeting_link IS NULL))
 END);
+alter table memo_settings add constraint "memo_settings_default_pinned_hours_check" CHECK (((default_pinned_hours >= 1) AND (default_pinned_hours <= 720)));
+alter table memo_settings add constraint "memo_settings_id_check" CHECK ((id = 1));
+alter table memo_versions add constraint "memo_versions_body_check" CHECK ((btrim(body) <> ''::text));
+alter table memo_versions add constraint "memo_versions_subject_check" CHECK ((btrim(subject) <> ''::text));
+alter table memos add constraint "memos_audience_named" CHECK ((audience_all OR (cardinality(audience_departments) > 0)));
+alter table memos add constraint "memos_pinned_hours_check" CHECK (((pinned_hours >= 1) AND (pinned_hours <= 720)));
 alter table odoo_retail_queue add constraint "odoo_retail_queue_status_check" CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'dismissed'::text])));
 alter table offset_leaves add constraint "offset_leaves_date_range_check" CHECK (((date >= ((COALESCE(created_at, now()))::date - 366)) AND (date <= ((COALESCE(created_at, now()))::date + 366)))) NOT VALID;
 alter table offset_leaves add constraint "offset_leaves_head_status_check" CHECK ((head_status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text])));
@@ -2780,7 +2877,7 @@ alter table sor_stage_participants add constraint "sor_stage_participants_source
 alter table sor_stage_participants add constraint "sor_stage_participants_until_rule_chk" CHECK ((until_rule = ANY (ARRAY['stage_left'::text, 'stage_entered'::text, 'later_stage_left'::text, 'terminal'::text])));
 alter table sor_stage_visits add constraint "sor_stage_visits_return_choice_check" CHECK ((return_choice = ANY (ARRAY['resume'::text, 'start_fresh'::text])));
 alter table sor_stage_visits add constraint "sor_stage_visits_revert_choice_check" CHECK ((revert_choice = ANY (ARRAY['keep'::text, 'remove'::text])));
-alter table stage_conditions add constraint "stage_conditions_kind_chk" CHECK ((kind = ANY (ARRAY['attachment'::text, 'field'::text, 'tickbox'::text, 'assignment'::text, 'deadline'::text, 'project_evaluation'::text, 'inclusions'::text, 'purchasing'::text, 'purchasing_settled'::text, 'costing_settled'::text, 'costing_priced'::text, 'goods_checked'::text, 'orders_filed'::text, 'costing_evaluation_approved'::text])));
+alter table stage_conditions add constraint "stage_conditions_kind_chk" CHECK ((kind = ANY (ARRAY['attachment'::text, 'field'::text, 'tickbox'::text, 'assignment'::text, 'deadline'::text, 'project_evaluation'::text, 'inclusions'::text, 'purchasing'::text, 'purchasing_settled'::text, 'costing_settled'::text, 'costing_priced'::text, 'goods_checked'::text, 'orders_filed'::text, 'costing_evaluation_approved'::text, 'costing_compliance_answered'::text])));
 alter table task_activity add constraint "task_activity_type_check" CHECK (((type)::text = ANY (ARRAY[('SYSTEM'::character varying)::text, ('COMMENT'::character varying)::text, ('APPROVAL'::character varying)::text, ('HR_NOTE'::character varying)::text])));
 alter table task_tags add constraint "task_tags_color_check" CHECK ((color = ANY (ARRAY['mauve'::text, 'amber'::text, 'blue'::text, 'red'::text, 'violet'::text, 'orange'::text, 'green'::text])));
 alter table transmittal_cleared_signatures add constraint "transmittal_cleared_signatures_kind_chk" CHECK ((kind = ANY (ARRAY['stage'::text, 'odoo'::text, 'check_by'::text])));
@@ -2855,7 +2952,9 @@ alter table costing_bid_decisions add constraint "costing_bid_decisions_unlocked
 alter table costing_component_costs add constraint "costing_component_costs_acquire_from_offer_id_fkey" FOREIGN KEY (acquire_from_offer_id) REFERENCES request_canvass_quotes(id) ON DELETE SET NULL;
 alter table costing_component_costs add constraint "costing_component_costs_component_id_fkey" FOREIGN KEY (component_id) REFERENCES costing_components(id) ON DELETE CASCADE;
 alter table costing_components add constraint "costing_components_complied_by_fkey" FOREIGN KEY (complied_by) REFERENCES employees(id) ON DELETE SET NULL;
+alter table costing_components add constraint "costing_components_cr_by_fkey" FOREIGN KEY (cr_by) REFERENCES employees(id) ON DELETE SET NULL;
 alter table costing_components add constraint "costing_components_offer_specification_from_offer_id_fkey" FOREIGN KEY (offer_specification_from_offer_id) REFERENCES request_canvass_quotes(id) ON DELETE SET NULL;
+alter table costing_components add constraint "costing_components_pr_by_fkey" FOREIGN KEY (pr_by) REFERENCES employees(id) ON DELETE SET NULL;
 alter table costing_components add constraint "costing_components_purchasing_incharge_id_fkey" FOREIGN KEY (purchasing_incharge_id) REFERENCES employees(id) ON DELETE SET NULL;
 alter table costing_components add constraint "costing_components_sales_incharge_id_fkey" FOREIGN KEY (sales_incharge_id) REFERENCES employees(id) ON DELETE SET NULL;
 alter table costing_components add constraint "costing_components_tender_line_id_fkey" FOREIGN KEY (tender_line_id) REFERENCES costing_tender_lines(id) ON DELETE CASCADE;
@@ -2866,6 +2965,7 @@ alter table costing_events add constraint "costing_events_matrix_id_fkey" FOREIG
 alter table costing_inclusions add constraint "costing_inclusions_component_id_fkey" FOREIGN KEY (component_id) REFERENCES costing_components(id) ON DELETE CASCADE;
 alter table costing_landed_defaults add constraint "costing_landed_defaults_updated_by_fkey" FOREIGN KEY (updated_by) REFERENCES employees(id) ON DELETE SET NULL;
 alter table costing_matrices add constraint "costing_matrices_compliance_by_fkey" FOREIGN KEY (compliance_by) REFERENCES employees(id) ON DELETE SET NULL;
+alter table costing_matrices add constraint "costing_matrices_compliance_officer_id_fkey" FOREIGN KEY (compliance_officer_id) REFERENCES employees(id) ON DELETE SET NULL;
 alter table costing_matrices add constraint "costing_matrices_created_by_fkey" FOREIGN KEY (created_by) REFERENCES employees(id) ON DELETE SET NULL;
 alter table costing_matrices add constraint "costing_matrices_opportunity_id_fkey" FOREIGN KEY (opportunity_id) REFERENCES sales_opportunities(id) ON DELETE CASCADE;
 alter table costing_matrices add constraint "costing_matrices_purchasing_incharge_id_fkey" FOREIGN KEY (purchasing_incharge_id) REFERENCES employees(id) ON DELETE SET NULL;
@@ -2978,6 +3078,17 @@ alter table meeting_requests add constraint "meeting_requests_head_id_fkey" FORE
 alter table meeting_requests add constraint "meeting_requests_hr_decided_by_fkey" FOREIGN KEY (hr_decided_by) REFERENCES employees(id);
 alter table meeting_requests add constraint "meeting_requests_returned_by_fkey" FOREIGN KEY (returned_by) REFERENCES employees(id);
 alter table meeting_requests add constraint "meeting_requests_venue_id_fkey" FOREIGN KEY (venue_id) REFERENCES calendar_venues(id) ON DELETE RESTRICT;
+alter table memo_acknowledgements add constraint "memo_acknowledgements_employee_id_fkey" FOREIGN KEY (employee_id) REFERENCES employees(id);
+alter table memo_acknowledgements add constraint "memo_acknowledgements_memo_id_fkey" FOREIGN KEY (memo_id) REFERENCES memos(id);
+alter table memo_acknowledgements add constraint "memo_acknowledgements_version_id_fkey" FOREIGN KEY (version_id) REFERENCES memo_versions(id);
+alter table memo_settings add constraint "memo_settings_updated_by_fkey" FOREIGN KEY (updated_by) REFERENCES employees(id) ON DELETE SET NULL;
+alter table memo_version_edits add constraint "memo_version_edits_edited_by_fkey" FOREIGN KEY (edited_by) REFERENCES employees(id);
+alter table memo_version_edits add constraint "memo_version_edits_memo_id_fkey" FOREIGN KEY (memo_id) REFERENCES memos(id);
+alter table memo_version_edits add constraint "memo_version_edits_version_id_fkey" FOREIGN KEY (version_id) REFERENCES memo_versions(id);
+alter table memo_versions add constraint "memo_versions_created_by_fkey" FOREIGN KEY (created_by) REFERENCES employees(id);
+alter table memo_versions add constraint "memo_versions_memo_id_fkey" FOREIGN KEY (memo_id) REFERENCES memos(id);
+alter table memos add constraint "memos_last_reminded_by_fkey" FOREIGN KEY (last_reminded_by) REFERENCES employees(id) ON DELETE SET NULL;
+alter table memos add constraint "memos_posted_by_fkey" FOREIGN KEY (posted_by) REFERENCES employees(id);
 alter table notifications add constraint "notifications_recipient_id_fkey" FOREIGN KEY (recipient_id) REFERENCES employees(id);
 alter table notifications add constraint "notifications_sender_id_fkey" FOREIGN KEY (sender_id) REFERENCES employees(id);
 alter table odoo_retail_queue add constraint "odoo_retail_queue_deal_owner_id_fkey" FOREIGN KEY (deal_owner_id) REFERENCES employees(id);
@@ -3325,6 +3436,11 @@ CREATE INDEX meeting_requests_applicant_idx ON public.meeting_requests USING btr
 CREATE INDEX meeting_requests_head_idx ON public.meeting_requests USING btree (head_id) WHERE (head_id IS NOT NULL);
 CREATE UNIQUE INDEX meeting_requests_one_live_per_group_task ON public.meeting_requests USING btree (group_task_id) WHERE ((group_task_id IS NOT NULL) AND (status <> ALL (ARRAY['DECLINED'::text, 'CANCELLED'::text])));
 CREATE INDEX meeting_requests_starts_at_idx ON public.meeting_requests USING btree (starts_at);
+CREATE INDEX memo_acknowledgements_employee_idx ON public.memo_acknowledgements USING btree (employee_id);
+CREATE INDEX memo_acknowledgements_memo_idx ON public.memo_acknowledgements USING btree (memo_id);
+CREATE INDEX memo_version_edits_memo_idx ON public.memo_version_edits USING btree (memo_id);
+CREATE INDEX memo_versions_pdf_path_idx ON public.memo_versions USING btree (pdf_path) WHERE (pdf_path IS NOT NULL);
+CREATE INDEX memos_posted_at_idx ON public.memos USING btree (posted_at DESC);
 CREATE INDEX odoo_retail_queue_created_at_idx ON public.odoo_retail_queue USING btree (created_at DESC);
 CREATE INDEX odoo_retail_queue_status_idx ON public.odoo_retail_queue USING btree (status);
 CREATE INDEX offset_leaves_attachments_gin ON public.offset_leaves USING gin (attachments jsonb_path_ops);
@@ -3539,6 +3655,12 @@ alter table public."meeting_request_days" enable row level security;
 alter table public."meeting_request_events" enable row level security;
 alter table public."meeting_request_participants" enable row level security;
 alter table public."meeting_requests" enable row level security;
+alter table public."memo_acknowledgements" enable row level security;
+alter table public."memo_number_counters" enable row level security;
+alter table public."memo_settings" enable row level security;
+alter table public."memo_version_edits" enable row level security;
+alter table public."memo_versions" enable row level security;
+alter table public."memos" enable row level security;
 alter table public."notifications" enable row level security;
 alter table public."odoo_retail_queue" enable row level security;
 alter table public."offset_leaves" enable row level security;
@@ -4650,6 +4772,41 @@ create policy "meeting_requests_read" on public."meeting_requests"
   for select
   to authenticated
   using (true);
+create policy "memo_acknowledgements_read" on public."memo_acknowledgements"
+  as permissive
+  for select
+  to authenticated
+  using (((employee_id = get_employee_id()) OR memo_is_poster()));
+create policy "memo_settings_read" on public."memo_settings"
+  as permissive
+  for select
+  to authenticated
+  using (true);
+create policy "memo_settings_update" on public."memo_settings"
+  as permissive
+  for update
+  to authenticated
+  using (memo_is_poster())
+  with check (memo_is_poster());
+create policy "memo_version_edits_read" on public."memo_version_edits"
+  as permissive
+  for select
+  to authenticated
+  using (memo_is_poster());
+create policy "memo_versions_read" on public."memo_versions"
+  as permissive
+  for select
+  to authenticated
+  using ((EXISTS ( SELECT 1
+   FROM memos m
+  WHERE (m.id = memo_versions.memo_id))));
+create policy "memos_read" on public."memos"
+  as permissive
+  for select
+  to authenticated
+  using ((memo_is_poster() OR (EXISTS ( SELECT 1
+   FROM memo_acknowledgements a
+  WHERE ((a.memo_id = memos.id) AND (a.employee_id = get_employee_id())))) OR memo_audience_covers(audience_all, audience_departments, get_employee_id())));
 create policy "Authenticated users can dispatch a notification as themselves" on public."notifications"
   as permissive
   for insert
@@ -10769,6 +10926,199 @@ AS $function$
   where pri.component_id is null
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._costing_notify_compliance_officer()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_sor text;
+  v_project text;
+begin
+  if new.compliance_officer_id is null or new.opportunity_id is null then
+    return null;
+  end if;
+  if tg_op = 'UPDATE' and new.compliance_officer_id is not distinct from old.compliance_officer_id then
+    return null;
+  end if;
+  if new.compliance_officer_id is not distinct from public.get_employee_id() then
+    return null;
+  end if;
+  if not exists (
+    select 1 from public.employees e where e.id = new.compliance_officer_id and not coalesce(e.is_deleted, false)
+  ) then
+    return null;
+  end if;
+
+  select o.sor_code, o.project_title into v_sor, v_project
+    from public.sales_opportunities o where o.id = new.opportunity_id;
+
+  if exists (
+    select 1 from public.notifications n
+     where n.recipient_id = new.compliance_officer_id
+       and n.type = 'COSTING_COMPLIANCE_OFFICER_NAMED'
+       and n.reference_id = new.opportunity_id::text
+       and coalesce(n.is_read, false) = false
+  ) then
+    return null;
+  end if;
+
+  insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+  values (
+    new.compliance_officer_id,
+    public.get_employee_id(),
+    'COSTING_COMPLIANCE_OFFICER_NAMED',
+    'You are the Compliance Officer',
+    coalesce(v_sor, 'An SOR') || ' · ' || coalesce(v_project, '') || ': products are waiting for your Compliance Requirements answer.',
+    new.opportunity_id::text
+  );
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._costing_notify_compliance_required()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_opp uuid;
+  v_to uuid;
+  v_sor text;
+  v_project text;
+begin
+  if new.cr_answer is distinct from 'kinds' then
+    return null;
+  end if;
+  if tg_op = 'UPDATE' and new.cr_answer is not distinct from old.cr_answer and new.cr_kind_ids is not distinct from old.cr_kind_ids then
+    return null;
+  end if;
+
+  select m.opportunity_id, m.purchasing_incharge_id into v_opp, v_to
+    from public.costing_tender_lines l
+    join public.costing_matrices m on m.id = l.matrix_id
+   where l.id = new.tender_line_id;
+  if v_opp is null or v_to is null then
+    return null;
+  end if;
+  if v_to is not distinct from public.get_employee_id() then
+    return null;
+  end if;
+  if not exists (select 1 from public.employees e where e.id = v_to and not coalesce(e.is_deleted, false)) then
+    return null;
+  end if;
+  -- One notice per save: a save that marks several products in one transaction tells once.
+  if exists (
+    select 1 from public.notifications n
+     where n.recipient_id = v_to
+       and n.type = 'COSTING_COMPLIANCE_REQUIRED'
+       and n.reference_id = v_opp::text
+       and n.created_at = now()
+  ) then
+    return null;
+  end if;
+
+  select o.sor_code, o.project_title into v_sor, v_project from public.sales_opportunities o where o.id = v_opp;
+  insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+  values (
+    v_to,
+    public.get_employee_id(),
+    'COSTING_COMPLIANCE_REQUIRED',
+    'Compliance Requirements: ask the supplier',
+    coalesce(v_sor, 'An SOR') || ' · ' || coalesce(v_project, '') || ': a product needs Compliance Requirements kinds. Ask the supplier whether it has them.',
+    v_opp::text
+  );
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._costing_notify_supplier_lacks()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_opp uuid;
+  v_to uuid;
+  v_sor text;
+  v_project text;
+begin
+  if new.pr_answer is distinct from 'lacks' then
+    return null;
+  end if;
+  if tg_op = 'UPDATE' and new.pr_answer is not distinct from old.pr_answer then
+    return null;
+  end if;
+
+  select m.opportunity_id into v_opp
+    from public.costing_tender_lines l
+    join public.costing_matrices m on m.id = l.matrix_id
+   where l.id = new.tender_line_id;
+  if v_opp is null then
+    return null;
+  end if;
+  select o.deal_owner_id, o.sor_code, o.project_title into v_to, v_sor, v_project
+    from public.sales_opportunities o where o.id = v_opp;
+  if v_to is null or v_to is not distinct from public.get_employee_id() then
+    return null;
+  end if;
+  if not exists (select 1 from public.employees e where e.id = v_to and not coalesce(e.is_deleted, false)) then
+    return null;
+  end if;
+
+  insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+  values (
+    v_to,
+    public.get_employee_id(),
+    'COSTING_SUPPLIER_LACKS_CERT',
+    'Supplier doesn''t have it',
+    coalesce(v_sor, 'An SOR') || ' · ' || coalesce(v_project, '') || ': the supplier does not have the Compliance Requirements for ' || coalesce(nullif(btrim(new.name), ''), 'a product') || '. You can tell the client.',
+    v_opp::text
+  );
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._costing_requirements_actor(p_fn text, p_component_id uuid)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_matrix uuid;
+  v_officer uuid;
+begin
+  if v_actor is null then
+    raise exception 'costing_requirements: sign in first' using errcode = '42501';
+  end if;
+  select l.matrix_id, m.compliance_officer_id into v_matrix, v_officer
+    from public.costing_components c
+    join public.costing_tender_lines l on l.id = c.tender_line_id
+    join public.costing_matrices m on m.id = l.matrix_id
+   where c.id = p_component_id;
+  if v_matrix is null then
+    raise exception 'costing_requirements: that product was not found' using errcode = '22023';
+  end if;
+  if not public.costing_can_read(public.costing_matrix_opp(v_matrix)) then
+    raise exception 'costing_requirements: not allowed' using errcode = '42501';
+  end if;
+  if not coalesce(public.is_super_admin(), false) then
+    if v_officer is null then
+      raise exception 'costing_requirements: name the Compliance Officer first' using errcode = '42501';
+    end if;
+    if v_officer is distinct from v_actor then
+      raise exception 'costing_requirements: only the Compliance Officer can answer Compliance Requirements' using errcode = '42501';
+    end if;
+  end if;
+  return v_actor;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._costing_signer_list_logged()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -10786,6 +11136,42 @@ begin
   insert into public.ipas_signer_list_log (list_key, employee_id, action, actor_id)
   values (v_row.list_key, v_row.employee_id, case when tg_op = 'DELETE' then 'removed' else 'added' end, v_actor);
   return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._costing_supplier_actor(p_component_id uuid)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_matrix uuid;
+  v_opp uuid;
+  v_cr text;
+begin
+  if v_actor is null then
+    raise exception 'costing_requirements: sign in first' using errcode = '42501';
+  end if;
+  select l.matrix_id, c.cr_answer into v_matrix, v_cr
+    from public.costing_components c
+    join public.costing_tender_lines l on l.id = c.tender_line_id
+   where c.id = p_component_id;
+  if v_matrix is null then
+    raise exception 'costing_requirements: that product was not found' using errcode = '22023';
+  end if;
+  v_opp := public.costing_matrix_opp(v_matrix);
+  if not public.costing_can_read(v_opp) then
+    raise exception 'costing_requirements: not allowed' using errcode = '42501';
+  end if;
+  if not public.costing_in_band(v_opp, 'purchasing') then
+    raise exception 'costing_requirements: only Purchasing can answer for the supplier' using errcode = '42501';
+  end if;
+  if v_cr is distinct from 'kinds' then
+    raise exception 'costing_requirements: this product needs no Compliance Requirements kinds, so there is nothing to ask the supplier' using errcode = '22023';
+  end if;
+  return v_actor;
 end;
 $function$
 ;
@@ -11691,6 +12077,13 @@ declare
   v_est_php_t numeric := 0;
   v_estimates jsonb := '[]'::jsonb;
   v_ship_c    numeric := 0;
+  v_asks      numeric := 0;
+  v_ask_cur   text;
+  v_ask_c     numeric;
+  v_ask_items jsonb := '[]'::jsonb;
+  v_ask_n     integer := 0;
+  v_ask_pool  integer := 0;
+  v_ask_in    integer := 0;
 begin
   select * into v_ipas from public.ipas where id = p_ipas_id;
   if not found then
@@ -11710,6 +12103,7 @@ begin
     'usedSplit', v_split,
     'estimate', false,
     'estimates', '[]'::jsonb,
+    'reasons', null,
     'lines', '[]'::jsonb,
     'totals', null
   );
@@ -11800,7 +12194,41 @@ begin
       v_freight := round(v_ipas.freight_amount * v_rate * 100);
     end if;
   end if;
-  v_pool := v_charges + v_freight + v_fees + v_shipping;
+  -- Open asks (#1642, #1643): every open Charge or Freight ask joins the pool at the amount asked. A supplier ask
+  -- never joins it, but any open ask keeps the figure a Draft.
+  for r in
+    select a.id, a.amount,
+           upper(btrim(coalesce(nullif(btrim(a.currency), ''), v_currency, ''))) as cur,
+           coalesce(o.label, case a.purpose when 'full_payment' then 'Full payment' when 'charge' then 'Charge' else public._ipas_ask_purpose_label(a.purpose) end) as kind_label,
+           (a.charge_kind_id is not null or a.purpose in ('charge', 'freight')) as in_pool
+      from public.ipas_payment_asks a
+      left join public.ipas_options o on o.id = a.charge_kind_id
+     where a.ipas_id = p_ipas_id
+       and a.closed_at is null
+     order by a.asked_at, a.id
+  loop
+    v_ask_cur := r.cur;
+    v_ask_c := null;
+    if not r.in_pool then
+      null;
+    elsif v_ask_cur = 'PHP' then
+      v_ask_c := round(r.amount * 100);
+    elsif not v_php and v_ask_cur = upper(btrim(coalesce(v_currency, ''))) then
+      v_ask_c := round(r.amount * v_rate * 100);
+    end if;
+    v_ask_n := v_ask_n + 1;
+    if r.in_pool then
+      v_ask_pool := v_ask_pool + 1;
+    end if;
+    if v_ask_c is not null then
+      v_asks := v_asks + v_ask_c;
+      v_ask_in := v_ask_in + 1;
+    end if;
+    v_ask_items := v_ask_items || jsonb_build_object(
+      'askId', r.id, 'kind', r.kind_label, 'currency', r.cur, 'amount', r.amount,
+      'inPool', r.in_pool, 'counted', v_ask_c is not null);
+  end loop;
+  v_pool := v_charges + v_freight + v_fees + v_shipping + v_asks;
 
   with lines as (
     select e.ord, e.l as line,
@@ -11856,10 +12284,19 @@ begin
   from shared;
 
   return v_base || jsonb_build_object(
-    'status', case when v_final and v_est_n = 0 then 'final' else 'provisional' end,
+    'status', case when v_final and v_est_n = 0 and v_ask_n = 0 then 'final' else 'provisional' end,
     'estimate', v_est_n > 0,
     'estimates', v_estimates,
     'reason', null,
+    'reasons', jsonb_build_object(
+      'notMarkedFinal', not v_final,
+      'paymentsWithoutPesos', v_est_n,
+      'openAsks', jsonb_build_object(
+        'count', v_ask_n,
+        'countedCount', v_ask_in,
+        'countedPhp', v_asks / 100,
+        'leftOutCount', v_ask_pool - v_ask_in,
+        'items', v_ask_items)),
     'rate', v_rate_json,
     'usedSplit', v_used,
     'lines', v_lines,
@@ -11867,6 +12304,7 @@ begin
       'goodsPhp', v_goods / 100,
       'chargesPhp', v_charges / 100,
       'freightPhp', v_freight / 100,
+      'asksPhp', v_asks / 100,
       'chargeFeesPhp', v_fees / 100,
       'shippingFeesPhp', v_shipping / 100,
       'spreadPhp', v_pool / 100,
@@ -12365,6 +12803,22 @@ AS $function$
        and l.employee_id = p_employee_id
        and not coalesce(e.is_deleted, false)
   );
+$function$
+;
+CREATE OR REPLACE FUNCTION public._ipas_open_asks_list(p_ipas_id uuid)
+ RETURNS text[]
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  select coalesce(array_agg(
+           coalesce(nullif(m ->> 'kind', ''),
+                    case m ->> 'purpose' when 'full_payment' then 'Full payment' when 'charge' then 'Charge' else m ->> 'purpose_label' end)
+             || ' of ' || btrim((m ->> 'currency') || ' ' || trim(to_char((m ->> 'amount')::numeric, 'FM999G999G999G990.00')))
+           order by a.asked_at, a.id), '{}'::text[])
+    from public.ipas_payment_asks a
+   cross join lateral public._ipas_ask_meta(a) as m
+   where a.ipas_id = p_ipas_id and a.closed_at is null;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._ipas_payers_notify_ask()
@@ -12956,6 +13410,7 @@ declare
   v_stage text;
   v_filed boolean := false;
   v_waiting text;
+  v_open_asks text[];
 begin
   if v_actor is null then
     raise exception 'ipas_sign: not signed in' using errcode = '42501';
@@ -13046,8 +13501,14 @@ begin
         raise exception 'ipas_sign: Filing waits for the pesos of %: %', v_ipas.number, v_waiting
           using errcode = '22023';
       end if;
+      -- #1644 (ADR 0059): a filed IPAS is frozen, so an ask still open could never be paid on it.
+      v_open_asks := public._ipas_open_asks_list(v_ipas.id);
+      if cardinality(v_open_asks) > 0 then
+        raise exception 'ipas_sign: Filing waits for the open asks of %: %', v_ipas.number, array_to_string(v_open_asks, '; ')
+          using errcode = '22023';
+      end if;
       if v_ipas.computation_status not in ('lc_odoo_done', 'checked') then
-        raise exception 'ipas_sign: % can''t be filed until LC Odoo Done: Landed Cost is still provisional, and Filing freezes it as final', v_ipas.number
+        raise exception 'ipas_sign: % can''t be filed until LC Odoo Done: Landed Cost is still a Draft, and Filing freezes it as final', v_ipas.number
           using errcode = '22023';
       end if;
     end if;
@@ -19038,6 +19499,78 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.costing_add_requirement_file(p_component_id uuid, p_url text, p_file_name text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public._costing_requirements_actor('costing_add_requirement_file', p_component_id);
+  v_url text := nullif(btrim(p_url), '');
+  v_name text;
+  v_file jsonb;
+begin
+  if v_url is null or v_url !~* '^https?://' then
+    raise exception 'costing_requirements: the file must be a link to the uploaded file' using errcode = '22023';
+  end if;
+  if not public._ipas_is_own_file_link(v_url) then
+    raise exception 'costing_requirements: attach a file you uploaded here, not a link to another site' using errcode = '22023';
+  end if;
+  v_name := left(coalesce(nullif(btrim(p_file_name), ''), public._ipas_file_name_from_url(v_url)), 200);
+  v_file := jsonb_build_object(
+    'id', gen_random_uuid()::text,
+    'url', v_url,
+    'file_name', v_name,
+    'created_by', v_actor,
+    'created_at', to_char(now() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
+  );
+
+  perform set_config('costing.requirements', 'on', true);
+  update public.costing_components
+     set cr_files = cr_files || jsonb_build_array(v_file), cr_by = v_actor, cr_at = now()
+   where id = p_component_id;
+  perform set_config('costing.requirements', 'off', true);
+  return v_file;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.costing_add_supplier_file(p_component_id uuid, p_url text, p_file_name text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public._costing_supplier_actor(p_component_id);
+  v_url text := nullif(btrim(p_url), '');
+  v_name text;
+  v_file jsonb;
+begin
+  if v_url is null or v_url !~* '^https?://' then
+    raise exception 'costing_requirements: the file must be a link to the uploaded file' using errcode = '22023';
+  end if;
+  if not public._ipas_is_own_file_link(v_url) then
+    raise exception 'ipas_file_link: attach a file you uploaded here, not a link to another site' using errcode = '22023';
+  end if;
+  v_name := left(coalesce(nullif(btrim(p_file_name), ''), public._ipas_file_name_from_url(v_url)), 200);
+  v_file := jsonb_build_object(
+    'id', gen_random_uuid()::text,
+    'url', v_url,
+    'file_name', v_name,
+    'created_by', v_actor,
+    'created_at', to_char(now() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
+  );
+
+  perform set_config('costing.supplier_answer', 'on', true);
+  update public.costing_components
+     set pr_files = pr_files || jsonb_build_array(v_file), pr_by = v_actor, pr_at = now()
+   where id = p_component_id;
+  perform set_config('costing.supplier_answer', 'off', true);
+  return v_file;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.costing_bid_decisions_clear()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -19165,6 +19698,32 @@ CREATE OR REPLACE FUNCTION public.costing_can_read_money(p_opportunity_id uuid)
  SET search_path TO 'public'
 AS $function$
   select coalesce(public.costing_tier(p_opportunity_id) in ('closed_book', 'cost', 'price'), false)
+$function$
+;
+CREATE OR REPLACE FUNCTION public.costing_check_compliance_officer()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if new.compliance_officer_id is null then
+    return new;
+  end if;
+  if tg_op = 'UPDATE' and new.compliance_officer_id is not distinct from old.compliance_officer_id then
+    return new;
+  end if;
+  if not exists (
+    select 1 from public.employees e
+    where e.id = new.compliance_officer_id
+      and not coalesce(e.is_deleted, false)
+      and lower(btrim(e.sub_department)) = 'admin'
+  ) then
+    raise exception 'costing_requirements: the Compliance Officer must be an employee in the Admin sub-department'
+      using errcode = '22023';
+  end if;
+  return new;
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.costing_check_incharge()
@@ -19370,6 +19929,31 @@ begin
 exception when others then
   return null;
 end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.costing_compliance_answered_met(p_matrix_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  select count(c.id) > 0 and count(c.id) filter (where c.cr_answer is null) = 0
+    from public.costing_components c
+    join public.costing_tender_lines l on l.id = c.tender_line_id
+   where l.matrix_id = p_matrix_id
+$function$
+;
+CREATE OR REPLACE FUNCTION public.costing_compliance_kinds()
+ RETURNS TABLE(id uuid, label text, sort integer, active boolean)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select o.id, o.label, o.sort, o.active
+    from public.ipas_options o
+   where o.list = 'compliance_kind'
+     and public.get_employee_id() is not null
+   order by o.sort, o.label
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.costing_component_delete_guard()
@@ -19586,6 +20170,8 @@ declare
   v_tier        text;
   v_priced      jsonb;
   v_settled     boolean;
+  v_unanswered  integer;
+  v_officer     uuid;
 begin
   if public.get_employee_id() is null then
     raise exception 'costing_condition_inputs: sign in first' using errcode = '42501';
@@ -19594,7 +20180,7 @@ begin
     raise exception 'costing_condition_inputs: you can''t see this SOR' using errcode = '42501';
   end if;
 
-  select m.id, m.purchasing_incharge_id into v_matrix, v_incharge
+  select m.id, m.purchasing_incharge_id, m.compliance_officer_id into v_matrix, v_incharge, v_officer
     from public.costing_matrices m where m.opportunity_id = p_opportunity_id;
   if v_matrix is null then
     return jsonb_build_object('has_matrix', false);
@@ -19617,11 +20203,19 @@ begin
   v_no_acquire := v_no_acquire + (select count(*) from public.costing_cost_rows r
                                    where r.matrix_id = v_matrix and r.acquire_unit is null);
 
+  select count(*) filter (where c.cr_answer is null) into v_unanswered
+    from public.costing_components c
+    join public.costing_tender_lines l on l.id = c.tender_line_id
+   where l.matrix_id = v_matrix;
+
   v_settled := public.costing_settled_met(v_matrix);
   v_priced := jsonb_build_object(
     'component_count', v_components,
     'missing_acquire', v_no_acquire,
-    'has_purchasing_incharge', v_incharge is not null
+    'has_purchasing_incharge', v_incharge is not null,
+    -- #1590: counts only, no peso figure. component_count (above) is the number of products.
+    'compliance_unanswered', v_unanswered,
+    'has_compliance_officer', v_officer is not null
   );
 
   v_tier := public.costing_tier(p_opportunity_id);
@@ -21542,6 +22136,60 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.costing_remove_requirement_file(p_component_id uuid, p_file_id text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public._costing_requirements_actor('costing_remove_requirement_file', p_component_id);
+  v_file jsonb;
+begin
+  select f into v_file
+    from public.costing_components c, jsonb_array_elements(c.cr_files) f
+   where c.id = p_component_id and f ->> 'id' = p_file_id;
+  if v_file is null then
+    raise exception 'costing_requirements: that file was not found' using errcode = '22023';
+  end if;
+
+  perform set_config('costing.requirements', 'on', true);
+  update public.costing_components c
+     set cr_files = coalesce((select jsonb_agg(f) from jsonb_array_elements(c.cr_files) f where f ->> 'id' <> p_file_id), '[]'::jsonb),
+         cr_by = v_actor, cr_at = now()
+   where c.id = p_component_id;
+  perform set_config('costing.requirements', 'off', true);
+  return v_file;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.costing_remove_supplier_file(p_component_id uuid, p_file_id text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public._costing_supplier_actor(p_component_id);
+  v_file jsonb;
+begin
+  select f into v_file
+    from public.costing_components c, jsonb_array_elements(c.pr_files) f
+   where c.id = p_component_id and f ->> 'id' = p_file_id;
+  if v_file is null then
+    raise exception 'costing_requirements: that file was not found' using errcode = '22023';
+  end if;
+
+  perform set_config('costing.supplier_answer', 'on', true);
+  update public.costing_components c
+     set pr_files = coalesce((select jsonb_agg(f) from jsonb_array_elements(c.pr_files) f where f ->> 'id' <> p_file_id), '[]'::jsonb),
+         pr_by = v_actor, pr_at = now()
+   where c.id = p_component_id;
+  perform set_config('costing.supplier_answer', 'off', true);
+  return v_file;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.costing_reorder_tender_lines(p_matrix_id uuid, p_ids uuid[])
  RETURNS void
  LANGUAGE plpgsql
@@ -21570,6 +22218,41 @@ begin
     update public.costing_tender_lines set position = i
      where id = p_ids[i] and matrix_id = p_matrix_id and position is distinct from i;
   end loop;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.costing_requirements_guard()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if tg_op = 'INSERT' then
+    if new.cr_answer is null
+       and cardinality(new.cr_kind_ids) = 0
+       and new.cr_note is null
+       and new.cr_files = '[]'::jsonb
+       and new.cr_by is null
+       and new.cr_at is null then
+      return new;
+    end if;
+  elsif new.cr_answer is not distinct from old.cr_answer
+     and new.cr_kind_ids is not distinct from old.cr_kind_ids
+     and new.cr_note is not distinct from old.cr_note
+     and new.cr_files is not distinct from old.cr_files
+     and new.cr_by is not distinct from old.cr_by
+     and new.cr_at is not distinct from old.cr_at then
+    return new;
+  end if;
+  if auth.uid() is null
+     or coalesce(auth.role(), '') = 'service_role'
+     or coalesce(current_setting('costing.bypass', true), '') = 'on'
+     or coalesce(current_setting('costing.requirements', true), '') = 'on' then
+    return new;
+  end if;
+  raise exception 'costing_requirements: Compliance Requirements are answered by the Compliance Officer'
+    using errcode = '42501';
 end;
 $function$
 ;
@@ -21686,6 +22369,62 @@ begin
   end if;
   return new;
 end
+$function$
+;
+CREATE OR REPLACE FUNCTION public.costing_set_compliance_requirements(p_component_id uuid, p_answer text, p_kind_ids uuid[] DEFAULT '{}'::uuid[], p_note text DEFAULT NULL::text)
+ RETURNS costing_components
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public._costing_requirements_actor('costing_set_compliance_requirements', p_component_id);
+  v_row public.costing_components;
+  v_kinds uuid[];
+  v_note text := nullif(btrim(coalesce(p_note, '')), '');
+  v_bad uuid;
+begin
+  select * into v_row from public.costing_components where id = p_component_id for update;
+  if p_answer is not null and p_answer not in ('none', 'kinds') then
+    raise exception 'costing_requirements: the answer is None needed, or one or more kinds' using errcode = '22023';
+  end if;
+  if v_note is not null and char_length(v_note) > 500 then
+    raise exception 'costing_requirements: the note is up to 500 characters' using errcode = '22023';
+  end if;
+
+  if p_answer = 'kinds' then
+    select coalesce(array_agg(distinct k), '{}') into v_kinds from unnest(coalesce(p_kind_ids, '{}')) k where k is not null;
+    if cardinality(v_kinds) = 0 then
+      raise exception 'costing_requirements: pick at least one kind' using errcode = '22023';
+    end if;
+    -- A kind must exist; a retired one is kept only where the product already holds it.
+    select k into v_bad from unnest(v_kinds) k
+     where not exists (
+       select 1 from public.ipas_options o
+        where o.id = k and o.list = 'compliance_kind' and (o.active or k = any (v_row.cr_kind_ids))
+     )
+     limit 1;
+    if v_bad is not null then
+      raise exception 'costing_requirements: that kind is not on the list' using errcode = '22023';
+    end if;
+  else
+    v_kinds := '{}';
+  end if;
+
+  if v_row.cr_answer is not distinct from p_answer
+     and v_row.cr_kind_ids is not distinct from v_kinds
+     and v_row.cr_note is not distinct from v_note then
+    return v_row;
+  end if;
+
+  perform set_config('costing.requirements', 'on', true);
+  update public.costing_components
+     set cr_answer = p_answer, cr_kind_ids = v_kinds, cr_note = v_note, cr_by = v_actor, cr_at = now()
+   where id = p_component_id
+   returning * into v_row;
+  perform set_config('costing.requirements', 'off', true);
+  return v_row;
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.costing_set_money(p_table text, p_row uuid, p_patch jsonb)
@@ -21828,6 +22567,38 @@ begin
          p0_quoted_unit_price = p_price,
          p0_currency = v_currency
    where component_id = v_component;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.costing_set_supplier_answer(p_component_id uuid, p_answer text, p_note text DEFAULT NULL::text)
+ RETURNS costing_components
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public._costing_supplier_actor(p_component_id);
+  v_row public.costing_components;
+  v_note text := nullif(btrim(coalesce(p_note, '')), '');
+begin
+  if p_answer is not null and p_answer not in ('checking', 'has', 'lacks') then
+    raise exception 'costing_requirements: the answer is Checking, Supplier has it or Supplier doesn''t have it' using errcode = '22023';
+  end if;
+  if v_note is not null and char_length(v_note) > 500 then
+    raise exception 'costing_requirements: the note is up to 500 characters' using errcode = '22023';
+  end if;
+  select * into v_row from public.costing_components where id = p_component_id for update;
+  if v_row.pr_answer is not distinct from p_answer and v_row.pr_note is not distinct from v_note then
+    return v_row;
+  end if;
+
+  perform set_config('costing.supplier_answer', 'on', true);
+  update public.costing_components
+     set pr_answer = p_answer, pr_note = v_note, pr_by = v_actor, pr_at = now()
+   where id = p_component_id
+   returning * into v_row;
+  perform set_config('costing.supplier_answer', 'off', true);
+  return v_row;
 end;
 $function$
 ;
@@ -22247,8 +23018,48 @@ AS $function$
   select id from public.costing_matrices where opportunity_id = p_subject or (opportunity_id is null and id = p_subject)
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.costing_supplier_answer_guard()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if tg_op = 'INSERT' then
+    if new.pr_answer is null and new.pr_note is null and new.pr_files = '[]'::jsonb and new.pr_by is null and new.pr_at is null then
+      return new;
+    end if;
+  else
+    -- The Compliance Officer changed the answer or the kinds: Purchasing's answer goes back to not answered.
+    if new.cr_answer is distinct from old.cr_answer or new.cr_kind_ids is distinct from old.cr_kind_ids then
+      new.pr_answer := null;
+      new.pr_note := null;
+      new.pr_files := '[]'::jsonb;
+      new.pr_by := null;
+      new.pr_at := null;
+      return new;
+    end if;
+    if new.pr_answer is not distinct from old.pr_answer
+       and new.pr_note is not distinct from old.pr_note
+       and new.pr_files is not distinct from old.pr_files
+       and new.pr_by is not distinct from old.pr_by
+       and new.pr_at is not distinct from old.pr_at then
+      return new;
+    end if;
+  end if;
+  if auth.uid() is null
+     or coalesce(auth.role(), '') = 'service_role'
+     or coalesce(current_setting('costing.bypass', true), '') = 'on'
+     or coalesce(current_setting('costing.supplier_answer', true), '') = 'on' then
+    return new;
+  end if;
+  raise exception 'costing_requirements: the supplier''s answer is written by Purchasing'
+    using errcode = '42501';
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.costing_technical_list()
- RETURNS TABLE(opportunity_id uuid, sor_code text, sales_reference text, project_title text, client_name text, stage text, team text, rows_total integer, rows_judged integer, approved boolean, is_mine boolean, rows_deviates integer, compliance text)
+ RETURNS TABLE(opportunity_id uuid, sor_code text, sales_reference text, project_title text, client_name text, stage text, team text, rows_total integer, rows_judged integer, approved boolean, is_mine boolean, rows_deviates integer, compliance text, is_officer boolean)
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
@@ -22278,7 +23089,8 @@ begin
     ),
     m.technical_incharge_id = v_me,
     p.deviates,
-    m.compliance
+    m.compliance,
+    m.compliance_officer_id = v_me
   from public.costing_matrices m
   join public.sales_opportunities o on o.id = m.opportunity_id
   left join public.flow_stages fs on fs.id = o.flow_stage_id
@@ -22290,10 +23102,10 @@ begin
     join public.costing_components c on c.tender_line_id = l.id
     where l.matrix_id = m.id
   ) p
-  where m.technical_incharge_id is not null
+  where (m.technical_incharge_id is not null or m.compliance_officer_id is not null)
     and not coalesce(o.is_deleted, false)
     and not coalesce(o.is_scratch, false)
-    and (v_all or m.technical_incharge_id = v_me)
+    and (v_all or m.technical_incharge_id = v_me or m.compliance_officer_id = v_me)
   order by o.serial_no desc;
 end;
 $function$
@@ -22446,6 +23258,7 @@ AS $function$
       where m.opportunity_id = p_opportunity_id
         and (
           m.technical_incharge_id = public.get_employee_id()
+          or m.compliance_officer_id = public.get_employee_id()
           or public.costing_on_list('evaluation')
         )
     ) then 'participant'
@@ -23464,6 +24277,57 @@ begin
     'participant_ids', to_jsonb(v_new_people),
     'old_participant_ids', to_jsonb(v_old_people)
   );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.edit_memo_small(p_memo_id uuid, p_subject text, p_body text, p_pdf_path text DEFAULT NULL::text, p_pdf_name text DEFAULT NULL::text, p_pinned_hours integer DEFAULT NULL::integer)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_memo public.memos;
+  v_version public.memo_versions;
+  v_hours integer;
+begin
+  if v_actor is null or not public.memo_is_poster() then
+    raise exception 'Only HR and Super Admin can edit a Memo.' using errcode = '42501';
+  end if;
+  select * into v_memo from public.memos where id = p_memo_id for update;
+  if not found then
+    raise exception 'Memo not found.' using errcode = '42501';
+  end if;
+  select * into v_version from public.memo_versions where memo_id = p_memo_id and version = v_memo.current_version;
+  if btrim(coalesce(p_subject, '')) = '' then
+    raise exception 'A Memo needs a subject.' using errcode = '22023';
+  end if;
+  if btrim(coalesce(p_body, '')) = '' then
+    raise exception 'A Memo needs its text.' using errcode = '22023';
+  end if;
+  v_hours := coalesce(p_pinned_hours, v_memo.pinned_hours);
+  if v_hours < 1 or v_hours > 720 then
+    raise exception 'Pinned hours are whole hours from 1 to 720.' using errcode = '22023';
+  end if;
+
+  insert into public.memo_version_edits
+    (memo_id, version_id, edited_by, old_subject, old_body, old_pdf_path, old_pdf_name, old_pinned_hours)
+  values
+    (p_memo_id, v_version.id, v_actor, v_version.subject, v_version.body, v_version.pdf_path, v_version.pdf_name, v_memo.pinned_hours);
+
+  update public.memo_versions
+     set subject = btrim(p_subject), body = btrim(p_body),
+         pdf_path = nullif(btrim(coalesce(p_pdf_path, '')), ''), pdf_name = nullif(btrim(coalesce(p_pdf_name, '')), '')
+   where id = v_version.id;
+
+  -- The pin runs from when this Version was posted; only changed hours move it.
+  update public.memos
+     set edited_at = now(),
+         pinned_hours = v_hours,
+         pinned_until = case when v_hours <> v_memo.pinned_hours
+                             then v_version.created_at + make_interval(hours => v_hours) else pinned_until end
+   where id = p_memo_id;
 end;
 $function$
 ;
@@ -25960,6 +26824,65 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.ipas_compliance_from_s0(p_ipas_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_ipas public.ipas;
+  v_components uuid[];
+  v_none integer;
+  v_kinds jsonb;
+begin
+  if public.get_employee_id() is null then
+    return null;
+  end if;
+  if not (
+    coalesce(public.ipas_can_read(), false)
+    or coalesce(public.has_logistics_access(), false)
+    or coalesce(public.is_super_admin(), false)
+  ) then
+    return null;
+  end if;
+
+  select * into v_ipas from public.ipas where id = p_ipas_id;
+  if not found or v_ipas.state is distinct from 'open' or not v_ipas.compliance_asked or v_ipas.compliance_needed is not null then
+    return null;
+  end if;
+
+  -- The distinct Components named by the Requested Items bought on this IPAS's PO.
+  select coalesce(array_agg(distinct i.component_id), '{}') into v_components
+    from public.purchase_request_items i
+   where i.po_number = v_ipas.po_number and i.component_id is not null;
+
+  select count(*) into v_none
+    from public.costing_components c
+   where c.id = any (v_components) and c.cr_answer = 'none';
+
+  select coalesce(jsonb_agg(jsonb_build_object('kind_id', o.id, 'label', o.label, 'active', o.active) order by o.sort, o.label), '[]'::jsonb)
+    into v_kinds
+    from public.ipas_options o
+   where o.list = 'compliance_kind'
+     and o.active
+     and o.id in (
+       select k
+         from public.costing_components c, unnest(c.cr_kind_ids) k
+        where c.id = any (v_components) and c.cr_answer = 'kinds'
+     );
+
+  if jsonb_array_length(v_kinds) > 0 then
+    return jsonb_build_object('state', 'kinds', 'kinds', v_kinds);
+  end if;
+  -- "None needed" starts the answer as No only when every linked product says it.
+  if v_none > 0 and v_none = cardinality(v_components) then
+    return jsonb_build_object('state', 'none', 'kinds', '[]'::jsonb);
+  end if;
+  return null;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.ipas_create(p_po_number text, p_priority text, p_source text, p_purpose text, p_sor_ids uuid[], p_remarks text, p_odoo_copy jsonb)
  RETURNS ipas
  LANGUAGE plpgsql
@@ -26381,6 +27304,34 @@ AS $function$
   select case when coalesce(public.ipas_can_read(), false) then public._ipas_landed_cost(p_ipas_id) end
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.ipas_lc_ask_changed()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_reason text;
+begin
+  if tg_op = 'DELETE' then
+    v_reason := 'Ask for payment removed';
+  elsif tg_op = 'INSERT' then
+    v_reason := 'Ask for payment opened';
+  elsif old.closed_at is null and new.closed_at is not null then
+    v_reason := case when new.closed_reason = 'withdrawn' then 'Ask for payment withdrawn' else 'Ask for payment paid' end;
+  elsif old.closed_at is not null and new.closed_at is null then
+    v_reason := 'Ask for payment reopened';
+  else
+    v_reason := 'Ask for payment changed';
+  end if;
+  perform public._ipas_clear_section_3_for_lc(
+    case when tg_op = 'DELETE' then old.ipas_id else new.ipas_id end,
+    v_reason
+  );
+  return null;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.ipas_lc_final_needs_charges()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -26618,6 +27569,23 @@ begin
     'number_format', public.ipas_format_number(v_next),
     'highest_given', public.ipas_highest_number_given()
   );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.ipas_open_asks(p_ipas_id uuid)
+ RETURNS text[]
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if auth.uid() is null then
+    raise exception 'ipas_open_asks: not signed in' using errcode = '42501';
+  end if;
+  if not public.ipas_can_read() then
+    raise exception 'ipas_open_asks: you may not read IPAS' using errcode = '42501';
+  end if;
+  return public._ipas_open_asks_list(p_ipas_id);
 end;
 $function$
 ;
@@ -30282,6 +31250,75 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.memo_acknowledgements_guard()
+ RETURNS trigger
+ LANGUAGE plpgsql
+AS $function$
+begin
+  if tg_op = 'DELETE' then
+    if old.signed_at is not null then
+      raise exception 'memo_acknowledgements: a signed acknowledgement can never be deleted' using errcode = '42501';
+    end if;
+    return old;
+  end if;
+
+  if old.signed_at is not null then
+    raise exception 'memo_acknowledgements: a signed acknowledgement can never be changed' using errcode = '42501';
+  end if;
+  if new.memo_id is distinct from old.memo_id
+     or new.version_id is distinct from old.version_id
+     or new.employee_id is distinct from old.employee_id then
+    raise exception 'memo_acknowledgements: who and what to sign cannot be changed' using errcode = '42501';
+  end if;
+  if new.signed_at is not null and nullif(btrim(coalesce(new.signature_path, '')), '') is null then
+    raise exception 'memo_acknowledgements: a signature is needed to sign' using errcode = '22023';
+  end if;
+  if new.signed_at is null and new.signature_path is not null then
+    raise exception 'memo_acknowledgements: a signature goes with the time it was signed' using errcode = '22023';
+  end if;
+  return new;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.memo_audience_covers(p_all boolean, p_departments text[], p_employee uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select exists (
+    select 1
+      from public.employees e
+     where e.id = p_employee
+       and not coalesce(e.is_deleted, false)
+       and (
+         coalesce(p_all, false)
+         or lower(btrim(coalesce(e.department, ''))) in (
+              select lower(btrim(d)) from unnest(coalesce(p_departments, '{}'::text[])) as d
+            )
+       )
+  );
+$function$
+;
+CREATE OR REPLACE FUNCTION public.memo_is_poster()
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select coalesce(public.is_hr(), false) or coalesce(public.is_super_admin(), false);
+$function$
+;
+CREATE OR REPLACE FUNCTION public.memo_pdf_readable(p_name text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public', 'storage'
+AS $function$
+  select public.get_employee_id() is not null
+    and exists (select 1 from public.memo_versions v where v.pdf_path = p_name);
+$function$
+;
 CREATE OR REPLACE FUNCTION public.move_opportunities_to_flow_snapshot(p_opportunity_ids uuid[], p_target_snapshot_id uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -31008,6 +32045,146 @@ AS $function$
 begin
   raise exception 'pms_handoff_events is append-only: history can''t be changed (% refused)', tg_op
     using errcode = '42501';
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.post_memo(p_subject text, p_body text, p_audience_all boolean, p_departments text[], p_pinned_hours integer DEFAULT NULL::integer, p_pdf_path text DEFAULT NULL::text, p_pdf_name text DEFAULT NULL::text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_year integer := extract(year from (now() at time zone 'Asia/Manila'))::integer;
+  v_count integer;
+  v_hours integer;
+  v_departments text[];
+  v_memo_id uuid;
+  v_version_id uuid;
+  v_number text;
+  v_posted timestamptz := now();
+begin
+  if v_actor is null or not public.memo_is_poster() then
+    raise exception 'Only HR and Super Admin can post a Memo.' using errcode = '42501';
+  end if;
+  if btrim(coalesce(p_subject, '')) = '' then
+    raise exception 'A Memo needs a subject.' using errcode = '22023';
+  end if;
+  if btrim(coalesce(p_body, '')) = '' then
+    raise exception 'A Memo needs its text.' using errcode = '22023';
+  end if;
+
+  -- Department names, trimmed and without repeats (capitals ignored).
+  select coalesce(array_agg(x.name order by x.name), '{}'::text[])
+    into v_departments
+    from (
+      select distinct on (lower(btrim(d))) btrim(d) as name
+        from unnest(coalesce(p_departments, '{}'::text[])) as d
+       where btrim(d) <> ''
+       order by lower(btrim(d)), btrim(d)
+    ) x;
+  if coalesce(p_audience_all, false) then
+    v_departments := '{}';
+  elsif cardinality(v_departments) = 0 then
+    raise exception 'Pick who the Memo is for.' using errcode = '22023';
+  end if;
+
+  v_hours := coalesce(p_pinned_hours, (select s.default_pinned_hours from public.memo_settings s where s.id = 1), 24);
+  if v_hours < 1 or v_hours > 720 then
+    raise exception 'Pinned hours are whole hours from 1 to 720.' using errcode = '22023';
+  end if;
+
+  insert into public.memo_number_counters as c (year, last_number)
+  values (v_year, 1)
+  on conflict (year) do update set last_number = c.last_number + 1
+  returning c.last_number into v_count;
+  v_number := format('HR-%s-%s', v_year, lpad(v_count::text, 3, '0'));
+
+  insert into public.memos (number, audience_all, audience_departments, pinned_hours, pinned_until, posted_by, posted_at)
+  values (v_number, coalesce(p_audience_all, false), v_departments, v_hours,
+          v_posted + make_interval(hours => v_hours), v_actor, v_posted)
+  returning id into v_memo_id;
+
+  insert into public.memo_versions (memo_id, version, subject, body, pdf_path, pdf_name, created_by, created_at)
+  values (v_memo_id, 1, btrim(p_subject), btrim(p_body), nullif(btrim(p_pdf_path), ''), nullif(btrim(p_pdf_name), ''), v_actor, v_posted)
+  returning id into v_version_id;
+
+  -- Who must sign is fixed now: active employees in the audience, never the poster.
+  insert into public.memo_acknowledgements (memo_id, version_id, employee_id)
+  select v_memo_id, v_version_id, e.id
+    from public.employees e
+   where not coalesce(e.is_deleted, false)
+     and e.id <> v_actor
+     and (
+       coalesce(p_audience_all, false)
+       or lower(btrim(coalesce(e.department, ''))) in (select lower(btrim(d)) from unnest(v_departments) as d)
+     );
+
+  insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+  select a.employee_id, v_actor, 'MEMO_POSTED', 'New Memo ' || v_number, btrim(p_subject), v_memo_id::text
+    from public.memo_acknowledgements a
+   where a.version_id = v_version_id;
+
+  return v_memo_id;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.post_memo_version(p_memo_id uuid, p_subject text, p_body text, p_pdf_path text DEFAULT NULL::text, p_pdf_name text DEFAULT NULL::text, p_pinned_hours integer DEFAULT NULL::integer)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_memo public.memos;
+  v_hours integer;
+  v_next integer;
+  v_version_id uuid;
+  v_now timestamptz := now();
+begin
+  if v_actor is null or not public.memo_is_poster() then
+    raise exception 'Only HR and Super Admin can edit a Memo.' using errcode = '42501';
+  end if;
+  select * into v_memo from public.memos where id = p_memo_id for update;
+  if not found then
+    raise exception 'Memo not found.' using errcode = '42501';
+  end if;
+  if btrim(coalesce(p_subject, '')) = '' then
+    raise exception 'A Memo needs a subject.' using errcode = '22023';
+  end if;
+  if btrim(coalesce(p_body, '')) = '' then
+    raise exception 'A Memo needs its text.' using errcode = '22023';
+  end if;
+  v_hours := coalesce(p_pinned_hours, v_memo.pinned_hours);
+  if v_hours < 1 or v_hours > 720 then
+    raise exception 'Pinned hours are whole hours from 1 to 720.' using errcode = '22023';
+  end if;
+
+  v_next := v_memo.current_version + 1;
+  insert into public.memo_versions (memo_id, version, subject, body, pdf_path, pdf_name, created_by, created_at)
+  values (p_memo_id, v_next, btrim(p_subject), btrim(p_body),
+          nullif(btrim(coalesce(p_pdf_path, '')), ''), nullif(btrim(coalesce(p_pdf_name, '')), ''), v_actor, v_now)
+  returning id into v_version_id;
+
+  update public.memos
+     set current_version = v_next, pinned_hours = v_hours, pinned_until = v_now + make_interval(hours => v_hours)
+   where id = p_memo_id;
+
+  insert into public.memo_acknowledgements (memo_id, version_id, employee_id)
+  select p_memo_id, v_version_id, e.id
+    from public.employees e
+   where not coalesce(e.is_deleted, false)
+     and e.id <> v_memo.posted_by
+     and public.memo_audience_covers(v_memo.audience_all, v_memo.audience_departments, e.id);
+
+  insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+  select a.employee_id, v_actor, 'MEMO_POSTED', 'New Memo ' || v_memo.number, btrim(p_subject), p_memo_id::text
+    from public.memo_acknowledgements a
+   where a.version_id = v_version_id;
+
+  return v_next;
 end;
 $function$
 ;
@@ -33817,6 +34994,53 @@ AS $function$
   limit 1;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.remind_memo(p_memo_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_memo public.memos;
+  v_subject text;
+  v_version_id uuid;
+  v_sent integer;
+  v_now timestamptz := now();
+begin
+  if v_actor is null or not public.memo_is_poster() then
+    raise exception 'Only HR and Super Admin can remind people about a Memo.' using errcode = '42501';
+  end if;
+
+  select * into v_memo from public.memos m where m.id = p_memo_id for update;
+  if not found then
+    raise exception 'remind_memo: Memo not found' using errcode = '42501';
+  end if;
+
+  select v.id, v.subject into v_version_id, v_subject
+    from public.memo_versions v
+   where v.memo_id = v_memo.id and v.version = v_memo.current_version;
+
+  with sent as (
+    insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+    select a.employee_id, v_actor, 'MEMO_REMINDER', 'Please sign Memo ' || v_memo.number, v_subject, v_memo.id::text
+      from public.memo_acknowledgements a
+      join public.employees e on e.id = a.employee_id
+     where a.version_id = v_version_id
+       and a.signed_at is null
+       and not coalesce(e.is_deleted, false)
+    returning 1
+  )
+  select count(*)::integer into v_sent from sent;
+
+  update public.memos
+     set last_reminded_at = v_now, last_reminded_by = v_actor
+   where id = v_memo.id;
+
+  return jsonb_build_object('sent', v_sent, 'reminded_at', v_now);
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.reopen_opportunity(p_opportunity_id uuid)
  RETURNS sales_opportunities
  LANGUAGE plpgsql
@@ -35258,6 +36482,84 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.set_memo_audience(p_memo_id uuid, p_audience_all boolean, p_departments text[])
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_memo public.memos;
+  v_departments text[];
+  v_version_id uuid;
+begin
+  if v_actor is null or not public.memo_is_poster() then
+    raise exception 'Only HR and Super Admin can change who a Memo is for.' using errcode = '42501';
+  end if;
+  select * into v_memo from public.memos where id = p_memo_id for update;
+  if not found then
+    raise exception 'Memo not found.' using errcode = '42501';
+  end if;
+
+  select coalesce(array_agg(x.name order by x.name), '{}'::text[])
+    into v_departments
+    from (
+      select distinct on (lower(btrim(d))) btrim(d) as name
+        from unnest(coalesce(p_departments, '{}'::text[])) as d
+       where btrim(d) <> ''
+       order by lower(btrim(d)), btrim(d)
+    ) x;
+  if coalesce(p_audience_all, false) then
+    v_departments := '{}';
+  elsif cardinality(v_departments) = 0 then
+    raise exception 'Pick who the Memo is for.' using errcode = '22023';
+  end if;
+
+  update public.memos
+     set audience_all = coalesce(p_audience_all, false), audience_departments = v_departments
+   where id = p_memo_id;
+
+  select id into v_version_id from public.memo_versions where memo_id = p_memo_id and version = v_memo.current_version;
+
+  -- Added: "to sign" rows on the current Version, and the notification, for people who have no row yet.
+  with added as (
+    insert into public.memo_acknowledgements (memo_id, version_id, employee_id)
+    select p_memo_id, v_version_id, e.id
+      from public.employees e
+     where not coalesce(e.is_deleted, false)
+       and e.id <> v_memo.posted_by
+       and public.memo_audience_covers(coalesce(p_audience_all, false), v_departments, e.id)
+       and not exists (
+         select 1 from public.memo_acknowledgements a where a.version_id = v_version_id and a.employee_id = e.id
+       )
+    returning employee_id
+  )
+  insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+  select a.employee_id, v_actor, 'MEMO_POSTED', 'New Memo ' || v_memo.number,
+         (select subject from public.memo_versions where id = v_version_id), p_memo_id::text
+    from added a;
+
+  -- Removed: only the unsigned rows of people in a department that was taken off the audience (or, when the
+  -- Memo goes from everyone to named departments, of people outside them). Anyone else keeps their row, even if
+  -- they changed department since the Memo was posted.
+  if not coalesce(p_audience_all, false) then
+    delete from public.memo_acknowledgements a
+     using public.employees e
+     where e.id = a.employee_id
+       and a.memo_id = p_memo_id
+       and a.signed_at is null
+       and lower(btrim(coalesce(e.department, ''))) not in (select lower(btrim(d)) from unnest(v_departments) as d)
+       and (
+         v_memo.audience_all
+         or lower(btrim(coalesce(e.department, ''))) in (
+              select lower(btrim(d)) from unnest(coalesce(v_memo.audience_departments, '{}'::text[])) as d
+            )
+       );
+  end if;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.set_odoo_retail_queue_updated_at()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -35448,6 +36750,57 @@ begin
   values (v_actor, 'OPPORTUNITY', v_opp.id::text, v_content, 'SYSTEM', v_meta);
 
   return jsonb_build_object('sales_reference', v_new, 'odoo_state', v_state, 'checked_at', v_checked);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.sign_memo(p_memo_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_version_id uuid;
+  v_ack public.memo_acknowledgements;
+  v_signature text;
+begin
+  if v_actor is null then
+    raise exception 'sign_memo: not signed in' using errcode = '42501';
+  end if;
+
+  select v.id into v_version_id
+    from public.memos m
+    join public.memo_versions v on v.memo_id = m.id and v.version = m.current_version
+   where m.id = p_memo_id;
+  if v_version_id is null then
+    raise exception 'sign_memo: Memo not found' using errcode = '42501';
+  end if;
+
+  select * into v_ack
+    from public.memo_acknowledgements a
+   where a.version_id = v_version_id and a.employee_id = v_actor
+   for update;
+  if not found then
+    raise exception 'sign_memo: you were not asked to sign this Memo' using errcode = '42501';
+  end if;
+  if v_ack.signed_at is not null then
+    raise exception 'sign_memo: you already signed this Memo' using errcode = '55000';
+  end if;
+
+  select nullif(btrim(coalesce(e.signature_path, '')), '') into v_signature
+    from public.employees e
+   where e.id = v_actor and not coalesce(e.is_deleted, false);
+  if v_signature is null then
+    raise exception 'sign_memo: save your signature first' using errcode = '22023';
+  end if;
+
+  update public.memo_acknowledgements a
+     set signed_at = now(), signature_path = v_signature
+   where a.id = v_ack.id
+  returning * into v_ack;
+
+  return to_jsonb(v_ack);
 end;
 $function$
 ;
@@ -36597,6 +37950,17 @@ begin
             );
           end if;
 
+        when v_cond.kind = 'costing_compliance_answered' then
+          select id into v_matrix_id
+            from public.costing_matrices
+           where opportunity_id = OLD.id;
+
+          if v_matrix_id is null then
+            v_cond_met := false;
+          else
+            v_cond_met := public.costing_compliance_answered_met(v_matrix_id);
+          end if;
+
         when v_cond.kind = 'tickbox' then
           v_cond_met := exists (
             select 1
@@ -36799,6 +38163,17 @@ begin
                  and s.role = 'evaluation_approved'
                  and s.cleared_at is null
             );
+          end if;
+
+        when v_cond.kind = 'costing_compliance_answered' then
+          select id into v_matrix_id
+            from public.costing_matrices
+           where opportunity_id = OLD.id;
+
+          if v_matrix_id is null then
+            v_cond_met := false;
+          else
+            v_cond_met := public.costing_compliance_answered_met(v_matrix_id);
           end if;
 
         when v_cond.kind = 'tickbox' then
@@ -42022,6 +43397,10 @@ CREATE TRIGGER costing_component_verdict_guard BEFORE UPDATE OF compliance, comp
 CREATE TRIGGER costing_components_cleanup BEFORE DELETE ON public.costing_components FOR EACH ROW EXECUTE FUNCTION costing_components_cleanup();
 CREATE TRIGGER costing_events_write AFTER INSERT OR DELETE OR UPDATE ON public.costing_components FOR EACH ROW EXECUTE FUNCTION costing_write_events();
 CREATE TRIGGER costing_go_lock BEFORE INSERT OR DELETE OR UPDATE ON public.costing_components FOR EACH ROW EXECUTE FUNCTION costing_refuse_when_locked();
+CREATE TRIGGER costing_notify_compliance_required AFTER INSERT OR UPDATE OF cr_answer, cr_kind_ids ON public.costing_components FOR EACH ROW EXECUTE FUNCTION _costing_notify_compliance_required();
+CREATE TRIGGER costing_notify_supplier_lacks AFTER INSERT OR UPDATE OF pr_answer ON public.costing_components FOR EACH ROW EXECUTE FUNCTION _costing_notify_supplier_lacks();
+CREATE TRIGGER costing_requirements_guard BEFORE INSERT OR UPDATE OF cr_answer, cr_kind_ids, cr_note, cr_files, cr_by, cr_at ON public.costing_components FOR EACH ROW EXECUTE FUNCTION costing_requirements_guard();
+CREATE TRIGGER costing_supplier_answer_guard BEFORE INSERT OR UPDATE OF cr_answer, cr_kind_ids, pr_answer, pr_note, pr_files, pr_by, pr_at ON public.costing_components FOR EACH ROW EXECUTE FUNCTION costing_supplier_answer_guard();
 CREATE TRIGGER trg_canvass_null_fill_mark BEFORE UPDATE OF offer_specification ON public.costing_components FOR EACH ROW EXECUTE FUNCTION canvass_null_fill_mark();
 CREATE TRIGGER trg_costing_final_acquire_status AFTER UPDATE OF status ON public.costing_components FOR EACH ROW WHEN ((old.status IS DISTINCT FROM new.status)) EXECUTE FUNCTION costing_final_acquire_touch_component();
 CREATE TRIGGER costing_cost_categories_touch BEFORE UPDATE ON public.costing_cost_categories FOR EACH ROW EXECUTE FUNCTION costing_cost_categories_touch();
@@ -42044,6 +43423,7 @@ CREATE TRIGGER costing_landed_defaults_stamp BEFORE INSERT OR UPDATE ON public.c
 CREATE TRIGGER costing_markup_presets_touch BEFORE UPDATE ON public.costing_markup_presets FOR EACH ROW EXECUTE FUNCTION costing_markup_presets_touch();
 CREATE TRIGGER costing_abc_moved AFTER UPDATE OF abc_mode, abc_total ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_abc_moved_matrix();
 CREATE TRIGGER costing_bands BEFORE INSERT OR DELETE OR UPDATE ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_enforce_bands();
+CREATE TRIGGER costing_check_compliance_officer BEFORE INSERT OR UPDATE OF compliance_officer_id ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_check_compliance_officer();
 CREATE TRIGGER costing_check_incharge BEFORE INSERT OR UPDATE OF sales_incharge_id, purchasing_incharge_id ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_check_incharge();
 CREATE TRIGGER costing_check_technical_incharge BEFORE INSERT OR UPDATE OF technical_incharge_id ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_check_technical_incharge();
 CREATE TRIGGER costing_clear_evaluation_matrix AFTER UPDATE OF compliance, compliance_note ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_clear_evaluation_approval();
@@ -42053,6 +43433,7 @@ CREATE TRIGGER costing_matrices_approval_observe AFTER UPDATE OF compliance ON p
 CREATE TRIGGER costing_matrices_bid_approval_observe AFTER UPDATE OF offer_mode, offer_total ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION _approval_bid_observe();
 CREATE TRIGGER costing_matrices_touch BEFORE UPDATE ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_touch_updated_at();
 CREATE TRIGGER costing_matrix_verdict_guard BEFORE UPDATE ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_matrix_verdict_guard();
+CREATE TRIGGER costing_notify_compliance_officer AFTER INSERT OR UPDATE OF compliance_officer_id ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION _costing_notify_compliance_officer();
 CREATE TRIGGER trg_zz_costing_matrices_default_addon BEFORE INSERT ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_matrices_default_addon();
 CREATE TRIGGER costing_bands BEFORE INSERT OR DELETE OR UPDATE ON public.costing_matrix_money FOR EACH ROW EXECUTE FUNCTION costing_enforce_bands();
 CREATE TRIGGER costing_events_write AFTER INSERT OR DELETE OR UPDATE ON public.costing_matrix_money FOR EACH ROW EXECUTE FUNCTION costing_write_events();
@@ -42136,6 +43517,7 @@ CREATE TRIGGER ipas_options_guard BEFORE UPDATE ON public.ipas_options FOR EACH 
 CREATE TRIGGER ipas_options_required_before_guard BEFORE INSERT OR UPDATE ON public.ipas_options FOR EACH ROW EXECUTE FUNCTION ipas_options_required_before_guard();
 CREATE TRIGGER ipas_options_system_key_guard BEFORE INSERT OR UPDATE ON public.ipas_options FOR EACH ROW EXECUTE FUNCTION ipas_options_system_key_guard();
 CREATE TRIGGER ipas_options_updated_at BEFORE UPDATE ON public.ipas_options FOR EACH ROW EXECUTE FUNCTION set_ipas_updated_at();
+CREATE TRIGGER ipas_payment_asks_lc_clear AFTER INSERT OR DELETE OR UPDATE OF amount, currency, purpose, charge_kind_id, closed_at ON public.ipas_payment_asks FOR EACH ROW EXECUTE FUNCTION ipas_lc_ask_changed();
 CREATE TRIGGER ipas_payment_asks_notify_payers AFTER INSERT ON public.ipas_payment_asks FOR EACH ROW EXECUTE FUNCTION _ipas_payers_notify_ask();
 CREATE TRIGGER ipas_payment_asks_status_back AFTER DELETE OR UPDATE OF closed_at ON public.ipas_payment_asks FOR EACH ROW EXECUTE FUNCTION _ipas_payment_asks_status_back();
 CREATE TRIGGER ipas_payment_files_file_link BEFORE INSERT OR UPDATE OF url ON public.ipas_payment_files FOR EACH ROW EXECUTE FUNCTION ipas_file_link_guard('url');
@@ -42173,6 +43555,7 @@ CREATE TRIGGER meeting_requests_guard_insert BEFORE INSERT ON public.meeting_req
 CREATE CONSTRAINT TRIGGER meeting_requests_meeting_days_check AFTER UPDATE OF activity_type ON public.meeting_requests DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION meeting_request_days_meeting_check();
 CREATE TRIGGER meeting_requests_touch BEFORE UPDATE ON public.meeting_requests FOR EACH ROW EXECUTE FUNCTION meeting_requests_touch();
 CREATE CONSTRAINT TRIGGER meeting_requests_venue_clash AFTER UPDATE OF venue_id, status ON public.meeting_requests DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION meeting_request_venue_clash_check();
+CREATE TRIGGER memo_acknowledgements_guard BEFORE DELETE OR UPDATE ON public.memo_acknowledgements FOR EACH ROW EXECUTE FUNCTION memo_acknowledgements_guard();
 CREATE TRIGGER trg_odoo_retail_queue_updated_at BEFORE UPDATE ON public.odoo_retail_queue FOR EACH ROW EXECUTE FUNCTION set_odoo_retail_queue_updated_at();
 CREATE TRIGGER offset_leaves_approval_ask AFTER INSERT ON public.offset_leaves REFERENCING NEW TABLE AS newrows FOR EACH STATEMENT EXECUTE FUNCTION _approval_leave_ask('offset_leave');
 CREATE TRIGGER offset_leaves_approval_observe AFTER UPDATE ON public.offset_leaves FOR EACH ROW WHEN (((old.status IS DISTINCT FROM new.status) OR (old.head_status IS DISTINCT FROM new.head_status) OR (old.hr_override IS DISTINCT FROM new.hr_override))) EXECUTE FUNCTION _approval_observe_leave('offset_leave');

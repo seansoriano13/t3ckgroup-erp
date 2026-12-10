@@ -1,6 +1,73 @@
 [
     {
         "date": "2026-12-10",
+        "time": "18:00",
+        "title": "Draft and Final Landed Cost, and quicker links on the IPAS",
+        "version": "1.28.0",
+        "modules": [
+            "purchasing",
+            "sales.costingMatrix",
+            "sales.sors"
+        ],
+        "changes": [
+            "Landed Cost now counts a charge or freight that has been asked for but not paid yet, at the amount asked. Once it is paid, the amount paid takes its place.",
+            "Landed Cost is marked Draft or Final everywhere it shows, with one line under a Draft saying why. It turns Final on its own once it is marked final, every payment has its pesos and no ask is still open.",
+            "The 3 · Costs total now includes the grey \"Not paid yet\" rows, so it matches the Draft.",
+            "An IPAS can be filed only once every ask on it is paid or withdrawn. The filing window names the open asks.",
+            "In the IPAS header, each S0 number now opens that SOR's purchasing file, and Close brings you back to the IPAS.",
+            "A new Transmittal pill beside it lists the IPAS's Transmittals, and each number opens that Transmittal. The numbers in Your move's \"Raise a Transmittal\" step open it too."
+        ]
+    },
+    {
+        "date": "2026-12-10",
+        "time": "12:00",
+        "title": "Memos from HR",
+        "version": "1.27.0",
+        "changes": [
+            "HR can now post a Memo to everyone or to chosen departments, with a number made by the app and an optional PDF.",
+            "The new Memos page lists the Memos meant for you, newest first. You also get a notification when a new one is posted.",
+            "Open a Memo and press Sign to acknowledge it with your saved e-signature. If you have none yet, you can draw one first. A signed Memo cannot be changed.",
+            "A Memo you still have to sign shows a banner at the top of every page while it is pinned, and a popup when you open the app. After that, a small reminder and a count on the Memos menu stay until you sign.",
+            "HR can fix a Memo as a Small fix (same Version, nobody signs again, the earlier text is kept in an edit record) or post a New version that everyone signs again. HR can also change who a Memo is for. Taking a department off only removes the unsigned rows of that department.",
+            "HR sees a signing list for each Memo with who signed and who has not, can press Remind all to nudge everyone who has not signed, and can export the list as a CSV file.",
+            "HR can set the default number of hours a new Memo stays pinned.",
+            "The Memo PDF is kept private. It opens through a short link and only people who may read the Memo can see it."
+        ],
+        "link": "/memos"
+    },
+    {
+        "date": "2026-12-10",
+        "time": "11:56",
+        "title": "Compliance Requirements on the S0 Evaluation",
+        "version": "1.26.0",
+        "modules": [
+            "sales.costingMatrix",
+            "sales.sors",
+            "purchasing",
+            "sales.technical"
+        ],
+        "changes": [
+            "The S0 Evaluation has a new Compliance Officer, an Admin employee that Sales or Purchasing can name. The person named gets a notice.",
+            "A new Compliance Requirements column shows, for each product, which clearances are needed (such as DENR, MARINA, OMB, NTC or FDA), or None needed. The Compliance Officer answers it and can add a note and certificate files.",
+            "For a product that needs clearances, Purchasing now answers for the supplier: Checking, Supplier has it, or Supplier doesn't have it. Purchasing can add a note and the supplier's certificate, and gets a notice when the answer is needed.",
+            "A stage in Flow Canvas can now wait until every product has a Compliance Requirements answer.",
+            "A new IPAS now starts with the Compliance Requirements from the S0 Evaluation, so Purchasing does not answer the same question twice. Nothing is saved until a person saves it, and a retired kind is not ticked."
+        ]
+    },
+    {
+        "date": "2026-12-10",
+        "time": "17:46",
+        "title": "Approvals in one list, and a roomier task window",
+        "version": "1.25.33",
+        "changes": [
+            "Approvals: everything waiting for you is on one page, All, oldest first, 25 at a time. The Tasks, Time Off, Activities, IPAS, Purchase Requests, Transmittals and Bid Decisions pages show the same list, narrowed to that kind.",
+            "Approvals: open a row and answer in the Your move card. Returning or declining needs a reason. The number in the sidebar matches the list.",
+            "HR: task and Group Task verification, and leave, overtime and undertime decisions, are in the same list. You can still approve fewer hours on overtime, undertime and offset.",
+            "Tasks: the task window shows the task on the left and Your move on the right. Pick the grade and write your remarks in the Grade step, then Approve or Return there."
+        ]
+    },
+    {
+        "date": "2026-12-10",
         "time": "09:13",
         "title": "Broadcast window shows clearly again",
         "version": "1.25.32",
@@ -13,17 +80,17 @@
         ]
     },
     {
-    "date": "2026-12-10",
-    "time": "09:00",
-    "title": "Smaller videos and old HR files made private",
-    "version": "1.25.31",
-    "changes": [
-      "Videos up to 40 MB are shrunk to 720p as they upload, so they play faster and take less space. Bigger videos are kept as they are.",
-      "Files attached to older leave, offset, undertime and overtime applications are now private too. Only people who can open the application can open its files."
-    ],
-    "link": "/release-notes"
-  },
-  {
+        "date": "2026-12-10",
+        "time": "09:00",
+        "title": "Smaller videos and old HR files made private",
+        "version": "1.25.31",
+        "changes": [
+            "Videos up to 40 MB are shrunk to 720p as they upload, so they play faster and take less space. Bigger videos are kept as they are.",
+            "Files attached to older leave, offset, undertime and overtime applications are now private too. Only people who can open the application can open its files."
+        ],
+        "link": "/release-notes"
+    },
+    {
         "date": "2026-12-10",
         "time": "02:00",
         "title": "Longer videos, lighter photos and private HR files",

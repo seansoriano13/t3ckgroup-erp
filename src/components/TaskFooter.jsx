@@ -31,6 +31,9 @@ const TaskFooter = ({ actions, permissions, state }) => {
   } = actions;
   const { canEdit, canEvaluate, isHr, isManagement, isOwner } = permissions;
   const { isEditing, isSubmitting, task, formIsValid, isHrRejected } = state;
+  // While the Your move card shows, the decisions live only there (the engine decides who answers), so the
+  // footer leaves out Return, Approve and Verify & sign.
+  const { decisionsInCard } = state;
 
   return (
     <div className={`${RECORD_FOOTER_CLASS} rounded-b-xl`}>
@@ -164,6 +167,7 @@ const TaskFooter = ({ actions, permissions, state }) => {
 
             {/* --- HEAD ACTIONS (EVALUATION) --- */}
             {canEvaluate &&
+              !decisionsInCard &&
               (task.status === TASK_STATUS.INCOMPLETE ||
                 task.status === TASK_STATUS.AWAITING_APPROVAL) && (
                 <div className="flex items-center gap-2 sm:gap-3 sm:pl-3 sm:ml-1 sm:border-l border-border">
@@ -194,6 +198,7 @@ const TaskFooter = ({ actions, permissions, state }) => {
 
             {/* --- HR ACTIONS (VERIFICATION) --- */}
             {isHr &&
+              !decisionsInCard &&
               task.status === TASK_STATUS.COMPLETE &&
               !task.hrVerified && (
                 <Button

@@ -32,7 +32,7 @@ import pg from "pg"
 import { existsSync, readFileSync, writeFileSync, unlinkSync } from "fs"
 import { fileURLToPath } from "url"
 import { dirname, join } from "path"
-import { loadDotEnvLocal } from "./lib/seedShared.mjs"
+import { loadDotEnvLocal, stagingPassword } from "./lib/seedShared.mjs"
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..")
 const MANIFEST = join(dirname(fileURLToPath(import.meta.url)), "seed-purchasing-dashboard.manifest.json")
@@ -41,7 +41,8 @@ const STAGING_REF = "fpjxdyowngpnovotbzqi"
 const STAGING_API = `https://${STAGING_REF}.supabase.co`
 // The publishable key is public by design (it ships in the website).
 const PUBLISHABLE_KEY = "sb_publishable_Q4l8GvnBSTmDvMs9YSvOpw_A4cwNsug"
-const ACTOR = { email: "cjay@demo", password: "demo" }
+// Signs in as this demo cast member; the password is DEMO_STAGING_PASSWORD in .env.local.
+const ACTOR_EMAIL = "cjay@demo"
 
 // What the demo run sheet uses. None of it is touched here.
 const DEMO_SORS = ["S03885", "S04081", "S04602"]
@@ -102,10 +103,10 @@ async function signIn() {
   const res = await fetch(`${STAGING_API}/auth/v1/token?grant_type=password`, {
     method: "POST",
     headers: { apikey: PUBLISHABLE_KEY, "Content-Type": "application/json" },
-    body: JSON.stringify(ACTOR),
+    body: JSON.stringify({ email: ACTOR_EMAIL, password: stagingPassword(loadDotEnvLocal(repoRoot), "DEMO_STAGING_PASSWORD") }),
   })
   const json = await res.json()
-  if (!json.access_token) throw new Error(`Could not sign in as ${ACTOR.email}. Run scripts/demo-purchasing-setup.mjs --apply first.`)
+  if (!json.access_token) throw new Error(`Could not sign in as ${ACTOR_EMAIL}. Run scripts/demo-purchasing-setup.mjs --apply first.`)
   return json.access_token
 }
 

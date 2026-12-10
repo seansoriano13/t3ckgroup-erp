@@ -6,7 +6,7 @@ import ManagementSection from "./ManagementSection"
 import StandardDetailsSection from "./StandardDetailsSection"
 import TaskBodySection from "./TaskBodySection"
 import TaskMetaDetails from "./TaskMetaDetails"
-import TaskEvaluationSection from "./TaskEvaluationSection"
+import TaskEvaluationSection, { TaskGradeWork } from "./TaskEvaluationSection"
 import TaskActivityTimeline from "./TaskActivityTimeline"
 import { formatDate, toLocalDatetimeString } from "../utils/formatDate"
 import { parseChecklist } from "../utils/checklist"
@@ -18,6 +18,8 @@ import { PencilLine, AlertTriangle, Columns2, Users } from "lucide-react"
 import TaskFooter from "./TaskFooter.jsx"
 import ReadOnlyTaskBanner from "./ReadOnlyTaskBanner"
 import TaskYourMove from "./TaskYourMove"
+import RecordWithRail from "@/components/record/RecordWithRail"
+import { useRecordApproval } from "@/components/approval/useRecordApproval"
 import { isTaskClosedOff } from "../constants/journey"
 import { TASK_STATUS } from "../constants/status.js"
 import { useQuery } from "@tanstack/react-query"
@@ -192,6 +194,17 @@ export default function TaskDetails({
     isEditing,
   )
 
+  // The engine's Your move card (#1521) shows while tasks are Live and the viewer grades or verifies. When it does,
+  // the window is laid out like IPAS: the task on the left, the card in a right rail on a wide screen. The decisions
+  // then live only in the card, as the engine decides who answers: the grade picker, the remarks and the buttons sit
+  // in the step the viewer is asked at, and someone not asked (the task's own author, a head of another team) gets
+  // no grade box and no footer buttons, only the card saying who is next.
+  const yourMoveWanted = !isEditing && !isReadOnly && (canEvaluate || isHr)
+  const { shows: yourMoveShows, askedStep } = useRecordApproval("task", task?.id, isOpen && yourMoveWanted)
+  const withRail = yourMoveWanted && yourMoveShows
+  const moveInCard = withRail ? askedStep : null
+  const gradeInCard = moveInCard === "grade"
+
   // Reset states when closed
   useEffect(() => {
     if (!isOpen) {
@@ -266,6 +279,12 @@ export default function TaskDetails({
 
   const isNotApproved = task.status === TASK_STATUS.NOT_APPROVED
   const isFinalized = isComplete || isNotApproved
+  // Which keys work: the step the card asks the viewer at; without the card, the old rule.
+  const shortcuts = withRail
+    ? moveInCard
+    : !isFinalized && canEvaluate
+      ? isHr ? "verify" : "grade"
+      : null
   const timelineLegacyRemarks = isCategoryMetadataRemarks(task?.remarks)
     ? ""
     : task?.remarks
@@ -412,9 +431,9 @@ export default function TaskDetails({
     // Ignore keyboard shortcuts if a modifier key is pressed (e.g. Ctrl+V for paste)
     if (e.ctrlKey || e.metaKey || e.altKey) return
 
-    if (isFinalized || !canEvaluate) return
+    if (!shortcuts) return
 
-    if (!isHr) {
+    if (shortcuts === "grade") {
       const keyMap = { 1: 1, 2: 2, 3: 3, 4: 4, 5: 5 }
       if (
         keyMap[e.key] &&
@@ -475,6 +494,30 @@ export default function TaskDetails({
       },
     )
   }
+
+  // Only drawn while the card shows; the grade step carries the picker and the remarks.
+  const yourMove = withRail ? (
+    <TaskYourMove
+      task={task}
+      enabled={yourMoveWanted}
+      gradeReady={approvalGrade !== null && !hasUncheckedItems}
+      gradeWork={
+        gradeInCard && (
+          <TaskGradeWork
+            grade={approvalGrade}
+            setGrade={setApprovalGrade}
+            remarks={approvalRemarks}
+            setRemarks={setApprovalRemarks}
+            timelineMessageRef={timelineMessageRef}
+          />
+        )
+      }
+      busy={isSubmitting}
+      onGrade={handleApprove}
+      onReturn={handleReject}
+      onVerify={handleVerify}
+    />
+  ) : null
 
   return (
     <>
@@ -606,157 +649,147 @@ export default function TaskDetails({
                 />
               )}
 
-              {/* The engine's Your move card (#1521): only while tasks are Live and the viewer grades or verifies. */}
-              {!isEditing && !isReadOnly && (canEvaluate || isHr) && (
-                <TaskYourMove
-                  task={task}
-                  enabled
-                  gradeReady={approvalGrade !== null && !hasUncheckedItems}
-                  busy={isSubmitting}
-                  onGrade={handleApprove}
-                  onReturn={handleReject}
-                  onVerify={handleVerify}
-                />
-              )}
+              <RecordWithRail narrow="inline" rail={yourMove}>
+                <div className="space-y-4">
+                  {/* Who/what fields lead only while editing, where they are
+                      controls. In view mode they sit last (TaskMetaDetails). */}
+                  {isEditing && (
+                    <>
+                      <ManagementSection
+                        isEditing={isEditing}
+                        isHr={isHr}
+                        isHead={isHead}
+                        task={task}
+                        formData={formData}
+                        taskLoggedByName={task.loggedByName}
+                        reportedToName={task.reportedToName}
+                        topologyData={topologyData}
+                        handlers={{
+                          handleDeptChange,
+                          handleSubDeptChange,
+                          handleAssigneeChange,
+                        }}
+                      />
+                      <StandardDetailsSection
+                        isEditing={isEditing}
+                        isManagement={isManagement}
+                        formData={formData}
+                        handleChange={handleChange}
+                        topologyData={topologyData}
+                        task={task}
+                      />
+                    </>
+                  )}
 
-              <div className="space-y-4">
-                {/* Who/what fields lead only while editing, where they are
-                    controls. In view mode they sit last (TaskMetaDetails). */}
-                {isEditing && (
-                  <>
-                    <ManagementSection
-                      isEditing={isEditing}
-                      isHr={isHr}
-                      isHead={isHead}
-                      task={task}
-                      formData={formData}
-                      taskLoggedByName={task.loggedByName}
-                      reportedToName={task.reportedToName}
-                      topologyData={topologyData}
-                      handlers={{
-                        handleDeptChange,
-                        handleSubDeptChange,
-                        handleAssigneeChange,
-                      }}
-                    />
-                    <StandardDetailsSection
-                      isEditing={isEditing}
-                      isManagement={isManagement}
-                      formData={formData}
-                      handleChange={handleChange}
-                      topologyData={topologyData}
-                      task={task}
-                    />
-                  </>
-                )}
-
-                <TaskBodySection
-                  isEditing={isEditing}
-                  formData={formData}
-                  handleChange={handleChange}
-                  showChecklist={showChecklist}
-                  setShowChecklist={setShowChecklist}
-                  hasChecklist={hasChecklist}
-                  isOthersGlobal={isOthersGlobal}
-                  taskDept={taskDept}
-                  isOwner={isOwner}
-                  canEdit={canEdit}
-                  searchTerm={searchTerm}
-                  setFormData={setFormData}
-                  executeUpdate={executeUpdate}
-                  task={activeTask}
-                  user={user}
-                  onClose={onClose}
-                />
-
-                <TaskEvaluationSection
-                  isEditing={isEditing}
-                  canReEvalGrade={canReEvalGrade}
-                  editGrade={editGrade}
-                  setEditGrade={setEditGrade}
-                  isComplete={isComplete}
-                  isNotApproved={isNotApproved}
-                  isFinalized={isFinalized}
-                  canEvaluate={canEvaluate}
-                  task={task}
-                  activeTask={activeTask}
-                  approvalGrade={approvalGrade}
-                  setApprovalGrade={setApprovalGrade}
-                  approvalRemarks={approvalRemarks}
-                  setApprovalRemarks={setApprovalRemarks}
-                  timelineMessageRef={timelineMessageRef}
-                />
-
-                {!isEditing && (
-                  <TaskMetaDetails
-                    task={task}
+                  <TaskBodySection
+                    isEditing={isEditing}
                     formData={formData}
-                    categoryLabel={categoryLabel}
+                    handleChange={handleChange}
+                    showChecklist={showChecklist}
+                    setShowChecklist={setShowChecklist}
+                    hasChecklist={hasChecklist}
+                    isOthersGlobal={isOthersGlobal}
+                    taskDept={taskDept}
+                    isOwner={isOwner}
+                    canEdit={canEdit}
+                    searchTerm={searchTerm}
+                    setFormData={setFormData}
+                    executeUpdate={executeUpdate}
+                    task={activeTask}
+                    user={user}
+                    onClose={onClose}
                   />
-                )}
 
-                {/* --- UNIFIED ACTIVITY TIMELINE --- */}
-                {!isEditing && !isSplitScreen && (
-                  <div className="pt-2 border-t border-border mt-2">
-                    <TaskActivityTimeline
-                      taskId={task.id}
-                      legacyRemarks={timelineLegacyRemarks}
-                      legacyHrRemarks={task.hrRemarks}
-                      evaluatedByName={task.evaluatedByName}
-                      grade={task.grade}
-                      disabled={task.status === TASK_STATUS.DELETED}
+                  <TaskEvaluationSection
+                    isEditing={isEditing}
+                    canReEvalGrade={canReEvalGrade}
+                    editGrade={editGrade}
+                    setEditGrade={setEditGrade}
+                    isComplete={isComplete}
+                    isNotApproved={isNotApproved}
+                    isFinalized={isFinalized}
+                    canEvaluate={canEvaluate}
+                    task={task}
+                    activeTask={activeTask}
+                    approvalGrade={approvalGrade}
+                    setApprovalGrade={setApprovalGrade}
+                    approvalRemarks={approvalRemarks}
+                    setApprovalRemarks={setApprovalRemarks}
+                    timelineMessageRef={timelineMessageRef}
+                    gradeInCard={withRail}
+                  />
+
+                  {!isEditing && (
+                    <TaskMetaDetails
+                      task={task}
+                      formData={formData}
+                      categoryLabel={categoryLabel}
                     />
-                  </div>
-                )}
+                  )}
 
-                {!isEditing && task.editedById && (
-                  <div className="pt-4 border-t border-border flex flex-col gap-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                    <p className="flex items-center gap-1.5">
-                      <PencilLine size={12} /> Last Modified By{" "}
-                      <span className="text-muted-foreground/80">
-                        {task.editedByName}
-                      </span>
-                    </p>
-                    <p>{formatDate(task.editedAt)}</p>
-                  </div>
-                )}
+                  {/* --- UNIFIED ACTIVITY TIMELINE --- */}
+                  {!isEditing && !isSplitScreen && (
+                    <div className="pt-2 border-t border-border mt-2">
+                      <TaskActivityTimeline
+                        taskId={task.id}
+                        legacyRemarks={timelineLegacyRemarks}
+                        legacyHrRemarks={task.hrRemarks}
+                        evaluatedByName={task.evaluatedByName}
+                        grade={task.grade}
+                        disabled={task.status === TASK_STATUS.DELETED}
+                      />
+                    </div>
+                  )}
 
-                {/* KEYBOARD SHORTCUTS HINT */}
-                {!isFinalized && !isEditing && canEvaluate && (
-                  <div className="pt-2 flex justify-center opacity-70 mb-4 pb-4">
-                    <p className="text-label text-muted-foreground font-bold tracking-widest uppercase flex items-center gap-2">
-                      Shortcuts:
-                      {!isHr ? (
-                        <>
-                          <span className="bg-muted/50 text-foreground px-1.5 py-0.5 rounded border border-border">
-                            1-5
-                          </span>{" "}
-                          Select Grade
-                          <span className="bg-muted/50 text-foreground px-1.5 py-0.5 rounded border border-border ml-2">
-                            Enter
-                          </span>{" "}
-                          Approve
-                          <span className="bg-muted/50 text-foreground px-1.5 py-0.5 rounded border border-border ml-2">
-                            X
-                          </span>{" "}
-                          Return
-                        </>
-                      ) : (
-                        <>
-                          <span className="bg-muted/50 text-foreground px-1.5 py-0.5 rounded border border-border">
-                            V / Enter
-                          </span>{" "}
-                          Verify
-                          <span className="bg-muted/50 text-foreground px-1.5 py-0.5 rounded border border-border ml-2">
-                            X
-                          </span>{" "}
-                          Return
-                        </>
-                      )}
-                    </p>
-                  </div>
-                )}
-              </div>
+                  {!isEditing && task.editedById && (
+                    <div className="pt-4 border-t border-border flex flex-col gap-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                      <p className="flex items-center gap-1.5">
+                        <PencilLine size={12} /> Last Modified By{" "}
+                        <span className="text-muted-foreground/80">
+                          {task.editedByName}
+                        </span>
+                      </p>
+                      <p>{formatDate(task.editedAt)}</p>
+                    </div>
+                  )}
+
+                  {/* KEYBOARD SHORTCUTS HINT */}
+                  {shortcuts && !isEditing && (
+                    <div className="pt-2 flex justify-center opacity-70 mb-4 pb-4">
+                      <p className="text-label text-muted-foreground font-bold tracking-widest uppercase flex items-center gap-2">
+                        Shortcuts:
+                        {shortcuts === "grade" ? (
+                          <>
+                            <span className="bg-muted/50 text-foreground px-1.5 py-0.5 rounded border border-border">
+                              1-5
+                            </span>{" "}
+                            Select Grade
+                            <span className="bg-muted/50 text-foreground px-1.5 py-0.5 rounded border border-border ml-2">
+                              Enter
+                            </span>{" "}
+                            Approve
+                            <span className="bg-muted/50 text-foreground px-1.5 py-0.5 rounded border border-border ml-2">
+                              X
+                            </span>{" "}
+                            Return
+                          </>
+                        ) : (
+                          <>
+                            <span className="bg-muted/50 text-foreground px-1.5 py-0.5 rounded border border-border">
+                              V / Enter
+                            </span>{" "}
+                            Verify
+                            <span className="bg-muted/50 text-foreground px-1.5 py-0.5 rounded border border-border ml-2">
+                              X
+                            </span>{" "}
+                            Return
+                          </>
+                        )}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </RecordWithRail>
             </div>
             {/* end task scrollable content */}
 
@@ -838,6 +871,7 @@ export default function TaskDetails({
                 hasUncheckedItems,
                 isHrRejected,
                 isDelayed,
+                decisionsInCard: withRail,
               }}
             />
           </div>

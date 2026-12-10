@@ -6,6 +6,7 @@
 
 import {
   IPAS_COMPUTATION_STATUS,
+  IPAS_LANDED_COST_STATUS,
   IPAS_LANDED_COST_REASON,
   IPAS_SIGNER_LIST,
 } from "@/constants/ipas";
@@ -13,6 +14,23 @@ import { TRANSMITTAL_STAFF_LIST } from "@/constants/transmittals";
 import { hasDelivered } from "@/utils/ipasLogistics";
 import { isPhpCurrency, paymentRate } from "@/utils/landedCost";
 import { chargesLackingFile, isBlankCharge } from "@/utils/ipasDocuments";
+import { openAskPhrases } from "@/utils/ipasPaymentAsk";
+import { slipLinks } from "./slipLinks";
+
+/** "Marked final" with an ask still open (#1643): the figure stays a Draft until the named asks are paid. */
+function landedDoneLine(money) {
+  if (money.landedStatus === IPAS_LANDED_COST_STATUS.UNAVAILABLE) return "Not available yet.";
+  if (money.landedStatus === IPAS_LANDED_COST_STATUS.FINAL) return `Final at ${money.landedFigureText}.`;
+  const { count, names } = money.landedOpenAsks ?? { count: 0, names: [] };
+  if (count > 0) return `Marked final. It stays a Draft at ${money.landedFigureText} until the open ${count === 1 ? "ask is" : "asks are"} paid${names.length ? `: ${names.join(", ")}` : ""}.`;
+  return `Marked final. Still a Draft at ${money.landedFigureText}.${money.landedWhy ? ` ${money.landedWhy}` : ""}`;
+}
+
+/** What an open ask does to the figure before it is marked (#1643). */
+function asksNote(money) {
+  const { counted, names } = money.landedOpenAsks ?? { counted: 0, names: [] };
+  return counted > 0 ? ` It counts the open ${counted === 1 ? "ask" : "asks"} at the amount asked${names.length ? ` (${names.join(", ")})` : ""}.` : "";
+}
 
 const LIST_NAME = {
   [IPAS_SIGNER_LIST.S1_APPROVED]: "Order approvers",
@@ -139,12 +157,12 @@ export function journeyFor({ ipas, digest, lists, userId, can }) {
       label: "Mark Landed Cost final",
       done: Boolean(digest.costsComplete),
       line: digest.costsComplete
-        ? `${digest.money.landedEstimate ? "Estimate" : "Final"} at ${digest.money.landedFigureText}.`
+        ? landedDoneLine(digest.money)
         : blankCharges > 0
           ? `Can't be marked final while ${blankCharges} ${blankCharges === 1 ? "charge has" : "charges have"} no amount. Fill in or remove ${blankCharges === 1 ? "it" : "them"} in 3 · Costs.`
         : digest.landedUnavailable
           ? noFigure.line
-          : `Now ${digest.money.landedText}. Check 3 · Costs, then mark it final.`,
+          : `Now ${digest.money.landedText}. Check 3 · Costs, then mark it final.${asksNote(digest.money)}`,
       who: buyer,
       action: !(can.change || can.record) || digest.costsComplete
         ? null
@@ -168,6 +186,7 @@ export function journeyFor({ ipas, digest, lists, userId, can }) {
       key: "transmittal",
       label: "Raise a Transmittal",
       done: carried,
+      links: slipLinks(ipas),
       line: carried ? ((ipas.slips ?? []).map((slip) => slip.number).join(", ") || "Done.") :"Logistics can only be signed once a Transmittal carries this IPAS.",
       who: who([TRANSMITTAL_STAFF_LIST.LOGISTICS, TRANSMITTAL_STAFF_LIST.WAREHOUSE]).empty
         ? buyer
@@ -220,6 +239,8 @@ export function journeyFor({ ipas, digest, lists, userId, can }) {
   // Whoever gave the Check cannot also file (#921): the database refuses it, so the rail doesn't offer it.
   const checkedByMe = Boolean(userId) && [s7.received, s7.noted, s7.checked].some((row) => row?.signedBy?.id === userId);
   const fileWho = who([IPAS_SIGNER_LIST.S7_APPROVED]);
+  // An ask still open stops Filing (#1644, ADR 0059): a filed IPAS is frozen, so it could never be paid.
+  const openAsks = openAskPhrases(ipas);
   const othersWhoFile = [...members([IPAS_SIGNER_LIST.S7_APPROVED])].filter(([id]) => id !== userId).map(([, name]) => name);
   const approverWho = who(toApprove.length > 0 ? toApprove.map(([, list]) => list) : SIGN_SECTIONS.map(([, list]) => list));
 
@@ -288,7 +309,9 @@ export function journeyFor({ ipas, digest, lists, userId, can }) {
         ? `Filed by ${s7.approved?.signedBy?.name ?? "someone"}.`
         : checkedByMe && onList([IPAS_SIGNER_LIST.S7_APPROVED])
           ? `Checked by you, so someone else on the list files it.${othersWhoFile.length > 0 ? ` Others who can file: ${andList(othersWhoFile)}.` : ""}`
-          : "Files the IPAS. It can't be changed after that.",
+          : openAsks.length > 0
+            ? `Filing waits until every ask is paid or withdrawn: ${openAsks.join("; ")}.`
+            : "Files the IPAS. It can't be changed after that.",
       who: fileWho,
       action: readyDone && checked && !filed && onList([IPAS_SIGNER_LIST.S7_APPROVED]) && !checkedByMe
         ? { kind: "file", label: "Review and file", confirm: "Approve and file", what: "the IPAS is filed and frozen" }

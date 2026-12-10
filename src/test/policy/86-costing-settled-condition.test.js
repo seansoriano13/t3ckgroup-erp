@@ -129,6 +129,9 @@ describe("the evidence: who may ask, and what it says", () => {
             component_count: 0,
             missing_acquire: 0,
             has_purchasing_incharge: false,
+            // #1590's keys: counts and a flag, no money.
+            compliance_unanswered: 0,
+            has_compliance_officer: false,
         })
 
         lineId = (
@@ -193,9 +196,11 @@ describe("the evidence: who may ask, and what it says", () => {
         expect(Object.keys(mine).sort()).toEqual(
             [
                 "bid_verdict",
+                "compliance_unanswered",
                 "component_count",
                 "costed_rows",
                 "evaluation_approved",
+                "has_compliance_officer",
                 "has_matrix",
                 "has_purchasing_incharge",
                 "line_count",
@@ -216,7 +221,7 @@ describe("the evidence: who may ask, and what it says", () => {
     it("sends everyone else (a Stage Participant) no bid verdict, no over-ABC and no settled evidence, only settled_met", async () => {
         const { data, error } = await inputs("stageParticipant")
         expect(error).toBeNull()
-        expect(Object.keys(data).sort()).toEqual(["component_count", "has_matrix", "has_purchasing_incharge", "missing_acquire", "settled_met"])
+        expect(Object.keys(data).sort()).toEqual(["compliance_unanswered", "component_count", "has_compliance_officer", "has_matrix", "has_purchasing_incharge", "missing_acquire", "settled_met"])
         expect(data.settled_met).toBe(false)
         // The Costing priced evidence holds no money and is the same as the price tier's.
         const full = (await inputs("dealOwner")).data

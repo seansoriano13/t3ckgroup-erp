@@ -1,10 +1,56 @@
 import { RequiredMark } from "@/components/ui/RequiredMark";
-import React from "react"
+import React, { useId } from "react"
 import { MessageCircle } from "lucide-react"
 import { Textarea } from "@/components/ui/textarea"
 import GradeSelector from "./GradeSelector"
 import { FieldBox } from "@/components/ui/FieldBox";
 
+/** The remarks box the head writes before grading or returning; it also fills the timeline message. */
+function RemarksField({ remarks, setRemarks, timelineMessageRef, className }) {
+  const id = useId()
+  return (
+    <div className={`flex flex-col gap-1.5 ${className ?? ""}`}>
+      <FieldBox htmlFor={id} label={<><MessageCircle size={11} />
+        Remarks
+        <span className="font-normal normal-case tracking-normal text-muted-foreground/60">
+          (required to reject)
+        </span></>} />
+      <Textarea
+        id={id}
+        value={remarks}
+        onChange={(e) => {
+          setRemarks(e.target.value)
+          if (timelineMessageRef?.current !== undefined) {
+            timelineMessageRef.current = e.target.value
+          }
+        }}
+        placeholder="Leave feedback for the employee..."
+        className="w-full bg-card border border-border text-foreground rounded-xl p-3 outline-none transition-all h-20 resize-none text-[13px] shadow-sm"
+      />
+    </div>
+  )
+}
+
+/**
+ * The head's grading work inside the Grade step of the Your move card: the grade, then the remarks, above the
+ * Approve and Return buttons. The same state as the window, so the 1 to 5 keys still pick the grade.
+ */
+export function TaskGradeWork({ grade, setGrade, remarks, setRemarks, timelineMessageRef }) {
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-col gap-1.5">
+        <FieldBox label={<>Performance Grade <RequiredMark /></>} />
+        <GradeSelector grade={grade} onSelect={setGrade} canEvaluate finalized={false} />
+      </div>
+      <RemarksField remarks={remarks} setRemarks={setRemarks} timelineMessageRef={timelineMessageRef} />
+    </div>
+  )
+}
+
+/**
+ * `gradeInCard`: the Your move card shows, so grading happens there (for whoever the engine asks) and the grade
+ * box here is left out until the task is graded, when it shows the grade read-only as before.
+ */
 export default function TaskEvaluationSection({
   isEditing,
   canReEvalGrade,
@@ -21,6 +67,7 @@ export default function TaskEvaluationSection({
   approvalRemarks,
   setApprovalRemarks,
   timelineMessageRef,
+  gradeInCard = false,
 }) {
   return (
     <>
@@ -41,7 +88,7 @@ export default function TaskEvaluationSection({
       )}
 
       {/* --- GRADE SELECTOR (for evaluation) --- */}
-      {!isEditing && (
+      {!isEditing && !(gradeInCard && !isFinalized) && (
         <div
           className={`p-4 rounded-xl border ${
             isComplete
@@ -86,24 +133,12 @@ export default function TaskEvaluationSection({
 
           {/* --- APPROVAL REMARKS (only shown to evaluators before finalization) --- */}
           {canEvaluate && !isFinalized && (
-            <div className="flex flex-col gap-1.5 mt-4">
-              <FieldBox label={<><MessageCircle size={11} />
-                Remarks
-                <span className="font-normal normal-case tracking-normal text-muted-foreground/60">
-                  (required to reject)
-                </span></>} />
-              <Textarea
-                value={approvalRemarks}
-                onChange={(e) => {
-                  setApprovalRemarks(e.target.value)
-                  if (timelineMessageRef?.current !== undefined) {
-                    timelineMessageRef.current = e.target.value
-                  }
-                }}
-                placeholder="Leave feedback for the employee..."
-                className="w-full bg-card border border-border text-foreground rounded-xl p-3 outline-none transition-all h-20 resize-none text-[13px] shadow-sm"
-              />
-            </div>
+            <RemarksField
+              className="mt-4"
+              remarks={approvalRemarks}
+              setRemarks={setApprovalRemarks}
+              timelineMessageRef={timelineMessageRef}
+            />
           )}
         </div>
       )}

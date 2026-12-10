@@ -112,6 +112,17 @@ export default function IpasChargesTable({ ipas, canRecord = false, canAsk = fal
   const freightPhp = ipas.landedCost?.totals?.freightPhp ?? 0;
   const bankCharges = ipas.paymentSummary?.chargeFeesPhp ?? 0;
   const asks = chargeAsks(ipas);
+  // The grey "Not paid yet" rows count in the Draft Landed Cost (#1642), so they add to the total too. The figure is the
+  // database's; with no figure yet (nothing paid on a foreign PO), only an ask in pesos can be added, as it is. Like
+  // the database, that is every open Charge or Freight ask (a supplier ask never joins the pool).
+  const poolAsks = (ipas.payment_asks ?? []).filter(
+    (ask) => ask && !ask.closed_at && (ask.charge_kind_id || ["charge", "freight"].includes(ask.purpose)),
+  );
+  const totals = ipas.landedCost?.totals;
+  const asksPhp = totals
+    ? (totals.asksPhp ?? 0)
+    : sumPesos(poolAsks.filter((ask) => isPhpCurrency(ask.currency)).map((ask) => finiteNumber(ask.amount) ?? 0));
+  const spreadTotal = sumPesos([chargesTotal, freightPhp, asksPhp]);
   // The grey ask rows carry their own buttons for anyone who may write, even where the rows below are read-only.
   const showActions = canRecord || canAsk;
 
@@ -165,7 +176,7 @@ export default function IpasChargesTable({ ipas, canRecord = false, canAsk = fal
                 <span className="font-semibold text-foreground">Spread over the lines</span> + bank charges {php(bankCharges)}
               </>
             ),
-            value: php(sumPesos([chargesTotal, freightPhp])),
+            value: php(spreadTotal),
           }}
         />
       </div>
@@ -189,7 +200,7 @@ export default function IpasChargesTable({ ipas, canRecord = false, canAsk = fal
                 canAct={canAsk}
                 actionsColumn={showActions}
                 testId="ipas-charge-ask-row"
-                noteFallback="Asked for payment. It counts only once the charge is recorded."
+                noteFallback="Asked for payment. Counted at the amount asked until the charge is recorded."
                 onRecord={onRecordAsk}
                 onEdit={onEditAsk}
                 onWithdraw={onWithdrawAsk}
@@ -235,7 +246,7 @@ export default function IpasChargesTable({ ipas, canRecord = false, canAsk = fal
             <tr>
               <td className={foot}>Spread over the lines</td>
               <td className={foot} />
-              <td className={cn(foot, num)}>{php(sumPesos([chargesTotal, freightPhp]))}</td>
+              <td className={cn(foot, num)}>{php(spreadTotal)}</td>
               <td className={cn(foot, "font-normal text-mauve-11")}>+ bank charges {php(bankCharges)}</td>
               {showActions && <td className={foot} />}
             </tr>

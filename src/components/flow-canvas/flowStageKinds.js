@@ -22,6 +22,7 @@ import {
   Tags,
   ClipboardCheck,
   FileCheck,
+  ShieldCheck,
   Database,
   Type,
   Hash,
@@ -99,6 +100,11 @@ export const CONDITION_KIND_META = {
     label: "Evaluation of Specification approved",
     icon: ClipboardCheck,
     hint: "The S0 Evaluation's Evaluation of Specification is approved. Unmet when there is no matrix.",
+  },
+  [CONDITION_KINDS.COSTING_COMPLIANCE_ANSWERED]: {
+    label: "Compliance Requirements answered",
+    icon: ShieldCheck,
+    hint: "The S0 Evaluation has at least one product and every product has a Compliance Requirements answer (None needed or kinds). Purchasing's answer does not count. Unmet when there is no matrix.",
   },
   [CONDITION_KINDS.GOODS_CHECKED]: {
     label: "Goods checked",

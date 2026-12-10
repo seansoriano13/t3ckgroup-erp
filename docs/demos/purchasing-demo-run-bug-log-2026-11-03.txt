@@ -10,7 +10,7 @@ Where it ran: LOCAL app (localhost:5173; Cjay on cjay.localhost:5173) + local Su
   Local DB rebuilt from a fresh staging copy (pnpm db:refresh), then the tables the
   copy skips or cuts short were copied in full. Local = staging: 136/136 tables,
   296/296 policies, 133/136 row counts (the 3 differences are the local dev login,
-  push subscriptions and login rate limits). Demo logins set to password "demo" locally.
+  push subscriptions and login rate limits). Demo logins given a password locally.
   Odoo functions served locally with supabase/.env.local.
   Docker hung at about 08:51 (Odoo unreachable from the functions); Docker Desktop was
   restarted and the run went on. No data was lost.

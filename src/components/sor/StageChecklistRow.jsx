@@ -1,5 +1,5 @@
 import { FileInput } from "@/components/ui/FileInput";
-import { PackageCheck, ShoppingCart, Calculator, ClipboardCheck, FileCheck, Tags, CheckCircle2, Circle, Paperclip, ListChecks, UserCheck, Square, CheckSquare, UserPlus, FolderOpen } from "lucide-react";
+import { PackageCheck, ShoppingCart, Calculator, ClipboardCheck, FileCheck, ShieldCheck, Tags, CheckCircle2, Circle, Paperclip, ListChecks, UserCheck, Square, CheckSquare, UserPlus, FolderOpen } from "lucide-react";
 import Avatar from "../Avatar";
 import { CONDITION_KINDS, CONDITION_STATUS } from "../../constants/stageGate";
 import { formatDate } from "../../utils/formatDate";
@@ -25,6 +25,7 @@ const KIND_LABELS = {
   [CONDITION_KINDS.COSTING_SETTLED]: "Costing settled",
   [CONDITION_KINDS.COSTING_PRICED]: "Costing priced",
   [CONDITION_KINDS.COSTING_EVALUATION_APPROVED]: "Evaluation of Specification approved",
+  [CONDITION_KINDS.COSTING_COMPLIANCE_ANSWERED]: "Compliance Requirements answered",
   [CONDITION_KINDS.GOODS_CHECKED]: "Goods checked",
   [CONDITION_KINDS.ORDERS_FILED]: "Orders filed",
 };
@@ -39,6 +40,7 @@ const KIND_ICONS = {
   [CONDITION_KINDS.COSTING_SETTLED]: Calculator,
   [CONDITION_KINDS.COSTING_PRICED]: Tags,
   [CONDITION_KINDS.COSTING_EVALUATION_APPROVED]: ClipboardCheck,
+  [CONDITION_KINDS.COSTING_COMPLIANCE_ANSWERED]: ShieldCheck,
   [CONDITION_KINDS.GOODS_CHECKED]: ClipboardCheck,
   [CONDITION_KINDS.ORDERS_FILED]: FileCheck,
 };

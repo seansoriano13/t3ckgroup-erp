@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { ipasFigures } from "./ipasFigures";
-import { askLine, askPurposeLocks, askWhat, askPriorityLabel, askPriorityOptions, askPriorityRank, chargeAsks, comparePaymentForecast, firstOpenPurpose, lockNoteLines, paidKindForAsk, payableAsks, paymentAskHover } from "./ipasPaymentAsk";
+import { askLine, askPurposeLocks, askWhat, askPriorityLabel, askPriorityOptions, askPriorityRank, chargeAsks, comparePaymentForecast, firstOpenPurpose, lockNoteLines, openAskPhrase, openAskPhrases, paidKindForAsk, payableAsks, paymentAskHover } from "./ipasPaymentAsk";
 
 const withAsk = (ask) => ({ figures: { paymentAsk: ask } });
 
@@ -194,5 +194,25 @@ describe("the priority helpers", () => {
   it("labels a priority, and shows an unknown one as it is", () => {
     expect(askPriorityLabel("medium")).toBe("Medium")
     expect(askPriorityLabel("urgent")).toBe("urgent")
+  })
+})
+
+describe("open asks worded as the database words them (#1641)", () => {
+  it("reads 'Freight of USD 500.00', with the ask's own currency or the IPAS's", () => {
+    expect(openAskPhrase({ purpose: "charge", charge_kind: { label: "Brokerage Fee" }, amount: 4200, currency: "PHP" }, "USD")).toBe("Brokerage Fee of PHP 4,200.00")
+    expect(openAskPhrase({ purpose: "freight", amount: 500 }, "USD")).toBe("Freight of USD 500.00")
+    expect(openAskPhrase({ purpose: "down_payment", amount: 1234.5 }, "EUR")).toBe("Down payment of EUR 1,234.50")
+  })
+
+  it("lists every open ask, oldest first, and skips closed ones", () => {
+    const ipas = {
+      currency: "USD",
+      payment_asks: [
+        { purpose: "balance", amount: 10, asked_at: "2026-11-02T00:00:00Z" },
+        { purpose: "freight", amount: 500, asked_at: "2026-11-01T00:00:00Z" },
+        { purpose: "balance", amount: 99, asked_at: "2026-11-03T00:00:00Z", closed_at: "2026-11-04T00:00:00Z" },
+      ],
+    }
+    expect(openAskPhrases(ipas)).toEqual(["Freight of USD 500.00", "Balance of USD 10.00"])
   })
 })

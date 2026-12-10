@@ -197,13 +197,14 @@ describe("the printed S0 Evaluation, view model", () => {
     };
 
     const provisional = withLanded(COSTING_TIER.CLOSED_BOOK, { total: 2251234.5, mark: "provisional" });
-    expect(provisional.money.lines[0]).toMatchObject({ landedCost: "2,251,234.50", landedCostMark: "provisional" });
-    expect(provisional.money.strip).toMatchObject({ landedCost: "PHP 2,251,234.50", landedCostMark: "provisional" });
+    expect(provisional.money.lines[0]).toMatchObject({ landedCost: "2,251,234.50", landedCostMark: "Draft" });
+    expect(provisional.money.strip).toMatchObject({ landedCost: "PHP 2,251,234.50", landedCostMark: "Draft" });
     const html = buildCostingMatrixDocument(provisional);
     expect(html).toContain("2,251,234.50");
-    expect(html).toContain("provisional");
+    expect(html).toContain("Draft");
+    expect(html).not.toContain("provisional");
 
-    expect(withLanded(COSTING_TIER.CLOSED_BOOK, { total: 2251234.5, mark: "final" }).money.lines[0].landedCostMark).toBe("final");
+    expect(withLanded(COSTING_TIER.CLOSED_BOOK, { total: 2251234.5, mark: "final" }).money.lines[0].landedCostMark).toBe("Final");
     expect(withLanded(COSTING_TIER.CLOSED_BOOK, null).money.lines[0]).toMatchObject({ landedCost: "awaiting purchase", landedCostMark: null });
 
     const participant = withLanded(COSTING_TIER.PARTICIPANT, { total: 2251234.5, mark: "final" });

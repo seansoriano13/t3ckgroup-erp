@@ -237,3 +237,50 @@ describe("the Evaluation of Specification approved kind (#707)", () => {
     expect(NEW_CONDITION_KINDS).toContain("costing_evaluation_approved")
   })
 })
+
+describe("the Compliance Requirements answered kind (#1590)", () => {
+  const answered = { has_matrix: true, component_count: 3, compliance_unanswered: 0, has_compliance_officer: true }
+  const condition = { id: "c3", kind: CONDITION_KINDS.COSTING_COMPLIANCE_ANSWERED, label: "Compliance Requirements answered", config: {} }
+  const run = (inputs) => evaluateCostingCondition("costing_compliance_answered", inputs)
+
+  it("is a costing kind and is offered when adding a new condition", () => {
+    expect(isCostingKind("costing_compliance_answered")).toBe(true)
+    expect(NEW_CONDITION_KINDS).toContain("costing_compliance_answered")
+  })
+
+  it("is met when there are products and every one is answered, with or without a named officer", () => {
+    expect(run(answered)).toEqual({ met: true, failing: [], messages: [] })
+    expect(run({ ...answered, has_compliance_officer: false }).met).toBe(true)
+  })
+
+  it("says in plain words when there is no S0 Evaluation or no products", () => {
+    expect(run({ has_matrix: false }).failing).toEqual(["no_matrix"])
+    expect(run({ has_matrix: false }).messages).toEqual(["No S0 Evaluation has been opened for this SOR."])
+    expect(run({ ...answered, component_count: 0 }).messages).toEqual(["The S0 Evaluation has no products."])
+  })
+
+  it("counts the products with no answer", () => {
+    expect(run({ ...answered, compliance_unanswered: 3 }).messages).toEqual(["3 products have no Compliance Requirements answer."])
+    expect(run({ ...answered, compliance_unanswered: 1 }).messages).toEqual(["1 product has no Compliance Requirements answer."])
+  })
+
+  it("adds that no Compliance Officer is named only while a product is unanswered", () => {
+    expect(run({ ...answered, compliance_unanswered: 2, has_compliance_officer: false }).messages).toEqual([
+      "2 products have no Compliance Requirements answer.",
+      "No Compliance Officer is named.",
+    ])
+  })
+
+  it("ignores every money and Purchasing key", () => {
+    expect(run({ ...answered, missing_offer: 4, over_abc: true, bid_verdict: null, evaluation_approved: false }).met).toBe(true)
+  })
+
+  it("fails closed when nobody loaded the evidence, and through the stage gate", () => {
+    expect(run(undefined).met).toBe(false)
+    expect(evaluateCondition(condition).status).toBe(CONDITION_STATUS.UNSATISFIED)
+    expect(evaluateCondition(condition, { costingInputs: answered }).status).toBe(CONDITION_STATUS.SATISFIED)
+    const bad = evaluateCondition(condition, { costingInputs: { ...answered, compliance_unanswered: 2 } })
+    expect(bad.status).toBe(CONDITION_STATUS.UNSATISFIED)
+    expect(bad.detail.failing).toEqual(["unanswered_requirements"])
+  })
+})

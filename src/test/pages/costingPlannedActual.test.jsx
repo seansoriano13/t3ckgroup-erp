@@ -93,7 +93,7 @@ describe("Planned and Actual Revenue on the summary", () => {
     // The summary, with Planned vs Actual, is in the Overview (2026-11-13).
     await openOverview();
     const block = await screen.findByTestId("summary-planned-actual");
-    expect(await within(block).findByTestId("summary-actual-estimate")).toHaveTextContent("estimate");
+    expect(await within(block).findByTestId("summary-actual-draft")).toHaveTextContent("Draft");
     // The first Component at 1,100,000 instead of 1,000,000: Actual Revenue 100,000 below Planned.
     expect(within(block).getByTestId("summary-actual-revenue")).toHaveTextContent("-₱25,985.71");
     const difference = within(block).getByTestId("summary-difference");
@@ -109,7 +109,7 @@ describe("Planned and Actual Revenue on the summary", () => {
     await openOverview();
     const block = await screen.findByTestId("summary-planned-actual");
     expect(within(block).getByTestId("summary-actual-revenue")).toHaveTextContent("₱174,014.29");
-    expect(within(block).queryByTestId("summary-actual-estimate")).not.toBeInTheDocument();
+    expect(within(block).queryByTestId("summary-actual-draft")).not.toBeInTheDocument();
     const difference = within(block).getByTestId("summary-difference");
     expect(difference).toHaveAttribute("data-lower", "false");
     expect(difference).toHaveTextContent("+₱100,000.00");

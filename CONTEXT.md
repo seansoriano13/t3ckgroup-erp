@@ -211,7 +211,7 @@ The workforce register and profile repository for company personnel.
 _Avoid_: HR Management, User List
 
 **Call Sign**:
-The short number each person goes by inside the company — 101 for Boss Lito, 1001 for Ma'am Raquel, 102 for Ma'am Grace — kept on their employee record. Paper forms name signers by it ("Check by … 1001"), so printed forms print it under a signature, and signer lists are seeded by it. The IPAS sheet's "Created By" column is the raiser's call sign. An identifier people say aloud, not a login or payroll number. The full list is in docs/call-signs.md.
+The short number each person goes by inside the company — 101 is the boss, so "as per 101" means the boss asked for it — kept on their employee record. Paper forms name signers by it ("Check by … 1001"), so printed forms print it under a signature, and signer lists are seeded by it. The IPAS sheet's "Created By" column is the raiser's call sign. An identifier people say aloud, not a login or payroll number. The list of who holds which call sign is private and is never kept in this repo.
 _Avoid_: Employee code, Employee ID
 
 ### Time Off & Overtime
@@ -242,6 +242,16 @@ _Avoid_: Lunch deduction, Break time
 **LWOP (Leave Without Pay)**:
 Time an employee was away with no pay and no balance spent, whether they filed for it ahead or simply did not come in. Kept for records only. HR may record one after the fact for an employee who never filed, and it stands as approved.
 _Avoid_: Absent, AWOL, Unpaid leave
+
+### Memos
+
+**Memo**:
+A numbered notice HR posts to everyone or to chosen departments. It stays pinned on every page for a set number of hours (24 unless HR picks another), then lives on the Memos page. Not a Broadcast, which is a short system message that expires.
+_Avoid_: Announcement, Broadcast, Notice
+
+**Memo Acknowledgement**:
+An employee's e-signature on a Memo, saying they have read and understood it. A small fix to a Memo keeps the acknowledgements; a new version asks everyone again.
+_Avoid_: Read receipt, Seen
 
 ### Meetings & Calendar
 
@@ -291,12 +301,16 @@ The Pool Rate applied to an Opportunity's Commissionable Revenue — everything 
 _Avoid_: Payout, Bonus Pool
 
 **Department Allocation**:
-A Commission Department's fixed percentage of the Commission Pool (starting values: Sales 50, Operations 25, Administration 15, Human Resources 5, Finance & Accounting 5). Edited in place by a Super Admin on the Commission Dashboard's Formula tab (Commission Rates and position splits too; a Sales Director edits Commission Splits); the set must always sum to 100.
+A Commission Department's fixed percentage of the Commission Pool (starting values: Sales 50, Operations 25, Administration 15, Human Resources 5, Finance & Accounting 5). Edited in place by a Super Admin on the Commission Dashboard's Formula tab (Commission Rates and position splits too; a Sales Director edits Commission Splits); the set must always sum to 100. One SOR may override the company set for itself; the company set stays the default.
 _Avoid_: Department Share
 
 **Commission Department** / **Commission Position**:
 Standalone tables holding the names and allocation percentages the Commission Pool splits across. Not the same thing as an employee's Department or Role — those are freeform fields used throughout the rest of the app; these exist only to drive commission math.
 _Avoid_: Department, Position, Role (when meaning the employee-record fields)
+
+**Position Holder**:
+An employee named as holding a Commission Position. Set once per person and used on every SOR, unless one SOR names someone else for it. Several holders of one Position split its share evenly unless other percentages are typed.
+_Avoid_: Assignee, Member
 
 **Commission Split**:
 The percentage of the Sales Department's share attributed to each Sales role for a given Project Type:
@@ -327,15 +341,35 @@ The estimated future Commission Pool derived from pipeline opportunities before 
 _Avoid_: Forecasted Bonus, Unearned Pool
 
 **Privacy Masking**:
-Role-based UI presentation masking where standard employees view only their own attributed monetary values (₱) and relative percentage splits, while peer earnings and full company monetary totals are displayed only to Super Admin, Management, and Finance & Accounting. (Note: Client-side UI masking per ADR 0002).
+What a standard employee may see of commission: only their own peso amount per SOR and per Commission Release, never a contract value, a pool total, or anyone else's amount. Percentages may show, since the policy publishes them. Super Admin, Management, and Finance & Accounting see everything.
 
-Not implemented, and out of scope for the current feature: any actual payout/disbursement mechanism, eligibility computation, or a release/holdback stage. The Commission Pool is always a live estimate, never a payout.
+**Commission Release**:
+One of the company's two yearly releases of commission: May (covering October to March) and November (covering April to September), plus a one-time 2026 catch-up. Holds one line per project whose Release Conditions are all met and whose Full Collection date falls in its coverage. Moves Draft → Approved → Released; approving keeps a fixed copy of each line's figures, so later rate changes never move them.
+_Avoid_: Payout, Disbursement, Payroll
+
+**Release Conditions**:
+The five things a project needs before it can join a Commission Release: Full Collection and Finance Validation (ticked by Finance), Project Completion (Operations), HR Clearance (HR), and Management Approval, which is given by approving the project's line in a Commission Release rather than by a tick. Each keeps who and when.
+_Avoid_: Gates, Requirements
+
+**Received Confirmation**:
+An employee's own confirmation that they got their amount from a Released Commission Release. Together with the reference number Finance types when releasing, it is what makes the record trustworthy; the app never sees the bank.
+_Avoid_: Proof of Payment, Receipt
+
+**Commission Adjustment**:
+A percentage and a reason Management types onto a draft Commission Release line, for KPI eligibility, a sales quota deduction or a negligence penalty.
+_Avoid_: Deduction (alone), Penalty (alone)
+
+Out of scope for now: retention by project class, the yearly sales target, automatic KPI / quota / penalty rules, and any bank transfer.
 
 ### SORS Flow
 
 Terms introduced by the Flow Canvas (issue #36). These supersede the Deal Type
 vocabulary in ADR 0004 and deprecate `docs/crm-pipeline-redesign.md` as an
 authority — that document is retained as history only.
+
+**Phase**:
+One of three spans of an SOR's life, named for the team that owns it: the Sales phase (Lead to Proposal Submitted, where Sales registers the opportunity); the Admin phase (from Qualified to NTP: Admin decides whether the SOR is Qualified and checks each product line's Compliance Requirements); and the Operations phase (from CA / PO, when buying, sourcing and fulfilling start). A Phase spans several Stages.
+_Avoid_: Stage (for the span), Step
 
 **Sale Type**:
 What kind of sale an SOR is. The set is configured by Operations, never fixed
@@ -1068,8 +1102,9 @@ _Avoid_: Shipping fee (the old payment kind), Shipping Cost (as an Odoo line)
 **Filing**:
 The last sign-off on an IPAS — section 4's Approved, given once Finance has
 received the IPAS and it has been noted and checked, and only after sections 1,
-2 and 3 are approved, the Computation status is LC Odoo Done and every foreign-currency payment has its pesos, since filing
-freezes a Landed Cost that would otherwise still be provisional. Section 4 does
+2 and 3 are approved, the Computation status is LC Odoo Done, every foreign-currency payment has its pesos and no ask is
+open, since filing freezes a Landed Cost that would otherwise still be a Draft, and
+an ask left open on a frozen IPAS could never be paid there. Section 4 does
 not open until sections 1, 2 and 3 are all approved; sign-offs already given on
 an IPAS before the gate existed stay, and only the ones still to be given wait. A filed IPAS is frozen: its copy of the Odoo purchase order,
 its payments and charges, its Purpose and its SORs no longer change. Earlier
@@ -1151,9 +1186,10 @@ _Avoid_: Attachment (when meaning the paper), Filing item
 **Computation status**:
 Where an IPAS's cost work stands, in order: Encoding, Encoded, LC GS Done, LC
 Odoo Done. Only Purchasing moves it, to any step, forward or back; LC Odoo Done
-may be reached while Landed Cost is still an estimate (a payment's pesos still
-blank), which is also when section 3 can be submitted. Landed Cost is called
-final only once Filing has the pesos. The old last step,
+may be reached while Landed Cost is still a Draft (a payment's pesos still
+blank, or an ask not paid yet), which is also when section 3 can be submitted.
+Landed Cost is called final only once every payment has its pesos and no ask is
+open. The old last step,
 Checked by, is gone: section 3's sign-off is the check. Shown on the record, the
 IPAS list (with a filter, plus "Section 3 approved") and the printed IPAS.
 _Avoid_: Costs complete (the old name for LC Odoo Done), Costing status, Checked by (the old step)
@@ -1296,11 +1332,23 @@ An item's true unit cost once everything is apportioned onto it —
 `unit price + duties/item + freight/item + other charges/item` — worked out the
 same way for Local and Import purchases. The unit price is the purchase order's,
 before VAT and withholding, turned into PHP at the IPAS's Forex rate;
-Charges and Freight are spread over the order's lines. Provisional until
-the IPAS's Computation status reaches LC Odoo Done, final after. The basis every
+Charges and Freight are spread over the order's lines. One figure, the same on
+every screen, in one of two states: the **Draft Landed Cost** until it is
+confirmed, then the **Final Landed Cost**. The draft also counts every Charge or
+Freight asked for and not paid yet, at the amount asked; once it is paid, the
+amount paid takes its place. An ask in the PO's currency is turned into pesos at
+the IPAS's Forex rate; one in any other currency is left out of the draft, which
+says so. It is final only while all three hold: Purchasing has marked it final
+(Computation status LC Odoo Done), every payment has its pesos, and no ask is
+open. Purchasing may mark it final with an ask still open; it reads Draft until
+that ask is paid. An ask opened after it is final turns it back into a Draft.
+The screen says only Draft or Final, with one line saying why a draft is still a
+draft. The basis every
 markup and income figure is taken from. Section 3's approval vouches for one
 Landed Cost: when it changes, section 3 is cleared and approved again.
-_Avoid_: Cost, Unit Cost, Acquire Cost, Local Cost
+_Avoid_: Cost, Unit Cost, Acquire Cost, Local Cost, Provisional and Estimate (the
+old words for the draft), Confirmed Landed Cost (the team's "final and confirmed"
+is the Final Landed Cost)
 
 **PMS (Purchasing Monitoring System)**:
 One SOR's whole purchasing file — Sales asking Purchasing about products, the
@@ -1491,10 +1539,18 @@ _Avoid_: Compliant (as a status name), Conformity, Spec match
 A government clearance (DENR, MARINA, OMB, NTC, FDA) that an order needs before
 the goods move or are handed over. Each IPAS asks once, in section 5 · Documents, whether its
 order needs one; a Yes picks the kinds, and each kind stays a to-do until it is
-ticked done. It blocks nothing: Filing only warns while a kind is open. Distinct
+ticked done. It blocks nothing: Filing only warns while a kind is open. Earlier,
+in the Admin Phase, Admin marks on the S0 Evaluation which kinds each product line
+needs, or none. Distinct
 from **Compliance**, whether our offer matches the client's specification; screens
 never say "Compliance" on its own, always "Compliance Requirement(s)". The kinds are
 kept in Settings > Purchasing, on the "Compliance kinds" tab.
+
+**Compliance Officer**:
+The one Admin employee named on an SOR to mark, on the S0 Evaluation, which
+Compliance Requirements each product line needs, or none. Starts as whoever holds
+the Compliance Officer Commission Position; can be changed per SOR. A person, not a team.
+_Avoid_: Admin (alone), Admin in-charge, BAC
 
 **Technical in-charge**:
 The one employee named on an SOR to give its Compliance verdict, picked by
