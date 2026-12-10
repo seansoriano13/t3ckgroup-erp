@@ -1,4 +1,4 @@
-import { costingEvaluationApproved, costingPriced, costingSettled } from "./costingMath";
+import { costingComplianceAnswered, costingEvaluationApproved, costingPriced, costingSettled } from "./costingMath";
 
 /**
  * The costing Stage Conditions' evaluator, one module for every costing kind (#272, #463).
@@ -9,7 +9,7 @@ import { costingEvaluationApproved, costingPriced, costingSettled } from "./cost
  * kind (Costing priced, #463) adds an entry to EVALUATORS and to WORDING, and its keys to the SQL.
  */
 
-export const COSTING_CONDITION_KINDS = ["costing_settled", "costing_priced", "costing_evaluation_approved"];
+export const COSTING_CONDITION_KINDS = ["costing_settled", "costing_priced", "costing_evaluation_approved", "costing_compliance_answered"];
 
 export const isCostingKind = (kind) => COSTING_CONDITION_KINDS.includes(kind);
 
@@ -17,6 +17,7 @@ export const EVALUATORS = {
   costing_settled: costingSettled,
   costing_priced: costingPriced,
   costing_evaluation_approved: costingEvaluationApproved,
+  costing_compliance_answered: costingComplianceAnswered,
 };
 
 const plural = (n, one, many) => (n === 1 ? one : many);
@@ -37,6 +38,12 @@ export const WORDING = {
       ? "The summary is incomplete: there is nothing costed yet."
       : `The summary is incomplete: ${n} ${plural(n, "row has", "rows have")} no cost.`;
   },
+  no_products: () => "The S0 Evaluation has no products.",
+  unanswered_requirements: (i) => {
+    const n = Number(i?.compliance_unanswered) || 0;
+    return `${n} ${plural(n, "product has", "products have")} no Compliance Requirements answer.`;
+  },
+  no_compliance_officer: () => "No Compliance Officer is named.",
   evaluation_not_approved: () => "The Evaluation of Specification is not approved.",
   over_abc: () => "The Final Offer total is over the ABC total.",
   no_components: () => "The S0 Evaluation has no Components.",

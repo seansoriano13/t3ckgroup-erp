@@ -52,10 +52,12 @@ export function getPermissionContext(user) {
   const isCostingOpen = !!(user?.is_costing_open ?? user?.isCostingOpen);
   // Named the Technical in-charge of at least one S0 Evaluation (#908); derived by employeeService.
   const isTechnicalIncharge = !!(user?.is_technical_incharge ?? user?.isTechnicalIncharge);
+  // Named the Compliance Officer of at least one S0 Evaluation (#1582); derived by employeeService.
+  const isComplianceOfficer = !!(user?.is_compliance_officer ?? user?.isComplianceOfficer);
   // On the Evaluation list: approves an S0 Evaluation from the Technical page; derived by employeeService.
   const isOnEvaluationList = !!(user?.is_on_evaluation_list ?? user?.isOnEvaluationList);
   // The Technical page: the in-charge gives the verdict there, the Evaluation list approves it. Super Admins read it all.
-  const canOpenTechnical = isSuperAdmin || isTechnicalIncharge || isOnEvaluationList;
+  const canOpenTechnical = isSuperAdmin || isTechnicalIncharge || isComplianceOfficer || isOnEvaluationList;
   // Takes Go, Revise or No-go (spec #1031): only the decider list or a Super Admin. Reading the Closed Book is wider.
   const canDecideBid = isSuperAdmin || isFinalAcquire;
   const isBidDecider = canDecideBid || isCostingOpen;
@@ -97,6 +99,7 @@ export function getPermissionContext(user) {
     isStandaloneReader,
     canOpenCostingPage,
     isTechnicalIncharge,
+    isComplianceOfficer,
     isOnEvaluationList,
     canOpenTechnical,
     hasRetailAccess,

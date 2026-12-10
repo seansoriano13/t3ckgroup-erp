@@ -1,8 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { CONDITION_KINDS } from "./stageGate";
 
-const MIGRATION = readFileSync("supabase/migrations/20261119040000_832_guard_stage_move_gates.sql", "utf8");
+// The guard is replaced in full by later migrations, so check the latest one that defines it.
+const DIR = "supabase/migrations";
+const MIGRATION = readdirSync(DIR)
+  .filter((name) => name.endsWith(".sql"))
+  .sort()
+  .map((name) => readFileSync(`${DIR}/${name}`, "utf8"))
+  .filter((sql) => sql.includes("function public.sor_guard_stage_move"))
+  .at(-1);
 
 // The database repeats the browser's gate checks (#832). A Condition kind the browser knows but the
 // database does not would let a direct update skip that gate, so every kind must be named in the SQL.

@@ -62,6 +62,9 @@ export function stubCostingConditionRpcs() {
         components.filter((c) => (rows("costing_component_costs").find((k) => k.component_id === c.id)?.acquire_unit ?? null) === null).length +
         costRows.filter((r) => (r.acquire_unit ?? null) === null).length,
       has_purchasing_incharge: Boolean(matrix.purchasing_incharge_id),
+      // Compliance Requirements answered (#1590): counts only.
+      compliance_unanswered: components.filter((c) => !c.cr_answer).length,
+      has_compliance_officer: Boolean(matrix.compliance_officer_id),
     }
   })
 

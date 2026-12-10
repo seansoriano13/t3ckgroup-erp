@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { TECHNICAL_TAB, checkedLabel, filterTechnical, judgingProgress, overallCompliance, shapeTechnicalList, technicalState } from "./technicalList"
 
-const row = (over = {}) => ({ opportunityId: "o1", sorNumber: "SOR-3", soNumber: "S03204", projectTitle: "Fire", clientName: "Marikina", stage: "Lead", team: "RRD", rowsTotal: 12, rowsJudged: 7, rowsDeviates: 0, compliance: null, approved: false, isMine: true, ...over })
+const row = (over = {}) => ({ opportunityId: "o1", sorNumber: "SOR-3", soNumber: "S03204", projectTitle: "Fire", clientName: "Marikina", stage: "Lead", team: "RRD", rowsTotal: 12, rowsJudged: 7, rowsDeviates: 0, compliance: null, approved: false, isMine: true, isOfficer: false, ...over })
 
 describe("shapeTechnicalList", () => {
   it("camelCases a row and turns the counts into numbers", () => {

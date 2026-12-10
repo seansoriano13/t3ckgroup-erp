@@ -23,6 +23,8 @@ export function shapeTechnicalList(rows) {
     approved: Boolean(row.approved),
     // On this row's team: only then can the caller answer it (a Super Admin reads every team's rows).
     isMine: Boolean(row.is_mine),
+    // The caller is this S0 Evaluation's Compliance Officer (#1582).
+    isOfficer: Boolean(row.is_officer),
   }));
 }
 

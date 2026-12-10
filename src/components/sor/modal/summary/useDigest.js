@@ -8,7 +8,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { opportunityService } from "../../../../services/opportunityService";
 import { currentVisitTaskRows } from "../../../../constants/sorTasks";
-import { COSTING_BAND } from "../../../../constants/costing";
+import { COMPLIANCE_REQUIREMENTS_ANSWER, COSTING_BAND, SUPPLIER_ANSWER } from "../../../../constants/costing";
 import { useCostingMatrix } from "../../../costing/useCostingMatrix";
 import { blockedLabels, formatPHP, itemsTotal, stageMoves, teamRows } from "./shared";
 
@@ -48,6 +48,45 @@ export function technicalInchargeAttention(matrix) {
   const canName = (matrix.bands ?? []).some((band) => band === COSTING_BAND.SALES || band === COSTING_BAND.PURCHASING);
   if (!canName) return null;
   return { key: "technical", tone: "amber", text: "Name a Technical in-charge for the S0 Evaluation.", go: "pms" };
+}
+
+/**
+ * The Compliance Requirements attention lines (#1582, spec #1579), shown to the right people only. Sales and Purchasing
+ * (who can name one) see "Name a Compliance Officer" while the S0 Evaluation has none; the named Compliance Officer sees
+ * how many products wait for their answer. `matrix` is the shaped Costing Matrix, `actorId` the viewer.
+ */
+export function complianceRequirementsAttention(matrix, actorId) {
+  if (!matrix?.matrix) return null;
+  const officer = matrix.matrix.compliance_officer_id ?? null;
+  if (!officer) {
+    const canName = (matrix.bands ?? []).some((band) => band === COSTING_BAND.SALES || band === COSTING_BAND.PURCHASING);
+    return canName ? { key: "compliance-officer", tone: "amber", text: "Name a Compliance Officer for the S0 Evaluation.", go: "pms" } : null;
+  }
+  if (!actorId || officer !== actorId) return null;
+  const waiting = (matrix.tenderLines ?? []).flatMap((line) => line.components ?? []).filter((c) => !c.cr_answer).length;
+  if (waiting === 0) return null;
+  return {
+    key: "compliance-requirements",
+    tone: "amber",
+    text: `${waiting} product${waiting === 1 ? " waits" : "s wait"} for your Compliance Requirements answer.`,
+    go: "pms",
+  };
+}
+
+/**
+ * The Purchasing Incharge's reminder (#1589, spec #1579): how many products need Compliance Requirements kinds and
+ * wait for the supplier's answer: not asked yet, or still Checking. Shown to the S0 Evaluation's Purchasing Incharge only.
+ */
+export function supplierAnswerAttention(matrix, actorId) {
+  if (!matrix?.matrix || !actorId || matrix.matrix.purchasing_incharge_id !== actorId) return null;
+  const waiting = (matrix.tenderLines ?? []).flatMap((line) => line.components ?? []).filter((c) => c.cr_answer === COMPLIANCE_REQUIREMENTS_ANSWER.KINDS && (!c.pr_answer || c.pr_answer === SUPPLIER_ANSWER.CHECKING)).length;
+  if (waiting === 0) return null;
+  return {
+    key: "supplier-answer",
+    tone: "amber",
+    text: `${waiting} product${waiting === 1 ? " waits" : "s wait"} for the supplier's Compliance Requirements answer.`,
+    go: "pms",
+  };
 }
 
 export function useDigest(p) {
@@ -93,6 +132,10 @@ export function useDigest(p) {
   attention.push(...pendingDecisionAttention(pendingDecisions));
   const inchargeItem = technicalInchargeAttention(costingMatrix);
   if (inchargeItem) attention.push(inchargeItem);
+  const requirementsItem = complianceRequirementsAttention(costingMatrix, actorId);
+  if (requirementsItem) attention.push(requirementsItem);
+  const supplierItem = supplierAnswerAttention(costingMatrix, actorId);
+  if (supplierItem) attention.push(supplierItem);
   if (followUpOverdue) attention.push({ key: "followup", tone: "red", text: "Follow-up is overdue.", go: "now" });
   if (overdueTasks.length) attention.push({ key: "overdue", tone: "red", text: `${overdueTasks.length} task${overdueTasks.length === 1 ? " is" : "s are"} past due.`, go: "now" });
   if (!opportunity.sales_reference && opportunity.status === "LEAD" && !p.isFlowDeal) attention.push({ key: "ref", tone: "amber", text: "No Sales Reference yet — needed to qualify.", go: "details" });

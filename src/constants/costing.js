@@ -335,6 +335,28 @@ export const COMPONENT_SOURCE_LABEL = { local: "Local", import: "Import" };
 export const COMPLIANCE_LABEL = { complies: "Complies", deviates: "Deviates" };
 export const COMPLIANCE_THEME = { complies: "green", deviates: "amber" };
 
+/**
+ * The Compliance Requirements column of the S0 Evaluation (#1582, spec #1579): which government clearances each product needs.
+ * Always said in full: "Compliance" alone is the Technical in-charge's verdict.
+ */
+export const COMPLIANCE_REQUIREMENTS_LABEL = "Compliance Requirements";
+export const COMPLIANCE_REQUIREMENTS_NOT_ANSWERED = "Not answered";
+export const COMPLIANCE_REQUIREMENTS_NONE = "None needed";
+/** The stored answers of a product's Compliance Requirements: `none` (None needed) or `kinds` (one or more kinds). */
+export const COMPLIANCE_REQUIREMENTS_ANSWER = { NONE: "none", KINDS: "kinds" };
+/** The longest note on a Compliance Requirements answer or on Purchasing's answer for the supplier (a database CHECK says the same). */
+export const COMPLIANCE_NOTE_MAX = 500;
+
+/** Purchasing's answer for a product that needs kinds (#1589): asked of the supplier, one answer per product. */
+export const SUPPLIER_ANSWER = { CHECKING: "checking", HAS: "has", LACKS: "lacks" };
+export const SUPPLIER_ANSWER_LABEL = {
+  [SUPPLIER_ANSWER.CHECKING]: "Checking",
+  [SUPPLIER_ANSWER.HAS]: "Supplier has it",
+  [SUPPLIER_ANSWER.LACKS]: "Supplier doesn't have it",
+};
+export const SUPPLIER_ANSWER_THEME = { [SUPPLIER_ANSWER.CHECKING]: "blue", [SUPPLIER_ANSWER.HAS]: "green", [SUPPLIER_ANSWER.LACKS]: "red" };
+export const SUPPLIER_ANSWER_NOT_ANSWERED = "Supplier not asked yet";
+
 /** What a refused column is called on screen: `table.column` -> words. */
 export const COSTING_COLUMN_LABEL = {
   "costing_tender_lines.*": "Adding or removing a Tender Line",
@@ -355,6 +377,7 @@ export const COSTING_COLUMN_LABEL = {
   "costing_tender_line_prices.final_offer_unit": "Final Offer",
   "costing_matrices.sales_incharge_id": "The Sales in-charge",
   "costing_matrices.purchasing_incharge_id": "The Purchasing in-charge",
+  "costing_matrices.compliance_officer_id": "The Compliance Officer",
   "costing_components.*": "Adding or removing a Component",
   "costing_components.name": "A Component's name",
   "costing_components.quantity": "A Component's quantity",
@@ -380,6 +403,17 @@ export const COSTING_COLUMN_LABEL = {
   "costing_components.compliance": "Compliance",
   "costing_components.compliance_note": "A Compliance note",
   "costing_components.recommended_alternative": "The recommended alternative",
+  "costing_components.cr_answer": "A Compliance Requirements answer",
+  "costing_components.cr_kind_ids": "The kinds in Compliance Requirements",
+  "costing_components.cr_note": "A Compliance Requirements note",
+  "costing_components.cr_files": "A Compliance Requirements file",
+  "costing_components.cr_by": "Who answered Compliance Requirements",
+  "costing_components.cr_at": "When Compliance Requirements was answered",
+  "costing_components.pr_answer": "Purchasing's Compliance Requirements answer",
+  "costing_components.pr_note": "A note on Purchasing's Compliance Requirements answer",
+  "costing_components.pr_files": "A supplier certificate file",
+  "costing_components.pr_by": "Who answered for the supplier",
+  "costing_components.pr_at": "When the supplier's answer was given",
   "costing_component_costs.*": "A Component's costs",
   "costing_component_costs.acquire_unit": "Acquire",
   "costing_component_costs.odoo_unit": "Odoo SRP",
