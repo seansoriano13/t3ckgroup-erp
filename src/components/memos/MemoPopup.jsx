@@ -4,9 +4,8 @@ import { Megaphone } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "../../context/AuthContext";
-import { memoPopupClosedFor as closedFor } from "./memoPopupState";
+import { memoPopupClosedFor } from "./memoPopupState";
 import { useMemosToSign } from "../../hooks/useMemosToSign";
-
 
 /**
  * Spec #1580 / #1585. When the app is opened, lists the pinned Memos still to sign, newest first.
@@ -19,10 +18,10 @@ export default function MemoPopup() {
   const { pinned } = useMemosToSign(user);
   const [, rerender] = useState(0);
 
-  const open = pinned.length > 0 && !!user?.id && !closedFor.has(user.id);
+  const open = pinned.length > 0 && !!user?.id && !memoPopupClosedFor.has(user.id);
 
   const close = () => {
-    if (user?.id) closedFor.add(user.id);
+    if (user?.id) memoPopupClosedFor.add(user.id);
     rerender((n) => n + 1);
   };
   const openMemo = (id) => {

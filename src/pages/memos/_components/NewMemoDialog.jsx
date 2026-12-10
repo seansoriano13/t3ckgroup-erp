@@ -6,14 +6,12 @@ import ModalShell from "@/components/ui/ModalShell";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FieldBox } from "@/components/ui/FieldBox";
+import { RequiredMark } from "@/components/ui/RequiredMark";
 import { FileInput } from "@/components/ui/FileInput";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { memoService, MEMO_MAX_PINNED_HOURS, MEMO_MIN_PINNED_HOURS, MEMO_FALLBACK_PINNED_HOURS } from "@/services/memoService";
-
-const PDF_MAX_BYTES = 25 * 1024 * 1024;
-
-const isWholeHours = (value) => /^\d+$/.test(String(value).trim()) && Number(value) >= MEMO_MIN_PINNED_HOURS && Number(value) <= MEMO_MAX_PINNED_HOURS;
+import { memoService, isWholeHours, memoPdfProblem, MEMO_MAX_PINNED_HOURS, MEMO_MIN_PINNED_HOURS, MEMO_FALLBACK_PINNED_HOURS } from "@/services/memoService";
+import { useAuth } from "@/context/AuthContext";
 
 /**
  * Post a Memo (#1581): subject, text, audience and pinned hours are required (red asterisk); one PDF is optional.
@@ -21,6 +19,7 @@ const isWholeHours = (value) => /^\d+$/.test(String(value).trim()) && Number(val
  */
 export default function NewMemoDialog({ open, onOpenChange, onPosted }) {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
   const departmentsQuery = useQuery({ queryKey: ["memoDepartments"], queryFn: () => memoService.departments(), enabled: open });
   const defaultQuery = useQuery({ queryKey: ["memoDefaultHours"], queryFn: () => memoService.getDefaultPinnedHours(), enabled: open });
 
@@ -51,8 +50,8 @@ export default function NewMemoDialog({ open, onOpenChange, onPosted }) {
   const pickPdf = (files) => {
     const file = files[0];
     if (!file) return;
-    if (file.type !== "application/pdf" && !/\.pdf$/i.test(file.name)) return toast.error("The file must be a PDF.");
-    if (file.size > PDF_MAX_BYTES) return toast.error("The PDF must be under 25 MB.");
+    const problem = memoPdfProblem(file);
+    if (problem) return toast.error(problem);
     setPdf(file);
   };
 
@@ -69,6 +68,7 @@ export default function NewMemoDialog({ open, onOpenChange, onPosted }) {
         departments: picked,
         pinnedHours: Number(hours),
         pdfFile: pdf,
+        employeeId: user?.id,
       });
       await queryClient.invalidateQueries({ queryKey: ["memos"] });
       toast.success("Memo posted.");
@@ -127,7 +127,7 @@ export default function NewMemoDialog({ open, onOpenChange, onPosted }) {
         <fieldset className="space-y-2" aria-required="true">
           <legend className="mb-1.5 flex items-center gap-1 pl-1 text-label font-bold uppercase tracking-widest text-muted-foreground">
             Who is it for
-            <span className="text-red-11" aria-hidden="true">*</span>
+            <RequiredMark />
           </legend>
           <FieldBox inline className="text-sm font-semibold normal-case tracking-normal">
             <Checkbox checked={everyone} onCheckedChange={setEveryone} disabled={busy} />

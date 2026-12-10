@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Button } from "@/components/ui/button";
 import { FieldBox } from "@/components/ui/FieldBox";
 import { Input } from "@/components/ui/input";
-import { memoService, MEMO_FALLBACK_PINNED_HOURS, MEMO_MAX_PINNED_HOURS, MEMO_MIN_PINNED_HOURS } from "@/services/memoService";
+import { memoService, MEMO_FALLBACK_PINNED_HOURS, MEMO_MAX_PINNED_HOURS, MEMO_MIN_PINNED_HOURS, isWholeHours } from "@/services/memoService";
 
 /** HR and Super Admin change the default pinned hours a new Memo starts with. */
 export default function DefaultHoursDialog({ open, onOpenChange, employeeId }) {
@@ -14,7 +14,7 @@ export default function DefaultHoursDialog({ open, onOpenChange, employeeId }) {
   const [input, setInput] = useState(null);
   const [busy, setBusy] = useState(false);
   const value = input ?? String(data ?? MEMO_FALLBACK_PINNED_HOURS);
-  const ok = /^\d+$/.test(value.trim()) && Number(value) >= MEMO_MIN_PINNED_HOURS && Number(value) <= MEMO_MAX_PINNED_HOURS;
+  const ok = isWholeHours(value);
 
   const save = async (e) => {
     e.preventDefault();

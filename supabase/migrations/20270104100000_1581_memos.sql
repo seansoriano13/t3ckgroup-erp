@@ -49,7 +49,7 @@ create table if not exists public.memo_versions (
   version integer not null,
   subject text not null check (btrim(subject) <> ''),
   body text not null check (btrim(body) <> ''),
-  pdf_url text,
+  pdf_path text,
   pdf_name text,
   created_by uuid not null references public.employees(id),
   created_at timestamptz not null default now(),
@@ -115,7 +115,7 @@ create or replace function public.post_memo(
   p_audience_all boolean,
   p_departments text[],
   p_pinned_hours integer default null,
-  p_pdf_url text default null,
+  p_pdf_path text default null,
   p_pdf_name text default null
 ) returns uuid
 language plpgsql
@@ -174,8 +174,8 @@ begin
           v_posted + make_interval(hours => v_hours), v_actor, v_posted)
   returning id into v_memo_id;
 
-  insert into public.memo_versions (memo_id, version, subject, body, pdf_url, pdf_name, created_by, created_at)
-  values (v_memo_id, 1, btrim(p_subject), btrim(p_body), nullif(btrim(p_pdf_url), ''), nullif(btrim(p_pdf_name), ''), v_actor, v_posted)
+  insert into public.memo_versions (memo_id, version, subject, body, pdf_path, pdf_name, created_by, created_at)
+  values (v_memo_id, 1, btrim(p_subject), btrim(p_body), nullif(btrim(p_pdf_path), ''), nullif(btrim(p_pdf_name), ''), v_actor, v_posted)
   returning id into v_version_id;
 
   -- Who must sign is fixed now: active employees in the audience, never the poster.
@@ -251,3 +251,41 @@ drop policy if exists memo_acknowledgements_read on public.memo_acknowledgements
 create policy memo_acknowledgements_read on public.memo_acknowledgements
   for select to authenticated
   using (employee_id = public.get_employee_id() or public.memo_is_poster());
+
+-- The Memo PDF sits in a private bucket (#1620 pattern), not on Cloudinary. The row keeps only the path
+-- (`<poster id>/<uuid>-<file name>`); the app opens it through a short-lived signed link.
+--   Read: whoever may read a Memo Version that lists the file (memo_versions_read is the record's own rule,
+--         so this runs as the caller and lets that policy decide).
+--   Add:  HR and Super Admin. No update or delete policy: a file is never changed or removed from the browser.
+create index if not exists memo_versions_pdf_path_idx on public.memo_versions (pdf_path) where pdf_path is not null;
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('memo-pdfs', 'memo-pdfs', false, 104857600, array['application/pdf'])
+on conflict (id) do update
+  set public = false, file_size_limit = 104857600, allowed_mime_types = array['application/pdf'];
+
+create or replace function public.memo_pdf_readable(p_name text)
+returns boolean
+language sql
+stable
+security invoker
+set search_path = public, storage
+as $$
+  select public.get_employee_id() is not null
+    and exists (select 1 from public.memo_versions v where v.pdf_path = p_name);
+$$;
+
+revoke all on function public.memo_pdf_readable(text) from public, anon;
+grant execute on function public.memo_pdf_readable(text) to authenticated;
+
+drop policy if exists "memo_pdfs_insert" on storage.objects;
+create policy "memo_pdfs_insert"
+on storage.objects for insert
+to authenticated
+with check (bucket_id = 'memo-pdfs' and public.memo_is_poster());
+
+drop policy if exists "memo_pdfs_select" on storage.objects;
+create policy "memo_pdfs_select"
+on storage.objects for select
+to authenticated
+using (bucket_id = 'memo-pdfs' and public.memo_pdf_readable(name));

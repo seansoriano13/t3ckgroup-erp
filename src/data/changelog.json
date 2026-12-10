@@ -8,7 +8,11 @@
             "HR can now post a Memo to everyone or to chosen departments, with a number made by the app and an optional PDF.",
             "The new Memos page lists the Memos meant for you, newest first. You also get a notification when a new one is posted.",
             "Open a Memo and press Sign to acknowledge it with your saved e-signature. If you have none yet, you can draw one first. A signed Memo cannot be changed.",
-            "A Memo you still have to sign shows a banner at the top of every page while it is pinned, and a popup when you open the app. After that, a small reminder and a count on the Memos menu stay until you sign."
+            "A Memo you still have to sign shows a banner at the top of every page while it is pinned, and a popup when you open the app. After that, a small reminder and a count on the Memos menu stay until you sign.",
+            "HR can fix a Memo as a Small fix (same Version, nobody signs again, the earlier text is kept in an edit record) or post a New version that everyone signs again. HR can also change who a Memo is for. Taking a department off only removes the unsigned rows of that department.",
+            "HR sees a signing list for each Memo with who signed and who has not, can press Remind all to nudge everyone who has not signed, and can export the list as a CSV file.",
+            "HR can set the default number of hours a new Memo stays pinned.",
+            "The Memo PDF is kept private. It opens through a short link and only people who may read the Memo can see it."
         ],
         "link": "/memos"
     },

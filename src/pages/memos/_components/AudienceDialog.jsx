@@ -5,6 +5,7 @@ import ModalShell from "@/components/ui/ModalShell";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FieldBox } from "@/components/ui/FieldBox";
+import { RequiredMark } from "@/components/ui/RequiredMark";
 import { departmentKey, memoService } from "@/services/memoService";
 
 function AudienceForm({ memo, onOpenChange }) {
@@ -53,7 +54,7 @@ function AudienceForm({ memo, onOpenChange }) {
       <fieldset className="space-y-2" aria-required="true">
         <legend className="mb-1.5 flex items-center gap-1 pl-1 text-label font-bold uppercase tracking-widest text-muted-foreground">
           Who is it for
-          <span className="text-red-11" aria-hidden="true">*</span>
+          <RequiredMark />
         </legend>
         <FieldBox inline className="text-sm font-semibold normal-case tracking-normal">
           <Checkbox checked={everyone} onCheckedChange={setEveryone} disabled={busy} />

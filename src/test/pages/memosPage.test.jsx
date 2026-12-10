@@ -155,7 +155,7 @@ describe("Memos page", () => {
       p_audience_all: false,
       p_departments: ["Sales"],
       p_pinned_hours: 48,
-      p_pdf_url: null,
+      p_pdf_path: null,
     });
   });
 

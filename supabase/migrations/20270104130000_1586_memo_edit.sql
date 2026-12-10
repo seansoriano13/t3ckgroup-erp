@@ -25,7 +25,7 @@ create table if not exists public.memo_version_edits (
   edited_at timestamptz not null default now(),
   old_subject text not null,
   old_body text not null,
-  old_pdf_url text,
+  old_pdf_path text,
   old_pdf_name text,
   old_pinned_hours integer not null
 );
@@ -43,7 +43,7 @@ create or replace function public.edit_memo_small(
   p_memo_id uuid,
   p_subject text,
   p_body text,
-  p_pdf_url text default null,
+  p_pdf_path text default null,
   p_pdf_name text default null,
   p_pinned_hours integer default null
 ) returns void
@@ -77,13 +77,13 @@ begin
   end if;
 
   insert into public.memo_version_edits
-    (memo_id, version_id, edited_by, old_subject, old_body, old_pdf_url, old_pdf_name, old_pinned_hours)
+    (memo_id, version_id, edited_by, old_subject, old_body, old_pdf_path, old_pdf_name, old_pinned_hours)
   values
-    (p_memo_id, v_version.id, v_actor, v_version.subject, v_version.body, v_version.pdf_url, v_version.pdf_name, v_memo.pinned_hours);
+    (p_memo_id, v_version.id, v_actor, v_version.subject, v_version.body, v_version.pdf_path, v_version.pdf_name, v_memo.pinned_hours);
 
   update public.memo_versions
      set subject = btrim(p_subject), body = btrim(p_body),
-         pdf_url = nullif(btrim(coalesce(p_pdf_url, '')), ''), pdf_name = nullif(btrim(coalesce(p_pdf_name, '')), '')
+         pdf_path = nullif(btrim(coalesce(p_pdf_path, '')), ''), pdf_name = nullif(btrim(coalesce(p_pdf_name, '')), '')
    where id = v_version.id;
 
   -- The pin runs from when this Version was posted; only changed hours move it.
@@ -101,7 +101,7 @@ create or replace function public.post_memo_version(
   p_memo_id uuid,
   p_subject text,
   p_body text,
-  p_pdf_url text default null,
+  p_pdf_path text default null,
   p_pdf_name text default null,
   p_pinned_hours integer default null
 ) returns integer
@@ -136,9 +136,9 @@ begin
   end if;
 
   v_next := v_memo.current_version + 1;
-  insert into public.memo_versions (memo_id, version, subject, body, pdf_url, pdf_name, created_by, created_at)
+  insert into public.memo_versions (memo_id, version, subject, body, pdf_path, pdf_name, created_by, created_at)
   values (p_memo_id, v_next, btrim(p_subject), btrim(p_body),
-          nullif(btrim(coalesce(p_pdf_url, '')), ''), nullif(btrim(coalesce(p_pdf_name, '')), ''), v_actor, v_now)
+          nullif(btrim(coalesce(p_pdf_path, '')), ''), nullif(btrim(coalesce(p_pdf_name, '')), ''), v_actor, v_now)
   returning id into v_version_id;
 
   update public.memos
@@ -162,7 +162,7 @@ end;
 $function$;
 
 -- Audience change: everyone, or a new list of departments. Newly covered people get "to sign" rows on the current
--- Version and a notification; people no longer covered lose only their unsigned rows.
+-- Version and a notification; people in a removed department lose only their unsigned rows.
 create or replace function public.set_memo_audience(
   p_memo_id uuid,
   p_audience_all boolean,
@@ -224,11 +224,23 @@ begin
          (select subject from public.memo_versions where id = v_version_id), p_memo_id::text
     from added a;
 
-  -- Removed: only unsigned rows of people the audience no longer covers.
-  delete from public.memo_acknowledgements a
-   where a.memo_id = p_memo_id
-     and a.signed_at is null
-     and not public.memo_audience_covers(coalesce(p_audience_all, false), v_departments, a.employee_id);
+  -- Removed: only the unsigned rows of people in a department that was taken off the audience (or, when the
+  -- Memo goes from everyone to named departments, of people outside them). Anyone else keeps their row, even if
+  -- they changed department since the Memo was posted.
+  if not coalesce(p_audience_all, false) then
+    delete from public.memo_acknowledgements a
+     using public.employees e
+     where e.id = a.employee_id
+       and a.memo_id = p_memo_id
+       and a.signed_at is null
+       and lower(btrim(coalesce(e.department, ''))) not in (select lower(btrim(d)) from unnest(v_departments) as d)
+       and (
+         v_memo.audience_all
+         or lower(btrim(coalesce(e.department, ''))) in (
+              select lower(btrim(d)) from unnest(coalesce(v_memo.audience_departments, '{}'::text[])) as d
+            )
+       );
+  end if;
 end;
 $function$;
 

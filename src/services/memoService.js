@@ -1,10 +1,21 @@
 import { supabase } from "../lib/supabase";
-import { storageService } from "./storageService";
+import { privateFileService } from "./privateFileService";
 
 /** Whole hours a Memo can stay pinned (spec #1580): 1 to 720, 24 to start. */
 export const MEMO_MIN_PINNED_HOURS = 1;
 export const MEMO_MAX_PINNED_HOURS = 720;
 export const MEMO_FALLBACK_PINNED_HOURS = 24;
+
+/** The private bucket a Memo PDF lives in (#1620 pattern). */
+export const MEMO_PDF_BUCKET = "memo-pdfs";
+
+/** True for whole hours between the minimum and maximum (what the form and the database both accept). */
+export const isWholeHours = (value) =>
+  /^\d+$/.test(String(value).trim()) && Number(value) >= MEMO_MIN_PINNED_HOURS && Number(value) <= MEMO_MAX_PINNED_HOURS;
+
+/** Why a picked file cannot be the Memo PDF, or null when it can. */
+export const memoPdfProblem = (file) =>
+  file.type === "application/pdf" || /\.pdf$/i.test(file.name) ? null : "The file must be a PDF.";
 
 /** The key a department is matched by: spaces trimmed, capitals ignored. */
 export const departmentKey = (name) => String(name ?? "").trim().toLowerCase();
@@ -34,7 +45,7 @@ export const memoService = {
     const { data, error } = await supabase
       .from("memos")
       .select(
-        "*, poster:employees!memos_posted_by_fkey(name), reminder:employees!memos_last_reminded_by_fkey(name), versions:memo_versions(id, version, subject, body, pdf_url, pdf_name, created_at)",
+        "*, poster:employees!memos_posted_by_fkey(name), reminder:employees!memos_last_reminded_by_fkey(name), versions:memo_versions(id, version, subject, body, pdf_path, pdf_name, created_at)",
       )
       .order("posted_at", { ascending: false });
     if (error) throw new Error(error.message);
@@ -67,17 +78,28 @@ export const memoService = {
     });
   },
 
+  /** Stores a picked PDF in the private bucket, under the poster's id, and returns { path, name }. */
+  async uploadPdf(file, employeeId) {
+    const stored = await privateFileService.upload(MEMO_PDF_BUCKET, employeeId, file);
+    return { path: stored.path, name: stored.name };
+  },
+
+  /** A short-lived link to open a Memo PDF, or null when the caller may not read it. */
+  async pdfLink(path) {
+    const [file] = await privateFileService.withUrls([{ path, bucket: MEMO_PDF_BUCKET }]);
+    return file?.path ?? null;
+  },
+
   /** Posts a Memo and returns its id. A PDF is uploaded first, if one was picked. */
-  async post({ subject, body, audienceAll, departments, pinnedHours, pdfFile }) {
-    let pdf = null;
-    if (pdfFile) pdf = await storageService.uploadFileToCloudinary(pdfFile);
+  async post({ subject, body, audienceAll, departments, pinnedHours, pdfFile, employeeId }) {
+    const pdf = pdfFile ? await this.uploadPdf(pdfFile, employeeId) : null;
     const { data, error } = await supabase.rpc("post_memo", {
       p_subject: (subject || "").trim(),
       p_body: (body || "").trim(),
       p_audience_all: !!audienceAll,
       p_departments: audienceAll ? [] : departments || [],
       p_pinned_hours: pinnedHours ?? null,
-      p_pdf_url: pdf?.url ?? null,
+      p_pdf_path: pdf?.path ?? null,
       p_pdf_name: pdf?.name ?? null,
     });
     if (error) throw new Error(error.message);
@@ -86,17 +108,16 @@ export const memoService = {
 
   /**
    * Saves an edit. `kind` is "small" (the current Version, in place; every acknowledgement stays) or "new"
-   * (the next Version, everyone in the audience signs again). `pdf` is the PDF to keep ({url,name}) or null;
+   * (the next Version, everyone in the audience signs again). `pdf` is the PDF to keep ({path,name}) or null;
    * a picked `pdfFile` replaces it.
    */
-  async edit(memoId, { kind, subject, body, pinnedHours, pdf, pdfFile }) {
-    let file = pdf ?? null;
-    if (pdfFile) file = await storageService.uploadFileToCloudinary(pdfFile);
+  async edit(memoId, { kind, subject, body, pinnedHours, pdf, pdfFile, employeeId }) {
+    const file = pdfFile ? await this.uploadPdf(pdfFile, employeeId) : pdf ?? null;
     const args = {
       p_memo_id: memoId,
       p_subject: (subject || "").trim(),
       p_body: (body || "").trim(),
-      p_pdf_url: file?.url ?? null,
+      p_pdf_path: file?.url ?? null,
       p_pdf_name: file?.name ?? null,
       p_pinned_hours: pinnedHours ?? null,
     };

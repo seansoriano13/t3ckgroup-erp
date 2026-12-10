@@ -109,7 +109,7 @@ describe("numbering", () => {
 
 describe("what posting creates", () => {
     it("makes Version 1 with the subject, text and PDF, and pins until posted time plus the hours", async () => {
-        const id = (await post("hr", { p_pinned_hours: 48, p_pdf_url: "https://example.test/a.pdf", p_pdf_name: "a.pdf" })).data
+        const id = (await post("hr", { p_pinned_hours: 48, p_pdf_path: "u1/abc-a.pdf", p_pdf_name: "a.pdf" })).data
         const memo = await memoRow(id)
         const { data: versions } = await svc().from("memo_versions").select("*").eq("memo_id", id)
         expect(memo.current_version).toBe(1)
@@ -117,7 +117,7 @@ describe("what posting creates", () => {
         expect(memo.pinned_hours).toBe(48)
         expect(new Date(memo.pinned_until).getTime() - new Date(memo.posted_at).getTime()).toBe(48 * 3600_000)
         expect(versions).toHaveLength(1)
-        expect(versions[0]).toMatchObject({ version: 1, pdf_url: "https://example.test/a.pdf", pdf_name: "a.pdf" })
+        expect(versions[0]).toMatchObject({ version: 1, pdf_path: "u1/abc-a.pdf", pdf_name: "a.pdf" })
     })
 
     it("fills the pinned hours from the Memo settings record when none is given", async () => {

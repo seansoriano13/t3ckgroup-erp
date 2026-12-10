@@ -5,13 +5,13 @@ import { FileText, X } from "lucide-react";
 import ModalShell from "@/components/ui/ModalShell";
 import { Button } from "@/components/ui/button";
 import { FieldBox } from "@/components/ui/FieldBox";
+import { RequiredMark } from "@/components/ui/RequiredMark";
 import { FileInput } from "@/components/ui/FileInput";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { memoService, MEMO_MAX_PINNED_HOURS, MEMO_MIN_PINNED_HOURS } from "@/services/memoService";
+import { memoService, isWholeHours, memoPdfProblem, MEMO_MAX_PINNED_HOURS, MEMO_MIN_PINNED_HOURS } from "@/services/memoService";
+import { useAuth } from "@/context/AuthContext";
 
-const PDF_MAX_BYTES = 25 * 1024 * 1024;
-const isWholeHours = (value) => /^\d+$/.test(String(value).trim()) && Number(value) >= MEMO_MIN_PINNED_HOURS && Number(value) <= MEMO_MAX_PINNED_HOURS;
 
 const KINDS = [
   { value: "small", label: "Small fix", hint: "Same Version. Nobody signs again, and the earlier text is kept in the edit record." },
@@ -21,11 +21,12 @@ const KINDS = [
 /** The form itself, mounted fresh for each Memo so it starts from that Memo's words. */
 function EditMemoForm({ memo, onOpenChange }) {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
   const version = memo.version;
   const [subject, setSubject] = useState(version?.subject ?? "");
   const [body, setBody] = useState(version?.body ?? "");
   const [hours, setHours] = useState(String(memo.pinned_hours));
-  const [pdf, setPdf] = useState(version?.pdf_url ? { url: version.pdf_url, name: version.pdf_name } : null);
+  const [pdf, setPdf] = useState(version?.pdf_path ? { path: version.pdf_path, name: version.pdf_name } : null);
   const [pdfFile, setPdfFile] = useState(null);
   const [kind, setKind] = useState(null);
   const [tried, setTried] = useState(false);
@@ -36,8 +37,8 @@ function EditMemoForm({ memo, onOpenChange }) {
   const pickPdf = (files) => {
     const file = files[0];
     if (!file) return;
-    if (file.type !== "application/pdf" && !/\.pdf$/i.test(file.name)) return toast.error("The file must be a PDF.");
-    if (file.size > PDF_MAX_BYTES) return toast.error("The PDF must be under 25 MB.");
+    const problem = memoPdfProblem(file);
+    if (problem) return toast.error(problem);
     setPdfFile(file);
   };
 
@@ -47,7 +48,7 @@ function EditMemoForm({ memo, onOpenChange }) {
     if (!subject.trim() || !body.trim() || !hoursOk || !kind) return;
     setBusy(true);
     try {
-      await memoService.edit(memo.id, { kind, subject, body, pinnedHours: Number(hours), pdf, pdfFile });
+      await memoService.edit(memo.id, { kind, subject, body, pinnedHours: Number(hours), pdf, pdfFile, employeeId: user?.id });
       await queryClient.invalidateQueries({ queryKey: ["memos"] });
       await queryClient.invalidateQueries({ queryKey: ["memoEdits", memo.id] });
       toast.success(kind === "new" ? "New version posted." : "Small fix saved.");
@@ -113,7 +114,7 @@ function EditMemoForm({ memo, onOpenChange }) {
         <fieldset className="space-y-2" aria-required="true">
           <legend className="mb-1.5 flex items-center gap-1 pl-1 text-label font-bold uppercase tracking-widest text-muted-foreground">
             Save as
-            <span className="text-red-11" aria-hidden="true">*</span>
+            <RequiredMark />
           </legend>
           <div role="radiogroup" aria-label="Save as" className="space-y-2">
             {KINDS.map((k) => (

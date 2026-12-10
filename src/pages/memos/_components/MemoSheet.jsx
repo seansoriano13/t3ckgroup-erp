@@ -116,6 +116,26 @@ function ManageBlock({ memo }) {
   );
 }
 
+/** The Memo PDF, opened through a short-lived signed link from the private bucket. */
+function MemoPdfLink({ version }) {
+  const { data: href } = useQuery({
+    queryKey: ["memoPdfLink", version.pdf_path],
+    queryFn: () => memoService.pdfLink(version.pdf_path),
+    staleTime: 5 * 60 * 1000,
+  });
+  return (
+    <div className="mt-4">
+      <ExternalLink
+        href={href || undefined}
+        className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm font-semibold text-foreground hover:bg-muted"
+      >
+        <FileText size={16} className="text-muted-foreground" />
+        {version.pdf_name || "Memo PDF"}
+      </ExternalLink>
+    </div>
+  );
+}
+
 /** One Memo opened over the list: number, subject, text, PDF, who posted it and when. */
 export default function MemoSheet({ memo, index, total, onStep, onClose, canEdit = false }) {
   const { user } = useAuth();
@@ -141,17 +161,7 @@ export default function MemoSheet({ memo, index, total, onStep, onClose, canEdit
         <>
         <SlideOverBody>
           <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">{m.version?.body}</p>
-          {m.version?.pdf_url && (
-            <div className="mt-4">
-              <ExternalLink
-                href={m.version.pdf_url}
-                className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm font-semibold text-foreground hover:bg-muted"
-              >
-                <FileText size={16} className="text-muted-foreground" />
-                {m.version.pdf_name || "Memo PDF"}
-              </ExternalLink>
-            </div>
-          )}
+          {m.version?.pdf_path && <MemoPdfLink version={m.version} />}
           <DetailSection title="Details"><dl>
             <DetailRow label="Posted by">{m.poster?.name ?? "—"}</DetailRow>
             <DetailRow label="Posted">{formatWhen(m.posted_at)}</DetailRow>
