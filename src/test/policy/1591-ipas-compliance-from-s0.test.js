@@ -63,7 +63,7 @@ afterAll(async () => {
 })
 
 describe("ipas_compliance_from_s0", () => {
-    it("returns the union of the kinds its products need, retired ones included, and writes nothing", async () => {
+    it("returns the union of the active kinds its products need, leaves retired ones out, and writes nothing", async () => {
         const ipas = await raise("P9159100001")
         await buy(productA, "P9159100001")
         await buy(productB, "P9159100001")
@@ -71,7 +71,7 @@ describe("ipas_compliance_from_s0", () => {
         await setAnswer(productB, { cr_answer: "kinds", cr_kind_ids: [kindA, kindB] })
         const start = await from("outsider", ipas.id)
         expect(start.state).toBe("kinds")
-        expect(start.kinds.map((k) => k.kind_id).sort()).toEqual([kindA, kindB].sort())
+        expect(start.kinds.map((k) => k.kind_id)).toEqual([kindA])
         const row = await asSvc(svc().from("ipas").select("compliance_needed, compliance_answered_by").eq("id", ipas.id).single(), "ipas")
         expect(row).toEqual({ compliance_needed: null, compliance_answered_by: null })
     })

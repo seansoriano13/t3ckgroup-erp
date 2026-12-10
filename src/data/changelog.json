@@ -1,6 +1,25 @@
 [
     {
         "date": "2026-12-10",
+        "time": "11:56",
+        "title": "Compliance Requirements on the S0 Evaluation",
+        "version": "1.26.0",
+        "modules": [
+            "sales.costingMatrix",
+            "sales.sors",
+            "purchasing",
+            "sales.technical"
+        ],
+        "changes": [
+            "The S0 Evaluation has a new Compliance Officer, an Admin employee that Sales or Purchasing can name. The person named gets a notice.",
+            "A new Compliance Requirements column shows, for each product, which clearances are needed (such as DENR, MARINA, OMB, NTC or FDA), or None needed. The Compliance Officer answers it and can add a note and certificate files.",
+            "For a product that needs clearances, Purchasing now answers for the supplier: Checking, Supplier has it, or Supplier doesn't have it. Purchasing can add a note and the supplier's certificate, and gets a notice when the answer is needed.",
+            "A stage in Flow Canvas can now wait until every product has a Compliance Requirements answer.",
+            "A new IPAS now starts with the Compliance Requirements from the S0 Evaluation, so Purchasing does not answer the same question twice. Nothing is saved until a person saves it, and a retired kind is not ticked."
+        ]
+    },
+    {
+        "date": "2026-12-10",
         "time": "09:13",
         "title": "Broadcast window shows clearly again",
         "version": "1.25.32",
@@ -13,17 +32,17 @@
         ]
     },
     {
-    "date": "2026-12-10",
-    "time": "09:00",
-    "title": "Smaller videos and old HR files made private",
-    "version": "1.25.31",
-    "changes": [
-      "Videos up to 40 MB are shrunk to 720p as they upload, so they play faster and take less space. Bigger videos are kept as they are.",
-      "Files attached to older leave, offset, undertime and overtime applications are now private too. Only people who can open the application can open its files."
-    ],
-    "link": "/release-notes"
-  },
-  {
+        "date": "2026-12-10",
+        "time": "09:00",
+        "title": "Smaller videos and old HR files made private",
+        "version": "1.25.31",
+        "changes": [
+            "Videos up to 40 MB are shrunk to 720p as they upload, so they play faster and take less space. Bigger videos are kept as they are.",
+            "Files attached to older leave, offset, undertime and overtime applications are now private too. Only people who can open the application can open its files."
+        ],
+        "link": "/release-notes"
+    },
+    {
         "date": "2026-12-10",
         "time": "02:00",
         "title": "Longer videos, lighter photos and private HR files",

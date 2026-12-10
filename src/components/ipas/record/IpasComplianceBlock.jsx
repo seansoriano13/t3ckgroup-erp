@@ -257,7 +257,9 @@ function EditableBlock({ ipas, compliance }) {
     queryFn: () => ipasService.complianceFromS0(ipas.id),
     enabled: state === "unanswered",
   });
-  const start = state === "unanswered" ? fromS0.data ?? null : null;
+  // A retired kind is not offered for a new answer, so it is not ticked either.
+  const startKinds = (fromS0.data?.kinds ?? []).filter((kind) => kind.active);
+  const start = state === "unanswered" ? (fromS0.data?.state === "kinds" && startKinds.length === 0 ? null : fromS0.data ?? null) : null;
   const done = kinds.filter((kind) => kind.doneOn);
   const answered = state !== "unanswered";
   const saving = answer.isPending;
@@ -282,7 +284,7 @@ function EditableBlock({ ipas, compliance }) {
               <p className="mt-0.5 text-xs font-medium text-amber-11" data-testid="ipas-compliance-from-s0">
                 From the S0 Evaluation
               </p>
-              <KindPicker ipasId={ipas.id} held={start.kinds} changing saving={saving} onSave={(ids) => choose(true, ids)} onNo={() => choose(false)} />
+              <KindPicker ipasId={ipas.id} held={startKinds} changing saving={saving} onSave={(ids) => choose(true, ids)} onNo={() => choose(false)} />
             </>
           )}
 

@@ -384,7 +384,18 @@ create table if not exists public."costing_components" (
   "recommended_alternative" text,
   "offer_specification_from_offer_id" uuid,
   "documents" jsonb not null default '[]'::jsonb,
-  "complied_by" uuid
+  "complied_by" uuid,
+  "cr_answer" text,
+  "cr_kind_ids" uuid[] not null default '{}'::uuid[],
+  "cr_note" text,
+  "cr_files" jsonb not null default '[]'::jsonb,
+  "cr_by" uuid,
+  "cr_at" timestamp with time zone,
+  "pr_answer" text,
+  "pr_note" text,
+  "pr_files" jsonb not null default '[]'::jsonb,
+  "pr_by" uuid,
+  "pr_at" timestamp with time zone
 );
 
 create table if not exists public."costing_cost_categories" (
@@ -470,7 +481,8 @@ create table if not exists public."costing_matrices" (
   "s0_number" text,
   "created_by" uuid,
   "offer_mode" text not null default 'by_line'::text,
-  "offer_total" numeric(18,2)
+  "offer_total" numeric(18,2),
+  "compliance_officer_id" uuid
 );
 
 create table if not exists public."costing_matrix_money" (
@@ -2530,7 +2542,15 @@ alter table costing_component_costs add constraint "costing_component_costs_fina
 alter table costing_component_costs add constraint "costing_component_costs_odoo_chk" CHECK (((odoo_unit IS NULL) OR (odoo_unit >= (0)::numeric)));
 alter table costing_components add constraint "costing_components_availability_chk" CHECK (((availability IS NULL) OR (availability = ANY (ARRAY['available'::text, 'for_order'::text]))));
 alter table costing_components add constraint "costing_components_compliance_chk" CHECK (((compliance IS NULL) OR (compliance = ANY (ARRAY['complies'::text, 'deviates'::text]))));
+alter table costing_components add constraint "costing_components_cr_answer_chk" CHECK (((cr_answer IS NULL) OR (cr_answer = ANY (ARRAY['none'::text, 'kinds'::text]))));
+alter table costing_components add constraint "costing_components_cr_files_chk" CHECK ((jsonb_typeof(cr_files) = 'array'::text));
+alter table costing_components add constraint "costing_components_cr_kinds_chk" CHECK ((((cr_answer = 'kinds'::text) AND (cardinality(cr_kind_ids) > 0)) OR ((cr_answer IS DISTINCT FROM 'kinds'::text) AND (cardinality(cr_kind_ids) = 0))));
+alter table costing_components add constraint "costing_components_cr_note_chk" CHECK (((cr_note IS NULL) OR ((btrim(cr_note) <> ''::text) AND (char_length(cr_note) <= 500))));
 alter table costing_components add constraint "costing_components_deviation_note_chk" CHECK (((compliance IS DISTINCT FROM 'deviates'::text) OR (NULLIF(btrim(compliance_note), ''::text) IS NOT NULL)));
+alter table costing_components add constraint "costing_components_pr_answer_chk" CHECK (((pr_answer IS NULL) OR (pr_answer = ANY (ARRAY['checking'::text, 'has'::text, 'lacks'::text]))));
+alter table costing_components add constraint "costing_components_pr_files_chk" CHECK ((jsonb_typeof(pr_files) = 'array'::text));
+alter table costing_components add constraint "costing_components_pr_needs_kinds_chk" CHECK (((cr_answer = 'kinds'::text) OR ((pr_answer IS NULL) AND (pr_note IS NULL) AND (pr_files = '[]'::jsonb) AND (pr_by IS NULL) AND (pr_at IS NULL))));
+alter table costing_components add constraint "costing_components_pr_note_chk" CHECK (((pr_note IS NULL) OR ((btrim(pr_note) <> ''::text) AND (char_length(pr_note) <= 500))));
 alter table costing_components add constraint "costing_components_quantity_chk" CHECK ((quantity > (0)::numeric));
 alter table costing_components add constraint "costing_components_source_chk" CHECK (((source IS NULL) OR (source = ANY (ARRAY['local'::text, 'import'::text]))));
 alter table costing_components add constraint "costing_components_status_chk" CHECK (((status IS NULL) OR (status = ANY (ARRAY['source_out'::text, 'stockable'::text]))));
@@ -2780,7 +2800,7 @@ alter table sor_stage_participants add constraint "sor_stage_participants_source
 alter table sor_stage_participants add constraint "sor_stage_participants_until_rule_chk" CHECK ((until_rule = ANY (ARRAY['stage_left'::text, 'stage_entered'::text, 'later_stage_left'::text, 'terminal'::text])));
 alter table sor_stage_visits add constraint "sor_stage_visits_return_choice_check" CHECK ((return_choice = ANY (ARRAY['resume'::text, 'start_fresh'::text])));
 alter table sor_stage_visits add constraint "sor_stage_visits_revert_choice_check" CHECK ((revert_choice = ANY (ARRAY['keep'::text, 'remove'::text])));
-alter table stage_conditions add constraint "stage_conditions_kind_chk" CHECK ((kind = ANY (ARRAY['attachment'::text, 'field'::text, 'tickbox'::text, 'assignment'::text, 'deadline'::text, 'project_evaluation'::text, 'inclusions'::text, 'purchasing'::text, 'purchasing_settled'::text, 'costing_settled'::text, 'costing_priced'::text, 'goods_checked'::text, 'orders_filed'::text, 'costing_evaluation_approved'::text])));
+alter table stage_conditions add constraint "stage_conditions_kind_chk" CHECK ((kind = ANY (ARRAY['attachment'::text, 'field'::text, 'tickbox'::text, 'assignment'::text, 'deadline'::text, 'project_evaluation'::text, 'inclusions'::text, 'purchasing'::text, 'purchasing_settled'::text, 'costing_settled'::text, 'costing_priced'::text, 'goods_checked'::text, 'orders_filed'::text, 'costing_evaluation_approved'::text, 'costing_compliance_answered'::text])));
 alter table task_activity add constraint "task_activity_type_check" CHECK (((type)::text = ANY (ARRAY[('SYSTEM'::character varying)::text, ('COMMENT'::character varying)::text, ('APPROVAL'::character varying)::text, ('HR_NOTE'::character varying)::text])));
 alter table task_tags add constraint "task_tags_color_check" CHECK ((color = ANY (ARRAY['mauve'::text, 'amber'::text, 'blue'::text, 'red'::text, 'violet'::text, 'orange'::text, 'green'::text])));
 alter table transmittal_cleared_signatures add constraint "transmittal_cleared_signatures_kind_chk" CHECK ((kind = ANY (ARRAY['stage'::text, 'odoo'::text, 'check_by'::text])));
@@ -2855,7 +2875,9 @@ alter table costing_bid_decisions add constraint "costing_bid_decisions_unlocked
 alter table costing_component_costs add constraint "costing_component_costs_acquire_from_offer_id_fkey" FOREIGN KEY (acquire_from_offer_id) REFERENCES request_canvass_quotes(id) ON DELETE SET NULL;
 alter table costing_component_costs add constraint "costing_component_costs_component_id_fkey" FOREIGN KEY (component_id) REFERENCES costing_components(id) ON DELETE CASCADE;
 alter table costing_components add constraint "costing_components_complied_by_fkey" FOREIGN KEY (complied_by) REFERENCES employees(id) ON DELETE SET NULL;
+alter table costing_components add constraint "costing_components_cr_by_fkey" FOREIGN KEY (cr_by) REFERENCES employees(id) ON DELETE SET NULL;
 alter table costing_components add constraint "costing_components_offer_specification_from_offer_id_fkey" FOREIGN KEY (offer_specification_from_offer_id) REFERENCES request_canvass_quotes(id) ON DELETE SET NULL;
+alter table costing_components add constraint "costing_components_pr_by_fkey" FOREIGN KEY (pr_by) REFERENCES employees(id) ON DELETE SET NULL;
 alter table costing_components add constraint "costing_components_purchasing_incharge_id_fkey" FOREIGN KEY (purchasing_incharge_id) REFERENCES employees(id) ON DELETE SET NULL;
 alter table costing_components add constraint "costing_components_sales_incharge_id_fkey" FOREIGN KEY (sales_incharge_id) REFERENCES employees(id) ON DELETE SET NULL;
 alter table costing_components add constraint "costing_components_tender_line_id_fkey" FOREIGN KEY (tender_line_id) REFERENCES costing_tender_lines(id) ON DELETE CASCADE;
@@ -2866,6 +2888,7 @@ alter table costing_events add constraint "costing_events_matrix_id_fkey" FOREIG
 alter table costing_inclusions add constraint "costing_inclusions_component_id_fkey" FOREIGN KEY (component_id) REFERENCES costing_components(id) ON DELETE CASCADE;
 alter table costing_landed_defaults add constraint "costing_landed_defaults_updated_by_fkey" FOREIGN KEY (updated_by) REFERENCES employees(id) ON DELETE SET NULL;
 alter table costing_matrices add constraint "costing_matrices_compliance_by_fkey" FOREIGN KEY (compliance_by) REFERENCES employees(id) ON DELETE SET NULL;
+alter table costing_matrices add constraint "costing_matrices_compliance_officer_id_fkey" FOREIGN KEY (compliance_officer_id) REFERENCES employees(id) ON DELETE SET NULL;
 alter table costing_matrices add constraint "costing_matrices_created_by_fkey" FOREIGN KEY (created_by) REFERENCES employees(id) ON DELETE SET NULL;
 alter table costing_matrices add constraint "costing_matrices_opportunity_id_fkey" FOREIGN KEY (opportunity_id) REFERENCES sales_opportunities(id) ON DELETE CASCADE;
 alter table costing_matrices add constraint "costing_matrices_purchasing_incharge_id_fkey" FOREIGN KEY (purchasing_incharge_id) REFERENCES employees(id) ON DELETE SET NULL;
@@ -10769,6 +10792,199 @@ AS $function$
   where pri.component_id is null
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._costing_notify_compliance_officer()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_sor text;
+  v_project text;
+begin
+  if new.compliance_officer_id is null or new.opportunity_id is null then
+    return null;
+  end if;
+  if tg_op = 'UPDATE' and new.compliance_officer_id is not distinct from old.compliance_officer_id then
+    return null;
+  end if;
+  if new.compliance_officer_id is not distinct from public.get_employee_id() then
+    return null;
+  end if;
+  if not exists (
+    select 1 from public.employees e where e.id = new.compliance_officer_id and not coalesce(e.is_deleted, false)
+  ) then
+    return null;
+  end if;
+
+  select o.sor_code, o.project_title into v_sor, v_project
+    from public.sales_opportunities o where o.id = new.opportunity_id;
+
+  if exists (
+    select 1 from public.notifications n
+     where n.recipient_id = new.compliance_officer_id
+       and n.type = 'COSTING_COMPLIANCE_OFFICER_NAMED'
+       and n.reference_id = new.opportunity_id::text
+       and coalesce(n.is_read, false) = false
+  ) then
+    return null;
+  end if;
+
+  insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+  values (
+    new.compliance_officer_id,
+    public.get_employee_id(),
+    'COSTING_COMPLIANCE_OFFICER_NAMED',
+    'You are the Compliance Officer',
+    coalesce(v_sor, 'An SOR') || ' · ' || coalesce(v_project, '') || ': products are waiting for your Compliance Requirements answer.',
+    new.opportunity_id::text
+  );
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._costing_notify_compliance_required()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_opp uuid;
+  v_to uuid;
+  v_sor text;
+  v_project text;
+begin
+  if new.cr_answer is distinct from 'kinds' then
+    return null;
+  end if;
+  if tg_op = 'UPDATE' and new.cr_answer is not distinct from old.cr_answer and new.cr_kind_ids is not distinct from old.cr_kind_ids then
+    return null;
+  end if;
+
+  select m.opportunity_id, m.purchasing_incharge_id into v_opp, v_to
+    from public.costing_tender_lines l
+    join public.costing_matrices m on m.id = l.matrix_id
+   where l.id = new.tender_line_id;
+  if v_opp is null or v_to is null then
+    return null;
+  end if;
+  if v_to is not distinct from public.get_employee_id() then
+    return null;
+  end if;
+  if not exists (select 1 from public.employees e where e.id = v_to and not coalesce(e.is_deleted, false)) then
+    return null;
+  end if;
+  -- One notice per save: a save that marks several products in one transaction tells once.
+  if exists (
+    select 1 from public.notifications n
+     where n.recipient_id = v_to
+       and n.type = 'COSTING_COMPLIANCE_REQUIRED'
+       and n.reference_id = v_opp::text
+       and n.created_at = now()
+  ) then
+    return null;
+  end if;
+
+  select o.sor_code, o.project_title into v_sor, v_project from public.sales_opportunities o where o.id = v_opp;
+  insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+  values (
+    v_to,
+    public.get_employee_id(),
+    'COSTING_COMPLIANCE_REQUIRED',
+    'Compliance Requirements: ask the supplier',
+    coalesce(v_sor, 'An SOR') || ' · ' || coalesce(v_project, '') || ': a product needs Compliance Requirements kinds. Ask the supplier whether it has them.',
+    v_opp::text
+  );
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._costing_notify_supplier_lacks()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_opp uuid;
+  v_to uuid;
+  v_sor text;
+  v_project text;
+begin
+  if new.pr_answer is distinct from 'lacks' then
+    return null;
+  end if;
+  if tg_op = 'UPDATE' and new.pr_answer is not distinct from old.pr_answer then
+    return null;
+  end if;
+
+  select m.opportunity_id into v_opp
+    from public.costing_tender_lines l
+    join public.costing_matrices m on m.id = l.matrix_id
+   where l.id = new.tender_line_id;
+  if v_opp is null then
+    return null;
+  end if;
+  select o.deal_owner_id, o.sor_code, o.project_title into v_to, v_sor, v_project
+    from public.sales_opportunities o where o.id = v_opp;
+  if v_to is null or v_to is not distinct from public.get_employee_id() then
+    return null;
+  end if;
+  if not exists (select 1 from public.employees e where e.id = v_to and not coalesce(e.is_deleted, false)) then
+    return null;
+  end if;
+
+  insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+  values (
+    v_to,
+    public.get_employee_id(),
+    'COSTING_SUPPLIER_LACKS_CERT',
+    'Supplier doesn''t have it',
+    coalesce(v_sor, 'An SOR') || ' · ' || coalesce(v_project, '') || ': the supplier does not have the Compliance Requirements for ' || coalesce(nullif(btrim(new.name), ''), 'a product') || '. You can tell the client.',
+    v_opp::text
+  );
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._costing_requirements_actor(p_fn text, p_component_id uuid)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_matrix uuid;
+  v_officer uuid;
+begin
+  if v_actor is null then
+    raise exception 'costing_requirements: sign in first' using errcode = '42501';
+  end if;
+  select l.matrix_id, m.compliance_officer_id into v_matrix, v_officer
+    from public.costing_components c
+    join public.costing_tender_lines l on l.id = c.tender_line_id
+    join public.costing_matrices m on m.id = l.matrix_id
+   where c.id = p_component_id;
+  if v_matrix is null then
+    raise exception 'costing_requirements: that product was not found' using errcode = '22023';
+  end if;
+  if not public.costing_can_read(public.costing_matrix_opp(v_matrix)) then
+    raise exception 'costing_requirements: not allowed' using errcode = '42501';
+  end if;
+  if not coalesce(public.is_super_admin(), false) then
+    if v_officer is null then
+      raise exception 'costing_requirements: name the Compliance Officer first' using errcode = '42501';
+    end if;
+    if v_officer is distinct from v_actor then
+      raise exception 'costing_requirements: only the Compliance Officer can answer Compliance Requirements' using errcode = '42501';
+    end if;
+  end if;
+  return v_actor;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._costing_signer_list_logged()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -10786,6 +11002,42 @@ begin
   insert into public.ipas_signer_list_log (list_key, employee_id, action, actor_id)
   values (v_row.list_key, v_row.employee_id, case when tg_op = 'DELETE' then 'removed' else 'added' end, v_actor);
   return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._costing_supplier_actor(p_component_id uuid)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_matrix uuid;
+  v_opp uuid;
+  v_cr text;
+begin
+  if v_actor is null then
+    raise exception 'costing_requirements: sign in first' using errcode = '42501';
+  end if;
+  select l.matrix_id, c.cr_answer into v_matrix, v_cr
+    from public.costing_components c
+    join public.costing_tender_lines l on l.id = c.tender_line_id
+   where c.id = p_component_id;
+  if v_matrix is null then
+    raise exception 'costing_requirements: that product was not found' using errcode = '22023';
+  end if;
+  v_opp := public.costing_matrix_opp(v_matrix);
+  if not public.costing_can_read(v_opp) then
+    raise exception 'costing_requirements: not allowed' using errcode = '42501';
+  end if;
+  if not public.costing_in_band(v_opp, 'purchasing') then
+    raise exception 'costing_requirements: only Purchasing can answer for the supplier' using errcode = '42501';
+  end if;
+  if v_cr is distinct from 'kinds' then
+    raise exception 'costing_requirements: this product needs no Compliance Requirements kinds, so there is nothing to ask the supplier' using errcode = '22023';
+  end if;
+  return v_actor;
 end;
 $function$
 ;
@@ -19038,6 +19290,78 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.costing_add_requirement_file(p_component_id uuid, p_url text, p_file_name text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public._costing_requirements_actor('costing_add_requirement_file', p_component_id);
+  v_url text := nullif(btrim(p_url), '');
+  v_name text;
+  v_file jsonb;
+begin
+  if v_url is null or v_url !~* '^https?://' then
+    raise exception 'costing_requirements: the file must be a link to the uploaded file' using errcode = '22023';
+  end if;
+  if not public._ipas_is_own_file_link(v_url) then
+    raise exception 'costing_requirements: attach a file you uploaded here, not a link to another site' using errcode = '22023';
+  end if;
+  v_name := left(coalesce(nullif(btrim(p_file_name), ''), public._ipas_file_name_from_url(v_url)), 200);
+  v_file := jsonb_build_object(
+    'id', gen_random_uuid()::text,
+    'url', v_url,
+    'file_name', v_name,
+    'created_by', v_actor,
+    'created_at', to_char(now() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
+  );
+
+  perform set_config('costing.requirements', 'on', true);
+  update public.costing_components
+     set cr_files = cr_files || jsonb_build_array(v_file), cr_by = v_actor, cr_at = now()
+   where id = p_component_id;
+  perform set_config('costing.requirements', 'off', true);
+  return v_file;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.costing_add_supplier_file(p_component_id uuid, p_url text, p_file_name text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public._costing_supplier_actor(p_component_id);
+  v_url text := nullif(btrim(p_url), '');
+  v_name text;
+  v_file jsonb;
+begin
+  if v_url is null or v_url !~* '^https?://' then
+    raise exception 'costing_requirements: the file must be a link to the uploaded file' using errcode = '22023';
+  end if;
+  if not public._ipas_is_own_file_link(v_url) then
+    raise exception 'ipas_file_link: attach a file you uploaded here, not a link to another site' using errcode = '22023';
+  end if;
+  v_name := left(coalesce(nullif(btrim(p_file_name), ''), public._ipas_file_name_from_url(v_url)), 200);
+  v_file := jsonb_build_object(
+    'id', gen_random_uuid()::text,
+    'url', v_url,
+    'file_name', v_name,
+    'created_by', v_actor,
+    'created_at', to_char(now() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
+  );
+
+  perform set_config('costing.supplier_answer', 'on', true);
+  update public.costing_components
+     set pr_files = pr_files || jsonb_build_array(v_file), pr_by = v_actor, pr_at = now()
+   where id = p_component_id;
+  perform set_config('costing.supplier_answer', 'off', true);
+  return v_file;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.costing_bid_decisions_clear()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -19165,6 +19489,32 @@ CREATE OR REPLACE FUNCTION public.costing_can_read_money(p_opportunity_id uuid)
  SET search_path TO 'public'
 AS $function$
   select coalesce(public.costing_tier(p_opportunity_id) in ('closed_book', 'cost', 'price'), false)
+$function$
+;
+CREATE OR REPLACE FUNCTION public.costing_check_compliance_officer()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if new.compliance_officer_id is null then
+    return new;
+  end if;
+  if tg_op = 'UPDATE' and new.compliance_officer_id is not distinct from old.compliance_officer_id then
+    return new;
+  end if;
+  if not exists (
+    select 1 from public.employees e
+    where e.id = new.compliance_officer_id
+      and not coalesce(e.is_deleted, false)
+      and lower(btrim(e.sub_department)) = 'admin'
+  ) then
+    raise exception 'costing_requirements: the Compliance Officer must be an employee in the Admin sub-department'
+      using errcode = '22023';
+  end if;
+  return new;
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.costing_check_incharge()
@@ -19370,6 +19720,31 @@ begin
 exception when others then
   return null;
 end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.costing_compliance_answered_met(p_matrix_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select count(c.id) > 0 and count(c.id) filter (where c.cr_answer is null) = 0
+    from public.costing_components c
+    join public.costing_tender_lines l on l.id = c.tender_line_id
+   where l.matrix_id = p_matrix_id
+$function$
+;
+CREATE OR REPLACE FUNCTION public.costing_compliance_kinds()
+ RETURNS TABLE(id uuid, label text, sort integer, active boolean)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select o.id, o.label, o.sort, o.active
+    from public.ipas_options o
+   where o.list = 'compliance_kind'
+     and public.get_employee_id() is not null
+   order by o.sort, o.label
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.costing_component_delete_guard()
@@ -19586,6 +19961,8 @@ declare
   v_tier        text;
   v_priced      jsonb;
   v_settled     boolean;
+  v_unanswered  integer;
+  v_officer     uuid;
 begin
   if public.get_employee_id() is null then
     raise exception 'costing_condition_inputs: sign in first' using errcode = '42501';
@@ -19594,7 +19971,7 @@ begin
     raise exception 'costing_condition_inputs: you can''t see this SOR' using errcode = '42501';
   end if;
 
-  select m.id, m.purchasing_incharge_id into v_matrix, v_incharge
+  select m.id, m.purchasing_incharge_id, m.compliance_officer_id into v_matrix, v_incharge, v_officer
     from public.costing_matrices m where m.opportunity_id = p_opportunity_id;
   if v_matrix is null then
     return jsonb_build_object('has_matrix', false);
@@ -19617,11 +19994,19 @@ begin
   v_no_acquire := v_no_acquire + (select count(*) from public.costing_cost_rows r
                                    where r.matrix_id = v_matrix and r.acquire_unit is null);
 
+  select count(*) filter (where c.cr_answer is null) into v_unanswered
+    from public.costing_components c
+    join public.costing_tender_lines l on l.id = c.tender_line_id
+   where l.matrix_id = v_matrix;
+
   v_settled := public.costing_settled_met(v_matrix);
   v_priced := jsonb_build_object(
     'component_count', v_components,
     'missing_acquire', v_no_acquire,
-    'has_purchasing_incharge', v_incharge is not null
+    'has_purchasing_incharge', v_incharge is not null,
+    -- #1590: counts only, no peso figure. component_count (above) is the number of products.
+    'compliance_unanswered', v_unanswered,
+    'has_compliance_officer', v_officer is not null
   );
 
   v_tier := public.costing_tier(p_opportunity_id);
@@ -21542,6 +21927,60 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.costing_remove_requirement_file(p_component_id uuid, p_file_id text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public._costing_requirements_actor('costing_remove_requirement_file', p_component_id);
+  v_file jsonb;
+begin
+  select f into v_file
+    from public.costing_components c, jsonb_array_elements(c.cr_files) f
+   where c.id = p_component_id and f ->> 'id' = p_file_id;
+  if v_file is null then
+    raise exception 'costing_requirements: that file was not found' using errcode = '22023';
+  end if;
+
+  perform set_config('costing.requirements', 'on', true);
+  update public.costing_components c
+     set cr_files = coalesce((select jsonb_agg(f) from jsonb_array_elements(c.cr_files) f where f ->> 'id' <> p_file_id), '[]'::jsonb),
+         cr_by = v_actor, cr_at = now()
+   where c.id = p_component_id;
+  perform set_config('costing.requirements', 'off', true);
+  return v_file;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.costing_remove_supplier_file(p_component_id uuid, p_file_id text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public._costing_supplier_actor(p_component_id);
+  v_file jsonb;
+begin
+  select f into v_file
+    from public.costing_components c, jsonb_array_elements(c.pr_files) f
+   where c.id = p_component_id and f ->> 'id' = p_file_id;
+  if v_file is null then
+    raise exception 'costing_requirements: that file was not found' using errcode = '22023';
+  end if;
+
+  perform set_config('costing.supplier_answer', 'on', true);
+  update public.costing_components c
+     set pr_files = coalesce((select jsonb_agg(f) from jsonb_array_elements(c.pr_files) f where f ->> 'id' <> p_file_id), '[]'::jsonb),
+         pr_by = v_actor, pr_at = now()
+   where c.id = p_component_id;
+  perform set_config('costing.supplier_answer', 'off', true);
+  return v_file;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.costing_reorder_tender_lines(p_matrix_id uuid, p_ids uuid[])
  RETURNS void
  LANGUAGE plpgsql
@@ -21570,6 +22009,41 @@ begin
     update public.costing_tender_lines set position = i
      where id = p_ids[i] and matrix_id = p_matrix_id and position is distinct from i;
   end loop;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.costing_requirements_guard()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if tg_op = 'INSERT' then
+    if new.cr_answer is null
+       and cardinality(new.cr_kind_ids) = 0
+       and new.cr_note is null
+       and new.cr_files = '[]'::jsonb
+       and new.cr_by is null
+       and new.cr_at is null then
+      return new;
+    end if;
+  elsif new.cr_answer is not distinct from old.cr_answer
+     and new.cr_kind_ids is not distinct from old.cr_kind_ids
+     and new.cr_note is not distinct from old.cr_note
+     and new.cr_files is not distinct from old.cr_files
+     and new.cr_by is not distinct from old.cr_by
+     and new.cr_at is not distinct from old.cr_at then
+    return new;
+  end if;
+  if auth.uid() is null
+     or coalesce(auth.role(), '') = 'service_role'
+     or coalesce(current_setting('costing.bypass', true), '') = 'on'
+     or coalesce(current_setting('costing.requirements', true), '') = 'on' then
+    return new;
+  end if;
+  raise exception 'costing_requirements: Compliance Requirements are answered by the Compliance Officer'
+    using errcode = '42501';
 end;
 $function$
 ;
@@ -21686,6 +22160,62 @@ begin
   end if;
   return new;
 end
+$function$
+;
+CREATE OR REPLACE FUNCTION public.costing_set_compliance_requirements(p_component_id uuid, p_answer text, p_kind_ids uuid[] DEFAULT '{}'::uuid[], p_note text DEFAULT NULL::text)
+ RETURNS costing_components
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public._costing_requirements_actor('costing_set_compliance_requirements', p_component_id);
+  v_row public.costing_components;
+  v_kinds uuid[];
+  v_note text := nullif(btrim(coalesce(p_note, '')), '');
+  v_bad uuid;
+begin
+  select * into v_row from public.costing_components where id = p_component_id for update;
+  if p_answer is not null and p_answer not in ('none', 'kinds') then
+    raise exception 'costing_requirements: the answer is None needed, or one or more kinds' using errcode = '22023';
+  end if;
+  if v_note is not null and char_length(v_note) > 500 then
+    raise exception 'costing_requirements: the note is up to 500 characters' using errcode = '22023';
+  end if;
+
+  if p_answer = 'kinds' then
+    select coalesce(array_agg(distinct k), '{}') into v_kinds from unnest(coalesce(p_kind_ids, '{}')) k where k is not null;
+    if cardinality(v_kinds) = 0 then
+      raise exception 'costing_requirements: pick at least one kind' using errcode = '22023';
+    end if;
+    -- A kind must exist; a retired one is kept only where the product already holds it.
+    select k into v_bad from unnest(v_kinds) k
+     where not exists (
+       select 1 from public.ipas_options o
+        where o.id = k and o.list = 'compliance_kind' and (o.active or k = any (v_row.cr_kind_ids))
+     )
+     limit 1;
+    if v_bad is not null then
+      raise exception 'costing_requirements: that kind is not on the list' using errcode = '22023';
+    end if;
+  else
+    v_kinds := '{}';
+  end if;
+
+  if v_row.cr_answer is not distinct from p_answer
+     and v_row.cr_kind_ids is not distinct from v_kinds
+     and v_row.cr_note is not distinct from v_note then
+    return v_row;
+  end if;
+
+  perform set_config('costing.requirements', 'on', true);
+  update public.costing_components
+     set cr_answer = p_answer, cr_kind_ids = v_kinds, cr_note = v_note, cr_by = v_actor, cr_at = now()
+   where id = p_component_id
+   returning * into v_row;
+  perform set_config('costing.requirements', 'off', true);
+  return v_row;
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.costing_set_money(p_table text, p_row uuid, p_patch jsonb)
@@ -21828,6 +22358,38 @@ begin
          p0_quoted_unit_price = p_price,
          p0_currency = v_currency
    where component_id = v_component;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.costing_set_supplier_answer(p_component_id uuid, p_answer text, p_note text DEFAULT NULL::text)
+ RETURNS costing_components
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public._costing_supplier_actor(p_component_id);
+  v_row public.costing_components;
+  v_note text := nullif(btrim(coalesce(p_note, '')), '');
+begin
+  if p_answer is not null and p_answer not in ('checking', 'has', 'lacks') then
+    raise exception 'costing_requirements: the answer is Checking, Supplier has it or Supplier doesn''t have it' using errcode = '22023';
+  end if;
+  if v_note is not null and char_length(v_note) > 500 then
+    raise exception 'costing_requirements: the note is up to 500 characters' using errcode = '22023';
+  end if;
+  select * into v_row from public.costing_components where id = p_component_id for update;
+  if v_row.pr_answer is not distinct from p_answer and v_row.pr_note is not distinct from v_note then
+    return v_row;
+  end if;
+
+  perform set_config('costing.supplier_answer', 'on', true);
+  update public.costing_components
+     set pr_answer = p_answer, pr_note = v_note, pr_by = v_actor, pr_at = now()
+   where id = p_component_id
+   returning * into v_row;
+  perform set_config('costing.supplier_answer', 'off', true);
+  return v_row;
 end;
 $function$
 ;
@@ -22247,8 +22809,48 @@ AS $function$
   select id from public.costing_matrices where opportunity_id = p_subject or (opportunity_id is null and id = p_subject)
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.costing_supplier_answer_guard()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if tg_op = 'INSERT' then
+    if new.pr_answer is null and new.pr_note is null and new.pr_files = '[]'::jsonb and new.pr_by is null and new.pr_at is null then
+      return new;
+    end if;
+  else
+    -- The Compliance Officer changed the answer or the kinds: Purchasing's answer goes back to not answered.
+    if new.cr_answer is distinct from old.cr_answer or new.cr_kind_ids is distinct from old.cr_kind_ids then
+      new.pr_answer := null;
+      new.pr_note := null;
+      new.pr_files := '[]'::jsonb;
+      new.pr_by := null;
+      new.pr_at := null;
+      return new;
+    end if;
+    if new.pr_answer is not distinct from old.pr_answer
+       and new.pr_note is not distinct from old.pr_note
+       and new.pr_files is not distinct from old.pr_files
+       and new.pr_by is not distinct from old.pr_by
+       and new.pr_at is not distinct from old.pr_at then
+      return new;
+    end if;
+  end if;
+  if auth.uid() is null
+     or coalesce(auth.role(), '') = 'service_role'
+     or coalesce(current_setting('costing.bypass', true), '') = 'on'
+     or coalesce(current_setting('costing.supplier_answer', true), '') = 'on' then
+    return new;
+  end if;
+  raise exception 'costing_requirements: the supplier''s answer is written by Purchasing'
+    using errcode = '42501';
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.costing_technical_list()
- RETURNS TABLE(opportunity_id uuid, sor_code text, sales_reference text, project_title text, client_name text, stage text, team text, rows_total integer, rows_judged integer, approved boolean, is_mine boolean, rows_deviates integer, compliance text)
+ RETURNS TABLE(opportunity_id uuid, sor_code text, sales_reference text, project_title text, client_name text, stage text, team text, rows_total integer, rows_judged integer, approved boolean, is_mine boolean, rows_deviates integer, compliance text, is_officer boolean)
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
@@ -22278,7 +22880,8 @@ begin
     ),
     m.technical_incharge_id = v_me,
     p.deviates,
-    m.compliance
+    m.compliance,
+    m.compliance_officer_id = v_me
   from public.costing_matrices m
   join public.sales_opportunities o on o.id = m.opportunity_id
   left join public.flow_stages fs on fs.id = o.flow_stage_id
@@ -22290,10 +22893,10 @@ begin
     join public.costing_components c on c.tender_line_id = l.id
     where l.matrix_id = m.id
   ) p
-  where m.technical_incharge_id is not null
+  where (m.technical_incharge_id is not null or m.compliance_officer_id is not null)
     and not coalesce(o.is_deleted, false)
     and not coalesce(o.is_scratch, false)
-    and (v_all or m.technical_incharge_id = v_me)
+    and (v_all or m.technical_incharge_id = v_me or m.compliance_officer_id = v_me)
   order by o.serial_no desc;
 end;
 $function$
@@ -22446,6 +23049,7 @@ AS $function$
       where m.opportunity_id = p_opportunity_id
         and (
           m.technical_incharge_id = public.get_employee_id()
+          or m.compliance_officer_id = public.get_employee_id()
           or public.costing_on_list('evaluation')
         )
     ) then 'participant'
@@ -25957,6 +26561,65 @@ begin
   end if;
   if tg_op = 'DELETE' then return old; end if;
   return new;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.ipas_compliance_from_s0(p_ipas_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_ipas public.ipas;
+  v_components uuid[];
+  v_none integer;
+  v_kinds jsonb;
+begin
+  if public.get_employee_id() is null then
+    return null;
+  end if;
+  if not (
+    coalesce(public.ipas_can_read(), false)
+    or coalesce(public.has_logistics_access(), false)
+    or coalesce(public.is_super_admin(), false)
+  ) then
+    return null;
+  end if;
+
+  select * into v_ipas from public.ipas where id = p_ipas_id;
+  if not found or v_ipas.state is distinct from 'open' or not v_ipas.compliance_asked or v_ipas.compliance_needed is not null then
+    return null;
+  end if;
+
+  -- The distinct Components named by the Requested Items bought on this IPAS's PO.
+  select coalesce(array_agg(distinct i.component_id), '{}') into v_components
+    from public.purchase_request_items i
+   where i.po_number = v_ipas.po_number and i.component_id is not null;
+
+  select count(*) into v_none
+    from public.costing_components c
+   where c.id = any (v_components) and c.cr_answer = 'none';
+
+  select coalesce(jsonb_agg(jsonb_build_object('kind_id', o.id, 'label', o.label, 'active', o.active) order by o.sort, o.label), '[]'::jsonb)
+    into v_kinds
+    from public.ipas_options o
+   where o.list = 'compliance_kind'
+     and o.active
+     and o.id in (
+       select k
+         from public.costing_components c, unnest(c.cr_kind_ids) k
+        where c.id = any (v_components) and c.cr_answer = 'kinds'
+     );
+
+  if jsonb_array_length(v_kinds) > 0 then
+    return jsonb_build_object('state', 'kinds', 'kinds', v_kinds);
+  end if;
+  -- "None needed" starts the answer as No only when every linked product says it.
+  if v_none > 0 and v_none = cardinality(v_components) then
+    return jsonb_build_object('state', 'none', 'kinds', '[]'::jsonb);
+  end if;
+  return null;
 end;
 $function$
 ;
@@ -36597,6 +37260,17 @@ begin
             );
           end if;
 
+        when v_cond.kind = 'costing_compliance_answered' then
+          select id into v_matrix_id
+            from public.costing_matrices
+           where opportunity_id = OLD.id;
+
+          if v_matrix_id is null then
+            v_cond_met := false;
+          else
+            v_cond_met := public.costing_compliance_answered_met(v_matrix_id);
+          end if;
+
         when v_cond.kind = 'tickbox' then
           v_cond_met := exists (
             select 1
@@ -36799,6 +37473,17 @@ begin
                  and s.role = 'evaluation_approved'
                  and s.cleared_at is null
             );
+          end if;
+
+        when v_cond.kind = 'costing_compliance_answered' then
+          select id into v_matrix_id
+            from public.costing_matrices
+           where opportunity_id = OLD.id;
+
+          if v_matrix_id is null then
+            v_cond_met := false;
+          else
+            v_cond_met := public.costing_compliance_answered_met(v_matrix_id);
           end if;
 
         when v_cond.kind = 'tickbox' then
@@ -42022,6 +42707,10 @@ CREATE TRIGGER costing_component_verdict_guard BEFORE UPDATE OF compliance, comp
 CREATE TRIGGER costing_components_cleanup BEFORE DELETE ON public.costing_components FOR EACH ROW EXECUTE FUNCTION costing_components_cleanup();
 CREATE TRIGGER costing_events_write AFTER INSERT OR DELETE OR UPDATE ON public.costing_components FOR EACH ROW EXECUTE FUNCTION costing_write_events();
 CREATE TRIGGER costing_go_lock BEFORE INSERT OR DELETE OR UPDATE ON public.costing_components FOR EACH ROW EXECUTE FUNCTION costing_refuse_when_locked();
+CREATE TRIGGER costing_notify_compliance_required AFTER INSERT OR UPDATE OF cr_answer, cr_kind_ids ON public.costing_components FOR EACH ROW EXECUTE FUNCTION _costing_notify_compliance_required();
+CREATE TRIGGER costing_notify_supplier_lacks AFTER INSERT OR UPDATE OF pr_answer ON public.costing_components FOR EACH ROW EXECUTE FUNCTION _costing_notify_supplier_lacks();
+CREATE TRIGGER costing_requirements_guard BEFORE INSERT OR UPDATE OF cr_answer, cr_kind_ids, cr_note, cr_files, cr_by, cr_at ON public.costing_components FOR EACH ROW EXECUTE FUNCTION costing_requirements_guard();
+CREATE TRIGGER costing_supplier_answer_guard BEFORE INSERT OR UPDATE OF cr_answer, cr_kind_ids, pr_answer, pr_note, pr_files, pr_by, pr_at ON public.costing_components FOR EACH ROW EXECUTE FUNCTION costing_supplier_answer_guard();
 CREATE TRIGGER trg_canvass_null_fill_mark BEFORE UPDATE OF offer_specification ON public.costing_components FOR EACH ROW EXECUTE FUNCTION canvass_null_fill_mark();
 CREATE TRIGGER trg_costing_final_acquire_status AFTER UPDATE OF status ON public.costing_components FOR EACH ROW WHEN ((old.status IS DISTINCT FROM new.status)) EXECUTE FUNCTION costing_final_acquire_touch_component();
 CREATE TRIGGER costing_cost_categories_touch BEFORE UPDATE ON public.costing_cost_categories FOR EACH ROW EXECUTE FUNCTION costing_cost_categories_touch();
@@ -42044,6 +42733,7 @@ CREATE TRIGGER costing_landed_defaults_stamp BEFORE INSERT OR UPDATE ON public.c
 CREATE TRIGGER costing_markup_presets_touch BEFORE UPDATE ON public.costing_markup_presets FOR EACH ROW EXECUTE FUNCTION costing_markup_presets_touch();
 CREATE TRIGGER costing_abc_moved AFTER UPDATE OF abc_mode, abc_total ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_abc_moved_matrix();
 CREATE TRIGGER costing_bands BEFORE INSERT OR DELETE OR UPDATE ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_enforce_bands();
+CREATE TRIGGER costing_check_compliance_officer BEFORE INSERT OR UPDATE OF compliance_officer_id ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_check_compliance_officer();
 CREATE TRIGGER costing_check_incharge BEFORE INSERT OR UPDATE OF sales_incharge_id, purchasing_incharge_id ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_check_incharge();
 CREATE TRIGGER costing_check_technical_incharge BEFORE INSERT OR UPDATE OF technical_incharge_id ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_check_technical_incharge();
 CREATE TRIGGER costing_clear_evaluation_matrix AFTER UPDATE OF compliance, compliance_note ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_clear_evaluation_approval();
@@ -42053,6 +42743,7 @@ CREATE TRIGGER costing_matrices_approval_observe AFTER UPDATE OF compliance ON p
 CREATE TRIGGER costing_matrices_bid_approval_observe AFTER UPDATE OF offer_mode, offer_total ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION _approval_bid_observe();
 CREATE TRIGGER costing_matrices_touch BEFORE UPDATE ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_touch_updated_at();
 CREATE TRIGGER costing_matrix_verdict_guard BEFORE UPDATE ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_matrix_verdict_guard();
+CREATE TRIGGER costing_notify_compliance_officer AFTER INSERT OR UPDATE OF compliance_officer_id ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION _costing_notify_compliance_officer();
 CREATE TRIGGER trg_zz_costing_matrices_default_addon BEFORE INSERT ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_matrices_default_addon();
 CREATE TRIGGER costing_bands BEFORE INSERT OR DELETE OR UPDATE ON public.costing_matrix_money FOR EACH ROW EXECUTE FUNCTION costing_enforce_bands();
 CREATE TRIGGER costing_events_write AFTER INSERT OR DELETE OR UPDATE ON public.costing_matrix_money FOR EACH ROW EXECUTE FUNCTION costing_write_events();

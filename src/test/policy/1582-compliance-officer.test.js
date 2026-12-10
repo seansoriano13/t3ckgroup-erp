@@ -163,7 +163,7 @@ describe("certificate files", () => {
         expect((await stored(productA)).cr_files).toHaveLength(1)
         const foreign = await client.rpc("costing_add_requirement_file", { p_component_id: productA, p_url: "https://example.com/cert.pdf" })
         expect(foreign.error?.code).toBe(INVALID)
-        expect(foreign.error?.message).toBe("ipas_file_link: attach a file you uploaded here, not a link to another site")
+        expect(foreign.error?.message).toBe("costing_requirements: attach a file you uploaded here, not a link to another site")
         const refused = await (await clientFor("outsider")).rpc("costing_add_requirement_file", { p_component_id: productA, p_url: OWN_FILE })
         expect(refused.error?.code).toBe(NOT_ALLOWED)
         const removed = await client.rpc("costing_remove_requirement_file", { p_component_id: productA, p_file_id: added.data.id })

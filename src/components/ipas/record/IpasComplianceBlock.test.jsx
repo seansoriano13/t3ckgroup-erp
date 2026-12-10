@@ -244,6 +244,15 @@ describe("an unanswered IPAS that starts from the S0 Evaluation (#1591)", () => 
     await waitFor(() => expect(service.setCompliance).toHaveBeenCalledWith("ipas-1", true, expect.arrayContaining(["k-NTC", "k-FDA"])))
   })
 
+  it("does not tick a retired kind", async () => {
+    service.complianceFromS0.mockResolvedValue({ state: "kinds", kinds: [{ kindId: "k-NTC", label: "NTC", active: true }, { kindId: "k-OLD", label: "OLD", active: false }] })
+    show({})
+    const picker = await screen.findByTestId("ipas-compliance-picker-ipas-1")
+    const ticked = within(picker).getAllByRole("checkbox").filter((box) => box.getAttribute("aria-checked") === "true")
+    expect(ticked).toHaveLength(1)
+    expect(within(picker).queryByText("OLD")).toBeNull()
+  })
+
   it("starts as No when every linked product is None needed, and saves it only on Save", async () => {
     const user = setupUser()
     service.complianceFromS0.mockResolvedValue({ state: "none", kinds: [] })

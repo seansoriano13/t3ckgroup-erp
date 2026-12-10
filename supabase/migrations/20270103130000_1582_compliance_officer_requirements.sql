@@ -410,7 +410,7 @@ begin
     raise exception 'costing_requirements: the file must be a link to the uploaded file' using errcode = '22023';
   end if;
   if not public._ipas_is_own_file_link(v_url) then
-    raise exception 'ipas_file_link: attach a file you uploaded here, not a link to another site' using errcode = '22023';
+    raise exception 'costing_requirements: attach a file you uploaded here, not a link to another site' using errcode = '22023';
   end if;
   v_name := left(coalesce(nullif(btrim(p_file_name), ''), public._ipas_file_name_from_url(v_url)), 200);
   v_file := jsonb_build_object(

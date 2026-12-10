@@ -7,7 +7,8 @@
 --   * ipas_compliance_from_s0(p_ipas_id): read-only. For an IPAS that asks (compliance_asked), is still open and has
 --     no answer yet (compliance_needed is null), it reads the Components named by the Requested Items bought on the
 --     IPAS's PO (purchase_request_items.po_number = ipas.po_number, component_id not null) and returns
---       { state: 'kinds', kinds: [{ kind_id, label, active }] }   some product needs kinds: the union of them
+--       { state: 'kinds', kinds: [{ kind_id, label, active }] }   some product needs kinds: the union of them, active
+--                                                                  kinds only (a retired kind is not offered for a new answer)
 --       { state: 'none',  kinds: [] }                              every linked product is None needed
 --       null                                                       none linked or answered, mixed none/unanswered
 --                                                                  with no kinds, answered/filed/cancelled/older IPAS
@@ -59,6 +60,7 @@ begin
     into v_kinds
     from public.ipas_options o
    where o.list = 'compliance_kind'
+     and o.active
      and o.id in (
        select k
          from public.costing_components c, unnest(c.cr_kind_ids) k

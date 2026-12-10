@@ -44,7 +44,7 @@ describe("complianceRequirementsAttention (#1582)", () => {
 describe("supplierAnswerAttention (#1589)", () => {
   const withProducts = (purchasing, components) => ({ matrix: { id: "m1", purchasing_incharge_id: purchasing }, bands: [], tenderLines: [{ components }] });
 
-  it("tells the Purchasing Incharge how many products wait for the supplier's answer", () => {
+  it("tells the Purchasing Incharge how many products wait for the supplier's answer, Checking included", () => {
     const m = withProducts("u1", [
       { cr_answer: "kinds", pr_answer: null },
       { cr_answer: "kinds", pr_answer: "checking" },
@@ -52,7 +52,7 @@ describe("supplierAnswerAttention (#1589)", () => {
       { cr_answer: "none", pr_answer: null },
       { cr_answer: null, pr_answer: null },
     ]);
-    expect(supplierAnswerAttention(m, "u1")?.text).toBe("2 products wait for the supplier's Compliance Requirements answer.");
+    expect(supplierAnswerAttention(m, "u1")?.text).toBe("3 products wait for the supplier's Compliance Requirements answer.");
     expect(supplierAnswerAttention(withProducts("u1", [{ cr_answer: "kinds", pr_answer: null }]), "u1")?.text).toBe("1 product waits for the supplier's Compliance Requirements answer.");
   });
 
@@ -60,7 +60,7 @@ describe("supplierAnswerAttention (#1589)", () => {
     const waiting = [{ cr_answer: "kinds", pr_answer: null }];
     expect(supplierAnswerAttention(withProducts("u1", waiting), "u2")).toBeNull();
     expect(supplierAnswerAttention(withProducts(null, waiting), "u1")).toBeNull();
-    expect(supplierAnswerAttention(withProducts("u1", [{ cr_answer: "kinds", pr_answer: "has" }]), "u1")).toBeNull();
+    expect(supplierAnswerAttention(withProducts("u1", [{ cr_answer: "kinds", pr_answer: "has" }, { cr_answer: "kinds", pr_answer: "lacks" }]), "u1")).toBeNull();
     expect(supplierAnswerAttention(null, "u1")).toBeNull();
   });
 });

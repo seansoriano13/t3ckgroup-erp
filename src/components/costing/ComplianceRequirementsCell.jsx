@@ -9,6 +9,8 @@ import { Textarea } from "../ui/textarea";
 import { DocumentFiles } from "../ipas/DocumentFiles";
 import { costingMatrixService } from "../../services/costingMatrixService";
 import {
+  COMPLIANCE_NOTE_MAX,
+  COMPLIANCE_REQUIREMENTS_ANSWER,
   COMPLIANCE_REQUIREMENTS_LABEL,
   COMPLIANCE_REQUIREMENTS_NONE,
   COMPLIANCE_REQUIREMENTS_NOT_ANSWERED,
@@ -18,41 +20,18 @@ import {
 } from "../../constants/costing";
 import { refusalMessage } from "./gridFormat";
 
-const NOTE_MAX = 500;
-
 export const complianceKindsKey = ["costing", "compliance-kinds"];
 
-/** The files of an answer as DocumentFiles reads them. */
-const filesOf = (component) => (component.cr_files ?? []).map((file) => ({ id: file.id, url: file.url, fileName: file.file_name }));
+/** The files of an answer as DocumentFiles reads them: `cr_files` (Compliance Requirements) or `pr_files` (the supplier's). */
+const filesOf = (component, column = "cr_files") => (component[column] ?? []).map((file) => ({ id: file.id, url: file.url, fileName: file.file_name }));
 
 /**
- * One product's Compliance Requirements (#1582, spec #1579): not answered yet, None needed, or the kinds it needs,
- * with an optional note and certificate files. Everyone who reads the S0 Evaluation reads it; only the named
- * Compliance Officer or a Super Admin writes it (`canWrite`), and the database refuses anyone else. Never called
- * just "Compliance": that is the Technical in-charge's verdict. `onChanged` runs after each save.
- *
- * A product that needs kinds also shows Purchasing's answer for the supplier (#1589): not asked yet, Checking, Supplier
- * has it or Supplier doesn't have it, with a note and the supplier's certificate. The Purchasing side or a Super Admin
- * writes it (`canAnswerSupplier`); the database refuses anyone else.
+ * Runs one save: clears the last error, shows `saving` while it works, then refreshes through `onChanged`. `run` says
+ * whether it worked; a refusal lands in `error` in the database's own words.
  */
-export default function ComplianceRequirementsCell({ component, canWrite = false, canAnswerSupplier = false, onChanged }) {
-  const [editing, setEditing] = useState(false);
+function useRun(onChanged) {
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
-
-  const kinds = useQuery({
-    queryKey: complianceKindsKey,
-    queryFn: () => costingMatrixService.complianceKinds(),
-    staleTime: 5 * 60_000,
-    retry: false,
-  });
-  const kindList = kinds.data ?? [];
-  const held = component.cr_kind_ids ?? [];
-  const labelOf = (id) => kindList.find((kind) => kind.id === id)?.label ?? "A kind";
-  const answer = component.cr_answer ?? null;
-  const note = String(component.cr_note ?? "").trim();
-  const files = filesOf(component);
-
   const run = async (work) => {
     setError(null);
     setSaving(true);
@@ -67,6 +46,62 @@ export default function ComplianceRequirementsCell({ component, canWrite = false
       setSaving(false);
     }
   };
+  return { run, saving, error, setError };
+}
+
+/** A row of choices, one pressed: the answer buttons of both editors. `options` are `[value, label]`. */
+function AnswerChoices({ label, options, value, onChange }) {
+  return (
+    <div className="flex flex-wrap gap-1.5" role="group" aria-label={label}>
+      {options.map(([option, text]) => (
+        <Button key={text} type="button" size="sm" variant={value === option ? "default" : "outline"} aria-pressed={value === option} onClick={() => onChange(option)}>
+          {text}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+/** Save and Cancel under an editor. */
+function SaveCancel({ saving, saveDisabled, onSave, onCancel }) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Button type="button" size="sm" disabled={saving || saveDisabled} onClick={onSave}>
+        {saving ? "Saving…" : "Save"}
+      </Button>
+      <Button type="button" size="sm" variant="ghost" disabled={saving} onClick={onCancel}>
+        Cancel
+      </Button>
+    </div>
+  );
+}
+
+/**
+ * One product's Compliance Requirements (#1582, spec #1579): not answered yet, None needed, or the kinds it needs,
+ * with an optional note and certificate files. Everyone who reads the S0 Evaluation reads it; only the named
+ * Compliance Officer or a Super Admin writes it (`canWrite`), and the database refuses anyone else. Never called
+ * just "Compliance": that is the Technical in-charge's verdict. `onChanged` runs after each save.
+ *
+ * A product that needs kinds also shows Purchasing's answer for the supplier (#1589): not asked yet, Checking, Supplier
+ * has it or Supplier doesn't have it, with a note and the supplier's certificate. The Purchasing side or a Super Admin
+ * writes it (`canAnswerSupplier`); the database refuses anyone else.
+ */
+export default function ComplianceRequirementsCell({ component, canWrite = false, canAnswerSupplier = false, onChanged }) {
+  const [editing, setEditing] = useState(false);
+  const { run, saving, error, setError } = useRun(onChanged);
+
+  const kinds = useQuery({
+    queryKey: complianceKindsKey,
+    queryFn: () => costingMatrixService.complianceKinds(),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+  const kindList = kinds.data ?? [];
+  const held = component.cr_kind_ids ?? [];
+  const labelOf = (id) => kindList.find((kind) => kind.id === id)?.label ?? "A kind";
+  const answer = component.cr_answer ?? null;
+  const note = String(component.cr_note ?? "").trim();
+  const files = filesOf(component);
 
   const attach = (picked) =>
     run(async () => {
@@ -102,8 +137,8 @@ export default function ComplianceRequirementsCell({ component, canWrite = false
     <div className="space-y-1.5" data-testid="compliance-requirements">
       <div className="flex flex-wrap items-center gap-1">
         {answer === null && <StatusBadge label={COMPLIANCE_REQUIREMENTS_NOT_ANSWERED} theme="mauve" title={COMPLIANCE_REQUIREMENTS_LABEL} />}
-        {answer === "none" && <StatusBadge label={COMPLIANCE_REQUIREMENTS_NONE} theme="green" title={COMPLIANCE_REQUIREMENTS_LABEL} />}
-        {answer === "kinds" && held.map((id) => <StatusBadge key={id} label={labelOf(id)} theme="amber" title={COMPLIANCE_REQUIREMENTS_LABEL} />)}
+        {answer === COMPLIANCE_REQUIREMENTS_ANSWER.NONE && <StatusBadge label={COMPLIANCE_REQUIREMENTS_NONE} theme="green" title={COMPLIANCE_REQUIREMENTS_LABEL} />}
+        {answer === COMPLIANCE_REQUIREMENTS_ANSWER.KINDS && held.map((id) => <StatusBadge key={id} label={labelOf(id)} theme="amber" title={COMPLIANCE_REQUIREMENTS_LABEL} />)}
       </div>
       {note && <p className="whitespace-pre-line break-words text-xs text-foreground">{component.cr_note}</p>}
       {papers}
@@ -117,7 +152,7 @@ export default function ComplianceRequirementsCell({ component, canWrite = false
           {error}
         </p>
       )}
-      {answer === "kinds" && <SupplierAnswer component={component} canWrite={canAnswerSupplier} onChanged={onChanged} />}
+      {answer === COMPLIANCE_REQUIREMENTS_ANSWER.KINDS && <SupplierAnswer component={component} canWrite={canAnswerSupplier} onChanged={onChanged} />}
     </div>
   );
 }
@@ -125,66 +160,36 @@ export default function ComplianceRequirementsCell({ component, canWrite = false
 /** Purchasing's answer for the supplier on one product that needs kinds (#1589). */
 function SupplierAnswer({ component, canWrite, onChanged }) {
   const [editing, setEditing] = useState(false);
-  const [error, setError] = useState(null);
-  const [saving, setSaving] = useState(false);
+  const { run, saving, error, setError } = useRun(onChanged);
   const [choice, setChoice] = useState(component.pr_answer ?? null);
   const [note, setNote] = useState(component.pr_note ?? "");
   const answer = component.pr_answer ?? null;
-  const files = (component.pr_files ?? []).map((file) => ({ id: file.id, url: file.url, fileName: file.file_name }));
-  const tooLong = note.length > NOTE_MAX;
-
-  const run = async (work) => {
-    setError(null);
-    setSaving(true);
-    try {
-      await work();
-      await onChanged?.();
-      return true;
-    } catch (err) {
-      setError(refusalMessage(err));
-      return false;
-    } finally {
-      setSaving(false);
-    }
-  };
+  const files = filesOf(component, "pr_files");
+  const tooLong = note.length > COMPLIANCE_NOTE_MAX;
 
   return (
     <div className="space-y-1.5 border-t border-border pt-1.5" data-testid="supplier-answer">
       <p className="text-xs font-medium text-muted-foreground">Purchasing, for the supplier</p>
       {editing && canWrite ? (
         <div className="space-y-2">
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label={`Supplier answer for ${component.number}`}>
-            {[[null, SUPPLIER_ANSWER_NOT_ANSWERED], ...Object.entries(SUPPLIER_ANSWER_LABEL)].map(([value, label]) => (
-              <Button key={label} type="button" size="sm" variant={choice === value ? "default" : "outline"} aria-pressed={choice === value} onClick={() => setChoice(value)}>
-                {label}
-              </Button>
-            ))}
-          </div>
-          <Textarea label="Note (optional)" rows={2} value={note} error={tooLong ? `Up to ${NOTE_MAX} characters.` : undefined} onChange={(event) => setNote(event.target.value)} />
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              size="sm"
-              disabled={saving || tooLong}
-              onClick={async () => {
-                if (await run(() => costingMatrixService.setSupplierAnswer(component.id, { answer: choice, note }))) setEditing(false);
-              }}
-            >
-              {saving ? "Saving…" : "Save"}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              disabled={saving}
-              onClick={() => {
-                setError(null);
-                setEditing(false);
-              }}
-            >
-              Cancel
-            </Button>
-          </div>
+          <AnswerChoices
+            label={`Supplier answer for ${component.number}`}
+            options={[[null, SUPPLIER_ANSWER_NOT_ANSWERED], ...Object.entries(SUPPLIER_ANSWER_LABEL)]}
+            value={choice}
+            onChange={setChoice}
+          />
+          <Textarea label="Note (optional)" rows={2} value={note} error={tooLong ? `Up to ${COMPLIANCE_NOTE_MAX} characters.` : undefined} onChange={(event) => setNote(event.target.value)} />
+          <SaveCancel
+            saving={saving}
+            saveDisabled={tooLong}
+            onSave={async () => {
+              if (await run(() => costingMatrixService.setSupplierAnswer(component.id, { answer: choice, note }))) setEditing(false);
+            }}
+            onCancel={() => {
+              setError(null);
+              setEditing(false);
+            }}
+          />
         </div>
       ) : (
         <>
@@ -243,8 +248,8 @@ function Editor({ component, kindList, kindsFailed, saving, error, onCancel, onS
   const held = new Set(component.cr_kind_ids ?? []);
   // New answers are offered the active kinds only; a retired kind the product already holds stays on the list.
   const choices = kindList.filter((kind) => kind.active || held.has(kind.id));
-  const tooLong = note.length > NOTE_MAX;
-  const needsKind = answer === "kinds" && picked.size === 0;
+  const tooLong = note.length > COMPLIANCE_NOTE_MAX;
+  const needsKind = answer === COMPLIANCE_REQUIREMENTS_ANSWER.KINDS && picked.size === 0;
   const toggle = (id, on) =>
     setPicked((previous) => {
       const next = new Set(previous);
@@ -255,18 +260,17 @@ function Editor({ component, kindList, kindsFailed, saving, error, onCancel, onS
 
   return (
     <div className="space-y-2" data-testid="compliance-requirements-editor">
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label={`${COMPLIANCE_REQUIREMENTS_LABEL} for ${component.number}`}>
-        {[
+      <AnswerChoices
+        label={`${COMPLIANCE_REQUIREMENTS_LABEL} for ${component.number}`}
+        options={[
           [null, COMPLIANCE_REQUIREMENTS_NOT_ANSWERED],
-          ["none", COMPLIANCE_REQUIREMENTS_NONE],
-          ["kinds", "Needs kinds"],
-        ].map(([value, label]) => (
-          <Button key={label} type="button" size="sm" variant={answer === value ? "default" : "outline"} aria-pressed={answer === value} onClick={() => setAnswer(value)}>
-            {label}
-          </Button>
-        ))}
-      </div>
-      {answer === "kinds" &&
+          [COMPLIANCE_REQUIREMENTS_ANSWER.NONE, COMPLIANCE_REQUIREMENTS_NONE],
+          [COMPLIANCE_REQUIREMENTS_ANSWER.KINDS, "Needs kinds"],
+        ]}
+        value={answer}
+        onChange={setAnswer}
+      />
+      {answer === COMPLIANCE_REQUIREMENTS_ANSWER.KINDS &&
         (kindsFailed ? (
           <p className="text-xs font-medium text-destructive">The kinds could not be loaded.</p>
         ) : (
@@ -285,7 +289,7 @@ function Editor({ component, kindList, kindsFailed, saving, error, onCancel, onS
         label="Note (optional)"
         rows={2}
         value={note}
-        error={tooLong ? `Up to ${NOTE_MAX} characters.` : undefined}
+        error={tooLong ? `Up to ${COMPLIANCE_NOTE_MAX} characters.` : undefined}
         onChange={(event) => setNote(event.target.value)}
       />
       {needsKind && <p className="text-xs text-muted-foreground">Pick at least one kind.</p>}
@@ -294,14 +298,7 @@ function Editor({ component, kindList, kindsFailed, saving, error, onCancel, onS
           {error}
         </p>
       )}
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" size="sm" disabled={saving || tooLong || needsKind} onClick={() => onSave({ answer, kindIds: [...picked], note })}>
-          {saving ? "Saving…" : "Save"}
-        </Button>
-        <Button type="button" size="sm" variant="ghost" disabled={saving} onClick={onCancel}>
-          Cancel
-        </Button>
-      </div>
+      <SaveCancel saving={saving} saveDisabled={tooLong || needsKind} onSave={() => onSave({ answer, kindIds: [...picked], note })} onCancel={onCancel} />
     </div>
   );
 }

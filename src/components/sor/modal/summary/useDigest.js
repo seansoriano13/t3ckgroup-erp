@@ -8,7 +8,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { opportunityService } from "../../../../services/opportunityService";
 import { currentVisitTaskRows } from "../../../../constants/sorTasks";
-import { COSTING_BAND } from "../../../../constants/costing";
+import { COMPLIANCE_REQUIREMENTS_ANSWER, COSTING_BAND, SUPPLIER_ANSWER } from "../../../../constants/costing";
 import { useCostingMatrix } from "../../../costing/useCostingMatrix";
 import { blockedLabels, formatPHP, itemsTotal, stageMoves, teamRows } from "./shared";
 
@@ -75,11 +75,11 @@ export function complianceRequirementsAttention(matrix, actorId) {
 
 /**
  * The Purchasing Incharge's reminder (#1589, spec #1579): how many products need Compliance Requirements kinds and
- * wait for the supplier's answer. Shown to the S0 Evaluation's Purchasing Incharge only.
+ * wait for the supplier's answer: not asked yet, or still Checking. Shown to the S0 Evaluation's Purchasing Incharge only.
  */
 export function supplierAnswerAttention(matrix, actorId) {
   if (!matrix?.matrix || !actorId || matrix.matrix.purchasing_incharge_id !== actorId) return null;
-  const waiting = (matrix.tenderLines ?? []).flatMap((line) => line.components ?? []).filter((c) => c.cr_answer === "kinds" && !c.pr_answer).length;
+  const waiting = (matrix.tenderLines ?? []).flatMap((line) => line.components ?? []).filter((c) => c.cr_answer === COMPLIANCE_REQUIREMENTS_ANSWER.KINDS && (!c.pr_answer || c.pr_answer === SUPPLIER_ANSWER.CHECKING)).length;
   if (waiting === 0) return null;
   return {
     key: "supplier-answer",

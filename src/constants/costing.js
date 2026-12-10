@@ -342,10 +342,19 @@ export const COMPLIANCE_THEME = { complies: "green", deviates: "amber" };
 export const COMPLIANCE_REQUIREMENTS_LABEL = "Compliance Requirements";
 export const COMPLIANCE_REQUIREMENTS_NOT_ANSWERED = "Not answered";
 export const COMPLIANCE_REQUIREMENTS_NONE = "None needed";
+/** The stored answers of a product's Compliance Requirements: `none` (None needed) or `kinds` (one or more kinds). */
+export const COMPLIANCE_REQUIREMENTS_ANSWER = { NONE: "none", KINDS: "kinds" };
+/** The longest note on a Compliance Requirements answer or on Purchasing's answer for the supplier (a database CHECK says the same). */
+export const COMPLIANCE_NOTE_MAX = 500;
 
 /** Purchasing's answer for a product that needs kinds (#1589): asked of the supplier, one answer per product. */
-export const SUPPLIER_ANSWER_LABEL = { checking: "Checking", has: "Supplier has it", lacks: "Supplier doesn't have it" };
-export const SUPPLIER_ANSWER_THEME = { checking: "blue", has: "green", lacks: "red" };
+export const SUPPLIER_ANSWER = { CHECKING: "checking", HAS: "has", LACKS: "lacks" };
+export const SUPPLIER_ANSWER_LABEL = {
+  [SUPPLIER_ANSWER.CHECKING]: "Checking",
+  [SUPPLIER_ANSWER.HAS]: "Supplier has it",
+  [SUPPLIER_ANSWER.LACKS]: "Supplier doesn't have it",
+};
+export const SUPPLIER_ANSWER_THEME = { [SUPPLIER_ANSWER.CHECKING]: "blue", [SUPPLIER_ANSWER.HAS]: "green", [SUPPLIER_ANSWER.LACKS]: "red" };
 export const SUPPLIER_ANSWER_NOT_ANSWERED = "Supplier not asked yet";
 
 /** What a refused column is called on screen: `table.column` -> words. */
