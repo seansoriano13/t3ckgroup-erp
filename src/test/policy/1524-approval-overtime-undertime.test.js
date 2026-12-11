@@ -9,7 +9,7 @@
 import { describe, it, expect, afterAll, afterEach, beforeAll } from "vitest"
 import { clientFor, ensureCastLoaded, ids } from "./support/cast.js"
 import { serviceClient } from "./support/stack.js"
-import { purgeEngine, runApprovalContract, setMode } from "./support/approvalContract.js"
+import { purgeEngine, runApprovalContract } from "./support/approvalContract.js"
 
 const svc = () => serviceClient()
 const rpc = async (who, name, args) => (await clientFor(who)).rpc(name, args)
@@ -110,23 +110,9 @@ for (const [type, t] of Object.entries(TYPES)) {
         notAsked: "ordinary",
         cannotRead: "outsider",
         canChange: true,
-        silentBells: 0, // the old way tells HR from the app, not from the database
         setup: () => setBalance(ids.dealOwner, 100),
         teardown: cleanUp,
         open: () => makeRequest(type),
-        twoStep: {
-            steps: ["head", "hr"],
-            open: () => makeRequest(type, { headId: ids.head }),
-            answerFirst: async (id) => {
-                const { error } = await svc().from(t.table)
-                    .update({ head_status: "APPROVED", head_decided_at: new Date().toISOString(), head_id: ids.head }).eq("id", id)
-                if (error) throw error
-            },
-            answerLast: async (id) => {
-                const r = await rpc("hr", t.decide, oldArgs(type, id, t.yes, null, null, "hr"))
-                if (r.error) throw new Error(r.error.message)
-            },
-        },
         fields: async (id) => {
             const r = await rowOf(type, id)
             return { state: STATUS(r.status), by: r.hr_processed_by, reason: r.hr_notes }
@@ -134,6 +120,7 @@ for (const [type, t] of Object.entries(TYPES)) {
         breakApply: (id) => svc().from(t.table).delete().eq("id", id),
         bells: async (id, who) =>
             (await svc().from("notifications").select("id").eq("reference_id", id).eq("type", `${t.base}_NEEDED`).eq("recipient_id", ids[who])).data,
+        oldPathRefused: true, // the decision functions are closed to people (#1529)
         oldPath: (id, who, a, reason = null) =>
             rpc(who, t.decide, oldArgs(type, id, a === "approved" ? t.yes : "REJECTED", reason, null, who)),
         oldFieldWrite: async (id, a) => {
@@ -151,30 +138,20 @@ for (const [type, t] of Object.entries(TYPES)) {
 describe("Overtime and undertime through the engine", () => {
     beforeAll(async () => {
         await ensureCastLoaded()
-        for (const type of Object.keys(TYPES)) await setMode(type, "live")
     })
     afterEach(cleanUp)
     afterAll(async () => {
-        for (const type of Object.keys(TYPES)) await setMode(type, "off")
         await cleanUp()
     })
 
-    // The old way and the engine, for the same request. Each runs on a fresh request with the same balance.
-    const bothWays = async (type, { hours, balance, headId = null, old, engine }) => {
-        const out = {}
-        for (const way of ["old", "engine"]) {
-            await setBalance(ids.dealOwner, balance)
-            await setMode(type, way === "engine" ? "live" : "off")
-            const id = await makeRequest(type, { hours, headId })
-            await (way === "old" ? old : engine)(id)
-            out[way] = await snapshot(type, id)
-            if (way === "engine") out.engineId = id
-        }
-        await setMode(type, "live")
-        return out
+    // The engine's answer on a fresh request with the given balance. (The old functions are closed to people since #1529,
+    // so there is no old way left to compare with.)
+    const throughEngine = async (type, { hours, balance, headId = null, engine }) => {
+        await setBalance(ids.dealOwner, balance)
+        const id = await makeRequest(type, { hours, headId })
+        await engine(id)
+        return { engine: await snapshot(type, id), engineId: id }
     }
-    const oldDecide = (type, status, notes = null, hours = null) => (id) =>
-        rpc("hr", TYPES[type].decide, oldArgs(type, id, status, notes, hours, "hr")).then((r) => { if (r.error) throw new Error(r.error.message) })
     const engineDecide = (type, a, reason = null, detail = {}) => async (id) => {
         const r = await answer(type, "hr", id, "hr", a, reason, a === "approved" ? { ...TYPES[type].yesDetail, ...detail } : detail)
         if (r.error) throw new Error(r.error.message)
@@ -183,71 +160,53 @@ describe("Overtime and undertime through the engine", () => {
     for (const type of Object.keys(TYPES)) {
         const t = TYPES[type]
         describe(type, () => {
-            it("leaves the same hours, credits and records when approved", async () => {
-                const r = await bothWays(type, { hours: 4, balance: 50, old: oldDecide(type, t.yes), engine: engineDecide(type, "approved") })
-                expect(r.engine).toEqual(r.old)
+            it("sets the hours, credits and records when approved", async () => {
+                const r = await throughEngine(type, { hours: 4, balance: 50, engine: engineDecide(type, "approved") })
                 expect(r.engine.row.status).toBe(t.yes)
                 expect(r.engine.balance).toBe(type === "overtime" ? 54 : 50)
             })
 
-            it("leaves the same hours, credits and records when HR approves fewer hours", async () => {
-                const r = await bothWays(type, {
+            it("sets the hours, credits and records when HR approves fewer hours", async () => {
+                const r = await throughEngine(type, {
                     hours: 4, balance: 50,
-                    old: oldDecide(type, t.yes, null, 3),
                     engine: engineDecide(type, "approved", null, { approved_hours: 3 }),
                 })
-                expect(r.engine).toEqual(r.old)
                 expect(Number(r.engine.row.approved_hours)).toBe(3)
                 expect(r.engine.balance).toBe(type === "overtime" ? 53 : 50)
             })
 
-            it("leaves the same hours, credits and records when declined", async () => {
-                const r = await bothWays(type, {
-                    hours: 4, balance: 50, old: oldDecide(type, "REJECTED", "No cover"), engine: engineDecide(type, "declined", "No cover"),
+            it("sets the hours, credits and records when declined", async () => {
+                const r = await throughEngine(type, {
+                    hours: 4, balance: 50, engine: engineDecide(type, "declined", "No cover"),
                 })
-                expect(r.engine).toEqual(r.old)
                 expect(r.engine.row.status).toBe("REJECTED")
                 expect(r.engine.balance).toBe(50)
             })
 
-            it("leaves the same hours, credits and records when undone", async () => {
-                const r = await bothWays(type, {
+            it("sets the hours, credits and records when undone", async () => {
+                const r = await throughEngine(type, {
                     hours: 4, balance: 50,
-                    old: async (id) => {
-                        await oldDecide(type, t.yes)(id)
-                        const u = await rpc("hr", t.undo, { p_request_id: id, p_hr_id: ids.hr })
-                        if (u.error) throw new Error(u.error.message)
-                    },
                     engine: async (id) => {
                         await engineDecide(type, "approved")(id)
                         const u = await takeBack(type, "hr", id, "hr", "Wrong request")
                         if (u.error) throw new Error(u.error.message)
                     },
                 })
-                expect(r.engine).toEqual(r.old)
                 expect(r.engine.row.status).toBe("PENDING")
                 expect(r.engine.balance).toBe(50)
                 const { approvals } = await engineRows(type, r.engineId)
                 expect(approvals[0].state).toBe("waiting")
             })
 
-            it("leaves the same hours, credits and records when a head's no is overridden", async () => {
-                const r = await bothWays(type, {
+            it("sets the hours, credits and records when a head's no is overridden", async () => {
+                const r = await throughEngine(type, {
                     hours: 4, balance: 50, headId: ids.head,
-                    old: async (id) => {
-                        const { error } = await svc().from(t.table)
-                            .update({ head_status: "REJECTED", head_note: "Short-staffed", head_decided_at: new Date().toISOString(), head_id: ids.head, hr_override: true })
-                            .eq("id", id)
-                        if (error) throw error
-                        await oldDecide(type, t.yes, "Cover found")(id)
-                    },
                     engine: async (id) => {
                         const h = await answer(type, "head", id, "head", "declined", "Short-staffed")
                         if (h.error) throw new Error(h.error.message)
                         await engineDecide(type, "approved", "Cover found")(id)
                     },
                 })
-                expect(r.engine).toEqual(r.old)
                 expect(r.engine.row).toMatchObject({ status: t.yes, hr_override: true, head_status: "REJECTED", head_note: "Short-staffed", hr_notes: "Cover found" })
             })
 
@@ -257,8 +216,7 @@ describe("Overtime and undertime through the engine", () => {
                     const { error } = await c.from(t.table).update({ status: "CANCELLED" }).eq("id", id).eq("status", "PENDING")
                     if (error) throw new Error(error.message)
                 }
-                const r = await bothWays(type, { hours: 4, balance: 50, old: withdraw, engine: withdraw })
-                expect(r.engine).toEqual(r.old)
+                const r = await throughEngine(type, { hours: 4, balance: 50, engine: withdraw })
                 expect(r.engine.row.status).toBe("CANCELLED")
                 const { approvals } = await engineRows(type, r.engineId)
                 expect(approvals[0].state).toBe("cancelled")
@@ -287,21 +245,6 @@ describe("Overtime and undertime through the engine", () => {
                 expect(await balanceOf(ids.dealOwner)).toBe(50)
             })
 
-            it("never deadlocks when the engine and the old path answer the same request at once", async () => {
-                await setBalance(ids.dealOwner, 50)
-                const id = await makeRequest(type)
-                const both = await Promise.all([
-                    answer(type, "leaveManager", id, "hr", "approved", null, t.yesDetail),
-                    rpc("hr", t.decide, oldArgs(type, id, t.yes, null, null, "hr")),
-                ])
-                expect(both.some((r) => r.error?.code === "40P01" || r.error?.code === "40001")).toBe(false)
-                expect(both.filter((r) => !r.error).length).toBeGreaterThanOrEqual(1)
-                expect((await rowOf(type, id)).status).toBe(t.yes)
-                expect(await balanceOf(ids.dealOwner)).toBe(type === "overtime" ? 54 : 50) // credited once
-                const { approvals } = await engineRows(type, id)
-                expect(approvals).toHaveLength(1)
-                expect(approvals[0].state).toBe("approved")
-            })
         })
     }
 
@@ -369,15 +312,9 @@ describe("Overtime and undertime through the engine", () => {
     describe("the department head", () => {
         for (const type of Object.keys(TYPES)) {
             const t = TYPES[type]
-            it(`${type}: the head says yes, then HR; leaves the same records as the old way`, async () => {
-                const r = await bothWays(type, {
+            it(`${type}: the head says yes, then HR`, async () => {
+                const r = await throughEngine(type, {
                     hours: 4, balance: 50, headId: ids.head,
-                    old: async (id) => {
-                        const { error } = await svc().from(t.table)
-                            .update({ head_status: "APPROVED", head_decided_at: new Date().toISOString(), head_id: ids.head }).eq("id", id)
-                        if (error) throw error
-                        await oldDecide(type, t.yes)(id)
-                    },
                     engine: async (id) => {
                         expect(await waitingFor(type, "head", id)).toBe(true)
                         expect(await waitingFor(type, "hr", id)).toBe(true) // HR may answer for the head, as today
@@ -386,8 +323,6 @@ describe("Overtime and undertime through the engine", () => {
                         await engineDecide(type, "approved")(id)
                     },
                 })
-                expect(r.engine.row).toEqual(r.old.row)
-                expect(r.engine.balance).toEqual(r.old.balance)
                 expect(r.engine.row).toMatchObject({ head_status: "APPROVED", head_id: ids.head, hr_override: false, status: t.yes })
             })
 
@@ -487,17 +422,5 @@ describe("Overtime and undertime through the engine", () => {
             expect(await waitingFor("overtime", "leaveManager", id)).toBe(true)
         })
 
-        for (const type of Object.keys(TYPES)) {
-            it(`${type}: finds no difference across a head yes, a head no and an HR answer`, async () => {
-                await setBalance(ids.dealOwner, 50)
-                const a = await makeRequest(type, { headId: ids.head })
-                const b = await makeRequest(type, { headId: ids.head })
-                await answer(type, "head", a, "head", "approved")
-                await answer(type, "head", b, "head", "declined", "No")
-                await answer(type, "hr", a, "hr", "approved", null, TYPES[type].yesDetail)
-                const { data } = await svc().rpc("approval_agreement_check", { p_type: type })
-                expect((data ?? []).filter((d) => [a, b].includes(d.record_id))).toEqual([])
-            })
-        }
     })
 })

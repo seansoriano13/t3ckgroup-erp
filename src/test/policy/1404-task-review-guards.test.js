@@ -5,8 +5,9 @@
  *   an employee cannot complete or grade their own task, but can submit it and resubmit it
  *   the head of the same department can review it
  *   a Group Task member cannot write their own grade, and nobody but HR verifies a Group Task
- *   the evaluator, a plain employee, rates every member through group_task_rate_members
+ *   the evaluator, a plain employee, rates every member through the approval engine's rate step (#1529)
  *   anybody else is refused, and a member of another Group Task refuses the whole rating
+ *   HR verifies through the engine too; writing the Group Task directly is refused (#1529)
  */
 import { describe, it, expect, beforeAll, afterAll } from "vitest"
 import { clientFor, ensureCastLoaded, ids } from "./support/cast.js"
@@ -15,6 +16,9 @@ import { tryInsert, tryUpdate, RLS_VIOLATION } from "./support/access.js"
 import { MARKER, makeTask, makeGroupTask } from "./support/rows.js"
 
 const svc = () => serviceClient()
+// The Evaluator's rating is the Group Task Approval's rate step (#1529).
+const rate = (client, taskId, ratings) =>
+    client.rpc("approval_answer", { p_type: "group_task", p_record: taskId, p_step: "rate", p_answer: "approved", p_detail: { ratings } })
 const madeTasks = []
 const madeGroups = []
 
@@ -171,12 +175,8 @@ describe("Group Task review fields", () => {
         const { taskId, members } = await newGroup()
         const ordinary = await clientFor("ordinary")
 
-        const { data, error } = await ordinary.rpc("group_task_rate_members", {
-            p_group_task_id: taskId,
-            p_ratings: members.map((member_id) => ({ member_id, grade: 90, grade_remarks: "ok" })),
-        })
+        const { error } = await rate(ordinary, taskId, members.map((member_id) => ({ member_id, grade: 90, grade_remarks: "ok" })))
         expect(error).toBeNull()
-        expect(data).toBe(2)
 
         const rows = (await memberRows(taskId)).data
         expect(rows.every((m) => m.grade === 90 && m.rated_by === ids.ordinary)).toBe(true)
@@ -187,10 +187,7 @@ describe("Group Task review fields", () => {
         const { taskId, members } = await newGroup()
         const outsider = await clientFor("outsider")
 
-        const { error } = await outsider.rpc("group_task_rate_members", {
-            p_group_task_id: taskId,
-            p_ratings: members.map((member_id) => ({ member_id, grade: 90 })),
-        })
+        const { error } = await rate(outsider, taskId, members.map((member_id) => ({ member_id, grade: 90 })))
         expect(error?.code).toBe(RLS_VIOLATION)
 
         expect((await memberRows(taskId)).data.every((m) => m.grade == null)).toBe(true)
@@ -202,13 +199,10 @@ describe("Group Task review fields", () => {
         const other = await newGroup()
         const ordinary = await clientFor("ordinary")
 
-        const { error } = await ordinary.rpc("group_task_rate_members", {
-            p_group_task_id: taskId,
-            p_ratings: [
-                { member_id: members[0], grade: 90 },
-                { member_id: other.members[0], grade: 90 },
-            ],
-        })
+        const { error } = await rate(ordinary, taskId, [
+            { member_id: members[0], grade: 90 },
+            { member_id: other.members[0], grade: 90 },
+        ])
         expect(error).not.toBeNull()
 
         expect((await memberRows(taskId)).data.every((m) => m.grade == null)).toBe(true)
@@ -231,22 +225,20 @@ describe("Group Task review fields", () => {
         const { taskId } = await newGroup()
         const ordinary = await clientFor("ordinary")
 
-        const { error } = await ordinary.rpc("group_task_rate_members", {
-            p_group_task_id: taskId,
-            p_ratings: null,
-        })
+        const { error } = await rate(ordinary, taskId, null)
         expect(error).not.toBeNull()
         expect((await groupRow(taskId)).status).toBe("AWAITING_EVALUATION")
     })
 
     // The read rule shows HR only the Group Tasks they are on (a Super Admin sees them all).
-    it("lets HR verify a Group Task they are on", async () => {
-        const { taskId } = await newGroup()
+    it("lets HR verify a Group Task they are on through the engine, and refuses writing it directly (#1529)", async () => {
+        const { taskId, members } = await newGroup()
         const added = await svc()
             .from("committee_task_members")
             .insert({ committee_task_id: taskId, employee_id: ids.hr, task_description: `${MARKER} HR` })
         if (added.error) throw new Error(`Seeding HR as a member: ${added.error.message}`)
-        await svc().from("committee_tasks").update({ status: "HR_PENDING" }).eq("id", taskId)
+        const ordinary = await clientFor("ordinary")
+        expect((await rate(ordinary, taskId, members.map((member_id) => ({ member_id, grade: 4 })))).error).toBeNull()
         const hr = await clientFor("hr")
 
         const res = await tryUpdate(hr, "committee_tasks", taskId, {
@@ -256,6 +248,12 @@ describe("Group Task review fields", () => {
             hr_verified_by: ids.hr,
             hr_remarks: "Checked",
         })
-        expect(res.affected).toBe(1)
+        expect(res.ok).toBe(false)
+        expect(res.code).toBe("AP403")
+        expect((await groupRow(taskId)).hr_verified).not.toBe(true)
+
+        const { error } = await hr.rpc("approval_answer", { p_type: "group_task", p_record: taskId, p_step: "verify", p_answer: "approved", p_reason: "Checked" })
+        expect(error).toBeNull()
+        expect((await groupRow(taskId)).hr_verified).toBe(true)
     })
 })

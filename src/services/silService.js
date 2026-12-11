@@ -1,12 +1,11 @@
 import { supabase } from '../lib/supabase';
-import { broadcastToHrUnlessEngine, decideLeaveThroughEngine, isLeaveEngineLive, undoLeaveThroughEngine } from './leaveApprovalEngine';
+import { decideLeaveThroughEngine, undoLeaveThroughEngine } from './leaveApprovalEngine';
 import { mealBreakService } from './mealBreakService';
 import { notificationService } from './notificationService';
 import { systemAuditLogService } from './systemAuditLogService';
 import { cleanAttachments, checkOverlap, checkDateTaken, stampApplication } from './offsetService';
 import { describeLeaveRange, formatWindow } from '../utils/time';
 import { assertNotWeekend, applyLunchDeduction, deriveLeaveHours, assertSilEligible, assertWithinAvailableBalance } from './leaveRules';
-import { assertHeadCleared } from './headApprovalService';
 
 /**
  * Loads the fields every SIL apply/approve path needs, and enforces
@@ -127,15 +126,6 @@ export const silService = {
 
     if (error) throw new Error(error.message);
 
-    // Notify HR
-    broadcastToHrUnlessEngine('sil_leave', {
-      sender_id: employeeId,
-      type: 'SIL_LEAVE_REQUEST',
-      title: 'New SIL Request',
-      message: `${employeeName || 'An employee'} applied for ${parsedHours} hrs SIL (${formatWindow(startTime, endTime)}) on ${date}.`,
-      reference_id: data.id,
-    });
-
     systemAuditLogService.addSystemEvent(
       'SIL_LEAVE',
       data.id,
@@ -223,14 +213,6 @@ export const silService = {
     const rangeLabel = normalizedDays.length > 1
       ? `${normalizedDays[0].date} to ${normalizedDays[normalizedDays.length - 1].date} (${normalizedDays.length} days)`
       : normalizedDays[0].date;
-
-    broadcastToHrUnlessEngine('sil_leave', {
-      sender_id: employeeId,
-      type: 'SIL_LEAVE_REQUEST',
-      title: 'New SIL Request',
-      message: `${employeeName || 'An employee'} applied for ${totalHours} hrs SIL (${rangeLabel}).`,
-      reference_id: leaveGroupId,
-    });
 
     systemAuditLogService.addSystemEvent(
       'SIL_LEAVE',
@@ -362,57 +344,8 @@ export const silService = {
    * deciding for one employee cannot race each other into losing a balance
    * movement.
    */
-  async handleSilLeaveDecision({ groupId, status, hrNotes, hrId }) {
-    if (await isLeaveEngineLive('sil_leave')) {
-      return decideLeaveThroughEngine({ table: 'sil_leaves', groupId, status, hrNotes });
-    }
-    // See handleOffsetLeaveDecision's matching comment: decide_sil_leave_decision
-    // does not yet gate on head_status itself, so this pre-read/assertHeadCleared
-    // call is the accepted interim pattern, with the same narrow race window a
-    // future migration should close.
-    if (status === 'APPROVED') {
-      const { data: gateRow, error: gateErr } = await supabase
-        .from('sil_leaves')
-        .select('head_status, hr_override')
-        .eq('leave_group_id', groupId)
-        .limit(1)
-        .maybeSingle();
-
-      if (gateErr) throw new Error(gateErr.message);
-      if (!gateRow) throw new Error('Leave application not found.');
-      assertHeadCleared(gateRow, { action: 'approve this SIL' });
-    }
-
-    const { data: result, error } = await supabase.rpc('decide_sil_leave_decision', {
-      p_group_id: groupId,
-      p_status: status,
-      p_hr_notes: hrNotes || null,
-      p_hr_id: hrId || null,
-    });
-
-    if (error) throw new Error(error.message);
-
-    const { rows: updatedRows, employee_id: employeeId, total_hours: totalHours } = result;
-    const rangeLabel = describeLeaveRange(result.dates, { withDayCount: true });
-
-    notificationService.createNotification({
-      recipient_id: employeeId,
-      sender_id: hrId,
-      type: 'SIL_LEAVE_DECISION',
-      title: 'SIL Application Status',
-      message: `Your SIL application for ${totalHours} hrs (${rangeLabel}) was ${status.toLowerCase()}.`,
-      reference_id: groupId,
-    });
-
-    systemAuditLogService.addApprovalEvent(
-      'SIL_LEAVE',
-      groupId,
-      `SIL application for ${totalHours} hrs (${rangeLabel}) was ${status.toLowerCase()}.`,
-      { event: 'SIL_LEAVE_DECISION', status, employeeId, leaveGroupId: groupId },
-      hrId,
-    ).catch(console.error);
-
-    return updatedRows;
+  async handleSilLeaveDecision({ groupId, status, hrNotes }) {
+    return decideLeaveThroughEngine({ table: 'sil_leaves', groupId, status, hrNotes });
   },
 
   /**
@@ -422,40 +355,8 @@ export const silService = {
    *   still SIL-eligible; otherwise the refund is withheld and recorded as an
    *   anomaly (see recordWithheldRefund)
    */
-  async undoSilLeaveDecision({ groupId, hrId }) {
-    if (await isLeaveEngineLive('sil_leave')) {
-      return undoLeaveThroughEngine({ table: 'sil_leaves', groupId });
-    }
-    const { data: result, error } = await supabase.rpc('undo_sil_leave_decision', {
-      p_group_id: groupId,
-      p_hr_id: hrId || null,
-    });
-
-    if (error) throw new Error(error.message);
-
-    const { rows: updatedRows, employee_id: employeeId, previous_status: previousStatus } = result;
-    const dateLabel = describeLeaveRange(result.dates);
-
-    recordWithheldRefund(result, groupId, hrId);
-
-    notificationService.createNotification({
-      recipient_id: employeeId,
-      sender_id: hrId,
-      type: 'SIL_LEAVE_DECISION',
-      title: 'SIL Request Reverted',
-      message: `HR has reverted the decision on your SIL request for ${dateLabel}. It is now PENDING again.`,
-      reference_id: groupId,
-    });
-
-    systemAuditLogService.addSystemEvent(
-      'SIL_LEAVE',
-      groupId,
-      `SIL decision for ${dateLabel} was reverted to PENDING (was ${previousStatus}).`,
-      { event: 'SIL_LEAVE_DECISION_UNDONE', previousStatus, employeeId, leaveGroupId: groupId },
-      hrId,
-    ).catch(console.error);
-
-    return updatedRows;
+  async undoSilLeaveDecision({ groupId }) {
+    return undoLeaveThroughEngine({ table: 'sil_leaves', groupId });
   },
 
   /**

@@ -5,9 +5,11 @@ import { pgrstError } from "@/test/db/schema"
 const rowsOf = (table) => db.internal.rowsOf(table)
 
 /**
- * `group_task_rate_members` lives in Postgres (supabase/migrations/20261231040000_task_review_guards.sql),
- * which the fake database does not execute. Mirrors it against the in-memory store: every grade and
- * the move to HR_PENDING are written together, and a member of another Group Task refuses the lot.
+ * The approval engine's rate step for a Group Task (`_approval_group_task_apply`; the old
+ * `group_task_rate_members` function was dropped in #1529). The fake database does not execute it, so
+ * this mirrors it against the in-memory store: every grade and the move to HR_PENDING are written
+ * together, and a member of another Group Task refuses the lot. The fake engine
+ * (approvalEngineApply.js) forwards the rate step here, so it keeps this RPC name.
  *
  * The fake has no signed-in identity, so `actorId` stands in for get_employee_id(); without it the
  * caller check is skipped. `canManage` stands in for can_manage_group_tasks(). Who may rate is proven

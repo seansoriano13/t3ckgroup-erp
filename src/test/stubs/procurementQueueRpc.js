@@ -1,4 +1,5 @@
 import { stubRpc } from "@/test/msw/server"
+import { stubs } from "@/test/msw/postgrest"
 import { db, insertRow, updateRow } from "@/test/db/store"
 import { pgrstError } from "@/test/db/schema"
 import { isClosedStatus } from "@/constants/purchaseRequest"
@@ -53,33 +54,6 @@ export function stubProcurementQueueRpcs({ actorId, canManage = false, approver 
       .sort((a, b) => String(b.last_activity_at).localeCompare(String(a.last_activity_at))),
   )
 
-  // #1495: the Approval Center's list. `approver` stands in for the Request approver list; a Lost stage is
-  // is_terminal with terminal_outcome lost (or none), as _sor_purchasing_closed_reason reads it.
-  stubRpc("purchase_request_approval_queue", () => {
-    if (!approver) return []
-    const lost = (sorId) => {
-      const stage = findRow("flow_stages", findRow("sales_opportunities", sorId)?.flow_stage_id)
-      return Boolean(stage?.is_terminal && (stage.terminal_outcome ?? "lost") === "lost")
-    }
-    return rowsOf("purchase_requests")
-      .filter((r) => r.approval_state === "waiting" && !r.deleted_at && !(r.opportunity_id && lost(r.opportunity_id)))
-      .map((r) => {
-        const sor = findRow("sales_opportunities", r.opportunity_id)
-        return {
-          id: r.id,
-          opportunity_id: r.opportunity_id ?? null,
-          sales_reference: sor?.sales_reference || sor?.opportunity_no || null,
-          project_title: sor?.project_title ?? null,
-          title: r.title ?? null,
-          pr_number: r.pr_number ?? null,
-          created_by: r.created_by ?? null,
-          created_by_name: r.created_by ? findRow("employees", r.created_by)?.name ?? null : null,
-          created_at: r.created_at,
-        }
-      })
-      .sort((x, y) => String(y.created_at).localeCompare(String(x.created_at)))
-  })
-
   stubRpc("purchase_request_can_manage_members", () => canManage)
 
   // #1494: the approval read and the approver's answer. `approver` stands in for the Request approver list.
@@ -95,11 +69,14 @@ export function stubProcurementQueueRpcs({ actorId, canManage = false, approver 
       can_answer: approver,
     }
   })
-  stubRpc("purchase_request_answer_approval", (args) => {
-    const r = findRow("purchase_requests", args.p_request_id)
-    if (!approver) throw pgrstError("42501", "purchase_request_answer_approval: only a Request approver may answer")
+  // The answer goes through the approval engine (#1529); any other type keeps the engine fake registered before.
+  const otherAnswer = stubs.rpc.get("approval_answer")
+  stubRpc("approval_answer", (args) => {
+    if (args.p_type !== "request_approval") return otherAnswer?.(args)
+    const r = findRow("purchase_requests", args.p_record)
+    if (!approver) throw pgrstError("42501", "approval_answer: you are not asked at this step")
     if (args.p_answer === "declined" && !String(args.p_reason || "").trim()) {
-      throw pgrstError("22023", "purchase_request_answer_approval: a decline needs a reason")
+      throw pgrstError("22023", "approval_answer: a decline needs a reason")
     }
     updateRow("purchase_requests", r, {
       approval_state: args.p_answer,
@@ -107,7 +84,7 @@ export function stubProcurementQueueRpcs({ actorId, canManage = false, approver 
       approval_at: new Date().toISOString(),
       approval_reason: args.p_answer === "declined" ? args.p_reason : null,
     })
-    return null
+    return { state: args.p_answer }
   })
 
   const ensureMember = (requestId, employeeId) => {

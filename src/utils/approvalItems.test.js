@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { TASK_STATUS } from "../constants/status.js"
-import { leaveToItem, leaveWhen, shortAge, shortDate, shortRef, taskChain, taskHeadline, taskToItem } from "./approvalItems.js"
+import { shortAge, shortDate, shortRef, taskChain, taskHeadline, taskToItem } from "./approvalItems.js"
 
 const NOW = new Date("2026-08-20T15:00:00+08:00").getTime()
 const ago = (h) => new Date(NOW - h * 3600000).toISOString()
@@ -57,31 +57,6 @@ describe("taskToItem", () => {
 
     it("counts attachments so the row can show a paperclip", () => {
         expect(taskToItem(graded, "hr", NOW).attachmentCount).toBe(2)
-    })
-})
-
-describe("leaveToItem / leaveWhen", () => {
-    const request = {
-        id: 42,
-        table: "overtime_requests",
-        matchValue: 42,
-        requestType: "OVERTIME",
-        created_at: ago(60),
-        date: "2026-08-22",
-        hours: 3,
-        start_time: "17:00:00",
-        end_time: "20:00:00",
-        employee: { id: "e1", name: "Ana Cruz", department: "IT" },
-    }
-
-    it("shapes a request like any other row", () => {
-        const item = leaveToItem(request, NOW)
-        expect(item).toMatchObject({ queue: "leaves", title: "Overtime", ref: "OT-42", isStale: true, done: false })
-        expect(item.person).toMatchObject({ id: "e1", name: "Ana Cruz", dept: "IT" })
-    })
-
-    it("reads the when as date, span and hours", () => {
-        expect(leaveWhen(request)).toMatch(/Aug 22, 2026 · 17:00–20:00 · 3 hrs$/)
     })
 })
 

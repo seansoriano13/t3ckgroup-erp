@@ -71,16 +71,14 @@ describe("meetingRequestService.fileRequest", () => {
     expect(request.events).toHaveLength(1)
   })
 
-  it("writes a MEETING_REQUEST audit line and tells HR about a room Meeting", async () => {
+  it("writes a MEETING_REQUEST audit line and leaves telling HR to the approval engine (#1529)", async () => {
     stubFiling()
     const request = await meetingRequestService.fileRequest(input())
     await waitForNetworkIdle()
 
     const audit = db.rows("system_audit_logs").find((e) => e.entity_type === "MEETING_REQUEST")
     expect(audit).toMatchObject({ entity_id: request.id, author_id: applicant.id })
-    const hrIds = db.rows("employees").filter((e) => e.is_hr).map((e) => e.id)
-    const told = db.rows("notifications").filter((n) => n.type === "MEETING_REQUEST").map((n) => n.recipient_id)
-    expect(told).toEqual(expect.arrayContaining(hrIds))
+    expect(db.rows("notifications").filter((n) => n.type === "MEETING_REQUEST")).toHaveLength(0)
     expect(db.rows("notifications").filter((n) => n.type === "MEETING_APPROVED")).toHaveLength(0)
   })
 
@@ -257,34 +255,18 @@ describe("meetingRequestService.editRequest (#1084)", () => {
     expect(db.rows("system_audit_logs").filter((e) => e.entity_type === "MEETING_REQUEST")).toHaveLength(0)
   })
 
-  it("tells HR once, and writes the audit line, when a real change sends it back", async () => {
+  it("writes the audit line when a real change sends it back, and leaves telling HR to the engine (#1529)", async () => {
     stubRpc("edit_meeting_request", () => ({ ...base(), action: "EDITED", to_status: "PENDING_HR", changed_fields: { ends_at: { from: "a", to: "b" } } }))
     await edit()
     await waitForNetworkIdle()
 
-    const hrIds = db.rows("employees").filter((e) => e.is_hr).map((e) => e.id)
-    const told = db.rows("notifications").filter((n) => n.type === "MEETING_REQUEST").map((n) => n.recipient_id)
-    expect(told.sort()).toEqual(hrIds.sort())
+    expect(db.rows("notifications").filter((n) => n.type === "MEETING_REQUEST")).toHaveLength(0)
     expect(db.rows("system_audit_logs").filter((e) => e.entity_type === "MEETING_REQUEST")).toHaveLength(1)
   })
 })
 
-/** The HR queue's count and its events read (#1083 review): a head-only count, and the events in chunks of ids. */
+/** The HR queue's events read (#1083 review): the events in chunks of ids. */
 describe("meetingRequestService pending queue", () => {
-  it("counts the requests waiting on HR, and nobody else's queue", async () => {
-    const applicant = makeEmployee({ name: "Ana Reyes" })
-    const venue = insertRow("calendar_venues", { name: "Conference Room", active: true, sort_order: 1 })
-    const filed = (status) =>
-      insertRow("meeting_requests", { applicant_id: applicant.id, venue_id: venue.id, starts_at: "2031-03-10T01:00:00.000Z", ends_at: "2031-03-10T02:00:00.000Z", facilitator_id: applicant.id, purpose: "Sync", guests: [], status })
-    filed("PENDING_HR")
-    filed("PENDING_HR")
-    filed("APPROVED")
-
-    expect(await meetingRequestService.countPendingForApprover({ isHr: true })).toBe(2)
-    expect(await meetingRequestService.countPendingForApprover({ isSuperAdmin: true })).toBe(2)
-    expect(await meetingRequestService.countPendingForApprover({})).toBe(0)
-  })
-
   it("gives every request in a long queue its own events", async () => {
     const applicant = makeEmployee({ name: "Ana Reyes" })
     const venue = insertRow("calendar_venues", { name: "Conference Room", active: true, sort_order: 1 })

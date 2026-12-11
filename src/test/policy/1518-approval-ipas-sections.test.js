@@ -10,7 +10,7 @@
 import { describe, it, expect, afterAll, beforeAll, beforeEach } from "vitest"
 import { CAST_KEYS, clientFor, ensureCastLoaded, ids } from "./support/cast.js"
 import { serviceClient, sql } from "./support/stack.js"
-import { purgeEngine, runApprovalContract, setMode } from "./support/approvalContract.js"
+import { purgeEngine, runApprovalContract } from "./support/approvalContract.js"
 import { purgeIpas, raiseAsPurchaser, readyToSign } from "./support/ipas.js"
 
 const svc = () => serviceClient()
@@ -138,7 +138,6 @@ for (const [type, t] of Object.entries(TYPES)) {
         notAsked: "ordinary",
         cannotRead: "ordinary",
         canChange: t.section !== 8,
-        silentBells: 0, // the old way tells people from the app, not from the database
         oldBell: false,
         openBell: t.section !== 8,
         setup,
@@ -172,10 +171,8 @@ for (const [type, t] of Object.entries(TYPES)) {
 describe("IPAS sections through the engine", () => {
     beforeAll(async () => {
         await setup()
-        for (const type of Object.keys(TYPES)) await setMode(type, "live")
     })
     afterAll(async () => {
-        for (const type of Object.keys(TYPES)) await setMode(type, "off")
         await cleanUp()
     })
     beforeEach(async () => {

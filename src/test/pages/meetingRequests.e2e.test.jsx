@@ -15,8 +15,8 @@ import { renderWithProviders, setupUser } from "@/test/support"
  * quick action, the department head approves in the Approval Center, HR approves, and the meeting
  * shows as approved on the Calendar.
  *
- * The page, the services and the fake database are real. Only the three database functions
- * (file, decide, calendar read) are stubbed with the same state machine the migrations implement;
+ * The page, the services and the fake database are real. Only the database functions (file, the approval
+ * engine's list and answer, calendar read) are stubbed with the same state machine the migrations implement;
  * who may act at each step, and the notes, are the policy tier's (src/test/policy).
  */
 
@@ -61,14 +61,32 @@ beforeEach(() => {
         return row.id
     })
 
-    stubRpc("decide_meeting_request", async (body) => {
-        const row = db.rows("meeting_requests").find((r) => r.id === body.p_request_id)
+    // The approval engine (#1529): an Activity waiting for HR is an Approval waiting at its HR step, and Apply
+    // moves the request on as the database does.
+    stubRpc("approval_waiting_for_me", (args) => {
+        if (args?.p_type && args.p_type !== "activity") return []
+        return db.rows("meeting_requests").filter((m) => STEP[m.status]).map((m) => ({
+            approval_id: `approval-${m.id}`,
+            type_key: "activity",
+            type_label: "Activity",
+            record_id: m.id,
+            step_key: "hr",
+            step_word: "HR",
+            ref: null,
+            title: m.purpose,
+            person_id: applicant.id,
+            person_name: applicant.name,
+            opened_at: m.created_at ?? new Date().toISOString(),
+        }))
+    })
+    stubRpc("approval_answer", async (body) => {
+        const row = db.rows("meeting_requests").find((r) => r.id === body.p_record)
         const step = STEP[row.status]
         if (!step) throw new Error("Nothing to decide")
         const from = row.status
         await supabase.from("meeting_requests").update({ status: step.to }).eq("id", row.id)
         insertRow("meeting_request_events", { request_id: row.id, actor_id: mockUser.current.id, action: step.action, from_status: from, to_status: step.to })
-        return { id: row.id, action: step.action, from_status: from, to_status: step.to }
+        return { state: "approved" }
     })
 
     stubRpc("calendar_entries", () =>
@@ -92,7 +110,7 @@ beforeEach(() => {
 
 const statusOf = () => db.rows("meeting_requests")[0].status
 
-async function approveInQueue(user, as, applicantName) {
+async function approveInQueue(user, as, purpose) {
     mockUser.current = as
     const Page = (await import("@/pages/approvals/meetings/index.jsx")).default
     const view = renderWithProviders(
@@ -100,7 +118,7 @@ async function approveInQueue(user, as, applicantName) {
             <Page />
         </MemoryRouter>,
     )
-    await user.click(await screen.findByRole("button", { name: `Approve ${applicantName}'s activity` }, { timeout: 5000 }))
+    await user.click(await screen.findByRole("button", { name: `Approve ${purpose}` }, { timeout: 5000 }))
     return view
 }
 
@@ -130,7 +148,7 @@ describe("Meeting Request journey", () => {
         filing.unmount()
 
         // 2. HR approves the request that reached its step.
-        const hrView = await approveInQueue(user, hr, "Ana Reyes")
+        const hrView = await approveInQueue(user, hr, "Quarterly planning")
         await waitFor(() => expect(statusOf()).toBe("APPROVED"))
         hrView.unmount()
 

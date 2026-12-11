@@ -1419,27 +1419,6 @@ export const costingMatrixService = {
   },
 
   /**
-   * The matrices waiting for a Bid Decision, oldest first (the Approval Center queue, #320): every
-   * Tender Line has a Final Offer and no decision is live. Only a Super Admin or the Final Acquire list
-   * is given any; anyone else gets an empty list.
-   */
-  async pendingBidDecisions() {
-    const { data, error } = await supabase.rpc("costing_pending_bid_decisions");
-    if (error) throw error;
-    return (data ?? []).map((row) => ({
-      matrixId: row.matrix_id,
-      opportunityId: row.opportunity_id,
-      projectTitle: row.project_title,
-      clientName: row.client_name ?? null,
-      dealOwnerId: row.deal_owner_id ?? null,
-      dealOwnerName: row.deal_owner_name ?? null,
-      finalOfferTotal: Number(row.final_offer_total),
-      abcTotal: row.abc_total === null || row.abc_total === undefined ? null : Number(row.abc_total),
-      waitingSince: row.waiting_since,
-    }));
-  },
-
-  /**
    * The Technical list: the SORs with rows given to a team the caller is on (RRD or IOE), each with how many
    * rows are judged. SOR names and counts only, no money (`costing_technical_list`). Refused for anyone
    * not on a team and not a Super Admin.

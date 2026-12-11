@@ -7,6 +7,7 @@ import { waitForNetworkIdle } from "./network"
 import { stubActionRunRpcs } from "./stubs/actionRunRpc"
 import { stubCertifyConditionRpc } from "./stubs/certifyConditionRpc"
 import { stubGroupTaskRateRpc } from "./stubs/groupTaskRateRpc"
+import { stubApprovalEngineApply } from "./stubs/approvalEngineApply"
 import { stubMoveOpportunitiesToSnapshotRpc } from "./stubs/moveOpportunitiesToSnapshotRpc"
 import { stubReplaceItemsRpc } from "./stubs/replaceItemsRpc"
 import { stubResumeStageWorkRpc } from "./stubs/resumeStageWorkRpc"
@@ -80,6 +81,8 @@ beforeEach(() => {
   stubActionRunRpcs()
   stubCertifyConditionRpc()
   stubGroupTaskRateRpc()
+  // Every answer goes through the approval engine (#1529); the fake hands it to the module, as Apply does.
+  stubApprovalEngineApply()
   stubReplaceItemsRpc()
   stubMoveOpportunitiesToSnapshotRpc()
   stubResumeStageWorkRpc()

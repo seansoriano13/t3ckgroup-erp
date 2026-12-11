@@ -10,7 +10,7 @@
 import { describe, it, expect, afterAll, afterEach, beforeAll } from "vitest"
 import { clientFor, ensureCastLoaded, ids } from "./support/cast.js"
 import { serviceClient } from "./support/stack.js"
-import { purgeEngine, runApprovalContract, setMode } from "./support/approvalContract.js"
+import { purgeEngine, runApprovalContract } from "./support/approvalContract.js"
 import { MARKER, makeTask } from "./support/rows.js"
 
 const TYPE = "task"
@@ -46,16 +46,17 @@ const waitingFor = async (who, id) =>
 
 // What the old path writes (the Tasks service): the head's grade, then HR's verification, as direct updates
 // made by that person (the verification guard reads the signed-in person, so the service role cannot write it).
-const asWho = async (who) => clientFor(who)
+// A signed-in person (refused since #1529), or with `operator` the service role (no JWT), which still may.
+const asWho = async (who, operator = false) => (operator ? svc() : clientFor(who))
 const oldGrade = async (id, who, g, remarks = "") =>
     (await asWho(who)).from("tasks").update({
         status: "COMPLETED", grade: g, remarks, end_at: new Date().toISOString(), evaluated_by: ids[who],
         evaluated_at: new Date().toISOString(), hr_verified: false, hr_verified_at: null, edited_by: ids[who], edited_at: new Date().toISOString(),
     }).eq("id", id)
-const oldVerify = async (id, who, notes = "") =>
-    (await asWho(who)).from("tasks").update({ hr_verified: true, hr_verified_at: new Date().toISOString(), hr_remarks: notes, edited_by: ids[who], edited_at: new Date().toISOString() }).eq("id", id)
-const oldReturn = async (id, who, reason) =>
-    (await asWho(who)).from("tasks").update({ status: "NOT APPROVED", hr_verified: false, hr_remarks: reason, edited_by: ids[who], edited_at: new Date().toISOString() }).eq("id", id)
+const oldVerify = async (id, who, notes = "", operator = false) =>
+    (await asWho(who, operator)).from("tasks").update({ hr_verified: true, hr_verified_at: new Date().toISOString(), hr_remarks: notes, edited_by: ids[who], edited_at: new Date().toISOString() }).eq("id", id)
+const oldReturn = async (id, who, reason, operator = false) =>
+    (await asWho(who, operator)).from("tasks").update({ status: "NOT APPROVED", hr_verified: false, hr_remarks: reason, edited_by: ids[who], edited_at: new Date().toISOString() }).eq("id", id)
 
 const cleanUp = async () => {
     const ours = created.splice(0)
@@ -82,22 +83,9 @@ runApprovalContract({
     // A Return sends the task back to the employee, so HR cannot change it to a Verify; the module says it was
     // already answered. Undoing a verification, and changing a grade, have their own tests below.
     canChange: false,
-    silentBells: 0, // the old way tells people from the app, not the database
     setup: async () => {},
     teardown: cleanUp,
     open: () => seedGraded(),
-    twoStep: {
-        steps: ["grade", "verify"],
-        open: () => seed(),
-        answerFirst: async (id) => {
-            const { error } = await oldGrade(id, "subHead", 3)
-            if (error) throw error
-        },
-        answerLast: async (id) => {
-            const { error } = await oldVerify(id, "hr")
-            if (error) throw error
-        },
-    },
     fields: async (id) => {
         const r = await row(id)
         const state = r.status === "NOT APPROVED" ? "returned" : r.hr_verified ? "approved" : "waiting"
@@ -107,23 +95,22 @@ runApprovalContract({
     breakApply: (id) => svc().from("tasks").delete().eq("id", id),
     bells: async (id, who) =>
         (await svc().from("notifications").select("id").eq("reference_id", id).eq("type", "TASK_APPROVAL_NEEDED").eq("recipient_id", ids[who])).data,
+    oldPathRefused: true, // a person's direct write to the task (#1529)
     oldPath: async (id, who, a, reason = null) => {
         const r = a === "approved" ? await oldVerify(id, who) : await oldReturn(id, who, reason ?? "No")
         return { error: r.error }
     },
     oldFieldWrite: async (id, a) => {
-        const r = a === "approved" ? await oldVerify(id, "hr") : await oldReturn(id, "hr", "No")
+        const r = a === "approved" ? await oldVerify(id, "hr", "", true) : await oldReturn(id, "hr", "No", true)
         if (r.error) throw r.error
     },
 })
 
 describe("Tasks through the engine", () => {
     beforeAll(async () => {
-        await setMode(TYPE, "live")
     })
     afterEach(cleanUp)
     afterAll(async () => {
-        await setMode(TYPE, "off")
         await cleanUp()
     })
 
@@ -139,23 +126,21 @@ describe("Tasks through the engine", () => {
         expect(await waitingFor("hr", open)).toBe(false)
     })
 
-    it("grades the same columns as the old way, then HR verifies the same way", async () => {
+    it("grades through the engine, then HR verifies; grading or verifying by writing the task is refused (#1529)", async () => {
         const a = await seed()
         const b = await seed()
         expect((await grade("subHead", a, 4, "Good work")).error).toBeNull()
-        expect((await oldGrade(b, "subHead", 4, "Good work")).error).toBeNull()
-        const keys = ["status", "grade", "remarks", "evaluated_by", "hr_verified", "hr_verified_at", "edited_by"]
-        const [ra, rb] = [await row(a), await row(b)]
-        for (const k of keys) expect(ra[k], k).toEqual(rb[k])
+        expect((await oldGrade(b, "subHead", 4, "Good work")).error?.code).toBe("AP403")
+        expect((await row(b)).status).toBe("AWAITING APPROVAL")
+        const ra = await row(a)
+        expect(ra).toMatchObject({ status: "COMPLETED", grade: 4, remarks: "Good work", evaluated_by: ids.subHead, hr_verified: false })
         expect(ra.evaluated_at).not.toBeNull()
         expect(await waitingFor("hr", a)).toBe(true)
         expect(await waitingFor("subHead", a)).toBe(false)
 
         expect((await answer("hr", a, "verify", "approved", "Checked")).error).toBeNull()
-        expect((await oldVerify(b, "hr", "Checked")).error).toBeNull()
-        const [va, vb] = [await row(a), await row(b)]
-        for (const k of ["status", "grade", "hr_verified", "hr_remarks", "edited_by"]) expect(va[k], k).toEqual(vb[k])
-        expect(va.hr_verified).toBe(true)
+        const va = await row(a)
+        expect(va).toMatchObject({ status: "COMPLETED", grade: 4, hr_verified: true, hr_remarks: "Checked" })
         expect((await log(a)).map((e) => e.type)).toEqual(expect.arrayContaining(["APPROVAL", "HR_NOTE"]))
     })
 

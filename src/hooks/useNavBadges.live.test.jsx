@@ -5,11 +5,7 @@ import { taskService } from "../services/taskService";
 import { approvalService } from "../services/approvalService";
 
 vi.mock("../services/taskService", () => ({ taskService: { getApprovalCandidates: vi.fn() } }));
-vi.mock("../services/headApprovalService", () => ({ headApprovalService: { getPendingForHead: vi.fn().mockResolvedValue([]) } }));
-vi.mock("../services/meetingRequestService", () => ({ meetingRequestService: { countPendingForApprover: vi.fn().mockResolvedValue(7) } }));
-vi.mock("../services/purchaseRequestService", () => ({ purchaseRequestService: { listApprovalQueue: vi.fn().mockResolvedValue([]) } }));
-vi.mock("../services/approvalService", () => ({ approvalService: { mode: vi.fn(), waitingForMe: vi.fn() } }));
-vi.mock("./useMeetingRealtime", () => ({ useMeetingRealtime: vi.fn() }));
+vi.mock("../services/approvalService", () => ({ approvalService: { waitingForMe: vi.fn() } }));
 vi.mock("../lib/supabase", () => ({ supabase: { from: vi.fn() } }));
 
 const boss = { id: "sa", isSuperAdmin: true, isRequestApprover: true };
@@ -18,7 +14,6 @@ const row = (type_key, record_id, asked) => ({ type_key, record_id, asked });
 // Once the types went Live every page lost its chip and All counted the whole company (391 for a Super Admin).
 describe("useNavBadges with the approval types Live", () => {
   beforeEach(() => {
-    approvalService.mode.mockResolvedValue("live");
     taskService.getApprovalCandidates.mockResolvedValue([
       { id: "t1", status: "AWAITING APPROVAL", reportedTo: "sa", loggedById: "e1" },
       { id: "t2", status: "AWAITING APPROVAL", reportedTo: "other", loggedById: "e2" },

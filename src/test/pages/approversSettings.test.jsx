@@ -12,7 +12,7 @@ import { stubIpasRpcs } from "@/test/stubs/ipasRpc";
 
 /**
  * Settings > Approvers (#1512, spec #1508): every approver list on one screen for Super Admins, the steps of a
- * Live Approval type, Heads and HR, and the history. The database decides who may write (policy 1512); this is
+ * Approval type, Heads and HR, and the history. The database decides who may write (policy 1512); this is
  * what the screen offers each person.
  */
 const mockUser = vi.hoisted(() => ({ current: null }));
@@ -28,8 +28,8 @@ const renderApprovers = () =>
     </MemoryRouter>,
   );
 
-const seedType = (mode, steps = {}) => {
-  db.seed("approval_types", { key: "request_approval", module: "purchasing", label: "Request approval", mode, no_blocks: false, blocks_editable: false, can_change: true, notify_base: "PURCHASE_REQUEST_APPROVAL" });
+const seedType = (steps = {}) => {
+  db.seed("approval_types", { key: "request_approval", module: "purchasing", label: "Request approval", no_blocks: false, blocks_editable: false, can_change: true, notify_base: "PURCHASE_REQUEST_APPROVAL" });
   db.seed("approval_steps", { type_key: "request_approval", key: "approve", position: 1, word: "Approve", who_kind: "list", who_ref: "request_approvers", answers: ["approved", "declined"], people_needed: 1, enabled: true, locked: true, ...steps });
 };
 
@@ -84,15 +84,8 @@ describe("Settings > Approvers", () => {
     await waitFor(() => expect(db.rows("costing_signer_lists").filter((l) => l.list_key === "final_acquire")).toHaveLength(0));
   });
 
-  it("shows a type's lists only while it is not Live", async () => {
-    seedType("silent");
-    renderApprovers();
-    await screen.findByTestId("approver-entry-request_approval");
-    expect(screen.queryByTestId("approval-steps-request_approval")).not.toBeInTheDocument();
-  });
-
-  it("shows a Live type's steps, locked and with its block or warn fixed", async () => {
-    seedType("live");
+  it("shows a type's steps, locked and with its block or warn fixed", async () => {
+    seedType();
     renderApprovers();
 
     const steps = await screen.findByTestId("approval-steps-request_approval");
@@ -104,7 +97,7 @@ describe("Settings > Approvers", () => {
   });
 
   it("lets a Super Admin turn an unlocked step to two people", async () => {
-    seedType("live", { locked: false });
+    seedType({ locked: false });
     stubRpc("approval_set_step", ({ p_type, p_step, p_enabled, p_people_needed }) => {
       const row = db.internal.rowsOf("approval_steps").find((s) => s.type_key === p_type && s.key === p_step);
       updateRow("approval_steps", row, { enabled: p_enabled, people_needed: p_people_needed });

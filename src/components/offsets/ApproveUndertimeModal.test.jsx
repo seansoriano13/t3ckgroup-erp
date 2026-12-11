@@ -72,7 +72,7 @@ describe("ApproveUndertimeModal", () => {
     expect(balancesOf(employee.id)).toEqual(before)
   })
 
-  it("rejects without an hours field", async () => {
+  it("has no hours field on decline, and sends the decline to the Approval Center for its reason (#1529)", async () => {
     const request = makeUndertimeRequest({ employee_id: employee.id, hours: 2 })
     open(request, "REJECTED")
 
@@ -81,8 +81,9 @@ describe("ApproveUndertimeModal", () => {
     const user = setupUser()
     await user.click(screen.getByRole("button", { name: /confirm decline/i }))
 
-    await waitFor(() => expect(onSuccess).toHaveBeenCalled())
-    expect(db.rows("undertime_requests").find((r) => r.id === request.id).status).toBe("REJECTED")
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/Decline it from the Approval Center/)))
+    expect(onSuccess).not.toHaveBeenCalled()
+    expect(db.rows("undertime_requests").find((r) => r.id === request.id).status).toBe("PENDING")
   })
 
   it("will not submit a zero approved-hours value", async () => {

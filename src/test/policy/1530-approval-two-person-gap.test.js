@@ -6,7 +6,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest"
 import { clientFor, ensureCastLoaded, ids } from "./support/cast.js"
 import { serviceClient } from "./support/stack.js"
 import { MARKER } from "./support/rows.js"
-import { purgeEngine, setMode } from "./support/approvalContract.js"
+import { purgeEngine } from "./support/approvalContract.js"
 
 const svc = () => serviceClient()
 const rpc = async (who, name, args) => (await clientFor(who)).rpc(name, args)
@@ -34,14 +34,12 @@ const state = async (id) => (await svc().from("purchase_requests").select("appro
 beforeAll(async () => {
     await ensureCastLoaded()
     await setApprovers(ids.ipasSigner, ids.superAdmin)
-    await setMode(TYPE, "live")
     await svc().from("approval_steps").update({ locked: false }).eq("type_key", TYPE).eq("key", "approve")
     const set = await rpc("superAdmin", "approval_set_step", { p_type: TYPE, p_step: "approve", p_enabled: true, p_people_needed: 2 })
     if (set.error) throw new Error(set.error.message)
 })
 afterAll(async () => {
     await svc().from("approval_steps").update({ locked: true, enabled: true, people_needed: 1 }).eq("type_key", TYPE).eq("key", "approve")
-    await setMode(TYPE, "off")
     await setApprovers()
     await svc().from("purchase_requests").delete().in("id", created)
     await purgeEngine(TYPE)

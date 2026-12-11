@@ -28,7 +28,9 @@ const setApprovers = async (...people) => {
         if (error) throw error
     }
 }
-const answer = (who, id, a, reason = null) => rpc(who, "purchase_request_answer_approval", { p_request_id: id, p_answer: a, p_reason: reason })
+// Every answer goes through the approval engine (#1529); the old answer function is gone.
+const answer = (who, id, a, reason = null) =>
+    rpc(who, "approval_answer", { p_type: "request_approval", p_record: id, p_step: "approve", p_answer: a, p_reason: reason })
 const bells = async (id, type, recipient) =>
     (await svc().from("notifications").select("id").eq("reference_id", id).eq("type", type).eq("recipient_id", recipient)).data
 

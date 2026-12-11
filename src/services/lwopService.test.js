@@ -125,7 +125,7 @@ describe("lwopService", () => {
       ).rejects.toThrow("An application already exists on 2026-03-11.")
     })
 
-    it("notifies HR and writes an LWOP_LEAVE audit line", async () => {
+    it("writes an LWOP_LEAVE audit line (the approval engine tells HR, #1529)", async () => {
       await lwopService.applyLwopLeave({
         employeeId: employee.id,
         date: "2026-03-10",
@@ -138,7 +138,6 @@ describe("lwopService", () => {
 
       const audit = db.rows("system_audit_logs").find((e) => e.metadata?.event === "LWOP_LEAVE_APPLIED")
       expect(audit.entity_type).toBe("LWOP_LEAVE")
-      expect(pushed.find((n) => n.type === "LWOP_LEAVE_REQUEST")?.recipient_id).toBe(hr.id)
     })
   })
 
@@ -179,7 +178,7 @@ describe("lwopService", () => {
   })
 
   describe("deciding", () => {
-    it("approves a group, stamps HR, notifies the employee and leaves balances alone", async () => {
+    it("approves a group, stamps HR and leaves balances alone (the engine tells the employee, #1529)", async () => {
       const leave = makeLwopLeave({ employee_id: employee.id })
 
       const rows = await lwopService.handleLwopLeaveDecision({ groupId: leave.leave_group_id, status: "APPROVED", hrId: hr.id })
@@ -188,14 +187,12 @@ describe("lwopService", () => {
       expect(rows[0]).toMatchObject({ status: "APPROVED", hr_processed_by: hr.id })
       expect(rows[0].hr_processed_at).toBeTruthy()
       expect(balances(employee.id)).toEqual({ sil: 0, offset: 0 })
-      expect(pushed.some((n) => n.type === "LWOP_LEAVE_DECISION" && n.recipient_id === employee.id)).toBe(true)
-      expect(db.rows("system_audit_logs").some((e) => e.entity_type === "LWOP_LEAVE" && e.metadata?.event === "LWOP_LEAVE_DECISION")).toBe(true)
     })
 
     it("refuses a group that is no longer pending", async () => {
       const leave = makeLwopLeave({ employee_id: employee.id, status: "APPROVED" })
       await expect(
-        lwopService.handleLwopLeaveDecision({ groupId: leave.leave_group_id, status: "REJECTED", hrId: hr.id }),
+        lwopService.handleLwopLeaveDecision({ groupId: leave.leave_group_id, status: "REJECTED", hrNotes: "Not this time", hrId: hr.id }),
       ).rejects.toThrow("already been decided")
     })
 
@@ -226,7 +223,6 @@ describe("lwopService", () => {
         expect(row).toMatchObject({ status: "PENDING", hr_processed_by: null, hr_processed_at: null, approval_hash: null })
       }
       expect(balances(employee.id)).toEqual({ sil: 0, offset: 0 })
-      expect(db.rows("system_audit_logs").some((e) => e.metadata?.event === "LWOP_LEAVE_DECISION_UNDONE")).toBe(true)
     })
 
     it("lists pending LWOP for HR only once the head stage has cleared", async () => {

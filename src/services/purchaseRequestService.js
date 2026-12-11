@@ -1,4 +1,5 @@
 import { supabase } from "../lib/supabase";
+import { approvalService } from "./approvalService";
 import { ITEM_STATUS, REQUEST_KIND, requestKind } from "../constants/purchaseRequest";
 import { PO_NUMBER_HINT, PO_VERIFICATION, isValidPoNumber, normalizePoNumber } from "../constants/procurement";
 import { shapeSorOverview } from "../utils/sorPurchaseRequest";
@@ -219,24 +220,11 @@ export const purchaseRequestService = {
   },
 
   /**
-   * The Approval Center's Purchase Requests tab (#1495): requests waiting for approval, newest first.
-   * Rows: `id`, `opportunity_id`, `sales_reference`, `project_title`, `title`, `pr_number`,
-   * `created_by`, `created_by_name`, `created_at`. Empty for anyone not on the Request approver list.
+   * An approver's yes or no for the whole request, through its Approval (#1529); a decline needs a reason.
+   * The answer can be changed later.
    */
-  async listApprovalQueue() {
-    const { data, error } = await supabase.rpc("purchase_request_approval_queue");
-    if (error) throw error;
-    return data || [];
-  },
-
-  /** An approver's yes or no for the whole request; a decline needs a reason. Can be called again. */
   async answerApproval(requestId, answer, reason = null) {
-    const { error } = await supabase.rpc("purchase_request_answer_approval", {
-      p_request_id: requestId,
-      p_answer: answer,
-      p_reason: reason,
-    });
-    if (error) throw error;
+    await approvalService.answer({ type: "request_approval", recordId: requestId, step: "approve", answer, reason });
   },
 
   /** Whether the signed-in employee may add and remove members and name the Buyer. */

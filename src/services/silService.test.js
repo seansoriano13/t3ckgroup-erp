@@ -6,7 +6,6 @@ import { stubSilLeaveDecisionRpcs } from "@/test/stubs/leaveDecisionRpc"
 import { waitForNetworkIdle } from "@/test/network"
 import { upcomingWeekdays } from "@/test/dates"
 import { getMonthBoundaries } from "@/utils/dateUtils"
-import { stubEdgeFunction } from "@/test/msw/server"
 
 /**
  * Service Incentive Leave is a statutory entitlement measured in hours, so the
@@ -292,34 +291,6 @@ describe("silService", () => {
       expect((await silService.getMySilLeaves(employee.id))[0].attachments).toBeNull()
     })
 
-    it("tells HR and the super admins about the request", async () => {
-      // SIL_LEAVE_REQUEST is a request awaiting your approval, one of the
-      // four types #168 pushes to a closed tab, so it goes through send-push.
-      const pushed = []
-      stubEdgeFunction("send-push", (body) => {
-        pushed.push(body)
-        return { success: true }
-      })
-
-      const superAdmin = makeEmployee({ name: "Boss", is_super_admin: true })
-      const bystander = makeEmployee({ name: "Colleague" })
-
-      await silService.applySilLeave({
-        employeeId: employee.id,
-        date: "2026-03-10",
-        startTime: '09:00', endTime: '13:00',
-        reason: "Medical",
-        employeeName: "Ana Reyes",
-      })
-
-      await waitForNetworkIdle()
-
-      expect(pushed).toHaveLength(2)
-      const recipients = pushed.map((n) => n.recipient_id)
-      expect(recipients).toContain(hr.id)
-      expect(recipients).toContain(superAdmin.id)
-      expect(recipients).not.toContain(bystander.id)
-    })
   })
 
   describe("HR decisions", () => {
@@ -392,33 +363,6 @@ describe("silService", () => {
       expect(stored.hr_processed_at).toBeTruthy()
     })
 
-    it("tells the employee the outcome", async () => {
-      // SIL_LEAVE_DECISION is one of the four types #168 pushes to a closed
-      // tab, so it is sent via the send-push edge function.
-      const pushed = []
-      stubEdgeFunction("send-push", (body) => {
-        pushed.push(body)
-        return { success: true }
-      })
-
-      const leave = makeSilLeave({ employee_id: employee.id, startTime: '09:00', endTime: '17:00' })
-
-      await silService.handleSilLeaveDecision({
-        groupId: leave.leave_group_id,
-        status: "APPROVED",
-        hrId: hr.id,
-      })
-
-      await waitForNetworkIdle()
-
-      expect(pushed).toHaveLength(1)
-      expect(pushed[0]).toMatchObject({
-        recipient_id: employee.id,
-        sender_id: hr.id,
-        type: "SIL_LEAVE_DECISION",
-      })
-    })
-
     it("approves a multi-day range atomically, spending its total hours in one balance update", async () => {
       const group = await silService.applySilLeaveRange({
         employeeId: employee.id,
@@ -477,6 +421,7 @@ describe("silService", () => {
       const updated = await silService.handleSilLeaveDecision({
         groupId: group[0].leave_group_id,
         status: "REJECTED",
+        hrNotes: "Not this time",
         hrId: hr.id,
       })
 
@@ -531,6 +476,7 @@ describe("silService", () => {
       const [updated] = await silService.handleSilLeaveDecision({
         groupId: leave.leave_group_id,
         status: "REJECTED",
+        hrNotes: "Not this time",
         hrId: hr.id,
       })
 
@@ -635,6 +581,7 @@ describe("silService", () => {
       await silService.handleSilLeaveDecision({
         groupId: leave.leave_group_id,
         status: "REJECTED",
+        hrNotes: "Not this time",
         hrId: hr.id,
       })
 
@@ -805,6 +752,7 @@ describe("silService", () => {
         silService.handleSilLeaveDecision({
           groupId: leave.leave_group_id,
           status: "REJECTED",
+          hrNotes: "Not this time",
           hrId: hr.id,
         }),
       ).rejects.toThrow("This leave application has already been decided.")
@@ -841,7 +789,7 @@ describe("silService", () => {
       const anomaly = db.rows("system_audit_logs").find((e) => e.metadata?.event === "SIL_REFUND_ANOMALY")
       expect(anomaly.content).toContain("New Hire")
       expect(anomaly.content).toContain("Probationary")
-      expect(anomaly.metadata.hours).toBe(8)
+      expect(anomaly.content).toContain("8 hrs")
     })
   })
 

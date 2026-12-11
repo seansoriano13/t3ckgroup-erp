@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 
-import TransmittalCheckByPage from "@/pages/approvals/transmittals";
 import NewTransmittalPage from "@/pages/purchasing/transmittals/new";
 import { renderWithProviders, setupUser } from "@/test/support";
 
@@ -33,31 +32,6 @@ vi.mock("@/services/companyService", () => ({
  */
 
 const BUYER = { id: "u-buy", name: "Bea Buyer", has_purchasing_flow: true, employee_type: "staff" };
-
-describe("Transmittal Check by, for someone not on the list (B5)", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockUser.current = BUYER;
-    transmittals.myStaffLists.mockResolvedValue([]);
-    transmittals.list.mockResolvedValue([]);
-  });
-
-  it("names the Check by list and offers no Dashboard redirect", async () => {
-    renderWithProviders(
-      <MemoryRouter initialEntries={["/approvals/transmittals"]}>
-        <Routes>
-          <Route path="/approvals/transmittals" element={<TransmittalCheckByPage />} />
-          <Route path="/approvals" element={<p>The Approval Center</p>} />
-        </Routes>
-      </MemoryRouter>,
-    );
-
-    expect(await screen.findByText("You don't have access to this page")).toBeInTheDocument();
-    expect(screen.getByText(/needs a place on the Transmittal Check by list/)).toBeInTheDocument();
-    expect(screen.queryByText("The Approval Center")).not.toBeInTheDocument();
-    expect(transmittals.list).not.toHaveBeenCalled();
-  });
-});
 
 describe("Esc asks before it throws away a raise form (B4)", () => {
   beforeEach(() => {

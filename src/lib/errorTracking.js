@@ -178,7 +178,7 @@ export function supabaseTarget(url) {
 
 // The approval engine's answering calls, and the database codes that mean a plain refusal (not your turn,
 // reason missing, already answered, not found). Those are the app working as designed, not an alarm (#1511).
-const APPROVAL_ANSWER_TARGET = /^rest\/rpc\/(approval_answer|approval_take_back|purchase_request_answer_approval)$/
+const APPROVAL_ANSWER_TARGET = /^rest\/rpc\/(approval_answer|approval_take_back)$/
 const APPROVAL_REFUSAL_CODES = new Set(["22023", "42501", "55000", "P0002", "AP409"])
 
 export function isApprovalRefusal(target, code) {

@@ -1,6 +1,6 @@
 import { supabase } from '../lib/supabase';
-import { broadcastToHrUnlessEngine, decideLeaveThroughEngine, isLeaveEngineLive, undoLeaveThroughEngine } from './leaveApprovalEngine';
-import { decideTimeOffRowThroughEngine, isTimeOffRowEngineLive, undoTimeOffRowThroughEngine } from './timeOffRowApprovalEngine';
+import { decideLeaveThroughEngine, undoLeaveThroughEngine } from './leaveApprovalEngine';
+import { decideTimeOffRowThroughEngine, undoTimeOffRowThroughEngine } from './timeOffRowApprovalEngine';
 import { notificationService } from './notificationService';
 import { systemAuditLogService } from './systemAuditLogService';
 import { deriveHours, describeLeaveRange, formatWindow, windowsOverlap } from '../utils/time';
@@ -8,7 +8,6 @@ import { generateApplicationHash } from '../utils/formHashes';
 import { mealBreakService } from './mealBreakService';
 import { netHoursAfterMealBreak } from '../utils/mealBreak';
 import { assertNotWeekend, applyLunchDeduction, deriveLeaveHours, deriveUndertimeHours, assertWithinAvailableBalance } from './leaveRules';
-import { assertHeadCleared } from './headApprovalService';
 
 /**
  * Keeps only usable descriptors (a link, or a private-bucket path), and stores null rather than an
@@ -161,15 +160,6 @@ export const offsetService = {
 
     if (error) throw new Error(error.message);
 
-    // Notify HR (once Live, the engine sends it, #1524)
-    broadcastToHrUnlessEngine('overtime', {
-      sender_id: employeeId,
-      type: 'OVERTIME_REQUEST',
-      title: 'New Overtime Application',
-      message: `${employeeName || 'An employee'} applied for ${parsedHours} hrs of overtime (${formatWindow(startTime, endTime)}) on ${date}.`,
-      reference_id: data.id,
-    });
-
     systemAuditLogService.addSystemEvent(
       'OVERTIME',
       data.id,
@@ -245,15 +235,6 @@ export const offsetService = {
       .single();
 
     if (error) throw new Error(error.message);
-
-    // Notify HR
-    broadcastToHrUnlessEngine('offset_leave', {
-      sender_id: employeeId,
-      type: 'OFFSET_LEAVE_REQUEST',
-      title: 'New Offset Request',
-      message: `${employeeName || 'An employee'} applied for ${parsedHours} hrs Offset (${formatWindow(startTime, endTime)}) on ${date}.`,
-      reference_id: data.id,
-    });
 
     systemAuditLogService.addSystemEvent(
       'OFFSET_LEAVE',
@@ -353,14 +334,6 @@ export const offsetService = {
     const rangeLabel = normalizedDays.length > 1
       ? `${normalizedDays[0].date} to ${normalizedDays[normalizedDays.length - 1].date} (${normalizedDays.length} days)`
       : normalizedDays[0].date;
-
-    broadcastToHrUnlessEngine('offset_leave', {
-      sender_id: employeeId,
-      type: 'OFFSET_LEAVE_REQUEST',
-      title: 'New Offset Request',
-      message: `${employeeName || 'An employee'} applied for ${totalHours} hrs Offset (${rangeLabel}).`,
-      reference_id: leaveGroupId,
-    });
 
     systemAuditLogService.addSystemEvent(
       'OFFSET_LEAVE',
@@ -582,40 +555,8 @@ export const offsetService = {
    * yet folded into a single RPC (see ADR 0013) and so still gate with a
    * pre-read `assertHeadCleared` call.
    */
-  async handleOvertimeDecision({ requestId, status, approvedHours, hrNotes, hrId }) {
-    if (await isTimeOffRowEngineLive('overtime')) {
-      return decideTimeOffRowThroughEngine({ table: 'overtime_requests', requestId, status, approvedHours: status === 'REJECTED' ? null : approvedHours, hrNotes });
-    }
-    const { data: updatedReq, error } = await supabase.rpc('decide_overtime_request', {
-      p_request_id: requestId,
-      p_status: status,
-      p_approved_hours: approvedHours ?? null,
-      p_hr_notes: hrNotes || null,
-      p_hr_id: hrId || null,
-    });
-
-    if (error) throw new Error(error.message);
-
-    // Send Notification to Employee
-    const statusLabel = status === 'APPROVED_OFFSET' ? 'Approved as Offset' : status === 'APPROVED_PAID' ? 'Approved as Paid OT' : 'Rejected';
-    notificationService.createNotification({
-      recipient_id: updatedReq.employee_id,
-      sender_id: hrId,
-      type: 'OVERTIME_DECISION',
-      title: 'Overtime Request Status Updated',
-      message: `Your overtime request for ${updatedReq.hours} hrs on ${updatedReq.date} has been ${statusLabel}.`,
-      reference_id: requestId,
-    });
-
-    systemAuditLogService.addApprovalEvent(
-      'OVERTIME',
-      requestId,
-      `Overtime request for ${updatedReq.hours} hrs on ${updatedReq.date} was ${statusLabel.toLowerCase()}.`,
-      { event: 'OVERTIME_DECISION', status, employeeId: updatedReq.employee_id },
-      hrId,
-    ).catch(console.error);
-
-    return updatedReq;
+  async handleOvertimeDecision({ requestId, status, approvedHours, hrNotes }) {
+    return decideTimeOffRowThroughEngine({ table: 'overtime_requests', requestId, status, approvedHours: status === 'REJECTED' ? null : approvedHours, hrNotes });
   },
 
   /**
@@ -631,45 +572,8 @@ export const offsetService = {
    * See `undo_overtime_decision` (atomic-overtime migration, ADR 0013) for
    * where the balance check and the row revert now happen together.
    */
-  async undoOvertimeDecision({ requestId, hrId, seenStatus = null }) {
-    if (await isTimeOffRowEngineLive('overtime')) {
-      return undoTimeOffRowThroughEngine({ table: 'overtime_requests', requestId, seenStatus });
-    }
-    // Read-only, and only for the audit label below — the actual "already
-    // pending" guard, the balance math, and every write happen inside the
-    // RPC's lock, so a stale read here can at worst mislabel what the
-    // decision used to be, never corrupt the outcome.
-    const { data: before } = await supabase
-      .from('overtime_requests')
-      .select('status')
-      .eq('id', requestId)
-      .single();
-
-    const { data: updatedReq, error } = await supabase.rpc('undo_overtime_decision', {
-      p_request_id: requestId,
-      p_hr_id: hrId || null,
-    });
-
-    if (error) throw new Error(error.message);
-
-    notificationService.createNotification({
-      recipient_id: updatedReq.employee_id,
-      sender_id: hrId,
-      type: 'OVERTIME_DECISION',
-      title: 'Overtime Request Reverted',
-      message: `HR has reverted the decision on your overtime request for ${updatedReq.date}. It is now PENDING again.`,
-      reference_id: requestId,
-    });
-
-    systemAuditLogService.addSystemEvent(
-      'OVERTIME',
-      requestId,
-      `Overtime decision for ${updatedReq.date} was reverted to PENDING (was ${before?.status ?? 'unknown'}).`,
-      { event: 'OVERTIME_DECISION_UNDONE', previousStatus: before?.status ?? null, employeeId: updatedReq.employee_id },
-      hrId,
-    ).catch(console.error);
-
-    return updatedReq;
+  async undoOvertimeDecision({ requestId, seenStatus = null }) {
+    return undoTimeOffRowThroughEngine({ table: 'overtime_requests', requestId, seenStatus });
   },
 
   /**
@@ -691,57 +595,8 @@ export const offsetService = {
    * requested total, may not exceed it. The function spreads it across the
    * day-rows' `approved_hours` and spends exactly that.
    */
-  async handleOffsetLeaveDecision({ groupId, status, approvedHours, hrNotes, hrId }) {
-    if (await isLeaveEngineLive('offset_leave')) {
-      return decideLeaveThroughEngine({ table: 'offset_leaves', groupId, status, hrNotes, approvedHours: status === 'APPROVED' ? approvedHours : null });
-    }
-    // decide_offset_leave_decision enforces the head-status gate under its
-    // own lock (#328); this pre-read just fails fast with the same message.
-    if (status === 'APPROVED') {
-      const { data: gateRow, error: gateErr } = await supabase
-        .from('offset_leaves')
-        .select('head_status, hr_override')
-        .eq('leave_group_id', groupId)
-        .limit(1)
-        .maybeSingle();
-
-      if (gateErr) throw new Error(gateErr.message);
-      if (!gateRow) throw new Error('Leave application not found.');
-      assertHeadCleared(gateRow, { action: 'approve this Offset' });
-    }
-
-    const { data: result, error } = await supabase.rpc('decide_offset_leave_decision', {
-      p_group_id: groupId,
-      p_status: status,
-      p_hr_notes: hrNotes || null,
-      p_hr_id: hrId || null,
-      p_approved_hours: status === 'APPROVED' && approvedHours != null ? approvedHours : null,
-    });
-
-    if (error) throw new Error(error.message);
-
-    const { rows: updatedRows, employee_id: employeeId, total_hours: requestedHours, approved_hours: approvedTotal } = result;
-    const decidedHours = approvedTotal ?? requestedHours;
-    const rangeLabel = describeLeaveRange(result.dates, { withDayCount: true });
-
-    notificationService.createNotification({
-      recipient_id: employeeId,
-      sender_id: hrId,
-      type: 'OFFSET_LEAVE_DECISION',
-      title: 'Offset Application Status',
-      message: `Your offset leave application for ${decidedHours} hrs (${rangeLabel}) was ${status.toLowerCase()}.`,
-      reference_id: groupId,
-    });
-
-    systemAuditLogService.addApprovalEvent(
-      'OFFSET_LEAVE',
-      groupId,
-      `Offset leave application for ${decidedHours} hrs (${rangeLabel}) was ${status.toLowerCase()}.`,
-      { event: 'OFFSET_LEAVE_DECISION', status, employeeId, leaveGroupId: groupId },
-      hrId,
-    ).catch(console.error);
-
-    return updatedRows;
+  async handleOffsetLeaveDecision({ groupId, status, approvedHours, hrNotes }) {
+    return decideLeaveThroughEngine({ table: 'offset_leaves', groupId, status, hrNotes, approvedHours: status === 'APPROVED' ? approvedHours : null });
   },
 
   /**
@@ -754,38 +609,8 @@ export const offsetService = {
    * undo, the refund here is an addition, so there is no "already spent" case
    * to refuse.
    */
-  async undoOffsetLeaveDecision({ groupId, hrId }) {
-    if (await isLeaveEngineLive('offset_leave')) {
-      return undoLeaveThroughEngine({ table: 'offset_leaves', groupId });
-    }
-    const { data: result, error } = await supabase.rpc('undo_offset_leave_decision', {
-      p_group_id: groupId,
-      p_hr_id: hrId || null,
-    });
-
-    if (error) throw new Error(error.message);
-
-    const { rows: updatedRows, employee_id: employeeId, previous_status: previousStatus } = result;
-    const dateLabel = describeLeaveRange(result.dates);
-
-    notificationService.createNotification({
-      recipient_id: employeeId,
-      sender_id: hrId,
-      type: 'OFFSET_LEAVE_DECISION',
-      title: 'Offset Reverted',
-      message: `HR has reverted the decision on your Offset application for ${dateLabel}. It is now PENDING again.`,
-      reference_id: groupId,
-    });
-
-    systemAuditLogService.addSystemEvent(
-      'OFFSET_LEAVE',
-      groupId,
-      `Offset decision for ${dateLabel} was reverted to PENDING (was ${previousStatus}).`,
-      { event: 'OFFSET_LEAVE_DECISION_UNDONE', previousStatus, employeeId, leaveGroupId: groupId },
-      hrId,
-    ).catch(console.error);
-
-    return updatedRows;
+  async undoOffsetLeaveDecision({ groupId }) {
+    return undoLeaveThroughEngine({ table: 'offset_leaves', groupId });
   },
 
   /**
@@ -979,14 +804,6 @@ export const offsetService = {
 
     if (error) throw new Error(error.message);
 
-    broadcastToHrUnlessEngine('undertime', {
-      sender_id: employeeId,
-      type: 'UNDERTIME_REQUEST',
-      title: 'New Undertime Application',
-      message: `${employeeName || 'An employee'} filed ${parsedHours} hrs of undertime on ${date}.`,
-      reference_id: data.id,
-    });
-
     systemAuditLogService.addSystemEvent(
       'UNDERTIME',
       data.id,
@@ -1093,39 +910,8 @@ export const offsetService = {
    * does, but has no APPROVED_OFFSET branch to port — there simply isn't
    * one for this request type.
    */
-  async handleUndertimeDecision({ requestId, status, approvedHours, hrNotes, hrId }) {
-    if (await isTimeOffRowEngineLive('undertime')) {
-      return decideTimeOffRowThroughEngine({ table: 'undertime_requests', requestId, status, approvedHours: status === 'REJECTED' ? null : approvedHours, hrNotes });
-    }
-    const { data: updatedReq, error } = await supabase.rpc('decide_undertime_request', {
-      p_request_id: requestId,
-      p_status: status,
-      p_approved_hours: approvedHours ?? null,
-      p_hr_notes: hrNotes || null,
-      p_hr_id: hrId || null,
-    });
-
-    if (error) throw new Error(error.message);
-
-    const statusLabel = status === 'APPROVED' ? 'Approved' : 'Rejected';
-    notificationService.createNotification({
-      recipient_id: updatedReq.employee_id,
-      sender_id: hrId,
-      type: 'UNDERTIME_DECISION',
-      title: 'Undertime Request Status Updated',
-      message: `Your undertime request for ${updatedReq.hours} hrs on ${updatedReq.date} has been ${statusLabel}.`,
-      reference_id: requestId,
-    });
-
-    systemAuditLogService.addApprovalEvent(
-      'UNDERTIME',
-      requestId,
-      `Undertime request for ${updatedReq.hours} hrs on ${updatedReq.date} was ${statusLabel.toLowerCase()}.`,
-      { event: 'UNDERTIME_DECISION', status, employeeId: updatedReq.employee_id },
-      hrId,
-    ).catch(console.error);
-
-    return updatedReq;
+  async handleUndertimeDecision({ requestId, status, approvedHours, hrNotes }) {
+    return decideTimeOffRowThroughEngine({ table: 'undertime_requests', requestId, status, approvedHours: status === 'REJECTED' ? null : approvedHours, hrNotes });
   },
 
   /**
@@ -1134,41 +920,8 @@ export const offsetService = {
    * undo_undertime_decision (undertime never touches offset_hours_balance or
    * sil_hours_balance).
    */
-  async undoUndertimeDecision({ requestId, hrId, seenStatus = null }) {
-    if (await isTimeOffRowEngineLive('undertime')) {
-      return undoTimeOffRowThroughEngine({ table: 'undertime_requests', requestId, seenStatus });
-    }
-    const { data: before } = await supabase
-      .from('undertime_requests')
-      .select('status')
-      .eq('id', requestId)
-      .single();
-
-    const { data: updatedReq, error } = await supabase.rpc('undo_undertime_decision', {
-      p_request_id: requestId,
-      p_hr_id: hrId || null,
-    });
-
-    if (error) throw new Error(error.message);
-
-    notificationService.createNotification({
-      recipient_id: updatedReq.employee_id,
-      sender_id: hrId,
-      type: 'UNDERTIME_DECISION',
-      title: 'Undertime Request Reverted',
-      message: `HR has reverted the decision on your undertime request for ${updatedReq.date}. It is now PENDING again.`,
-      reference_id: requestId,
-    });
-
-    systemAuditLogService.addSystemEvent(
-      'UNDERTIME',
-      requestId,
-      `Undertime decision for ${updatedReq.date} was reverted to PENDING (was ${before?.status ?? 'unknown'}).`,
-      { event: 'UNDERTIME_DECISION_UNDONE', previousStatus: before?.status ?? null, employeeId: updatedReq.employee_id },
-      hrId,
-    ).catch(console.error);
-
-    return updatedReq;
+  async undoUndertimeDecision({ requestId, seenStatus = null }) {
+    return undoTimeOffRowThroughEngine({ table: 'undertime_requests', requestId, seenStatus });
   },
 
   /**

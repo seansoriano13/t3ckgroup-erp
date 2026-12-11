@@ -14,7 +14,7 @@
 import { describe, it, expect, afterAll, beforeAll, beforeEach } from "vitest"
 import { CAST_KEYS, clientFor, ensureCastLoaded, ids } from "./support/cast.js"
 import { serviceClient, sql } from "./support/stack.js"
-import { purgeEngine, runApprovalContract, setMode } from "./support/approvalContract.js"
+import { purgeEngine, runApprovalContract } from "./support/approvalContract.js"
 import { purgeIpas, raiseAsPurchaser, readyToSign } from "./support/ipas.js"
 
 const svc = () => serviceClient()
@@ -148,7 +148,6 @@ runApprovalContract({
     notAsked: "ordinary",
     cannotRead: "ordinary",
     canChange: false, // a filed IPAS is reopened (a Super Admin, with a reason), not answered again
-    silentBells: 0, // the old way tells people from the app, not from the database
     oldBell: false,
     openBell: false, // Filing opens when the IPAS is raised and tells the Check list once sections are signed
     setup,
@@ -168,27 +167,13 @@ runApprovalContract({
     bells: (id, who) => notices(id, "IPAS_FILING_APPROVAL_NEEDED").then((rows) => rows.filter((r) => r.recipient_id === ids[who])),
     oldPath: async (id, who) => rpc(who, "ipas_sign", { p_ipas_id: id, p_section: 7, p_role: "approved" }),
     oldFieldWrite: async (id) => insertSignoff(id, 7, "approved", ids.ipasSigner),
-    twoStep: {
-        steps: ["check", "file"],
-        open: () => openUnchecked(),
-        answerFirst: async (id) => {
-            const { error } = await rpc("finance", "ipas_sign_check", { p_ipas_id: id })
-            if (error) throw error
-        },
-        answerLast: async (id) => {
-            const { error } = await rpc("ipasSigner", "ipas_sign", { p_ipas_id: id, p_section: 7, p_role: "approved" })
-            if (error) throw error
-        },
-    },
 })
 
 describe("IPAS Filing through the engine", () => {
     beforeAll(async () => {
         await setup()
-        await setMode(TYPE, "live")
     })
     afterAll(async () => {
-        await setMode(TYPE, "off")
         await cleanUp()
     })
     beforeEach(async () => {

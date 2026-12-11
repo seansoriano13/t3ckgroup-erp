@@ -30,3 +30,7 @@ Ten Approvals were built one at a time: task grade and HR verification, group ta
 - People with an old copy of the app open still use the old paths on release day, so those paths must feed the engine, and the app must force a reload at the switch.
 - The silent trial checks who is asked, in what order, and the outcome. It does not re-run the module's own maths, which is the same code before and after.
 - One function now carries every Approval, so it needs its own alarm for errors and load.
+
+## Update (2026-12-11, #1529)
+
+All types went live on prod on 2026-12-10 and the old paths are removed: the old Approval Center pages and review panels, the old decision and queue functions, Observe, the Off and Silent modes, the fill-in and the daily agreement check. The engine is the only way a person answers, and the database refuses any other (`AP403`). The record pages' own functions (IPAS sign, Bid Decision, Transmittal check) stay as adapters that answer through the engine. An operator's direct write (service role) is still caught and recorded as "old path". The module's fields and all old data are kept. A new type is added as described in `docs/approval-engine/adding-a-type.md`.

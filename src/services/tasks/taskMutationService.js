@@ -1,6 +1,5 @@
 import { supabase } from "../../lib/supabase";
 import { notificationService } from "../notificationService";
-import { approvalService } from "../approvalService";
 import { taskApprovalEngine } from "./taskApprovalEngine";
 import { taskActivityService } from "./taskActivityService";
 import { TASK_STATUS } from "../../constants/status";
@@ -21,13 +20,77 @@ function formatTaskDescription(desc, maxLen = 30) {
   return trimmed.length > maxLen ? trimmed.substring(0, maxLen) + "..." : trimmed;
 }
 
+
+/** The payload fields that carry a task answer. */
+const taskAnswerFields = ["status", "grade", "evaluatedBy", "hrVerified"];
+
 /**
- * True once tasks are Live in the approval engine (#1521). Then the database tells the heads a new or resent task
- * needs grading (the engine opens a round and sends TASK_APPROVAL_NEEDED), so the app's own notice for those two
- * stops and nobody is told twice. Every other notice stays: the engine follows today's writes but does not resend
- * them. A failed read counts as Off.
+ * The answer a task window's payload gives, or null when it gives none (#1529). `before` is the task as it is.
+ * A return reads its reason from the timeline message, then the remarks; the engine refuses one without.
  */
-const taskEngineLive = async () => (await approvalService.mode("task")) === "live";
+function taskAnswerOf(payload, before) {
+  const reason = (payload.activityMessage || payload.hrRemarks || payload.remarks || "").trim() || null;
+  const atHr = before.status === TASK_STATUS.COMPLETE && before.evaluated_by != null;
+  if (payload.hrVerified === false && before.hr_verified === true && payload.status !== TASK_STATUS.NOT_APPROVED) {
+    return { step: "verify", answer: "taken_back", reason: reason || "HR verification undone." };
+  }
+  if (payload.hrVerified === true && before.hr_verified !== true) {
+    return { step: "verify", answer: "approved", reason };
+  }
+  if (payload.status === TASK_STATUS.NOT_APPROVED && before.status !== TASK_STATUS.NOT_APPROVED) {
+    return { step: atHr && !before.hr_verified ? "verify" : "grade", answer: "returned", reason };
+  }
+  if (payload.status === TASK_STATUS.COMPLETE && payload.evaluatedBy !== undefined && Number(payload.grade) > 0) {
+    return { step: "grade", answer: "approved", reason, grade: Number(payload.grade), regrade: atHr };
+  }
+  return null;
+}
+
+/**
+ * The payload without what the engine already saved, so what is left writes only itself. An edit (it carries the
+ * description) keeps its own remarks and end time; a bare answer's remarks and end time were the engine's to write.
+ */
+function withoutAnswer(payload) {
+  // eslint-disable-next-line no-unused-vars
+  const { status, grade, evaluatedBy, hrVerified, hrVerifiedAt, hrRemarks, activityMessage, ...rest } = payload;
+  if (payload.taskDescription === undefined) {
+    delete rest.remarks;
+    delete rest.endAt;
+  }
+  return rest;
+}
+
+/**
+ * The notices the engine does not send (#1529): it tells HR a graded task waits, and the person who logged it and
+ * their head once it is verified or returned. The person hears their first grade, and Super Admins hear of a
+ * verification, as before. Never stops the answer.
+ */
+function noticeAfterAnswer(taskId, answer, before, senderId) {
+  const name = `"${(before.task_description || "a task").substring(0, 30)}"`;
+  if (answer.step === "grade" && answer.answer === "approved" && !answer.regrade) {
+    notificationService
+      .createNotification({
+        recipient_id: before.logged_by,
+        sender_id: senderId,
+        type: "TASK_GRADED",
+        title: "Task Successfully Graded",
+        message: `You earned a grade of ${answer.grade} for ${name}!`,
+        reference_id: taskId,
+      })
+      .catch(console.error);
+  }
+  if (answer.step === "verify" && answer.answer === "approved") {
+    notificationService
+      .broadcastToRole(["SUPER_ADMIN"], {
+        sender_id: senderId,
+        type: "TASK_COMPLETED",
+        title: "Task Completed",
+        message: `Task ${name} by ${before.creator?.name} has been verified by HR and is now marked as complete.`,
+        reference_id: taskId,
+      })
+      .catch(console.error);
+  }
+}
 
 export const taskMutationService = {
   /**
@@ -157,41 +220,14 @@ export const taskMutationService = {
       reportedToId: payload.reportedTo || null,
     });
 
-    // Trigger Notification: New Task Submitted -> Head
+    // The engine opened the Approval and told the heads (#1521); the app tells only the person the task is for.
     const { data: creator } = await supabase
       .from("employees")
       .select("name, department, sub_department")
       .eq("id", payload.loggedById)
       .single();
 
-      const descSnippet = formatTaskDescription(
-        payload.taskDescription || payload.checklist,
-      );
-      if (creator) {
-        const notificationPayload = {
-          sender_id: payload.submittedById || payload.loggedById,
-          type: "NEW_TASK_SUBMITTED",
-          title: "New Task Submitted",
-          message: `${creator.name} submitted a new task: "${descSnippet}".`,
-          reference_id: taskId,
-        };
-
-      // Live: the engine opened the Approval and told the heads, so the app sends nothing to them.
-      const engineAsked = await taskEngineLive();
-      if (!engineAsked && payload.reportedTo) {
-        notificationService.createNotification({
-          recipient_id: payload.reportedTo,
-          ...notificationPayload,
-        });
-      } else if (!engineAsked) {
-        // FALLBACK: broadcast to department heads (legacy behavior)
-        notificationService.notifyHeadByDepartment(
-          creator.department,
-          creator.sub_department,
-          notificationPayload,
-        );
-      }
-
+    if (creator) {
       // Special Notification: If someone else (HR/Admin) created this task for the employee
       if (
         payload.submittedById &&
@@ -216,6 +252,24 @@ export const taskMutationService = {
 
   // 4. UPDATE (Used for Employee Edits AND Manager Grading)
   async updateTask(taskId, payload) {
+    // #1529: a grade, a return, HR's verification or its undo is an answer, and only the approval engine takes
+    // answers. It saves the answer, writes the task's fields and its timeline, and tells the people waiting; what
+    // else the payload carries (an edit) is saved below as before.
+    if (taskAnswerFields.some((k) => payload?.[k] !== undefined)) {
+      const { data: before, error: beforeErr } = await supabase
+        .from("tasks")
+        .select("status, hr_verified, evaluated_by, logged_by, task_description, creator:employees!tasks_logged_by_fk(name)")
+        .eq("id", taskId)
+        .single();
+      if (beforeErr) throw beforeErr;
+      const answer = taskAnswerOf(payload, before);
+      if (answer) {
+        await taskApprovalEngine.answerOne(taskId, answer);
+        noticeAfterAnswer(taskId, answer, before, payload.editedBy);
+        payload = withoutAnswer(payload);
+      }
+    }
+
     const updateData = {};
 
     // --- Guard rails for pipeline integrity ---
@@ -990,29 +1044,7 @@ export const taskMutationService = {
         });
       }
 
-      // Live: the engine opened a new round and told the heads.
-      if (isResubmission && !(await taskEngineLive())) {
-        // Notify the head that the employee resubmitted for re-evaluation
-        const resubNotif = {
-          sender_id: payload.editedBy,
-          type: "NEW_TASK_SUBMITTED",
-          title: "Task Resubmitted for Review",
-          message: `${current.creator?.name} resubmitted ${taskNameSnippet} after HR rejection. Please re-evaluate.`,
-          reference_id: taskId,
-        };
-        if (current.reported_to) {
-          notificationService.createNotification({
-            recipient_id: current.reported_to,
-            ...resubNotif,
-          });
-        } else {
-          notificationService.notifyHeadByDepartment(
-            current.creator?.department,
-            current.creator?.sub_department,
-            resubNotif,
-          );
-        }
-      }
+      // A resubmission: the engine opened a new round and told the heads.
 
       if (payload.hrVerified === true && current.hr_verified === false) {
         // Notify the owner
@@ -1140,7 +1172,8 @@ export const taskMutationService = {
     return true;
   },
 
-  // 6. BULK APPROVE
+  // 6. BULK ANSWERS. Each goes through the approval engine (#1521, #1529): it saves each task and refuses the ones
+  // it must; the result names those.
   async bulkApproveTasks(
     taskIds,
     adminId,
@@ -1161,81 +1194,7 @@ export const taskMutationService = {
       );
     }
 
-    // Live: the engine saves each task and refuses the ones it must; the result names those (#1521).
-    if (await taskEngineLive()) {
-      return taskApprovalEngine.gradeMany(taskIds, { grade, remarks, adminId, adminName: admin?.name });
-    }
-
-    const { data, error } = await supabase
-      .from("tasks")
-      .update({
-        status: TASK_STATUS.COMPLETE,
-        grade: grade, // Default neutral grade
-        remarks: remarks,
-        evaluated_by: adminId,
-        evaluated_at: new Date().toISOString(),
-        edited_by: adminId,
-        edited_at: new Date().toISOString(),
-      })
-      .in("id", taskIds)
-      .select(
-        "*, creator:employees!tasks_logged_by_fk(name, department, sub_department)",
-      );
-
-    if (error) throw error;
-
-    // Log activity for each bulk-approved task
-    for (const task of data) {
-      taskActivityService.addApprovalEntry(task.id, adminId, remarks, {
-        event: "APPROVED",
-        grade: grade,
-        bulk: true,
-      });
-      taskActivityService.addSystemEvent(
-        task.id,
-        `Task bulk-approved by ${admin?.name || "Admin"} — Grade: ${grade}`,
-        {
-          event: "STATUS_CHANGE",
-          old_status: "BULK",
-          new_status: TASK_STATUS.COMPLETE,
-          grade: grade,
-        },
-      );
-    }
-
-    // Notify HR that tasks were bulk-approved
-    notificationService
-      .broadcastToRole(["HR"], {
-        sender_id: adminId,
-        type: "TASK_APPROVED_BY_HEAD",
-        title: "Bulk Tasks Approved",
-        message: `${admin?.name || "An Admin"} bulk-approved ${data.length} task(s). Ready for Verification.`,
-        excludeSuperAdmin: true,
-      })
-      .catch(console.error);
-
-    // Notify each affected employee that their task was graded
-    const byEmployee = {};
-    data.forEach((t) => {
-      if (!byEmployee[t.logged_by]) byEmployee[t.logged_by] = [];
-      byEmployee[t.logged_by].push(
-        t.task_description?.substring(0, 30) || "a task",
-      );
-    });
-
-    await Promise.allSettled(
-      Object.entries(byEmployee).map(([empId, descriptions]) =>
-        notificationService.createNotification({
-          recipient_id: empId,
-          sender_id: adminId,
-          type: "TASK_GRADED",
-          title: "Tasks Approved",
-          message: `${descriptions.length} task(s) bulk-approved with grade 3: ${descriptions.slice(0, 3).join(", ")}${descriptions.length > 3 ? "…" : ""}`,
-        }),
-      ),
-    );
-
-    return data;
+    return taskApprovalEngine.gradeMany(taskIds, { grade, remarks, adminId, adminName: admin?.name });
   },
 
   async bulkDeclineTasks(taskIds, adminId, remarks = "Bulk rejected by admin") {
@@ -1251,106 +1210,15 @@ export const taskMutationService = {
       throw new Error("Unauthorized: Only Admins/Heads can bulk reject tasks.");
     }
 
-    if (await taskEngineLive()) {
-      return taskApprovalEngine.returnMany(taskIds, { remarks, adminId });
-    }
-
-    const { data, error } = await supabase
-      .from("tasks")
-      .update({
-        status: TASK_STATUS.NOT_APPROVED,
-        grade: 0,
-        remarks: remarks,
-        evaluated_by: adminId,
-        evaluated_at: new Date().toISOString(),
-        edited_by: adminId,
-        edited_at: new Date().toISOString(),
-      })
-      .in("id", taskIds)
-      .select(
-        "*, creator:employees!tasks_logged_by_fk(name, department, sub_department)",
-      );
-
-    if (error) throw error;
-
-    // Log activity for each bulk-rejected task
-    for (const task of data) {
-      taskActivityService.addApprovalEntry(task.id, adminId, remarks, {
-        event: "REJECTED",
-        grade: 0,
-        bulk: true,
-      });
-      taskActivityService.addSystemEvent(
-        task.id,
-        `Task bulk-rejected by ${admin?.name || "Admin"}.`,
-        {
-          event: "STATUS_CHANGE",
-          old_status: "BULK",
-          new_status: TASK_STATUS.NOT_APPROVED,
-          grade: 0,
-        },
-      );
-    }
-
-    // Notify each affected employee that their task was rejected
-    const byEmployee = {};
-    data.forEach((t) => {
-      if (!byEmployee[t.logged_by]) byEmployee[t.logged_by] = [];
-      byEmployee[t.logged_by].push(
-        t.task_description?.substring(0, 30) || "a task",
-      );
-    });
-
-    await Promise.allSettled(
-      Object.entries(byEmployee).map(([empId, descriptions]) =>
-        notificationService.createNotification({
-          recipient_id: empId,
-          sender_id: adminId,
-          type: "TASK_REJECTED",
-          title: "Tasks Rejected",
-          message: `${descriptions.length} task(s) bulk-rejected: ${descriptions.slice(0, 3).join(", ")}${descriptions.length > 3 ? "…" : ""}. Check remarks.`,
-        }),
-      ),
-    );
-
-    return data;
+    return taskApprovalEngine.returnMany(taskIds, { remarks, adminId });
   },
 
-  async undoBulkApproval(taskIds, adminId) {
+  async undoBulkApproval(taskIds) {
     if (!taskIds || taskIds.length === 0) return;
-
-    if (await taskEngineLive()) return taskApprovalEngine.undoGradeMany(taskIds);
-
-    // Reset workflow to AWAITING_APPROVAL
-    const { data, error } = await supabase
-      .from("tasks")
-      .update({
-        status: TASK_STATUS.AWAITING_APPROVAL,
-        grade: 0,
-        remarks: "",
-        hr_verified: false,
-        hr_verified_at: null,
-        evaluated_by: null,
-        evaluated_at: null,
-        edited_by: adminId,
-        edited_at: new Date().toISOString(),
-      })
-      .in("id", taskIds)
-      .select();
-
-    if (error) throw error;
-
-    for (const task of data) {
-      taskActivityService.addSystemEvent(
-        task.id,
-        "Bulk approval reverted by Manager.",
-        { event: "STATUS_CHANGE", new_status: TASK_STATUS.AWAITING_APPROVAL },
-      );
-    }
-    return true;
+    return taskApprovalEngine.undoGradeMany(taskIds);
   },
 
-  // HR BULK VERIFY — sets hr_verified=true only, never touches grade or evaluated_by
+  // HR BULK VERIFY
   async bulkVerifyTasks(taskIds, hrId, notes = "") {
     if (!taskIds || taskIds.length === 0) return;
 
@@ -1364,110 +1232,11 @@ export const taskMutationService = {
       throw new Error("Unauthorized: Only HR/Admins can bulk verify tasks.");
     }
 
-    if (await taskEngineLive()) {
-      return taskApprovalEngine.verifyMany(taskIds, { notes, hrId, hrName: hr?.name });
-    }
-
-    // Guard: only verify tasks that are COMPLETE + not yet hr_verified + have been evaluated
-    const { data: tasks, error: fetchErr } = await supabase
-      .from("tasks")
-      .select("id, status, hr_verified, evaluated_by")
-      .in("id", taskIds);
-
-    if (fetchErr) throw fetchErr;
-
-    const eligible = tasks.filter(
-      (t) =>
-        t.status === TASK_STATUS.COMPLETE &&
-        t.hr_verified === false &&
-        t.evaluated_by != null,
-    );
-
-    if (eligible.length === 0) {
-      throw new Error(
-        "None of the selected tasks are eligible for HR verification. Tasks must be COMPLETE, graded by a Head, and not yet verified.",
-      );
-    }
-
-    const eligibleIds = eligible.map((t) => t.id);
-
-    const { data, error } = await supabase
-      .from("tasks")
-      .update({
-        hr_verified: true,
-        hr_verified_at: new Date().toISOString(),
-        hr_remarks: notes || "",
-        edited_by: hrId,
-        edited_at: new Date().toISOString(),
-      })
-      .in("id", eligibleIds)
-      .select();
-
-    if (error) throw error;
-
-    for (const task of data) {
-      taskActivityService.addHrEntry(
-        task.id,
-        hrId,
-        notes || "Bulk verified by HR",
-        { event: "HR_VERIFIED", bulk: true },
-      );
-      taskActivityService.addSystemEvent(
-        task.id,
-        `Task bulk-verified by HR (${hr?.name || "HR"}).`,
-        { event: "HR_VERIFIED", bulk: true },
-      );
-    }
-
-    // Notify super admin
-    notificationService
-      .broadcastToRole(["SUPER_ADMIN"], {
-        sender_id: hrId,
-        type: "TASK_COMPLETED",
-        title: "Bulk HR Verification Complete",
-        message: `${hr?.name || "HR"} bulk-verified ${data.length} task(s) for payroll.`,
-      })
-      .catch(console.error);
-
-    return data;
+    return taskApprovalEngine.verifyMany(taskIds, { notes, hrId, hrName: hr?.name });
   },
 
-  async bulkUnverifyTasks(taskIds, hrId) {
+  async bulkUnverifyTasks(taskIds) {
     if (!taskIds || taskIds.length === 0) return;
-
-    if (await taskEngineLive()) return taskApprovalEngine.undoVerifyMany(taskIds);
-
-    const { data: hr } = await supabase
-      .from("employees")
-      .select("is_hr, is_super_admin, name")
-      .eq("id", hrId)
-      .single();
-
-    if (!hr?.is_hr && !hr?.is_super_admin) {
-      throw new Error("Unauthorized: Only HR/Admins can unverify tasks.");
-    }
-
-    const { data, error } = await supabase
-      .from("tasks")
-      .update({
-        hr_verified: false,
-        hr_verified_at: null,
-        hr_remarks: "",
-        edited_by: hrId,
-        edited_at: new Date().toISOString(),
-      })
-      .in("id", taskIds)
-      .select();
-
-    if (error) throw error;
-
-    for (const task of data) {
-      taskActivityService.addSystemEvent(
-        task.id,
-        `HR verification undone by ${hr?.name || "HR"}.`,
-        { event: "HR_UNDO" },
-      );
-    }
-    return true;
+    return taskApprovalEngine.undoVerifyMany(taskIds);
   },
 };

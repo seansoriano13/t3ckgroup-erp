@@ -55,7 +55,7 @@ export default function ApproversSettings() {
               return (
                 <div key={entry.key} className="space-y-3 p-5" data-testid={`approver-entry-${entry.key}`}>
                   <h3 className="text-sm font-semibold text-foreground">{entry.label}</h3>
-                  {type?.mode === "live" && <ApprovalSteps type={type} />}
+                  {type && <ApprovalSteps type={type} />}
                   <div className="grid gap-4 md:grid-cols-2">{entry.lists.map(renderList)}</div>
                 </div>
               );

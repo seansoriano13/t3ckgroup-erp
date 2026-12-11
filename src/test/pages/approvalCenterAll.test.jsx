@@ -15,8 +15,8 @@ const auth = vi.hoisted(() => ({ user: null }))
 vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ user: auth.user, isAuthLoading: false }) }))
 
 /**
- * The Approval Center's All page (#1513, spec #1508): every Live Approval waiting for me in one list,
- * and each existing page as the same page narrowed to its type. Request approval is the Live type.
+ * The Approval Center's All page (#1513, spec #1508): every Approval waiting for me in one list, and each
+ * type's page as the same page narrowed to its type. Request approval stands in for every type.
  */
 
 function AddressProbe() {
@@ -113,20 +113,13 @@ describe("Approval Center, All", () => {
     expect(screen.queryByText("Item 01")).not.toBeInTheDocument()
   })
 
-  it("is not for someone with nothing to approve", async () => {
+  it("shows someone who is not asked nothing of what waits for others", async () => {
     auth.user = makeEmployee({ name: "Bea Buyer" })
     stubApprovalEngineRpcs({ actorId: auth.user.id, approver: false })
     seedRequest({ title: "Chairs" })
     renderAll()
-    expect(await screen.findByText("You don't have access to this page")).toBeInTheDocument()
-    expect(screen.queryByText("Chairs")).not.toBeInTheDocument()
-  })
-
-  it("shows nothing while the type is not Live", async () => {
-    stubApprovalEngineRpcs({ actorId: grace.id, mode: "off" })
-    seedRequest({ title: "Chairs" })
-    renderAll()
-    expect(await screen.findByText("You don't have access to this page")).toBeInTheDocument()
+    // Anyone can be asked at a Group Task or a Transmittal, so the page opens; it lists only what waits for them.
+    expect(await screen.findByRole("tab", { name: /All Pending/ })).toBeInTheDocument()
     expect(screen.queryByText("Chairs")).not.toBeInTheDocument()
   })
 
@@ -176,7 +169,7 @@ describe("Approval Center, All", () => {
     await waitFor(() => expect(screen.getByTestId("address").textContent).toBe(`?open=pr%3A${done.id}`))
   })
 
-  it("is the same page narrowed on the old address once the type is Live", async () => {
+  it("is the same page narrowed on the type's own address", async () => {
     stubApprovalEngineRpcs({ actorId: grace.id })
     stubProcurementQueueRpcs({ actorId: grace.id, approver: true })
     seedRequest({ title: "Chairs" })
@@ -185,13 +178,6 @@ describe("Approval Center, All", () => {
     expect(screen.getByRole("tab", { name: /All Pending/ })).toBeInTheDocument()
   })
 
-  it("keeps the old page while the type is not Live", async () => {
-    stubApprovalEngineRpcs({ actorId: grace.id, mode: "off" })
-    stubProcurementQueueRpcs({ actorId: grace.id, approver: true })
-    seedRequest({ title: "Chairs" })
-    renderAll("/approvals/purchase-requests")
-    expect(await screen.findByText("Chairs")).toBeInTheDocument()
-  })
 })
 
 describe("the sidebar count", () => {

@@ -1,16 +1,10 @@
 import { supabase } from '../lib/supabase';
 import { approvalService } from './approvalService';
-import { notificationService } from './notificationService';
 
 /**
- * Time off in the approval engine (#1523, spec #1508): the three leave types and the small bridge the old
- * services use once a type is Live. While a type is Off or Silent nothing here runs: every service keeps
- * its own path, notices and screens exactly as before.
- *
- * Once Live, the old decision and undo functions on the HR page, the Offset modal and the head's queue
- * hand the answer to the engine, which does the module's work (the same decision functions, so the
- * balances come out the same), records who and why, and sends the notices. The module's own approval
- * notices stop so nobody is told twice.
+ * Time off in the approval engine (#1523, #1529): the three leave types and the small bridge the services use for
+ * HR's decision and undo. The engine does the module's work (the same decision functions, so the balances come out
+ * the same), records who and why, and sends the notices.
  */
 
 /** The engine type of each leave table. */
@@ -21,17 +15,6 @@ export const LEAVE_APPROVAL_TYPE = {
 };
 
 export const LEAVE_APPROVAL_TYPE_KEYS = Object.values(LEAVE_APPROVAL_TYPE);
-
-/** True when the type is Live. A read that fails counts as Off, so old screens stay. */
-export async function isLeaveEngineLive(typeKey) {
-  return (await approvalService.mode(typeKey)) === 'live';
-}
-
-/** The "new request" notice to HR: the engine sends it once Live, so the old one stops. */
-export async function broadcastToHrUnlessEngine(typeKey, payload) {
-  if (await isLeaveEngineLive(typeKey)) return null;
-  return notificationService.broadcastToRole(['HR', 'SUPER_ADMIN'], payload);
-}
 
 const rowsOfGroup = async (table, groupId) => {
   const { data, error } = await supabase.from(table).select('*').eq('leave_group_id', groupId).order('date', { ascending: true });
@@ -71,19 +54,3 @@ export async function undoLeaveThroughEngine({ table, groupId, reason = 'Undone 
   return rowsOfGroup(table, groupId);
 }
 
-/** The department head's answer, through the engine. */
-export async function decideHeadThroughEngine({ table, groupId, status, headNote }) {
-  const answer = ENGINE_ANSWER[status];
-  if (answer === 'declined' && !String(headNote || '').trim()) {
-    throw new Error('A decline needs a reason.');
-  }
-  await approvalService.answer({
-    type: LEAVE_APPROVAL_TYPE[table],
-    recordId: groupId,
-    step: 'head',
-    answer,
-    reason: headNote || null,
-    seenState: 'waiting',
-  });
-  return rowsOfGroup(table, groupId);
-}

@@ -7,19 +7,17 @@ const findRow = (table, id) => rowsOf(table).find((row) => row.id === id)
 
 /**
  * Issue #1513: the approval engine's reads and its one answer, for Request approval, on the fake
- * database. A Purchase Request waiting for approval stands in for a waiting Approval; `approver` stands in
- * for being asked at its step, and `mode` for the type's mode. What the engine really enforces (who may
+ * database. A Purchase Request waiting for approval stands in for a waiting Approval, and `approver` stands in
+ * for being asked at its step. What the engine really enforces (who may
  * answer, the reason, two answers at once) is proven in the policy tier (1509-approval-engine-request).
  */
-export function stubApprovalEngineRpcs({ actorId, approver = true, mode = "live", asked = () => true }) {
+export function stubApprovalEngineRpcs({ actorId, approver = true, asked = () => true }) {
   const waiting = () =>
     rowsOf("purchase_requests").filter((r) => r.approval_state === "waiting" && !r.deleted_at)
 
-  // Only Request approval is stood in for here; every other type stays off.
-  stubRpc("approval_mode", (args) => (args?.p_type === "request_approval" ? mode : "off"))
-
+  // Only Request approval is stood in for here; every other type has nothing waiting.
   stubRpc("approval_waiting_for_me", (args) => {
-    if (!approver || mode !== "live") return []
+    if (!approver) return []
     if (args?.p_type && args.p_type !== "request_approval") return []
     return waiting().map((r) => ({
       approval_id: `approval-${r.id}`,
@@ -44,7 +42,6 @@ export function stubApprovalEngineRpcs({ actorId, approver = true, mode = "live"
     return {
       approval_id: `approval-${r.id}`,
       type: "request_approval",
-      mode,
       round: 1,
       state: r.approval_state,
       current_step: 1,

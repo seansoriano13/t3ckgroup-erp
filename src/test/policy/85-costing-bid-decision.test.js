@@ -66,6 +66,9 @@ const setMoney = async (who, table, row, patch) =>
 
 const rows = async () => asSvc(svc().from("costing_bid_decisions").select("*").eq("matrix_id", matrixId).order("decided_at").order("id"), "bid decisions")
 const live = async () => (await rows()).filter((r) => r.cleared_at === null)
+// The SOR in someone's Bid Decision queue (the engine's; the old queue function is gone, #1529).
+const waitingOnMe = async (who) =>
+    ((await (await clientFor(who)).rpc("approval_waiting_for_me", { p_type: "bid_decision" })).data ?? []).filter((r) => r.record_id === sorId)
 const sorRow = async () => asSvc(svc().from("sales_opportunities").select("*").eq("id", sorId).single(), "SOR")
 const bidNotices = async () =>
     asSvc(svc().from("notifications").select("*").eq("reference_id", sorId).eq("type", "SOR_BID_DECISION").order("created_at"), "notifications")
@@ -133,28 +136,14 @@ describe("before there is anything to judge", () => {
         expect(error?.message).toBe("costing_bid: every Tender Line needs a Final Offer before the bid can be decided")
         expect(await rows()).toHaveLength(0)
 
-        const pending = await (await clientFor("ipasSigner")).rpc("costing_pending_bid_decisions")
-        expect(pending.error).toBeNull()
-        expect(pending.data.filter((p) => p.matrix_id === matrixId)).toHaveLength(0)
+        expect(await waitingOnMe("ipasSigner")).toHaveLength(0)
     })
 
-    it("queues the matrix for the decider list and Super Admins only (#1033) once every Final Offer is set", async () => {
+    it("queues the SOR for the decider list only (#1033) once every Final Offer is set", async () => {
         expect(await setMoney("dealOwner", "costing_tender_line_prices", lineTwoId, { abc_unit: 500, final_offer_unit: 480 })).toBeNull()
-        for (const who of ["ipasSigner", "superAdmin"]) {
-            const pending = await (await clientFor(who)).rpc("costing_pending_bid_decisions")
-            expect(pending.error, who).toBeNull()
-            const mine = pending.data.find((p) => p.matrix_id === matrixId)
-            expect(mine, who).toBeTruthy()
-            expect(mine.opportunity_id).toBe(sorId)
-            expect(mine.project_title).toBe(`${MARKER} Rope Rescue Equipment`)
-            expect(mine.client_name).toBe(`${MARKER} Acme Rescue Supplies`)
-            expect(mine.deal_owner_id).toBe(ids.dealOwner)
-            expect(mine.deal_owner_name).toBe("Deal Owner")
-            expect(Number(mine.final_offer_total)).toBe(3942.88)
-        }
+        expect(await waitingOnMe("ipasSigner")).toHaveLength(1)
         for (const who of ["dealOwner", "outsider", "stageParticipant", "finance", "ordinary"]) {
-            const pending = await (await clientFor(who)).rpc("costing_pending_bid_decisions")
-            expect((pending.data ?? []).filter((p) => p.matrix_id === matrixId), who).toHaveLength(0)
+            expect(await waitingOnMe(who), who).toHaveLength(0)
         }
     })
 
@@ -484,10 +473,7 @@ describe("what a No-go or a Revise does", () => {
     })
 
     it("takes the matrix out of the pending queue while a decision is live, and back in when it is cleared", async () => {
-        const mine = async () => {
-            const pending = await (await clientFor("ipasSigner")).rpc("costing_pending_bid_decisions")
-            return pending.data.filter((p) => p.matrix_id === matrixId)
-        }
+        const mine = () => waitingOnMe("ipasSigner")
         expect(await live()).toHaveLength(1)
         expect(await mine()).toHaveLength(0)
         // The live decision is the Go from the test before; unlocking it clears it.
@@ -495,9 +481,7 @@ describe("what a No-go or a Revise does", () => {
         expect(await live()).toHaveLength(0)
         expect(await mine()).toHaveLength(1)
         expect(await setMoney("dealOwner", "costing_tender_line_prices", lineTwoId, { final_offer_unit: 495 })).toBeNull()
-        const back = await mine()
-        expect(back).toHaveLength(1)
-        expect(Number(back[0].final_offer_total)).toBe(3987.88)
+        expect(await mine()).toHaveLength(1)
     })
 })
 
