@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { Navigate, Outlet, useLocation } from "react-router";
 import { routeTitle } from "../lib/routeTitle";
+import { useUsageTracker } from "../hooks/useUsageTracker";
 import SideNav from "../components/SideNav";
 import { useAuth } from "../context/AuthContext";
 import { isResetPasswordPath } from "../lib/recoveryLink";
@@ -20,6 +21,9 @@ export default function AppLayout() {
   useEffect(() => {
     document.title = routeTitle(location.pathname);
   }, [location.pathname]);
+
+  // Counts the pages this person opens by their plain name (never the address); sent in batches.
+  useUsageTracker(location.pathname, Boolean(user));
 
   // Editor screens fill the frame instead of sitting in the centred page
   // column: a canvas that pans and zooms wants every pixel of it, and its own

@@ -1498,6 +1498,14 @@ create table if not exists public."packing_lists" (
   "cancel_reason" text
 );
 
+create table if not exists public."page_visits" (
+  "person_id" uuid not null,
+  "page" text not null,
+  "day" date not null,
+  "visits" integer not null default 1,
+  "first_at" timestamp with time zone not null default now(),
+  "last_at" timestamp with time zone not null default now()
+);
 create table if not exists public."pms_evidence" (
   "id" uuid not null default gen_random_uuid(),
   "record_type" text not null,
@@ -2466,6 +2474,7 @@ alter table overtime_requests add constraint "overtime_requests_pkey" PRIMARY KE
 alter table packing_list_boxes add constraint "packing_list_boxes_pkey" PRIMARY KEY (id);
 alter table packing_list_contents add constraint "packing_list_contents_pkey" PRIMARY KEY (id);
 alter table packing_lists add constraint "packing_lists_pkey" PRIMARY KEY (id);
+alter table page_visits add constraint "page_visits_pkey" PRIMARY KEY (person_id, page, day);
 alter table pms_evidence add constraint "pms_evidence_pkey" PRIMARY KEY (id);
 alter table pms_handoff_events add constraint "pms_handoff_events_pkey" PRIMARY KEY (id);
 alter table purchase_request_item_prices add constraint "purchase_request_item_prices_pkey" PRIMARY KEY (item_id);
@@ -2836,6 +2845,8 @@ alter table packing_lists add constraint "packing_lists_cancelled_chk" CHECK (((
 alter table packing_lists add constraint "packing_lists_delivery_ref_chk" CHECK (((odoo_delivery_ref IS NULL) OR (length(btrim(odoo_delivery_ref)) > 0)));
 alter table packing_lists add constraint "packing_lists_packed_chk" CHECK (((state <> 'packed'::text) OR ((packed_by IS NOT NULL) AND (packed_at IS NOT NULL))));
 alter table packing_lists add constraint "packing_lists_state_chk" CHECK ((state = ANY (ARRAY['draft'::text, 'packed'::text, 'cancelled'::text])));
+alter table page_visits add constraint "page_visits_page_check" CHECK (((char_length(page) >= 1) AND (char_length(page) <= 60)));
+alter table page_visits add constraint "page_visits_visits_check" CHECK ((visits > 0));
 alter table pms_evidence add constraint "pms_evidence_kind_chk" CHECK ((kind = ANY (ARRAY['picture'::text, 'video'::text])));
 alter table pms_evidence add constraint "pms_evidence_name_chk" CHECK ((length(btrim(file_name)) > 0));
 alter table pms_evidence add constraint "pms_evidence_record_type_chk" CHECK ((record_type = 'transmittal_stage'::text));
@@ -3135,6 +3146,7 @@ alter table packing_lists add constraint "packing_lists_cancelled_by_fkey" FOREI
 alter table packing_lists add constraint "packing_lists_created_by_fkey" FOREIGN KEY (created_by) REFERENCES employees(id);
 alter table packing_lists add constraint "packing_lists_opportunity_id_fkey" FOREIGN KEY (opportunity_id) REFERENCES sales_opportunities(id) ON DELETE RESTRICT;
 alter table packing_lists add constraint "packing_lists_packed_by_fkey" FOREIGN KEY (packed_by) REFERENCES employees(id);
+alter table page_visits add constraint "page_visits_person_id_fkey" FOREIGN KEY (person_id) REFERENCES employees(id) ON DELETE CASCADE;
 alter table pms_evidence add constraint "pms_evidence_transmittal_id_fkey" FOREIGN KEY (transmittal_id) REFERENCES transmittals(id) ON DELETE CASCADE;
 alter table pms_evidence add constraint "pms_evidence_uploaded_by_fkey" FOREIGN KEY (uploaded_by) REFERENCES employees(id);
 alter table pms_handoff_events add constraint "pms_handoff_events_actor_id_fkey" FOREIGN KEY (actor_id) REFERENCES employees(id);
@@ -3475,6 +3487,8 @@ CREATE INDEX packing_list_contents_box_id_idx ON public.packing_list_contents US
 CREATE INDEX packing_lists_cancelled_by_idx ON public.packing_lists USING btree (cancelled_by);
 CREATE INDEX packing_lists_created_by_idx ON public.packing_lists USING btree (created_by);
 CREATE INDEX packing_lists_opportunity_id_idx ON public.packing_lists USING btree (opportunity_id);
+CREATE INDEX page_visits_day_idx ON public.page_visits USING btree (day);
+CREATE INDEX page_visits_person_last_idx ON public.page_visits USING btree (person_id, last_at DESC);
 CREATE INDEX pms_evidence_record_idx ON public.pms_evidence USING btree (record_type, record_id);
 CREATE INDEX pms_evidence_transmittal_id_idx ON public.pms_evidence USING btree (transmittal_id);
 CREATE INDEX pms_evidence_uploaded_by_idx ON public.pms_evidence USING btree (uploaded_by);
@@ -3692,6 +3706,7 @@ alter table public."overtime_requests" enable row level security;
 alter table public."packing_list_boxes" enable row level security;
 alter table public."packing_list_contents" enable row level security;
 alter table public."packing_lists" enable row level security;
+alter table public."page_visits" enable row level security;
 alter table public."pms_evidence" enable row level security;
 alter table public."pms_handoff_events" enable row level security;
 alter table public."purchase_request_item_prices" enable row level security;
@@ -5028,6 +5043,11 @@ create policy "packing_lists_read" on public."packing_lists"
   for select
   to authenticated
   using (packing_list_can_read(id));
+create policy "Super Admin reads page visits" on public."page_visits"
+  as permissive
+  for select
+  to authenticated
+  using ((is_super_admin() = true));
 create policy "pms_evidence_read" on public."pms_evidence"
   as permissive
   for select
@@ -32124,6 +32144,22 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.page_visits_cleanup()
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the daily job).
+declare
+  v_n integer;
+begin
+  delete from public.page_visits where day < (now() at time zone 'Asia/Manila')::date - 90;
+  get diagnostics v_n = row_count;
+  return v_n;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.pms_evidence_guard()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -35016,6 +35052,62 @@ begin
     'total_hours', v_total_hours,
     'dates', to_jsonb(v_dates)
   );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.record_page_visits(p_visits jsonb)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_me uuid := public.get_employee_id();
+  v_day date := (now() at time zone 'Asia/Manila')::date;
+  v_today integer;
+begin
+  if v_me is null then
+    raise exception 'Sign in to record page visits.' using errcode = '42501';
+  end if;
+  if p_visits is null or jsonb_typeof(p_visits) <> 'array' then
+    raise exception 'A batch is a list of page visits.' using errcode = '22023';
+  end if;
+  if jsonb_array_length(p_visits) > 40 then
+    raise exception 'A batch holds at most 40 pages.' using errcode = '22023';
+  end if;
+
+  select count(*) into v_today from public.page_visits where person_id = v_me and day = v_day;
+
+  with incoming as (
+    select btrim(e ->> 'page') as page,
+           least(1000, sum(
+             case when (e ->> 'visits') ~ '^[0-9]{1,4}$' then least(greatest((e ->> 'visits')::integer, 1), 500) else 1 end
+           ))::integer as n
+      from jsonb_array_elements(p_visits) as e
+     where jsonb_typeof(e) = 'object'
+       and jsonb_typeof(e -> 'page') = 'string'
+       and char_length(btrim(e ->> 'page')) between 1 and 60
+       and (e ->> 'page') !~ '[[:cntrl:]]'
+       -- Belt and braces for privacy: a page name is plain words, so an address piece or a record number
+       -- (a run of three digits, like S07696) is not a page name and is never stored.
+       and (e ->> 'page') !~ '[/?#=\\]'
+       and (e ->> 'page') !~ '[0-9]{3}'
+     group by btrim(e ->> 'page')
+  ),
+  tagged as (
+    select i.page, i.n,
+           exists (select 1 from public.page_visits p where p.person_id = v_me and p.day = v_day and p.page = i.page) as known
+      from incoming i
+  ),
+  ranked as (
+    select t.*, row_number() over (partition by t.known order by t.page) as rn from tagged t
+  )
+  insert into public.page_visits as pv (person_id, page, day, visits, first_at, last_at)
+  select v_me, r.page, v_day, r.n, now(), now()
+    from ranked r
+   where r.known or r.rn <= greatest(0, 60 - v_today)
+  on conflict (person_id, page, day)
+  do update set visits = least(pv.visits + excluded.visits, 1000000), last_at = now();
 end;
 $function$
 ;
@@ -43168,6 +43260,71 @@ begin
   end loop;
 
   return jsonb_build_object('moved', v_moved, 'failed', v_failed);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.usage_overview(p_from date, p_to date)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_result jsonb;
+begin
+  if not coalesce(public.is_super_admin(), false) then
+    raise exception 'Only Super Admin can read usage.' using errcode = '42501';
+  end if;
+  if p_from is null or p_to is null or p_to < p_from or p_to - p_from > 89 then
+    raise exception 'Pick a range of 1 to 90 days.' using errcode = '22023';
+  end if;
+
+  select jsonb_build_object(
+    'days', (
+      select coalesce(jsonb_agg(jsonb_build_object('day', d.day, 'people', coalesce(a.people, 0), 'person_ids', coalesce(a.ids, '[]'::jsonb)) order by d.day), '[]'::jsonb)
+        from generate_series(0, p_to - p_from) as g(i)
+        cross join lateral (select (p_from + g.i) as day) d
+        left join (
+          select pv.day, count(distinct pv.person_id)::integer as people, jsonb_agg(distinct pv.person_id) as ids
+            from public.page_visits pv
+           where pv.day between p_from and p_to
+           group by pv.day
+        ) a on a.day = d.day
+    ),
+    'pages', (
+      select coalesce(jsonb_agg(jsonb_build_object('page', t.page, 'visits', t.visits, 'people', t.people) order by t.visits desc, t.page), '[]'::jsonb)
+        from (
+          select pv.page, sum(pv.visits)::integer as visits, count(distinct pv.person_id)::integer as people
+            from public.page_visits pv
+           where pv.day between p_from and p_to
+           group by pv.page
+           order by sum(pv.visits) desc, pv.page
+           limit 50
+        ) t
+    ),
+    'people', (
+      select coalesce(jsonb_agg(jsonb_build_object(
+               'id', x.id, 'name', x.name, 'department', x.department,
+               'last_online', x.last_online, 'visits', x.visits, 'days', x.days
+             ) order by x.last_online desc nulls last, x.name), '[]'::jsonb)
+        from (
+          select e.id, e.name, e.department,
+                 (select max(pv.last_at) from public.page_visits pv where pv.person_id = e.id) as last_online,
+                 coalesce(r.visits, 0)::integer as visits,
+                 coalesce(r.days, 0)::integer as days
+            from public.employees e
+            left join (
+              select pv.person_id, sum(pv.visits) as visits, count(distinct pv.day) as days
+                from public.page_visits pv
+               where pv.day between p_from and p_to
+               group by pv.person_id
+            ) r on r.person_id = e.id
+           where not coalesce(e.is_deleted, false) or r.person_id is not null
+        ) x
+    )
+  ) into v_result;
+
+  return v_result;
 end;
 $function$
 ;
