@@ -9,6 +9,7 @@
 import { describe, it, expect, beforeAll, afterEach } from "vitest"
 import { ids, clientFor, ensureCastLoaded } from "./support/cast.js"
 import { serviceClient } from "./support/stack.js"
+import { engineCaller } from "./support/engineCaller.js"
 
 const svc = () => serviceClient()
 const cleanup = []
@@ -105,7 +106,7 @@ describe("#1318 filing", () => {
 })
 
 describe("#1318 the routed head", () => {
-    it("records the head decision", async () => {
+    it("cannot write the head decision directly: it is answered through the engine (#1529)", async () => {
         const id = await seed("overtime_requests", {
             employee_id: ids.ordinary,
             date: "2026-05-11",
@@ -114,8 +115,8 @@ describe("#1318 the routed head", () => {
         })
         const client = await clientFor("subHead")
         const { error } = await client.from("overtime_requests").update({ head_status: "APPROVED" }).eq("id", id)
-        expect(error).toBeNull()
-        expect((await read("overtime_requests", id)).head_status).toBe("APPROVED")
+        expect(error?.code).toBe("AP403")
+        expect((await read("overtime_requests", id)).head_status).toBe("PENDING")
     })
 
     it("cannot set the HR status", async () => {
@@ -138,7 +139,7 @@ describe("#1318 the routed head", () => {
             head_id: ids.subHead,
             head_status: "APPROVED",
         })
-        const client = await clientFor("subHead")
+        const client = engineCaller("subHead")
         const { error } = await client.rpc("decide_overtime_request", {
             p_request_id: id,
             p_status: "APPROVED_PAID",
@@ -193,7 +194,7 @@ describe("#1318 the requester", () => {
             date: "2026-05-20",
             head_status: "APPROVED",
         })
-        const client = await clientFor("leaveManager")
+        const client = engineCaller("leaveManager")
         const { error } = await client.rpc("decide_overtime_request", {
             p_request_id: id,
             p_status: "APPROVED_PAID",
@@ -211,7 +212,7 @@ describe("#1318 the requester", () => {
             date: "2026-05-21",
             head_status: "APPROVED",
         })
-        const client = await clientFor("hr")
+        const client = engineCaller("hr")
         const { error } = await client.rpc("decide_overtime_request", {
             p_request_id: id,
             p_status: "APPROVED_PAID",

@@ -6840,6 +6840,20 @@ begin
            where t.type_key = p_type and t.enabled and not (t.key = any (v_skip))) s;
 
   v_state := v_desc->>'state';
+
+  -- #1529: an answer by a person here was not given through the engine.
+  if coalesce(current_setting('approval.engine', true), '') <> 'on'
+     and ((jsonb_typeof(v_desc->'answers') = 'array'
+           and exists (select 1 from jsonb_array_elements(v_desc->'answers') a
+                        where nullif(a->>'by', '') is not null
+                          and not coalesce((a->'detail'->>'by_rule')::boolean, false)
+                          and exists (select 1 from jsonb_array_elements(v_steps) s where s->>'key' = a->>'step')))
+       or (jsonb_typeof(v_desc->'answers') is distinct from 'array'
+           and v_state not in ('waiting', 'cancelled')
+           and nullif(v_desc->>'by', '') is not null)) then
+    perform public._approval_refuse_old_path(p_type);
+  end if;
+
   select (s->>'position')::integer into v_cur from jsonb_array_elements(v_steps) s where s->>'key' = v_desc->>'current';
   v_cur := coalesce(v_cur, 1);
 
@@ -6857,7 +6871,7 @@ begin
       from jsonb_array_elements(v_desc->'answers') a
      where exists (select 1 from jsonb_array_elements(v_steps) s where s->>'key' = a->>'step');
   elsif v_state not in ('waiting', 'cancelled') then
-    -- Already answered through the module's fields: keep that as the answer.
+    -- Already answered through the module's fields (by rule, or by an operator): keep that as the answer.
     insert into public.approval_answers (approval_id, step_key, answered_by, answer, reason, detail, answered_at)
     values (v_id, v_steps->0->>'key', nullif(v_desc->>'by', '')::uuid, v_state, nullif(v_desc->>'reason', ''),
             jsonb_build_object('filled_in', true), coalesce(nullif(v_desc->>'at', '')::timestamptz, now()));
@@ -7507,7 +7521,8 @@ begin
   foreach v_type in array array['ipas_delivery', 'ipas_filing'] loop
     begin
       perform public._approval_ensure(v_type, new.id, false);
-    exception when others then
+    exception when sqlstate 'AP403' then raise;
+      when others then
       perform public._approval_log_error(v_type, new.id, 'ask', sqlerrm, sqlstate);
     end;
   end loop;
@@ -8140,7 +8155,8 @@ begin
   for v_group in select distinct n.leave_group_id from newrows n loop
     begin
       perform public._approval_ensure(v_type, v_group, true);
-    exception when others then
+    exception when sqlstate 'AP403' then raise;
+      when others then
       perform public._approval_log_error(v_type, v_group, 'ask', sqlerrm, sqlstate);
     end;
   end loop;
@@ -9529,7 +9545,8 @@ begin
   for v_id in select n.id from newrows n loop
     begin
       perform public._approval_ensure(v_type, v_id, true);
-    exception when others then
+    exception when sqlstate 'AP403' then raise;
+      when others then
       perform public._approval_log_error(v_type, v_id, 'ask', sqlerrm, sqlstate);
     end;
   end loop;
@@ -13913,7 +13930,8 @@ begin
   -- A new request waits for approval: the engine opens it and tells the approver list.
   begin
     perform public._approval_ensure('request_approval', new.id, true);
-  exception when others then
+  exception when sqlstate 'AP403' then raise;
+    when others then
     perform public._approval_log_error('request_approval', new.id, 'ask', sqlerrm, sqlstate);
   end;
   return null;

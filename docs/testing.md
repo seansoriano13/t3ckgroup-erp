@@ -139,6 +139,11 @@ this type has in a second `describe` in the same file.
 Since #1529 there are no modes: every type is live from its migration. The full
 steps for a new type are in [docs/approval-engine/adding-a-type.md](approval-engine/adding-a-type.md).
 
+People can no longer call a module's decision functions (`decide_overtime_request`,
+`undo_sil_leave_decision` and the rest): the engine calls them for the person who
+answers. Tests of those functions' own rules call them the same way, through
+`engineCaller(who).rpc(name, args)` in `support/engineCaller.js`.
+
 ### Where a new test goes
 
 - Can it be answered by calling a function with arguments? **Unit.** If the

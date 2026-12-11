@@ -40,6 +40,91 @@ end;
 $$;
 revoke all on function public._approval_refuse_old_path(text) from public, anon, authenticated;
 
+-- A record that first reaches the engine already answered by a person (its Approval made from the module's fields)
+-- is refused the same way: a person cannot skip the engine by writing the answer in the same change that opens it.
+-- Answers by rule (no person, or detail.by_rule) still fill in.
+create or replace function public._approval_ensure(p_type text, p_record uuid, p_notify boolean default false)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the engine).
+declare
+  v_id uuid;
+  v_desc jsonb;
+  v_steps jsonb;
+  v_state text;
+  v_cur integer;
+  v_skip text[];
+begin
+  select a.id into v_id from public.approvals a
+   where a.type_key = p_type and a.record_id = p_record
+   order by a.round desc limit 1;
+  if v_id is not null then
+    return v_id;
+  end if;
+
+  v_desc := public._approval_describe(p_type, p_record);
+  if v_desc is null then
+    return null;
+  end if;
+
+  v_skip := coalesce(array(select jsonb_array_elements_text(v_desc->'skip')), '{}'::text[]);
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'key', s.key, 'position', s.rn, 'word', s.word, 'who_kind', s.who_kind, 'who_ref', s.who_ref,
+           'answers', to_jsonb(s.answers), 'people_needed', s.people_needed,
+           'decline_advances', s.decline_advances) order by s.rn), '[]'::jsonb)
+    into v_steps
+    from (select t.*, row_number() over (order by t.position) as rn
+            from public.approval_steps t
+           where t.type_key = p_type and t.enabled and not (t.key = any (v_skip))) s;
+
+  v_state := v_desc->>'state';
+
+  -- #1529: an answer by a person here was not given through the engine.
+  if coalesce(current_setting('approval.engine', true), '') <> 'on'
+     and ((jsonb_typeof(v_desc->'answers') = 'array'
+           and exists (select 1 from jsonb_array_elements(v_desc->'answers') a
+                        where nullif(a->>'by', '') is not null
+                          and not coalesce((a->'detail'->>'by_rule')::boolean, false)
+                          and exists (select 1 from jsonb_array_elements(v_steps) s where s->>'key' = a->>'step')))
+       or (jsonb_typeof(v_desc->'answers') is distinct from 'array'
+           and v_state not in ('waiting', 'cancelled')
+           and nullif(v_desc->>'by', '') is not null)) then
+    perform public._approval_refuse_old_path(p_type);
+  end if;
+
+  select (s->>'position')::integer into v_cur from jsonb_array_elements(v_steps) s where s->>'key' = v_desc->>'current';
+  v_cur := coalesce(v_cur, 1);
+
+  insert into public.approvals (type_key, record_id, state, steps, current_step, opened_by, opened_at, closed_at)
+  values (p_type, p_record, v_state, v_steps, v_cur, nullif(v_desc->>'opener', '')::uuid, now(),
+          case when v_state = 'waiting' then null else coalesce(nullif(v_desc->>'at', '')::timestamptz, now()) end)
+  returning id into v_id;
+
+  if jsonb_typeof(v_desc->'answers') = 'array' then
+    -- The module says each step's answer.
+    insert into public.approval_answers (approval_id, step_key, answered_by, answer, reason, detail, answered_at)
+    select v_id, a->>'step', nullif(a->>'by', '')::uuid, a->>'answer', nullif(a->>'reason', ''),
+           coalesce(a->'detail', '{}'::jsonb) || jsonb_build_object('filled_in', true),
+           coalesce(nullif(a->>'at', '')::timestamptz, now())
+      from jsonb_array_elements(v_desc->'answers') a
+     where exists (select 1 from jsonb_array_elements(v_steps) s where s->>'key' = a->>'step');
+  elsif v_state not in ('waiting', 'cancelled') then
+    -- Already answered through the module's fields (by rule, or by an operator): keep that as the answer.
+    insert into public.approval_answers (approval_id, step_key, answered_by, answer, reason, detail, answered_at)
+    values (v_id, v_steps->0->>'key', nullif(v_desc->>'by', '')::uuid, v_state, nullif(v_desc->>'reason', ''),
+            jsonb_build_object('filled_in', true), coalesce(nullif(v_desc->>'at', '')::timestamptz, now()));
+  end if;
+  if v_state = 'waiting' and p_notify then
+    perform public._approval_notify_needed(v_id);
+  end if;
+  return v_id;
+end;
+$$;
+revoke all on function public._approval_ensure(text, uuid, boolean) from public, anon, authenticated;
+
 -- ---------------------------------------------------------------------------
 -- 2. Off and Silent go
 -- ---------------------------------------------------------------------------
@@ -699,7 +784,8 @@ begin
   foreach v_type in array array['ipas_delivery', 'ipas_filing'] loop
     begin
       perform public._approval_ensure(v_type, new.id, false);
-    exception when others then
+    exception when sqlstate 'AP403' then raise;
+      when others then
       perform public._approval_log_error(v_type, new.id, 'ask', sqlerrm, sqlstate);
     end;
   end loop;
@@ -835,7 +921,8 @@ begin
   for v_group in select distinct n.leave_group_id from newrows n loop
     begin
       perform public._approval_ensure(v_type, v_group, true);
-    exception when others then
+    exception when sqlstate 'AP403' then raise;
+      when others then
       perform public._approval_log_error(v_type, v_group, 'ask', sqlerrm, sqlstate);
     end;
   end loop;
@@ -1255,7 +1342,8 @@ begin
   for v_id in select n.id from newrows n loop
     begin
       perform public._approval_ensure(v_type, v_id, true);
-    exception when others then
+    exception when sqlstate 'AP403' then raise;
+      when others then
       perform public._approval_log_error(v_type, v_id, 'ask', sqlerrm, sqlstate);
     end;
   end loop;
@@ -1510,7 +1598,8 @@ begin
   -- A new request waits for approval: the engine opens it and tells the approver list.
   begin
     perform public._approval_ensure('request_approval', new.id, true);
-  exception when others then
+  exception when sqlstate 'AP403' then raise;
+    when others then
     perform public._approval_log_error('request_approval', new.id, 'ask', sqlerrm, sqlstate);
   end;
   return null;

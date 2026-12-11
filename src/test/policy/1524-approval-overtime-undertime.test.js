@@ -360,8 +360,10 @@ describe("Overtime and undertime through the engine", () => {
                 const id = await makeRequest(type, { headId: ids.head })
                 // While waiting, HR's step is not the one asked yet.
                 expect((await answer(type, "hr", id, "hr", "approved", "Cover found", t.yesDetail)).error?.code).toBe("22023")
-                // HR declines over the pending head through the old function (it allows a no), then tries to change it to a yes.
-                const old = await rpc("hr", t.decide, oldArgs(type, id, "REJECTED", "Not needed", null, "hr"))
+                // The operator records a decline over the pending head (as a repair would), then HR tries to change it to a yes.
+                const old = await svc().from(t.table)
+                    .update({ status: "REJECTED", hr_notes: "Not needed", hr_processed_by: ids.hr, hr_processed_at: new Date().toISOString() })
+                    .eq("id", id)
                 expect(old.error).toBeNull()
                 const { error } = await answer(type, "hr", id, "hr", "approved", "Cover found", t.yesDetail)
                 expect(error?.message).toMatch(/has not answered yet/)
@@ -383,26 +385,65 @@ describe("Overtime and undertime through the engine", () => {
         }
     })
 
-    describe("an old copy of the app, while Live", () => {
-        it("the old head update and the old HR decision reach the engine once each, and so does an undo", async () => {
+    describe("a person answering outside the engine (#1529)", () => {
+        it("the head's direct update and HR's old decision and undo are refused, and nothing is saved", async () => {
             await setBalance(ids.dealOwner, 50)
             const id = await makeRequest("overtime", { headId: ids.head })
             const c = await clientFor("head")
             const { error } = await c.from("overtime_requests").update({ head_status: "APPROVED", head_note: null, head_decided_at: new Date().toISOString() }).eq("id", id)
-            expect(error).toBeNull()
-            let { approvals, answers } = await engineRows("overtime", id)
-            expect(approvals[0]).toMatchObject({ state: "waiting", current_step: 2 })
-            expect(answers.filter((a) => a.cleared_at === null && a.step_key === "head")).toHaveLength(1)
+            expect(error?.code).toBe("AP403")
+            expect((await rowOf("overtime", id)).head_status).toBe("PENDING")
+            expect(await waitingFor("overtime", "head", id)).toBe(true)
             const d = await rpc("hr", "decide_overtime_request", oldArgs("overtime", id, "APPROVED_OFFSET", null, null, "hr"))
-            expect(d.error).toBeNull()
-            ;({ approvals, answers } = await engineRows("overtime", id))
+            expect(d.error?.code).toBe("42501")
+            const u = await rpc("hr", "undo_overtime_decision", { p_request_id: id, p_hr_id: ids.hr })
+            expect(u.error?.code).toBe("42501")
+            const { approvals, answers } = await engineRows("overtime", id)
             expect(approvals).toHaveLength(1)
-            expect(approvals[0].state).toBe("approved")
-            expect(answers.filter((a) => a.cleared_at === null)).toHaveLength(2)
-            await rpc("hr", "undo_overtime_decision", { p_request_id: id, p_hr_id: ids.hr })
-            ;({ approvals, answers } = await engineRows("overtime", id))
-            expect(approvals[0].state).toBe("waiting")
-            expect(answers.filter((a) => a.cleared_at === null && a.step_key === "hr")).toHaveLength(0)
+            expect(approvals[0]).toMatchObject({ state: "waiting", current_step: 1 })
+            expect(answers).toHaveLength(0)
+            expect((await rowOf("overtime", id)).status).toBe("PENDING")
+            expect(await balanceOf(ids.dealOwner)).toBe(50)
+        })
+
+        it("a request saved already answered by a person is refused, and nothing is saved", async () => {
+            const date = nextDate()
+            const c = await clientFor("hr")
+            const { error } = await c.from("overtime_requests").insert({
+                employee_id: ids.dealOwner,
+                date,
+                hours: 4,
+                approved_hours: 4,
+                reason: "[policy-tier] Born approved",
+                status: "APPROVED_PAID",
+                application_hash: "seeded-hash",
+                head_status: "APPROVED",
+                hr_processed_by: ids.hr,
+                hr_processed_at: new Date().toISOString(),
+            })
+            expect(error?.code).toBe("AP403")
+            const { data } = await svc().from("overtime_requests").select("id").eq("employee_id", ids.dealOwner).eq("date", date)
+            expect(data).toHaveLength(0)
+        })
+
+        it("the operator may still save one already answered, and the engine holds it", async () => {
+            const date = nextDate()
+            const { data, error } = await svc().from("overtime_requests").insert({
+                employee_id: ids.dealOwner,
+                date,
+                hours: 4,
+                approved_hours: 4,
+                reason: "[policy-tier] Born approved by the operator",
+                status: "APPROVED_PAID",
+                application_hash: "seeded-hash",
+                head_status: "APPROVED",
+                hr_processed_by: ids.hr,
+                hr_processed_at: new Date().toISOString(),
+            }).select("id").single()
+            expect(error).toBeNull()
+            created.push(["overtime", data.id])
+            const { approvals } = await engineRows("overtime", data.id)
+            expect(approvals.map((a) => a.state)).toEqual(["approved"])
         })
     })
 

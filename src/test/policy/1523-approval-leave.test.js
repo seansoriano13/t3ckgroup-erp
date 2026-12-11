@@ -334,27 +334,24 @@ describe("Time off through the engine", () => {
         }
     })
 
-    describe("an old copy of the app, while Live", () => {
-        it("the old head update and the old HR decision reach the engine once each", async () => {
+    describe("a person answering outside the engine (#1529)", () => {
+        it("the head's direct update and HR's old decision and undo are refused, and nothing is saved", async () => {
             await setBalance(ids.dealOwner, 50)
             const id = await makeLeave("offset_leave", { headId: ids.head })
             const c = await clientFor("head")
             const { error } = await c.from("offset_leaves").update({ head_status: "APPROVED", head_note: null, head_decided_at: new Date().toISOString() }).eq("leave_group_id", id)
-            expect(error).toBeNull()
-            let { approvals, answers } = await engineRows("offset_leave", id)
-            expect(approvals[0]).toMatchObject({ state: "waiting", current_step: 2 })
-            expect(answers.filter((a) => a.cleared_at === null && a.step_key === "head")).toHaveLength(1)
+            expect(error?.code).toBe("AP403")
+            expect((await rowsOf("offset_leave", id)).map((r) => r.head_status)).toEqual(["PENDING"])
+            expect(await waitingFor("offset_leave", "head", id)).toBe(true)
             const d = await rpc("hr", "decide_offset_leave_decision", { p_group_id: id, p_status: "APPROVED", p_hr_notes: null, p_hr_id: ids.hr })
-            expect(d.error).toBeNull()
-            ;({ approvals, answers } = await engineRows("offset_leave", id))
+            expect(d.error?.code).toBe("42501")
+            const u = await rpc("hr", "undo_offset_leave_decision", { p_group_id: id, p_hr_id: ids.hr })
+            expect(u.error?.code).toBe("42501")
+            const { approvals, answers } = await engineRows("offset_leave", id)
             expect(approvals).toHaveLength(1)
-            expect(approvals[0].state).toBe("approved")
-            expect(answers.filter((a) => a.cleared_at === null)).toHaveLength(2)
-            // And an undo through the old path clears the HR answer.
-            await rpc("hr", "undo_offset_leave_decision", { p_group_id: id, p_hr_id: ids.hr })
-            ;({ approvals, answers } = await engineRows("offset_leave", id))
-            expect(approvals[0].state).toBe("waiting")
-            expect(answers.filter((a) => a.cleared_at === null && a.step_key === "hr")).toHaveLength(0)
+            expect(approvals[0]).toMatchObject({ state: "waiting", current_step: 1 })
+            expect(answers).toHaveLength(0)
+            expect((await rowsOf("offset_leave", id)).map((r) => r.status)).toEqual(["PENDING"])
         })
     })
 

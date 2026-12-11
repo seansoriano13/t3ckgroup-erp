@@ -20,6 +20,7 @@ import { describe, it, expect, beforeAll, afterEach } from "vitest"
 import { createHash } from "node:crypto"
 import { ids, clientFor, ensureCastLoaded } from "./support/cast.js"
 import { serviceClient, sql } from "./support/stack.js"
+import { engineCaller } from "./support/engineCaller.js"
 
 /** Seeding and teardown only. */
 const svc = () => serviceClient()
@@ -59,7 +60,7 @@ async function setBalances(id, { offset = 0, sil = 0, status = "Regular" } = {})
 
 /** Calls a decision function as a given cast member, failing loudly on error. */
 async function rpcAs(key, name, args) {
-    const client = await clientFor(key)
+    const client = engineCaller(key)
     const { data, error } = await client.rpc(name, args)
     if (error) throw new Error(`${name} as ${key}: ${error.message}`)
     return data
@@ -67,7 +68,7 @@ async function rpcAs(key, name, args) {
 
 /** Calls one expecting it to raise, and returns the message. */
 async function rpcExpectingFailure(key, name, args) {
-    const client = await clientFor(key)
+    const client = engineCaller(key)
     const { error } = await client.rpc(name, args)
     if (!error) throw new Error(`${name} was expected to raise and did not`)
     return error.message
@@ -323,7 +324,7 @@ describe("who may decide", () => {
         const id = await makeOvertime({ employeeId: ids.ordinary, hours: 4, date: "2026-03-08" })
         cleanup.push(() => svc().from("overtime_requests").delete().eq("id", id))
 
-        const client = await clientFor("outsider")
+        const client = engineCaller("outsider")
         const { data, error } = await client.rpc("decide_overtime_request", {
             p_request_id: id,
             p_status: "APPROVED_OFFSET",
@@ -585,8 +586,8 @@ describe("two officers deciding at the same moment", () => {
         const second = await makeOvertime({ employeeId: ids.ordinary, hours: 5, date: "2026-06-02" })
         cleanup.push(() => svc().from("overtime_requests").delete().in("id", [first, second]))
 
-        const officer = await clientFor("hr")
-        const assistant = await clientFor("leaveManager")
+        const officer = engineCaller("hr")
+        const assistant = engineCaller("leaveManager")
 
         const results = await Promise.all([
             officer.rpc("decide_overtime_request", {
@@ -620,8 +621,8 @@ describe("two officers deciding at the same moment", () => {
         })
         cleanup.push(() => svc().from("offset_leaves").delete().eq("leave_group_id", group))
 
-        const officer = await clientFor("hr")
-        const assistant = await clientFor("leaveManager")
+        const officer = engineCaller("hr")
+        const assistant = engineCaller("leaveManager")
         const call = (client, hrId) =>
             client.rpc("decide_offset_leave_decision", {
                 p_group_id: group,

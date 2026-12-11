@@ -46,7 +46,9 @@ One new migration, safe to run twice (`if not exists`, `on conflict do nothing`,
    never read from a table. Start from the latest definition of each (in the newest migration that changes
    it), not from an older copy.
 4. **Ask.** A trigger on the module's table that calls `_approval_ensure(<type>, record)` when a record starts
-   to wait, and `_approval_notify_needed` for the people asked.
+   to wait, and `_approval_notify_needed` for the people asked. `_approval_ensure` refuses (`AP403`) a record
+   that a person saves already answered by a person, so its error rule must be the same as Observe's (step 5).
+   An answer by rule has no person in Describe's `by` (or carries `detail.by_rule`) and still fills in.
 5. **Observe.** A trigger that follows the module's own changes (a new round, a cancel, a delete). Where it
    would record a new or different answer, it calls `_approval_reconcile`, which calls
    `_approval_refuse_old_path(<type>)` first. Copy the existing handlers' error rule:
