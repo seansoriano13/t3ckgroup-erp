@@ -48,7 +48,8 @@ function writeExpanded(value) {
  * `headerActions` before Expand and Close, a scrolling body, and a gray footer
  * with "Esc to cancel", a Cancel button and the `actions` of the step.
  *
- * `badge` is a module letter or small icon; it defaults to the Purchasing "P".
+ * `badge` is a module letter or small icon; it defaults to the Purchasing "P";
+ * `badgeClassName` recolors it. `escLabel` is the hint after the Esc key.
  *
  * `title` is the dialog's accessible name; it defaults to the last crumb, so pass a
  * fuller one ("File TGIPAS_049?") where the crumb alone would not say what is asked.
@@ -77,6 +78,8 @@ export default function ModalShell({
   open,
   onOpenChange,
   badge = "P",
+  badgeClassName,
+  escLabel = "to cancel",
   crumbs = [],
   title,
   size = "compact",
@@ -144,7 +147,7 @@ export default function ModalShell({
             <div
               data-modal-shell-badge
               aria-hidden="true"
-              className="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded bg-foreground text-[9px] font-bold text-background"
+              className={cn("flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded bg-foreground text-[9px] font-bold text-background", badgeClassName)}
             >
               {badge}
             </div>
@@ -198,6 +201,7 @@ export default function ModalShell({
 
         <Frame {...frameProps} className="flex min-h-0 flex-1 flex-col">
           <div
+            data-modal-shell-body
             className={cn(
               "flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-3",
               bodyClassName,
@@ -213,7 +217,7 @@ export default function ModalShell({
                   <kbd className="rounded border border-border bg-muted/80 px-1.5 py-0.5 font-sans text-[9px] text-muted-foreground">
                     Esc
                   </kbd>
-                  <span>to cancel</span>
+                  <span>{escLabel}</span>
                 </span>
                 {footerStart}
               </div>

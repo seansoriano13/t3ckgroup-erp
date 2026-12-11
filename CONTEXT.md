@@ -246,11 +246,11 @@ _Avoid_: Absent, AWOL, Unpaid leave
 ### Memos
 
 **Memo**:
-A numbered notice HR posts to everyone or to chosen departments. It stays pinned on every page for a set number of hours (24 unless HR picks another), then lives on the Memos page. Not a Broadcast, which is a short system message that expires.
+A numbered notice HR posts to everyone or to chosen departments. The document HR uploads is the Memo itself, not an attachment to it. It stays pinned on every page for a set number of hours (24 unless HR picks another), then lives on the Memos page. Not a Broadcast, which is a short system message that expires.
 _Avoid_: Announcement, Broadcast, Notice
 
 **Memo Acknowledgement**:
-An employee's e-signature on a Memo, saying they have read and understood it. A small fix to a Memo keeps the acknowledgements; a new version asks everyone again.
+An employee's e-signature on a Memo, saying they have read and understood it. A small fix to a Memo keeps the acknowledgements; a new version asks everyone again. Anyone who can open a Memo can see who has signed it and who has not; the signatures themselves are for HR only.
 _Avoid_: Read receipt, Seen
 
 ### Meetings & Calendar

@@ -1413,7 +1413,7 @@ function FlowCanvasInner() {
                           }}
                           className={cn(
                             "h-auto justify-start gap-2 rounded-lg px-2.5 py-2 text-left text-sm font-semibold",
-                            saleType.id === effectiveSaleTypeId && "bg-foreground text-background hover:bg-foreground hover:text-background"
+                            saleType.id === effectiveSaleTypeId && "bg-muted font-bold text-foreground"
                           )}
                         >
                           {saleType.name}
@@ -1449,7 +1449,7 @@ function FlowCanvasInner() {
                                 }}
                                 className={cn(
                                   "h-auto justify-start gap-2 rounded-lg px-2.5 py-2 text-left text-sm font-semibold opacity-60",
-                                  saleType.id === effectiveSaleTypeId && "bg-foreground text-background opacity-100 hover:bg-foreground hover:text-background"
+                                  saleType.id === effectiveSaleTypeId && "bg-muted font-bold text-foreground opacity-100"
                                 )}
                               >
                                 {saleType.name} (Archived)
@@ -1839,6 +1839,7 @@ function FlowCanvasInner() {
             trigger={
               <Button
                 size="sm"
+                variant="outline"
                 aria-label="Add Stage"
                 className="gap-2 rounded-2xl bg-card/90 px-3.5 py-2 text-xs font-bold text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_28px_-18px_rgba(0,0,0,0.4)] backdrop-blur-md hover:bg-card"
               >
@@ -2078,7 +2079,7 @@ function FlowCanvasInner() {
                     key={value}
                     type="button"
                     size="sm"
-                    variant={offerMode === value ? "default" : "outline"}
+                    variant={offerMode === value ? "secondary" : "outline"}
                     aria-pressed={offerMode === value}
                     onClick={() => setOfferMode(value)}
                   >

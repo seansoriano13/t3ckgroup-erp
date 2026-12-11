@@ -238,6 +238,7 @@ export default function StageChecklistRow({
                 <Button
                   type="button"
                   size="sm"
+                  variant="outline"
                   disabled={isPreview || savingField || !(fieldValue || "").trim()}
                   onClick={() => onSaveField?.()}
                   className="text-[11px]"

@@ -576,7 +576,7 @@ export function TechnicalDemo() {
             <Checkbox aria-label={`Tick ${p}`} checked={ticked.includes(p)} onCheckedChange={(v) => setTicked((t) => (v ? [...t, p] : t.filter((x) => x !== p)))} />
             <span className="min-w-0 flex-1">{p}</span>
             {["Complies", "Deviates"].map((verdict) => (
-              <Button key={verdict} type="button" size="xs" variant={verdicts[p] === verdict ? "default" : "outline"} aria-pressed={verdicts[p] === verdict} onClick={() => set([p], verdict)}>
+              <Button key={verdict} type="button" size="xs" variant={verdicts[p] === verdict ? "secondary" : "outline"} aria-pressed={verdicts[p] === verdict} onClick={() => set([p], verdict)}>
                 {verdict === "Complies" ? <Check /> : <X />} {verdict}
               </Button>
             ))}
@@ -620,7 +620,7 @@ export function CanvassOffersDemo() {
             <div className="font-mono">{o.currency === "USD" ? `$${o.price.toFixed(2)}` : peso(o.price)}</div>
             {o.currency === "USD" && <div className="text-xs text-muted-foreground">{peso(o.php)} at the day's rate, ₱{RATE} (sample)</div>}
             <div className="text-xs text-muted-foreground">Lead time {o.lead}</div>
-            <Button type="button" variant={pick === o.id ? "default" : "outline"} size="xs" onClick={() => { setPick(o.id); setWinner(null) }}>
+            <Button type="button" variant={pick === o.id ? "secondary" : "outline"} size="xs" onClick={() => { setPick(o.id); setWinner(null) }}>
               {winner === o.id ? "Winner" : "Pick"}
             </Button>
           </li>
