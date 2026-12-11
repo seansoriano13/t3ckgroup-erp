@@ -6,16 +6,29 @@ export const MEMO_MIN_PINNED_HOURS = 1;
 export const MEMO_MAX_PINNED_HOURS = 720;
 export const MEMO_FALLBACK_PINNED_HOURS = 24;
 
-/** The private bucket a Memo PDF lives in (#1620 pattern). */
+/** The private bucket a Memo document (Word or PDF) lives in (#1620 pattern). */
 export const MEMO_PDF_BUCKET = "memo-pdfs";
 
 /** True for whole hours between the minimum and maximum (what the form and the database both accept). */
 export const isWholeHours = (value) =>
   /^\d+$/.test(String(value).trim()) && Number(value) >= MEMO_MIN_PINNED_HOURS && Number(value) <= MEMO_MAX_PINNED_HOURS;
 
-/** Why a picked file cannot be the Memo PDF, or null when it can. */
-export const memoPdfProblem = (file) =>
-  file.type === "application/pdf" || /\.pdf$/i.test(file.name) ? null : "The file must be a PDF.";
+const DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+/** "docx", "pdf" or null, from the file name. */
+export const memoFileKind = (name) => String(name ?? "").match(/\.(docx|pdf)$/i)?.[1].toLowerCase() ?? null;
+
+/** The largest file the bucket takes. */
+export const MEMO_MAX_FILE_BYTES = 100 * 1024 * 1024;
+
+/** Why a picked file cannot be the Memo, or null when it can. */
+export const memoFileProblem = (file) => {
+  if (/\.doc$/i.test(file.name)) return "This is an old Word file (.doc). Save it as .docx or PDF, then upload it again.";
+  if (/\.(gdoc|odt|pages)$/i.test(file.name)) return "Download it as Word (.docx) or PDF first, then upload that file.";
+  if (!memoFileKind(file.name)) return "The file must be Word (.docx) or PDF.";
+  if (file.size > MEMO_MAX_FILE_BYTES) return "The file is larger than 100 MB.";
+  return null;
+};
 
 /** The key a department is matched by: spaces trimmed, capitals ignored. */
 export const departmentKey = (name) => String(name ?? "").trim().toLowerCase();
@@ -78,29 +91,41 @@ export const memoService = {
     });
   },
 
-  /** Stores a picked PDF in the private bucket, under the poster's id, and returns { path, name }. */
-  async uploadPdf(file, employeeId) {
-    const stored = await privateFileService.upload(MEMO_PDF_BUCKET, employeeId, file);
+  /** Stores a picked document in the private bucket, under the poster's id, and returns { path, name }. */
+  async uploadDocument(file, employeeId) {
+    // Computers without Word leave the type blank; the bucket only takes the two it knows.
+    const type = memoFileKind(file.name) === "docx" ? DOCX_TYPE : "application/pdf";
+    const typed = file.type === type ? file : new File([file], file.name, { type });
+    const stored = await privateFileService.upload(MEMO_PDF_BUCKET, employeeId, typed);
     return { path: stored.path, name: stored.name };
   },
 
-  /** A short-lived link to open a Memo PDF, or null when the caller may not read it. */
-  async pdfLink(path) {
+  /** A short-lived link to a Memo's document, or null when the caller may not read it. */
+  async documentLink(path) {
     const [file] = await privateFileService.withUrls([{ path, bucket: MEMO_PDF_BUCKET }]);
-    return file?.path ?? null;
+    return file?.url ?? null;
   },
 
-  /** Posts a Memo and returns its id. A PDF is uploaded first, if one was picked. */
-  async post({ subject, body, audienceAll, departments, pinnedHours, pdfFile, employeeId }) {
-    const pdf = pdfFile ? await this.uploadPdf(pdfFile, employeeId) : null;
+  /** The document itself, to draw its pages. */
+  async documentBlob(path) {
+    const url = await this.documentLink(path);
+    if (!url) throw new Error("The document could not be found.");
+    const res = await fetch(url);
+    if (!res.ok) throw new Error("The document could not be downloaded.");
+    return res.blob();
+  },
+
+  /** Posts a Memo and returns its id. The document is uploaded first. */
+  async post({ subject, body, audienceAll, departments, pinnedHours, file, employeeId }) {
+    const stored = file ? await this.uploadDocument(file, employeeId) : null;
     const { data, error } = await supabase.rpc("post_memo", {
       p_subject: (subject || "").trim(),
       p_body: (body || "").trim(),
       p_audience_all: !!audienceAll,
       p_departments: audienceAll ? [] : departments || [],
       p_pinned_hours: pinnedHours ?? null,
-      p_pdf_path: pdf?.path ?? null,
-      p_pdf_name: pdf?.name ?? null,
+      p_pdf_path: stored?.path ?? null,
+      p_pdf_name: stored?.name ?? null,
     });
     if (error) throw new Error(error.message);
     return data;
@@ -108,17 +133,17 @@ export const memoService = {
 
   /**
    * Saves an edit. `kind` is "small" (the current Version, in place; every acknowledgement stays) or "new"
-   * (the next Version, everyone in the audience signs again). `pdf` is the PDF to keep ({path,name}) or null;
-   * a picked `pdfFile` replaces it.
+   * (the next Version, everyone in the audience signs again). `document` is the one to keep ({path,name})
+   * or null; a picked `file` replaces it.
    */
-  async edit(memoId, { kind, subject, body, pinnedHours, pdf, pdfFile, employeeId }) {
-    const file = pdfFile ? await this.uploadPdf(pdfFile, employeeId) : pdf ?? null;
+  async edit(memoId, { kind, subject, body, pinnedHours, document, file, employeeId }) {
+    const stored = file ? await this.uploadDocument(file, employeeId) : document ?? null;
     const args = {
       p_memo_id: memoId,
       p_subject: (subject || "").trim(),
       p_body: (body || "").trim(),
-      p_pdf_path: file?.url ?? null,
-      p_pdf_name: file?.name ?? null,
+      p_pdf_path: stored?.path ?? null,
+      p_pdf_name: stored?.name ?? null,
       p_pinned_hours: pinnedHours ?? null,
     };
     const { data, error } = await supabase.rpc(kind === "new" ? "post_memo_version" : "edit_memo_small", args);
@@ -155,22 +180,18 @@ export const memoService = {
   },
 
   /**
-   * HR and Super Admin: everyone asked to sign the Memo's current Version, with their signature if signed.
-   * Deleted employees who have not signed are left out. The database refuses anyone else.
+   * Everyone asked to sign the Memo's current Version, not-yet first. Anyone who may read the Memo gets the
+   * names; only HR and Super Admin get `signaturePath`.
    */
-  async signingList(versionId) {
-    const { data, error } = await supabase
-      .from("memo_acknowledgements")
-      .select("id, employee_id, signed_at, signature_path, employee:employees!memo_acknowledgements_employee_id_fkey(name, department, is_deleted)")
-      .eq("version_id", versionId);
+  async signingList(memoId) {
+    const { data, error } = await supabase.rpc("memo_signing_list", { p_memo_id: memoId });
     if (error) throw new Error(error.message);
     return (data || [])
-      .filter((a) => a.signed_at || !a.employee?.is_deleted)
       .map((a) => ({
         id: a.id,
         employeeId: a.employee_id,
-        name: a.employee?.name ?? "—",
-        department: a.employee?.department ?? "",
+        name: a.name ?? "—",
+        department: a.department ?? "",
         signedAt: a.signed_at,
         signaturePath: a.signature_path,
       }))

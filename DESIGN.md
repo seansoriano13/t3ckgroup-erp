@@ -223,7 +223,7 @@ The shapes are soft rounded rectangles on a 12px base radius (`--radius: 0.75rem
 Compact, confident, and quiet unless they are *the* action.
 - **Shape:** gently rounded (12px), 32px tall by default (24 / 28 / 36px for xs / sm / lg), 14px medium text, 16px icons. Every size keeps the 12px corner except `xs` (9.6px, so a 24px button does not turn into a pill).
 - **Primary:** Signal Red fill with Desk text and `shadow-sm`. It lifts 2px on hover and presses 1px down on active.
-- **Page main action:** a Page's one New / Register / Add button is primary red, with nothing to add: a plain (default-variant) `Button` placed straight in PageShell's `action` slot turns red through the `[data-page-actions]` rule in `index.css`. Outline, ghost and pill controls beside it keep their look. The fill is the `--primary-action` token: red-11 under white text in light mode, since red-9 gives only 3.8:1 (WCAG AA needs 4.5:1), and red-9 in dark mode. Dialog Save / Make buttons use the `primary` Button variant, which uses the same token.
+- **Main action:** the default `Button` is primary red everywhere: a page's New / Register / Add, a dialog's Save / Make, a Send. No Button is black (ADR 0009, 2026-12-11). A screen, dialog or card has one; a button beside it, or one repeated on every row, is `outline`. The selected choice of a toggle is `secondary`. The fill is the `--primary-action` token: red-11 under white text in light mode, since red-9 gives only 3.8:1 (WCAG AA needs 4.5:1), and red-9 in dark mode.
 - **Outline:** Desk fill with a mauve border, shifting to Muted Desk on hover.
 - **Ghost:** transparent, shifting to Muted Desk on hover.
 - **Destructive:** Red Wash at 10% with Consequence Red text. Red is carried by the text, not a solid fill.
@@ -267,7 +267,7 @@ A **Primitive** is anything in `src/components/ui/`. Raw `<button>`, `<input>`, 
 Headings are stable anchors; a lint message links to the heading of the Primitive it asks for. Paths are under `src/components/`.
 
 #### Button
-`ui/button.jsx`. Replaces raw `<button>`. Props: `variant` (`default` | `primary` | `outline` | `secondary` | `ghost` | `destructive` | `link`; `primary` is a dialog's Save / Make, filled with the `--primary-action` token), `size` (`default` | `xs` | `sm` | `lg` | `icon` | `icon-xs` | `icon-sm` | `icon-lg`), `asChild`, `className`, plus native button props.
+`ui/button.jsx`. Replaces raw `<button>`. Props: `variant` (`default` | `primary` | `outline` | `secondary` | `ghost` | `destructive` | `link`; `default` and `primary` are the same red main action, filled with the `--primary-action` token), `size` (`default` | `xs` | `sm` | `lg` | `icon` | `icon-xs` | `icon-sm` | `icon-lg`), `asChild`, `className`, plus native button props.
 
 #### Dialog
 `ui/dialog.jsx` (base-ui). Replaces hand-rolled full-screen modals. Parts: `Dialog`, `DialogTrigger`, `DialogPortal`, `DialogOverlay`, `DialogContent` (`showCloseButton`, `className`), `DialogHeader`, `DialogFooter` (`showCloseButton`), `DialogTitle`, `DialogDescription`, `DialogClose`.
