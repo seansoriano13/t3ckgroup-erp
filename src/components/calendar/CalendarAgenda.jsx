@@ -6,7 +6,7 @@ import { activityTypeOf, styleOf } from './entryKinds.jsx';
 import { formatEntryTime } from './entryFormat.js';
 import { monthWeeks } from './monthWeeks.js';
 import { shortName } from './entrySpan.js';
-import { KindDot } from './calendarParts.jsx';
+import { KindDot, SeriesMark } from './calendarParts.jsx';
 
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
@@ -107,6 +107,7 @@ export default function CalendarAgenda({ anchor, entries, onOpenEntry, todayYmd,
                         {styleOf(e)?.label} · {formatEntryTime(e)}
                       </span>
                     </span>
+                    <SeriesMark entry={e} />
                   </Button>
                 </li>
               ))}

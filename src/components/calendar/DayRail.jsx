@@ -6,7 +6,7 @@ import { parseManilaDate } from '@/lib/manilaDate.js';
 import { MEETING_STATUS_LABEL } from '@/services/meetingRequestService';
 import { styleOf } from './entryKinds.jsx';
 import { isOut, time12 } from './entrySpan.js';
-import { Face, KindDot, VenueStrip } from './calendarParts.jsx';
+import { Face, KindDot, SeriesMark, VenueStrip } from './calendarParts.jsx';
 
 // The hour marks under each room's strip (8 AM to 7 PM).
 const STRIP_RULER = ['8a', '10a', '12p', '2p', '4p', '6p'];
@@ -156,6 +156,7 @@ export default function DayRail({ ymd, entries, layers, venues, todayYmd, onOpen
                   <span className={cn('block truncate text-sm font-medium', m.status === 'PENDING' && 'italic text-muted-foreground')}>{m.title}</span>
                   <span className="block truncate text-xs text-muted-foreground">{styleOf(m).label}</span>
                 </span>
+                <SeriesMark entry={m} />
               </Button>
             ))
           )}

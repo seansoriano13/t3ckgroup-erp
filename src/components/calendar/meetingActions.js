@@ -6,6 +6,10 @@
  *   resend  applicant, a returned request before it starts
  *   cancel  applicant, any non-final request, before or after its day (#1194)
  *   hrCancel HR / Super Admin, any non-final upcoming request (reason required)
+ *
+ * A date of a repeating series (`inSeries`, #1592) has the same rights as any Activity (#1602): the database keeps the
+ * series whole when one date is changed or cancelled. `MeetingActions` then asks "This meeting only" or "This and the
+ * following"; a date that has started offers only the first.
  */
 const NON_FINAL = ['PENDING_HEAD', 'PENDING_HR', 'RETURNED', 'APPROVED'];
 

@@ -135,6 +135,39 @@ describe("meetingRequestService edit, resend and cancel", () => {
     expect(to("MEETING_CANCELLED")).toEqual([])
   })
 
+  // #1584 review: "this and the following" may replace approved dates after a date that was not approved itself.
+  it("cancelling this and the following tells the people of the later approved dates, once each", async () => {
+    stub("cancel_activity_series_from", {
+      action: "CANCELLED", from_status: "PENDING_HR", to_status: "CANCELLED", approved_dates: 2,
+      approved_people: [facilitator.id, participant.id, facilitator.id],
+    })
+    await meetingRequestService.cancelSeriesFrom({ requestId: request.id, actor: applicant })
+    await waitForNetworkIdle()
+    expect(to("MEETING_CANCELLED").sort()).toEqual([facilitator.id, participant.id].sort())
+  })
+
+  it("changing this and the following tells the people of the later approved dates they changed, not that they were added", async () => {
+    stub("change_activity_series_from", {
+      action: "EDITED", from_status: "RETURNED", to_status: "PENDING_HR", approved_dates: 1, series_dates: 3,
+      approved_people: [facilitator.id, participant.id],
+    })
+    await meetingRequestService.changeSeriesFrom({
+      requestId: request.id, venueId: request.venue_id, facilitatorId: facilitator.id, purpose: "New purpose", participantIds: [participant.id], actor: applicant,
+      dates: [{ startsAt: request.starts_at, endsAt: request.ends_at }, { startsAt: "2031-03-11T01:00:00.000Z", endsAt: "2031-03-11T02:00:00.000Z" }],
+      rule: { unit: "day", every: 1, ends: { kind: "after", count: 2 } },
+    })
+    await waitForNetworkIdle()
+    expect(to("MEETING_CHANGED").sort()).toEqual([facilitator.id, participant.id].sort())
+    expect(to("MEETING_APPROVED")).toEqual([])
+  })
+
+  it("tells no invitee about a series cancelled from a date when no date of it was approved", async () => {
+    stub("cancel_activity_series_from", { action: "CANCELLED", from_status: "PENDING_HR", to_status: "CANCELLED", approved_dates: 0, approved_people: [] })
+    await meetingRequestService.cancelSeriesFrom({ requestId: request.id, actor: applicant })
+    await waitForNetworkIdle()
+    expect(to("MEETING_CANCELLED")).toEqual([])
+  })
+
   it("surfaces the database's refusal and sends nothing", async () => {
     stubRpc("cancel_meeting_request", () => {
       throw pgrstError("22023", "This Activity has already started, so it can no longer be cancelled.", { status: 400 })

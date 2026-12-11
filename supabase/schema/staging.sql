@@ -44,6 +44,34 @@ create table if not exists public."activity_general_settings" (
   "updated_at" timestamp with time zone not null default now()
 );
 
+create table if not exists public."activity_series" (
+  "id" uuid not null default gen_random_uuid(),
+  "filed_by" uuid not null,
+  "unit" text not null,
+  "every_n" integer not null default 1,
+  "weekdays" int2[] not null default '{}'::smallint[],
+  "starts_on" date not null,
+  "ends_on" date,
+  "ends_after" integer,
+  "created_at" timestamp with time zone not null default now()
+);
+
+create table if not exists public."activity_templates" (
+  "id" uuid not null default gen_random_uuid(),
+  "owner_id" uuid not null,
+  "shared" boolean not null default false,
+  "name" text not null,
+  "activity_type" text not null,
+  "purpose" text not null default ''::text,
+  "venue_id" uuid,
+  "meeting_type" text,
+  "meeting_link" text,
+  "participant_ids" uuid[] not null default '{}'::uuid[],
+  "length_minutes" integer not null,
+  "created_at" timestamp with time zone not null default now(),
+  "updated_at" timestamp with time zone not null default now()
+);
+
 create table if not exists public."activity_type_settings" (
   "activity_type" text not null,
   "name" text not null,
@@ -1214,7 +1242,10 @@ create table if not exists public."meeting_requests" (
   "guest_emails" text[] not null default '{}'::text[],
   "activity_type" text not null default 'MEETING'::text,
   "cancelled_at" timestamp with time zone,
-  "group_task_id" uuid
+  "group_task_id" uuid,
+  "series_id" uuid,
+  "series_anchor" boolean not null default false,
+  "series_changed" boolean not null default false
 );
 
 create table if not exists public."memo_acknowledgements" (
@@ -2368,6 +2399,8 @@ create table if not exists public."verification_rate_limits" (
 -- ============================================================
 
 alter table activity_general_settings add constraint "activity_general_settings_pkey" PRIMARY KEY (id);
+alter table activity_series add constraint "activity_series_pkey" PRIMARY KEY (id);
+alter table activity_templates add constraint "activity_templates_pkey" PRIMARY KEY (id);
 alter table activity_type_settings add constraint "activity_type_settings_pkey" PRIMARY KEY (activity_type);
 alter table app_settings add constraint "app_settings_pkey" PRIMARY KEY (id);
 alter table approval_answers add constraint "approval_answers_pkey" PRIMARY KEY (id);
@@ -2611,6 +2644,15 @@ alter table activity_general_settings add constraint "activity_general_settings_
 alter table activity_general_settings add constraint "activity_general_settings_time_step_minutes_check" CHECK ((time_step_minutes = ANY (ARRAY[15, 30, 60])));
 alter table activity_general_settings add constraint "activity_general_step_chk" CHECK (((mod(((EXTRACT(epoch FROM earliest_start) / (60)::numeric))::integer, (time_step_minutes)::integer) = 0) AND (mod(((EXTRACT(epoch FROM latest_end) / (60)::numeric))::integer, (time_step_minutes)::integer) = 0) AND (mod(((EXTRACT(epoch FROM default_start) / (60)::numeric))::integer, (time_step_minutes)::integer) = 0) AND (mod(((EXTRACT(epoch FROM default_end) / (60)::numeric))::integer, (time_step_minutes)::integer) = 0)));
 alter table activity_general_settings add constraint "activity_general_window_chk" CHECK ((earliest_start < latest_end));
+alter table activity_series add constraint "activity_series_after_check" CHECK (((ends_after IS NULL) OR ((ends_after >= 1) AND (ends_after <= 400))));
+alter table activity_series add constraint "activity_series_every_check" CHECK (((every_n >= 1) AND (every_n <= 99)));
+alter table activity_series add constraint "activity_series_one_end" CHECK (((ends_on IS NOT NULL) <> (ends_after IS NOT NULL)));
+alter table activity_series add constraint "activity_series_unit_check" CHECK ((unit = ANY (ARRAY['day'::text, 'week'::text, 'month'::text])));
+alter table activity_series add constraint "activity_series_weekdays_check" CHECK ((weekdays <@ ARRAY[(1)::smallint, (2)::smallint, (3)::smallint, (4)::smallint, (5)::smallint, (6)::smallint, (7)::smallint]));
+alter table activity_templates add constraint "activity_templates_activity_type_check" CHECK ((activity_type = ANY (ARRAY['MEETING'::text, 'ADMIN_TASK'::text, 'OPERATIONS_TASK'::text, 'EVENT'::text])));
+alter table activity_templates add constraint "activity_templates_length_minutes_check" CHECK (((length_minutes >= 15) AND (length_minutes <= 1440)));
+alter table activity_templates add constraint "activity_templates_meeting_type_check" CHECK (((meeting_type IS NULL) OR (meeting_type = ANY (ARRAY['ONSITE'::text, 'ONLINE'::text, 'HYBRID'::text]))));
+alter table activity_templates add constraint "activity_templates_name_check" CHECK (((btrim(name) <> ''::text) AND (char_length(name) <= 80)));
 alter table activity_type_settings add constraint "activity_type_settings_activity_type_check" CHECK ((activity_type = ANY (ARRAY['MEETING'::text, 'ADMIN_TASK'::text, 'OPERATIONS_TASK'::text, 'EVENT'::text, 'GROUP_TASK'::text])));
 alter table activity_type_settings add constraint "activity_type_settings_color_check" CHECK ((color = ANY (ARRAY['teal'::text, 'indigo'::text, 'orange'::text, 'plum'::text, 'blue'::text, 'green'::text, 'pink'::text, 'amber'::text, 'violet'::text])));
 alter table activity_type_settings add constraint "activity_type_settings_name_check" CHECK (((btrim(name) <> ''::text) AND (char_length(name) <= 40)));
@@ -2805,6 +2847,7 @@ alter table meeting_request_days add constraint "meeting_request_days_end_after_
 alter table meeting_request_days add constraint "meeting_request_days_quarter_hours" CHECK (((mod((EXTRACT(epoch FROM starts_at))::bigint, (900)::bigint) = 0) AND (mod((EXTRACT(epoch FROM ends_at))::bigint, (900)::bigint) = 0)));
 alter table meeting_request_days add constraint "meeting_request_days_same_manila_day" CHECK ((((starts_at AT TIME ZONE 'Asia/Manila'::text))::date = ((ends_at AT TIME ZONE 'Asia/Manila'::text))::date));
 alter table meeting_requests add constraint "meeting_requests_activity_type_check" CHECK ((activity_type = ANY (ARRAY['MEETING'::text, 'ADMIN_TASK'::text, 'OPERATIONS_TASK'::text, 'EVENT'::text, 'GROUP_TASK'::text])));
+alter table meeting_requests add constraint "meeting_requests_anchor_in_series" CHECK (((NOT series_anchor) OR (series_id IS NOT NULL)));
 alter table meeting_requests add constraint "meeting_requests_end_after_start" CHECK ((ends_at > starts_at));
 alter table meeting_requests add constraint "meeting_requests_group_task_link" CHECK (((activity_type = 'GROUP_TASK'::text) OR (group_task_id IS NULL)));
 alter table meeting_requests add constraint "meeting_requests_guest_emails_aligned" CHECK ((COALESCE(array_length(guest_emails, 1), 0) = COALESCE(array_length(guests, 1), 0)));
@@ -2946,6 +2989,9 @@ alter table undertime_requests add constraint "undertime_requests_date_range_che
 alter table undertime_requests add constraint "undertime_requests_head_status_check" CHECK ((head_status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text])));
 alter table undertime_requests add constraint "undertime_requests_hours_range_check" CHECK (((hours > (0)::numeric) AND (hours <= (24)::numeric))) NOT VALID;
 alter table undertime_requests add constraint "undertime_requests_status_check" CHECK ((status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text, 'CANCELLED'::text])));
+alter table activity_series add constraint "activity_series_filed_by_fkey" FOREIGN KEY (filed_by) REFERENCES employees(id);
+alter table activity_templates add constraint "activity_templates_owner_id_fkey" FOREIGN KEY (owner_id) REFERENCES employees(id) ON DELETE CASCADE;
+alter table activity_templates add constraint "activity_templates_venue_id_fkey" FOREIGN KEY (venue_id) REFERENCES calendar_venues(id) ON DELETE SET NULL;
 alter table approval_answers add constraint "approval_answers_answered_by_fkey" FOREIGN KEY (answered_by) REFERENCES employees(id);
 alter table approval_answers add constraint "approval_answers_approval_id_fkey" FOREIGN KEY (approval_id) REFERENCES approvals(id);
 alter table approval_answers add constraint "approval_answers_cleared_by_fkey" FOREIGN KEY (cleared_by) REFERENCES employees(id);
@@ -3113,6 +3159,7 @@ alter table meeting_requests add constraint "meeting_requests_group_task_id_fkey
 alter table meeting_requests add constraint "meeting_requests_head_id_fkey" FOREIGN KEY (head_id) REFERENCES employees(id);
 alter table meeting_requests add constraint "meeting_requests_hr_decided_by_fkey" FOREIGN KEY (hr_decided_by) REFERENCES employees(id);
 alter table meeting_requests add constraint "meeting_requests_returned_by_fkey" FOREIGN KEY (returned_by) REFERENCES employees(id);
+alter table meeting_requests add constraint "meeting_requests_series_id_fkey" FOREIGN KEY (series_id) REFERENCES activity_series(id);
 alter table meeting_requests add constraint "meeting_requests_venue_id_fkey" FOREIGN KEY (venue_id) REFERENCES calendar_venues(id) ON DELETE RESTRICT;
 alter table memo_acknowledgements add constraint "memo_acknowledgements_employee_id_fkey" FOREIGN KEY (employee_id) REFERENCES employees(id);
 alter table memo_acknowledgements add constraint "memo_acknowledgements_memo_id_fkey" FOREIGN KEY (memo_id) REFERENCES memos(id);
@@ -3360,6 +3407,8 @@ alter table meeting_requests add constraint "meeting_requests_venue_clash" TRIGG
 -- Indexes (excluding those backing constraints)
 -- ============================================================
 
+CREATE INDEX activity_templates_owner_idx ON public.activity_templates USING btree (owner_id);
+CREATE INDEX activity_templates_shared_idx ON public.activity_templates USING btree (name) WHERE shared;
 CREATE INDEX approval_answers_by_approval ON public.approval_answers USING btree (approval_id);
 CREATE UNIQUE INDEX approval_known_differences_key ON public.approval_known_differences USING btree (type_key, kind, COALESCE(record_id, '00000000-0000-0000-0000-000000000000'::uuid), COALESCE(person_id, '00000000-0000-0000-0000-000000000000'::uuid));
 CREATE UNIQUE INDEX approvals_one_open ON public.approvals USING btree (type_key, record_id) WHERE (state = 'waiting'::text);
@@ -3477,7 +3526,9 @@ CREATE INDEX meeting_request_events_request_idx ON public.meeting_request_events
 CREATE INDEX meeting_request_participants_employee_idx ON public.meeting_request_participants USING btree (employee_id);
 CREATE INDEX meeting_requests_applicant_idx ON public.meeting_requests USING btree (applicant_id);
 CREATE INDEX meeting_requests_head_idx ON public.meeting_requests USING btree (head_id) WHERE (head_id IS NOT NULL);
+CREATE UNIQUE INDEX meeting_requests_one_anchor_per_series ON public.meeting_requests USING btree (series_id) WHERE series_anchor;
 CREATE UNIQUE INDEX meeting_requests_one_live_per_group_task ON public.meeting_requests USING btree (group_task_id) WHERE ((group_task_id IS NOT NULL) AND (status <> ALL (ARRAY['DECLINED'::text, 'CANCELLED'::text])));
+CREATE INDEX meeting_requests_series_idx ON public.meeting_requests USING btree (series_id) WHERE (series_id IS NOT NULL);
 CREATE INDEX meeting_requests_starts_at_idx ON public.meeting_requests USING btree (starts_at);
 CREATE INDEX memo_acknowledgements_employee_idx ON public.memo_acknowledgements USING btree (employee_id);
 CREATE INDEX memo_acknowledgements_memo_idx ON public.memo_acknowledgements USING btree (memo_id);
@@ -3611,6 +3662,8 @@ CREATE INDEX undertime_requests_head_id_idx ON public.undertime_requests USING b
 -- ============================================================
 
 alter table public."activity_general_settings" enable row level security;
+alter table public."activity_series" enable row level security;
+alter table public."activity_templates" enable row level security;
 alter table public."activity_type_settings" enable row level security;
 alter table public."app_settings" enable row level security;
 alter table public."approval_answers" enable row level security;
@@ -3801,6 +3854,32 @@ create policy "activity_general_settings_update" on public."activity_general_set
   to authenticated
   using (can_manage_activity_settings())
   with check (can_manage_activity_settings());
+create policy "activity_series_read" on public."activity_series"
+  as permissive
+  for select
+  to authenticated
+  using (true);
+create policy "activity_templates_delete" on public."activity_templates"
+  as permissive
+  for delete
+  to authenticated
+  using ((((NOT shared) AND (owner_id = get_employee_id())) OR (shared AND activity_template_is_curator())));
+create policy "activity_templates_insert" on public."activity_templates"
+  as permissive
+  for insert
+  to authenticated
+  with check (((owner_id = get_employee_id()) AND ((NOT shared) OR activity_template_is_curator())));
+create policy "activity_templates_read" on public."activity_templates"
+  as permissive
+  for select
+  to authenticated
+  using ((shared OR (owner_id = get_employee_id())));
+create policy "activity_templates_update" on public."activity_templates"
+  as permissive
+  for update
+  to authenticated
+  using ((((NOT shared) AND (owner_id = get_employee_id())) OR (shared AND activity_template_is_curator())))
+  with check ((((NOT shared) AND (owner_id = get_employee_id())) OR (shared AND activity_template_is_curator())));
 create policy "activity_type_settings_read" on public."activity_type_settings"
   as permissive
   for select
@@ -5784,6 +5863,159 @@ create policy "undertime_requests_withdraw" on public."undertime_requests"
 -- Functions
 -- ============================================================
 
+CREATE OR REPLACE FUNCTION public._activity_series_follow(p_anchor uuid, p_to text, p_action text, p_actor uuid, p_note text)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the decision functions).
+declare
+  v_series uuid;
+  v_ids uuid[];
+  v_id uuid;
+begin
+  select m.series_id into v_series from public.meeting_requests m where m.id = p_anchor;
+  if v_series is null then
+    return 0;
+  end if;
+  select coalesce(array_agg(q.id order by q.starts_at), '{}') into v_ids
+    from (select m.id, m.starts_at from public.meeting_requests m
+           where m.series_id = v_series and m.id <> p_anchor and m.status = 'PENDING_HR'
+           order by m.starts_at for update) q;
+  if coalesce(array_length(v_ids, 1), 0) = 0 then
+    return 0;
+  end if;
+  update public.meeting_requests set
+    status = p_to,
+    hr_decided_by = p_actor,
+    hr_decided_at = now(),
+    hr_note = p_note,
+    return_note = case when p_to = 'RETURNED' then p_note else return_note end,
+    returned_by = case when p_to = 'RETURNED' then p_actor else returned_by end
+  where id = any(v_ids);
+  foreach v_id in array v_ids loop
+    perform public.log_meeting_request_event(v_id, p_actor, p_action, 'PENDING_HR', p_to, null, p_note);
+  end loop;
+  return array_length(v_ids, 1);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._activity_series_people(p_ids uuid[])
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  select coalesce(jsonb_agg(t.p), '[]'::jsonb)
+    from (select m.facilitator_id as p from public.meeting_requests m where m.id = any(p_ids) and m.status = 'APPROVED'
+          union
+          select mp.employee_id from public.meeting_request_participants mp
+            join public.meeting_requests m on m.id = mp.request_id
+           where m.id = any(p_ids) and m.status = 'APPROVED') t
+   where t.p is not null;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._activity_series_repoint(p_series uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the series functions).
+declare
+  v_old uuid;
+  v_old_rank integer;
+  v_new uuid;
+  v_new_rank integer;
+begin
+  if p_series is null then
+    return;
+  end if;
+  -- A returned date that has started can no longer be sent again (rank 4): the anchor moves off it to a date that can.
+  select m.id, case when m.status in ('PENDING_HR', 'PENDING_HEAD') then 1
+                    when m.status = 'RETURNED' and m.starts_at > now() then 2
+                    when m.status = 'RETURNED' then 4 else 3 end
+    into v_old, v_old_rank
+    from public.meeting_requests m where m.series_id = p_series and m.series_anchor for update;
+  select q.id, q.rnk into v_new, v_new_rank
+    from (select m.id, m.starts_at,
+                 case when m.status in ('PENDING_HR', 'PENDING_HEAD') then 1
+                      when m.status = 'RETURNED' and m.starts_at > now() then 2
+                      when m.status = 'RETURNED' then 4 else 3 end as rnk
+            from public.meeting_requests m where m.series_id = p_series) q
+   order by q.rnk, q.starts_at
+   limit 1;
+  if v_new is null or v_new = v_old then
+    return;
+  end if;
+  -- Only a date that waits or can be sent again takes the anchor over; a plain approved or cancelled one never does.
+  if v_old is not null and (v_new_rank >= v_old_rank or v_new_rank > 2) then
+    return;
+  end if;
+  if v_old is not null then
+    update public.meeting_requests set series_anchor = false where id = v_old;
+  end if;
+  update public.meeting_requests set series_anchor = true where id = v_new;
+  perform public._activity_sync_approval(v_new);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._activity_sync_approval(p_record uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the series functions).
+declare
+  v_mode text := public._approval_mode('activity');
+  v_a public.approvals;
+  v_desc jsonb;
+  v_steps jsonb;
+  v_id uuid;
+begin
+  if v_mode = 'off' then
+    return;
+  end if;
+  begin
+    select * into v_a from public.approvals a
+     where a.type_key = 'activity' and a.record_id = p_record
+     order by a.round desc limit 1 for update;
+    if v_a.id is null then
+      -- Live tells HR (the one new item); Silent opens it with no bell. Only the series' ONE anchor comes here, and
+      -- an anchor that already waits is never moved again, so several dates going back never ring twice.
+      perform public._approval_ensure('activity', p_record, v_mode = 'live');
+      return;
+    end if;
+    v_desc := public._approval_activity_describe(p_record);
+    if v_desc is null then
+      return;
+    end if;
+    if v_desc->>'state' = 'waiting' and v_a.state <> 'waiting' then
+      select coalesce(jsonb_agg(jsonb_build_object(
+               'key', s.key, 'position', s.rn, 'word', s.word, 'who_kind', s.who_kind, 'who_ref', s.who_ref,
+               'answers', to_jsonb(s.answers), 'people_needed', s.people_needed,
+               'decline_advances', s.decline_advances) order by s.rn), '[]'::jsonb)
+        into v_steps
+        from (select t.*, row_number() over (order by t.position) as rn
+                from public.approval_steps t where t.type_key = 'activity' and t.enabled) s;
+      insert into public.approvals (type_key, record_id, round, state, steps, current_step, opened_by, opened_at)
+      select 'activity', m.id, v_a.round + 1, 'waiting', v_steps, 1, m.applicant_id, now()
+        from public.meeting_requests m where m.id = p_record
+      returning id into v_id;
+      if v_mode = 'live' then
+        perform public._approval_notify_needed(v_id);
+      end if;
+    else
+      perform public._approval_reconcile(v_a.id, 'activity', p_record);
+    end if;
+  exception when others then
+    perform public._approval_log_error('activity', p_record, 'repoint', sqlerrm, sqlstate);
+  end;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._approval_activity_apply(p_record uuid, p_answer text, p_reason text, p_actor uuid)
  RETURNS void
  LANGUAGE plpgsql
@@ -5795,11 +6027,12 @@ declare
   v_req public.meeting_requests;
   v_to text;
   v_action text;
-  v_decision text;
   v_label text;
   v_name text;
   v_when text;
   v_actor_name text;
+  v_more integer := 0;
+  v_dates text := '';
 begin
   if p_answer not in ('approved', 'declined', 'returned') then
     raise exception 'Activity answers cannot be taken back.' using errcode = '22023';
@@ -5833,6 +6066,14 @@ begin
 
   perform public.log_meeting_request_event(p_record, p_actor, v_action, v_req.status, v_to, null, p_reason);
 
+  -- #1592: the same answer for every other date of the series that is still waiting.
+  if v_req.series_id is not null then
+    v_more := public._activity_series_follow(p_record, v_to, v_action, p_actor, p_reason);
+    if v_more > 0 then
+      v_dates := ' and its ' || v_more || ' other date' || case when v_more = 1 then '' else 's' end;
+    end if;
+  end if;
+
   select coalesce(t.name, 'Activity') into v_label
     from (select 1) x left join public.activity_type_settings t on t.activity_type = v_req.activity_type;
   select name into v_actor_name from public.employees where id = p_actor;
@@ -5840,17 +6081,19 @@ begin
   -- The same line the HR's Activity Log shows today.
   insert into public.system_audit_logs (author_id, type, entity_type, entity_id, content, metadata)
   values (p_actor, 'SYSTEM', 'MEETING_REQUEST', p_record::text,
-          coalesce(v_actor_name, 'Someone') || ' ' || p_answer || ' the Activity for ' || v_when
+          coalesce(v_actor_name, 'Someone') || ' ' || p_answer || ' the Activity for ' || v_when || v_dates
             || case when p_reason is not null then '. Note: ' || p_reason else '.' end,
           jsonb_build_object('action', v_action, 'event', 'MEETING_REQUEST_' || v_action,
                              'from', v_req.status, 'to', v_to, 'note', p_reason));
 
-  -- On the Calendar now: the Lead and Participants hear they are on it, as the app tells them today.
+  -- On the Calendar now: the Lead and Participants hear they are on it, once for the whole series.
   if p_answer = 'approved' then
     select name into v_name from public.employees where id = v_req.applicant_id;
     insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
     select e.id, p_actor, 'MEETING_APPROVED', 'You''re on an Activity',
-           left(v_label || ': ' || v_when || ': ' || v_req.purpose || '. Scheduled by ' || coalesce(v_name, 'Someone') || '.', 500),
+           left(v_label || ': ' || v_when
+                  || case when v_more > 0 then ' (repeats on ' || (v_more + 1) || ' dates)' else '' end
+                  || ': ' || v_req.purpose || '. Scheduled by ' || coalesce(v_name, 'Someone') || '.', 500),
            p_record::text
       from (select v_req.facilitator_id as id
             union select mp.employee_id from public.meeting_request_participants mp where mp.request_id = p_record) r
@@ -5892,18 +6135,28 @@ AS $function$
   -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
   select jsonb_build_object(
     'noun', coalesce(t.name, 'Activity'),
-    'ref', to_char(m.starts_at at time zone 'Asia/Manila', 'FMDD Mon YYYY'),
+    'ref', case when sd.n > 1
+                then to_char(sd.first_at at time zone 'Asia/Manila', 'FMDD Mon YYYY') || ' to '
+                     || to_char(sd.last_at at time zone 'Asia/Manila', 'FMDD Mon YYYY')
+                else to_char(m.starts_at at time zone 'Asia/Manila', 'FMDD Mon YYYY') end,
     'title', left(m.purpose, 120),
     'person_id', m.applicant_id,
     'person_name', e.name,
     'summary', left(coalesce(e.name, 'An employee') || ': ' || coalesce(t.name, 'Activity') || ', '
-                    || to_char(m.starts_at at time zone 'Asia/Manila', 'FMDD Mon YYYY FMHH12:MI AM') || ': ' || m.purpose, 280),
+                    || to_char(m.starts_at at time zone 'Asia/Manila', 'FMDD Mon YYYY FMHH12:MI AM')
+                    || case when sd.n > 1 then ' (repeats on ' || sd.n || ' dates)' else '' end
+                    || ': ' || m.purpose, 280),
     'opened_at', m.created_at,
     'listable', m.status = 'PENDING_HR'
   )
   from public.meeting_requests m
   left join public.employees e on e.id = m.applicant_id
   left join public.activity_type_settings t on t.activity_type = m.activity_type
+  left join lateral (
+    select count(*) as n, min(o.starts_at) as first_at, max(o.starts_at) as last_at
+      from public.meeting_requests o
+     where m.series_id is not null and o.series_id = m.series_id and o.status = m.status
+  ) sd on true
   where m.id = p_record;
 $function$
 ;
@@ -5961,7 +6214,8 @@ AS $function$
   -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the agreement check).
   select s, m.id from public.meeting_requests m
    cross join lateral public._approval_activity_staff() s
-   where m.status = 'PENDING_HR' and m.applicant_id <> s;
+   where m.status = 'PENDING_HR' and m.applicant_id <> s
+     and (m.series_id is null or m.series_anchor);
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._approval_activity_person_on_step(p_record uuid, p_actor uuid)
@@ -5983,7 +6237,9 @@ CREATE OR REPLACE FUNCTION public._approval_activity_records()
  SET search_path TO 'public'
 AS $function$
   -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = approval_backfill).
-  select m.id from public.meeting_requests m where m.status in ('PENDING_HR', 'APPROVED', 'DECLINED', 'RETURNED', 'CANCELLED');
+  select m.id from public.meeting_requests m
+   where m.status in ('PENDING_HR', 'APPROVED', 'DECLINED', 'RETURNED', 'CANCELLED')
+     and (m.series_id is null or m.series_anchor);
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._approval_activity_staff()
@@ -8523,6 +8779,10 @@ declare
   v_id uuid;
 begin
   if v_mode = 'off' or coalesce(current_setting('approval.engine', true), '') = 'on' then
+    return null;
+  end if;
+  -- #1592: only the anchor stands for its series.
+  if new.series_id is not null and not new.series_anchor then
     return null;
   end if;
   begin
@@ -16961,6 +17221,35 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.activity_booked_dates(p_items jsonb, p_exclude_series uuid DEFAULT NULL::uuid)
+ RETURNS TABLE(item_date date, venue_id uuid, holder_id uuid, purpose text, starts_at timestamp with time zone, ends_at timestamp with time zone, applicant_name text, venue_name text)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select (w.starts_at at time zone 'Asia/Manila')::date, w.venue_id, h.id, h.purpose, h.starts_at, h.ends_at, h.applicant_name, h.venue_name
+    from jsonb_to_recordset(
+           case when jsonb_typeof(p_items) = 'array' and jsonb_array_length(p_items) <= 400 then p_items else '[]'::jsonb end
+         ) as w(starts_at timestamptz, ends_at timestamptz, venue_id uuid)
+    cross join lateral (
+      select m.id, m.purpose, d.starts_at, d.ends_at, e.name as applicant_name, v.name as venue_name
+        from public.meeting_requests m
+        join public.meeting_request_days d on d.request_id = m.id
+        join public.employees e on e.id = m.applicant_id
+        join public.calendar_venues v on v.id = m.venue_id
+       where m.venue_id = w.venue_id
+         and m.status in ('PENDING_HEAD', 'PENDING_HR', 'RETURNED', 'APPROVED')
+         and tstzrange(d.starts_at, d.ends_at, '[)') && tstzrange(w.starts_at, w.ends_at, '[)')
+         and (p_exclude_series is null or m.series_id is distinct from p_exclude_series)
+       order by d.starts_at
+       limit 1
+    ) h
+   where public.get_employee_id() is not null
+     and w.venue_id is not null
+     and w.starts_at is not null
+     and w.ends_at is not null;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.activity_can_file(p_employee_id uuid, p_activity_type text)
  RETURNS boolean
  LANGUAGE sql
@@ -17132,6 +17421,26 @@ begin
      and p_guests is distinct from coalesce(p_old_guests, '{}') then
     raise exception 'Guests are not allowed on an Activity.' using errcode = '22023';
   end if;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.activity_template_is_curator()
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select coalesce(public.is_hr(), false) or coalesce(public.is_super_admin(), false);
+$function$
+;
+CREATE OR REPLACE FUNCTION public.activity_templates_touch()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  new.updated_at := now();
+  return new;
 end;
 $function$
 ;
@@ -18038,6 +18347,15 @@ begin
         'venue', v.name,
         'activity_type', m.activity_type,
         'group_task_id', m.group_task_id,
+        -- #1592: the series this date belongs to, with its rule (the screen says it in words).
+        'series', case when m.series_id is null then null else (
+          select jsonb_build_object(
+                   'id', s.id, 'unit', s.unit, 'every', s.every_n, 'weekdays', to_jsonb(s.weekdays),
+                   'starts_on', s.starts_on, 'ends_on', s.ends_on, 'ends_after', s.ends_after,
+                   'dates_total', (select count(*) from public.meeting_requests o
+                                    where o.series_id = s.id and o.status not in ('DECLINED', 'CANCELLED')))
+            from public.activity_series s where s.id = m.series_id
+        ) end,
         'meeting_type', m.meeting_type,
         'meeting_link', m.meeting_link,
         'facilitator', jsonb_build_object('id', f.id, 'name', f.name),
@@ -18270,6 +18588,74 @@ AS $function$
     );
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.cancel_activity_series_from(p_request_id uuid, p_reason text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_req public.meeting_requests%rowtype;
+  v_day date;
+  v_ids uuid[];
+  v_id uuid;
+  v_first jsonb;
+  v_res jsonb;
+  v_approved integer;
+  v_people jsonb;
+begin
+  if v_actor is null then
+    raise exception 'Sign in to cancel an Activity.' using errcode = '42501';
+  end if;
+  select * into v_req from public.meeting_requests where id = p_request_id for update;
+  if not found then
+    raise exception 'Activity not found.' using errcode = 'P0002';
+  end if;
+  if v_req.series_id is null then
+    raise exception 'This Activity is not part of a repeating series.' using errcode = '22023';
+  end if;
+  if v_req.starts_at <= now() then
+    raise exception 'This date has already started, so only this meeting can be cancelled.' using errcode = '22023';
+  end if;
+  v_day := (v_req.starts_at at time zone 'Asia/Manila')::date;
+
+  select coalesce(array_agg(q.id order by q.starts_at), '{}') into v_ids
+    from (select m.id, m.starts_at from public.meeting_requests m
+           where m.series_id = v_req.series_id
+             and m.status in ('PENDING_HEAD', 'PENDING_HR', 'RETURNED', 'APPROVED')
+             and (m.starts_at at time zone 'Asia/Manila')::date >= v_day
+             and m.starts_at > now()
+           order by m.starts_at for update) q;
+
+  -- Who held an approved date among these: they are told once, even when the chosen date itself was not approved.
+  select count(*) into v_approved from public.meeting_requests m where m.id = any(v_ids) and m.status = 'APPROVED';
+  v_people := public._activity_series_people(v_ids);
+
+  perform set_config('activity.series_bulk', 'on', true);
+  foreach v_id in array v_ids loop
+    v_res := public.cancel_meeting_request(v_id, p_reason);
+    if v_id = p_request_id then
+      v_first := v_res;
+    end if;
+  end loop;
+  perform set_config('activity.series_bulk', '', true);
+  if v_first is null then
+    raise exception 'A % Activity is final and cannot be cancelled.', lower(v_req.status) using errcode = '22023';
+  end if;
+
+  -- The series now ends before the chosen date. A count no longer fits, so it ends on a date.
+  update public.activity_series
+     set ends_on = greatest(starts_on, v_day - 1), ends_after = null
+   where id = v_req.series_id;
+  perform public._activity_series_repoint(v_req.series_id);
+
+  return v_first || jsonb_build_object(
+    'series_id', v_req.series_id, 'series_dates', coalesce(array_length(v_ids, 1), 0),
+    'approved_dates', v_approved, 'approved_people', v_people);
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.cancel_group_task_activity(p_group_task_id uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -18457,11 +18843,20 @@ begin
     status = 'CANCELLED',
     cancel_reason = v_reason,
     cancelled_by = v_actor,
+    series_changed = case
+      when v_req.series_id is not null and coalesce(current_setting('activity.series_bulk', true), '') <> 'on' then true
+      else series_changed end,
     cancelled_at = case when v_req.status = 'APPROVED' and not v_over then now() else null end,
     ends_at = coalesce(v_left_end, ends_at)
   where id = p_request_id;
 
   perform public.log_meeting_request_event(p_request_id, v_actor, v_action, v_req.status, 'CANCELLED', null, v_reason);
+
+  -- #1602: cancelling the anchor hands the series' anchor, with its Approval, to the next waiting date.
+  -- (A bulk change repoints once, when it is done.)
+  if v_req.series_id is not null and coalesce(current_setting('activity.series_bulk', true), '') <> 'on' then
+    perform public._activity_series_repoint(v_req.series_id);
+  end if;
 
   return jsonb_build_object(
     'id', p_request_id,
@@ -19226,6 +19621,209 @@ CREATE OR REPLACE FUNCTION public.cash_dist(money, money)
  LANGUAGE c
  IMMUTABLE PARALLEL SAFE STRICT
 AS '$libdir/btree_gist', $function$cash_dist$function$
+;
+CREATE OR REPLACE FUNCTION public.change_activity_series_from(p_request_id uuid, p_dates jsonb, p_unit text, p_every integer, p_weekdays integer[], p_ends_on date, p_ends_after integer, p_facilitator_id uuid, p_purpose text, p_venue_id uuid DEFAULT NULL::uuid, p_guests text[] DEFAULT '{}'::text[], p_participant_ids uuid[] DEFAULT '{}'::uuid[], p_meeting_type text DEFAULT NULL::text, p_meeting_link text DEFAULT NULL::text, p_guest_emails text[] DEFAULT '{}'::text[], p_activity_type text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_req public.meeting_requests%rowtype;
+  v_old_series public.activity_series%rowtype;
+  v_day date;
+  v_atype text;
+  v_type text;
+  v_link text := nullif(btrim(coalesce(p_meeting_link, '')), '');
+  v_purpose text := btrim(coalesce(p_purpose, ''));
+  v_n integer;
+  v_min_day date;
+  v_first record;
+  v_follow uuid[];
+  v_id uuid;
+  v_old_people uuid[];
+  v_new_people uuid[];
+  v_res jsonb;
+  v_new_series uuid;
+  v_anchor uuid;
+  v_ids jsonb;
+  v_to text;
+  v_venue uuid;
+  v_changed jsonb := '{}'::jsonb;
+  v_approved integer;
+  v_people jsonb;
+begin
+  if v_actor is null then
+    raise exception 'Sign in to change an Activity.' using errcode = '42501';
+  end if;
+  select * into v_req from public.meeting_requests where id = p_request_id for update;
+  if not found then
+    raise exception 'Activity not found.' using errcode = 'P0002';
+  end if;
+  if v_req.series_id is null then
+    raise exception 'This Activity is not part of a repeating series.' using errcode = '22023';
+  end if;
+  if v_req.applicant_id <> v_actor then
+    raise exception 'Only the person who filed this Activity can change it.' using errcode = '42501';
+  end if;
+  if v_req.status not in ('PENDING_HEAD', 'PENDING_HR', 'RETURNED', 'APPROVED') then
+    raise exception 'A % Activity cannot be changed.', lower(v_req.status) using errcode = '22023';
+  end if;
+  if v_req.starts_at <= now() then
+    raise exception 'This date has already started, so only this meeting can be changed.' using errcode = '22023';
+  end if;
+  v_day := (v_req.starts_at at time zone 'Asia/Manila')::date;
+  v_atype := upper(coalesce(p_activity_type, v_req.activity_type));
+  if v_atype = 'GROUP_TASK' then
+    raise exception 'A Group Task Activity cannot repeat.' using errcode = '22023';
+  end if;
+  v_type := nullif(upper(btrim(coalesce(p_meeting_type, ''))), '');
+  if v_atype = 'MEETING' and v_type is null then
+    v_type := 'ONSITE';
+  end if;
+  if v_atype <> 'MEETING' then
+    v_type := null;
+  end if;
+
+  if jsonb_typeof(p_dates) <> 'array' then
+    raise exception 'Send the dates the series will have.' using errcode = '22023';
+  end if;
+  select count(*), min((x.starts_at at time zone 'Asia/Manila')::date)
+    into v_n, v_min_day
+    from jsonb_to_recordset(p_dates) as x(starts_at timestamptz, ends_at timestamptz, venue_id uuid);
+  if v_n < 1 then
+    raise exception 'Keep at least one date.' using errcode = '22023';
+  end if;
+  if v_min_day is null then
+    raise exception 'Every date needs a start and an end.' using errcode = '22023';
+  end if;
+  if v_min_day < v_day then
+    raise exception 'The new dates start from the day you changed. Earlier dates are never touched.' using errcode = '22023';
+  end if;
+  select x.starts_at, x.ends_at, x.venue_id into v_first
+    from jsonb_to_recordset(p_dates) as x(starts_at timestamptz, ends_at timestamptz, venue_id uuid)
+   order by x.starts_at limit 1;
+  v_venue := case when v_atype = 'MEETING' then coalesce(v_first.venue_id, p_venue_id) end;
+
+  select * into v_old_series from public.activity_series where id = v_req.series_id for update;
+
+  -- The dates being replaced: this one and every later live date that has not started.
+  select coalesce(array_agg(q.id order by q.starts_at), '{}') into v_follow
+    from (select m.id, m.starts_at from public.meeting_requests m
+           where m.series_id = v_req.series_id
+             and m.status in ('PENDING_HEAD', 'PENDING_HR', 'RETURNED', 'APPROVED')
+             and (m.starts_at at time zone 'Asia/Manila')::date >= v_day
+             and m.starts_at > now()
+           order by m.starts_at for update) q;
+
+  select coalesce(array_agg(employee_id order by employee_id), '{}') into v_old_people
+    from public.meeting_request_participants where request_id = p_request_id;
+  select coalesce(array_agg(e.id order by e.id), '{}') into v_new_people
+    from public.employees e where e.id = any(coalesce(p_participant_ids, '{}'));
+
+  -- Who held an approved date among those replaced: they are told once, even when the chosen date was not approved.
+  select count(*) into v_approved from public.meeting_requests m where m.id = any(v_follow) and m.status = 'APPROVED';
+  v_people := public._activity_series_people(v_follow);
+
+  -- Each replaced date is cancelled the way one date is (its history stays, its Venue is freed). They are not
+  -- "changed on their own": they were replaced.
+  perform set_config('activity.series_bulk', 'on', true);
+  foreach v_id in array v_follow loop
+    perform public.cancel_meeting_request(
+      v_id, 'Replaced when the series was changed from ' || to_char(v_req.starts_at at time zone 'Asia/Manila', 'FMMon FMDD, YYYY'));
+  end loop;
+  perform set_config('activity.series_bulk', '', true);
+
+  -- The old series ends before the chosen date (a count no longer fits, so it ends on a date).
+  update public.activity_series
+     set ends_on = greatest(starts_on, v_day - 1), ends_after = null
+   where id = v_req.series_id;
+  perform public._activity_series_repoint(v_req.series_id);
+
+  -- The new dates, filed by the same rules as any filing. A clash names the date and undoes everything above.
+  if v_n >= 2 then
+    v_res := public.file_activity_series(
+      p_dates, p_unit, p_every, p_weekdays, p_ends_on, p_ends_after, p_facilitator_id, p_purpose,
+      p_venue_id, p_guests, p_participant_ids, v_type, p_meeting_link, p_guest_emails, v_atype);
+    v_new_series := (v_res->>'series_id')::uuid;
+    v_anchor := (v_res->>'anchor_id')::uuid;
+    v_ids := v_res->'ids';
+  else
+    begin
+      v_anchor := public.file_meeting_request(
+        p_venue_id := v_venue,
+        p_starts_at := v_first.starts_at,
+        p_ends_at := v_first.ends_at,
+        p_facilitator_id := p_facilitator_id,
+        p_purpose := p_purpose,
+        p_guests := p_guests,
+        p_participant_ids := p_participant_ids,
+        p_meeting_type := v_type,
+        p_meeting_link := p_meeting_link,
+        p_guest_emails := p_guest_emails,
+        p_activity_type := v_atype);
+    exception when others then
+      raise exception '%: %', to_char(v_first.starts_at at time zone 'Asia/Manila', 'FMDay, FMMon FMDD, YYYY'), sqlerrm
+        using errcode = sqlstate;
+    end;
+    v_ids := jsonb_build_array(v_anchor);
+  end if;
+  select m.status into v_to from public.meeting_requests m where m.id = v_anchor;
+
+  if v_req.activity_type <> v_atype then
+    v_changed := v_changed || jsonb_build_object('activity_type', jsonb_build_object('from', v_req.activity_type, 'to', v_atype));
+  end if;
+  if v_req.meeting_type is distinct from v_type then
+    v_changed := v_changed || jsonb_build_object('meeting_type', jsonb_build_object('from', v_req.meeting_type, 'to', v_type));
+  end if;
+  if v_req.venue_id is distinct from v_venue then
+    v_changed := v_changed || jsonb_build_object('venue_id', jsonb_build_object('from', v_req.venue_id, 'to', v_venue));
+  end if;
+  if v_req.meeting_link is distinct from v_link then
+    v_changed := v_changed || jsonb_build_object('meeting_link', jsonb_build_object('from', v_req.meeting_link, 'to', v_link));
+  end if;
+  if (v_req.starts_at at time zone 'Asia/Manila')::time <> (v_first.starts_at at time zone 'Asia/Manila')::time then
+    v_changed := v_changed || jsonb_build_object('starts_at', jsonb_build_object('from', v_req.starts_at, 'to', v_first.starts_at));
+  end if;
+  if (v_req.ends_at at time zone 'Asia/Manila')::time <> (v_first.ends_at at time zone 'Asia/Manila')::time then
+    v_changed := v_changed || jsonb_build_object('ends_at', jsonb_build_object('from', v_req.ends_at, 'to', v_first.ends_at));
+  end if;
+  if v_req.facilitator_id <> p_facilitator_id then
+    v_changed := v_changed || jsonb_build_object('facilitator_id', jsonb_build_object('from', v_req.facilitator_id, 'to', p_facilitator_id));
+  end if;
+  if v_req.purpose <> v_purpose then
+    v_changed := v_changed || jsonb_build_object('purpose', jsonb_build_object('from', v_req.purpose, 'to', v_purpose));
+  end if;
+  if v_old_people is distinct from v_new_people then
+    v_changed := v_changed || jsonb_build_object('participant_ids', jsonb_build_object('from', to_jsonb(v_old_people), 'to', to_jsonb(v_new_people)));
+  end if;
+  if v_n < 2 or (v_old_series.unit, v_old_series.every_n, v_old_series.weekdays)
+       is distinct from (lower(coalesce(p_unit, '')), p_every, coalesce(p_weekdays, '{}')::smallint[]) then
+    v_changed := v_changed || jsonb_build_object('repeat', true);
+  end if;
+
+  return jsonb_build_object(
+    'id', v_anchor,
+    'action', 'EDITED',
+    'from_status', v_req.status,
+    'to_status', v_to,
+    'changed_fields', v_changed,
+    'head_id', null,
+    'applicant_id', v_req.applicant_id,
+    'facilitator_id', p_facilitator_id,
+    'old_facilitator_id', v_req.facilitator_id,
+    'participant_ids', to_jsonb(v_new_people),
+    'old_participant_ids', to_jsonb(v_old_people),
+    'series_id', v_new_series,
+    'series_dates', v_n,
+    'ids', v_ids,
+    'replaced', coalesce(array_length(v_follow, 1), 0),
+    'approved_dates', v_approved,
+    'approved_people', v_people
+  );
+end;
+$function$
 ;
 CREATE OR REPLACE FUNCTION public.chat_message_update_guard()
  RETURNS trigger
@@ -23863,6 +24461,8 @@ declare
   v_note text := nullif(btrim(coalesce(p_note, '')), '');
   v_to text;
   v_action text;
+  v_anchor uuid;
+  v_more integer := 0;
 begin
   if v_actor is null then
     raise exception 'Sign in to decide an Activity.' using errcode = '42501';
@@ -23875,6 +24475,15 @@ begin
   select coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false)
     into v_is_hr from public.employees e where e.id = v_actor;
   v_is_hr := coalesce(v_is_hr, false);
+
+  -- #1592: a date of a series is decided through its anchor.
+  select a.id into v_anchor
+    from public.meeting_requests me
+    join public.meeting_requests a on a.series_id = me.series_id and a.series_anchor
+   where me.id = p_request_id and me.series_id is not null;
+  if v_anchor is not null then
+    p_request_id := v_anchor;
+  end if;
 
   -- Live: no row lock here. The engine locks its Approval first, then the Activity, as every answer does.
   if public._approval_mode('activity') = 'live' then
@@ -23905,6 +24514,9 @@ begin
       'to_status', v_req.status,
       'applicant_id', v_req.applicant_id,
       'facilitator_id', v_req.facilitator_id,
+      'series_dates', case when v_req.series_id is null then null else (
+        select count(*) from public.meeting_requests s where s.series_id = v_req.series_id and s.status = v_req.status
+      ) end,
       'participant_ids', coalesce((
         select jsonb_agg(mp.employee_id) from public.meeting_request_participants mp where mp.request_id = p_request_id
       ), '[]'::jsonb)
@@ -23946,6 +24558,11 @@ begin
 
   perform public.log_meeting_request_event(p_request_id, v_actor, v_action, v_req.status, v_to, null, v_note);
 
+  -- #1592: the same answer for every other date of the series still waiting for HR.
+  if v_req.series_id is not null then
+    v_more := public._activity_series_follow(p_request_id, v_to, v_action, v_actor, v_note);
+  end if;
+
   return jsonb_build_object(
     'id', p_request_id,
     'action', v_action,
@@ -23953,6 +24570,7 @@ begin
     'to_status', v_to,
     'applicant_id', v_req.applicant_id,
     'facilitator_id', v_req.facilitator_id,
+    'series_dates', case when v_req.series_id is null then null else v_more + 1 end,
     'participant_ids', coalesce((
       select jsonb_agg(mp.employee_id) from public.meeting_request_participants mp where mp.request_id = p_request_id
     ), '[]'::jsonb)
@@ -24491,6 +25109,10 @@ begin
     raise exception 'The meeting link must start with http:// or https://' using errcode = '22023';
   end if;
   v_days := public.activity_days_normalize(p_days, v_atype, p_starts_at, p_ends_at);
+  -- #1602: a date of a repeating series is one day, whatever the type allows.
+  if v_req.series_id is not null and jsonb_array_length(v_days) > 1 then
+    raise exception 'A date of a repeating series is one day.' using errcode = '22023';
+  end if;
 
   -- #1087: a day that is not already saved is at most one year ahead (Manila dates, the same as the form).
   if exists (
@@ -24665,6 +25287,9 @@ begin
     guests = v_guests,
     guest_emails = v_emails,
     head_id = v_head,
+    series_changed = case
+      when v_req.series_id is not null and coalesce(current_setting('activity.series_bulk', true), '') <> 'on' then true
+      else series_changed end,
     status = v_to,
     head_decided_at = case when v_restart then null else head_decided_at end,
     head_note = case when v_restart then null else head_note end,
@@ -24679,6 +25304,12 @@ begin
   select p_request_id, unnest(v_new_people);
 
   perform public.log_meeting_request_event(p_request_id, v_actor, 'EDITED', v_req.status, v_to, v_changed, null);
+
+  -- #1602: a date sent back to HR while the anchor is not waiting becomes the anchor, so it is never stranded.
+  -- (A bulk change repoints once, when it is done.)
+  if v_req.series_id is not null and coalesce(current_setting('activity.series_bulk', true), '') <> 'on' then
+    perform public._activity_series_repoint(v_req.series_id);
+  end if;
 
   return jsonb_build_object(
     'id', p_request_id,
@@ -24828,6 +25459,156 @@ begin
     raise exception 'A signature must be saved in the employee''s own folder.' using errcode = '42501';
   end if;
   return new;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.file_activity_series(p_dates jsonb, p_unit text, p_every integer, p_weekdays integer[], p_ends_on date, p_ends_after integer, p_facilitator_id uuid, p_purpose text, p_venue_id uuid DEFAULT NULL::uuid, p_guests text[] DEFAULT '{}'::text[], p_participant_ids uuid[] DEFAULT '{}'::uuid[], p_meeting_type text DEFAULT NULL::text, p_meeting_link text DEFAULT NULL::text, p_guest_emails text[] DEFAULT '{}'::text[], p_activity_type text DEFAULT 'MEETING'::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_applicant uuid := public.get_employee_id();
+  v_atype text := upper(coalesce(p_activity_type, 'MEETING'));
+  v_unit text := lower(coalesce(p_unit, ''));
+  v_series uuid;
+  v_n integer;
+  v_distinct integer;
+  v_anchor integer;
+  v_i integer := 0;
+  v_id uuid;
+  v_ids uuid[] := '{}';
+  v_status text;
+  v_anchor_id uuid;
+  v_venue uuid;
+  v_label text;
+  r record;
+  h record;
+begin
+  if v_applicant is null then
+    raise exception 'Sign in to file an Activity.' using errcode = '42501';
+  end if;
+  if v_atype not in ('MEETING', 'ADMIN_TASK', 'OPERATIONS_TASK', 'EVENT') then
+    raise exception 'Only a Meeting, an Admin Task, an Operations Task or an Event can repeat.' using errcode = '22023';
+  end if;
+  if v_unit not in ('day', 'week', 'month') then
+    raise exception 'Choose how often the Activity repeats.' using errcode = '22023';
+  end if;
+  if coalesce(p_every, 0) not between 1 and 99 then
+    raise exception 'Repeat every 1 to 99 days, weeks or months.' using errcode = '22023';
+  end if;
+  if exists (select 1 from unnest(coalesce(p_weekdays, '{}')) w where w not between 1 and 7) then
+    raise exception 'Choose week days from Monday to Sunday.' using errcode = '22023';
+  end if;
+  if (p_ends_on is null) = (p_ends_after is null) then
+    raise exception 'End the series on a date or after a number of times.' using errcode = '22023';
+  end if;
+  if p_ends_after is not null and p_ends_after not between 1 and 400 then
+    raise exception 'A series can end after 1 to 400 times.' using errcode = '22023';
+  end if;
+  if jsonb_typeof(p_dates) <> 'array' then
+    raise exception 'Send the dates the series will create.' using errcode = '22023';
+  end if;
+
+  select count(*), count(distinct (x.starts_at at time zone 'Asia/Manila')::date)
+    into v_n, v_distinct
+    from jsonb_to_recordset(p_dates) as x(starts_at timestamptz, ends_at timestamptz, venue_id uuid);
+  if v_n < 2 then
+    raise exception 'A repeating Activity needs at least two dates.' using errcode = '22023';
+  end if;
+  if v_n > 400 then
+    raise exception 'A series can have at most 400 dates.' using errcode = '22023';
+  end if;
+  if v_n <> v_distinct then
+    raise exception 'Each date can be on the list once.' using errcode = '22023';
+  end if;
+  if exists (
+    select 1 from jsonb_to_recordset(p_dates) as x(starts_at timestamptz, ends_at timestamptz, venue_id uuid)
+    where x.starts_at is null or x.ends_at is null
+  ) then
+    raise exception 'Every date needs a start and an end.' using errcode = '22023';
+  end if;
+
+  -- The date that stands for the series with HR: the first one that waits for HR, else the first date.
+  v_anchor := 1;
+  for r in
+    select x.venue_id, row_number() over (order by x.starts_at) as pos
+      from jsonb_to_recordset(p_dates) as x(starts_at timestamptz, ends_at timestamptz, venue_id uuid)
+     order by x.starts_at
+  loop
+    if public.activity_needs_hr(v_atype, case when v_atype = 'MEETING' then coalesce(r.venue_id, p_venue_id) end, v_applicant) then
+      v_anchor := r.pos;
+      exit;
+    end if;
+  end loop;
+
+  -- A booked Venue refuses the whole series before anything is saved, and names the date.
+  for r in
+    select x.starts_at, x.ends_at, coalesce(x.venue_id, p_venue_id) as venue_id
+      from jsonb_to_recordset(p_dates) as x(starts_at timestamptz, ends_at timestamptz, venue_id uuid)
+     order by x.starts_at
+  loop
+    if v_atype = 'MEETING' and r.venue_id is not null then
+      select * into h from public.meeting_request_holder(r.venue_id, r.starts_at, r.ends_at);
+      if found then
+        raise exception '%: % is already held % to % for "%" (requested by %). Nothing was filed.',
+          to_char(r.starts_at at time zone 'Asia/Manila', 'FMDay, FMMon FMDD, YYYY'),
+          coalesce(h.venue_name, 'That Venue'),
+          to_char(h.starts_at at time zone 'Asia/Manila', 'FMHH12:MI AM'),
+          to_char(h.ends_at at time zone 'Asia/Manila', 'FMHH12:MI AM'),
+          h.purpose, h.applicant_name
+          using errcode = '23P01';
+      end if;
+    end if;
+  end loop;
+
+  insert into public.activity_series (filed_by, unit, every_n, weekdays, starts_on, ends_on, ends_after)
+  select v_applicant, v_unit, p_every, coalesce(p_weekdays, '{}')::smallint[],
+         (min(x.starts_at) at time zone 'Asia/Manila')::date, p_ends_on, p_ends_after
+    from jsonb_to_recordset(p_dates) as x(starts_at timestamptz, ends_at timestamptz, venue_id uuid)
+  returning id into v_series;
+
+  perform set_config('activity.series_id', v_series::text, true);
+
+  for r in
+    select x.starts_at, x.ends_at, coalesce(x.venue_id, p_venue_id) as venue_id
+      from jsonb_to_recordset(p_dates) as x(starts_at timestamptz, ends_at timestamptz, venue_id uuid)
+     order by x.starts_at
+  loop
+    v_i := v_i + 1;
+    v_venue := case when v_atype = 'MEETING' then r.venue_id end;
+    v_label := to_char(r.starts_at at time zone 'Asia/Manila', 'FMDay, FMMon FMDD, YYYY');
+    perform set_config('activity.series_anchor', case when v_i = v_anchor then 'on' else 'off' end, true);
+    begin
+      v_id := public.file_meeting_request(
+        p_venue_id := v_venue,
+        p_starts_at := r.starts_at,
+        p_ends_at := r.ends_at,
+        p_facilitator_id := p_facilitator_id,
+        p_purpose := p_purpose,
+        p_guests := p_guests,
+        p_participant_ids := p_participant_ids,
+        p_meeting_type := p_meeting_type,
+        p_meeting_link := p_meeting_link,
+        p_guest_emails := p_guest_emails,
+        p_activity_type := v_atype
+      );
+    exception when others then
+      -- Name the date; the whole call is undone by the error.
+      raise exception '%: %', v_label, sqlerrm using errcode = sqlstate;
+    end;
+    v_ids := v_ids || v_id;
+    if v_i = v_anchor then
+      v_anchor_id := v_id;
+    end if;
+  end loop;
+
+  perform set_config('activity.series_id', '', true);
+  perform set_config('activity.series_anchor', '', true);
+
+  select m.status into v_status from public.meeting_requests m where m.id = v_anchor_id;
+  return jsonb_build_object('series_id', v_series, 'anchor_id', v_anchor_id, 'ids', to_jsonb(v_ids), 'status', v_status);
 end;
 $function$
 ;
@@ -31910,6 +32691,26 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.meeting_requests_series_stamp()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_series text := nullif(current_setting('activity.series_id', true), '');
+begin
+  if v_series is null then
+    return new;
+  end if;
+  if not exists (select 1 from public.activity_series s where s.id = v_series::uuid and s.filed_by = new.applicant_id) then
+    raise exception 'That series was not filed by this person.' using errcode = '42501';
+  end if;
+  new.series_id := v_series::uuid;
+  new.series_anchor := coalesce(current_setting('activity.series_anchor', true), '') = 'on';
+  return new;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.meeting_requests_touch()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -32158,6 +32959,30 @@ begin
 
   return jsonb_build_object('moved', v_moved, 'failed', v_failed);
 end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.my_activities_today()
+ RETURNS TABLE(request_id uuid, day_id uuid, activity_type text, purpose text, meeting_type text, meeting_link text, starts_at timestamp with time zone, ends_at timestamp with time zone)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select r.id, d.id, r.activity_type, r.purpose, r.meeting_type, r.meeting_link, d.starts_at, d.ends_at
+    from public.meeting_request_days d
+    join public.meeting_requests r on r.id = d.request_id
+   where public.get_employee_id() is not null
+     and r.status = 'APPROVED'
+     and r.activity_type <> 'GROUP_TASK'
+     and (d.starts_at at time zone 'Asia/Manila')::date = (now() at time zone 'Asia/Manila')::date
+     and (
+       r.applicant_id = public.get_employee_id()
+       or r.facilitator_id = public.get_employee_id()
+       or exists (
+         select 1 from public.meeting_request_participants p
+          where p.request_id = r.id and p.employee_id = public.get_employee_id()
+       )
+     )
+   order by d.starts_at, d.ends_at, r.id;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.my_committee_task_ids()
@@ -36487,6 +37312,123 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.resend_activity_series(p_request_id uuid, p_venue_id uuid, p_starts_at timestamp with time zone, p_ends_at timestamp with time zone, p_facilitator_id uuid, p_purpose text, p_guests text[] DEFAULT '{}'::text[], p_participant_ids uuid[] DEFAULT '{}'::uuid[], p_meeting_type text DEFAULT NULL::text, p_meeting_link text DEFAULT NULL::text, p_guest_emails text[] DEFAULT '{}'::text[], p_activity_type text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_req public.meeting_requests%rowtype;
+  v_old_venue uuid;
+  v_t0 time := (p_starts_at at time zone 'Asia/Manila')::time;
+  v_t1 time := (p_ends_at at time zone 'Asia/Manila')::time;
+  v_edit jsonb;
+  v_res jsonb;
+  v_n integer := 1;
+  v_anchor_status text;
+  v_left uuid[];
+  v_id uuid;
+  v_anchor uuid;
+  d record;
+begin
+  if v_actor is null then
+    raise exception 'Sign in to send an Activity again.' using errcode = '42501';
+  end if;
+  select * into v_req from public.meeting_requests where id = p_request_id for update;
+  if not found then
+    raise exception 'Activity not found.' using errcode = 'P0002';
+  end if;
+  if v_req.applicant_id <> v_actor then
+    raise exception 'Only the person who filed this Activity can send it again.' using errcode = '42501';
+  end if;
+  if v_req.series_id is null then
+    raise exception 'This Activity is not part of a repeating series.' using errcode = '22023';
+  end if;
+  if v_req.status <> 'RETURNED' then
+    raise exception 'Only a returned Activity can be sent again.' using errcode = '22023';
+  end if;
+  if v_req.starts_at <= now() then
+    raise exception 'This Activity has already started, so it can no longer be sent again.' using errcode = '22023';
+  end if;
+  v_old_venue := v_req.venue_id;
+
+  perform set_config('activity.series_bulk', 'on', true);
+  v_edit := public.edit_meeting_request(
+    p_request_id := p_request_id, p_venue_id := p_venue_id, p_starts_at := p_starts_at, p_ends_at := p_ends_at,
+    p_facilitator_id := p_facilitator_id, p_purpose := p_purpose, p_guests := p_guests,
+    p_participant_ids := p_participant_ids, p_meeting_type := p_meeting_type, p_meeting_link := p_meeting_link,
+    p_guest_emails := p_guest_emails, p_activity_type := p_activity_type);
+
+  for d in
+    select m.id, m.starts_at, m.venue_id from public.meeting_requests m
+     where m.series_id = v_req.series_id and m.id <> p_request_id and m.status = 'RETURNED' and m.starts_at > now()
+     order by m.starts_at for update
+  loop
+    begin
+      perform public.edit_meeting_request(
+        p_request_id := d.id,
+        p_venue_id := case when p_venue_id is not distinct from v_old_venue then d.venue_id else p_venue_id end,
+        p_starts_at := (((d.starts_at at time zone 'Asia/Manila')::date + v_t0) at time zone 'Asia/Manila'),
+        p_ends_at := (((d.starts_at at time zone 'Asia/Manila')::date + v_t1) at time zone 'Asia/Manila'),
+        p_facilitator_id := p_facilitator_id, p_purpose := p_purpose, p_guests := p_guests,
+        p_participant_ids := p_participant_ids, p_meeting_type := p_meeting_type, p_meeting_link := p_meeting_link,
+        p_guest_emails := p_guest_emails, p_activity_type := p_activity_type);
+    exception when others then
+      raise exception '%: %', to_char(d.starts_at at time zone 'Asia/Manila', 'FMDay, FMMon FMDD, YYYY'), sqlerrm
+        using errcode = sqlstate;
+    end;
+    v_n := v_n + 1;
+  end loop;
+  perform set_config('activity.series_bulk', '', true);
+  perform public._activity_series_repoint(v_req.series_id);
+
+  select coalesce(array_agg(q.id order by q.starts_at), '{}') into v_left
+    from (select m.id, m.starts_at from public.meeting_requests m
+           where m.series_id = v_req.series_id and m.status = 'RETURNED' and m.starts_at > now()
+           order by m.starts_at for update) q;
+  -- The fix means no HR is needed: the dates were approved by the edit itself.
+  if coalesce(array_length(v_left, 1), 0) = 0 then
+    return v_edit || jsonb_build_object('edited_dates', v_n, 'series_dates', v_n);
+  end if;
+
+  select m.status into v_anchor_status from public.meeting_requests m where m.series_id = v_req.series_id and m.series_anchor;
+  if v_anchor_status = 'RETURNED' then
+    v_res := public.resend_meeting_request(p_request_id);
+    return v_res || jsonb_build_object('edited_dates', v_n);
+  end if;
+  if v_anchor_status not in ('PENDING_HR', 'PENDING_HEAD') then
+    raise exception 'This series could not be sent again. Reload and try again.' using errcode = '22023';
+  end if;
+
+  -- Another date already waits for HR (it is the anchor): the fixed dates join that ONE item and follow its answer.
+  update public.meeting_requests set
+    status = 'PENDING_HR',
+    head_decided_at = null, head_note = null,
+    hr_override = false, hr_decided_by = null, hr_decided_at = null, hr_note = null
+  where id = any(v_left);
+  foreach v_id in array v_left loop
+    perform public.log_meeting_request_event(v_id, v_actor, 'RESENT', 'RETURNED', 'PENDING_HR', null, null);
+  end loop;
+  select m.id into v_anchor from public.meeting_requests m where m.series_id = v_req.series_id and m.series_anchor;
+  return jsonb_build_object(
+    'id', v_anchor,
+    'action', 'RESENT',
+    'from_status', 'RETURNED',
+    'to_status', 'PENDING_HR',
+    'head_id', v_req.head_id,
+    'applicant_id', v_req.applicant_id,
+    'facilitator_id', v_req.facilitator_id,
+    'series_dates', array_length(v_left, 1),
+    'edited_dates', v_n,
+    'participant_ids', coalesce((
+      select jsonb_agg(mp.employee_id) from public.meeting_request_participants mp where mp.request_id = p_request_id
+    ), '[]'::jsonb)
+  );
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.resend_meeting_request(p_request_id uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -36496,11 +37438,26 @@ AS $function$
 declare
   v_actor uuid := public.get_employee_id();
   v_req public.meeting_requests%rowtype;
-  v_is_head boolean;
   v_to text;
+  v_anchor uuid;
+  v_ids uuid[];
+  v_id uuid;
 begin
   if v_actor is null then
     raise exception 'Sign in to send an Activity again.' using errcode = '42501';
+  end if;
+
+  -- #1592: a date of a series is sent again through its anchor. First the filer's own series settles its anchor, so
+  -- an anchor date that has started and can no longer be sent is never the one it lands on (#1602).
+  perform public._activity_series_repoint(me.series_id)
+    from public.meeting_requests me
+   where me.id = p_request_id and me.series_id is not null and me.applicant_id = v_actor;
+  select a.id into v_anchor
+    from public.meeting_requests me
+    join public.meeting_requests a on a.series_id = me.series_id and a.series_anchor
+   where me.id = p_request_id and me.series_id is not null;
+  if v_anchor is not null then
+    p_request_id := v_anchor;
   end if;
 
   select * into v_req from public.meeting_requests where id = p_request_id for update;
@@ -36522,13 +37479,26 @@ begin
 
   v_to := 'PENDING_HR';
 
+  -- The other returned dates still ahead go back with the anchor, so the series waits as one.
+  if v_req.series_id is not null then
+    select coalesce(array_agg(q.id order by q.starts_at), '{}') into v_ids
+      from (select m.id, m.starts_at from public.meeting_requests m
+             where m.series_id = v_req.series_id and m.id <> p_request_id and m.status = 'RETURNED' and m.starts_at > now()
+             order by m.starts_at for update) q;
+  else
+    v_ids := '{}';
+  end if;
+
   update public.meeting_requests set
     status = v_to,
     head_decided_at = null, head_note = null,
     hr_override = false, hr_decided_by = null, hr_decided_at = null, hr_note = null
-  where id = p_request_id;
+  where id = p_request_id or id = any(v_ids);
 
   perform public.log_meeting_request_event(p_request_id, v_actor, 'RESENT', v_req.status, v_to, null, null);
+  foreach v_id in array v_ids loop
+    perform public.log_meeting_request_event(v_id, v_actor, 'RESENT', 'RETURNED', v_to, null, null);
+  end loop;
 
   return jsonb_build_object(
     'id', p_request_id,
@@ -36538,6 +37508,7 @@ begin
     'head_id', v_req.head_id,
     'applicant_id', v_req.applicant_id,
     'facilitator_id', v_req.facilitator_id,
+    'series_dates', case when v_req.series_id is null then null else coalesce(array_length(v_ids, 1), 0) + 1 end,
     'participant_ids', coalesce((
       select jsonb_agg(mp.employee_id) from public.meeting_request_participants mp where mp.request_id = p_request_id
     ), '[]'::jsonb)
@@ -44479,6 +45450,7 @@ $function$
 -- ============================================================
 
 CREATE TRIGGER activity_general_settings_touch BEFORE UPDATE ON public.activity_general_settings FOR EACH ROW EXECUTE FUNCTION activity_general_settings_touch();
+CREATE TRIGGER trg_activity_templates_touch BEFORE UPDATE ON public.activity_templates FOR EACH ROW EXECUTE FUNCTION activity_templates_touch();
 CREATE TRIGGER activity_type_settings_guard BEFORE UPDATE ON public.activity_type_settings FOR EACH ROW EXECUTE FUNCTION activity_type_settings_guard();
 CREATE TRIGGER approval_steps_guard BEFORE UPDATE ON public.approval_steps FOR EACH ROW EXECUTE FUNCTION _approval_step_guard();
 CREATE TRIGGER trg_committee_task_activity_update_guard BEFORE UPDATE ON public.committee_task_activity FOR EACH ROW EXECUTE FUNCTION chat_message_update_guard();
@@ -44673,6 +45645,7 @@ CREATE TRIGGER meeting_requests_broadcast_change_trigger AFTER INSERT OR DELETE 
 CREATE TRIGGER meeting_requests_default_day AFTER INSERT ON public.meeting_requests FOR EACH ROW EXECUTE FUNCTION meeting_requests_default_day();
 CREATE TRIGGER meeting_requests_guard_insert BEFORE INSERT ON public.meeting_requests FOR EACH ROW EXECUTE FUNCTION meeting_requests_guard_insert();
 CREATE CONSTRAINT TRIGGER meeting_requests_meeting_days_check AFTER UPDATE OF activity_type ON public.meeting_requests DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION meeting_request_days_meeting_check();
+CREATE TRIGGER meeting_requests_series_stamp BEFORE INSERT ON public.meeting_requests FOR EACH ROW EXECUTE FUNCTION meeting_requests_series_stamp();
 CREATE TRIGGER meeting_requests_touch BEFORE UPDATE ON public.meeting_requests FOR EACH ROW EXECUTE FUNCTION meeting_requests_touch();
 CREATE CONSTRAINT TRIGGER meeting_requests_venue_clash AFTER UPDATE OF venue_id, status ON public.meeting_requests DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION meeting_request_venue_clash_check();
 CREATE TRIGGER memo_acknowledgements_guard BEFORE DELETE OR UPDATE ON public.memo_acknowledgements FOR EACH ROW EXECUTE FUNCTION memo_acknowledgements_guard();

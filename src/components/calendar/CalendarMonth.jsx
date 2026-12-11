@@ -10,7 +10,7 @@ import { formatEntryTime } from './entryFormat.js';
 import { monthWeeks } from './monthWeeks.js';
 import { entriesToBars, entryUnderClick } from './peopleRows.js';
 import { TIME_OFF_KINDS, isMultiDayActivity, shortName, time12 } from './entrySpan.js';
-import { KindDot } from './calendarParts.jsx';
+import { KindDot, SeriesMark } from './calendarParts.jsx';
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 // Weekends are narrower (the office works Monday to Friday), except on a phone, where every day needs the room.
@@ -134,6 +134,7 @@ function Week({ fill, week, entries, selectedYmd, todayYmd, onSelectDay, onOpenD
                   <KindDot kind={e.kind} entry={e} />
                   <span className="font-mono text-xs tabular-nums text-muted-foreground">{time12(e.starts_at)}</span>
                   <span className="truncate">{lineText(e)}</span>
+                  <SeriesMark entry={e} />
                 </Button>
               ))}
               {extra > 0 && (

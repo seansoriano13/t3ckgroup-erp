@@ -8,6 +8,8 @@ import { SlideOverBody, SlideOverFooter } from "@/components/ui/SlideOver";
 import { APPROVE_CLASS } from "@/components/ui/approveClass";
 import { formatManilaDateTime } from "../../../lib/manilaDate.js";
 import { NOTE_PRESETS, whyYouSeeThis } from "./approvalUi";
+import { SeriesDatesSection } from "./SeriesDatesSection";
+import { describeSeries } from "@/utils/activitySeries.js";
 
 const EVENT_LABEL = {
   FILED: "Filed",
@@ -57,6 +59,7 @@ export function MeetingReview({ item, onDecide, isSubmitting }) {
               </DetailRow>
             )}
             <DetailRow label="When">{activityWhen(req)}</DetailRow>
+            {req.series && <DetailRow label="Repeats">{describeSeries(req.series)}</DetailRow>}
             <DetailRow label="First filed">{formatManilaDateTime(item.submittedAt)}</DetailRow>
             <DetailRow label="Lead">{req.facilitator?.name}</DetailRow>
             <DetailRow label="Participants">{people.length ? people.join(", ") : "None"}</DetailRow>
@@ -64,6 +67,8 @@ export function MeetingReview({ item, onDecide, isSubmitting }) {
             <DetailRow label="Purpose"><span className="break-words">{req.purpose}</span></DetailRow>
           </dl>
         </DetailSection>
+
+        <SeriesDatesSection requestId={req.id} />
 
         <DetailSection title="Approval chain">
           <ApprovalChain chain={item.chain} />

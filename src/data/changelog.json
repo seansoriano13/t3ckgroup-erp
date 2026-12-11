@@ -1,6 +1,23 @@
 [
     {
         "date": "2026-12-12",
+        "time": "01:50",
+        "title": "Repeating Activities, templates and a reminder bar",
+        "version": "1.32.0",
+        "modules": [
+            "workspace.calendar"
+        ],
+        "changes": [
+            "An Activity can now repeat every day, week or month. File it once, and HR approves all its dates once.",
+            "If some dates have a Venue that is already booked, the form shows them before you send. Skip the date or pick another Venue.",
+            "When you change or cancel one date, choose This meeting only or This and the following.",
+            "Save an Activity as a template and reuse it. HR can share a template with everyone.",
+            "A bar at the top of the page tells you when your Activity is about to start, is happening now, or is next."
+        ],
+        "link": "/calendar"
+    },
+    {
+        "date": "2026-12-12",
         "time": "01:40",
         "title": "SOR dates on the Calendar, Stage notices and Files",
         "version": "1.31.0",

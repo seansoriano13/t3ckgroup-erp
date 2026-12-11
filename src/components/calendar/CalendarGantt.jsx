@@ -11,7 +11,7 @@ import { styleOf } from './entryKinds.jsx';
 import { formatEntryTime } from './entryFormat.js';
 import { entryUnderClick, groupByDepartment, outByDay } from './peopleRows.js';
 import { TIME_OFF_KINDS, time12 } from './entrySpan.js';
-import { Face } from './calendarParts.jsx';
+import { Face, SeriesMark } from './calendarParts.jsx';
 
 const NAME_W = '13rem';
 // Day and weekend column widths, by how many weeks the chart shows.
@@ -200,8 +200,9 @@ function PersonRow({ row, days, cols, todayYmd, onOpenEntry }) {
             )}
             style={{ gridColumn: `${start + 1} / ${end + 2}`, gridRow: bar.lane + 1 }}
           >
-            <span className="truncate">
-              {label}
+            <span className="flex min-w-0 items-center gap-1 truncate">
+              <SeriesMark entry={e} className="text-current" />
+              <span className="truncate">{label}</span>
               {span > 1 && <span className="font-medium opacity-75"> · {span} days</span>}
               {bar.pending && <span className="font-medium opacity-75"> · pending</span>}
             </span>

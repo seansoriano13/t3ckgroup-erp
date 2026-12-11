@@ -7,6 +7,9 @@ import EmptyState from '@/components/ui/EmptyState';
 import PageLoading from '@/components/ui/PageLoading';
 import QueryError from '@/components/ui/QueryError';
 import { MEETING_STATUS_LABEL, activityWhen, lastDayStart, meetingPlace, meetingRequestService } from '@/services/meetingRequestService';
+import { describeSeries } from '@/utils/activitySeries.js';
+import { manilaDate, manilaTime } from '@/lib/manilaDate.js';
+import { formatDayLabel } from './activityDays.js';
 import MeetingActions from './MeetingActions.jsx';
 
 // Waiting and declined statuses the shared status lookup does not know.
@@ -37,10 +40,27 @@ export default function MyMeetingRequests() {
           <p className="text-xs text-muted-foreground">
             {meetingPlace(r) ? `${meetingPlace(r)} · ` : ''}{activityWhen(r)} · Lead {r.facilitator?.name}
           </p>
+          {r.series_dates && (
+            <div className="mt-1 text-xs" data-testid="series-line">
+              <p>
+                Repeats: {describeSeries(r.series)} · {r.series_total} dates · Next {activityWhen(r.series_next ?? r)}
+              </p>
+              <details className="mt-1">
+                <summary className="cursor-pointer text-muted-foreground">Show the dates</summary>
+                <ul className="mt-1 flex flex-col gap-0.5">
+                  {r.series_dates.map((d) => (
+                    <li key={d.id}>
+                      {formatDayLabel(manilaDate(d.starts_at))} · {manilaTime(d.starts_at)} to {manilaTime(d.ends_at)} · {MEETING_STATUS_LABEL[d.status] ?? d.status}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            </div>
+          )}
           {r.return_note && r.status === 'RETURNED' && <p className="mt-1 text-xs">Returned: {r.return_note}</p>}
           {r.cancel_reason && r.status === 'CANCELLED' && <p className="mt-1 text-xs">Cancelled: {r.cancel_reason}</p>}
           <div className="mt-2">
-            <MeetingActions allowHr={false} request={{ id: r.id, status: r.status, startsAt: lastDayStart(r), applicantId: r.applicant_id, hasVenue: Boolean(r.venue_id ?? r.venue) }} />
+            <MeetingActions allowHr={false} request={{ id: r.id, status: r.status, startsAt: lastDayStart(r), applicantId: r.applicant_id, hasVenue: Boolean(r.venue_id ?? r.venue), inSeries: Boolean(r.series_dates) }} />
           </div>
         </li>
       ))}

@@ -3,6 +3,8 @@ import { notificationService } from './notificationService';
 import { systemAuditLogService } from './systemAuditLogService';
 import { approvalService } from './approvalService';
 import { formatManilaDateTime, formatManilaTime, manilaTime } from '../lib/manilaDate.js';
+import { ruleParams } from '../utils/activitySeries.js';
+import { signalActivityNotification } from '../lib/activityBannerSignal.js';
 
 /**
  * Activities (#619, #1055; the table and functions keep the old meeting_requests names).
@@ -72,11 +74,52 @@ export function meetingPlace(request) {
   return venue ?? 'a Venue';
 }
 
-/** "Place, time" for a Meeting; just the time for an Activity with no place. */
-const slotText = (request, when) => {
+/** "Place, time" for a Meeting; just the time for an Activity with no place. A series says how many dates it holds. */
+const slotText = (request, when, seriesDates = null) => {
   const place = meetingPlace(request);
-  return place ? `${place}, ${when}` : when;
+  const text = place ? `${place}, ${when}` : when;
+  return seriesDates > 1 ? `${text} (repeats on ${seriesDates} dates)` : text;
 };
+
+const SERIES_STATUS_ORDER = ['PENDING_HR', 'RETURNED', 'APPROVED'];
+
+/** The reason the database writes on every date that "this and the following" replaces (change_activity_series_from). */
+const REPLACED_REASON = 'Replaced when the series was changed';
+
+/**
+ * My Activities lists a series once (#1592). Each series becomes ONE of its dates, carrying `series_dates` (every
+ * date: id, start, end, status), `series_next` (the next date's own time) and the series status. The date it
+ * becomes is one that has the series status (the first of them still ahead, else the last), so the id the actions
+ * use is always the date whose status the row shows. A series that "this and the following" replaced in full is
+ * left out: its dates were cancelled only to make way for the new series (#1602). A single Activity passes
+ * through unchanged. Newest first, as before.
+ */
+export function collapseSeries(rows, now = new Date()) {
+  const single = [];
+  const bySeries = new Map();
+  for (const row of rows) {
+    if (!row.series_id) single.push(row);
+    else bySeries.set(row.series_id, [...(bySeries.get(row.series_id) ?? []), row]);
+  }
+  const series = [...bySeries.values()]
+    .filter((dates) => !dates.every((d) => d.status === MEETING_STATUS.CANCELLED && String(d.cancel_reason ?? '').startsWith(REPLACED_REASON)))
+    .map((dates) => {
+      dates.sort((a, b) => String(a.starts_at).localeCompare(String(b.starts_at)));
+      const live = dates.filter((d) => d.status !== MEETING_STATUS.DECLINED && d.status !== MEETING_STATUS.CANCELLED);
+      const pool = live.length ? live : dates;
+      const next = pool.find((d) => new Date(d.starts_at) > now) ?? pool[pool.length - 1];
+      const wanted = SERIES_STATUS_ORDER.find((st) => live.some((d) => d.status === st)) ?? dates[dates.length - 1].status;
+      const ofStatus = pool.filter((d) => d.status === wanted);
+      const shown = ofStatus.find((d) => new Date(d.starts_at) > now) ?? ofStatus[ofStatus.length - 1] ?? next;
+      return {
+        ...shown,
+        series_next: { starts_at: next.starts_at, ends_at: next.ends_at },
+        series_dates: dates.map((d) => ({ id: d.id, starts_at: d.starts_at, ends_at: d.ends_at, status: d.status })),
+        series_total: pool.length,
+      };
+    });
+  return [...single, ...series].sort((a, b) => String(b.starts_at).localeCompare(String(a.starts_at)));
+}
 
 /** The saved days of a request, first to last. A request with no day rows reads as one day. */
 export function requestDays(request) {
@@ -108,12 +151,30 @@ const guestParams = (guests) => ({
 });
 
 const EXCLUSION_VIOLATION = '23P01';
+/** The queue and its count list a series once: through its anchor date (#1592). */
+const ONE_PER_SERIES = 'series_id.is.null,series_anchor.eq.true';
 const REQUEST_SELECT = `*,
   venue:calendar_venues(id, name),
   applicant:employees!meeting_requests_applicant_id_fkey(id, name, department),
   facilitator:employees!meeting_requests_facilitator_id_fkey(id, name),
+  series:activity_series(*),
   participants:meeting_request_participants(employee_id, employee:employees(id, name)),
   days:meeting_request_days(id, starts_at, ends_at)`;
+
+/** Rows per page when a person's own Activities are read (the API stops at 1000 rows a call), and ids per Participant read. */
+const MINE_PAGE = 500;
+const MINE_CHUNK = 100;
+
+/** Reads every page of a query: `build()` makes a fresh, ordered query each time; a short page is the last. */
+async function readPages(build) {
+  const rows = [];
+  for (let from = 0; ; from += MINE_PAGE) {
+    const { data, error } = await build().range(from, from + MINE_PAGE - 1);
+    if (error) throw new Error(error.message);
+    rows.push(...(data ?? []));
+    if ((data?.length ?? 0) < MINE_PAGE) return rows;
+  }
+}
 
 /** Ids per read: a long queue's ids in one `in (...)` would pass the URL length limit. */
 const EVENT_READ_CHUNK = 100;
@@ -151,7 +212,7 @@ async function describeHolder({ venueId, startsAt, endsAt, days = null }) {
 
 async function pendingRows({ isHr = false, isSuperAdmin = false } = {}) {
   if (!isHr && !isSuperAdmin) return [];
-  const { data, error } = await supabase.from('meeting_requests').select(REQUEST_SELECT).eq('status', MEETING_STATUS.PENDING_HR).order('created_at');
+  const { data, error } = await supabase.from('meeting_requests').select(REQUEST_SELECT).eq('status', MEETING_STATUS.PENDING_HR).or(ONE_PER_SERIES).order('created_at');
   if (error) throw new Error(error.message);
   return data ?? [];
 }
@@ -159,7 +220,7 @@ async function pendingRows({ isHr = false, isSuperAdmin = false } = {}) {
 /** How many are waiting on HR: a head-only count, so no row and none of its joins are read. */
 async function pendingCount({ isHr = false, isSuperAdmin = false } = {}) {
   if (!isHr && !isSuperAdmin) return 0;
-  const { count, error } = await supabase.from('meeting_requests').select('id', { count: 'exact', head: true }).eq('status', MEETING_STATUS.PENDING_HR);
+  const { count, error } = await supabase.from('meeting_requests').select('id', { count: 'exact', head: true }).eq('status', MEETING_STATUS.PENDING_HR).or(ONE_PER_SERIES);
   if (error) throw new Error(error.message);
   return count ?? 0;
 }
@@ -304,13 +365,79 @@ export const meetingRequestService = {
   },
 
   /**
-   * Audit line plus the notifications. An Activity that needs HR goes to HR's queue; any other is
-   * already approved, so its Lead and Participants hear about it at once.
+   * Files a repeating Activity (#1592): every date in one go, or none. `dates` is the list the form showed,
+   * [{ startsAt, endsAt, venueId? }]; a date with its own `venueId` uses it, the rest use `venueId`. `rule` is the
+   * form's rule (activitySeries.js). The database names the date it refuses. Returns the series' anchor date
+   * (the one that waits for HR) with `series_dates`, the number of dates saved.
    */
-  async afterFiled(request, applicant) {
+  async fileSeries({ activityType = ACTIVITY_TYPE.MEETING, meetingType = MEETING_TYPE.ONSITE, meetingLink = null, venueId = null, dates, rule, facilitatorId, purpose, guests = [], participantIds = [], applicant }) {
+    const holdsVenue = isMeeting(activityType) && needsVenue(meetingType);
+    const { data, error } = await supabase.rpc('file_activity_series', {
+      p_dates: dates.map((d) => ({ starts_at: d.startsAt, ends_at: d.endsAt, ...(holdsVenue && d.venueId ? { venue_id: d.venueId } : {}) })),
+      ...ruleParams(rule),
+      p_activity_type: activityType,
+      p_meeting_type: isMeeting(activityType) ? meetingType : null,
+      p_meeting_link: isMeeting(activityType) && needsLink(meetingType) ? meetingLink : null,
+      p_venue_id: holdsVenue ? venueId : null,
+      p_facilitator_id: facilitatorId,
+      p_purpose: purpose,
+      ...guestParams(guests),
+      p_participant_ids: participantIds,
+    });
+    if (error) throw new Error(error.message);
+
+    const request = await this.getRequest(data.anchor_id);
+    await this.afterFiled(request, applicant, { seriesDates: data.ids?.length ?? dates.length });
+    return { ...request, series_dates: data.ids?.length ?? dates.length };
+  },
+
+  /**
+   * Which of these dates are already held at their Venue (#1597): ONE call for the whole list. `items` are
+   * [{ date, startsAt, endsAt, venueId }]; a date with no Venue is left out. `excludeSeriesId` leaves out one
+   * series' own dates, for when that series is being changed. Returns [{ date, venueId, holder }], where
+   * `holder` is the Activity that holds it ({ id, purpose, startsAt, endsAt, applicantName, venueName }).
+   * A convenience only: the database rule still decides when the series is filed (ADR 0038).
+   */
+  async bookedDates({ items, excludeSeriesId = null }) {
+    const wanted = items.filter((i) => i.venueId);
+    if (!wanted.length) return [];
+    const { data, error } = await supabase.rpc('activity_booked_dates', {
+      p_items: wanted.map((i) => ({ starts_at: i.startsAt, ends_at: i.endsAt, venue_id: i.venueId })),
+      p_exclude_series: excludeSeriesId,
+    });
+    if (error) throw new Error(error.message);
+    return (data ?? []).map((r) => ({
+      date: r.item_date,
+      venueId: r.venue_id,
+      holder: { id: r.holder_id, purpose: r.purpose, startsAt: r.starts_at, endsAt: r.ends_at, applicantName: r.applicant_name, venueName: r.venue_name },
+    }));
+  },
+
+  /** Every date of the series a request belongs to, first to last, with its Venue and status. Empty for a single Activity. */
+  async seriesDates(requestId) {
+    const { data: one, error: e1 } = await supabase.from('meeting_requests').select('series_id').eq('id', requestId).maybeSingle();
+    if (e1) throw new Error(e1.message);
+    if (!one?.series_id) return [];
+    const { data, error } = await supabase
+      .from('meeting_requests')
+      .select('id, starts_at, ends_at, status, series_anchor, series_changed, venue:calendar_venues(id, name)')
+      .eq('series_id', one.series_id)
+      .order('starts_at');
+    if (error) throw new Error(error.message);
+    return data ?? [];
+  },
+
+  /**
+   * Audit line plus the notifications. An Activity that needs HR goes to HR's queue; any other is
+   * already approved, so its Lead and Participants hear about it at once. A series is told once
+   * (`seriesDates` is how many dates it holds).
+   */
+  async afterFiled(request, applicant, { seriesDates = null } = {}) {
     const applicantName = applicant?.name ?? request.applicant?.name ?? 'An employee';
     const when = activityWhen(request);
-    const slot = slotText(request, when);
+    const slot = slotText(request, when, seriesDates);
+    // The Activity banner reads again (its own throttle applies): the person just filed something.
+    signalActivityNotification();
 
     if (request.status === MEETING_STATUS.PENDING_HR) {
       if (!(await engineLive())) await notificationService.broadcastToRole(['HR', 'SUPER_ADMIN'], {
@@ -399,26 +526,29 @@ export const meetingRequestService = {
     return (data?.length ?? 0) > 0;
   },
 
-  /** Requests where the employee is the applicant, the Lead or a Participant, newest first. */
+  /**
+   * Requests where the employee is the applicant, the Lead or a Participant, newest first. A 400-date series is 400
+   * rows, so every read is paged (the API returns at most 1000 rows a call) and the ids of the Participant reads go in
+   * chunks, never all in one URL.
+   */
   async listMine(employeeId) {
-    const { data: asParticipant, error: pErr } = await supabase
-      .from('meeting_request_participants')
-      .select('request_id')
-      .eq('employee_id', employeeId);
-    if (pErr) throw new Error(pErr.message);
-
-    const [applied, facilitated, invited] = await Promise.all([
-      supabase.from('meeting_requests').select(REQUEST_SELECT).eq('applicant_id', employeeId),
-      supabase.from('meeting_requests').select(REQUEST_SELECT).eq('facilitator_id', employeeId),
-      (asParticipant ?? []).length
-        ? supabase.from('meeting_requests').select(REQUEST_SELECT).in('id', asParticipant.map((p) => p.request_id))
-        : Promise.resolve({ data: [], error: null }),
-    ]);
-    for (const r of [applied, facilitated, invited]) if (r.error) throw new Error(r.error.message);
-
     const byId = new Map();
-    for (const row of [...applied.data, ...facilitated.data, ...invited.data]) byId.set(row.id, row);
-    return [...byId.values()].sort((a, b) => String(b.starts_at).localeCompare(String(a.starts_at)));
+    const add = (rows) => rows.forEach((row) => byId.set(row.id, row));
+    const mine = (column) => () => supabase.from('meeting_requests').select(REQUEST_SELECT).eq(column, employeeId).order('starts_at', { ascending: false }).order('id');
+    add(await readPages(mine('applicant_id')));
+    add(await readPages(mine('facilitator_id')));
+
+    const asParticipant = await readPages(() => supabase.from('meeting_request_participants').select('request_id').eq('employee_id', employeeId).order('request_id'));
+    const wanted = [...new Set(asParticipant.map((p) => p.request_id))].filter((id) => !byId.has(id));
+    const chunks = [];
+    for (let i = 0; i < wanted.length; i += MINE_CHUNK) chunks.push(wanted.slice(i, i + MINE_CHUNK));
+    const invited = await Promise.all(chunks.map(async (ids) => {
+      const { data, error } = await supabase.from('meeting_requests').select(REQUEST_SELECT).in('id', ids);
+      if (error) throw new Error(error.message);
+      return data ?? [];
+    }));
+    invited.forEach(add);
+    return collapseSeries([...byId.values()]);
   },
 
   /**
@@ -469,6 +599,71 @@ export const meetingRequestService = {
     return data;
   },
 
+  /**
+   * "This and the following" (#1602): the chosen date and every later live date of its series are replaced by the
+   * new dates (a new series, or one single Activity when one date is left), in one database call. `dates` are
+   * [{ startsAt, endsAt, venueId? }] from the chosen day on; `rule` is the form's rule (null when only one date is left).
+   * Each person is told once, whatever the number of dates. Returns the database result (id = the new anchor).
+   */
+  async changeSeriesFrom({ requestId, activityType = ACTIVITY_TYPE.MEETING, meetingType = MEETING_TYPE.ONSITE, meetingLink = null, venueId = null, dates, rule = null, facilitatorId, purpose, guests = [], participantIds = [], actor }) {
+    const holdsVenue = isMeeting(activityType) && needsVenue(meetingType);
+    const { data, error } = await supabase.rpc('change_activity_series_from', {
+      p_request_id: requestId,
+      p_dates: dates.map((d) => ({ starts_at: d.startsAt, ends_at: d.endsAt, ...(holdsVenue && d.venueId ? { venue_id: d.venueId } : {}) })),
+      p_unit: rule?.unit ?? null,
+      p_every: rule ? Math.max(1, Math.trunc(Number(rule.every) || 1)) : null,
+      p_weekdays: rule?.unit === 'week' ? (rule.weekdays ?? []) : [],
+      p_ends_on: rule?.ends?.kind === 'on' ? rule.ends.date : null,
+      p_ends_after: rule?.ends?.kind === 'after' ? Math.trunc(Number(rule.ends.count)) : null,
+      p_activity_type: activityType,
+      p_meeting_type: isMeeting(activityType) ? meetingType : null,
+      p_meeting_link: isMeeting(activityType) && needsLink(meetingType) ? meetingLink : null,
+      p_venue_id: holdsVenue ? venueId : null,
+      p_facilitator_id: facilitatorId,
+      p_purpose: purpose,
+      ...guestParams(guests),
+      p_participant_ids: participantIds,
+    });
+    if (error) throw new Error(error.message);
+    await this.afterChange(data, { actor });
+    // A new series that waits for HR is a new item for HR, even when the old one was waiting too.
+    if (data.to_status === MEETING_STATUS.PENDING_HR && data.from_status === MEETING_STATUS.PENDING_HR && !(await engineLive())) {
+      const request = await this.getRequest(data.id);
+      await notificationService.broadcastToRole(['HR', 'SUPER_ADMIN'], {
+        type: 'MEETING_REQUEST',
+        title: 'Activity awaiting approval',
+        message: `${actor?.name ?? 'An employee'} requested ${slotText(request, activityWhen(request), data.series_dates)}: ${request.purpose}`,
+        reference_id: request.id,
+        sender_id: actor?.id ?? null,
+      });
+    }
+    return data;
+  },
+
+  /**
+   * "Send again" on a returned series (#1602): the form's changes go to every returned date still ahead and the whole
+   * series goes back to HR, in one database call that is all or nothing. Each other date keeps its own day and takes
+   * the form's times; it takes the form's Venue only when the Venue was changed. One notice per person.
+   */
+  async resendSeries({ requestId, activityType = ACTIVITY_TYPE.MEETING, meetingType = MEETING_TYPE.ONSITE, meetingLink = null, venueId = null, startsAt, endsAt, facilitatorId, purpose, guests = [], participantIds = [], actor }) {
+    const { data, error } = await supabase.rpc('resend_activity_series', {
+      p_request_id: requestId,
+      p_activity_type: activityType,
+      p_meeting_type: isMeeting(activityType) ? meetingType : null,
+      p_meeting_link: isMeeting(activityType) && needsLink(meetingType) ? meetingLink : null,
+      p_venue_id: isMeeting(activityType) && needsVenue(meetingType) ? venueId : null,
+      p_starts_at: startsAt,
+      p_ends_at: endsAt,
+      p_facilitator_id: facilitatorId,
+      p_purpose: purpose,
+      ...guestParams(guests),
+      p_participant_ids: participantIds,
+    });
+    if (error) throw new Error(error.message);
+    await this.afterChange(data, { actor });
+    return data;
+  },
+
   /** Applicant sends a returned request again. */
   async resend({ requestId, actor }) {
     const { data, error } = await supabase.rpc('resend_meeting_request', { p_request_id: requestId });
@@ -483,6 +678,17 @@ export const meetingRequestService = {
       p_request_id: requestId,
       p_reason: reason || null,
     });
+    if (error) throw new Error(error.message);
+    await this.afterChange(data, { note: reason, actor });
+    return data;
+  },
+
+  /**
+   * "This and the following" for a cancel (#1602): this date and every later live date of its series, in one call
+   * (the filer, or HR with a reason). Each person is told once.
+   */
+  async cancelSeriesFrom({ requestId, reason = '', actor }) {
+    const { data, error } = await supabase.rpc('cancel_activity_series_from', { p_request_id: requestId, p_reason: reason || null });
     if (error) throw new Error(error.message);
     await this.afterChange(data, { note: reason, actor });
     return data;
@@ -509,11 +715,16 @@ export const meetingRequestService = {
   async afterChange(result, { note = '', actor } = {}) {
     const request = await this.getRequest(result.id);
     const when = activityWhen(request);
-    const slot = slotText(request, when);
+    const slot = slotText(request, when, result.series_dates);
     const actorName = actor?.name ?? 'Someone';
     const senderId = actor?.id ?? null;
+    // The Activity banner reads again (its own throttle applies): an edit, a cancel or a resend changes what is on today.
+    signalActivityNotification();
     const cancelled = result.to_status === MEETING_STATUS.CANCELLED;
-    const wasApproved = result.from_status === MEETING_STATUS.APPROVED;
+    // "This and the following" can replace approved dates after a date that was not approved itself: the people of
+    // those dates are told too (the database says who), each once.
+    const laterApproved = Number(result.approved_dates ?? 0) > 0;
+    const wasApproved = result.from_status === MEETING_STATUS.APPROVED || laterApproved;
     const changed = Object.keys(result.changed_fields ?? {});
     const withNote = note ? ` Reason: ${note}` : '';
 
@@ -538,13 +749,14 @@ export const meetingRequestService = {
         result.old_facilitator_id,
         ...(request.participants ?? []).map((p) => p.employee_id),
         ...(result.old_participant_ids ?? []),
+        ...(result.approved_people ?? []),
       ]);
       invited.delete(request.applicant_id);
       invited.delete(null);
       invited.delete(undefined);
       // Someone an edit just added is told they are on it, not that "an Activity changed".
       if (!cancelled) {
-        const before = new Set([result.old_facilitator_id, ...(result.old_participant_ids ?? [])]);
+        const before = new Set([result.old_facilitator_id, ...(result.old_participant_ids ?? []), ...(result.approved_people ?? [])]);
         const added = [...invited].filter((id) => !before.has(id) && id !== request.applicant_id);
         if (added.length) await this.notifyApproved(request, slot, senderId, { only: added });
         for (const id of added) invited.delete(id);
@@ -622,7 +834,7 @@ export const meetingRequestService = {
   async afterDecision(result, { note = '', actor } = {}) {
     const request = await this.getRequest(result.id);
     const when = activityWhen(request);
-    const slot = slotText(request, when);
+    const slot = slotText(request, when, result.series_dates);
     const actorName = actor?.name ?? 'Someone';
     const senderId = actor?.id ?? null;
     const verb = DECISION_VERB[result.action] ?? 'updated';
