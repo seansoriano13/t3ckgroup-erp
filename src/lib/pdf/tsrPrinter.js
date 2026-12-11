@@ -38,9 +38,9 @@ export async function hydratePicturesForPrint(evidence = []) {
  * Prints one TSR into `printWindow`. `withPhotographs` embeds the pictures
  * (the filing copy). Closes the window and rethrows on failure.
  */
-export async function printTsr(tsr, { printWindow, withPhotographs = false } = {}) {
+export async function printTsr(tsr, { printWindow, withPhotographs = false, printedBy = null, now = new Date() } = {}) {
   try {
-    const vm = buildTsrViewModel(tsr);
+    const vm = buildTsrViewModel(tsr, { printedAt: now.toISOString(), printedBy });
     const photos = withPhotographs ? await hydratePicturesForPrint(tsr.evidence ?? []) : [];
     await printIntoWindow(printWindow, buildTsrDocument(vm, { withPhotographs, photos }));
   } catch (error) {
