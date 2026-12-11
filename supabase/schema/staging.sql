@@ -5843,7 +5843,7 @@ $function$
 CREATE OR REPLACE FUNCTION public._activity_series_people(p_ids uuid[])
  RETURNS jsonb
  LANGUAGE sql
- STABLE SECURITY DEFINER
+ STABLE
  SET search_path TO 'public'
 AS $function$
   select coalesce(jsonb_agg(t.p), '[]'::jsonb)

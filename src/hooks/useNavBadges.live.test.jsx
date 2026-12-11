@@ -6,7 +6,9 @@ import { approvalService } from "../services/approvalService";
 
 vi.mock("../services/taskService", () => ({ taskService: { getApprovalCandidates: vi.fn() } }));
 vi.mock("../services/headApprovalService", () => ({ headApprovalService: { getPendingForHead: vi.fn().mockResolvedValue([]) } }));
-vi.mock("../services/meetingRequestService", () => ({ meetingRequestService: { countPendingForApprover: vi.fn().mockResolvedValue(7) } }));
+vi.mock("../services/meetingRequestService", async (original) => ({
+  ...(await original()),
+  meetingRequestService: { countPendingForApprover: vi.fn().mockResolvedValue(7) } }));
 vi.mock("../services/purchaseRequestService", () => ({ purchaseRequestService: { listApprovalQueue: vi.fn().mockResolvedValue([]) } }));
 vi.mock("../services/approvalService", () => ({ approvalService: { mode: vi.fn(), waitingForMe: vi.fn() } }));
 vi.mock("./useMeetingRealtime", () => ({ useMeetingRealtime: vi.fn() }));

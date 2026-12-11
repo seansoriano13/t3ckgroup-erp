@@ -237,6 +237,10 @@ export const SEED_EXCLUDED_TABLES = {
     "The one row of Activity rules (#1064). The migration inserts it itself, so a seed would only replace it with whatever the remote held.",
   meeting_request_days:
     "The days of each Activity (#1056). Belongs to meeting_requests, which the seed leaves out.",
+  activity_series:
+    "The repeat rule of a series of Activities (#1592). Belongs to meeting_requests, which the seed leaves out.",
+  activity_templates:
+    "People's own saved Activities (#1593). A local stack saves its own.",
   costing_tables:
     "The Costing Matrix access registry (#267): which tier reads and which band writes each column. The migrations write every row, so a seed would only replace them with whatever the remote held.",
   costing_column_tiers:

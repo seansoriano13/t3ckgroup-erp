@@ -81,7 +81,7 @@ describe("Meeting Request from the Calendar page", () => {
     await user.click(await screen.findByRole("option", { name: "Conference Room" }));
     const date = dialog.querySelector('input[type="date"]');
     fireEvent.change(date, { target: { value: tomorrow } });
-    await user.click(within(dialog).getAllByRole("combobox")[5]);
+    await user.click(within(dialog).getAllByRole("combobox")[6]);
     await user.click(await screen.findByRole("option", { name: "Head Honcho" }));
     await user.type(within(dialog).getByPlaceholderText("What is the Activity for?"), "Quarterly planning");
 
