@@ -271,6 +271,15 @@ create table if not exists public."committee_task_members" (
   "attachments" jsonb default '[]'::jsonb
 );
 
+create table if not exists public."committee_task_references" (
+  "id" uuid not null default gen_random_uuid(),
+  "committee_task_id" uuid not null,
+  "kind" text not null,
+  "record_id" uuid not null,
+  "added_by" uuid,
+  "added_at" timestamp with time zone not null default now()
+);
+
 create table if not exists public."committee_task_tags" (
   "committee_task_id" uuid not null,
   "tag_id" uuid not null,
@@ -2364,6 +2373,7 @@ alter table committee_roles add constraint "committee_roles_pkey" PRIMARY KEY (i
 alter table committee_task_activity add constraint "committee_task_activity_pkey" PRIMARY KEY (id);
 alter table committee_task_logs add constraint "committee_task_logs_pkey" PRIMARY KEY (id);
 alter table committee_task_members add constraint "committee_task_members_pkey" PRIMARY KEY (id);
+alter table committee_task_references add constraint "committee_task_references_pkey" PRIMARY KEY (id);
 alter table committee_task_tags add constraint "committee_task_tags_pkey" PRIMARY KEY (committee_task_id, tag_id);
 alter table committee_tasks add constraint "committee_tasks_pkey" PRIMARY KEY (id);
 alter table companies add constraint "companies_pkey" PRIMARY KEY (id);
@@ -2522,6 +2532,7 @@ alter table commission_positions add constraint "commission_positions_unique_nam
 alter table commission_rates add constraint "commission_rates_unique_type_date" UNIQUE (rate_type, effective_from);
 alter table commission_splits add constraint "commission_splits_unique_role" UNIQUE (project_type, share_role);
 alter table committee_roles add constraint "committee_roles_role_name_key" UNIQUE (role_name);
+alter table committee_task_references add constraint "committee_task_references_task_kind_record_key" UNIQUE (committee_task_id, kind, record_id);
 alter table costing_matrices add constraint "costing_matrices_opportunity_key" UNIQUE (opportunity_id);
 alter table costing_signer_lists add constraint "costing_signer_lists_unique" UNIQUE (list_key, employee_id);
 alter table currency_rates add constraint "currency_rates_currency_day_key" UNIQUE (currency, rate_date);
@@ -2601,6 +2612,7 @@ alter table commission_rates add constraint "commission_rates_rate_type_chk" CHE
 alter table commission_splits add constraint "commission_splits_percent_range" CHECK (((percent >= (0)::numeric) AND (percent <= (100)::numeric)));
 alter table commission_splits add constraint "commission_splits_project_type_chk" CHECK ((project_type = ANY (ARRAY['SSP'::text, 'CP'::text, 'STRATEGIC'::text])));
 alter table commission_splits add constraint "commission_splits_share_role_chk" CHECK ((share_role = ANY (ARRAY['deal_owner'::text, 'supporting_salesperson'::text, 'closing_salesperson'::text, 'sales_director'::text])));
+alter table committee_task_references add constraint "committee_task_references_kind_check" CHECK ((kind = ANY (ARRAY['PURCHASE_REQUEST'::text, 'SOR'::text, 'IPAS'::text, 'CANVASS'::text])));
 alter table costing_bid_decisions add constraint "costing_bid_decisions_cleared_chk" CHECK (((cleared_at IS NULL) = (cleared_reason IS NULL)));
 alter table costing_bid_decisions add constraint "costing_bid_decisions_reason_chk" CHECK ((length(btrim(reason)) > 0));
 alter table costing_bid_decisions add constraint "costing_bid_decisions_verdict_chk" CHECK ((verdict = ANY (ARRAY['go'::text, 'no_go'::text, 'revise'::text])));
@@ -2934,6 +2946,8 @@ alter table committee_task_logs add constraint "committee_task_logs_committee_ta
 alter table committee_task_members add constraint "committee_task_members_committee_task_id_fkey" FOREIGN KEY (committee_task_id) REFERENCES committee_tasks(id);
 alter table committee_task_members add constraint "committee_task_members_employee_id_fkey" FOREIGN KEY (employee_id) REFERENCES employees(id);
 alter table committee_task_members add constraint "committee_task_members_rated_by_fkey" FOREIGN KEY (rated_by) REFERENCES employees(id);
+alter table committee_task_references add constraint "committee_task_references_added_by_fkey" FOREIGN KEY (added_by) REFERENCES employees(id);
+alter table committee_task_references add constraint "committee_task_references_committee_task_id_fkey" FOREIGN KEY (committee_task_id) REFERENCES committee_tasks(id) ON DELETE CASCADE;
 alter table committee_task_tags add constraint "committee_task_tags_added_by_fkey" FOREIGN KEY (added_by) REFERENCES employees(id);
 alter table committee_task_tags add constraint "committee_task_tags_committee_task_id_fkey" FOREIGN KEY (committee_task_id) REFERENCES committee_tasks(id) ON DELETE CASCADE;
 alter table committee_task_tags add constraint "committee_task_tags_tag_id_fkey" FOREIGN KEY (tag_id) REFERENCES task_tags(id);
@@ -3585,6 +3599,7 @@ alter table public."committee_roles" enable row level security;
 alter table public."committee_task_activity" enable row level security;
 alter table public."committee_task_logs" enable row level security;
 alter table public."committee_task_members" enable row level security;
+alter table public."committee_task_references" enable row level security;
 alter table public."committee_task_tags" enable row level security;
 alter table public."committee_tasks" enable row level security;
 alter table public."companies" enable row level security;
@@ -3992,6 +4007,11 @@ create policy "committee_task_members_update" on public."committee_task_members"
   with check (((employee_id = get_employee_id()) OR can_manage_group_tasks() OR (EXISTS ( SELECT 1
    FROM committee_tasks ct
   WHERE ((ct.id = committee_task_members.committee_task_id) AND (ct.created_by = get_employee_id()))))));
+create policy "Group Task References follow the Group Task read rule" on public."committee_task_references"
+  as permissive
+  for select
+  to authenticated
+  using (committee_task_visible(committee_task_id));
 create policy "committee_task_tags_delete_owner" on public."committee_task_tags"
   as permissive
   for delete
@@ -16948,6 +16968,60 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.add_group_task_reference(p_task_id uuid, p_kind text, p_record_id uuid)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_me uuid := public.get_employee_id();
+  v_task public.committee_tasks;
+  v_id uuid;
+  v_noun text;
+begin
+  if v_me is null then
+    raise exception 'add_group_task_reference: not signed in' using errcode = '42501';
+  end if;
+  if p_kind is null or p_kind not in ('PURCHASE_REQUEST', 'SOR', 'IPAS', 'CANVASS') or p_record_id is null then
+    raise exception 'add_group_task_reference: choose a Purchase Request, an SOR, an IPAS or a Canvass' using errcode = '22023';
+  end if;
+
+  select * into v_task from public.committee_tasks where id = p_task_id;
+  if not found then
+    raise exception 'add_group_task_reference: Group Task not found' using errcode = '42501';
+  end if;
+  if not (v_task.created_by = v_me or public.can_manage_group_tasks()) then
+    raise exception 'add_group_task_reference: only the creator or a Group Task manager can add a Reference' using errcode = '42501';
+  end if;
+  if public.group_task_is_stage_action(v_task.stage_action_id, v_task.opportunity_id) then
+    raise exception 'add_group_task_reference: a Group Task an SOR stage created takes no References' using errcode = '55000';
+  end if;
+  if not public.group_task_reference_record_exists(p_kind, p_record_id) then
+    raise exception 'add_group_task_reference: that record is no longer available' using errcode = '22023';
+  end if;
+  if exists (
+    select 1 from public.committee_task_references r
+     where r.committee_task_id = p_task_id and r.kind = p_kind and r.record_id = p_record_id
+  ) then
+    raise exception 'add_group_task_reference: that record is already a Reference on this Group Task' using errcode = '23505';
+  end if;
+
+  insert into public.committee_task_references (committee_task_id, kind, record_id, added_by)
+  values (p_task_id, p_kind, p_record_id, v_me)
+  returning id into v_id;
+
+  v_noun := case p_kind when 'PURCHASE_REQUEST' then 'Purchase Request' when 'SOR' then 'SOR' when 'IPAS' then 'IPAS' else 'Canvass' end;
+  insert into public.committee_task_logs (committee_task_id, action, details, actor_id)
+  values (p_task_id, 'REFERENCE_ADDED', jsonb_build_object('kind', p_kind), v_me);
+  insert into public.committee_task_activity (task_id, author_id, type, content, metadata)
+  values (p_task_id, null, 'SYSTEM', 'A ' || v_noun || ' was added as a Reference.',
+          jsonb_build_object('event', 'REFERENCE_ADDED', 'kind', p_kind));
+
+  return v_id;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.add_leave_category(p_label text)
  RETURNS hr_leave_categories
  LANGUAGE plpgsql
@@ -19080,6 +19154,23 @@ AS $function$
         )
       )
   );
+$function$
+;
+CREATE OR REPLACE FUNCTION public.committee_task_references_guard()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+begin
+  if exists (
+    select 1 from public.committee_tasks t
+     where t.id = new.committee_task_id
+       and public.group_task_is_stage_action(t.stage_action_id, t.opportunity_id)
+  ) then
+    raise exception 'committee_task_references: a Group Task an SOR stage created takes no References' using errcode = '55000';
+  end if;
+  return new;
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.committee_task_title_to_activities()
@@ -25851,6 +25942,38 @@ begin
   update public.committee_tasks set status = 'HR_PENDING', hr_remarks = null where id = p_group_task_id;
   return v_count;
 end $function$
+;
+CREATE OR REPLACE FUNCTION public.group_task_reference_presence(p_task_id uuid)
+ RETURNS TABLE(reference_id uuid, record_exists boolean)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if public.get_employee_id() is null or not public.committee_task_visible(p_task_id) then
+    return;
+  end if;
+  return query
+    select r.id, public.group_task_reference_record_exists(r.kind, r.record_id)
+      from public.committee_task_references r
+     where r.committee_task_id = p_task_id;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.group_task_reference_record_exists(p_kind text, p_record_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select case p_kind
+    when 'PURCHASE_REQUEST' then exists (select 1 from public.purchase_requests r where r.id = p_record_id and r.deleted_at is null)
+    when 'SOR' then exists (select 1 from public.sales_opportunities o where o.id = p_record_id and not coalesce(o.is_deleted, false))
+    when 'IPAS' then exists (select 1 from public.ipas i where i.id = p_record_id)
+    when 'CANVASS' then exists (select 1 from public.request_canvasses c where c.id = p_record_id)
+    else false
+  end;
+$function$
 ;
 CREATE OR REPLACE FUNCTION public.group_task_reopen(p_group_task_id uuid)
  RETURNS committee_tasks
@@ -35045,6 +35168,42 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.remove_group_task_reference(p_reference_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_me uuid := public.get_employee_id();
+  v_ref public.committee_task_references;
+  v_task public.committee_tasks;
+  v_noun text;
+begin
+  if v_me is null then
+    raise exception 'remove_group_task_reference: not signed in' using errcode = '42501';
+  end if;
+
+  select * into v_ref from public.committee_task_references where id = p_reference_id;
+  if not found then
+    raise exception 'remove_group_task_reference: Reference not found' using errcode = '42501';
+  end if;
+  select * into v_task from public.committee_tasks where id = v_ref.committee_task_id;
+  if not (v_task.created_by = v_me or public.can_manage_group_tasks()) then
+    raise exception 'remove_group_task_reference: only the creator or a Group Task manager can remove a Reference' using errcode = '42501';
+  end if;
+
+  delete from public.committee_task_references where id = p_reference_id;
+
+  v_noun := case v_ref.kind when 'PURCHASE_REQUEST' then 'Purchase Request' when 'SOR' then 'SOR' when 'IPAS' then 'IPAS' else 'Canvass' end;
+  insert into public.committee_task_logs (committee_task_id, action, details, actor_id)
+  values (v_ref.committee_task_id, 'REFERENCE_REMOVED', jsonb_build_object('kind', v_ref.kind), v_me);
+  insert into public.committee_task_activity (task_id, author_id, type, content, metadata)
+  values (v_ref.committee_task_id, null, 'SYSTEM', 'A ' || v_noun || ' Reference was removed.',
+          jsonb_build_object('event', 'REFERENCE_REMOVED', 'kind', v_ref.kind));
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.reopen_opportunity(p_opportunity_id uuid)
  RETURNS sales_opportunities
  LANGUAGE plpgsql
@@ -43373,6 +43532,7 @@ CREATE TRIGGER trg_committee_task_activity_update_guard BEFORE UPDATE ON public.
 CREATE TRIGGER committee_task_logs_approval_observe AFTER INSERT ON public.committee_task_logs FOR EACH ROW WHEN ((new.action = 'HR_REJECTED'::text)) EXECUTE FUNCTION _approval_observe_group_task_log();
 CREATE TRIGGER trg_committee_task_logs_stamp_actor BEFORE INSERT ON public.committee_task_logs FOR EACH ROW EXECUTE FUNCTION committee_task_logs_stamp_actor();
 CREATE TRIGGER trg_committee_task_members_guard_grade BEFORE INSERT OR UPDATE ON public.committee_task_members FOR EACH ROW EXECUTE FUNCTION committee_task_members_guard_grade();
+CREATE TRIGGER committee_task_references_guard BEFORE INSERT ON public.committee_task_references FOR EACH ROW EXECUTE FUNCTION committee_task_references_guard();
 CREATE TRIGGER committee_task_title_to_activities AFTER UPDATE OF title ON public.committee_tasks FOR EACH ROW WHEN ((old.title IS DISTINCT FROM new.title)) EXECUTE FUNCTION committee_task_title_to_activities();
 CREATE TRIGGER committee_tasks_approval_ask AFTER INSERT ON public.committee_tasks FOR EACH ROW EXECUTE FUNCTION _approval_observe_group_task();
 CREATE TRIGGER committee_tasks_approval_observe AFTER UPDATE ON public.committee_tasks FOR EACH ROW WHEN (((old.status IS DISTINCT FROM new.status) OR (old.hr_verified IS DISTINCT FROM new.hr_verified) OR (old.hr_remarks IS DISTINCT FROM new.hr_remarks))) EXECUTE FUNCTION _approval_observe_group_task();
