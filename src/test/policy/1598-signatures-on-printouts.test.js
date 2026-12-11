@@ -29,8 +29,9 @@ const PNG = Buffer.from(
     "base64",
 )
 const uploaded = []
-async function upload(employeeKey) {
-    const path = `${ids[employeeKey]}/${crypto.randomUUID()}.png`
+const upload = (employeeKey) => uploadFor(ids[employeeKey])
+async function uploadFor(employeeId) {
+    const path = `${employeeId}/${crypto.randomUUID()}.png`
     const { error } = await svc().storage.from("signatures").upload(path, PNG, { contentType: "image/png", upsert: false })
     if (error) throw new Error(`Uploading ${path}: ${error.message}`)
     uploaded.push(path)
@@ -62,7 +63,25 @@ async function seed(work) {
     }
 }
 
-const made = { slips: [], requests: [], matrices: [], forms: [] }
+/**
+ * A person no other test uses. The cast sign slips across the suite, and a signature confirmed on any readable slip
+ * rightly opens, so "this one stays closed" needs a signer with no other records.
+ */
+async function signerWithNoOtherRecords(label) {
+    const id = crypto.randomUUID()
+    made.people.push(id)
+    const path = await uploadFor(id)
+    await seed((c) =>
+        c.query(
+            `insert into public.employees (id, email, name, department, role, employment_status, signature_path)
+             values ($1, $2, $3, 'SALES', 'SALES EXECUTIVE', 'Regular', $4)`,
+            [id, `p1598-${label}-${tag}@policy-tier.invalid`, `P1598 ${label}`, path],
+        ),
+    )
+    return { id, path }
+}
+
+const made = { people: [], slips: [], requests: [], matrices: [], forms: [] }
 const FORM_TABLES = ["sil_leaves", "offset_leaves", "lwop_leaves", "overtime_requests", "undertime_requests"]
 const tag = crypto.randomUUID().slice(0, 8)
 
@@ -81,6 +100,7 @@ afterAll(async () => {
         await c.query("delete from public.purchase_requests where id = any($1::uuid[])", [made.requests])
         await c.query("delete from public.costing_signoffs where matrix_id = any($1::uuid[])", [made.matrices])
         await c.query("delete from public.costing_matrices where id = any($1::uuid[])", [made.matrices])
+        await c.query("delete from public.employees where id = any($1::uuid[])", [made.people])
         for (const table of FORM_TABLES) {
             await c.query(`delete from public.${table} where id = any($1::uuid[])`, [made.forms])
         }
@@ -95,13 +115,11 @@ describe("Transmittal and TSR signatures", () => {
         const stageSecond = await upload("checkByTwo") // the TSR's Checked by
         const checkBy = await upload("support")
         const oldVersion = await upload("ipasSigner")
-        const declined = await upload("finance")
-        const unconfirmed = await upload("warehouse")
-        await setSignaturePath("warehouse", unconfirmed)
+        const declined = await signerWithNoOtherRecords("declined")
+        const unconfirmed = await signerWithNoOtherRecords("unconfirmed")
         await setSignaturePath("ipasSigner", stageFirst)
         await setSignaturePath("checkByTwo", stageSecond)
         await setSignaturePath("support", checkBy)
-        await setSignaturePath("finance", declined)
 
         const slip = crypto.randomUUID()
         made.slips.push(slip)
@@ -111,13 +129,13 @@ describe("Transmittal and TSR signatures", () => {
                         check_by_first_id, check_by_first_at, check_by_second_id, check_by_second_at,
                         check_by_second_signature_declined)
                  values ($1, $2, 'purchasing', 'low', 'T3ck', $3, 'awaiting_check', true, now(), $4, now(), $5, now(), true)`,
-                [slip, `TG03-P1598-${tag}`, ids.warehouse, ids.support, ids.finance],
+                [slip, `TG03-P1598-${tag}`, ids.warehouse, ids.support, declined.id],
             )
             // A stage whose signer has not confirmed their stored signature prints the name only.
             await c.query(
                 `insert into public.transmittal_stages (transmittal_id, stage, first_signer_id, first_signed_at, first_confirmed)
                  values ($1, 'warehouse_checking', $2, now(), false)`,
-                [slip, ids.warehouse],
+                [slip, unconfirmed.id],
             )
             await c.query(
                 `insert into public.transmittal_stages (transmittal_id, stage, first_signer_id, first_signed_at,
@@ -129,8 +147,8 @@ describe("Transmittal and TSR signatures", () => {
 
         expect(await readsAll("outsider", [stageFirst, stageSecond, checkBy]), "a Purchasing reader").toBe(true)
         expect(await canDownload("outsider", oldVersion), "an older version nobody printed").toBe(false)
-        expect(await canDownload("outsider", declined), "a declined Check by signature").toBe(false)
-        expect(await canDownload("outsider", unconfirmed), "an unconfirmed stage signature").toBe(false)
+        expect(await canDownload("outsider", declined.path), "a declined Check by signature").toBe(false)
+        expect(await canDownload("outsider", unconfirmed.path), "an unconfirmed stage signature").toBe(false)
         for (const who of ["ordinary", "dealOwner", "head"]) {
             expect(await canDownload(who, stageFirst), `${who} cannot open the slip`).toBe(false)
             expect(await canDownload(who, checkBy), `${who} cannot open the slip`).toBe(false)
