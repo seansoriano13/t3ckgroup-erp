@@ -15469,7 +15469,7 @@ $function$
 CREATE OR REPLACE FUNCTION public._sor_award_stage_id(p_opportunity_id uuid)
  RETURNS uuid
  LANGUAGE plpgsql
- STABLE SECURITY DEFINER
+ STABLE
  SET search_path TO 'public'
 AS $function$
 declare
@@ -15574,7 +15574,7 @@ $function$
 CREATE OR REPLACE FUNCTION public._sor_purchasing_notice_recipients(p_opportunity_id uuid)
  RETURNS uuid[]
  LANGUAGE plpgsql
- STABLE SECURITY DEFINER
+ STABLE
  SET search_path TO 'public'
 AS $function$
 declare
@@ -15706,7 +15706,7 @@ $function$
 CREATE OR REPLACE FUNCTION public._sor_stage_notify_list(p_opportunity_id uuid, p_stage_id uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
- STABLE SECURITY DEFINER
+ STABLE
  SET search_path TO 'public'
 AS $function$
 declare

@@ -45,7 +45,6 @@ create or replace function public._sor_purchasing_notice_recipients(p_opportunit
 returns uuid[]
 language plpgsql
 stable
-security definer
 set search_path = public
 as $$
 declare
@@ -123,7 +122,6 @@ create or replace function public._sor_award_stage_id(p_opportunity_id uuid)
 returns uuid
 language plpgsql
 stable
-security definer
 set search_path = public
 as $$
 declare
@@ -165,7 +163,6 @@ create or replace function public._sor_stage_notify_list(p_opportunity_id uuid, 
 returns jsonb
 language plpgsql
 stable
-security definer
 set search_path = public
 as $$
 declare
