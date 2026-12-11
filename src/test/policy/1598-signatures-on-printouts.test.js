@@ -107,10 +107,10 @@ describe("Transmittal and TSR signatures", () => {
         made.slips.push(slip)
         await seed(async (c) => {
             await c.query(
-                `insert into public.transmittals (id, number, origin, priority, entity, prepared_by, state, check_warehouse,
+                `insert into public.transmittals (id, number, origin, priority, entity, prepared_by, state, check_warehouse, submitted_at,
                         check_by_first_id, check_by_first_at, check_by_second_id, check_by_second_at,
                         check_by_second_signature_declined)
-                 values ($1, $2, 'purchasing', 'low', 'T3ck', $3, 'awaiting_check', true, $4, now(), $5, now(), true)`,
+                 values ($1, $2, 'purchasing', 'low', 'T3ck', $3, 'awaiting_check', true, now(), $4, now(), $5, now(), true)`,
                 [slip, `TG03-P1598-${tag}`, ids.warehouse, ids.support, ids.finance],
             )
             // A stage whose signer has not confirmed their stored signature prints the name only.
@@ -295,8 +295,8 @@ describe("paths a client can write", () => {
         made.slips.push(slip)
         await seed(async (c) => {
             await c.query(
-                `insert into public.transmittals (id, number, origin, priority, entity, prepared_by, state, check_warehouse)
-                 values ($1, $2, 'purchasing', 'low', 'T3ck', $3, 'warehouse_checking', true)`,
+                `insert into public.transmittals (id, number, origin, priority, entity, prepared_by, state, check_warehouse, submitted_at)
+                 values ($1, $2, 'purchasing', 'low', 'T3ck', $3, 'warehouse_checking', true, now())`,
                 [slip, `TG03-F1598-${tag}`, ids.warehouse],
             )
             await c.query(
