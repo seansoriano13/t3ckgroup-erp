@@ -12,6 +12,7 @@ import { attachmentAcceptType, acceptsLabel, listableAttachments } from "../../u
 import StatusBadge from "../StatusBadge";
 import StageChecklistRow from "./StageChecklistRow";
 import BrochureLibraryPicker from "../BrochureLibraryPicker";
+import FileLibraryPicker from "../FileLibraryPicker";
 import {
   Dialog,
   DialogContent,
@@ -349,6 +350,10 @@ export default function StageChecklist({
           </DialogHeader>
           <div className="max-h-72 space-y-0.5 overflow-y-auto">
             <BrochureLibraryPicker
+              disabled={pickExistingMutation.isPending}
+              onPick={(file) => pickingFor && pickExistingMutation.mutate({ condition: pickingFor, file })}
+            />
+            <FileLibraryPicker
               disabled={pickExistingMutation.isPending}
               onPick={(file) => pickingFor && pickExistingMutation.mutate({ condition: pickingFor, file })}
             />

@@ -17,6 +17,7 @@ const TITLES = [
   ["/calendar", "Calendar"],
   ["/costing-matrix", "S0 Evaluation"],
   ["/technical", "Technical"],
+  ["/files", "Files"],
   ["/finance/opex", "OPEX"],
   ["/flow-versions", "Flow Snapshot"],
   ["/memos", "Memos"],
