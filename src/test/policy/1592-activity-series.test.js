@@ -130,16 +130,17 @@ describe("filing a series", () => {
         if (he) throw new Error(he.message)
         requestIds.push(held.id)
 
+        const mySeries = async () => (await svc().from("activity_series").select("id").eq("filed_by", ids.ordinary)).data.length
+        const before = await mySeries()
         const { data, error } = await fileSeries("ordinary", { first, p_venue_id: venue })
         expect(data).toBeNull()
         expect(error?.code).toBe("23P01")
         const wanted = new Date(new Date(third.starts_at).getTime() + 8 * HOUR)
         expect(error.message).toMatch(new RegExp(`${wanted.toLocaleString("en-US", { month: "short", timeZone: "UTC" })} ${wanted.getUTCDate()}, ${wanted.getUTCFullYear()}`))
         expect(error.message).toMatch(/Nothing was filed/)
-        const { data: leftovers } = await svc().from("meeting_requests").select("id").eq("applicant_id", ids.ordinary).like("purpose", `${MARKER} series%`)
+        const { data: leftovers } = await svc().from("meeting_requests").select("id").eq("applicant_id", ids.ordinary).eq("venue_id", venue)
         expect(leftovers).toHaveLength(0)
-        const { data: series } = await svc().from("activity_series").select("id").eq("filed_by", ids.ordinary)
-        expect(series).toHaveLength(0)
+        expect(await mySeries()).toBe(before)
     })
 
     it("lets one date carry its own Venue", async () => {

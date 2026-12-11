@@ -361,7 +361,7 @@ describe("this and the following (change)", () => {
         expect((await rows(s.ids)).map((r) => r.status)).toEqual(["APPROVED", "APPROVED", "APPROVED", "APPROVED"])
         expect((await events(s.ids[1])).map((e) => e.action)).toEqual(["FILED", "HR_APPROVED"])
         expect(await seriesRow(s.series_id)).toMatchObject({ ends_after: 4, ends_on: null })
-        const { data: others } = await svc().from("meeting_requests").select("id").like("purpose", `${MARKER} series changed%`)
+        const { data: others } = await svc().from("meeting_requests").select("id").eq("venue_id", venue).like("purpose", `${MARKER} series changed%`)
         expect(others).toHaveLength(0)
     })
 
