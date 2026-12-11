@@ -2,17 +2,34 @@ import { getFormType } from './formTypeRegistry';
 import { pairIntoSheets } from './layout';
 import { signatureService } from '../../services/signatureService';
 import { sigBlock, escapeHtml as esc } from './sigBlock';
-import { MARK } from './brandMark';
+import { tgKeyByCode } from './formCodes';
+import { TG_FOOTER_MIN_MARGIN_MM, printedLine, tgFooterHtml, tgFormCss, tgHeaderHtml, tgMarginBoxesCss } from './tgForm';
+import { formatManilaDate } from '../manilaDate';
 import QRCode from 'qrcode';
 
+/**
+ * The TG-11, TG-12 and TG-13 sheets (spec #1596, issue #1610): letter paper with two forms on a sheet (or four, in the
+ * Document Center's default layout). Each form carries the shared TG header and footer (tgForm.js). The sheet keeps
+ * the bottom margin the footer needs, so a sheet is the letter page less that margin, and the lower form gives up
+ * its share of it.
+ */
+const PAPER_HEIGHT_PX = 1024; // 11in (1056px) less the 8mm bottom margin (30.2px), with a little to spare so a sheet never spills onto a second page
+const TOP_FORM_PX = 528;      // the cut line stays at the middle of the letter page
+const LOW_FORM_PX = PAPER_HEIGHT_PX - TOP_FORM_PX;
+
+/** The form's key in the list of TG forms: its own, or the one that prints the label it carries. */
+const formKeyOf = (d) => d.formKey ?? tgKeyByCode(d.formLabel) ?? 'leave';
+
+/** "Printed Dec 11, 2026 by R. Cruz": the print line of every footer on this print. */
+export function hrPrintedLine({ printedAt = null, printedBy = null } = {}) {
+  return printedLine({ printedOn: printedAt ? formatManilaDate(printedAt) : null, printedBy });
+}
+
 /** One half-sheet form. Escapes every value it is given (the brand mark and our own markup stay as they are). Exported so the live preview can render a single form outside the paired-sheet layout if it ever needs to. */
-export function formHTML(d) {
+export function formHTML(d, { printed = '', page = 1, pages = 1 } = {}) {
+  const key = formKeyOf(d);
   return '<div class="form">'
-    + '<header class="rail"><span class="mark">' + MARK + '</span>'
-    + '<span class="org"><b>T3CKGROUP</b>Human resources department</span>'
-    + '<span class="sp"></span>'
-    + '<span class="id"><span class="n m">' + esc(d.recordNo) + '</span><span class="r m" style="display:block">' + esc(d.formLabel) + '</span></span>'
-    + '</header>'
+    + tgHeaderHtml(key, { number: d.recordNo, date: d.date ?? '' })
     + '<div class="head">'
     + '<div class="l"><div class="kind">' + esc(d.kind) + '</div><div class="who">' + esc(d.name) + '</div><div class="meta">' + esc(d.meta) + '</div>'
     + '<div class="company"><span class="k">Name of Company</span> ' + (d.company ? '<b>' + esc(d.company) + '</b>' : '<span class="companyblank"></span>') + '</div></div>'
@@ -40,7 +57,28 @@ export function formHTML(d) {
     + '<div class="h">Scan for this record’s live status. Anyone may verify it; the reason and attachments open only for HR and the employee.</div></div></div>'
     + '</div>'
     + '<div class="note">' + esc(d.note) + '</div>'
+    + tgFooterHtml(key, { number: d.recordNo, printed, page, pages })
     + '</div>';
+}
+
+/** The page name of sheet `n` (counting from 1): the paper's footer says which records are on it. */
+const sheetPageName = (n) => `hr-sheet-${n}`;
+
+/** The records on each sheet, `perSheet` to a sheet. */
+export function groupIntoSheets(mappedData, perSheet) {
+  const groups = [];
+  for (let i = 0; i < mappedData.length; i += perSheet) groups.push(mappedData.slice(i, i + perSheet));
+  return groups;
+}
+
+/** The `page` style that ties a sheet to its own footer boxes on paper. */
+export const sheetPageStyle = (n) => `page: ${sheetPageName(n)}`;
+
+/** The paper's footer, one named page to a sheet: the records on that sheet, who printed it and when, "Page X of Y". */
+function sheetFootersCss(groups, printed) {
+  return groups
+    .map((group, i) => tgMarginBoxesCss('leave', { number: group.map((d) => d.recordNo).join(' · '), printed }, sheetPageName(i + 1)))
+    .join('\n');
 }
 
 /**
@@ -49,21 +87,31 @@ export function formHTML(d) {
  * print/export output share — pairing comes from `pairIntoSheets`, so the
  * two surfaces can never disagree about which forms land on which sheet.
  */
-export function buildSheetsHtml(mappedData) {
-  return pairIntoSheets(mappedData).map((sheet) => {
+export function buildSheetsHtml(mappedData, opts = {}) {
+  const printed = hrPrintedLine(opts);
+  const sheets = pairIntoSheets(mappedData);
+  return sheets.map((sheet, i) => {
+    const foot = { printed, page: i + 1, pages: sheets.length };
     const bottomHtml = sheet.bottom
-      ? '<div class="land b">' + formHTML(sheet.bottom) + '</div>'
-      : '<div class="land b"><div class="blank">Blank ' + sheet.top.formLabel + '</div></div>';
-    return '<div class="paper">'
-      + '<div class="land a">' + formHTML(sheet.top) + '</div>'
+      ? '<div class="land b">' + formHTML(sheet.bottom, foot) + '</div>'
+      : '<div class="land b"><div class="blank">Blank ' + esc(sheet.top.formLabel) + '</div></div>';
+    return '<div class="paper" style="' + sheetPageStyle(i + 1) + '">'
+      + '<div class="land a">' + formHTML(sheet.top, foot) + '</div>'
       + bottomHtml
       + '<div class="cutline"></div>'
       + '</div>';
   }).join('');
 }
 
-/** The full printable HTML document — same document the browser prints and the PDF export converts. No client-side script: pairing and rendering are already resolved. */
-export function buildPrintableDocument(mappedData) {
+/**
+ * The full printable HTML document — same document the browser prints and the PDF export converts. No client-side
+ * script: pairing and rendering are already resolved.
+ *
+ * `opts` says who printed it and when (`printedAt`, `printedBy`). `layout` lets another arrangement of the same
+ * forms (the four-to-a-sheet one) reuse this document: its `perSheet`, its sheets' markup, extra CSS and a script.
+ */
+export function buildPrintableDocument(mappedData, opts = {}, { perSheet = 2, sheetsHtml = null, extraCss = '', extraBody = '' } = {}) {
+  const printed = hrPrintedLine(opts);
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -81,33 +129,26 @@ export function buildPrintableDocument(mappedData) {
   }
   * { box-sizing: border-box; }
   body { background: var(--page); color: var(--ink); margin: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  @page { size: letter portrait; margin: 0; }
+  @page { size: letter portrait; margin: 0 0 ${TG_FOOTER_MIN_MARGIN_MM}mm; }
 
-  .paper { background: #FFFFFF; position: relative; width: 816px; height: 1056px; overflow: hidden; margin: 0 auto; }
-  .land { position: absolute; left: 0; width: 816px; height: 528px; }
-  .land.a { top: 0; } .land.b { top: 528px; }
+  .paper { background: #FFFFFF; position: relative; width: 816px; height: ${PAPER_HEIGHT_PX}px; overflow: hidden; margin: 0 auto; }
+  .land { position: absolute; left: 0; width: 816px; height: ${TOP_FORM_PX}px; }
+  .land.a { top: 0; } .land.b { top: ${TOP_FORM_PX}px; height: ${LOW_FORM_PX}px; }
 
-  .cutline { position: absolute; left: 0; right: 0; top: 528px; border-top: 1px dashed #C6C1B8; }
+  .cutline { position: absolute; left: 0; right: 0; top: ${TOP_FORM_PX}px; border-top: 1px dashed #C6C1B8; }
 
   .form {
     --f-ink: #221F1A; --f-2: #4A463F; --f-3: #6E6A61;
     --f-rule: #C6C1B8; --f-hair: #E3E0D9; --f-well: #F2F0EA;
-    width: 100%; height: 100%; padding: 28px 40px 20px;
+    width: 100%; height: 100%; padding: 28px 40px 2px;
     color: var(--f-ink); font-family: var(--sans); font-size: 12px; line-height: 1.4;
     display: flex; flex-direction: column;
   }
   .m { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   .k { font-size: 7.5px; line-height: 1.3; font-weight: 500; letter-spacing: .155em; text-transform: uppercase; color: var(--f-3); }
 
-  .rail { display: flex; align-items: center; gap: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--f-rule); }
-  .mark { width: 27px; height: 23px; flex: 0 0 27px; color: var(--f-ink); }
-  .mark svg { display: block; width: 100%; height: 100%; }
-  .rail .org { font-size: 7.5px; letter-spacing: .2em; text-transform: uppercase; color: var(--f-3); line-height: 1.55; font-weight: 500; }
-  .rail .org b { display: block; font-size: 9.5px; letter-spacing: .155em; color: var(--f-2); font-weight: 600; }
-  .rail .sp { flex: 1; }
-  .rail .id { text-align: right; line-height: 1.45; }
-  .rail .id .n { font-size: 13px; font-weight: 600; letter-spacing: .03em; }
-  .rail .id .r { font-size: 9px; color: var(--f-3); letter-spacing: .05em; }
+  /* The shared TG header and footer (tgForm.js) take this form's own ink. */
+  .form .tgh, .form .tgf { --ink: var(--f-ink); }
 
   .head { display: flex; align-items: flex-end; gap: 28px; padding: 15px 0 14px; border-bottom: 1px solid var(--f-rule); }
   .head .l { flex: 1 1 auto; min-width: 0; }
@@ -162,10 +203,13 @@ export function buildPrintableDocument(mappedData) {
   .note { margin-top: 11px; padding-top: 8px; border-top: 1px solid var(--f-hair); font-size: 7.5px; line-height: 1.35; color: var(--f-3); letter-spacing: .03em; }
 
   .blank { position: absolute; inset: 0; display: grid; place-content: center; gap: 8px; text-align: center; font-family: var(--mono); font-size: 11px; letter-spacing: .2em; text-transform: uppercase; color: #A8A399; }
+  ${tgFormCss('leave', { number: '', printed })}
+  ${sheetFootersCss(groupIntoSheets(mappedData, perSheet), printed)}
+  ${extraCss}
 </style>
 </head>
 <body>
-  <div id="pages">${buildSheetsHtml(mappedData)}</div>
+  <div id="pages">${sheetsHtml ?? buildSheetsHtml(mappedData, opts)}</div>${extraBody}
 </body>
 </html>`;
 }
