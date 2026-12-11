@@ -41,10 +41,15 @@ export function signingCsv(memo, rows) {
 
 export function downloadSigningCsv(memo, rows) {
   const blob = new Blob([signingCsv(memo, rows)], { type: "text/csv;charset=utf-8;" });
+  saveBlob(blob, `${memo.number}-v${memo.current_version}-signing-list.csv`);
+}
+
+/** Saves a file to the person's computer. */
+export function saveBlob(blob, fileName) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.setAttribute("href", url);
-  link.setAttribute("download", `${memo.number}-v${memo.current_version}-signing-list.csv`);
+  link.setAttribute("download", fileName);
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);

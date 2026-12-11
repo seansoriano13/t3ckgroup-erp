@@ -31,6 +31,7 @@ export type Path =
   | `/hr/management`
   | `/hr/offsets`
   | `/login`
+  | `/memos`
   | `/my-sors`
   | `/offsets`
   | `/opportunities`

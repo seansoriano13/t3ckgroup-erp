@@ -1,20 +1,20 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
-import { FileText, X } from "lucide-react";
+import { Megaphone } from "lucide-react";
 import ModalShell from "@/components/ui/ModalShell";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FieldBox } from "@/components/ui/FieldBox";
 import { RequiredMark } from "@/components/ui/RequiredMark";
-import { FileInput } from "@/components/ui/FileInput";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { memoService, isWholeHours, memoPdfProblem, MEMO_MAX_PINNED_HOURS, MEMO_MIN_PINNED_HOURS, MEMO_FALLBACK_PINNED_HOURS } from "@/services/memoService";
+import { memoService, isWholeHours, MEMO_MAX_PINNED_HOURS, MEMO_MIN_PINNED_HOURS, MEMO_FALLBACK_PINNED_HOURS } from "@/services/memoService";
 import { useAuth } from "@/context/AuthContext";
+import MemoDocumentField from "./MemoDocumentField";
 
 /**
- * Post a Memo (#1581): subject, text, audience and pinned hours are required (red asterisk); one PDF is optional.
+ * Post a Memo (#1581): the document (Word or PDF, shown as it will be read), subject, audience and
+ * pinned hours, all required.
  * Pinned hours start at the default from the Memo settings record.
  */
 export default function NewMemoDialog({ open, onOpenChange, onPosted }) {
@@ -24,11 +24,11 @@ export default function NewMemoDialog({ open, onOpenChange, onPosted }) {
   const defaultQuery = useQuery({ queryKey: ["memoDefaultHours"], queryFn: () => memoService.getDefaultPinnedHours(), enabled: open });
 
   const [subject, setSubject] = useState("");
-  const [body, setBody] = useState("");
   const [everyone, setEveryone] = useState(false);
   const [picked, setPicked] = useState([]);
   const [hoursInput, setHoursInput] = useState(null);
-  const [pdf, setPdf] = useState(null);
+  const [file, setFile] = useState(null);
+  const [fileStatus, setFileStatus] = useState("loading");
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -39,35 +39,26 @@ export default function NewMemoDialog({ open, onOpenChange, onPosted }) {
 
   const reset = () => {
     setSubject("");
-    setBody("");
     setEveryone(false);
     setPicked([]);
     setHoursInput(null);
-    setPdf(null);
+    setFile(null);
     setTried(false);
-  };
-
-  const pickPdf = (files) => {
-    const file = files[0];
-    if (!file) return;
-    const problem = memoPdfProblem(file);
-    if (problem) return toast.error(problem);
-    setPdf(file);
   };
 
   const submit = async (e) => {
     e.preventDefault();
     setTried(true);
-    if (!subject.trim() || !body.trim() || !audienceOk || !hoursOk) return;
+    if (!file || fileStatus !== "ready" || !subject.trim() || !audienceOk || !hoursOk) return;
     setBusy(true);
     try {
       const id = await memoService.post({
         subject,
-        body,
+        body: "",
         audienceAll: everyone,
         departments: picked,
         pinnedHours: Number(hours),
-        pdfFile: pdf,
+        file,
         employeeId: user?.id,
       });
       await queryClient.invalidateQueries({ queryKey: ["memos"] });
@@ -86,17 +77,26 @@ export default function NewMemoDialog({ open, onOpenChange, onPosted }) {
     <ModalShell
       open={open}
       onOpenChange={(next) => !busy && onOpenChange(next)}
-      size="compact"
-      badge="M"
+      size="wide"
+      layer="dialog"
+      className="lg:h-[calc(100dvh-4rem)] lg:!max-h-none"
+      bodyClassName="gap-0 p-0 lg:flex-row lg:overflow-hidden"
+      badge={<Megaphone size={11} />}
+      badgeClassName="bg-muted text-muted-foreground"
+      dirty={!busy && (!!file || !!subject.trim())}
+      discardWhat="Memo"
       crumbs={["Memos", "New Memo"]}
       onSubmit={submit}
       actions={
-        <Button type="submit" variant="primary" disabled={busy}>
+        <Button type="submit" variant="primary" disabled={busy || (!!file && fileStatus !== "ready")}>
           {busy ? "Posting…" : "Post Memo"}
         </Button>
       }
     >
-      <div className="space-y-4">
+      <div className="flex min-h-72 min-w-0 shrink-0 flex-col bg-muted lg:min-h-0 lg:flex-1">
+        <MemoDocumentField file={file} onPick={setFile} onStatus={setFileStatus} invalid={tried && !file} disabled={busy} />
+      </div>
+      <div className="shrink-0 space-y-5 border-border bg-card p-5 max-lg:order-first max-lg:border-b lg:w-80 lg:overflow-y-auto lg:border-l">
         <FieldBox label="Subject" required bare htmlFor="memo-subject">
           <Input
             id="memo-subject"
@@ -111,19 +111,6 @@ export default function NewMemoDialog({ open, onOpenChange, onPosted }) {
           {tried && !subject.trim() && <p className="text-xs text-red-11">Write a subject.</p>}
         </FieldBox>
 
-        <FieldBox label="Memo text" required bare htmlFor="memo-body">
-          <Textarea
-            id="memo-body"
-            rows={7}
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            aria-required="true"
-            aria-invalid={tried && !body.trim()}
-            disabled={busy}
-          />
-          {tried && !body.trim() && <p className="text-xs text-red-11">Write the Memo text.</p>}
-        </FieldBox>
-
         <fieldset className="space-y-2" aria-required="true">
           <legend className="mb-1.5 flex items-center gap-1 pl-1 text-label font-bold uppercase tracking-widest text-muted-foreground">
             Who is it for
@@ -134,7 +121,7 @@ export default function NewMemoDialog({ open, onOpenChange, onPosted }) {
             <span>Everyone</span>
           </FieldBox>
           {!everyone && (
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid gap-2 sm:max-lg:grid-cols-2">
               {(departmentsQuery.data ?? []).map((name) => (
                 <FieldBox key={name} inline className="text-sm normal-case tracking-normal">
                   <Checkbox
@@ -168,23 +155,6 @@ export default function NewMemoDialog({ open, onOpenChange, onPosted }) {
             Whole hours, from {MEMO_MIN_PINNED_HOURS} to {MEMO_MAX_PINNED_HOURS}. The banner stays up this long.
           </p>
         </FieldBox>
-
-        <div className="space-y-1.5">
-          <FieldBox label="PDF (optional)" />
-          {pdf ? (
-            <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm">
-              <FileText size={16} className="shrink-0 text-muted-foreground" />
-              <span className="min-w-0 flex-1 truncate">{pdf.name}</span>
-              <Button type="button" variant="ghost" size="icon-xs" aria-label="Remove PDF" onClick={() => setPdf(null)} disabled={busy}>
-                <X size={14} />
-              </Button>
-            </div>
-          ) : (
-            <FileInput accept="application/pdf,.pdf" onFiles={pickPdf} disabled={busy} size="sm">
-              Attach a PDF
-            </FileInput>
-          )}
-        </div>
       </div>
     </ModalShell>
   );

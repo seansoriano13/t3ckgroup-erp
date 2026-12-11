@@ -54,7 +54,7 @@ function AnswerChoices({ label, options, value, onChange }) {
   return (
     <div className="flex flex-wrap gap-1.5" role="group" aria-label={label}>
       {options.map(([option, text]) => (
-        <Button key={text} type="button" size="sm" variant={value === option ? "default" : "outline"} aria-pressed={value === option} onClick={() => onChange(option)}>
+        <Button key={text} type="button" size="sm" variant={value === option ? "secondary" : "outline"} aria-pressed={value === option} onClick={() => onChange(option)}>
           {text}
         </Button>
       ))}

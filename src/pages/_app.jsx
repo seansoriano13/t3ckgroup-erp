@@ -7,7 +7,6 @@ import { isResetPasswordPath } from "../lib/recoveryLink";
 import ChangelogModal from "../components/ChangelogModal";
 import IssuedPasswordBanner from "../components/IssuedPasswordBanner";
 import MemoBanner from "../components/memos/MemoBanner";
-import MemoPopup from "../components/memos/MemoPopup";
 
 import { useCalendarFullScreenOn } from "../lib/calendarFullScreen";
 import PageLoading from "@/components/ui/PageLoading";
@@ -75,7 +74,6 @@ export default function AppLayout() {
     <div className="flex h-dvh flex-col md:flex-row bg-mauve-2 font-sans overflow-hidden">
       {!calendarFullScreen && <SideNav />}
       <ChangelogModal />
-      <MemoPopup />
 
       <main className="flex-1 flex flex-col min-w-0 bg-background md:my-2 md:mr-2 md:ml-2 md:rounded-2xl border-l md:border border-border shadow-sm overflow-hidden relative z-10 transition-transform">
         {/* One tree for both shapes, so the page keeps its place when the frame flips (Calendar
