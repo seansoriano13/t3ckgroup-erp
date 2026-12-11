@@ -23,6 +23,7 @@ import {
 import { LOG_LOAD_ERROR_MESSAGE } from "../../../lib/activityLogSearch";
 import { DEFAULT_LOG_FILTERS, formatWhen, formatWhenShort, systemLogSubject } from "../../../lib/activityLog";
 import HrLogsPanel from "../../../components/hr/HrLogsPanel";
+import UsageTab from "../../../components/usage/UsageTab";
 import PageShell from "../../../components/ui/PageShell";
 import EmptyState from "../../../components/ui/EmptyState";
 import TabGroup from "../../../components/ui/TabGroup";
@@ -43,6 +44,7 @@ const TABS = [
   { value: "SOR", label: "SOR Logs", saOnly: true },
   { value: "SYSTEM", label: "System Logs", saOnly: true },
   { value: "HR", label: "HR Logs" },
+  { value: "USAGE", label: "Usage", saOnly: true },
 ];
 
 // A date-only filter value covers the whole day at either end.
@@ -300,7 +302,7 @@ export default function SuperAdminActivityLogPage() {
         return systemAuditLogService.getRecentSystemActivity({ ...params, entityType: "OPPORTUNITY" });
       return taskActivityService.getRecentTaskActivity(params);
     },
-    enabled: activeTab !== "HR",
+    enabled: activeTab !== "HR" && activeTab !== "USAGE",
     staleTime: 15_000,
     // A 400 is a request the database refused; asking again cannot fix it.
     retry: (failureCount, err) => err?.status !== 400 && failureCount < 2,
@@ -403,6 +405,8 @@ export default function SuperAdminActivityLogPage() {
   let body;
   if (activeTab === "HR") {
     body = <HrLogsPanel />;
+  } else if (activeTab === "USAGE") {
+    body = isSA ? <UsageTab /> : null;
   } else if (isLoading) {
     body = (
       <PageLoading label="activity log" />
@@ -568,7 +572,7 @@ export default function SuperAdminActivityLogPage() {
           />
         }
         toolbar={
-          activeTab !== "HR" && (
+          activeTab !== "HR" && activeTab !== "USAGE" && (
             <ActivityLogFilterBar
               filters={filters}
               setFilters={setFilters}
