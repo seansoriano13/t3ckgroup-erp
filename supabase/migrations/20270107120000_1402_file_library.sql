@@ -150,17 +150,11 @@ begin
      where (c.c_url is not null or c.c_path is not null)
        and (v_pattern is null or c.c_name ilike v_pattern escape '\')
   ),
-  -- The same file in the same record is listed once: the first time it was put there.
-  uniq as materialized (
-    select distinct on (m.c_module, m.c_record, coalesce(m.c_url, m.c_path)) m.*
-      from matched m
-     order by m.c_module, m.c_record, coalesce(m.c_url, m.c_path), m.c_at, m.c_name
-  ),
   -- Access, worked out once per record (and once per SOR visit list), not once per file.
   sor_ok as materialized (
     select s.id as o_id, public.sor_access_level(s.id) as o_level
       from public.sales_opportunities s
-     where s.id in (select u.c_record from uniq u where u.c_module = 'SOR')
+     where s.id in (select u.c_record from matched u where u.c_module = 'SOR')
        and not coalesce(s.is_deleted, false)
   ),
   sor_visits as materialized (
@@ -172,26 +166,26 @@ begin
   pr_ok as materialized (
     select r.id as p_id
       from public.purchase_requests r
-     where r.id in (select u.c_record from uniq u where u.c_module = 'PURCHASE_REQUEST')
+     where r.id in (select u.c_record from matched u where u.c_module = 'PURCHASE_REQUEST')
        and public.can_read_purchase_request(r.id)
   ),
   tr_ok as materialized (
     select t.id as t_id
       from public.transmittals t
-     where t.id in (select u.c_record from uniq u where u.c_module = 'TRANSMITTAL')
+     where t.id in (select u.c_record from matched u where u.c_module = 'TRANSMITTAL')
        and public.transmittal_can_read(t.id)
   ),
   gt_ok as materialized (
     select g.id as g_id
       from public.committee_tasks g
-     where g.id in (select u.c_record from uniq u where u.c_module = 'GROUP_TASK')
+     where g.id in (select u.c_record from matched u where u.c_module = 'GROUP_TASK')
        and public.committee_task_visible(g.id)
   ),
   ipas_ok as materialized (
     select i.id as i_id
       from public.ipas i
      where v_ipas
-       and i.id in (select u.c_record from uniq u where u.c_module = 'IPAS')
+       and i.id in (select u.c_record from matched u where u.c_module = 'IPAS')
   ),
   allowed as (
     select u.*
@@ -211,9 +205,15 @@ begin
        else false
      end
   ),
+  -- The same file in the same record is listed once: the first time it was put there that the viewer may see.
+  uniq as (
+    select distinct on (w.c_module, w.c_record, coalesce(w.c_url, w.c_path)) w.*
+      from allowed w
+     order by w.c_module, w.c_record, coalesce(w.c_url, w.c_path), w.c_at, w.c_name
+  ),
   paged as (
     select a.*, count(*) over () as a_total
-      from allowed a
+      from uniq a
      order by a.c_at desc, a.c_name, coalesce(a.c_url, a.c_path)
      limit v_limit offset v_offset
   )
