@@ -158,7 +158,7 @@ describe("filing a series", () => {
         // day() counts from 250 days ahead, so -252 and -251 are two days that have passed.
         const past = await fileSeries("ordinary", { p_venue_id: venue, p_dates: [day(-252), day(-251)] })
         expect(past.error?.message).toMatch(/past|started/i)
-        const far = await fileSeries("ordinary", { p_venue_id: venue, p_dates: [day(1), { ...day(0), starts_at: new Date(Date.now() + 400 * 86_400_000 + 1 * HOUR).toISOString(), ends_at: new Date(Date.now() + 400 * 86_400_000 + 2 * HOUR).toISOString() }] })
+        const far = await fileSeries("ordinary", { p_venue_id: venue, p_dates: [day(1), day(150)] })
         expect(far.error?.message).toMatch(/one year/)
         const one = await fileSeries("ordinary", { p_dates: [day(nextBlock())] })
         expect(one.error?.message).toMatch(/at least two dates/)
