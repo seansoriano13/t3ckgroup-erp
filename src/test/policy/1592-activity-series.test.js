@@ -31,7 +31,7 @@ let block = 0
 
 // Manila 09:00 to 10:00 on a day counted from a stretch no other file uses (the database refuses a day over a year ahead).
 const day = (n, startHour = 9, endHour = 10) => {
-    const base = Date.UTC(...ahead(250 + n), 0, 0, 0) - 8 * HOUR
+    const base = Date.UTC(...ahead(150 + n), 0, 0, 0) - 8 * HOUR
     return { starts_at: new Date(base + startHour * HOUR).toISOString(), ends_at: new Date(base + endHour * HOUR).toISOString() }
 }
 const nextBlock = () => (block += 5)
@@ -155,10 +155,10 @@ describe("filing a series", () => {
     it("refuses a date in the past, a day over a year ahead, and naming no date", async () => {
         const venue = await newVenue()
         const before = (await svc().from("activity_series").select("id").eq("filed_by", ids.ordinary)).data.length
-        // day() counts from 250 days ahead, so -252 and -251 are two days that have passed.
-        const past = await fileSeries("ordinary", { p_venue_id: venue, p_dates: [day(-252), day(-251)] })
+        // day() counts from 150 days ahead, so -152 and -151 are two days that have passed.
+        const past = await fileSeries("ordinary", { p_venue_id: venue, p_dates: [day(-152), day(-151)] })
         expect(past.error?.message).toMatch(/past|started/i)
-        const far = await fileSeries("ordinary", { p_venue_id: venue, p_dates: [day(1), day(150)] })
+        const far = await fileSeries("ordinary", { p_venue_id: venue, p_dates: [day(1), day(250)] })
         expect(far.error?.message).toMatch(/one year/)
         const one = await fileSeries("ordinary", { p_dates: [day(nextBlock())] })
         expect(one.error?.message).toMatch(/at least two dates/)
