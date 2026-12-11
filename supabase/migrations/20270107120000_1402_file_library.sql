@@ -189,7 +189,7 @@ begin
   ),
   allowed as (
     select u.*
-      from uniq u
+      from matched u
      where case u.c_module
        when 'SOR' then
          exists (select 1 from sor_ok o where o.o_id = u.c_record)
