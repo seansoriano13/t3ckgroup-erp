@@ -379,6 +379,13 @@ function ClosedOffBadge({ closedOff }) {
   );
 }
 
+/** A visit's condition files, each carrying the label of the condition it met. */
+function conditionFilesOf(visit) {
+  return (visit.conditions || []).flatMap((c) =>
+    (c.files || []).map((f) => ({ ...f, conditionLabel: c.condition?.label }))
+  );
+}
+
 function PastVisit({ row, onToggle }) {
   const { visit, isExpanded } = row;
   if (visit.isRestricted) return <RestrictedVisit visit={visit} />;
@@ -410,9 +417,7 @@ function PastVisit({ row, onToggle }) {
     })),
   ];
 
-  const conditionFiles = (visit.conditions || []).flatMap((c) =>
-    (c.files || []).map((f) => ({ ...f, conditionLabel: c.condition?.label }))
-  );
+  const conditionFiles = conditionFilesOf(visit);
   const otherVisitFiles = (visit.attachments || []).filter(
     (a) => !conditionFiles.some((cf) => cf.url === a.url)
   );
@@ -604,16 +609,18 @@ export default function JourneyTab({ opportunityId, hasOpened, onGoToNow, missin
   }
 
   const current = rows.find((r) => r.isCurrent);
+  const currentFiles = current ? conditionFilesOf(current.visit) : [];
   const past = rows.filter((r) => !r.isCurrent);
 
   return (
     <div className="space-y-4 p-6">
       {current && (
+        <div className="rounded-xl border border-border/70 bg-card/50 transition-colors hover:border-mauve-7">
         <Button
           type="button"
           variant="ghost"
           onClick={onGoToNow}
-          className="h-auto w-full items-center gap-3 rounded-xl border border-border/70 bg-card/50 px-4 py-3 text-left hover:border-mauve-7 hover:bg-muted/30"
+          className="h-auto w-full items-center gap-3 rounded-xl px-4 py-3 text-left hover:bg-muted/30"
         >
           <div className="min-w-0 flex-1">
             <p className="flex items-center gap-1.5 text-label font-bold tracking-widest text-muted-foreground uppercase">
@@ -631,6 +638,17 @@ export default function JourneyTab({ opportunityId, hasOpened, onGoToNow, missin
             <ArrowRight size={12} />
           </span>
         </Button>
+        {currentFiles.length > 0 && (
+          <div className="space-y-1.5 border-t border-border/50 px-4 py-3">
+            <p className="text-[9px] font-bold tracking-widest text-muted-foreground uppercase">
+              Files on this stage ({currentFiles.length})
+            </p>
+            {currentFiles.map((file, idx) => (
+              <DeliverableCard key={file.url || idx} file={file} conditionLabel={file.conditionLabel} />
+            ))}
+          </div>
+        )}
+        </div>
       )}
 
       {past.length > 0 ? (

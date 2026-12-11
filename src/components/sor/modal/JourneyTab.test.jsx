@@ -185,4 +185,34 @@ describe("JourneyTab requested items (#310)", () => {
     expect(screen.getByText("Purchased")).toBeInTheDocument();
     mockVisits[1].requestedItems = [];
   });
+
+  it("lists the current stage's condition files on its card and still opens Now", () => {
+    const onGoToNow = vi.fn();
+    window.open = vi.fn();
+    const original = mockVisits[0].conditions;
+    mockVisits[0].conditions = [
+      {
+        condition: { id: "c-att", label: "Signed quotation" },
+        status: "satisfied",
+        files: [{ url: "https://res.cloudinary.test/quote.pdf", name: "Quote.pdf", type: "pdf", bytes: 1000 }],
+      },
+    ];
+    render(<JourneyTab opportunityId="deal-1" hasOpened={() => true} onGoToNow={onGoToNow} />);
+
+    expect(screen.getByText("Quote.pdf")).toBeInTheDocument();
+    expect(screen.getByText("Condition: Signed quotation")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /^Open$/i }));
+    expect(window.open).toHaveBeenCalledWith("https://res.cloudinary.test/quote.pdf", "_blank", "noopener,noreferrer");
+    expect(onGoToNow).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: /Open Now/i }));
+    expect(onGoToNow).toHaveBeenCalledTimes(1);
+    mockVisits[0].conditions = original;
+  });
+
+  it("shows no file list on the current stage when it has no condition files", () => {
+    render(<JourneyTab opportunityId="deal-1" hasOpened={() => true} onGoToNow={() => {}} />);
+    expect(screen.queryByText(/Files on this stage/)).not.toBeInTheDocument();
+  });
 });
