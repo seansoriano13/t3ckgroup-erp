@@ -1,9 +1,10 @@
-import { CalendarDays, ChartGantt, ChevronLeft, ChevronRight } from 'lucide-react';
+import { CalendarDays, ChartGantt, ChevronLeft, ChevronRight, Repeat } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import TabGroup from '@/components/ui/TabGroup';
 import { manilaTime } from '@/lib/manilaDate.js';
+import { describeSeries } from '@/utils/activitySeries.js';
 import { ACTIVITY_TYPES, ENTRY_KINDS, LAYERS, activityTypeOf, kindOf, layerLabel, styleOf } from './entryKinds.jsx';
 import { formatEntryTime } from './entryFormat.js';
 import { initials } from './entrySpan.js';
@@ -110,6 +111,18 @@ export function Face({ person, className }) {
 export function KindDot({ kind, entry = null, className }) {
   const dot = (entry ? styleOf(entry) : kindOf(kind))?.dot ?? 'bg-mauve-8';
   return <span aria-hidden className={cn('size-2 shrink-0 rounded-full', dot, className)} />;
+}
+
+/**
+ * The small repeat mark on an Activity that is a date of a series (#1584, story 18). It says "Repeats" and the rule in
+ * words ("Repeats: Every Monday until 30 Mar 2027") for a screen reader and as a tooltip; it draws nothing for any other entry.
+ */
+export function SeriesMark({ entry, className }) {
+  const series = entry?.details?.series;
+  if (!series) return null;
+  const rule = describeSeries(series);
+  const text = rule ? `Repeats: ${rule}` : 'Repeats';
+  return <Repeat role="img" aria-label={text} size={11} className={cn('shrink-0 text-muted-foreground', className)} data-testid="series-mark"><title>{text}</title></Repeat>;
 }
 
 /**

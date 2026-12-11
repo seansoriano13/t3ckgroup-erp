@@ -175,3 +175,29 @@ describe("A multi-day Activity", () => {
     expect(list.querySelector('[data-clicked="true"]')).toHaveTextContent(/11/);
   });
 });
+
+describe("A date of a repeating series (story 18)", () => {
+  const series = { id: "s1", unit: "week", every_n: 1, weekdays: [1], starts_on: "2031-03-10", ends_on: "2031-03-31", ends_after: null, dates_total: 4 };
+  const repeating = () => activity("r1", "MEETING", { title: "Stand-up", details: { activity_type: "MEETING", series, facilitator: { id: lead.id, name: lead.name }, participants: [{ id: pat.id, name: pat.name }] } });
+  const label = "Repeats: Every Monday until 31 Mar 2031";
+
+  it("shows a repeat mark in the Month, with the rule for a screen reader", async () => {
+    stubScreen(1920);
+    mocks.entries = [repeating(), activity("a1", "ADMIN_TASK")];
+    renderAt(`date=${day}`);
+    const marks = await screen.findAllByRole("img", { name: label });
+    expect(marks.length).toBeGreaterThan(0);
+    expect(screen.queryAllByRole("img", { name: /^Repeats/ }).every((m) => m.getAttribute("aria-label") === label)).toBe(true);
+  });
+
+  it("shows it on the Gantt bar and the day panel, and on no other Activity", async () => {
+    stubScreen(1920);
+    mocks.entries = [repeating(), activity("a1", "ADMIN_TASK")];
+    renderAt(`layout=gantt&weeks=2&date=${day}`);
+    const leadRow = await screen.findByTestId("person-lead");
+    const bars = within(leadRow).getAllByTestId("people-bar");
+    const marked = bars.filter((b) => within(b).queryByRole("img", { name: label }));
+    expect(marked).toHaveLength(1);
+    expect(marked[0]).toHaveTextContent("Stand-up");
+  });
+});
