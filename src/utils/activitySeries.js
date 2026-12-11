@@ -53,6 +53,21 @@ export const isoWeekday = (ymd) => {
  */
 export const INITIAL_REPEAT = { mode: 'NONE', every: 1, unit: 'day', weekdays: [], endKind: 'after', endDate: '', endCount: 8 };
 
+/**
+ * The Repeat control for a saved series (#1602), for "this and the following": the series' own rule, ending on
+ * `lastDate` (its last live date: a count no longer fits once dates were skipped, cancelled or moved).
+ */
+export function repeatFromSeries(series, lastDate) {
+  const base = { ...INITIAL_REPEAT, endKind: 'on', endDate: lastDate ?? '' };
+  if (!series) return base;
+  const every = Math.max(1, Number(series.every ?? series.every_n ?? 1));
+  const weekdays = series.unit === 'week' ? [...(series.weekdays ?? [])].map(Number).sort((a, b) => a - b) : [];
+  if (every === 1 && series.unit === 'day') return { ...base, mode: 'DAILY' };
+  if (every === 1 && series.unit === 'week') return { ...base, mode: 'WEEKLY', weekdays };
+  if (every === 1 && series.unit === 'month') return { ...base, mode: 'MONTHLY' };
+  return { ...base, mode: 'CUSTOM', every, unit: series.unit, weekdays };
+}
+
 /** The form's Repeat control as a rule, or null while nothing repeats. */
 export function ruleFromRepeat(repeat) {
   if (!repeat || repeat.mode === 'NONE') return null;

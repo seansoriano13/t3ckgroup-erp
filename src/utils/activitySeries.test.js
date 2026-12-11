@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { INITIAL_REPEAT, MAX_SERIES_DATES, describeRule, describeSeries, isoWeekday, ruleFromRepeat, ruleParams, ruleProblem, seriesDates } from './activitySeries.js';
+import { INITIAL_REPEAT, MAX_SERIES_DATES, describeRule, describeSeries, isoWeekday, ruleFromRepeat, ruleParams, repeatFromSeries, ruleProblem, seriesDates } from './activitySeries.js';
 
 const LATEST = '2027-12-31';
 const dates = (startDate, rule, latest = LATEST) => seriesDates({ startDate, rule, latest }).dates;
@@ -127,5 +127,18 @@ describe('ruleFromRepeat', () => {
     expect(ruleFromRepeat({ ...INITIAL_REPEAT, mode: 'MONTHLY', weekdays: [3] })).toEqual({ unit: 'month', every: 1, weekdays: [], ends: { kind: 'after', count: 8 } });
     expect(ruleFromRepeat({ ...INITIAL_REPEAT, mode: 'CUSTOM', every: '3', unit: 'month' })).toMatchObject({ unit: 'month', every: 3 });
     expect(ruleProblem(ruleFromRepeat({ ...INITIAL_REPEAT, mode: 'CUSTOM', every: '0' }), { dates: ['2027-03-01', '2027-03-02'], startDate: '2027-03-01' })).toMatch(/1 to 99/);
+  });
+});
+
+describe('repeatFromSeries (#1602)', () => {
+  it('turns a saved rule back into the form, ending on the last date', () => {
+    expect(repeatFromSeries({ unit: 'day', every_n: 1 }, '2027-04-30')).toMatchObject({ mode: 'DAILY', endKind: 'on', endDate: '2027-04-30' });
+    expect(repeatFromSeries({ unit: 'week', every_n: 1, weekdays: [3, 1] }, '2027-04-30')).toMatchObject({ mode: 'WEEKLY', weekdays: [1, 3] });
+    expect(repeatFromSeries({ unit: 'month', every_n: 1 }, '2027-04-30').mode).toBe('MONTHLY');
+    expect(repeatFromSeries({ unit: 'week', every_n: 2, weekdays: [5] }, '2027-04-30')).toMatchObject({ mode: 'CUSTOM', every: 2, unit: 'week', weekdays: [5] });
+  });
+  it('gives the same rule back through ruleFromRepeat', () => {
+    const rule = ruleFromRepeat(repeatFromSeries({ unit: 'week', every_n: 1, weekdays: [1, 3], ends_after: 5 }, '2027-04-30'));
+    expect(rule).toEqual({ unit: 'week', every: 1, weekdays: [1, 3], ends: { kind: 'on', date: '2027-04-30' } });
   });
 });
