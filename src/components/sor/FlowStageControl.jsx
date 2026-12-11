@@ -2,7 +2,8 @@ import { useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { cn } from "../../lib/utils";
 import { salesFlowService } from "../../services/salesFlowService";
-import { flowStageTone, isLostFlowStage, lostStagesOfFlow, outgoingStages } from "../../constants/salesFlow";
+import { dealStageAndTone, isLostFlowStage, lostStagesOfFlow, outgoingStages } from "../../constants/salesFlow";
+import { stagePickerClass } from "../../constants/stageColors";
 import { bracketRuns } from "../flow-canvas/flowCanvasLayout";
 import RevertStageButton from "./RevertStageButton";
 import MarkLostButton from "./MarkLostButton";
@@ -34,6 +35,16 @@ export default function FlowStageControl({ opportunity, onMove, isMoving, blocke
     queryKey: ["salesFlow", opportunity.sale_type_id],
     queryFn: () => salesFlowService.getFlow(opportunity.sale_type_id),
     enabled: Boolean(opportunity.sale_type_id),
+  });
+
+  // The colors come from the Flow Snapshot the deal runs, the same one the rest of the SOR
+  // window reads (#1600). The live flow stands in only while it loads. Same query key as the
+  // window's, so it is one fetch.
+  const { data: flowSnapshot } = useQuery({
+    queryKey: ["flowSnapshot", opportunity.flow_snapshot_id],
+    queryFn: () => salesFlowService.getSnapshot(opportunity.flow_snapshot_id),
+    enabled: Boolean(opportunity.flow_snapshot_id),
+    staleTime: Infinity,
   });
 
   // A long flow overflows the ribbon; bring the current Stage into view.
@@ -84,20 +95,6 @@ export default function FlowStageControl({ opportunity, onMove, isMoving, blocke
 
   const currentIndex = current ? sortedStages.findIndex((s) => s.id === current.id) : -1;
   const lastIndex = sortedStages.length - 1;
-
-  // A Stage's own `color` (migration 20260828090000) wins when set; otherwise
-  // this falls back to the same role classification FlowCanvasNode draws on
-  // the canvas (Entry/Won/Terminal/Plain), so a Stage nobody has recolored
-  // still reads as *something* meaningful instead of defaulting to mauve.
-  const TONE_CLASSES = {
-    green: { current: "bg-green-9 text-white", completed: "bg-green-9/20 text-green-11 hover:bg-green-9/30" },
-    amber: { current: "bg-amber-9 text-white", completed: "bg-amber-9/20 text-amber-11 hover:bg-amber-9/30" },
-    blue: { current: "bg-blue-9 text-white", completed: "bg-blue-9/20 text-blue-11 hover:bg-blue-9/30" },
-    red: { current: "bg-red-9 text-white", completed: "bg-red-9/20 text-red-11 hover:bg-red-9/30" },
-    violet: { current: "bg-violet-9 text-white", completed: "bg-violet-9/20 text-violet-11 hover:bg-violet-9/30" },
-    orange: { current: "bg-orange-9 text-white", completed: "bg-orange-9/20 text-orange-11 hover:bg-orange-9/30" },
-    mauve: { current: "bg-mauve-9 text-white", completed: "bg-mauve-9/20 text-mauve-11 hover:bg-mauve-9/30" },
-  };
 
   let globalIndex = -1;
 
@@ -156,8 +153,8 @@ export default function FlowStageControl({ opportunity, onMove, isMoving, blocke
                     const isCurrent = index === currentIndex;
                     const isUpcoming = index > currentIndex;
 
-                    const tone = flowStageTone(s, flow, stages);
-                    const classes = TONE_CLASSES[tone] || TONE_CLASSES.mauve;
+                    // A Stage's own color wins; one with none keeps the by-role fallback.
+                    const classes = stagePickerClass(dealStageAndTone(s.id, flowSnapshot?.snapshot_data, canvas).tone);
 
                     const isDestination = destinations.some((d) => d.id === s.id);
                     // A move skips gates only when going backward (#390, #831).
@@ -182,7 +179,7 @@ export default function FlowStageControl({ opportunity, onMove, isMoving, blocke
                           !isUpcoming && isDestination && disabled && "opacity-40 saturate-50",
                           isCompleted && classes.completed,
                           isCurrent && cn(classes.current, "shadow-inner"),
-                          isUpcoming && "bg-muted text-muted-foreground",
+                          isUpcoming && classes.upcoming,
                           isMoving && "pointer-events-none opacity-50",
                         )}
                         style={{
