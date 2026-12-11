@@ -15,7 +15,8 @@ import { meetingActions } from './meetingActions.js';
  * Edit, Send again and Cancel for one Activity (#628). Each button shows only when allowed.
  * `request` is { id, status, startsAt, applicantId, hasVenue }; `onDone` runs after any action succeeds.
  * `hasVenue` is true only for an Activity that holds a Venue, so the cancel question names a Venue only then.
- * `inSeries` (#1592) marks a date of a repeating series: Send again sends the whole series, as one.
+ * `inSeries` (#1592) marks a date of a repeating series: Send again opens the form, applies the fixes to every
+ * returned date and sends the whole series again, as one.
  */
 export default function MeetingActions({ request, onDone, allowHr = true }) {
   const { user } = useAuth();
@@ -24,7 +25,6 @@ export default function MeetingActions({ request, onDone, allowHr = true }) {
   const allowed = meetingActions({ ...request, viewerId: user?.id, isHr: allowHr && (ctx.isHr || ctx.isSuperAdmin) });
   const [form, setForm] = useState(null); // 'edit' | 'resend'
   const [cancelling, setCancelling] = useState(false);
-  const [resendingSeries, setResendingSeries] = useState(false);
   const [reason, setReason] = useState('');
 
   const { data: full } = useQuery({
@@ -37,15 +37,6 @@ export default function MeetingActions({ request, onDone, allowHr = true }) {
     refreshActivityQueries(queryClient);
     onDone?.();
   };
-
-  const resendSeries = useMutation({
-    mutationFn: () => meetingRequestService.resend({ requestId: request.id, actor: user }),
-    onSuccess: () => {
-      toast.success('Series sent again.');
-      refresh();
-    },
-    onError: (err) => toast.error(err.message),
-  });
 
   const cancel = useMutation({
     mutationFn: () => meetingRequestService.cancel({ requestId: request.id, reason: reason.trim(), actor: user }),
@@ -62,7 +53,7 @@ export default function MeetingActions({ request, onDone, allowHr = true }) {
   return (
     <div className="flex flex-wrap gap-2" data-testid="meeting-actions">
       {allowed.resend && (
-        <Button size="sm" onClick={() => (request.inSeries ? setResendingSeries(true) : setForm('resend'))}>
+        <Button size="sm" onClick={() => setForm('resend')}>
           Send again
         </Button>
       )}
@@ -87,15 +78,6 @@ export default function MeetingActions({ request, onDone, allowHr = true }) {
           }}
         />
       )}
-      <ConfirmDialog
-        open={resendingSeries}
-        onOpenChange={setResendingSeries}
-        title="Send the whole series again?"
-        description="Every returned date that is still ahead goes back to HR together, as one request."
-        confirmLabel="Send again"
-        cancelLabel="Not yet"
-        onConfirm={() => resendSeries.mutate()}
-      />
       <ConfirmDialog
         open={cancelling}
         onOpenChange={setCancelling}

@@ -18,7 +18,7 @@ import { formTypeOptions } from '@/utils/activityFiling';
 import { ACTIVITY_TYPE, MEETING_TYPE, MEETING_TYPE_LABEL, guestList, meetingRequestService, needsLink, needsVenue, requestDays } from '@/services/meetingRequestService';
 import { SELECTOR_TYPES } from '@/utils/resolvePeople';
 import { isIsoDate } from '@/utils/dateUtils.js';
-import { manilaToday, manilaTime } from '@/lib/manilaDate.js';
+import { manilaDate, manilaToday, manilaTime } from '@/lib/manilaDate.js';
 import { PURPOSE_MAX, activityFingerprint, defaultSlot, draftProblems, latestDate, manilaInstant } from './meetingDraft.js';
 import { useActivitySettings } from '@/hooks/useActivitySettings';
 import { enabledMeetingTypes, timeOptions } from '@/utils/activitySettings';
@@ -281,6 +281,32 @@ function MeetingRequestForm({ onClose, initial = {}, editing = null, resend = fa
           participantIds,
           actor: user,
         });
+        // #1592: a returned series is fixed as a whole: the same details go to every other returned date still ahead
+        // (each keeps its own day; a Venue picked for one date is kept unless this form changed the Venue), then the
+        // series goes back to HR as one.
+        if (resend && editing.series_id) {
+          const others = (await meetingRequestService.seriesDates(editing.id)).filter(
+            (d) => d.id !== editing.id && d.status === 'RETURNED' && new Date(d.starts_at) > clock(),
+          );
+          for (const d of others) {
+            const dayOf = manilaDate(d.starts_at);
+            await meetingRequestService.editRequest({
+              requestId: d.id,
+              activityType,
+              meetingType,
+              meetingLink,
+              venueId: venueId === (editing.venue_id ?? '') ? (d.venue?.id ?? venueId) : venueId,
+              startsAt: manilaInstant(dayOf, start),
+              endsAt: manilaInstant(dayOf, end),
+              days: [{ startsAt: manilaInstant(dayOf, start), endsAt: manilaInstant(dayOf, end) }],
+              facilitatorId,
+              purpose,
+              guests,
+              participantIds,
+              actor: user,
+            });
+          }
+        }
         if (resend) await meetingRequestService.resend({ requestId: editing.id, actor: user });
         return saved;
       }
@@ -341,6 +367,11 @@ function MeetingRequestForm({ onClose, initial = {}, editing = null, resend = fa
       }
     >
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {resend && editing?.series_id && (
+          <p className="rounded-md bg-muted/60 px-3 py-2 text-xs text-muted-foreground sm:col-span-2" data-testid="series-resend-note">
+            This Activity repeats. What you change here applies to every returned date of the series (each keeps its own day), and the whole series goes back to HR as one.
+          </p>
+        )}
         {!editing && !groupTask && <ActivityTemplatePicker settings={settings} meetingTypes={meetingTypeKeys} onApply={applyTemplateFields} />}
         <div className="sm:col-span-2">
           <FieldBox label="Activity type" required className="mb-1.5 block" />

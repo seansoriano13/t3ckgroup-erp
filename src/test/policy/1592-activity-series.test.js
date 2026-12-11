@@ -153,9 +153,10 @@ describe("filing a series", () => {
     })
 
     it("refuses a date in the past, a day over a year ahead, and naming no date", async () => {
-        const past = await fileSeries("ordinary", { p_dates: [day(-5), day(-4)] })
+        const venue = await newVenue()
+        const past = await fileSeries("ordinary", { p_venue_id: venue, p_dates: [day(-5), day(-4)] })
         expect(past.error?.message).toMatch(/past|started/i)
-        const far = await fileSeries("ordinary", { p_dates: [day(1), { ...day(0), starts_at: new Date(Date.now() + 400 * 86_400_000 + 1 * HOUR).toISOString(), ends_at: new Date(Date.now() + 400 * 86_400_000 + 2 * HOUR).toISOString() }] })
+        const far = await fileSeries("ordinary", { p_venue_id: venue, p_dates: [day(1), { ...day(0), starts_at: new Date(Date.now() + 400 * 86_400_000 + 1 * HOUR).toISOString(), ends_at: new Date(Date.now() + 400 * 86_400_000 + 2 * HOUR).toISOString() }] })
         expect(far.error?.message).toMatch(/one year/)
         const one = await fileSeries("ordinary", { p_dates: [day(nextBlock())] })
         expect(one.error?.message).toMatch(/at least two dates/)
@@ -312,7 +313,8 @@ describe("one approval for a series (the approval engine, Live)", () => {
     })
 
     it("opens a series approved by rule already approved, asking no one", async () => {
-        const { data } = await fileSeries("hr", { p_activity_type: "OPERATIONS_TASK", p_meeting_type: null })
+        // A department head files a task; a task needs no HR, so it is approved when filed.
+        const { data } = await fileSeries("head", { p_activity_type: "OPERATIONS_TASK", p_meeting_type: null })
         const approvals = await approvalsOf(data.ids)
         expect(approvals.map((a) => [a.record_id, a.state])).toEqual([[data.anchor_id, "approved"]])
         expect(await waitingFor("superAdmin", data.anchor_id)).toBe(false)
@@ -350,12 +352,20 @@ describe("the Calendar and the reminders", () => {
         const first = nextBlock()
         const { data } = await fileSeries("head", { first, p_activity_type: "OPERATIONS_TASK", p_meeting_type: null, p_facilitator_id: ids.head, p_participant_ids: [ids.hr] })
         const soon = quarterBlockStartIn(2)
+        // The next quarter hour can be up to 15 minutes away, right at the reminder lead; widen the lead for this test
+        // (and put it back), so the check does not depend on how close the clock is to a quarter hour.
+        const { error: se } = await svc().from("activity_general_settings").update({ reminder_minutes: 60 }).eq("id", true)
+        if (se) throw new Error(se.message)
         const { error: de } = await svc()
             .from("meeting_request_days")
             .update({ starts_at: soon.toISOString(), ends_at: new Date(soon.getTime() + QUARTER).toISOString() })
             .eq("request_id", data.ids[1])
         if (de) throw new Error(de.message)
-        await svc().rpc("send_meeting_reminders")
+        try {
+            await svc().rpc("send_meeting_reminders")
+        } finally {
+            await svc().from("activity_general_settings").update({ reminder_minutes: 15 }).eq("id", true)
+        }
         const reminded = await notices(data.ids, "MEETING_REMINDER")
         expect([...new Set(reminded.map((n) => n.reference_id))]).toEqual([data.ids[1]])
         expect(reminded.map((n) => n.recipient_id).sort()).toEqual([ids.head, ids.hr].sort())
