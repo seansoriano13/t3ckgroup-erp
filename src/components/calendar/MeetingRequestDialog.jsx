@@ -265,17 +265,11 @@ function MeetingRequestForm({ onClose, initial = {}, editing = null, resend = fa
   // #1602 Send again on a returned series: every returned date still ahead takes the form's times (and Venue, when the Venue
   // was changed), so a time or Venue change shows the booked dates again. Nothing to skip here: the series goes as one,
   // so a booked date holds Send back until the time or Venue is changed.
-  const resendRows = useMemo(
-    () => (resend && editing?.series_id ? (seriesRows ?? []).filter((d) => d.status === 'RETURNED' && new Date(d.starts_at) > now) : []),
-    [resend, editing, seriesRows, now],
-  );
+  const resendRows = resend && editing?.series_id ? (seriesRows ?? []).filter((d) => d.status === 'RETURNED' && new Date(d.starts_at) > now) : [];
   const venueMoved = venueId !== (editing?.venue_id ?? '');
   const timeMoved = Boolean(editing) && windowOk && (new Date(startsAt).getTime() !== new Date(editing.starts_at).getTime() || new Date(endsAt).getTime() !== new Date(editing.ends_at).getTime());
-  const resendChoices = useMemo(
-    () => ({ skipped: [], venues: venueMoved ? {} : Object.fromEntries(resendRows.filter((d) => d.venue?.id).map((d) => [manilaDate(d.starts_at), d.venue.id])) }),
-    [resendRows, venueMoved],
-  );
-  const resendDates = useMemo(() => resendRows.map((d) => manilaDate(d.starts_at)), [resendRows]);
+  const resendChoices = { skipped: [], venues: venueMoved ? {} : Object.fromEntries(resendRows.filter((d) => d.venue?.id).map((d) => [manilaDate(d.starts_at), d.venue.id])) };
+  const resendDates = resendRows.map((d) => manilaDate(d.starts_at));
   const resendBookings = useBookedDates({
     dates: resendDates, start, end, formVenueId: venueId, choices: resendChoices, excludeSeriesId: editing?.series_id ?? null,
     enabled: resendRows.length > 0 && windowOk && (venueMoved || timeMoved),
