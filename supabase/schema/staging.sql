@@ -21238,6 +21238,34 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.costing_matrices_seed_usual_costs()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_was text := coalesce(current_setting('costing.bypass', true), '');
+begin
+  -- Trusted write, like the other seeding of a new evaluation; costing_enforce_bands judges only what people type.
+  perform set_config('costing.bypass', 'on', true);
+
+  insert into public.costing_cost_rows (matrix_id, position, description, quantity, category_key, abc_pct)
+  select new.id,
+         row_number() over (order by k.sort, k.key),
+         k.label,
+         1,
+         k.key,
+         round((k.low_pct + k.high_pct) / 2, 2)
+    from public.costing_cost_categories k
+   where k.key in ('labor', 'logistics', 'equipment', 'permits', 'overhead')
+     and not exists (select 1 from public.costing_cost_rows r where r.matrix_id = new.id and r.category_key = k.key);
+
+  perform set_config('costing.bypass', v_was, true);
+  return null;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.costing_matrix_backfill(p_dry_run boolean DEFAULT true)
  RETURNS TABLE(flow_id uuid, flow_name text, opportunity_id uuid, sales_reference text, current_stage text, mounting_stage text, reason text, outcome text, matrix_id uuid)
  LANGUAGE plpgsql
@@ -43470,6 +43498,7 @@ CREATE TRIGGER costing_events_write AFTER INSERT OR DELETE OR UPDATE ON public.c
 CREATE TRIGGER costing_go_lock_totals BEFORE UPDATE ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_refuse_totals_when_locked();
 CREATE TRIGGER costing_matrices_approval_observe AFTER UPDATE OF compliance ON public.costing_matrices FOR EACH ROW WHEN ((old.compliance IS DISTINCT FROM new.compliance)) EXECUTE FUNCTION _approval_eval_verdict_observe();
 CREATE TRIGGER costing_matrices_bid_approval_observe AFTER UPDATE OF offer_mode, offer_total ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION _approval_bid_observe();
+CREATE TRIGGER costing_matrices_seed_usual_costs AFTER INSERT ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_matrices_seed_usual_costs();
 CREATE TRIGGER costing_matrices_touch BEFORE UPDATE ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_touch_updated_at();
 CREATE TRIGGER costing_matrix_verdict_guard BEFORE UPDATE ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_matrix_verdict_guard();
 CREATE TRIGGER costing_notify_compliance_officer AFTER INSERT OR UPDATE OF compliance_officer_id ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION _costing_notify_compliance_officer();

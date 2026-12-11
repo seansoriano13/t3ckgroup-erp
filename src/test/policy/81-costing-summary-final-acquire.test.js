@@ -23,7 +23,7 @@ import { ids, clientFor, ensureCastLoaded } from "./support/cast.js"
 import { serviceClient, rlsStatus } from "./support/stack.js"
 import { MARKER, makeSor } from "./support/rows.js"
 import { tryInsert, tryDelete, RLS_VIOLATION } from "./support/access.js"
-import { purgeCostingForSors } from "./support/costing.js"
+import { purgeCostingForSors, clearSeededCostRows } from "./support/costing.js"
 import { MATRIX_MONEY_BANDS, MATRIX_MONEY_TIERS, COMPONENT_COST_TIERS } from "../../constants/costing.js"
 
 const svc = () => serviceClient()
@@ -92,6 +92,7 @@ beforeAll(async () => {
     const opened = await svc().rpc("costing_open_matrix", { p_opportunity_id: sorId })
     if (opened.error) throw new Error(`costing_open_matrix: ${opened.error.message}`)
     matrixId = opened.data
+    await clearSeededCostRows(matrixId)
 
     lineId = (
         await asSvc(

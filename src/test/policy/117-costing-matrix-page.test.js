@@ -19,7 +19,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest"
 import { ids, clientFor, anonymousClient, ensureCastLoaded } from "./support/cast.js"
 import { serviceClient, sql } from "./support/stack.js"
 import { MARKER, makeSor } from "./support/rows.js"
-import { purgeCostingForSors } from "./support/costing.js"
+import { purgeCostingForSors, clearSeededCostRows } from "./support/costing.js"
 import { purgeIpas } from "./support/ipas.js"
 
 const svc = () => serviceClient()
@@ -68,6 +68,7 @@ beforeAll(async () => {
 
     const matrixA = (await svc().rpc("costing_open_matrix", { p_opportunity_id: sorA })).data
     const matrixB = (await svc().rpc("costing_open_matrix", { p_opportunity_id: sorB })).data
+    await clearSeededCostRows([matrixA, matrixB])
     const makeLine = async (matrixId, position, quantity) =>
         (await asSvc(svc().from("costing_tender_lines").insert({ matrix_id: matrixId, position, tender_specification: `Line ${position}`, quantity, created_by: ids.dealOwner }).select("id").single(), "line")).id
     const makeComponent = async (lineId, position, name, quantity) =>
@@ -230,6 +231,7 @@ describe("a cost with only an Acquire (#892)", () => {
         const sorD = await makeSor({ registeredBy: ids.dealOwner, dealOwnerId: ids.dealOwner, saleTypeId, flowStageId: stageId })
         sorIds.push(sorD)
         const matrixD = (await svc().rpc("costing_open_matrix", { p_opportunity_id: sorD })).data
+        await clearSeededCostRows(matrixD)
         const line = (await asSvc(
             svc().from("costing_tender_lines").insert({ matrix_id: matrixD, position: 1, tender_specification: "Line D", quantity: 1, created_by: ids.dealOwner }).select("id").single(),
             "line D",

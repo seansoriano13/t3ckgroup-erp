@@ -509,6 +509,36 @@ describe("the Costing Desk", () => {
       expect(within(screen.getByTestId("component-totals")).queryByText(/100,000/)).not.toBeInTheDocument();
     });
 
+    // #1604: an evaluation made before the guide pre-filled its rows keeps an empty usual line; it offers the guide's middle percent.
+    it("offers the cost guide's middle percent on an empty usual line, and saves it only once accepted", async () => {
+      seedComponents();
+      db.seed("costing_cost_categories", { key: "labor", label: "Labor", low_pct: 8, high_pct: 15, sort: 2 });
+      stubCostingMatrixRpcs({ tier: "closed_book", bands: ["sales", "purchasing"] });
+      const user = openDesk(deal);
+
+      await openStep("Other costs");
+      const accept = await screen.findByRole("button", { name: "Use 11.5% of the ABC" });
+      expect(screen.getByLabelText("Percent of the ABC for Labor")).toHaveAttribute("placeholder", "11.5");
+      // Showing the suggestion writes nothing.
+      expect(db.rows("costing_cost_rows")).toHaveLength(0);
+
+      await user.click(accept);
+      await waitFor(() => expect(db.rows("costing_cost_rows")).toHaveLength(1));
+      expect(db.rows("costing_cost_rows")[0]).toMatchObject({ category_key: "labor", abc_pct: 11.5 });
+      await waitFor(() => expect(screen.queryByRole("button", { name: "Use 11.5% of the ABC" })).not.toBeInTheDocument());
+    });
+
+    it("offers no suggestion to someone who cannot add Other costs rows", async () => {
+      seedComponents();
+      db.seed("costing_cost_categories", { key: "labor", label: "Labor", low_pct: 8, high_pct: 15, sort: 2 });
+      stubCostingMatrixRpcs({ tier: "cost", bands: [] });
+      openDesk(deal);
+
+      await openStep("Other costs");
+      await screen.findByTestId("corridor-other-costs");
+      expect(screen.queryByTestId("other-cost-suggestion")).not.toBeInTheDocument();
+    });
+
     it("types a cost as a percent of the ABC, and removes a cost once it is confirmed", async () => {
       seedComponents();
       db.seed("costing_cost_categories", { key: "labor", label: "Labor", low_pct: 8, high_pct: 15, sort: 2 });
