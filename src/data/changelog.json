@@ -1,6 +1,20 @@
 [
     {
         "date": "2026-12-11",
+        "time": "07:52",
+        "title": "Approval counts that match",
+        "version": "1.28.2",
+        "modules": [
+            "approvals"
+        ],
+        "changes": [
+            "The number beside each page under Approvals is back, and it matches what the page shows when you open it.",
+            "For Super Admins, All now opens on My team: only the approvals asked of you. Choose System-wide to see everyone's."
+        ],
+        "link": "/approvals/all"
+    },
+    {
+        "date": "2026-12-11",
         "time": "07:29",
         "title": "Mark menu items as Beta",
         "version": "1.28.1",

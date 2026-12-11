@@ -13,7 +13,7 @@ import { canReadIpas, getPermissionContext, userIsRequestApprover } from "../uti
 import { purchaseRequestService } from "../services/purchaseRequestService";
 import { approvalQueueFor } from "../components/purchase-request/queryKeys";
 import { IPAS_APPROVAL_TYPE_OF_SECTION } from "../constants/ipas";
-import { useApprovalWaiting } from "../components/approval/useApprovalEngine";
+import { isAskedOfMe, useApprovalWaiting } from "../components/approval/useApprovalEngine";
 
 /** The engine type of each leave request type the head queue returns (#1523, #1524). */
 const LEAVE_APPROVAL_TYPE_OF_REQUEST = { SIL: "sil_leave", LWOP: "lwop_leave", OFFSET: "offset_leave", OVERTIME: "overtime", UNDERTIME: "undertime" };
@@ -124,8 +124,8 @@ export function useNavBadges(user) {
   // 6. Purchase Requests waiting for approval (spec #1493), for the Request approver list. Same query
   // and key as the Approval Center tab, so the count equals the rows on open.
   const isRequestApprover = userIsRequestApprover(user);
-  // 7. The approval engine (#1513): everything Live that waits for me, the All page's own list, so the
-  // count equals the rows. A type's own link carries no count of its own once it is Live.
+  // 7. The approval engine (#1513): everything Live that waits for me, the All page's own list. Each page's
+  // chip is the number that page opens on, and All's is its My team view, so a record is counted on both.
   const engine = useApprovalWaiting(user);
   const engineLive = engine.live.length > 0;
   const { data: waitingRequests = [] } = useQuery({
@@ -134,21 +134,26 @@ export function useNavBadges(user) {
     enabled: !!user?.id && isRequestApprover && !engine.isLoading && !engine.live.some((d) => d.key === "request_approval"),
     staleTime: NAV_BADGE_STALE_MS,
   });
-  const purchaseRequestApprovals = isRequestApprover && !engine.live.some((d) => d.key === "request_approval") ? waitingRequests.length : 0;
+  const waitingOf = (...keys) => engine.rows.filter((r) => keys.includes(r.type_key)).length;
+  const purchaseRequestApprovals = !isRequestApprover
+    ? 0
+    : engine.live.some((d) => d.key === "request_approval")
+      ? waitingOf("request_approval")
+      : waitingRequests.length;
   // 2. (counted here, after the engine) Pending leave/overtime requests routed to this head. A leave type that is
-  // Live is in the engine's own count (#1523), so the old queue leaves it out and nobody is counted twice.
+  // Live is counted from the engine's list (#1523), and the old queue leaves it out, as the page does.
   const liveKeys = engine.live.map((d) => d.key);
-  // Activities that are Live are in the engine's own count (#1515), so the old count drops out and nobody is counted twice.
-  const meetingApprovals = liveKeys.includes("activity") ? 0 : meetingApprovalsOld;
+  const meetingApprovals = liveKeys.includes("activity") ? waitingOf("activity") : meetingApprovalsOld;
   const leaveApprovals =
     isSuperAdmin || isHead || isHr
-      ? pendingHeadApprovals.filter((r) => !liveKeys.includes(LEAVE_APPROVAL_TYPE_OF_REQUEST[r.requestType])).length
+      ? pendingHeadApprovals.filter((r) => !liveKeys.includes(LEAVE_APPROVAL_TYPE_OF_REQUEST[r.requestType])).length +
+        waitingOf(...Object.values(LEAVE_APPROVAL_TYPE_OF_REQUEST))
       : 0;
 
   return {
-    // Tasks that are Live are in the engine's own count (#1521), so the old count drops out and nobody is counted twice.
-    taskApprovals: liveKeys.includes("task") ? 0 : taskApprovals,
-    allApprovals: engine.rows.length,
+    // Task Approvals still lists from the tasks themselves, Live or not (#1521), so its count does too.
+    taskApprovals,
+    allApprovals: engine.rows.filter(isAskedOfMe).length,
     // Someone asked at a Live type sees All: on an approver list, or with a record waiting (a Group Task Evaluator is on no list).
     allApprovalsVisible: engineLive && (engine.rows.length > 0 || isRequestApprover || !!(user?.is_on_evaluation_list ?? user?.isOnEvaluationList)),
     purchaseRequestApprovals,

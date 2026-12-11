@@ -17489,13 +17489,14 @@ AS $function$
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.approval_waiting_for_me(p_type text DEFAULT NULL::text)
- RETURNS TABLE(approval_id uuid, type_key text, type_label text, record_id uuid, step_key text, step_word text, ref text, title text, person_id uuid, person_name text, opened_at timestamp with time zone)
+ RETURNS TABLE(approval_id uuid, type_key text, type_label text, record_id uuid, step_key text, step_word text, ref text, title text, person_id uuid, person_name text, opened_at timestamp with time zone, asked boolean)
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
 declare
   v_actor uuid := public.get_employee_id();
+  v_super boolean := coalesce(public.is_super_admin(), false);
 begin
   if v_actor is null then
     return;
@@ -17505,7 +17506,9 @@ begin
            cs.s->>'key', cs.s->>'word',
            c.card->>'ref', c.card->>'title',
            nullif(c.card->>'person_id', '')::uuid, c.card->>'person_name',
-           coalesce(nullif(c.card->>'opened_at', '')::timestamptz, a.opened_at)
+           coalesce(nullif(c.card->>'opened_at', '')::timestamptz, a.opened_at),
+           -- A Super Admin may answer anyone's, but is asked only when the step names them.
+           not v_super or v_actor in (select public._approval_step_people(cs.s, a.record_id))
       from public.approvals a
       join public.approval_types t on t.key = a.type_key and t.mode = 'live'
       cross join lateral (select a.steps -> (a.current_step - 1) as s) cs
