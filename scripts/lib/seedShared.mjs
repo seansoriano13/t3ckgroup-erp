@@ -79,6 +79,7 @@ export const SEED_TABLES = [
   "committee_task_activity",
   "committee_task_logs",
   "committee_task_tags",
+  "committee_task_references",
   "task_tags",
   "notifications",
   "sor_inclusions",
