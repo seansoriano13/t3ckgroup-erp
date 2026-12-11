@@ -62,7 +62,7 @@ import GroupTaskMemberRail from "./GroupTaskMemberRail";
 import GroupTaskMemberPanel from "./GroupTaskMemberPanel";
 import { groupTaskTemplateService } from "@/services/groupTaskTemplateService";
 import { computeDueDateOffsetDays } from "../utils/templateApply";
-import { getDueCountdown, dueDateInputValue, dueDateFromInput } from "../utils/dueCountdown";
+import { getDueCountdown, dueToneClass, dueDateInputValue, dueDateFromInput } from "../utils/dueCountdown";
 import SaveGroupTaskTemplateModal from "./SaveGroupTaskTemplateModal";
 import {
   hasChecklistContent,
@@ -919,7 +919,7 @@ export default function GroupTaskDetailModal({
                       <Calendar size={14} className="text-mauve-9" /> Due{" "}
                       {formatDueDate(task.due_date)}
                       {countdown && (
-                        <span className={countdown.overdue ? "text-destructive font-bold" : ""}>
+                        <span className={dueToneClass(countdown.tone)}>
                           ({countdown.label})
                         </span>
                       )}

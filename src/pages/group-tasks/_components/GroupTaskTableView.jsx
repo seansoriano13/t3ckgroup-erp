@@ -24,7 +24,7 @@ import StatusBadge from "../../../components/StatusBadge";
 import HighlightText from "../../../components/HighlightText";
 import EmptyState from "../../../components/ui/EmptyState";
 import { formatDueDate } from "../../../utils/formatDate";
-import { getDueCountdown } from "../utils/dueCountdown";
+import { getDueCountdown, dueToneClass } from "../utils/dueCountdown";
 import { useEmployeeAvatarMap } from "../../../hooks/useEmployeeAvatarMap";
 import { SorLinkChip } from "../../../components/ui/SorLinkChip";
 import { Button } from "@/components/ui/button";
@@ -232,10 +232,8 @@ export default function GroupTaskTableView({
 
                 const isHrPending = task.status === "HR_PENDING";
                 const isHrVerified = task.status === "HR_VERIFIED";
-                const isOverdue =
-                  task.due_date &&
-                  new Date(task.due_date) < new Date() &&
-                  task.status === "ACTIVE";
+                const countdown = task.status === "ACTIVE" ? getDueCountdown(task.due_date) : null;
+                const isOverdue = countdown?.tone === "overdue";
 
                 return (
                   <TableRow
@@ -347,21 +345,17 @@ export default function GroupTaskTableView({
                         <div className="flex flex-col">
                           <span
                             className={`text-[12px] font-medium flex items-center gap-1 ${
-                              isOverdue
-                                ? "text-destructive font-semibold"
-                                : "text-foreground"
+                              isOverdue ? dueToneClass("overdue") : "text-foreground"
                             }`}
                           >
                             <Calendar size={12} className="shrink-0 opacity-70" />
                             {formatDueDate(task.due_date)}
                           </span>
-                          {task.status === "ACTIVE" && getDueCountdown(task.due_date) && (
+                          {countdown && (
                             <span
-                              className={`text-label font-bold tracking-tight ${
-                                isOverdue ? "text-destructive" : "text-muted-foreground"
-                              }`}
+                              className={`text-label font-medium tracking-tight ${dueToneClass(countdown.tone)}`}
                             >
-                              {getDueCountdown(task.due_date).label}
+                              {countdown.label}
                             </span>
                           )}
                         </div>
