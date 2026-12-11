@@ -192,7 +192,12 @@ begin
   end if;
 
   select st.notify_on_enter into v_list from public.flow_stages st where st.id = p_stage_id;
-  return coalesce(v_list, '[]'::jsonb);
+  v_list := coalesce(v_list, '[]'::jsonb);
+  -- An older snapshot may name a Notice of Award Stage the live flow has since moved: it still tells Purchasing.
+  if v_list = '[]'::jsonb and p_stage_id = public._sor_award_stage_id(p_opportunity_id) then
+    v_list := '[{"type":"purchasing"}]'::jsonb;
+  end if;
+  return v_list;
 end;
 $$;
 

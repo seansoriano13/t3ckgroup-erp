@@ -582,13 +582,19 @@ describe("comparing two Flow Snapshots", () => {
   })
 
   // #1401 — a Stage's "tell people" list: missing on one side is no change, and [] is the same as unset.
-  it("does not count a tell-people list the older Snapshot never recorded, or an empty one", () => {
+  it("reads an older Snapshot without a tell-people list as Purchasing on the award Stage, nobody elsewhere", () => {
     const withList = {
       ...base,
-      stages: base.stages.map((s) => ({ ...s, notify_on_enter: [{ type: "purchasing" }] })),
+      stages: base.stages.map((s) => ({
+        ...s,
+        notify_on_enter: s.id === "s-lead" ? [{ type: "purchasing" }] : [],
+      })),
     }
-    expect(diffFlowSnapshots(base, withList).hasChanges).toBe(false)
-    expect(diffFlowSnapshots(withList, base).hasChanges).toBe(false)
+    const older = { ...base, awardStageId: "s-lead" }
+    const newer = { ...withList, awardStageId: "s-lead" }
+    expect(diffFlowSnapshots(older, newer).hasChanges).toBe(false)
+    // Someone added since is a change, so it can be published.
+    expect(diffFlowSnapshots(base, withList).stages.changed.map((c) => c.id)).toEqual(["s-lead"])
 
     const empty = { ...base, stages: base.stages.map((s) => ({ ...s, notify_on_enter: [] })) }
     expect(diffFlowSnapshots(empty, empty).hasChanges).toBe(false)
