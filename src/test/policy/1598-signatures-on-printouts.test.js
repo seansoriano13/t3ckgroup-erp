@@ -205,6 +205,84 @@ describe("HR form signatures", () => {
     })
 })
 
+describe("paths a client can write", () => {
+    const pendingForm = async () => {
+        const form = crypto.randomUUID()
+        made.forms.push(form)
+        await seed(async (c) => {
+            await c.query(
+                `insert into public.overtime_requests (id, employee_id, date, hours, status, head_id) values ($1, $2, current_date, 1, 'PENDING', $3)`,
+                [form, ids.ordinary, ids.dealOwner],
+            )
+        })
+        return form
+    }
+    const asOrdinary = async (patch, form) => (await clientFor("ordinary")).from("overtime_requests").update(patch).eq("id", form).select()
+
+    it("refuses a forged path on one's own form, in any of the three columns", async () => {
+        const victim = await upload("support")
+        for (const column of ["employee_signature_version", "head_signature_version", "hr_signature_version"]) {
+            const form = await pendingForm()
+            const { error } = await asOrdinary({ status: "CANCELLED", [column]: victim }, form)
+            expect(error?.code, column).toBe("42501")
+        }
+    })
+
+    it("still lets the employee withdraw with their own file, or with none", async () => {
+        const mine = await upload("ordinary")
+        const form = await pendingForm()
+        const { data, error } = await asOrdinary({ status: "CANCELLED", employee_signature_version: mine }, form)
+        expect(error).toBeNull()
+        expect(data).toHaveLength(1)
+        const second = await pendingForm()
+        expect((await asOrdinary({ status: "CANCELLED", hr_signature_version: null }, second)).error).toBeNull()
+    })
+
+    it("does not open a file on a form whose path sits in someone else's folder", async () => {
+        const victim = await upload("support")
+        const form = crypto.randomUUID()
+        made.forms.push(form)
+        // Written with the service role, as a forged value that got past the guard would be.
+        await seed(async (c) => {
+            await c.query(
+                `insert into public.overtime_requests (id, employee_id, date, hours, head_id, employee_signature_version, head_signature_version, hr_signature_version, hr_processed_by)
+                 values ($1, $2, current_date, 1, $3, $4, $4, $4, $3)`,
+                [form, ids.ordinary, ids.dealOwner, victim],
+            )
+        })
+        expect(await canDownload("ordinary", victim)).toBe(false)
+        expect(await canDownload("dealOwner", victim)).toBe(false)
+    })
+
+    it("refuses saving a signature path in another employee's folder, and does not open it through a signed slip", async () => {
+        const victim = await upload("support")
+        const { error } = await (await clientFor("ordinary")).from("employees").update({ signature_path: victim }).eq("id", ids.ordinary)
+        expect(error?.code).toBe("42501")
+
+        // Even if such a path got stored (service role), the signer's own folder must match.
+        await setSignaturePath("ordinary", victim)
+        const slip = crypto.randomUUID()
+        made.slips.push(slip)
+        await seed(async (c) => {
+            await c.query(
+                `insert into public.transmittals (id, number, origin, priority, entity, prepared_by, state)
+                 values ($1, $2, 'purchasing', 'low', 'T3ck', $3, 'warehouse_checking')`,
+                [slip, `TG03-F1598-${tag}`, ids.warehouse],
+            )
+            await c.query(
+                `insert into public.transmittal_stages (transmittal_id, stage, first_signer_id, first_signed_at)
+                 values ($1, 'warehouse_checking', $2, now())`,
+                [slip, ids.ordinary],
+            )
+        })
+        expect(await canDownload("outsider", victim)).toBe(false)
+        await setSignaturePath("ordinary", null)
+
+        const own = await upload("ordinary")
+        expect((await (await clientFor("ordinary")).from("employees").update({ signature_path: own }).eq("id", ids.ordinary)).error).toBeNull()
+    })
+})
+
 describe("what stays as it was", () => {
     it("keeps the own-file rule, and refuses a file nobody printed", async () => {
         const mine = await upload("ordinary")

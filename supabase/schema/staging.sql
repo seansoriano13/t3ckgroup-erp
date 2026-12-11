@@ -24430,6 +24430,22 @@ BEGIN
 END;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.employees_signature_path_guard()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+begin
+  if current_user = 'authenticated'
+     and new.signature_path is not null
+     and (tg_op = 'INSERT' or new.signature_path is distinct from old.signature_path)
+     and not public.signature_path_is_own_folder(new.signature_path, new.id) then
+    raise exception 'A signature must be saved in the employee''s own folder.' using errcode = '42501';
+  end if;
+  return new;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.file_meeting_request(p_venue_id uuid, p_starts_at timestamp with time zone, p_ends_at timestamp with time zone, p_facilitator_id uuid, p_purpose text, p_guests text[] DEFAULT '{}'::text[], p_participant_ids uuid[] DEFAULT '{}'::uuid[], p_head_id uuid DEFAULT NULL::uuid, p_meeting_type text DEFAULT NULL::text, p_meeting_link text DEFAULT NULL::text, p_guest_emails text[] DEFAULT '{}'::text[], p_activity_type text DEFAULT 'MEETING'::text, p_days jsonb DEFAULT NULL::jsonb, p_group_task_id uuid DEFAULT NULL::uuid)
  RETURNS uuid
  LANGUAGE plpgsql
@@ -32521,6 +32537,138 @@ BEGIN
 END;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.printed_signature_readable(p_name text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select p_name is not null
+     and (
+       -- S0 Evaluation: the signature kept on a sign-off that was not declined.
+       exists (
+         select 1
+           from public.costing_signoffs s
+          where s.signature_version = p_name
+            and split_part(p_name, '/', 1) = s.signed_by::text
+            and not s.signature_declined
+            and public.costing_can_read(public.costing_matrix_opp(s.matrix_id))
+       )
+       -- Canvass: the Canvasser's current signature.
+       or exists (
+         select 1
+           from public.employees e
+           join public.request_canvasses c on c.canvasser_id = e.id
+          where e.signature_path = p_name
+            and split_part(p_name, '/', 1) = e.id::text
+            and public.canvass_request_can_read(c.request_id)
+       )
+       -- Transmittal and TSR: a stage signer's current signature, not declined.
+       or exists (
+         select 1
+           from public.employees e
+           join public.transmittal_stages g
+             on (g.first_signer_id = e.id and g.first_signed_at is not null and not g.first_signature_declined)
+             or (g.second_signer_id = e.id and g.second_signed_at is not null and not g.second_signature_declined)
+          where e.signature_path = p_name
+            and split_part(p_name, '/', 1) = e.id::text
+            and public.transmittal_can_read(g.transmittal_id)
+       )
+       -- Transmittal: a Check by signer's current signature, not declined.
+       or exists (
+         select 1
+           from public.employees e
+           join public.transmittals t
+             on (t.check_by_first_id = e.id and t.check_by_first_at is not null and not t.check_by_first_signature_declined)
+             or (t.check_by_second_id = e.id and t.check_by_second_at is not null and not t.check_by_second_signature_declined)
+          where e.signature_path = p_name
+            and split_part(p_name, '/', 1) = e.id::text
+            and public.transmittal_can_read(t.id)
+       )
+       -- HR forms: the employee's, Head's and HR's kept signatures, on a form the caller can read.
+       or exists (
+         with me as (
+           select e.id,
+                  (coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false) or coalesce(e.can_manage_leaves, false)) as wide
+             from public.employees e
+            where e.id = public.get_employee_id()
+         )
+         select 1
+           from me, public.sil_leaves f
+          where (
+                  (f.employee_signature_version = p_name and split_part(p_name, '/', 1) = f.employee_id::text)
+               or (f.head_signature_version = p_name and split_part(p_name, '/', 1) = f.head_id::text)
+               or (f.hr_signature_version = p_name and split_part(p_name, '/', 1) = f.hr_processed_by::text)
+              )
+            and (me.wide or f.employee_id = me.id or f.head_id = me.id)
+       )
+       or exists (
+         with me as (
+           select e.id,
+                  (coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false) or coalesce(e.can_manage_leaves, false)) as wide
+             from public.employees e
+            where e.id = public.get_employee_id()
+         )
+         select 1
+           from me, public.offset_leaves f
+          where (
+                  (f.employee_signature_version = p_name and split_part(p_name, '/', 1) = f.employee_id::text)
+               or (f.head_signature_version = p_name and split_part(p_name, '/', 1) = f.head_id::text)
+               or (f.hr_signature_version = p_name and split_part(p_name, '/', 1) = f.hr_processed_by::text)
+              )
+            and (me.wide or f.employee_id = me.id or f.head_id = me.id)
+       )
+       or exists (
+         with me as (
+           select e.id,
+                  (coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false) or coalesce(e.can_manage_leaves, false)) as wide
+             from public.employees e
+            where e.id = public.get_employee_id()
+         )
+         select 1
+           from me, public.lwop_leaves f
+          where (
+                  (f.employee_signature_version = p_name and split_part(p_name, '/', 1) = f.employee_id::text)
+               or (f.head_signature_version = p_name and split_part(p_name, '/', 1) = f.head_id::text)
+               or (f.hr_signature_version = p_name and split_part(p_name, '/', 1) = f.hr_processed_by::text)
+              )
+            and (me.wide or f.employee_id = me.id or f.head_id = me.id)
+       )
+       or exists (
+         with me as (
+           select e.id,
+                  (coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false) or coalesce(e.can_manage_leaves, false)) as wide
+             from public.employees e
+            where e.id = public.get_employee_id()
+         )
+         select 1
+           from me, public.overtime_requests f
+          where (
+                  (f.employee_signature_version = p_name and split_part(p_name, '/', 1) = f.employee_id::text)
+               or (f.head_signature_version = p_name and split_part(p_name, '/', 1) = f.head_id::text)
+               or (f.hr_signature_version = p_name and split_part(p_name, '/', 1) = f.hr_processed_by::text)
+              )
+            and (me.wide or f.employee_id = me.id or f.head_id = me.id)
+       )
+       or exists (
+         with me as (
+           select e.id,
+                  (coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false) or coalesce(e.can_manage_leaves, false)) as wide
+             from public.employees e
+            where e.id = public.get_employee_id()
+         )
+         select 1
+           from me, public.undertime_requests f
+          where (
+                  (f.employee_signature_version = p_name and split_part(p_name, '/', 1) = f.employee_id::text)
+               or (f.head_signature_version = p_name and split_part(p_name, '/', 1) = f.head_id::text)
+               or (f.hr_signature_version = p_name and split_part(p_name, '/', 1) = f.hr_processed_by::text)
+              )
+            and (me.wide or f.employee_id = me.id or f.head_id = me.id)
+       )
+     );
+$function$
+;
 CREATE OR REPLACE FUNCTION public.protect_task_verification()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -36871,6 +37019,16 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.signature_path_is_own_folder(p_path text, p_folder uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+  select p_folder is not null
+     and p_path like p_folder::text || '/%'
+$function$
+;
 CREATE OR REPLACE FUNCTION public.sor_access_contact(p_opportunity_id uuid)
  RETURNS TABLE(deal_owner_name text)
  LANGUAGE sql
@@ -40988,6 +41146,49 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.time_off_signature_paths_guard()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_me uuid;
+  v_wide boolean;
+begin
+  if current_user <> 'authenticated' then
+    return new;
+  end if;
+  v_me := public.get_employee_id();
+  select coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false) or coalesce(e.can_manage_leaves, false)
+    into v_wide
+    from public.employees e where e.id = v_me;
+
+  -- The employee's copy: their own file, or (HR filing for them) the employee's file.
+  if new.employee_signature_version is not null
+     and (tg_op = 'INSERT' or new.employee_signature_version is distinct from old.employee_signature_version)
+     and not (
+       public.signature_path_is_own_folder(new.employee_signature_version, v_me)
+       or (coalesce(v_wide, false) and public.signature_path_is_own_folder(new.employee_signature_version, new.employee_id))
+     ) then
+    raise exception 'You can only apply your own signature to this form.' using errcode = '42501';
+  end if;
+
+  if new.head_signature_version is not null
+     and (tg_op = 'INSERT' or new.head_signature_version is distinct from old.head_signature_version)
+     and not public.signature_path_is_own_folder(new.head_signature_version, v_me) then
+    raise exception 'You can only apply your own signature to this form.' using errcode = '42501';
+  end if;
+
+  if new.hr_signature_version is not null
+     and (tg_op = 'INSERT' or new.hr_signature_version is distinct from old.hr_signature_version)
+     and not public.signature_path_is_own_folder(new.hr_signature_version, v_me) then
+    raise exception 'You can only apply your own signature to this form.' using errcode = '42501';
+  end if;
+
+  return new;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.toggle_chat_reaction(p_table text, p_message_id uuid, p_user_id uuid, p_emoji text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -43432,6 +43633,12 @@ $function$
 CREATE TRIGGER activity_general_settings_touch BEFORE UPDATE ON public.activity_general_settings FOR EACH ROW EXECUTE FUNCTION activity_general_settings_touch();
 CREATE TRIGGER activity_type_settings_guard BEFORE UPDATE ON public.activity_type_settings FOR EACH ROW EXECUTE FUNCTION activity_type_settings_guard();
 CREATE TRIGGER approval_steps_guard BEFORE UPDATE ON public.approval_steps FOR EACH ROW EXECUTE FUNCTION _approval_step_guard();
+CREATE TRIGGER employees_signature_path_guard BEFORE INSERT OR UPDATE OF signature_path ON public.employees FOR EACH ROW EXECUTE FUNCTION employees_signature_path_guard();
+CREATE TRIGGER time_off_signature_paths_guard BEFORE INSERT OR UPDATE ON public.lwop_leaves FOR EACH ROW EXECUTE FUNCTION time_off_signature_paths_guard();
+CREATE TRIGGER time_off_signature_paths_guard BEFORE INSERT OR UPDATE ON public.offset_leaves FOR EACH ROW EXECUTE FUNCTION time_off_signature_paths_guard();
+CREATE TRIGGER time_off_signature_paths_guard BEFORE INSERT OR UPDATE ON public.overtime_requests FOR EACH ROW EXECUTE FUNCTION time_off_signature_paths_guard();
+CREATE TRIGGER time_off_signature_paths_guard BEFORE INSERT OR UPDATE ON public.sil_leaves FOR EACH ROW EXECUTE FUNCTION time_off_signature_paths_guard();
+CREATE TRIGGER time_off_signature_paths_guard BEFORE INSERT OR UPDATE ON public.undertime_requests FOR EACH ROW EXECUTE FUNCTION time_off_signature_paths_guard();
 CREATE TRIGGER trg_committee_task_activity_update_guard BEFORE UPDATE ON public.committee_task_activity FOR EACH ROW EXECUTE FUNCTION chat_message_update_guard();
 CREATE TRIGGER committee_task_logs_approval_observe AFTER INSERT ON public.committee_task_logs FOR EACH ROW WHEN ((new.action = 'HR_REJECTED'::text)) EXECUTE FUNCTION _approval_observe_group_task_log();
 CREATE TRIGGER trg_committee_task_logs_stamp_actor BEFORE INSERT ON public.committee_task_logs FOR EACH ROW EXECUTE FUNCTION committee_task_logs_stamp_actor();
