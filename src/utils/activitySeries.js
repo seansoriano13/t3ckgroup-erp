@@ -47,8 +47,24 @@ export const isoWeekday = (ymd) => {
   return js === 0 ? 7 : js;
 };
 
-/** The rule a form starts with for a first date: nothing repeats. */
-export const NO_REPEAT = null;
+/**
+ * What the form's Repeat control holds. `mode` is the pick in the first box; the rest is only read for the
+ * mode that uses it. The first date is not in here: it is the form's own date.
+ */
+export const INITIAL_REPEAT = { mode: 'NONE', every: 1, unit: 'day', weekdays: [], endKind: 'after', endDate: '', endCount: 8 };
+
+/** The form's Repeat control as a rule, or null while nothing repeats. */
+export function ruleFromRepeat(repeat) {
+  if (!repeat || repeat.mode === 'NONE') return null;
+  const unit = { DAILY: 'day', WEEKLY: 'week', MONTHLY: 'month' }[repeat.mode] ?? repeat.unit;
+  const every = repeat.mode === 'CUSTOM' ? Number(repeat.every) : 1;
+  return {
+    unit,
+    every,
+    weekdays: unit === 'week' ? repeat.weekdays ?? [] : [],
+    ends: repeat.endKind === 'on' ? { kind: 'on', date: repeat.endDate } : { kind: 'after', count: Number(repeat.endCount) },
+  };
+}
 
 /** A rule's week days, sorted and with no repeats; a weekly rule with none repeats on the first date's week day. */
 const weekdaysOf = (rule, startDate) => {
@@ -192,6 +208,7 @@ export function ruleParams(rule) {
 export function ruleProblem(rule, { dates, startDate }) {
   if (!rule) return null;
   const ends = rule.ends ?? {};
+  if (!(Number(rule.every) >= 1 && Number(rule.every) <= 99)) return 'Repeat every 1 to 99 days, weeks or months.';
   if (ends.kind === 'on') {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(ends.date ?? ''))) return 'Choose the date the series ends on.';
     if (ends.date < startDate) return 'The series cannot end before it starts.';

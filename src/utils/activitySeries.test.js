@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { MAX_SERIES_DATES, describeRule, describeSeries, isoWeekday, ruleParams, ruleProblem, seriesDates } from './activitySeries.js';
+import { INITIAL_REPEAT, MAX_SERIES_DATES, describeRule, describeSeries, isoWeekday, ruleFromRepeat, ruleParams, ruleProblem, seriesDates } from './activitySeries.js';
 
 const LATEST = '2027-12-31';
 const dates = (startDate, rule, latest = LATEST) => seriesDates({ startDate, rule, latest }).dates;
@@ -114,5 +114,18 @@ describe('ruleParams and ruleProblem', () => {
     expect(ruleProblem(rule({ ends: { kind: 'after', count: '' } }), { dates: [], startDate: '2027-03-01' })).toMatch(/how many times/);
     expect(ruleProblem(rule({ unit: 'week', weekdays: [] }), { dates: ok, startDate: '2027-03-01' })).toMatch(/week day/);
     expect(ruleProblem(rule({ ends: { kind: 'after', count: 1 } }), { dates: ['2027-03-01'], startDate: '2027-03-01' })).toMatch(/only one date/);
+  });
+});
+
+describe('ruleFromRepeat', () => {
+  it('turns the Repeat control into a rule, or null while nothing repeats', () => {
+    expect(ruleFromRepeat(INITIAL_REPEAT)).toBeNull();
+    expect(ruleFromRepeat({ ...INITIAL_REPEAT, mode: 'DAILY' })).toEqual({ unit: 'day', every: 1, weekdays: [], ends: { kind: 'after', count: 8 } });
+    expect(ruleFromRepeat({ ...INITIAL_REPEAT, mode: 'WEEKLY', weekdays: [2, 4], endKind: 'on', endDate: '2027-06-01' })).toEqual({
+      unit: 'week', every: 1, weekdays: [2, 4], ends: { kind: 'on', date: '2027-06-01' },
+    });
+    expect(ruleFromRepeat({ ...INITIAL_REPEAT, mode: 'MONTHLY', weekdays: [3] })).toEqual({ unit: 'month', every: 1, weekdays: [], ends: { kind: 'after', count: 8 } });
+    expect(ruleFromRepeat({ ...INITIAL_REPEAT, mode: 'CUSTOM', every: '3', unit: 'month' })).toMatchObject({ unit: 'month', every: 3 });
+    expect(ruleProblem(ruleFromRepeat({ ...INITIAL_REPEAT, mode: 'CUSTOM', every: '0' }), { dates: ['2027-03-01', '2027-03-02'], startDate: '2027-03-01' })).toMatch(/1 to 99/);
   });
 });

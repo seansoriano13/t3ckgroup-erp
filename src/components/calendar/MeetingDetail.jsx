@@ -5,6 +5,7 @@ import { ExternalLink } from '@/components/ui/external-link';
 import { SlideOverBody } from '@/components/ui/SlideOver';
 import { DetailRow, DetailSection, PersonChip } from '@/components/ui/DetailParts';
 import { ACTIVITY_TYPE_LABEL, MEETING_STATUS_LABEL, MEETING_TYPE_LABEL, guestList, guestText, safeLink } from '@/services/meetingRequestService';
+import { describeSeries } from '@/utils/activitySeries.js';
 import MeetingActions from './MeetingActions.jsx';
 import GroupTaskLink from './GroupTaskLink.jsx';
 
@@ -63,6 +64,12 @@ export default function MeetingDetail({ entry }) {
               </ul>
             </DetailRow>
           )}
+          {d.series && (
+            <DetailRow label="Repeats">
+              <span data-testid="series-rule">{describeSeries(d.series)}</span>
+              {d.series.dates_total > 1 && <span className="text-muted-foreground">{` · ${d.series.dates_total} dates`}</span>}
+            </DetailRow>
+          )}
           <DetailRow label="Status">{MEETING_STATUS_LABEL[d.stage] ?? d.stage}</DetailRow>
           <DetailRow label="Lead">{d.facilitator?.name}</DetailRow>
           <DetailRow label="Participants">{participants.length ? participants.map((p) => p.name).join(', ') : 'None'}</DetailRow>
@@ -70,7 +77,7 @@ export default function MeetingDetail({ entry }) {
         </dl>
       </DetailSection>
       {d.group_task_id && <GroupTaskLink groupTaskId={d.group_task_id} />}
-      <MeetingActions request={{ id: d.request_id ?? entry.group_id ?? entry.id, status: d.stage, startsAt: d.last_day_starts_at ?? entry.starts_at, applicantId: person.id, hasVenue: Boolean(d.venue ?? entry.venue) }} />
+      <MeetingActions request={{ id: d.request_id ?? entry.group_id ?? entry.id, status: d.stage, startsAt: d.last_day_starts_at ?? entry.starts_at, applicantId: person.id, hasVenue: Boolean(d.venue ?? entry.venue), inSeries: Boolean(d.series) }} />
     </SlideOverBody>
   );
 }

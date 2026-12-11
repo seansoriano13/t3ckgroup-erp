@@ -26,6 +26,11 @@ import ActivityDayRows from './ActivityDayRows.jsx';
 import { groupTaskDays } from '@/utils/groupTaskActivity';
 import { daysFromSaved, daysPayload, keptDays } from './activityDays.js';
 import { clashMessage, findClash, rangeWarnings, venueMeetings } from './meetingPreview.js';
+import RepeatControl from './RepeatControl.jsx';
+import { INITIAL_REPEAT, ruleFromRepeat, ruleProblem, seriesDates } from '@/utils/activitySeries.js';
+
+/** The types that can repeat (#1592). A Group Task Activity never does. */
+const REPEATING_TYPES = [ACTIVITY_TYPE.MEETING, ACTIVITY_TYPE.ADMIN_TASK, ACTIVITY_TYPE.OPERATIONS_TASK, ACTIVITY_TYPE.EVENT];
 
 /**
  * The Activity form (#619, #1055). Mounted only while open, so it starts blank each time.
@@ -124,9 +129,11 @@ function MeetingRequestForm({ onClose, initial = {}, editing = null, resend = fa
   const [guestEmailDraft, setGuestEmailDraft] = useState('');
   const [guestNote, setGuestNote] = useState('');
   const [purpose, setPurpose] = useState(editing?.purpose ?? [...(groupTask?.title ?? '').trim()].slice(0, PURPOSE_MAX).join(''));
+  // #1592: how a new Activity repeats. Only a new, one-day Activity of a type that can repeat offers it.
+  const [repeat, setRepeat] = useState(INITIAL_REPEAT);
 
   // Anything typed or picked since the form opened: closing then asks first (#1086). An untouched form closes at once.
-  const draftNow = JSON.stringify([activityType, meetingType, meetingLink, venuePick, date, dateTo, dayEdits, start, end, facilitatorPick, participants, guests, guestDraft, guestEmailDraft, purpose]);
+  const draftNow = JSON.stringify([activityType, meetingType, meetingLink, venuePick, date, dateTo, dayEdits, start, end, facilitatorPick, participants, guests, guestDraft, guestEmailDraft, purpose, repeat]);
   const [draftAtOpen] = useState(draftNow);
   const touched = draftNow !== draftAtOpen;
   const [discarding, setDiscarding] = useState(false);
@@ -188,6 +195,12 @@ function MeetingRequestForm({ onClose, initial = {}, editing = null, resend = fa
   const now = clock();
   const problems = draftProblems({ activityType, meetingType, meetingLink, venueId, date, dateTo, start, end, days, facilitatorId, purpose, guests, allowPast: afterDay, multiDay, typeName: settings.types[activityType]?.name, maxDays: rules.maxDays }, now);
   if (clash) problems.unshift({ field: 'time', message: clashMessage(clash) });
+  // #1592: the dates a repeating Activity will create. Worked out here; the database files exactly this list.
+  const canRepeat = !editing && !groupTask && REPEATING_TYPES.includes(activityType) && dateOk && days.length === 1;
+  const rule = canRepeat ? ruleFromRepeat(repeat) : null;
+  const series = rule ? seriesDates({ startDate: date, rule, latest: latestDate(now) }) : null;
+  const seriesProblem = rule ? ruleProblem(rule, { dates: series.dates, startDate: date }) : null;
+  if (seriesProblem) problems.push({ field: 'repeat', message: seriesProblem });
   const problem = problems[0]?.message ?? null;
   const purposeLength = [...purpose.trim()].length;
   const problemAt = (field) => problems.find((p) => p.field === field)?.message;
@@ -245,6 +258,21 @@ function MeetingRequestForm({ onClose, initial = {}, editing = null, resend = fa
         if (resend) await meetingRequestService.resend({ requestId: editing.id, actor: user });
         return saved;
       }
+      if (rule) {
+        return meetingRequestService.fileSeries({
+          activityType,
+          meetingType,
+          meetingLink,
+          venueId,
+          dates: series.dates.map((d) => ({ date: d, startsAt: manilaInstant(d, start), endsAt: manilaInstant(d, end) })),
+          rule,
+          facilitatorId,
+          purpose,
+          guests,
+          participantIds,
+          applicant: user,
+        });
+      }
       return meetingRequestService.fileRequest({
         activityType,
         meetingType,
@@ -262,7 +290,7 @@ function MeetingRequestForm({ onClose, initial = {}, editing = null, resend = fa
       });
     },
     onSuccess: () => {
-      toast.success(editing ? (resend ? 'Activity sent again.' : 'Activity updated.') : 'Activity filed.');
+      toast.success(editing ? (resend ? 'Activity sent again.' : 'Activity updated.') : rule ? `Activity filed on ${series.dates.length} dates.` : 'Activity filed.');
       refreshActivityQueries(queryClient);
       onClose(true);
     },
@@ -375,6 +403,18 @@ function MeetingRequestForm({ onClose, initial = {}, editing = null, resend = fa
         </div>
         {multiDay && <ActivityDayRows from={date} to={rangeEnd} edits={dayEdits} onEdit={setDayEdit} start={start} end={end} frozen={frozenDates} timeOptions={times} />}
         {multiDay && problemAt('days') && <div className="sm:col-span-2"><FieldProblem field="days" message={problemAt('days')} /></div>}
+        {canRepeat && (
+          <RepeatControl
+            value={repeat}
+            onChange={setRepeat}
+            startDate={date}
+            series={series}
+            rule={rule}
+            problem={seriesProblem}
+            timeText={`${start} to ${end}`}
+            latest={latestDate(now)}
+          />
+        )}
         <div className="sm:col-span-2">
           <FieldBox label="Lead" required className="mb-1.5 block" />
           <SelectField
