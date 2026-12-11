@@ -31,9 +31,13 @@ import { endFromStart, lengthBetween } from '@/utils/activityTemplates';
 import { clashMessage, findClash, rangeWarnings, venueMeetings } from './meetingPreview.js';
 import RepeatControl from './RepeatControl.jsx';
 import { INITIAL_REPEAT, ruleFromRepeat, ruleProblem, seriesDates } from '@/utils/activitySeries.js';
+import { NO_CHOICES, keptDates, pruneChoices, setDateVenue, toggleSkip } from '@/utils/bookedDates.js';
+import BookedDateRow from './BookedDateRow.jsx';
+import { useBookedDates } from './useBookedDates.js';
 
 /** The types that can repeat (#1592). A Group Task Activity never does. */
 const REPEATING_TYPES = [ACTIVITY_TYPE.MEETING, ACTIVITY_TYPE.ADMIN_TASK, ACTIVITY_TYPE.OPERATIONS_TASK, ACTIVITY_TYPE.EVENT];
+const NO_SERIES_DATES = [];
 
 /**
  * The Activity form (#619, #1055). Mounted only while open, so it starts blank each time.
@@ -134,6 +138,8 @@ function MeetingRequestForm({ onClose, initial = {}, editing = null, resend = fa
   const [purpose, setPurpose] = useState(editing?.purpose ?? [...(groupTask?.title ?? '').trim()].slice(0, PURPOSE_MAX).join(''));
   // #1592: how a new Activity repeats. Only a new, one-day Activity of a type that can repeat offers it.
   const [repeat, setRepeat] = useState(INITIAL_REPEAT);
+  // #1597: what the person chose for the booked dates: skip one, or another Venue for that date only.
+  const [dateChoices, setDateChoices] = useState(NO_CHOICES);
 
   // #1593: a template fills the form; its length keeps the end at start plus length while the person sets the start.
   const [templateLength, setTemplateLength] = useState(null);
@@ -159,7 +165,7 @@ function MeetingRequestForm({ onClose, initial = {}, editing = null, resend = fa
   };
 
   // Anything typed or picked since the form opened: closing then asks first (#1086). An untouched form closes at once.
-  const draftNow = JSON.stringify([activityType, meetingType, meetingLink, venuePick, date, dateTo, dayEdits, start, end, facilitatorPick, participants, guests, guestDraft, guestEmailDraft, purpose, repeat]);
+  const draftNow = JSON.stringify([activityType, meetingType, meetingLink, venuePick, date, dateTo, dayEdits, start, end, facilitatorPick, participants, guests, guestDraft, guestEmailDraft, purpose, repeat, dateChoices]);
   const [draftAtOpen] = useState(draftNow);
   const touched = draftNow !== draftAtOpen;
   const [discarding, setDiscarding] = useState(false);
@@ -220,13 +226,24 @@ function MeetingRequestForm({ onClose, initial = {}, editing = null, resend = fa
   // Each problem shows under its own box (`problemAt`), and the first one again just above the buttons.
   const now = clock();
   const problems = draftProblems({ activityType, meetingType, meetingLink, venueId, date, dateTo, start, end, days, facilitatorId, purpose, guests, allowPast: afterDay, multiDay, typeName: settings.types[activityType]?.name, maxDays: rules.maxDays }, now);
-  if (clash) problems.unshift({ field: 'time', message: clashMessage(clash) });
   // #1592: the dates a repeating Activity will create. Worked out here; the database files exactly this list.
   const canRepeat = !editing && !groupTask && REPEATING_TYPES.includes(activityType) && dateOk && days.length === 1;
   const rule = canRepeat ? ruleFromRepeat(repeat) : null;
   const series = rule ? seriesDates({ startDate: date, rule, latest: latestDate(now) }) : null;
   const seriesProblem = rule ? ruleProblem(rule, { dates: series.dates, startDate: date }) : null;
-  if (seriesProblem) problems.push({ field: 'repeat', message: seriesProblem });
+  // A series checks every date's Venue itself (below), so the first date's clash is not held against it twice.
+  if (clash && !rule) problems.unshift({ field: 'time', message: clashMessage(clash) });
+  // #1597: the booked dates, read in one call. The database rule still decides when the series is sent.
+  const seriesList = series && !seriesProblem ? series.dates : NO_SERIES_DATES;
+  const choices = pruneChoices(dateChoices, seriesList);
+  const bookings = useBookedDates({ dates: seriesList, start, end, formVenueId: venueId, choices, enabled: Boolean(rule) && windowOk });
+  const keptList = keptDates(seriesList, choices);
+  let repeatProblem = seriesProblem;
+  if (!repeatProblem && rule && keptList.length < 2) repeatProblem = 'A repeating Activity needs at least two dates. Add one back, or turn Repeat off.';
+  if (!repeatProblem && bookings.unresolved > 0) {
+    repeatProblem = `${bookings.unresolved} ${bookings.unresolved === 1 ? 'date is' : 'dates are'} already booked. Skip ${bookings.unresolved === 1 ? 'it' : 'them'} or pick another Venue for ${bookings.unresolved === 1 ? 'it' : 'each'}.`;
+  }
+  if (repeatProblem) problems.push({ field: 'repeat', message: repeatProblem });
   const problem = problems[0]?.message ?? null;
   const purposeLength = [...purpose.trim()].length;
   const problemAt = (field) => problems.find((p) => p.field === field)?.message;
@@ -290,8 +307,9 @@ function MeetingRequestForm({ onClose, initial = {}, editing = null, resend = fa
           meetingType,
           meetingLink,
           venueId,
-          dates: series.dates.map((d) => ({ date: d, startsAt: manilaInstant(d, start), endsAt: manilaInstant(d, end) })),
-          rule,
+          dates: keptList.map((d) => ({ date: d, startsAt: manilaInstant(d, start), endsAt: manilaInstant(d, end), venueId: choices.venues[d] })),
+          // With dates skipped, "N times" would be wrong, so the series ends on its last kept date instead.
+          rule: choices.skipped.length && rule.ends?.kind === 'after' ? { ...rule, ends: { kind: 'on', date: keptList[keptList.length - 1] } } : rule,
           facilitatorId,
           purpose,
           guests,
@@ -316,7 +334,7 @@ function MeetingRequestForm({ onClose, initial = {}, editing = null, resend = fa
       });
     },
     onSuccess: () => {
-      toast.success(editing ? (resend ? 'Activity sent again.' : 'Activity updated.') : rule ? `Activity filed on ${series.dates.length} dates.` : 'Activity filed.');
+      toast.success(editing ? (resend ? 'Activity sent again.' : 'Activity updated.') : rule ? `Activity filed on ${keptList.length} dates.` : 'Activity filed.');
       refreshActivityQueries(queryClient);
       onClose(true);
     },
@@ -440,6 +458,18 @@ function MeetingRequestForm({ onClose, initial = {}, editing = null, resend = fa
             problem={seriesProblem}
             timeText={`${start} to ${end}`}
             latest={latestDate(now)}
+            skipped={choices.skipped}
+            notice={repeatProblem !== seriesProblem ? repeatProblem : null}
+            renderDate={venueId ? (d) => (
+              <BookedDateRow
+                date={d.date}
+                booked={bookings.booked}
+                choices={choices}
+                venues={venues}
+                onSkip={(day, skip) => setDateChoices(toggleSkip(choices, day, skip))}
+                onVenue={(day, id) => setDateChoices(setDateVenue(choices, day, id))}
+              />
+            ) : undefined}
           />
         )}
         <div className="sm:col-span-2">
