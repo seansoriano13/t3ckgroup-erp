@@ -34,7 +34,7 @@ import { useInchargeOptions } from "../../useCostingWrites";
 import { costingMatrixService } from "../../../../services/costingMatrixService";
 import { useAuth } from "../../../../context/AuthContext";
 import { ABC_MODE, COMPONENT_BANDS, COMPONENT_STATUS_LABEL, COSTING_BAND, COSTING_TIER, COST_ROW_BANDS, MATRIX_MONEY_BANDS, ROW_EDIT_BANDS, USUAL_COST_CATEGORIES, inAnyBand, tierReads, tierReadsCost, tierReadsCostRow } from "../../../../constants/costing";
-import { costUnit, finalAcquireByRule, finalAcquireTotal, projectExpensesTotal } from "../../../../utils/costingMath";
+import { costUnit, finalAcquireByRule, finalAcquireTotal, guideMiddlePct, projectExpensesTotal } from "../../../../utils/costingMath";
 import { isStandaloneMatrix } from "../../../../utils/standaloneEvaluation";
 import { useIsPhone } from "@/hooks/useScreenBand";
 
@@ -426,6 +426,7 @@ function OtherCostsPanel({ matrix, save, bands, abcTotal, expenses, floorTotal, 
   const guide = new Map(categories.map((cat) => [cat.key, cat]));
   const can = (column) => inAnyBand(bands, COST_ROW_BANDS[column]);
   const canRows = inAnyBand(bands, ROW_EDIT_BANDS);
+  const canSuggest = canRows && can("abc_pct");
   const canMarketing = inAnyBand(bands, MATRIX_MONEY_BANDS.marketing);
   const amountOf = (row) => {
     const unit = num(costUnit(row));
@@ -442,7 +443,9 @@ function OtherCostsPanel({ matrix, save, bands, abcTotal, expenses, floorTotal, 
     // Flag from the rows that have an amount (an empty second row does not hide it); 0 counts and is below.
     const amounts = own.map(amountOf).filter((a) => a !== null);
     const groupShare = share(amounts.length === 0 ? null : amounts.reduce((a, b) => a + b, 0));
-    if (own.length === 0) list.push({ key: cat, cat, label, range: guide.get(cat), row: null, share: null });
+    // An empty usual line (an evaluation made before the guide pre-filled its rows) suggests the guide's middle percent;
+    // it is saved only when accepted or typed over (#1604), and only for someone who may add the row.
+    if (own.length === 0) list.push({ key: cat, cat, label, range: guide.get(cat), row: null, share: null, suggest: canSuggest ? guideMiddlePct(guide.get(cat)) : null });
     else own.forEach((row, i) => list.push({ key: row.id, cat, label, range: i === 0 ? guide.get(cat) : null, row, share: i === 0 ? groupShare : null, more: i > 0 }));
   }
   for (const row of rows.filter((r) => !USUAL_COST_CATEGORIES.includes(r.category_key))) {
@@ -493,7 +496,14 @@ function OtherCostsPanel({ matrix, save, bands, abcTotal, expenses, floorTotal, 
                       {l.label && l.row.description && l.row.description !== l.label && <span className="mt-0.5 block text-xs text-muted-foreground">under {l.label}</span>}
                     </>
                   ) : (
-                    <span className="block py-1.5">{l.label}</span>
+                    <>
+                      <span className="block py-1.5">{l.label}</span>
+                      {l.suggest != null && (
+                        <Button type="button" variant="ghost" size="sm" className="-ml-2 h-7 px-2 text-xs text-muted-foreground" data-testid="other-cost-suggestion" onClick={() => savePercent(l, l.suggest)}>
+                          Use {l.suggest}% of the ABC
+                        </Button>
+                      )}
+                    </>
                   )}
                 </TableCell>
                 <TableCell className={cn(CELL, NUM, "w-28 py-1.5 align-middle")}>
@@ -519,7 +529,7 @@ function OtherCostsPanel({ matrix, save, bands, abcTotal, expenses, floorTotal, 
                     value={l.row ? (l.row.abc_pct != null ? Number(l.row.abc_pct) : pctOf(share(amountOf(l.row)))) : null}
                     numeric
                     align="right"
-                    placeholder="%"
+                    placeholder={l.suggest != null ? String(l.suggest) : "%"}
                     readOnly={!can("abc_pct")}
                     onSave={(v) => savePercent(l, v)}
                   />
