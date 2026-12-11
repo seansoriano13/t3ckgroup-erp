@@ -61,4 +61,37 @@ describe("landedTable", () => {
   it("is null with no lines", () => {
     expect(landedTable(ipas({ landedCost: { lines: [], totals: {} } }))).toBeNull();
   });
+
+  describe("For Payment requests", () => {
+    const ask = (id, extra = {}) => ({ id, purpose: "balance", amount: 500, currency: "USD", asked_at: "2026-12-05T01:00:00Z", closed_at: null, ...extra });
+
+    it("lists open requests oldest first, supplier side and charges both", () => {
+      const { forPayment } = landedTable(
+        ipas({
+          payment_asks: [
+            ask("new", { asked_at: "2026-12-08T01:00:00Z", purpose: "down_payment" }),
+            ask("old", { asked_at: "2026-12-01T01:00:00Z" }),
+            ask("fr", { asked_at: "2026-12-04T01:00:00Z", purpose: "charge", charge_kind: { label: "Freight" }, amount: 70, currency: "PHP" }),
+          ],
+        }),
+      );
+      expect(forPayment.map((r) => r.key)).toEqual(["old", "fr", "new"]);
+      expect(forPayment.map((r) => r.what)).toEqual(["Balance", "Freight", "Down payment"]);
+      expect(forPayment[1]).toMatchObject({ amount: 70, currency: "PHP" });
+    });
+
+    it("leaves closed requests out", () => {
+      const { forPayment } = landedTable(ipas({ payment_asks: [ask("a", { closed_at: "2026-12-06T00:00:00Z" })] }));
+      expect(forPayment).toEqual([]);
+    });
+
+    it("has none when there are no requests, and never changes a figure", () => {
+      const without = landedTable(ipas());
+      const withAsks = landedTable(ipas({ payment_asks: [ask("a"), ask("b", { purpose: "full_payment" })] }));
+      expect(without.forPayment).toEqual([]);
+      const { forPayment: _a, ...rest } = withAsks;
+      const { forPayment: _b, ...base } = without;
+      expect(rest).toEqual(base);
+    });
+  });
 });

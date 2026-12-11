@@ -12,6 +12,7 @@ import { Input } from "../ui/input";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "../ui/table";
 import { cn } from "@/lib/utils";
 import { formatAmount } from "../../utils/ipas";
+import { formatDay } from "../../utils/ipasPayments";
 import { landedTable } from "../../utils/ipasLandedTable";
 
 const th = "relative border-b border-r border-mauve-5 bg-mauve-2 px-3 py-2 text-left text-label uppercase tracking-wider text-mauve-11 whitespace-nowrap last:border-r-0";
@@ -160,6 +161,26 @@ export default function IpasLandedCostTable({ ipas, canSetMarkup = false, onSetM
               )}
             </tr>
           </tfoot>
+          {table.forPayment.length > 0 && (
+            <TableBody className="divide-y-0" data-testid="ipas-landed-for-payment">
+              <TableRow className="hover:bg-transparent">
+                <TableCell colSpan={pricing ? 12 : 9} className={cn(td, "bg-mauve-2 text-label uppercase tracking-wider text-mauve-11")}>
+                  For payment (not paid)
+                </TableCell>
+              </TableRow>
+              {table.forPayment.map((ask) => (
+                <TableRow key={ask.key} data-testid="ipas-landed-for-payment-row" className="hover:bg-transparent [&>td]:bg-mauve-2">
+                  <TableCell className={cn(td, "sticky left-0 z-10 font-semibold text-foreground/80")} style={itemStyle}>{ask.what}</TableCell>
+                  <TableCell colSpan={2} className={cn(td, num, "italic text-muted-foreground")}>
+                    {ask.amount === null ? "—" : formatAmount(ask.amount, ask.currency)}
+                  </TableCell>
+                  <TableCell colSpan={pricing ? 9 : 6} className={cn(td, "text-xs text-muted-foreground")}>
+                    Asked {formatDay(ask.askedAt)}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          )}
         </Table>
       </div>
       {note && (
