@@ -62,6 +62,7 @@ describe("navigation registry", () => {
         "Dashboard",
         "My Requests",
         "Calendar",
+        "Files",
         // Open to everyone (ADR 0030).
         "Memos",
         "Release Notes",
@@ -125,6 +126,7 @@ describe("navigation registry", () => {
         "My Tasks",
         "My Requests",
         "Calendar",
+        "Files",
         "Memos",
         "Release Notes",
       ]);

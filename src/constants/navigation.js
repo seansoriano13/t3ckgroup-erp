@@ -27,6 +27,7 @@ import {
   Banknote,
   Inbox,
   Megaphone,
+  FolderOpen,
 } from "lucide-react";
 import { canManageGroupTasks, getPermissionContext, isNavEntryVisible } from "@/utils/permissions";
 import { fileableActivityTypes, newActivityLabel } from "@/utils/activityFiling";
@@ -66,6 +67,15 @@ export const NAV_MODULES = {
         label: "Calendar",
         link: "/calendar",
         icon: CalendarDays,
+        isPermitted: () => true,
+      },
+      // Files people attached in modules, for everyone (spec #1399): the database lists only files from records
+      // the person can open.
+      {
+        key: "workspace.files",
+        label: "Files",
+        link: "/files",
+        icon: FolderOpen,
         isPermitted: () => true,
       },
       // Memos from HR, for everyone (spec #1580): the Memos meant for you, and the ones to sign.
