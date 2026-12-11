@@ -12,12 +12,18 @@
 
 import { PAGE_MARGIN } from './paperSet';
 import { escapeHtml as esc } from './sigBlock';
+import { TG_FOREIGN_PAGE_CSS } from './tgForm';
 
 // The paper's `@page` margins take the top and bottom; a taller sheet would spill onto a second page.
 const PRINT_HEIGHT_MM = 297 - PAGE_MARGIN.top - PAGE_MARGIN.bottom - 0.5;
 
-export const PACKING_PAGES_CSS = `
-  .pk-sheet { position: relative; box-sizing: border-box; width: 210mm; height: 297mm; padding: 10mm 8mm 14mm; background: #fff; break-before: page; page-break-before: always; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+/**
+ * These pages are the supplier's own papers: no TG header, and no TG footer. Their margin boxes show only the
+ * page's place in the whole print (the `foreign` page), so the count on the slip's sheets ("Page 1 of 5") has
+ * every page it counts, and each file page keeps its own caption (slip number, its page of the files).
+ */
+export const PACKING_PAGES_CSS = `${TG_FOREIGN_PAGE_CSS}
+  .pk-sheet { page: foreign; position: relative; box-sizing: border-box; width: 210mm; height: 297mm; padding: 10mm 8mm 14mm; background: #fff; break-before: page; page-break-before: always; overflow: hidden; display: flex; align-items: center; justify-content: center; }
   .pk-sheet img { max-width: 100%; max-height: 100%; object-fit: contain; }
   .pk-label { position: absolute; left: 8mm; right: 8mm; bottom: 5mm; font: 500 8pt/1.2 "Geist Mono", ui-monospace, Consolas, monospace; color: #4A463F; text-align: center; }
   .pk-bad { text-align: center; font: 12pt/1.5 "Geist", system-ui, sans-serif; color: #221F1A; max-width: 140mm; }

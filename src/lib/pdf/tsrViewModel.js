@@ -70,7 +70,7 @@ function unitRow(unit) {
 }
 
 /** The TSR as the paper prints it. `tsr` is the record the screen or the fetch builds. */
-export function buildTsrViewModel(tsr) {
+export function buildTsrViewModel(tsr, { printedAt = null, printedBy = null } = {}) {
   const units = (tsr.units ?? []).map(unitRow);
   const evidence = tsr.evidence ?? [];
   return {
@@ -95,6 +95,8 @@ export function buildTsrViewModel(tsr) {
       checkedBy: tsrPlate('Checked by', { who: tsr.checkedBy?.name ?? null, at: tsr.checkedBy?.at, signatureBase64: tsr.checkedBy?.signatureBase64 ?? null, note: tsr.checkedBy?.signatureNote ?? null }),
       notedBy: tsr.notedBy ? tsrPlate('Noted by', { who: tsr.notedBy.name ?? null, at: tsr.notedBy.at, signatureBase64: tsr.notedBy.signatureBase64 ?? null }) : null,
     },
-    printedOn: printDate(tsr.printedAt ?? null),
+    recordDate: printDate(tsr.checkedBy?.at ?? null) ?? '',
+    printedOn: printDate(printedAt ?? tsr.printedAt ?? null),
+    printedBy: printedBy || null,
   };
 }

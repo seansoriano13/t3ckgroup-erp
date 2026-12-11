@@ -60,6 +60,7 @@ import { groupRoleService } from "@/services/groupRoleService";
 import GroupRoleManagerModal from "./GroupRoleManagerModal";
 import GroupTaskMemberRail from "./GroupTaskMemberRail";
 import GroupTaskMemberPanel from "./GroupTaskMemberPanel";
+import GroupTaskReferences from "./GroupTaskReferences";
 import { groupTaskTemplateService } from "@/services/groupTaskTemplateService";
 import { computeDueDateOffsetDays } from "../utils/templateApply";
 import { getDueCountdown, dueToneClass, dueDateInputValue, dueDateFromInput } from "../utils/dueCountdown";
@@ -1014,6 +1015,9 @@ export default function GroupTaskDetailModal({
         <div className="overflow-y-auto min-h-0 custom-scrollbar bg-card/50 p-6 max-sm:p-4 laptop:py-4 space-y-8 flex-1">
           {activeTab === "overview" ? (
             <>
+              {/* References pinned at the top (#1607): hand-made tasks only. Creator and managers edit. */}
+              <GroupTaskReferences task={task} canEdit={(isCreator || canManageTask) && !isReadOnly} />
+
               {isReadOnly && (
                 <ReadOnlyTaskBanner
                   noun="Group Task"
