@@ -125,6 +125,21 @@ const editOne = (who, requestId, when, over = {}) =>
         ...over,
     })
 
+// Moves a date into the past (the insert-only guard would refuse it at filing). Each call takes its own slot on
+// yesterday morning, Manila, so two started dates never meet at one Venue and none crosses Manila midnight.
+let pastSlot = 0
+const startNow = async (id) => {
+    pastSlot += 1
+    const y = new Date(Date.now() - 86_400_000)
+    const past = new Date(Date.UTC(y.getUTCFullYear(), y.getUTCMonth(), y.getUTCDate(), 1, 0, 0) + pastSlot * 900_000)
+    const end = new Date(past.getTime() + 900_000)
+    const patch = { starts_at: past.toISOString(), ends_at: end.toISOString() }
+    const a = await svc().from("meeting_requests").update(patch).eq("id", id)
+    if (a.error) throw new Error(a.error.message)
+    const b = await svc().from("meeting_request_days").update(patch).eq("request_id", id)
+    if (b.error) throw new Error(b.error.message)
+}
+
 const cleanUp = async () => {
     const ours = [...requestIds]
     requestIds.clear()
@@ -272,6 +287,20 @@ describe("the anchor follows the dates that wait (the approval engine, Live)", (
         expect(await waitingFor("hr", s.ids[1])).toBe(true)
         expect((await answer("hr", s.ids[1], "approved")).error).toBeNull()
         expect((await rows(s.ids)).map((r) => r.status)).toEqual(["APPROVED", "APPROVED", "APPROVED"])
+    })
+
+    it("rings HR once when approved dates go back, however many go back", async () => {
+        const venue = await newVenue()
+        const s = await fileSeries("ordinary", { p_venue_id: venue, count: 3 })
+        expect((await answer("hr", s.anchor_id, "approved")).error).toBeNull()
+        const rings = async (id) => (await svc().from("notifications").select("recipient_id").eq("reference_id", id).like("type", "%_NEEDED")).data ?? []
+        expect((await editOne("ordinary", s.ids[1], day(1, 11, 12), { p_venue_id: venue })).error).toBeNull()
+        expect((await editOne("ordinary", s.ids[2], day(2, 11, 12), { p_venue_id: venue })).error).toBeNull()
+        const first = await rings(s.ids[1])
+        expect(first.map((n) => n.recipient_id)).toContain(ids.hr)
+        expect(new Set(first.map((n) => n.recipient_id)).size).toBe(first.length)
+        // The second date joins the item HR already has: no second bell.
+        expect(await rings(s.ids[2])).toHaveLength(0)
     })
 
     it("opens ONE Approval for the new series after a split, and none is left on the replaced dates", async () => {
@@ -581,6 +610,48 @@ describe("Send again on a returned series, in one call", () => {
         const saved = await rows(s.ids)
         expect(saved.map((r) => r.status)).toEqual(Array(3).fill("RETURNED"))
         expect(saved.map((r) => r.purpose)).toEqual(Array(3).fill(`${MARKER} series`))
+    })
+
+    it("sends the series again after its first date has started: the anchor moves to a date that can go", async () => {
+        const s = await returned()
+        await startNow(s.ids[0])
+        expect(await anchorOf(s.ids)).toBe(s.ids[0])
+        const { data, error } = await resend(s.ids[1], { venue: s.venue, ...day(1, 10, 11) })
+        expect(error).toBeNull()
+        expect(data).toMatchObject({ action: "RESENT", to_status: "PENDING_HR" })
+        expect((await rows(s.ids)).map((r) => r.status)).toEqual(["RETURNED", "PENDING_HR", "PENDING_HR"])
+        expect(await anchorOf(s.ids)).toBe(s.ids[1])
+    })
+
+    it("sends one returned date again after the anchor has started, without the form", async () => {
+        const s = await returned()
+        await startNow(s.ids[0])
+        const { error } = await rpc("ordinary", "resend_meeting_request", { p_request_id: s.ids[2] })
+        expect(error).toBeNull()
+        expect((await rows(s.ids)).map((r) => r.status)).toEqual(["RETURNED", "PENDING_HR", "PENDING_HR"])
+    })
+
+    it("sends the returned dates for real when another date already waits for HR", async () => {
+        const venue = await newVenue()
+        const s = await fileSeries("ordinary", { p_venue_id: venue, count: 3 })
+        await approve(s.anchor_id)
+        expect((await editOne("ordinary", s.ids[1], day(1, 11, 12), { p_venue_id: venue })).error).toBeNull()
+        expect((await editOne("ordinary", s.ids[2], day(2, 11, 12), { p_venue_id: venue })).error).toBeNull()
+        expect((await rpc("hr", "decide_meeting_request", { p_request_id: s.ids[1], p_decision: "RETURN", p_note: "Fix it" })).error).toBeNull()
+        // The first date goes back to HR on its own: it takes the anchor, and the other two stay returned.
+        expect((await editOne("ordinary", s.ids[0], day(0, 11, 12), { p_venue_id: venue })).error).toBeNull()
+        expect((await rows(s.ids)).map((r) => r.status)).toEqual(["PENDING_HR", "RETURNED", "RETURNED"])
+        expect(await anchorOf(s.ids)).toBe(s.ids[0])
+
+        const { data, error } = await resend(s.ids[1], { venue, ...day(1, 10, 11) })
+        expect(error).toBeNull()
+        expect(data).toMatchObject({ action: "RESENT", to_status: "PENDING_HR", id: s.ids[0] })
+        expect((await rows(s.ids)).map((r) => r.status)).toEqual(["PENDING_HR", "PENDING_HR", "PENDING_HR"])
+        expect(await anchorOf(s.ids)).toBe(s.ids[0])
+        expect((await events(s.ids[2])).map((e) => e.action)).toContain("RESENT")
+        // HR still has ONE item: its answer settles all three.
+        expect((await rpc("hr", "decide_meeting_request", { p_request_id: s.ids[0], p_decision: "APPROVE" })).error).toBeNull()
+        expect((await rows(s.ids)).map((r) => r.status)).toEqual(["APPROVED", "APPROVED", "APPROVED"])
     })
 
     it("refuses a date that is not returned, and anyone but the filer", async () => {

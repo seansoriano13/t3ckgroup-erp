@@ -442,7 +442,11 @@ begin
     raise exception 'Sign in to send an Activity again.' using errcode = '42501';
   end if;
 
-  -- #1592: a date of a series is sent again through its anchor.
+  -- #1592: a date of a series is sent again through its anchor. First the filer's own series settles its anchor, so
+  -- an anchor date that has started and can no longer be sent is never the one it lands on (#1602).
+  perform public._activity_series_repoint(me.series_id)
+    from public.meeting_requests me
+   where me.id = p_request_id and me.series_id is not null and me.applicant_id = v_actor;
   select a.id into v_anchor
     from public.meeting_requests me
     join public.meeting_requests a on a.series_id = me.series_id and a.series_anchor

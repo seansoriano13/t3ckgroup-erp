@@ -54,7 +54,9 @@ begin
      where a.type_key = 'activity' and a.record_id = p_record
      order by a.round desc limit 1 for update;
     if v_a.id is null then
-      perform public._approval_ensure('activity', p_record);
+      -- Live tells HR (the one new item); Silent opens it with no bell. Only the series' ONE anchor comes here, and
+      -- an anchor that already waits is never moved again, so several dates going back never ring twice.
+      perform public._approval_ensure('activity', p_record, v_mode = 'live');
       return;
     end if;
     v_desc := public._approval_activity_describe(p_record);
@@ -105,19 +107,25 @@ begin
   if p_series is null then
     return;
   end if;
-  select m.id, case when m.status in ('PENDING_HR', 'PENDING_HEAD') then 1 when m.status = 'RETURNED' then 2 else 3 end
+  -- A returned date that has started can no longer be sent again (rank 4): the anchor moves off it to a date that can.
+  select m.id, case when m.status in ('PENDING_HR', 'PENDING_HEAD') then 1
+                    when m.status = 'RETURNED' and m.starts_at > now() then 2
+                    when m.status = 'RETURNED' then 4 else 3 end
     into v_old, v_old_rank
     from public.meeting_requests m where m.series_id = p_series and m.series_anchor for update;
   select q.id, q.rnk into v_new, v_new_rank
     from (select m.id, m.starts_at,
-                 case when m.status in ('PENDING_HR', 'PENDING_HEAD') then 1 when m.status = 'RETURNED' then 2 else 3 end as rnk
+                 case when m.status in ('PENDING_HR', 'PENDING_HEAD') then 1
+                      when m.status = 'RETURNED' and m.starts_at > now() then 2
+                      when m.status = 'RETURNED' then 4 else 3 end as rnk
             from public.meeting_requests m where m.series_id = p_series) q
    order by q.rnk, q.starts_at
    limit 1;
   if v_new is null or v_new = v_old then
     return;
   end if;
-  if v_old is not null and v_new_rank >= v_old_rank then
+  -- Only a date that waits or can be sent again takes the anchor over; a plain approved or cancelled one never does.
+  if v_old is not null and (v_new_rank >= v_old_rank or v_new_rank > 2) then
     return;
   end if;
   if v_old is not null then
@@ -860,6 +868,9 @@ declare
   v_res jsonb;
   v_n integer := 1;
   v_anchor_status text;
+  v_left uuid[];
+  v_id uuid;
+  v_anchor uuid;
   d record;
 begin
   if v_actor is null then
@@ -913,13 +924,48 @@ begin
   perform set_config('activity.series_bulk', '', true);
   perform public._activity_series_repoint(v_req.series_id);
 
+  select coalesce(array_agg(q.id order by q.starts_at), '{}') into v_left
+    from (select m.id, m.starts_at from public.meeting_requests m
+           where m.series_id = v_req.series_id and m.status = 'RETURNED' and m.starts_at > now()
+           order by m.starts_at for update) q;
+  -- The fix means no HR is needed: the dates were approved by the edit itself.
+  if coalesce(array_length(v_left, 1), 0) = 0 then
+    return v_edit || jsonb_build_object('edited_dates', v_n, 'series_dates', v_n);
+  end if;
+
   select m.status into v_anchor_status from public.meeting_requests m where m.series_id = v_req.series_id and m.series_anchor;
   if v_anchor_status = 'RETURNED' then
     v_res := public.resend_meeting_request(p_request_id);
     return v_res || jsonb_build_object('edited_dates', v_n);
   end if;
-  -- The fix means no HR is needed: the dates were approved by the edit itself.
-  return v_edit || jsonb_build_object('edited_dates', v_n, 'series_dates', v_n);
+  if v_anchor_status not in ('PENDING_HR', 'PENDING_HEAD') then
+    raise exception 'This series could not be sent again. Reload and try again.' using errcode = '22023';
+  end if;
+
+  -- Another date already waits for HR (it is the anchor): the fixed dates join that ONE item and follow its answer.
+  update public.meeting_requests set
+    status = 'PENDING_HR',
+    head_decided_at = null, head_note = null,
+    hr_override = false, hr_decided_by = null, hr_decided_at = null, hr_note = null
+  where id = any(v_left);
+  foreach v_id in array v_left loop
+    perform public.log_meeting_request_event(v_id, v_actor, 'RESENT', 'RETURNED', 'PENDING_HR', null, null);
+  end loop;
+  select m.id into v_anchor from public.meeting_requests m where m.series_id = v_req.series_id and m.series_anchor;
+  return jsonb_build_object(
+    'id', v_anchor,
+    'action', 'RESENT',
+    'from_status', 'RETURNED',
+    'to_status', 'PENDING_HR',
+    'head_id', v_req.head_id,
+    'applicant_id', v_req.applicant_id,
+    'facilitator_id', v_req.facilitator_id,
+    'series_dates', array_length(v_left, 1),
+    'edited_dates', v_n,
+    'participant_ids', coalesce((
+      select jsonb_agg(mp.employee_id) from public.meeting_request_participants mp where mp.request_id = p_request_id
+    ), '[]'::jsonb)
+  );
 end;
 $function$;
 revoke all on function public.resend_activity_series(uuid, uuid, timestamptz, timestamptz, uuid, text, text[], uuid[], text, text, text[], text) from public, anon;
