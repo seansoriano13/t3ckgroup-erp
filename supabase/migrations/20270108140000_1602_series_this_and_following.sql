@@ -549,7 +549,7 @@ language sql
 stable
 security definer
 set search_path = public
-as $
+as $function$
   select coalesce(jsonb_agg(t.p), '[]'::jsonb)
     from (select m.facilitator_id as p from public.meeting_requests m where m.id = any(p_ids) and m.status = 'APPROVED'
           union
@@ -557,7 +557,7 @@ as $
             join public.meeting_requests m on m.id = mp.request_id
            where m.id = any(p_ids) and m.status = 'APPROVED') t
    where t.p is not null;
-$;
+$function$;
 revoke all on function public._activity_series_people(uuid[]) from public, anon, authenticated;
 
 -- ---------------------------------------------------------------------------
