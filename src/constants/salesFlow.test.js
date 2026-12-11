@@ -581,6 +581,28 @@ describe("comparing two Flow Snapshots", () => {
     expect(countFlowSnapshotChanges(diff)).toBe(0)
   })
 
+  // #1401 — a Stage's "tell people" list: missing on one side is no change, and [] is the same as unset.
+  it("does not count a tell-people list the older Snapshot never recorded, or an empty one", () => {
+    const withList = {
+      ...base,
+      stages: base.stages.map((s) => ({ ...s, notify_on_enter: [{ type: "purchasing" }] })),
+    }
+    expect(diffFlowSnapshots(base, withList).hasChanges).toBe(false)
+    expect(diffFlowSnapshots(withList, base).hasChanges).toBe(false)
+
+    const empty = { ...base, stages: base.stages.map((s) => ({ ...s, notify_on_enter: [] })) }
+    expect(diffFlowSnapshots(empty, empty).hasChanges).toBe(false)
+  })
+
+  it("counts a changed tell-people list when both Snapshots recorded it", () => {
+    const a = { ...base, stages: base.stages.map((s) => ({ ...s, notify_on_enter: [] })) }
+    const b = {
+      ...base,
+      stages: base.stages.map((s) => (s.id === "s-lead" ? { ...s, notify_on_enter: [{ type: "purchasing" }] } : { ...s, notify_on_enter: [] })),
+    }
+    expect(diffFlowSnapshots(a, b).stages.changed.map((c) => c.id)).toEqual(["s-lead"])
+  })
+
   it("still counts a default-false Stage flag that is switched on", () => {
     const next = {
       ...base,

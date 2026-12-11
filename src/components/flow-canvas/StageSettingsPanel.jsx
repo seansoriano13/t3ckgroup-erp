@@ -11,6 +11,9 @@ import StageFieldManager from "./StageFieldManager";
 import StageAccessManager from "./StageAccessManager";
 import FollowUpCadenceEditor from "./FollowUpCadenceEditor";
 import { SelectField } from "@/components/ui/SelectField";
+import PeoplePicker from "@/components/ui/PeoplePicker";
+import { Checkbox } from "@/components/ui/checkbox";
+import { FieldBox } from "@/components/ui/FieldBox";
 import { TERMINAL_OUTCOME } from "@/constants/salesFlow";
 import { stageColorFill } from "@/constants/stageColors";
 
@@ -74,6 +77,10 @@ export default function StageSettingsPanel({
   onToggleBuyingOpens,
   // The value a Buying toggle is saving (true or false), while its write is in flight (#904).
   buyingOpensPending = null,
+  // Who is told when an SOR reaches this Stage (#1401). `onNotifyChange(list)` saves the whole list; `notifyPending` is
+  // the list being saved, shown until the write lands.
+  onNotifyChange,
+  notifyPending = null,
   onSetEntry,
   onSetWon,
   onSetAward,
@@ -99,6 +106,9 @@ export default function StageSettingsPanel({
   const bracketValue = isEditingBracket ? bracketDraft.value : stage.bracket_label || "";
   // While the Buying write is in flight, the button already shows the value it is saving (#904).
   const buyingShown = buyingOpensPending ?? Boolean(stage.buying_opens_here);
+  const notifyList = Array.isArray(notifyPending) ? notifyPending : Array.isArray(stage.notify_on_enter) ? stage.notify_on_enter : [];
+  const notifyPeople = notifyList.filter((selector) => selector?.type !== "purchasing");
+  const notifyPurchasing = notifyList.some((selector) => selector?.type === "purchasing");
 
   const handleSaveName = () => {
     const next = (draft?.value ?? "").trim();
@@ -466,6 +476,41 @@ export default function StageSettingsPanel({
                 ))}
               </datalist>
             </section>
+
+            {onNotifyChange && (
+              <section className="space-y-2.5">
+                <h3 className="text-label font-black uppercase tracking-[0.18em] text-muted-foreground">
+                  Tell people when an SOR gets here
+                </h3>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  Each SOR tells them once, the first time it reaches this Stage. The person who moved it is not told.
+                </p>
+                <PeoplePicker
+                  value={notifyPeople}
+                  onChange={(next) => onNotifyChange(notifyPurchasing ? [...next, { type: "purchasing" }] : next)}
+                  allowRoles
+                  allowDepartments
+                  disabled={disabled}
+                  placeholder="Add people"
+                />
+                <FieldBox inline className="flex items-start gap-2.5 rounded-lg px-2 py-1.5 text-sm hover:bg-muted">
+                  <Checkbox
+                    checked={notifyPurchasing}
+                    disabled={disabled}
+                    aria-label="The SOR's Purchasing people"
+                    onCheckedChange={(on) =>
+                      onNotifyChange(on ? [...notifyPeople, { type: "purchasing" }] : notifyPeople)
+                    }
+                  />
+                  <span className="min-w-0">
+                    <span className="block font-semibold text-foreground">The SOR's Purchasing people</span>
+                    <span className="block text-xs text-muted-foreground">
+                      The Buyer and Purchasing Incharge, or the Purchasing heads if there is no Buyer yet.
+                    </span>
+                  </span>
+                </FieldBox>
+              </section>
+            )}
 
             <p className="text-xs leading-relaxed text-muted-foreground">
               A Stage moves a deal on only along the edges drawn from it. Conditions block the

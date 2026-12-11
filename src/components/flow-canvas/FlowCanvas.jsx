@@ -635,6 +635,16 @@ function FlowCanvasInner() {
     onError: (err) => toast.error(flowErrorMessage(err)),
   });
 
+  // The "tell people" list gets its own mutation too, so the picker shows the list being saved (#1401).
+  const stageNotify = useMutation({
+    mutationFn: ({ stageId, selectors }) => salesFlowService.setStageNotify(stageId, selectors, user?.id),
+    onSuccess: () => {
+      refresh();
+      toast.success("Saved.");
+    },
+    onError: (err) => toast.error(flowErrorMessage(err)),
+  });
+
   // Publish gets its own mutation, rather than running through `run` above,
   // because the post-publish "move deals up" offer (issue #190) needs the
   // published snapshot's version numbers — `run`'s success handler only
@@ -1898,6 +1908,10 @@ function FlowCanvasInner() {
           }
           buyingOpensPending={
             buyingOpens.isPending && buyingOpens.variables?.stageId === selectedStage.id ? buyingOpens.variables.value : null
+          }
+          onNotifyChange={(selectors) => stageNotify.mutate({ stageId: selectedStage.id, selectors })}
+          notifyPending={
+            stageNotify.isPending && stageNotify.variables?.stageId === selectedStage.id ? stageNotify.variables.selectors : null
           }
           onSetTerminalOutcome={(outcome) =>
             run(() => salesFlowService.setStageTerminalOutcome(selectedStage.id, outcome, user?.id))

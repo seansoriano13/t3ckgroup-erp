@@ -529,6 +529,12 @@ export function buildDraftSnapshotData({
  */
 const DEFAULT_FALSE_FLAG_KEYS = new Set(["buying_opens_here", "auto_move", "is_terminal"]);
 
+/**
+ * Stage keys whose empty list means "not set" (#1401). A Stage's "tell people" list is `[]` when nobody is named,
+ * and a Snapshot taken before the list existed has no key at all: both read as unset.
+ */
+const EMPTY_LIST_MEANS_UNSET_KEYS = new Set(["notify_on_enter"]);
+
 function canonicalItemForDiff(item) {
   if (item === null || typeof item !== "object") return item;
   if (Array.isArray(item)) return item.map(canonicalItemForDiff);
@@ -540,13 +546,29 @@ function canonicalItemForDiff(item) {
     const val = item[key];
     if (val === null || val === undefined || val === "") continue;
     if (val === false && DEFAULT_FALSE_FLAG_KEYS.has(key)) continue;
+    if (Array.isArray(val) && val.length === 0 && EMPTY_LIST_MEANS_UNSET_KEYS.has(key)) continue;
     sorted[key] = canonicalItemForDiff(val);
   }
   return sorted;
 }
 
+/**
+ * A key a newer row carries and an older Snapshot never recorded is not a change: when either side lacks it,
+ * the key is left out of both before they are compared (#1401). Everything else compares as it did.
+ */
+const KEYS_IGNORED_WHEN_MISSING_ON_ONE_SIDE = ["notify_on_enter"];
+
+function withoutKeysMissingOnOneSide(itemA, itemB) {
+  if (!itemA || !itemB || typeof itemA !== "object" || typeof itemB !== "object") return [itemA, itemB];
+  const dropped = KEYS_IGNORED_WHEN_MISSING_ON_ONE_SIDE.filter((key) => !(key in itemA) || !(key in itemB));
+  if (dropped.length === 0) return [itemA, itemB];
+  const strip = (item) => Object.fromEntries(Object.entries(item).filter(([key]) => !dropped.includes(key)));
+  return [strip(itemA), strip(itemB)];
+}
+
 function areItemsEqual(itemA, itemB) {
-  return JSON.stringify(canonicalItemForDiff(itemA)) === JSON.stringify(canonicalItemForDiff(itemB));
+  const [a, b] = withoutKeysMissingOnOneSide(itemA, itemB);
+  return JSON.stringify(canonicalItemForDiff(a)) === JSON.stringify(canonicalItemForDiff(b));
 }
 
 /**
