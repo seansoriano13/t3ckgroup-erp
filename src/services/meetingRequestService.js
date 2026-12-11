@@ -395,7 +395,7 @@ export const meetingRequestService = {
     if (!one?.series_id) return [];
     const { data, error } = await supabase
       .from('meeting_requests')
-      .select('id, starts_at, ends_at, status, series_anchor, venue:calendar_venues(id, name)')
+      .select('id, starts_at, ends_at, status, series_anchor, series_changed, venue:calendar_venues(id, name)')
       .eq('series_id', one.series_id)
       .order('starts_at');
     if (error) throw new Error(error.message);
@@ -569,6 +569,71 @@ export const meetingRequestService = {
     return data;
   },
 
+  /**
+   * "This and the following" (#1602): the chosen date and every later live date of its series are replaced by the
+   * new dates (a new series, or one single Activity when one date is left), in one database call. `dates` are
+   * [{ startsAt, endsAt, venueId? }] from the chosen day on; `rule` is the form's rule (null when only one date is left).
+   * Each person is told once, whatever the number of dates. Returns the database result (id = the new anchor).
+   */
+  async changeSeriesFrom({ requestId, activityType = ACTIVITY_TYPE.MEETING, meetingType = MEETING_TYPE.ONSITE, meetingLink = null, venueId = null, dates, rule = null, facilitatorId, purpose, guests = [], participantIds = [], actor }) {
+    const holdsVenue = isMeeting(activityType) && needsVenue(meetingType);
+    const { data, error } = await supabase.rpc('change_activity_series_from', {
+      p_request_id: requestId,
+      p_dates: dates.map((d) => ({ starts_at: d.startsAt, ends_at: d.endsAt, ...(holdsVenue && d.venueId ? { venue_id: d.venueId } : {}) })),
+      p_unit: rule?.unit ?? null,
+      p_every: rule ? Math.max(1, Math.trunc(Number(rule.every) || 1)) : null,
+      p_weekdays: rule?.unit === 'week' ? (rule.weekdays ?? []) : [],
+      p_ends_on: rule?.ends?.kind === 'on' ? rule.ends.date : null,
+      p_ends_after: rule?.ends?.kind === 'after' ? Math.trunc(Number(rule.ends.count)) : null,
+      p_activity_type: activityType,
+      p_meeting_type: isMeeting(activityType) ? meetingType : null,
+      p_meeting_link: isMeeting(activityType) && needsLink(meetingType) ? meetingLink : null,
+      p_venue_id: holdsVenue ? venueId : null,
+      p_facilitator_id: facilitatorId,
+      p_purpose: purpose,
+      ...guestParams(guests),
+      p_participant_ids: participantIds,
+    });
+    if (error) throw new Error(error.message);
+    await this.afterChange(data, { actor });
+    // A new series that waits for HR is a new item for HR, even when the old one was waiting too.
+    if (data.to_status === MEETING_STATUS.PENDING_HR && data.from_status === MEETING_STATUS.PENDING_HR && !(await engineLive())) {
+      const request = await this.getRequest(data.id);
+      await notificationService.broadcastToRole(['HR', 'SUPER_ADMIN'], {
+        type: 'MEETING_REQUEST',
+        title: 'Activity awaiting approval',
+        message: `${actor?.name ?? 'An employee'} requested ${slotText(request, activityWhen(request), data.series_dates)}: ${request.purpose}`,
+        reference_id: request.id,
+        sender_id: actor?.id ?? null,
+      });
+    }
+    return data;
+  },
+
+  /**
+   * "Send again" on a returned series (#1602): the form's changes go to every returned date still ahead and the whole
+   * series goes back to HR, in one database call that is all or nothing. Each other date keeps its own day and takes
+   * the form's times; it takes the form's Venue only when the Venue was changed. One notice per person.
+   */
+  async resendSeries({ requestId, activityType = ACTIVITY_TYPE.MEETING, meetingType = MEETING_TYPE.ONSITE, meetingLink = null, venueId = null, startsAt, endsAt, facilitatorId, purpose, guests = [], participantIds = [], actor }) {
+    const { data, error } = await supabase.rpc('resend_activity_series', {
+      p_request_id: requestId,
+      p_activity_type: activityType,
+      p_meeting_type: isMeeting(activityType) ? meetingType : null,
+      p_meeting_link: isMeeting(activityType) && needsLink(meetingType) ? meetingLink : null,
+      p_venue_id: isMeeting(activityType) && needsVenue(meetingType) ? venueId : null,
+      p_starts_at: startsAt,
+      p_ends_at: endsAt,
+      p_facilitator_id: facilitatorId,
+      p_purpose: purpose,
+      ...guestParams(guests),
+      p_participant_ids: participantIds,
+    });
+    if (error) throw new Error(error.message);
+    await this.afterChange(data, { actor });
+    return data;
+  },
+
   /** Applicant sends a returned request again. */
   async resend({ requestId, actor }) {
     const { data, error } = await supabase.rpc('resend_meeting_request', { p_request_id: requestId });
@@ -583,6 +648,17 @@ export const meetingRequestService = {
       p_request_id: requestId,
       p_reason: reason || null,
     });
+    if (error) throw new Error(error.message);
+    await this.afterChange(data, { note: reason, actor });
+    return data;
+  },
+
+  /**
+   * "This and the following" for a cancel (#1602): this date and every later live date of its series, in one call
+   * (the filer, or HR with a reason). Each person is told once.
+   */
+  async cancelSeriesFrom({ requestId, reason = '', actor }) {
+    const { data, error } = await supabase.rpc('cancel_activity_series_from', { p_request_id: requestId, p_reason: reason || null });
     if (error) throw new Error(error.message);
     await this.afterChange(data, { note: reason, actor });
     return data;

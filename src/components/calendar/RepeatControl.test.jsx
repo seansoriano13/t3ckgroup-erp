@@ -58,11 +58,13 @@ describe('RepeatControl', () => {
 
 describe('meetingActions on a date of a series', () => {
   const base = { status: 'PENDING_HR', startsAt: '2099-01-01T01:00:00.000Z', applicantId: 'ana', viewerId: 'ana', inSeries: true };
-  it('holds edit and cancel while the series waits for HR', () => {
-    expect(meetingActions(base)).toMatchObject({ edit: false, cancel: false });
+  it('allows edit and cancel at every step, since the database keeps the series whole (#1602)', () => {
+    for (const status of ['PENDING_HR', 'RETURNED', 'APPROVED']) {
+      expect(meetingActions({ ...base, status })).toMatchObject({ edit: true, cancel: true });
+    }
+    expect(meetingActions({ ...base, status: 'RETURNED' }).resend).toBe(true);
   });
-  it('allows edit and Send again once returned, and cancel once approved', () => {
-    expect(meetingActions({ ...base, status: 'RETURNED' })).toMatchObject({ edit: true, resend: true, cancel: false });
-    expect(meetingActions({ ...base, status: 'APPROVED' })).toMatchObject({ edit: false, cancel: true });
+  it('lets HR cancel a date that is still waiting', () => {
+    expect(meetingActions({ ...base, status: 'PENDING_HR', viewerId: 'hr', isHr: true })).toMatchObject({ hrCancel: true, edit: false });
   });
 });

@@ -21,7 +21,7 @@ vi.mock('@/services/calendarService', () => ({ calendarService: { fetchEntries: 
 vi.mock('@/services/employeeService', () => ({ employeeService: { getAllEmployees: vi.fn() } }));
 vi.mock('@/services/meetingRequestService', async (importActual) => ({
   ...(await importActual()),
-  meetingRequestService: { listVenues: vi.fn(), lastPicks: vi.fn(), fileRequest: vi.fn() },
+  meetingRequestService: { listVenues: vi.fn(), lastPicks: vi.fn(), fileRequest: vi.fn(), bookedDates: vi.fn(), changeSeriesFrom: vi.fn(), resendSeries: vi.fn(), editRequest: vi.fn(), resend: vi.fn() },
 }));
 
 const meeting = (over) => ({
@@ -676,5 +676,93 @@ describe('Group Task Activity form (#1250)', () => {
     renderForm([]);
     await screen.findByText('Activity type');
     expect(screen.queryByText('Group Task')).not.toBeInTheDocument();
+  });
+});
+
+describe('a date of a repeating series (#1602)', () => {
+  // Mondays 10, 17, 24 and 31 March 2031 at 09:00 to 10:00 Manila; the 17th was changed on its own.
+  const row = (ymd, over) => ({ id: `d${ymd}`, starts_at: at(ymd, '09:00'), ends_at: at(ymd, '10:00'), status: 'APPROVED', series_changed: false, ...over });
+  const seriesRows = [row('2031-03-10'), row('2031-03-17', { series_changed: true }), row('2031-03-24'), row('2031-03-31')];
+  const savedDate = (over) => ({
+    id: 'd2031-03-10',
+    series_id: 's1',
+    series: { id: 's1', unit: 'week', every_n: 1, weekdays: [1], starts_on: '2031-03-10', ends_after: 4 },
+    status: 'APPROVED',
+    activity_type: 'MEETING',
+    meeting_type: 'ONSITE',
+    meeting_link: null,
+    venue_id: 'v1',
+    facilitator_id: 'fac',
+    participants: [],
+    guests: [],
+    guest_emails: [],
+    purpose: 'Sales huddle',
+    starts_at: at('2031-03-10', '09:00'),
+    ends_at: at('2031-03-10', '10:00'),
+    days: [{ starts_at: at('2031-03-10', '09:00'), ends_at: at('2031-03-10', '10:00') }],
+    ...over,
+  });
+
+  function open(props) {
+    employeeService.getAllEmployees.mockResolvedValue([{ id: 'fac', name: 'Fay Facilitator', isHead: true }]);
+    meetingRequestService.listVenues.mockResolvedValue([{ id: 'v1', name: 'Conference Room' }, { id: 'v2', name: 'Admin Office' }]);
+    meetingRequestService.lastPicks.mockResolvedValue(null);
+    meetingRequestService.bookedDates.mockResolvedValue([]);
+    calendarService.fetchEntries.mockResolvedValue([]);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return render(
+      <QueryClientProvider client={client}>
+        <MeetingRequestDialog open onClose={() => {}} clock={defaultClock} {...props} />
+      </QueryClientProvider>,
+    );
+  }
+
+  it('"This meeting only" changes the date alone: no Repeat control, and a note says it stays in the series', async () => {
+    open({ editing: savedDate(), scope: 'one' });
+    await screen.findByText('Activity type');
+    expect(screen.getByTestId('series-scope-note')).toHaveTextContent('Only this date changes');
+    expect(screen.queryByTestId('repeat-control')).not.toBeInTheDocument();
+  });
+
+  it('"This and the following" shows the series rule and warns before overwriting a date changed on its own', async () => {
+    open({ editing: savedDate(), scope: 'following', seriesRows });
+    expect(await screen.findByTestId('repeat-control')).toBeInTheDocument();
+    expect(screen.getByTestId('series-overwrite-warning')).toHaveTextContent('1 later date was changed on its own');
+    expect(screen.getByTestId('series-summary')).toHaveTextContent('Every Monday until 31 Mar 2031');
+    expect(screen.getByTestId('series-summary')).toHaveTextContent('4 dates');
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  });
+
+  it('asks about booked dates again, leaving the series\' own dates out, and sends one call with the new list', async () => {
+    meetingRequestService.changeSeriesFrom.mockResolvedValue({});
+    open({ editing: savedDate(), scope: 'following', seriesRows });
+    await screen.findByTestId('repeat-control');
+    fireEvent.change(screen.getByPlaceholderText('What is the Activity for?'), { target: { value: 'Sales huddle, new agenda' } });
+    await waitFor(() => expect(meetingRequestService.bookedDates).toHaveBeenCalledWith(expect.objectContaining({ excludeSeriesId: 's1' })));
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(meetingRequestService.changeSeriesFrom).toHaveBeenCalledTimes(1));
+    const sent = meetingRequestService.changeSeriesFrom.mock.calls[0][0];
+    expect(sent).toMatchObject({ requestId: 'd2031-03-10', purpose: 'Sales huddle, new agenda' });
+    expect(sent.dates.map((d) => d.startsAt)).toEqual(['2031-03-10', '2031-03-17', '2031-03-24', '2031-03-31'].map((d) => at(d, '09:00')));
+    expect(sent.rule).toMatchObject({ unit: 'week', weekdays: [1], ends: { kind: 'on', date: '2031-03-31' } });
+    expect(meetingRequestService.editRequest).not.toHaveBeenCalled();
+  });
+
+  it('keeps a later date cancelled on its own skipped', async () => {
+    open({ editing: savedDate(), scope: 'following', seriesRows: [...seriesRows.slice(0, 2), row('2031-03-24', { status: 'CANCELLED', series_changed: true }), seriesRows[3]] });
+    const summary = await screen.findByTestId('series-summary');
+    expect(summary).toHaveTextContent('(1 skipped)');
+    expect(summary).toHaveTextContent('3 dates');
+  });
+
+  it('sends a returned series again in one call, not date by date', async () => {
+    meetingRequestService.resendSeries.mockResolvedValue({});
+    open({ editing: savedDate({ status: 'RETURNED' }), resend: true });
+    await screen.findByText('Activity type');
+    await userEvent.click(screen.getByRole('button', { name: 'Send again' }));
+    await waitFor(() => expect(meetingRequestService.resendSeries).toHaveBeenCalledTimes(1));
+    expect(meetingRequestService.resendSeries.mock.calls[0][0]).toMatchObject({ requestId: 'd2031-03-10', venueId: 'v1' });
+    expect(meetingRequestService.editRequest).not.toHaveBeenCalled();
+    expect(meetingRequestService.resend).not.toHaveBeenCalled();
   });
 });
