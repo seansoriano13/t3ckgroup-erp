@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { LayoutTemplate, Trash2, Share2, Lock } from 'lucide-react';
+import { LayoutTemplate, Trash2, Share2, Lock, Pencil } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import { Input } from '@/components/ui/input';
+import { FieldBox } from '@/components/ui/FieldBox';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useAuth } from '@/context/AuthContext';
 import { useEmployees } from '@/hooks/useEmployees';
@@ -32,6 +34,8 @@ export default function ActivityTemplatePicker({ settings, meetingTypes, onApply
   const [used, setUsed] = useState(null);
   const [notes, setNotes] = useState([]);
   const [removing, setRemoving] = useState(null);
+  const [renaming, setRenaming] = useState(null);
+  const [newName, setNewName] = useState('');
 
   const { data: templates = [] } = useQuery({ queryKey: TEMPLATES_KEY, queryFn: () => activityTemplateService.list(), retry: false });
   const { data: employees = [], isSuccess: staffLoaded } = useEmployees();
@@ -46,6 +50,15 @@ export default function ActivityTemplatePicker({ settings, meetingTypes, onApply
   const toggleShare = useMutation({
     mutationFn: (t) => activityTemplateService.setShared(t.id, !t.shared),
     onSuccess: refresh,
+    onError: (err) => toast.error(err.message),
+  });
+  const rename = useMutation({
+    mutationFn: ({ id, name }) => activityTemplateService.update(id, { name }),
+    onSuccess: () => {
+      toast.success('Template renamed.');
+      setRenaming(null);
+      refresh();
+    },
     onError: (err) => toast.error(err.message),
   });
   const remove = useMutation({
@@ -88,6 +101,11 @@ export default function ActivityTemplatePicker({ settings, meetingTypes, onApply
         {canToggle && (
           <Button type="button" variant="ghost" size="icon-xs" className="self-center" aria-label={t.shared ? `Stop sharing ${t.name}` : `Share ${t.name} with everyone`} onClick={() => toggleShare.mutate(t)}>
             {t.shared ? <Lock size={14} /> : <Share2 size={14} />}
+          </Button>
+        )}
+        {changeable && (
+          <Button type="button" variant="ghost" size="icon-xs" className="self-center" aria-label={`Rename ${t.name}`} onClick={() => { setRenaming(t); setNewName(t.name); }}>
+            <Pencil size={14} />
           </Button>
         )}
         {changeable && (
@@ -135,6 +153,18 @@ export default function ActivityTemplatePicker({ settings, meetingTypes, onApply
           </div>
         </DialogContent>
       </Dialog>
+      <ConfirmDialog
+        open={Boolean(renaming)}
+        onOpenChange={(next) => !next && setRenaming(null)}
+        title="Rename this template"
+        description="To change what it keeps, fill the form and choose Save as template, then update this one."
+        confirmLabel={rename.isPending ? 'Saving…' : 'Rename'}
+        confirmDisabled={!newName.trim() || newName.trim() === renaming?.name || rename.isPending}
+        onConfirm={() => rename.mutate({ id: renaming.id, name: newName })}
+      >
+        <FieldBox label="Template name" required className="mb-1.5 block" />
+        <Input value={newName} onChange={(e) => setNewName(e.target.value)} maxLength={80} containerClassName="w-full" />
+      </ConfirmDialog>
       <ConfirmDialog
         open={Boolean(removing)}
         onOpenChange={(next) => !next && setRemoving(null)}

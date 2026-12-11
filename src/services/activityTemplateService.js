@@ -23,6 +23,17 @@ export const activityTemplateService = {
     return data;
   },
 
+  /**
+   * Changes a template (#1584 review): `fields` (from templateFields()) overwrite what it keeps, `name` renames it.
+   * Either may be left out. The database's row rules decide who may.
+   */
+  async update(id, { name, fields } = {}) {
+    const patch = { ...(fields ?? {}), ...(name?.trim() ? { name: name.trim() } : {}) };
+    if (!Object.keys(patch).length) return;
+    const { data, error } = await supabase.from('activity_templates').update(patch).eq('id', id).select('id');
+    if (error || !data?.length) throw new Error(error ? refusal(error) : 'You cannot change this template.');
+  },
+
   async setShared(id, shared) {
     const { data, error } = await supabase.from('activity_templates').update({ shared }).eq('id', id).select('id');
     if (error || !data?.length) throw new Error(error ? refusal(error) : 'You cannot change this template.');
