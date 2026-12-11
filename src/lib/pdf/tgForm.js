@@ -87,12 +87,16 @@ export function tgFooterHtml(formKey, { number, printed = '', page = 1, pages = 
 
 const BOX_FONT = '6.4pt "Geist Mono", ui-monospace, "SFMono-Regular", Consolas, monospace';
 
-/** The page margin boxes: the footer as the paper draws it, on every sheet. */
-function marginBoxesCss(formKey, { number, printed = '' }) {
+/**
+ * The page margin boxes: the footer as the paper draws it, on every sheet. With a `pageName` the boxes belong to
+ * the pages that name (`page: name` on their element) and carry that sheet's own number; a form that puts several
+ * records on one sheet (the HR forms) uses this to say which records are on each sheet.
+ */
+export function tgMarginBoxesCss(formKey, { number, printed = '' }, pageName = '') {
   const form = getTgForm(formKey);
   const box = (pos, content, align) =>
     `@${pos} { content: ${content}; font: ${BOX_FONT}; color: #6E6A61; text-align: ${align}; vertical-align: top; padding: 1.6mm 13mm 0; white-space: nowrap; }`;
-  return `@page {
+  return `@page${pageName ? ` ${pageName}` : ''} {
     ${box('bottom-left', `"${cssString(number)}"`, 'left')}
     ${box('bottom-center', `"${cssString(printed)}"`, 'center')}
     ${box('bottom-right', `"${cssString(form.department)} · Page " counter(page) " of " counter(pages)`, 'right')}
@@ -129,7 +133,7 @@ export function tgFormCss(formKey, { number, printed = '' }) {
   .tgf .r { text-align: right; }
   /* On paper the margin boxes draw the footer; this one stays to hold its room, so the body and the signature band do not move. */
   @media print { .tgf { visibility: hidden; } }
-  ${marginBoxesCss(formKey, { number, printed })}
+  ${tgMarginBoxesCss(formKey, { number, printed })}
 `;
 }
 
