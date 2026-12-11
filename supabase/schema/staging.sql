@@ -3404,7 +3404,6 @@ CREATE INDEX ipas_actual_checking_by_idx ON public.ipas USING btree (actual_chec
 CREATE INDEX ipas_compliance_answered_by_idx ON public.ipas USING btree (compliance_answered_by);
 CREATE INDEX ipas_created_by_idx ON public.ipas USING btree (created_by);
 CREATE INDEX ipas_delivered_typed_by_idx ON public.ipas USING btree (delivered_typed_by);
-CREATE INDEX ipas_events_created_at_idx ON public.ipas_events USING btree (created_at);
 CREATE INDEX ipas_freight_service_id_idx ON public.ipas USING btree (freight_service_id);
 CREATE INDEX ipas_import_clearance_typed_by_idx ON public.ipas USING btree (import_clearance_typed_by);
 CREATE INDEX ipas_item_location_id_idx ON public.ipas USING btree (item_location_id);
@@ -3427,6 +3426,7 @@ CREATE INDEX ipas_documents_kind_id_idx ON public.ipas_documents USING btree (ki
 CREATE UNIQUE INDEX ipas_documents_kind_key ON public.ipas_documents USING btree (ipas_id, kind_id) WHERE (kind_id IS NOT NULL);
 CREATE UNIQUE INDEX ipas_documents_label_key ON public.ipas_documents USING btree (ipas_id, lower(btrim(label))) WHERE (kind_id IS NULL);
 CREATE INDEX ipas_events_actor_id_idx ON public.ipas_events USING btree (actor_id);
+CREATE INDEX ipas_events_created_at_idx ON public.ipas_events USING btree (created_at);
 CREATE INDEX ipas_events_ipas_id_idx ON public.ipas_events USING btree (ipas_id, created_at);
 CREATE INDEX ipas_messages_ipas_id_idx ON public.ipas_messages USING btree (ipas_id, created_at);
 CREATE UNIQUE INDEX ipas_options_list_label_key ON public.ipas_options USING btree (list, lower(btrim(label)));
