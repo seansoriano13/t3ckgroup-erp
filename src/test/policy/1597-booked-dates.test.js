@@ -5,7 +5,7 @@
  *   it checks the Venue each date would use, so another Venue for one date is checked too
  *   it leaves out one series' own dates (for #1602)
  *   a per-date Venue is saved, and the database rule still refuses a date booked after the check
- * 20270106130000_1597_booked_dates.sql
+ * 20270108130000_1597_booked_dates.sql
  */
 import { describe, it, expect, beforeAll, afterAll, afterEach } from "vitest"
 import { ids, clientFor, ensureCastLoaded } from "./support/cast.js"

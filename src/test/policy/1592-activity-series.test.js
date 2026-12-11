@@ -9,8 +9,8 @@
  *   a series that needs no HR is approved when filed
  *   the Lead is told once for the whole series
  *   the Calendar returns each date with its series; each date has its own reminder
- * 20270106100000_1592_activity_series.sql, 20270106101000_1592_activity_series_approval.sql,
- * 20270106102000_1592_activity_series_calendar.sql
+ * 20270108100000_1592_activity_series.sql, 20270108101000_1592_activity_series_approval.sql,
+ * 20270108102000_1592_activity_series_calendar.sql
  */
 import { describe, it, expect, beforeAll, afterAll, afterEach } from "vitest"
 import { ids, clientFor, ensureCastLoaded } from "./support/cast.js"

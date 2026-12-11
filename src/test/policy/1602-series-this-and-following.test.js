@@ -10,7 +10,7 @@
  *   later dates changed on their own are overwritten
  *   cancelling "this and the following" is one call; HR needs a reason, or nothing is cancelled
  *   a returned series is fixed and sent again in ONE call: all or nothing, each date keeps its day
- * 20270106140000_1602_series_this_and_following.sql
+ * 20270108140000_1602_series_this_and_following.sql
  *
  * Venue, not people, is what makes two dates clash, so each test books its own Venue. Every test starts again from
  * the first day of the stretch below, because the rows it made are removed after each one.
