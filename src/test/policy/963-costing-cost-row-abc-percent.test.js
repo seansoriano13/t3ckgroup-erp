@@ -13,7 +13,7 @@ import { ids, clientFor, ensureCastLoaded } from "./support/cast.js"
 import { serviceClient, sql } from "./support/stack.js"
 import { MARKER, makeSor } from "./support/rows.js"
 import { tryUpdate } from "./support/access.js"
-import { purgeCostingForSors } from "./support/costing.js"
+import { purgeCostingForSors, clearSeededCostRows } from "./support/costing.js"
 import { COST_ROW_BANDS, COST_ROW_TIERS } from "../../constants/costing.js"
 
 const svc = () => serviceClient()
@@ -53,6 +53,7 @@ beforeAll(async () => {
     const opened = await svc().rpc("costing_open_matrix", { p_opportunity_id: sorId })
     if (opened.error) throw new Error(`costing_open_matrix: ${opened.error.message}`)
     matrixId = opened.data
+    await clearSeededCostRows(matrixId)
     const added = await (await clientFor("dealOwner")).rpc("costing_add_cost_row", { p_matrix_id: matrixId, p_description: "Labor", p_quantity: 1, p_category_key: "labor" })
     if (added.error) throw new Error(`costing_add_cost_row: ${added.error.message}`)
     rowId = added.data

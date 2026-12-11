@@ -3,6 +3,7 @@
 // line's spread into duties, freight and other per unit, and prices an Inventory IPAS (retail,
 // wholesale, income after VAT). Nothing here changes a landed figure.
 
+import { askCurrency, askWhat, openAsks } from "./ipasPaymentAsk";
 import { blendedRate, finiteNumber, paymentRate, sumPesos } from "./landedCost";
 
 export const DEFAULT_WHOLESALE_DISCOUNT = 30;
@@ -71,8 +72,18 @@ export function landedTable(ipas) {
   );
   const off = lc.isForeign && average !== null && first !== null ? cents(Math.abs(average - first) * goodsForeign) : null;
 
+  // Open For Payment requests: listed for reading only, added to no figure above.
+  const forPayment = openAsks(ipas).map((ask) => ({
+    key: ask.id,
+    what: askWhat(ask),
+    amount: finiteNumber(ask.amount),
+    currency: askCurrency(ask, ipas.currency),
+    askedAt: ask.asked_at ?? null,
+  }));
+
   return {
     rows,
+    forPayment,
     pricing,
     multiplier,
     discount,

@@ -10,7 +10,7 @@
  * typed goes through `escapeHtml`.
  */
 
-import { MARK } from './brandMark';
+import { tgFooterHtml, tgFormCss, tgHeaderHtml, printedLine } from './tgForm';
 import { PAPER_CSS, pageCss } from './paperSet';
 import { escapeHtml as esc, sigBlock } from './sigBlock';
 import { SUPPLIERS_PER_PAGE } from './canvassViewModel';
@@ -124,14 +124,14 @@ function bandHtml(blocks) {
     .join('')}</div></div>`;
 }
 
+const printedOf = (vm) => printedLine({ printedOn: vm.printedOn, printedBy: vm.printedBy });
+
 function pageHtml(vm, page) {
   const h = vm.header;
   const last = page.number === page.of;
   const forWhom = [h.client, h.project].filter(Boolean).join(' · ');
   return `<div class="sheet" data-testid="canvass-page-${page.number}">
-    <div class="rail"><span class="mark">${MARK}</span>
-      <span class="org"><b>T3CKGROUP</b>Purchasing department</span>
-      <span class="doc"><div class="t">${esc(vm.number)}</div><div class="s">Canvass${page.of > 1 ? ` · Page ${page.number} of ${page.of}` : ''}</div></span></div>
+    ${tgHeaderHtml('canvass', { number: vm.number, date: h.date ?? '', continued: page.number > 1 })}
     <div class="hdr">
       ${field('Purchase Request', h.request)}
       ${field('Client · Project', forWhom || '—')}
@@ -143,7 +143,7 @@ function pageHtml(vm, page) {
     <section class="sec"><h3><span>Canvass</span><b>${h.lineCount} ${h.lineCount === 1 ? 'line' : 'lines'}</b></h3><div class="body">${gridHtml(page)}</div></section>
     ${last ? reasonsHtml(vm) : ''}
     ${last ? bandHtml(vm.signatures) : ''}
-    <div class="foot"><span>${esc(vm.number)}</span><span class="mid">${vm.printedOn ? `Printed ${esc(vm.printedOn)}${vm.printedBy ? ` by ${esc(vm.printedBy)}` : ''}` : ''}</span><span class="r">Purchasing</span></div>
+    ${tgFooterHtml('canvass', { number: vm.number, printed: printedOf(vm), page: page.number, pages: page.of })}
   </div>`;
 }
 
@@ -161,7 +161,7 @@ export function buildCanvassDocument(vm) {
 <title>${esc(vm.number)} · Canvass</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Spectral:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap">
-<style>${PAPER_CSS}${EXTRA_CSS}</style>
+<style>${PAPER_CSS}${EXTRA_CSS}${tgFormCss('canvass', { number: vm.number, printed: printedOf(vm) })}</style>
 </head>
 <body>
 ${buildCanvassSheetHtml(vm)}

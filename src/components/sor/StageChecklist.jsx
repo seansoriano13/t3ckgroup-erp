@@ -12,6 +12,7 @@ import { attachmentAcceptType, acceptsLabel, listableAttachments } from "../../u
 import StatusBadge from "../StatusBadge";
 import StageChecklistRow from "./StageChecklistRow";
 import BrochureLibraryPicker from "../BrochureLibraryPicker";
+import FileLibraryPicker from "../FileLibraryPicker";
 import {
   Dialog,
   DialogContent,
@@ -291,13 +292,14 @@ export default function StageChecklist({
             </p>
           )}
           <div className="space-y-2.5">
-            {checklist.map(({ condition, status, satisfiedBy, satisfiedAt, detail }) => (
+            {checklist.map(({ condition, status, satisfiedBy, satisfiedAt, detail, files }) => (
               <StageChecklistRow
                 key={condition.id}
                 condition={condition}
                 status={status}
                 satisfiedBy={satisfiedBy}
                 satisfiedAt={satisfiedAt}
+                files={files}
                 detail={detail}
                 employees={employees}
                 groups={groups}
@@ -349,6 +351,10 @@ export default function StageChecklist({
           </DialogHeader>
           <div className="max-h-72 space-y-0.5 overflow-y-auto">
             <BrochureLibraryPicker
+              disabled={pickExistingMutation.isPending}
+              onPick={(file) => pickingFor && pickExistingMutation.mutate({ condition: pickingFor, file })}
+            />
+            <FileLibraryPicker
               disabled={pickExistingMutation.isPending}
               onPick={(file) => pickingFor && pickExistingMutation.mutate({ condition: pickingFor, file })}
             />

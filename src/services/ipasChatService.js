@@ -47,6 +47,26 @@ export const ipasChatService = {
     return [...byId.values()].sort((a, b) => (a.name || "").localeCompare(b.name || ""));
   },
 
+  /**
+   * Every file posted in the Chat, newest message first, in one read: only the messages that carry
+   * attachments, never the whole thread. `[{ messageId, at, by, attachment }]`, one per file.
+   */
+  async listAttachments(ipasId) {
+    if (!ipasId) return [];
+    const { data, error } = await supabase
+      .from("ipas_messages")
+      .select("id, created_at, metadata, author:employees!ipas_messages_author_id_fkey(id, name)")
+      .eq("ipas_id", ipasId)
+      .not("metadata->attachments", "is", null)
+      .order("created_at", { ascending: false });
+    if (error) throw error;
+    return (data || []).flatMap((message) =>
+      (Array.isArray(message.metadata?.attachments) ? message.metadata.attachments : [])
+        .filter((attachment) => attachment?.url || attachment?.path)
+        .map((attachment) => ({ messageId: message.id, at: message.created_at, by: message.author?.name ?? null, attachment })),
+    );
+  },
+
   async postMessage(ipasId, authorId, content, { attachments = [], mentions = [] } = {}) {
     const text = (content || "").trim();
     const files = (attachments || []).filter((a) => a?.url);

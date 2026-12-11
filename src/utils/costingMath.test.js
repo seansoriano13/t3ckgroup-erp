@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { summaryLineShown } from "../constants/costing";
-import { opexIncomplete, revenueIncomplete, resolveCost, lineCost, abcSettingOf, offerSettingOf, offerTotalCentavos, applyPercentRows, percentOfAbcAmount, projectExpensesTotal, usualRowsToAdd, complianceRollup, componentTotals, costRowsTotals, costRowTotals, describeComplianceRollup, extended, finalAcquireByRule, costUnit, finalAcquireTotal, lineTotals, matrixTotals, offerVsAbc, offersNotEntered, percentOf, revenueComparison, revenueInputs, summary } from "./costingMath";
+import { opexIncomplete, revenueIncomplete, resolveCost, lineCost, abcSettingOf, offerSettingOf, offerTotalCentavos, applyPercentRows, percentOfAbcAmount, projectExpensesTotal, usualRowsToAdd, guideMiddlePct, complianceRollup, componentTotals, costRowsTotals, costRowTotals, describeComplianceRollup, extended, finalAcquireByRule, costUnit, finalAcquireTotal, lineTotals, matrixTotals, offerVsAbc, offersNotEntered, percentOf, revenueComparison, revenueInputs, summary } from "./costingMath";
 
 describe("extended", () => {
   it("multiplies a unit price by a quantity to the centavo", () => {
@@ -898,6 +898,19 @@ describe("project expenses as a percent of the ABC (#963)", () => {
     expect(usualRowsToAdd([], keys)).toEqual(keys);
     expect(usualRowsToAdd([{ category_key: "labor" }, { category_key: "overhead" }], keys)).toEqual(["logistics", "equipment", "permits"]);
     expect(usualRowsToAdd([{ category_key: "labor" }], ["labor"])).toEqual([]);
+  });
+
+  it("suggests the middle of the cost guide's range for an empty usual line (#1604)", () => {
+    expect(guideMiddlePct({ lowPct: 8, highPct: 15 })).toBe(11.5);
+    expect(guideMiddlePct({ lowPct: 3, highPct: 7 })).toBe(5);
+    expect(guideMiddlePct({ lowPct: 1, highPct: 2 })).toBe(1.5);
+    expect(guideMiddlePct({ lowPct: "2.00", highPct: "5.00" })).toBe(3.5);
+  });
+
+  it("suggests nothing without a range", () => {
+    expect(guideMiddlePct(undefined)).toBeNull();
+    expect(guideMiddlePct({ lowPct: null, highPct: 5 })).toBeNull();
+    expect(guideMiddlePct({ lowPct: "x", highPct: 5 })).toBeNull();
   });
 });
 

@@ -8,7 +8,7 @@
  * typed or read from Odoo goes through `escapeHtml`.
  */
 
-import { MARK } from './brandMark';
+import { tgFooterHtml, tgFormCss, tgHeaderHtml, printedLine } from './tgForm';
 import { PAPER_CSS as CSS } from './paperSet';
 import { escapeHtml as esc, sigBlock } from './sigBlock';
 
@@ -24,7 +24,7 @@ const fact = (k, v, wide = false) => `<div class="f${wide ? ' wide' : ''}"><span
 /** The plate: a signed signer through `sigBlock`, a waiting one blank with its role. */
 function plateHtml(p) {
   if (p.state === 'signed') {
-    return sigBlock({ role: esc(p.role), who: esc(p.who), title: '', state: 'signed', stamp: esc(p.stamp) });
+    return sigBlock({ role: esc(p.role), who: esc(p.who), title: '', state: 'signed', stamp: esc(p.stamp), signatureBase64: p.signatureBase64 || undefined });
   }
   return `<div class="sig waiting"><div class="k">${esc(p.role)}</div><div class="plate"></div><div class="who"></div></div>`;
 }
@@ -38,6 +38,8 @@ function unitsHtml(units) {
   return `<table class="tsr-units"><thead><tr><th style="width:30%">Serial</th><th style="width:12%">Verdict</th><th>Remark</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
+const printedOf = (vm) => printedLine({ printedOn: vm.printedOn, printedBy: vm.printedBy });
+
 /** The whole sheet as markup. `photos` are `{ src, fileName }` data URIs, embedded only with `withPhotographs`. */
 export function buildTsrSheetHtml(vm, { withPhotographs = false, photos = [] } = {}) {
   const f = vm.facts;
@@ -46,9 +48,7 @@ export function buildTsrSheetHtml(vm, { withPhotographs = false, photos = [] } =
     : '';
   const sigs = [vm.signatures.checkedBy, vm.signatures.notedBy].filter(Boolean).map(plateHtml).join('');
   return `<div class="sheet">
-    <div class="rail"><span class="mark">${MARK}</span>
-      <span class="org"><b>T3CKGROUP</b>Technical Service Report</span>
-      <span class="doc"><div class="t">${esc(vm.number)}</div><div class="s">Technical Service Report</div></span></div>
+    ${tgHeaderHtml('tsr', { number: vm.number, date: vm.recordDate ?? '' })}
     <div class="head"><div class="l"><div class="kind">Technical Service Report</div>
       <div class="who">${esc(f.item)}</div></div></div>
     <div class="hdr tsr-facts">
@@ -64,7 +64,7 @@ export function buildTsrSheetHtml(vm, { withPhotographs = false, photos = [] } =
     <section class="sec"><h3><span>Evidence</span></h3><div class="body"><div>${esc(vm.evidence.summary)}</div>${pictures}</div></section>
     ${vm.failure ? `<div class="total-line flagged"><span>${esc(vm.failure)}</span></div>` : ''}
     <div class="band"><div class="sigs n2">${sigs}</div></div>
-    <div class="foot"><span>${esc(vm.number)}</span><span class="mid">${vm.printedOn ? `Printed ${esc(vm.printedOn)}` : ''}</span><span class="r">Technical</span></div>
+    ${tgFooterHtml('tsr', { number: vm.number, printed: printedOf(vm) })}
   </div>`;
 }
 
@@ -77,7 +77,7 @@ export function buildTsrDocument(vm, options = {}) {
 <title>${esc(vm.number)} · TSR</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Spectral:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap">
-<style>${CSS}${EXTRA_CSS}</style>
+<style>${CSS}${EXTRA_CSS}${tgFormCss('tsr', { number: vm.number, printed: printedOf(vm) })}</style>
 </head>
 <body>
 ${buildTsrSheetHtml(vm, options)}
