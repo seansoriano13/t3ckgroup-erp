@@ -4,6 +4,7 @@ import { systemAuditLogService } from './systemAuditLogService';
 import { approvalService } from './approvalService';
 import { formatManilaDateTime, formatManilaTime, manilaTime } from '../lib/manilaDate.js';
 import { ruleParams } from '../utils/activitySeries.js';
+import { signalActivityNotification } from '../lib/activityBannerSignal.js';
 
 /**
  * Activities (#619, #1055; the table and functions keep the old meeting_requests names).
@@ -435,6 +436,8 @@ export const meetingRequestService = {
     const applicantName = applicant?.name ?? request.applicant?.name ?? 'An employee';
     const when = activityWhen(request);
     const slot = slotText(request, when, seriesDates);
+    // The Activity banner reads again (its own throttle applies): the person just filed something.
+    signalActivityNotification();
 
     if (request.status === MEETING_STATUS.PENDING_HR) {
       if (!(await engineLive())) await notificationService.broadcastToRole(['HR', 'SUPER_ADMIN'], {
@@ -715,6 +718,8 @@ export const meetingRequestService = {
     const slot = slotText(request, when, result.series_dates);
     const actorName = actor?.name ?? 'Someone';
     const senderId = actor?.id ?? null;
+    // The Activity banner reads again (its own throttle applies): an edit, a cancel or a resend changes what is on today.
+    signalActivityNotification();
     const cancelled = result.to_status === MEETING_STATUS.CANCELLED;
     // "This and the following" can replace approved dates after a date that was not approved itself: the people of
     // those dates are told too (the database says who), each once.

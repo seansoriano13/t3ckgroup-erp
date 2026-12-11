@@ -1,5 +1,6 @@
 /**
- * A tiny in-browser signal: "this person just got an Activity notification". The notification
+ * A tiny in-browser signal: "this person just got an Activity notification", or just filed, changed or
+ * cancelled an Activity themselves (the service raises it then). The notification
  * drawer's own channel (already open for the bell) raises it, so the banner needs no channel
  * of its own, and it never listens to the shared Activities change signal (#1594).
  */
