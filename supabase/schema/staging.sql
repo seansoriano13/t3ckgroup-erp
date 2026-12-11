@@ -25992,7 +25992,7 @@ $function$
 CREATE OR REPLACE FUNCTION public.group_task_reference_record_exists(p_kind text, p_record_id uuid)
  RETURNS boolean
  LANGUAGE sql
- STABLE SECURITY DEFINER
+ STABLE
  SET search_path TO 'public'
 AS $function$
   select case p_kind

@@ -90,7 +90,6 @@ create or replace function public.group_task_reference_record_exists(p_kind text
 returns boolean
 language sql
 stable
-security definer
 set search_path = public
 as $function$
   select case p_kind

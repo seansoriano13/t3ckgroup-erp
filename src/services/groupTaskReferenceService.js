@@ -100,7 +100,7 @@ export function referenceTarget(reference) {
   if (reference.state !== REFERENCE_STATE.OPEN) return null;
   switch (reference.kind) {
     case REFERENCE_KIND.PURCHASE_REQUEST:
-      return { window: { id: reference.recordId, type: "PURCHASE_REQUEST" } };
+      return { window: { id: reference.recordId, type: REFERENCE_KIND.PURCHASE_REQUEST } };
     case REFERENCE_KIND.SOR:
       return { to: sorHref(reference.recordId) };
     case REFERENCE_KIND.IPAS:
