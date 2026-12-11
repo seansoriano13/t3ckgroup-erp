@@ -21,7 +21,21 @@ export async function getUsageOverview({ from, to }) {
   };
 }
 
-export const usageService = { getUsageOverview };
+/**
+ * "Actions per module": how many rows each module's log tables gained per Manila day, counted in the
+ * database for a range of up to 90 days. Returns `{ modules, counts }`: every module name in display order,
+ * and `{ module, day, actions }` for each day that had actions.
+ */
+export async function getModuleActions({ from, to }) {
+  const { data, error } = await supabase.rpc("usage_module_actions", { p_from: from, p_to: to });
+  if (error) throw error;
+  return {
+    modules: Array.isArray(data?.modules) ? data.modules : [],
+    counts: Array.isArray(data?.counts) ? data.counts : [],
+  };
+}
+
+export const usageService = { getUsageOverview, getModuleActions };
 
 // ── Recording (everyone) ──────────────────────────────────────────────────────
 

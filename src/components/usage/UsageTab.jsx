@@ -124,12 +124,97 @@ function LastOnlineSection({ overview }) {
   );
 }
 
-// Each section reads from the one overview. "Actions per module" (#1611) adds its own entry here,
-// with its own read, without touching the others.
+/** Per module and per day totals from the database's `{ module, day, actions }` rows. */
+function summarizeModuleActions({ modules, counts }, range) {
+  const byModule = new Map(modules.map((m) => [m, new Map()]));
+  for (const c of counts) {
+    if (!byModule.has(c.module)) byModule.set(c.module, new Map());
+    byModule.get(c.module).set(c.day, c.actions);
+  }
+  const days = [];
+  for (let d = range.to; d >= range.from; d = manilaDate(addDays(parseManilaDate(d), -1))) days.push(d);
+  const rows = [...byModule].map(([module, perDay]) => {
+    const total = [...perDay.values()].reduce((a, b) => a + b, 0);
+    let busiest = null;
+    for (const [day, n] of perDay) if (!busiest || n > busiest.n || (n === busiest.n && day > busiest.day)) busiest = { day, n };
+    return { module, perDay, total, busiest };
+  });
+  return { rows, days };
+}
+
+function ModuleActionsSection({ range }) {
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey: ["usageModuleActions", range.from, range.to],
+    queryFn: () => usageService.getModuleActions(range),
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
+  const summary = useMemo(() => (data ? summarizeModuleActions(data, range) : null), [data, range]);
+
+  return (
+    <section className="space-y-3">
+      <SectionHeader title="Actions per module" description="Rows each module's activity logs gained in the range. A day is a Manila day." />
+      {isLoading ? (
+        <PageLoading label="actions per module" />
+      ) : isError || !summary ? (
+        <QueryError title="Could not load actions per module" onRetry={refetch} />
+      ) : (
+        <>
+          <Table tableId="usage-module-actions" scrollCue stackOnPhone>
+            <TableHeader>
+              <TableRow>
+                <TableHead id="module" phone="title">Module</TableHead>
+                <TableHead id="total" phone="meta" className={NUM}>Total</TableHead>
+                <TableHead id="busiest" phone="meta">Busiest day</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {summary.rows.map((r) => (
+                <TableRow key={r.module}>
+                  <TableCell className="text-sm font-semibold">{r.module}</TableCell>
+                  <TableCell className={`${NUM} text-sm`}>{r.total}</TableCell>
+                  <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
+                    {r.busiest ? `${formatManilaDate(parseManilaDate(r.busiest.day))} (${r.busiest.n})` : "No actions"}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+          <Table tableId="usage-module-actions-days" scrollCue>
+            <TableHeader>
+              <TableRow>
+                <TableHead id="day">Day</TableHead>
+                {summary.rows.map((r) => (
+                  <TableHead key={r.module} id={`m-${r.module.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`} className={NUM}>{r.module}</TableHead>
+                ))}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {summary.days.map((day) => (
+                <TableRow key={day}>
+                  <TableCell className="whitespace-nowrap text-sm font-semibold">{formatManilaDate(parseManilaDate(day))}</TableCell>
+                  {summary.rows.map((r) => (
+                    <TableCell key={r.module} className={`${NUM} text-sm ${r.perDay.get(day) ? "" : "text-muted-foreground"}`}>
+                      {r.perDay.get(day) ?? 0}
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </>
+      )}
+    </section>
+  );
+}
+
+// Each section reads from the one overview, except "Actions per module" (#1611), which makes its own read.
 const USAGE_SECTIONS = [
   { key: "active", Component: ActivePeopleSection },
   { key: "pages", Component: MostUsedPagesSection },
   { key: "people", Component: LastOnlineSection },
+  { key: "modules", Component: ModuleActionsSection },
 ];
 
 /** The Usage tab of the Activity Log (Super Admin only). Reads when it opens and when the range changes. */

@@ -3358,7 +3358,9 @@ CREATE UNIQUE INDEX calendar_venues_name_lower_key ON public.calendar_venues USI
 CREATE INDEX commission_positions_department_id_idx ON public.commission_positions USING btree (department_id);
 CREATE INDEX commission_rates_rate_type_idx ON public.commission_rates USING btree (rate_type);
 CREATE INDEX commission_splits_project_type_idx ON public.commission_splits USING btree (project_type);
+CREATE INDEX committee_task_activity_created_at_idx ON public.committee_task_activity USING btree (created_at);
 CREATE INDEX committee_task_activity_task_created_idx ON public.committee_task_activity USING btree (task_id, created_at DESC);
+CREATE INDEX committee_task_logs_created_at_idx ON public.committee_task_logs USING btree (created_at);
 CREATE INDEX committee_tasks_opportunity_id_idx ON public.committee_tasks USING btree (opportunity_id);
 CREATE INDEX committee_tasks_stage_visit_id_idx ON public.committee_tasks USING btree (stage_visit_id);
 CREATE INDEX committee_tasks_template_idx ON public.committee_tasks USING btree (template_id);
@@ -3367,6 +3369,7 @@ CREATE UNIQUE INDEX costing_bid_decisions_live_key ON public.costing_bid_decisio
 CREATE INDEX costing_bid_decisions_matrix_idx ON public.costing_bid_decisions USING btree (matrix_id, decided_at);
 CREATE INDEX costing_components_line_idx ON public.costing_components USING btree (tender_line_id, "position");
 CREATE INDEX costing_cost_rows_matrix_idx ON public.costing_cost_rows USING btree (matrix_id, "position");
+CREATE INDEX costing_events_created_at_idx ON public.costing_events USING btree (created_at);
 CREATE INDEX costing_events_matrix_idx ON public.costing_events USING btree (matrix_id, created_at DESC);
 CREATE INDEX costing_inclusions_component_idx ON public.costing_inclusions USING btree (component_id, "position");
 CREATE UNIQUE INDEX costing_inclusions_legacy_key ON public.costing_inclusions USING btree (legacy_sor_inclusion_id) WHERE (legacy_sor_inclusion_id IS NOT NULL);
@@ -3401,6 +3404,7 @@ CREATE INDEX ipas_actual_checking_by_idx ON public.ipas USING btree (actual_chec
 CREATE INDEX ipas_compliance_answered_by_idx ON public.ipas USING btree (compliance_answered_by);
 CREATE INDEX ipas_created_by_idx ON public.ipas USING btree (created_by);
 CREATE INDEX ipas_delivered_typed_by_idx ON public.ipas USING btree (delivered_typed_by);
+CREATE INDEX ipas_events_created_at_idx ON public.ipas_events USING btree (created_at);
 CREATE INDEX ipas_freight_service_id_idx ON public.ipas USING btree (freight_service_id);
 CREATE INDEX ipas_import_clearance_typed_by_idx ON public.ipas USING btree (import_clearance_typed_by);
 CREATE INDEX ipas_item_location_id_idx ON public.ipas USING btree (item_location_id);
@@ -3457,6 +3461,7 @@ CREATE INDEX lwop_leaves_head_id_idx ON public.lwop_leaves USING btree (head_id)
 CREATE INDEX lwop_leaves_leave_group_id_idx ON public.lwop_leaves USING btree (leave_group_id);
 CREATE INDEX meeting_request_days_request_idx ON public.meeting_request_days USING btree (request_id, starts_at);
 CREATE INDEX meeting_request_days_starts_at_idx ON public.meeting_request_days USING btree (starts_at);
+CREATE INDEX meeting_request_events_created_at_idx ON public.meeting_request_events USING btree (created_at);
 CREATE INDEX meeting_request_events_request_idx ON public.meeting_request_events USING btree (request_id, created_at);
 CREATE INDEX meeting_request_participants_employee_idx ON public.meeting_request_participants USING btree (employee_id);
 CREATE INDEX meeting_requests_applicant_idx ON public.meeting_requests USING btree (applicant_id);
@@ -3493,6 +3498,7 @@ CREATE INDEX pms_evidence_record_idx ON public.pms_evidence USING btree (record_
 CREATE INDEX pms_evidence_transmittal_id_idx ON public.pms_evidence USING btree (transmittal_id);
 CREATE INDEX pms_evidence_uploaded_by_idx ON public.pms_evidence USING btree (uploaded_by);
 CREATE INDEX pms_handoff_events_actor_id_idx ON public.pms_handoff_events USING btree (actor_id);
+CREATE INDEX pms_handoff_events_created_at_idx ON public.pms_handoff_events USING btree (created_at);
 CREATE INDEX pms_handoff_events_record_idx ON public.pms_handoff_events USING btree (record_type, record_id, created_at);
 CREATE INDEX purchase_request_items_component_idx ON public.purchase_request_items USING btree (component_id) WHERE (component_id IS NOT NULL);
 CREATE UNIQUE INDEX purchase_request_items_legacy_procurement_request_id_key ON public.purchase_request_items USING btree (legacy_procurement_request_id) WHERE (legacy_procurement_request_id IS NOT NULL);
@@ -3530,6 +3536,7 @@ CREATE INDEX sales_opportunities_sales_reference_idx ON public.sales_opportuniti
 CREATE INDEX sales_opportunities_status_idx ON public.sales_opportunities USING btree (status);
 CREATE UNIQUE INDEX sales_opportunity_items_odoo_line_uidx ON public.sales_opportunity_items USING btree (opportunity_id, odoo_line_id) WHERE (odoo_line_id IS NOT NULL);
 CREATE INDEX sales_opportunity_items_opp_idx ON public.sales_opportunity_items USING btree (opportunity_id, sort_order);
+CREATE INDEX sales_opportunity_logs_created_at_idx ON public.sales_opportunity_logs USING btree (created_at);
 CREATE INDEX sales_opportunity_logs_opp_idx ON public.sales_opportunity_logs USING btree (opportunity_id, created_at);
 CREATE INDEX sales_opportunity_logs_stage_visit_id_idx ON public.sales_opportunity_logs USING btree (stage_visit_id);
 CREATE INDEX sales_opportunity_members_opp_idx ON public.sales_opportunity_members USING btree (opportunity_id);
@@ -3556,7 +3563,9 @@ CREATE INDEX sor_stage_participants_opportunity_id_idx ON public.sor_stage_parti
 CREATE INDEX sor_stage_visits_open_idx ON public.sor_stage_visits USING btree (opportunity_id) WHERE (left_at IS NULL);
 CREATE INDEX sor_stage_visits_opportunity_id_idx ON public.sor_stage_visits USING btree (opportunity_id);
 CREATE INDEX stage_conditions_stage_idx ON public.stage_conditions USING btree (stage_id, sort_order);
+CREATE INDEX system_audit_logs_created_at_idx ON public.system_audit_logs USING btree (created_at);
 CREATE INDEX task_activity_author_idx ON public.task_activity USING btree (author_id);
+CREATE INDEX task_activity_created_at_idx ON public.task_activity USING btree (created_at);
 CREATE INDEX task_activity_task_type_created_idx ON public.task_activity USING btree (task_id, type, created_at DESC);
 CREATE UNIQUE INDEX task_tags_active_name_key ON public.task_tags USING btree (lower(name)) WHERE (archived_at IS NULL);
 CREATE INDEX tasks_opportunity_id_idx ON public.tasks USING btree (opportunity_id);
@@ -43260,6 +43269,72 @@ begin
   end loop;
 
   return jsonb_build_object('moved', v_moved, 'failed', v_failed);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.usage_module_actions(p_from date, p_to date)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_start timestamptz;
+  v_end timestamptz;
+  v_counts jsonb;
+begin
+  if not coalesce(public.is_super_admin(), false) then
+    raise exception 'Only Super Admin can read usage.' using errcode = '42501';
+  end if;
+  if p_from is null or p_to is null or p_to < p_from or p_to - p_from > 89 then
+    raise exception 'Pick a range of 1 to 90 days.' using errcode = '22023';
+  end if;
+
+  v_start := p_from::timestamp at time zone 'Asia/Manila';
+  v_end := (p_to + 1)::timestamp at time zone 'Asia/Manila';
+
+  select coalesce(jsonb_agg(jsonb_build_object('module', t.module, 'day', t.day, 'actions', t.actions) order by t.module, t.day), '[]'::jsonb)
+    into v_counts
+    from (
+      select u.module, u.day, count(*)::integer as actions
+        from (
+          select 'Tasks'::text as module, (a.created_at at time zone 'Asia/Manila')::date as day
+            from public.task_activity a where a.created_at >= v_start and a.created_at < v_end
+          union all
+          select 'Group Tasks', (a.created_at at time zone 'Asia/Manila')::date
+            from public.committee_task_activity a where a.created_at >= v_start and a.created_at < v_end
+          union all
+          select 'Group Tasks', (a.created_at at time zone 'Asia/Manila')::date
+            from public.committee_task_logs a where a.created_at >= v_start and a.created_at < v_end
+          union all
+          select 'SORs', (a.created_at at time zone 'Asia/Manila')::date
+            from public.sales_opportunity_logs a where a.created_at >= v_start and a.created_at < v_end
+          union all
+          select 'IPAS', (a.created_at at time zone 'Asia/Manila')::date
+            from public.ipas_events a where a.created_at >= v_start and a.created_at < v_end
+          union all
+          select 'IPAS', (a.created_at at time zone 'Asia/Manila')::date
+            from public.ipas_signer_list_log a where a.created_at >= v_start and a.created_at < v_end
+          union all
+          select 'S0 Evaluation', (a.created_at at time zone 'Asia/Manila')::date
+            from public.costing_events a where a.created_at >= v_start and a.created_at < v_end
+          union all
+          select 'Activities', (a.created_at at time zone 'Asia/Manila')::date
+            from public.meeting_request_events a where a.created_at >= v_start and a.created_at < v_end
+          union all
+          select 'Transmittals', (a.created_at at time zone 'Asia/Manila')::date
+            from public.pms_handoff_events a where a.created_at >= v_start and a.created_at < v_end
+          union all
+          select 'System log', (a.created_at at time zone 'Asia/Manila')::date
+            from public.system_audit_logs a where a.created_at >= v_start and a.created_at < v_end
+        ) u
+       group by u.module, u.day
+    ) t;
+
+  return jsonb_build_object(
+    'modules', jsonb_build_array('Tasks', 'Group Tasks', 'SORs', 'IPAS', 'S0 Evaluation', 'Activities', 'Transmittals', 'System log'),
+    'counts', v_counts
+  );
 end;
 $function$
 ;
