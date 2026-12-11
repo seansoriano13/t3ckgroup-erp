@@ -9,8 +9,8 @@ import { ExternalLink } from "@/components/ui/external-link";
 import { cn } from "@/lib/utils";
 
 const TONE = {
-  soon: "border-amber-6 bg-amber-2 text-amber-11",
-  now: "border-green-6 bg-green-2 text-green-11",
+  soon: "border-amber-6 bg-amber-2 text-amber-12",
+  now: "border-green-6 bg-green-2 text-green-12",
   next: "border-border bg-muted/60 text-muted-foreground",
 };
 

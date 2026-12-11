@@ -31,7 +31,7 @@ import { endFromStart, lengthBetween } from '@/utils/activityTemplates';
 import { clashMessage, findClash, rangeWarnings, venueMeetings } from './meetingPreview.js';
 import RepeatControl from './RepeatControl.jsx';
 import { INITIAL_REPEAT, repeatFromSeries, ruleFromRepeat, ruleProblem, seriesDates } from '@/utils/activitySeries.js';
-import { cancelledOnOwn, changedOnOwn, liveFollowing } from '@/utils/seriesScope.js';
+import { changedOnOwn, followingChoices, liveFollowing } from '@/utils/seriesScope.js';
 import { NO_CHOICES, keptDates, pruneChoices, setDateVenue, toggleSkip } from '@/utils/bookedDates.js';
 import BookedDateRow from './BookedDateRow.jsx';
 import { useBookedDates } from './useBookedDates.js';
@@ -150,15 +150,21 @@ function MeetingRequestForm({ onClose, initial = {}, editing = null, resend = fa
     following ? repeatFromSeries(editing.series, laterDates.length ? manilaDate(laterDates[laterDates.length - 1].starts_at) : '') : INITIAL_REPEAT,
   );
   // #1597: what the person chose for the booked dates: skip one, or another Venue for that date only.
+  // Dates the series never had start skipped, and a date at its own Venue keeps it (#1584 review).
   const [dateChoices, setDateChoices] = useState(() =>
-    following ? { ...NO_CHOICES, skipped: cancelledOnOwn(seriesRows, editing.starts_at).map((d) => manilaDate(d.starts_at)) } : NO_CHOICES,
+    following
+      ? followingChoices({ rows: seriesRows, startsAt: editing.starts_at, rule: ruleFromRepeat(repeat), latest: latestDate(clock()), homeVenueId: editing.venue_id, now: clock() })
+      : NO_CHOICES,
   );
   const [repeatAtOpen] = useState(() => JSON.stringify([repeat, dateChoices]));
   const overwritten = changedOnOwn(laterDates);
 
   // #1593: a template fills the form; its length keeps the end at start plus length while the person sets the start.
   const [templateLength, setTemplateLength] = useState(null);
+  // A template that names no Venue (or one that was removed) leaves it empty: the last-used Venue never fills in behind it.
+  const [fromTemplate, setFromTemplate] = useState(false);
   const applyTemplateFields = (f) => {
+    setFromTemplate(true);
     setActivityType(f.activityType);
     if (f.meetingType) setMeetingType(f.meetingType);
     setMeetingLink(f.meetingLink);
@@ -205,7 +211,7 @@ function MeetingRequestForm({ onClose, initial = {}, editing = null, resend = fa
     enabled: Boolean(user?.id),
   });
   // Remembered picks fill in until the applicant chooses something else.
-  const venueId = !isMeeting || !needsVenue(meetingType) ? '' : venuePick || (venues.some((v) => v.id === lastPicks?.venueId) ? lastPicks.venueId : '');
+  const venueId = !isMeeting || !needsVenue(meetingType) ? '' : venuePick || (!fromTemplate && venues.some((v) => v.id === lastPicks?.venueId) ? lastPicks.venueId : '');
   // The Lead defaults to the person filing; anyone can be picked instead.
   const facilitatorId = facilitatorPick || user?.id || '';
 
@@ -246,7 +252,7 @@ function MeetingRequestForm({ onClose, initial = {}, editing = null, resend = fa
   const canRepeat = (!editing || following) && !groupTask && REPEATING_TYPES.includes(activityType) && dateOk && days.length === 1;
   const rule = canRepeat ? ruleFromRepeat(repeat) : null;
   const series = rule ? seriesDates({ startDate: date, rule, latest: latestDate(now) }) : null;
-  const seriesProblem = rule ? ruleProblem(rule, { dates: series.dates, startDate: date }) : null;
+  const seriesProblem = rule ? ruleProblem(rule, { dates: series.dates, startDate: date, allowOne: following }) : null;
   // A series checks every date's Venue itself (below), so the first date's clash is not held against it twice.
   if (clash && !rule) problems.unshift({ field: 'time', message: clashMessage(clash) });
   // #1597: the booked dates, read in one call. The database rule still decides when the series is sent.
@@ -256,12 +262,37 @@ function MeetingRequestForm({ onClose, initial = {}, editing = null, resend = fa
   // clash with one: the whole series is left out of the check (#1602).
   const bookings = useBookedDates({ dates: seriesList, start, end, formVenueId: venueId, choices, excludeSeriesId: following ? editing.series_id : null, enabled: Boolean(rule) && windowOk });
   const keptList = keptDates(seriesList, choices);
+  // #1602 Send again on a returned series: every returned date still ahead takes the form's times (and Venue, when the Venue
+  // was changed), so a time or Venue change shows the booked dates again. Nothing to skip here: the series goes as one,
+  // so a booked date holds Send back until the time or Venue is changed.
+  const resendRows = useMemo(
+    () => (resend && editing?.series_id ? (seriesRows ?? []).filter((d) => d.status === 'RETURNED' && new Date(d.starts_at) > now) : []),
+    [resend, editing, seriesRows, now],
+  );
+  const venueMoved = venueId !== (editing?.venue_id ?? '');
+  const timeMoved = Boolean(editing) && windowOk && (new Date(startsAt).getTime() !== new Date(editing.starts_at).getTime() || new Date(endsAt).getTime() !== new Date(editing.ends_at).getTime());
+  const resendChoices = useMemo(
+    () => ({ skipped: [], venues: venueMoved ? {} : Object.fromEntries(resendRows.filter((d) => d.venue?.id).map((d) => [manilaDate(d.starts_at), d.venue.id])) }),
+    [resendRows, venueMoved],
+  );
+  const resendDates = useMemo(() => resendRows.map((d) => manilaDate(d.starts_at)), [resendRows]);
+  const resendBookings = useBookedDates({
+    dates: resendDates, start, end, formVenueId: venueId, choices: resendChoices, excludeSeriesId: editing?.series_id ?? null,
+    enabled: resendRows.length > 0 && windowOk && (venueMoved || timeMoved),
+  });
+  const resendBooked = [...resendBookings.booked.values()];
   let repeatProblem = seriesProblem;
-  if (!repeatProblem && rule && keptList.length < 2) repeatProblem = 'A repeating Activity needs at least two dates. Add one back, or turn Repeat off.';
+  // "This and the following" may keep a single date (the database files it as one Activity); a new series needs two.
+  if (!repeatProblem && rule && keptList.length < (following ? 1 : 2)) {
+    repeatProblem = following ? 'Keep at least one date. Add one back, or turn Repeat off.' : 'A repeating Activity needs at least two dates. Add one back, or turn Repeat off.';
+  }
   if (!repeatProblem && bookings.unresolved > 0) {
     repeatProblem = `${bookings.unresolved} ${bookings.unresolved === 1 ? 'date is' : 'dates are'} already booked. Skip ${bookings.unresolved === 1 ? 'it' : 'them'} or pick another Venue for ${bookings.unresolved === 1 ? 'it' : 'each'}.`;
   }
   if (repeatProblem) problems.push({ field: 'repeat', message: repeatProblem });
+  if (resendBooked.length > 0) {
+    problems.push({ field: 'resend-booked', message: `${resendBooked.length} ${resendBooked.length === 1 ? 'date is' : 'dates are'} already booked. Change the time or the Venue.` });
+  }
   const problem = problems[0]?.message ?? null;
   const purposeLength = [...purpose.trim()].length;
   const problemAt = (field) => problems.find((p) => p.field === field)?.message;
@@ -425,8 +456,13 @@ function MeetingRequestForm({ onClose, initial = {}, editing = null, resend = fa
               : 'Only this date changes. It stays in its series, marked as changed. To change how it repeats, choose "This and the following".'}
           </p>
         )}
+        {following && !rule && laterDates.length > 1 && (
+          <p className="rounded-md border border-amber-6 bg-amber-2 px-3 py-2 text-xs sm:col-span-2" data-testid="series-repeat-off-warning">
+            Repeat is off. This date is kept as a single Activity, and the {laterDates.length - 1} later {laterDates.length === 2 ? 'date is' : 'dates are'} cancelled.
+          </p>
+        )}
         {following && overwritten.length > 0 && (
-          <p className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs sm:col-span-2" data-testid="series-overwrite-warning">
+          <p className="rounded-md border border-amber-6 bg-amber-2 px-3 py-2 text-xs sm:col-span-2" data-testid="series-overwrite-warning">
             {overwritten.length} later {overwritten.length === 1 ? 'date was' : 'dates were'} changed on {overwritten.length === 1 ? 'its' : 'their'} own
             ({overwritten.slice(0, 4).map((d) => formatDayLabel(manilaDate(d.starts_at))).join(', ')}
             {overwritten.length > 4 ? ' and more' : ''}). Saving overwrites {overwritten.length === 1 ? 'it' : 'them'} with this change.
@@ -521,6 +557,23 @@ function MeetingRequestForm({ onClose, initial = {}, editing = null, resend = fa
         </div>
         {multiDay && <ActivityDayRows from={date} to={rangeEnd} edits={dayEdits} onEdit={setDayEdit} start={start} end={end} frozen={frozenDates} timeOptions={times} />}
         {multiDay && problemAt('days') && <div className="sm:col-span-2"><FieldProblem field="days" message={problemAt('days')} /></div>}
+        {resendBooked.length > 0 && (
+          <div className="sm:col-span-2" data-testid="resend-booked">
+            <p className="mb-1.5 text-xs text-destructive">
+              {resendBooked.length} of the dates this sends again {resendBooked.length === 1 ? 'is' : 'are'} already booked. Change the time or the Venue.
+            </p>
+            <ul className="flex max-h-44 flex-col divide-y divide-border overflow-y-auto rounded-md border border-border text-xs">
+              {resendBooked.map((r) => (
+                <li key={r.date} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-2.5 py-1.5" data-testid={`resend-booked-${r.date}`}>
+                  <span className="font-semibold">{formatDayLabel(r.date)}</span>
+                  <span className="min-w-0 flex-1 truncate text-destructive" title={`${r.holder.venueName} ${manilaTime(r.holder.startsAt)} to ${manilaTime(r.holder.endsAt)}`}>
+                    {r.holder.purpose} ({r.holder.applicantName})
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         {canRepeat && (
           <RepeatControl
             value={repeat}
@@ -663,7 +716,7 @@ function MeetingRequestForm({ onClose, initial = {}, editing = null, resend = fa
         )}
       </div>
       {warnings.length > 0 && (
-        <ul className="mt-2 flex flex-col gap-1 rounded border border-amber-500/40 bg-amber-500/10 p-2 text-xs" data-testid="soft-warnings">
+        <ul className="mt-2 flex flex-col gap-1 rounded border border-amber-6 bg-amber-2 p-2 text-xs" data-testid="soft-warnings">
           {warnings.map((w) => (
             <li key={w}>{w}</li>
           ))}

@@ -755,6 +755,62 @@ describe('a date of a repeating series (#1602)', () => {
     expect(summary).toHaveTextContent('3 dates');
   });
 
+  it('starts skipped the dates the series never had, so saving does not file them again', async () => {
+    open({ editing: savedDate(), scope: 'following', seriesRows: [seriesRows[0], seriesRows[1], seriesRows[3]] });
+    const summary = await screen.findByTestId('series-summary');
+    expect(summary).toHaveTextContent('(1 skipped)');
+    expect(screen.getByTestId('skipped-2031-03-24')).toBeInTheDocument();
+  });
+
+  it('keeps a later date\'s own Venue as that date\'s choice, and sends it', async () => {
+    meetingRequestService.changeSeriesFrom.mockResolvedValue({});
+    const rows = [seriesRows[0], { ...seriesRows[1], series_changed: false, venue: { id: 'v2', name: 'Admin Office' } }, seriesRows[2], seriesRows[3]];
+    open({ editing: savedDate(), scope: 'following', seriesRows: rows });
+    await waitFor(() => expect(screen.getByTestId('moved-2031-03-17')).toHaveTextContent('At Admin Office'));
+    fireEvent.change(screen.getByPlaceholderText('What is the Activity for?'), { target: { value: 'New agenda' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(meetingRequestService.changeSeriesFrom).toHaveBeenCalledTimes(1));
+    expect(meetingRequestService.changeSeriesFrom.mock.calls[0][0].dates.map((d) => d.venueId)).toEqual([undefined, 'v2', undefined, undefined]);
+  });
+
+  it('lets "this and the following" on the last date keep that one date', async () => {
+    meetingRequestService.changeSeriesFrom.mockResolvedValue({});
+    const last = savedDate({ id: 'd2031-03-31', starts_at: at('2031-03-31', '09:00'), ends_at: at('2031-03-31', '10:00'), days: [{ starts_at: at('2031-03-31', '09:00'), ends_at: at('2031-03-31', '10:00') }] });
+    open({ editing: last, scope: 'following', seriesRows });
+    await screen.findByTestId('repeat-control');
+    expect(screen.queryByTestId('problem-repeat')).not.toBeInTheDocument();
+    fireEvent.change(screen.getByPlaceholderText('What is the Activity for?'), { target: { value: 'New agenda' } });
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(meetingRequestService.changeSeriesFrom).toHaveBeenCalledTimes(1));
+    expect(meetingRequestService.changeSeriesFrom.mock.calls[0][0].dates).toHaveLength(1);
+  });
+
+  it('warns that later dates are cancelled when Repeat is turned off', async () => {
+    open({ editing: savedDate(), scope: 'following', seriesRows });
+    const user = userEvent.setup();
+    expect(screen.queryByTestId('series-repeat-off-warning')).not.toBeInTheDocument();
+    await user.click((await screen.findAllByRole('combobox')).find((c) => c.textContent.includes('Every week')));
+    await user.click(await screen.findByRole('option', { name: 'Does not repeat' }));
+    expect(screen.getByTestId('series-repeat-off-warning')).toHaveTextContent('the 3 later dates are cancelled');
+  });
+
+  it('lists the returned dates that are booked at a new time, and holds Send again back', async () => {
+    const returned = seriesRows.map((r) => ({ ...r, status: 'RETURNED', series_changed: false, venue: { id: 'v1', name: 'Conference Room' } }));
+    open({ editing: savedDate({ status: 'RETURNED' }), resend: true, seriesRows: returned });
+    meetingRequestService.bookedDates.mockResolvedValue([
+      { date: '2031-03-17', venueId: 'v1', holder: { id: 'x', purpose: 'Board', startsAt: at('2031-03-17', '09:00'), endsAt: at('2031-03-17', '11:00'), applicantName: 'Dana Lim', venueName: 'Conference Room' } },
+    ]);
+    const user = userEvent.setup();
+    await screen.findByText('Activity type');
+    expect(screen.queryByTestId('resend-booked')).not.toBeInTheDocument();
+    expect(meetingRequestService.bookedDates).not.toHaveBeenCalled();
+    await user.click(screen.getAllByRole('combobox').find((c) => c.textContent.includes('10:00')));
+    await user.click(await screen.findByRole('option', { name: '11:00' }));
+    expect(screen.getByRole('button', { name: 'Send again' })).toBeDisabled();
+    expect(meetingRequestService.bookedDates).toHaveBeenCalledWith(expect.objectContaining({ excludeSeriesId: 's1' }));
+  });
+
   it('sends a returned series again in one call, not date by date', async () => {
     meetingRequestService.resendSeries.mockResolvedValue({});
     open({ editing: savedDate({ status: 'RETURNED' }), resend: true });

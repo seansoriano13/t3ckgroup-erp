@@ -117,7 +117,7 @@ export default function ActivityTemplatePicker({ settings, meetingTypes, onApply
         {used && <span className="text-xs text-muted-foreground">From template: {used}. Set the date and start time.</span>}
       </div>
       {notes.length > 0 && (
-        <ul className="mt-2 flex flex-col gap-0.5 rounded border border-amber-500/40 bg-amber-500/10 p-2 text-xs" data-testid="template-notes">
+        <ul className="mt-2 flex flex-col gap-0.5 rounded border border-amber-6 bg-amber-2 p-2 text-xs" data-testid="template-notes">
           {notes.map((n) => (
             <li key={n}>{n}</li>
           ))}

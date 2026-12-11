@@ -153,7 +153,7 @@ export default function RepeatControl({ value, onChange, startDate, series, rule
             <Repeat size={12} aria-hidden="true" />
             <span>
               {describeRule(rule, startDate)}
-              {kept.length > 0 && ` · ${kept.length} dates, ${dateWords(kept[0])} to ${dateWords(kept[kept.length - 1])}`}
+              {kept.length > 0 && ` · ${kept.length} ${kept.length === 1 ? 'date' : 'dates'}, ${dateWords(kept[0])}${kept.length > 1 ? ` to ${dateWords(kept[kept.length - 1])}` : ''}`}
               {skipped.length > 0 && ` (${skipped.length} skipped)`}
             </span>
           </p>

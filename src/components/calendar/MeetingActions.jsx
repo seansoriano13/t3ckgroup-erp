@@ -44,10 +44,12 @@ export default function MeetingActions({ request, onDone, allowHr = true }) {
     enabled: Boolean(form),
   });
   // The dates of the series: how many later ones a choice reaches, and which were changed on their own.
+  // Send again reads them too: its form lists the returned dates that are booked at a new time or Venue.
+  const needsRows = inSeries && (form?.scope === 'following' || form?.mode === 'resend');
   const { data: seriesDates } = useQuery({
     queryKey: ['meeting-requests', 'series-dates', request.id],
     queryFn: () => meetingRequestService.seriesDates(request.id),
-    enabled: inSeries && (choosing || cancelling || form?.scope === 'following'),
+    enabled: inSeries && (choosing || cancelling || needsRows),
   });
   const following = liveFollowing(seriesDates, request.startsAt);
   const laterCount = Math.max(0, following.length - 1);
@@ -112,7 +114,7 @@ export default function MeetingActions({ request, onDone, allowHr = true }) {
           Cancel
         </Button>
       )}
-      {form && full && (form.scope !== 'following' || seriesDates) && (
+      {form && full && (!needsRows || seriesDates) && (
         <MeetingRequestDialog
           open
           editing={full}

@@ -219,8 +219,10 @@ export function ruleParams(rule) {
 /**
  * What stops a rule from making a series, in plain words, or null. `dates` is what `seriesDates` made.
  * The form shows this under the Repeat control and holds Send back while it is set.
+ * `allowOne` (#1602, "this and the following" on the last date) lets the rule make a single date: the database files it
+ * as one Activity.
  */
-export function ruleProblem(rule, { dates, startDate }) {
+export function ruleProblem(rule, { dates, startDate, allowOne = false }) {
   if (!rule) return null;
   const ends = rule.ends ?? {};
   if (!(Number(rule.every) >= 1 && Number(rule.every) <= 99)) return 'Repeat every 1 to 99 days, weeks or months.';
@@ -233,6 +235,8 @@ export function ruleProblem(rule, { dates, startDate }) {
     return `A series can repeat at most ${MAX_SERIES_DATES} times.`;
   }
   if (rule.unit === 'week' && (rule.weekdays ?? []).length === 0) return 'Pick at least one week day.';
-  if (dates.length < 2) return 'This makes only one date. Pick a later end, or file it as a single Activity.';
+  if (dates.length < (allowOne ? 1 : 2)) {
+    return allowOne ? 'This makes no date. Pick a later end.' : 'This makes only one date. Pick a later end, or file it as a single Activity.';
+  }
   return null;
 }

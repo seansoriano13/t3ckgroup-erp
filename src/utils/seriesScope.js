@@ -1,4 +1,5 @@
 import { manilaDate } from '@/lib/manilaDate.js';
+import { seriesDates } from './activitySeries.js';
 
 /**
  * "This meeting only" or "This and the following" (#1602, spec #1584): which dates of a series a change reaches.
@@ -20,6 +21,25 @@ export const changedOnOwn = (following) => following.filter((d) => d.series_chan
 export function cancelledOnOwn(dates, startsAt) {
   const from = manilaDate(startsAt);
   return (dates ?? []).filter((d) => d.status === 'CANCELLED' && d.series_changed && manilaDate(d.starts_at) >= from);
+}
+
+/**
+ * What "this and the following" opens with (#1584 review). A date the rule gives between the chosen day and the series'
+ * last live date, that the series does not have (it was skipped when filed, or cancelled on its own), starts
+ * skipped, so saving never files it again. A later date that sits at its own Venue keeps it as that date's choice,
+ * so the form's one Venue never replaces it silently. Returns { skipped: string[], venues: { [date]: venueId } }.
+ * `rule` is the rule the form opens with (ending on the last live date); `homeVenueId` the chosen date's Venue.
+ */
+export function followingChoices({ rows, startsAt, rule, latest, homeVenueId = null, now = new Date() }) {
+  const later = liveFollowing(rows, startsAt, now);
+  const have = new Set(later.map((d) => manilaDate(d.starts_at)));
+  const generated = rule ? seriesDates({ startDate: manilaDate(startsAt), rule, latest }).dates : [];
+  const venues = {};
+  for (const d of later) {
+    const own = d.venue?.id ?? d.venue_id ?? null;
+    if (own && own !== homeVenueId) venues[manilaDate(d.starts_at)] = own;
+  }
+  return { skipped: generated.filter((d) => !have.has(d)), venues };
 }
 
 /** A date that has started offers only "this meeting only". */
