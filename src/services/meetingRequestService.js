@@ -82,10 +82,16 @@ const slotText = (request, when, seriesDates = null) => {
 
 const SERIES_STATUS_ORDER = ['PENDING_HR', 'RETURNED', 'APPROVED'];
 
+/** The reason the database writes on every date that "this and the following" replaces (change_activity_series_from). */
+const REPLACED_REASON = 'Replaced when the series was changed';
+
 /**
- * My Activities lists a series once (#1592). Each series becomes its next date (or its last, once they are all
- * over), carrying `series_dates` (every date: id, start, end, status), the series status and the returned note.
- * A single Activity passes through unchanged. Newest first, as before.
+ * My Activities lists a series once (#1592). Each series becomes ONE of its dates, carrying `series_dates` (every
+ * date: id, start, end, status), `series_next` (the next date's own time) and the series status. The date it
+ * becomes is one that has the series status (the first of them still ahead, else the last), so the id the actions
+ * use is always the date whose status the row shows. A series that "this and the following" replaced in full is
+ * left out: its dates were cancelled only to make way for the new series (#1602). A single Activity passes
+ * through unchanged. Newest first, as before.
  */
 export function collapseSeries(rows, now = new Date()) {
   const single = [];
@@ -94,20 +100,23 @@ export function collapseSeries(rows, now = new Date()) {
     if (!row.series_id) single.push(row);
     else bySeries.set(row.series_id, [...(bySeries.get(row.series_id) ?? []), row]);
   }
-  const series = [...bySeries.values()].map((dates) => {
-    dates.sort((a, b) => String(a.starts_at).localeCompare(String(b.starts_at)));
-    const live = dates.filter((d) => d.status !== MEETING_STATUS.DECLINED && d.status !== MEETING_STATUS.CANCELLED);
-    const pool = live.length ? live : dates;
-    const next = pool.find((d) => new Date(d.starts_at) > now) ?? pool[pool.length - 1];
-    const status = SERIES_STATUS_ORDER.find((st) => live.some((d) => d.status === st)) ?? dates[dates.length - 1].status;
-    return {
-      ...next,
-      status,
-      return_note: dates.find((d) => d.status === MEETING_STATUS.RETURNED)?.return_note ?? next.return_note,
-      series_dates: dates.map((d) => ({ id: d.id, starts_at: d.starts_at, ends_at: d.ends_at, status: d.status })),
-      series_total: pool.length,
-    };
-  });
+  const series = [...bySeries.values()]
+    .filter((dates) => !dates.every((d) => d.status === MEETING_STATUS.CANCELLED && String(d.cancel_reason ?? '').startsWith(REPLACED_REASON)))
+    .map((dates) => {
+      dates.sort((a, b) => String(a.starts_at).localeCompare(String(b.starts_at)));
+      const live = dates.filter((d) => d.status !== MEETING_STATUS.DECLINED && d.status !== MEETING_STATUS.CANCELLED);
+      const pool = live.length ? live : dates;
+      const next = pool.find((d) => new Date(d.starts_at) > now) ?? pool[pool.length - 1];
+      const wanted = SERIES_STATUS_ORDER.find((st) => live.some((d) => d.status === st)) ?? dates[dates.length - 1].status;
+      const ofStatus = pool.filter((d) => d.status === wanted);
+      const shown = ofStatus.find((d) => new Date(d.starts_at) > now) ?? ofStatus[ofStatus.length - 1] ?? next;
+      return {
+        ...shown,
+        series_next: { starts_at: next.starts_at, ends_at: next.ends_at },
+        series_dates: dates.map((d) => ({ id: d.id, starts_at: d.starts_at, ends_at: d.ends_at, status: d.status })),
+        series_total: pool.length,
+      };
+    });
   return [...single, ...series].sort((a, b) => String(b.starts_at).localeCompare(String(a.starts_at)));
 }
 
@@ -150,6 +159,21 @@ const REQUEST_SELECT = `*,
   series:activity_series(*),
   participants:meeting_request_participants(employee_id, employee:employees(id, name)),
   days:meeting_request_days(id, starts_at, ends_at)`;
+
+/** Rows per page when a person's own Activities are read (the API stops at 1000 rows a call), and ids per Participant read. */
+const MINE_PAGE = 500;
+const MINE_CHUNK = 100;
+
+/** Reads every page of a query: `build()` makes a fresh, ordered query each time; a short page is the last. */
+async function readPages(build) {
+  const rows = [];
+  for (let from = 0; ; from += MINE_PAGE) {
+    const { data, error } = await build().range(from, from + MINE_PAGE - 1);
+    if (error) throw new Error(error.message);
+    rows.push(...(data ?? []));
+    if ((data?.length ?? 0) < MINE_PAGE) return rows;
+  }
+}
 
 /** Ids per read: a long queue's ids in one `in (...)` would pass the URL length limit. */
 const EVENT_READ_CHUNK = 100;
@@ -499,25 +523,28 @@ export const meetingRequestService = {
     return (data?.length ?? 0) > 0;
   },
 
-  /** Requests where the employee is the applicant, the Lead or a Participant, newest first. */
+  /**
+   * Requests where the employee is the applicant, the Lead or a Participant, newest first. A 400-date series is 400
+   * rows, so every read is paged (the API returns at most 1000 rows a call) and the ids of the Participant reads go in
+   * chunks, never all in one URL.
+   */
   async listMine(employeeId) {
-    const { data: asParticipant, error: pErr } = await supabase
-      .from('meeting_request_participants')
-      .select('request_id')
-      .eq('employee_id', employeeId);
-    if (pErr) throw new Error(pErr.message);
-
-    const [applied, facilitated, invited] = await Promise.all([
-      supabase.from('meeting_requests').select(REQUEST_SELECT).eq('applicant_id', employeeId),
-      supabase.from('meeting_requests').select(REQUEST_SELECT).eq('facilitator_id', employeeId),
-      (asParticipant ?? []).length
-        ? supabase.from('meeting_requests').select(REQUEST_SELECT).in('id', asParticipant.map((p) => p.request_id))
-        : Promise.resolve({ data: [], error: null }),
-    ]);
-    for (const r of [applied, facilitated, invited]) if (r.error) throw new Error(r.error.message);
-
     const byId = new Map();
-    for (const row of [...applied.data, ...facilitated.data, ...invited.data]) byId.set(row.id, row);
+    const add = (rows) => rows.forEach((row) => byId.set(row.id, row));
+    const mine = (column) => () => supabase.from('meeting_requests').select(REQUEST_SELECT).eq(column, employeeId).order('starts_at', { ascending: false }).order('id');
+    add(await readPages(mine('applicant_id')));
+    add(await readPages(mine('facilitator_id')));
+
+    const asParticipant = await readPages(() => supabase.from('meeting_request_participants').select('request_id').eq('employee_id', employeeId).order('request_id'));
+    const wanted = [...new Set(asParticipant.map((p) => p.request_id))].filter((id) => !byId.has(id));
+    const chunks = [];
+    for (let i = 0; i < wanted.length; i += MINE_CHUNK) chunks.push(wanted.slice(i, i + MINE_CHUNK));
+    const invited = await Promise.all(chunks.map(async (ids) => {
+      const { data, error } = await supabase.from('meeting_requests').select(REQUEST_SELECT).in('id', ids);
+      if (error) throw new Error(error.message);
+      return data ?? [];
+    }));
+    invited.forEach(add);
     return collapseSeries([...byId.values()]);
   },
 
@@ -689,7 +716,10 @@ export const meetingRequestService = {
     const actorName = actor?.name ?? 'Someone';
     const senderId = actor?.id ?? null;
     const cancelled = result.to_status === MEETING_STATUS.CANCELLED;
-    const wasApproved = result.from_status === MEETING_STATUS.APPROVED;
+    // "This and the following" can replace approved dates after a date that was not approved itself: the people of
+    // those dates are told too (the database says who), each once.
+    const laterApproved = Number(result.approved_dates ?? 0) > 0;
+    const wasApproved = result.from_status === MEETING_STATUS.APPROVED || laterApproved;
     const changed = Object.keys(result.changed_fields ?? {});
     const withNote = note ? ` Reason: ${note}` : '';
 
@@ -714,13 +744,14 @@ export const meetingRequestService = {
         result.old_facilitator_id,
         ...(request.participants ?? []).map((p) => p.employee_id),
         ...(result.old_participant_ids ?? []),
+        ...(result.approved_people ?? []),
       ]);
       invited.delete(request.applicant_id);
       invited.delete(null);
       invited.delete(undefined);
       // Someone an edit just added is told they are on it, not that "an Activity changed".
       if (!cancelled) {
-        const before = new Set([result.old_facilitator_id, ...(result.old_participant_ids ?? [])]);
+        const before = new Set([result.old_facilitator_id, ...(result.old_participant_ids ?? []), ...(result.approved_people ?? [])]);
         const added = [...invited].filter((id) => !before.has(id) && id !== request.applicant_id);
         if (added.length) await this.notifyApproved(request, slot, senderId, { only: added });
         for (const id of added) invited.delete(id);

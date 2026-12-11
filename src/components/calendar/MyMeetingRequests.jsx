@@ -43,7 +43,7 @@ export default function MyMeetingRequests() {
           {r.series_dates && (
             <div className="mt-1 text-xs" data-testid="series-line">
               <p>
-                Repeats: {describeSeries(r.series)} · {r.series_total} dates · Next {activityWhen(r)}
+                Repeats: {describeSeries(r.series)} · {r.series_total} dates · Next {activityWhen(r.series_next ?? r)}
               </p>
               <details className="mt-1">
                 <summary className="cursor-pointer text-muted-foreground">Show the dates</summary>

@@ -542,6 +542,24 @@ grant execute on function public.edit_meeting_request(uuid, uuid, timestamptz, t
 revoke all on function public.cancel_meeting_request(uuid, text) from public, anon;
 grant execute on function public.cancel_meeting_request(uuid, text) to authenticated;
 
+-- The Lead and Participants of the approved dates among these (each person once), as a json array of ids.
+create or replace function public._activity_series_people(p_ids uuid[])
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public
+as $
+  select coalesce(jsonb_agg(t.p), '[]'::jsonb)
+    from (select m.facilitator_id as p from public.meeting_requests m where m.id = any(p_ids) and m.status = 'APPROVED'
+          union
+          select mp.employee_id from public.meeting_request_participants mp
+            join public.meeting_requests m on m.id = mp.request_id
+           where m.id = any(p_ids) and m.status = 'APPROVED') t
+   where t.p is not null;
+$;
+revoke all on function public._activity_series_people(uuid[]) from public, anon, authenticated;
+
 -- ---------------------------------------------------------------------------
 -- cancel_activity_series_from: cancel this date and every later live date of its series, in one call.
 -- The filer, or HR with a reason (the same rule as cancelling one date, applied by cancel_meeting_request to each).
@@ -562,6 +580,8 @@ declare
   v_id uuid;
   v_first jsonb;
   v_res jsonb;
+  v_approved integer;
+  v_people jsonb;
 begin
   if v_actor is null then
     raise exception 'Sign in to cancel an Activity.' using errcode = '42501';
@@ -586,6 +606,10 @@ begin
              and m.starts_at > now()
            order by m.starts_at for update) q;
 
+  -- Who held an approved date among these: they are told once, even when the chosen date itself was not approved.
+  select count(*) into v_approved from public.meeting_requests m where m.id = any(v_ids) and m.status = 'APPROVED';
+  v_people := public._activity_series_people(v_ids);
+
   perform set_config('activity.series_bulk', 'on', true);
   foreach v_id in array v_ids loop
     v_res := public.cancel_meeting_request(v_id, p_reason);
@@ -604,7 +628,9 @@ begin
    where id = v_req.series_id;
   perform public._activity_series_repoint(v_req.series_id);
 
-  return v_first || jsonb_build_object('series_id', v_req.series_id, 'series_dates', coalesce(array_length(v_ids, 1), 0));
+  return v_first || jsonb_build_object(
+    'series_id', v_req.series_id, 'series_dates', coalesce(array_length(v_ids, 1), 0),
+    'approved_dates', v_approved, 'approved_people', v_people);
 end;
 $function$;
 revoke all on function public.cancel_activity_series_from(uuid, text) from public, anon;
@@ -663,6 +689,8 @@ declare
   v_to text;
   v_venue uuid;
   v_changed jsonb := '{}'::jsonb;
+  v_approved integer;
+  v_people jsonb;
 begin
   if v_actor is null then
     raise exception 'Sign in to change an Activity.' using errcode = '42501';
@@ -731,6 +759,10 @@ begin
     from public.meeting_request_participants where request_id = p_request_id;
   select coalesce(array_agg(e.id order by e.id), '{}') into v_new_people
     from public.employees e where e.id = any(coalesce(p_participant_ids, '{}'));
+
+  -- Who held an approved date among those replaced: they are told once, even when the chosen date was not approved.
+  select count(*) into v_approved from public.meeting_requests m where m.id = any(v_follow) and m.status = 'APPROVED';
+  v_people := public._activity_series_people(v_follow);
 
   -- Each replaced date is cancelled the way one date is (its history stays, its Venue is freed). They are not
   -- "changed on their own": they were replaced.
@@ -824,7 +856,9 @@ begin
     'series_id', v_new_series,
     'series_dates', v_n,
     'ids', v_ids,
-    'replaced', coalesce(array_length(v_follow, 1), 0)
+    'replaced', coalesce(array_length(v_follow, 1), 0),
+    'approved_dates', v_approved,
+    'approved_people', v_people
   );
 end;
 $function$;

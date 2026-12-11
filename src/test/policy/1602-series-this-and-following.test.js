@@ -488,6 +488,17 @@ describe("this and the following (change)", () => {
 })
 
 describe("this and the following (cancel)", () => {
+    it("names the people of the later approved dates, even when the chosen date itself was not approved", async () => {
+        const venue = await newVenue()
+        const s = await fileSeries("ordinary", { p_venue_id: venue, count: 4, p_participant_ids: [ids.hr] })
+        await approve(s.anchor_id)
+        expect((await editOne("ordinary", s.ids[1], day(1, 11, 12), { p_venue_id: venue, p_participant_ids: [ids.hr] })).error).toBeNull()
+        const { data, error } = await rpc("ordinary", "cancel_activity_series_from", { p_request_id: s.ids[1], p_reason: "Project over" })
+        expect(error).toBeNull()
+        expect(data).toMatchObject({ from_status: "PENDING_HR", approved_dates: 2 })
+        expect([...data.approved_people].sort()).toEqual([ids.head, ids.hr].sort())
+    })
+
     it("cancels the chosen date and the later ones in one call, and leaves earlier dates", async () => {
         const venue = await newVenue()
         const s = await fileSeries("ordinary", { p_venue_id: venue, count: 5 })
