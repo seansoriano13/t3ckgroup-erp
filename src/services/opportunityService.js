@@ -400,6 +400,21 @@ async function currentVisitFor(opportunityId) {
 }
 
 /**
+ * The files that met an Attachment condition (#397, #1601): the Journey's
+ * visit rows and Now's checklist read the same rule, so they never disagree.
+ */
+function conditionFilesFor(condition, attachments) {
+  if (condition.kind !== CONDITION_KINDS.ATTACHMENT) return [];
+  if (condition.config?.documentType) {
+    return (attachments || []).filter((a) => a.documentType === condition.config.documentType);
+  }
+  const accepts = Array.isArray(condition.config?.accepts) ? condition.config.accepts : [];
+  return (attachments || []).filter(
+    (a) => a.conditionId === condition.id && (accepts.length === 0 || accepts.includes(a.type)),
+  );
+}
+
+/**
  * Everything `evaluateCondition`/`evaluateCrossing` need to judge the
  * conditions configured on `stageCodes`, for one opportunity: the
  * conditions themselves (grouped by Stage), the attachment evidence, the
@@ -4792,6 +4807,8 @@ export const opportunityService = {
           costingInputs,
           orderInputs,
         }),
+        // #1601: the files that met an Attachment condition, so Now can open them.
+        files: conditionFilesFor(condition, attachments),
       }))
       // Issue #203: a removed kind (field, project_evaluation) always reads
       // not_applicable — leave it off the checklist entirely rather than
@@ -5353,17 +5370,7 @@ export const opportunityService = {
                 orderInputs,
               });
 
-              let matchedFiles = [];
-              if (condition.kind === CONDITION_KINDS.ATTACHMENT) {
-                if (condition.config?.documentType) {
-                  matchedFiles = (attachments || []).filter((a) => a.documentType === condition.config.documentType);
-                } else {
-                  const accepts = Array.isArray(condition.config?.accepts) ? condition.config.accepts : [];
-                  matchedFiles = (attachments || []).filter(
-                    (a) => a.conditionId === condition.id && (accepts.length === 0 || accepts.includes(a.type)),
-                  );
-                }
-              }
+              const matchedFiles = conditionFilesFor(condition, attachments);
 
               return {
                 condition,

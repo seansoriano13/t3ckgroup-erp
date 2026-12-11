@@ -15,7 +15,7 @@ import { ids, clientFor, ensureCastLoaded } from "./support/cast.js"
 import { readFileSync } from "node:fs"
 import { serviceClient, sql } from "./support/stack.js"
 import { MARKER, makeSor } from "./support/rows.js"
-import { purgeCostingForSors } from "./support/costing.js"
+import { purgeCostingForSors, clearSeededCostRows } from "./support/costing.js"
 import { snapshotCostingFunctions } from "./support/replay.js"
 
 const svc = () => serviceClient()
@@ -80,6 +80,7 @@ beforeAll(async () => {
     })
     if (opened.error) throw new Error(`costing_open_matrix: ${opened.error.message}`)
     matrixId = opened.data
+    await clearSeededCostRows(matrixId)
 
     lineId = (
         await asSvc(svc().from("costing_tender_lines").insert({ matrix_id: matrixId, position: 1, tender_specification: "Rescue tripod", quantity: 1, created_by: ids.dealOwner }).select("id").single(), "Tender Line")

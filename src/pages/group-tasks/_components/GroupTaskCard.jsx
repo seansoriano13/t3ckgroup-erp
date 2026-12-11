@@ -5,7 +5,7 @@ import GradeSelector from "../../../components/GradeSelector";
 import Avatar from "../../../components/Avatar";
 import AvatarGroup from "../../../components/AvatarGroup";
 import { formatDueDate } from "../../../utils/formatDate";
-import { getDueCountdown } from "../utils/dueCountdown";
+import { getDueCountdown, dueToneClass } from "../utils/dueCountdown";
 import { useEmployeeAvatarMap } from "../../../hooks/useEmployeeAvatarMap";
 import HighlightText from "../../../components/HighlightText";
 import { SorLinkChip } from "../../../components/ui/SorLinkChip";
@@ -41,6 +41,8 @@ export default function GroupTaskCard({
 
   const isHrPending = task.status === "HR_PENDING";
   const isHrVerified = task.status === "HR_VERIFIED";
+  const countdown = task.status === "ACTIVE" ? getDueCountdown(task.due_date) : null;
+  const isOverdue = countdown?.tone === "overdue";
 
   return (
     <div
@@ -185,22 +187,15 @@ export default function GroupTaskCard({
           <div className="flex items-center gap-1.5 shrink-0" title="Due Date">
             <Calendar
               size={14}
-              className={
-                new Date(task.due_date) < new Date() && task.status === "ACTIVE"
-                  ? "text-destructive"
-                  : "text-muted-foreground"
-              }
+              className={isOverdue ? dueToneClass("overdue") : "text-muted-foreground"}
             />
-            <span
-              className={
-                new Date(task.due_date) < new Date() && task.status === "ACTIVE"
-                  ? "text-destructive"
-                  : ""
-              }
-            >
+            <span className={isOverdue ? dueToneClass("overdue") : ""}>
               {formatDueDate(task.due_date)}
-              {task.status === "ACTIVE" && getDueCountdown(task.due_date) && (
-                <> · {getDueCountdown(task.due_date).label}</>
+              {countdown && (
+                <>
+                  {" · "}
+                  <span className={dueToneClass(countdown.tone)}>{countdown.label}</span>
+                </>
               )}
             </span>
           </div>

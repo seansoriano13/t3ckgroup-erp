@@ -11,6 +11,7 @@
  */
 
 import { transmittalService } from '../../services/transmittalService';
+import { signatureService } from '../../services/signatureService';
 import { buildTsrDocument } from './tsrDocument';
 import { buildTsrViewModel } from './tsrViewModel';
 import { blobToDataUrl, openPrintWindow, printIntoWindow } from './htmlPrinter';
@@ -35,11 +36,36 @@ export async function hydratePicturesForPrint(evidence = []) {
 }
 
 /**
+ * Puts each signer's stored signature on the TSR as `signatureBase64` (#1598),
+ * each file fetched once. A signer with no file, or one whose file won't load,
+ * prints the name with the usual note.
+ */
+export async function hydrateSignatures(tsr) {
+  const signers = [tsr.checkedBy, tsr.notedBy].filter((signer) => signer?.signaturePath);
+  const images = new Map();
+  await Promise.all(
+    [...new Set(signers.map((signer) => signer.signaturePath))].map(async (path) => {
+      try {
+        const blob = await signatureService.downloadSignature(path);
+        if (blob) images.set(path, await blobToDataUrl(blob));
+      } catch (error) {
+        console.warn('Failed to load signature for the printed TSR', error);
+      }
+    }),
+  );
+  for (const signer of signers) {
+    const image = images.get(signer.signaturePath);
+    if (image) signer.signatureBase64 = image;
+  }
+}
+
+/**
  * Prints one TSR into `printWindow`. `withPhotographs` embeds the pictures
  * (the filing copy). Closes the window and rethrows on failure.
  */
 export async function printTsr(tsr, { printWindow, withPhotographs = false, printedBy = null, now = new Date() } = {}) {
   try {
+    await hydrateSignatures(tsr);
     const vm = buildTsrViewModel(tsr, { printedAt: now.toISOString(), printedBy });
     const photos = withPhotographs ? await hydratePicturesForPrint(tsr.evidence ?? []) : [];
     await printIntoWindow(printWindow, buildTsrDocument(vm, { withPhotographs, photos }));

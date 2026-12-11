@@ -98,3 +98,17 @@ export async function purgeCostingForSors(sorIds) {
 export async function purgeFixtureCosting(emailLike) {
     await withoutTriggers((client) => purge(client, { emailLike }))
 }
+
+/**
+ * A new evaluation starts with its five usual Other costs rows (#1604). A test about cost rows, or one that
+ * counts them or their history, calls this right after it opens its matrix so it starts from an empty list,
+ * as it did before. Removes the rows and the "added" history they wrote. A test of the seeding itself skips it.
+ */
+export async function clearSeededCostRows(matrixIds) {
+    const ids = [matrixIds].flat().filter(Boolean)
+    if (ids.length === 0) return
+    await withoutTriggers(async (client) => {
+        await client.query(`delete from public.costing_cost_rows where matrix_id = any($1::uuid[])`, [ids])
+        await client.query(`delete from public.costing_events where matrix_id = any($1::uuid[]) and detail->>'table' = 'costing_cost_rows'`, [ids])
+    })
+}

@@ -19,12 +19,14 @@ import { printDate, printDateTime } from './ipasViewModel';
 const BLANK = '—';
 
 /** A signature plate for the TSR: waiting (no name or no time) prints blank; signed prints the name and its stamp. */
-export function tsrPlate(role, { who = null, at = null, signatureBase64 = null } = {}) {
+export function tsrPlate(role, { who = null, at = null, signatureBase64 = null, note = null } = {}) {
   if (!who || !at) return { role, state: 'waiting', who: '', stamp: '' };
   const when = printDateTime(at);
   const stamp = when ? `signed ${when}` : 'signed';
   // Without an image the plate prints the name, so it says so (as the IPAS print does).
-  return { role, state: 'signed', who, stamp: signatureBase64 ? stamp : `${stamp} · name only, no signature on file`, signatureBase64 };
+  // A declined or unconfirmed signature carries its own note, as on the Transmittal.
+  const why = note ?? (signatureBase64 ? null : 'name only, no signature on file');
+  return { role, state: 'signed', who, stamp: why ? `${stamp} · ${why}` : stamp, signatureBase64 };
 }
 
 /** "4 photographs, 1 video (00:42)": what the ERP holds for the TSR. The videos never print. */
@@ -90,8 +92,8 @@ export function buildTsrViewModel(tsr, { printedAt = null, printedBy = null } = 
     },
     failure: failureFooter(tsr.units ?? []),
     signatures: {
-      checkedBy: tsrPlate('Checked by', { who: tsr.checkedBy?.name ?? null, at: tsr.checkedBy?.at }),
-      notedBy: tsr.notedBy ? tsrPlate('Noted by', { who: tsr.notedBy.name ?? null, at: tsr.notedBy.at }) : null,
+      checkedBy: tsrPlate('Checked by', { who: tsr.checkedBy?.name ?? null, at: tsr.checkedBy?.at, signatureBase64: tsr.checkedBy?.signatureBase64 ?? null, note: tsr.checkedBy?.signatureNote ?? null }),
+      notedBy: tsr.notedBy ? tsrPlate('Noted by', { who: tsr.notedBy.name ?? null, at: tsr.notedBy.at, signatureBase64: tsr.notedBy.signatureBase64 ?? null }) : null,
     },
     recordDate: printDate(tsr.checkedBy?.at ?? null) ?? '',
     printedOn: printDate(printedAt ?? tsr.printedAt ?? null),

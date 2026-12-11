@@ -21358,6 +21358,34 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.costing_matrices_seed_usual_costs()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_was text := coalesce(current_setting('costing.bypass', true), '');
+begin
+  -- Trusted write, like the other seeding of a new evaluation; costing_enforce_bands judges only what people type.
+  perform set_config('costing.bypass', 'on', true);
+
+  insert into public.costing_cost_rows (matrix_id, position, description, quantity, category_key, abc_pct)
+  select new.id,
+         row_number() over (order by k.sort, k.key),
+         k.label,
+         1,
+         k.key,
+         round((k.low_pct + k.high_pct) / 2, 2)
+    from public.costing_cost_categories k
+   where k.key in ('labor', 'logistics', 'equipment', 'permits', 'overhead')
+     and not exists (select 1 from public.costing_cost_rows r where r.matrix_id = new.id and r.category_key = k.key);
+
+  perform set_config('costing.bypass', v_was, true);
+  return null;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.costing_matrix_backfill(p_dry_run boolean DEFAULT true)
  RETURNS TABLE(flow_id uuid, flow_name text, opportunity_id uuid, sales_reference text, current_stage text, mounting_stage text, reason text, outcome text, matrix_id uuid)
  LANGUAGE plpgsql
@@ -24520,6 +24548,22 @@ BEGIN
 
   RETURN NEW;
 END;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.employees_signature_path_guard()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+begin
+  if current_user = 'authenticated'
+     and new.signature_path is not null
+     and (tg_op = 'INSERT' or new.signature_path is distinct from old.signature_path)
+     and not public.signature_path_is_own_folder(new.signature_path, new.id) then
+    raise exception 'A signature must be saved in the employee''s own folder.' using errcode = '42501';
+  end if;
+  return new;
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.file_meeting_request(p_venue_id uuid, p_starts_at timestamp with time zone, p_ends_at timestamp with time zone, p_facilitator_id uuid, p_purpose text, p_guests text[] DEFAULT '{}'::text[], p_participant_ids uuid[] DEFAULT '{}'::uuid[], p_head_id uuid DEFAULT NULL::uuid, p_meeting_type text DEFAULT NULL::text, p_meeting_link text DEFAULT NULL::text, p_guest_emails text[] DEFAULT '{}'::text[], p_activity_type text DEFAULT 'MEETING'::text, p_days jsonb DEFAULT NULL::jsonb, p_group_task_id uuid DEFAULT NULL::uuid)
@@ -32661,6 +32705,86 @@ BEGIN
 END;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.printed_signature_readable(p_name text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select p_name is not null
+     and (
+       -- S0 Evaluation: the signature kept on a live sign-off (not cleared) that was not declined.
+       exists (
+         select 1
+           from public.costing_signoffs s
+          where s.signature_version = p_name
+            and split_part(p_name, '/', 1) = s.signed_by::text
+            and s.cleared_at is null
+            and not s.signature_declined
+            and public.costing_can_read(public.costing_matrix_opp(s.matrix_id))
+       )
+       -- Canvass: the Canvasser's current signature.
+       or exists (
+         select 1
+           from public.employees e
+           join public.request_canvasses c on c.canvasser_id = e.id
+          where e.signature_path = p_name
+            and split_part(p_name, '/', 1) = e.id::text
+            and public.canvass_request_can_read(c.request_id)
+       )
+       -- Transmittal and TSR: a stage signer's current signature, confirmed and not declined.
+       or exists (
+         select 1
+           from public.employees e
+           join public.transmittal_stages g
+             on (g.first_signer_id = e.id and g.first_signed_at is not null and g.first_confirmed and not g.first_signature_declined)
+             or (g.second_signer_id = e.id and g.second_signed_at is not null and g.second_confirmed and not g.second_signature_declined)
+          where e.signature_path = p_name
+            and split_part(p_name, '/', 1) = e.id::text
+            and public.transmittal_can_read(g.transmittal_id)
+       )
+       -- Transmittal: a Check by signer's current signature, not declined.
+       or exists (
+         select 1
+           from public.employees e
+           join public.transmittals t
+             on (t.check_by_first_id = e.id and t.check_by_first_at is not null and not t.check_by_first_signature_declined)
+             or (t.check_by_second_id = e.id and t.check_by_second_at is not null and not t.check_by_second_signature_declined)
+          where e.signature_path = p_name
+            and split_part(p_name, '/', 1) = e.id::text
+            and public.transmittal_can_read(t.id)
+       )
+       -- HR forms: the employee's, Head's and HR's kept signatures, on a form the caller can read.
+       or exists (
+         with me as (
+           select e.id,
+                  (coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false) or coalesce(e.can_manage_leaves, false)) as wide
+             from public.employees e
+            where e.id = public.get_employee_id()
+         ),
+         forms as (
+             select employee_id, head_id, hr_processed_by, employee_signature_version, head_signature_version, hr_signature_version from public.sil_leaves
+             union all
+             select employee_id, head_id, hr_processed_by, employee_signature_version, head_signature_version, hr_signature_version from public.offset_leaves
+             union all
+             select employee_id, head_id, hr_processed_by, employee_signature_version, head_signature_version, hr_signature_version from public.lwop_leaves
+             union all
+             select employee_id, head_id, hr_processed_by, employee_signature_version, head_signature_version, hr_signature_version from public.overtime_requests
+             union all
+             select employee_id, head_id, hr_processed_by, employee_signature_version, head_signature_version, hr_signature_version from public.undertime_requests
+         )
+         select 1
+           from me, forms f
+          where (
+                  (f.employee_signature_version = p_name and split_part(p_name, '/', 1) = f.employee_id::text)
+               or (f.head_signature_version = p_name and split_part(p_name, '/', 1) = f.head_id::text)
+               or (f.hr_signature_version = p_name and split_part(p_name, '/', 1) = f.hr_processed_by::text)
+              )
+            and (me.wide or f.employee_id = me.id or f.head_id = me.id)
+       )
+     );
+$function$
+;
 CREATE OR REPLACE FUNCTION public.protect_task_verification()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -37103,6 +37227,16 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.signature_path_is_own_folder(p_path text, p_folder uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+  select p_folder is not null
+     and p_path like p_folder::text || '/%'
+$function$
+;
 CREATE OR REPLACE FUNCTION public.sor_access_contact(p_opportunity_id uuid)
  RETURNS TABLE(deal_owner_name text)
  LANGUAGE sql
@@ -41220,6 +41354,49 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.time_off_signature_paths_guard()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_me uuid;
+  v_wide boolean;
+begin
+  if current_user <> 'authenticated' then
+    return new;
+  end if;
+  v_me := public.get_employee_id();
+  select coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false) or coalesce(e.can_manage_leaves, false)
+    into v_wide
+    from public.employees e where e.id = v_me;
+
+  -- The employee's copy: their own file, or (HR filing for them) the employee's file.
+  if new.employee_signature_version is not null
+     and (tg_op = 'INSERT' or new.employee_signature_version is distinct from old.employee_signature_version)
+     and not (
+       public.signature_path_is_own_folder(new.employee_signature_version, v_me)
+       or (coalesce(v_wide, false) and public.signature_path_is_own_folder(new.employee_signature_version, new.employee_id))
+     ) then
+    raise exception 'You can only apply your own signature to this form.' using errcode = '42501';
+  end if;
+
+  if new.head_signature_version is not null
+     and (tg_op = 'INSERT' or new.head_signature_version is distinct from old.head_signature_version)
+     and not public.signature_path_is_own_folder(new.head_signature_version, v_me) then
+    raise exception 'You can only apply your own signature to this form.' using errcode = '42501';
+  end if;
+
+  if new.hr_signature_version is not null
+     and (tg_op = 'INSERT' or new.hr_signature_version is distinct from old.hr_signature_version)
+     and not public.signature_path_is_own_folder(new.hr_signature_version, v_me) then
+    raise exception 'You can only apply your own signature to this form.' using errcode = '42501';
+  end if;
+
+  return new;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.toggle_chat_reaction(p_table text, p_message_id uuid, p_user_id uuid, p_emoji text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -43859,6 +44036,7 @@ CREATE TRIGGER costing_events_write AFTER INSERT OR DELETE OR UPDATE ON public.c
 CREATE TRIGGER costing_go_lock_totals BEFORE UPDATE ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_refuse_totals_when_locked();
 CREATE TRIGGER costing_matrices_approval_observe AFTER UPDATE OF compliance ON public.costing_matrices FOR EACH ROW WHEN ((old.compliance IS DISTINCT FROM new.compliance)) EXECUTE FUNCTION _approval_eval_verdict_observe();
 CREATE TRIGGER costing_matrices_bid_approval_observe AFTER UPDATE OF offer_mode, offer_total ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION _approval_bid_observe();
+CREATE TRIGGER costing_matrices_seed_usual_costs AFTER INSERT ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_matrices_seed_usual_costs();
 CREATE TRIGGER costing_matrices_touch BEFORE UPDATE ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_touch_updated_at();
 CREATE TRIGGER costing_matrix_verdict_guard BEFORE UPDATE ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_matrix_verdict_guard();
 CREATE TRIGGER costing_notify_compliance_officer AFTER INSERT OR UPDATE OF compliance_officer_id ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION _costing_notify_compliance_officer();
@@ -43895,6 +44073,7 @@ CREATE TRIGGER costing_tender_line_product_guard BEFORE UPDATE OF odoo_product_i
 CREATE TRIGGER costing_tender_line_removal_guard BEFORE DELETE ON public.costing_tender_lines FOR EACH ROW EXECUTE FUNCTION costing_tender_line_removal_guard();
 CREATE TRIGGER costing_tender_lines_bid_approval_observe AFTER INSERT OR DELETE ON public.costing_tender_lines FOR EACH ROW EXECUTE FUNCTION _approval_bid_observe();
 CREATE TRIGGER costing_tender_lines_cleanup BEFORE DELETE ON public.costing_tender_lines FOR EACH ROW EXECUTE FUNCTION costing_tender_lines_cleanup();
+CREATE TRIGGER employees_signature_path_guard BEFORE INSERT OR UPDATE OF signature_path ON public.employees FOR EACH ROW EXECUTE FUNCTION employees_signature_path_guard();
 CREATE TRIGGER purchase_request_access_changed AFTER UPDATE OF has_purchasing_flow, is_deleted ON public.employees FOR EACH ROW WHEN (((old.has_purchasing_flow IS DISTINCT FROM new.has_purchasing_flow) OR (old.is_deleted IS DISTINCT FROM new.is_deleted))) EXECUTE FUNCTION _purchase_request_purchasing_access_changed();
 CREATE TRIGGER purchase_request_access_granted_on_insert AFTER INSERT ON public.employees FOR EACH ROW EXECUTE FUNCTION _purchase_request_purchasing_access_changed();
 CREATE TRIGGER trg_employees_self_update_allowlist BEFORE UPDATE ON public.employees FOR EACH ROW EXECUTE FUNCTION employees_self_update_allowlist();
@@ -43970,6 +44149,7 @@ CREATE TRIGGER lwop_leaves_approval_observe AFTER UPDATE ON public.lwop_leaves F
 CREATE TRIGGER lwop_leaves_guard_head_status BEFORE UPDATE ON public.lwop_leaves FOR EACH ROW EXECUTE FUNCTION guard_head_status_change();
 CREATE TRIGGER lwop_leaves_head_decision_pending BEFORE UPDATE ON public.lwop_leaves FOR EACH ROW EXECUTE FUNCTION time_off_head_decision_pending_guard();
 CREATE TRIGGER lwop_leaves_time_off_guard BEFORE INSERT OR UPDATE ON public.lwop_leaves FOR EACH ROW EXECUTE FUNCTION time_off_request_guard();
+CREATE TRIGGER time_off_signature_paths_guard BEFORE INSERT OR UPDATE ON public.lwop_leaves FOR EACH ROW EXECUTE FUNCTION time_off_signature_paths_guard();
 CREATE TRIGGER meeting_request_days_broadcast_change_trigger AFTER INSERT OR DELETE OR UPDATE ON public.meeting_request_days FOR EACH ROW EXECUTE FUNCTION meeting_request_days_broadcast_change();
 CREATE TRIGGER meeting_request_days_guard_insert BEFORE INSERT ON public.meeting_request_days FOR EACH ROW EXECUTE FUNCTION meeting_request_days_guard_insert();
 CREATE CONSTRAINT TRIGGER meeting_request_days_meeting_check AFTER INSERT OR DELETE OR UPDATE ON public.meeting_request_days DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION meeting_request_days_meeting_check();
@@ -43990,6 +44170,7 @@ CREATE TRIGGER offset_leaves_approval_observe AFTER UPDATE ON public.offset_leav
 CREATE TRIGGER offset_leaves_guard_head_status BEFORE UPDATE ON public.offset_leaves FOR EACH ROW EXECUTE FUNCTION guard_head_status_change();
 CREATE TRIGGER offset_leaves_head_decision_pending BEFORE UPDATE ON public.offset_leaves FOR EACH ROW EXECUTE FUNCTION time_off_head_decision_pending_guard();
 CREATE TRIGGER offset_leaves_time_off_guard BEFORE INSERT OR UPDATE ON public.offset_leaves FOR EACH ROW EXECUTE FUNCTION time_off_request_guard();
+CREATE TRIGGER time_off_signature_paths_guard BEFORE INSERT OR UPDATE ON public.offset_leaves FOR EACH ROW EXECUTE FUNCTION time_off_signature_paths_guard();
 CREATE TRIGGER order_ageing_rules_stamp BEFORE INSERT OR UPDATE ON public.order_ageing_rules FOR EACH ROW EXECUTE FUNCTION order_ageing_rules_stamp();
 CREATE TRIGGER order_deadline_setting_stamp BEFORE INSERT OR UPDATE ON public.order_deadline_setting FOR EACH ROW EXECUTE FUNCTION order_deadline_setting_stamp();
 CREATE TRIGGER overtime_requests_approval_ask AFTER INSERT ON public.overtime_requests REFERENCING NEW TABLE AS newrows FOR EACH STATEMENT EXECUTE FUNCTION _approval_timeoff_row_ask('overtime');
@@ -43997,6 +44178,7 @@ CREATE TRIGGER overtime_requests_approval_observe AFTER UPDATE ON public.overtim
 CREATE TRIGGER overtime_requests_guard_head_status BEFORE UPDATE ON public.overtime_requests FOR EACH ROW EXECUTE FUNCTION guard_head_status_change();
 CREATE TRIGGER overtime_requests_head_decision_pending BEFORE UPDATE ON public.overtime_requests FOR EACH ROW EXECUTE FUNCTION time_off_head_decision_pending_guard();
 CREATE TRIGGER overtime_requests_time_off_guard BEFORE INSERT OR UPDATE ON public.overtime_requests FOR EACH ROW EXECUTE FUNCTION time_off_request_guard();
+CREATE TRIGGER time_off_signature_paths_guard BEFORE INSERT OR UPDATE ON public.overtime_requests FOR EACH ROW EXECUTE FUNCTION time_off_signature_paths_guard();
 CREATE TRIGGER packing_list_boxes_guard BEFORE INSERT OR DELETE OR UPDATE ON public.packing_list_boxes FOR EACH ROW EXECUTE FUNCTION packing_list_boxes_guard();
 CREATE TRIGGER packing_list_contents_guard BEFORE INSERT OR DELETE OR UPDATE ON public.packing_list_contents FOR EACH ROW EXECUTE FUNCTION packing_list_contents_guard();
 CREATE TRIGGER packing_lists_guard BEFORE DELETE OR UPDATE ON public.packing_lists FOR EACH ROW EXECUTE FUNCTION packing_lists_guard();
@@ -44063,6 +44245,7 @@ CREATE TRIGGER sil_leaves_approval_observe AFTER UPDATE ON public.sil_leaves FOR
 CREATE TRIGGER sil_leaves_guard_head_status BEFORE UPDATE ON public.sil_leaves FOR EACH ROW EXECUTE FUNCTION guard_head_status_change();
 CREATE TRIGGER sil_leaves_head_decision_pending BEFORE UPDATE ON public.sil_leaves FOR EACH ROW EXECUTE FUNCTION time_off_head_decision_pending_guard();
 CREATE TRIGGER sil_leaves_time_off_guard BEFORE INSERT OR UPDATE ON public.sil_leaves FOR EACH ROW EXECUTE FUNCTION time_off_request_guard();
+CREATE TRIGGER time_off_signature_paths_guard BEFORE INSERT OR UPDATE ON public.sil_leaves FOR EACH ROW EXECUTE FUNCTION time_off_signature_paths_guard();
 CREATE TRIGGER trg_sor_inclusions_touch BEFORE UPDATE ON public.sor_inclusions FOR EACH ROW EXECUTE FUNCTION sor_inclusions_touch();
 CREATE TRIGGER trg_sor_procurement_requests_guard BEFORE UPDATE ON public.sor_procurement_requests FOR EACH ROW EXECUTE FUNCTION sor_procurement_requests_guard();
 CREATE TRIGGER trg_sor_procurement_requests_touch BEFORE UPDATE ON public.sor_procurement_requests FOR EACH ROW EXECUTE FUNCTION sor_procurement_requests_touch();
@@ -44088,6 +44271,7 @@ CREATE TRIGGER transmittal_stages_guard BEFORE DELETE OR UPDATE ON public.transm
 CREATE TRIGGER transmittals_approval_observe AFTER UPDATE ON public.transmittals FOR EACH ROW WHEN (((old.state IS DISTINCT FROM new.state) OR (old.check_by_first_id IS DISTINCT FROM new.check_by_first_id) OR (old.check_by_second_id IS DISTINCT FROM new.check_by_second_id))) EXECUTE FUNCTION _approval_transmittal_observe();
 CREATE TRIGGER transmittals_guard BEFORE DELETE OR UPDATE ON public.transmittals FOR EACH ROW EXECUTE FUNCTION transmittals_guard();
 CREATE TRIGGER transmittals_receipt_ref_guard BEFORE UPDATE OF odoo_receipt_ref ON public.transmittals FOR EACH ROW EXECUTE FUNCTION transmittals_receipt_ref_guard();
+CREATE TRIGGER time_off_signature_paths_guard BEFORE INSERT OR UPDATE ON public.undertime_requests FOR EACH ROW EXECUTE FUNCTION time_off_signature_paths_guard();
 CREATE TRIGGER undertime_requests_approval_ask AFTER INSERT ON public.undertime_requests REFERENCING NEW TABLE AS newrows FOR EACH STATEMENT EXECUTE FUNCTION _approval_timeoff_row_ask('undertime');
 CREATE TRIGGER undertime_requests_approval_observe AFTER UPDATE ON public.undertime_requests FOR EACH ROW WHEN (((old.status IS DISTINCT FROM new.status) OR (old.head_status IS DISTINCT FROM new.head_status) OR (old.hr_override IS DISTINCT FROM new.hr_override))) EXECUTE FUNCTION _approval_timeoff_row_observe('undertime');
 CREATE TRIGGER undertime_requests_guard_head_status BEFORE UPDATE ON public.undertime_requests FOR EACH ROW EXECUTE FUNCTION guard_head_status_change();

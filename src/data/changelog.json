@@ -1,5 +1,24 @@
 [
     {
+        "date": "2026-12-12",
+        "time": "01:30",
+        "title": "Signatures on printouts, stage colours and other quick fixes",
+        "version": "1.30.0",
+        "modules": [
+            "purchasing",
+            "sales.costingMatrix",
+            "sales.sors"
+        ],
+        "changes": [
+            "Anyone who can open a Transmittal, Canvass, S0 Evaluation, TSR or HR form now prints it with the signers' signatures.",
+            "The IPAS Landed cost table lists open For Payment requests in grey, under the totals.",
+            "The stage picker on an SOR shows each stage in the colour set in the Flow Canvas.",
+            "Files attached to a condition on the current stage open straight from Now and the History tab.",
+            "A Group Task's countdown turns amber when it is due within a day, and light red when overdue.",
+            "A new S0 Evaluation starts its five usual Other costs at the cost guide's middle value. Change any of them as you need."
+        ]
+    },
+    {
         "date": "2026-12-11",
         "time": "12:35",
         "title": "Files in IPAS History, links on Group Tasks",

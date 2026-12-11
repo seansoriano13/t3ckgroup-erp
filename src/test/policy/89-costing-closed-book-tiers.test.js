@@ -24,7 +24,7 @@ import { ids, clientFor, ensureCastLoaded } from "./support/cast.js"
 import { serviceClient } from "./support/stack.js"
 import { MARKER, makeSor } from "./support/rows.js"
 import { tryUpdate, tryDelete, RLS_VIOLATION } from "./support/access.js"
-import { purgeCostingForSors } from "./support/costing.js"
+import { purgeCostingForSors, clearSeededCostRows } from "./support/costing.js"
 
 const svc = () => serviceClient()
 
@@ -134,9 +134,11 @@ beforeAll(async () => {
     const opened = await svc().rpc("costing_open_matrix", { p_opportunity_id: sorId })
     if (opened.error) throw new Error(`costing_open_matrix: ${opened.error.message}`)
     matrixId = opened.data
+    await clearSeededCostRows(matrixId)
     const openedOther = await svc().rpc("costing_open_matrix", { p_opportunity_id: otherSorId })
     if (openedOther.error) throw new Error(`costing_open_matrix (other): ${openedOther.error.message}`)
     otherMatrixId = openedOther.data
+    await clearSeededCostRows(otherMatrixId)
 
     const addLine = async (matrix, position, spec, quantity) =>
         (await asSvc(svc().from("costing_tender_lines").insert({ matrix_id: matrix, position, tender_specification: spec, quantity, created_by: ids.dealOwner }).select("id").single(), spec)).id

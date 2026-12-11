@@ -379,6 +379,13 @@ function ClosedOffBadge({ closedOff }) {
   );
 }
 
+/** A visit's condition files, each carrying the label of the condition it met. */
+function conditionFilesOf(visit) {
+  return (visit.conditions || []).flatMap((c) =>
+    (c.files || []).map((f) => ({ ...f, conditionLabel: c.condition?.label }))
+  );
+}
+
 function PastVisit({ row, onToggle }) {
   const { visit, isExpanded } = row;
   if (visit.isRestricted) return <RestrictedVisit visit={visit} />;
@@ -410,9 +417,7 @@ function PastVisit({ row, onToggle }) {
     })),
   ];
 
-  const conditionFiles = (visit.conditions || []).flatMap((c) =>
-    (c.files || []).map((f) => ({ ...f, conditionLabel: c.condition?.label }))
-  );
+  const conditionFiles = conditionFilesOf(visit);
   const otherVisitFiles = (visit.attachments || []).filter(
     (a) => !conditionFiles.some((cf) => cf.url === a.url)
   );
@@ -444,25 +449,25 @@ function PastVisit({ row, onToggle }) {
           )}
         </span>
         <span className="flex basis-full flex-wrap items-center gap-x-2 gap-y-1 pl-[22px] sm:contents">
-        <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
-          {entered} → {left || "open"}
-        </span>
-        {/* ADR 0027: a Resume moved this visit's work on, so its conditions
-            and tasks now read on the new visit — counting them here would
-            show work that was carried forward as unmet. */}
-        {visit.resumedAt ? (
-          <StatusBadge theme="mauve" label="Resumed" />
-        ) : (
-          <StatusBadge theme={unmet > 0 ? "amber" : "green"} label={unmet > 0 ? `${unmet} unmet` : "All met"} />
-        )}
-        {skipped > 0 && <StatusBadge theme="mauve" label={`${skipped} skipped`} />}
-        {visit.closedOff && <StatusBadge theme="red" label="Closed off" />}
-        {!visit.resumedAt && (
-        <span className="shrink-0 text-right text-[11px] tabular-nums text-muted-foreground">
-          {allDeliverables.length > 0 ? `${allDeliverables.length} file${allDeliverables.length === 1 ? "" : "s"} · ` : ""}
-          {taskCount} task{taskCount === 1 ? "" : "s"}
-        </span>
-        )}
+          <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+            {entered} → {left || "open"}
+          </span>
+          {/* ADR 0027: a Resume moved this visit's work on, so its conditions
+              and tasks now read on the new visit — counting them here would
+              show work that was carried forward as unmet. */}
+          {visit.resumedAt ? (
+            <StatusBadge theme="mauve" label="Resumed" />
+          ) : (
+            <StatusBadge theme={unmet > 0 ? "amber" : "green"} label={unmet > 0 ? `${unmet} unmet` : "All met"} />
+          )}
+          {skipped > 0 && <StatusBadge theme="mauve" label={`${skipped} skipped`} />}
+          {visit.closedOff && <StatusBadge theme="red" label="Closed off" />}
+          {!visit.resumedAt && (
+          <span className="shrink-0 text-right text-[11px] tabular-nums text-muted-foreground">
+            {allDeliverables.length > 0 ? `${allDeliverables.length} file${allDeliverables.length === 1 ? "" : "s"} · ` : ""}
+            {taskCount} task{taskCount === 1 ? "" : "s"}
+          </span>
+          )}
         </span>
       </Button>
 
@@ -569,7 +574,9 @@ function PastVisit({ row, onToggle }) {
  * The current visit is a summary line linking back to Now rather than a
  * panel of its own (story 12): Now already renders this visit's conditions,
  * fields and tasks in the order they can be acted on, and repeating that here
- * would make the Journey a second, staler copy of the working view.
+ * would make the Journey a second, staler copy of the working view. The one
+ * thing it does repeat is the files the visit has met so far (#1601), listed
+ * under the summary so they open without leaving the Journey.
  *
  * Ordering and the summary live in `journeyRows`, not here, so what "latest
  * first" means is proven without a DOM.
@@ -604,33 +611,46 @@ export default function JourneyTab({ opportunityId, hasOpened, onGoToNow, missin
   }
 
   const current = rows.find((r) => r.isCurrent);
+  const currentFiles = current ? conditionFilesOf(current.visit) : [];
   const past = rows.filter((r) => !r.isCurrent);
 
   return (
     <div className="space-y-4 p-6">
       {current && (
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={onGoToNow}
-          className="h-auto w-full items-center gap-3 rounded-xl border border-border/70 bg-card/50 px-4 py-3 text-left hover:border-mauve-7 hover:bg-muted/30"
-        >
-          <div className="min-w-0 flex-1">
-            <p className="flex items-center gap-1.5 text-label font-bold tracking-widest text-muted-foreground uppercase">
-              Now
-              {current.summary.bracket && <span className="text-muted-foreground/60">· {current.summary.bracket}</span>}
+        <div className="rounded-xl border border-border/70 bg-card/50 transition-colors hover:border-mauve-7">
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={onGoToNow}
+            className="h-auto w-full items-center gap-3 rounded-xl px-4 py-3 text-left hover:bg-muted/30"
+          >
+            <div className="min-w-0 flex-1">
+              <p className="flex items-center gap-1.5 text-label font-bold tracking-widest text-muted-foreground uppercase">
+                Now
+                {current.summary.bracket && <span className="text-muted-foreground/60">· {current.summary.bracket}</span>}
+              </p>
+              <p className="truncate text-sm font-black text-foreground">{current.summary.stageName}</p>
+              <p className="truncate text-[11px] text-muted-foreground">
+                {formatWhen(current.summary.enteredAt) ? `Since ${formatWhen(current.summary.enteredAt)} · ` : ""}
+                {current.summary.line}
+              </p>
+            </div>
+            <span className="flex shrink-0 items-center gap-1 text-[11px] font-bold text-foreground">
+              Open Now
+              <ArrowRight size={12} />
+            </span>
+          </Button>
+        {currentFiles.length > 0 && (
+          <div className="space-y-1.5 border-t border-border/50 px-4 py-3">
+            <p className="text-label font-bold tracking-widest text-muted-foreground uppercase">
+              Files on this stage ({currentFiles.length})
             </p>
-            <p className="truncate text-sm font-black text-foreground">{current.summary.stageName}</p>
-            <p className="truncate text-[11px] text-muted-foreground">
-              {formatWhen(current.summary.enteredAt) ? `Since ${formatWhen(current.summary.enteredAt)} · ` : ""}
-              {current.summary.line}
-            </p>
+            {currentFiles.map((file, idx) => (
+              <DeliverableCard key={file.url || idx} file={file} conditionLabel={file.conditionLabel} />
+            ))}
           </div>
-          <span className="flex shrink-0 items-center gap-1 text-[11px] font-bold text-foreground">
-            Open Now
-            <ArrowRight size={12} />
-          </span>
-        </Button>
+        )}
+        </div>
       )}
 
       {past.length > 0 ? (
