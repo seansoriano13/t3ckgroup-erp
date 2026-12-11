@@ -39,6 +39,13 @@ vi.mock("../../services/usageService", () => ({
         { id: "p2", name: "Bob", department: "SALES", last_online: null, visits: 0, days: 0 },
       ],
     })),
+    getModuleActions: vi.fn(async () => ({
+      modules: ["Tasks", "IPAS"],
+      counts: [
+        { module: "Tasks", day: "2026-12-10", actions: 5 },
+        { module: "Tasks", day: "2026-12-09", actions: 2 },
+      ],
+    })),
   },
 }));
 
@@ -54,6 +61,10 @@ describe("Activity Log Usage tab", () => {
     await waitFor(() => expect(screen.getByText("Active people per day")).toBeInTheDocument());
     expect(screen.getByText("Most used pages")).toBeInTheDocument();
     expect(screen.getByText("Last time online")).toBeInTheDocument();
+    // Actions per module: a total per module, and a module with no actions still has its row.
+    expect(await screen.findByText("Actions per module")).toBeInTheDocument();
+    expect(await screen.findByText("7")).toBeInTheDocument();
+    expect(screen.getByText("No actions")).toBeInTheDocument();
     expect(screen.getAllByText("Alice").length).toBeGreaterThan(0);
     // A person with no visits still shows.
     expect(screen.getByText("Bob")).toBeInTheDocument();
