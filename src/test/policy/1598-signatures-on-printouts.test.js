@@ -206,7 +206,7 @@ describe("HR form signatures", () => {
 })
 
 describe("paths a client can write", () => {
-    const pendingForm = async (extra = "") => {
+    const pendingForm = async () => {
         const form = crypto.randomUUID()
         made.forms.push(form)
         await seed(async (c) => {
