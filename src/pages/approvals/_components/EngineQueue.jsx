@@ -9,13 +9,15 @@ import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { NoAccess } from "../../../components/ProtectedRoute";
 import { approvalRecordKey } from "../../../components/approval/approvalKeys";
-import { useApprovalWaiting } from "../../../components/approval/useApprovalEngine";
+import { isAskedOfMe, useApprovalWaiting } from "../../../components/approval/useApprovalEngine";
 import { approvalQueueKey, purchaseRequestKeys } from "../../../components/purchase-request/queryKeys";
 import { refusal } from "../../../components/purchase-request/requestHooks";
 import { useRecordParam } from "../../../hooks/useRecordParam";
 import { approvalService } from "../../../services/approvalService";
+import { getPermissionContext } from "../../../utils/permissions";
 import { useAuth } from "../../../context/AuthContext";
 import { APPROVAL_TYPES, waitingToItem } from "./approvalTypes";
+import TabGroup from "../../../components/ui/TabGroup";
 import PageShell from "../../../components/ui/PageShell";
 import { ApprovalToolbar, PillFilter } from "./ApprovalToolbar";
 import { ApprovalTable } from "./ApprovalTable";
@@ -31,12 +33,16 @@ const ANSWERED = { approved: "Approved.", declined: "Declined.", returned: "Retu
  * page keeps its address. A row answers in one click where its type allows it; the rest open the one
  * review panel, which steps to the next after an answer. A notification opens `?record=<id>`; one
  * already answered opens its own record window instead.
+ *
+ * All opens on My team for a Super Admin, who may answer every record in the company: only what is asked
+ * of them, with System-wide for the rest.
  */
 export function EngineQueue({ typeKey = null, typeKeys = null }) {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const { live, rows, query, isLoading } = useApprovalWaiting(user);
   const [view, setView] = useState("ALL");
+  const [askedOnly, setAskedOnly] = useState(true);
   const [search, setSearch] = useState("");
   const [person, setPerson] = useState("ALL");
   const [type, setType] = useState("ALL");
@@ -49,7 +55,10 @@ export function EngineQueue({ typeKey = null, typeKeys = null }) {
   const keys = typeKeys ?? (typeKey ? [typeKey] : null);
   const narrowed = keys ? APPROVAL_TYPES[keys[0]] : null;
 
-  const all = useMemo(
+  // Only All has the switch; a page narrowed to its type lists everything of it.
+  const hasScope = !narrowed && getPermissionContext(user).isSuperAdmin;
+
+  const everything = useMemo(
     () =>
       rows
         .filter((r) => !keys || keys.includes(r.type_key))
@@ -58,6 +67,7 @@ export function EngineQueue({ typeKey = null, typeKeys = null }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [rows, typeKey, typeKeys],
   );
+  const all = useMemo(() => (hasScope && askedOnly ? everything.filter((i) => isAskedOfMe(i.source)) : everything), [everything, hasScope, askedOnly]);
   const stale = all.filter((i) => i.isStale);
   const active = all.filter((i) => !i.isStale);
   const source = view === "STALE" ? stale : view === "ACTIVE" ? active : all;
@@ -82,11 +92,12 @@ export function EngineQueue({ typeKey = null, typeKeys = null }) {
   useEffect(() => {
     if (!ready || !recordId || open) return;
     // A notification's link names the record alone: open its row.
-    const byRecord = all.filter((i) => String(i.recordId) === recordId);
+    const byRecord = everything.filter((i) => String(i.recordId) === recordId);
     if (byRecord.length) {
       const shown = byRecord.find((i) => items.includes(i));
       if (shown) stepRecord(shown.id, { replace: true });
       else {
+        setAskedOnly(false);
         setView("ALL");
         setPerson("ALL");
         setType("ALL");
@@ -94,9 +105,10 @@ export function EngineQueue({ typeKey = null, typeKeys = null }) {
       }
       return;
     }
-    const elsewhere = all.find((i) => String(i.id) === recordId);
+    const elsewhere = everything.find((i) => String(i.id) === recordId);
     if (elsewhere) {
       // Waiting, but hidden by a view or filter: show everything so it can open.
+      setAskedOnly(false);
       setView("ALL");
       setPerson("ALL");
       setType("ALL");
@@ -109,7 +121,7 @@ export function EngineQueue({ typeKey = null, typeKeys = null }) {
     if (!def) return;
     showRecord(def, rowRecord, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, recordId, open]);
+  }, [ready, recordId, open, askedOnly, view, person, type, search]);
 
   const answer = useMutation({
     mutationFn: ({ item, step, answer: a, reason, detail = {} }) =>
@@ -169,7 +181,28 @@ export function EngineQueue({ typeKey = null, typeKeys = null }) {
             person={person}
             onPersonChange={setPerson}
             personLabel={narrowed?.personLabel ?? "Asked by"}
-            extraFilters={!narrowed && live.length > 1 ? <PillFilter label="Type" icon={<Inbox size={13} className="text-muted-foreground" />} value={type} options={typeOptions} onChange={setType} /> : null}
+            extraFilters={
+              <>
+                {hasScope && (
+                  <TabGroup
+                    variant="pill"
+                    size="sm"
+                    tabs={[
+                      { value: "ME", label: "My team" },
+                      { value: "ALL", label: "System-wide" },
+                    ]}
+                    activeTab={askedOnly ? "ME" : "ALL"}
+                    onChange={(v) => {
+                      setAskedOnly(v === "ME");
+                      setPerson("ALL");
+                    }}
+                  />
+                )}
+                {!narrowed && live.length > 1 && (
+                  <PillFilter label="Type" icon={<Inbox size={13} className="text-muted-foreground" />} value={type} options={typeOptions} onChange={setType} />
+                )}
+              </>
+            }
             search={search}
             onSearchChange={setSearch}
           />

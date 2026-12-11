@@ -11,7 +11,7 @@ const findRow = (table, id) => rowsOf(table).find((row) => row.id === id)
  * for being asked at its step, and `mode` for the type's mode. What the engine really enforces (who may
  * answer, the reason, two answers at once) is proven in the policy tier (1509-approval-engine-request).
  */
-export function stubApprovalEngineRpcs({ actorId, approver = true, mode = "live" }) {
+export function stubApprovalEngineRpcs({ actorId, approver = true, mode = "live", asked = () => true }) {
   const waiting = () =>
     rowsOf("purchase_requests").filter((r) => r.approval_state === "waiting" && !r.deleted_at)
 
@@ -33,6 +33,7 @@ export function stubApprovalEngineRpcs({ actorId, approver = true, mode = "live"
       person_id: r.created_by ?? null,
       person_name: r.created_by ? findRow("employees", r.created_by)?.name ?? null : null,
       opened_at: r.created_at,
+      asked: asked(r),
     }))
   })
 

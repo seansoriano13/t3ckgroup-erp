@@ -23,9 +23,12 @@ export function useLiveApprovalTypes(user) {
   return { live, isLoading: loading };
 }
 
+/** A row asked of this person, and not one a Super Admin may merely answer. A database that does not say counts as asked. */
+export const isAskedOfMe = (row) => row.asked !== false;
+
 /**
  * Everything waiting for the signed-in person across Live types, from one cached list. The sidebar's
- * count is this list's length and every Approval Center page reads the same list, so they agree.
+ * counts and every Approval Center page reads the same list, so they agree.
  */
 export function useApprovalWaiting(user) {
   const { live, isLoading: modeLoading } = useLiveApprovalTypes(user);

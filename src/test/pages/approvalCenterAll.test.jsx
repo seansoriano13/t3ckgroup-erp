@@ -59,6 +59,34 @@ describe("Approval Center, All", () => {
     expect(await screen.findByText("Nothing is waiting for your approval")).toBeInTheDocument()
   })
 
+  it("opens on My team for a Super Admin; System-wide lists the rest", async () => {
+    auth.user = { ...grace, isRequestApprover: true, isSuperAdmin: true }
+    stubApprovalEngineRpcs({ actorId: grace.id, asked: (r) => r.title === "Mine" })
+    seedRequest({ title: "Mine" })
+    seedRequest({ title: "Another head's" })
+    renderAll()
+    expect(await screen.findByText("Mine")).toBeInTheDocument()
+    expect(screen.queryByText("Another head's")).not.toBeInTheDocument()
+    await setupUser().click(screen.getByText("System-wide"))
+    expect(await screen.findByText("Another head's")).toBeInTheDocument()
+  })
+
+  it("opens a notification's record that is outside My team", async () => {
+    auth.user = { ...grace, isRequestApprover: true, isSuperAdmin: true }
+    stubApprovalEngineRpcs({ actorId: grace.id, asked: () => false })
+    const chairs = seedRequest({ title: "Chairs" })
+    renderAll(`/approvals/all?record=${chairs.id}`)
+    expect(await screen.findByRole("list", { name: "Steps" })).toBeInTheDocument()
+  })
+
+  it("shows no My team switch to someone who is not a Super Admin", async () => {
+    stubApprovalEngineRpcs({ actorId: grace.id })
+    seedRequest({ title: "Chairs" })
+    renderAll()
+    expect(await screen.findByText("Chairs")).toBeInTheDocument()
+    expect(screen.queryByText("System-wide")).not.toBeInTheDocument()
+  })
+
   it("lists the oldest first", async () => {
     stubApprovalEngineRpcs({ actorId: grace.id })
     seedRequest({ title: "Newer", created_at: new Date(Date.now() - 3600_000).toISOString() })

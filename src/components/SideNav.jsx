@@ -505,9 +505,12 @@ export default function SideNav() {
               // every group just shows its icons, ignoring the per-group
               // expand/collapse state (which resumes as soon as it's expanded).
               const showLinks = collapsed || isExpanded;
-              const groupBadgeCount = group.links.reduce((acc, l) => {
-                return acc + (l.badgeKey && badges?.[l.badgeKey] ? badges[l.badgeKey] : 0);
-              }, 0);
+              const badgeOf = (l) => (l.badgeKey && badges?.[l.badgeKey]) || 0;
+              // All already holds what its sibling pages count, so the closed group shows the larger of the two.
+              const groupBadgeCount = Math.max(
+                group.links.filter((l) => l.requiresBadge).reduce((acc, l) => acc + badgeOf(l), 0),
+                group.links.filter((l) => !l.requiresBadge).reduce((acc, l) => acc + badgeOf(l), 0),
+              );
 
               return (
                 <div key={key} className="flex flex-col">
