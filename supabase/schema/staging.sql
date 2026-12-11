@@ -17788,6 +17788,50 @@ begin
         select 1 from public._sor_visible_visit_ids_as(o.id, v_viewer, v_super) as vv(id)
         where vv.id = sv.stage_visit_id
       )
+
+    union all
+
+    -- ---- SOR_DATE: the SOR's own Date of Award / PDI / Delivery (#1400) ---------
+    -- One all-day row per date that is filled and falls in the window. Only people who can see the SOR
+    -- get a row: super admins, the deal team, the always-sees roles (the sor_read rule), or anyone who can
+    -- see at least one of its Stage Visits (ADR 0021). Deleted, scratch and Lost SORs give none.
+    -- The id is stable per SOR and date column, so a link to one entry keeps working.
+    select
+      'SOR_DATE'::text,
+      md5(o.id::text || ':' || sd.col)::uuid,
+      o.id,
+      (sd.d::timestamp at time zone 'Asia/Manila'),
+      ((sd.d + 1)::timestamp at time zone 'Asia/Manila') - interval '1 second',
+      true,
+      sd.d,
+      null::jsonb,
+      'APPROVED'::text,
+      null::numeric,
+      null::text,
+      coalesce(nullif(btrim(o.project_title), ''), o.client_name) || ' · ' || sd.label,
+      jsonb_build_object(
+        'opportunity_id', o.id,
+        'field_label', sd.label,
+        'sales_reference', o.sales_reference,
+        'client_name', o.client_name
+      )
+    from public.sales_opportunities o
+    cross join lateral (
+      values
+        ('date_of_award'::text, 'Date of Award'::text, o.date_of_award),
+        ('date_of_pdi'::text, 'Date of PDI'::text, o.date_of_pdi),
+        ('date_of_delivery'::text, 'Date of Delivery'::text, o.date_of_delivery)
+    ) as sd(col, label, d)
+    where sd.d between p_from and p_to
+      and not coalesce(o.is_deleted, false)
+      and not coalesce(o.is_scratch, false)
+      and not exists (select 1 from public.crm_pipeline_stages ps where ps.code = o.status and ps.is_lost)
+      and (
+        v_super
+        or coalesce(public.sor_is_deal_team(o, v_viewer), false)
+        or coalesce(public.sor_always_sees(o, v_viewer), false)
+        or exists (select 1 from public._sor_visible_visit_ids_as(o.id, v_viewer, v_super))
+      )
   ) q
   order by q.manila_date, q.starts_at, q.id;
 end;
