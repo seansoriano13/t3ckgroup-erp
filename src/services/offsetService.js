@@ -542,18 +542,10 @@ export const offsetService = {
    * HR Decision on Overtime Request ('APPROVED_PAID', 'APPROVED_OFFSET', 'REJECTED')
    * `approvedHours` defaults to the requested hours and is what gets credited.
    *
-   * The row update, the balance credit, the approval hash/HR-signature
-   * stamp, AND the department-head-cleared gate all happen inside one
-   * Postgres function (`decide_overtime_request`, see the atomic-overtime
-   * migration and ADR 0013, and the follow-up migration
-   * 20260908130000_gate_overtime_decision_on_head_status.sql) so two
-   * officers deciding two different requests for the same employee can
-   * never race each other into losing a balance movement, and a decision
-   * can never land between a client-side head-status read and the write —
-   * there is no client-side pre-read to race against, unlike
-   * handleOffsetLeaveDecision/handleSilLeaveDecision below, which are not
-   * yet folded into a single RPC (see ADR 0013) and so still gate with a
-   * pre-read `assertHeadCleared` call.
+   * Answered through the approval engine (#1524, #1529). The engine runs
+   * `decide_overtime_request` inside its own transaction, so the row update,
+   * the balance credit, the approval stamp and the department-head gate land
+   * together (ADR 0013), and nobody can call that function directly any more.
    */
   async handleOvertimeDecision({ requestId, status, approvedHours, hrNotes }) {
     return decideTimeOffRowThroughEngine({ table: 'overtime_requests', requestId, status, approvedHours: status === 'REJECTED' ? null : approvedHours, hrNotes });
@@ -569,8 +561,8 @@ export const offsetService = {
    * - Clears every trace of the decision being undone, `hr_processed_by`
    *   included, so a PENDING record never still names who decided it.
    *
-   * See `undo_overtime_decision` (atomic-overtime migration, ADR 0013) for
-   * where the balance check and the row revert now happen together.
+   * Taken back through the engine, which runs `undo_overtime_decision`
+   * (ADR 0013): the balance check and the row revert happen together.
    */
   async undoOvertimeDecision({ requestId, seenStatus = null }) {
     return undoTimeOffRowThroughEngine({ table: 'overtime_requests', requestId, seenStatus });
@@ -584,8 +576,8 @@ export const offsetService = {
    *
    * The day-rows, the balance deduction, and the approval hash/HR-signature
    * stamp all happen inside one Postgres function
-   * (`decide_offset_leave_decision`, see the atomic-offset-leave migration and
-   * ADR 0013). The group moving as one unit is no longer a claim about the
+   * (`decide_offset_leave_decision`, ADR 0013), which only the approval
+   * engine calls (#1529). The group moving as one unit is no longer a claim about the
    * order two writes are issued in — the function holds every day-row and the
    * employee row locked while it works, so the group can never be observed
    * half-decided and two officers deciding for one employee cannot race each
@@ -915,7 +907,7 @@ export const offsetService = {
   },
 
   /**
-   * Undo HR Undertime Decision — reverts the status to PENDING and clears
+   * Undo HR Undertime Decision, through the engine — reverts the status to PENDING and clears
    * every trace of the decision. No balance to refund/refuse: see
    * undo_undertime_decision (undertime never touches offset_hours_balance or
    * sil_hours_balance).

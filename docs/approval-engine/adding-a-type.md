@@ -55,6 +55,8 @@ One new migration, safe to run twice (`if not exists`, `on conflict do nothing`,
 6. **A module function that must write the answer fields itself** (for example "record as approved" for a
    leave HR enters on someone's behalf) sets `approval.by_rule` to `on` around its update and back to `off`
    after, like `record_lwop_leave_as_approved`. Only do this for a rule the engine itself would allow.
+   This setting switches the guard off for that transaction, so every function that sets it must check
+   who the caller is first, and set it back before it returns.
 7. **Revoke** EXECUTE on every `_approval_<type>_*` function from `public`, `anon` and `authenticated`. Only
    the engine calls them.
 

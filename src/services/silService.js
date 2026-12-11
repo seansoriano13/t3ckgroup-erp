@@ -338,8 +338,8 @@ export const silService = {
    *
    * The day-rows, the balance deduction, the eligibility re-check and the
    * approval hash/HR-signature stamp all happen inside one Postgres function
-   * (`decide_sil_leave_decision`, see the atomic-SIL-leave migration and ADR
-   * 0013), which holds every day-row and the employee row locked while it
+   * (`decide_sil_leave_decision`, ADR 0013; only the approval engine calls it
+   * since #1529), which holds every day-row and the employee row locked while it
    * works. A range can never be observed half-decided, and two officers
    * deciding for one employee cannot race each other into losing a balance
    * movement.

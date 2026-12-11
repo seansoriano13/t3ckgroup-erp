@@ -17,6 +17,7 @@ import { assertNotWeekend, applyLunchDeduction, deriveLeaveHours } from './leave
  * The decide / undo / withdraw functions live in Postgres
  * (`decide_lwop_leave_decision`, `undo_lwop_leave_decision`,
  * `cancel_lwop_leave`) and act on the whole `leave_group_id`, ADR 0013.
+ * HR's decide and undo go through the approval engine, the only caller (#1529).
  */
 export const lwopService = {
   /**
@@ -256,7 +257,7 @@ export const lwopService = {
   /**
    * HR decision on an LWOP group ('APPROVED', 'REJECTED'). Acts on every
    * day-row sharing `groupId`. The head-stage gate and the group lock live
-   * inside `decide_lwop_leave_decision`; no balance moves.
+   * inside `decide_lwop_leave_decision`, which the engine runs; no balance moves.
    */
   async handleLwopLeaveDecision({ groupId, status, hrNotes }) {
     return decideLeaveThroughEngine({ table: 'lwop_leaves', groupId, status, hrNotes });
