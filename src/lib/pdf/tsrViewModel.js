@@ -90,8 +90,8 @@ export function buildTsrViewModel(tsr) {
     },
     failure: failureFooter(tsr.units ?? []),
     signatures: {
-      checkedBy: tsrPlate('Checked by', { who: tsr.checkedBy?.name ?? null, at: tsr.checkedBy?.at }),
-      notedBy: tsr.notedBy ? tsrPlate('Noted by', { who: tsr.notedBy.name ?? null, at: tsr.notedBy.at }) : null,
+      checkedBy: tsrPlate('Checked by', { who: tsr.checkedBy?.name ?? null, at: tsr.checkedBy?.at, signatureBase64: tsr.checkedBy?.signatureBase64 ?? null }),
+      notedBy: tsr.notedBy ? tsrPlate('Noted by', { who: tsr.notedBy.name ?? null, at: tsr.notedBy.at, signatureBase64: tsr.notedBy.signatureBase64 ?? null }) : null,
     },
     printedOn: printDate(tsr.printedAt ?? null),
   };
