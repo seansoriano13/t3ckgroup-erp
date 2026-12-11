@@ -17,8 +17,8 @@
 --                   (Service Incentive Leave, Offset, LWOP, Overtime, Undertime),
 --                   on a form the caller can read (the tables' own select rules:
 --                   own form, the form's Head, HR / Super Admin / leave managers)
---   Transmittal     the current signature of a person who signed a stage, or a
---   and TSR         Check by slot, without declining it, on a slip the caller
+--   Transmittal     the current signature of a person who signed a stage and
+--   and TSR         confirmed it, or a Check by slot, without declining it, on a slip the caller
 --                   can read (transmittal_can_read). These records keep no copy.
 --                   A TSR is the Technical inspection stage of a slip, so its
 --                   Checked by is covered here.
@@ -51,12 +51,13 @@ set search_path = public
 as $$
   select p_name is not null
      and (
-       -- S0 Evaluation: the signature kept on a sign-off that was not declined.
+       -- S0 Evaluation: the signature kept on a live sign-off (not cleared) that was not declined.
        exists (
          select 1
            from public.costing_signoffs s
           where s.signature_version = p_name
             and split_part(p_name, '/', 1) = s.signed_by::text
+            and s.cleared_at is null
             and not s.signature_declined
             and public.costing_can_read(public.costing_matrix_opp(s.matrix_id))
        )
@@ -69,13 +70,13 @@ as $$
             and split_part(p_name, '/', 1) = e.id::text
             and public.canvass_request_can_read(c.request_id)
        )
-       -- Transmittal and TSR: a stage signer's current signature, not declined.
+       -- Transmittal and TSR: a stage signer's current signature, confirmed and not declined.
        or exists (
          select 1
            from public.employees e
            join public.transmittal_stages g
-             on (g.first_signer_id = e.id and g.first_signed_at is not null and not g.first_signature_declined)
-             or (g.second_signer_id = e.id and g.second_signed_at is not null and not g.second_signature_declined)
+             on (g.first_signer_id = e.id and g.first_signed_at is not null and g.first_confirmed and not g.first_signature_declined)
+             or (g.second_signer_id = e.id and g.second_signed_at is not null and g.second_confirmed and not g.second_signature_declined)
           where e.signature_path = p_name
             and split_part(p_name, '/', 1) = e.id::text
             and public.transmittal_can_read(g.transmittal_id)
@@ -98,73 +99,20 @@ as $$
                   (coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false) or coalesce(e.can_manage_leaves, false)) as wide
              from public.employees e
             where e.id = public.get_employee_id()
+         ),
+         forms as (
+             select employee_id, head_id, hr_processed_by, employee_signature_version, head_signature_version, hr_signature_version from public.sil_leaves
+             union all
+             select employee_id, head_id, hr_processed_by, employee_signature_version, head_signature_version, hr_signature_version from public.offset_leaves
+             union all
+             select employee_id, head_id, hr_processed_by, employee_signature_version, head_signature_version, hr_signature_version from public.lwop_leaves
+             union all
+             select employee_id, head_id, hr_processed_by, employee_signature_version, head_signature_version, hr_signature_version from public.overtime_requests
+             union all
+             select employee_id, head_id, hr_processed_by, employee_signature_version, head_signature_version, hr_signature_version from public.undertime_requests
          )
          select 1
-           from me, public.sil_leaves f
-          where (
-                  (f.employee_signature_version = p_name and split_part(p_name, '/', 1) = f.employee_id::text)
-               or (f.head_signature_version = p_name and split_part(p_name, '/', 1) = f.head_id::text)
-               or (f.hr_signature_version = p_name and split_part(p_name, '/', 1) = f.hr_processed_by::text)
-              )
-            and (me.wide or f.employee_id = me.id or f.head_id = me.id)
-       )
-       or exists (
-         with me as (
-           select e.id,
-                  (coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false) or coalesce(e.can_manage_leaves, false)) as wide
-             from public.employees e
-            where e.id = public.get_employee_id()
-         )
-         select 1
-           from me, public.offset_leaves f
-          where (
-                  (f.employee_signature_version = p_name and split_part(p_name, '/', 1) = f.employee_id::text)
-               or (f.head_signature_version = p_name and split_part(p_name, '/', 1) = f.head_id::text)
-               or (f.hr_signature_version = p_name and split_part(p_name, '/', 1) = f.hr_processed_by::text)
-              )
-            and (me.wide or f.employee_id = me.id or f.head_id = me.id)
-       )
-       or exists (
-         with me as (
-           select e.id,
-                  (coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false) or coalesce(e.can_manage_leaves, false)) as wide
-             from public.employees e
-            where e.id = public.get_employee_id()
-         )
-         select 1
-           from me, public.lwop_leaves f
-          where (
-                  (f.employee_signature_version = p_name and split_part(p_name, '/', 1) = f.employee_id::text)
-               or (f.head_signature_version = p_name and split_part(p_name, '/', 1) = f.head_id::text)
-               or (f.hr_signature_version = p_name and split_part(p_name, '/', 1) = f.hr_processed_by::text)
-              )
-            and (me.wide or f.employee_id = me.id or f.head_id = me.id)
-       )
-       or exists (
-         with me as (
-           select e.id,
-                  (coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false) or coalesce(e.can_manage_leaves, false)) as wide
-             from public.employees e
-            where e.id = public.get_employee_id()
-         )
-         select 1
-           from me, public.overtime_requests f
-          where (
-                  (f.employee_signature_version = p_name and split_part(p_name, '/', 1) = f.employee_id::text)
-               or (f.head_signature_version = p_name and split_part(p_name, '/', 1) = f.head_id::text)
-               or (f.hr_signature_version = p_name and split_part(p_name, '/', 1) = f.hr_processed_by::text)
-              )
-            and (me.wide or f.employee_id = me.id or f.head_id = me.id)
-       )
-       or exists (
-         with me as (
-           select e.id,
-                  (coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false) or coalesce(e.can_manage_leaves, false)) as wide
-             from public.employees e
-            where e.id = public.get_employee_id()
-         )
-         select 1
-           from me, public.undertime_requests f
+           from me, forms f
           where (
                   (f.employee_signature_version = p_name and split_part(p_name, '/', 1) = f.employee_id::text)
                or (f.head_signature_version = p_name and split_part(p_name, '/', 1) = f.head_id::text)
@@ -176,7 +124,7 @@ as $$
 $$;
 
 comment on function public.printed_signature_readable(text) is
-  '#1598: whether the caller may read a file in the signatures bucket because a record they can read prints exactly that file: a kept signature on an S0 Evaluation sign-off (not declined) or HR form, or the current signature of a Transmittal stage or Check by signer (not declined) or a Canvass Canvasser. Each record kind uses its own module read check.';
+  '#1598: whether the caller may read a file in the signatures bucket because a record they can read prints exactly that file: a kept signature on an S0 Evaluation sign-off (live, not declined) or HR form, or the current signature of a Transmittal stage signer (confirmed, not declined) or Check by signer (not declined) or a Canvass Canvasser. Each record kind uses its own module read check.';
 
 revoke all on function public.printed_signature_readable(text) from public, anon;
 grant execute on function public.printed_signature_readable(text) to authenticated;

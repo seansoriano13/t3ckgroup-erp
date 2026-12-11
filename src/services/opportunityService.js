@@ -400,15 +400,6 @@ async function currentVisitFor(opportunityId) {
 }
 
 /**
- * Everything `evaluateCondition`/`evaluateCrossing` need to judge the
- * conditions configured on `stageCodes`, for one opportunity: the
- * conditions themselves (grouped by Stage), the attachment evidence, the
- * SOR Members, and any `sor_condition_status` rows. Shared by the live
- * gate check (ticket 2) and the read-only checklist (ticket 6) so both agree
- * on what "satisfied" means from a single place, rather than each doing its
- * own fetch-and-shape.
- */
-/**
  * The files that met an Attachment condition (#397, #1601): the Journey's
  * visit rows and Now's checklist read the same rule, so they never disagree.
  */
@@ -423,6 +414,15 @@ function conditionFilesFor(condition, attachments) {
   );
 }
 
+/**
+ * Everything `evaluateCondition`/`evaluateCrossing` need to judge the
+ * conditions configured on `stageCodes`, for one opportunity: the
+ * conditions themselves (grouped by Stage), the attachment evidence, the
+ * SOR Members, and any `sor_condition_status` rows. Shared by the live
+ * gate check (ticket 2) and the read-only checklist (ticket 6) so both agree
+ * on what "satisfied" means from a single place, rather than each doing its
+ * own fetch-and-shape.
+ */
 /**
  * The per-deal evidence `evaluateCondition`/`evaluateCrossing` judge a fixed
  * list of `conditions` against: attachments, SOR Members, and any

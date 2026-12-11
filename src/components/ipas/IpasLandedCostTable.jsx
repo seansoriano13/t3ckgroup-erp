@@ -171,7 +171,7 @@ export default function IpasLandedCostTable({ ipas, canSetMarkup = false, onSetM
               {table.forPayment.map((ask) => (
                 <TableRow key={ask.key} data-testid="ipas-landed-for-payment-row" className="hover:bg-transparent [&>td]:bg-mauve-2">
                   <TableCell className={cn(td, "sticky left-0 z-10 font-semibold text-foreground/80")} style={itemStyle}>{ask.what}</TableCell>
-                  <TableCell colSpan={2} className={cn(td, num, "italic text-muted-foreground")}>
+                  <TableCell colSpan={2} className={cn(td, num, "font-mono italic text-muted-foreground")}>
                     {ask.amount === null ? "—" : formatAmount(ask.amount, ask.currency)}
                   </TableCell>
                   <TableCell colSpan={pricing ? 9 : 6} className={cn(td, "text-xs text-muted-foreground")}>

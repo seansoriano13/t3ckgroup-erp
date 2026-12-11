@@ -306,6 +306,12 @@ export default function SorModalHeader({
       </div>
   );
 
+  // The phone chip takes its color from the same palette as the popup's ribbon.
+  const currentPipelineStage = pipelineStages[currentIndex];
+  const chipTone = isFlowDeal
+    ? currentFlowStageTone
+    : currentPipelineStage?.theme || getStatusTheme(currentPipelineStage?.code ?? opportunity.status);
+
   const currentStageLabel = isFlowDeal
     ? currentFlowStage?.name || currentFlowStage?.label || "—"
     : pipelineStages[currentIndex]?.label || opportunity.status;
@@ -322,10 +328,10 @@ export default function SorModalHeader({
         popoverClassName="popover-enter z-popover w-[min(92vw,56rem)] rounded-xl bg-popover p-3 shadow-2xl ring-1 ring-mauve-6"
         className="min-w-0 max-w-full"
         trigger={
-          <Button type="button" variant="outline" size="sm" className={cn("max-w-full gap-1.5", isFlowDeal && cn("border-transparent", stagePickerClass(currentFlowStageTone).current))} data-stage-chip aria-label={`Stage: ${currentStageLabel}. Open the stage ribbon`}>
-            <span className={isFlowDeal ? "opacity-80" : "text-muted-foreground"}>Stage:</span>
+          <Button type="button" variant="outline" size="sm" className={cn("max-w-full gap-1.5 border-transparent", stagePickerClass(chipTone).current)} data-stage-chip aria-label={`Stage: ${currentStageLabel}. Open the stage ribbon`}>
+            <span className="opacity-80">Stage:</span>
             <span className="truncate font-bold">{currentStageLabel}</span>
-            <ChevronDown size={13} className={cn("shrink-0", !isFlowDeal && "text-muted-foreground")} />
+            <ChevronDown size={13} className="shrink-0" />
           </Button>
         }
       >

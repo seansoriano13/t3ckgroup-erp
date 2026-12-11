@@ -65,6 +65,8 @@ describe("a new evaluation", () => {
 
     it("shows no amount while there is no ABC, and follows the ABC once it is typed and when it changes", async () => {
         expect((await rowsOf(matrixId)).every((r) => r.acquire_unit === null)).toBe(true)
+        // The ABC counts only once the evaluation has a line.
+        await asSvc(svc().from("costing_tender_lines").insert({ matrix_id: matrixId, position: 1, tender_specification: "Line", quantity: 1, created_by: ids.dealOwner }).select("id").single(), "line")
         await asSvc(svc().from("costing_matrices").update({ abc_mode: "total_only", abc_total: 1000000 }).eq("id", matrixId), "abc")
         const labor = (await rowsOf(matrixId)).find((r) => r.category_key === "labor")
         expect(Number(labor.acquire_unit)).toBe(115000)

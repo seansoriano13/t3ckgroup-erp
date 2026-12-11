@@ -135,6 +135,7 @@ describe("the TSR a Technical inspection gives", () => {
           first_signed_at: "2026-10-15T01:00:00Z",
           second_signer: { id: "e1", name: "Inspector", signature_path: "e1/sig.png" },
           second_signed_at: "2026-10-15T01:00:00Z",
+          second_confirmed: true,
         },
       ],
       evidence: [{ id: "v1", record_id: "s1", kind: "picture", storage_path: "p/1.jpg", file_name: "1.jpg" }],
@@ -151,7 +152,7 @@ describe("the TSR a Technical inspection gives", () => {
       { serial: "SN1", verdict: "pass", remark: "" },
       { serial: "SN2", verdict: "fail", remark: "Cracked" },
     ]);
-    expect(tsr.checkedBy).toEqual({ name: "Inspector", at: "2026-10-15T01:00:00Z", signaturePath: "e1/sig.png" });
+    expect(tsr.checkedBy).toEqual({ name: "Inspector", at: "2026-10-15T01:00:00Z", signaturePath: "e1/sig.png", signatureNote: null });
     // Purchasing's Noted by isn't on the slip: a blank plate, signed by hand.
     expect(tsr.notedBy).toEqual({ name: null, at: null });
     expect(tsr.remarks).toBe("Scratch on housing");
@@ -186,6 +187,40 @@ describe("the TSR a Technical inspection gives", () => {
       { serial: "Drill", verdict: "fail", remark: "Cracked" },
       { serial: "Bit", verdict: "pass", remark: "" },
     ]);
+  });
+
+  it("prints the Checked by name only, with the Transmittal's note, when the signature is unconfirmed or declined", () => {
+    const slipWith = (patch) =>
+      shapeTransmittal({
+        id: "t7",
+        number: "TG03-531",
+        state: "awaiting_check",
+        check_warehouse: false,
+        check_technical: true,
+        products: [],
+        references: [],
+        stages: [
+          {
+            id: "s7",
+            stage: "technical_inspection",
+            second_signer: { id: "e1", name: "Inspector", signature_path: "e1/sig.png" },
+            second_signed_at: "2026-10-15T01:00:00Z",
+            second_confirmed: false,
+            second_signature_declined: false,
+            ...patch,
+          },
+        ],
+        evidence: [],
+        lines: [],
+      });
+
+    const unconfirmed = tsrOf(slipWith({}));
+    expect(unconfirmed.checkedBy.signaturePath).toBeNull();
+    expect(unconfirmed.checkedBy.signatureNote).toBe("name only, not yet confirmed");
+
+    const declined = tsrOf(slipWith({ second_signature_declined: true }));
+    expect(declined.checkedBy.signaturePath).toBeNull();
+    expect(declined.checkedBy.signatureNote).toBe("signature not applied");
   });
 
   it("lists the distinct items, SORs and POs across every rated line, not the first only", () => {

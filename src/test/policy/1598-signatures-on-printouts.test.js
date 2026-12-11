@@ -96,6 +96,8 @@ describe("Transmittal and TSR signatures", () => {
         const checkBy = await upload("support")
         const oldVersion = await upload("ipasSigner")
         const declined = await upload("finance")
+        const unconfirmed = await upload("warehouse")
+        await setSignaturePath("warehouse", unconfirmed)
         await setSignaturePath("ipasSigner", stageFirst)
         await setSignaturePath("checkByTwo", stageSecond)
         await setSignaturePath("support", checkBy)
@@ -105,16 +107,22 @@ describe("Transmittal and TSR signatures", () => {
         made.slips.push(slip)
         await seed(async (c) => {
             await c.query(
-                `insert into public.transmittals (id, number, origin, priority, entity, prepared_by, state,
+                `insert into public.transmittals (id, number, origin, priority, entity, prepared_by, state, check_warehouse,
                         check_by_first_id, check_by_first_at, check_by_second_id, check_by_second_at,
                         check_by_second_signature_declined)
-                 values ($1, $2, 'purchasing', 'low', 'T3ck', $3, 'awaiting_check', $4, now(), $5, now(), true)`,
+                 values ($1, $2, 'purchasing', 'low', 'T3ck', $3, 'awaiting_check', true, $4, now(), $5, now(), true)`,
                 [slip, `TG03-P1598-${tag}`, ids.warehouse, ids.support, ids.finance],
+            )
+            // A stage whose signer has not confirmed their stored signature prints the name only.
+            await c.query(
+                `insert into public.transmittal_stages (transmittal_id, stage, first_signer_id, first_signed_at, first_confirmed)
+                 values ($1, 'warehouse_checking', $2, now(), false)`,
+                [slip, ids.warehouse],
             )
             await c.query(
                 `insert into public.transmittal_stages (transmittal_id, stage, first_signer_id, first_signed_at,
-                        second_signer_id, second_signed_at)
-                 values ($1, 'technical_inspection', $2, now(), $3, now())`,
+                        first_confirmed, second_signer_id, second_signed_at, second_confirmed)
+                 values ($1, 'technical_inspection', $2, now(), true, $3, now(), true)`,
                 [slip, ids.ipasSigner, ids.checkByTwo],
             )
         })
@@ -122,6 +130,7 @@ describe("Transmittal and TSR signatures", () => {
         expect(await readsAll("outsider", [stageFirst, stageSecond, checkBy]), "a Purchasing reader").toBe(true)
         expect(await canDownload("outsider", oldVersion), "an older version nobody printed").toBe(false)
         expect(await canDownload("outsider", declined), "a declined Check by signature").toBe(false)
+        expect(await canDownload("outsider", unconfirmed), "an unconfirmed stage signature").toBe(false)
         for (const who of ["ordinary", "dealOwner", "head"]) {
             expect(await canDownload(who, stageFirst), `${who} cannot open the slip`).toBe(false)
             expect(await canDownload(who, checkBy), `${who} cannot open the slip`).toBe(false)
@@ -159,6 +168,7 @@ describe("S0 Evaluation signatures", () => {
         const kept = await upload("ipasSigner")
         const declinedFile = await upload("finance")
         const other = await upload("ipasSigner")
+        const clearedFile = await upload("support")
         await setSignaturePath("ipasSigner", other)
         const matrix = crypto.randomUUID()
         made.matrices.push(matrix)
@@ -169,10 +179,17 @@ describe("S0 Evaluation signatures", () => {
                  values ($1, 'evaluation_approved', $2, false, $3), ($1, 'costed', $4, true, $5)`,
                 [matrix, ids.ipasSigner, kept, ids.finance, declinedFile],
             )
+            // A sign-off that was undone no longer prints, so its file stays closed.
+            await c.query(
+                `insert into public.costing_signoffs (matrix_id, role, signed_by, signature_declined, signature_version, cleared_at, cleared_reason)
+                 values ($1, 'prepared', $2, false, $3, now(), 'redo')`,
+                [matrix, ids.support, clearedFile],
+            )
         })
 
         expect(await canDownload("dealOwner", kept), "the creator reads the evaluation").toBe(true)
         expect(await canDownload("dealOwner", declinedFile), "a declined sign-off prints the name only").toBe(false)
+        expect(await canDownload("dealOwner", clearedFile), "a cleared sign-off").toBe(false)
         expect(await canDownload("dealOwner", other), "the signer's other file").toBe(false)
         expect(await canDownload("ordinary", kept), "someone who cannot open it").toBe(false)
     })
@@ -189,9 +206,9 @@ describe("HR form signatures", () => {
         made.forms.push(form)
         await seed(async (c) => {
             await c.query(
-                `insert into public.${table} (id, employee_id, date, hours, head_id, employee_signature_version, head_signature_version, hr_signature_version${table === "sil_leaves" || table === "lwop_leaves" ? ", reason" : ""})
-                 values ($1, $2, current_date, 1, $3, $4, $5, $6${table === "sil_leaves" || table === "lwop_leaves" ? ", 'test'" : ""})`,
-                [form, ids.ordinary, ids.head, employeeFile, headFile, hrFile],
+                `insert into public.${table} (id, employee_id, date, hours, head_id, employee_signature_version, head_signature_version, hr_signature_version, hr_processed_by${table === "sil_leaves" || table === "lwop_leaves" ? ", reason" : ""})
+                 values ($1, $2, current_date, 1, $3, $4, $5, $6, $7${table === "sil_leaves" || table === "lwop_leaves" ? ", 'test'" : ""})`,
+                [form, ids.ordinary, ids.head, employeeFile, headFile, hrFile, ids.hr],
             )
         })
 
@@ -206,6 +223,9 @@ describe("HR form signatures", () => {
 })
 
 describe("paths a client can write", () => {
+    // The request guard lets a filer change only the status, and clears the Head's and HR's
+    // columns on insert, so the guard under test is reached by the employee's own insert and by
+    // HR (who may write any column of another person's form).
     const pendingForm = async () => {
         const form = crypto.randomUUID()
         made.forms.push(form)
@@ -217,25 +237,35 @@ describe("paths a client can write", () => {
         })
         return form
     }
-    const asOrdinary = async (patch, form) => (await clientFor("ordinary")).from("overtime_requests").update(patch).eq("id", form).select()
+    const asHr = async (patch, form) => (await clientFor("hr")).from("overtime_requests").update(patch).eq("id", form).select()
 
-    it("refuses a forged path on one's own form, in any of the three columns", async () => {
+    it("refuses a forged path on the employee's own new form", async () => {
+        const victim = await upload("support")
+        const form = crypto.randomUUID()
+        made.forms.push(form)
+        const { error } = await (await clientFor("ordinary"))
+            .from("overtime_requests")
+            .insert({ id: form, employee_id: ids.ordinary, date: new Date().toISOString().slice(0, 10), hours: 1, head_id: ids.head, employee_signature_version: victim })
+        expect(error?.code).toBe("42501")
+    })
+
+    it("refuses a forged path written by HR, in any of the three columns", async () => {
         const victim = await upload("support")
         for (const column of ["employee_signature_version", "head_signature_version", "hr_signature_version"]) {
             const form = await pendingForm()
-            const { error } = await asOrdinary({ status: "CANCELLED", [column]: victim }, form)
+            const { error } = await asHr({ [column]: victim }, form)
             expect(error?.code, column).toBe("42501")
         }
     })
 
-    it("still lets the employee withdraw with their own file, or with none", async () => {
-        const mine = await upload("ordinary")
+    it("still lets HR keep their own file, or none", async () => {
+        const mine = await upload("hr")
         const form = await pendingForm()
-        const { data, error } = await asOrdinary({ status: "CANCELLED", employee_signature_version: mine }, form)
+        const { data, error } = await asHr({ hr_signature_version: mine }, form)
         expect(error).toBeNull()
         expect(data).toHaveLength(1)
         const second = await pendingForm()
-        expect((await asOrdinary({ status: "CANCELLED", hr_signature_version: null }, second)).error).toBeNull()
+        expect((await asHr({ hr_signature_version: null }, second)).error).toBeNull()
     })
 
     it("does not open a file on a form whose path sits in someone else's folder", async () => {
@@ -265,13 +295,13 @@ describe("paths a client can write", () => {
         made.slips.push(slip)
         await seed(async (c) => {
             await c.query(
-                `insert into public.transmittals (id, number, origin, priority, entity, prepared_by, state)
-                 values ($1, $2, 'purchasing', 'low', 'T3ck', $3, 'warehouse_checking')`,
+                `insert into public.transmittals (id, number, origin, priority, entity, prepared_by, state, check_warehouse)
+                 values ($1, $2, 'purchasing', 'low', 'T3ck', $3, 'warehouse_checking', true)`,
                 [slip, `TG03-F1598-${tag}`, ids.warehouse],
             )
             await c.query(
-                `insert into public.transmittal_stages (transmittal_id, stage, first_signer_id, first_signed_at)
-                 values ($1, 'warehouse_checking', $2, now())`,
+                `insert into public.transmittal_stages (transmittal_id, stage, first_signer_id, first_signed_at, first_confirmed)
+                 values ($1, 'warehouse_checking', $2, now(), true)`,
                 [slip, ids.ordinary],
             )
         })
