@@ -1,3 +1,4 @@
+import { isActivityNotification, signalActivityNotification } from "../lib/activityBannerSignal";
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { notificationService } from "../services/notificationService";
@@ -116,6 +117,7 @@ export default function NotificationDrawer({ isOpen, onClose }) {
       user.id,
       (newNotif, eventType) => {
         refreshBell();
+        if (eventType !== "DELETE" && isActivityNotification(newNotif)) signalActivityNotification();
         if (eventType === "DELETE") {
           queryClient.setQueryData(["notifications", user.id], (old) =>
             old?.filter((n) => n.id !== newNotif?.id),
