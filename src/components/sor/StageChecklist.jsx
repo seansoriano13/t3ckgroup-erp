@@ -291,13 +291,14 @@ export default function StageChecklist({
             </p>
           )}
           <div className="space-y-2.5">
-            {checklist.map(({ condition, status, satisfiedBy, satisfiedAt, detail }) => (
+            {checklist.map(({ condition, status, satisfiedBy, satisfiedAt, detail, files }) => (
               <StageChecklistRow
                 key={condition.id}
                 condition={condition}
                 status={status}
                 satisfiedBy={satisfiedBy}
                 satisfiedAt={satisfiedAt}
+                files={files}
                 detail={detail}
                 employees={employees}
                 groups={groups}
