@@ -25,6 +25,7 @@ import ReopenButton from "../ReopenButton";
 import { isLostCode, isWonCode } from "../../../constants/sor";
 import { lostStagesOfFlow } from "../../../constants/salesFlow";
 import FlowStageControl from "../FlowStageControl";
+import { stagePickerClass } from "../../../constants/stageColors";
 import FlowVersionBadge from "../FlowVersionBadge";
 import SorVersionUpdate from "../SorVersionUpdate";
 import StageRibbonScroller from "../StageRibbonScroller";
@@ -35,16 +36,6 @@ import { RequiredMark } from "@/components/ui/RequiredMark";
 import { sorCodeOf } from "../../../utils/sorCode";
 import { blockedLabels } from "./summary/shared";
 import { useIsPhone, useShortScreen } from "@/hooks/useScreenBand";
-
-const TONE_CLASSES = {
-  green: { current: "bg-green-9 text-white hover:bg-green-9 hover:text-white", completed: "bg-green-9/20 text-green-11 hover:bg-green-9/30" },
-  amber: { current: "bg-amber-9 text-white hover:bg-amber-9 hover:text-white", completed: "bg-amber-9/20 text-amber-11 hover:bg-amber-9/30" },
-  blue: { current: "bg-blue-9 text-white hover:bg-blue-9 hover:text-white", completed: "bg-blue-9/20 text-blue-11 hover:bg-blue-9/30" },
-  red: { current: "bg-red-9 text-white hover:bg-red-9 hover:text-white", completed: "bg-red-9/20 text-red-11 hover:bg-red-9/30" },
-  violet: { current: "bg-violet-9 text-white hover:bg-violet-9 hover:text-white", completed: "bg-violet-9/20 text-violet-11 hover:bg-violet-9/30" },
-  orange: { current: "bg-orange-9 text-white hover:bg-orange-9 hover:text-white", completed: "bg-orange-9/20 text-orange-11 hover:bg-orange-9/30" },
-  mauve: { current: "bg-mauve-9 text-white hover:bg-mauve-9 hover:text-white", completed: "bg-mauve-9/20 text-mauve-11 hover:bg-mauve-9/30" },
-};
 
 /**
  * Two rows: identity/actions (Sales Reference or Company, stage badge,
@@ -66,7 +57,7 @@ export default function SorModalHeader({
   isFlowDeal,
   flowCanvas,
   currentFlowStage,
-  currentFlowStageTone: _currentFlowStageTone, // the stage strip shows the stage now
+  currentFlowStageTone,
   pipelineStages,
   stageMutation,
   handleStageChange,
@@ -170,7 +161,7 @@ export default function SorModalHeader({
             const isCurrent = index === currentIndex;
             const isUpcoming = index > currentIndex;
             const tone = s.theme || getStatusTheme(s.code);
-            const classes = TONE_CLASSES[tone] || TONE_CLASSES.mauve;
+            const classes = stagePickerClass(tone);
 
             return (
               <li
@@ -195,7 +186,7 @@ export default function SorModalHeader({
                   moveDisabled ? "cursor-default" : "cursor-pointer",
                   isCompleted && classes.completed,
                   isCurrent && cn(classes.current, "shadow-inner"),
-                  isUpcoming && "bg-muted text-muted-foreground hover:bg-muted/80",
+                  isUpcoming && classes.upcoming,
                   stageMutation.isPending && "pointer-events-none opacity-50",
                 )}
                 style={{
@@ -315,6 +306,12 @@ export default function SorModalHeader({
       </div>
   );
 
+  // The phone chip takes its color from the same palette as the popup's ribbon.
+  const currentPipelineStage = pipelineStages[currentIndex];
+  const chipTone = isFlowDeal
+    ? currentFlowStageTone
+    : currentPipelineStage?.theme || getStatusTheme(currentPipelineStage?.code ?? opportunity.status);
+
   const currentStageLabel = isFlowDeal
     ? currentFlowStage?.name || currentFlowStage?.label || "—"
     : pipelineStages[currentIndex]?.label || opportunity.status;
@@ -331,10 +328,10 @@ export default function SorModalHeader({
         popoverClassName="popover-enter z-popover w-[min(92vw,56rem)] rounded-xl bg-popover p-3 shadow-2xl ring-1 ring-mauve-6"
         className="min-w-0 max-w-full"
         trigger={
-          <Button type="button" variant="outline" size="sm" className="max-w-full gap-1.5" aria-label={`Stage: ${currentStageLabel}. Open the stage ribbon`}>
-            <span className="text-muted-foreground">Stage:</span>
+          <Button type="button" variant="outline" size="sm" className={cn("max-w-full gap-1.5 border-transparent", stagePickerClass(chipTone).current)} data-stage-chip aria-label={`Stage: ${currentStageLabel}. Open the stage ribbon`}>
+            <span className="opacity-80">Stage:</span>
             <span className="truncate font-bold">{currentStageLabel}</span>
-            <ChevronDown size={13} className="shrink-0 text-muted-foreground" />
+            <ChevronDown size={13} className="shrink-0" />
           </Button>
         }
       >

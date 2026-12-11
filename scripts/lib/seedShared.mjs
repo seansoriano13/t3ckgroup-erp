@@ -79,6 +79,7 @@ export const SEED_TABLES = [
   "committee_task_activity",
   "committee_task_logs",
   "committee_task_tags",
+  "committee_task_references",
   "task_tags",
   "notifications",
   "sor_inclusions",
@@ -209,6 +210,8 @@ export const SEED_EXCLUDED_TABLES = {
     "Approval engine (#1508): an operator log of engine faults. Nothing to copy.",
   approval_known_differences:
     "Approval engine (#1508): differences the daily check has already told Super Admins about. Filled by that check, so a seed would only hide new ones.",
+  page_visits:
+    "Usage tracker (#1609): page visits belong to real people and real days, are kept 90 days and deleted daily. A local stack records its own.",
   meal_break_settings:
     "The default meal-break windows (#759) are inserted by the migration itself, so a seed would only replace them with whatever the remote held.",
   calendar_venues:

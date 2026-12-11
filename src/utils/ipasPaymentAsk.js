@@ -71,6 +71,9 @@ const openAsksByAge = (ipas, wanted) =>
     .slice()
     .sort((a, b) => askedTime(a) - askedTime(b));
 
+/** Every open ask on the IPAS, supplier side and Charge asks both, oldest first. */
+export const openAsks = (ipas) => openAsksByAge(ipas, () => true);
+
 /** The open asks a payment on this IPAS can pay: supplier side (never a Charge ask), oldest first (#1224, #1225). */
 export const payableAsks = (ipas) => openAsksByAge(ipas, (ask) => ask.purpose !== "charge");
 

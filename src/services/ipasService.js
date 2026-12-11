@@ -81,7 +81,7 @@ const IPAS_SELECT =
 // (kind, amount, method) so the money columns need no per-record fetch (#596).
 // The kinds an IPAS needs and where each stands (#1251). Read on the record only, not on the list.
 const COMPLIANCE_SELECT =
-  ", compliance_requirements:ipas_compliance_requirements(id, kind_id, done_on, note, done_by, kind:ipas_options!ipas_compliance_requirements_kind_id_fkey(id, label, sort, active), files:ipas_compliance_requirement_files(id, url, file_name, created_at))";
+  ", compliance_requirements:ipas_compliance_requirements(id, kind_id, done_on, note, done_by, kind:ipas_options!ipas_compliance_requirements_kind_id_fkey(id, label, sort, active), files:ipas_compliance_requirement_files(id, url, file_name, created_at, creator:employees!ipas_compliance_requirement_files_created_by_fkey(id, name)))";
 const LIST_COLUMNS = [
   "id", "number", "po_number", "odoo_po_id", "priority", "source", "purpose", "remarks", "odoo_fetched_at",
   "state", "cancel_reason", "cancelled_by", "cancelled_at", "filed_at", "created_by", "created_at", "updated_at",
@@ -100,7 +100,7 @@ const LIST_SELECT =
   IPAS_SELECT.slice(1) +
   ", ipas_payments(kind, amount, method_id, method_other, paid_on, created_at)";
 const EVENT_SELECT = "*, actor:employees!ipas_events_actor_id_fkey(id, name, avatar_path)";
-const PAYMENT_SELECT = "*, creator:employees!ipas_payments_created_by_fkey(id, name), ipas_payment_files(id, url, file_name, created_at)";
+const PAYMENT_SELECT = "*, creator:employees!ipas_payments_created_by_fkey(id, name), ipas_payment_files(id, url, file_name, created_at, creator:employees!ipas_payment_files_created_by_fkey(id, name))";
 const CHARGE_SELECT = "*, creator:employees!ipas_charges_created_by_fkey(id, name)";
 const SIGNOFF_SELECT =
   "*, signer:employees!ipas_signoffs_signed_by_fkey(id, name, avatar_path, call_sign)," +
@@ -1953,7 +1953,7 @@ async function readDocumentsWithFiles(ipasId) {
 async function attachFiles(documents) {
   const { data, error } = await supabase
     .from("ipas_document_files")
-    .select("*")
+    .select("*, creator:employees!ipas_document_files_created_by_fkey(id, name)")
     .in("document_id", documents.map((d) => d.id))
     .order("created_at", { ascending: true });
   if (error) throw error;

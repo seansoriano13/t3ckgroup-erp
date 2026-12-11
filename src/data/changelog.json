@@ -1,9 +1,9 @@
 [
     {
-        "date": "2026-12-11",
-        "time": "14:11",
+        "date": "2026-12-12",
+        "time": "01:40",
         "title": "SOR dates on the Calendar, Stage notices and Files",
-        "version": "1.30.0",
+        "version": "1.31.0",
         "changes": [
             "The Calendar now shows each SOR's Date of Award, Date of PDI and Date of Delivery. Click one to open the SOR, or turn the SOR dates layer off.",
             "In Flow Canvas, a Stage can now list who gets told when an SOR reaches it. Purchasing is still told when an SOR is Awarded.",
@@ -11,6 +11,37 @@
             "When you attach a file in a Chat, choose Files to reuse one that is already in the app."
         ],
         "link": "/files"
+    },
+    {
+        "date": "2026-12-12",
+        "time": "01:30",
+        "title": "Signatures on printouts, stage colours and other quick fixes",
+        "version": "1.30.0",
+        "modules": [
+            "purchasing",
+            "sales.costingMatrix",
+            "sales.sors"
+        ],
+        "changes": [
+            "Anyone who can open a Transmittal, Canvass, S0 Evaluation, TSR or HR form now prints it with the signers' signatures.",
+            "The IPAS Landed cost table lists open For Payment requests in grey, under the totals.",
+            "The stage picker on an SOR shows each stage in the colour set in the Flow Canvas.",
+            "Files attached to a condition on the current stage open straight from Now and the History tab.",
+            "A Group Task's countdown turns amber when it is due within a day, and light red when overdue.",
+            "A new S0 Evaluation starts its five usual Other costs at the cost guide's middle value. Change any of them as you need."
+        ]
+    },
+    {
+        "date": "2026-12-11",
+        "time": "12:35",
+        "title": "Files in IPAS History, links on Group Tasks",
+        "version": "1.29.0",
+        "changes": [
+            "The History of an IPAS now lists every file on it in one place: documents, Compliance Requirements, payments, charges and Chat.",
+            "A Group Task made by hand can now carry References: links to a Purchase Request, an SOR, an IPAS or a Canvass, pinned at the top of the task.",
+            "All printed forms now have the same top and bottom, with the form code and 'Page 1 of 2' on every sheet.",
+            "Super Admins have a Usage tab in the Activity Log: who used the app, which pages are opened most, and how much happens in each module. It counts only which pages are opened, never what you type."
+        ]
     },
     {
         "date": "2026-12-11",
