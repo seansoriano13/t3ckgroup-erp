@@ -792,7 +792,8 @@ create table if not exists public."flow_stages" (
   "bracket_label" text,
   "terminal_outcome" text,
   "buying_opens_here" boolean not null default false,
-  "auto_move" boolean not null default false
+  "auto_move" boolean not null default false,
+  "notify_on_enter" jsonb not null default '[]'::jsonb
 );
 
 create table if not exists public."group_task_template_members" (
@@ -2022,6 +2023,12 @@ create table if not exists public."sor_stage_field_values" (
   "carried_from_visit_id" uuid
 );
 
+create table if not exists public."sor_stage_notices" (
+  "opportunity_id" uuid not null,
+  "flow_stage_id" uuid not null,
+  "sent_at" timestamp with time zone not null default now()
+);
+
 create table if not exists public."sor_stage_participants" (
   "id" uuid not null default gen_random_uuid(),
   "opportunity_id" uuid not null,
@@ -2511,6 +2518,7 @@ alter table sor_mention_viewers add constraint "sor_mention_viewers_pkey" PRIMAR
 alter table sor_procurement_requests add constraint "sor_procurement_requests_pkey" PRIMARY KEY (id);
 alter table sor_purchase_order_links add constraint "sor_purchase_order_links_pkey" PRIMARY KEY (id);
 alter table sor_stage_field_values add constraint "sor_stage_field_values_pkey" PRIMARY KEY (id);
+alter table sor_stage_notices add constraint "sor_stage_notices_pkey" PRIMARY KEY (opportunity_id, flow_stage_id);
 alter table sor_stage_participants add constraint "sor_stage_participants_pkey" PRIMARY KEY (id);
 alter table sor_stage_visits add constraint "sor_stage_visits_pkey" PRIMARY KEY (id);
 alter table sor_stock_snapshots add constraint "sor_stock_snapshots_pkey" PRIMARY KEY (opportunity_id);
@@ -2711,6 +2719,7 @@ alter table flow_stage_follow_ups add constraint "flow_stage_follow_ups_days_whe
 alter table flow_stage_follow_ups add constraint "flow_stage_follow_ups_every_days_check" CHECK (((every_days IS NULL) OR (every_days > 0)));
 alter table flow_stages add constraint "flow_stages_color_check" CHECK (((color IS NULL) OR (color = ANY (ARRAY['tomato'::text, 'red'::text, 'crimson'::text, 'pink'::text, 'plum'::text, 'violet'::text, 'indigo'::text, 'blue'::text, 'sky'::text, 'cyan'::text, 'teal'::text, 'jade'::text, 'green'::text, 'lime'::text, 'yellow'::text, 'amber'::text, 'orange'::text, 'gold'::text, 'brown'::text, 'mauve'::text]))));
 alter table flow_stages add constraint "flow_stages_name_not_blank" CHECK ((btrim(name) <> ''::text));
+alter table flow_stages add constraint "flow_stages_notify_on_enter_array_chk" CHECK ((jsonb_typeof(notify_on_enter) = 'array'::text));
 alter table flow_stages add constraint "flow_stages_terminal_outcome_chk" CHECK (((terminal_outcome IS NULL) OR (is_terminal AND (terminal_outcome = ANY (ARRAY['won'::text, 'lost'::text])))));
 alter table hr_day_shift_config add constraint "hr_day_shift_config_weekday_check" CHECK (((weekday >= 0) AND (weekday <= 6)));
 alter table ipas add constraint "ipas_actual_checking_pair_chk" CHECK (((actual_checking_by IS NULL) = (actual_checking_at IS NULL)));
@@ -3265,6 +3274,8 @@ alter table sor_stage_field_values add constraint "sor_stage_field_values_field_
 alter table sor_stage_field_values add constraint "sor_stage_field_values_opportunity_id_fkey" FOREIGN KEY (opportunity_id) REFERENCES sales_opportunities(id) ON DELETE CASCADE;
 alter table sor_stage_field_values add constraint "sor_stage_field_values_stage_visit_id_fkey" FOREIGN KEY (stage_visit_id) REFERENCES sor_stage_visits(id) ON DELETE CASCADE;
 alter table sor_stage_field_values add constraint "sor_stage_field_values_updated_by_fkey" FOREIGN KEY (updated_by) REFERENCES employees(id);
+alter table sor_stage_notices add constraint "sor_stage_notices_flow_stage_id_fkey" FOREIGN KEY (flow_stage_id) REFERENCES flow_stages(id) ON DELETE CASCADE;
+alter table sor_stage_notices add constraint "sor_stage_notices_opportunity_id_fkey" FOREIGN KEY (opportunity_id) REFERENCES sales_opportunities(id) ON DELETE CASCADE;
 alter table sor_stage_participants add constraint "sor_stage_participants_employee_id_fkey" FOREIGN KEY (employee_id) REFERENCES employees(id);
 alter table sor_stage_participants add constraint "sor_stage_participants_opened_visit_id_fkey" FOREIGN KEY (opened_visit_id) REFERENCES sor_stage_visits(id);
 alter table sor_stage_participants add constraint "sor_stage_participants_opportunity_id_fkey" FOREIGN KEY (opportunity_id) REFERENCES sales_opportunities(id) ON DELETE CASCADE;
@@ -3751,6 +3762,7 @@ alter table public."sor_mention_viewers" enable row level security;
 alter table public."sor_procurement_requests" enable row level security;
 alter table public."sor_purchase_order_links" enable row level security;
 alter table public."sor_stage_field_values" enable row level security;
+alter table public."sor_stage_notices" enable row level security;
 alter table public."sor_stage_participants" enable row level security;
 alter table public."sor_stage_visits" enable row level security;
 alter table public."sor_stock_snapshots" enable row level security;
@@ -15503,6 +15515,44 @@ AS $function$
   join flow_stage_actions fa on fa.id = run.action_id;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._sor_award_stage_id(p_opportunity_id uuid)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_snapshot_id uuid;
+  v_stage_id uuid;
+  v_data jsonb;
+  v_flow_id uuid;
+begin
+  select o.flow_snapshot_id, o.flow_stage_id
+    into v_snapshot_id, v_stage_id
+  from public.sales_opportunities o
+  where o.id = p_opportunity_id;
+
+  if v_snapshot_id is not null then
+    select fs.snapshot_data, fs.flow_id
+      into v_data, v_flow_id
+    from public.flow_snapshots fs
+    where fs.id = v_snapshot_id;
+    if v_data is not null and (v_data -> 'awardStageId') is not null then
+      return nullif(v_data ->> 'awardStageId', '')::uuid;
+    end if;
+  end if;
+
+  if v_flow_id is null and v_stage_id is not null then
+    select st.flow_id into v_flow_id from public.flow_stages st where st.id = v_stage_id;
+  end if;
+  if v_flow_id is null then
+    return null;
+  end if;
+
+  return (select f.award_stage_id from public.sales_flows f where f.id = v_flow_id);
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._sor_closed_for_purchasing(p_opp sales_opportunities)
  RETURNS boolean
  LANGUAGE sql
@@ -15568,6 +15618,177 @@ AS $function$
         and coalesce(s.terminal_outcome, 'lost') = 'lost'
     ) then 'lost'
   end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._sor_purchasing_notice_recipients(p_opportunity_id uuid)
+ RETURNS uuid[]
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_buyers uuid[];
+  v_people uuid[];
+  v_heads uuid[];
+begin
+  select coalesce(array_agg(distinct r.buyer_id), '{}'::uuid[])
+    into v_buyers
+  from public.purchase_requests r
+  join public.employees e on e.id = r.buyer_id
+  where r.opportunity_id = p_opportunity_id
+    and e.is_deleted is not true;
+
+  if cardinality(v_buyers) = 0 then
+    select coalesce(array_agg(e.id), '{}'::uuid[])
+      into v_heads
+    from public.employees e
+    where e.is_head
+      and e.has_purchasing_flow
+      and e.is_deleted is not true;
+    return v_heads;
+  end if;
+
+  select coalesce(array_agg(distinct p.id), '{}'::uuid[])
+    into v_people
+  from (
+    select unnest(v_buyers) as id
+    union
+    select m.purchasing_incharge_id
+    from public.costing_matrices m
+    where m.opportunity_id = p_opportunity_id
+      and m.purchasing_incharge_id is not null
+    union
+    select pm.employee_id
+    from public.purchase_request_members pm
+    join public.purchase_requests r on r.id = pm.request_id
+    where r.opportunity_id = p_opportunity_id
+      and pm.side = 'purchasing'
+  ) p
+  join public.employees e on e.id = p.id
+  where e.is_deleted is not true;
+
+  return v_people;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._sor_send_stage_notice(p_opportunity_id uuid, p_stage_id uuid, p_actor uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_opp public.sales_opportunities;
+  v_list jsonb;
+  v_purchasing uuid[] := '{}'::uuid[];
+  v_recipients uuid[];
+  v_won boolean;
+  v_stage_name text;
+  v_label text;
+  v_type text;
+  v_title text;
+  v_message text;
+begin
+  select * into v_opp from public.sales_opportunities where id = p_opportunity_id;
+  if v_opp.id is null or coalesce(v_opp.is_deleted, false) or coalesce(v_opp.is_scratch, false) then
+    return;
+  end if;
+
+  v_list := public._sor_stage_notify_list(p_opportunity_id, p_stage_id);
+  if jsonb_typeof(v_list) is distinct from 'array' or jsonb_array_length(v_list) = 0 then
+    return;
+  end if;
+
+  if exists (
+    select 1 from jsonb_array_elements(v_list) as s
+    where jsonb_typeof(s) = 'object' and s ->> 'type' = 'purchasing'
+  ) then
+    v_purchasing := public._sor_purchasing_notice_recipients(p_opportunity_id);
+  end if;
+
+  select coalesce(array_agg(e.id), '{}'::uuid[])
+    into v_recipients
+  from public.employees e
+  where not coalesce(e.is_deleted, false)
+    and e.id is distinct from p_actor
+    and (
+      e.id = any (v_purchasing)
+      or exists (
+        select 1 from jsonb_array_elements(v_list) as s
+        where jsonb_typeof(s) = 'object'
+          and public.sor_selector_covers(s, v_opp, e.id)
+      )
+    );
+  if cardinality(v_recipients) = 0 then
+    return;
+  end if;
+
+  insert into public.sor_stage_notices (opportunity_id, flow_stage_id)
+  values (p_opportunity_id, p_stage_id)
+  on conflict (opportunity_id, flow_stage_id) do nothing
+  returning true into v_won;
+  if not coalesce(v_won, false) then
+    return;
+  end if;
+
+  select st.name into v_stage_name from public.flow_stages st where st.id = p_stage_id;
+  v_label := coalesce(nullif(btrim(v_opp.sales_reference), ''), nullif(btrim(v_opp.project_title), ''), 'An SOR');
+
+  if v_opp.date_of_award is not null
+     and p_stage_id is not distinct from public._sor_award_stage_id(p_opportunity_id) then
+    v_type := 'SOR_AWARDED';
+    v_title := 'SOR Awarded';
+    v_message := format('%s is Awarded (Date of Award %s).', v_label, to_char(v_opp.date_of_award, 'Mon FMDD, YYYY'));
+  else
+    v_type := 'SOR_STAGE_REACHED';
+    v_title := 'SOR reached ' || coalesce(v_stage_name, 'a new Stage');
+    v_message := format('%s reached %s.', v_label, coalesce(v_stage_name, 'a new Stage'));
+  end if;
+
+  insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+  select r.id, p_actor, v_type, left(v_title, 200), left(v_message, 280), p_opportunity_id::text
+  from unnest(v_recipients) as r(id)
+  where r.id is distinct from p_actor;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._sor_stage_notify_list(p_opportunity_id uuid, p_stage_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_data jsonb;
+  v_stage jsonb;
+  v_list jsonb;
+begin
+  select fs.snapshot_data
+    into v_data
+  from public.sales_opportunities o
+  join public.flow_snapshots fs on fs.id = o.flow_snapshot_id
+  where o.id = p_opportunity_id;
+
+  if v_data is not null and jsonb_typeof(v_data -> 'stages') = 'array' then
+    select e
+      into v_stage
+    from jsonb_array_elements(v_data -> 'stages') as e
+    where e ->> 'id' = p_stage_id::text
+    limit 1;
+    if v_stage is not null and (v_stage -> 'notify_on_enter') is not null then
+      v_list := v_stage -> 'notify_on_enter';
+      return case when jsonb_typeof(v_list) = 'array' then v_list else '[]'::jsonb end;
+    end if;
+  end if;
+
+  select st.notify_on_enter into v_list from public.flow_stages st where st.id = p_stage_id;
+  v_list := coalesce(v_list, '[]'::jsonb);
+  -- An older snapshot may name a Notice of Award Stage the live flow has since moved: it still tells Purchasing.
+  if v_list = '[]'::jsonb and p_stage_id = public._sor_award_stage_id(p_opportunity_id) then
+    v_list := '[{"type":"purchasing"}]'::jsonb;
+  end if;
+  return v_list;
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._sor_visible_visit_ids_as(p_opportunity_id uuid, p_employee_id uuid, p_is_super_admin boolean)
@@ -17890,6 +18111,50 @@ begin
       and exists (
         select 1 from public._sor_visible_visit_ids_as(o.id, v_viewer, v_super) as vv(id)
         where vv.id = sv.stage_visit_id
+      )
+
+    union all
+
+    -- ---- SOR_DATE: the SOR's own Date of Award / PDI / Delivery (#1400) ---------
+    -- One all-day row per date that is filled and falls in the window. Only people who can see the SOR
+    -- get a row: super admins, the deal team, the always-sees roles (the sor_read rule), or anyone who can
+    -- see at least one of its Stage Visits (ADR 0021). Deleted, scratch and Lost SORs give none.
+    -- The id is stable per SOR and date column, so a link to one entry keeps working.
+    select
+      'SOR_DATE'::text,
+      md5(o.id::text || ':' || sd.col)::uuid,
+      o.id,
+      (sd.d::timestamp at time zone 'Asia/Manila'),
+      ((sd.d + 1)::timestamp at time zone 'Asia/Manila') - interval '1 second',
+      true,
+      sd.d,
+      null::jsonb,
+      'APPROVED'::text,
+      null::numeric,
+      null::text,
+      coalesce(nullif(btrim(o.project_title), ''), o.client_name) || ' · ' || sd.label,
+      jsonb_build_object(
+        'opportunity_id', o.id,
+        'field_label', sd.label,
+        'sales_reference', o.sales_reference,
+        'client_name', o.client_name
+      )
+    from public.sales_opportunities o
+    cross join lateral (
+      values
+        ('date_of_award'::text, 'Date of Award'::text, o.date_of_award),
+        ('date_of_pdi'::text, 'Date of PDI'::text, o.date_of_pdi),
+        ('date_of_delivery'::text, 'Date of Delivery'::text, o.date_of_delivery)
+    ) as sd(col, label, d)
+    where sd.d between p_from and p_to
+      and not coalesce(o.is_deleted, false)
+      and not coalesce(o.is_scratch, false)
+      and not exists (select 1 from public.crm_pipeline_stages ps where ps.code = o.status and ps.is_lost)
+      and (
+        v_super
+        or coalesce(public.sor_is_deal_team(o, v_viewer), false)
+        or coalesce(public.sor_always_sees(o, v_viewer), false)
+        or exists (select 1 from public._sor_visible_visit_ids_as(o.id, v_viewer, v_super))
       )
   ) q
   order by q.manila_date, q.starts_at, q.id;
@@ -24563,6 +24828,235 @@ begin
     raise exception 'A signature must be saved in the employee''s own folder.' using errcode = '42501';
   end if;
   return new;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.file_library(p_query text DEFAULT NULL::text, p_module text DEFAULT NULL::text, p_limit integer DEFAULT 50, p_offset integer DEFAULT 0)
+ RETURNS TABLE(url text, name text, mime_type text, bytes bigint, module text, record_id uuid, record_label text, uploaded_by jsonb, uploaded_at timestamp with time zone, storage_path text, total_count bigint)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+#variable_conflict use_column
+declare
+  v_viewer uuid := public.get_employee_id();
+  v_super boolean := coalesce(public.is_super_admin(), false);
+  v_ipas boolean;
+  v_pattern text;
+  v_limit integer := least(greatest(coalesce(p_limit, 50), 1), 100);
+  v_offset integer := greatest(coalesce(p_offset, 0), 0);
+  v_module text := nullif(upper(btrim(coalesce(p_module, ''))), '');
+begin
+  if v_viewer is null then
+    return;
+  end if;
+
+  v_ipas := coalesce(public.ipas_can_read(), false);
+  if nullif(btrim(coalesce(p_query, '')), '') is not null then
+    v_pattern := '%' || replace(replace(replace(btrim(p_query), '\', '\\'), '%', '\%'), '_', '\_') || '%';
+  end if;
+
+  return query
+  with cand as materialized (
+    -- Files on SOR notes (metadata.attachments).
+    select 'SOR'::text as c_module, l.opportunity_id as c_record, l.stage_visit_id as c_visit,
+           nullif(btrim(a.value->>'url'), '') as c_url, null::text as c_path,
+           coalesce(nullif(btrim(a.value->>'name'), ''), 'File') as c_name,
+           nullif(a.value->>'type', '') as c_mime,
+           case when a.value->>'bytes' ~ '^[0-9]{1,15}$' then (a.value->>'bytes')::bigint end as c_bytes,
+           l.author_id as c_by, l.created_at as c_at
+      from public.sales_opportunity_logs l
+      cross join lateral jsonb_array_elements(
+        case when jsonb_typeof(l.metadata->'attachments') = 'array' then l.metadata->'attachments' else '[]'::jsonb end
+      ) a(value)
+     where (v_module is null or v_module = 'SOR')
+       and l.metadata ? 'attachments'
+       and coalesce(l.metadata->>'removed', '') <> 'true'
+       and jsonb_typeof(a.value) = 'object'
+       and coalesce(a.value->>'linked', '') <> 'true'
+    union all
+    -- Files in a Purchase Request's Chat.
+    select 'PURCHASE_REQUEST', m.request_id, null::uuid,
+           nullif(btrim(a.value->>'url'), ''), null::text,
+           coalesce(nullif(btrim(a.value->>'name'), ''), 'File'),
+           nullif(a.value->>'type', ''),
+           case when a.value->>'bytes' ~ '^[0-9]{1,15}$' then (a.value->>'bytes')::bigint end,
+           m.author_id, m.created_at
+      from public.purchase_request_messages m
+      cross join lateral jsonb_array_elements(
+        case when jsonb_typeof(m.metadata->'attachments') = 'array' then m.metadata->'attachments' else '[]'::jsonb end
+      ) a(value)
+     where (v_module is null or v_module = 'PURCHASE_REQUEST')
+       and m.metadata ? 'attachments'
+       and coalesce(m.metadata->>'removed', '') <> 'true'
+       and jsonb_typeof(a.value) = 'object'
+       and coalesce(a.value->>'linked', '') <> 'true'
+    union all
+    -- Files in an IPAS Chat.
+    select 'IPAS', m.ipas_id, null::uuid,
+           nullif(btrim(a.value->>'url'), ''), null::text,
+           coalesce(nullif(btrim(a.value->>'name'), ''), 'File'),
+           nullif(a.value->>'type', ''),
+           case when a.value->>'bytes' ~ '^[0-9]{1,15}$' then (a.value->>'bytes')::bigint end,
+           m.author_id, m.created_at
+      from public.ipas_messages m
+      cross join lateral jsonb_array_elements(
+        case when jsonb_typeof(m.metadata->'attachments') = 'array' then m.metadata->'attachments' else '[]'::jsonb end
+      ) a(value)
+     where (v_module is null or v_module = 'IPAS')
+       and v_ipas
+       and m.metadata ? 'attachments'
+       and coalesce(m.metadata->>'removed', '') <> 'true'
+       and jsonb_typeof(a.value) = 'object'
+       and coalesce(a.value->>'linked', '') <> 'true'
+    union all
+    -- Files on an IPAS: its documents, its payments and its Compliance Requirements.
+    select 'IPAS', d.ipas_id, null::uuid, nullif(btrim(f.url), ''), null::text,
+           coalesce(nullif(btrim(f.file_name), ''), 'File'), null::text, null::bigint, f.created_by, f.created_at
+      from public.ipas_document_files f
+      join public.ipas_documents d on d.id = f.document_id
+     where (v_module is null or v_module = 'IPAS') and v_ipas
+    union all
+    select 'IPAS', p.ipas_id, null::uuid, nullif(btrim(f.url), ''), null::text,
+           coalesce(nullif(btrim(f.file_name), ''), 'File'), null::text, null::bigint, f.created_by, f.created_at
+      from public.ipas_payment_files f
+      join public.ipas_payments p on p.id = f.payment_id
+     where (v_module is null or v_module = 'IPAS') and v_ipas
+    union all
+    select 'IPAS', r.ipas_id, null::uuid, nullif(btrim(f.url), ''), null::text,
+           coalesce(nullif(btrim(f.file_name), ''), 'File'), null::text, null::bigint, f.created_by, f.created_at
+      from public.ipas_compliance_requirement_files f
+      join public.ipas_compliance_requirements r on r.id = f.requirement_id
+     where (v_module is null or v_module = 'IPAS') and v_ipas
+    union all
+    -- Files in a Transmittal's Chat.
+    select 'TRANSMITTAL', m.transmittal_id, null::uuid,
+           nullif(btrim(a.value->>'url'), ''), null::text,
+           coalesce(nullif(btrim(a.value->>'name'), ''), 'File'),
+           nullif(a.value->>'type', ''),
+           case when a.value->>'bytes' ~ '^[0-9]{1,15}$' then (a.value->>'bytes')::bigint end,
+           m.author_id, m.created_at
+      from public.transmittal_messages m
+      cross join lateral jsonb_array_elements(
+        case when jsonb_typeof(m.metadata->'attachments') = 'array' then m.metadata->'attachments' else '[]'::jsonb end
+      ) a(value)
+     where (v_module is null or v_module = 'TRANSMITTAL')
+       and m.metadata ? 'attachments'
+       and coalesce(m.metadata->>'removed', '') <> 'true'
+       and jsonb_typeof(a.value) = 'object'
+       and coalesce(a.value->>'linked', '') <> 'true'
+    union all
+    -- Packing list files kept with a Transmittal. They sit in private storage: the path, not a link.
+    select 'TRANSMITTAL', f.transmittal_id, null::uuid, null::text, nullif(btrim(f.storage_path), ''),
+           coalesce(nullif(btrim(f.file_name), ''), 'File'), nullif(f.mime_type, ''), f.size_bytes, f.added_by, f.created_at
+      from public.transmittal_packing_files f
+     where (v_module is null or v_module = 'TRANSMITTAL')
+    union all
+    -- Files in a Group Task's Chat. HR notes are never listed.
+    select 'GROUP_TASK', m.task_id, null::uuid,
+           nullif(btrim(a.value->>'url'), ''), null::text,
+           coalesce(nullif(btrim(a.value->>'name'), ''), 'File'),
+           nullif(a.value->>'type', ''),
+           case when a.value->>'bytes' ~ '^[0-9]{1,15}$' then (a.value->>'bytes')::bigint end,
+           m.author_id, m.created_at
+      from public.committee_task_activity m
+      cross join lateral jsonb_array_elements(
+        case when jsonb_typeof(m.metadata->'attachments') = 'array' then m.metadata->'attachments' else '[]'::jsonb end
+      ) a(value)
+     where (v_module is null or v_module = 'GROUP_TASK')
+       and m.type <> 'HR_NOTE'
+       and m.metadata ? 'attachments'
+       and coalesce(m.metadata->>'removed', '') <> 'true'
+       and jsonb_typeof(a.value) = 'object'
+       and coalesce(a.value->>'linked', '') <> 'true'
+  ),
+  matched as materialized (
+    select c.*
+      from cand c
+     where (c.c_url is not null or c.c_path is not null)
+       and (v_pattern is null or c.c_name ilike v_pattern escape '\')
+  ),
+  -- Access, worked out once per record (and once per SOR visit list), not once per file.
+  sor_ok as materialized (
+    select s.id as o_id, public.sor_access_level(s.id) as o_level
+      from public.sales_opportunities s
+     where s.id in (select u.c_record from matched u where u.c_module = 'SOR')
+       and not coalesce(s.is_deleted, false)
+  ),
+  sor_visits as materialized (
+    select o.o_id, v.id as v_id
+      from sor_ok o
+      cross join lateral public.sor_visible_visit_ids(o.o_id) v(id)
+     where not v_super
+  ),
+  pr_ok as materialized (
+    select r.id as p_id
+      from public.purchase_requests r
+     where r.id in (select u.c_record from matched u where u.c_module = 'PURCHASE_REQUEST')
+       and public.can_read_purchase_request(r.id)
+  ),
+  tr_ok as materialized (
+    select t.id as t_id
+      from public.transmittals t
+     where t.id in (select u.c_record from matched u where u.c_module = 'TRANSMITTAL')
+       and public.transmittal_can_read(t.id)
+  ),
+  gt_ok as materialized (
+    select g.id as g_id
+      from public.committee_tasks g
+     where g.id in (select u.c_record from matched u where u.c_module = 'GROUP_TASK')
+       and public.committee_task_visible(g.id)
+  ),
+  ipas_ok as materialized (
+    select i.id as i_id
+      from public.ipas i
+     where v_ipas
+       and i.id in (select u.c_record from matched u where u.c_module = 'IPAS')
+  ),
+  allowed as (
+    select u.*
+      from matched u
+     where case u.c_module
+       when 'SOR' then
+         exists (select 1 from sor_ok o where o.o_id = u.c_record)
+         and (
+           v_super
+           or (u.c_visit is not null and exists (select 1 from sor_visits sv where sv.o_id = u.c_record and sv.v_id = u.c_visit))
+           or (u.c_visit is null and exists (select 1 from sor_ok o where o.o_id = u.c_record and o.o_level in ('full', 'participant')))
+         )
+       when 'PURCHASE_REQUEST' then exists (select 1 from pr_ok p where p.p_id = u.c_record)
+       when 'IPAS' then exists (select 1 from ipas_ok i where i.i_id = u.c_record)
+       when 'TRANSMITTAL' then exists (select 1 from tr_ok t where t.t_id = u.c_record)
+       when 'GROUP_TASK' then exists (select 1 from gt_ok g where g.g_id = u.c_record)
+       else false
+     end
+  ),
+  -- The same file in the same record is listed once: the first time it was put there that the viewer may see.
+  uniq as (
+    select distinct on (w.c_module, w.c_record, coalesce(w.c_url, w.c_path)) w.*
+      from allowed w
+     order by w.c_module, w.c_record, coalesce(w.c_url, w.c_path), w.c_at, w.c_name
+  ),
+  paged as (
+    select a.*, count(*) over () as a_total
+      from uniq a
+     order by a.c_at desc, a.c_name, coalesce(a.c_url, a.c_path)
+     limit v_limit offset v_offset
+  )
+  select pg.c_url, pg.c_name, pg.c_mime, pg.c_bytes, pg.c_module, pg.c_record,
+         case pg.c_module
+           when 'SOR' then (select concat_ws(' · ', nullif(btrim(s.sales_reference), ''), s.client_name)
+                              from public.sales_opportunities s where s.id = pg.c_record)
+           when 'PURCHASE_REQUEST' then (select coalesce(nullif(btrim(r.pr_number), ''), nullif(btrim(r.title), ''), 'Purchase Request')
+                                           from public.purchase_requests r where r.id = pg.c_record)
+           when 'IPAS' then (select i.number from public.ipas i where i.id = pg.c_record)
+           when 'TRANSMITTAL' then (select t.number from public.transmittals t where t.id = pg.c_record)
+           when 'GROUP_TASK' then (select g.title from public.committee_tasks g where g.id = pg.c_record)
+         end,
+         (select jsonb_build_object('id', e.id, 'name', e.name) from public.employees e where e.id = pg.c_by),
+         pg.c_at, pg.c_path, pg.a_total
+    from paged pg
+   order by pg.c_at desc, pg.c_name, coalesce(pg.c_url, pg.c_path);
 end;
 $function$
 ;
@@ -36163,7 +36657,7 @@ begin
   for v_elem in select e from jsonb_array_elements(coalesce(v_data->'stages', '[]'::jsonb)) as e
   loop
     insert into flow_stages (
-      id, flow_id, name, sort_order, is_terminal, terminal_outcome, buying_opens_here, pos_x, pos_y, color, bracket_label, created_at, updated_at
+      id, flow_id, name, sort_order, is_terminal, terminal_outcome, buying_opens_here, pos_x, pos_y, color, bracket_label, created_at, updated_at, notify_on_enter
     )
     values (
       (v_elem->>'id')::uuid,
@@ -36178,7 +36672,8 @@ begin
       nullif(v_elem->>'color', ''),
       nullif(v_elem->>'bracket_label', ''),
       coalesce((v_elem->>'created_at')::timestamptz, now()),
-      now()
+      now(),
+      case when jsonb_typeof(v_elem->'notify_on_enter') = 'array' then v_elem->'notify_on_enter' else '[]'::jsonb end
     )
     on conflict (id) do update set
       name = excluded.name,
@@ -36190,6 +36685,7 @@ begin
       pos_y = excluded.pos_y,
       color = excluded.color,
       bracket_label = excluded.bracket_label,
+      notify_on_enter = case when jsonb_typeof(v_elem->'notify_on_enter') = 'array' then excluded.notify_on_enter else flow_stages.notify_on_enter end,
       updated_at = now();
   end loop;
 
@@ -37336,52 +37832,12 @@ CREATE OR REPLACE FUNCTION public.sor_award_notice_recipients(p_opportunity_id u
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-declare
-  v_buyers uuid[];
-  v_people uuid[];
-  v_heads uuid[];
 begin
   if public.get_employee_id() is null then
     raise exception 'sor_award_notice_recipients: not signed in' using errcode = '42501';
   end if;
 
-  select coalesce(array_agg(distinct r.buyer_id), '{}'::uuid[])
-    into v_buyers
-  from public.purchase_requests r
-  join public.employees e on e.id = r.buyer_id
-  where r.opportunity_id = p_opportunity_id
-    and e.is_deleted is not true;
-
-  if cardinality(v_buyers) = 0 then
-    select coalesce(array_agg(e.id), '{}'::uuid[])
-      into v_heads
-    from public.employees e
-    where e.is_head
-      and e.has_purchasing_flow
-      and e.is_deleted is not true;
-    return v_heads;
-  end if;
-
-  select coalesce(array_agg(distinct p.id), '{}'::uuid[])
-    into v_people
-  from (
-    select unnest(v_buyers) as id
-    union
-    select m.purchasing_incharge_id
-    from public.costing_matrices m
-    where m.opportunity_id = p_opportunity_id
-      and m.purchasing_incharge_id is not null
-    union
-    select pm.employee_id
-    from public.purchase_request_members pm
-    join public.purchase_requests r on r.id = pm.request_id
-    where r.opportunity_id = p_opportunity_id
-      and pm.side = 'purchasing'
-  ) p
-  join public.employees e on e.id = p.id
-  where e.is_deleted is not true;
-
-  return v_people;
+  return public._sor_purchasing_notice_recipients(p_opportunity_id);
 end;
 $function$
 ;
@@ -39130,6 +39586,62 @@ AS $function$
   left join public.sale_types st on st.id = o.sale_type_id
   where o.id = any (p_opportunity_ids)
     and a.level <> 'none'
+$function$
+;
+CREATE OR REPLACE FUNCTION public.sor_notify_on_date_of_award()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_stage uuid;
+  v_label text;
+begin
+  if OLD.date_of_award is not null or NEW.date_of_award is null then
+    return NEW;
+  end if;
+  if coalesce(NEW.is_deleted, false) or coalesce(NEW.is_scratch, false) then
+    return NEW;
+  end if;
+
+  begin
+    v_stage := public._sor_award_stage_id(NEW.id);
+    if v_stage is not null then
+      perform public._sor_send_stage_notice(NEW.id, v_stage, v_actor);
+    else
+      v_label := coalesce(nullif(btrim(NEW.sales_reference), ''), nullif(btrim(NEW.project_title), ''), 'An SOR');
+      insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+      select r.id, v_actor, 'SOR_AWARDED', 'SOR Awarded',
+             left(format('%s is Awarded (Date of Award %s).', v_label, to_char(NEW.date_of_award, 'Mon FMDD, YYYY')), 280),
+             NEW.id::text
+      from unnest(public._sor_purchasing_notice_recipients(NEW.id)) as r(id)
+      where r.id is distinct from v_actor;
+    end if;
+  exception when others then
+    raise warning 'sor_notify_on_date_of_award: %', sqlerrm;
+  end;
+  return NEW;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.sor_notify_on_stage_visit()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if NEW.undone_at is null then
+    begin
+      perform public._sor_send_stage_notice(NEW.opportunity_id, NEW.flow_stage_id, NEW.entered_by);
+    exception when others then
+      raise warning 'sor_notify_on_stage_visit: %', sqlerrm;
+    end;
+  end if;
+  return NEW;
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.sor_open_costing_matrix(p_run_id uuid, p_config jsonb DEFAULT '{}'::jsonb)
@@ -44224,6 +44736,7 @@ CREATE TRIGGER retail_orders_broadcast_change_trigger AFTER INSERT OR DELETE OR 
 CREATE TRIGGER trg_retail_orders_updated_at BEFORE UPDATE ON public.retail_orders FOR EACH ROW EXECUTE FUNCTION set_retail_orders_updated_at();
 CREATE TRIGGER purchase_request_sor_status_notify AFTER UPDATE OF is_deleted, flow_stage_id ON public.sales_opportunities FOR EACH ROW EXECUTE FUNCTION _purchase_request_sor_status_notify();
 CREATE TRIGGER sales_opportunities_broadcast_change_trigger AFTER INSERT OR DELETE OR UPDATE ON public.sales_opportunities FOR EACH ROW EXECUTE FUNCTION sales_opportunities_broadcast_change();
+CREATE TRIGGER sor_award_notify AFTER UPDATE OF date_of_award ON public.sales_opportunities FOR EACH ROW EXECUTE FUNCTION sor_notify_on_date_of_award();
 CREATE TRIGGER sor_guard_archive BEFORE UPDATE OF archived_at, archived_by ON public.sales_opportunities FOR EACH ROW EXECUTE FUNCTION sor_guard_archive();
 CREATE TRIGGER sor_guard_non_editor_update BEFORE UPDATE ON public.sales_opportunities FOR EACH ROW EXECUTE FUNCTION sor_guard_non_editor_update();
 CREATE TRIGGER sor_guard_stage_move BEFORE UPDATE OF flow_stage_id ON public.sales_opportunities FOR EACH ROW EXECUTE FUNCTION sor_guard_stage_move();
@@ -44250,6 +44763,7 @@ CREATE TRIGGER trg_sor_inclusions_touch BEFORE UPDATE ON public.sor_inclusions F
 CREATE TRIGGER trg_sor_procurement_requests_guard BEFORE UPDATE ON public.sor_procurement_requests FOR EACH ROW EXECUTE FUNCTION sor_procurement_requests_guard();
 CREATE TRIGGER trg_sor_procurement_requests_touch BEFORE UPDATE ON public.sor_procurement_requests FOR EACH ROW EXECUTE FUNCTION sor_procurement_requests_touch();
 CREATE TRIGGER trg_sor_purchase_order_links_touch BEFORE UPDATE ON public.sor_purchase_order_links FOR EACH ROW EXECUTE FUNCTION sor_purchase_order_links_touch();
+CREATE TRIGGER sor_stage_visits_notify AFTER INSERT ON public.sor_stage_visits FOR EACH ROW EXECUTE FUNCTION sor_notify_on_stage_visit();
 CREATE TRIGGER sor_stock_snapshots_flag_short_available AFTER INSERT OR UPDATE OF data ON public.sor_stock_snapshots FOR EACH ROW EXECUTE FUNCTION _flag_short_available_items();
 CREATE TRIGGER trg_task_activity_update_guard BEFORE UPDATE ON public.task_activity FOR EACH ROW EXECUTE FUNCTION chat_message_update_guard();
 CREATE TRIGGER enforce_task_verification_security BEFORE UPDATE ON public.tasks FOR EACH ROW EXECUTE FUNCTION protect_task_verification();

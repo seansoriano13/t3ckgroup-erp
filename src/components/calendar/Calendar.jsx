@@ -145,7 +145,12 @@ export default function Calendar({ presetLayers = null, onWithdraw = null, onPic
   const location = useLocation();
   const navigate = useNavigate();
   const openedHere = location.state?.entryOpenedHere === true;
-  const open = (e) =>
+  // An SOR date (#1400) has no panel of its own: it opens the SOR.
+  const open = (e) => {
+    if (e.kind === 'SOR_DATE' && e.details?.opportunity_id) {
+      navigate(`/sors?open=sor:${e.details.opportunity_id}`);
+      return;
+    }
     setParams(
       (prev) => {
         const out = new URLSearchParams(prev);
@@ -154,6 +159,7 @@ export default function Calendar({ presetLayers = null, onWithdraw = null, onPic
       },
       { replace: Boolean(wanted), state: wanted ? location.state : { entryOpenedHere: true } },
     );
+  };
   const closeEntry = () => {
     if (openedHere) {
       navigate(-1);

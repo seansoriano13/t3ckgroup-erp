@@ -581,6 +581,34 @@ describe("comparing two Flow Snapshots", () => {
     expect(countFlowSnapshotChanges(diff)).toBe(0)
   })
 
+  // #1401 — a Stage's "tell people" list: missing on one side is no change, and [] is the same as unset.
+  it("reads an older Snapshot without a tell-people list as Purchasing on the award Stage, nobody elsewhere", () => {
+    const withList = {
+      ...base,
+      stages: base.stages.map((s) => ({
+        ...s,
+        notify_on_enter: s.id === "s-lead" ? [{ type: "purchasing" }] : [],
+      })),
+    }
+    const older = { ...base, awardStageId: "s-lead" }
+    const newer = { ...withList, awardStageId: "s-lead" }
+    expect(diffFlowSnapshots(older, newer).hasChanges).toBe(false)
+    // Someone added since is a change, so it can be published.
+    expect(diffFlowSnapshots(base, withList).stages.changed.map((c) => c.id)).toEqual(["s-lead"])
+
+    const empty = { ...base, stages: base.stages.map((s) => ({ ...s, notify_on_enter: [] })) }
+    expect(diffFlowSnapshots(empty, empty).hasChanges).toBe(false)
+  })
+
+  it("counts a changed tell-people list when both Snapshots recorded it", () => {
+    const a = { ...base, stages: base.stages.map((s) => ({ ...s, notify_on_enter: [] })) }
+    const b = {
+      ...base,
+      stages: base.stages.map((s) => (s.id === "s-lead" ? { ...s, notify_on_enter: [{ type: "purchasing" }] } : { ...s, notify_on_enter: [] })),
+    }
+    expect(diffFlowSnapshots(a, b).stages.changed.map((c) => c.id)).toEqual(["s-lead"])
+  })
+
   it("still counts a default-false Stage flag that is switched on", () => {
     const next = {
       ...base,

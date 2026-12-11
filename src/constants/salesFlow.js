@@ -529,6 +529,12 @@ export function buildDraftSnapshotData({
  */
 const DEFAULT_FALSE_FLAG_KEYS = new Set(["buying_opens_here", "auto_move", "is_terminal"]);
 
+/**
+ * Stage keys whose empty list means "not set" (#1401). A Stage's "tell people" list is `[]` when nobody is named,
+ * and a Snapshot taken before the list existed has no key at all: both read as unset.
+ */
+const EMPTY_LIST_MEANS_UNSET_KEYS = new Set(["notify_on_enter"]);
+
 function canonicalItemForDiff(item) {
   if (item === null || typeof item !== "object") return item;
   if (Array.isArray(item)) return item.map(canonicalItemForDiff);
@@ -540,9 +546,24 @@ function canonicalItemForDiff(item) {
     const val = item[key];
     if (val === null || val === undefined || val === "") continue;
     if (val === false && DEFAULT_FALSE_FLAG_KEYS.has(key)) continue;
+    if (Array.isArray(val) && val.length === 0 && EMPTY_LIST_MEANS_UNSET_KEYS.has(key)) continue;
     sorted[key] = canonicalItemForDiff(val);
   }
   return sorted;
+}
+
+/**
+ * A Snapshot taken before Stages had a "tell people" list (#1401) has no key for it. What it did then is
+ * spelled out here so it compares truthfully: the Notice of Award Stage told Purchasing, the rest told nobody.
+ * Two Snapshots that both lack the key are left alone.
+ */
+function stagesWithNotify(snapshotData, other) {
+  const recorded = new Set((other.stages ?? []).filter((s) => "notify_on_enter" in s).map((s) => s.id));
+  return (snapshotData.stages ?? []).map((stage) =>
+    "notify_on_enter" in stage || !recorded.has(stage.id)
+      ? stage
+      : { ...stage, notify_on_enter: stage.id === snapshotData.awardStageId ? [{ type: "purchasing" }] : [] },
+  );
 }
 
 function areItemsEqual(itemA, itemB) {
@@ -580,7 +601,7 @@ function diffById(itemsA = [], itemsB = []) {
  * identified by the same `id` a Flow Snapshot already stores it under.
  */
 export function diffFlowSnapshots(snapshotDataA = {}, snapshotDataB = {}) {
-  const stages = diffById(snapshotDataA.stages, snapshotDataB.stages)
+  const stages = diffById(stagesWithNotify(snapshotDataA, snapshotDataB), stagesWithNotify(snapshotDataB, snapshotDataA))
   const edgesDiff = diffById(snapshotDataA.edges, snapshotDataB.edges)
   const edges = { added: edgesDiff.added, removed: edgesDiff.removed }
   const actions = diffById(snapshotDataA.actions, snapshotDataB.actions)

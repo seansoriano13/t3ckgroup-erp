@@ -1,6 +1,19 @@
 [
     {
         "date": "2026-12-12",
+        "time": "01:40",
+        "title": "SOR dates on the Calendar, Stage notices and Files",
+        "version": "1.31.0",
+        "changes": [
+            "The Calendar now shows each SOR's Date of Award, Date of PDI and Date of Delivery. Click one to open the SOR, or turn the SOR dates layer off.",
+            "In Flow Canvas, a Stage can now list who gets told when an SOR reaches it. Purchasing is still told when an SOR is Awarded.",
+            "The new Files page lists files attached in SORs, Purchase Requests, IPAS, Transmittals and Group Tasks. You only see files from records you can open.",
+            "When you attach a file in a Chat, choose Files to reuse one that is already in the app."
+        ],
+        "link": "/files"
+    },
+    {
+        "date": "2026-12-12",
         "time": "01:30",
         "title": "Signatures on printouts, stage colours and other quick fixes",
         "version": "1.30.0",
