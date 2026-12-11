@@ -28,7 +28,7 @@ const count = (data, module, day) => data.counts.find((c) => c.module === module
 let taskId
 let groupTaskId
 let sorId
-const seeded = { task_activity: [], committee_task_activity: [], sales_opportunity_logs: [], system_audit_logs: [] }
+const seeded = { task_activity: [], committee_task_logs: [], sales_opportunity_logs: [], system_audit_logs: [] }
 
 beforeAll(async () => {
     await ensureCastLoaded()
@@ -43,6 +43,7 @@ afterAll(async () => {
     }
     await svc().from("task_activity").delete().eq("task_id", taskId)
     await svc().from("tasks").delete().eq("id", taskId)
+    await svc().from("committee_task_logs").delete().eq("committee_task_id", groupTaskId)
     await svc().from("committee_task_activity").delete().eq("task_id", groupTaskId)
     await svc().from("committee_tasks").delete().eq("id", groupTaskId)
     await svc().from("sales_opportunities").delete().eq("id", sorId)
@@ -65,11 +66,15 @@ describe("usage_module_actions", () => {
             { task_id: taskId, author_id: ids.ordinary, type: "COMMENT", content: "a", created_at: at(-3, "00:30:00") },
             { task_id: taskId, author_id: ids.ordinary, type: "COMMENT", content: "b", created_at: at(-3, "12:00:00") },
         ])
-        // Group Tasks: one on day 3 and one on day 4 (23:30 Manila, still day 4).
-        await put("committee_task_activity", [
-            { task_id: groupTaskId, author_id: ids.ordinary, type: "COMMENT", content: "c", created_at: at(-3, "09:00:00") },
-            { task_id: groupTaskId, author_id: ids.ordinary, type: "COMMENT", content: "d", created_at: at(-4, "23:30:00") },
+        // Group Tasks: one on day 3 and one on day 4 (23:30 Manila, still day 4). The log is
+        // committee_task_logs; a chat row (committee_task_activity) is not counted, so a Reference
+        // change (a log row plus a SYSTEM chat row) counts once.
+        await put("committee_task_logs", [
+            { committee_task_id: groupTaskId, actor_id: ids.ordinary, action: "TEST", created_at: at(-3, "09:00:00") },
+            { committee_task_id: groupTaskId, actor_id: ids.ordinary, action: "TEST", created_at: at(-4, "23:30:00") },
         ])
+        const chat = await svc().from("committee_task_activity").insert({ task_id: groupTaskId, author_id: ids.ordinary, type: "COMMENT", content: "c", created_at: at(-3, "09:00:00") })
+        expect(chat.error).toBeNull()
         // SORs: three on day 4.
         await put(
             "sales_opportunity_logs",

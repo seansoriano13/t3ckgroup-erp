@@ -1,6 +1,7 @@
 import { supabase } from "../lib/supabase";
 import { sorHref } from "../utils/sorLink";
 import { canvassHref } from "../utils/canvassList";
+import { likePattern, quoteFilterValue } from "../lib/activityLogSearch";
 
 /**
  * References on a Group Task made by hand (spec #1596, ticket #1607): links to a Purchase Request, an SOR,
@@ -38,8 +39,14 @@ export function referenceHiddenText(state, kind) {
 
 const idsOf = (rows, kind) => rows.filter((r) => r.kind === kind).map((r) => r.record_id);
 
-// A search term goes into a PostgREST filter: drop what would break the filter or act as a wildcard.
-const cleanTerm = (term) => String(term ?? "").replace(/[,()%_*\\]/g, " ").trim();
+const cleanTerm = (term) => String(term ?? "").trim();
+
+// IPAS records are told apart by "PO number · purpose" (whichever exist).
+const ipasTitle = (r) => [r.po_number, r.purpose].filter(Boolean).join(" · ") || null;
+
+// One value of a search filter: wildcards in the term are escaped (so "_" in TGIPAS_301 is a plain
+// character) and the value is double-quoted, so a comma, bracket or quote in a title cannot break the `.or()`.
+const likeValue = (q) => quoteFilterValue(likePattern(q));
 
 const rowsOrThrow = ({ data, error }) => {
   if (error) throw error;
@@ -61,7 +68,7 @@ async function readRecords(rows) {
     sorIds.length
       ? supabase.from("sales_opportunities").select("id, opportunity_no, project_title, client_name, is_deleted").in("id", sorIds).then(rowsOrThrow)
       : [],
-    ipasIds.length ? supabase.from("ipas").select("id, number, purpose").in("id", ipasIds).then(rowsOrThrow) : [],
+    ipasIds.length ? supabase.from("ipas").select("id, number, purpose, po_number").in("id", ipasIds).then(rowsOrThrow) : [],
     canvassIds.length
       ? supabase.from("request_canvasses").select("id, number, request_id").in("id", canvassIds).then(rowsOrThrow)
       : [],
@@ -73,7 +80,7 @@ async function readRecords(rows) {
   for (const r of sors) {
     if (!r.is_deleted) out.set(`${REFERENCE_KIND.SOR}:${r.id}`, { number: r.opportunity_no, title: r.project_title || r.client_name });
   }
-  for (const r of ipas) out.set(`${REFERENCE_KIND.IPAS}:${r.id}`, { number: r.number, title: r.purpose });
+  for (const r of ipas) out.set(`${REFERENCE_KIND.IPAS}:${r.id}`, { number: r.number, title: ipasTitle(r) });
 
   if (canvasses.length) {
     const requestIds = canvasses.map((c) => c.request_id).filter(Boolean);
@@ -150,7 +157,8 @@ export const groupTaskReferenceService = {
   async search(kind, term) {
     const q = cleanTerm(term);
     if (q.length < 2) return [];
-    const like = `%${q}%`;
+    const like = likePattern(q);
+    const quoted = likeValue(q);
     let rows;
     switch (kind) {
       case REFERENCE_KIND.PURCHASE_REQUEST: {
@@ -158,7 +166,7 @@ export const groupTaskReferenceService = {
           .from("purchase_requests")
           .select("id, pr_number, title")
           .is("deleted_at", null)
-          .or(`pr_number.ilike.${like},title.ilike.${like}`)
+          .or(`pr_number.ilike.${quoted},title.ilike.${quoted}`)
           .order("created_at", { ascending: false })
           .limit(12)
           .then(rowsOrThrow);
@@ -169,7 +177,7 @@ export const groupTaskReferenceService = {
           .from("sales_opportunities")
           .select("id, opportunity_no, project_title, client_name")
           .eq("is_deleted", false)
-          .or(`opportunity_no.ilike.${like},project_title.ilike.${like},client_name.ilike.${like}`)
+          .or(`opportunity_no.ilike.${quoted},project_title.ilike.${quoted},client_name.ilike.${quoted}`)
           .order("created_at", { ascending: false })
           .limit(12)
           .then(rowsOrThrow);
@@ -179,11 +187,11 @@ export const groupTaskReferenceService = {
         rows = await supabase
           .from("ipas")
           .select("id, number, purpose, po_number")
-          .or(`number.ilike.${like},po_number.ilike.${like},purpose.ilike.${like}`)
+          .or(`number.ilike.${quoted},po_number.ilike.${quoted},purpose.ilike.${quoted}`)
           .order("created_at", { ascending: false })
           .limit(12)
           .then(rowsOrThrow);
-        return rows.map((r) => ({ recordId: r.id, number: r.number, title: r.purpose }));
+        return rows.map((r) => ({ recordId: r.id, number: r.number, title: ipasTitle(r) }));
       }
       case REFERENCE_KIND.CANVASS: {
         rows = await supabase

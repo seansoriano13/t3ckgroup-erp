@@ -12,7 +12,7 @@
 --
 -- The log tables, by module (CONTEXT.md names):
 --   Tasks             task_activity
---   Group Tasks       committee_task_activity, committee_task_logs
+--   Group Tasks       committee_task_logs
 --   SORs              sales_opportunity_logs
 --   IPAS              ipas_events, ipas_signer_list_log
 --   S0 Evaluation     costing_events
@@ -20,11 +20,12 @@
 --   Transmittals      pms_handoff_events (Transmittals and Packing Lists)
 --   System log        system_audit_logs
 -- Not counted: revenue_activity_logs (no screen writes it, and its policies were closed in #1402), and the
--- Chat message tables (a message is a conversation, not a logged action).
+-- Chat message tables (a message is a conversation, not a logged action). That includes
+-- committee_task_activity: committee_task_logs is the Group Tasks log, and a Reference change writes a row
+-- there and a SYSTEM chat row, which would count it twice.
 
 -- A date index on every log table that had none. ipas_signer_list_log already has one (created_at desc).
 create index if not exists task_activity_created_at_idx on public.task_activity (created_at);
-create index if not exists committee_task_activity_created_at_idx on public.committee_task_activity (created_at);
 create index if not exists committee_task_logs_created_at_idx on public.committee_task_logs (created_at);
 create index if not exists sales_opportunity_logs_created_at_idx on public.sales_opportunity_logs (created_at);
 create index if not exists ipas_events_created_at_idx on public.ipas_events (created_at);
@@ -63,9 +64,6 @@ begin
         from (
           select 'Tasks'::text as module, (a.created_at at time zone 'Asia/Manila')::date as day
             from public.task_activity a where a.created_at >= v_start and a.created_at < v_end
-          union all
-          select 'Group Tasks', (a.created_at at time zone 'Asia/Manila')::date
-            from public.committee_task_activity a where a.created_at >= v_start and a.created_at < v_end
           union all
           select 'Group Tasks', (a.created_at at time zone 'Asia/Manila')::date
             from public.committee_task_logs a where a.created_at >= v_start and a.created_at < v_end

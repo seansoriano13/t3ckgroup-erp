@@ -71,6 +71,46 @@ describe("Activity Log Usage tab", () => {
     expect(screen.getByText("No visits in the last 90 days")).toBeInTheDocument();
   });
 
+  const openUsage = async () => {
+    auth.user = { id: "p1", name: "Alice", isSuperAdmin: true, is_super_admin: true, is_hr: true };
+    renderWithProviders(<SuperAdminActivityLogPage />);
+    fireEvent.click(await screen.findByRole("tab", { name: "Usage" }));
+    await screen.findByText("Active people per day");
+  };
+
+  it("lets a day be opened to read every name without hovering", async () => {
+    await openUsage();
+    const toggle = screen.getByRole("button", { name: /Show everyone active on/ });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(toggle);
+    expect(screen.getByRole("button", { name: /Hide everyone active on/ })).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("reads a picked range, and explains one that cannot be used while keeping the last good one", async () => {
+    const { usageService } = await import("../../services/usageService");
+    await openUsage();
+    const from = screen.getByLabelText("From");
+    const to = screen.getByLabelText("To");
+    expect(from).toHaveAttribute("max", to.getAttribute("max"));
+
+    fireEvent.change(from, { target: { value: "2026-01-01" } });
+    fireEvent.change(to, { target: { value: "2026-01-05" } });
+    await waitFor(() => expect(usageService.getUsageOverview).toHaveBeenLastCalledWith({ from: "2026-01-01", to: "2026-01-05" }));
+
+    const calls = usageService.getUsageOverview.mock.calls.length;
+    fireEvent.change(to, { target: { value: "2025-12-01" } });
+    expect(await screen.findByRole("alert")).toHaveTextContent("The first day must be on or before the last day.");
+    fireEvent.change(to, { target: { value: "2026-12-31" } });
+    expect(screen.getByRole("alert")).toHaveTextContent(/longer|Future/);
+    expect(usageService.getUsageOverview.mock.calls.length).toBe(calls);
+
+    fireEvent.change(from, { target: { value: "2026-01-01" } });
+    fireEvent.change(to, { target: { value: "2026-04-30" } });
+    expect(screen.getByRole("alert")).toHaveTextContent("Pick up to 90 days.");
+    fireEvent.change(to, { target: { value: "" } });
+    expect(screen.getByRole("alert")).toHaveTextContent("Pick both a first and a last day.");
+  });
+
   it("does not show the Usage tab to anyone else", async () => {
     auth.user = { id: "h1", name: "Hana", isSuperAdmin: false, is_super_admin: false, is_hr: true };
     renderWithProviders(<SuperAdminActivityLogPage />);

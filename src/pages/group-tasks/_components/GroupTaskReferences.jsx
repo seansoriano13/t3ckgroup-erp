@@ -22,7 +22,17 @@ import {
 } from "@/services/groupTaskReferenceService";
 
 
-const lineText = (reference) => [reference.number, reference.title].filter(Boolean).join(" · ") || referenceKindLabel(reference.kind);
+/** A record's number (in monospace, as every record number is) and its title, with a dot between. */
+function RecordLine({ number, title, fallback }) {
+  if (!number && !title) return <>{fallback}</>;
+  return (
+    <>
+      {number && <span className="font-mono">{number}</span>}
+      {number && title ? " · " : ""}
+      {title}
+    </>
+  );
+}
 
 /** One pinned link. A record the viewer cannot read, or that is gone, is plain words and does not open. */
 function ReferenceLink({ reference }) {
@@ -33,7 +43,7 @@ function ReferenceLink({ reference }) {
   if (target.window) {
     return (
       <Button variant="link" size="xs" className="h-auto min-w-0 justify-start p-0 text-left" onClick={() => openRecordWindow(target.window)}>
-        <span className="truncate">{lineText(reference)}</span>
+        <span className="truncate"><RecordLine number={reference.number} title={reference.title} fallback={referenceKindLabel(reference.kind)} /></span>
       </Button>
     );
   }
@@ -42,7 +52,7 @@ function ReferenceLink({ reference }) {
       to={target.to}
       className="min-w-0 truncate rounded-sm text-foreground underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
-      {lineText(reference)}
+      <RecordLine number={reference.number} title={reference.title} fallback={referenceKindLabel(reference.kind)} />
     </Link>
   );
 }
@@ -107,7 +117,7 @@ function ReferencePicker({ open, onOpenChange, taskId, taken, onAdded }) {
                     disabled={add.isPending}
                     onClick={() => add.mutate(r.recordId)}
                   >
-                    <span className="truncate">{[r.number, r.title].filter(Boolean).join(" · ") || "Untitled"}</span>
+                    <span className="truncate"><RecordLine number={r.number} title={r.title} fallback="Untitled" /></span>
                   </Button>
                 </li>
               ))}
@@ -151,7 +161,7 @@ export default function GroupTaskReferences({ task, canEdit = false }) {
   return (
     <section aria-label="References" className="animate-content-in stagger-1 rounded-xl border border-border bg-card">
       <div className="flex items-center justify-between gap-2 px-4 py-2">
-        <h4 className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-foreground">
+        <h4 className="flex items-center gap-2 text-sm font-semibold text-foreground">
           <Link2 className="size-3.5" aria-hidden="true" />
           References
         </h4>
@@ -170,7 +180,7 @@ export default function GroupTaskReferences({ task, canEdit = false }) {
         <ul className="divide-y divide-border border-t border-border">
           {references.map((reference) => (
             <li key={reference.id} className="flex items-center gap-3 px-4 py-2 text-sm">
-              <span className="w-28 shrink-0 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <span className="w-28 shrink-0 text-label font-semibold uppercase tracking-wider text-muted-foreground">
                 {referenceKindLabel(reference.kind)}
               </span>
               <span className="flex min-w-0 flex-1">

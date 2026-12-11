@@ -3359,7 +3359,6 @@ CREATE UNIQUE INDEX calendar_venues_name_lower_key ON public.calendar_venues USI
 CREATE INDEX commission_positions_department_id_idx ON public.commission_positions USING btree (department_id);
 CREATE INDEX commission_rates_rate_type_idx ON public.commission_rates USING btree (rate_type);
 CREATE INDEX commission_splits_project_type_idx ON public.commission_splits USING btree (project_type);
-CREATE INDEX committee_task_activity_created_at_idx ON public.committee_task_activity USING btree (created_at);
 CREATE INDEX committee_task_activity_task_created_idx ON public.committee_task_activity USING btree (task_id, created_at DESC);
 CREATE INDEX committee_task_logs_created_at_idx ON public.committee_task_logs USING btree (created_at);
 CREATE INDEX committee_tasks_opportunity_id_idx ON public.committee_tasks USING btree (opportunity_id);
@@ -26000,7 +25999,7 @@ AS $function$
     when 'PURCHASE_REQUEST' then exists (select 1 from public.purchase_requests r where r.id = p_record_id and r.deleted_at is null)
     when 'SOR' then exists (select 1 from public.sales_opportunities o where o.id = p_record_id and not coalesce(o.is_deleted, false))
     when 'IPAS' then exists (select 1 from public.ipas i where i.id = p_record_id)
-    when 'CANVASS' then exists (select 1 from public.request_canvasses c where c.id = p_record_id)
+    when 'CANVASS' then exists (select 1 from public.request_canvasses c join public.purchase_requests r on r.id = c.request_id where c.id = p_record_id and r.deleted_at is null)
     else false
   end;
 $function$
@@ -43301,9 +43300,6 @@ begin
         from (
           select 'Tasks'::text as module, (a.created_at at time zone 'Asia/Manila')::date as day
             from public.task_activity a where a.created_at >= v_start and a.created_at < v_end
-          union all
-          select 'Group Tasks', (a.created_at at time zone 'Asia/Manila')::date
-            from public.committee_task_activity a where a.created_at >= v_start and a.created_at < v_end
           union all
           select 'Group Tasks', (a.created_at at time zone 'Asia/Manila')::date
             from public.committee_task_logs a where a.created_at >= v_start and a.created_at < v_end

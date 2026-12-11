@@ -2,8 +2,7 @@ import { getFormType } from './formTypeRegistry';
 import { pairIntoSheets } from './layout';
 import { signatureService } from '../../services/signatureService';
 import { sigBlock, escapeHtml as esc } from './sigBlock';
-import { tgKeyByCode } from './formCodes';
-import { TG_FOOTER_MIN_MARGIN_MM, printedLine, tgFooterHtml, tgFormCss, tgHeaderHtml, tgMarginBoxesCss } from './tgForm';
+import { TG_FOOTER_MIN_MARGIN_MM, printedLine, tgFooterHtml, tgFormCss, tgHeaderHtml, tgPageCountBoxCss } from './tgForm';
 import { formatManilaDate } from '../manilaDate';
 import QRCode from 'qrcode';
 
@@ -17,9 +16,6 @@ const PAPER_HEIGHT_PX = 1024; // 11in (1056px) less the 8mm bottom margin (30.2p
 const TOP_FORM_PX = 528;      // the cut line stays at the middle of the letter page
 const LOW_FORM_PX = PAPER_HEIGHT_PX - TOP_FORM_PX;
 
-/** The form's key in the list of TG forms: its own, or the one that prints the label it carries. */
-const formKeyOf = (d) => d.formKey ?? tgKeyByCode(d.formLabel) ?? 'leave';
-
 /** "Printed Dec 11, 2026 by R. Cruz": the print line of every footer on this print. */
 export function hrPrintedLine({ printedAt = null, printedBy = null } = {}) {
   return printedLine({ printedOn: printedAt ? formatManilaDate(printedAt) : null, printedBy });
@@ -27,7 +23,7 @@ export function hrPrintedLine({ printedAt = null, printedBy = null } = {}) {
 
 /** One half-sheet form. Escapes every value it is given (the brand mark and our own markup stay as they are). Exported so the live preview can render a single form outside the paired-sheet layout if it ever needs to. */
 export function formHTML(d, { printed = '', page = 1, pages = 1 } = {}) {
-  const key = formKeyOf(d);
+  const key = d.formKey;
   return '<div class="form">'
     + tgHeaderHtml(key, { number: d.recordNo, date: d.date ?? '' })
     + '<div class="head">'
@@ -74,11 +70,12 @@ export function groupIntoSheets(mappedData, perSheet) {
 /** The `page` style that ties a sheet to its own footer boxes on paper. */
 export const sheetPageStyle = (n) => `page: ${sheetPageName(n)}`;
 
-/** The paper's footer, one named page to a sheet: the records on that sheet, who printed it and when, "Page X of Y". */
-function sheetFootersCss(groups, printed) {
-  return groups
-    .map((group, i) => tgMarginBoxesCss('leave', { number: group.map((d) => d.recordNo).join(' · '), printed }, sheetPageName(i + 1)))
-    .join('\n');
+/**
+ * The paper's margin box, one named page to a sheet: only "Page X of Y". Each form on the sheet prints its own
+ * footer (record number, print line, department) inside the sheet, so a form cut off the sheet is still whole.
+ */
+function sheetFootersCss(groups) {
+  return groups.map((_, i) => tgPageCountBoxCss(sheetPageName(i + 1))).join('\n');
 }
 
 /**
@@ -203,8 +200,8 @@ export function buildPrintableDocument(mappedData, opts = {}, { perSheet = 2, sh
   .note { margin-top: 11px; padding-top: 8px; border-top: 1px solid var(--f-hair); font-size: 7.5px; line-height: 1.35; color: var(--f-3); letter-spacing: .03em; }
 
   .blank { position: absolute; inset: 0; display: grid; place-content: center; gap: 8px; text-align: center; font-family: var(--mono); font-size: 11px; letter-spacing: .2em; text-transform: uppercase; color: #A8A399; }
-  ${tgFormCss('leave', { number: '', printed })}
-  ${sheetFootersCss(groupIntoSheets(mappedData, perSheet), printed)}
+  ${tgFormCss('leave', { number: '', printed, ownFooter: true })}
+  ${sheetFootersCss(groupIntoSheets(mappedData, perSheet))}
   ${extraCss}
 </style>
 </head>

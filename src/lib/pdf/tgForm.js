@@ -82,7 +82,7 @@ export function tgHeaderHtml(formKey, { number, date = '', note = '', numberHtml
 export function tgFooterHtml(formKey, { number, printed = '', page = 1, pages = 1 } = {}) {
   const form = getTgForm(formKey);
   return `<div class="tgf"><span>${esc(number)}</span><span class="mid">${esc(printed)}</span>
-    <span class="r">${esc(form.department)} · <span class="tgf-pg" data-page="${esc(page)}">Page ${esc(page)} of <span class="tgf-of">${esc(pages)}</span></span></span></div>`;
+    <span class="r"><span class="tgf-dept">${esc(form.department)}</span><span class="tgf-sep"> · </span><span class="tgf-pg" data-page="${esc(page)}">Page ${esc(page)} of <span class="tgf-of">${esc(pages)}</span></span></span></div>`;
 }
 
 const BOX_FONT = '6.4pt "Geist Mono", ui-monospace, "SFMono-Regular", Consolas, monospace';
@@ -104,12 +104,26 @@ export function tgMarginBoxesCss(formKey, { number, printed = '' }, pageName = '
 }
 
 /**
+ * For a sheet that carries several forms (the HR forms): each form prints its OWN footer inside the sheet (so it
+ * is still whole once the sheet is cut apart), and the page margin box carries only "Page X of Y".
+ */
+export function tgPageCountBoxCss(pageName = '') {
+  return `@page${pageName ? ` ${pageName}` : ''} {
+    @bottom-left { content: none; }
+    @bottom-center { content: none; }
+    @bottom-right { content: "Page " counter(page) " of " counter(pages); font: ${BOX_FONT}; color: #6E6A61; text-align: right; vertical-align: top; padding: 1.6mm 13mm 0; white-space: nowrap; }
+  }`;
+}
+
+/**
  * The stylesheet of the header and footer. The look takes the paper's own variables where a form sets them
  * (`--ink`, `--rule` and so on) and falls back to the HR forms' (`--f-*`), so one piece draws on both.
  *
  * `number` and `printed` are the footer's values on paper; give them or the paper has no footer.
+ * `ownFooter` is for a sheet of several forms: the in-sheet footer stays visible on paper (without its page-count
+ * part) and the margin box says only "Page X of Y".
  */
-export function tgFormCss(formKey, { number, printed = '' }) {
+export function tgFormCss(formKey, { number, printed = '', ownFooter = false }) {
   return `
   .tgh { display: flex; align-items: center; gap: 12px; padding-bottom: var(--s-2, 8px); border-bottom: 1px solid var(--rule, var(--f-rule, #C6C1B8)); }
   .tgh-mark { width: 27px; height: 23px; flex: none; color: var(--ink, var(--f-ink, #221F1A)); }
@@ -132,8 +146,8 @@ export function tgFormCss(formKey, { number, printed = '' }) {
   .tgf .mid { text-align: center; }
   .tgf .r { text-align: right; }
   /* On paper the margin boxes draw the footer; this one stays to hold its room, so the body and the signature band do not move. */
-  @media print { .tgf { visibility: hidden; } }
-  ${tgMarginBoxesCss(formKey, { number, printed })}
+  ${ownFooter ? '@media print { .tgf-sep, .tgf-pg { display: none; } }' : '@media print { .tgf { visibility: hidden; } }'}
+  ${ownFooter ? tgPageCountBoxCss() : tgMarginBoxesCss(formKey, { number, printed })}
 `;
 }
 

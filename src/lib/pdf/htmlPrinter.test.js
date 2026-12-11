@@ -117,16 +117,29 @@ describe("the HR forms draw the shared TG header and footer", () => {
     expect(doc).not.toContain("size: A4");
   });
 
-  it("draws Page X of Y and the records of each sheet in the paper's footer, with the print line", () => {
+  it("draws only Page X of Y in the paper's margin box, one named page to a sheet", () => {
     const doc = buildPrintableDocument(records, PRINT);
     expect(doc).toContain("counter(page)");
     expect(doc).toContain("counter(pages)");
     expect(doc).toContain("@page hr-sheet-1 {");
     expect(doc).toContain("@page hr-sheet-2 {");
-    expect(doc).toContain('@bottom-left { content: "LV-2026-AB01 · OT-2026-AB02"');
-    expect(doc).toContain('@bottom-left { content: "UT-2026-AB03"');
-    expect(doc).toContain('content: "Printed Dec 11, 2026 by R. \\3C Cruz>"');
+    expect(doc).not.toContain("@bottom-left { content: \"");
+    expect(doc).not.toContain("@bottom-center { content: \"");
     expect(doc).toContain('style="page: hr-sheet-1"');
+  });
+
+  it("prints every form's own footer on paper, without its page count, so a form cut off the sheet is whole", () => {
+    const doc = buildPrintableDocument(records, PRINT);
+    // The in-sheet footer is not hidden on paper; only its separator and page count are.
+    expect(doc).not.toMatch(/@media print \{ \.tgf \{ visibility: hidden; \} \}/);
+    expect(doc).toContain("@media print { .tgf-sep, .tgf-pg { display: none; } }");
+    const html = buildSheetsHtml(records, PRINT);
+    expect(html.match(/<div class="tgf">/g)).toHaveLength(3);
+    expect(html).toContain("LV-2026-AB01");
+    expect(html).toContain("OT-2026-AB02");
+    expect(html).toContain("UT-2026-AB03");
+    expect(html).toContain("Printed Dec 11, 2026 by R. &lt;Cruz&gt;");
+    expect(html).toContain('<span class="tgf-dept">Human resources</span>');
   });
 
   it("gives the preview the same header and footer as the print", () => {

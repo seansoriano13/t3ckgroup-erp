@@ -1,12 +1,14 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { addDays } from "date-fns";
+import { addDays, differenceInCalendarDays } from "date-fns";
 import { Users } from "lucide-react";
 import PageLoading from "@/components/ui/PageLoading";
 import QueryError from "@/components/ui/QueryError";
 import EmptyState from "@/components/ui/EmptyState";
 import SectionHeader from "@/components/ui/SectionHeader";
 import { FilterSelect } from "@/components/ui/FilterDropdown";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { usageService } from "@/services/usageService";
 import { formatWhen } from "@/lib/activityLog";
@@ -28,13 +30,35 @@ function usageRange(days, now = new Date()) {
   return { from, to };
 }
 
+const CUSTOM = "custom";
+const MAX_DAYS = 90;
+
+/** Why a picked range cannot be read, in a sentence, or "" when it can. `today` is the Manila day (`YYYY-MM-DD`). */
+function usageRangeProblem({ from, to }, today = manilaToday()) {
+  if (!from || !to) return "Pick both a first and a last day.";
+  if (to > today || from > today) return "Future days cannot be picked. The last day is today.";
+  if (to < from) return "The first day must be on or before the last day.";
+  if (differenceInCalendarDays(parseManilaDate(to), parseManilaDate(from)) + 1 > MAX_DAYS) {
+    return `Pick up to ${MAX_DAYS} days. This range is longer.`;
+  }
+  return "";
+}
+
 const NUM = "text-right tabular-nums";
 
 function ActivePeopleSection({ overview, nameOf }) {
   const days = [...overview.days].reverse();
+  const [open, setOpen] = useState(() => new Set());
+  const toggle = (day) =>
+    setOpen((prev) => {
+      const next = new Set(prev);
+      if (next.has(day)) next.delete(day);
+      else next.add(day);
+      return next;
+    });
   return (
     <section className="space-y-3">
-      <SectionHeader title="Active people per day" description="Who opened the app each day, newest first." />
+      <SectionHeader title="Active people per day" description="Who opened the app each day, newest first. Open a day to read every name." />
       <Table tableId="usage-active-days" scrollCue stackOnPhone>
         <TableHeader>
           <TableRow>
@@ -46,14 +70,30 @@ function ActivePeopleSection({ overview, nameOf }) {
         <TableBody>
           {days.map((d) => {
             const names = (d.person_ids ?? []).map(nameOf).sort((a, b) => a.localeCompare(b));
+            const isOpen = open.has(d.day);
+            const dayLabel = formatManilaDate(parseManilaDate(d.day));
             return (
               <TableRow key={d.day}>
-                <TableCell className="whitespace-nowrap text-sm font-semibold">{formatManilaDate(parseManilaDate(d.day))}</TableCell>
+                <TableCell className="whitespace-nowrap text-sm font-semibold">{dayLabel}</TableCell>
                 <TableCell className={`${NUM} text-sm`}>{d.people}</TableCell>
                 <TableCell className="max-w-xl text-xs text-muted-foreground">
-                  <span className="line-clamp-1" title={names.join(", ")}>
-                    {names.length ? names.join(", ") : "No one"}
-                  </span>
+                  {names.length === 0 ? (
+                    "No one"
+                  ) : (
+                    <div className="flex min-w-0 flex-col items-start gap-1">
+                      <span className={isOpen ? "whitespace-normal break-words" : "line-clamp-1"}>{names.join(", ")}</span>
+                      <Button
+                        variant="link"
+                        size="xs"
+                        className="h-auto p-0"
+                        aria-expanded={isOpen}
+                        aria-label={`${isOpen ? "Hide" : "Show"} everyone active on ${dayLabel}`}
+                        onClick={() => toggle(d.day)}
+                      >
+                        {isOpen ? "Hide names" : names.length > 1 ? `Show all ${names.length} names` : "Show name"}
+                      </Button>
+                    </div>
+                  )}
                 </TableCell>
               </TableRow>
             );
@@ -219,8 +259,27 @@ const USAGE_SECTIONS = [
 
 /** The Usage tab of the Activity Log (Super Admin only). Reads when it opens and when the range changes. */
 export default function UsageTab() {
-  const [days, setDays] = useState("30");
-  const range = useMemo(() => usageRange(days), [days]);
+  const [preset, setPreset] = useState("30");
+  // What the date boxes show, and the last range that was valid (what the page reads for).
+  const [draft, setDraft] = useState(() => usageRange("30"));
+  const [applied, setApplied] = useState(draft);
+  const today = manilaToday();
+  const problem = usageRangeProblem(draft, today);
+  const range = applied;
+
+  const pickPreset = (value) => {
+    if (value === CUSTOM) return setPreset(CUSTOM);
+    const next = usageRange(value);
+    setPreset(value);
+    setDraft(next);
+    setApplied(next);
+  };
+  const pickDate = (edge, value) => {
+    const next = { ...draft, [edge]: value };
+    setPreset(CUSTOM);
+    setDraft(next);
+    if (!usageRangeProblem(next, today)) setApplied(next);
+  };
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["usageOverview", range.from, range.to],
@@ -237,18 +296,46 @@ export default function UsageTab() {
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-wrap items-center gap-3">
-        <FilterSelect
-          options={USAGE_RANGES}
-          value={days}
-          onChange={setDays}
-          label="Date range"
-          allValue="30"
-          wrapperClassName="w-48"
-        />
-        <p className="text-sm text-muted-foreground">
-          {formatManilaDate(parseManilaDate(range.from))} to {formatManilaDate(parseManilaDate(range.to))}
-        </p>
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-end gap-3">
+          <FilterSelect
+            options={[...USAGE_RANGES, { value: CUSTOM, label: "Custom range" }]}
+            value={preset}
+            onChange={pickPreset}
+            label="Date range"
+            allValue="30"
+            wrapperClassName="w-48"
+          />
+          <Input
+            type="date"
+            label="From"
+            value={draft.from}
+            max={today}
+            aria-invalid={problem ? true : undefined}
+            containerClassName="w-44"
+            aria-describedby={problem ? "usage-range-problem" : undefined}
+            onChange={(e) => pickDate("from", e.target.value)}
+          />
+          <Input
+            type="date"
+            label="To"
+            value={draft.to}
+            max={today}
+            aria-invalid={problem ? true : undefined}
+            containerClassName="w-44"
+            aria-describedby={problem ? "usage-range-problem" : undefined}
+            onChange={(e) => pickDate("to", e.target.value)}
+          />
+        </div>
+        {problem ? (
+          <p id="usage-range-problem" role="alert" className="text-sm text-destructive">
+            {problem} Showing {formatManilaDate(parseManilaDate(range.from))} to {formatManilaDate(parseManilaDate(range.to))} until it is fixed.
+          </p>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            {formatManilaDate(parseManilaDate(range.from))} to {formatManilaDate(parseManilaDate(range.to))}. Up to {MAX_DAYS} days.
+          </p>
+        )}
       </div>
       {isLoading ? (
         <PageLoading label="usage" />

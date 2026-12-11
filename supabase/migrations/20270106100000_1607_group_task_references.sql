@@ -97,7 +97,7 @@ as $function$
     when 'PURCHASE_REQUEST' then exists (select 1 from public.purchase_requests r where r.id = p_record_id and r.deleted_at is null)
     when 'SOR' then exists (select 1 from public.sales_opportunities o where o.id = p_record_id and not coalesce(o.is_deleted, false))
     when 'IPAS' then exists (select 1 from public.ipas i where i.id = p_record_id)
-    when 'CANVASS' then exists (select 1 from public.request_canvasses c where c.id = p_record_id)
+    when 'CANVASS' then exists (select 1 from public.request_canvasses c join public.purchase_requests r on r.id = c.request_id where c.id = p_record_id and r.deleted_at is null)
     else false
   end;
 $function$;

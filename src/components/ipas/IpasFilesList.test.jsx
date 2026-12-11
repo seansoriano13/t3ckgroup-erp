@@ -2,12 +2,13 @@
  * The IPAS History's Files list (#1606): every kind of file, grouped, newest first, each row naming
  * its file and what it belongs to. The Chat's files come from the fake database.
  */
-import { beforeEach, describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 import { screen, within } from "@testing-library/react"
 import { renderWithProviders } from "@/test/support"
 import { db } from "@/test/db/store"
 import { makeEmployee } from "@/test/factories"
 import IpasFilesList from "./IpasFilesList"
+import { ipasChatService } from "@/services/ipasChatService"
 
 let ipasRow, ipas
 
@@ -75,5 +76,21 @@ describe("the IPAS Files list", () => {
   it("says so when the IPAS holds no file", async () => {
     renderWithProviders(<IpasFilesList ipas={{ id: "none" }} />)
     expect(await screen.findByText("No files on this IPAS.")).toBeInTheDocument()
+  })
+
+  it("says the Chat's files could not be loaded, instead of implying there are none", async () => {
+    vi.spyOn(ipasChatService, "listAttachments").mockRejectedValue(new Error("down"))
+    renderWithProviders(<IpasFilesList ipas={{ id: "none" }} />)
+    expect(await screen.findByText("Could not load the Chat's files.")).toBeInTheDocument()
+    expect(screen.queryByText("No files on this IPAS.")).not.toBeInTheDocument()
+    vi.restoreAllMocks()
+  })
+
+  it("still lists the other files when only the Chat read fails", async () => {
+    vi.spyOn(ipasChatService, "listAttachments").mockRejectedValue(new Error("down"))
+    renderWithProviders(<IpasFilesList ipas={ipas} />)
+    expect(await screen.findByText("Could not load the Chat's files.")).toBeInTheDocument()
+    expect(screen.getByText("new.pdf")).toBeInTheDocument()
+    vi.restoreAllMocks()
   })
 })

@@ -33,7 +33,7 @@ function FileRow({ file }) {
  * read of the messages that carry attachments. What the database won't show the caller is not here.
  */
 export default function IpasFilesList({ ipas }) {
-  const { data: chatFiles } = useQuery({
+  const { data: chatFiles, isError: chatFailed } = useQuery({
     queryKey: [...ipasMessagesKey(ipas?.id), "files"],
     queryFn: () => ipasChatService.listAttachments(ipas.id),
     enabled: Boolean(ipas?.id),
@@ -42,10 +42,15 @@ export default function IpasFilesList({ ipas }) {
 
   return (
     <div className="mb-4" data-testid="ipas-files-list">
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Files</h3>
-      {groups.length === 0 ? (
+      <h3 className="text-sm font-semibold text-foreground">Files</h3>
+      {chatFailed && (
+        <p role="alert" className="py-1 text-sm text-destructive">
+          Could not load the Chat's files.
+        </p>
+      )}
+      {groups.length === 0 ? (chatFailed ? null : (
         <p className="py-2 text-sm text-muted-foreground">No files on this IPAS.</p>
-      ) : (
+      )) : (
         groups.map((group) => (
           <section key={group.key} className="mt-2" aria-label={group.title} data-testid={`ipas-files-group-${group.key}`}>
             <h4 className="text-xs font-medium text-foreground">{group.title}</h4>

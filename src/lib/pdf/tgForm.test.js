@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TG_FORMS } from './formCodes';
-import { cssString, printedLine, tgFooterHtml, tgFormCss, tgHeaderHtml } from './tgForm';
+import { cssString, printedLine, tgFooterHtml, tgFormCss, tgHeaderHtml, tgPageCountBoxCss } from './tgForm';
 import { buildPackingListHtml, PACKING_PAGES_CSS } from './packingListPages';
 import { buildTransmittalDocument } from './transmittalDocument';
 import { buildTransmittalViewModel } from './transmittalViewModel';
@@ -121,6 +121,15 @@ describe('the shared footer', () => {
 
   it('keeps its room on paper, so the body and the signature band do not move', () => {
     expect(tgFormCss('ipas', { number: 'x' })).toMatch(/@media print \{ \.tgf \{ visibility: hidden; \} \}/);
+  });
+
+  it('on a sheet of several forms, keeps each form footer on paper and lets the margin box say only the page count', () => {
+    const css = tgFormCss('leave', { number: '', ownFooter: true });
+    expect(css).not.toContain('visibility: hidden');
+    expect(css).toContain('@media print { .tgf-sep, .tgf-pg { display: none; } }');
+    expect(css).toContain('@bottom-right { content: "Page " counter(page) " of " counter(pages)');
+    expect(css).toContain('@bottom-left { content: none; }');
+    expect(tgPageCountBoxCss('hr-sheet-2')).toContain('@page hr-sheet-2 {');
   });
 
   it('builds the print line', () => {
