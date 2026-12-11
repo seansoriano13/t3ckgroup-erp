@@ -2,12 +2,15 @@ import { Link } from "react-router";
 import { Megaphone } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useMemosToSign } from "../../hooks/useMemosToSign";
+import { cn } from "../../lib/utils";
 import { buttonVariants } from "../ui/button";
 
+const BAR = "mb-4 flex items-center gap-3 rounded-xl border border-border bg-card py-2 pr-2 pl-4";
+
 /**
- * Spec #1580 / #1585. While a Memo this person must sign is pinned: a banner with the newest Memo's
- * number and subject, "+N more", and "Read and sign". It has no close button. After the pin ends, a
- * slim one-line reminder stays until they sign. Nothing to sign: nothing shows. It sits where the
+ * Spec #1580 / #1585. While a Memo this person must sign is pinned: one slim bar with the newest Memo's
+ * subject and number, "+N more", and "Read and sign". It has no close button. After the pin ends, the same
+ * bar counts what is left, until they sign. Nothing to sign: nothing shows. It sits where the
  * issued-password banner sits (the layout hides both on full-bleed pages).
  */
 export default function MemoBanner() {
@@ -17,19 +20,16 @@ export default function MemoBanner() {
   if (pinned.length > 0) {
     const [newest, ...others] = pinned;
     return (
-      <div
-        role="region"
-        aria-label="Memo to sign"
-        className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-amber-6 bg-amber-2 px-4 py-3 text-amber-11"
-      >
-        <Megaphone size={16} className="shrink-0" aria-hidden="true" />
-        <p className="min-w-0 flex-1 basis-48 text-xs font-bold">
-          <span className="font-mono">{newest.number}</span>
-          {" · "}
-          {newest.version?.subject}
-          {others.length > 0 && <span className="ml-2 font-semibold">+{others.length} more</span>}
+      <div role="region" aria-label="Memo to sign" className={BAR}>
+        <Megaphone size={16} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+        <p className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-baseline sm:gap-2.5">
+          <span className="truncate text-sm font-semibold text-foreground">{newest.version?.subject}</span>
+          <span className="shrink-0 text-xs text-muted-foreground">
+            <span className="font-mono">{newest.number}</span>
+            {others.length > 0 && <span> · +{others.length} more</span>}
+          </span>
         </p>
-        <Link to={`/memos?record=${newest.id}`} className={buttonVariants({ size: "sm", className: "shrink-0" })}>
+        <Link to={`/memos?record=${newest.id}`} className={cn(buttonVariants({ variant: "primary" }))}>
           Read and sign
         </Link>
       </div>
@@ -38,18 +38,15 @@ export default function MemoBanner() {
 
   if (ended.length > 0) {
     return (
-      <p
-        role="status"
-        className="mb-4 flex flex-wrap items-center gap-x-2 rounded-lg border border-border bg-muted/50 px-3 py-1.5 text-xs font-medium text-muted-foreground"
-      >
-        <span>
+      <div role="status" className={BAR}>
+        <Megaphone size={16} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+        <p className="min-w-0 flex-1 text-sm font-medium text-foreground">
           You have {ended.length} {ended.length === 1 ? "Memo" : "Memos"} to sign
-        </span>
-        <span aria-hidden="true">·</span>
-        <Link to="/memos?filter=to-sign" className="font-semibold text-foreground underline underline-offset-2">
+        </p>
+        <Link to="/memos?filter=to-sign" className={cn(buttonVariants({ variant: "outline" }))}>
           Open Memos
         </Link>
-      </p>
+      </div>
     );
   }
 

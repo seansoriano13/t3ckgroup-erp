@@ -101,7 +101,7 @@ export default function ChatScroller({
         <button
           type="button"
           onClick={jumpToNewest}
-          className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full bg-foreground px-3 py-1 text-[11px] font-semibold text-background shadow-md"
+          className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full border border-border bg-popover px-3 py-1 text-[11px] font-semibold text-foreground shadow-md"
         >
           New messages <ArrowDown size={12} />
         </button>

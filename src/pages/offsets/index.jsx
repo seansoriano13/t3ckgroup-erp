@@ -282,7 +282,7 @@ export default function EmployeeLeavesPage() {
                   title={typeFilter === 'ALL' ? `Nothing filed in ${periodLabel}.` : `No matching requests in ${periodLabel}.`}
                   description={typeFilter === 'ALL' ? undefined : 'Nothing in this month matches this filter.'}
                   action={
-                    <Button className="mt-2" onClick={() => setIsApplyModalOpen(true)}>
+                    <Button variant="outline" className="mt-2" onClick={() => setIsApplyModalOpen(true)}>
                       <Plus size={16} />
                       File Time Off / Overtime
                     </Button>

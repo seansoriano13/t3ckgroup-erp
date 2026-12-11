@@ -2803,7 +2803,7 @@ CASE
 END);
 alter table memo_settings add constraint "memo_settings_default_pinned_hours_check" CHECK (((default_pinned_hours >= 1) AND (default_pinned_hours <= 720)));
 alter table memo_settings add constraint "memo_settings_id_check" CHECK ((id = 1));
-alter table memo_versions add constraint "memo_versions_body_check" CHECK ((btrim(body) <> ''::text));
+alter table memo_versions add constraint "memo_versions_body_check" CHECK (((btrim(body) <> ''::text) OR (pdf_path IS NOT NULL)));
 alter table memo_versions add constraint "memo_versions_subject_check" CHECK ((btrim(subject) <> ''::text));
 alter table memos add constraint "memos_audience_named" CHECK ((audience_all OR (cardinality(audience_departments) > 0)));
 alter table memos add constraint "memos_pinned_hours_check" CHECK (((pinned_hours >= 1) AND (pinned_hours <= 720)));
@@ -24572,8 +24572,8 @@ begin
   if btrim(coalesce(p_subject, '')) = '' then
     raise exception 'A Memo needs a subject.' using errcode = '22023';
   end if;
-  if btrim(coalesce(p_body, '')) = '' then
-    raise exception 'A Memo needs its text.' using errcode = '22023';
+  if btrim(coalesce(p_body, '')) = '' and btrim(coalesce(p_pdf_path, '')) = '' then
+    raise exception 'A Memo needs its document.' using errcode = '22023';
   end if;
   v_hours := coalesce(p_pinned_hours, v_memo.pinned_hours);
   if v_hours < 1 or v_hours > 720 then
@@ -24586,7 +24586,7 @@ begin
     (p_memo_id, v_version.id, v_actor, v_version.subject, v_version.body, v_version.pdf_path, v_version.pdf_name, v_memo.pinned_hours);
 
   update public.memo_versions
-     set subject = btrim(p_subject), body = btrim(p_body),
+     set subject = btrim(p_subject), body = btrim(coalesce(p_body, '')),
          pdf_path = nullif(btrim(coalesce(p_pdf_path, '')), ''), pdf_name = nullif(btrim(coalesce(p_pdf_name, '')), '')
    where id = v_version.id;
 
@@ -31817,6 +31817,41 @@ AS $function$
     and exists (select 1 from public.memo_versions v where v.pdf_path = p_name);
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.memo_signing_list(p_memo_id uuid)
+ RETURNS TABLE(id uuid, employee_id uuid, name text, department text, signed_at timestamp with time zone, signature_path text)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_poster boolean := public.memo_is_poster();
+begin
+  -- The same people who may read the Memo (memos_read).
+  if v_actor is null or not (
+    v_poster
+    or exists (select 1 from public.memo_acknowledgements a where a.memo_id = p_memo_id and a.employee_id = v_actor)
+    or exists (
+      select 1 from public.memos m
+       where m.id = p_memo_id and public.memo_audience_covers(m.audience_all, m.audience_departments, v_actor)
+    )
+  ) then
+    raise exception 'You cannot open this Memo.' using errcode = '42501';
+  end if;
+
+  return query
+    select a.id, a.employee_id, e.name::text, e.department::text, a.signed_at,
+           case when v_poster then a.signature_path end
+      from public.memos m
+      join public.memo_versions v on v.memo_id = m.id and v.version = m.current_version
+      join public.memo_acknowledgements a on a.version_id = v.id
+      join public.employees e on e.id = a.employee_id
+     where m.id = p_memo_id
+       and (a.signed_at is not null or not coalesce(e.is_deleted, false))
+     order by (a.signed_at is not null), e.name;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.move_opportunities_to_flow_snapshot(p_opportunity_ids uuid[], p_target_snapshot_id uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -32569,8 +32604,8 @@ begin
   if btrim(coalesce(p_subject, '')) = '' then
     raise exception 'A Memo needs a subject.' using errcode = '22023';
   end if;
-  if btrim(coalesce(p_body, '')) = '' then
-    raise exception 'A Memo needs its text.' using errcode = '22023';
+  if btrim(coalesce(p_body, '')) = '' and btrim(coalesce(p_pdf_path, '')) = '' then
+    raise exception 'A Memo needs its document.' using errcode = '22023';
   end if;
 
   -- Department names, trimmed and without repeats (capitals ignored).
@@ -32605,7 +32640,7 @@ begin
   returning id into v_memo_id;
 
   insert into public.memo_versions (memo_id, version, subject, body, pdf_path, pdf_name, created_by, created_at)
-  values (v_memo_id, 1, btrim(p_subject), btrim(p_body), nullif(btrim(p_pdf_path), ''), nullif(btrim(p_pdf_name), ''), v_actor, v_posted)
+  values (v_memo_id, 1, btrim(p_subject), btrim(coalesce(p_body, '')), nullif(btrim(p_pdf_path), ''), nullif(btrim(p_pdf_name), ''), v_actor, v_posted)
   returning id into v_version_id;
 
   -- Who must sign is fixed now: active employees in the audience, never the poster.
@@ -32652,8 +32687,8 @@ begin
   if btrim(coalesce(p_subject, '')) = '' then
     raise exception 'A Memo needs a subject.' using errcode = '22023';
   end if;
-  if btrim(coalesce(p_body, '')) = '' then
-    raise exception 'A Memo needs its text.' using errcode = '22023';
+  if btrim(coalesce(p_body, '')) = '' and btrim(coalesce(p_pdf_path, '')) = '' then
+    raise exception 'A Memo needs its document.' using errcode = '22023';
   end if;
   v_hours := coalesce(p_pinned_hours, v_memo.pinned_hours);
   if v_hours < 1 or v_hours > 720 then
@@ -32662,7 +32697,7 @@ begin
 
   v_next := v_memo.current_version + 1;
   insert into public.memo_versions (memo_id, version, subject, body, pdf_path, pdf_name, created_by, created_at)
-  values (p_memo_id, v_next, btrim(p_subject), btrim(p_body),
+  values (p_memo_id, v_next, btrim(p_subject), btrim(coalesce(p_body, '')),
           nullif(btrim(coalesce(p_pdf_path, '')), ''), nullif(btrim(coalesce(p_pdf_name, '')), ''), v_actor, v_now)
   returning id into v_version_id;
 

@@ -81,7 +81,7 @@ export function Pager({ page, pageSize, total, onPage }) {
                 size="icon-sm"
                 aria-current={n === page ? "page" : undefined}
                 onClick={() => onPage(n)}
-                className={cn("tabular-nums", n === page ? "bg-foreground text-background hover:bg-foreground hover:text-background" : "text-muted-foreground")}
+                className={cn("tabular-nums", n === page ? "bg-muted font-bold text-foreground" : "text-muted-foreground")}
               >
                 {n + 1}
               </Button>

@@ -41,3 +41,15 @@ its colour. Nowhere else. Every other main action stays the single Signal Red
 Button in the page header at the standard 32px size. Oversized, uppercase, black
 and floating main-button variants are removed. The `no-primary-decoration` rule
 is unchanged: green and pale red are not primary-color utilities.
+
+## Amendment (2026-12-11): the default Button is primary
+
+Status: accepted.
+
+On 2026-11-06 the shared Button's default became neutral black, so that an
+ordinary button would not read as a warning. The maintainer reversed this: black
+buttons look out of place, and the main action is always primary red.
+
+- The default Button variant is primary red. No Button is black.
+- A screen, dialog or card has one main action in red. A button beside it, or one
+  repeated on every row of a list, is `outline`.

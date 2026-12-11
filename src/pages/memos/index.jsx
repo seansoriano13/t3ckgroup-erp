@@ -18,7 +18,7 @@ import { useTableSort } from "@/hooks/useTableSort";
 import { useAuth } from "@/context/AuthContext";
 import { getPermissionContext } from "@/utils/permissions";
 import { audienceLabel, memoService } from "@/services/memoService";
-import MemoSheet, { MemoMark } from "./_components/MemoSheet";
+import MemoModal, { MemoMark } from "./_components/MemoModal";
 import { formatWhen } from "./_components/memoFormat";
 import NewMemoDialog from "./_components/NewMemoDialog";
 import DefaultHoursDialog from "./_components/DefaultHoursDialog";
@@ -159,7 +159,7 @@ export default function MemosPage() {
         )}
       </PageShell>
 
-      <MemoSheet
+      <MemoModal
         memo={openMemo}
         index={Math.max(index, 0)}
         total={index >= 0 ? shown.length : 1}

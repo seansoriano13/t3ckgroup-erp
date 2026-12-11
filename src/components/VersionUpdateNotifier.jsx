@@ -67,7 +67,7 @@ export function VersionUpdateNotifier() {
                   </Button>
                   <Button
                     onClick={() => window.location.reload()}
-                    className="h-auto px-4 py-2 rounded-xl text-xs font-semibold bg-foreground text-background hover:bg-foreground/90 flex items-center gap-1.5 cursor-pointer"
+                    className="h-auto px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
                   >
                     <RefreshCw size={14} />
                     Reload
