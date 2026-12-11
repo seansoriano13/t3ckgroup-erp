@@ -150,7 +150,7 @@ begin
   insert into public.committee_task_logs (committee_task_id, action, details, actor_id)
   values (p_task_id, 'REFERENCE_ADDED', jsonb_build_object('kind', p_kind), v_me);
   insert into public.committee_task_activity (task_id, author_id, type, content, metadata)
-  values (p_task_id, null, 'SYSTEM', 'A ' || v_noun || ' was added as a Reference.',
+  values (p_task_id, null, 'SYSTEM', v_noun || ' added as a Reference.',
           jsonb_build_object('event', 'REFERENCE_ADDED', 'kind', p_kind));
 
   return v_id;
@@ -190,7 +190,7 @@ begin
   insert into public.committee_task_logs (committee_task_id, action, details, actor_id)
   values (v_ref.committee_task_id, 'REFERENCE_REMOVED', jsonb_build_object('kind', v_ref.kind), v_me);
   insert into public.committee_task_activity (task_id, author_id, type, content, metadata)
-  values (v_ref.committee_task_id, null, 'SYSTEM', 'A ' || v_noun || ' Reference was removed.',
+  values (v_ref.committee_task_id, null, 'SYSTEM', v_noun || ' Reference removed.',
           jsonb_build_object('event', 'REFERENCE_REMOVED', 'kind', v_ref.kind));
 end;
 $function$;

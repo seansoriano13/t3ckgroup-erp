@@ -100,6 +100,8 @@ export function startUsageTracking() {
     stop() {
       document.removeEventListener("visibilitychange", onHide);
       window.removeEventListener("pagehide", onPageHide);
+      // Signed out: what is still held must not be counted for the next person on this tab.
+      tracker.stop();
     },
   };
 }
