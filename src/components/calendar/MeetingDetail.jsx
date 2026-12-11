@@ -7,6 +7,7 @@ import { DetailRow, DetailSection, PersonChip } from '@/components/ui/DetailPart
 import { ACTIVITY_TYPE_LABEL, MEETING_STATUS_LABEL, MEETING_TYPE_LABEL, guestList, guestText, safeLink } from '@/services/meetingRequestService';
 import MeetingActions from './MeetingActions.jsx';
 import GroupTaskLink from './GroupTaskLink.jsx';
+import { SaveFiledAsTemplate } from './SaveAsTemplate.jsx';
 
 const dayText = (ymd) => format(parseManilaDate(ymd), 'EEE, MMM d, yyyy');
 
@@ -70,6 +71,7 @@ export default function MeetingDetail({ entry }) {
         </dl>
       </DetailSection>
       {d.group_task_id && <GroupTaskLink groupTaskId={d.group_task_id} />}
+      <SaveFiledAsTemplate requestId={d.request_id ?? entry.group_id ?? entry.id} activityType={d.activity_type} />
       <MeetingActions request={{ id: d.request_id ?? entry.group_id ?? entry.id, status: d.stage, startsAt: d.last_day_starts_at ?? entry.starts_at, applicantId: person.id, hasVenue: Boolean(d.venue ?? entry.venue) }} />
     </SlideOverBody>
   );

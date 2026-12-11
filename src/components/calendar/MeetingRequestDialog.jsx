@@ -25,6 +25,9 @@ import { enabledMeetingTypes, timeOptions } from '@/utils/activitySettings';
 import ActivityDayRows from './ActivityDayRows.jsx';
 import { groupTaskDays } from '@/utils/groupTaskActivity';
 import { daysFromSaved, daysPayload, keptDays } from './activityDays.js';
+import ActivityTemplatePicker from './ActivityTemplatePicker.jsx';
+import SaveAsTemplate from './SaveAsTemplate.jsx';
+import { endFromStart, lengthBetween } from '@/utils/activityTemplates';
 import { clashMessage, findClash, rangeWarnings, venueMeetings } from './meetingPreview.js';
 
 /**
@@ -124,6 +127,29 @@ function MeetingRequestForm({ onClose, initial = {}, editing = null, resend = fa
   const [guestEmailDraft, setGuestEmailDraft] = useState('');
   const [guestNote, setGuestNote] = useState('');
   const [purpose, setPurpose] = useState(editing?.purpose ?? [...(groupTask?.title ?? '').trim()].slice(0, PURPOSE_MAX).join(''));
+
+  // #1593: a template fills the form; its length keeps the end at start plus length while the person sets the start.
+  const [templateLength, setTemplateLength] = useState(null);
+  const applyTemplateFields = (f) => {
+    setActivityType(f.activityType);
+    if (f.meetingType) setMeetingType(f.meetingType);
+    setMeetingLink(f.meetingLink);
+    setVenueId(f.venueId);
+    setPurpose(f.purpose);
+    setParticipants(f.participantIds.map((id) => ({ type: SELECTOR_TYPES.EMPLOYEE, id })));
+    setTemplateLength(f.length);
+    const e = endFromStart(start, f.length, times);
+    if (e) setEnd(e);
+  };
+  const changeStart = (v) => {
+    setStart(v);
+    const e = templateLength ? endFromStart(v, templateLength, times) : null;
+    if (e) setEnd(e);
+  };
+  const changeEnd = (v) => {
+    setEnd(v);
+    setTemplateLength(null);
+  };
 
   // Anything typed or picked since the form opened: closing then asks first (#1086). An untouched form closes at once.
   const draftNow = JSON.stringify([activityType, meetingType, meetingLink, venuePick, date, dateTo, dayEdits, start, end, facilitatorPick, participants, guests, guestDraft, guestEmailDraft, purpose]);
@@ -287,6 +313,7 @@ function MeetingRequestForm({ onClose, initial = {}, editing = null, resend = fa
       }
     >
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {!editing && !groupTask && <ActivityTemplatePicker settings={settings} meetingTypes={meetingTypeKeys} onApply={applyTemplateFields} />}
         <div className="sm:col-span-2">
           <FieldBox label="Activity type" required className="mb-1.5 block" />
           {groupTask ? (
@@ -365,11 +392,11 @@ function MeetingRequestForm({ onClose, initial = {}, editing = null, resend = fa
         <div className="grid grid-cols-2 gap-4 sm:col-span-2">
           <div className="min-w-0">
             <FieldBox label="Start" required className="mb-1.5 block" />
-            <SelectField value={start} onChange={setStart} options={times} className="w-full" />
+            <SelectField value={start} onChange={changeStart} options={times} className="w-full" />
           </div>
           <div className="min-w-0">
             <FieldBox label="End" required className="mb-1.5 block" />
-            <SelectField value={end} onChange={setEnd} options={times} className="w-full" />
+            <SelectField value={end} onChange={changeEnd} options={times} className="w-full" />
           </div>
           <FieldProblem field="time" message={problemAt('time')} />
         </div>
@@ -479,6 +506,18 @@ function MeetingRequestForm({ onClose, initial = {}, editing = null, resend = fa
             </p>}
           </div>
         </div>
+        {!groupTask && (
+          <div className="sm:col-span-2">
+            <SaveAsTemplate
+              draft={
+                activityType !== ACTIVITY_TYPE.GROUP_TASK && windowOk
+                  ? { activityType, purpose, venueId, meetingType, meetingLink, participantIds, length: lengthBetween(start, end) }
+                  : null
+              }
+              why="Set a valid start and end time first."
+            />
+          </div>
+        )}
       </div>
       {warnings.length > 0 && (
         <ul className="mt-2 flex flex-col gap-1 rounded border border-amber-500/40 bg-amber-500/10 p-2 text-xs" data-testid="soft-warnings">
