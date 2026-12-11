@@ -40,6 +40,7 @@ import { formatDate } from "../../utils/formatDate.js";
 import ReadTick from "@/components/record/ReadTick";
 import { Link } from "react-router";
 import { sorHref } from "@/utils/sorLink";
+import IpasFilesList from "./IpasFilesList";
 import { useBare, useEditable } from "@/components/record/sectionChrome";
 
 /** One numbered section of the IPAS, as the sheet draws it. */
@@ -942,9 +943,10 @@ function eventDetail(event) {
 }
 
 /** Every change to the IPAS, oldest first. Nobody can edit or delete it. */
-export function IpasHistorySection({ events }) {
+export function IpasHistorySection({ events, ipas = null }) {
   return (
     <IpasSection title="History" aside="Kept as it happened; nobody can edit it.">
+      {ipas && <IpasFilesList ipas={ipas} />}
       {events.length === 0 ? (
         <p className="py-2 text-sm text-muted-foreground">Nothing recorded yet.</p>
       ) : (
