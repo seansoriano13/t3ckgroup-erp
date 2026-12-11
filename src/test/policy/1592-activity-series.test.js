@@ -154,7 +154,9 @@ describe("filing a series", () => {
 
     it("refuses a date in the past, a day over a year ahead, and naming no date", async () => {
         const venue = await newVenue()
-        const past = await fileSeries("ordinary", { p_venue_id: venue, p_dates: [day(-5), day(-4)] })
+        const before = (await svc().from("activity_series").select("id").eq("filed_by", ids.ordinary)).data.length
+        // day() counts from 250 days ahead, so -252 and -251 are two days that have passed.
+        const past = await fileSeries("ordinary", { p_venue_id: venue, p_dates: [day(-252), day(-251)] })
         expect(past.error?.message).toMatch(/past|started/i)
         const far = await fileSeries("ordinary", { p_venue_id: venue, p_dates: [day(1), { ...day(0), starts_at: new Date(Date.now() + 400 * 86_400_000 + 1 * HOUR).toISOString(), ends_at: new Date(Date.now() + 400 * 86_400_000 + 2 * HOUR).toISOString() }] })
         expect(far.error?.message).toMatch(/one year/)
@@ -162,7 +164,7 @@ describe("filing a series", () => {
         expect(one.error?.message).toMatch(/at least two dates/)
         const twice = await fileSeries("ordinary", { p_dates: [day(7), day(7)] })
         expect(twice.error?.message).toMatch(/once/)
-        expect((await svc().from("activity_series").select("id").eq("filed_by", ids.ordinary)).data).toHaveLength(0)
+        expect((await svc().from("activity_series").select("id").eq("filed_by", ids.ordinary)).data).toHaveLength(before)
     })
 
     it("refuses a Group Task Activity and a rule with no end", async () => {
