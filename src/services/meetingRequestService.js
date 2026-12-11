@@ -366,6 +366,28 @@ export const meetingRequestService = {
     return { ...request, series_dates: data.ids?.length ?? dates.length };
   },
 
+  /**
+   * Which of these dates are already held at their Venue (#1597): ONE call for the whole list. `items` are
+   * [{ date, startsAt, endsAt, venueId }]; a date with no Venue is left out. `excludeSeriesId` leaves out one
+   * series' own dates, for when that series is being changed. Returns [{ date, venueId, holder }], where
+   * `holder` is the Activity that holds it ({ id, purpose, startsAt, endsAt, applicantName, venueName }).
+   * A convenience only: the database rule still decides when the series is filed (ADR 0038).
+   */
+  async bookedDates({ items, excludeSeriesId = null }) {
+    const wanted = items.filter((i) => i.venueId);
+    if (!wanted.length) return [];
+    const { data, error } = await supabase.rpc('activity_booked_dates', {
+      p_items: wanted.map((i) => ({ starts_at: i.startsAt, ends_at: i.endsAt, venue_id: i.venueId })),
+      p_exclude_series: excludeSeriesId,
+    });
+    if (error) throw new Error(error.message);
+    return (data ?? []).map((r) => ({
+      date: r.item_date,
+      venueId: r.venue_id,
+      holder: { id: r.holder_id, purpose: r.purpose, startsAt: r.starts_at, endsAt: r.ends_at, applicantName: r.applicant_name, venueName: r.venue_name },
+    }));
+  },
+
   /** Every date of the series a request belongs to, first to last, with its Venue and status. Empty for a single Activity. */
   async seriesDates(requestId) {
     const { data: one, error: e1 } = await supabase.from('meeting_requests').select('series_id').eq('id', requestId).maybeSingle();

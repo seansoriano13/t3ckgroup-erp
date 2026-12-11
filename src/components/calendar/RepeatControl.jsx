@@ -68,10 +68,10 @@ export function SeriesDatesList({ dates, timeText, renderDate }) {
 /**
  * The Repeat control of the Activity form (#1592): how often, on which week days, where it ends, and the dates
  * that makes. It holds no rule of its own; `value` is the form's `repeat` (activitySeries.js INITIAL_REPEAT) and
- * `onChange` takes the new one. `startDate` is the form's date, `series` the result of `seriesDates`, `problem`
+ * `onChange` takes the new one. `startDate` is the form's date, `series` the result of `seriesDates`, `skipped` the dates left out and `notice` what still blocks sending while the list shows (#1597), `problem`
  * what stops it from being sent, `timeText` the line shown beside each date.
  */
-export default function RepeatControl({ value, onChange, startDate, series, rule, problem, timeText, latest, renderDate }) {
+export default function RepeatControl({ value, onChange, startDate, series, rule, problem, timeText, latest, renderDate, skipped = [], notice = null }) {
   const set = (patch) => onChange({ ...value, ...patch });
   const setMode = (mode) => {
     // A weekly rule starts on the first date's week day; the person can add more.
@@ -82,6 +82,7 @@ export default function RepeatControl({ value, onChange, startDate, series, rule
   const repeats = value.mode !== 'NONE';
   const weekly = value.mode === 'WEEKLY' || (value.mode === 'CUSTOM' && value.unit === 'week');
   const dates = series?.dates ?? [];
+  const kept = dates.filter((d) => !skipped.includes(d));
 
   return (
     <div className="flex flex-col gap-3 sm:col-span-2" data-testid="repeat-control">
@@ -152,7 +153,8 @@ export default function RepeatControl({ value, onChange, startDate, series, rule
             <Repeat size={12} aria-hidden="true" />
             <span>
               {describeRule(rule, startDate)}
-              {dates.length > 0 && ` · ${dates.length} dates, ${dateWords(dates[0])} to ${dateWords(dates[dates.length - 1])}`}
+              {kept.length > 0 && ` · ${kept.length} dates, ${dateWords(kept[0])} to ${dateWords(kept[kept.length - 1])}`}
+              {skipped.length > 0 && ` (${skipped.length} skipped)`}
             </span>
           </p>
           {problem ? (
@@ -160,6 +162,7 @@ export default function RepeatControl({ value, onChange, startDate, series, rule
           ) : (
             <>
               <SeriesDatesList dates={dates.map((date) => ({ date }))} timeText={timeText} renderDate={renderDate} />
+              {notice && <p className="mt-1 text-xs text-destructive" data-testid="problem-booked">{notice}</p>}
               {series?.capped && (
                 <p className="mt-1 text-xs text-muted-foreground" data-testid="series-capped">
                   A series stops at one year ahead ({dateWords(latest)}), so it ends there.
