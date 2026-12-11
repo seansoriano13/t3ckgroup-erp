@@ -246,6 +246,7 @@ begin
     into v_recipients
   from public.employees e
   where not coalesce(e.is_deleted, false)
+    and e.id is distinct from p_actor
     and (
       e.id = any (v_purchasing)
       or exists (

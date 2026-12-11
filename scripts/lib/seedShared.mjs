@@ -195,6 +195,8 @@ export const SEED_TABLES = [
 
 /** Tables the migrations build that the seed deliberately leaves out, each with why. */
 export const SEED_EXCLUDED_TABLES = {
+  sor_stage_notices:
+    "Stage notices (#1401): a record of notices already sent to real people. A local stack makes its own.",
   approval_types:
     "Approval engine (#1508): types and steps are inserted by the migration itself, so a seed would only replace them with whatever the remote held.",
   approval_steps:
