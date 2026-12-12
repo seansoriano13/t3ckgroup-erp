@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 
 let phone = true;
-vi.mock("@/hooks/useScreenBand", () => ({ useIsPhone: () => phone, useRoomy: () => !phone }));
+let laptop = false;
+vi.mock("@/hooks/useScreenBand", () => ({ useIsPhone: () => phone, useRoomy: () => !phone, LAPTOP_UP_QUERY: "laptop-up" }));
+vi.mock("@/hooks/useMediaQuery", () => ({ useMediaQuery: (query) => query === "laptop-up" && laptop }));
 
 import RecordWithRail from "./RecordWithRail";
 
@@ -39,6 +41,19 @@ describe("RecordWithRail (#1376)", () => {
     );
     expect(screen.getByText("Card")).toBeInTheDocument();
     expect(screen.queryByText(/Your move/)).not.toBeInTheDocument();
+  });
+
+  it("from 1024px shows the card on the page, with no Your move button", () => {
+    phone = false;
+    laptop = true;
+    render(
+      <RecordWithRail status="Sign Check by" rail={<p>Card</p>}>
+        <p>Body</p>
+      </RecordWithRail>,
+    );
+    laptop = false;
+    expect(screen.getByText("Card")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Your move/ })).not.toBeInTheDocument();
   });
 
   it("with no rail draws only the body", () => {
