@@ -5879,25 +5879,27 @@ begin
   if v_series is null then
     return 0;
   end if;
+  -- #1662: a date changed on its own waits for its own answer.
   select coalesce(array_agg(q.id order by q.starts_at), '{}') into v_ids
     from (select m.id, m.starts_at from public.meeting_requests m
-           where m.series_id = v_series and m.id <> p_anchor and m.status = 'PENDING_HR'
+           where m.series_id = v_series and m.id <> p_anchor and m.status = 'PENDING_HR' and not m.series_changed
            order by m.starts_at for update) q;
-  if coalesce(array_length(v_ids, 1), 0) = 0 then
-    return 0;
+  if coalesce(array_length(v_ids, 1), 0) > 0 then
+    update public.meeting_requests set
+      status = p_to,
+      hr_decided_by = p_actor,
+      hr_decided_at = now(),
+      hr_note = p_note,
+      return_note = case when p_to = 'RETURNED' then p_note else return_note end,
+      returned_by = case when p_to = 'RETURNED' then p_actor else returned_by end
+    where id = any(v_ids);
+    foreach v_id in array v_ids loop
+      perform public.log_meeting_request_event(v_id, p_actor, p_action, 'PENDING_HR', p_to, null, p_note);
+    end loop;
   end if;
-  update public.meeting_requests set
-    status = p_to,
-    hr_decided_by = p_actor,
-    hr_decided_at = now(),
-    hr_note = p_note,
-    return_note = case when p_to = 'RETURNED' then p_note else return_note end,
-    returned_by = case when p_to = 'RETURNED' then p_actor else returned_by end
-  where id = any(v_ids);
-  foreach v_id in array v_ids loop
-    perform public.log_meeting_request_event(v_id, p_actor, p_action, 'PENDING_HR', p_to, null, p_note);
-  end loop;
-  return array_length(v_ids, 1);
+  -- #1662: the anchor has its answer now; a date still waiting (one changed on its own) takes the anchor over.
+  perform public._activity_series_repoint(v_series);
+  return coalesce(array_length(v_ids, 1), 0);
 end;
 $function$
 ;
