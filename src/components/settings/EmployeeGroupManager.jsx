@@ -5,6 +5,7 @@ import { Plus, Archive, ArchiveRestore, Trash2, Users, ChevronDown, ChevronUp } 
 import toast from "react-hot-toast";
 
 import { Button } from "@/components/ui/button";
+import EmptyState from "@/components/ui/EmptyState";
 import PageLoading from "@/components/ui/PageLoading";
 import { RequiredMark } from "@/components/ui/RequiredMark";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
@@ -101,12 +102,11 @@ export default function EmployeeGroupManager() {
             }}
             className="mb-5 grid gap-3 rounded-xl border border-border bg-muted/20 p-4 sm:grid-cols-[1fr_1.5fr_auto] sm:items-end"
           >
-            <FieldBox inline className="space-y-1">
-              <span className="text-xs font-bold text-muted-foreground">Name<RequiredMark /></span>
+            {/* Labels sit above their inputs, so both fields line up and keep their full width. */}
+            <FieldBox label="Name" required bare>
               <Input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="e.g. Purchasing" required />
             </FieldBox>
-            <FieldBox inline className="space-y-1">
-              <span className="text-xs font-bold text-muted-foreground">Description (optional)</span>
+            <FieldBox label="Description (optional)" bare>
               <Input value={newDescription} onChange={(e) => setNewDescription(e.target.value)} />
             </FieldBox>
             <div className="flex items-center gap-2">
@@ -130,7 +130,7 @@ export default function EmployeeGroupManager() {
         {isLoading ? (
           <PageLoading label="employee groups" className="py-6" />
         ) : groups.length === 0 ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">No Employee Groups yet.</p>
+          <EmptyState icon={Users} title="No Employee Groups yet" description="Add the first one with New Group." className="py-8" />
         ) : (
           <div className="space-y-2.5">
             {[...active, ...archived].map((group) => (
@@ -202,12 +202,10 @@ function GroupCard({ group, isOpen, onToggle, busy, onRename, onSetMembers, onSe
       {isOpen && (
         <div className="space-y-4 border-t border-border p-4">
           <div className="grid gap-3 sm:grid-cols-[1fr_1.5fr_auto] sm:items-end">
-            <FieldBox inline className="space-y-1">
-              <span className="text-xs font-bold text-muted-foreground">Name</span>
+            <FieldBox label="Name" bare>
               <Input value={name} onChange={(e) => setName(e.target.value)} />
             </FieldBox>
-            <FieldBox inline className="space-y-1">
-              <span className="text-xs font-bold text-muted-foreground">Description</span>
+            <FieldBox label="Description" bare>
               <Input value={description} onChange={(e) => setDescription(e.target.value)} />
             </FieldBox>
             <Button

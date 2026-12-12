@@ -135,14 +135,14 @@ export default function FilesPage() {
       title="Files"
       description="Files people attached across the app. You only see files from records you can open."
       toolbar={
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
           <Input
             value={text}
             onChange={(e) => setText(e.target.value)}
             icon={Search}
             placeholder="Search by file name"
             aria-label="Search files by name"
-            containerClassName="w-64 max-w-full"
+            containerClassName="min-w-0 flex-1 sm:w-64 sm:flex-none"
           />
           <SelectField
             value={module}
