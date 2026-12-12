@@ -16,7 +16,7 @@ function RailSection({ title, count, children }) {
     <section className="flex flex-col gap-2.5" aria-label={title}>
       <h3 className="flex items-baseline justify-between text-label font-bold uppercase tracking-wider text-muted-foreground">
         {title}
-        <span className="font-mono text-sm tabular-nums">{count}</span>
+        <span className="text-sm tabular-nums">{count}</span>
       </h3>
       {children}
     </section>
@@ -122,7 +122,7 @@ export default function DayRail({ ymd, entries, layers, venues, todayYmd, onOpen
                       <span className="text-xs font-medium text-muted-foreground">{here.length ? `${here.length} booked` : 'Free all day'}</span>
                     </span>
                     <VenueStrip venue={v} meetings={here} ymd={ymd} onOpen={onOpenEntry} onPickSlot={onPickSlot} />
-                    <div className="flex justify-between font-mono text-[11px] text-muted-foreground" aria-hidden>
+                    <div className="flex justify-between text-[11px] tabular-nums text-muted-foreground" aria-hidden>
                       {STRIP_RULER.map((r) => (
                         <span key={r}>{r}</span>
                       ))}
@@ -133,7 +133,7 @@ export default function DayRail({ ymd, entries, layers, venues, todayYmd, onOpen
                           <span className={cn('block truncate text-sm font-medium', m.status === 'PENDING' && 'italic text-muted-foreground')}>
                             {m.title}
                           </span>
-                          <span className="block font-mono text-xs tabular-nums text-muted-foreground" data-testid="rail-time">
+                          <span className="block text-xs tabular-nums text-muted-foreground" data-testid="rail-time">
                             {time12(m.starts_at)}–{time12(m.ends_at)}
                           </span>
                           {m.status === 'PENDING' && (
@@ -163,7 +163,7 @@ export default function DayRail({ ymd, entries, layers, venues, todayYmd, onOpen
                   <span className={cn('block truncate text-sm font-medium', m.status === 'PENDING' && 'italic text-muted-foreground')}>{m.title}</span>
                   <span className="block truncate text-xs text-muted-foreground">
                     {styleOf(m).label} ·{' '}
-                    <span className="font-mono tabular-nums" data-testid="rail-time">
+                    <span className="tabular-nums" data-testid="rail-time">
                       {time12(m.starts_at)}–{time12(m.ends_at)}
                     </span>
                   </span>
@@ -186,7 +186,7 @@ export default function DayRail({ ymd, entries, layers, venues, todayYmd, onOpen
                 <span className={cn('flex-1 truncate text-left text-sm font-medium', e.status === 'PENDING' && 'italic text-muted-foreground')}>
                   {e.employee?.name}
                 </span>
-                <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                <span className="text-xs tabular-nums text-muted-foreground">
                   {time12(e.starts_at)}–{time12(e.ends_at)}
                 </span>
               </Button>
