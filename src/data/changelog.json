@@ -14,7 +14,12 @@
             "The main button at the top of Purchase Requests, IPAS, Transmittals, OPEX and S0 Evaluation is now the same size as everywhere else.",
             "In a Purchase Request, the item list switches to stacked rows when the window is too narrow for the full table, so no column is cut off.",
             "On the SOR register's Archived and Deleted views, the search box sits in the same place as on the List.",
-            "Bulk Return and Bulk HR Verification open in the same window style as other forms."
+            "Bulk Return and Bulk HR Verification open in the same window style as other forms.",
+            "In a Purchase Request, Members and Chat open in a drawer on the right, so the item list keeps the window's full width.",
+            "HR Management's Categories tab has its search in the same place as Employees, and the same frame and loading message.",
+            "The SOR register's Archived and Deleted views now show page numbers for long lists.",
+            "Add Employee, Edit Employee, Register SOR and the category form open in the same window style as other forms.",
+            "On the Calendar, the month name is smaller and My Activities sits beside the other panel button."
         ]
     },
     {

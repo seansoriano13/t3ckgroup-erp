@@ -9,6 +9,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useTableSort } from "@/hooks/useTableSort";
+import { usePaging } from "@/hooks/usePaging";
+import { TablePager } from "@/components/ui/TablePager";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { Archive, ArchiveRestore } from "lucide-react";
@@ -53,7 +55,10 @@ export default function ArchivedOpportunitiesView({ isSuperAdmin, search = "" })
     const q = search.trim().toLowerCase();
     return q ? unsortedRows.filter((o) => matchesSorSearch(o, q)) : unsortedRows;
   }, [unsortedRows, search]);
-  const { sorted: rows, sort, toggle } = useTableSort(searched, ARCHIVED_SORT);
+  const { sorted, sort, toggle } = useTableSort(searched, ARCHIVED_SORT);
+  // Paged like the List, so a long bin stays one screen of rows.
+  const paging = usePaging(sorted);
+  const rows = paging.rows;
 
   const unarchive = useMutation({
     mutationFn: (id) => opportunityService.setArchived(id, false),
@@ -152,6 +157,7 @@ export default function ArchivedOpportunitiesView({ isSuperAdmin, search = "" })
               ))}
             </TableBody>
           </Table>
+          {paging.total > 0 && <TablePager {...paging} noun="archived SORs" />}
       </div>
     </div>
   );

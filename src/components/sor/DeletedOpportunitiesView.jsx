@@ -9,6 +9,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useTableSort } from "@/hooks/useTableSort";
+import { usePaging } from "@/hooks/usePaging";
+import { TablePager } from "@/components/ui/TablePager";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { Trash2, RotateCcw, AlertTriangle } from "lucide-react";
@@ -67,7 +69,10 @@ export default function DeletedOpportunitiesView({ currentUserId, isSuperAdmin, 
     if (!q) return unsortedRows;
     return unsortedRows.filter((o) => matchesSorSearch(o, q));
   }, [unsortedRows, search]);
-  const { sorted: rows, sort, toggle } = useTableSort(searched, DELETED_SORT);
+  const { sorted, sort, toggle } = useTableSort(searched, DELETED_SORT);
+  // Paged like the List, so a long bin stays one screen of rows.
+  const paging = usePaging(sorted);
+  const rows = paging.rows;
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ["deletedOpportunities"] });
@@ -226,6 +231,7 @@ export default function DeletedOpportunitiesView({ currentUserId, isSuperAdmin, 
             })}
           </TableBody>
         </Table>
+        {paging.total > 0 && <TablePager {...paging} noun="deleted SORs" />}
 
       {purgeTarget && (
         <Dialog

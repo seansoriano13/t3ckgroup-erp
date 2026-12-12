@@ -36,7 +36,7 @@ export default function CalendarAgenda({ anchor, entries, onOpenEntry, todayYmd,
 
   return (
     <div className="flex min-w-0 flex-col gap-3" data-testid="calendar-agenda">
-      <div className="rounded-2xl border border-mauve-5 bg-background p-1" role="group" aria-label="Month">
+      <div className="rounded-xl border border-mauve-5 bg-background p-1" role="group" aria-label="Month">
         <div className="grid grid-cols-7">
           {WEEKDAYS.map((d, i) => (
             <div key={i} className="py-1 text-center text-label font-bold uppercase text-muted-foreground">

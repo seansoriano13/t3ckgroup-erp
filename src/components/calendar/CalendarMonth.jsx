@@ -231,7 +231,7 @@ export default function CalendarMonth({ anchor, entries, onOpenEntry, todayYmd, 
       ref={grid}
       onKeyDown={onKeyDown}
       className={cn(
-        'flex flex-col overflow-hidden rounded-2xl border border-mauve-5 bg-background',
+        'flex flex-col overflow-hidden rounded-xl border border-mauve-5 bg-background',
         fill ? 'min-h-0 flex-1' : 'laptop:h-[max(22rem,calc(100dvh-16rem))]',
       )}
       role="group"

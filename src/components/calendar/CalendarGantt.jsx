@@ -262,7 +262,7 @@ export default function CalendarGantt({ days, entries, layers, venues, todayYmd,
     <div className="relative min-w-0">
       <div
         ref={chart}
-        className="max-h-[calc(100vh-16rem)] min-h-96 min-w-0 overflow-auto rounded-2xl border border-mauve-6 bg-background"
+        className="max-h-[calc(100vh-16rem)] min-h-96 min-w-0 overflow-auto rounded-xl border border-mauve-6 bg-background"
         data-testid="calendar-gantt"
       >
         <AnimatePresence mode="wait" initial={false} custom={dir}>
