@@ -19,7 +19,12 @@
             "HR Management's Categories tab has its search in the same place as Employees, and the same frame and loading message.",
             "The SOR register's Archived and Deleted views now show page numbers for long lists.",
             "Add Employee, Edit Employee, Register SOR and the category form open in the same window style as other forms.",
-            "On the Calendar, the month name is smaller and My Activities sits beside the other panel button."
+            "On the Calendar, the month name is smaller and My Activities sits beside the other panel button.",
+            "Log Task uses the same window as the rest of the app, with Create more and Log Task in its footer.",
+            "On the SOR Board, the Sales Flow picker and the card size switch sit in the filter row, so there is one row of controls.",
+            "My Tasks has one page counter under the table, with Load older tasks beside it.",
+            "Document Center shows two columns on a laptop: choose and order on the left, and the preview stays in view on the right.",
+            "Settings lists its sections in groups down the left on a laptop, and each Purchasing setting is its own card."
         ]
     },
     {

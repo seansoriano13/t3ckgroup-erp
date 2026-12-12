@@ -7,8 +7,6 @@ import {
   Clock,
   TriangleAlert,
   Eye,
-  ChevronLeft,
-  ChevronRight,
   ListChecks,
 } from "lucide-react";
 import Avatar from "./Avatar";
@@ -24,7 +22,7 @@ import { TASK_STATUS } from "../constants/status";
 import { ArrowUpRight } from "lucide-react";
 
 import { getChecklistProgress } from "../utils/checklist";
-import { SelectField } from "@/components/ui/SelectField";
+import { TablePager } from "@/components/ui/TablePager";
 import {
   Table,
   TableBody,
@@ -96,6 +94,7 @@ export default function TaskTableView({
   onView,
   filtered = false,
   onClearFilters,
+  footerEnd = null,
 }) {
   const { user } = useAuth();
   const avatarMap = useEmployeeAvatarMap();
@@ -460,71 +459,22 @@ export default function TaskTableView({
               })}
             </TableBody>
           </Table>
-      </div>
-
-      {/* Pagination Footer */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-1 py-1 text-xs text-muted-foreground">
-        <div className="flex items-center gap-2">
-          <span>
-            Showing{" "}
-            <span className="font-semibold text-foreground">
-              {(currentPage - 1) * pageSize + 1}
-            </span>{" "}
-            to{" "}
-            <span className="font-semibold text-foreground">
-              {Math.min(currentPage * pageSize, sortedTasks.length)}
-            </span>{" "}
-            of{" "}
-            <span className="font-semibold text-foreground">
-              {sortedTasks.length}
-            </span>{" "}
-            tasks
-          </span>
-          <span className="text-border">|</span>
-          <div className="flex items-center gap-1.5">
-            <span>Rows:</span>
-            <SelectField
-              value={pageSize}
-              onChange={(next) => {
-                setPageSize(Number(next));
-                setCurrentPage(1);
-              }}
-              options={[10, 25, 50].map((n) => ({ value: n, label: String(n) }))}
-              size="sm"
-            />
-          </div>
-        </div>
-
-        {/* Page Nav Controls */}
-        {totalPages > 1 && (
-          <div className="flex items-center gap-1.5">
-            <Button
-              variant="outline"
-              size="icon-sm"
-              disabled={currentPage === 1}
-              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-              className="rounded-md bg-card text-foreground max-md:size-10"
-              title="Previous Page"
-            >
-              <ChevronLeft size={14} />
-            </Button>
-
-            <span className="px-2 text-xs font-semibold text-foreground">
-              Page {currentPage} of {totalPages}
-            </span>
-
-            <Button
-              variant="outline"
-              size="icon-sm"
-              disabled={currentPage === totalPages}
-              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-              className="rounded-md bg-card text-foreground max-md:size-10"
-              title="Next Page"
-            >
-              <ChevronRight size={14} />
-            </Button>
-          </div>
-        )}
+          {/* One pager for the table. The page passes "Load older tasks" as footerEnd, so the
+              two ways of seeing more sit in the same bar. */}
+          <TablePager
+            total={sortedTasks.length}
+            page={currentPage}
+            pageSize={pageSize}
+            totalPages={totalPages}
+            setPage={setCurrentPage}
+            setPageSize={(n) => {
+              setPageSize(Number(n));
+              setCurrentPage(1);
+            }}
+            noun="tasks"
+          >
+            {footerEnd}
+          </TablePager>
       </div>
     </div>
   );

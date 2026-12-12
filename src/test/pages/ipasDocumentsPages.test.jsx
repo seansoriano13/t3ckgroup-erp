@@ -565,7 +565,7 @@ describe("IPAS settings: document kinds and Item Locations", () => {
     await user.click(await screen.findByRole("option", { name: "Import" }));
     await user.click(screen.getByRole("combobox", { name: "New document kind: used for" }));
     await user.click(await screen.findByRole("option", { name: "Filing" }));
-    await user.click(screen.getByRole("button", { name: "Add" }));
+    await user.click(within(screen.getByTestId("ipas-lists")).getByRole("button", { name: "Add" }));
 
     await waitFor(() =>
       expect(db.rows("ipas_options").find((o) => o.label === "Customs Permit")).toMatchObject({ list: "document_kind", applies_to: "import", used_for: "filing" }),

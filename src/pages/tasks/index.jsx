@@ -375,6 +375,12 @@ export default function TasksPage() {
     }));
   };
 
+  const loadOlder = hasNextPage ? (
+    <Button variant="outline" size="sm" disabled={isFetchingNextPage} onClick={() => fetchNextPage()}>
+      {isFetchingNextPage ? "Loading…" : "Load older tasks"}
+    </Button>
+  ) : null;
+
   return (
     <PageShell
       title={title}
@@ -435,6 +441,7 @@ export default function TasksPage() {
             onClearFilters={clearAllFilters}
             onView={(task) => openTask(task.id, searchTerm)}
             onSilentUpdate={(payload) => editTaskMutation.mutateAsync(payload)}
+            footerEnd={loadOlder}
           />
         </div>
       ) : (
@@ -658,16 +665,9 @@ export default function TasksPage() {
       </div>
       )}
 
-      {hasNextPage && (
-        <div className="flex justify-center pb-10">
-          <Button
-            variant="outline"
-            disabled={isFetchingNextPage}
-            onClick={() => fetchNextPage()}
-          >
-            {isFetchingNextPage ? "Loading…" : "Load older tasks"}
-          </Button>
-        </div>
+      {/* In the table, "Load older tasks" sits in the table's pager; the grid keeps it below. */}
+      {viewMode !== "table" && hasNextPage && (
+        <div className="flex justify-center pb-10">{loadOlder}</div>
       )}
 
     </PageShell>

@@ -226,6 +226,8 @@ export default function OpportunitiesPage() {
   const [leadSourceFilter, setLeadSourceFilter] = useState("ALL");
   const [projectTypeFilter, setProjectTypeFilter] = useState("ALL");
   const [saleTypeFilter, setSaleTypeFilter] = useState("ALL");
+  // On the Board, its Sales Flow picker and card density render into this spot in the filter row.
+  const [boardSlot, setBoardSlot] = useState(null);
   const [departmentFilter, setDepartmentFilter] = useState("ALL");
   const [subDeptFilter, setSubDeptFilter] = useState("ALL");
   const [ownershipRole, setOwnershipRole] = useState("ALL");
@@ -708,7 +710,7 @@ export default function OpportunitiesPage() {
     stageFilter !== "ALL" ||
     leadSourceFilter !== "ALL" ||
     projectTypeFilter !== "ALL" ||
-    saleTypeFilter !== "ALL" ||
+    (view !== "board" && saleTypeFilter !== "ALL") ||
     departmentFilter !== "ALL" ||
     subDeptFilter !== "ALL" ||
     ownershipRole !== "ALL" ||
@@ -730,7 +732,7 @@ export default function OpportunitiesPage() {
     stageFilter !== "ALL",
     leadSourceFilter !== "ALL",
     projectTypeFilter !== "ALL",
-    saleTypeFilter !== "ALL",
+    view !== "board" && saleTypeFilter !== "ALL",
     departmentFilter !== "ALL",
     subDeptFilter !== "ALL",
     ownershipRole !== "ALL",
@@ -744,7 +746,8 @@ export default function OpportunitiesPage() {
     setStageFilter("ALL");
     setLeadSourceFilter("ALL");
     setProjectTypeFilter("ALL");
-    setSaleTypeFilter("ALL");
+    // On the Board this is the Sales Flow picker, not a filter, so Clear all leaves it.
+    if (view !== "board") setSaleTypeFilter("ALL");
     setDepartmentFilter("ALL");
     setSubDeptFilter("ALL");
     setOwnershipRole("ALL");
@@ -814,7 +817,10 @@ export default function OpportunitiesPage() {
               onChange={setProjectTypeFilter}
               className={FIELD}
             />
-            <SaleTypeFilter saleTypes={allSaleTypes} value={saleTypeFilter} onChange={setSaleTypeFilter} className={FIELD} />
+            {/* On the Board the Sales Flow picker in the row already chooses this. */}
+            {view !== "board" && (
+              <SaleTypeFilter saleTypes={allSaleTypes} value={saleTypeFilter} onChange={setSaleTypeFilter} className={FIELD} />
+            )}
             <FilterSelect
               icon={Tag}
               label="All Stages"
@@ -890,6 +896,8 @@ export default function OpportunitiesPage() {
               <X size={12} className="shrink-0" />
             </Button>
           )}
+
+          {view === "board" && <div ref={setBoardSlot} className="flex items-center gap-2" />}
 
           {view === "list" && (
             <ColumnsMenu
@@ -997,6 +1005,7 @@ export default function OpportunitiesPage() {
             saleTypeFilter={saleTypeFilter}
             onSaleTypeChange={setSaleTypeFilter}
             onSwitchToList={() => changeView("list")}
+            toolbarSlot={boardSlot}
           />
         ) : filtered.length === 0 ? (
           <EmptyState
