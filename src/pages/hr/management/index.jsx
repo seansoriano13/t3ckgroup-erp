@@ -69,6 +69,8 @@ function CopyIdButton({ id, className = "" }) {
 const STICKY_ACTIONS = "sticky right-0 z-[1] text-right";
 // Balances and Role Flags only fit from 1600px; below that they live in the Edit window.
 const WIDE_ONLY = "hidden min-[1600px]:table-cell";
+// Hidden from 768 to 1023px only: the phone cards and laptops still show it.
+const TABLET_HIDDEN = "md:max-lg:hidden";
 
 export default function EmployeeManagement() {
   const queryClient = useQueryClient();
@@ -343,19 +345,20 @@ export default function EmployeeManagement() {
       >
         {activeTab === "employees" ? (
           <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
+            {/* Table brings its own sideways scroll box, so the frame holds no second one. */}
             <div className="overflow-hidden rounded-xl border border-border bg-card">
-            <div className="overflow-x-auto">
               <Table scrollCue stackOnPhone tableId="hr-employees" className="whitespace-nowrap">
                 <TableHeader>
                   <TableRow>
                     <TableHead id="name" phone="title">Name</TableHead>
-                    <TableHead id="email" phone="meta">Email</TableHead>
+                    {/* Email and Company make room for Role and Status on a tablet: the email moves under the name. */}
+                    <TableHead id="email" phone="meta" className={TABLET_HIDDEN}>Email</TableHead>
                     <TableHead id="department" phone="meta">Department</TableHead>
                     {/* Sub-department only has room from 1440px. */}
                     <TableHead id="sub-dept" phone="hide" className="hidden min-[1440px]:table-cell">Sub-Dept</TableHead>
                     <TableHead id="role" phone="badge">Role</TableHead>
                     <TableHead id="status" phone="hide">Status</TableHead>
-                    <TableHead id="company" phone="hide">Company</TableHead>
+                    <TableHead id="company" phone="hide" className={TABLET_HIDDEN}>Company</TableHead>
                     <TableHead id="balances" phone="hide" className={WIDE_ONLY}>Balances</TableHead>
                     <TableHead id="role-flags" phone="hide" className={WIDE_ONLY}>Role Flags</TableHead>
                     <TableHead id="actions" phone="meta" className={`${STICKY_ACTIONS} bg-muted`}>Actions</TableHead>
@@ -384,27 +387,33 @@ export default function EmployeeManagement() {
                         onClick={() => handleEdit(emp)}
                         className="group cursor-pointer"
                       >
-                        <TableCell className="text-sm font-bold text-foreground flex items-center gap-3">
-                          <Avatar
-                            src={resolvedAvatars[emp.id]}
-                            name={emp.name}
-                            size="md"
-                            className="size-8"
-                          />
-                          <div className="truncate">
-                            <p className="font-black text-foreground">
-                              <HighlightText
-                                text={emp.name}
-                                search={searchTerm}
-                              />
-                            </p>
+                        <TableCell className="text-sm font-bold text-foreground">
+                          {/* The flex sits on an inner box: a flex table cell drifts out of line with its row. */}
+                          <div className="flex items-center gap-3">
+                            <Avatar
+                              src={resolvedAvatars[emp.id]}
+                              name={emp.name}
+                              size="md"
+                              className="size-8 shrink-0"
+                            />
+                            <div className="min-w-0 truncate">
+                              <p className="font-black text-foreground">
+                                <HighlightText
+                                  text={emp.name}
+                                  search={searchTerm}
+                                />
+                              </p>
+                              <p className="hidden max-w-[14rem] truncate text-xs font-normal text-muted-foreground md:max-lg:block" title={emp.email}>
+                                <HighlightText text={emp.email} search={searchTerm} />
+                              </p>
 
-                            {!!user?.isSuperAdmin && emp.id && <CopyIdButton id={emp.id} />}
+                              {!!user?.isSuperAdmin && emp.id && <CopyIdButton id={emp.id} />}
+                            </div>
                           </div>
                         </TableCell>
                         {/* Below 1440 the email is clipped so Company never slides under Actions. */}
                         <TableCell
-                          className="text-sm text-muted-foreground max-w-[12rem] truncate min-[1440px]:max-w-none"
+                          className={`text-sm text-muted-foreground max-w-[12rem] truncate min-[1440px]:max-w-none ${TABLET_HIDDEN}`}
                           title={emp.email}
                         >
                           <HighlightText text={emp.email} search={searchTerm} />
@@ -444,7 +453,7 @@ export default function EmployeeManagement() {
                             <span className="text-muted-foreground text-xs italic">-</span>
                           )}
                         </TableCell>
-                        <TableCell className="text-sm">
+                        <TableCell className={`text-sm ${TABLET_HIDDEN}`}>
                           {emp.company?.name ? (
                             <span className="text-muted-foreground">{emp.company.name}</span>
                           ) : (
@@ -539,7 +548,7 @@ export default function EmployeeManagement() {
                   )}
                 </TableBody>
               </Table>
-            </div>
+            
             {!isError && !isLoading && filteredEmployees.length > 0 && <TablePager {...paging} noun="employees" />}
             </div>
           </div>

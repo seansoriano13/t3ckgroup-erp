@@ -72,8 +72,8 @@ export default function PurchaseRequestView({ requestId, focusChat = false, tab 
   return (
     <RequestApprovalRail request={request}>
       <div className={cn("flex flex-col gap-4", className)}>
-        <div className="flex items-center gap-x-3">
-          <div className="min-w-0 flex-1">
+        <div className="flex items-start gap-x-3">
+          <div className="min-w-0 flex-1 py-1">
             <RequestPills request={request} />
           </div>
           <div className="flex shrink-0 items-center gap-2" role="group" aria-label="Side panel">

@@ -157,7 +157,8 @@ export default function OpexList({ openS0 = null, children }) {
         ]}
       />
       <FilterBar
-        search={{ value: search, onChange: setSearch, placeholder: "Search S0 or project" }}
+        // A shorter search floor keeps the download button on the same row at 768px (it wrapped alone).
+        search={{ value: search, onChange: setSearch, placeholder: "S0 or project", containerClassName: "sm:min-w-36" }}
         chips={
           <FilterSelect
             icon={CalendarClock}

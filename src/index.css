@@ -215,7 +215,7 @@
 
   /* The larger size: a record's headline pills (PropertyPills), 28px like the header buttons beside them (#1379). */
   .property-pill.size-md {
-    @apply h-7 px-3 py-0 text-[13px] font-normal text-foreground;
+    @apply h-7 max-w-full px-3 py-0 text-[13px] font-normal whitespace-nowrap text-foreground;
   }
 
   .property-pill.static {
