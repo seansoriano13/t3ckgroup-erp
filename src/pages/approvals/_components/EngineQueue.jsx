@@ -254,7 +254,7 @@ export function EngineQueue({ typeKey = null, typeKeys = null }) {
             );
           }}
           empty={{
-            title: narrowed ? `No ${narrowed.label.replace(/s$/, "")} is waiting for approval` : "Nothing is waiting for your approval",
+            title: narrowed ? `No ${narrowed.singular ?? narrowed.label} is waiting for approval` : "Nothing is waiting for your approval",
             description: "Approvals that need your answer show up here, oldest first.",
           }}
         />
