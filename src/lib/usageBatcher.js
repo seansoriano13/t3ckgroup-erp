@@ -7,10 +7,12 @@
 //
 // Send rules, because prod once ran out of memory from bursts of requests:
 //   * at most one send per window (5 minutes), started by the first visit after a send;
-//   * plus one when the tab is hidden or closed, but never sooner than HIDE_GAP_MS after the last send,
+//   * plus one when the tab is hidden, but never sooner than HIDE_GAP_MS after the last send,
 //     so hiding and showing a tab again and again cannot become a burst of writes;
+//   * plus one when the page is closing (#1667), gap or not, even with a send in flight: memory is about to go,
+//     and only pages visited since the last send are in it, so it takes real page visits to send again;
 //   * a batch is taken out of memory before it is sent: a failed send is dropped, never retried;
-//   * only one send is in flight at a time.
+//   * otherwise only one send is in flight at a time.
 
 export const WINDOW_MS = 5 * 60 * 1000;
 export const HIDE_GAP_MS = 60 * 1000;
@@ -51,7 +53,7 @@ export function createUsageBatcher({
   const counts = new Map();
   let timer = null;
   let lastSendAt = null;
-  let inFlight = false;
+  let inFlight = 0;
 
   const pendingPages = () => counts.size;
 
@@ -65,11 +67,11 @@ export function createUsageBatcher({
     return rows;
   }
 
-  function dispatch(keepalive) {
-    if (inFlight || counts.size === 0) return false;
+  function dispatch(keepalive, closing = false) {
+    if ((inFlight && !closing) || counts.size === 0) return false;
     const rows = takeBatch();
     lastSendAt = now();
-    inFlight = true;
+    inFlight += 1;
     let outcome;
     try {
       outcome = Promise.resolve(send(rows, { keepalive }));
@@ -78,7 +80,7 @@ export function createUsageBatcher({
     }
     // A failed batch is dropped: it is already out of memory and nothing asks for it again.
     outcome.catch(() => {}).finally(() => {
-      inFlight = false;
+      inFlight -= 1;
     });
     return true;
   }
@@ -115,14 +117,26 @@ export function createUsageBatcher({
     },
 
     /**
-     * The tab was hidden or is closing: send what is held, once. Sooner than `hideGapMs` after the last
-     * send, it keeps holding (the window timer sends it); a hide while a send is in flight does the same.
+     * The tab was hidden: send what is held, once. Sooner than `hideGapMs` after the last send, it keeps
+     * holding (the window timer sends it); a hide while a send is in flight does the same.
      */
     hidden() {
       if (counts.size === 0 || inFlight) return false;
       if (lastSendAt !== null && now() - lastSendAt < hideGapMs) return false;
       cancelTimer();
       const sent = dispatch(true);
+      arm();
+      return sent;
+    },
+
+    /**
+     * The page is closing (#1667): send what is held now, with keepalive, even inside the gap or with a send in
+     * flight, because the window timer will never run. One batch, as always; anything past it is lost.
+     */
+    closing() {
+      if (counts.size === 0) return false;
+      cancelTimer();
+      const sent = dispatch(true, true);
       arm();
       return sent;
     },

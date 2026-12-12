@@ -3,7 +3,8 @@
  *
  * The cast:
  *   ordinary     creates the hand-made task, and is not a Group Task manager -> "the creator"
- *   head         is a Group Task manager, and not a member of the task        -> "a manager"
+ *   head         is a Group Task manager, made a member of the task below     -> "a manager"
+ *   hr           is a Group Task manager who cannot see the task             -> refused (#1665)
  *   outsider     a member of the task                                         -> "a member"
  *   dealOwner    creates the task an SOR stage made                           -> "stage-created"
  *   support      on nothing                                                   -> cannot read the task
@@ -127,7 +128,19 @@ describe("adding a Reference", () => {
         expect(await rowsFor(handTask)).toHaveLength(2)
     })
 
-    it("lets a Group Task manager add one to a task they did not make", async () => {
+    it("refuses a Group Task manager who cannot see the task, and says it was not found (#1665)", async () => {
+        const result = await add("hr", handTask, "SOR", stageSorId)
+        expect(result.error).not.toBeNull()
+        expect(result.error.code).toBe("42501")
+        expect(result.error.message).toMatch(/not found/)
+        expect(await rowsFor(handTask)).toHaveLength(2)
+    })
+
+    it("lets a Group Task manager who can see the task add one to a task they did not make", async () => {
+        const member = await svc()
+            .from("committee_task_members")
+            .insert({ committee_task_id: handTask, employee_id: ids.head, task_description: `${MARKER} Check the stand` })
+        expect(member.error, member.error?.message).toBeNull()
         const result = await add("head", handTask, "SOR", stageSorId)
         expect(result.error, result.error?.message).toBeNull()
     })
@@ -227,7 +240,15 @@ describe("removing a Reference", () => {
         expect(log.data).toHaveLength(1)
     })
 
-    it("lets a Group Task manager remove one", async () => {
+    it("refuses a Group Task manager who cannot see the task (#1665)", async () => {
+        const rows = await rowsFor(handTask)
+        const result = await remove("hr", rows[0].id)
+        expect(result.error).not.toBeNull()
+        expect(result.error.code).toBe("42501")
+        expect(await rowsFor(handTask)).toHaveLength(rows.length)
+    })
+
+    it("lets a Group Task manager who can see the task remove one", async () => {
         const rows = await rowsFor(handTask)
         const result = await remove("head", rows[0].id)
         expect(result.error, result.error?.message).toBeNull()

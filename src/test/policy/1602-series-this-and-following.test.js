@@ -238,7 +238,7 @@ describe("the anchor follows the dates that wait (the current path)", () => {
         expect((await rows(s.ids)).map((r) => r.status)).toEqual(["APPROVED", "APPROVED", "APPROVED"])
     })
 
-    it("sends several approved dates back as ONE item: the earliest becomes the anchor and the others follow it", async () => {
+    it("sends several approved dates back as ONE item; each date changed on its own gets its own answer (#1662)", async () => {
         const venue = await newVenue()
         const s = await fileSeries("ordinary", { p_venue_id: venue, count: 4 })
         await approve(s.anchor_id)
@@ -248,7 +248,27 @@ describe("the anchor follows the dates that wait (the current path)", () => {
         expect(saved.map((r) => r.status)).toEqual(["APPROVED", "APPROVED", "PENDING_HR", "PENDING_HR"])
         expect(saved.filter((r) => r.series_anchor).map((r) => r.id)).toEqual([s.ids[3]])
         expect((await rpc("hr", "decide_meeting_request", { p_request_id: s.ids[2], p_decision: "RETURN", p_note: "Check the room" })).error).toBeNull()
+        // The anchor's answer does not reach the other changed date: it becomes the anchor, HR's next item.
+        const after = await rows(s.ids)
+        expect(after.map((r) => r.status)).toEqual(["APPROVED", "APPROVED", "PENDING_HR", "RETURNED"])
+        expect(after.filter((r) => r.series_anchor).map((r) => r.id)).toEqual([s.ids[2]])
+        expect((await rpc("hr", "decide_meeting_request", { p_request_id: s.ids[2], p_decision: "RETURN", p_note: "Check the room" })).error).toBeNull()
         expect((await rows(s.ids)).map((r) => r.status)).toEqual(["APPROVED", "APPROVED", "RETURNED", "RETURNED"])
+    })
+
+    it("answers the dates not changed on their own and leaves a changed one waiting as the next item (#1662)", async () => {
+        const venue = await newVenue()
+        const s = await fileSeries("ordinary", { p_venue_id: venue, count: 4 })
+        expect(s.anchor_id).toBe(s.ids[0])
+        expect((await editOne("ordinary", s.ids[2], day(2, 11, 12), { p_venue_id: venue })).error).toBeNull()
+        const { data, error } = await rpc("hr", "decide_meeting_request", { p_request_id: s.anchor_id, p_decision: "APPROVE" })
+        expect(error).toBeNull()
+        expect(data.series_dates).toBe(3)
+        const after = await rows(s.ids)
+        expect(after.map((r) => r.status)).toEqual(["APPROVED", "APPROVED", "PENDING_HR", "APPROVED"])
+        expect(after.filter((r) => r.series_anchor).map((r) => r.id)).toEqual([s.ids[2]])
+        expect((await rpc("hr", "decide_meeting_request", { p_request_id: s.ids[2], p_decision: "APPROVE" })).error).toBeNull()
+        expect((await rows(s.ids)).map((r) => r.status)).toEqual(Array(4).fill("APPROVED"))
     })
 })
 
@@ -286,6 +306,19 @@ describe("the anchor follows the dates that wait (the approval engine, Live)", (
         expect(await anchorOf(s.ids)).toBe(s.ids[1])
         expect(await waitingFor("hr", s.ids[1])).toBe(true)
         expect((await answer("hr", s.ids[1], "approved")).error).toBeNull()
+        expect((await rows(s.ids)).map((r) => r.status)).toEqual(["APPROVED", "APPROVED", "APPROVED"])
+    })
+
+    it("leaves a date changed on its own out of the anchor's answer and opens its own Approval (#1662)", async () => {
+        const venue = await newVenue()
+        const s = await fileSeries("ordinary", { p_venue_id: venue, count: 3 })
+        expect((await editOne("ordinary", s.ids[2], day(2, 11, 12), { p_venue_id: venue })).error).toBeNull()
+        expect((await answer("hr", s.anchor_id, "approved")).error).toBeNull()
+        expect((await rows(s.ids)).map((r) => r.status)).toEqual(["APPROVED", "APPROVED", "PENDING_HR"])
+        expect(await anchorOf(s.ids)).toBe(s.ids[2])
+        const waiting = (await approvalsOf(s.ids)).filter((a) => a.state === "waiting")
+        expect(waiting.map((a) => a.record_id)).toEqual([s.ids[2]])
+        expect((await answer("hr", s.ids[2], "approved")).error).toBeNull()
         expect((await rows(s.ids)).map((r) => r.status)).toEqual(["APPROVED", "APPROVED", "APPROVED"])
     })
 
@@ -649,6 +682,9 @@ describe("Send again on a returned series, in one call", () => {
         expect((await editOne("ordinary", s.ids[1], day(1, 11, 12), { p_venue_id: venue })).error).toBeNull()
         expect((await editOne("ordinary", s.ids[2], day(2, 11, 12), { p_venue_id: venue })).error).toBeNull()
         expect((await rpc("hr", "decide_meeting_request", { p_request_id: s.ids[1], p_decision: "RETURN", p_note: "Fix it" })).error).toBeNull()
+        // #1662: the third date was changed on its own, so it waits for its own answer, and HR returns it too.
+        expect((await rows(s.ids)).map((r) => r.status)).toEqual(["APPROVED", "RETURNED", "PENDING_HR"])
+        expect((await rpc("hr", "decide_meeting_request", { p_request_id: s.ids[2], p_decision: "RETURN", p_note: "Fix it" })).error).toBeNull()
         // The first date goes back to HR on its own: it takes the anchor, and the other two stay returned.
         expect((await editOne("ordinary", s.ids[0], day(0, 11, 12), { p_venue_id: venue })).error).toBeNull()
         expect((await rows(s.ids)).map((r) => r.status)).toEqual(["PENDING_HR", "RETURNED", "RETURNED"])
@@ -660,8 +696,13 @@ describe("Send again on a returned series, in one call", () => {
         expect((await rows(s.ids)).map((r) => r.status)).toEqual(["PENDING_HR", "PENDING_HR", "PENDING_HR"])
         expect(await anchorOf(s.ids)).toBe(s.ids[0])
         expect((await events(s.ids[2])).map((e) => e.action)).toContain("RESENT")
-        // HR still has ONE item: its answer settles all three.
+        // HR has ONE item at a time. The two returned dates were each changed on their own (#1662), so each waits for
+        // its own answer after the anchor's, and takes the anchor in turn.
         expect((await rpc("hr", "decide_meeting_request", { p_request_id: s.ids[0], p_decision: "APPROVE" })).error).toBeNull()
+        expect((await rows(s.ids)).map((r) => r.status)).toEqual(["APPROVED", "PENDING_HR", "PENDING_HR"])
+        expect(await anchorOf(s.ids)).toBe(s.ids[1])
+        expect((await rpc("hr", "decide_meeting_request", { p_request_id: s.ids[1], p_decision: "APPROVE" })).error).toBeNull()
+        expect((await rpc("hr", "decide_meeting_request", { p_request_id: s.ids[2], p_decision: "APPROVE" })).error).toBeNull()
         expect((await rows(s.ids)).map((r) => r.status)).toEqual(["APPROVED", "APPROVED", "APPROVED"])
     })
 

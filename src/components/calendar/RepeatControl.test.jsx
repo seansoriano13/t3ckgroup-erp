@@ -54,6 +54,21 @@ describe('RepeatControl', () => {
     setup({ ...INITIAL_REPEAT, mode: 'DAILY', endCount: 400 }, '2027-12-29');
     expect(screen.getByTestId('series-capped')).toHaveTextContent('one year ahead');
   });
+
+  it('names the series\' own day when the chosen date was moved off it (#1670)', () => {
+    // A monthly series on the 18th whose Feb date was moved to the 19th on its own: the list and the summary both keep the 18th.
+    const repeat = { ...INITIAL_REPEAT, mode: 'MONTHLY', endCount: 4 };
+    const rule = ruleFromRepeat(repeat);
+    const series = seriesDates({ startDate: '2027-02-19', rule, latest: LATEST, gridFrom: '2027-03-18' });
+    render(<RepeatControl value={repeat} onChange={vi.fn()} startDate="2027-02-19" gridFrom="2027-03-18" series={series} rule={rule} problem={null} timeText="09:00 to 10:00" latest={LATEST} />);
+    expect(screen.getByTestId('series-dates')).toHaveTextContent('Thu, Mar 18');
+    expect(screen.getByTestId('series-summary')).toHaveTextContent('Every month on the 18th, 4 times');
+  });
+
+  it('reads the day from the chosen date when there is no series rhythm', () => {
+    setup({ ...INITIAL_REPEAT, mode: 'MONTHLY', endCount: 2 }, '2027-02-19');
+    expect(screen.getByTestId('series-summary')).toHaveTextContent('Every month on the 19th, 2 times');
+  });
 });
 
 describe('meetingActions on a date of a series', () => {

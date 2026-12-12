@@ -92,8 +92,11 @@ const weekdaysOf = (rule, startDate) => {
  * `latest` is the last date an Activity can be on (one year ahead); no date falls after it.
  * Returns { dates, capped }: `capped` is true when the one-year limit cut the series short of its own end.
  * A weekly rule starts on the first chosen week day on or after `startDate`.
+ * `gridFrom` (#1663, "this and the following"): a date the series' rhythm already falls on. The day number, week
+ * spacing or day spacing then comes from it instead of from `startDate`, and `startDate` itself stays the first date
+ * even when it is off that rhythm (a date that was moved on its own).
  */
-export function seriesDates({ startDate, rule, latest }) {
+export function seriesDates({ startDate, rule, latest, gridFrom = null }) {
   const none = { dates: [], capped: false };
   if (!rule || !/^\d{4}-\d{2}-\d{2}$/.test(String(startDate ?? ''))) return none;
   const every = Math.max(1, Math.min(99, Math.trunc(Number(rule.every) || 1)));
@@ -119,11 +122,16 @@ export function seriesDates({ startDate, rule, latest }) {
   };
 
   const start = dayNumber(startDate);
+  const pattern = gridFrom && /^\d{4}-\d{2}-\d{2}$/.test(String(gridFrom)) ? String(gridFrom).slice(0, 10) : startDate;
+  // The first step of the rhythm on or before `startDate`, `step` apart from `from` (same units as `to`).
+  const alignTo = (from, to, step) => (from > to ? from - Math.ceil((from - to) / step) * step : from + Math.floor((to - from) / step) * step);
   if (rule.unit === 'day') {
-    for (let k = 0; k < 4000; k++) if (!take(fromDayNumber(start + k * every))) break;
+    const first = alignTo(dayNumber(pattern), start, every);
+    for (let k = 0; k < 4000; k++) if (!take(fromDayNumber(first + k * every))) break;
   } else if (rule.unit === 'week') {
-    const days = weekdaysOf(rule, startDate);
-    const monday = start - (isoWeekday(startDate) - 1);
+    const days = weekdaysOf(rule, pattern);
+    const startMonday = start - (isoWeekday(startDate) - 1);
+    const monday = alignTo(dayNumber(pattern) - (isoWeekday(pattern) - 1), startMonday, every * 7);
     outer: for (let w = 0; w < 1200; w++) {
       for (const wd of days) {
         const ymd = fromDayNumber(monday + w * every * 7 + (wd - 1));
@@ -132,9 +140,11 @@ export function seriesDates({ startDate, rule, latest }) {
       }
     }
   } else if (rule.unit === 'month') {
-    const [y0, m0, day] = parts(startDate);
+    const [y0, m0] = parts(startDate);
+    const [py, pm, day] = parts(pattern);
+    const firstIndex = alignTo(py * 12 + (pm - 1), y0 * 12 + (m0 - 1), every);
     for (let k = 0; k < 1200; k++) {
-      const index = y0 * 12 + (m0 - 1) + k * every;
+      const index = firstIndex + k * every;
       const y = Math.floor(index / 12);
       const m = (index % 12) + 1;
       // A month without that day number is skipped; the series does not move to another day.
@@ -147,6 +157,11 @@ export function seriesDates({ startDate, rule, latest }) {
     }
   } else {
     return none;
+  }
+  // #1663: the chosen date stays first, even off the series' rhythm.
+  if (pattern !== startDate && dates[0] !== startDate && !(endDate && startDate > endDate)) {
+    dates.unshift(startDate);
+    if (dates.length > maxCount) dates.pop();
   }
   return { dates, capped };
 }

@@ -31,7 +31,7 @@ import { endFromStart, lengthBetween } from '@/utils/activityTemplates';
 import { clashMessage, findClash, rangeWarnings, venueMeetings } from './meetingPreview.js';
 import RepeatControl from './RepeatControl.jsx';
 import { INITIAL_REPEAT, repeatFromSeries, ruleFromRepeat, ruleProblem, seriesDates } from '@/utils/activitySeries.js';
-import { changedOnOwn, followingChoices, liveFollowing } from '@/utils/seriesScope.js';
+import { changedOnOwn, followingChoices, liveFollowing, rhythmFrom } from '@/utils/seriesScope.js';
 import { NO_CHOICES, keptDates, pruneChoices, setDateVenue, toggleSkip } from '@/utils/bookedDates.js';
 import BookedDateRow from './BookedDateRow.jsx';
 import { useBookedDates } from './useBookedDates.js';
@@ -153,7 +153,15 @@ function MeetingRequestForm({ onClose, initial = {}, editing = null, resend = fa
   // Dates the series never had start skipped, and a date at its own Venue keeps it (#1584 review).
   const [dateChoices, setDateChoices] = useState(() =>
     following
-      ? followingChoices({ rows: seriesRows, startsAt: editing.starts_at, rule: ruleFromRepeat(repeat), latest: latestDate(clock()), homeVenueId: editing.venue_id, now: clock() })
+      ? followingChoices({
+          rows: seriesRows,
+          startsAt: editing.starts_at,
+          rule: ruleFromRepeat(repeat),
+          latest: latestDate(clock()),
+          homeVenueId: editing.venue_id,
+          now: clock(),
+          gridFrom: rhythmFrom({ rows: seriesRows, startsAt: editing.starts_at, series: editing.series, rule: ruleFromRepeat(repeat) }),
+        })
       : NO_CHOICES,
   );
   const [repeatAtOpen] = useState(() => JSON.stringify([repeat, dateChoices]));
@@ -251,7 +259,9 @@ function MeetingRequestForm({ onClose, initial = {}, editing = null, resend = fa
   // #1592: the dates a repeating Activity will create. Worked out here; the database files exactly this list.
   const canRepeat = (!editing || following) && !groupTask && REPEATING_TYPES.includes(activityType) && dateOk && days.length === 1;
   const rule = canRepeat ? ruleFromRepeat(repeat) : null;
-  const series = rule ? seriesDates({ startDate: date, rule, latest: latestDate(now) }) : null;
+  // #1663: "this and the following" keeps the series' own days, even when the chosen date was moved off them.
+  const gridFrom = following && rule ? rhythmFrom({ rows: seriesRows, startsAt: editing.starts_at, series: editing.series, rule }) : null;
+  const series = rule ? seriesDates({ startDate: date, rule, latest: latestDate(now), gridFrom }) : null;
   const seriesProblem = rule ? ruleProblem(rule, { dates: series.dates, startDate: date, allowOne: following }) : null;
   // A series checks every date's Venue itself (below), so the first date's clash is not held against it twice.
   if (clash && !rule) problems.unshift({ field: 'time', message: clashMessage(clash) });
@@ -573,6 +583,7 @@ function MeetingRequestForm({ onClose, initial = {}, editing = null, resend = fa
             value={repeat}
             onChange={setRepeat}
             startDate={date}
+            gridFrom={gridFrom}
             series={series}
             rule={rule}
             problem={seriesProblem}

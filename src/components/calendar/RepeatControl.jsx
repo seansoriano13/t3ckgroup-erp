@@ -70,8 +70,10 @@ export function SeriesDatesList({ dates, timeText, renderDate }) {
  * that makes. It holds no rule of its own; `value` is the form's `repeat` (activitySeries.js INITIAL_REPEAT) and
  * `onChange` takes the new one. `startDate` is the form's date, `series` the result of `seriesDates`, `skipped` the dates left out and `notice` what still blocks sending while the list shows (#1597), `problem`
  * what stops it from being sent, `timeText` the line shown beside each date.
+ * `gridFrom` (#1670) is the date the series' rhythm falls on in "this and the following" (seriesScope.js `rhythmFrom`):
+ * the summary takes its day number and week days from it, as the date list does, not from a date moved on its own.
  */
-export default function RepeatControl({ value, onChange, startDate, series, rule, problem, timeText, latest, renderDate, skipped = [], notice = null }) {
+export default function RepeatControl({ value, onChange, startDate, gridFrom = null, series, rule, problem, timeText, latest, renderDate, skipped = [], notice = null }) {
   const set = (patch) => onChange({ ...value, ...patch });
   const setMode = (mode) => {
     // A weekly rule starts on the first date's week day; the person can add more.
@@ -152,7 +154,7 @@ export default function RepeatControl({ value, onChange, startDate, series, rule
           <p className="mb-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
             <Repeat size={12} aria-hidden="true" />
             <span>
-              {describeRule(rule, startDate)}
+              {describeRule(rule, gridFrom ?? startDate)}
               {kept.length > 0 && ` · ${kept.length} ${kept.length === 1 ? 'date' : 'dates'}, ${dateWords(kept[0])}${kept.length > 1 ? ` to ${dateWords(kept[kept.length - 1])}` : ''}`}
               {skipped.length > 0 && ` (${skipped.length} skipped)`}
             </span>
