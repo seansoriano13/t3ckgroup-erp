@@ -583,6 +583,7 @@ function MeetingRequestForm({ onClose, initial = {}, editing = null, resend = fa
             value={repeat}
             onChange={setRepeat}
             startDate={date}
+            gridFrom={gridFrom}
             series={series}
             rule={rule}
             problem={seriesProblem}
