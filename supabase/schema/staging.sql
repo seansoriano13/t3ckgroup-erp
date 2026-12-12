@@ -37345,6 +37345,12 @@ begin
   if v_actor is null then
     raise exception 'Sign in to send an Activity again.' using errcode = '42501';
   end if;
+  -- #1664: lock the series' anchor first, the order HR's answer takes too. HR answering the anchor while this runs
+  -- would otherwise let the fixed dates join an item that was just decided, and they would wait with nothing to follow.
+  perform 1 from public.meeting_requests a
+   where a.series_anchor
+     and a.series_id = (select m.series_id from public.meeting_requests m where m.id = p_request_id)
+     for update;
   select * into v_req from public.meeting_requests where id = p_request_id for update;
   if not found then
     raise exception 'Activity not found.' using errcode = 'P0002';
@@ -37402,7 +37408,7 @@ begin
     return v_edit || jsonb_build_object('edited_dates', v_n, 'series_dates', v_n);
   end if;
 
-  select m.status into v_anchor_status from public.meeting_requests m where m.series_id = v_req.series_id and m.series_anchor;
+  select m.status into v_anchor_status from public.meeting_requests m where m.series_id = v_req.series_id and m.series_anchor for update;
   if v_anchor_status = 'RETURNED' then
     v_res := public.resend_meeting_request(p_request_id);
     return v_res || jsonb_build_object('edited_dates', v_n);
