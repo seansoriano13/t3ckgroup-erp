@@ -1,5 +1,5 @@
 import { CalendarCheck, ListChecks, CalendarClock, CalendarDays, CalendarOff, ClipboardList, Hourglass, PartyPopper, Timer, Users, Wrench } from 'lucide-react';
-import MeetingDetail from './MeetingDetail.jsx';
+import MeetingDetail, { MeetingDetailActions } from './MeetingDetail.jsx';
 import SorDateDetail from './SorDateDetail.jsx';
 import { ACTIVITY_COLORS } from '@/constants/activityColors';
 
@@ -16,7 +16,8 @@ import { ACTIVITY_COLORS } from '@/constants/activityColors';
  *   dot      colour token for a small marker (also the solid fill)
  *   bar      colour token for a soft bar (Gantt-style spans)
  *   Detail   optional component that replaces the default detail body; it
- *            receives `{ entry }`. Omit it to get the shared who/when/status/hours.
+ *            receives `{ entry }`. Omit it to get the shared who/when/hours.
+ *   Actions  optional component for the detail panel's pinned footer; it receives `{ entry }`.
  */
 export const LAYERS = [
   { key: 'meetings', label: 'Meetings', icon: Users },
@@ -42,6 +43,7 @@ export const ENTRY_KINDS = {
     dot: 'bg-teal-9',
     bar: 'bg-teal-5',
     Detail: MeetingDetail,
+    Actions: MeetingDetailActions,
   },
   SIL: {
     layer: 'timeOff',
