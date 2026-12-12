@@ -1,6 +1,18 @@
 [
     {
         "date": "2026-12-12",
+        "time": "14:50",
+        "title": "Repeating Activities show the right day",
+        "version": "1.32.2",
+        "modules": [
+            "workspace.calendar"
+        ],
+        "changes": [
+            "When you use This and the following on a date you changed on its own, the line above the dates now names the series' own day."
+        ]
+    },
+    {
+        "date": "2026-12-12",
         "time": "10:55",
         "title": "Fixes to repeating Activities",
         "version": "1.32.1",
