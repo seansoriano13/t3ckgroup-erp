@@ -28,9 +28,12 @@ export default function CalendarPage() {
         description="Activities, Time Off and overtime across the company."
         hideHeader={fullScreen}
         frame={fullScreen ? 'full' : 'centred'}
-        action={
-          // No wrapper: only a direct child of the header's action slot turns red.
-          <>
+        action={<Button onClick={() => openRequest()}>{newActivityLabel(user, activitySettings)}</Button>}
+      >
+        <Calendar
+          onPickSlot={openRequest}
+          allowFullScreen
+          toolbarExtra={
             <SidePanel
               label="My Activities"
               icon={ListChecks}
@@ -43,11 +46,8 @@ export default function CalendarPage() {
                 <MyMeetingRequests />
               </div>
             </SidePanel>
-            <Button onClick={() => openRequest()}>{newActivityLabel(user, activitySettings)}</Button>
-          </>
-        }
-      >
-        <Calendar onPickSlot={openRequest} allowFullScreen />
+          }
+        />
         <MeetingRequestDialog open={Boolean(request)} initial={request ?? undefined} onClose={() => setRequest(null)} />
       </PageShell>
     </ProtectedRoute>

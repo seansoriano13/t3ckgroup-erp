@@ -52,7 +52,8 @@ function WeekdayPicker({ value, onChange }) {
  */
 export function SeriesDatesList({ dates, timeText, renderDate }) {
   return (
-    <ul className="flex max-h-44 flex-col divide-y divide-border overflow-y-auto rounded-md border border-border text-xs" data-testid="series-dates">
+    // Full height: the form already scrolls, so a second scroll area inside it would hide dates (#1679).
+    <ul className="flex flex-col divide-y divide-border rounded-md border border-border text-xs" data-testid="series-dates">
       {dates.map((d, i) => (
         <li key={d.date} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-2.5 py-1.5">
           <span className="w-5 shrink-0 text-right tabular-nums text-muted-foreground">{i + 1}</span>
@@ -126,19 +127,22 @@ export default function RepeatControl({ value, onChange, startDate, gridFrom = n
       </div>
 
       {value.mode === 'CUSTOM' && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm">Every</span>
-          <Input
-            type="number"
-            inputMode="numeric"
-            aria-label="Repeat every"
-            min={1}
-            max={99}
-            value={value.every}
-            onChange={(e) => set({ every: e.target.value })}
-            containerClassName="w-20"
-          />
-          <SelectField value={value.unit} onChange={setUnit} options={UNITS} className="w-32" />
+        <div data-testid="repeat-every">
+          <FieldBox label="Every" className="mb-1.5 block" />
+          <div className="flex flex-wrap items-center gap-2">
+            <Input
+              type="number"
+              inputMode="numeric"
+              aria-label="Repeat every"
+              min={1}
+              max={99}
+              value={value.every}
+              onChange={(e) => set({ every: e.target.value })}
+              containerClassName="w-20"
+            />
+            {/* The same height as the number box beside it. */}
+            <SelectField value={value.unit} onChange={setUnit} options={UNITS} className="w-32 data-[size=default]:h-10" />
+          </div>
         </div>
       )}
 

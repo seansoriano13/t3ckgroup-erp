@@ -1,6 +1,7 @@
-import { ListFilter, Search, UserRound } from "lucide-react";
+import { UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import FilterBar from "@/components/ui/FilterBar";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import TabGroup from "../../../components/ui/TabGroup";
 import Dropdown from "../../../components/ui/Dropdown";
 import { FilterOptionList } from "../../../components/ui/FilterDropdown";
@@ -28,8 +29,12 @@ export function PillFilter({ label, icon, value, options, onChange }) {
 }
 
 /**
- * Views on the left, narrowing on the right: who it is from, a search, and —
- * where the queue has them — the full filter set behind "Filters".
+ * Views on the left, narrowing on the right in the one filter surface (FilterBar):
+ * a search, the queue's own chips (the My team / System-wide switch first), who it
+ * is from and, where the queue has them,
+ * the rest of its filters behind "Filters". Under 1536px only the first chip stays
+ * on the line and the rest move into that popover (on a phone, all of them), and
+ * under 1024px the bar takes its own row under the views, so it never wraps.
  */
 export function ApprovalToolbar({
   views,
@@ -42,33 +47,33 @@ export function ApprovalToolbar({
   extraFilters,
   search,
   onSearchChange,
-  advancedOpen,
-  onAdvancedToggle,
+  filters,
+  activeCount = 0,
+  hasActiveFilters = false,
+  onClearAll,
 }) {
+  const wide = useMediaQuery("(min-width: 1536px)");
   const personOptions = [{ value: "ALL", label: "Anyone" }, ...people.map((p) => ({ value: p.id, label: `${p.name} (${p.count})` }))];
   return (
     <>
       <TabGroup className="max-w-full" size="sm" tabs={views} activeTab={view} onChange={onViewChange} />
-      <div data-toolbar-no-stretch className="flex flex-wrap items-center gap-2 md:ml-auto">
-        {onPersonChange && people.length > 0 && (
-          <PillFilter label={personLabel} icon={<UserRound size={13} className="text-muted-foreground" />} value={person} options={personOptions} onChange={onPersonChange} />
-        )}
-        {extraFilters}
-        <Input
-          icon={Search}
-          value={search}
-          onChange={(e) => onSearchChange(e.target.value)}
-          placeholder="Search requests"
-          aria-label="Search requests"
-          containerClassName="w-full sm:w-56 laptop:w-44"
-          className="h-8 rounded-lg text-[13px]"
-        />
-        {onAdvancedToggle && (
-          <Button variant="outline" size="sm" onClick={onAdvancedToggle} aria-pressed={advancedOpen} className={`h-8 gap-1.5 rounded-lg text-xs font-semibold ${advancedOpen ? "bg-muted text-foreground" : "text-muted-foreground"}`}>
-            <ListFilter size={14} /> Filters
-          </Button>
-        )}
-      </div>
+      <FilterBar
+        search={{ value: search, onChange: onSearchChange, placeholder: "Search requests" }}
+        chips={
+          <>
+            {extraFilters}
+            {onPersonChange && people.length > 0 && (
+              <PillFilter label={personLabel} icon={<UserRound size={13} className="text-muted-foreground" />} value={person} options={personOptions} onChange={onPersonChange} />
+            )}
+          </>
+        }
+        inlineChips={wide ? undefined : 1}
+        filters={filters}
+        activeCount={activeCount}
+        hasActiveFilters={hasActiveFilters}
+        onClearAll={onClearAll}
+        className="max-lg:w-full! max-lg:flex-none! lg:justify-end"
+      />
     </>
   );
 }

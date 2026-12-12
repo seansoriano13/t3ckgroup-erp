@@ -71,7 +71,7 @@ function WeeksSwitch({ weeks, onChange }) {
  *   onPickSlot    when given, rooms can be booked from the rail and the Gantt;
  *                 called with a pre-fill for the request form
  */
-export default function Calendar({ presetLayers = null, onWithdraw = null, onPickSlot = null, allowFullScreen = false }) {
+export default function Calendar({ presetLayers = null, onWithdraw = null, onPickSlot = null, allowFullScreen = false, toolbarExtra = null }) {
   const { user } = useAuth();
   const fullScreen = useCalendarFullScreenOn() && allowFullScreen;
   const ctx = getPermissionContext(user);
@@ -215,7 +215,7 @@ export default function Calendar({ presetLayers = null, onWithdraw = null, onPic
   const toolbar = (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
       {!phone && <LayoutSwitch layout={layout} onChange={pickLayout} />}
-      <h2 className="min-w-28 text-lg font-black tracking-tight" data-testid="calendar-title">
+      <h2 className="min-w-28 text-base font-semibold text-foreground" data-testid="calendar-title">
         {layoutTitle(layout, anchor, weeks)}
       </h2>
       <NavArrows
@@ -255,6 +255,8 @@ export default function Calendar({ presetLayers = null, onWithdraw = null, onPic
             {dayRail}
           </SidePanel>
         )}
+        {/* The page's own side panels (the Calendar page's My Activities) sit beside the day panel. */}
+        {toolbarExtra}
         {allowFullScreen && (
           <Button
             type="button"

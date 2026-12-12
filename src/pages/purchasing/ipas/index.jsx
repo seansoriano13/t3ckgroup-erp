@@ -64,9 +64,12 @@ const CHIP = "h-9 w-auto gap-2 px-2.5";
 const CHIP_WRAPPER = "w-auto shrink-0";
 const ALL = "__all__";
 
-// Supplier, Entity, Project / SO, Raised, Raised by and the payment columns hide below md so the number, Purpose,
+// Supplier, Entity, Project / SO, Raised, Raised by and the payment columns hide below lg so the number, Purpose,
 // Costing, Amount, Remaining balance and Status stay in view.
 const NARROW_HIDDEN = new Set(["Entity", "Project / SO", "Raised", "Raised by", "Payment scheme", "DP", "FP"]);
+// These four also hide on a tablet (768 to 1023px), so Amount and Remaining balance stay in view.
+const TABLET_HIDDEN = new Set(["Priority", "Withholding", "Purpose", "Costing"]);
+const TABLET_HIDE = "md:max-lg:hidden";
 // The sheet's money columns (#596): worked out by the IPAS figures, in each PO's currency.
 const MONEY_HEADINGS = ["Amount", "Payment scheme", "DP", "FP", "Remaining balance"];
 const MONEY_RIGHT = new Set(["Amount", "DP", "FP", "Remaining balance"]);
@@ -356,7 +359,6 @@ function IpasList() {
           <>
             {canEditSettings && (
               <Button
-                size="sm"
                 variant="outline"
                 className="gap-1.5"
                 onClick={() => navigate("/settings?tab=purchasing")}
@@ -366,7 +368,7 @@ function IpasList() {
               </Button>
             )}
             {hasPurchasingFlow && (
-              <Button size="sm" onClick={() => setCreating(true)} className="gap-1.5">
+              <Button onClick={() => setCreating(true)} className="gap-1.5">
                 <Plus size={14} />
                 Raise IPAS
               </Button>
@@ -397,7 +399,7 @@ function IpasList() {
           // No overflow-hidden here: the table's "Reset columns" sits just above this card.
           <div className="rounded-xl border border-border bg-card [&_thead_tr]:rounded-t-xl [&_th:first-child]:rounded-tl-xl [&_th:last-child]:rounded-tr-xl">
             <div>
-              <Table tableId="ipas" resetAbove stackOnPhone className="md:min-w-[60rem]">
+              <Table tableId="ipas" resetAbove stackOnPhone className="lg:min-w-[60rem]">
                 <TableHeader>
                   <TableRow className="bg-muted/40 hover:bg-muted/40">
                     {visibleColumns.map(({ key, label }) => (
@@ -408,7 +410,7 @@ function IpasList() {
                         sortKey={key}
                         sort={sort}
                         onSort={toggle}
-                        className={`${HEAD} ${MONEY_RIGHT.has(label) ? "text-right" : ""} ${NARROW_HIDDEN.has(label) ? "hidden md:table-cell" : ""}`}
+                        className={`${HEAD} ${MONEY_RIGHT.has(label) ? "text-right" : ""} ${NARROW_HIDDEN.has(label) ? "hidden lg:table-cell" : ""} ${TABLET_HIDDEN.has(label) ? TABLET_HIDE : ""}`}
                       >
                         {label}
                       </SortHead>

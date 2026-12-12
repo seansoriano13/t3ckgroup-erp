@@ -1445,16 +1445,16 @@ describe("IPAS settings", () => {
     renderSettings();
     await screen.findAllByTestId("ipas-option-row");
     await user.type(screen.getByRole("textbox", { name: "New payment method" }), "Wise");
-    await user.click(screen.getByRole("button", { name: "Add" }));
+    await user.click(within(screen.getByTestId("ipas-lists")).getByRole("button", { name: "Add" }));
 
     await waitFor(() => expect(db.rows("ipas_options").some((o) => o.label === "Wise")).toBe(true));
     expect((await screen.findAllByTestId("ipas-option-row")).at(-1)).toHaveTextContent("Wise");
 
     await user.type(screen.getByRole("textbox", { name: "New payment method" }), "alipay");
-    await user.click(screen.getByRole("button", { name: "Add" }));
+    await user.click(within(screen.getByTestId("ipas-lists")).getByRole("button", { name: "Add" }));
 
     // Refused with a sentence (toasted); nothing was added.
-    await waitFor(() => expect(screen.getByRole("button", { name: "Add" })).toBeEnabled());
+    await waitFor(() => expect(within(screen.getByTestId("ipas-lists")).getByRole("button", { name: "Add" })).toBeEnabled());
     expect(db.rows("ipas_options").filter((o) => o.list === "payment_method")).toHaveLength(12);
   });
 

@@ -16,7 +16,9 @@ import {
   User,
   Activity,
   Plus,
+  ClipboardList,
 } from "lucide-react";
+import EmptyState from "./ui/EmptyState";
 import { formatTaskPreview } from "../utils/taskFormatters";
 import LogTaskModal from "./LogTaskModal";
 import { Button } from "@/components/ui/button";
@@ -172,7 +174,7 @@ export default function TasksList({ selectedRange }) {
   if (isLoading) return <div className="py-20 flex-center">...</div>; // Keep your existing loader here
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-6">
       {/* SECTION 1: MY PERSONAL TASKS (Visible to Everyone) */}
       <section className="space-y-6">
         <SectionHeader
@@ -264,35 +266,30 @@ export default function TasksList({ selectedRange }) {
             })}
           </div>
         ) : (
-          <div className="p-16 text-center bg-card border border-border border-dashed rounded-[2rem] text-muted-foreground flex flex-col items-center gap-4 shadow-sm">
-            <div className="w-16 h-16 rounded-full bg-mauve-3 flex items-center justify-center text-mauve-9">
-              <Plus size={32} />
-            </div>
-            <p className="font-bold text-lg text-foreground">Clean Slate</p>
-            <p className="text-sm max-w-xs text-muted-foreground">
-              You haven't logged any personal tasks for this month yet. Start
-              building your timeline.
-            </p>
-            <Button
-              onClick={() => setIsLogTaskOpen(true)}
-              className="mt-2 h-11 px-8 rounded-xl bg-primary hover:bg-primary-hover font-bold shadow-lg shadow-primary/20"
-            >
-              Create New Task
-            </Button>
-          </div>
+          <EmptyState
+            icon={ClipboardList}
+            title="No tasks logged yet"
+            description="You haven't logged any personal tasks for this period."
+            className="py-12"
+            action={
+              <Button className="mt-2" onClick={() => setIsLogTaskOpen(true)}>
+                <Plus size={16} />
+                Log a task
+              </Button>
+            }
+          />
         )}
       </section>
 
       {/* SECTION 2: MANAGEMENT COMMAND CENTER (HR/HEAD ONLY) */}
       {isManagement && (
-        <section className="mt-8 border-t border-border pt-8">
+        <section className="space-y-6">
           <SectionHeader
             title={isHr ? "Organization hub" : "Team performance"}
             description={
-              isHr ? "Full spectrum oversight" : `${userSubDept} radar`
+              isHr ? "Full spectrum oversight" : userSubDept ? `${userSubDept} radar` : "Your team's latest work"
             }
             rangeLabel={selectedRange?.label}
-            className="mb-8"
           >
             <Button
               variant="ghost"

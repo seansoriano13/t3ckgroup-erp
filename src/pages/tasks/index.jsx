@@ -323,16 +323,30 @@ export default function TasksPage() {
     setGroupPages({});
   };
 
+  // One name per screen: the page title is the nav word (#1365, D1).
+  const title = "My Tasks";
+
+  const description = isHr
+    ? hrViewMode === "ALL"
+      ? "Monitor and filter all task logs."
+      : "Manage and filter your own personal tasks."
+    : isManagement
+      ? "Monitor and filter employee task logs."
+      : "Manage and filter your logged tasks.";
+
   // --- LOADING / ERROR STATES ---
+  // The header stays on screen; only the body waits or shows the error.
   if (isLoading) {
     return (
-      <PageLoading label="tasks" className="h-[60vh]" />
+      <PageShell title={title} description={description}>
+        <PageLoading label="tasks" className="min-h-[40vh]" />
+      </PageShell>
     );
   }
 
   if (isError)
     return (
-      <PageShell title="My Tasks">
+      <PageShell title={title} description={description}>
         <QueryError title="Tasks could not be loaded." onRetry={refetch} />
       </PageShell>
     );
@@ -361,16 +375,11 @@ export default function TasksPage() {
     }));
   };
 
-  // One name per screen: the page title is the nav word (#1365, D1).
-  const title = "My Tasks";
-
-  const description = isHr
-    ? hrViewMode === "ALL"
-      ? "Monitor and filter all task logs."
-      : "Manage and filter your own personal tasks."
-    : isManagement
-      ? "Monitor and filter employee task logs."
-      : "Manage and filter your logged tasks.";
+  const loadOlder = hasNextPage ? (
+    <Button variant="outline" size="sm" disabled={isFetchingNextPage} onClick={() => fetchNextPage()}>
+      {isFetchingNextPage ? "Loading…" : "Load older tasks"}
+    </Button>
+  ) : null;
 
   return (
     <PageShell
@@ -432,6 +441,7 @@ export default function TasksPage() {
             onClearFilters={clearAllFilters}
             onView={(task) => openTask(task.id, searchTerm)}
             onSilentUpdate={(payload) => editTaskMutation.mutateAsync(payload)}
+            footerEnd={loadOlder}
           />
         </div>
       ) : (
@@ -655,16 +665,9 @@ export default function TasksPage() {
       </div>
       )}
 
-      {hasNextPage && (
-        <div className="flex justify-center pb-10">
-          <Button
-            variant="outline"
-            disabled={isFetchingNextPage}
-            onClick={() => fetchNextPage()}
-          >
-            {isFetchingNextPage ? "Loading…" : "Load older tasks"}
-          </Button>
-        </div>
+      {/* In the table, "Load older tasks" sits in the table's pager; the grid keeps it below. */}
+      {viewMode !== "table" && hasNextPage && (
+        <div className="flex justify-center pb-10">{loadOlder}</div>
       )}
 
     </PageShell>

@@ -98,7 +98,7 @@ const Message = memo(function Message({ message, highlighted = false }) {
  * it refetches the thread — the cached one predates the mention — and scrolls
  * to the newest Message that mentions the reader (ADR 0017's Mention Target).
  */
-export default function RequestChat({ request, focusOnMount = false, openCount = 0, className = "" }) {
+export default function RequestChat({ request, focusOnMount = false, openCount = 0, className = "", headerEnd = null }) {
   const requestId = request?.id;
   const { user } = useAuth();
   const { isSuperAdmin } = getPermissionContext(user);
@@ -184,9 +184,11 @@ export default function RequestChat({ request, focusOnMount = false, openCount =
     <section className={cn("flex min-h-0 flex-col", className)} aria-label="Request chat">
       <div className="flex items-center justify-between gap-2 border-b border-border/60 px-4 py-3">
         <h3 className="text-sm font-semibold text-foreground">Chat</h3>
-        <span className="text-[11px] font-semibold text-muted-foreground tabular-nums">
+        <span className="ml-auto text-[11px] font-semibold text-muted-foreground tabular-nums">
           {members.length} member{members.length === 1 ? "" : "s"}
         </span>
+        {/* The drawer that holds the chat puts its close button here, so there is one header. */}
+        {headerEnd}
       </div>
 
       <ChatScroller

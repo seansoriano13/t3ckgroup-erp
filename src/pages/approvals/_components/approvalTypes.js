@@ -15,6 +15,7 @@ import { GroupTaskSlot } from "./GroupTaskSlot";
  * gives the rest (steps, who is asked, answers). A new type adds one entry here; a type not listed
  * is not shown, so a type that is not Live yet never appears.
  *
+ * - `singular` is one of the type, for the empty queue ("No Activity is waiting for approval").
  * - `queue` is the ApprovalItem queue name the shared table and status pill read.
  * - `oneClick` lists the answers the row may give without opening the panel.
  * - `labels` are the module's own words for an answer; the step's word is the fallback for a yes.
@@ -29,6 +30,7 @@ export const APPROVAL_TYPES = {
     queue: "purchaseRequests",
     path: "/approvals/purchase-requests",
     label: "Purchase Requests",
+    singular: "Purchase Request",
     icon: ShoppingCart,
     personLabel: "Opened by",
     isApprover: (user) => userIsRequestApprover(user),
@@ -52,6 +54,7 @@ export const APPROVAL_TYPES = {
     queue: "evaluations",
     path: "/approvals/all",
     label: "S0 Evaluations",
+    singular: "S0 Evaluation",
     icon: ClipboardCheck,
     personLabel: "Technical in-charge",
     isApprover: (user) => !!(user?.is_on_evaluation_list ?? user?.isOnEvaluationList),
@@ -69,11 +72,12 @@ export const APPROVAL_TYPES = {
  * no needs a reason and leaves it with HR, who may override it with a reason; so a one-click yes is offered
  * and a no opens the panel for its reason. Asked: the routed head, HR, and whoever may manage leaves.
  */
-const leaveType = (key, label) => ({
+const leaveType = (key, label, singular = label) => ({
   key,
   queue: "leaves",
   path: "/approvals/leaves",
   label,
+  singular,
   icon: CalendarClock,
   personLabel: "Requested by",
   isApprover: (user) => {
@@ -133,6 +137,7 @@ APPROVAL_TYPES.activity = {
   queue: "meetings",
   path: "/approvals/meetings",
   label: "Activities",
+  singular: "Activity",
   icon: CalendarDays,
   personLabel: "Requested by",
   isApprover: (user) => {
@@ -164,6 +169,7 @@ APPROVAL_TYPES.task = {
   queue: "tasks",
   path: "/approvals/all",
   label: "Tasks",
+  singular: "Task",
   icon: ListChecks,
   personLabel: "Logged by",
   isApprover: (user) => {
@@ -202,6 +208,7 @@ APPROVAL_TYPES.group_task = {
   queue: "groupTasks",
   path: "/approvals/all",
   label: "Group Tasks",
+  singular: "Group Task",
   icon: Users,
   personLabel: "Created by",
   // The Evaluator is any employee a head named, on no list and not a head or HR; the engine's own list says who is asked.
@@ -232,11 +239,12 @@ APPROVAL_TYPES.group_task = {
  * undone from the IPAS (Undo approval). No row answers in one click: the section's files are looked at first. IPAS
  * Delivery has one step, Sign Logistics, asked of the Logistics list, and nothing undoes it. A no blocks Filing.
  */
-const ipasType = (key, label, { delivery = false } = {}) => ({
+const ipasType = (key, label, { delivery = false, singular = label } = {}) => ({
   key,
   queue: "ipas",
   path: "/approvals/all",
   label,
+  singular,
   icon: delivery ? Truck : FileText,
   personLabel: delivery ? "Raised by" : "Submitted by",
   isApprover: (user) => !!(user?.is_ipas_approver ?? user?.isIpasApprover),
@@ -254,8 +262,8 @@ const ipasType = (key, label, { delivery = false } = {}) => ({
   openRecord: (params) => new URLSearchParams(params),
 });
 APPROVAL_TYPES.ipas_order = ipasType("ipas_order", "IPAS Order");
-APPROVAL_TYPES.ipas_payments = ipasType("ipas_payments", "IPAS Payments");
-APPROVAL_TYPES.ipas_costs = ipasType("ipas_costs", "IPAS Costs");
+APPROVAL_TYPES.ipas_payments = ipasType("ipas_payments", "IPAS Payments", { singular: "IPAS Payment" });
+APPROVAL_TYPES.ipas_costs = ipasType("ipas_costs", "IPAS Costs", { singular: "IPAS Cost" });
 APPROVAL_TYPES.ipas_delivery = ipasType("ipas_delivery", "IPAS Delivery", { delivery: true });
 
 /**
@@ -289,6 +297,7 @@ APPROVAL_TYPES.transmittal = {
   queue: "transmittals",
   path: "/approvals/transmittals",
   label: "Transmittals",
+  singular: "Transmittal",
   icon: PackageCheck,
   personLabel: "Prepared by",
   // The staff lists are not on the user; the engine's own list says who is asked, so the mode is read for everyone.
@@ -318,6 +327,7 @@ APPROVAL_TYPES.bid_decision = {
   queue: "bidDecisions",
   path: "/approvals/bid-decisions",
   label: "Bid Decisions",
+  singular: "Bid Decision",
   icon: Gavel,
   personLabel: "Deal Owner",
   isApprover: (user) => !!(user?.isSuperAdmin || user?.is_super_admin || user?.isFinalAcquire || user?.is_final_acquire),

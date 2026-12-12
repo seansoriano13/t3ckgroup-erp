@@ -1,12 +1,15 @@
 import SidePanel from "@/components/ui/SidePanel";
 import { cn } from "@/lib/utils";
 import { useIsPhone } from "@/hooks/useScreenBand";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 
 /**
- * A record's body and its "Your move" rail (#989). The rail is a SidePanel: a right
- * column from 1440px wide on a tall screen; a "Your move" button above the body on a
- * smaller laptop; and on a phone a sticky bottom bar ("Your move · <what is next>")
- * that opens the card in a bottom sheet, so the next action is on the first screen.
+ * A record's body and its "Your move" rail (#989). From 1024px wide the card is always
+ * on the page, as in `narrow="inline"`: a right column when the record has room (54rem),
+ * otherwise a block above the body, so a laptop never hides the next action behind a
+ * button. On a tablet it is a "Your move" button above the body that opens a drawer, and
+ * on a phone a sticky bottom bar ("Your move · <what is next>") that opens the card in a
+ * bottom sheet, so the next action is on the first screen.
  *
  * `status` is the one line saying what is next (shown in the phone bar). `children` is
  * the body; `rail` is the card.
@@ -23,6 +26,8 @@ import { useIsPhone } from "@/hooks/useScreenBand";
  * cover. With no `rail` it draws just the body, in the same place, so the body is not rebuilt
  * when the card arrives.
  */
+const LAPTOP_UP_QUERY = "(min-width: 1024px)";
+
 export default function RecordWithRail({
   status,
   rail,
@@ -33,7 +38,9 @@ export default function RecordWithRail({
   narrow = "drawer",
 }) {
   const phone = useIsPhone();
-  if (narrow === "inline") {
+  // The laptop band's floor (BELOW_LAPTOP_QUERY in useScreenBand), as a min-width query.
+  const laptopUp = useMediaQuery(LAPTOP_UP_QUERY);
+  if (narrow === "inline" || laptopUp) {
     return (
       <div className={cn("@container/record min-w-0", className)}>
         <div className={cn("flex min-w-0 flex-col gap-4", rail && "@[54rem]/record:flex-row @[54rem]/record:gap-8")}>
@@ -53,23 +60,11 @@ export default function RecordWithRail({
   const word = mine ? "Your move" : "Next move";
   const label = phone && status ? `${word} · ${status}` : word;
   return (
-    <div
-      className={cn(
-        "flex min-w-0 flex-col gap-4 min-[1440px]:flex-row min-[1440px]:gap-8",
-        !hidePhoneMoveBar && "max-md:pb-16",
-        className,
-      )}
-    >
+    <div className={cn("flex min-w-0 flex-col gap-4", !hidePhoneMoveBar && "max-md:pb-16", className)}>
       <div className="min-w-0 flex-1 space-y-6">{children}</div>
       {!hidePhoneMoveBar && (
-        <div className="order-first min-[1440px]:sticky min-[1440px]:top-2 min-[1440px]:order-last min-[1440px]:self-start">
-          <SidePanel
-            label={label}
-            trigger="sticky"
-            width="25rem"
-            inlineFrom={1440}
-            layer="record-drawer"
-          >
+        <div className="order-first">
+          <SidePanel label={label} trigger="sticky" width="25rem" layer="record-drawer">
             {rail}
           </SidePanel>
         </div>

@@ -9,8 +9,7 @@ import {
 } from "@/components/ui/table";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import toast from "react-hot-toast"
-import { Plus, Edit, Trash2 } from "lucide-react"
-import Spinner from "@/components/ui/Spinner"
+import { Plus, Edit, Trash2, Tags } from "lucide-react"
 import StatusBadge from "./StatusBadge"
 import EmptyState from "./ui/EmptyState"
 import { Button } from "@/components/ui/button"
@@ -19,7 +18,8 @@ import { useAuth } from "../context/AuthContext"
 import { confirmDeleteToast } from "./ui/CustomToast"
 import HRFormModal from "./hr/HRFormModal"
 import CategoryForm from "./hr/CategoryForm"
-import FilterBar from "./ui/FilterBar"
+import PageLoading from "./ui/PageLoading"
+import QueryError from "./ui/QueryError"
 import { BELOW_LAPTOP_QUERY } from "@/hooks/useScreenBand"
 import { useMediaQuery } from "@/hooks/useMediaQuery"
 
@@ -27,7 +27,11 @@ import { useMediaQuery } from "@/hooks/useMediaQuery"
  * The page owns whether the add form is open (`addOpen`), because its header
  * "Add Category" (the page main action on this tab) opens it.
  */
-export default function HRCategoriesConfig({ addOpen = false, onAddOpenChange = () => {} }) {
+/**
+ * The HR Categories tab body. Its search box sits in the page's toolbar slot (the page owns
+ * `searchTerm`), and it uses the same frame and loading, error and empty states as Employees.
+ */
+export default function HRCategoriesConfig({ addOpen = false, onAddOpenChange = () => {}, searchTerm = "" }) {
   const queryClient = useQueryClient()
   const { user } = useAuth()
 
@@ -35,6 +39,7 @@ export default function HRCategoriesConfig({ addOpen = false, onAddOpenChange = 
     data: categories = [],
     isLoading,
     isError,
+    refetch,
   } = useQuery({
     queryKey: ["allCategories"],
     queryFn: () => employeeService.getAllCategories(),
@@ -47,7 +52,6 @@ export default function HRCategoriesConfig({ addOpen = false, onAddOpenChange = 
 
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [editingCategory, setEditingCategory] = useState(null)
-  const [searchTerm, setSearchTerm] = useState("")
 
   const openEdit = (cat) => {
     setEditingCategory(cat)
@@ -115,34 +119,17 @@ export default function HRCategoriesConfig({ addOpen = false, onAddOpenChange = 
   )
 
   return (
-    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
-      <FilterBar
-        search={{
-          value: searchTerm,
-          onChange: setSearchTerm,
-          placeholder: "Search categories...",
-        }}
-      />
-
-      <div className="bg-mauve-2 border border-mauve-4 rounded-xl shadow-lg overflow-x-auto">
+    <div>
+      <div className="overflow-hidden rounded-xl border border-border bg-card">
         {isLoading ? (
-          <div className="py-10 flex flex-col items-center justify-center gap-3">
-            <Spinner size="md" />
-            <p className="text-muted-foreground font-bold">
-              Loading categories...
-            </p>
-          </div>
+          <PageLoading label="Loading categories" />
         ) : isError ? (
-          <div className="p-8 text-center bg-red-a2 border-b border-red-a5">
-            <p className="text-red-11 font-bold">Failed to load categories.</p>
-          </div>
+          <QueryError title="The categories could not be loaded." onRetry={refetch} />
         ) : categories.length === 0 ? (
-          <div className="p-8 text-center text-muted-foreground font-bold">
-            No categories found. Add the first one.
-          </div>
+          <EmptyState icon={Tags} title="No categories yet" description="Add the first one with Add Category." />
         ) : compact ? (
           filteredCategories.length > 0 ? (
-            <ul className="divide-y divide-mauve-4">
+            <ul className="divide-y divide-border">
               {filteredCategories.map((cat) => (
                 <li key={cat.id} className="flex items-center gap-2 px-3 py-2 min-w-0">
                   <CategoryChip id={cat.categoryId} className="max-w-[35%]" />

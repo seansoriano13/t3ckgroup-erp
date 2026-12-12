@@ -7,6 +7,7 @@ import ChangelogModal from "../../components/ChangelogModal";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { useRecordParam } from "@/hooks/useRecordParam";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import TabGroup from "@/components/ui/TabGroup";
 import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "../../hooks/useTheme";
@@ -267,20 +268,61 @@ function AnnouncementsPanel() {
   );
 }
 
+/** The headings the Settings side list groups its sections under, in order. */
+const TAB_GROUPS = ["Personal", "People and schedule", "Sales and purchasing", "System"];
+
+/** From a laptop up the sections sit in a grouped list beside the page instead of one long tab strip. */
+const LAPTOP_UP_QUERY = "(min-width: 1024px)";
+
 /** Each tab and the one panel it mounts. General comes first and is the fallback. */
 const TAB_DEFS = [
-  { value: "general", label: "General", isPermitted: () => true, Panel: GeneralPanel },
-  { value: "hr", label: "HR & Schedule", isPermitted: (c) => c.isSuperAdmin || c.isHr, Panel: HrPanel },
-  { value: "venues", label: "Venues", isPermitted: (c) => c.isSuperAdmin || c.isHr, Panel: VenueManager },
-  { value: "activities", label: "Activities", isPermitted: (c) => c.isSuperAdmin || c.isHr, Panel: ActivitySettings },
-  { value: "sales", label: "Sales Configuration", isPermitted: (c) => c.isSuperAdmin, Panel: SalesPanel },
-  { value: "purchasing", label: "Purchasing", isPermitted: (c) => canReadIpas(c), Panel: PurchasingPanel },
-  { value: "costing", label: "S0 Evaluation", isPermitted: (c) => c.isSuperAdmin || c.hasFinanceFlow || c.hasPurchasingFlow || c.managesCostingMarkup, Panel: CostingMatrixPanel },
-  { value: "approvers", label: "Approvers", isPermitted: (c) => c.isSuperAdmin, Panel: ApproversSettings },
-  { value: "groups", label: "Employee Groups", isPermitted: (c) => c.isSuperAdmin, Panel: EmployeeGroupManager },
-  { value: "beta", label: "Beta tags", isPermitted: (c) => c.isSuperAdmin, Panel: BetaTagSettings },
-  { value: "announcements", label: "System Announcements", isPermitted: (c) => c.isSuperAdmin, Panel: AnnouncementsPanel },
+  { value: "general", group: "Personal", label: "General", isPermitted: () => true, Panel: GeneralPanel },
+  { value: "hr", group: "People and schedule", label: "HR & Schedule", isPermitted: (c) => c.isSuperAdmin || c.isHr, Panel: HrPanel },
+  { value: "venues", group: "People and schedule", label: "Venues", isPermitted: (c) => c.isSuperAdmin || c.isHr, Panel: VenueManager },
+  { value: "activities", group: "People and schedule", label: "Activities", isPermitted: (c) => c.isSuperAdmin || c.isHr, Panel: ActivitySettings },
+  { value: "sales", group: "Sales and purchasing", label: "Sales Configuration", isPermitted: (c) => c.isSuperAdmin, Panel: SalesPanel },
+  { value: "purchasing", group: "Sales and purchasing", label: "Purchasing", isPermitted: (c) => canReadIpas(c), Panel: PurchasingPanel },
+  { value: "costing", group: "Sales and purchasing", label: "S0 Evaluation", isPermitted: (c) => c.isSuperAdmin || c.hasFinanceFlow || c.hasPurchasingFlow || c.managesCostingMarkup, Panel: CostingMatrixPanel },
+  { value: "approvers", group: "People and schedule", label: "Approvers", isPermitted: (c) => c.isSuperAdmin, Panel: ApproversSettings },
+  { value: "groups", group: "People and schedule", label: "Employee Groups", isPermitted: (c) => c.isSuperAdmin, Panel: EmployeeGroupManager },
+  { value: "beta", group: "System", label: "Beta tags", isPermitted: (c) => c.isSuperAdmin, Panel: BetaTagSettings },
+  { value: "announcements", group: "System", label: "System Announcements", isPermitted: (c) => c.isSuperAdmin, Panel: AnnouncementsPanel },
 ];
+
+/** The grouped list of Settings sections beside the page, from a laptop up. */
+function SettingsNav({ tabs, activeTab, onChange }) {
+  return (
+    <nav aria-label="Settings sections" className="sticky top-4 space-y-5">
+      {TAB_GROUPS.map((group) => {
+        const items = tabs.filter((t) => t.group === group);
+        if (items.length === 0) return null;
+        return (
+          <div key={group}>
+            <p className="px-3 pb-1.5 text-xs font-medium text-muted-foreground">{group}</p>
+            <ul className="space-y-0.5">
+              {items.map(({ value, label }) => {
+                const active = value === activeTab;
+                return (
+                  <li key={value}>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      aria-current={active ? "page" : undefined}
+                      onClick={() => onChange(value)}
+                      className={`h-8 w-full justify-start rounded-lg px-3 text-sm ${active ? "bg-muted font-semibold text-foreground hover:bg-muted" : "font-normal text-muted-foreground hover:text-foreground"}`}
+                    >
+                      {label}
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        );
+      })}
+    </nav>
+  );
+}
 
 export default function SettingsPage() {
   const { user } = useAuth();
@@ -300,6 +342,9 @@ export default function SettingsPage() {
   const requestedTab = searchParams.get("tab");
   const requested = visibleTabs.find((t) => t.value === requestedTab);
   const { value: activeTab, Panel: ActivePanel } = requested ?? TAB_DEFS[0];
+  const laptopUp = useMediaQuery(LAPTOP_UP_QUERY);
+  const chooseTab = (value) =>
+    setSearchParams((prev) => { const next = new URLSearchParams(prev); next.set("tab", value); return next; }, { replace: true });
 
   useEffect(() => {
     // A link to the Costing Matrix tab waits for the answer about the Final Acquire list before it is called forbidden.
@@ -311,7 +356,7 @@ export default function SettingsPage() {
 
   return (
     <PageShell
-      frame="narrow"
+      frame={laptopUp ? "centred" : "narrow"}
       title="Settings"
       description="Configure your portal experience."
       action={
@@ -321,33 +366,37 @@ export default function SettingsPage() {
         </Button>
       }
       tabs={
-        <TabGroup
-          variant="underline"
-          size="md"
-          tabs={visibleTabs.map(({ value, label }) => ({ value, label }))}
-          activeTab={activeTab}
-          onChange={(value) => setSearchParams((prev) => { const next = new URLSearchParams(prev); next.set("tab", value); return next; }, { replace: true })}
-        />
+        !laptopUp && (
+          <TabGroup
+            variant="underline"
+            size="md"
+            tabs={visibleTabs.map(({ value, label }) => ({ value, label }))}
+            activeTab={activeTab}
+            onChange={chooseTab}
+          />
+        )
       }
     >
       <FAQModal isOpen={showFAQ} onClose={() => setShowFAQ(false)} />
 
       {/* Only the active panel is mounted, so an inactive tab issues no queries. */}
-      <div className="space-y-6">
-        {activeTab === "hr" && <DesktopNotice />}
-        <ActivePanel />
-      </div>
-
-      {/* FAQ floating hint */}
-      <div className="mt-8 flex items-center justify-center">
-        <Button
-          variant="link"
-          onClick={() => setShowFAQ(true)}
-          className="h-auto gap-1.5 p-0 max-md:min-h-10 text-xs font-normal text-muted-foreground/60 hover:text-muted-foreground hover:no-underline"
-        >
-          <HelpCircle size={12} />
-          Have questions? View the Help & FAQ
-        </Button>
+      <div className={laptopUp ? "grid grid-cols-[13rem_minmax(0,56rem)] items-start gap-8" : undefined}>
+        {laptopUp && <SettingsNav tabs={visibleTabs} activeTab={activeTab} onChange={chooseTab} />}
+        <div className="min-w-0 space-y-6">
+          {activeTab === "hr" && <DesktopNotice />}
+          <ActivePanel />
+          {/* FAQ floating hint, centred under the panel rather than the whole page */}
+          <div className="mt-8 flex items-center justify-center">
+            <Button
+              variant="link"
+              onClick={() => setShowFAQ(true)}
+              className="h-auto gap-1.5 p-0 max-md:min-h-10 text-xs font-normal text-muted-foreground/60 hover:text-muted-foreground hover:no-underline"
+            >
+              <HelpCircle size={12} />
+              Have questions? View the Help & FAQ
+            </Button>
+          </div>
+        </div>
       </div>
     </PageShell>
   );

@@ -129,9 +129,11 @@ export default function ModalShell({
         initialFocus={windowRef}
         showCloseButton={false}
         data-modal-shell={size}
+        // `data-expanded` lets a form inside grow a field when the window is expanded.
+        data-expanded={(expandable && !isRecord && expanded) || undefined}
         layer={layer ?? (size === "wide" || isRecord ? "record" : "dialog")}
         className={cn(
-          "flex flex-col gap-0 overflow-hidden rounded-2xl p-0 shadow-[0_10px_40px_-10px_rgba(0,0,0,0.15)] transition-all duration-300 sm:max-w-none max-w-[95vw] max-h-[90dvh]",
+          "group/modal-shell flex flex-col gap-0 overflow-hidden rounded-2xl p-0 shadow-[0_10px_40px_-10px_rgba(0,0,0,0.15)] transition-all duration-300 sm:max-w-none max-w-[95vw] max-h-[90dvh]",
           SIZE_CLASS[size],
           expandable && !isRecord && expanded && EXPANDED_CLASS,
           className,
