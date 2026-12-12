@@ -27,7 +27,7 @@ const NEW_TEMPLATE = 'new';
  * private one, HR or a Super Admin for a shared one (#1584 review, story 35).
  * `lazy` keeps the button on while the draft is still being read (a filed Activity): it opens at once and Save waits for the draft.
  */
-export default function SaveAsTemplate({ draft, why, label = 'Save as template', variant = 'outline', lazy = false, onOpen }) {
+export default function SaveAsTemplate({ draft, why, label = 'Save as template', variant = 'outline', size = 'sm', lazy = false, onOpen }) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const ctx = getPermissionContext(user);
@@ -64,7 +64,7 @@ export default function SaveAsTemplate({ draft, why, label = 'Save as template',
       <Button
         type="button"
         variant={variant}
-        size="sm"
+        size={size}
         disabled={blocked}
         title={blocked ? why : undefined}
         onClick={() => {
@@ -113,7 +113,7 @@ export default function SaveAsTemplate({ draft, why, label = 'Save as template',
 }
 
 /** "Save as template" on a filed Activity: always on; it reads the saved Activity when pressed, so the list stays light. */
-export function SaveFiledAsTemplate({ requestId, activityType }) {
+export function SaveFiledAsTemplate({ requestId, activityType, size }) {
   const [wanted, setWanted] = useState(false);
   const { data: full, isError } = useQuery({
     queryKey: ['meeting-requests', 'one', requestId],
@@ -135,5 +135,5 @@ export function SaveFiledAsTemplate({ requestId, activityType }) {
       }
     : null;
   const why = isError ? 'The Activity could not be read. Close this and try again.' : full ? 'This Activity has no time that can be kept as a length.' : 'Loading the Activity…';
-  return <SaveAsTemplate draft={draft} why={why} lazy onOpen={() => setWanted(true)} />;
+  return <SaveAsTemplate draft={draft} why={why} size={size} lazy onOpen={() => setWanted(true)} />;
 }

@@ -17,13 +17,14 @@ import { meetingActions } from './meetingActions.js';
 
 /**
  * Edit, Send again and Cancel for one Activity (#628). Each button shows only when allowed.
- * `request` is { id, status, startsAt, applicantId, hasVenue }; `onDone` runs after any action succeeds.
+ * `request` is { id, status, startsAt, applicantId, hasVenue }; `onDone` runs after any action succeeds. `size` is the
+ * buttons' size: small in a list row, the standard size in the detail panel's footer.
  * `hasVenue` is true only for an Activity that holds a Venue, so the cancel question names a Venue only then.
  * `inSeries` (#1592) marks a date of a repeating series. Edit and Cancel then ask "This meeting only" or "This and
  * the following" (#1602); a date that has started offers only the first. Send again opens the form, applies the
  * fixes to every returned date and sends the whole series again, as one database call.
  */
-export default function MeetingActions({ request, onDone, allowHr = true }) {
+export default function MeetingActions({ request, onDone, allowHr = true, size = 'sm' }) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const ctx = getPermissionContext(user);
@@ -100,17 +101,17 @@ export default function MeetingActions({ request, onDone, allowHr = true }) {
   return (
     <div className="flex flex-wrap gap-2" data-testid="meeting-actions">
       {allowed.resend && (
-        <Button size="sm" onClick={() => setForm({ mode: 'resend', scope: 'one' })}>
+        <Button size={size} onClick={() => setForm({ mode: 'resend', scope: 'one' })}>
           Send again
         </Button>
       )}
       {allowed.edit && (
-        <Button size="sm" variant="outline" onClick={startEdit}>
+        <Button size={size} variant="outline" onClick={startEdit}>
           Edit
         </Button>
       )}
       {(allowed.cancel || allowed.hrCancel) && (
-        <Button size="sm" variant="outline" onClick={startCancel}>
+        <Button size={size} variant="outline" onClick={startCancel}>
           Cancel
         </Button>
       )}
