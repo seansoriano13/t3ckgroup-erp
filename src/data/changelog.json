@@ -1,6 +1,19 @@
 [
     {
         "date": "2026-12-12",
+        "time": "11:11",
+        "title": "Tidier layouts on tablets and laptops",
+        "version": "1.33.0",
+        "changes": [
+            "Home now opens with one headline figure and a status bar, then your team, group tasks and your tasks. Long team lists show 8 people and a Show all button instead of a small scroll box.",
+            "On a tablet, wide lists such as My Tasks, Purchase Requests, Canvasses, Transmittals, IPAS, OPEX and the Costing Matrix keep the State column in view.",
+            "Every Approval Center list has its own title, and the title stays on screen while the list loads.",
+            "The approval lists use the same filter bar as the rest of the app. Task Approvals keeps its extra filters under Filters.",
+            "On a laptop, the Your move card now shows on the record page instead of behind a button."
+        ]
+    },
+    {
+        "date": "2026-12-12",
         "time": "01:50",
         "title": "Repeating Activities, templates and a reminder bar",
         "version": "1.32.0",

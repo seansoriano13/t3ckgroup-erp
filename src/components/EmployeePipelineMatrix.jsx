@@ -23,6 +23,8 @@ import { useEmployeeAvatarMap } from "../hooks/useEmployeeAvatarMap";
 import HighlightText from "./HighlightText";
 import { Input } from "@/components/ui/input";
 
+const PREVIEW_COUNT = 8;
+
 export default function EmployeePipelineMatrix({ selectedRange }) {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -37,6 +39,8 @@ export default function EmployeePipelineMatrix({ selectedRange }) {
   const userDepartment = user?.department;
   const [searchTerm, setSearchTerm] = useState("");
   const [layoutMode, setLayoutMode] = useState("grid"); // "list" | "leaderboard" | "grid"
+  // The page scrolls, not the section: the first 8 people, then "Show all" (no 500px box that traps the wheel).
+  const [showAll, setShowAll] = useState(false);
   const avatarMap = useEmployeeAvatarMap();
 
   // Fetch ALL tasks (we will filter them down for Heads)
@@ -158,6 +162,9 @@ export default function EmployeePipelineMatrix({ selectedRange }) {
     );
   }, [employeeStats, searchTerm]);
 
+  const capped = !showAll && filteredStats.length > PREVIEW_COUNT;
+  const visibleStats = capped ? filteredStats.slice(0, PREVIEW_COUNT) : filteredStats;
+
   if (isLoading || employeeStats.length === 0) return null;
 
   return (
@@ -238,13 +245,13 @@ export default function EmployeePipelineMatrix({ selectedRange }) {
 
       {/* DYNAMIC PIPELINE GRID */}
       <div
-        className={`max-h-[500px] overflow-y-auto overflow-x-hidden pr-1
+        className={`
         ${layoutMode === "list" ? "flex flex-col gap-3 pb-4" : ""}
         ${layoutMode === "leaderboard" ? "flex flex-col gap-2.5 pb-4" : ""}
         ${layoutMode === "grid" ? "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 pb-4" : ""}
       `}
       >
-        {filteredStats.map((emp, index) => {
+        {visibleStats.map((emp, index) => {
           if (layoutMode === "list") {
             return (
               <div
@@ -835,6 +842,11 @@ export default function EmployeePipelineMatrix({ selectedRange }) {
           );
         })}
       </div>
+      {capped && (
+        <Button type="button" variant="ghost" size="sm" className="mt-2 self-start text-muted-foreground" onClick={() => setShowAll(true)}>
+          Show all {filteredStats.length} people
+        </Button>
+      )}
     </div>
   );
 }
