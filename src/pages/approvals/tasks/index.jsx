@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { pluralize } from "@/utils/plural";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowUpRight, Check, Clock, History, Layers, ListOrdered, Users } from "lucide-react";
+import { AlertTriangle, ArrowUpDown, ArrowUpRight, Building2, Check, CircleDot, Clock, Filter, History, Layers, ListOrdered, Users } from "lucide-react";
 import toast from "react-hot-toast";
 import { taskService } from "../../../services/taskService.js";
 import { taskQueryService } from "../../../services/tasks/taskQueryService.js";
@@ -13,7 +13,9 @@ import { Tooltip } from "@/components/ui/Tooltip";
 import TabGroup from "../../../components/ui/TabGroup";
 import { undoableSuccessToast } from "../../../components/ui/CustomToast";
 import TaskDetails from "../../../components/TaskDetails.jsx";
-import TaskFilters from "../../../components/TaskFilters.jsx";
+import { FilterSelect } from "@/components/ui/FilterDropdown";
+import PeriodFilter from "@/components/ui/PeriodFilter";
+import { PRIORITY_OPTIONS } from "../../../constants/task.js";
 import GradeSelector from "../../../components/GradeSelector.jsx";
 import { filterAndSortTasks, summariseQueueEmployees } from "../../../utils/approvalQueue.js";
 import { taskToItem } from "../../../utils/approvalItems.js";
@@ -73,7 +75,6 @@ function TaskApprovalsQueue() {
   const [isBulkDeclineOpen, setIsBulkDeclineOpen] = useState(false);
   const [isBulkVerifyOpen, setIsBulkVerifyOpen] = useState(false);
   const [isBulkPending, setIsBulkPending] = useState(false);
-  const [showAdvanced, setShowAdvanced] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [priorityFilter, setPriorityFilter] = useState("ALL");
@@ -181,6 +182,85 @@ function TaskApprovalsQueue() {
     setStepFilter("ALL");
     setSelectedIds([]);
   };
+
+  // The rest of the filters, in the toolbar's Filters popover (the search and Logged by stay on the line).
+  const deptOptions = [
+    { value: "ALL", label: "All departments" },
+    ...[...new Set(["SALES", ...uniqueDepts])].filter((d) => d !== "ALL").map((d) => ({ value: d, label: d })),
+  ];
+  const subDeptOptions = [
+    { value: "ALL", label: "All sub-departments" },
+    ...uniqueSubDepts.filter((d) => d !== "ALL").map((d) => ({ value: d, label: d })),
+  ];
+  const advancedCount = [
+    !isDoneView && statusFilter !== "ALL",
+    priorityFilter !== "ALL",
+    deptFilter !== "ALL",
+    subDeptFilter !== "ALL",
+    selectedDateFilter !== "",
+  ].filter(Boolean).length;
+  const taskFilterFields = (
+    <div className="grid gap-2 sm:grid-cols-2">
+      <FilterSelect
+        label="Status"
+        icon={Filter}
+        options={[
+          { value: "ALL", label: "Any status" },
+          { value: TASK_STATUS.COMPLETE, label: "Complete" },
+          { value: TASK_STATUS.AWAITING_APPROVAL, label: "Awaiting Approval" },
+          { value: TASK_STATUS.INCOMPLETE, label: "Incomplete" },
+          { value: TASK_STATUS.NOT_APPROVED, label: "Not Approved" },
+          { value: "DELAYED", label: "Delayed" },
+        ]}
+        value={statusFilter}
+        onChange={narrowing(setStatusFilter)}
+        disabled={isDoneView}
+      />
+      <FilterSelect
+        label="Priority"
+        icon={CircleDot}
+        options={[{ value: "ALL", label: "Any priority" }, ...PRIORITY_OPTIONS.map(({ value, label }) => ({ value, label }))]}
+        value={priorityFilter}
+        onChange={narrowing(setPriorityFilter)}
+      />
+      <FilterSelect
+        label="Department"
+        icon={Building2}
+        options={deptOptions}
+        value={deptFilter}
+        onChange={narrowing((v) => {
+          setDeptFilter(v);
+          setSubDeptFilter("ALL");
+        })}
+      />
+      <FilterSelect
+        label="Sub-department"
+        icon={Building2}
+        options={subDeptOptions}
+        value={subDeptFilter}
+        onChange={narrowing(setSubDeptFilter)}
+        disabled={deptFilter === "ALL"}
+      />
+      <PeriodFilter
+        timeframe={timeframe}
+        onTimeframeChange={narrowing(setTimeframe)}
+        value={selectedDateFilter}
+        onChange={narrowing(setSelectedDateFilter)}
+      />
+      <FilterSelect
+        label="Sort"
+        icon={ArrowUpDown}
+        options={[
+          { value: "OLDEST", label: "Oldest first" },
+          { value: "NEWEST", label: "Newest first" },
+          { value: "NAME", label: "By name" },
+        ]}
+        value={sortBy}
+        onChange={setSortBy}
+        allValue="OLDEST"
+      />
+    </div>
+  );
 
   const index = items.findIndex((i) => String(i.id) === recordId);
   const open = index >= 0 ? items[index] : null;
@@ -383,8 +463,10 @@ function TaskApprovalsQueue() {
           onPersonChange={narrowing(setEmployeeFilter)}
           search={searchQuery}
           onSearchChange={narrowing(setSearchQuery)}
-          advancedOpen={showAdvanced}
-          onAdvancedToggle={isGroupView ? undefined : () => setShowAdvanced((s) => !s)}
+          filters={isGroupView ? undefined : taskFilterFields}
+          activeCount={isGroupView ? 0 : advancedCount}
+          hasActiveFilters={!isGroupView && (advancedCount > 0 || searchQuery !== "" || employeeFilter !== "ALL" || stepFilter !== "ALL")}
+          onClearAll={clearFilters}
         />}
       >
 
@@ -392,40 +474,6 @@ function TaskApprovalsQueue() {
           <GroupTaskApprovalSection searchTerm={searchQuery} onClearSearch={() => setSearchQuery("")} />
         ) : (
           <>
-            {showAdvanced && (
-              <div className="rounded-xl border border-border bg-card p-3">
-                <TaskFilters
-                  searchTerm={searchQuery}
-                  setSearchTerm={narrowing(setSearchQuery)}
-                  statusFilter={statusFilter}
-                  setStatusFilter={narrowing(setStatusFilter)}
-                  priorityFilter={priorityFilter}
-                  setPriorityFilter={narrowing(setPriorityFilter)}
-                  timeframe={timeframe}
-                  setTimeframe={narrowing(setTimeframe)}
-                  selectedDateFilter={selectedDateFilter}
-                  setSelectedDateFilter={narrowing(setSelectedDateFilter)}
-                  deptFilter={deptFilter}
-                  setDeptFilter={narrowing(setDeptFilter)}
-                  subDeptFilter={subDeptFilter}
-                  setSubDeptFilter={narrowing(setSubDeptFilter)}
-                  employeeFilter={employeeFilter}
-                  setEmployeeFilter={narrowing(setEmployeeFilter)}
-                  isManagement
-                  isHr={false}
-                  hrViewMode="ALL"
-                  disableDeptFilter={false}
-                  uniqueDepts={uniqueDepts}
-                  uniqueSubDepts={uniqueSubDepts}
-                  uniqueEmployees={uniqueEmployees}
-                  showStatusFilter
-                  disableStatusFilter={isDoneView}
-                  sortBy={sortBy}
-                  setSortBy={setSortBy}
-                />
-              </div>
-            )}
-
             <ApprovalTable
               items={items}
               queueIcon={QUEUE.icon}
