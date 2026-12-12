@@ -47,7 +47,7 @@ const HEAD = "text-label font-bold uppercase tracking-wider";
 const CHIP = "h-9 w-auto gap-2 px-2.5";
 const CHIP_WRAPPER = "w-auto shrink-0";
 const ALL = "__all__";
-const NARROW = "hidden md:table-cell";
+const NARROW = "hidden lg:table-cell";
 
 const READ_OPTIONS = [
   { value: ALL, label: "Read any time" },
@@ -206,7 +206,7 @@ export default function OpexList({ openS0 = null, children }) {
       {!isPending && !isError && visible.length > 0 && (
         // No overflow-hidden here: the table's "Reset columns" sits just above this card.
         <div className="rounded-xl border border-border bg-card [&_thead_tr]:rounded-t-xl [&_th:first-child]:rounded-tl-xl [&_th:last-child]:rounded-tr-xl">
-          <Table tableId="opex-reports" resetAbove stackOnPhone className="md:min-w-[60rem]">
+          <Table tableId="opex-reports" resetAbove stackOnPhone className="lg:min-w-[60rem]">
             <TableHeader>
               <TableRow className="bg-muted/40 hover:bg-muted/40">
                 {COLUMNS.map((c) => (

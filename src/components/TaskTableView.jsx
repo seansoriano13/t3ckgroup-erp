@@ -198,7 +198,7 @@ export default function TaskTableView({
     <div className="space-y-4">
       {/* Table Container */}
       <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-sm">
-          <Table stackOnPhone tableId="all-tasks" className="md:min-w-[900px]">
+          <Table stackOnPhone tableId="all-tasks" className="lg:min-w-[900px]">
             <TableHeader>
               <TableRow>
                 <TableHead
@@ -214,7 +214,7 @@ export default function TaskTableView({
                 <TableHead
                   id="assignee"
                   onClick={() => handleSort("assignee")}
-                  className="cursor-pointer hover:text-foreground transition-colors w-[180px]"
+                  className="cursor-pointer hover:text-foreground transition-colors w-[180px] md:max-lg:hidden"
                 >
                   <div className="flex items-center gap-1">
                     Assignee {renderSortIcon("assignee")}
@@ -233,7 +233,7 @@ export default function TaskTableView({
                 <TableHead
                   id="priority"
                   onClick={() => handleSort("priority")}
-                  className="px-3 cursor-pointer hover:text-foreground transition-colors w-[110px]"
+                  className="px-3 cursor-pointer hover:text-foreground transition-colors w-[110px] md:max-lg:hidden"
                 >
                   <div className="flex items-center gap-1">
                     Priority {renderSortIcon("priority")}
@@ -248,7 +248,7 @@ export default function TaskTableView({
                     Due Date {renderSortIcon("dueDate")}
                   </div>
                 </TableHead>
-                <TableHead id="progress" phone="hide" className="px-3 w-[140px] hidden md:table-cell">Progress</TableHead>
+                <TableHead id="progress" phone="hide" className="px-3 w-[140px] hidden lg:table-cell">Progress</TableHead>
                 <TableHead id="action" phone="hide" className="text-right w-[80px]">Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -309,7 +309,7 @@ export default function TaskTableView({
                     </TableCell>
 
                     {/* Assignee & Dept */}
-                    <TableCell>
+                    <TableCell className="md:max-lg:hidden">
                       <div className="flex items-center gap-2">
                         <Avatar
                           name={task.loggedByName || "User"}
@@ -354,7 +354,7 @@ export default function TaskTableView({
                     </TableCell>
 
                     {/* Priority */}
-                    <TableCell className="px-3">
+                    <TableCell className="px-3 md:max-lg:hidden">
                       {task.priority ? (
                         <div className="flex items-center gap-1.5 font-bold text-label uppercase tracking-wider">
                           {task.priority === "HIGH" && (
@@ -407,7 +407,7 @@ export default function TaskTableView({
                     </TableCell>
 
                     {/* Progress / Checklist */}
-                    <TableCell className="px-3 hidden md:table-cell">
+                    <TableCell className="px-3 hidden lg:table-cell">
                       {progress.isChecklist ? (
                         <div
                           className="flex items-center gap-2 w-full max-w-[130px]"

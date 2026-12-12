@@ -104,6 +104,9 @@ function ProgressCell({ row }) {
   );
 }
 
+// Origin, Lines and NA hide on a tablet (768 to 1023px), so State stays in view.
+const TABLET_HIDE = "md:max-lg:hidden";
+const TABLET_HIDDEN = new Set(["origin", "lines", "na"]);
 const COLUMNS = [
   // `phone` is the column's place on a phone card (Table `stackOnPhone`).
   { id: "tg03", label: "TG03", phone: "title" },
@@ -317,7 +320,7 @@ function TransmittalsList() {
       {!isLoading && !isError && visible.length > 0 && (
         <div className="overflow-hidden rounded-xl border border-border bg-card">
           <div className="overflow-x-auto">
-            <Table tableId="transmittals" stackOnPhone className="md:min-w-[48rem]">
+            <Table tableId="transmittals" stackOnPhone className="lg:min-w-[48rem]">
               <TableHeader>
                 <TableRow className="bg-muted/40 hover:bg-muted/40">
                   {COLUMNS.map(({ id, label, phone }) => (
@@ -328,7 +331,7 @@ function TransmittalsList() {
                       sortKey={id}
                       sort={sort}
                       onSort={toggle}
-                      className={`${HEAD} ${id === "state" ? STATE_HEAD_CLASS : ""}`}
+                      className={`${HEAD} ${id === "state" ? STATE_HEAD_CLASS : ""} ${TABLET_HIDDEN.has(id) ? TABLET_HIDE : ""}`}
                     >
                       {label}
                     </SortHead>
@@ -344,10 +347,10 @@ function TransmittalsList() {
                   >
                     <IdentityCell reference={row.number} name={row.entity} />
                     <TableCell className="tabular-nums text-muted-foreground">{listDate(row.preparedOn)}</TableCell>
-                    <TableCell>{TRANSMITTAL_ORIGIN_LABELS[row.origin] ?? row.origin}</TableCell>
+                    <TableCell className={TABLET_HIDE}>{TRANSMITTAL_ORIGIN_LABELS[row.origin] ?? row.origin}</TableCell>
                     <TableCell>{TRANSMITTAL_PRIORITY_LABELS[row.priority] ?? row.priority}</TableCell>
-                    <TableCell>{row.lineCount}</TableCell>
-                    <TableCell className={row.naCount ? "font-semibold text-destructive" : "text-muted-foreground"}>
+                    <TableCell className={TABLET_HIDE}>{row.lineCount}</TableCell>
+                    <TableCell className={`${TABLET_HIDE} ${row.naCount ? "font-semibold text-destructive" : "text-muted-foreground"}`}>
                       {row.naCount || "—"}
                     </TableCell>
                     <TableCell>

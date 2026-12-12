@@ -43,16 +43,18 @@ const ALL = "__all__";
 const BELOW = "below";
 const NO_SOR = "no-sor";
 
-// Stage, Final Offer and Items hide below md so the SOR, project and the three Revenue figures stay in view.
-const NARROW_HIDDEN = "hidden md:table-cell";
+// Items hides below lg, and Stage and Final offer hide on a tablet (768 to 1023px), so the SOR, project and the three
+// Revenue figures stay in view.
+const NARROW_HIDDEN = "hidden lg:table-cell";
+const TABLET_HIDE = "md:max-lg:hidden";
 // Phones show each row as a card (Table `stackOnPhone`): SOR and project on top, the stage as its badge, then three figures.
 
 const COLUMNS = [
   { key: "sor", label: "SOR", phone: "title" },
   { key: "so", label: "SO", phone: "hide" },
   { key: "project", label: "Project", phone: "hide" },
-  { key: "stage", label: "Stage", phone: "badge" },
-  { key: "offer", label: "Final offer", right: true, phone: "meta" },
+  { key: "stage", label: "Stage", phone: "badge", tablet: true },
+  { key: "offer", label: "Final offer", right: true, phone: "meta", tablet: true },
   { key: "planned", label: "Planned", right: true, phone: "meta" },
   { key: "actual", label: "Actual", right: true, phone: "meta" },
   { key: "difference", label: "Difference", right: true, phone: "hide" },
@@ -149,10 +151,10 @@ function MatrixRow({ row, search, stageTones }) {
           {row.projectNote ? <span className="font-normal text-muted-foreground">{row.projectNote}</span> : <HighlightText text={row.projectTitle} search={search} />}
         </span>
       </TableCell>
-      <TableCell>
+      <TableCell className={TABLET_HIDE}>
         {row.stage ? <StatusBadge label={row.stage} theme={stageTones?.get(row.stage) || "mauve"} /> : <span className="text-xs text-muted-foreground">{row.stageLabel}</span>}
       </TableCell>
-      <TableCell className={`${RIGHT} text-xs tabular-nums max-md:text-left`}>{figure(row.finalOffer)}</TableCell>
+      <TableCell className={`${RIGHT} text-xs tabular-nums max-md:text-left ${TABLET_HIDE}`}>{figure(row.finalOffer)}</TableCell>
       <TableCell className={`${RIGHT} text-xs tabular-nums max-md:text-left`} data-testid="costing-matrix-planned">
         {figure(comparison.planned)}
       </TableCell>
@@ -186,8 +188,8 @@ function TotalsRow({ totals }) {
           </span>
         )}
       </TableCell>
-      <TableCell />
-      <TableCell className={`${RIGHT} text-xs tabular-nums`} data-testid="costing-matrix-total-offer">
+      <TableCell className={TABLET_HIDE} />
+      <TableCell className={`${RIGHT} text-xs tabular-nums ${TABLET_HIDE}`} data-testid="costing-matrix-total-offer">
         {pesos(totals.finalOffer)}
       </TableCell>
       <TableCell className={`${RIGHT} text-xs tabular-nums`} data-testid="costing-matrix-total-planned">
@@ -351,7 +353,7 @@ export function CostingMatrixList() {
       {!isLoading && !isError && visible.length > 0 && (
         <div className="overflow-hidden rounded-xl border border-border bg-card">
           <div className="overflow-x-auto">
-            <Table tableId="costing-matrix" stackOnPhone className="md:min-w-[60rem]">
+            <Table tableId="costing-matrix" stackOnPhone className="lg:min-w-[60rem]">
               <TableHeader>
                 <TableRow className="bg-muted/40 hover:bg-muted/40">
                   {COLUMNS.map((column) => (
@@ -362,7 +364,7 @@ export function CostingMatrixList() {
                       sortKey={column.key}
                       sort={sort}
                       onSort={toggle}
-                      className={`${HEAD} ${column.right ? RIGHT : ""} ${column.hidden ? NARROW_HIDDEN : ""}`}
+                      className={`${HEAD} ${column.right ? RIGHT : ""} ${column.hidden ? NARROW_HIDDEN : ""} ${column.tablet ? TABLET_HIDE : ""}`}
                     >
                       {column.label}
                     </SortHead>
