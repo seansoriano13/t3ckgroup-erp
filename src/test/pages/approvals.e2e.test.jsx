@@ -199,8 +199,10 @@ describe("approval journeys", () => {
             expect(screen.getAllByText("Reconcile the petty cash").length).toBeGreaterThan(0)
         })
 
-        // The "Logged by" filter names everyone with work in the queue.
-        await user.click(screen.getAllByRole("button", { name: /^logged by$/i }).find((b) => !b.closest("table")))
+        // The "Logged by" filter names everyone with work in the queue. Below 1536px it
+        // sits under Filters, after the My team / System-wide switch.
+        await user.click(screen.getByRole("button", { name: /^filters/i }))
+        await user.click((await screen.findAllByRole("button", { name: /^logged by$/i })).find((b) => !b.closest("table")))
         await user.click(await screen.findByRole("button", { name: "Ana Cruz (1)" }))
 
         await waitFor(() => {
@@ -364,13 +366,16 @@ describe("approval journeys", () => {
         await renderPage(TaskApprovals, admin)
         expect(await screen.findByText("Needs a grade")).toBeInTheDocument()
 
-        await user.click(screen.getByRole("button", { name: /^step$/i }))
+        // Below 1536px only the first chip stays on the line; Step sits under Filters.
+        await user.click(screen.getByRole("button", { name: /^filters$/i }))
+        await user.click(await screen.findByRole("button", { name: /^step$/i }))
         await user.click(await screen.findByRole("button", { name: "HR verification" }))
 
         await waitFor(() => expect(screen.queryByText("Needs a grade")).not.toBeInTheDocument())
         expect(screen.getByText("Needs a sign-off")).toBeInTheDocument()
 
-        await user.click(screen.getByRole("button", { name: /^step: hr verification$/i }))
+        if (!screen.queryByRole("button", { name: /^step: hr verification$/i })) await user.click(screen.getByRole("button", { name: /^filters/i }))
+        await user.click(await screen.findByRole("button", { name: /^step: hr verification$/i }))
         await user.click(await screen.findByRole("button", { name: "Any step" }))
         expect(await screen.findByText("Needs a grade")).toBeInTheDocument()
 
@@ -484,17 +489,10 @@ describe("approval journeys", () => {
         expect(await screen.findByRole("button", { name: "Bruce Admin (1)" })).toBeInTheDocument()
         await user.keyboard("{Escape}")
 
-        // 3. Open Advanced Filters
+        // 3. The Filters popover holds the rest; "Logged by" lives only on the bar, not twice.
         await user.click(screen.getByRole("button", { name: /^filters$/i }))
-
-        // 4. Open the employee filter: it lists Ana Cruz but never a super admin.
-        const employeeFilterBtn = screen.getByText("Logged By: Everyone").closest("div")
-        await user.click(employeeFilterBtn)
-
-        await waitFor(() => {
-            expect(screen.getByRole("button", { name: "Ana Cruz" })).toBeInTheDocument()
-        })
-        expect(screen.queryByRole("button", { name: "Bruce Admin" })).not.toBeInTheDocument()
+        expect(await screen.findByText(/priority/i)).toBeInTheDocument()
+        expect(screen.queryByText(/^logged by:/i)).not.toBeInTheDocument()
     })
 })
 

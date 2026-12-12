@@ -111,12 +111,6 @@ function TaskApprovalsQueue() {
     const cats = deptFilter === "ALL" ? allCategories : allCategories.filter((c) => sameDepartment(c.department, deptFilter));
     return [...new Set(cats.map((c) => c.subDepartment).filter(Boolean))].sort();
   }, [allCategories, deptFilter]);
-  const uniqueEmployees = useMemo(() => {
-    let pool = allEmployees.filter((e) => !(e.is_super_admin || e.isSuperAdmin));
-    if (deptFilter !== "ALL") pool = pool.filter((e) => sameDepartment(e.department, deptFilter));
-    if (subDeptFilter !== "ALL") pool = pool.filter((e) => sameDepartment(e.subDepartment, subDeptFilter));
-    return pool.sort((a, b) => a.name.localeCompare(b.name));
-  }, [allEmployees, deptFilter, subDeptFilter]);
 
   const { managerPending, managerDecided, hrPending, hrVerified } = q;
   const pending = useMemo(

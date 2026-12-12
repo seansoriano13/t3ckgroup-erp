@@ -3,8 +3,8 @@ import { render, screen } from "@testing-library/react";
 
 let phone = true;
 let laptop = false;
-vi.mock("@/hooks/useScreenBand", () => ({ useIsPhone: () => phone, useRoomy: () => !phone, LAPTOP_UP_QUERY: "laptop-up" }));
-vi.mock("@/hooks/useMediaQuery", () => ({ useMediaQuery: (query) => query === "laptop-up" && laptop }));
+vi.mock("@/hooks/useScreenBand", () => ({ useIsPhone: () => phone, useRoomy: () => !phone }));
+vi.mock("@/hooks/useMediaQuery", () => ({ useMediaQuery: (query) => query === "(min-width: 1024px)" && laptop }));
 
 import RecordWithRail from "./RecordWithRail";
 

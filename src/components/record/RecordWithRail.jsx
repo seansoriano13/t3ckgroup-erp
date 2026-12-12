@@ -1,6 +1,6 @@
 import SidePanel from "@/components/ui/SidePanel";
 import { cn } from "@/lib/utils";
-import { useIsPhone, LAPTOP_UP_QUERY } from "@/hooks/useScreenBand";
+import { useIsPhone } from "@/hooks/useScreenBand";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 
 /**
@@ -26,6 +26,8 @@ import { useMediaQuery } from "@/hooks/useMediaQuery";
  * cover. With no `rail` it draws just the body, in the same place, so the body is not rebuilt
  * when the card arrives.
  */
+const LAPTOP_UP_QUERY = "(min-width: 1024px)";
+
 export default function RecordWithRail({
   status,
   rail,
@@ -36,6 +38,7 @@ export default function RecordWithRail({
   narrow = "drawer",
 }) {
   const phone = useIsPhone();
+  // The laptop band's floor (BELOW_LAPTOP_QUERY in useScreenBand), as a min-width query.
   const laptopUp = useMediaQuery(LAPTOP_UP_QUERY);
   if (narrow === "inline" || laptopUp) {
     return (

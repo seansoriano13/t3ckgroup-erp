@@ -17,8 +17,6 @@ export const SHORT_QUERY = "(max-height: 820px)";
 
 /** Under the laptop band's 1024px floor (tablets and phones). */
 export const BELOW_LAPTOP_QUERY = "(max-width: 1023.98px)";
-/** 1024px and wider, at any height (the laptop band's floor and everything above it). */
-export const LAPTOP_UP_QUERY = "(min-width: 1024px)";
 /** The sidebar defaults to its icon rail under 1280px. */
 export const RAIL_QUERY = "(max-width: 1279.98px)";
 

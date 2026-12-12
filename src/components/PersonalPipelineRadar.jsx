@@ -79,28 +79,32 @@ export default function PersonalPipelineRadar({ selectedRange }) {
 
   // The same flat headline heads get (DashboardStats): one figure, its stats, one status bar.
   return (
-    <ReportFigure
-      label="Execution"
-      figure={`${stats.completionRate}%`}
-      note={`${stats.total} ${stats.total === 1 ? "task" : "tasks"} in ${selectedRange?.label || "this period"} · average grade ${stats.avgGrade}`}
-      stats={[
-        { label: "Incomplete", value: stats.draft, sub: "In progress", onClick: () => navigate(tasksHref({ status: TASK_STATUS.INCOMPLETE })) },
-        { label: "Returned", value: stats.rejected, sub: "Needs fixing", tone: "attention", onClick: () => navigate(tasksHref({ status: TASK_STATUS.NOT_APPROVED })) },
-        { label: "Awaiting approval", value: stats.pendingHead, sub: "Needs approval", onClick: () => navigate(tasksHref({ status: TASK_STATUS.AWAITING_APPROVAL })) },
-        { label: "Completed", value: stats.pendingHr, sub: "Pending HR", onClick: () => navigate(tasksHref({ status: TASK_STATUS.COMPLETE })) },
-        { label: "HR verified", value: stats.verified, sub: "HR approved", onClick: () => navigate(tasksHref({ status: TASK_STATUS.COMPLETE })) },
-      ]}
-      chart={
-        <TaskStatusBar
-          segments={[
-            { label: "Incomplete", value: stats.draft, className: "bg-orange-a7" },
-            { label: "Returned", value: stats.rejected, className: "bg-red-a7" },
-            { label: "Awaiting approval", value: stats.pendingHead, className: "bg-violet-a7" },
-            { label: "Completed", value: stats.pendingHr, className: "bg-blue-a7" },
-            { label: "HR verified", value: stats.verified, className: "bg-green-a7" },
-          ]}
-        />
-      }
-    />
+    <div className="grid gap-6">
+      <ReportFigure
+        label="Execution"
+        figure={`${stats.completionRate}%`}
+        note={`${stats.total} ${stats.total === 1 ? "task" : "tasks"} in ${selectedRange?.label || "this period"} · average grade ${stats.avgGrade}`}
+        chart={
+          <TaskStatusBar
+            segments={[
+              { label: "Incomplete", value: stats.draft, className: "bg-orange-a7" },
+              { label: "Returned", value: stats.rejected, className: "bg-red-a7" },
+              { label: "Awaiting approval", value: stats.pendingHead, className: "bg-violet-a7" },
+              { label: "Completed", value: stats.pendingHr, className: "bg-blue-a7" },
+              { label: "HR verified", value: stats.verified, className: "bg-green-a7" },
+            ]}
+          />
+        }
+      />
+      <ReportFigure
+        stats={[
+          { label: "Incomplete", value: stats.draft, sub: "In progress", onClick: () => navigate(tasksHref({ status: TASK_STATUS.INCOMPLETE })) },
+          { label: "Returned", value: stats.rejected, sub: "Needs fixing", tone: "attention", onClick: () => navigate(tasksHref({ status: TASK_STATUS.NOT_APPROVED })) },
+          { label: "Awaiting approval", value: stats.pendingHead, sub: "Needs approval", onClick: () => navigate(tasksHref({ status: TASK_STATUS.AWAITING_APPROVAL })) },
+          { label: "Completed", value: stats.pendingHr, sub: "Pending HR", onClick: () => navigate(tasksHref({ status: TASK_STATUS.COMPLETE })) },
+          { label: "HR verified", value: stats.verified, sub: "HR approved", onClick: () => navigate(tasksHref({ status: TASK_STATUS.COMPLETE })) },
+        ]}
+      />
+    </div>
   );
 }
