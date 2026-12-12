@@ -71,7 +71,7 @@ async function sendVisits(rows, { keepalive }) {
   if (!supabaseUrl || !supabaseKey) return;
   const bearer = keepalive ? token : await refreshToken();
   if (!bearer) return;
-  await fetch(`${supabaseUrl}/rest/v1/rpc/record_page_visits`, {
+  const res = await fetch(`${supabaseUrl}/rest/v1/rpc/record_page_visits`, {
     method: "POST",
     keepalive,
     headers: {
@@ -81,6 +81,8 @@ async function sendVisits(rows, { keepalive }) {
     },
     body: JSON.stringify({ p_visits: rows }),
   });
+  // #1667: a refused batch (an expired token, a 4xx or 5xx) counts as failed, not as sent.
+  if (!res.ok) throw new Error(`record_page_visits: ${res.status}`);
 }
 
 let batcher = null;
@@ -100,10 +102,13 @@ export function startUsageTracking() {
   watchAuth();
   refreshToken();
 
+  // #1667: back on the tab, take a fresh token, so the send on close does not use one that ran out while hidden.
   const onHide = () => {
     if (document.visibilityState === "hidden") tracker.hidden();
+    else refreshToken();
   };
-  const onPageHide = () => tracker.hidden();
+  // Closing: the window timer will never run, so what is held goes now, gap or not.
+  const onPageHide = () => tracker.closing();
   document.addEventListener("visibilitychange", onHide);
   window.addEventListener("pagehide", onPageHide);
 
