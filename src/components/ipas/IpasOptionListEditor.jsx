@@ -201,10 +201,10 @@ export default function IpasOptionListEditor({ list, isSuperAdmin = false, readO
             <li
               key={option.id}
               data-testid="ipas-option-row"
-              className={`flex items-center gap-3 px-4 py-2.5 ${option.active ? "" : "bg-muted/30"}`}
+              className={`flex items-center gap-2 px-3 py-2 sm:gap-3 sm:px-4 sm:py-2.5 ${option.active ? "" : "bg-muted/30"}`}
             >
               {!readOnly && (
-              <div className="flex shrink-0 flex-col">
+              <div className="flex shrink-0 sm:flex-col">
                 <Button
                   variant="ghost"
                   size="icon-xs"

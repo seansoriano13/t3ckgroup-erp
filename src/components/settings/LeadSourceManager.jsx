@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { leadSourceService } from "../../services/leadSourceService";
-import { Plus, Check, X } from "lucide-react";
+import { Plus } from "lucide-react";
 import toast from "react-hot-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { FieldBox } from "@/components/ui/FieldBox";
 import PageLoading from "@/components/ui/PageLoading";
 import SettingsCard from "./SettingsCard";
@@ -112,46 +113,24 @@ export default function LeadSourceManager() {
             No lead sources found.
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          // One liner list, as on Venues: a long label wraps and the switch stays in its row.
+          <ul className="divide-y divide-border rounded-xl border border-border">
             {leadSources?.map((source) => (
-              <div
-                key={source.value}
-                className={`p-3 rounded-xl border flex items-center justify-between transition-colors ${
-                  source.is_active
-                    ? "border-border bg-card"
-                    : "border-border/50 bg-muted/20 opacity-60"
-                }`}
-              >
-                <div>
-                  <p className="font-bold text-sm text-foreground">
-                    {source.label}
-                  </p>
-                  <p className="text-label text-muted-foreground font-mono mt-0.5">
-                    {source.value}
-                  </p>
+              <li key={source.value} className={`flex items-center gap-3 px-3 py-2 ${source.is_active ? "" : "bg-muted/20"}`}>
+                <div className="min-w-0 flex-1">
+                  <p className={`text-sm font-semibold break-words ${source.is_active ? "text-foreground" : "text-muted-foreground"}`}>{source.label}</p>
+                  <p className="mt-0.5 text-label font-mono break-all text-muted-foreground">{source.value}</p>
                 </div>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() =>
-                    toggleMutation.mutate({
-                      value: source.value,
-                      isActive: !source.is_active,
-                    })
-                  }
+                <span className="w-8 shrink-0 text-right text-xs text-muted-foreground">{source.is_active ? "On" : "Off"}</span>
+                <Switch
+                  checked={source.is_active}
                   disabled={toggleMutation.isPending}
-                  className={
-                    source.is_active
-                      ? "text-destructive hover:bg-destructive/10 hover:text-destructive"
-                      : "text-primary hover:bg-primary/10 hover:text-primary"
-                  }
-                  title={source.is_active ? "Deactivate" : "Activate"}
-                >
-                  {source.is_active ? <X size={16} /> : <Check size={16} />}
-                </Button>
-              </div>
+                  aria-label={`${source.label} is on`}
+                  onCheckedChange={(on) => toggleMutation.mutate({ value: source.value, isActive: on })}
+                />
+              </li>
             ))}
-          </div>
+          </ul>
         )}
       </div>
     </SettingsCard>

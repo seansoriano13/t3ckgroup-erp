@@ -1,6 +1,29 @@
 [
     {
         "date": "2026-12-12",
+        "time": "19:45",
+        "title": "Tidier layouts on phones, tablets and laptops",
+        "version": "1.34.0",
+        "changes": [
+            "In a Purchase Request, the detail pills wrap to a new line on a phone instead of running off the edge.",
+            "The SOR register's Archived and Deleted views and HR Management's Employees list fit a tablet without cutting off a column.",
+            "On OPEX, the search box fits a small tablet.",
+            "On Canvasses and IPAS, the search and filters sit in one tidy row on a laptop, and IPAS shows the payment status under the status on a tablet.",
+            "On a phone, the S0 Evaluation other costs list shows the range under each cost, so the amounts have room.",
+            "On a phone, the Notes drawer has its own Close button at the top.",
+            "On the technical sheet, the verdict and compliance columns are wide enough to read.",
+            "The Commission Formula settings sit in one centered column.",
+            "Your Profile cards match the rest of the app, and the save bar on a phone no longer covers the last field.",
+            "On the SOR Board, the message when every SOR is selected is plain text with the flow buttons below it.",
+            "Lead sources show as a simple list with an on and off switch.",
+            "The S0 Evaluation list fits a smaller laptop without scrolling sideways.",
+            "Employee Groups show their labels above the boxes.",
+            "On a phone, IPAS payments show as a short list instead of a wide table.",
+            "On a phone, the Files search box and module picker sit side by side, and the Purchasing lists in Settings have shorter rows."
+        ]
+    },
+    {
+        "date": "2026-12-12",
         "time": "15:55",
         "title": "Tidier layouts on tablets and laptops",
         "version": "1.33.0",

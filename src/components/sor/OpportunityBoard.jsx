@@ -14,6 +14,7 @@ import { usePipelineStages } from "../../hooks/usePipelineStages";
 import { getStatusTheme } from "../../constants/status";
 import HighlightText from "../HighlightText";
 import { Button } from "../ui/button";
+import EmptyState from "../ui/EmptyState";
 import { SelectField } from "../ui/SelectField";
 import { useIsPhone } from "@/hooks/useScreenBand";
 import { sorCodeOf } from "../../utils/sorCode";
@@ -384,60 +385,37 @@ export default function OpportunityBoard({
       )}
 
       {selected === "ALL" ? (
-        <div className="flex flex-1 items-center justify-center p-6">
-          <div className="flex max-w-lg flex-col items-center rounded-2xl border border-border bg-card p-8 text-center shadow-sm">
-            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
-              <GitBranch size={24} />
-            </div>
-            <h3 className="text-base font-bold text-foreground">All SORs Selected</h3>
-            <p className="mt-1.5 text-sm text-muted-foreground">
-              Kanban boards visualize one Sales Flow at a time because each flow has unique stages. Choose a Sales Flow to view its pipeline, or switch to the List view to see all SORs at once.
-            </p>
-
-            {saleTypes.length > 0 && (
-              <div className="mt-6 flex w-full flex-col gap-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground/70">
-                  Select a Sales Flow
-                </span>
+        // The shared empty state (no box): the flow buttons are its action.
+        <EmptyState
+          className="flex-1"
+          icon={GitBranch}
+          title="All SORs selected"
+          description="The board shows one Sales Flow at a time, since each flow has its own stages. Pick a flow, or switch to the List to see every SOR."
+          action={
+            <div className="mt-2 flex flex-col items-center gap-3">
+              {saleTypes.length > 0 && (
                 <div className="flex flex-wrap justify-center gap-2">
                   {saleTypes.map((st) => (
-                    <Button
-                      key={st.id}
-                      type="button"
-                      variant="outline"
-                      onClick={() => chooseSaleType(st.id)}
-                      className="gap-1.5 rounded-xl bg-muted/40 px-3.5 text-xs"
-                    >
-                      <GitBranch size={13} className="text-muted-foreground" />
+                    <Button key={st.id} type="button" variant="outline" onClick={() => chooseSaleType(st.id)} className="gap-1.5">
+                      <GitBranch size={13} className="text-muted-foreground" aria-hidden="true" />
                       {st.name}
                     </Button>
                   ))}
                   {showLegacyOption && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => chooseSaleType(LEGACY_KEY)}
-                      className="gap-1.5 rounded-xl bg-muted/40 px-3.5 text-xs"
-                    >
+                    <Button type="button" variant="outline" onClick={() => chooseSaleType(LEGACY_KEY)}>
                       Legacy pipeline
                     </Button>
                   )}
                 </div>
-              </div>
-            )}
-
-            {onSwitchToList && (
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={onSwitchToList}
-                className="h-auto mt-6 p-0 text-xs text-muted-foreground underline underline-offset-4 hover:bg-transparent hover:text-foreground"
-              >
-                Switch to List View
-              </Button>
-            )}
-          </div>
-        </div>
+              )}
+              {onSwitchToList && (
+                <Button type="button" variant="ghost" size="sm" onClick={onSwitchToList}>
+                  Switch to List View
+                </Button>
+              )}
+            </div>
+          }
+        />
       ) : (
         <div className="flex flex-1 min-h-0 flex-col gap-3 md:flex-row md:overflow-x-auto pb-2 md:items-start">
           {onPhone && columns.length > 0 && (

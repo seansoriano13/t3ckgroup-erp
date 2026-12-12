@@ -59,7 +59,7 @@ export default function PurchasingSettings({ isSuperAdmin = false, readOnly = fa
         title="IPAS lists"
         description="The lists that payments, charges, freight, documents, Item Location and Transmittals pick from. Changes apply to new rows; existing rows keep their option."
       >
-        <div className="space-y-4 p-5">
+        <div className="space-y-4 p-4 sm:p-5">
           <TabGroup variant="pill" size="sm" activeTab={list} onChange={setList} tabs={tabs} />
           <IpasOptionListEditor key={list} list={list} isSuperAdmin={isSuperAdmin} />
         </div>

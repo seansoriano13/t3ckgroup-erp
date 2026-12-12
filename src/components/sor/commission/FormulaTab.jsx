@@ -116,8 +116,9 @@ export default function FormulaTab({ access, departments }) {
   const [open, setOpen] = useState({});
 
   return (
-    <div className="space-y-10">
-      <div className="grid gap-8 xl:grid-cols-2">
+    // Config rules (DESIGN.md): one centred column, max 56rem, with the 24px section rhythm.
+    <div className="mx-auto max-w-[56rem] space-y-6">
+      <div className="grid gap-6">
         <RatesSection rates={rates} rateHistory={rateHistory} salesPercent={salesPercent} canEdit={isSuperAdmin} actorId={user?.id} />
         <DepartmentsSection
           departments={departments}

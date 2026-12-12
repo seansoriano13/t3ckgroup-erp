@@ -93,7 +93,8 @@ export default function RequestPills({ request }) {
       ];
 
   return (
-    <div className="flex flex-nowrap items-center gap-2 overflow-x-auto [&>*]:shrink-0">
+    // Wraps onto a second line on a narrow window: a sideways-scrolling row cut the Buyer pill in half on a phone.
+    <div className="flex flex-wrap items-center gap-2">
       <PropertyPills items={[buyer]} className="contents" />
       {busy && <Spinner size="sm" />}
       {unassigned && hasPurchasingFlow && (

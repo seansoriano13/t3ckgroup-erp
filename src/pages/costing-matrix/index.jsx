@@ -43,9 +43,9 @@ const ALL = "__all__";
 const BELOW = "below";
 const NO_SOR = "no-sor";
 
-// Items hides below lg, and Stage and Final offer hide on a tablet (768 to 1023px), so the SOR, project and the three
+// Items hides below xl (it no longer fits at the start of the laptop band), and Stage and Final offer hide on a tablet (768 to 1023px), so the SOR, project and the three
 // Revenue figures stay in view.
-const NARROW_HIDDEN = "hidden lg:table-cell";
+const NARROW_HIDDEN = "hidden xl:table-cell";
 const TABLET_HIDE = "md:max-lg:hidden";
 // Phones show each row as a card (Table `stackOnPhone`): SOR and project on top, the stage as its badge, then three figures.
 
@@ -353,7 +353,7 @@ export function CostingMatrixList() {
       {!isLoading && !isError && visible.length > 0 && (
         <div className="overflow-hidden rounded-xl border border-border bg-card">
           <div className="overflow-x-auto">
-            <Table tableId="costing-matrix" stackOnPhone className="lg:min-w-[60rem]">
+            <Table tableId="costing-matrix" stackOnPhone className="xl:min-w-[60rem]">
               <TableHeader>
                 <TableRow className="bg-muted/40 hover:bg-muted/40">
                   {COLUMNS.map((column) => (

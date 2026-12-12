@@ -142,11 +142,11 @@ export default function DeletedOpportunitiesView({ currentUserId, isSuperAdmin, 
             <TableRow>
               <SortHead id="number" sortKey="number" sort={sort} onSort={toggle} phone="title">Number</SortHead>
               <SortHead id="company" sortKey="company" sort={sort} onSort={toggle} phone="meta">Company</SortHead>
-              <SortHead id="project" sortKey="project" sort={sort} onSort={toggle} phone="meta">Project</SortHead>
-              <SortHead id="deal-owner" sortKey="deal-owner" sort={sort} onSort={toggle} phone="hide">Deal Owner</SortHead>
+              <SortHead id="project" sortKey="project" sort={sort} onSort={toggle} phone="meta" className="md:max-lg:hidden">Project</SortHead>
+              <SortHead id="deal-owner" sortKey="deal-owner" sort={sort} onSort={toggle} phone="hide" className="hidden lg:table-cell">Deal Owner</SortHead>
               <SortHead id="expected-value" sortKey="expected-value" sort={sort} onSort={toggle} className="text-right" phone="badge">Expected Value</SortHead>
-              <SortHead id="deleted-by" sortKey="deleted-by" sort={sort} onSort={toggle} phone="hide">Deleted By</SortHead>
-              <SortHead id="deleted-at" sortKey="deleted-at" sort={sort} onSort={toggle} phone="hide">Deleted At</SortHead>
+              <SortHead id="deleted-by" sortKey="deleted-by" sort={sort} onSort={toggle} phone="hide" className="hidden lg:table-cell">Deleted By</SortHead>
+              <SortHead id="deleted-at" sortKey="deleted-at" sort={sort} onSort={toggle} phone="hide" className="hidden lg:table-cell">Deleted At</SortHead>
               <TableHead id="actions" className="text-right" phone="meta">Actions</TableHead>
             </TableRow>
           </TableHeader>
@@ -174,15 +174,19 @@ export default function DeletedOpportunitiesView({ currentUserId, isSuperAdmin, 
                         <HighlightText text={row.client_name} search={search} />
                       </span>
                     </Tooltip>
+                    {/* On a tablet the project sits under the company, so the row fits without scrolling sideways. */}
+                    <span className="hidden max-w-[14rem] truncate text-xs font-normal text-muted-foreground md:max-lg:block" title={row.project_title}>
+                      <HighlightText text={row.project_title} search={search} />
+                    </span>
                   </TableCell>
-                  <TableCell className="text-muted-foreground">
+                  <TableCell className="text-muted-foreground md:max-lg:hidden">
                     <HighlightText text={row.project_title} search={search} />
                   </TableCell>
-                  <TableCell className="text-xs font-semibold">
+                  <TableCell className="hidden text-xs font-semibold lg:table-cell">
                     <HighlightText text={row.deal_owner?.name} search={search} />
                   </TableCell>
                   <TableCell className="text-right font-bold">{formatPHP(row.expected_value)}</TableCell>
-                  <TableCell>
+                  <TableCell className="hidden lg:table-cell">
                     {row.deleted_by_employee ? (
                       <span className="inline-flex items-center gap-1.5">
                         <Avatar name={row.deleted_by_employee.name} src={row.deleted_by_employee.avatar_path} size="xs" />
@@ -192,7 +196,7 @@ export default function DeletedOpportunitiesView({ currentUserId, isSuperAdmin, 
                       <span className="text-xs italic text-muted-foreground/60">Unknown</span>
                     )}
                   </TableCell>
-                  <TableCell className="whitespace-nowrap text-xs text-muted-foreground" title={formatWhen(row.deleted_at)}>
+                  <TableCell className="hidden whitespace-nowrap text-xs text-muted-foreground lg:table-cell" title={formatWhen(row.deleted_at)}>
                     {row.deleted_at ? listDate(row.deleted_at) : formatWhen(row.deleted_at)}
                   </TableCell>
                   <TableCell data-label="">
@@ -219,9 +223,11 @@ export default function DeletedOpportunitiesView({ currentUserId, isSuperAdmin, 
                             setConfirmText("");
                           }}
                           title="Permanently delete"
+                          aria-label="Delete forever"
                           className="gap-1 border border-red-500/30 text-red-600 hover:bg-red-500/10 hover:text-red-600 dark:text-red-400 dark:hover:text-red-400"
                         >
-                          <Trash2 size={12} /> Delete forever
+                          {/* Icon only on a tablet, so the row's buttons stay on screen. */}
+                          <Trash2 size={12} aria-hidden="true" /> <span className="md:max-lg:sr-only">Delete forever</span>
                         </Button>
                       )}
                     </div>
