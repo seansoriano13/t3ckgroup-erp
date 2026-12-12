@@ -197,12 +197,15 @@ function PersonRow({ row, days, cols, todayYmd, onOpenEntry }) {
               def.chip,
               bar.pending && 'border-dashed',
               timed && 'justify-center px-2',
+              span === 1 && 'px-1.5',
             )}
             style={{ gridColumn: `${start + 1} / ${end + 2}`, gridRow: bar.lane + 1 }}
           >
-            <span className="flex min-w-0 items-center gap-1 truncate">
-              <SeriesMark entry={e} className="text-current" />
-              <span className="truncate">{label}</span>
+            {/* The title comes first so a one-day bar shows its start. On a one-day bar the repeat mark is left to a
+                screen reader; the hover title still names the Activity in full. */}
+            <span className="flex min-w-0 items-center gap-1 overflow-hidden">
+              <span className="min-w-0 truncate" data-testid="people-bar-label">{label}</span>
+              <SeriesMark entry={e} className={cn('text-current', span === 1 && 'sr-only')} />
               {span > 1 && <span className="font-medium opacity-75"> · {span} days</span>}
               {bar.pending && <span className="font-medium opacity-75"> · pending</span>}
             </span>
