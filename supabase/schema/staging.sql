@@ -37281,6 +37281,13 @@ begin
   if new.request_id is distinct from old.request_id then
     raise exception 'A Canvass stays on its Purchase Request.' using errcode = '42501';
   end if;
+  -- #1661: you can make yourself the Canvasser, never someone else.
+  if new.canvasser_id is distinct from old.canvasser_id
+     and auth.role() is distinct from 'service_role'
+     and auth.uid() is not null
+     and new.canvasser_id is distinct from public.get_employee_id() then
+    raise exception 'You can make yourself the Canvasser, but not someone else.' using errcode = '42501';
+  end if;
   new.updated_at := now();
   return new;
 end
