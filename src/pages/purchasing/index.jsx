@@ -215,10 +215,10 @@ function QueueRow({ row, selected, onOpen, canTake, stageTones, awardedOn, searc
           <span className="text-xs text-muted-foreground">Unassigned</span>
         )}
       </TableCell>
-      <TableCell className="hidden md:table-cell">
+      <TableCell className="hidden lg:table-cell">
         <span className="text-xs tabular-nums text-muted-foreground">{listDate(row.last_activity_at || row.created_at)}</span>
       </TableCell>
-      <TableCell className="hidden md:table-cell">
+      <TableCell className="hidden lg:table-cell">
         <AgeCell row={row} />
       </TableCell>
       <StateCell {...requestStateOf(row)} tones={REQUEST_STATE_TONES} />
@@ -364,12 +364,12 @@ function PurchaseRequests() {
         action={
           <>
             {purchaser && (
-              <Button size="sm" variant="outline" onClick={() => setShowDeleted(true)} className="gap-1.5">
+              <Button variant="outline" onClick={() => setShowDeleted(true)} className="gap-1.5">
                 <Trash2 size={14} />
                 Deleted
               </Button>
             )}
-            <Button size="sm" onClick={() => setCreating(true)} className="gap-1.5">
+            <Button onClick={() => setCreating(true)} className="gap-1.5">
               <Plus size={14} />
               New Purchase Request
             </Button>
@@ -402,7 +402,7 @@ function PurchaseRequests() {
         {!isLoading && !isError && visible.length > 0 && (
           <div className="overflow-hidden rounded-xl border border-border bg-card">
             <div className="overflow-x-auto">
-              <Table tableId="purchasing" stackOnPhone className="md:min-w-[44rem]">
+              <Table tableId="purchasing" stackOnPhone className="lg:min-w-[44rem]">
                 <TableHeader>
                   <TableRow className="bg-muted/40 hover:bg-muted/40">
                     {["Request", "Stage", "Progress", "Buyer", "Last activity", "Age", "State"].map((heading) => (
@@ -413,7 +413,7 @@ function PurchaseRequests() {
                         sortKey={heading.toLowerCase().replace(/[^a-z0-9]+/g, "-")}
                         sort={sort}
                         onSort={toggle}
-                        className={`${HEAD} ${heading === "State" ? STATE_HEAD_CLASS : ""} ${NARROW_HIDDEN.has(heading) ? "hidden md:table-cell" : ""}`}
+                        className={`${HEAD} ${heading === "State" ? STATE_HEAD_CLASS : ""} ${NARROW_HIDDEN.has(heading) ? "hidden lg:table-cell" : ""}`}
                       >
                         {heading}
                       </SortHead>

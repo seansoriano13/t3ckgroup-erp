@@ -118,7 +118,8 @@ describe("SettingsPage", () => {
 
     await setupUser().click(screen.getByRole("tab", { name: "Purchasing", hidden: true }));
     expect(screen.getByTestId("loc")).toHaveTextContent("?tab=purchasing|REPLACE");
-    expect(await screen.findByRole("tab", { name: "Sign-off lists", hidden: true })).toBeInTheDocument();
+    // Each Purchasing setting is its own card now; the note about the sign-off lists sits below them.
+    expect(await screen.findByTestId("signoff-lists-moved")).toBeInTheDocument();
   });
 
   it("issues no lead source request until the Sales Configuration tab opens", async () => {

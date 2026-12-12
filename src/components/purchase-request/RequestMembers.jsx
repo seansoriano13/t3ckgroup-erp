@@ -30,7 +30,7 @@ const SIDE_LABEL = {
  * any window into the SOR). The Buyer can't be removed: name another Buyer
  * first. `request` is a queue row (`id`, `buyer_id`).
  */
-export default function RequestMembers({ request, rail = false }) {
+export default function RequestMembers({ request, rail = false, headerEnd = null }) {
   const requestId = request?.id;
   const queryClient = useQueryClient();
   const [removing, setRemoving] = useState(null);
@@ -82,6 +82,7 @@ export default function RequestMembers({ request, rail = false }) {
           Members
           <span className="ml-2 text-xs font-medium text-muted-foreground">{members.length}</span>
         </h3>
+        {headerEnd}
       </div>
 
       <ul className={rail ? "flex flex-col gap-1 pt-0.5" : "flex flex-wrap gap-2 pt-0.5"}>

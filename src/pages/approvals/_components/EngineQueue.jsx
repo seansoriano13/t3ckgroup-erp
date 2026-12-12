@@ -3,8 +3,6 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Check, Clock, Inbox, Layers, X } from "lucide-react";
 import toast from "react-hot-toast";
 import { useNavigate, useSearchParams } from "react-router";
-import PageLoading from "@/components/ui/PageLoading";
-import QueryError from "@/components/ui/QueryError";
 import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { NoAccess } from "../../../components/ProtectedRoute";
@@ -19,6 +17,8 @@ import { useAuth } from "../../../context/AuthContext";
 import { APPROVAL_TYPES, waitingToItem } from "./approvalTypes";
 import TabGroup from "../../../components/ui/TabGroup";
 import PageShell from "../../../components/ui/PageShell";
+import { ApprovalCenterError, ApprovalCenterLoading } from "./ApprovalCenterLayout";
+import { useQueueHeading } from "./useQueueHeading";
 import { ApprovalToolbar, PillFilter } from "./ApprovalToolbar";
 import { ApprovalTable } from "./ApprovalTable";
 import { ApprovalSheet } from "./ApprovalSheet";
@@ -54,6 +54,7 @@ export function EngineQueue({ typeKey = null, typeKeys = null }) {
     def.openPath ? navigate(def.openPath(id), { replace }) : setParams((prev) => def.openRecord(prev, id), { replace });
   const keys = typeKeys ?? (typeKey ? [typeKey] : null);
   const narrowed = keys ? APPROVAL_TYPES[keys[0]] : null;
+  const heading = useQueueHeading();
 
   // Only All has the switch; a page narrowed to its type lists everything of it.
   const hasScope = !narrowed && getPermissionContext(user).isSuperAdmin;
@@ -154,8 +155,8 @@ export function EngineQueue({ typeKey = null, typeKeys = null }) {
   if (!isLoading && live.length === 0) {
     return <NoAccess needs={narrowed ? `a place on the ${narrowed.label} approver list` : "a place on an approver list"} grantedBy="a Super Admin" />;
   }
-  if (query.isError) return <QueryError className="m-6" title="Approvals could not be loaded." onRetry={query.refetch} />;
-  if (isLoading) return <PageLoading label="Approvals" />;
+  if (query.isError) return <ApprovalCenterError message="Approvals could not be loaded." onRetry={query.refetch} />;
+  if (isLoading) return <ApprovalCenterLoading label="Approvals" />;
 
   const typeOptions = [{ value: "ALL", label: "Every type" }, ...live.map((d) => ({ value: d.key, label: d.label }))];
   const openItemDef = open ? APPROVAL_TYPES[open.typeKey] : null;
@@ -163,7 +164,8 @@ export function EngineQueue({ typeKey = null, typeKeys = null }) {
   return (
     <>
       <PageShell
-        title={narrowed ? "Approval Center" : "All Approvals"}
+        title={heading.title}
+        description={heading.description}
         className="pb-28"
         toolbar={
           <ApprovalToolbar

@@ -6,6 +6,7 @@ import { taskService } from "../services/taskService.js";
 import { TASK_STATUS } from "../constants/status.js";
 import { useNavigate } from "react-router";
 import ReportFigure from "./ui/ReportFigure.jsx";
+import TaskStatusBar from "./TaskStatusBar.jsx";
 
 export default function DashboardStats({ selectedRange }) {
   const { user } = useAuth();
@@ -182,41 +183,83 @@ export default function DashboardStats({ selectedRange }) {
   ]);
 
   if (isLoading) {
-    return (
-      <div className="h-24 bg-muted rounded-xl border border-border animate-pulse"></div>
-    );
+    return <div className="h-40 rounded-xl bg-muted animate-pulse" />;
   }
 
   const toTasks = (status) => () =>
     navigate(tasksHref({ status }));
 
-  let items;
+  // One headline for every role (the same shape staff get from PersonalPipelineRadar):
+  // the count that is waiting on this person, one status bar beside it, then the rest as a row of counts.
   if (isHr) {
-    items = [
-      { label: "Incomplete", value: stats.hrInProgress, sub: "Still being logged", onClick: toTasks(TASK_STATUS.INCOMPLETE) },
-      { label: "Overdue", value: stats.hrOverdueUnsubmitted, sub: "Not submitted", tone: "attention", onClick: toTasks(TASK_STATUS.INCOMPLETE) },
-      { label: "Awaiting approval", value: stats.hrAwaitingHead, sub: "Waiting on Heads", onClick: toTasks(TASK_STATUS.AWAITING_APPROVAL) },
-      { label: "Completed", value: stats.hrPendingVerification, sub: "Pending HR", onClick: toTasks(TASK_STATUS.COMPLETE) },
-      { label: "Returned", value: stats.hrRejected, sub: "Needs fixing", onClick: toTasks(TASK_STATUS.NOT_APPROVED) },
-      { label: "All tasks", value: stats.hrAllTasks, sub: "Org output this month", onClick: () => navigate("/tasks") },
-    ];
-  } else if (isHead) {
-    items = [
-      { label: "Incomplete", value: stats.teamInProgress, sub: "Still being logged", onClick: toTasks(TASK_STATUS.INCOMPLETE) },
-      { label: "Awaiting approval", value: stats.teamAwaitingApproval, sub: "Needs your review", tone: "attention", onClick: () => navigate("/approvals/tasks") },
-      { label: "Returned", value: stats.teamRejected, sub: "Needs fixing", onClick: toTasks(TASK_STATUS.NOT_APPROVED) },
-      { label: "Completed", value: stats.teamPendingHr, sub: "Pending HR", onClick: toTasks(TASK_STATUS.COMPLETE) },
-      { label: "HR verified", value: stats.teamCompleted, sub: "HR approved", onClick: toTasks(TASK_STATUS.COMPLETE) },
-      { label: "All tasks", value: stats.teamAllTasks, sub: "Dept output this month", onClick: () => navigate("/tasks") },
-    ];
-  } else {
-    items = [
+    return (
+      <div className="grid gap-6">
+        <ReportFigure
+          label="Waiting on HR"
+          figure={stats.hrPendingVerification}
+          note="Completed tasks waiting for HR to verify"
+          chart={
+            <TaskStatusBar
+              segments={[
+                { label: "Incomplete", value: stats.hrInProgress, className: "bg-orange-a7" },
+                { label: "Returned", value: stats.hrRejected, className: "bg-red-a7" },
+                { label: "Awaiting approval", value: stats.hrAwaitingHead, className: "bg-violet-a7" },
+                { label: "Pending HR", value: stats.hrPendingVerification, className: "bg-blue-a7" },
+              ]}
+            />
+          }
+        />
+        <ReportFigure
+          stats={[
+            { label: "Incomplete", value: stats.hrInProgress, sub: "Still being logged", onClick: toTasks(TASK_STATUS.INCOMPLETE) },
+            { label: "Overdue", value: stats.hrOverdueUnsubmitted, sub: "Not submitted", tone: "attention", onClick: toTasks(TASK_STATUS.INCOMPLETE) },
+            { label: "Awaiting approval", value: stats.hrAwaitingHead, sub: "Waiting on Heads", onClick: toTasks(TASK_STATUS.AWAITING_APPROVAL) },
+            { label: "Returned", value: stats.hrRejected, sub: "Needs fixing", onClick: toTasks(TASK_STATUS.NOT_APPROVED) },
+            { label: "All tasks", value: stats.hrAllTasks, sub: "Org output this month", onClick: () => navigate("/tasks") },
+          ]}
+        />
+      </div>
+    );
+  }
+
+  if (isHead) {
+    return (
+      <div className="grid gap-6">
+        <ReportFigure
+          label="Waiting on you"
+          figure={stats.teamAwaitingApproval}
+          note="Team tasks waiting for your review"
+          chart={
+            <TaskStatusBar
+              segments={[
+                { label: "Incomplete", value: stats.teamInProgress, className: "bg-orange-a7" },
+                { label: "Returned", value: stats.teamRejected, className: "bg-red-a7" },
+                { label: "Awaiting approval", value: stats.teamAwaitingApproval, className: "bg-violet-a7" },
+                { label: "Completed", value: stats.teamPendingHr, className: "bg-blue-a7" },
+                { label: "HR verified", value: stats.teamCompleted, className: "bg-green-a7" },
+              ]}
+            />
+          }
+        />
+        <ReportFigure
+          stats={[
+            { label: "Incomplete", value: stats.teamInProgress, sub: "Still being logged", onClick: toTasks(TASK_STATUS.INCOMPLETE) },
+            { label: "Returned", value: stats.teamRejected, sub: "Needs fixing", onClick: toTasks(TASK_STATUS.NOT_APPROVED) },
+            { label: "Completed", value: stats.teamPendingHr, sub: "Pending HR", onClick: toTasks(TASK_STATUS.COMPLETE) },
+            { label: "HR verified", value: stats.teamCompleted, sub: "HR approved", onClick: toTasks(TASK_STATUS.COMPLETE) },
+            { label: "All tasks", value: stats.teamAllTasks, sub: "Dept output this month", onClick: () => navigate("/tasks") },
+          ]}
+        />
+      </div>
+    );
+  }
+
+  const items = [
       { label: "Incomplete", value: stats.myPending, sub: "Still being logged" },
       { label: "Awaiting approval", value: stats.myPendingApproval, sub: "Waiting on review", onClick: toTasks(TASK_STATUS.AWAITING_APPROVAL) },
       { label: "Completed", value: stats.myPendingHr, sub: "Pending HR", onClick: toTasks(TASK_STATUS.COMPLETE) },
       { label: "HR verified", value: stats.myCompleted, sub: "HR approved", onClick: toTasks(TASK_STATUS.COMPLETE) },
-    ];
-  }
+  ];
 
   return <ReportFigure stats={items} />;
 }

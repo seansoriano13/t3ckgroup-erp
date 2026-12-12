@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { stageColorDot } from "@/constants/stageColors";
 import { useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
@@ -51,6 +52,7 @@ export default function OpportunityBoard({
   saleTypeFilter,
   onSaleTypeChange,
   onSwitchToList,
+  toolbarSlot = null,
 }) {
   const pipelineOpportunities = useMemo(
     () => opportunities.filter((o) => !o.sale_type_id),
@@ -287,89 +289,99 @@ export default function OpportunityBoard({
       isLostFlowStage(pendingMove.targetStage, activeFlow.won_stage_id),
   );
 
-  return (
-    <div className="flex h-full min-h-0 flex-col gap-3">
-      <div className="flex shrink-0 items-center justify-between gap-3">
-        <Dropdown
-          usePortal={true}
-          trigger={({ isOpen }) => (
-            <div
-              className={`flex h-9 min-w-[180px] cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 text-sm font-bold transition-all ${isOpen ? "border-mauve-7 bg-muted" : "border-border bg-card hover:border-border/80"
+  const controls = (
+    <>
+      <Dropdown
+        usePortal={true}
+        trigger={({ isOpen }) => (
+          <div
+            className={`flex h-9 min-w-[180px] cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 text-sm font-bold transition-all ${isOpen ? "border-mauve-7 bg-muted" : "border-border bg-card hover:border-border/80"
+              }`}
+          >
+            <span className="truncate">
+              {selected === "ALL"
+                ? "All SORs"
+                : isLegacy
+                ? "Legacy pipeline"
+                : saleTypes.find((s) => s.id === selected)?.name || "Choose a Sale Type"}
+            </span>
+            <ChevronDown size={14} className={`shrink-0 transition-transform ${isOpen ? "rotate-180" : ""}`} />
+          </div>
+        )}
+      >
+        {({ close }) => (
+          <div className="flex min-w-[200px] flex-col gap-0.5 rounded-xl border border-border bg-card p-1.5 shadow-lg">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                chooseSaleType("ALL");
+                close();
+              }}
+              className={`h-auto justify-start px-2.5 py-1.5 text-left text-[13px] ${selected === "ALL" ? "bg-muted text-foreground hover:bg-muted hover:text-foreground" : "text-foreground"
                 }`}
             >
-              <span className="truncate">
-                {selected === "ALL"
-                  ? "All SORs"
-                  : isLegacy
-                  ? "Legacy pipeline"
-                  : saleTypes.find((s) => s.id === selected)?.name || "Choose a Sale Type"}
-              </span>
-              <ChevronDown size={14} className={`shrink-0 transition-transform ${isOpen ? "rotate-180" : ""}`} />
-            </div>
-          )}
-        >
-          {({ close }) => (
-            <div className="flex min-w-[200px] flex-col gap-0.5 rounded-xl border border-border bg-card p-1.5 shadow-lg">
+              All SORs
+            </Button>
+            <div className="my-1 h-px bg-border" />
+            {saleTypes.map((st) => (
               <Button
+                key={st.id}
                 type="button"
                 variant="ghost"
                 onClick={() => {
-                  chooseSaleType("ALL");
+                  chooseSaleType(st.id);
                   close();
                 }}
-                className={`h-auto justify-start px-2.5 py-1.5 text-left text-[13px] ${selected === "ALL" ? "bg-muted text-foreground hover:bg-muted hover:text-foreground" : "text-foreground"
+                className={`h-auto justify-start px-2.5 py-1.5 text-left text-[13px] ${selected === st.id ? "bg-muted text-foreground hover:bg-muted hover:text-foreground" : "text-foreground"
                   }`}
               >
-                All SORs
+                {st.name}
               </Button>
-              <div className="my-1 h-px bg-border" />
-              {saleTypes.map((st) => (
+            ))}
+            {showLegacyOption && (
+              <>
+                {saleTypes.length > 0 && <div className="my-1 h-px bg-border" />}
                 <Button
-                  key={st.id}
                   type="button"
                   variant="ghost"
                   onClick={() => {
-                    chooseSaleType(st.id);
+                    chooseSaleType(LEGACY_KEY);
                     close();
                   }}
-                  className={`h-auto justify-start px-2.5 py-1.5 text-left text-[13px] ${selected === st.id ? "bg-muted text-foreground hover:bg-muted hover:text-foreground" : "text-foreground"
+                  className={`h-auto justify-start px-2.5 py-1.5 text-left text-[13px] ${isLegacy ? "bg-muted text-foreground hover:bg-muted hover:text-foreground" : "text-foreground"
                     }`}
                 >
-                  {st.name}
+                  Legacy pipeline
                 </Button>
-              ))}
-              {showLegacyOption && (
-                <>
-                  {saleTypes.length > 0 && <div className="my-1 h-px bg-border" />}
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() => {
-                      chooseSaleType(LEGACY_KEY);
-                      close();
-                    }}
-                    className={`h-auto justify-start px-2.5 py-1.5 text-left text-[13px] ${isLegacy ? "bg-muted text-foreground hover:bg-muted hover:text-foreground" : "text-foreground"
-                      }`}
-                  >
-                    Legacy pipeline
-                  </Button>
-                </>
-              )}
-            </div>
-          )}
-        </Dropdown>
+              </>
+            )}
+          </div>
+        )}
+      </Dropdown>
 
-        <Button
-          type="button"
-          variant="outline"
-          onClick={toggleDensity}
-          title={density === "compact" ? "Switch to detailed cards" : "Switch to compact cards"}
-          className="h-9 gap-1.5 rounded-xl text-xs text-muted-foreground"
-        >
-          {density === "compact" ? <LayoutGrid size={14} /> : <Rows3 size={14} />}
-          {density === "compact" ? "Compact" : "Detailed"}
-        </Button>
-      </div>
+      <Button
+        type="button"
+        variant="outline"
+        onClick={toggleDensity}
+        title={density === "compact" ? "Switch to detailed cards" : "Switch to compact cards"}
+        className="h-9 gap-1.5 rounded-xl text-xs text-muted-foreground"
+      >
+        {density === "compact" ? <LayoutGrid size={14} /> : <Rows3 size={14} />}
+        {density === "compact" ? "Compact" : "Detailed"}
+      </Button>
+    </>
+  );
+
+  return (
+    <div className="flex h-full min-h-0 flex-col gap-3">
+      {/* The Sales Flow picker and the card density sit in the page's filter row when the
+          page gives a slot for them, so the Board has one control row like List. */}
+      {toolbarSlot ? (
+        createPortal(controls, toolbarSlot)
+      ) : (
+        <div className="flex shrink-0 items-center justify-between gap-3">{controls}</div>
+      )}
 
       {selected === "ALL" ? (
         <div className="flex flex-1 items-center justify-center p-6">

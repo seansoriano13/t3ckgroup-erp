@@ -33,7 +33,8 @@ const renderPurchasing = () =>
 const openAgeingRules = async () => {
   renderPurchasing();
   const user = setupUser();
-  await user.click(await screen.findByRole("tab", { name: "Ageing rules" }));
+  // Ageing rules is its own card on the Purchasing tab, so it shows without a click.
+  await screen.findByRole("heading", { name: "Ageing rules", level: 2 });
   return user;
 };
 

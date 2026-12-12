@@ -226,6 +226,8 @@ export default function OpportunitiesPage() {
   const [leadSourceFilter, setLeadSourceFilter] = useState("ALL");
   const [projectTypeFilter, setProjectTypeFilter] = useState("ALL");
   const [saleTypeFilter, setSaleTypeFilter] = useState("ALL");
+  // On the Board, its Sales Flow picker and card density render into this spot in the filter row.
+  const [boardSlot, setBoardSlot] = useState(null);
   const [departmentFilter, setDepartmentFilter] = useState("ALL");
   const [subDeptFilter, setSubDeptFilter] = useState("ALL");
   const [ownershipRole, setOwnershipRole] = useState("ALL");
@@ -315,9 +317,13 @@ export default function OpportunitiesPage() {
     if (statusParam) setStageFilter(statusParam);
   }, [employeeParam, statusParam, scopeParam]);
 
+  // Archived and Deleted run their own queries, so their search is their own, kept here so the
+  // box sits in the toolbar slot like List's and is cleared when the view changes.
+  const [binSearch, setBinSearch] = useState("");
   const changeView = (next) => {
     setView(next);
     saveView(next);
+    setBinSearch("");
   };
 
   const { data: opportunities = [], isLoading, isError, refetch } = useQuery({
@@ -704,7 +710,7 @@ export default function OpportunitiesPage() {
     stageFilter !== "ALL" ||
     leadSourceFilter !== "ALL" ||
     projectTypeFilter !== "ALL" ||
-    saleTypeFilter !== "ALL" ||
+    (view !== "board" && saleTypeFilter !== "ALL") ||
     departmentFilter !== "ALL" ||
     subDeptFilter !== "ALL" ||
     ownershipRole !== "ALL" ||
@@ -726,7 +732,7 @@ export default function OpportunitiesPage() {
     stageFilter !== "ALL",
     leadSourceFilter !== "ALL",
     projectTypeFilter !== "ALL",
-    saleTypeFilter !== "ALL",
+    view !== "board" && saleTypeFilter !== "ALL",
     departmentFilter !== "ALL",
     subDeptFilter !== "ALL",
     ownershipRole !== "ALL",
@@ -740,7 +746,8 @@ export default function OpportunitiesPage() {
     setStageFilter("ALL");
     setLeadSourceFilter("ALL");
     setProjectTypeFilter("ALL");
-    setSaleTypeFilter("ALL");
+    // On the Board this is the Sales Flow picker, not a filter, so Clear all leaves it.
+    if (view !== "board") setSaleTypeFilter("ALL");
     setDepartmentFilter("ALL");
     setSubDeptFilter("ALL");
     setOwnershipRole("ALL");
@@ -810,7 +817,10 @@ export default function OpportunitiesPage() {
               onChange={setProjectTypeFilter}
               className={FIELD}
             />
-            <SaleTypeFilter saleTypes={allSaleTypes} value={saleTypeFilter} onChange={setSaleTypeFilter} className={FIELD} />
+            {/* On the Board the Sales Flow picker in the row already chooses this. */}
+            {view !== "board" && (
+              <SaleTypeFilter saleTypes={allSaleTypes} value={saleTypeFilter} onChange={setSaleTypeFilter} className={FIELD} />
+            )}
             <FilterSelect
               icon={Tag}
               label="All Stages"
@@ -887,6 +897,8 @@ export default function OpportunitiesPage() {
             </Button>
           )}
 
+          {view === "board" && <div ref={setBoardSlot} className="flex items-center gap-2" />}
+
           {view === "list" && (
             <ColumnsMenu
               columns={REGISTER_COLUMNS}
@@ -920,14 +932,29 @@ export default function OpportunitiesPage() {
             </>
           )
         }
-        toolbar={view === "mine" ? mySorWork.toolbar : toolbar}
+        toolbar={
+          view === "mine" ? (
+            mySorWork.toolbar
+          ) : view === "archived" || view === "deleted" ? (
+            <FilterBar
+              search={{
+                value: binSearch,
+                onChange: setBinSearch,
+                placeholder: "Search number, client, project, deal owner…",
+                containerClassName: "sm:max-w-[360px] 2xl:max-w-[520px]",
+              }}
+            />
+          ) : (
+            toolbar
+          )
+        }
       >
         {view === "mine" ? (
           mySorWork.body
         ) : view === "archived" ? (
-          <ArchivedOpportunitiesView isSuperAdmin={isSuperAdmin} />
+          <ArchivedOpportunitiesView isSuperAdmin={isSuperAdmin} search={binSearch} />
         ) : view === "deleted" ? (
-          <DeletedOpportunitiesView currentUserId={user?.id} isSuperAdmin={isSuperAdmin} />
+          <DeletedOpportunitiesView currentUserId={user?.id} isSuperAdmin={isSuperAdmin} search={binSearch} />
         ) : isError ? (
           <QueryError title="The SOR register could not be loaded." onRetry={refetch} />
         ) : view === "overview" ? (
@@ -978,6 +1005,7 @@ export default function OpportunitiesPage() {
             saleTypeFilter={saleTypeFilter}
             onSaleTypeChange={setSaleTypeFilter}
             onSwitchToList={() => changeView("list")}
+            toolbarSlot={boardSlot}
           />
         ) : filtered.length === 0 ? (
           <EmptyState

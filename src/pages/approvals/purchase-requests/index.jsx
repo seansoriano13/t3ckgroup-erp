@@ -2,8 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Check, Clock, Layers, X } from "lucide-react";
 import toast from "react-hot-toast";
-import PageLoading from "@/components/ui/PageLoading";
-import QueryError from "@/components/ui/QueryError";
 import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { APPROVAL_STATE } from "@/constants/purchaseRequest";
@@ -19,7 +17,7 @@ import { APPROVAL_QUEUES, useApprovalRoles } from "../_components/useApprovalQue
 import { useAuth } from "../../../context/AuthContext";
 import { useLiveApprovalTypes } from "../../../components/approval/useApprovalEngine";
 import { EngineQueue } from "../_components/EngineQueue";
-import { ApprovalCenterLayout } from "../_components/ApprovalCenterLayout";
+import { ApprovalCenterError, ApprovalCenterLayout, ApprovalCenterLoading } from "../_components/ApprovalCenterLayout";
 import { ApprovalToolbar } from "../_components/ApprovalToolbar";
 import { ApprovalTable } from "../_components/ApprovalTable";
 import { ApprovalSheet } from "../_components/ApprovalSheet";
@@ -47,7 +45,7 @@ export default function PurchaseRequestApprovalsPage() {
 function PurchaseRequestApprovalsByMode() {
   const { user } = useAuth();
   const { live, isLoading } = useLiveApprovalTypes(user);
-  if (isLoading) return <PageLoading label="Purchase Requests" />;
+  if (isLoading) return <ApprovalCenterLoading label="Purchase Requests" />;
   if (live.some((d) => d.key === "request_approval")) return <EngineQueue typeKey="request_approval" />;
   return <PurchaseRequestApprovals />;
 }
@@ -148,9 +146,9 @@ function PurchaseRequestApprovals() {
   if (!isRequestApprover) return <NoAccess needs="a place on the Purchase Request approver list" grantedBy="a Super Admin" />;
 
   if (requestsQuery.isError) {
-    return <QueryError className="m-6" title="Purchase Requests could not be loaded." onRetry={requestsQuery.refetch} />;
+    return <ApprovalCenterError message="Purchase Requests could not be loaded." onRetry={requestsQuery.refetch} />;
   }
-  if (requestsQuery.isLoading) return <PageLoading label="Purchase Requests" />;
+  if (requestsQuery.isLoading) return <ApprovalCenterLoading label="Purchase Requests" />;
 
   return (
     <>

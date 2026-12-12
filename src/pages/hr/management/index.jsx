@@ -27,6 +27,7 @@ import { Button } from "@/components/ui/button";
 import HRFormModal from "../../../components/hr/HRFormModal";
 import EmployeeForm from "../../../components/hr/EmployeeForm";
 import EmployeeFilterBar from "../../../components/hr/EmployeeFilterBar";
+import FilterBar from "../../../components/ui/FilterBar";
 import { confirmActionToast, confirmDeleteToast } from "../../../components/ui/CustomToast";
 import { silService } from "../../../services/silService";
 import { offsetService } from "../../../services/offsetService";
@@ -75,6 +76,7 @@ export default function EmployeeManagement() {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState("employees");
   const [categoryAddOpen, setCategoryAddOpen] = useState(false);
+  const [categorySearch, setCategorySearch] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [deptFilter, setDeptFilter] = useState("ALL");
   const [subDeptFilter, setSubDeptFilter] = useState("ALL");
@@ -314,7 +316,9 @@ export default function EmployeeManagement() {
           )
         }
         toolbar={
-          activeTab === "employees" && (
+          activeTab === "categories" ? (
+            <FilterBar search={{ value: categorySearch, onChange: setCategorySearch, placeholder: "Search categories…" }} />
+          ) : activeTab === "employees" && (
             <EmployeeFilterBar
               filters={{
                 searchTerm,
@@ -541,7 +545,7 @@ export default function EmployeeManagement() {
           </div>
         ) : activeTab === "categories" ? (
           <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
-            <HRCategoriesConfig addOpen={categoryAddOpen} onAddOpenChange={setCategoryAddOpen} />
+            <HRCategoriesConfig addOpen={categoryAddOpen} onAddOpenChange={setCategoryAddOpen} searchTerm={categorySearch} />
           </div>
         ) : (
           <div className="animate-in fade-in slide-in-from-bottom-2 duration-300 space-y-6">

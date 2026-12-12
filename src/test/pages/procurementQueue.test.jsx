@@ -140,11 +140,12 @@ describe("Procurement Queue", () => {
     expect(sheet.dataset.modalShell).toBe("record")
     expect(await within(sheet).findByRole("heading", { name: /Bridge rails/ })).toBeInTheDocument()
     expect(await within(sheet).findByText("Rail")).toBeInTheDocument()
-    // Members and Chat sit behind their toggles, in the same window.
+    // Members and Chat sit behind their toggles and open in a drawer over the window.
     await user.click(within(sheet).getByRole("button", { name: "Members" }))
-    expect(await within(sheet).findByText("Ana Reyes")).toBeInTheDocument()
+    expect(await screen.findByText("Ana Reyes")).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Close Members" }))
     await user.click(within(sheet).getByRole("button", { name: "Chat" }))
-    expect(await within(sheet).findByRole("region", { name: "Request chat" })).toBeInTheDocument()
+    expect(await screen.findByRole("region", { name: "Request chat" })).toBeInTheDocument()
   })
 
   it("opens straight from a notification's link", async () => {

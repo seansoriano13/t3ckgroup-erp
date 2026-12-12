@@ -1,6 +1,34 @@
 [
     {
         "date": "2026-12-12",
+        "time": "15:55",
+        "title": "Tidier layouts on tablets and laptops",
+        "version": "1.33.0",
+        "changes": [
+            "Home now opens with one headline figure and a status bar, then your team, group tasks and your tasks. Long team lists show 8 people and a Show all button instead of a small scroll box.",
+            "On a tablet, wide lists such as My Tasks, Purchase Requests, Canvasses, Transmittals, IPAS, OPEX and the Costing Matrix keep the State column in view.",
+            "Every Approval Center list has its own title, and the title stays on screen while the list loads.",
+            "The approval lists use the same filter bar as the rest of the app. Task Approvals keeps its extra filters under Filters.",
+            "On a laptop, the Your move card now shows on the record page instead of behind a button.",
+            "With no tasks logged yet, Home shows a short message and a Log a task button instead of a large empty box.",
+            "The main button at the top of Purchase Requests, IPAS, Transmittals, OPEX and S0 Evaluation is now the same size as everywhere else.",
+            "In a Purchase Request, the item list switches to stacked rows when the window is too narrow for the full table, so no column is cut off.",
+            "On the SOR register's Archived and Deleted views, the search box sits in the same place as on the List.",
+            "Bulk Return and Bulk HR Verification open in the same window style as other forms.",
+            "In a Purchase Request, Members and Chat open in a drawer on the right, so the item list keeps the window's full width.",
+            "HR Management's Categories tab has its search in the same place as Employees, and the same frame and loading message.",
+            "The SOR register's Archived and Deleted views now show page numbers for long lists.",
+            "Add Employee, Edit Employee, Register SOR and the category form open in the same window style as other forms.",
+            "On the Calendar, the month name is smaller and My Activities sits beside the other panel button.",
+            "Log Task uses the same window as the rest of the app, with Create more and Log Task in its footer.",
+            "On the SOR Board, the Sales Flow picker and the card size switch sit in the filter row, so there is one row of controls.",
+            "My Tasks has one page counter under the table, with Load older tasks beside it.",
+            "Document Center shows two columns on a laptop: choose and order on the left, and the preview stays in view on the right.",
+            "Settings lists its sections in groups down the left on a laptop, and each Purchasing setting is its own card."
+        ]
+    },
+    {
+        "date": "2026-12-12",
         "time": "14:50",
         "title": "Repeating Activities show the right day",
         "version": "1.32.2",

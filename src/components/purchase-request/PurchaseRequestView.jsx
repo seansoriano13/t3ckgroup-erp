@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
-import { MessageSquare, Users } from "lucide-react";
+import { MessageSquare, Users, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { Drawer, DrawerClose, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
+import { useIsPhone } from "@/hooks/useScreenBand";
 import QueryError from "@/components/ui/QueryError";
 import { cn } from "@/lib/utils";
 import RecordNotFound from "@/components/ui/RecordNotFound";
@@ -29,6 +31,7 @@ const SIDE_PANELS = [
 export default function PurchaseRequestView({ requestId, focusChat = false, tab = null, openCount = 0, onPanelChange, onBack, className = "" }) {
   const { data: request, isLoading, isError, refetch } = usePurchaseRequest(requestId);
   const [panel, setPanel] = useState(focusChat || tab === "chat" ? "chat" : null);
+  const phone = useIsPhone();
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- an open from outside (a mention) picks the panel
@@ -53,9 +56,19 @@ export default function PurchaseRequestView({ requestId, focusChat = false, tab 
     );
   }
 
-  // Members and Chat sit behind two toggles and open as one side column (below the items until the
-  // window is wide enough for both, 2xl), so the item tables keep their width at 1440 px.
+  // Members and Chat sit behind two toggles and open in a drawer over the window's right edge (a
+  // bottom sheet on a phone), so the Requested Items always keep the window's full width.
   // Request approval (spec #1493) is the "Your move" rail beside the body, like the other Purchasing records.
+  const openPanel = SIDE_PANELS.find((p) => p.key === panel);
+  const closeButton = (
+    <DrawerClose render={<Button type="button" variant="ghost" size="icon-sm" aria-label={`Close ${openPanel?.label ?? "panel"}`} />}>
+      <X className="size-4" aria-hidden />
+    </DrawerClose>
+  );
+  const choosePanel = (next) => {
+    setPanel(next);
+    onPanelChange?.(next);
+  };
   return (
     <RequestApprovalRail request={request}>
       <div className={cn("flex flex-col gap-4", className)}>
@@ -71,11 +84,7 @@ export default function PurchaseRequestView({ requestId, focusChat = false, tab 
                 variant={panel === key ? "secondary" : "outline"}
                 size="sm"
                 aria-pressed={panel === key}
-                onClick={() => {
-                  const next = panel === key ? null : key;
-                  setPanel(next);
-                  onPanelChange?.(next);
-                }}
+                onClick={() => choosePanel(panel === key ? null : key)}
                 aria-label={label}
                 className="h-9 gap-1.5 max-sm:w-9 max-sm:px-0"
               >
@@ -85,21 +94,36 @@ export default function PurchaseRequestView({ requestId, focusChat = false, tab 
             ))}
           </div>
         </div>
-        <div className="flex flex-col gap-4 2xl:flex-row 2xl:items-start">
-          <div className="min-w-0 flex-1">
-            <RequestedItems request={request} />
-          </div>
-          {panel === "members" && (
-            <aside className="w-full shrink-0 rounded-2xl border border-border bg-muted/20 px-4 py-4 2xl:w-[300px]">
-              <RequestMembers request={request} rail />
-            </aside>
-          )}
-          {panel === "chat" && (
-            <aside className="w-full min-w-0 shrink-0 overflow-hidden rounded-2xl border border-border 2xl:w-[400px]">
-              <RequestChat request={request} focusOnMount={focusChat} openCount={openCount} className="h-[28rem] rounded-none border-0" />
-            </aside>
-          )}
-        </div>
+        <RequestedItems request={request} />
+        <Drawer open={Boolean(openPanel)} onOpenChange={(open) => !open && choosePanel(null)}>
+          <DrawerContent
+            side={phone ? "bottom" : "right"}
+            layer="record-drawer"
+            // Opened from a mention, the Chat's message box takes the cursor itself, so the
+            // drawer leaves focus alone; otherwise it starts on the close button as usual.
+            initialFocus={!(panel === "chat" && focusChat)}
+            style={phone ? undefined : { width: panel === "chat" ? "26rem" : "22rem" }}
+            className={cn(!phone && "max-w-[90vw]")}
+          >
+            {/* Chat and Members each have their own header, so it takes the drawer's close button and
+                the drawer's title is read out only. */}
+            <DrawerTitle className="sr-only">{openPanel?.label}</DrawerTitle>
+            {panel === "members" && (
+              <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+                <RequestMembers request={request} rail headerEnd={closeButton} />
+              </div>
+            )}
+            {panel === "chat" && (
+              <RequestChat
+                request={request}
+                focusOnMount={focusChat}
+                openCount={openCount}
+                headerEnd={closeButton}
+                className={cn("min-h-0 flex-1 rounded-none border-0", phone && "h-[70dvh]")}
+              />
+            )}
+          </DrawerContent>
+        </Drawer>
       </div>
     </RequestApprovalRail>
   );

@@ -14,21 +14,6 @@ import { IPAS_OPTION_LIST, IPAS_OPTION_LISTS, IPAS_OPTION_LIST_LABELS } from "..
 import { TRANSMITTAL_OPTION_LIST } from "../../constants/transmittals";
 import SettingsCard from "./SettingsCard";
 
-/** The sub-tab that points Super Admins to Settings > Approvers, where the sign-off lists now live (#1512). */
-const SIGNERS_TAB = "signers";
-
-/** The sub-tab for the IPAS number series (#600): everyone sees it, Super Admins set it. */
-const NUMBERING_TAB = "numbering";
-
-/** The sub-tab for how many days each order step may take (#262). */
-const AGEING_TAB = "ageing";
-
-/** The sub-tab for the daily Reference Rates (#317); overridable by Super Admins. */
-const RATES_TAB = "rates";
-
-/** The sub-tab for the Unit dropdown of a Purchasing Request (its Quantity section). */
-const UNITS_TAB = "request-units";
-
 /** The Transmittal option lists (#252), edited beside the IPAS ones. */
 const TRANSMITTAL_LISTS = [TRANSMITTAL_OPTION_LIST.PRODUCT, TRANSMITTAL_OPTION_LIST.REFERENCE];
 
@@ -64,57 +49,53 @@ export default function PurchasingSettings({ isSuperAdmin = false, readOnly = fa
   const tabs = [
     ...IPAS_OPTION_LISTS.map((value) => ({ value, label: IPAS_OPTION_LIST_LABELS[value] })),
     ...TRANSMITTAL_LISTS.map((value) => ({ value, label: IPAS_OPTION_LIST_LABELS[value] })),
-    { value: NUMBERING_TAB, label: "IPAS number" },
-    { value: UNITS_TAB, label: "Request units" },
-    { value: AGEING_TAB, label: "Ageing rules" },
-    { value: RATES_TAB, label: "Reference rates" },
-    ...(isSuperAdmin ? [{ value: SIGNERS_TAB, label: "Sign-off lists" }] : []),
   ];
-  // The sign-off lists tab only exists for Super Admins; anyone else stays on an option list.
-  const showSigners = list === SIGNERS_TAB && isSuperAdmin;
-  const showNumbering = list === NUMBERING_TAB;
-  const showAgeing = list === AGEING_TAB;
-  const showRates = list === RATES_TAB;
-  const showUnits = list === UNITS_TAB;
-  const optionList = list === SIGNERS_TAB || showNumbering || showAgeing || showRates || showUnits ? IPAS_OPTION_LISTS[0] : list;
 
+  // Each setting is its own card, so the pill strip holds only the option lists it switches between.
   return (
-    <SettingsCard
-      title="IPAS lists"
-      description="The lists that payments, charges, freight, documents, Item Location and Transmittals pick from. Changes apply to new rows; existing rows keep their option."
-      data-testid="purchasing-settings"
-    >
-      <div className="space-y-4 p-5">
-        <TabGroup variant="pill" size="sm" activeTab={showSigners ? SIGNERS_TAB : showNumbering ? NUMBERING_TAB : showAgeing ? AGEING_TAB : showRates ? RATES_TAB : showUnits ? UNITS_TAB : optionList} onChange={setList} tabs={tabs} />
-        {showUnits ? (
-          <RequestUnitsSettings />
-        ) : showRates ? (
-          <>
-            <ReferenceRates isSuperAdmin={isSuperAdmin} />
-            <LandedAddonDefaults />
-          </>
-        ) : showNumbering ? (
-          <>
-            <NextIpasNumber isSuperAdmin={isSuperAdmin} />
-            {isSuperAdmin && <TransmittalFirstNumber />}
-          </>
-        ) : showAgeing ? (
-          <>
-            <OrderAgeingRules />
-            <DeliveryDeadlineSetting />
-          </>
-        ) : showSigners ? (
-          <p className="text-sm text-muted-foreground" data-testid="signoff-lists-moved">
-            The sign-off lists moved to{" "}
-            <Link to="/settings?tab=approvers" className="font-medium text-foreground underline underline-offset-2">
-              Settings &gt; Approvers
-            </Link>
-            .
-          </p>
-        ) : (
-          <IpasOptionListEditor key={optionList} list={optionList} isSuperAdmin={isSuperAdmin} />
-        )}
+    <div className="space-y-6" data-testid="purchasing-settings">
+      <SettingsCard
+        data-testid="ipas-lists"
+        title="IPAS lists"
+        description="The lists that payments, charges, freight, documents, Item Location and Transmittals pick from. Changes apply to new rows; existing rows keep their option."
+      >
+        <div className="space-y-4 p-5">
+          <TabGroup variant="pill" size="sm" activeTab={list} onChange={setList} tabs={tabs} />
+          <IpasOptionListEditor key={list} list={list} isSuperAdmin={isSuperAdmin} />
+        </div>
+      </SettingsCard>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <NextIpasNumber isSuperAdmin={isSuperAdmin} />
+        {isSuperAdmin && <TransmittalFirstNumber />}
       </div>
-    </SettingsCard>
+
+      <section className="rounded-xl border border-border bg-card p-5 shadow-sm">
+        <RequestUnitsSettings />
+      </section>
+
+      {/* These two sections draw a rule above themselves; the card's edge replaces the first. */}
+      <section className="space-y-6 rounded-xl border border-border bg-card p-5 shadow-sm [&>section:first-child]:border-t-0 [&>section:first-child]:pt-0">
+        <OrderAgeingRules />
+        <DeliveryDeadlineSetting />
+      </section>
+
+      <SettingsCard title="Reference rates">
+        <div className="space-y-6 p-5">
+          <ReferenceRates isSuperAdmin={isSuperAdmin} />
+          <LandedAddonDefaults />
+        </div>
+      </SettingsCard>
+
+      {isSuperAdmin && (
+        <p className="text-sm text-muted-foreground" data-testid="signoff-lists-moved">
+          The sign-off lists moved to{" "}
+          <Link to="/settings?tab=approvers" className="font-medium text-foreground underline underline-offset-2">
+            Settings &gt; Approvers
+          </Link>
+          .
+        </p>
+      )}
+    </div>
   );
 }

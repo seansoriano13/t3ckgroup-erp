@@ -70,7 +70,8 @@ export default function Dashboard() {
           />
         }
       >
-        <div className="grid gap-10">
+        {/* One headline figure, then Team, Group tasks and My tasks, 24px apart; no section scrolls inside the page. */}
+        <div className="grid gap-6">
           {isPrivileged ? (
             <>
               <DashboardStats selectedRange={globalRange} />
@@ -84,8 +85,8 @@ export default function Dashboard() {
             </>
           )}
 
-          <TasksList selectedRange={globalRange} />
           <GroupTasksList selectedRange={globalRange} />
+          <TasksList selectedRange={globalRange} />
         </div>
       </PageShell>
     </ProtectedRoute>
