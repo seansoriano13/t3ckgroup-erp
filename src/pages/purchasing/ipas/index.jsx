@@ -359,7 +359,6 @@ function IpasList() {
           <>
             {canEditSettings && (
               <Button
-                size="sm"
                 variant="outline"
                 className="gap-1.5"
                 onClick={() => navigate("/settings?tab=purchasing")}
@@ -369,7 +368,7 @@ function IpasList() {
               </Button>
             )}
             {hasPurchasingFlow && (
-              <Button size="sm" onClick={() => setCreating(true)} className="gap-1.5">
+              <Button onClick={() => setCreating(true)} className="gap-1.5">
                 <Plus size={14} />
                 Raise IPAS
               </Button>

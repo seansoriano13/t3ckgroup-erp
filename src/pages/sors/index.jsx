@@ -315,9 +315,13 @@ export default function OpportunitiesPage() {
     if (statusParam) setStageFilter(statusParam);
   }, [employeeParam, statusParam, scopeParam]);
 
+  // Archived and Deleted run their own queries, so their search is their own, kept here so the
+  // box sits in the toolbar slot like List's and is cleared when the view changes.
+  const [binSearch, setBinSearch] = useState("");
   const changeView = (next) => {
     setView(next);
     saveView(next);
+    setBinSearch("");
   };
 
   const { data: opportunities = [], isLoading, isError, refetch } = useQuery({
@@ -920,14 +924,29 @@ export default function OpportunitiesPage() {
             </>
           )
         }
-        toolbar={view === "mine" ? mySorWork.toolbar : toolbar}
+        toolbar={
+          view === "mine" ? (
+            mySorWork.toolbar
+          ) : view === "archived" || view === "deleted" ? (
+            <FilterBar
+              search={{
+                value: binSearch,
+                onChange: setBinSearch,
+                placeholder: "Search number, client, project, deal owner…",
+                containerClassName: "sm:max-w-[360px] 2xl:max-w-[520px]",
+              }}
+            />
+          ) : (
+            toolbar
+          )
+        }
       >
         {view === "mine" ? (
           mySorWork.body
         ) : view === "archived" ? (
-          <ArchivedOpportunitiesView isSuperAdmin={isSuperAdmin} />
+          <ArchivedOpportunitiesView isSuperAdmin={isSuperAdmin} search={binSearch} />
         ) : view === "deleted" ? (
-          <DeletedOpportunitiesView currentUserId={user?.id} isSuperAdmin={isSuperAdmin} />
+          <DeletedOpportunitiesView currentUserId={user?.id} isSuperAdmin={isSuperAdmin} search={binSearch} />
         ) : isError ? (
           <QueryError title="The SOR register could not be loaded." onRetry={refetch} />
         ) : view === "overview" ? (

@@ -364,12 +364,12 @@ function PurchaseRequests() {
         action={
           <>
             {purchaser && (
-              <Button size="sm" variant="outline" onClick={() => setShowDeleted(true)} className="gap-1.5">
+              <Button variant="outline" onClick={() => setShowDeleted(true)} className="gap-1.5">
                 <Trash2 size={14} />
                 Deleted
               </Button>
             )}
-            <Button size="sm" onClick={() => setCreating(true)} className="gap-1.5">
+            <Button onClick={() => setCreating(true)} className="gap-1.5">
               <Plus size={14} />
               New Purchase Request
             </Button>

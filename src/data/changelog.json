@@ -9,7 +9,12 @@
             "On a tablet, wide lists such as My Tasks, Purchase Requests, Canvasses, Transmittals, IPAS, OPEX and the Costing Matrix keep the State column in view.",
             "Every Approval Center list has its own title, and the title stays on screen while the list loads.",
             "The approval lists use the same filter bar as the rest of the app. Task Approvals keeps its extra filters under Filters.",
-            "On a laptop, the Your move card now shows on the record page instead of behind a button."
+            "On a laptop, the Your move card now shows on the record page instead of behind a button.",
+            "With no tasks logged yet, Home shows a short message and a Log a task button instead of a large empty box.",
+            "The main button at the top of Purchase Requests, IPAS, Transmittals, OPEX and S0 Evaluation is now the same size as everywhere else.",
+            "In a Purchase Request, the item list switches to stacked rows when the window is too narrow for the full table, so no column is cut off.",
+            "On the SOR register's Archived and Deleted views, the search box sits in the same place as on the List.",
+            "Bulk Return and Bulk HR Verification open in the same window style as other forms."
         ]
     },
     {

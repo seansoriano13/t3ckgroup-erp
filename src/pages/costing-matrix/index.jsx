@@ -326,7 +326,7 @@ export function CostingMatrixList() {
       toolbar={toolbar}
       action={
         permissions.isBidDecider ? (
-          <Button type="button" size="sm" onClick={() => setStarting(true)} data-testid="new-standalone">
+          <Button type="button" onClick={() => setStarting(true)} data-testid="new-standalone">
             <Plus size={14} aria-hidden="true" />
             New evaluation from an S0
           </Button>

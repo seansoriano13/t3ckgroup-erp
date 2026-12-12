@@ -185,7 +185,7 @@ export default function OpexList({ openS0 = null, children }) {
       title="OPEX Report"
       description="What Odoo says each project really spent, one report per S0."
       action={
-        <Button size="sm" onClick={() => setCreating(true)} className="gap-1.5">
+        <Button onClick={() => setCreating(true)} className="gap-1.5">
           <Plus size={14} />
           New OPEX Report
         </Button>

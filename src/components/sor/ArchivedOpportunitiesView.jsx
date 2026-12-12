@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import {
   SortHead,
   Table,
@@ -11,7 +11,7 @@ import {
 import { useTableSort } from "@/hooks/useTableSort";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
-import { Archive, ArchiveRestore, Search } from "lucide-react";
+import { Archive, ArchiveRestore } from "lucide-react";
 import HighlightText from "../HighlightText";
 import { sorCodeOf, matchesSorSearch } from "../../utils/sorCode";
 import Spinner from "../ui/Spinner";
@@ -24,7 +24,6 @@ import { Button } from "../ui/button";
 import EmptyState from "../ui/EmptyState";
 import { Tooltip } from "../ui/Tooltip";
 import { STICKY_HEAD_STACK, STICKY_HEAD_FRAME, STICKY_HEAD_CONTAINER, STICKY_HEAD_CLASS } from "../ui/stickyTableHead";
-import { Input } from "@/components/ui/input";
 
 const ARCHIVED_SORT = {
   number: (r) => sorCodeOf(r) || r.sales_reference,
@@ -44,9 +43,8 @@ const openSor = (id) =>
  * Issue #1193 - the Archived tab: SORs put away from My work, the List and the Board. They still
  * count everywhere and still open; a Super Admin can un-archive. Nothing here is locked.
  */
-export default function ArchivedOpportunitiesView({ isSuperAdmin }) {
+export default function ArchivedOpportunitiesView({ isSuperAdmin, search = "" }) {
   const queryClient = useQueryClient();
-  const [search, setSearch] = useState("");
   const { data: unsortedRows = [], isLoading, isError, refetch } = useQuery({
     queryKey: ["archivedOpportunities"],
     queryFn: () => opportunityService.getArchivedOpportunities(),
@@ -69,7 +67,7 @@ export default function ArchivedOpportunitiesView({ isSuperAdmin }) {
 
   if (isLoading) {
     return (
-      <div className="mt-4 flex items-center justify-center gap-2 rounded-2xl border border-border bg-card py-16 text-muted-foreground">
+      <div className="flex items-center justify-center gap-2 rounded-2xl border border-border bg-card py-16 text-muted-foreground">
         <Spinner size="sm" />
         <span className="text-sm font-bold uppercase tracking-widest">Loading Archived...</span>
       </div>
@@ -77,7 +75,7 @@ export default function ArchivedOpportunitiesView({ isSuperAdmin }) {
   }
 
   if (isError) {
-    return <QueryError title="The Archived list could not be loaded." onRetry={refetch} className="mt-4" />;
+    return <QueryError title="The Archived list could not be loaded." onRetry={refetch} />;
   }
 
   if (unsortedRows.length === 0) {
@@ -86,18 +84,7 @@ export default function ArchivedOpportunitiesView({ isSuperAdmin }) {
 
   return (
     <div className={STICKY_HEAD_STACK}>
-      <div className="mt-4 flex h-9 shrink-0 max-w-[360px] items-center gap-2 rounded-xl border border-border bg-muted/30 px-2.5 focus-within:border-mauve-7 sm:px-3">
-        <Search size={15} className="shrink-0 text-muted-foreground" />
-        <Input
-          value={search}
-          aria-label="Search register"
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search number, client, project, deal owner..."
-          containerClassName="w-full"
-          className="h-auto rounded-none border-0 bg-transparent px-0 py-0 text-sm font-medium text-foreground shadow-none outline-none placeholder:text-muted-foreground/50 focus-visible:ring-0"
-        />
-      </div>
-      <div className={`mt-3 ${STICKY_HEAD_FRAME}`}>
+      <div className={STICKY_HEAD_FRAME}>
         <Table tableId="archived-opportunities" stackOnPhone containerClassName={STICKY_HEAD_CONTAINER} className={STICKY_HEAD_CLASS}>
             <TableHeader>
               <TableRow>

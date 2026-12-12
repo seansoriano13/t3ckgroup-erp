@@ -16,6 +16,7 @@ import Spinner from "@/components/ui/Spinner";
 import AddRequestedItems from "./AddRequestedItems";
 import LinerList from "@/components/record/LinerList";
 import { useIsPhone } from "@/hooks/useScreenBand";
+import { useNarrowerThan } from "@/hooks/useNarrowerThan";
 import RequestedItemDetails from "./RequestedItemDetails";
 import RequestedItemActions from "./RequestedItemActions";
 import BulkStatusBar from "./BulkStatusBar";
@@ -252,7 +253,11 @@ export default function RequestedItems({ request, renderActions }) {
   // #970: the request's Canvass grid, open (at a line, or at the top) or closed.
   const [canvassAt, setCanvassAt] = useState(null);
   const inRouter = useInRouterContext();
-  const phone = useIsPhone();
+  // The table needs 64rem. In a narrower window (the approval rail or Chat open, or a tablet)
+  // the lines use the stacked phone rows, so nothing is cut off without a sign.
+  const rootRef = useRef(null);
+  const tooNarrow = useNarrowerThan(rootRef, 64);
+  const phone = useIsPhone() || tooNarrow;
   const sectionRefs = { s0: useRef(null), other: useRef(null) };
 
   const itemsQuery = useQuery({
@@ -391,7 +396,7 @@ export default function RequestedItems({ request, renderActions }) {
   };
 
   return (
-    <section className="flex flex-col gap-2.5">
+    <section ref={rootRef} className="flex flex-col gap-2.5">
       <div className="flex items-center justify-between gap-2 max-md:flex-col max-md:items-start">
         <h3 className="text-sm font-semibold text-foreground">
           Requested Items

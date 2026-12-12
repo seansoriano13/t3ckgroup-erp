@@ -133,7 +133,7 @@ describe("SOR Register on PageShell", () => {
     expect(await screen.findByText("Deleted SORs body")).toBeInTheDocument();
   });
 
-  it("draws the one-line filter row in the toolbar slot on List, and drops it on Deleted", async () => {
+  it("draws the one-line filter row in the toolbar slot on List, and only the search on Deleted", async () => {
     const user = setupUser();
     renderRegister();
 
@@ -142,6 +142,8 @@ describe("SOR Register on PageShell", () => {
     expect(within(toolbar).getByText("Filters")).toBeInTheDocument();
 
     await user.click(screen.getByRole("tab", { name: /^Deleted/i }));
-    expect(screen.queryByTestId("page-toolbar")).toBeNull();
+    const deletedToolbar = await screen.findByTestId("page-toolbar");
+    expect(within(deletedToolbar).getByPlaceholderText(/search number/i)).toBeInTheDocument();
+    expect(within(deletedToolbar).queryByText("Filters")).toBeNull();
   });
 });

@@ -11,7 +11,7 @@ import {
 import { useTableSort } from "@/hooks/useTableSort";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
-import { Trash2, RotateCcw, AlertTriangle, Search } from "lucide-react";
+import { Trash2, RotateCcw, AlertTriangle } from "lucide-react";
 import HighlightText from "../HighlightText";
 import { sorCodeOf, matchesSorSearch } from "../../utils/sorCode";
 import Spinner from "../ui/Spinner";
@@ -51,7 +51,7 @@ const DELETED_SORT = {
   "deleted-at": (r) => (r.deleted_at ? new Date(r.deleted_at).getTime() : null),
 };
 
-export default function DeletedOpportunitiesView({ currentUserId, isSuperAdmin }) {
+export default function DeletedOpportunitiesView({ currentUserId, isSuperAdmin, search = "" }) {
   const queryClient = useQueryClient();
   const [purgeTarget, setPurgeTarget] = useState(null);
   const [confirmText, setConfirmText] = useState("");
@@ -61,7 +61,6 @@ export default function DeletedOpportunitiesView({ currentUserId, isSuperAdmin }
     queryFn: () => opportunityService.getDeletedOpportunities(currentUserId, { isSuperAdmin }),
     enabled: Boolean(currentUserId),
   });
-  const [search, setSearch] = useState("");
   // Same fields as the main register's search box.
   const searched = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -109,7 +108,7 @@ export default function DeletedOpportunitiesView({ currentUserId, isSuperAdmin }
 
   if (isLoading) {
     return (
-      <div className="mt-4 flex items-center justify-center gap-2 rounded-2xl border border-border bg-card py-16 text-muted-foreground">
+      <div className="flex items-center justify-center gap-2 rounded-2xl border border-border bg-card py-16 text-muted-foreground">
         <Spinner size="sm" />
         <span className="text-sm font-bold uppercase tracking-widest">Loading Deleted…</span>
       </div>
@@ -117,7 +116,7 @@ export default function DeletedOpportunitiesView({ currentUserId, isSuperAdmin }
   }
 
   if (isError) {
-    return <QueryError title="The Deleted list could not be loaded." onRetry={refetch} className="mt-4" />;
+    return <QueryError title="The Deleted list could not be loaded." onRetry={refetch} />;
   }
 
   if (unsortedRows.length === 0) {
@@ -132,18 +131,7 @@ export default function DeletedOpportunitiesView({ currentUserId, isSuperAdmin }
 
   return (
     <div className={STICKY_HEAD_STACK}>
-    <div className="mt-4 flex h-9 shrink-0 max-w-[360px] items-center gap-2 rounded-xl border border-border bg-muted/30 px-2.5 focus-within:border-mauve-7 sm:px-3">
-      <Search size={15} className="shrink-0 text-muted-foreground" />
-      <Input
-        value={search}
-        aria-label="Search register"
-        onChange={(e) => setSearch(e.target.value)}
-        placeholder="Search number, client, project, deal owner…"
-        containerClassName="w-full"
-        className="h-auto rounded-none border-0 bg-transparent px-0 py-0 text-sm font-medium text-foreground shadow-none outline-none placeholder:text-muted-foreground/50 focus-visible:ring-0"
-      />
-    </div>
-    <div className={`mt-3 ${STICKY_HEAD_FRAME}`}>
+    <div className={STICKY_HEAD_FRAME}>
         <Table tableId="deleted-opportunities" stackOnPhone containerClassName={STICKY_HEAD_CONTAINER} className={STICKY_HEAD_CLASS}>
           <TableHeader>
             <TableRow>

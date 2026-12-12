@@ -294,7 +294,7 @@ function TransmittalsList() {
       description="TG03 slips: the goods the Warehouse and Technical check, numbered as on paper."
       action={
         canRaise && (
-          <Button size="sm" onClick={() => navigate("/purchasing/transmittals/new")} className="gap-1.5">
+          <Button onClick={() => navigate("/purchasing/transmittals/new")} className="gap-1.5">
             <Plus size={14} />
             Raise Transmittal
           </Button>
