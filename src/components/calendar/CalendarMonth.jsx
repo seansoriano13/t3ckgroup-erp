@@ -126,15 +126,24 @@ function Week({ fill, week, entries, selectedYmd, todayYmd, onSelectDay, onOpenD
                   tabIndex={-1}
                   onClick={() => onOpenEntry(e)}
                   title={`${e.title || styleOf(e).label} · ${e.employee?.name} · ${formatEntryTime(e)}`}
+                  data-testid="month-line"
+                  data-pending={e.status === 'PENDING' || undefined}
+                  // The title wins the room: the line is clipped to its own day, the time shows only on a weekday
+                  // from the laptop band up (the day panel always has it), and the repeat mark steps aside when the
+                  // line is narrow (it stays for a screen reader).
                   className={cn(
-                    'pointer-events-auto h-5 min-w-0 justify-start gap-1.5 rounded-md px-1 text-xs font-medium',
-                    e.status === 'PENDING' && 'italic text-muted-foreground',
+                    '@container pointer-events-auto h-5 min-w-0 justify-start gap-1.5 overflow-hidden rounded-md px-1 text-xs font-medium',
+                    e.status === 'PENDING' && 'border-dashed border-mauve-9 italic text-muted-foreground',
                   )}
                 >
                   <KindDot kind={e.kind} entry={e} />
-                  <span className="font-mono text-xs tabular-nums text-muted-foreground">{time12(e.starts_at)}</span>
-                  <span className="truncate">{lineText(e)}</span>
-                  <SeriesMark entry={e} />
+                  {i < 5 && (
+                    <span data-testid="month-line-time" className="hidden font-mono text-xs tabular-nums text-muted-foreground lg:inline">
+                      {time12(e.starts_at)}
+                    </span>
+                  )}
+                  <span className="min-w-0 truncate">{lineText(e)}</span>
+                  <SeriesMark entry={e} className="@max-[7.5rem]:sr-only" />
                 </Button>
               ))}
               {extra > 0 && (
