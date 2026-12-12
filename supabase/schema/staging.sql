@@ -17549,7 +17549,8 @@ begin
   end if;
 
   select * into v_task from public.committee_tasks where id = p_task_id;
-  if not found then
+  -- #1665: a task the caller cannot see reads as not found, the same as the Group Task's own edit rule.
+  if not found or not public.committee_task_visible(p_task_id) then
     raise exception 'add_group_task_reference: Group Task not found' using errcode = '42501';
   end if;
   if not (v_task.created_by = v_me or public.can_manage_group_tasks()) then
@@ -36767,6 +36768,10 @@ begin
 
   select * into v_ref from public.committee_task_references where id = p_reference_id;
   if not found then
+    raise exception 'remove_group_task_reference: Reference not found' using errcode = '42501';
+  end if;
+  -- #1665: a Reference on a task the caller cannot see reads as not found.
+  if not public.committee_task_visible(v_ref.committee_task_id) then
     raise exception 'remove_group_task_reference: Reference not found' using errcode = '42501';
   end if;
   select * into v_task from public.committee_tasks where id = v_ref.committee_task_id;
