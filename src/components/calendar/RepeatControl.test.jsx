@@ -83,3 +83,20 @@ describe('meetingActions on a date of a series', () => {
     expect(meetingActions({ ...base, status: 'PENDING_HR', viewerId: 'hr', isHr: true })).toMatchObject({ hrCancel: true, edit: false });
   });
 });
+
+describe('RepeatControl layout (#1679)', () => {
+  it('lists the dates at full height, with no scroll area of its own inside the form', () => {
+    setup({ ...INITIAL_REPEAT, mode: 'DAILY', endCount: 12 });
+    const list = screen.getByTestId('series-dates');
+    expect(list.querySelectorAll('li')).toHaveLength(12);
+    expect(list.className).not.toMatch(/overflow-y-auto|max-h-/);
+  });
+
+  it('labels "Every" like the other fields and gives its select the number box height', () => {
+    setup({ ...INITIAL_REPEAT, mode: 'CUSTOM', unit: 'day', every: '2' });
+    const row = screen.getByTestId('repeat-every');
+    expect(row.querySelector('label')).toHaveTextContent('Every');
+    expect(screen.getByLabelText('Repeat every')).toHaveClass('h-10');
+    expect(row.querySelector('[data-slot="select-trigger"]')).toHaveClass('data-[size=default]:h-10');
+  });
+});
