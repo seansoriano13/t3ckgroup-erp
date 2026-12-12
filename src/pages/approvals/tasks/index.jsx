@@ -1,7 +1,5 @@
-import PageLoading from "@/components/ui/PageLoading";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { pluralize } from "@/utils/plural";
-import QueryError from "@/components/ui/QueryError";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ArrowUpRight, Check, Clock, History, Layers, ListOrdered, Users } from "lucide-react";
 import toast from "react-hot-toast";
@@ -22,7 +20,7 @@ import { taskToItem } from "../../../utils/approvalItems.js";
 import { sameDepartment } from "../../../utils/compareDepartment.js";
 import { useRecordParam } from "../../../hooks/useRecordParam";
 import { APPROVAL_QUEUES, useApprovalQueues } from "../_components/useApprovalQueues";
-import { ApprovalCenterLayout } from "../_components/ApprovalCenterLayout";
+import { ApprovalCenterError, ApprovalCenterLayout, ApprovalCenterLoading } from "../_components/ApprovalCenterLayout";
 import { ApprovalToolbar, PillFilter, SelectionBar } from "../_components/ApprovalToolbar";
 import { ApprovalTable } from "../_components/ApprovalTable";
 import { ApprovalSheet } from "../_components/ApprovalSheet";
@@ -314,12 +312,12 @@ function TaskApprovalsQueue() {
   };
 
   if (q.isErrorTasks) {
-    return <QueryError className="m-6" title="Task approvals could not be loaded." onRetry={q.refetchTasks} />;
+    return <ApprovalCenterError message="Task approvals could not be loaded." onRetry={q.refetchTasks} />;
   }
 
   if (q.isLoadingTasks) {
     return (
-      <PageLoading label="task approvals" className="h-[60vh]" />
+      <ApprovalCenterLoading label="task approvals" />
     );
   }
 

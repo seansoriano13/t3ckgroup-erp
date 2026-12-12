@@ -1,7 +1,5 @@
-import PageLoading from "@/components/ui/PageLoading";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
-import QueryError from "@/components/ui/QueryError";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Check, Clock, Layers, SlidersHorizontal, X } from "lucide-react";
 import toast from "react-hot-toast";
@@ -12,7 +10,7 @@ import { Tooltip } from "@/components/ui/Tooltip";
 import { leaveToItem } from "../../../utils/approvalItems.js";
 import { useRecordParam } from "../../../hooks/useRecordParam";
 import { APPROVAL_QUEUES, useApprovalQueues } from "../_components/useApprovalQueues";
-import { ApprovalCenterLayout } from "../_components/ApprovalCenterLayout";
+import { ApprovalCenterError, ApprovalCenterLayout, ApprovalCenterLoading } from "../_components/ApprovalCenterLayout";
 import { ApprovalToolbar, PillFilter } from "../_components/ApprovalToolbar";
 import { ApprovalTable } from "../_components/ApprovalTable";
 import { ApprovalSheet } from "../_components/ApprovalSheet";
@@ -54,7 +52,7 @@ export default function LeaveApprovalsPage() {
 function LeaveApprovalsByMode() {
   const { user } = useAuth();
   const { live, isLoading } = useLiveApprovalTypes(user);
-  if (isLoading) return <PageLoading label="leave approvals" />;
+  if (isLoading) return <ApprovalCenterLoading label="leave approvals" />;
   const liveKeys = live.map((d) => d.key).filter((k) => TIME_OFF_APPROVAL_TYPE_KEYS.includes(k));
   // Every type Live: the engine queue alone. Some Live: the engine queue for those and the old queue for the
   // rest, so a request of an Off or Silent type is never hidden.
@@ -161,12 +159,12 @@ function LeaveApprovalsQueue({ skipTypeKeys = [] }) {
   };
 
   if (q.isErrorLeaves) {
-    return <QueryError className="m-6" title="Leave & overtime requests could not be loaded." onRetry={q.refetchLeaves} />;
+    return <ApprovalCenterError message="Leave & overtime requests could not be loaded." onRetry={q.refetchLeaves} />;
   }
 
   if (q.isLoadingLeaves) {
     return (
-      <PageLoading label="leave approvals" />
+      <ApprovalCenterLoading label="leave approvals" />
     );
   }
 

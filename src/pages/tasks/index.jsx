@@ -323,16 +323,30 @@ export default function TasksPage() {
     setGroupPages({});
   };
 
+  // One name per screen: the page title is the nav word (#1365, D1).
+  const title = "My Tasks";
+
+  const description = isHr
+    ? hrViewMode === "ALL"
+      ? "Monitor and filter all task logs."
+      : "Manage and filter your own personal tasks."
+    : isManagement
+      ? "Monitor and filter employee task logs."
+      : "Manage and filter your logged tasks.";
+
   // --- LOADING / ERROR STATES ---
+  // The header stays on screen; only the body waits or shows the error.
   if (isLoading) {
     return (
-      <PageLoading label="tasks" className="h-[60vh]" />
+      <PageShell title={title} description={description}>
+        <PageLoading label="tasks" className="min-h-[40vh]" />
+      </PageShell>
     );
   }
 
   if (isError)
     return (
-      <PageShell title="My Tasks">
+      <PageShell title={title} description={description}>
         <QueryError title="Tasks could not be loaded." onRetry={refetch} />
       </PageShell>
     );
@@ -360,17 +374,6 @@ export default function TasksPage() {
       }),
     }));
   };
-
-  // One name per screen: the page title is the nav word (#1365, D1).
-  const title = "My Tasks";
-
-  const description = isHr
-    ? hrViewMode === "ALL"
-      ? "Monitor and filter all task logs."
-      : "Manage and filter your own personal tasks."
-    : isManagement
-      ? "Monitor and filter employee task logs."
-      : "Manage and filter your logged tasks.";
 
   return (
     <PageShell

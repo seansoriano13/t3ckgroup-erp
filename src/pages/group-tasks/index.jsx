@@ -232,22 +232,31 @@ export default function GroupTasksPage() {
     onError: (err) => toast.error(err.message || "Could not save that change. Try again."),
   });
 
-  if (isError) return <QueryError className="m-6" title="Group tasks could not be loaded." onRetry={refetch} />;
+  const description = canManage
+    ? "Create and manage group task assignments."
+    : "View your group task assignments and update progress.";
+
+  // The header stays on screen; only the body waits or shows the error.
+  if (isError) {
+    return (
+      <PageShell title="Group Tasks" description={description}>
+        <QueryError title="Group tasks could not be loaded." onRetry={refetch} />
+      </PageShell>
+    );
+  }
 
   if (isLoading) {
     return (
-      <PageLoading label="group tasks" className="h-[60vh]" />
+      <PageShell title="Group Tasks" description={description}>
+        <PageLoading label="group tasks" className="min-h-[40vh]" />
+      </PageShell>
     );
   }
 
   return (
     <PageShell
       title="Group Tasks"
-      description={
-        canManage
-          ? "Create and manage group task assignments."
-          : "View your group task assignments and update progress."
-      }
+      description={description}
       action={
         <>
           <TabGroup
