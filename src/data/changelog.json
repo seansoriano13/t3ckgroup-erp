@@ -1,6 +1,19 @@
 [
     {
         "date": "2026-12-12",
+        "time": "10:55",
+        "title": "Fixes to repeating Activities",
+        "version": "1.32.1",
+        "modules": [
+            "workspace.calendar"
+        ],
+        "changes": [
+            "When you change one date of a repeating Activity and then use This and the following, the later dates now keep their own days.",
+            "When HR answers a repeating Activity, a date you changed on its own now waits for its own answer."
+        ]
+    },
+    {
+        "date": "2026-12-12",
         "time": "01:50",
         "title": "Repeating Activities, templates and a reminder bar",
         "version": "1.32.0",

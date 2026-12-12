@@ -5879,25 +5879,27 @@ begin
   if v_series is null then
     return 0;
   end if;
+  -- #1662: a date changed on its own waits for its own answer.
   select coalesce(array_agg(q.id order by q.starts_at), '{}') into v_ids
     from (select m.id, m.starts_at from public.meeting_requests m
-           where m.series_id = v_series and m.id <> p_anchor and m.status = 'PENDING_HR'
+           where m.series_id = v_series and m.id <> p_anchor and m.status = 'PENDING_HR' and not m.series_changed
            order by m.starts_at for update) q;
-  if coalesce(array_length(v_ids, 1), 0) = 0 then
-    return 0;
+  if coalesce(array_length(v_ids, 1), 0) > 0 then
+    update public.meeting_requests set
+      status = p_to,
+      hr_decided_by = p_actor,
+      hr_decided_at = now(),
+      hr_note = p_note,
+      return_note = case when p_to = 'RETURNED' then p_note else return_note end,
+      returned_by = case when p_to = 'RETURNED' then p_actor else returned_by end
+    where id = any(v_ids);
+    foreach v_id in array v_ids loop
+      perform public.log_meeting_request_event(v_id, p_actor, p_action, 'PENDING_HR', p_to, null, p_note);
+    end loop;
   end if;
-  update public.meeting_requests set
-    status = p_to,
-    hr_decided_by = p_actor,
-    hr_decided_at = now(),
-    hr_note = p_note,
-    return_note = case when p_to = 'RETURNED' then p_note else return_note end,
-    returned_by = case when p_to = 'RETURNED' then p_actor else returned_by end
-  where id = any(v_ids);
-  foreach v_id in array v_ids loop
-    perform public.log_meeting_request_event(v_id, p_actor, p_action, 'PENDING_HR', p_to, null, p_note);
-  end loop;
-  return array_length(v_ids, 1);
+  -- #1662: the anchor has its answer now; a date still waiting (one changed on its own) takes the anchor over.
+  perform public._activity_series_repoint(v_series);
+  return coalesce(array_length(v_ids, 1), 0);
 end;
 $function$
 ;
@@ -17547,7 +17549,8 @@ begin
   end if;
 
   select * into v_task from public.committee_tasks where id = p_task_id;
-  if not found then
+  -- #1665: a task the caller cannot see reads as not found, the same as the Group Task's own edit rule.
+  if not found or not public.committee_task_visible(p_task_id) then
     raise exception 'add_group_task_reference: Group Task not found' using errcode = '42501';
   end if;
   if not (v_task.created_by = v_me or public.can_manage_group_tasks()) then
@@ -36767,6 +36770,10 @@ begin
   if not found then
     raise exception 'remove_group_task_reference: Reference not found' using errcode = '42501';
   end if;
+  -- #1665: a Reference on a task the caller cannot see reads as not found.
+  if not public.committee_task_visible(v_ref.committee_task_id) then
+    raise exception 'remove_group_task_reference: Reference not found' using errcode = '42501';
+  end if;
   select * into v_task from public.committee_tasks where id = v_ref.committee_task_id;
   if not (v_task.created_by = v_me or public.can_manage_group_tasks()) then
     raise exception 'remove_group_task_reference: only the creator or a Group Task manager can remove a Reference' using errcode = '42501';
@@ -37281,6 +37288,13 @@ begin
   if new.request_id is distinct from old.request_id then
     raise exception 'A Canvass stays on its Purchase Request.' using errcode = '42501';
   end if;
+  -- #1661: you can make yourself the Canvasser, never someone else.
+  if new.canvasser_id is distinct from old.canvasser_id
+     and auth.role() is distinct from 'service_role'
+     and auth.uid() is not null
+     and new.canvasser_id is distinct from public.get_employee_id() then
+    raise exception 'You can make yourself the Canvasser, but not someone else.' using errcode = '42501';
+  end if;
   new.updated_at := now();
   return new;
 end
@@ -37336,6 +37350,12 @@ begin
   if v_actor is null then
     raise exception 'Sign in to send an Activity again.' using errcode = '42501';
   end if;
+  -- #1664: lock the series' anchor first, the order HR's answer takes too. HR answering the anchor while this runs
+  -- would otherwise let the fixed dates join an item that was just decided, and they would wait with nothing to follow.
+  perform 1 from public.meeting_requests a
+   where a.series_anchor
+     and a.series_id = (select m.series_id from public.meeting_requests m where m.id = p_request_id)
+     for update;
   select * into v_req from public.meeting_requests where id = p_request_id for update;
   if not found then
     raise exception 'Activity not found.' using errcode = 'P0002';
@@ -37393,7 +37413,7 @@ begin
     return v_edit || jsonb_build_object('edited_dates', v_n, 'series_dates', v_n);
   end if;
 
-  select m.status into v_anchor_status from public.meeting_requests m where m.series_id = v_req.series_id and m.series_anchor;
+  select m.status into v_anchor_status from public.meeting_requests m where m.series_id = v_req.series_id and m.series_anchor for update;
   if v_anchor_status = 'RETURNED' then
     v_res := public.resend_meeting_request(p_request_id);
     return v_res || jsonb_build_object('edited_dates', v_n);
@@ -38359,6 +38379,66 @@ begin
     insert into bug_report_notes (report_id, author_id, kind)
     values (p_id, get_employee_id(), case when p_resolved then 'resolved' else 'reopened' end);
   end if;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.set_flow_award_stage(p_flow_id uuid, p_stage_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_flow public.sales_flows;
+  v_old uuid;
+  v_removed jsonb;
+  v_added jsonb;
+begin
+  if not (public.is_super_admin() or public.can_edit_sales_flows()) then
+    raise exception 'Only a super admin or a Flow editor can change a Sales Flow.' using errcode = '42501';
+  end if;
+  select * into v_flow from public.sales_flows where id = p_flow_id for update;
+  if not found then
+    raise exception 'Sales Flow not found.' using errcode = 'P0002';
+  end if;
+  if v_flow.state = 'locked' then
+    raise exception 'This Sales Flow is locked. Unlock it first, with a reason, to make changes.' using errcode = '55000';
+  end if;
+  if p_stage_id is not null
+     and not exists (select 1 from public.flow_stages s where s.id = p_stage_id and s.flow_id = p_flow_id) then
+    raise exception 'A flow''s Notice of Award Stage must be one of its own Stages.' using errcode = '22023';
+  end if;
+
+  v_old := v_flow.award_stage_id;
+  update public.sales_flows set award_stage_id = p_stage_id, updated_at = now()
+   where id = p_flow_id
+   returning * into v_flow;
+
+  -- The Date of Award notice (#746) is the Notice of Award Stage's "tell people" list (#1401): the old Stage stops
+  -- telling Purchasing (its other entries keep their order) and the new one starts.
+  if v_old is distinct from p_stage_id then
+    if v_old is not null then
+      update public.flow_stages s set
+        notify_on_enter = coalesce((
+          select jsonb_agg(e.v order by e.n)
+            from jsonb_array_elements(s.notify_on_enter) with ordinality as e(v, n)
+           where e.v->>'type' is distinct from 'purchasing'
+        ), '[]'::jsonb),
+        updated_at = now()
+       where s.id = v_old
+         and exists (select 1 from jsonb_array_elements(s.notify_on_enter) as x(v) where x.v->>'type' = 'purchasing')
+       returning jsonb_build_object('id', s.id, 'name', s.name, 'notify_on_enter', s.notify_on_enter) into v_removed;
+    end if;
+    if p_stage_id is not null then
+      update public.flow_stages s set
+        notify_on_enter = s.notify_on_enter || jsonb_build_array(jsonb_build_object('type', 'purchasing')),
+        updated_at = now()
+       where s.id = p_stage_id
+         and not exists (select 1 from jsonb_array_elements(s.notify_on_enter) as x(v) where x.v->>'type' = 'purchasing')
+       returning jsonb_build_object('id', s.id, 'name', s.name, 'notify_on_enter', s.notify_on_enter) into v_added;
+    end if;
+  end if;
+
+  return jsonb_build_object('flow', to_jsonb(v_flow), 'removed_from', v_removed, 'added_to', v_added);
 end;
 $function$
 ;

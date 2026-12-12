@@ -72,6 +72,32 @@ describe('seriesDates', () => {
   });
 });
 
+describe('seriesDates from the series\' own rhythm (#1663)', () => {
+  const grid = (startDate, rule, gridFrom) => seriesDates({ startDate, rule, latest: LATEST, gridFrom }).dates;
+  const until = (date) => ({ kind: 'on', date });
+  it('keeps a monthly series on its day when the chosen date was moved to another day', () => {
+    // Every 15th; 15 Mar was moved to the 16th on its own.
+    expect(grid('2027-03-16', { unit: 'month', every: 1, ends: until('2027-06-15') }, '2027-04-15')).toEqual(['2027-03-16', '2027-04-15', '2027-05-15', '2027-06-15']);
+  });
+  it('keeps a weekly series on its week day', () => {
+    // Every Tuesday; 2 Mar was moved to Wednesday the 3rd.
+    expect(grid('2027-03-03', { unit: 'week', every: 1, weekdays: [], ends: until('2027-03-23') }, '2027-03-09')).toEqual(['2027-03-03', '2027-03-09', '2027-03-16', '2027-03-23']);
+  });
+  it('keeps the spacing of a series every few days or weeks', () => {
+    // Every 3 days from 1 Mar; 4 Mar was moved to the 5th.
+    expect(grid('2027-03-05', { unit: 'day', every: 3, ends: until('2027-03-13') }, '2027-03-07')).toEqual(['2027-03-05', '2027-03-07', '2027-03-10', '2027-03-13']);
+    // Every 2 weeks on Monday; 15 Mar was moved to Tuesday the 16th.
+    expect(grid('2027-03-16', { unit: 'week', every: 2, weekdays: [1], ends: until('2027-04-26') }, '2027-03-29')).toEqual(['2027-03-16', '2027-03-29', '2027-04-12', '2027-04-26']);
+  });
+  it('gives the usual dates when the chosen date is on the rhythm', () => {
+    const rule = { unit: 'month', every: 1, ends: until('2027-05-15') };
+    expect(grid('2027-03-15', rule, '2027-04-15')).toEqual(dates('2027-03-15', rule));
+  });
+  it('counts the chosen date toward an "after" end', () => {
+    expect(grid('2027-03-16', { unit: 'month', every: 1, ends: { kind: 'after', count: 2 } }, '2027-04-15')).toEqual(['2027-03-16', '2027-04-15']);
+  });
+});
+
 describe('describeRule', () => {
   it('says each rule in words', () => {
     expect(describeRule({ unit: 'day', every: 1, ends: { kind: 'after', count: 1 } }, '2027-03-01')).toBe('Every day, 1 time');

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cancelledOnOwn, changedOnOwn, followingAllowed, followingChoices, liveFollowing } from './seriesScope.js';
+import { cancelledOnOwn, changedOnOwn, followingAllowed, followingChoices, liveFollowing, rhythmFrom } from './seriesScope.js';
 
 const NOW = new Date('2027-03-01T00:00:00.000Z');
 // Manila 09:00 on a day: 01:00 UTC.
@@ -47,6 +47,28 @@ describe('followingChoices', () => {
   });
   it('is empty with no rule', () => {
     expect(followingChoices({ rows: [at('2027-03-02')], startsAt: '2027-03-02T01:00:00.000Z', rule: null, now: NOW })).toEqual({ skipped: [], venues: {} });
+  });
+});
+
+describe('rhythmFrom (#1663)', () => {
+  const monthly = { unit: 'month', every: 1, ends: { kind: 'on', date: '2027-06-15' } };
+  const series = { unit: 'month', every_n: 1 };
+  // Every 15th; 15 Mar was moved to the 16th on its own.
+  const rows = [at('2027-02-15'), at('2027-03-16', 'APPROVED', true), at('2027-04-15'), at('2027-05-15'), at('2027-06-15')];
+  it('is the first later date that was not changed on its own', () => {
+    expect(rhythmFrom({ rows, startsAt: '2027-03-16T01:00:00.000Z', series, rule: monthly })).toBe('2027-04-15');
+  });
+  it('is null when the form repeats in another unit or spacing than the series', () => {
+    expect(rhythmFrom({ rows, startsAt: '2027-03-16T01:00:00.000Z', series, rule: { ...monthly, unit: 'week' } })).toBeNull();
+    expect(rhythmFrom({ rows, startsAt: '2027-03-16T01:00:00.000Z', series, rule: { ...monthly, every: 2 } })).toBeNull();
+  });
+  it('is null with no later date to go by', () => {
+    expect(rhythmFrom({ rows, startsAt: '2027-06-15T01:00:00.000Z', series, rule: monthly })).toBeNull();
+  });
+  it('lets "this and the following" match every later date of a series whose chosen date was moved', () => {
+    const gridFrom = rhythmFrom({ rows, startsAt: '2027-03-16T01:00:00.000Z', series, rule: monthly });
+    const { skipped } = followingChoices({ rows, startsAt: '2027-03-16T01:00:00.000Z', rule: monthly, latest: '2027-12-31', now: NOW, gridFrom });
+    expect(skipped).toEqual([]);
   });
 });
 

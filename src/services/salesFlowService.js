@@ -63,8 +63,6 @@ async function requireDraft(flowId) {
  * which means the SOR's Purchasing people (the Buyer and Purchasing Incharge, or the Purchasing heads with no Buyer yet).
  */
 const NOTIFY_SELECTOR_TYPES = new Set(["employee", "group", "team", "department", "role", "everyone", "purchasing"]);
-const PURCHASING_SELECTOR = { type: "purchasing" };
-const isPurchasingSelector = (selector) => selector?.type === "purchasing";
 
 /** The list as the database wants it: known selector shapes only, each once. */
 function cleanNotifyList(selectors) {
@@ -78,46 +76,6 @@ function cleanNotifyList(selectors) {
     clean.push(selector);
   }
   return clean;
-}
-
-/**
- * Moves the "tell Purchasing" entry with the Notice of Award Stage (#1401): added to the new Stage if absent, dropped from
- * the old one. Written straight to the Stages, as the flow was already confirmed to be a draft.
- */
-async function moveAwardNotify(flowId, fromStageId, toStageId, actorId) {
-  if (fromStageId === toStageId) return;
-  const stages = await stagesOf(flowId);
-  const write = async (stage, list, text) => {
-    const { error } = await supabase
-      .from("flow_stages")
-      .update({ notify_on_enter: list, updated_at: new Date().toISOString() })
-      .eq("id", stage.id);
-    if (error) throw error;
-    systemAuditLogService.addSystemEvent(
-      "FLOW_STAGE",
-      stage.id,
-      text,
-      { event: "FLOW_STAGE_NOTIFY_SET", notifyOnEnter: list, employeeId: actorId },
-      actorId,
-    ).catch(console.error);
-  };
-
-  const previous = stages.find((s) => s.id === fromStageId);
-  if (previous && (previous.notify_on_enter || []).some(isPurchasingSelector)) {
-    await write(
-      previous,
-      previous.notify_on_enter.filter((s) => !isPurchasingSelector(s)),
-      `Stage "${previous.name}" no longer tells the SOR's Purchasing people (it is not the Notice of Award Stage now).`,
-    );
-  }
-  const next = stages.find((s) => s.id === toStageId);
-  if (next && !(next.notify_on_enter || []).some(isPurchasingSelector)) {
-    await write(
-      next,
-      [...(next.notify_on_enter || []), PURCHASING_SELECTOR],
-      `Stage "${next.name}" tells the SOR's Purchasing people when an SOR gets there (it is the Notice of Award Stage).`,
-    );
-  }
 }
 
 /** A Stage plus the flow it belongs to, refusing if that flow is locked. */
@@ -1084,7 +1042,7 @@ export const salesFlowService = {
    */
   async setAwardStage(flowId, stageId, actorId) {
     await requireSuperAdmin(actorId);
-    const flowBefore = await requireDraft(flowId);
+    await requireDraft(flowId);
 
     let stageName = "None";
     if (stageId !== null) {
@@ -1096,12 +1054,9 @@ export const salesFlowService = {
       stageName = stage.name;
     }
 
-    const { data, error } = await supabase
-      .from("sales_flows")
-      .update({ award_stage_id: stageId, updated_at: new Date().toISOString() })
-      .eq("id", flowId)
-      .select()
-      .single();
+    // #1666: one database call sets the Stage and moves the Date of Award notice (#746), the Notice of Award Stage's
+    // "tell people" list (#1401): the new Stage tells Purchasing, the old one stops. The flow is locked while it runs.
+    const { data, error } = await supabase.rpc("set_flow_award_stage", { p_flow_id: flowId, p_stage_id: stageId });
     if (error) throw error;
 
     systemAuditLogService.addSystemEvent(
@@ -1111,12 +1066,22 @@ export const salesFlowService = {
       { event: "FLOW_AWARD_STAGE_SET", flowId, stageId, employeeId: actorId },
       actorId,
     ).catch(console.error);
+    const notifyEvent = (stage, text) =>
+      systemAuditLogService.addSystemEvent(
+        "FLOW_STAGE",
+        stage.id,
+        text,
+        { event: "FLOW_STAGE_NOTIFY_SET", notifyOnEnter: stage.notify_on_enter, employeeId: actorId },
+        actorId,
+      ).catch(console.error);
+    if (data?.removed_from) {
+      notifyEvent(data.removed_from, `Stage "${data.removed_from.name}" no longer tells the SOR's Purchasing people (it is not the Notice of Award Stage now).`);
+    }
+    if (data?.added_to) {
+      notifyEvent(data.added_to, `Stage "${data.added_to.name}" tells the SOR's Purchasing people when an SOR gets there (it is the Notice of Award Stage).`);
+    }
 
-    // The Date of Award notice (#746) is the Notice of Award Stage's "tell people" list (#1401): the new Stage
-    // tells Purchasing, the old one stops.
-    await moveAwardNotify(flowId, flowBefore.award_stage_id ?? null, stageId, actorId);
-
-    return data;
+    return data.flow;
   },
 
   /**

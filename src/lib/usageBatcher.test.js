@@ -87,6 +87,28 @@ describe("usage batcher", () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
 
+  it("sends what it holds when the page closes, even inside the gap (#1667)", async () => {
+    batcher.visit("Calendar");
+    batcher.hidden();
+    await vi.advanceTimersByTimeAsync(1000);
+    batcher.visit("IPAS");
+    expect(batcher.hidden()).toBe(false);
+    expect(batcher.closing()).toBe(true);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send).toHaveBeenLastCalledWith([{ page: "IPAS", visits: 1 }], { keepalive: true });
+  });
+
+  it("sends on close even with a send in flight, and nothing when nothing is held (#1667)", () => {
+    send.mockReturnValue(new Promise(() => {}));
+    batcher.visit("IPAS");
+    batcher.hidden();
+    batcher.visit("Calendar");
+    expect(batcher.closing()).toBe(true);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(batcher.closing()).toBe(false);
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
   it("never sends more pages than a batch holds", () => {
     for (let i = 0; i < MAX_PAGES_PER_BATCH + 5; i++) batcher.visit(`Page ${String.fromCharCode(65 + (i % 26))}${String.fromCharCode(97 + Math.floor(i / 26))}`);
     batcher.hidden();
