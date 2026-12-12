@@ -412,6 +412,15 @@ function RangeCell({ range, share }) {
   );
 }
 
+/** The range under a cost's name, on a phone only (the Range column hides there). */
+function PhoneRange({ range, share }) {
+  return (
+    <span className="mt-0.5 block text-xs text-muted-foreground sm:hidden">
+      Range <RangeCell range={range} share={share} />
+    </span>
+  );
+}
+
 /**
  * Other costs, the sheet's "Project Cost Summary": each cost, the range the company expects, its amount and
  * its share of the ABC. Type the amount, or the % of the ABC (the database then works the amount, #963). The
@@ -476,11 +485,12 @@ function OtherCostsPanel({ matrix, save, bands, abcTotal, expenses, floorTotal, 
         <span className="text-xs text-muted-foreground">Type the amount, or the % of the ABC. They count in OPEX (planned) and raise the Go floor.</span>
       </div>
       <div className="overflow-x-auto">
-        <Table className="border-separate border-spacing-0">
+        {/* On a phone the Range moves under each cost's name and the cells tighten, so the sheet fits without scrolling sideways. */}
+        <Table className="border-separate border-spacing-0 max-sm:[&_td]:px-2 max-sm:[&_th]:px-2">
           <TableHeader className="bg-transparent">
             <TableRow className="hover:bg-transparent">
               <th className={cn(HEAD, "text-left")}>Cost</th>
-              <th className={cn(HEAD, "text-right")}>Range</th>
+              <th className={cn(HEAD, "text-right max-sm:hidden")}>Range</th>
               <th className={cn(HEAD, "text-right")}>Amount</th>
               <th className={cn(HEAD, "text-right")} title="Share of the ABC">%</th>
               {canRows && <th className={HEAD}><span className="sr-only">Remove</span></th>}
@@ -489,11 +499,12 @@ function OtherCostsPanel({ matrix, save, bands, abcTotal, expenses, floorTotal, 
           <TableBody>
             {list.map((l) => (
               <TableRow key={l.key} className="hover:bg-transparent" data-testid="corridor-other-cost">
-                <TableCell className={cn(CELL, "min-w-[12rem] py-1.5")}>
+                <TableCell className={cn(CELL, "min-w-[7rem] py-1.5 sm:min-w-[12rem]")}>
                   {l.row ? (
                     <>
                       <Cell label={`Name of ${nameOf(l)}`} noun="The name" value={l.row.description} placeholder={l.label ? `Name it (${l.label})` : "Name the cost"} readOnly={!can("description")} onSave={(v) => save.costRow(l.row.id, { description: v })} />
                       {l.label && l.row.description && l.row.description !== l.label && <span className="mt-0.5 block text-xs text-muted-foreground">under {l.label}</span>}
+                      {!l.more && l.range && <PhoneRange range={l.range} share={l.share} />}
                     </>
                   ) : (
                     <>
@@ -503,13 +514,14 @@ function OtherCostsPanel({ matrix, save, bands, abcTotal, expenses, floorTotal, 
                           Use {l.suggest}% of the ABC
                         </Button>
                       )}
+                      {l.range && <PhoneRange range={l.range} share={l.share} />}
                     </>
                   )}
                 </TableCell>
-                <TableCell className={cn(CELL, NUM, "w-28 py-1.5 align-middle")}>
+                <TableCell className={cn(CELL, NUM, "w-28 py-1.5 align-middle max-sm:hidden")}>
                   {!l.more && <RangeCell range={l.range} share={l.share} />}
                 </TableCell>
-                <TableCell className={cn(CELL, "w-44 py-1.5")}>
+                <TableCell className={cn(CELL, "w-28 py-1.5 sm:w-44")}>
                   <Cell
                     label={`Amount of ${nameOf(l)}`}
                     noun="The amount"
@@ -522,7 +534,7 @@ function OtherCostsPanel({ matrix, save, bands, abcTotal, expenses, floorTotal, 
                     onSave={(v) => saveAmount(l, v)}
                   />
                 </TableCell>
-                <TableCell className={cn(CELL, "w-28 py-1.5")}>
+                <TableCell className={cn(CELL, "w-20 py-1.5 sm:w-28")}>
                   <Cell
                     label={`Percent of the ABC for ${nameOf(l)}`}
                     noun="The percent of the ABC"
@@ -549,7 +561,7 @@ function OtherCostsPanel({ matrix, save, bands, abcTotal, expenses, floorTotal, 
               <TableCell className={cn(CELL, "py-1.5")}>
                 <span className="block py-1.5">Marketing</span>
               </TableCell>
-              <TableCell className={cn(CELL, NUM, "py-1.5 align-middle text-muted-foreground")}>—</TableCell>
+              <TableCell className={cn(CELL, NUM, "py-1.5 align-middle text-muted-foreground max-sm:hidden")}>—</TableCell>
               <TableCell className={cn(CELL, "py-1.5")}>
                 <Cell label="Marketing" noun="Marketing" value={marketing} numeric money align="right" placeholder="0.00" readOnly={!canMarketing} onSave={(v) => save.marketing(v)} />
               </TableCell>
@@ -558,7 +570,7 @@ function OtherCostsPanel({ matrix, save, bands, abcTotal, expenses, floorTotal, 
             </TableRow>
             <TableRow className="hover:bg-transparent" data-testid="corridor-other-costs-total">
               <TableCell className="px-3 py-2.5 text-sm font-semibold">Total</TableCell>
-              <TableCell className="px-3 py-2.5" />
+              <TableCell className="px-3 py-2.5 max-sm:hidden" />
               <TableCell className="px-3 py-2.5 text-right font-mono text-sm font-semibold tabular-nums">{money(total)}</TableCell>
               <TableCell className="px-3 py-2.5 text-right text-sm tabular-nums text-muted-foreground">{total === null || !abcTotal ? "—" : `${pctOf(share(total))}%`}</TableCell>
               {canRows && <TableCell className="px-3 py-2.5" />}

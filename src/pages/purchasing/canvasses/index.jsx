@@ -161,12 +161,15 @@ function CanvassesPage() {
                 })),
               ]}
             />
+            {/* On a tablet the bar takes its own row under the pills, so the search and its chips stay together. */}
             <FilterBar
+              className="sm:max-lg:basis-full"
               search={{
                 value: search,
                 onChange: setSearch,
                 placeholder: "Search number, request, supplier or product",
-                containerClassName: "sm:min-w-[22rem] sm:max-w-[22rem]",
+                // The fixed 22rem width starts at laptop size: on a tablet it pushed the bar past the right edge.
+                containerClassName: "lg:min-w-[22rem] lg:max-w-[22rem]",
               }}
               chips={
                 <FilterSelect

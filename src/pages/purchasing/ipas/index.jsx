@@ -68,7 +68,8 @@ const ALL = "__all__";
 // Costing, Amount, Remaining balance and Status stay in view.
 const NARROW_HIDDEN = new Set(["Entity", "Project / SO", "Raised", "Raised by", "Payment scheme", "DP", "FP"]);
 // These four also hide on a tablet (768 to 1023px), so Amount and Remaining balance stay in view.
-const TABLET_HIDDEN = new Set(["Priority", "Withholding", "Purpose", "Costing"]);
+// Payment status moves under the IPAS Status on a tablet (IpasRow), so the row fits without scrolling sideways.
+const TABLET_HIDDEN = new Set(["Payment status", "Priority", "Withholding", "Purpose", "Costing"]);
 const TABLET_HIDE = "md:max-lg:hidden";
 // The sheet's money columns (#596): worked out by the IPAS figures, in each PO's currency.
 const MONEY_HEADINGS = ["Amount", "Payment scheme", "DP", "FP", "Remaining balance"];
@@ -264,89 +265,92 @@ function IpasList() {
         ]}
       />
       {/* Its own full row under the tabs, on one line; below the laptop band the two status chips fold into Filters. */}
-      <FilterBar
-        className="basis-full sm:flex-nowrap"
-        inlineChips={belowLaptop ? 0 : undefined}
-        search={{ value: search, onChange: setSearch, placeholder: "Search IPAS, PO, supplier, SO, SOR or project" }}
-        chips={
-          <>
-            <FilterSelect
-              icon={CircleDot}
-              label="IPAS Status"
-              options={STATUS_OPTIONS}
-              value={status ?? ALL}
-              onChange={(v) => setStatus(v === ALL ? null : v)}
-              allValue={ALL}
-              className={CHIP}
-              wrapperClassName={CHIP_WRAPPER}
-            />
-            <FilterSelect
-              icon={CircleDot}
-              label="Payment status"
-              options={PAYMENT_STATUS_OPTIONS}
-              value={paymentStatus ?? ALL}
-              onChange={(v) => setPaymentStatus(v === ALL ? null : v)}
-              allValue={ALL}
-              className={CHIP}
-              wrapperClassName={CHIP_WRAPPER}
-            />
-          </>
-        }
-        // The rest sit behind one Filters button, so the bar stays on one line.
-        filters={
-          <div className="grid gap-2 sm:grid-cols-2">
-            <FilterSelect
-              icon={Eye}
-              label="View"
-              options={VIEW_OPTIONS}
-              value={view ?? ALL}
-              onChange={(v) => pickView(v === ALL ? null : v)}
-              allValue={ALL}
-            />
-            <FilterSelect
-              icon={Building2}
-              label="Entity"
-              options={entityOptions}
-              value={entity ?? ALL}
-              onChange={(v) => setEntity(v === ALL ? null : v)}
-              allValue={ALL}
-            />
-            <FilterSelect
-              icon={Layers}
-              label="Purpose"
-              options={PURPOSE_OPTIONS}
-              value={purpose ?? ALL}
-              onChange={(v) => setPurpose(v === ALL ? null : v)}
-              allValue={ALL}
-            />
-            <FilterSelect
-              icon={Calculator}
-              label="Costing"
-              options={COSTING_OPTIONS}
-              value={costing ?? ALL}
-              onChange={(v) => setCosting(v === ALL ? null : v)}
-              allValue={ALL}
-            />
-          </div>
-        }
-        activeCount={[view, entity, purpose, costing].filter((value) => value !== null).length}
-        actions={
-          <>
-            <ColumnsMenu className="max-sm:hidden" columns={COLUMNS} hidden={columns.hidden} onToggle={columns.toggle} />
-            <ExportButton name="ipas" sheetName="IPAS" header={IPAS_EXPORT_HEADER} rows={exportRows} />
-          </>
-        }
-        hasActiveFilters={hasActiveFilters}
-        onClearAll={() => {
-          setView(null);
-          setSearch("");
-          setEntity(null);
-          setPurpose(null);
-          setCosting(null);
-          setStatus(null);
-          setPaymentStatus(null);
-        }}
-      />
+      {/* The wrapper keeps that row at every width: FilterBar's own sm:flex-1 and PageShell's laptop stretch had put the bar beside the tabs and off the right edge. */}
+      <div data-toolbar-no-stretch className="flex min-w-0 basis-full">
+        <FilterBar
+          className="sm:flex-nowrap"
+          inlineChips={belowLaptop ? 0 : undefined}
+          search={{ value: search, onChange: setSearch, placeholder: "Search IPAS, PO, supplier, SO, SOR or project" }}
+          chips={
+            <>
+              <FilterSelect
+                icon={CircleDot}
+                label="IPAS Status"
+                options={STATUS_OPTIONS}
+                value={status ?? ALL}
+                onChange={(v) => setStatus(v === ALL ? null : v)}
+                allValue={ALL}
+                className={CHIP}
+                wrapperClassName={CHIP_WRAPPER}
+              />
+              <FilterSelect
+                icon={CircleDot}
+                label="Payment status"
+                options={PAYMENT_STATUS_OPTIONS}
+                value={paymentStatus ?? ALL}
+                onChange={(v) => setPaymentStatus(v === ALL ? null : v)}
+                allValue={ALL}
+                className={CHIP}
+                wrapperClassName={CHIP_WRAPPER}
+              />
+            </>
+          }
+          // The rest sit behind one Filters button, so the bar stays on one line.
+          filters={
+            <div className="grid gap-2 sm:grid-cols-2">
+              <FilterSelect
+                icon={Eye}
+                label="View"
+                options={VIEW_OPTIONS}
+                value={view ?? ALL}
+                onChange={(v) => pickView(v === ALL ? null : v)}
+                allValue={ALL}
+              />
+              <FilterSelect
+                icon={Building2}
+                label="Entity"
+                options={entityOptions}
+                value={entity ?? ALL}
+                onChange={(v) => setEntity(v === ALL ? null : v)}
+                allValue={ALL}
+              />
+              <FilterSelect
+                icon={Layers}
+                label="Purpose"
+                options={PURPOSE_OPTIONS}
+                value={purpose ?? ALL}
+                onChange={(v) => setPurpose(v === ALL ? null : v)}
+                allValue={ALL}
+              />
+              <FilterSelect
+                icon={Calculator}
+                label="Costing"
+                options={COSTING_OPTIONS}
+                value={costing ?? ALL}
+                onChange={(v) => setCosting(v === ALL ? null : v)}
+                allValue={ALL}
+              />
+            </div>
+          }
+          activeCount={[view, entity, purpose, costing].filter((value) => value !== null).length}
+          actions={
+            <>
+              <ColumnsMenu className="max-sm:hidden" columns={COLUMNS} hidden={columns.hidden} onToggle={columns.toggle} />
+              <ExportButton name="ipas" sheetName="IPAS" header={IPAS_EXPORT_HEADER} rows={exportRows} />
+            </>
+          }
+          hasActiveFilters={hasActiveFilters}
+          onClearAll={() => {
+            setView(null);
+            setSearch("");
+            setEntity(null);
+            setPurpose(null);
+            setCosting(null);
+            setStatus(null);
+            setPaymentStatus(null);
+          }}
+        />
+      </div>
     </>
   );
 

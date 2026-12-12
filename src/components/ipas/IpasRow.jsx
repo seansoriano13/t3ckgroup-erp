@@ -111,7 +111,7 @@ export default function IpasRow({ row, onOpen, columns, search = "" }) {
         ipas: () => (
           <TableCell>
             <IdentityText reference={<HighlightText text={row.number} search={search} />}>
-              <span title={row.supplier || undefined} className="mt-0.5 block max-w-[16rem] truncate text-xs text-muted-foreground">
+              <span title={row.supplier || undefined} className="mt-0.5 block max-w-[16rem] truncate text-xs text-muted-foreground md:max-lg:max-w-[10rem]">
                 {row.supplier ? <HighlightText text={row.supplier} search={search} /> : "—"}
               </span>
             </IdentityText>
@@ -137,13 +137,17 @@ export default function IpasRow({ row, onOpen, columns, search = "" }) {
                     {row.status_remark}
                   </span>
                 )}
+                {/* On a tablet the Payment status column is hidden, so it shows here under the IPAS Status. */}
+                <span className="hidden md:max-lg:block">
+                  <IpasPaymentStatusPill figures={row.figures} />
+                </span>
               </div>
             )}
           </TableCell>
         ),
         // The Payment status (ADR 0055), read from the same figures as the record's pill and the export.
         "payment-status": () => (
-          <TableCell>
+          <TableCell className={TABLET_HIDE}>
             <IpasPaymentStatusPill figures={row.figures} />
           </TableCell>
         ),
