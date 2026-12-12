@@ -138,7 +138,7 @@ function Week({ fill, week, entries, selectedYmd, todayYmd, onSelectDay, onOpenD
                 >
                   <KindDot kind={e.kind} entry={e} />
                   {i < 5 && (
-                    <span data-testid="month-line-time" className="hidden font-mono text-xs tabular-nums text-muted-foreground lg:inline">
+                    <span data-testid="month-line-time" className="hidden text-xs tabular-nums text-muted-foreground lg:inline">
                       {time12(e.starts_at)}
                     </span>
                   )}

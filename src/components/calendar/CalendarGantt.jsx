@@ -91,7 +91,7 @@ function GroupRow({ label, count, open, onToggle }) {
       >
         {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
         {label}
-        <span className="ml-auto font-mono text-sm normal-case tracking-normal">{count}</span>
+        <span className="ml-auto text-sm tabular-nums normal-case tracking-normal">{count}</span>
       </Button>
       <div className="flex-1" />
     </div>
@@ -125,7 +125,7 @@ function VenueRow({ venue, days, cols, meetings, todayYmd, compact, onOpenEntry,
                 title={`${m.title} · ${formatEntryTime(m)}`}
                 aria-label={`${m.title}, ${formatEntryTime(m)}`}
                 className={cn(
-                  'h-6 justify-center rounded-md px-1 font-mono text-xs font-semibold tabular-nums',
+                  'h-6 justify-center rounded-md px-1 text-xs font-semibold tabular-nums',
                   m.status === 'PENDING' ? ['border border-dashed', styleOf(m).pending, styleOf(m).text] : [styleOf(m).soft, styleOf(m).text],
                 )}
               >

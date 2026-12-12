@@ -55,7 +55,7 @@ export function LayerToggles({ layers, toggleLayer, all }) {
               <span className={cn('size-2 rounded-full', on ? LAYER_DOT[key] : 'bg-mauve-7')} aria-hidden />
             )}
             {layerLabel({ key, label })}
-            <span className="font-mono text-xs tabular-nums text-muted-foreground" aria-hidden>
+            <span className="text-xs tabular-nums text-muted-foreground" aria-hidden>
               {counts[key] ?? 0}
             </span>
           </Button>
@@ -151,7 +151,7 @@ export function ActivityTypeFilter({ selected, onToggle, onClear, all }) {
           >
             <span className={cn('size-2 rounded-full', def.dot)} aria-hidden />
             {def.label}
-            <span className="font-mono text-xs tabular-nums text-muted-foreground" aria-hidden>
+            <span className="text-xs tabular-nums text-muted-foreground" aria-hidden>
               {counts[key] ?? 0}
             </span>
           </Button>
