@@ -14,7 +14,7 @@ export function NoAccess({ needs, grantedBy }) {
         title="You don't have access to this page"
         description={`This page needs ${needs}. Ask ${grantedBy} if you think you should have it.`}
         action={
-          <Link to="/" className={buttonVariants({ variant: "outline" })}>
+          <Link to="/" className={buttonVariants({ variant: "outline", className: "mt-2 text-foreground" })}>
             Go to the Dashboard
           </Link>
         }
