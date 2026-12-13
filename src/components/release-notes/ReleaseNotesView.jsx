@@ -205,7 +205,7 @@ function Row({ item, open, onToggle }) {
           className="h-auto w-full min-w-0 justify-start gap-3 rounded-none px-4 py-3.5 text-left font-normal whitespace-normal hover:bg-muted/50 sm:px-5"
         >
           <span className="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
-            <span className="min-w-0 flex-1 text-[15px] font-semibold text-foreground">{item.title}</span>
+            <span className="min-w-0 flex-1 text-sm font-semibold text-foreground">{item.title}</span>
             <span className="flex shrink-0 flex-wrap items-center gap-1.5">
               {item.kind === "removed" && <StatusBadge label="Removed" theme="amber" />}
               <WhoChips who={item.who} />
@@ -219,7 +219,7 @@ function Row({ item, open, onToggle }) {
         </Button>
       </h3>
       <Reveal open={open} id={panelId}>
-        <p className="max-w-3xl text-pretty text-[15px] leading-relaxed text-muted-foreground">{item.body}</p>
+        <p className="max-w-3xl text-pretty text-sm leading-relaxed text-muted-foreground">{item.body}</p>
         <ItemVisual item={item} />
         <Points points={item.points} />
       </Reveal>
@@ -253,7 +253,7 @@ function AlsoFixed({ lines }) {
       <SectionHeader title="Also fixed" />
       <ul className="max-w-3xl space-y-2.5">
         {lines.map(({ text, before }) => (
-          <li key={text} className="flex gap-2.5 text-[15px] leading-relaxed text-foreground">
+          <li key={text} className="flex gap-2.5 text-sm leading-relaxed text-foreground">
             <Check size={16} className="mt-1 shrink-0 text-green-11" aria-hidden="true" />
             <span className="min-w-0">
               {text}
@@ -292,7 +292,7 @@ export default function ReleaseNotesSection({ section, defaultOpen }) {
   return (
     <div className="min-w-0 space-y-8 pb-16">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <p className="flex max-w-3xl flex-wrap items-center gap-2 text-[15px] text-muted-foreground">
+        <p className="flex max-w-3xl flex-wrap items-center gap-2 text-sm text-muted-foreground">
           {section.beta && <BetaTag />}
           <span>{section.intro}</span>
         </p>
@@ -324,7 +324,7 @@ function OverviewLine({ item, onClick }) {
         type="button"
         variant="link"
         onClick={onClick}
-        className="h-auto min-w-0 shrink justify-start p-0 text-left text-[15px] font-normal whitespace-normal text-foreground"
+        className="h-auto min-w-0 shrink justify-start p-0 text-left text-sm font-normal whitespace-normal text-foreground"
       >
         {item.title}
       </Button>
@@ -343,7 +343,7 @@ export function ReleaseNotesOverview({ sections, onOpen }) {
   return (
     <div className="min-w-0 space-y-6 pb-16">
       <div className="max-w-3xl space-y-3">
-        <p className="text-[15px] text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           Every change in this release, one line each. Click a line to read it and see it working.
         </p>
         <ul className="flex flex-wrap gap-2" aria-label="What the marks mean">

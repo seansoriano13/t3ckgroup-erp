@@ -351,7 +351,7 @@ export default function ProfilePage() {
                   <Building2 size={20} />
                 </div>
                 <div>
-                  <p className="text-label font-black text-muted-foreground uppercase tracking-[0.15em]">
+                  <p className="text-xs text-muted-foreground">
                     Department
                   </p>
                   <p className="text-foreground font-black mt-0.5 text-sm">
@@ -365,7 +365,7 @@ export default function ProfilePage() {
                   <Briefcase size={20} />
                 </div>
                 <div>
-                  <p className="text-label font-black text-muted-foreground uppercase tracking-[0.15em]">
+                  <p className="text-xs text-muted-foreground">
                     Sub-Department
                   </p>
                   <p className="text-foreground font-black mt-0.5 text-sm">
@@ -380,7 +380,7 @@ export default function ProfilePage() {
                   <ShieldCheck size={20} />
                 </div>
                 <div>
-                  <p className="text-label font-black text-muted-foreground uppercase tracking-[0.15em]">
+                  <p className="text-xs text-muted-foreground">
                     System ID
                   </p>
                   <p className="mt-1 max-w-[12rem] truncate font-mono text-xs text-foreground" title={user?.id}>
@@ -435,27 +435,27 @@ export default function ProfilePage() {
           {!user?.isSuperAdmin && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="bg-card border border-border rounded-xl p-4 shadow-sm flex items-center gap-4">
-                <div className="w-12 h-12 bg-violet-2 border border-mauve-3 rounded-2xl flex items-center justify-center text-violet-9">
+                <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-violet-2 border border-mauve-3 text-violet-9">
                   <Hash size={20} />
                 </div>
                 <div>
                   <p className="text-2xl font-black text-foreground">
                     {isStatsLoading ? <Spinner size="sm" /> : isStatsError ? "—" : stats?.primary}
                   </p>
-                  <p className="text-label font-black text-muted-foreground uppercase tracking-[0.15em]">
+                  <p className="text-xs text-muted-foreground">
                     {stats?.primaryLabel || "Metrics"}
                   </p>
                 </div>
               </div>
               <div className="bg-card border border-border rounded-xl p-4 shadow-sm flex items-center gap-4">
-                <div className="w-12 h-12 bg-green-2 border border-green-3 rounded-2xl flex items-center justify-center text-green-9">
+                <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-green-2 border border-green-3 text-green-9">
                   <ShieldCheck size={20} />
                 </div>
                 <div>
                   <p className="text-2xl font-black text-green-10">
                     {isStatsLoading ? <Spinner size="sm" /> : isStatsError ? "—" : stats?.secondary}
                   </p>
-                  <p className="text-label font-black text-muted-foreground uppercase tracking-[0.15em]">
+                  <p className="text-xs text-muted-foreground">
                     {stats?.secondaryLabel || "Completed"}
                   </p>
                 </div>

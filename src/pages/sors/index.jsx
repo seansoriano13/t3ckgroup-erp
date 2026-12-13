@@ -22,7 +22,7 @@ import {
   Clock,
 } from "lucide-react";
 import ProtectedRoute from "../../components/ProtectedRoute";
-import Spinner from "../../components/ui/Spinner";
+import PageLoading from "../../components/ui/PageLoading";
 import PageShell from "../../components/ui/PageShell";
 import { Button } from "@/components/ui/button";
 import StatusBadge from "../../components/StatusBadge";
@@ -960,14 +960,7 @@ export default function OpportunitiesPage() {
         ) : view === "overview" ? (
           <div>
             {isLoading ? (
-              <div className="border border-border rounded-2xl overflow-hidden bg-card">
-                <div className="flex items-center justify-center gap-2 py-16 text-muted-foreground">
-                  <Spinner size="sm" />
-                  <span className="text-sm font-bold uppercase tracking-widest">
-                    Loading overview…
-                  </span>
-                </div>
-              </div>
+              <PageLoading label="overview" />
             ) : isPrivileged ? (
               opportunities.some((o) => o.deal_owner) ? (
                 <EmployeeOpportunityMatrix opportunities={opportunities} scrollInside={false} />
@@ -981,14 +974,7 @@ export default function OpportunitiesPage() {
             )}
           </div>
         ) : isLoading ? (
-          <div className="border border-border rounded-2xl overflow-hidden bg-card">
-            <div className="flex items-center justify-center gap-2 py-16 text-muted-foreground">
-              <Spinner size="sm" />
-              <span className="text-sm font-bold uppercase tracking-widest">
-                Loading register…
-              </span>
-            </div>
-          </div>
+          <PageLoading label="register" />
         ) : view === "board" && opportunities.length > 0 ? (
           <OpportunityBoard
             opportunities={filtered}
