@@ -678,9 +678,11 @@ export default function CorridorScreen({ data, opportunity, onOverview, onOpenLi
 
   return (
     <div className="space-y-5 pb-16" data-testid="proto-corridor">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      {/* On a phone the title takes the whole row and People and Overview wrap under it, so the name is not squeezed
+          into a narrow column. */}
+      <div className="flex flex-wrap items-start justify-between gap-4 max-md:gap-3">
         <RecordHeader
-          className="min-w-0 flex-1"
+          className="min-w-0 flex-1 max-md:basis-full"
           reference={standalone ? "No SOR" : (opportunity?.sor_code ?? "SOR")}
           name={opportunity?.project_title ?? "S0 Evaluation"}
           line={[opportunity?.sales_reference && `SO ${opportunity.sales_reference}`, opportunity?.client_name].filter(Boolean).join(" · ") || null}

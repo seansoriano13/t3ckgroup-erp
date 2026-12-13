@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 const PRIMARY =
   "bg-primary-action text-primary-foreground shadow-sm hover:bg-primary-action/90 [a]:hover:opacity-90";
 
-const buttonVariants = cva(
+const buttonClasses = cva(
   "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
@@ -61,7 +61,7 @@ function Button({
       <ButtonPrimitive
         data-slot="button"
         data-variant={variant}
-        className={cn(buttonVariants({ variant, size, className }))}
+        className={buttonVariants({ variant, size, className })}
         render={children}
         nativeButton={
           typeof children?.type === "string" && children.type === "button"
@@ -77,12 +77,16 @@ function Button({
     <ButtonPrimitive
       data-slot="button"
       data-variant={variant}
-      className={cn(buttonVariants({ variant, size, className }))}
+      className={buttonVariants({ variant, size, className })}
       {...props}
     >
       {children}
     </ButtonPrimitive>
   );
 }
+
+// Merged with cn(), so a variant's border or colour wins over the base's transparent border even when the
+// classes go on a Link or another element that is not a Button (before, an outline link showed no border).
+const buttonVariants = (options) => cn(buttonClasses(options));
 
 export { Button, buttonVariants };

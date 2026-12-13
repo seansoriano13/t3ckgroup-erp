@@ -357,9 +357,9 @@ export default function ResetPassword() {
           )}
         </div>
 
-        <Button type="submit" disabled={isSubmitting} className="h-10 bg-red-9 text-primary-foreground hover:bg-red-7 w-full">
-{isSubmitting ? "Saving…" : "Save Password"}
-</Button>
+        <Button type="submit" disabled={isSubmitting} className="h-10 w-full">
+          {isSubmitting ? "Saving…" : "Save Password"}
+        </Button>
       </form>
     </div>
   );

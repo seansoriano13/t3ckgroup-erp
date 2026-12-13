@@ -7,7 +7,8 @@ import Dropdown from "./Dropdown";
 import { FilterTriggerButton } from "./FilterDropdown";
 import SaveDefaultButton from "./SaveDefaultButton";
 import { Drawer, DrawerContent, DrawerTitle } from "./drawer";
-import { useIsPhone, useLaptopBand } from "@/hooks/useScreenBand";
+import { BELOW_LAPTOP_QUERY, useIsPhone, useLaptopBand } from "@/hooks/useScreenBand";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 
 // Phones are below Tailwind's md; the laptop band is ADR 0051's `laptop:` query.
 
@@ -42,7 +43,7 @@ function chipIsActive(chip) {
  *                  last widens the box when a long placeholder would be cut)
  * - `chips`        the inline dropdowns (FilterSelect); keep to three.
  * - `inlineChips`  how many chips stay on the line; the rest move into the
- *                  Filters popover. Defaults to 3, 2 in the laptop band, 0 on
+ *                  Filters popover. Defaults to 3, 2 on a tablet and in the laptop band, 0 on
  *                  phones (below 768px), where the line is the search box and
  *                  one "Filters (n)" button opening a bottom sheet with every
  *                  chip, filter, Clear all and Save as default.
@@ -75,7 +76,9 @@ export default function FilterBar({
 }) {
   const phone = useIsPhone();
   const band = useLaptopBand();
-  const limit = phone ? 0 : (inlineChips ?? (band ? 2 : 3));
+  // On a tablet (768 to 1023px) three chips push Filters onto a row of its own, so two stay inline there too.
+  const tablet = useMediaQuery(BELOW_LAPTOP_QUERY);
+  const limit = phone ? 0 : (inlineChips ?? (band || tablet ? 2 : 3));
   const all = chipList(chips, children);
   const inline = all.slice(0, limit);
   const folded = all.slice(limit);

@@ -272,7 +272,7 @@ export default function EmployeeLeavesPage() {
             <>
               {stillPending.length > 0 && (
                 <section className="mb-6" aria-label="Still pending">
-                  <h2 className={`${CAPTION_BASE} mb-2 tracking-wider text-muted-foreground`}>Still pending</h2>
+                  <h2 className="mb-2 text-sm font-semibold text-muted-foreground">Still pending</h2>
                   <RequestsTable rows={stillPending} onWithdraw={handleWithdraw} openKey={openKey} />
                 </section>
               )}
@@ -291,7 +291,7 @@ export default function EmployeeLeavesPage() {
               ) : (
                 <>
                   {stillPending.length > 0 && (
-                    <h2 className={`${CAPTION_BASE} mb-2 tracking-wider text-muted-foreground`}>{periodLabel}</h2>
+                    <h2 className="mb-2 text-sm font-semibold text-muted-foreground">{periodLabel}</h2>
                   )}
                   <RequestsTable rows={monthRequests} onWithdraw={handleWithdraw} openKey={openKey} />
                 </>

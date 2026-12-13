@@ -156,8 +156,8 @@ export default function TechnicalSheet({ opportunityId, onBack }) {
           ) : (
             <div className="overflow-hidden rounded-xl border border-border bg-card">
               <div className="overflow-x-auto">
-                {/* The Verdict and Compliance columns start a little narrower below the laptop band, so the sheet fits a tablet without scrolling sideways. */}
-                <Table tableId="technical-sheet" className="lg:min-w-[72rem]">
+                {/* The sheet keeps its 72rem width and wider Verdict and Compliance columns from 1280px; below that they start narrower, so a tablet or a small laptop shows every column without scrolling sideways. */}
+                <Table tableId="technical-sheet" className="xl:min-w-[72rem]">
                   <TableHeader>
                     <TableRow className="bg-muted/40 hover:bg-muted/40">
                       {canWriteVerdict && (
@@ -199,10 +199,10 @@ export default function TechnicalSheet({ opportunityId, onBack }) {
                               <span className="text-muted-foreground">Not entered yet</span>
                             )}
                           </TableCell>
-                          <TableCell className="min-w-48 align-top lg:min-w-56">
+                          <TableCell className="min-w-40 align-top xl:min-w-56">
                             <ItemVerdict component={component} canWrite={canWriteVerdict} onChanged={refresh} />
                           </TableCell>
-                          <TableCell className="min-w-48 align-top lg:min-w-56">
+                          <TableCell className="min-w-40 align-top xl:min-w-56">
                             <ComplianceRequirementsCell component={component} canWrite={canWriteRequirements} canAnswerSupplier={canAnswerSupplier} onChanged={refresh} />
                           </TableCell>
                         </TableRow>

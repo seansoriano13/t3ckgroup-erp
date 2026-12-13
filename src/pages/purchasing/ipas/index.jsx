@@ -68,8 +68,9 @@ const ALL = "__all__";
 // Costing, Amount, Remaining balance and Status stay in view.
 const NARROW_HIDDEN = new Set(["Entity", "Project / SO", "Raised", "Raised by", "Payment scheme", "DP", "FP"]);
 // These four also hide on a tablet (768 to 1023px), so Amount and Remaining balance stay in view.
-// Payment status moves under the IPAS Status on a tablet (IpasRow), so the row fits without scrolling sideways.
-const TABLET_HIDDEN = new Set(["Payment status", "Priority", "Withholding", "Purpose", "Costing"]);
+// On a tablet Payment status moves under the IPAS Status and the Odoo PO under the supplier (IpasRow), so the row fits
+// without scrolling sideways.
+const TABLET_HIDDEN = new Set(["Odoo PO", "Payment status", "Priority", "Withholding", "Purpose", "Costing"]);
 const TABLET_HIDE = "md:max-lg:hidden";
 // The sheet's money columns (#596): worked out by the IPAS figures, in each PO's currency.
 const MONEY_HEADINGS = ["Amount", "Payment scheme", "DP", "FP", "Remaining balance"];

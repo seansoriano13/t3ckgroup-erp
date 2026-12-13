@@ -13,7 +13,7 @@ import SlideOver, { SlideOverBody, SlideOverFooter } from "../../components/ui/S
 import Avatar from "../../components/Avatar";
 import { AttachmentList } from "../../components/ui/Attachments";
 import { Button } from "../../components/ui/button";
-import { Switch } from "../../components/ui/switch";
+import TabGroup from "../../components/ui/TabGroup";
 import { Textarea } from "../../components/ui/textarea";
 import { SortHead, Table, TableBody, TableCell, TableHeader, TableRow } from "../../components/ui/table";
 import { useTableSort } from "../../hooks/useTableSort";
@@ -24,7 +24,6 @@ import { bugReportService } from "../../services/bugReportService";
 import { getPermissionContext } from "../../utils/permissions";
 import { APPROVE_CLASS } from "@/components/ui/approveClass";
 import { formatDateWith } from "../../utils/formatDate";
-import { FieldBox } from "@/components/ui/FieldBox";
 import { describeBrowser } from "../../utils/describeBrowser";
 
 const REPORT_SORT = {
@@ -346,7 +345,8 @@ function ReportSheet({ report, index, total, onStep, onClose, isReader, meId }) 
  */
 function BugReportsList({ isReader, meId }) {
   const { recordId, open, step, close } = useRecordParam();
-  const [showResolved, setShowResolved] = useState(false);
+  // Open, Resolved or All: pills with counts, so how many are waiting shows without a click.
+  const [view, setView] = useState("open");
 
   const queryClient = useQueryClient();
   const { data: reports = [], isLoading, isError, refetch } = useQuery({
@@ -365,9 +365,13 @@ function BugReportsList({ isReader, meId }) {
     });
   }, [isReader, isLoading, isError, reports, queryClient]);
 
+  const openCount = useMemo(() => reports.filter((r) => !r.resolved_at).length, [reports]);
   const unsorted = useMemo(
-    () => (showResolved ? reports : reports.filter((r) => !r.resolved_at)),
-    [reports, showResolved],
+    () =>
+      view === "all"
+        ? reports
+        : reports.filter((r) => (view === "resolved" ? Boolean(r.resolved_at) : !r.resolved_at)),
+    [reports, view],
   );
   const { sorted: shown, sort, toggle } = useTableSort(unsorted, REPORT_SORT);
   const paging = usePaging(shown);
@@ -394,10 +398,17 @@ function BugReportsList({ isReader, meId }) {
             : "Bugs you reported with the bug button, and IT's notes on them."
         }
         toolbar={
-          <FieldBox inline label="Show resolved" className="gap-2 text-xs font-medium normal-case tracking-normal text-muted-foreground">
-            <Switch checked={showResolved} onCheckedChange={setShowResolved} />
-            <span>Show resolved</span>
-          </FieldBox>
+          <TabGroup
+            variant="pill"
+            size="sm"
+            activeTab={view}
+            onChange={setView}
+            tabs={[
+              { value: "open", label: "Open", badge: openCount },
+              { value: "resolved", label: "Resolved", badge: reports.length - openCount },
+              { value: "all", label: "All", badge: reports.length },
+            ]}
+          />
         }
       >
         {isLoading && (
@@ -411,7 +422,7 @@ function BugReportsList({ isReader, meId }) {
         {!isLoading && !isError && shown.length === 0 && (
           <EmptyState
             icon={Bug}
-            title={showResolved ? "No bug reports yet" : "No open bug reports"}
+            title={view === "open" ? "No open bug reports" : view === "resolved" ? "No resolved bug reports" : "No bug reports yet"}
             description="Reports sent with the bug button show up here."
             className="py-24"
           />

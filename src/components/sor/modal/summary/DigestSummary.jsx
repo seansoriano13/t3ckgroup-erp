@@ -27,7 +27,7 @@ export function SectionTitle({ children, aside, className }) {
 
 function Stat({ label, value, sub, tone }) {
   return (
-    <div className="min-w-0 px-4 py-3">
+    <div className="min-w-0 px-3 py-3 lg:px-4">
       <dt className={LABEL}>{label}</dt>
       <dd className={cn("mt-1 truncate text-lg font-black tabular-nums", tone === "red" ? "text-red-11" : "text-foreground")}>{value}</dd>
       {sub && <p className="truncate text-[11px] text-muted-foreground">{sub}</p>}
@@ -70,7 +70,8 @@ export function StatusLine({ p, dg }) {
 export function StatsBand({ p, dg, className }) {
   const note = dg.latestNote;
   return (
-    <dl className={cn("grid grid-cols-2 divide-border/60 rounded-xl border border-border/70 bg-card lg:divide-x", showMoney(p) ? "lg:grid-cols-5" : "lg:grid-cols-4", className)}>
+    // Below 1024 the figures wrap as wide as they fit and share each row, so none sits alone beside an empty half.
+    <dl className={cn("flex flex-wrap divide-border/60 rounded-xl border border-border/70 bg-card max-lg:[&>*]:flex-[1_1_7rem] lg:grid lg:divide-x", showMoney(p) ? "lg:grid-cols-5" : "lg:grid-cols-4", className)}>
       {showMoney(p) && <Stat label="Expected value" value={p.ctx.estimatedValueDisplay} sub={p.opportunity.sales_reference || "No Sales Reference"} />}
       <Stat label="Products" value={dg.itemsCount} sub={showMoney(p) && dg.itemsCount ? dg.itemsTotal : "lines"} />
       <Stat label="Open tasks" value={dg.openTasks.length} sub={dg.overdueTasks.length ? `${dg.overdueTasks.length} past due` : "on this stage"} tone={dg.overdueTasks.length ? "red" : undefined} />

@@ -353,7 +353,8 @@ export default function EmployeeManagement() {
                     <TableHead id="name" phone="title">Name</TableHead>
                     {/* Email and Company make room for Role and Status on a tablet: the email moves under the name. */}
                     <TableHead id="email" phone="meta" className={TABLET_HIDDEN}>Email</TableHead>
-                    <TableHead id="department" phone="meta">Department</TableHead>
+                    {/* On a tablet the department moves under the role, so Status keeps its room. */}
+                    <TableHead id="department" phone="meta" className={TABLET_HIDDEN}>Department</TableHead>
                     {/* Sub-department only has room from 1440px. */}
                     <TableHead id="sub-dept" phone="hide" className="hidden min-[1440px]:table-cell">Sub-Dept</TableHead>
                     <TableHead id="role" phone="badge">Role</TableHead>
@@ -419,7 +420,7 @@ export default function EmployeeManagement() {
                           <HighlightText text={emp.email} search={searchTerm} />
                         </TableCell>
 
-                        <TableCell className="text-sm text-muted-foreground">
+                        <TableCell className={`text-sm text-muted-foreground ${TABLET_HIDDEN}`}>
                           <HighlightText
                             text={emp.department || "-"}
                             search={searchTerm}
@@ -436,6 +437,9 @@ export default function EmployeeManagement() {
                             text={emp.role || "-"}
                             search={searchTerm}
                           />
+                          <p className="hidden text-xs font-normal text-muted-foreground md:max-lg:block">
+                            <HighlightText text={emp.department || "-"} search={searchTerm} />
+                          </p>
                         </TableCell>
                         <TableCell className="text-sm">
                           {emp.employment_status ? (

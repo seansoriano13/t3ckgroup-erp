@@ -114,11 +114,20 @@ export default function IpasRow({ row, onOpen, columns, search = "" }) {
               <span title={row.supplier || undefined} className="mt-0.5 block max-w-[16rem] truncate text-xs text-muted-foreground md:max-lg:max-w-[10rem]">
                 {row.supplier ? <HighlightText text={row.supplier} search={search} /> : "—"}
               </span>
+              {/* On a tablet the Odoo PO column is hidden, so the PO number shows here under the supplier. It is drawn
+                  from the data attribute, so the row still holds the PO number as text only once. */}
+              {row.po_number && (
+                <span
+                  data-po={row.po_number}
+                  className="mt-0.5 hidden font-mono text-xs text-muted-foreground before:content-[attr(data-po)] md:max-lg:block"
+                  data-testid="ipas-row-po-tablet"
+                />
+              )}
             </IdentityText>
           </TableCell>
         ),
         "odoo-po": () => (
-          <TableCell>
+          <TableCell className={TABLET_HIDE}>
             <span className="font-mono text-xs text-foreground">
               <HighlightText text={row.po_number} search={search} />
             </span>

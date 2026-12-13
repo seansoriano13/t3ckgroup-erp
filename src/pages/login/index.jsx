@@ -238,9 +238,9 @@ export default function Login() {
               </p>
 
               <div className="flex flex-col sm:flex-row gap-4 items-center">
-                <Button type="submit" disabled={isSubmitting} className="h-10 px-8 bg-red-9 text-primary-foreground hover:bg-red-7 w-full sm:w-auto">
-{isSubmitting ? "Signing in…" : "Sign in"}
-</Button>
+                <Button type="submit" disabled={isSubmitting} className="h-10 w-full px-8 sm:w-auto">
+                  {isSubmitting ? "Signing in…" : "Sign in"}
+                </Button>
 
                 <div className="w-full sm:w-auto flex justify-center">
                   <GoogleLogin

@@ -1,6 +1,27 @@
 [
     {
         "date": "2026-12-13",
+        "time": "21:26",
+        "title": "More layout tidying on phones, tablets and laptops",
+        "version": "1.36.0",
+        "changes": [
+            "Windows fit a phone screen, and toolbars on a tablet stretch their last control to fill the row.",
+            "On a tablet, HR Management shows each employee's department under their role, and IPAS shows the Odoo PO under the supplier, so no column is cut off.",
+            "The Technical sheet and its Verdict column fit a small laptop without scrolling sideways.",
+            "On tablets and small laptops, filter bars show two filters in the row and keep the rest under Filters.",
+            "The Flow Canvas top bar wraps neatly, and its lock warnings sit inside the bar instead of covering the canvas.",
+            "The page-not-found and no-access screens look like the rest of the app, with a proper Back to dashboard button.",
+            "Bug Reports switches between Open, Resolved and All with pills that show a count.",
+            "Sign in and Save Password use the app's standard red button.",
+            "The notifications panel has a shorter header and shorter filter names.",
+            "On a phone, the section menu that replaces tabs fills the width, and a costing record's title has the full width.",
+            "Release Notes body text is the normal size.",
+            "On a tablet, the SOR summary figures share one row.",
+            "My Requests headings, the SOR Register loading screen and the Profile figure boxes match the rest of the app."
+        ]
+    },
+    {
+        "date": "2026-12-13",
         "time": "06:59",
         "title": "Draft Landed Cost before anything is paid",
         "version": "1.35.0",
