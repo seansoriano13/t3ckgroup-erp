@@ -335,7 +335,7 @@ describe("IPAS rail: Your move and the filed state", () => {
 
     await screen.findByRole("heading", { name: "Sections" });
     // Narrow, the card is a "Your move" button above the sections that opens it in a drawer.
-    await user.click(await screen.findByRole("button", { name: "Your move" }));
+    await user.click(await screen.findByRole("button", { name: /^Your move/ }));
     // The checklist and its buttons are there at any width.
     expect(await screen.findByRole("button", { name: "Mark Landed Cost final" })).toBeInTheDocument();
   });
