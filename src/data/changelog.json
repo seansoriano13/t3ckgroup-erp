@@ -1,5 +1,24 @@
 [
     {
+        "date": "2026-12-14",
+        "time": "06:50",
+        "title": "Layout tidying on phones, tablets and laptops (fixes 61-80)",
+        "version": "1.37.0",
+        "changes": [
+            "The commission pool shows a short note instead of an empty chart or an empty bar when there are no SORs or no departments yet.",
+            "On a tablet, the record button says what is next, for example \"Next move · Waiting for an approver\", instead of a bare label.",
+            "On phones, each requested item on a Purchase Request shows its status under the name, and empty retail lists are no longer drawn as boxes.",
+            "The calendar's Full screen button is an icon on phones, and Settings rows and their descriptions line up on every screen size.",
+            "On phones, the purchasing stage totals sit in two even columns, and labels on phone cards share one column.",
+            "Avatar initials skip notes in brackets, so \"Ayla (local)\" shows A instead of A(.",
+            "The SOR window header on phones gives the title the full width, and the expected value is no longer cut off.",
+            "Clickable figures on the dashboard and reports line up with the plain ones.",
+            "Copy ID on HR Management lines up under the name, and Profile shows the whole system ID.",
+            "On phones, window crumbs show only the last part so it can be read, and S0 Evaluation step cards wrap their text instead of cutting it off.",
+            "Task Templates shows a labelled New Template button on phones, and My Tasks keeps its filters on one line on a tablet."
+        ]
+    },
+    {
         "date": "2026-12-13",
         "time": "21:26",
         "title": "More layout tidying on phones, tablets and laptops",
