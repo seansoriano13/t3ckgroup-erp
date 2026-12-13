@@ -199,10 +199,10 @@ export default function TechnicalSheet({ opportunityId, onBack }) {
                               <span className="text-muted-foreground">Not entered yet</span>
                             )}
                           </TableCell>
-                          <TableCell className="min-w-48 align-top lg:min-w-56">
+                          <TableCell className="min-w-40 align-top lg:min-w-56">
                             <ItemVerdict component={component} canWrite={canWriteVerdict} onChanged={refresh} />
                           </TableCell>
-                          <TableCell className="min-w-48 align-top lg:min-w-56">
+                          <TableCell className="min-w-40 align-top lg:min-w-56">
                             <ComplianceRequirementsCell component={component} canWrite={canWriteRequirements} canAnswerSupplier={canAnswerSupplier} onChanged={refresh} />
                           </TableCell>
                         </TableRow>
