@@ -25,13 +25,15 @@ function Stat({ label, value, sub, tone, onClick, large, divided }) {
   );
   const wrap = cn("min-w-0", divided && "lg:border-l lg:border-border lg:pl-5 lg:first:border-l-0 lg:first:pl-0");
   if (!onClick) return <div className={wrap}>{body}</div>;
+  // A block-level button with no border, so a linked stat lines up with a plain one
+  // (an inline button sat a few pixels lower and one pixel in).
   return (
     <div className={wrap}>
       <Button
         type="button"
         variant="ghost"
         onClick={onClick}
-        className="group/stat h-auto w-full flex-col items-start justify-start gap-0 whitespace-normal rounded-sm p-0 text-left font-normal hover:bg-transparent"
+        className="group/stat flex h-auto w-full flex-col border-0 items-start justify-start gap-0 whitespace-normal rounded-sm p-0 text-left font-normal hover:bg-transparent"
       >
         {body}
       </Button>
