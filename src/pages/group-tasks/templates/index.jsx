@@ -102,9 +102,10 @@ export default function GroupTaskTemplatesPage() {
       title="Task Templates"
       description="Reusable rosters and task structures for creating group tasks."
       action={
-        <Button type="button" onClick={() => setEditingTemplateId(null)} aria-label="New Template">
-          <Plus size={16} className="md:mr-1.5" />
-          <span className="max-md:hidden">New Template</span>
+        // Labelled on phones too, like Add Employee and File Time Off, so it is not a lone "+".
+        <Button type="button" onClick={() => setEditingTemplateId(null)}>
+          <Plus size={16} />
+          New Template
         </Button>
       }
       tabs={

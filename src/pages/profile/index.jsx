@@ -376,14 +376,15 @@ export default function ProfilePage() {
 
               {user?.isSuperAdmin && (
               <div className="flex gap-4 items-start sm:col-span-2 border-t border-border pt-4 mt-2">
-                <div className="w-10 h-10 bg-muted/50 border border-border rounded-xl flex items-center justify-center text-foreground">
+                <div className="w-10 h-10 shrink-0 bg-muted/50 border border-border rounded-xl flex items-center justify-center text-foreground">
                   <ShieldCheck size={20} />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <p className="text-xs text-muted-foreground">
                     System ID
                   </p>
-                  <p className="mt-1 max-w-[12rem] truncate font-mono text-xs text-foreground" title={user?.id}>
+                  {/* The whole ID, wrapping on a phone, instead of cut off at 12rem with room to spare. */}
+                  <p className="mt-1 font-mono text-xs break-all text-foreground" title={user?.id}>
                     {user?.id}
                   </p>
                   <Button
