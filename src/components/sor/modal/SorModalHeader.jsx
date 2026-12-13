@@ -346,8 +346,10 @@ export default function SorModalHeader({
 
   return (
     <div className="flex shrink-0 flex-col gap-2.5 border-b border-border/60 px-5 pt-3 pb-3 max-sm:gap-2 max-sm:pt-2 max-sm:pb-2 sm:px-8">
-      <div className={cn("flex items-start justify-between gap-3 sm:gap-6", isEditing && "max-sm:flex-wrap")}>
-        <div className={cn("min-w-0 flex-1", isEditing && "max-sm:basis-full")}>
+      {/* Phones: the buttons share the code line, and the title takes the full width below it,
+          instead of wrapping in a narrow column beside the buttons. */}
+      <div className={cn("flex items-start justify-between gap-3 sm:gap-6", isEditing ? "max-sm:flex-wrap" : "max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-x-3 max-sm:gap-y-0")}>
+        <div className={cn("min-w-0 flex-1", isEditing ? "max-sm:basis-full" : "max-sm:contents")}>
           <div className={cn("flex min-w-0 items-center gap-x-2.5", !(compact && !isEditing) && "mb-1")}>
             <div className="flex size-6 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
               <Target size={13} strokeWidth={2.5} />
@@ -396,12 +398,12 @@ export default function SorModalHeader({
           ) : (
             <>
               {/* Phones: the title wraps to two lines instead of being cut. */}
-              <h2 className={cn("text-xl leading-tight font-black tracking-[-0.02em] text-foreground max-sm:line-clamp-2 sm:truncate", compact && "sm:hidden")} title={opportunity.project_title}>{opportunity.project_title}</h2>
-              <p className={cn("truncate text-sm font-medium text-muted-foreground", compact && "sm:hidden")}>{opportunity.client_name}</p>
+              <h2 className={cn("text-xl leading-tight font-black tracking-[-0.02em] text-foreground max-sm:col-span-2 max-sm:line-clamp-2 sm:truncate", compact && "sm:hidden")} title={opportunity.project_title}>{opportunity.project_title}</h2>
+              <p className={cn("truncate text-sm font-medium text-muted-foreground max-sm:col-span-2", compact && "sm:hidden")}>{opportunity.client_name}</p>
             </>
           )}
         </div>
-        <div className="-mt-1 -mr-2 flex shrink-0 items-center gap-1 sm:-mr-3">
+        <div className={cn("-mt-1 -mr-2 flex shrink-0 items-center gap-1 sm:-mr-3", !isEditing && "max-sm:col-start-2 max-sm:row-start-1")}>
           {(hasPrev || hasNext) && (
             <>
               <Button
