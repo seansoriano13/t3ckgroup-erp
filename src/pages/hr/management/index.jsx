@@ -408,7 +408,8 @@ export default function EmployeeManagement() {
                                 <HighlightText text={emp.email} search={searchTerm} />
                               </p>
 
-                              {!!user?.isSuperAdmin && emp.id && <CopyIdButton id={emp.id} />}
+                              {/* -ml-2 cancels the button padding so the icon lines up under the name. */}
+                              {!!user?.isSuperAdmin && emp.id && <CopyIdButton id={emp.id} className="-ml-2" />}
                             </div>
                           </div>
                         </TableCell>

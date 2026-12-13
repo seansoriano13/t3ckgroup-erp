@@ -154,9 +154,10 @@ export default function ModalShell({
               {badge}
             </div>
             {crumbs.map((crumb, i) => (
+              // Phones show only the last crumb, so it has room to read instead of every crumb cut to "S…".
               <span
                 key={`${i}-${crumb}`}
-                className="flex min-w-0 items-center gap-2"
+                className={cn("flex min-w-0 items-center gap-2", i < crumbs.length - 1 && "max-sm:hidden")}
               >
                 <ChevronRight size={11} className="shrink-0 text-mauve-6" />
                 <span

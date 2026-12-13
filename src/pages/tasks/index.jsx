@@ -401,16 +401,20 @@ export default function TasksPage() {
       toolbar={
         <>
           {isHr && (
-            <TabGroup
-              variant="pill"
-              size="sm"
-              tabs={[
-                { value: "ALL", label: "Company" },
-                { value: "PERSONAL", label: "My Tasks" },
-              ]}
-              activeTab={hrViewMode}
-              onChange={handleHrViewModeChange}
-            />
+            // Below laptop width the switch takes its own line, so the filter bar has the full width and
+            // Clear all stays on the same line as the search instead of wrapping under it.
+            <div className="max-lg:basis-full">
+              <TabGroup
+                variant="pill"
+                size="sm"
+                tabs={[
+                  { value: "ALL", label: "Company" },
+                  { value: "PERSONAL", label: "My Tasks" },
+                ]}
+                activeTab={hrViewMode}
+                onChange={handleHrViewModeChange}
+              />
+            </div>
           )}
           <TaskFilterBar
             searchTerm={searchTerm}

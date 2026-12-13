@@ -25,9 +25,10 @@ export default function MarketplaceBreakdown({ orders }) {
     <div>
       <h3 className="text-sm font-semibold text-foreground">Marketplace breakdown</h3>
       <p className="mb-3 mt-0.5 text-sm text-muted-foreground">By Marketplace, for the selected range.</p>
-      <div className="overflow-hidden rounded-xl border border-border bg-card">
+      {/* An empty state is not boxed (DESIGN.md), so an empty range is one short line, not a tall frame. */}
+      <div className={rows.length === 0 ? undefined : "overflow-hidden rounded-xl border border-border bg-card"}>
         {rows.length === 0 ? (
-          <EmptyState icon={ShoppingBag} title="No orders to break down in this range" className="py-8" />
+          <EmptyState icon={ShoppingBag} title="No orders to break down in this range" className="py-4" />
         ) : (
           <Table scrollCue stackOnPhone aria-label="Marketplace breakdown">
             <TableHeader>

@@ -64,7 +64,8 @@ function writeWidths(storageKey, widths) {
 // override): "title" (top line), "badge" (top right), "select" (top left, for a
 // checkbox; also the default for a column whose heading is empty), "meta"
 // (default; "Label value" lines, the label from the cell's `label` prop or the
-// matching heading, at most three, any further ones are dropped) or "hide".
+// matching heading, at most three, any further ones are dropped; the labels share
+// one 6rem column so the values line up) or "hide".
 // The heading row is not shown in card mode, so resize handles are gone too.
 const CARD_TABLE =
   "max-md:block max-md:[&_thead]:hidden max-md:[&_tbody]:block " +
@@ -73,7 +74,7 @@ const CARD_TABLE =
   "max-md:[&_td[data-phone=title]]:col-start-2 max-md:[&_td[data-phone=title]]:row-start-1 max-md:[&_td[data-phone=title]]:truncate max-md:[&_td[data-phone=title]]:text-sm max-md:[&_td[data-phone=title]]:font-medium " +
   "max-md:[&_td[data-phone=badge]]:col-start-3 max-md:[&_td[data-phone=badge]]:row-start-1 max-md:[&_td[data-phone=badge]]:ml-2 max-md:[&_td[data-phone=badge]]:justify-self-end " +
   "max-md:[&_td[data-phone=select]]:col-start-1 max-md:[&_td[data-phone=select]]:row-start-1 max-md:[&_td[data-phone=select]]:mr-2 " +
-  "max-md:[&_td[data-phone=meta]]:col-span-3 max-md:[&_td[data-phone=meta]]:flex max-md:[&_td[data-phone=meta]]:gap-1.5 max-md:[&_td[data-phone=meta]]:pt-0.5 max-md:[&_td[data-phone=meta]]:text-muted-foreground max-md:[&_td[data-phone=meta]]:before:shrink-0 max-md:[&_td[data-phone=meta]]:before:content-[attr(data-label)] max-md:[&_td[data-phone=meta]]:before:text-[11px] max-md:[&_td[data-phone=meta]]:before:font-semibold max-md:[&_td[data-phone=meta]]:before:uppercase max-md:[&_td[data-phone=meta]]:before:tracking-wider " +
+  "max-md:[&_td[data-phone=meta]]:col-span-3 max-md:[&_td[data-phone=meta]]:flex max-md:[&_td[data-phone=meta]]:gap-1.5 max-md:[&_td[data-phone=meta]]:pt-0.5 max-md:[&_td[data-phone=meta]]:text-muted-foreground max-md:[&_td[data-phone=meta]]:before:shrink-0 max-md:[&_td[data-phone=meta]]:before:content-[attr(data-label)] max-md:[&_td[data-phone=meta]]:before:text-[11px] max-md:[&_td[data-phone=meta]]:before:font-semibold max-md:[&_td[data-phone=meta]]:before:uppercase max-md:[&_td[data-phone=meta]]:before:tracking-wider max-md:[&_td[data-phone=meta]]:items-baseline max-md:[&_td[data-phone=meta]:not([data-label=''])]:before:w-24 " +
   "max-md:[&_td[data-phone=hide]]:hidden";
 
 const STICKY_FIRST =

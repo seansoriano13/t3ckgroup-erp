@@ -16,6 +16,8 @@ import { useIsPhone, useRoomy } from "@/hooks/useScreenBand";
  */
 export default function SidePanel({
   label,
+  // The trigger's own words when they say more than the title (a record's "Next move · <what is next>").
+  triggerLabel,
   icon: Icon,
   badge,
   inlineFrom = 1440,
@@ -52,9 +54,9 @@ export default function SidePanel({
   const sticky = trigger === "sticky" && phone;
   const content = (
     <>
-      <span className="flex items-center gap-2">
+      <span className="flex min-w-0 items-center gap-2">
         {Icon ? <Icon className="size-4" aria-hidden /> : null}
-        <span>{label}</span>
+        <span className={cn(!sticky && "truncate")}>{triggerLabel ?? label}</span>
       </span>
       {badge != null && badge !== false && badge !== 0 ? (
         <span
@@ -82,7 +84,7 @@ export default function SidePanel({
         </div>
       ) : (
         <DrawerTrigger
-          render={<Button type="button" variant="outline" size="sm" className="gap-2" />}
+          render={<Button type="button" variant="outline" size="sm" className="max-w-full gap-2" />}
         >
           {content}
         </DrawerTrigger>

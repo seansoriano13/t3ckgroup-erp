@@ -788,14 +788,15 @@ export default function CorridorScreen({ data, opportunity, onOverview, onOpenLi
                     variant="outline"
                     aria-current={on ? "step" : undefined}
                     onClick={() => setStep(s.key)}
-                    className={cn("h-auto min-w-0 flex-1 justify-start gap-2.5 overflow-hidden rounded-xl px-3 py-2 text-left", on ? "border-mauve-9 bg-card shadow-sm" : "bg-muted/50 text-muted-foreground")}
+                    className={cn("h-auto min-w-0 flex-1 justify-start gap-2.5 overflow-hidden rounded-xl px-3 py-2 text-left whitespace-normal", on ? "border-mauve-9 bg-card shadow-sm" : "bg-muted/50 text-muted-foreground")}
                   >
                     <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold", on ? "bg-mauve-12 text-mauve-1" : done ? "border border-mauve-7 text-mauve-11" : "bg-mauve-4 text-mauve-11")}>
                       {done ? <Check size={13} aria-label="Done" /> : i + 1}
                     </span>
                     <span className="min-w-0">
                       <span className={cn("block text-sm font-semibold", on && "text-foreground")}>{s.label}</span>
-                      <span className="block truncate text-xs font-normal">
+                      {/* Wraps instead of cutting off, so "Purchasing · all filled" reads in full on a phone. */}
+                      <span className="block text-xs font-normal">
                         {s.who} · {s.words ?? (s.of === 0 ? "nothing to fill" : done ? "all filled" : `${s.left} of ${s.of} left`)}
                       </span>
                     </span>

@@ -40,7 +40,27 @@ function LinerRow({ row }) {
   const withActions = expandable && row.actions != null;
   return (
     <li id={row.domId} data-testid={row.testId}>
-      {withActions ? (
+      {withActions && row.actionsBelow ? (
+        // Narrow rows: the status menu goes under the text, so the name keeps the row's width.
+        <div className="flex items-center gap-3 pr-4 hover:bg-muted/50">
+          {row.leading != null && <span className="flex shrink-0 items-center pl-4">{row.leading}</span>}
+          <div className="min-w-0 flex-1 pb-2.5">
+            <Button
+              type="button"
+              variant="ghost"
+              aria-expanded={open}
+              aria-controls={panelId}
+              aria-label={`${open ? "Close" : "Open"} details of ${row.label ?? row.main}`}
+              onClick={() => setOpen((prev) => !prev)}
+              className={cn("h-auto w-full min-w-0 justify-start gap-3 rounded-none px-4 pt-2.5 pb-1.5 text-left font-normal whitespace-normal hover:bg-transparent", row.leading != null && "pl-0")}
+            >
+              {text}
+            </Button>
+            <div className={cn("flex px-4", row.leading != null && "pl-0")}>{status}</div>
+          </div>
+          {chevron}
+        </div>
+      ) : withActions ? (
         <div className="flex items-center gap-3 pr-4 hover:bg-muted/50">
           {row.leading != null && <span className="flex shrink-0 items-center pl-4">{row.leading}</span>}
           <Button
@@ -90,6 +110,7 @@ function LinerRow({ row }) {
  * `domId` sets the row's element id, so a caller can scroll to it.
  * `subWrap` lets a long sub line wrap instead of cutting it short; `mainWrap` lets the main line run to two lines.
  * `actions` is a node (a status menu) shown in place of the badge; the row's toggle then holds only its text.
+ * `actionsBelow` puts that menu under the text instead of beside it (narrow rows).
  * `groups` (instead of `rows`): `[{ key, title?, label?, count?, rows }]`, each group's title a
  * sub-heading inside the box (`label` names the group when its title is not plain text). `empty` is the one quiet sentence shown, with no
  * box, when there are no rows. `total` (`{ label, value }`) adds a closing

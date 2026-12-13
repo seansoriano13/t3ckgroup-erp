@@ -138,6 +138,7 @@ function phoneRow({ row, item, asked, stock, sub, status, notes, details }) {
       </>
     ),
     actions: <span className="flex shrink-0">{status}</span>,
+    actionsBelow: true,
     children: (
       <>
         <div className="mb-3">{notes}</div>
