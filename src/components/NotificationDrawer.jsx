@@ -278,9 +278,7 @@ export default function NotificationDrawer({ isOpen, onClose }) {
             <DrawerTitle className="text-xl font-bold text-foreground flex items-center gap-2 leading-normal">
               <Bell size={20} className="text-foreground" /> Notifications
             </DrawerTitle>
-            <p className="text-label text-muted-foreground mt-0.5 uppercase tracking-wider font-semibold">
-              Your Universal Action Hub
-            </p>
+            <p className="mt-0.5 text-xs text-muted-foreground">Your universal action hub</p>
           </div>
           <Button
             variant="ghost"
@@ -295,16 +293,16 @@ export default function NotificationDrawer({ isOpen, onClose }) {
             <Button
               variant="outline"
               onClick={() => markAllReadMutation.mutate()}
-              className="h-auto text-label font-bold text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors px-2 py-1 rounded-md uppercase tracking-tight"
+              size="sm"
             >
-              Mark All Read
+              Mark all read
             </Button>
             <Button
               variant="outline"
               onClick={() => markAllUnreadMutation.mutate()}
-              className="h-auto text-label font-bold text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors px-2 py-1 rounded-md uppercase tracking-tight"
+              size="sm"
             >
-              Mark All Unread
+              Mark all unread
             </Button>
           </div>
         </div>
