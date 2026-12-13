@@ -164,6 +164,9 @@ beforeAll(async () => {
     )
     const kind = await option("charge_kind")
     await exec(`insert into public.ipas_charges (ipas_id, kind_id, charged_on, amount_php, created_by) values ($1, $2, current_date, 1000, $3)`, [ipas.usd, kind, ids.outsider])
+    // An Import IPAS is seeded with blank charges, and a blank charge keeps Landed Cost a Draft
+    // (ADR 0060). This one is meant to be Final, so its blanks are removed.
+    await exec(`delete from public.ipas_charges where ipas_id = $1 and amount_php is null`, [ipas.usd])
     ipas.shared = await makeIpas("SHR", "Php", [[31, 5, 100]])
     ipas.checked = await makeIpas("CHK", "Php", [[41, 1, 300]], { status: "lc_odoo_done" })
     ipas.noPay = await makeIpas("NOPAY", "USD", [[51, 1, 100]])
