@@ -106,7 +106,7 @@ export function journeyFor({ ipas, digest, lists, userId, can }) {
       : lcReason === IPAS_LANDED_COST_REASON.FREIGHT_CURRENCY
         ? { line: "The freight is in a currency that can't be converted. Enter it in pesos or the PO's currency.", section: "costs", label: "Fix freight in 3 · Costs" }
         : lcReason === IPAS_LANDED_COST_REASON.NO_PAYMENTS
-          ? { line: "A foreign-currency PO needs a payment first.", section: "payments", label: "Add payment in 2 · Payments" }
+          ? { line: "Nothing is paid yet and there is no Reference Rate for the PO's currency. Record a payment.", section: "payments", label: "Add payment in 2 · Payments" }
           : { line: "Landed Cost has no figure yet.", section: null, label: null };
 
   // A charge with no amount stops section 2's sign-off in the database: it is fixed (or removed) before signing.

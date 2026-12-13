@@ -473,6 +473,7 @@ export function stubIpasRpcs({
       computationStatus: row.computation_status || "encoding",
       filed: row.state === "filed",
       referenceRates: rowsOf("currency_rates"),
+      raisedAt: row.created_at,
     })
   })
 
@@ -543,6 +544,7 @@ export function stubIpasRpcs({
       computationStatus: row.computation_status || "encoding",
       filed: row.state === "filed",
       referenceRates: rowsOf("currency_rates"),
+      raisedAt: row.created_at,
     })
     if (lc.lines.length === 0 && lc.status === "unavailable" && lc.reason !== "no_payments") return { landed_cost_total_php: null, landed_cost_mark: null }
     return { landed_cost_total_php: lc.totals?.landedPhp ?? null, landed_cost_mark: lc.status }

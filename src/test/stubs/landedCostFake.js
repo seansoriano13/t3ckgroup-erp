@@ -23,6 +23,13 @@ const ASK_PURPOSE_WORD = { down_payment: "Down payment", balance: "Balance", ful
 
 const FINAL_STATUSES = new Set([IPAS_COMPUTATION_STATUS.LC_ODOO_DONE, IPAS_COMPUTATION_STATUS.CHECKED])
 
+// A timestamp's day in Manila (ADR 0039), the way the database reads `at time zone 'Asia/Manila'`.
+const manilaDay = (value) => {
+  const date = value ? new Date(value) : new Date();
+  if (Number.isNaN(date.getTime())) return String(value).slice(0, 10);
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
+};
+
 const centavos = (pesos) => Math.round((finiteNumber(pesos) ?? 0) * 100)
 const pesos = (cents) => cents / 100
 
@@ -153,7 +160,10 @@ export function allocate(total, weights) {
  * @param {string}   [input.split]         value | quantity | equal
  * @param {string}   [input.computationStatus]
  * @param {boolean}  [input.filed]         a filed IPAS is always final
- * @param {object[]} [input.referenceRates] currency_rates rows, for a payment whose pesos are blank (#604)
+ * @param {object[]} [input.referenceRates] currency_rates rows, for a payment whose pesos are blank (#604), a
+ *                                          foreign IPAS with nothing paid and a third-currency ask (ADR 0060)
+ * @param {string}   [input.raisedAt]      when the IPAS was raised (its created_at): with nothing paid on a
+ *                                          foreign PO, the Draft takes that day's Reference Rate (ADR 0060)
  * @returns {{
  *   status: "unavailable" | "provisional" | "final",
  *   estimate: boolean,
@@ -178,6 +188,7 @@ export function computeLandedCost({
   computationStatus = IPAS_COMPUTATION_STATUS.ENCODING,
   filed = false,
   referenceRates = [],
+  raisedAt = null,
 } = {}) {
   const currency = copy?.po?.currency ?? null;
   const isPhp = isPhpCurrency(currency);
@@ -208,20 +219,42 @@ export function computeLandedCost({
   let paid = null;
   let estimates = [];
   let shippingForeignC = 0;
+  let noPaymentsYet = false;
   if (!isPhp) {
     const blended = blendedRate(payments, currency, referenceRates);
-    if (!blended) return unavailable(IPAS_LANDED_COST_REASON.NO_PAYMENTS);
-    if (blended.missingRate) return unavailable(IPAS_LANDED_COST_REASON.NO_REFERENCE_RATE);
-    const { estimates: list, shippingC, ...figures } = blended;
-    paid = figures;
-    estimates = list;
-    shippingForeignC = shippingC;
-    rate = paid.rate;
+    if (!blended) {
+      // Nothing paid yet (ADR 0060): the Reference Rate of the day the IPAS was raised, or no figure.
+      const reference = referenceRateOn(referenceRates, currency, manilaDay(raisedAt));
+      if (!reference) return unavailable(IPAS_LANDED_COST_REASON.NO_PAYMENTS);
+      noPaymentsYet = true;
+      rate = Number(reference.php_per_unit);
+      paid = {
+        rate,
+        phpDebited: 0,
+        foreignPaid: 0,
+        payments: 0,
+        estimatedPayments: 0,
+        estimatedPhp: 0,
+        referenceRate: rate,
+        rateDate: reference.rate_date,
+      };
+    } else {
+      if (blended.missingRate) return unavailable(IPAS_LANDED_COST_REASON.NO_REFERENCE_RATE);
+      const { estimates: list, shippingC, ...figures } = blended;
+      paid = figures;
+      estimates = list;
+      shippingForeignC = shippingC;
+      rate = paid.rate;
+    }
   }
 
   // The pool: every charge, every charge fee and every shipping fee.
   let chargesC = 0;
   for (const charge of charges) chargesC += centavos(charge?.amount_php);
+  // A blank charge counts as zero and keeps the figure a Draft, named (ADR 0060).
+  const blankItems = charges
+    .filter((charge) => charge && (charge.amount_php === null || charge.amount_php === undefined))
+    .map((charge) => ({ chargeId: charge.id ?? null, kind: charge.kindLabel ?? charge.kind ?? "Charge" }));
   let feesC = 0;
   let shippingC = 0;
   for (const payment of payments) {
@@ -260,14 +293,25 @@ export function computeLandedCost({
     const askCurrency = String(ask.currency || currency || "").trim().toUpperCase();
     const amount = finiteNumber(ask.amount) ?? 0;
     let askC = null;
+    let askRate = null;
+    let askRateDate = null;
     if (!inPool) askC = null;
     else if (askCurrency === "PHP") askC = centavos(amount);
     else if (!isPhp && askCurrency === String(currency ?? "").trim().toUpperCase()) askC = Math.round(amount * rate * 100);
+    else {
+      // Any other currency (ADR 0060): the Reference Rate of the day it was asked for; left out with none.
+      const reference = referenceRateOn(referenceRates, askCurrency, manilaDay(ask.asked_at));
+      if (reference) {
+        askRate = Number(reference.php_per_unit);
+        askRateDate = reference.rate_date;
+        askC = Math.round(amount * askRate * 100);
+      }
+    }
     if (askC !== null) {
       asksC += askC;
       askCounted += 1;
     }
-    askItems.push({ askId: ask.id ?? null, kind: ask.kind || (ASK_PURPOSE_WORD[ask.purpose] ?? ask.purpose), currency: askCurrency, amount, inPool, counted: askC !== null });
+    askItems.push({ askId: ask.id ?? null, kind: ask.kind || (ASK_PURPOSE_WORD[ask.purpose] ?? ask.purpose), currency: askCurrency, amount, inPool, counted: askC !== null, referenceRate: askRate, rateDate: askRateDate });
   }
   const poolC = chargesC + freightC + feesC + shippingC + asksC;
 
@@ -315,8 +359,9 @@ export function computeLandedCost({
 
   const goodsC = items.reduce((sum, item) => sum + item.goodsC, 0);
   const markedFinal = filed || FINAL_STATUSES.has(computationStatus);
-  // Final needs all three (#1643, ADR 0059): marked final, every payment with its pesos, no open ask.
-  const final = markedFinal && estimates.length === 0 && askItems.length === 0;
+  // Final needs (#1643, ADR 0059, ADR 0060): marked final, every payment with its pesos, no open ask, no blank
+  // charge, and on a foreign PO something paid.
+  const final = markedFinal && estimates.length === 0 && askItems.length === 0 && blankItems.length === 0 && !noPaymentsYet;
 
   return {
     ...base,
@@ -328,6 +373,8 @@ export function computeLandedCost({
     reasons: {
       notMarkedFinal: !markedFinal,
       paymentsWithoutPesos: estimates.length,
+      noPaymentsYet,
+      blankCharges: { count: blankItems.length, items: blankItems },
       openAsks: {
         count: askItems.length,
         countedCount: askCounted,
