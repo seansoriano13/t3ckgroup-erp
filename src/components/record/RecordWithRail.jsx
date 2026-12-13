@@ -59,12 +59,14 @@ export default function RecordWithRail({
   // "Next move" when the viewer is not one of the people the move is named for.
   const word = mine ? "Your move" : "Next move";
   const label = phone && status ? `${word} · ${status}` : word;
+  // On a tablet the button says what is next too, so it is not a bare "Next move" chip.
+  const triggerLabel = status ? `${word} · ${status}` : word;
   return (
     <div className={cn("flex min-w-0 flex-col gap-4", !hidePhoneMoveBar && "max-md:pb-16", className)}>
       <div className="min-w-0 flex-1 space-y-6">{children}</div>
       {!hidePhoneMoveBar && (
         <div className="order-first">
-          <SidePanel label={label} trigger="sticky" width="25rem" layer="record-drawer">
+          <SidePanel label={label} triggerLabel={triggerLabel} trigger="sticky" width="25rem" layer="record-drawer">
             {rail}
           </SidePanel>
         </div>
