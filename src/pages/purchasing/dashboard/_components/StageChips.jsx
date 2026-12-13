@@ -2,13 +2,14 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
 /**
- * The stage totals as compact chips (label · number · "n SORs"), the same at
- * every width; the row wraps and never scrolls sideways. A stat with `onClick`
+ * The stage totals as compact chips (label · number · "n SORs"), the same from tablet
+ * width; the row wraps and never scrolls sideways. On a phone they sit in two even columns,
+ * so the wrap does not leave a ragged stack of chips of every width. A stat with `onClick`
  * is a button. `end` (the Value open chip) is the last chip in the row.
  */
 export default function StageChips({ stats, end }) {
   return (
-    <ul className="flex flex-wrap items-center gap-2" aria-label="Stage totals">
+    <ul className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center" aria-label="Stage totals">
       {stats.map((stat) => {
         const zero = stat.value === 0;
         const body = (
@@ -26,20 +27,20 @@ export default function StageChips({ stats, end }) {
           </>
         );
         return (
-          <li key={stat.label} className="shrink-0">
+          <li key={stat.label} className="min-w-0 sm:shrink-0">
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={stat.onClick}
-              className="h-8 gap-1.5 whitespace-nowrap px-2.5 text-xs font-normal"
+              className="h-auto min-h-8 w-full flex-wrap justify-start gap-x-1.5 gap-y-0 px-2.5 py-1 text-left text-xs font-normal whitespace-normal sm:h-8 sm:w-auto sm:flex-nowrap sm:py-0 sm:whitespace-nowrap"
             >
               {body}
             </Button>
           </li>
         );
       })}
-      {end ? <li className="max-w-full">{end}</li> : null}
+      {end ? <li className="col-span-2 max-w-full">{end}</li> : null}
     </ul>
   );
 }

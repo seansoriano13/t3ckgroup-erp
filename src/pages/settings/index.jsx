@@ -40,14 +40,14 @@ const buildFingerprint = formatBuildFingerprint(__APP_VERSION__, __BUILD_TIME__)
 
 function SettingToggle({ label, description, icon: Icon, checked, onToggle, isPending }) {
   return (
-    <div className="p-5 flex items-center justify-between hover:bg-muted/30 transition-colors group">
-      <div className="flex items-center gap-4">
-        <div className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors ${checked ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>
+    <div className="p-4 sm:p-5 flex items-center justify-between gap-3 sm:gap-4 hover:bg-muted/30 transition-colors group">
+      <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+        <div className={`w-9 h-9 shrink-0 rounded-xl flex items-center justify-center transition-colors ${checked ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>
           <Icon size={18} />
         </div>
         <div>
           <p className="font-bold text-foreground text-sm">{label}</p>
-          <p className="text-xs text-muted-foreground mt-0.5 max-w-sm leading-relaxed">{description}</p>
+          <p className="text-xs text-muted-foreground mt-0.5 max-w-xl leading-relaxed">{description}</p>
         </div>
       </div>
       <Switch checked={!!checked} onCheckedChange={() => onToggle?.()} disabled={isPending} aria-label={label} />
@@ -97,9 +97,9 @@ function GeneralPanel() {
       <SettingsCard title="App preferences" className="overflow-hidden">
         <div className="divide-y divide-border">
           {/* Theme Toggle */}
-          <div className="p-5 flex items-center justify-between hover:bg-muted/30 transition-colors">
-            <div className="flex items-center gap-4">
-              <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${theme === "dark" ? "bg-primary/10 text-primary" : "bg-mauve-4 text-mauve-10"}`}>
+          <div className="p-4 sm:p-5 flex items-center justify-between gap-3 sm:gap-4 hover:bg-muted/30 transition-colors">
+            <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+              <div className={`w-9 h-9 shrink-0 rounded-xl flex items-center justify-center ${theme === "dark" ? "bg-primary/10 text-primary" : "bg-mauve-4 text-mauve-10"}`}>
                 {theme === "dark" ? <Moon size={18} /> : <Sun size={18} />}
               </div>
               <div>
@@ -126,11 +126,11 @@ function GeneralPanel() {
           <Button
             type="button"
             variant="ghost"
-            className="h-auto w-full justify-between rounded-none p-5 text-left font-normal whitespace-normal hover:bg-muted/30 group"
+            className="h-auto w-full justify-between gap-3 sm:gap-4 rounded-none p-4 sm:p-5 text-left font-normal whitespace-normal hover:bg-muted/30 group"
             onClick={() => setShowChangelog(true)}
           >
-            <div className="flex items-center gap-4">
-              <div className="w-9 h-9 rounded-xl bg-muted flex items-center justify-center text-muted-foreground group-hover:text-foreground transition-colors">
+            <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+              <div className="w-9 h-9 shrink-0 rounded-xl bg-muted flex items-center justify-center text-muted-foreground group-hover:text-foreground transition-colors">
                 <Sparkles size={18} className="size-[18px]" />
               </div>
               <div>
@@ -155,10 +155,10 @@ function GeneralPanel() {
         <SettingsCard title="Content" className="overflow-hidden">
           <Link
             to="/settings/FAQEditor"
-            className="p-5 flex items-center justify-between hover:bg-muted/30 transition-colors cursor-pointer group outline-none focus-visible:bg-muted/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50"
+            className="p-4 sm:p-5 flex items-center justify-between gap-3 sm:gap-4 hover:bg-muted/30 transition-colors cursor-pointer group outline-none focus-visible:bg-muted/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50"
           >
-            <div className="flex items-center gap-4">
-              <div className="w-9 h-9 rounded-xl bg-muted flex items-center justify-center text-muted-foreground group-hover:text-foreground transition-colors">
+            <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+              <div className="w-9 h-9 shrink-0 rounded-xl bg-muted flex items-center justify-center text-muted-foreground group-hover:text-foreground transition-colors">
                 <BookOpen size={18} />
               </div>
               <div>

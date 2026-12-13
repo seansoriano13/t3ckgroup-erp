@@ -262,12 +262,14 @@ export default function Calendar({ presetLayers = null, onWithdraw = null, onPic
             type="button"
             variant="outline"
             size="sm"
-            className="gap-2"
+            className="gap-2 max-md:px-2"
+            title={fullScreen ? 'Exit full screen' : 'Full screen'}
             aria-pressed={fullScreen}
             onClick={toggleCalendarFullScreen}
           >
             {fullScreen ? <Minimize2 className="size-4" aria-hidden /> : <Maximize2 className="size-4" aria-hidden />}
-            {fullScreen ? 'Exit full screen' : 'Full screen'}
+            {/* On a phone the words go, so the button fits the Filters row instead of wrapping alone. */}
+            <span className="max-md:sr-only">{fullScreen ? 'Exit full screen' : 'Full screen'}</span>
           </Button>
         )}
       </div>
