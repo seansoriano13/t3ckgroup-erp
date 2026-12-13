@@ -182,7 +182,7 @@ function landedCostOf(ipas, filed, charges) {
   if (lc.status === IPAS_LANDED_COST_STATUS.UNAVAILABLE) {
     const note =
       lc.reason === IPAS_LANDED_COST_REASON.NO_PAYMENTS
-        ? `This Odoo PO is in ${lc.currency || 'a foreign currency'}. Landed Cost converts at the rate actually paid, so it needs a payment.`
+        ? `This Odoo PO is in ${lc.currency || 'a foreign currency'}. Nothing is paid yet and there is no Reference Rate for it, so the Draft can't be worked out.`
         : lc.reason === IPAS_LANDED_COST_REASON.NO_REFERENCE_RATE
           ? `A payment has no pesos taken from the bank yet, and there is no Reference Rate on or before its date to work out its pesos.`
           : lc.reason === IPAS_LANDED_COST_REASON.FREIGHT_CURRENCY
@@ -197,7 +197,8 @@ function landedCostOf(ipas, filed, charges) {
   // One line under a Draft says why it is still one (#1643); a filed IPAS is frozen, so it is Final.
   const why = filed ? null : landedCostWhy(lc);
   if (why) notes.push(why);
-  if (lc.isForeign && lc.rate && !(lc.estimate && !filed)) {
+  // With nothing paid (ADR 0060) the rate is the Reference Rate, and the Draft line already says so.
+  if (lc.isForeign && lc.rate && !(lc.estimate && !filed) && !lc.reasons?.noPaymentsYet) {
     notes.push(`Converted at ${lc.rate.rate.toFixed(4)} PHP per ${lc.currency}, the rate actually paid.`);
   }
   notes.push(`Charges, charge fees and shipping fees spread ${(IPAS_LANDED_COST_SPLIT_LABELS[lc.usedSplit] ?? '').toLowerCase()}.`);

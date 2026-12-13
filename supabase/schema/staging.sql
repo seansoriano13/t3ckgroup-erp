@@ -12408,6 +12408,13 @@ declare
   v_ask_n     integer := 0;
   v_ask_pool  integer := 0;
   v_ask_in    integer := 0;
+  v_ask_ref   numeric;
+  v_ask_day   date;
+  v_ask_rate  numeric;
+  v_ask_rdate date;
+  v_no_pay    boolean := false;
+  v_blank_n   integer := 0;
+  v_blank     jsonb := '[]'::jsonb;
 begin
   select * into v_ipas from public.ipas where id = p_ipas_id;
   if not found then
@@ -12481,17 +12488,39 @@ begin
       end if;
     end loop;
     if v_payments = 0 or v_foreign = 0 then
-      return v_base || jsonb_build_object('status', 'unavailable', 'reason', 'no_payments');
+      -- Nothing paid yet (ADR 0060): the Draft converts at the Reference Rate of the day the IPAS was
+      -- raised, so the figure stays put from day to day. With no Reference Rate either, there is no figure.
+      v_ref := null;
+      select rr.php_per_unit, rr.rate_date into v_ref, v_ref_date
+      from public.reference_rate(v_currency, (v_ipas.created_at at time zone 'Asia/Manila')::date) rr;
+      if v_ref is null then
+        return v_base || jsonb_build_object('status', 'unavailable', 'reason', 'no_payments');
+      end if;
+      v_no_pay := true;
+      v_rate := v_ref;
+      v_rate_json := jsonb_build_object(
+        'rate', v_rate, 'phpDebited', 0, 'foreignPaid', 0, 'payments', 0,
+        'estimatedPayments', 0, 'estimatedPhp', 0,
+        'referenceRate', v_ref, 'rateDate', v_ref_date);
+    else
+      v_rate := v_php_paid / v_foreign;
+      v_rate_json := jsonb_build_object(
+        'rate', v_rate, 'phpDebited', v_php_paid, 'foreignPaid', v_foreign, 'payments', v_payments,
+        'estimatedPayments', v_est_n, 'estimatedPhp', v_est_php_t);
     end if;
-    v_rate := v_php_paid / v_foreign;
-    v_rate_json := jsonb_build_object(
-      'rate', v_rate, 'phpDebited', v_php_paid, 'foreignPaid', v_foreign, 'payments', v_payments,
-      'estimatedPayments', v_est_n, 'estimatedPhp', v_est_php_t);
   end if;
 
   -- The pool, in centavos: every charge, every charge fee and every shipping fee.
   select coalesce(sum(round(coalesce(c.amount_php, 0) * 100)), 0) into v_charges
   from public.ipas_charges c where c.ipas_id = p_ipas_id;
+  -- A blank charge (no amount yet) counts as zero in the Draft and keeps it a Draft (ADR 0060). Named, so the
+  -- team knows what to chase. Same test as isBlankCharge: amount_php is null (0 counts as filled).
+  select count(*),
+         coalesce(jsonb_agg(jsonb_build_object('chargeId', c.id, 'kind', coalesce(o.label, 'Charge')) order by c.created_at, c.id), '[]'::jsonb)
+    into v_blank_n, v_blank
+  from public.ipas_charges c
+  left join public.ipas_options o on o.id = c.kind_id
+  where c.ipas_id = p_ipas_id and c.amount_php is null;
   select
     coalesce(sum(round(coalesce(p.charge_fee_php, 0) * 100)), 0),
     coalesce(sum(case when p.kind = 'shipping_fee'
@@ -12521,7 +12550,7 @@ begin
   -- Open asks (#1642, #1643): every open Charge or Freight ask joins the pool at the amount asked. A supplier ask
   -- never joins it, but any open ask keeps the figure a Draft.
   for r in
-    select a.id, a.amount,
+    select a.id, a.amount, a.asked_at,
            upper(btrim(coalesce(nullif(btrim(a.currency), ''), v_currency, ''))) as cur,
            coalesce(o.label, case a.purpose when 'full_payment' then 'Full payment' when 'charge' then 'Charge' else public._ipas_ask_purpose_label(a.purpose) end) as kind_label,
            (a.charge_kind_id is not null or a.purpose in ('charge', 'freight')) as in_pool
@@ -12533,12 +12562,25 @@ begin
   loop
     v_ask_cur := r.cur;
     v_ask_c := null;
+    v_ask_rate := null;
+    v_ask_rdate := null;
     if not r.in_pool then
       null;
     elsif v_ask_cur = 'PHP' then
       v_ask_c := round(r.amount * 100);
     elsif not v_php and v_ask_cur = upper(btrim(coalesce(v_currency, ''))) then
       v_ask_c := round(r.amount * v_rate * 100);
+    else
+      -- Any other currency (ADR 0060): the Reference Rate of the day it was asked for (the bill's day). Left out
+      -- only when there is no Reference Rate for it.
+      v_ask_day := (coalesce(r.asked_at, now()) at time zone 'Asia/Manila')::date;
+      v_ask_ref := null;
+      select rr.php_per_unit, rr.rate_date into v_ask_ref, v_ask_rdate
+      from public.reference_rate(v_ask_cur, v_ask_day) rr;
+      if v_ask_ref is not null then
+        v_ask_rate := v_ask_ref;
+        v_ask_c := round(r.amount * v_ask_ref * 100);
+      end if;
     end if;
     v_ask_n := v_ask_n + 1;
     if r.in_pool then
@@ -12550,7 +12592,8 @@ begin
     end if;
     v_ask_items := v_ask_items || jsonb_build_object(
       'askId', r.id, 'kind', r.kind_label, 'currency', r.cur, 'amount', r.amount,
-      'inPool', r.in_pool, 'counted', v_ask_c is not null);
+      'inPool', r.in_pool, 'counted', v_ask_c is not null,
+      'referenceRate', v_ask_rate, 'rateDate', v_ask_rdate);
   end loop;
   v_pool := v_charges + v_freight + v_fees + v_shipping + v_asks;
 
@@ -12608,13 +12651,15 @@ begin
   from shared;
 
   return v_base || jsonb_build_object(
-    'status', case when v_final and v_est_n = 0 and v_ask_n = 0 then 'final' else 'provisional' end,
+    'status', case when v_final and v_est_n = 0 and v_ask_n = 0 and v_blank_n = 0 and not v_no_pay then 'final' else 'provisional' end,
     'estimate', v_est_n > 0,
     'estimates', v_estimates,
     'reason', null,
     'reasons', jsonb_build_object(
       'notMarkedFinal', not v_final,
       'paymentsWithoutPesos', v_est_n,
+      'noPaymentsYet', v_no_pay,
+      'blankCharges', jsonb_build_object('count', v_blank_n, 'items', v_blank),
       'openAsks', jsonb_build_object(
         'count', v_ask_n,
         'countedCount', v_ask_in,

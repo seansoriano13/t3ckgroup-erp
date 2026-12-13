@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { blendedRate, forexRate, landedCostMarkLabel, landedCostOpenAsks, landedCostWhy, paymentPesos, paymentRate, pesosFromRate } from "./landedCost"
+import { blendedRate, forexRate, landedCostBlankCharges, landedCostMarkLabel, landedCostOpenAsks, landedCostWhy, namesList, paymentPesos, paymentRate, pesosFromRate } from "./landedCost"
 
 // What `ipas_landed_cost` returns, trimmed to what the marks read (#1643).
 const reasons = (over = {}) => ({
@@ -30,33 +30,71 @@ describe("the mark Landed Cost carries (#1643, ADR 0059)", () => {
     expect(landedCostMarkLabel(undefined)).toBe("Not available")
   })
 
-  it("says why a Draft is still a Draft, one line, one reason at a time", () => {
+  it("says why a Draft is still a Draft, one line, naming each ask (ADR 0060)", () => {
     expect(landedCostWhy(draft({ notMarkedFinal: true }))).toBe("Draft because it is not marked final yet.")
     expect(landedCostWhy(draft({ paymentsWithoutPesos: 1 }))).toBe("Draft because a payment has no pesos taken from the bank yet.")
     expect(landedCostWhy(draft({ paymentsWithoutPesos: 3 }))).toBe("Draft because 3 payments have no pesos taken from the bank yet.")
-    expect(landedCostWhy(draft(asks([{ kind: "Freight", counted: true }])))).toBe("Draft because an ask is not paid yet and counted at the amount asked.")
+    expect(landedCostWhy(draft(asks([{ kind: "Freight", counted: true }])))).toBe("Draft because Freight is not paid yet and counted at the amount asked.")
     expect(landedCostWhy(draft(asks([{ kind: "Freight", counted: true }, { kind: "Brokerage Fee", counted: true }])))).toBe(
-      "Draft because 2 asks are not paid yet and counted at the amount asked.",
+      "Draft because Freight and Brokerage Fee are not paid yet and counted at the amount asked.",
     )
-    expect(landedCostWhy(draft(asks([{ kind: "Freight", counted: false }])))).toBe("Draft because an ask is left out because of its currency.")
-    expect(landedCostWhy(draft(asks([{ kind: "Freight", counted: false }, { kind: "Duties", counted: false }])))).toBe("Draft because 2 asks are left out because of their currency.")
+    expect(landedCostWhy(draft(asks([{ kind: "Freight", counted: true }, { kind: "Freight", counted: true }])))).toBe(
+      "Draft because Freight (2) are not paid yet and counted at the amount asked.",
+    )
+    expect(landedCostWhy(draft(asks([{ kind: "Freight", counted: false }])))).toBe("Draft because Freight is left out because there is no rate for its currency.")
+    expect(landedCostWhy(draft(asks([{ kind: "Freight", counted: false }, { kind: "Duties", counted: false }])))).toBe(
+      "Draft because Freight and Duties are left out because there is no rate for their currency.",
+    )
   })
 
   it("says a supplier ask not paid yet keeps it a Draft, though it adds nothing to the pool", () => {
-    expect(landedCostWhy(draft(asks([{ kind: "Down payment", counted: false, inPool: false }])))).toBe("Draft because an ask for the supplier is not paid yet.")
-    expect(landedCostWhy(draft(asks([{ kind: "Balance", counted: false, inPool: false }, { kind: "Down payment", counted: false, inPool: false }])))).toBe("Draft because 2 asks for the supplier are not paid yet.")
+    expect(landedCostWhy(draft(asks([{ kind: "Down payment", counted: false, inPool: false }])))).toBe("Draft because the Down payment ask is not paid yet.")
+    expect(landedCostWhy(draft(asks([{ kind: "Balance", counted: false, inPool: false }, { kind: "Down payment", counted: false, inPool: false }])))).toBe(
+      "Draft because the Balance and Down payment asks are not paid yet.",
+    )
     expect(landedCostOpenAsks(draft(asks([{ kind: "Balance", counted: false, inPool: false }])))).toMatchObject({ count: 1, counted: 0, leftOut: 0, supplier: 1 })
   })
 
+  it("names each blank charge, counted as zero (ADR 0060)", () => {
+    const blank = (kinds) => ({ blankCharges: { count: kinds.length, items: kinds.map((kind) => ({ chargeId: kind, kind })) } })
+    expect(landedCostWhy(draft(blank(["Docs Stamp"])))).toBe("Draft because Docs Stamp is blank and counted as zero.")
+    expect(landedCostWhy(draft(blank(["Docs Stamp", "Delivery Fee", "Truck Rental"])))).toBe(
+      "Draft because Docs Stamp, Delivery Fee and Truck Rental are blank and counted as zero.",
+    )
+    expect(landedCostBlankCharges(draft(blank(["Docs Stamp", "Truck Rental"])))).toEqual({ count: 2, names: ["Docs Stamp", "Truck Rental"] })
+    expect(landedCostBlankCharges(final)).toEqual({ count: 0, names: [] })
+  })
+
+  it("says the goods are at the Reference Rate while nothing is paid (ADR 0060)", () => {
+    const lc = { ...draft({ noPaymentsYet: true }), currency: "USD", rate: { rate: 58.1, referenceRate: 58.1, rateDate: "2026-12-03", payments: 0 } }
+    expect(landedCostWhy(lc)).toBe("Draft because nothing is paid yet, so the goods are converted at the USD Reference Rate of Dec 3, 2026.")
+  })
+
   it("joins every reason that holds, asks first and not marked final last", () => {
-    const why = landedCostWhy(draft({ notMarkedFinal: true, paymentsWithoutPesos: 1, ...asks([{ kind: "Freight", counted: true }]) }))
-    expect(why).toBe("Draft because an ask is not paid yet and counted at the amount asked, a payment has no pesos taken from the bank yet and it is not marked final yet.")
+    const why = landedCostWhy(
+      draft({
+        notMarkedFinal: true,
+        paymentsWithoutPesos: 1,
+        blankCharges: { count: 2, items: [{ kind: "Docs Stamp" }, { kind: "Truck Rental" }] },
+        ...asks([{ kind: "Freight", counted: true }]),
+      }),
+    )
+    expect(why).toBe(
+      "Draft because Freight is not paid yet and counted at the amount asked; Docs Stamp and Truck Rental are blank and counted as zero; a payment has no pesos taken from the bank yet; and it is not marked final yet.",
+    )
   })
 
   it("says nothing of a Final figure or one that is not available", () => {
     expect(landedCostWhy(final)).toBeNull()
     expect(landedCostWhy(unavailable)).toBeNull()
     expect(landedCostWhy(null)).toBeNull()
+  })
+
+  it("lists names the way a person says them", () => {
+    expect(namesList([])).toBe("")
+    expect(namesList(["A"])).toBe("A")
+    expect(namesList(["A", "B", "C"])).toBe("A, B and C")
+    expect(namesList(["A", "A", "B"])).toBe("A (2) and B")
   })
 
   it("lists the open asks by kind, once each", () => {

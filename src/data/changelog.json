@@ -1,5 +1,22 @@
 [
     {
+        "date": "2026-12-13",
+        "time": "06:59",
+        "title": "Draft Landed Cost before anything is paid",
+        "version": "1.35.0",
+        "modules": [
+            "purchasing",
+            "sales.costingMatrix",
+            "sales.sors"
+        ],
+        "changes": [
+            "An imported IPAS now shows a Draft Landed Cost even before any payment is recorded. Until the first payment, the goods are converted at the Reference Rate of the day the IPAS was raised, and the screen says which rate and day.",
+            "Charges with no amount yet count as zero in the Draft, and the Draft names each one, along with each Charge or Freight that is asked for but not paid yet.",
+            "Landed Cost is Final only once every charge has an amount and is paid.",
+            "A Charge or Freight asked for in a currency other than pesos or the PO's currency now counts in the Draft at that day's Reference Rate, instead of being left out."
+        ]
+    },
+    {
         "date": "2026-12-12",
         "time": "19:45",
         "title": "Tidier layouts on phones, tablets and laptops",

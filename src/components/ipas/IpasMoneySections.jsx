@@ -26,7 +26,7 @@ import {
 import { formatAmount } from "../../utils/ipas";
 import { isBlankCharge } from "../../utils/ipasDocuments";
 import { payableAsks } from "../../utils/ipasPaymentAsk";
-import { optionsForPicker } from "../../utils/ipasPayments";
+import { formatDay, optionsForPicker } from "../../utils/ipasPayments";
 import { forexRate, isPhpCurrency, LANDED_COST_MARK_LABEL, landedCostWhy } from "../../utils/landedCost";
 
 const SPLIT_OPTIONS = IPAS_LANDED_COST_SPLITS.map((value) => ({
@@ -131,7 +131,7 @@ export function IpasPaymentsBlock({
         <p className="text-sm text-muted-foreground">
           No payments recorded yet.
           {!isPhp && landedCost.status === IPAS_LANDED_COST_STATUS.UNAVAILABLE
-            ? " A foreign-currency Odoo PO needs a payment before Landed Cost can be worked out."
+            ? " With nothing paid and no Reference Rate for the PO's currency, Landed Cost has no figure yet."
             : ""}
         </p>
       ) : (
@@ -325,7 +325,7 @@ export function IpasCostingSection({ ipas, canChange: granted = false, canSetSta
                 <p className="font-semibold text-foreground">Landed Cost is not available yet</p>
                 <p className="mt-0.5 text-xs text-muted-foreground">
                   {lc.reason === IPAS_LANDED_COST_REASON.NO_PAYMENTS
-                    ? `This Odoo PO is in ${lc.currency || "a foreign currency"}. Landed Cost converts at the rate actually paid, so it needs a payment. It is never guessed or taken from Odoo's rate.`
+                    ? `This Odoo PO is in ${lc.currency || "a foreign currency"}. Nothing is paid yet, and there is no ${lc.currency || "Reference"} Reference Rate on or before the day this IPAS was raised, so the Draft can't be worked out. Record a payment to get it.`
                     : lc.reason === IPAS_LANDED_COST_REASON.NO_REFERENCE_RATE
                       ? `A payment has no pesos taken from the bank yet, and there is no ${lc.currency || "Reference"} Reference Rate on or before its date to work out its pesos. Fill the pesos in to get Landed Cost.`
                       : lc.reason === IPAS_LANDED_COST_REASON.FREIGHT_CURRENCY
@@ -353,7 +353,14 @@ export function IpasCostingSection({ ipas, canChange: granted = false, canSetSta
                   {forex.estimate && ", a Draft until every payment has its pesos taken from the bank"}.
                 </p>
               )}
-              {foreign && lc.rate && (
+              {foreign && lc.rate && lc.reasons?.noPaymentsYet && (
+                <p className="text-xs text-muted-foreground" data-testid="ipas-reference-rate">
+                  Converted at{" "}
+                  <span className="font-semibold text-foreground tabular-nums">{lc.rate.rate.toFixed(4)}</span> PHP per {lc.currency}, the
+                  Reference Rate of {formatDay(lc.rate.rateDate)}, until a payment is recorded.
+                </p>
+              )}
+              {foreign && lc.rate && !lc.reasons?.noPaymentsYet && (
                 <p className="text-xs text-muted-foreground">
                   Converted at{" "}
                   <span className="font-semibold text-foreground tabular-nums">{lc.rate.rate.toFixed(4)}</span> PHP per {lc.currency}:{" "}
