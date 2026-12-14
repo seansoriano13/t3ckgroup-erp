@@ -476,7 +476,8 @@ export default function SideNav() {
                 trigger={({ isOpen }) => (
                   <Button
                     variant="outline"
-                    className={`h-auto w-full relative flex-1 flex items-center justify-center py-2 px-3 rounded-lg transition-all ${
+                    // laptop:py-1.5 like the bell and chat buttons beside it, so all four are the same height.
+                    className={`h-auto w-full relative flex-1 flex items-center justify-center py-2 px-3 laptop:py-1.5 rounded-lg transition-all ${
                       isOpen
                         ? "bg-sidebar-accent text-sidebar-primary border-sidebar-primary/10 shadow-sm"
                         : "border-sidebar-border bg-sidebar-accent text-sidebar-foreground/80 hover:text-sidebar-foreground hover:bg-sidebar-accent/50 hover:border-sidebar-accent"

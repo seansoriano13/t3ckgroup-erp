@@ -17,25 +17,26 @@ import { cn } from "@/lib/utils";
  * it in a list of eight is pure friction.
  */
 // Below `chipsBelow` the rail is a row of member chips above the details (#984).
-// The Add button keeps the same 12px gap from the right edge as "Members" has from the left.
+// The Add button keeps the same gap from the right edge as "Members" has from the left: 12px on a phone,
+// 24px from sm up, where it lines up with the member's fields below (they sit 24px in).
 // Tailwind needs the class names written out, so each breakpoint has its own set.
 const CHIP_CLASSES = {
   lg: {
     root: "max-lg:h-auto max-lg:flex-row max-lg:items-center max-lg:border-r-0 max-lg:border-b",
-    head: "max-lg:px-3 max-lg:py-0",
+    head: "max-lg:px-3 max-lg:py-0 sm:max-lg:px-6",
     list: "max-lg:flex max-lg:min-w-0 max-lg:flex-1 max-lg:items-center max-lg:overflow-x-auto max-lg:overflow-y-hidden max-lg:py-2 max-lg:pb-2",
     chip: "max-lg:mb-0 max-lg:w-auto max-lg:shrink-0 max-lg:items-center max-lg:py-1.5",
     sub: "max-lg:hidden",
-    add: "max-lg:ml-auto max-lg:shrink-0 max-lg:border-t-0 max-lg:pr-3",
+    add: "max-lg:ml-auto max-lg:shrink-0 max-lg:border-t-0 max-lg:pr-3 sm:max-lg:pr-6",
     addBtn: "max-lg:w-auto max-lg:px-3 max-lg:py-1.5",
   },
   xl: {
     root: "max-xl:h-auto max-xl:flex-row max-xl:items-center max-xl:border-r-0 max-xl:border-b",
-    head: "max-xl:px-3 max-xl:py-0",
+    head: "max-xl:px-3 max-xl:py-0 sm:max-xl:px-6",
     list: "max-xl:flex max-xl:min-w-0 max-xl:flex-1 max-xl:items-center max-xl:overflow-x-auto max-xl:overflow-y-hidden max-xl:py-2 max-xl:pb-2",
     chip: "max-xl:mb-0 max-xl:w-auto max-xl:shrink-0 max-xl:items-center max-xl:py-1.5",
     sub: "max-xl:hidden",
-    add: "max-xl:ml-auto max-xl:shrink-0 max-xl:border-t-0 max-xl:pr-3",
+    add: "max-xl:ml-auto max-xl:shrink-0 max-xl:border-t-0 max-xl:pr-3 sm:max-xl:pr-6",
     addBtn: "max-xl:w-auto max-xl:px-3 max-xl:py-1.5",
   },
 };

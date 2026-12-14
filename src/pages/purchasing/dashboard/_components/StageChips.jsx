@@ -33,7 +33,8 @@ export default function StageChips({ stats, end }) {
               variant="outline"
               size="sm"
               onClick={stat.onClick}
-              className="h-auto min-h-8 w-full flex-wrap justify-start gap-x-1.5 gap-y-0 px-2.5 py-1 text-left text-xs font-normal whitespace-normal sm:h-8 sm:w-auto sm:flex-nowrap sm:py-0 sm:whitespace-nowrap"
+              // h-full on a phone: both chips in a row are as tall as the one whose words wrap.
+              className="h-full min-h-8 w-full flex-wrap justify-start gap-x-1.5 gap-y-0 px-2.5 py-1 text-left text-xs font-normal whitespace-normal sm:h-8 sm:w-auto sm:flex-nowrap sm:py-0 sm:whitespace-nowrap"
             >
               {body}
             </Button>

@@ -169,7 +169,8 @@ function CanvassesPage() {
                 onChange: setSearch,
                 placeholder: "Search number, request, supplier or product",
                 // The fixed 22rem width starts at laptop size: on a tablet it pushed the bar past the right edge.
-                containerClassName: "lg:min-w-[22rem] lg:max-w-[22rem]",
+                // 16rem on a 1024px screen, so the Canvasser box and the download button stay on the search's row.
+                containerClassName: "lg:min-w-[16rem] lg:max-w-[16rem] xl:min-w-[22rem] xl:max-w-[22rem]",
               }}
               chips={
                 <FilterSelect

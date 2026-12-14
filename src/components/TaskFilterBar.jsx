@@ -4,7 +4,7 @@ import { PRIORITY_OPTIONS } from "../constants/task";
 import { Button } from "@/components/ui/button";
 import FilterBar from "./ui/FilterBar";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
-import { BELOW_LAPTOP_QUERY } from "@/hooks/useScreenBand";
+import { BELOW_LAPTOP_QUERY, NARROW_LAPTOP_QUERY } from "@/hooks/useScreenBand";
 import PeriodFilter from "./ui/PeriodFilter";
 import { FilterSelect } from "./ui/FilterDropdown";
 
@@ -87,12 +87,14 @@ export default function TaskFilterBar({
     crmOnly;
 
   // Below 1024 the line keeps one chip so search, the scope switch and Filters fit
-  // on one row; the rest fold into Filters.
+  // on one row; the rest fold into Filters. Up to 1100 too, so on a 1024px screen
+  // the bookmark button does not drop onto a line of its own.
   const belowLaptop = useMediaQuery(BELOW_LAPTOP_QUERY);
+  const narrowLaptop = useMediaQuery(NARROW_LAPTOP_QUERY);
 
   return (
     <FilterBar
-      inlineChips={belowLaptop ? 1 : undefined}
+      inlineChips={belowLaptop || narrowLaptop ? 1 : undefined}
       search={{ value: searchTerm, onChange: onSearchChange, placeholder: "Search tasks" }}
       chips={
         <>

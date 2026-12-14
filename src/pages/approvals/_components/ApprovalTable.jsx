@@ -157,7 +157,8 @@ export function ApprovalTable({
                 }}
                 className={`group h-14 cursor-pointer laptop:h-12 max-md:h-auto outline-none focus-visible:bg-muted ${cursor === item.id && keyboard ? "bg-muted/60" : ""}`}
               >
-                <TableCell phone="select" className="pl-4" onClick={(e) => e.stopPropagation()}>
+                {/* With no tick box (e.g. Bid Decisions) the empty cell hides on a phone card, so it does not push the title 8px right of the lines under it. */}
+                <TableCell phone={selectable ? "select" : "hide"} className="pl-4" onClick={(e) => e.stopPropagation()}>
                   {selectable && <Checkbox checked={checked} onCheckedChange={() => onToggle?.(item.id)} aria-label={`Select ${item.title}`} />}
                 </TableCell>
                 {/* On a tablet the Request column takes the room the hidden columns leave, instead of stopping at 200px beside an empty strip; on a laptop it is wide enough for a Bid Decision's offer and ABC line. */}

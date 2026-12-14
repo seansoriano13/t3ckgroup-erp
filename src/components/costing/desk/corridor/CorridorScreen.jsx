@@ -551,9 +551,10 @@ function OtherCostsPanel({ matrix, save, bands, abcTotal, expenses, floorTotal, 
                   />
                 </TableCell>
                 {canRows && (
-                  <TableCell className={cn(CELL, "w-10 py-1.5 text-right align-middle max-sm:px-1 sm:w-12")}>
+                  <TableCell className={cn(CELL, "w-10 py-1.5 text-right max-sm:px-1 sm:w-12")}>
+                    {/* Top-aligned like the boxes beside it, so the bin sits level with them when a phone puts the Range under the name. */}
                     {l.row && (
-                      <Button type="button" variant="ghost" size="icon" aria-label={`Remove ${nameOf(l)}`} onClick={() => setRemoving(l.row)}>
+                      <Button type="button" variant="ghost" size="icon" className="mt-0.5" aria-label={`Remove ${nameOf(l)}`} onClick={() => setRemoving(l.row)}>
                         <Trash2 size={14} aria-hidden="true" />
                       </Button>
                     )}

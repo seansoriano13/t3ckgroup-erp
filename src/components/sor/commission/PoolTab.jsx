@@ -158,9 +158,10 @@ export default function PoolTab({ access, departments }) {
                 className="h-8 rounded-lg border border-border bg-card pl-8 pr-3 text-sm text-ellipsis outline-none"
               />
             </div>
-            {/* On a phone Export CSV shrinks to its icon, so the search has room for its whole hint. */}
+            {/* On a phone Export CSV shrinks to its icon, so the search has room for its whole hint.
+                It is 32px tall like the search box beside it. */}
             {canViewAllFinancials && (
-              <Button type="button" variant="outline" size="sm" onClick={() => downloadLedgerCsv(deals)} title="Export CSV">
+              <Button type="button" variant="outline" size="sm" className="h-8" onClick={() => downloadLedgerCsv(deals)} title="Export CSV">
                 <Download aria-hidden="true" />
                 <span className="max-sm:sr-only">Export CSV</span>
               </Button>
