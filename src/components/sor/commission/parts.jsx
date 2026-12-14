@@ -116,8 +116,9 @@ export function SplitBar({ parts, className }) {
 export function UsageSection({ title, description, action, children }) {
   return (
     <section className="min-w-0">
-      <div className="mb-3 flex items-start justify-between gap-4">
-        <div>
+      {/* The title and its sentence keep at least 18rem, so on a phone the button (Add rate) moves under them instead of squeezing the sentence into a narrow column. */}
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="min-w-[min(100%,18rem)] flex-1">
           <h3 className="text-base font-semibold text-foreground">{title}</h3>
           {description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
         </div>

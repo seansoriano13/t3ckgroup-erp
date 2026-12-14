@@ -307,8 +307,8 @@ export default function NotificationDrawer({ isOpen, onClose }) {
           </div>
         </div>
 
-        {/* Tabs */}
-        <div className="p-2 shrink-0">
+        {/* Tabs. On a phone they fold into one dropdown, which lines up with the heading above it. */}
+        <div className="p-2 shrink-0 max-sm:px-4">
           <TabGroup
             variant="underline"
             tabs={tabsFor(getPermissionContext(user))}

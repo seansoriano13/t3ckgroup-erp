@@ -35,6 +35,8 @@ export function PillFilter({ label, icon, value, options, onChange }) {
  * the rest of its filters behind "Filters". Under 1536px only the first chip stays
  * on the line and the rest move into that popover (on a phone, all of them), and
  * under 1024px the bar takes its own row under the views, so it never wraps.
+ * On a laptop the bar keeps its search, chip and Filters on one line: when the views leave too little
+ * room (Task Approvals has five), the whole bar moves under them rather than dropping Filters alone.
  */
 export function ApprovalToolbar({
   views,
@@ -72,7 +74,7 @@ export function ApprovalToolbar({
         activeCount={activeCount}
         hasActiveFilters={hasActiveFilters}
         onClearAll={onClearAll}
-        className="max-lg:w-full! max-lg:flex-none! lg:justify-end"
+        className="max-lg:w-full! max-lg:flex-none! lg:min-w-fit! lg:flex-nowrap lg:justify-end"
       />
     </>
   );

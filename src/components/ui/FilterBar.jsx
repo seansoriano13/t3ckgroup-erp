@@ -134,7 +134,8 @@ export default function FilterBar({
           placeholder={search.placeholder ?? "Search"}
           aria-label={search.placeholder ?? "Search"}
           containerClassName={cn("sm:w-auto sm:min-w-48 sm:max-w-64 sm:flex-1", phone ? "min-w-0 flex-1" : "w-full", search.containerClassName)}
-          className="h-9 rounded-lg text-[13px]"
+          // A long hint ("Search content or task description") ends in "…" when the box is narrow, instead of stopping mid-word.
+          className="h-9 rounded-lg text-[13px] text-ellipsis"
         />
       )}
 

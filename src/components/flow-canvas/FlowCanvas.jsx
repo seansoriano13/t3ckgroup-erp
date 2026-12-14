@@ -1660,8 +1660,10 @@ function FlowCanvasInner() {
           </div>
         </div>
 
+        {/* On a phone this bar wraps onto several rows, so it starts from the left and drops the thin
+            dividers, which would otherwise hang at the end of a row. */}
         {flow && (
-          <div className="pointer-events-auto flex shrink-0 items-center gap-2 rounded-2xl max-lg:ml-auto max-lg:max-w-full max-lg:shrink max-lg:flex-wrap max-lg:justify-end bg-card/85 p-1.5 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_28px_-18px_rgba(0,0,0,0.4)] backdrop-blur-md">
+          <div className="pointer-events-auto flex shrink-0 items-center gap-2 rounded-2xl max-lg:ml-auto max-lg:max-w-full max-lg:shrink max-lg:flex-wrap max-lg:justify-end max-md:justify-start bg-card/85 p-1.5 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_28px_-18px_rgba(0,0,0,0.4)] backdrop-blur-md">
             {stages.length > 0 && !hasLostStage && (
               <Tooltip content="Mark as Lost needs one." side="bottom">
                 <span
@@ -1697,7 +1699,7 @@ function FlowCanvasInner() {
 
             {!viewingSnapshot && (
               <>
-                <div className="mx-1 h-4 w-px bg-border" />
+                <div className="mx-1 h-4 w-px bg-border max-md:hidden" />
 
                 <Button
                   variant="ghost"
@@ -1756,7 +1758,7 @@ function FlowCanvasInner() {
                   )}
                 </Dropdown>
 
-                <div className="mx-1 h-4 w-px bg-border" />
+                <div className="mx-1 h-4 w-px bg-border max-md:hidden" />
 
                 {canEditFlow && !isLegacyPipeline && (isLocked ? (
                   <Button

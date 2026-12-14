@@ -1,6 +1,19 @@
 [
     {
         "date": "2026-12-14",
+        "time": "23:16",
+        "title": "Layout tidying on phones, tablets and laptops (fixes 101-120)",
+        "version": "1.42.0",
+        "changes": [
+            "On phones, the S0 Evaluation offers, the Sales Flow toolbar, a Purchase Request's ready line and the Technical sheet's header no longer squeeze or spill, and Bid Decisions wrap their figures instead of cutting them.",
+            "On phones, the Dashboard's View All sits beside its heading, the Commission search shows its whole hint, cost names end in … instead of a cut word, My work groups run edge to edge, and the Notifications dropdown lines up with its heading.",
+            "On a tablet, the S0 Evaluation uses the phone's tidy figure layout, the IPAS list shows more of the supplier's name, the Technical sheet keeps quantities on one line, and the Purchasing Dashboard shows No client deadline on one line.",
+            "On a laptop, the Purchasing Dashboard and Approvals tables fit without cutting the last column, the S0 Evaluation steps share one row, Bid Decisions show the offer and ABC, and long search hints end in ….",
+            "The S0 Evaluation card on a SOR no longer ends with an empty divider, and the Commission Formula headings give their description room, moving the button under it when space is short."
+        ]
+    },
+    {
+        "date": "2026-12-14",
         "time": "22:16",
         "title": "Layout tidying on phones, tablets and laptops (fixes 81-100)",
         "version": "1.41.0",

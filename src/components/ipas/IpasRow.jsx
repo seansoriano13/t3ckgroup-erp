@@ -110,8 +110,9 @@ export default function IpasRow({ row, onOpen, columns, search = "" }) {
       {cellsInOrder(columns, {
         ipas: () => (
           <TableCell>
+            {/* On a tablet the supplier gets 15rem, enough for most names, since the money columns beside it have room to spare. */}
             <IdentityText reference={<HighlightText text={row.number} search={search} />}>
-              <span title={row.supplier || undefined} className="mt-0.5 block max-w-[16rem] truncate text-xs text-muted-foreground md:max-lg:max-w-[10rem]">
+              <span title={row.supplier || undefined} className="mt-0.5 block max-w-[16rem] truncate text-xs text-muted-foreground md:max-lg:max-w-[15rem]">
                 {row.supplier ? <HighlightText text={row.supplier} search={search} /> : "—"}
               </span>
               {/* On a tablet the Odoo PO column is hidden, so the PO number shows here under the supplier. It is drawn

@@ -184,10 +184,11 @@ export default function TechnicalSheet({ opportunityId, onBack }) {
                               <Checkbox aria-label={`Check ${component.number}`} checked={checked.has(component.id)} onCheckedChange={() => toggle(component.id)} />
                             </TableCell>
                           )}
-                          <TableCell className="align-top text-xs font-medium text-foreground">
+                          {/* The item keeps room for its name and the quantity stays on one line ("10 pc"), so neither breaks word by word on a tablet. */}
+                          <TableCell className="min-w-32 align-top text-xs font-medium text-foreground">
                             {component.number} · {component.name || line.tender_specification}
                           </TableCell>
-                          <TableCell className="align-top text-xs tabular-nums text-foreground">
+                          <TableCell className="align-top text-xs tabular-nums whitespace-nowrap text-foreground">
                             {component.quantity} {component.unit ?? ""}
                           </TableCell>
                           <TableCell className="align-top text-xs text-foreground">{index === 0 ? line.tender_specification : ""}</TableCell>

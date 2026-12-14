@@ -181,6 +181,8 @@ export default function TasksList({ selectedRange }) {
           title="Personal pipeline"
           description="Your private task queue"
           rangeLabel={selectedRange?.label}
+          // On a phone View All stays beside the title, instead of a lone link on its own line.
+          className="max-md:flex-row max-md:items-start"
         >
           <Button
             variant="ghost"
