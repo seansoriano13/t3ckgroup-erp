@@ -401,13 +401,14 @@ export default function SideNav() {
               render={
                 <Button
                   variant="outline"
-                  size="sm"
-                  className="h-9 shrink-0 gap-1.5 px-2.5 text-sidebar-foreground/80 hover:text-sidebar-foreground bg-sidebar border-sidebar-border rounded-md shadow-sm"
+                  size="icon"
+                  aria-label="Close"
+                  title="Close"
+                  className="size-9 shrink-0 text-sidebar-foreground/80 hover:text-sidebar-foreground bg-sidebar border-sidebar-border rounded-md shadow-sm"
                 />
               }
             >
-              <X size={16} strokeWidth={2} />
-              Close
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </DrawerClose>
           )}
           </div>

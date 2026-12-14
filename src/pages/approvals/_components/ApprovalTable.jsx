@@ -160,7 +160,8 @@ export function ApprovalTable({
                 <TableCell phone="select" className="pl-4" onClick={(e) => e.stopPropagation()}>
                   {selectable && <Checkbox checked={checked} onCheckedChange={() => onToggle?.(item.id)} aria-label={`Select ${item.title}`} />}
                 </TableCell>
-                <TableCell phone="title" className="w-full max-w-0 max-md:w-auto max-md:max-w-none md:w-auto md:max-w-[200px] lg:max-w-[280px] 2xl:max-w-[360px]">
+                {/* On a tablet the Request column takes the room the hidden columns leave, instead of stopping at 200px beside an empty strip. */}
+                <TableCell phone="title" className="w-full max-w-0 max-md:w-auto max-md:max-w-none lg:w-auto lg:max-w-[280px] 2xl:max-w-[360px]">
                   <div className="flex items-center gap-2.5">
                     <span className="hidden size-8 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground sm:grid">
                       <QueueIcon size={14} />
@@ -177,7 +178,7 @@ export function ApprovalTable({
                           </span>
                         )}
                       </p>
-                      <p className="flex items-center gap-1 truncate text-[11px] text-muted-foreground">
+                      <p className="flex items-center gap-1 truncate text-[11px] text-muted-foreground max-md:block max-md:whitespace-normal">
                         <span className="font-mono">{item.ref}</span> · <HighlightText text={item.typeLabel} search={searchTerm} />
                         {item.attachmentCount > 0 && (
                           <span className="inline-flex items-center gap-0.5">

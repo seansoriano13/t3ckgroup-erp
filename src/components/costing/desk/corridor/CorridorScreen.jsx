@@ -776,8 +776,9 @@ export default function CorridorScreen({ data, opportunity, onOverview, onOpenLi
           </section>
           )}
 
-          {/* The relay, in the order the work happens. */}
-          <ol className="grid grid-cols-[repeat(auto-fit,minmax(10.5rem,1fr))] gap-2" aria-label="Steps">
+          {/* The relay, in the order the work happens. On a tablet the five steps split three and two, each
+              wide enough for its line, instead of four cramped ones with the fifth alone under them. */}
+          <ol className="flex flex-wrap gap-2 [&>li]:flex-[1_1_12rem]" aria-label="Steps">
             {c.steps.map((s, i) => {
               const on = s.key === step;
               const done = s.left === 0 && s.of > 0;

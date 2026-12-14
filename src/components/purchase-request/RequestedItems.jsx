@@ -63,7 +63,7 @@ function askedMain(item) {
  * either end of a Buyer's substitute; `mergedFrom` is the request whose P0 moved onto this line.
  * An item for a Component shows it as "1.2 · name" in its details.
  */
-function requestedItemRow({ item, stockSnapshot, side = null, costText = null, status, notes, buttons = null, replaces = null, replacedBy = null, mergedFrom = null, tick = null, phone = false }) {
+function requestedItemRow({ item, stockSnapshot, side = null, costText = null, status, notes, buttons = null, replaces = null, replacedBy = null, mergedFrom = null, tick = null, phone = false, statusBeside = false }) {
   const stock = requestedItemStock(item, stockSnapshot);
   const asked = !isFromS0(item);
   // #807: an open line with no Odoo product says so under its name.
@@ -98,7 +98,7 @@ function requestedItemRow({ item, stockSnapshot, side = null, costText = null, s
     subWrap: asked,
     leading: tick,
   };
-  if (phone) return phoneRow({ row, item, asked, stock, sub, status, notes, details });
+  if (phone) return phoneRow({ row, item, asked, stock, sub, status, notes, details, statusBeside });
   return {
     ...row,
     sub,
@@ -119,7 +119,7 @@ function requestedItemRow({ item, stockSnapshot, side = null, costText = null, s
  * #1312: at phone width the columns fold into one liner under the name, the status sits beside
  * it, and the notes move into the opened row above the details.
  */
-function phoneRow({ row, item, asked, stock, sub, status, notes, details }) {
+function phoneRow({ row, item, asked, stock, sub, status, notes, details, statusBeside = false }) {
   return {
     ...row,
     // #1356: nothing is cut off on a phone: the name may take two lines and the liner wraps.
@@ -138,7 +138,8 @@ function phoneRow({ row, item, asked, stock, sub, status, notes, details }) {
       </>
     ),
     actions: <span className="flex shrink-0">{status}</span>,
-    actionsBelow: true,
+    // Under the text on a phone; beside it when the stacked rows have room (a laptop window with the Your move rail).
+    actionsBelow: !statusBeside,
     children: (
       <>
         <div className="mb-3">{notes}</div>
@@ -258,7 +259,11 @@ export default function RequestedItems({ request, renderActions }) {
   // the lines use the stacked phone rows, so nothing is cut off without a sign.
   const rootRef = useRef(null);
   const tooNarrow = useNarrowerThan(rootRef, 64);
-  const phone = useIsPhone() || tooNarrow;
+  const isPhone = useIsPhone();
+  const phone = isPhone || tooNarrow;
+  // Stacked rows wider than 40rem (a laptop window with the Your move rail) keep the status beside the text, not under it.
+  const narrowerThan40 = useNarrowerThan(rootRef, 40);
+  const statusBeside = !isPhone && !narrowerThan40;
   const sectionRefs = { s0: useRef(null), other: useRef(null) };
 
   const itemsQuery = useQuery({
@@ -347,6 +352,7 @@ export default function RequestedItems({ request, renderActions }) {
     return requestedItemRow({
       item,
       phone,
+      statusBeside,
       stockSnapshot,
       side: sideOf.get(item.requested_by) ?? null,
       costText: item.component_id ? costByComponent.get(item.component_id) ?? null : null,

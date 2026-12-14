@@ -166,7 +166,10 @@ export default function DepartmentsSection({ departments, canViewAllFinancials, 
               />
             );
           })
-        : departments.map((d) => {
+        : departments.length === 0
+          ? // With no departments the box was an empty hairline: say so in it.
+            <p className="px-4 py-3 text-sm text-muted-foreground">No Commission Departments yet.</p>
+          : departments.map((d) => {
             const id = idOf(d.name);
             return (
               <UsageRow

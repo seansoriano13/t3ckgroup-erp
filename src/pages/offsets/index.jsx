@@ -236,6 +236,8 @@ export default function EmployeeLeavesPage() {
           activeTab === 'requests' && (
             <>
             <FloatingMonthPicker inline selectedRange={dateRange} onChange={setDateRange} />
+            {/* One chip needs no stretched filter row: it sits beside the month instead of on a row of its own. */}
+            <div data-toolbar-no-stretch className="flex min-w-0">
             <FilterBar
               chips={
                 <FilterSelect
@@ -251,6 +253,7 @@ export default function EmployeeLeavesPage() {
               hasActiveFilters={typeFilter !== 'ALL'}
               onClearAll={() => setTypeFilter('ALL')}
             />
+            </div>
             </>
           )
         }
