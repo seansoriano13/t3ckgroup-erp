@@ -153,6 +153,8 @@ export default function FilesPage() {
             options={MODULE_OPTIONS}
             aria-label="Module"
             size="sm"
+            // Same 40px height as the search box beside it.
+            className="shrink-0 data-[size=sm]:h-10"
           />
         </div>
       }

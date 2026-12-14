@@ -60,7 +60,8 @@ export default function VenueManager() {
       description="A Venue that is switched off is not offered in the Activity form and has no column in the day view. It still shows on its existing meetings. A Venue that has any request can only be switched off, not deleted."
     >
       <div className="p-5 space-y-4">
-        <form onSubmit={add} className="flex gap-2">
+        {/* items-center keeps Add level with the taller name box. */}
+        <form onSubmit={add} className="flex items-center gap-2">
           <Input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="New Venue name" aria-label="New Venue name" />
           <Button type="submit" disabled={!newName.trim() || change.isPending}>
             <Plus size={14} /> Add

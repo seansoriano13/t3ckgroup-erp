@@ -96,11 +96,12 @@ export function MoveText({ next }) {
   const move = next.move;
   if (!move) return <span className="text-xs text-muted-foreground">Nothing open</span>;
   return (
+    // The laptop band (and short screens) also wrap, so the days at the end of the line are never cut off.
     <span className="flex min-w-0 flex-col">
-      <span className={cn("truncate text-sm max-lg:whitespace-normal", move.late ? "font-semibold text-destructive" : "font-medium")} title={move.label}>
+      <span className={cn("truncate text-sm max-lg:whitespace-normal laptop:whitespace-normal", move.late ? "font-semibold text-destructive" : "font-medium")} title={move.label}>
         {move.label}
       </span>
-      <span className="truncate text-xs text-muted-foreground max-lg:whitespace-normal">
+      <span className="truncate text-xs text-muted-foreground max-lg:whitespace-normal laptop:whitespace-normal">
         {move.ref} · {move.ours ? move.ownerLabel : `waiting on ${move.ownerLabel.toLowerCase()}`} · {move.days}d
         {next.more > 0 && ` · +${next.more} more`}
       </span>

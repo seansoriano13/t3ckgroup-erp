@@ -89,7 +89,7 @@ export default function RequestUnitsSettings() {
       </div>
 
       <form
-        className="flex items-end gap-2"
+        className="flex items-center gap-2"
         onSubmit={(e) => {
           e.preventDefault();
           if (!busy && label.trim()) add.mutate();

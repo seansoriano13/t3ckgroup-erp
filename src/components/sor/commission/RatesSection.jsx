@@ -68,6 +68,7 @@ function AddRateForm({ actorId, onDone }) {
           onChange={setRateType}
           options={Object.entries(RATE_TYPE_LABELS).map(([value, label]) => ({ value, label }))}
           size="sm"
+          className="data-[size=sm]:h-10"
         />
       </FieldBox>
       <FieldBox label="Percent" required bare className="w-auto">
@@ -76,7 +77,8 @@ function AddRateForm({ actorId, onDone }) {
       <FieldBox label="Effective from" required bare className="w-auto">
         <Input type="date" aria-label="Effective from" value={effectiveFrom} onChange={(e) => setEffectiveFrom(e.target.value)} />
       </FieldBox>
-      <div className="ml-auto flex items-center gap-2">
+      {/* The Type box matches the 40px inputs, and mb-1.5 centres the small buttons on them. */}
+      <div className="mb-1.5 ml-auto flex items-center gap-2">
         <Button type="button" variant="ghost" size="sm" onClick={onDone}>Cancel</Button>
         <Button type="submit" size="sm" disabled={!ready || add.isPending}>Save rate</Button>
       </div>

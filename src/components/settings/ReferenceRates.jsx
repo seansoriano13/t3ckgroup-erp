@@ -107,7 +107,8 @@ function OverrideForm({ today }) {
           containerClassName="w-32"
         />
       </FieldBox>
-      <Button type="submit" size="sm" disabled={!ready || save.isPending}>
+      {/* mb-1.5 centres the small button on the 40px boxes beside it. */}
+      <Button type="submit" size="sm" className="mb-1.5" disabled={!ready || save.isPending}>
         Override
       </Button>
     </form>

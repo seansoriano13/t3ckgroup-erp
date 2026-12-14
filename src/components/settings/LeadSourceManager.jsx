@@ -88,7 +88,8 @@ export default function LeadSourceManager() {
                 required
               />
             </div>
-            <div className="flex items-center gap-2">
+            {/* sm:mb-1 centres the buttons on the 40px boxes beside them. */}
+            <div className="flex items-center gap-2 sm:mb-1">
               <Button
                 type="button"
                 variant="outline"

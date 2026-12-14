@@ -84,7 +84,7 @@ export function DetailRow({ label, children }) {
 }
 
 /** Avatar + name + department, resolving the photo the same way every queue does. */
-/** wrapDetail: below 1280px the second line (department or client) wraps instead of being cut, for narrow table columns. */
+/** wrapDetail: the second line (department or client) wraps instead of being cut, for narrow table columns. */
 export function PersonChip({ person, size = "sm", detail, wrapDetail = false }) {
   const avatarMap = useEmployeeAvatarMap();
   return (
@@ -92,7 +92,7 @@ export function PersonChip({ person, size = "sm", detail, wrapDetail = false }) 
       <Avatar name={person.name} src={avatarMap.get(person.id) || person.avatarPath} size={size} />
       <div className="min-w-0">
         <p className="truncate text-[13px] font-medium text-foreground">{person.name}</p>
-        {(detail ?? person.dept) && <p className={cn("truncate text-[11px] text-muted-foreground", wrapDetail && "max-xl:whitespace-normal max-xl:break-words")}>{detail ?? person.dept}</p>}
+        {(detail ?? person.dept) && <p className={cn("truncate text-[11px] text-muted-foreground", wrapDetail && "whitespace-normal break-words")}>{detail ?? person.dept}</p>}
       </div>
     </div>
   );

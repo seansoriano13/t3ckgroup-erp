@@ -77,6 +77,8 @@ export default function TransmittalFirstNumber() {
           <Button
             type="submit"
             variant="outline"
+            // mb-1 centres the shorter button on the 40px box beside it.
+            className="mb-1"
             disabled={save.isPending || !value.trim()}
           >
             Set first number
