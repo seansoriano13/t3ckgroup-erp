@@ -688,7 +688,8 @@ export const offsetService = {
    * other into losing a balance movement.
    *
    * `approvedHours` (#328) is the group total HR approves — defaults to the
-   * requested total, may not exceed it. The function spreads it across the
+   * requested total and may go over it (HR decides; the balance is the only
+   * ceiling). The function spreads it across the
    * day-rows' `approved_hours` and spends exactly that.
    */
   async handleOffsetLeaveDecision({ groupId, status, approvedHours, hrNotes, hrId }) {

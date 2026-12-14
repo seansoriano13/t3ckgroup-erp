@@ -98,10 +98,7 @@ function stubLeaveDecisionRpcs({ table, balanceColumn, names, refundIsGated, app
 
     if (args.p_status === "APPROVED") {
       approved = approvedHours ? parseFloat(args.p_approved_hours ?? hours) : hours
-      if (approvedHours) {
-        if (!(approved > 0)) throw new Error("Approved hours must be greater than zero.")
-        if (approved > hours) throw new Error("Approved hours cannot exceed the requested hours.")
-      }
+      if (approvedHours && !(approved > 0)) throw new Error("Approved hours must be greater than zero.")
       if (refundIsGated && employee.employment_status !== SIL_ELIGIBLE_STATUS) {
         throw new Error("Only Regular employees are eligible for SIL leave.")
       }

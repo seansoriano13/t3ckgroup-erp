@@ -8,9 +8,9 @@ import { db } from "@/test/db/store"
 import { makeEmployee, makeHrEmployee, makeOffsetLeave } from "@/test/factories"
 
 /**
- * HR's editable approval step for offset leave. Mirrors ApproveOvertimeModal,
- * except approved hours may not exceed what was requested — this spends a
- * banked balance rather than crediting one. Forward-ported from main (#198)
+ * HR's editable approval step for offset leave. Mirrors ApproveOvertimeModal.
+ * HR decides the figure, so approved hours may go over what was requested; the
+ * employee's balance is the only ceiling. Forward-ported from main (#198)
  * onto staging's group-level decision RPC (#328).
  */
 describe("ApproveOffsetModal", () => {
@@ -90,17 +90,34 @@ describe("ApproveOffsetModal", () => {
     expect(onSuccess).not.toHaveBeenCalled()
   })
 
-  it("will not submit more hours than were requested", async () => {
+  it("debits more hours than were requested when HR approves more", async () => {
     const leave = makeOffsetLeave({ employee_id: employee.id, hours: 8 })
     open(leave)
     const user = setupUser()
 
     const hoursField = screen.getByLabelText(/approved hours/i)
     await user.clear(hoursField)
-    await user.type(hoursField, "8.5")
+    await user.type(hoursField, "10")
+    await user.click(screen.getByRole("button", { name: /confirm approval/i }))
 
-    expect(screen.getByRole("button", { name: /confirm approval/i })).toBeDisabled()
+    await waitFor(() => expect(balanceOf(employee.id)).toBe(6))
+    expect(db.rows("offset_leaves")[0].approved_hours).toBe(10)
+    expect(onSuccess).toHaveBeenCalled()
+  })
+
+  it("still refuses more hours than the employee's balance", async () => {
+    const leave = makeOffsetLeave({ employee_id: employee.id, hours: 8 })
+    open(leave)
+    const user = setupUser()
+
+    const hoursField = screen.getByLabelText(/approved hours/i)
+    await user.clear(hoursField)
+    await user.type(hoursField, "20")
+    await user.click(screen.getByRole("button", { name: /confirm approval/i }))
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/only has 16 hrs balance/)))
     expect(db.rows("offset_leaves")[0].status).toBe("PENDING")
+    expect(balanceOf(employee.id)).toBe(16)
     expect(onSuccess).not.toHaveBeenCalled()
   })
 })

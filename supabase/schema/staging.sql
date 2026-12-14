@@ -18325,7 +18325,7 @@ begin
       -- ---- OFFSET ---------------------------------------------------------
       select 'OFFSET', o.id, o.leave_group_id, o.employee_id,
              o.date, o.start_time, o.end_time,
-             o.status, o.hours, 'Offset', o.reason
+             o.status, coalesce(o.approved_hours, o.hours), 'Offset', o.reason
         from public.offset_leaves o
         where o.date between p_from and p_to
       union all
@@ -24691,9 +24691,6 @@ BEGIN
     IF NOT (v_approved_hours > 0) THEN
       RAISE EXCEPTION 'Approved hours must be greater than zero.';
     END IF;
-    IF v_approved_hours > v_total_hours THEN
-      RAISE EXCEPTION 'Approved hours cannot exceed the requested hours.';
-    END IF;
   END IF;
 
   IF p_status = 'APPROVED' THEN
@@ -24731,7 +24728,8 @@ BEGIN
     approval_credits_snapshot = v_credits_snapshot,
     hr_processed_by = p_hr_id,
     -- The group total is split across its day-rows in proportion to each
-    -- day's requested hours; approved = requested leaves every row as asked.
+    -- day's requested hours; approved = requested leaves every row as asked,
+    -- and a larger approved total scales every row up the same way.
     approved_hours = CASE
       WHEN v_approved_hours IS NULL THEN NULL
       WHEN v_total_hours = 0 THEN 0
