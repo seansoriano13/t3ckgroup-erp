@@ -1,6 +1,16 @@
 [
     {
         "date": "2026-12-14",
+        "time": "07:51",
+        "title": "Tap a reply's quote to see the original message",
+        "version": "1.38.0",
+        "changes": [
+            "In every chat, tap or click the quoted message at the top of a reply to jump to the original message. The chat scrolls to it, loading older messages if needed, and briefly highlights it.",
+            "If the original message is no longer in the chat, a short note says so."
+        ]
+    },
+    {
+        "date": "2026-12-14",
         "time": "06:50",
         "title": "Layout tidying on phones, tablets and laptops (fixes 61-80)",
         "version": "1.37.0",

@@ -225,6 +225,7 @@ function MessageBubble({ entry, currentUserId, onReply, onReact, onUnsend }) {
 
   return (
     <div
+      data-chat-message-id={entry.id}
       className={cn(
         "flex gap-3 px-4 py-2 group",
         isMe ? "flex-row-reverse" : "flex-row",

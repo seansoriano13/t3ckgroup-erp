@@ -1573,6 +1573,7 @@ export default function GroupTaskDetailModal({
                   return (
                     <div
                       key={m.id}
+                      data-chat-message-id={m.id}
                       className={cn("flex gap-2 px-3 py-1.5", isMe ? "flex-row-reverse" : "flex-row")}
                     >
                       <Avatar
