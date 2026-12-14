@@ -8,7 +8,8 @@ import { describe, expect, it, vi, beforeEach } from "vitest"
 const calls = []
 let result = { data: [], error: null }
 
-vi.mock("@/lib/supabase", () => ({ supabase: {} }))
+// One mock only. "@/lib/supabase" is the same file, so a second, empty mock of it
+// raced this one and sometimes won ("supabase.from is not a function" in CI).
 vi.mock("../lib/supabase", () => {
   const chain = (table) => {
     const q = {
