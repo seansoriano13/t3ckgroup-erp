@@ -1,6 +1,16 @@
 [
     {
         "date": "2026-12-14",
+        "time": "08:55",
+        "title": "Overtime approvals can go over the hours asked",
+        "version": "1.40.0",
+        "changes": [
+            "HR can approve more overtime hours than the employee asked for. Approved as Offset, all the approved hours go to the employee's Offset balance. Approved as paid, the balance does not change.",
+            "The calendar shows an overtime's approved hours, so a larger approved figure shows there too."
+        ]
+    },
+    {
+        "date": "2026-12-14",
         "time": "08:37",
         "title": "Tap a reply's quote to see the original message",
         "version": "1.39.0",
