@@ -8,11 +8,13 @@ import { cn } from "@/lib/utils";
  * is `{ key, label, value, sub?, tone?, onOpen? }`; one with `onOpen` is a
  * button that opens the section it comes from. `tone` "warning" paints the
  * value in the warning colour. Values may wrap at narrow widths but never
- * overflow their column.
+ * overflow their column. The divider under the strip separates it from what
+ * follows, so it drops when nothing follows (an S0 Evaluation with no bid
+ * decision yet).
  */
 export default function NumbersStrip({ stats }) {
   return (
-    <ul className="grid grid-cols-2 gap-x-6 gap-y-4 border-b border-border pb-5 sm:grid-cols-4">
+    <ul className="grid grid-cols-2 gap-x-6 gap-y-4 border-b border-border pb-5 last:border-b-0 last:pb-0 sm:grid-cols-4">
       {stats.map((stat) => {
         const value = (
           <span

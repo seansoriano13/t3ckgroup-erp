@@ -363,7 +363,7 @@ export default function Tracker({ filters: f, handlers, suspended = false }) {
                         phone={column.key === "sor" ? "title" : "meta"}
                         className={cn(
                           HEAD,
-                          column.key === "sor" && "lg:min-w-[18rem]",
+                          column.key === "sor" && "lg:min-w-[15rem] 2xl:min-w-[18rem]",
                           column.key === "next-move" && NEXT_MOVE_WIDTH,
                         )}
                       >
@@ -429,7 +429,8 @@ export default function Tracker({ filters: f, handlers, suspended = false }) {
                           );
                         }
                         return (
-                          <TableCell key={column.key} className="lg:min-w-[11rem]">
+                          // "No client deadline" fits on one line in 8.5rem, on a tablet too; with the SOR at 15rem the table stays inside a 1280px laptop instead of cutting the Deadline off.
+                          <TableCell key={column.key} className="md:min-w-[8.5rem]">
                             <div className="flex flex-col gap-0.5">
                               <DeadlineText deadline={sor.deadline} />
                               <Age days={sor.ageDays} late={sor.lateCount > 0} />

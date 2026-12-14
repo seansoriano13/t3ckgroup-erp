@@ -155,12 +155,14 @@ export default function PoolTab({ access, departments }) {
                 }}
                 placeholder={list === "deals" ? "Search SORs, companies, owners…" : "Search people…"}
                 aria-label="Search"
-                className="h-8 rounded-lg border border-border bg-card pl-8 pr-3 text-sm outline-none"
+                className="h-8 rounded-lg border border-border bg-card pl-8 pr-3 text-sm text-ellipsis outline-none"
               />
             </div>
+            {/* On a phone Export CSV shrinks to its icon, so the search has room for its whole hint. */}
             {canViewAllFinancials && (
-              <Button type="button" variant="outline" size="sm" onClick={() => downloadLedgerCsv(deals)}>
-                <Download /> Export CSV
+              <Button type="button" variant="outline" size="sm" onClick={() => downloadLedgerCsv(deals)} title="Export CSV">
+                <Download aria-hidden="true" />
+                <span className="max-sm:sr-only">Export CSV</span>
               </Button>
             )}
           </div>

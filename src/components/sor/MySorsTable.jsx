@@ -211,8 +211,9 @@ export default function MySorsTable({ rows: unsortedRows, onOpen }) {
         <TableBody>
           {groups.map((group) => (
             <Fragment key={group.key}>
-              <TableRow className="hover:bg-transparent" data-testid={`my-sors-group-${group.key}`}>
-                <TableHead colSpan={5} className="h-9 bg-muted/40 max-md:col-span-3 text-xs font-semibold text-foreground">
+              {/* On a phone the group's shaded heading runs edge to edge, like a section break, not a box inside the card. */}
+              <TableRow className="hover:bg-transparent max-md:px-0! max-md:py-0!" data-testid={`my-sors-group-${group.key}`}>
+                <TableHead colSpan={5} className="h-9 bg-muted/40 max-md:col-span-3 max-md:flex max-md:items-center max-md:px-3 text-xs font-semibold text-foreground">
                   {group.label}
                   <span className="ml-2 tabular-nums font-normal text-muted-foreground">{group.rows.length}</span>
                 </TableHead>
