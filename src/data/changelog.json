@@ -1,12 +1,22 @@
 [
     {
         "date": "2026-12-14",
-        "time": "07:51",
+        "time": "08:37",
         "title": "Tap a reply's quote to see the original message",
-        "version": "1.38.0",
+        "version": "1.39.0",
         "changes": [
             "In every chat, tap or click the quoted message at the top of a reply to jump to the original message. The chat scrolls to it, loading older messages if needed, and briefly highlights it.",
             "If the original message is no longer in the chat, a short note says so."
+        ]
+    },
+    {
+        "date": "2026-12-14",
+        "time": "08:03",
+        "title": "Offset approvals can go over the hours asked",
+        "version": "1.38.0",
+        "changes": [
+            "HR can approve more Offset hours than the employee asked for. The only limit is the employee's Offset balance.",
+            "The calendar shows an Offset's approved hours, the same way it already does for overtime."
         ]
     },
     {

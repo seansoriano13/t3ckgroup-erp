@@ -102,6 +102,19 @@ describe("calendar_entries()", () => {
         }
     })
 
+    it("shows an Offset's approved hours, like Overtime, even when HR approved more than asked", async () => {
+        const id = await insert("offset_leaves", {
+            employee_id: ids.outsider, date: DAY, hours: 4, approved_hours: 6, reason: REASON, status: "APPROVED",
+        })
+        try {
+            const row = (await read("ordinary", false)).find((r) => r.id === id)
+            expect(Number(row.hours)).toBe(6)
+        } finally {
+            await svc().from("offset_leaves").delete().eq("id", id)
+            created.offset_leaves = created.offset_leaves.filter((x) => x !== id)
+        }
+    })
+
     it("gives an anonymous caller nothing", async () => {
         const { data, error } = await anonymousClient().rpc("calendar_entries", { p_from: FROM, p_to: TO, p_include_pending: false })
         expect(error || (data ?? []).length === 0).toBeTruthy()

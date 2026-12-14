@@ -671,7 +671,7 @@ function EmployeeFormModal({ isOpen, employee, onClose }) {
               parts.push(`${approvedFutureSil.length} approved SIL leave${approvedFutureSil.length > 1 ? "s" : ""} (${hrs} hrs)`);
             }
             if (approvedFutureOffset.length) {
-              const hrs = approvedFutureOffset.reduce((s, l) => s + (parseFloat(l.hours) || 0), 0);
+              const hrs = approvedFutureOffset.reduce((s, l) => s + (parseFloat(l.approved_hours ?? l.hours) || 0), 0);
               parts.push(`${approvedFutureOffset.length} approved Offset${approvedFutureOffset.length > 1 ? "s" : ""} (${hrs} hrs)`);
             }
 
