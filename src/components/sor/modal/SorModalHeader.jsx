@@ -345,7 +345,8 @@ export default function SorModalHeader({
   );
 
   return (
-    <div className="flex shrink-0 flex-col gap-2.5 border-b border-border/60 px-5 pt-3 pb-3 max-sm:gap-2 max-sm:pt-2 max-sm:pb-2 sm:px-8">
+    // px-6 on a phone: the title and the client line up with the tabs' words and the page under them (24px in).
+    <div className="flex shrink-0 flex-col gap-2.5 border-b border-border/60 px-6 pt-3 pb-3 max-sm:gap-2 max-sm:pt-2 max-sm:pb-2 sm:px-8">
       {/* Phones: the buttons share the code line, and the title takes the full width below it,
           instead of wrapping in a narrow column beside the buttons. */}
       <div className={cn("flex items-start justify-between gap-3 sm:gap-6", isEditing ? "max-sm:flex-wrap" : "max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-x-3 max-sm:gap-y-0")}>

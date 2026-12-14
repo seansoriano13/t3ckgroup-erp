@@ -74,7 +74,8 @@ export default function RegistrationField({ field, ctx, disabled = false }) {
     case "sales_reference":
       return (
         <div className="space-y-2">
-          {/* On a small phone the button moves under the field, so the label is not squeezed onto two lines. */}
+          {/* On a small phone the button moves under the field, so the label is not squeezed onto two lines.
+              12px in on the left, so there it lines up with the field's words and the note under it. */}
           <div className="flex flex-wrap gap-x-2">
             <TextField
               label={field.label}
@@ -92,7 +93,7 @@ export default function RegistrationField({ field, ctx, disabled = false }) {
                 onClick={ctx.handleFetchFromOdoo}
                 disabled={disabled || ctx.fetchingOdoo || !isValidSalesReference(form.sales_reference || "")}
                 title="Pull the customer and the product list from this quotation in Odoo"
-                className="m-1 whitespace-nowrap"
+                className="my-1 mr-1 ml-3 whitespace-nowrap"
               >
                 {ctx.fetchingOdoo ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
                 Fetch from Odoo

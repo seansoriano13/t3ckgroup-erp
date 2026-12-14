@@ -17,6 +17,8 @@ export const SHORT_QUERY = "(max-height: 820px)";
 
 /** Under the laptop band's 1024px floor (tablets and phones). */
 export const BELOW_LAPTOP_QUERY = "(max-width: 1023.98px)";
+/** The narrow end of the laptop band, e.g. a 1024px tablet held sideways, where a long filter row runs out of room. */
+export const NARROW_LAPTOP_QUERY = "(min-width: 1024px) and (max-width: 1099.98px)";
 /** The sidebar defaults to its icon rail under 1280px. */
 export const RAIL_QUERY = "(max-width: 1279.98px)";
 

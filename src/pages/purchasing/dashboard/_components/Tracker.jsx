@@ -37,7 +37,7 @@ import { Age, DeadlineText, MoveText, StageCircle } from "./trackerParts";
 import { ALL, FILED_INCLUDED, NO_CANVASS } from "./useTrackerFilters";
 import { useStandingLabel } from "./useStandingLabel";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
-import { RAIL_QUERY } from "@/hooks/useScreenBand";
+import { BELOW_LAPTOP_QUERY, RAIL_QUERY } from "@/hooks/useScreenBand";
 
 /**
  * The Purchasing Dashboard's tracker: one row per SOR, one circle per stage of
@@ -267,6 +267,7 @@ export default function Tracker({ filters: f, handlers, suspended = false }) {
 
   const [order, chooseOrder] = useTrackerOrder(user?.id);
   const stageColumnsHidden = useMediaQuery(RAIL_QUERY);
+  const belowLaptop = useMediaQuery(BELOW_LAPTOP_QUERY);
 
   const today = useMemo(() => new Date(), []);
   const tracker = useMemo(
@@ -330,8 +331,11 @@ export default function Tracker({ filters: f, handlers, suspended = false }) {
       </p>
     ) : null;
 
+  // On a tablet one chip stays on the line (the rest fold into Filters), so the
+  // download button does not drop onto a row of its own.
   const toolbar = (
     <FilterBar
+      inlineChips={belowLaptop ? 1 : undefined}
       {...trackerBar(f, data, { list: TRACKER_COLUMNS, hidden: columns.hidden, toggle: columns.toggle }, exportRows, { order, choose: chooseOrder })}
     />
   );

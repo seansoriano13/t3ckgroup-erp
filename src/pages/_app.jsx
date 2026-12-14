@@ -42,8 +42,9 @@ export default function AppLayout() {
     calendarFullScreen ||
     location.pathname.startsWith("/super-admin/flow-canvas") ||
     location.pathname.startsWith("/flow-versions/") ||
-    (location.pathname.startsWith("/sors") &&
-      !location.pathname.startsWith("/sors/commission"));
+    // Only the register itself: a wrong /sors/... link shows the "Page not found" page, which
+    // needs its usual margins. The Commission pages under /sors stay ordinary pages too.
+    /^\/sors\/?$/.test(location.pathname);
 
   if (
     location.pathname === "/login" ||

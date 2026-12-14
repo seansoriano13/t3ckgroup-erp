@@ -514,6 +514,7 @@ function MeetingRequestForm({ onClose, initial = {}, editing = null, resend = fa
               onChange={(e) => setMeetingLink(e.target.value)}
               placeholder="Paste the link, e.g. https://meet.google.com/..."
               containerClassName="w-full"
+              className="h-[46px]"
             />
             <FieldProblem field="link" message={problemAt('link')} />
             <p className="mt-1 text-xs text-muted-foreground" data-testid="link-hint">The link must start with http:// or https://</p>
@@ -528,7 +529,8 @@ function MeetingRequestForm({ onClose, initial = {}, editing = null, resend = fa
             max={latestDate(now)}
             onChange={(e) => setDate(e.target.value)}
             containerClassName="w-full"
-            className="font-semibold"
+            // 46px like this form's pickers, so Date sits level with Venue beside it (and To with Date).
+            className="h-[46px] font-semibold"
           />
           <FieldProblem field="date" message={problemAt('date')} />
         </div>
@@ -542,7 +544,7 @@ function MeetingRequestForm({ onClose, initial = {}, editing = null, resend = fa
               max={latestDate(now)}
               onChange={(e) => setDateTo(e.target.value)}
               containerClassName="w-full"
-              className="font-semibold"
+              className="h-[46px] font-semibold"
             />
             <FieldProblem field="dateTo" message={problemAt('dateTo')} />
           </div>

@@ -1,6 +1,18 @@
 [
     {
         "date": "2026-12-15",
+        "time": "06:42",
+        "title": "Layout tidying on phones, tablets and laptops (fixes 181-200)",
+        "version": "1.46.0",
+        "changes": [
+            "Boxes and buttons that sat side by side at different heights now match: the Other costs bin, the New Meeting date, the Edit Employee department boxes, the commission Export button, the purchasing dashboard chips, the filter bookmark button and the sidebar's Create button.",
+            "Edges line up again in the New Group Task members list, the Register SOR Fetch from Odoo button, the SOR window's title on a phone and Bid Decisions cards on a phone.",
+            "Filter rows on the Canvasses, Group Tasks, My Tasks, Order Monitoring and SOR Register pages stay on one line on tablets, instead of dropping one button onto a line of its own.",
+            "A wrong SOR link's Page not found page keeps its margins, and the Chats window's empty message no longer leaves one word alone."
+        ]
+    },
+    {
+        "date": "2026-12-15",
         "time": "05:00",
         "title": "Layout tidying on phones, tablets and laptops (fixes 161-180)",
         "version": "1.45.0",

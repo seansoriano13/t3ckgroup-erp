@@ -1,6 +1,8 @@
 import { useMemo } from "react";
 import { CircleDot, GitBranch, KeyRound, Workflow } from "lucide-react";
 import FilterBar from "../ui/FilterBar";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { BELOW_LAPTOP_QUERY } from "@/hooks/useScreenBand";
 import { FilterSelect } from "../ui/FilterDropdown";
 import PeriodFilter from "../ui/PeriodFilter";
 import {
@@ -44,9 +46,13 @@ const chipProps = { className: "h-9 w-auto gap-2 px-2.5", wrapperClassName: "w-a
 export default function MySorsFilterBar({ rows, filters, onChange, onClearAll, saveDefault }) {
   const options = useMemo(() => mySorsFilterOptions(rows), [rows]);
   const activeCount = [filters.flow !== MY_SORS_ALL, filters.period !== ""].filter(Boolean).length;
+  // On a tablet one chip stays on the line (Why I'm on it folds into Filters), so the
+  // bookmark button does not drop onto a row of its own.
+  const belowLaptop = useMediaQuery(BELOW_LAPTOP_QUERY);
 
   return (
     <FilterBar
+      inlineChips={belowLaptop ? 1 : undefined}
       search={{
         value: filters.search,
         onChange: (v) => onChange("search", v),
