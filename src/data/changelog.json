@@ -1,6 +1,20 @@
 [
     {
         "date": "2026-12-15",
+        "time": "05:00",
+        "title": "Layout tidying on phones, tablets and laptops (fixes 161-180)",
+        "version": "1.45.0",
+        "changes": [
+            "On approval lists, the client or department under a person's name now wraps onto a second line instead of being cut off.",
+            "On the Purchasing dashboard and Order Monitoring, the next-move line now wraps on laptops, so the days at the end are never cut off.",
+            "On a phone, the Leave categories list in HR settings keeps its Deactivate buttons inside each row, and the Add button is shorter so the name box shows its hint.",
+            "In the IPAS lists, a switched-off option now shows its name with the Deactivated tag under it, instead of squeezing the name down to two letters.",
+            "Add buttons now sit level with the box beside them in the IPAS lists, Request units, Leave categories, Venues, Markup presets, Reference rates, Lead sources, Employee groups, Commission rates, Next IPAS number, TG03 first number and the Raise IPAS check.",
+            "Pickers next to a text box now match its height: the Unit picker on a Purchase Request (and it now fills its column), the document kind pickers, the Commission rate type and the Module filter on Files."
+        ]
+    },
+    {
+        "date": "2026-12-15",
         "time": "03:33",
         "title": "Layout tidying on phones, tablets and laptops (fixes 141-160)",
         "version": "1.44.0",

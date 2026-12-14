@@ -225,7 +225,8 @@ export default function NewPurchaseRequestDialog({ open, onOpenChange, onOpened 
                   />
                 </FieldBox>
                 <FieldBox bare label="Unit">
-                  <SelectField options={unitOptions} value={item.unit || defaultUnit} onChange={setItem(item.key, "unit")} />
+                  {/* 40px tall and full width: the same height as Quantity beside it, and the full width of its column. */}
+                  <SelectField options={unitOptions} value={item.unit || defaultUnit} onChange={setItem(item.key, "unit")} className="w-full data-[size=default]:h-10" />
                 </FieldBox>
               </div>
               {quantityTooBig(item) && (

@@ -84,7 +84,8 @@ export default function NextIpasNumber({ isSuperAdmin = false }) {
               placeholder={`above ${highest}, e.g. ${highest + 1}`}
             />
           </FieldBox>
-          <Button type="submit" variant="outline" disabled={save.isPending || !digits}>
+          {/* mb-1 centres the shorter button on the 40px box beside it. */}
+          <Button type="submit" variant="outline" className="mb-1" disabled={save.isPending || !digits}>
             Set next number
           </Button>
         </form>

@@ -152,8 +152,8 @@ export default function IpasOptionListEditor({ list, isSuperAdmin = false, readO
       {isDocumentKind && !readOnly && <IpasFileRulesSwitches isSuperAdmin={isSuperAdmin} />}
       {!readOnly && (
       <form
-        // On a phone the document kind's two pickers and Add move under the name box, so nothing runs off the screen.
-        className={`flex items-end gap-2 ${isDocumentKind ? "max-md:flex-wrap" : ""}`}
+        // On a phone the document kind's two pickers and Add move under the name box, so nothing runs off the screen. Add sits level with the name box, and the pickers match its 40px height.
+        className={`flex items-center gap-2 ${isDocumentKind ? "max-md:flex-wrap" : ""}`}
         onSubmit={(e) => {
           e.preventDefault();
           if (!busy && label.trim()) add.mutate();
@@ -173,14 +173,14 @@ export default function IpasOptionListEditor({ list, isSuperAdmin = false, readO
               options={APPLIES_TO_OPTIONS}
               value={appliesTo}
               onChange={setAppliesTo}
-              className="w-auto"
+              className="w-auto data-[size=default]:h-10"
               aria-label="New document kind: Source"
             />
             <SelectField
               options={USED_FOR_OPTIONS}
               value={usedFor}
               onChange={setUsedFor}
-              className="w-auto"
+              className="w-auto data-[size=default]:h-10"
               aria-label="New document kind: used for"
             />
           </>
@@ -228,17 +228,20 @@ export default function IpasOptionListEditor({ list, isSuperAdmin = false, readO
               )}
 
               <div className="min-w-0 flex-1">
-                <span
-                  title={option.system_key ? SYSTEM_KEY_HINT : undefined}
-                  className={`block truncate text-[13px] font-medium ${
-                    option.active ? "text-foreground" : "text-muted-foreground line-through"
-                  }`}
-                >
-                  {option.label}
-                </span>
+                {/* The Deactivated badge sits after the name and drops under it when the row is narrow, so the name is never squeezed out. */}
+                <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <span
+                    title={option.system_key ? SYSTEM_KEY_HINT : undefined}
+                    className={`block min-w-0 max-w-full truncate text-[13px] font-medium ${
+                      option.active ? "text-foreground" : "text-muted-foreground line-through"
+                    }`}
+                  >
+                    {option.label}
+                  </span>
+                  {!option.active && <StatusBadge theme="mauve" label="Deactivated" />}
+                </div>
                 {!readOnly && isLocked(option) && <span className="block text-xs text-muted-foreground">{FILED_HINT}</span>}
               </div>
-              {!option.active && <StatusBadge theme="mauve" label="Deactivated" />}
 
               {isDocumentKind && !readOnly && (
                 // Below 1280px the three pickers take their own line under the name, which keeps the name readable.
