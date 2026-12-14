@@ -1,6 +1,16 @@
 [
     {
         "date": "2026-12-14",
+        "time": "08:03",
+        "title": "Offset approvals can go over the hours asked",
+        "version": "1.38.0",
+        "changes": [
+            "HR can approve more Offset hours than the employee asked for. The only limit is the employee's Offset balance.",
+            "The calendar shows an Offset's approved hours, the same way it already does for overtime."
+        ]
+    },
+    {
+        "date": "2026-12-14",
         "time": "06:50",
         "title": "Layout tidying on phones, tablets and laptops (fixes 61-80)",
         "version": "1.37.0",

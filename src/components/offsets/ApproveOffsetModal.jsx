@@ -10,10 +10,11 @@ import { FieldBox } from "@/components/ui/FieldBox";
 
 /**
  * HR approves an offset leave request, editing the hours actually debited
- * before the employee's balance is spent — mirrors ApproveOvertimeModal, but
- * capped at the requested hours since this spends a banked balance rather
- * than crediting one. `request` is a grouped entry (groupLeaveRows), so the
- * hours are the application's total across all its days.
+ * before the employee's balance is spent — mirrors ApproveOvertimeModal. HR
+ * decides the figure, so it may be more or less than was requested; the only
+ * ceiling is the employee's balance, which the server checks. `request` is a
+ * grouped entry (groupLeaveRows), so the hours are the application's total
+ * across all its days.
  */
 export default function ApproveOffsetModal({ isOpen, onClose, request, hrId, onSuccess }) {
   const [approvedHours, setApprovedHours] = useState('');
@@ -26,12 +27,12 @@ export default function ApproveOffsetModal({ isOpen, onClose, request, hrId, onS
   if (!isOpen || !request) return null;
 
   const parsedHours = parseFloat(approvedHours);
-  const isValid = Number.isFinite(parsedHours) && parsedHours > 0 && parsedHours <= request.hours;
+  const isValid = Number.isFinite(parsedHours) && parsedHours > 0;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!isValid) {
-      toast.error(`Enter a number of hours greater than zero and no more than ${request.hours}.`);
+      toast.error('Enter a number of hours greater than zero.');
       return;
     }
 
@@ -88,14 +89,13 @@ export default function ApproveOffsetModal({ isOpen, onClose, request, hrId, onS
               type="number"
               step="0.5"
               min="0"
-              max={request.hours}
               value={approvedHours}
               onChange={(e) => setApprovedHours(e.target.value)}
               containerClassName="w-full" className="font-semibold"
               required
             />
             <p className="text-[11px] font-semibold text-muted-foreground mt-1.5">
-              This many hours will be deducted from the employee's offset balance. Cannot exceed the {request.hours} hrs requested.
+              This many hours will be deducted from the employee's offset balance. It can be more or less than the {request.hours} hrs requested.
             </p>
           </div>
 

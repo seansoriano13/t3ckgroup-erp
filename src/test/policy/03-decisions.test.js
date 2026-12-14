@@ -823,8 +823,33 @@ describe("approving Offset leave with edited hours (#328)", () => {
         await expectOffsetBalance(ids.ordinary, 30)
     })
 
-    it("refuses more hours than were requested", async () => {
+    it("approves more hours than were requested, split across the days, and spends that many", async () => {
         await setBalances(ids.ordinary, { offset: 20 })
+        const group = await makeLeaveGroup("offset_leaves", {
+            employeeId: ids.ordinary,
+            dates: ["2026-05-11", "2026-05-12"],
+            hoursPerDay: 4,
+        })
+        cleanup.push(() => svc().from("offset_leaves").delete().eq("leave_group_id", group))
+
+        await rpcAs(hr, "decide_offset_leave_decision", {
+            p_group_id: group,
+            p_status: "APPROVED",
+            p_approved_hours: 11,
+            p_hr_notes: null,
+            p_hr_id: ids.hr,
+        })
+        await expectOffsetBalance(ids.ordinary, 9)
+        const { data } = await svc().from("offset_leaves").select("approved_hours").eq("leave_group_id", group).order("date")
+        expect(data.map((r) => Number(r.approved_hours))).toEqual([5.5, 5.5])
+
+        // Undo refunds what was spent.
+        await rpcAs(hr, "undo_offset_leave_decision", { p_group_id: group, p_hr_id: ids.hr })
+        await expectOffsetBalance(ids.ordinary, 20)
+    })
+
+    it("still refuses more hours than the employee's balance", async () => {
+        await setBalances(ids.ordinary, { offset: 5 })
         const group = await makeLeaveGroup("offset_leaves", {
             employeeId: ids.ordinary,
             dates: ["2026-05-11"],
@@ -835,12 +860,12 @@ describe("approving Offset leave with edited hours (#328)", () => {
         const message = await rpcExpectingFailure(hr, "decide_offset_leave_decision", {
             p_group_id: group,
             p_status: "APPROVED",
-            p_approved_hours: 5,
+            p_approved_hours: 6,
             p_hr_notes: null,
             p_hr_id: ids.hr,
         })
-        expect(message).toMatch(/cannot exceed/i)
-        await expectOffsetBalance(ids.ordinary, 20)
+        expect(message).toMatch(/only has/i)
+        await expectOffsetBalance(ids.ordinary, 5)
     })
 
     it("still refuses an applicant approving their own leave, even with hours", async () => {
