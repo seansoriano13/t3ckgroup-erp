@@ -152,13 +152,14 @@ export default function IpasOptionListEditor({ list, isSuperAdmin = false, readO
       {isDocumentKind && !readOnly && <IpasFileRulesSwitches isSuperAdmin={isSuperAdmin} />}
       {!readOnly && (
       <form
-        className="flex items-end gap-2"
+        // On a phone the document kind's two pickers and Add move under the name box, so nothing runs off the screen.
+        className={`flex items-end gap-2 ${isDocumentKind ? "max-md:flex-wrap" : ""}`}
         onSubmit={(e) => {
           e.preventDefault();
           if (!busy && label.trim()) add.mutate();
         }}
       >
-        <div className="flex-1">
+        <div className={`flex-1 ${isDocumentKind ? "max-md:basis-full" : ""}`}>
           <Input
             value={label}
             onChange={(e) => setLabel(e.target.value)}
@@ -201,7 +202,7 @@ export default function IpasOptionListEditor({ list, isSuperAdmin = false, readO
             <li
               key={option.id}
               data-testid="ipas-option-row"
-              className={`flex items-center gap-2 px-3 py-2 sm:gap-3 sm:px-4 sm:py-2.5 ${option.active ? "" : "bg-muted/30"}`}
+              className={`flex items-center gap-2 px-3 py-2 sm:gap-3 sm:px-4 sm:py-2.5 ${isDocumentKind ? "max-xl:flex-wrap" : ""} ${option.active ? "" : "bg-muted/30"}`}
             >
               {!readOnly && (
               <div className="flex shrink-0 sm:flex-col">
@@ -240,7 +241,8 @@ export default function IpasOptionListEditor({ list, isSuperAdmin = false, readO
               {!option.active && <StatusBadge theme="mauve" label="Deactivated" />}
 
               {isDocumentKind && !readOnly && (
-                <>
+                // Below 1280px the three pickers take their own line under the name, which keeps the name readable.
+                <div className="flex items-center gap-2 sm:gap-3 max-xl:order-last max-xl:basis-full max-xl:flex-wrap">
                   <SelectField
                     size="sm"
                     options={APPLIES_TO_OPTIONS}
@@ -270,7 +272,7 @@ export default function IpasOptionListEditor({ list, isSuperAdmin = false, readO
                     className="w-auto"
                     aria-label={`${option.label}: required before`}
                   />
-                </>
+                </div>
               )}
 
               {!readOnly && (

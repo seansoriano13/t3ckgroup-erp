@@ -69,6 +69,8 @@ function CopyIdButton({ id, className = "" }) {
 const STICKY_ACTIONS = "sticky right-0 z-[1] text-right";
 // Balances and Role Flags only fit from 1600px; below that they live in the Edit window.
 const WIDE_ONLY = "hidden min-[1600px]:table-cell";
+// Its own column from 1440 to 1599px; from 1600px it sits under the department (the page does not get wider).
+const SUB_DEPT_COLUMN = "hidden min-[1440px]:max-[1599.98px]:table-cell";
 // Hidden from 768 to 1023px only: the phone cards and laptops still show it.
 const TABLET_HIDDEN = "md:max-lg:hidden";
 
@@ -355,8 +357,9 @@ export default function EmployeeManagement() {
                     <TableHead id="email" phone="meta" className={TABLET_HIDDEN}>Email</TableHead>
                     {/* On a tablet the department moves under the role, so Status keeps its room. */}
                     <TableHead id="department" phone="meta" className={TABLET_HIDDEN}>Department</TableHead>
-                    {/* Sub-department only has room from 1440px. */}
-                    <TableHead id="sub-dept" phone="hide" className="hidden min-[1440px]:table-cell">Sub-Dept</TableHead>
+                    {/* Sub-department only has room from 1440px. From 1600px Balances and Role Flags join, and the page stays the
+                        same width, so the sub-department moves under the department instead of pushing Role Flags under Actions. */}
+                    <TableHead id="sub-dept" phone="hide" className={SUB_DEPT_COLUMN}>Sub-Dept</TableHead>
                     <TableHead id="role" phone="badge">Role</TableHead>
                     <TableHead id="status" phone="hide">Status</TableHead>
                     <TableHead id="company" phone="hide" className={TABLET_HIDDEN}>Company</TableHead>
@@ -427,8 +430,13 @@ export default function EmployeeManagement() {
                             text={emp.department || "-"}
                             search={searchTerm}
                           />
+                          {emp.subDepartment && (
+                            <p className="hidden text-xs min-[1600px]:block">
+                              <HighlightText text={emp.subDepartment} search={searchTerm} />
+                            </p>
+                          )}
                         </TableCell>
-                        <TableCell className="hidden text-sm text-muted-foreground min-[1440px]:table-cell">
+                        <TableCell className={`text-sm text-muted-foreground ${SUB_DEPT_COLUMN}`}>
                           <HighlightText
                             text={emp.subDepartment || "-"}
                             search={searchTerm}

@@ -1,6 +1,17 @@
 [
     {
         "date": "2026-12-15",
+        "time": "03:33",
+        "title": "Layout tidying on phones, tablets and laptops (fixes 141-160)",
+        "version": "1.44.0",
+        "changes": [
+            "On a phone, the Purchasing settings no longer run off the screen: the document kinds, Next IPAS number, TG03 first number and Request units now fit, and a phone held sideways gets the short dashboard banner.",
+            "On tablets and an iPad held sideways, document kind names, the Purchasing Dashboard deadline, Bid Decision offers and client names, SOR key facts and the purchase request ready line now show whole.",
+            "Number and time boxes in Settings (ageing rules, delivery deadline, reference rates, landed cost add-ons, meal breaks), the follow-up cadence and the Transmittal origin now sit on the same line as their labels, and HR Management fits a large desktop screen."
+        ]
+    },
+    {
+        "date": "2026-12-15",
         "time": "00:47",
         "title": "Layout tidying on phones, tablets and laptops (fixes 121-140)",
         "version": "1.43.0",

@@ -70,7 +70,7 @@ export default function PurchasingSettings({ isSuperAdmin = false, readOnly = fa
         {isSuperAdmin && <TransmittalFirstNumber />}
       </div>
 
-      <section className="rounded-xl border border-border bg-card p-5 shadow-sm">
+      <section className="rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5">
         <RequestUnitsSettings />
       </section>
 
