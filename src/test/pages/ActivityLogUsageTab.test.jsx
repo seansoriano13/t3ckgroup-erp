@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor, fireEvent } from "@testing-library/react";
 import { renderWithProviders } from "../support";
 import SuperAdminActivityLogPage from "../../pages/super-admin/activity-log/index";
+import { addDays } from "date-fns";
+import { manilaDate, parseManilaDate } from "../../lib/manilaDate";
 
 const auth = vi.hoisted(() => ({ user: null }));
 
@@ -54,19 +56,31 @@ describe("Activity Log Usage tab", () => {
     vi.clearAllMocks();
   });
 
-  it("shows the Usage tab to a Super Admin, with active people, pages and last time online", async () => {
+  it("shows the Usage tab to a Super Admin, with headline numbers, charts and the tables behind them", async () => {
     auth.user = { id: "p1", name: "Alice", isSuperAdmin: true, is_super_admin: true, is_hr: true };
     renderWithProviders(<SuperAdminActivityLogPage />);
     fireEvent.click(await screen.findByRole("tab", { name: "Usage" }));
-    await waitFor(() => expect(screen.getByText("Active people per day")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("Overview")).toBeInTheDocument());
+    // Headline: one of two people active, and the stats beside it.
+    expect(screen.getByText("Active people")).toBeInTheDocument();
+    expect(screen.getByText("50% of 2 people opened the app")).toBeInTheDocument();
+    // "Weekly active" needs 7 days in the overview; this one has a single day (see usageStats.test.js).
+    for (const label of ["Daily average", "Stickiness", "Page visits", "Visits per person", "Not active"]) {
+      expect(screen.getByText(label)).toBeInTheDocument();
+    }
     expect(screen.getByText("Most used pages")).toBeInTheDocument();
-    expect(screen.getByText("Last time online")).toBeInTheDocument();
-    // Actions per module: a total per module, and a module with no actions still has its row.
+    expect(screen.getByText("Busiest days of the week")).toBeInTheDocument();
+    expect(screen.getByText("Use by department")).toBeInTheDocument();
+    expect(screen.getByText("How often people came")).toBeInTheDocument();
+    expect(screen.getByText("Active people per day")).toBeInTheDocument();
+    // Actions per module: a total per module, ranked, and a module with no actions still has its row.
     expect(await screen.findByText("Actions per module")).toBeInTheDocument();
-    expect(await screen.findByText("7")).toBeInTheDocument();
-    expect(screen.getByText("No actions")).toBeInTheDocument();
+    expect(screen.getByText("— 7 in all")).toBeInTheDocument();
+    // IPAS is both a most used page and a module.
+    expect(screen.getAllByText("IPAS").length).toBe(2);
+    // Who used the app: a person with no visits still shows.
+    expect(screen.getByText("Who used the app")).toBeInTheDocument();
     expect(screen.getAllByText("Alice").length).toBeGreaterThan(0);
-    // A person with no visits still shows.
     expect(screen.getByText("Bob")).toBeInTheDocument();
     expect(screen.getByText("No visits in the last 90 days")).toBeInTheDocument();
   });
@@ -75,11 +89,59 @@ describe("Activity Log Usage tab", () => {
     auth.user = { id: "p1", name: "Alice", isSuperAdmin: true, is_super_admin: true, is_hr: true };
     renderWithProviders(<SuperAdminActivityLogPage />);
     fireEvent.click(await screen.findByRole("tab", { name: "Usage" }));
-    await screen.findByText("Active people per day");
+    await screen.findByText("Overview");
   };
+
+  it("compares with the days before when the database still has them", async () => {
+    const { usageService } = await import("../../services/usageService");
+    const original = usageService.getUsageOverview.getMockImplementation();
+    let currentFrom = null;
+    usageService.getUsageOverview.mockImplementation(async ({ from }) => {
+      currentFrom ??= from;
+      return from === currentFrom
+        ? {
+            days: [{ day: "2026-12-10", people: 2, person_ids: ["p1", "p2"] }],
+            pages: [{ page: "IPAS", visits: 8, people: 2 }],
+            people: [
+              { id: "p1", name: "Alice", department: "SALES", last_online: "2026-12-10T02:00:00Z", visits: 6, days: 1 },
+              { id: "p2", name: "Bob", department: "SALES", last_online: "2026-12-10T02:00:00Z", visits: 2, days: 1 },
+            ],
+          }
+        : {
+            days: [{ day: "2026-11-01", people: 1, person_ids: ["p1"] }],
+            pages: [{ page: "IPAS", visits: 4, people: 1 }],
+            people: [
+              { id: "p1", name: "Alice", department: "SALES", last_online: "2026-11-01T02:00:00Z", visits: 4, days: 1 },
+              { id: "p2", name: "Bob", department: "SALES", last_online: null, visits: 0, days: 0 },
+            ],
+          };
+    });
+    try {
+      await openUsage();
+      // Two reads: the range, then the 30 days before it.
+      await waitFor(() => expect(usageService.getUsageOverview).toHaveBeenCalledTimes(2));
+      // Active people 1 -> 2 and page visits 4 -> 8: both up 100%.
+      expect((await screen.findAllByText("Up 100%")).length).toBeGreaterThanOrEqual(2);
+      expect(screen.getAllByText("vs the 30 days before").length).toBeGreaterThan(0);
+    } finally {
+      usageService.getUsageOverview.mockImplementation(original);
+    }
+  });
+
+  it("does not compare a range whose days before are already deleted", async () => {
+    const { usageService } = await import("../../services/usageService");
+    await openUsage();
+    await waitFor(() => expect(usageService.getUsageOverview).toHaveBeenCalledTimes(2));
+    const { to } = usageService.getUsageOverview.mock.calls[0][0];
+    // 60 days: the 60 before reach back 120 days, past the 90 the database keeps.
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: manilaDate(addDays(parseManilaDate(to), -59)) } });
+    expect(await screen.findByText(/Too far back to compare/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText(/vs the \d+ days before/)).not.toBeInTheDocument());
+  });
 
   it("lets a day be opened to read every name without hovering", async () => {
     await openUsage();
+    fireEvent.click(screen.getByRole("button", { name: "Show the daily list" }));
     const toggle = screen.getByRole("button", { name: /Show everyone active on/ });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(toggle);
