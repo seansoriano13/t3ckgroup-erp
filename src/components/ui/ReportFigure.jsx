@@ -59,7 +59,10 @@ export default function ReportFigure({ label, figure, note, stats = [], chart, c
     <dl
       className={cn(
         "grid gap-x-6 gap-y-4",
-        hasHeadline ? "grid-cols-2" : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]",
+        hasHeadline
+          ? "grid-cols-2"
+          : // Four counts in three columns left one alone on its own row: two by two until they fit on one line.
+            cn("grid-cols-2 lg:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]", stats.length !== 4 && "sm:grid-cols-3"),
         listClassName,
       )}
     >

@@ -1,6 +1,19 @@
 [
     {
         "date": "2026-12-14",
+        "time": "22:16",
+        "title": "Layout tidying on phones, tablets and laptops (fixes 81-100)",
+        "version": "1.41.0",
+        "changes": [
+            "On phones, list labels such as Amount line up on the left, the SOR list says \"On it as\" on one line, and Bid Decisions show the whole Final Offer and ABC.",
+            "On phones, a Purchase Request's ready line, the IPAS Odoo note and the Technical sheet's products no longer squeeze their text into a narrow column.",
+            "The phone menu's Close button is a single X, and Settings gives the sign-out note more room.",
+            "On a tablet, the Dashboard counts sit two by two, My SORs and Bid Decisions show the full project name, and the SO Evaluation steps sit three and two.",
+            "On a laptop, a Purchase Request shows each item's status beside it, the Purchasing Dashboard heading reads \"Purchased (not received)\" on two tidy lines, and the Commission Formula says when there are no departments yet."
+        ]
+    },
+    {
+        "date": "2026-12-14",
         "time": "08:55",
         "title": "December update: repeating Activities, Memos to sign and a Files page",
         "version": "1.40.0",

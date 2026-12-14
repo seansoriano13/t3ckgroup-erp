@@ -1182,15 +1182,17 @@ function IpasPage({ onClose }) {
               />
               {/* The Payment status (ADR 0055), beside the IPAS Status and separate from it. */}
               {digest.figures.paymentStatus && digest.figures.paymentStatus !== "not_due_yet" && (
-                <div className="flex items-start gap-2 text-sm text-muted-foreground" data-testid="ipas-record-payment-status">
-                  <span>Payment</span>
+                // Same label look as the Compliance Requirements and Remark lines, and on their baseline.
+                <div className="flex items-baseline gap-2 text-sm text-muted-foreground" data-testid="ipas-record-payment-status">
+                  <span className="shrink-0 font-semibold">Payment</span>
                   <IpasPaymentStatusPill figures={digest.figures} withPriority />
                 </div>
               )}
               <IpasComplianceLine view={digest.compliance?.view} className="text-sm" />
               {/* The IPAS Status (#597): read from the same IPAS figures as the list, so the two never disagree.
-                  Putting it On-Hold is More's item; the dialog it opens lives here. */}
-              <div data-testid="ipas-record-status" className="empty:hidden [&:not(:has(:not(:empty)))]:hidden">
+                  Putting it On-Hold is More's item; the dialog it opens lives here. Its empty holder is hidden,
+                  so it leaves no blank line above the suggestion. */}
+              <div data-testid="ipas-record-status" className="empty:hidden [&:not(:has(:not(:empty)))]:hidden [&>span:empty]:hidden">
                 <IpasStatusControl
                   ipas={ipas}
                   figures={digest.figures}

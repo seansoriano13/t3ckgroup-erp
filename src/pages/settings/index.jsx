@@ -173,7 +173,7 @@ function GeneralPanel() {
 
       {/* DANGER ZONE SECTION */}
       <SettingsCard title="Account actions">
-        <div className="p-6">
+        <div className="p-4 sm:p-5">
           <p className="text-sm text-muted-foreground mb-5 leading-relaxed">
             Signing out will clear your current session. You will need to
             re-authenticate with your T3CKGROUP Google account to access the

@@ -59,6 +59,18 @@ const TRACKER_COLUMN_KEYS = TRACKER_COLUMNS.map((column) => column.key);
 const HEAD = "whitespace-nowrap text-label font-bold uppercase tracking-wider";
 // Stage columns are narrow: a long stage name wraps rather than widening its circle's column.
 const STAGE_HEAD = "w-[5.5rem] whitespace-normal px-1.5 text-center leading-tight";
+
+// "Purchased (not received)" took three lines in a 5.5rem heading: the part in brackets goes under it in small letters.
+function StageHeadLabel({ label }) {
+  const match = /^(.*) \((.*)\)$/.exec(label);
+  if (!match) return label;
+  return (
+    <>
+      {match[1]}{" "}
+      <span className="block whitespace-nowrap font-medium normal-case tracking-normal">({match[2]})</span>
+    </>
+  );
+}
 // Below 1024px the stage columns go, and their circles ride under the SOR so Next move stays on screen.
 const STAGE_HIDDEN_NARROW = "max-lg:hidden";
 // The Filed circle column is the first to go when the table is short of room (below 1440px).
@@ -339,7 +351,7 @@ export default function Tracker({ filters: f, handlers, suspended = false }) {
                     column.stage ? (
                       // A stage circle column does not sort: its circles are the same shape for every row.
                       <TableHead key={column.key} phone="hide" className={cn(HEAD, STAGE_HEAD, STAGE_HIDDEN_NARROW, column.key === "filed" && FILED_NARROW)}>
-                        {column.label}
+                        <StageHeadLabel label={column.label} />
                       </TableHead>
                     ) : (
                       <SortHead

@@ -77,7 +77,7 @@ export function StatsBand({ p, dg, className }) {
       <Stat label="Products" value={dg.itemsCount} sub={showMoney(p) && dg.itemsCount ? dg.itemsTotal : "lines"} />
       <Stat label="Open tasks" value={dg.openTasks.length} sub={dg.overdueTasks.length ? `${dg.overdueTasks.length} past due` : "on this stage"} tone={dg.overdueTasks.length ? "red" : undefined} />
       <Stat
-        label="Next follow-up"
+        label="Follow-up"
         value={dg.followUpDue ? formatShort(dg.followUpDue) : "—"}
         sub={dg.followUpDue ? (dg.followUpOverdue ? "overdue" : "reminder") : "no cadence"}
         tone={dg.followUpOverdue ? "red" : undefined}

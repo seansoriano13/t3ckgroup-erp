@@ -257,9 +257,11 @@ export function IpasWarnings({ ipas, refresh, onRetry, retrying = false, canMark
       {banners.map(({ key, tone, alert, onDismiss, icon: Icon = CircleAlert, title, body, retry, extra }) =>
         tone === "quiet" ? (
           <p key={key} role="status" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground" data-testid="ipas-refresh-note">
-            <Icon size={14} className="shrink-0" aria-hidden="true" />
-            <span>
-              <span className="font-medium text-foreground">{title}.</span> {body}
+            <span className="flex min-w-0 flex-1 basis-56 items-start gap-2">
+              <Icon size={14} className="mt-px shrink-0" aria-hidden="true" />
+              <span className="min-w-0">
+                <span className="font-medium text-foreground">{title}.</span> {body}
+              </span>
             </span>
             {onRetry && (
               <Button

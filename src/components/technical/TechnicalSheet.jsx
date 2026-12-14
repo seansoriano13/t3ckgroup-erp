@@ -46,6 +46,8 @@ function phoneRows(lines, canWriteVerdict, canWriteRequirements, canAnswerSuppli
         // The product name is what is judged: two lines before it is cut (#1328).
         mainWrap: true,
         subWrap: true,
+        // Quantity and verdict under the text: beside it they squeezed the name to a narrow column.
+        metaBelow: true,
         sub: (
           <>
             {asks ? <span className="block break-words">Asks for: {asks}</span> : null}

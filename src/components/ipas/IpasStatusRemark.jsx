@@ -67,7 +67,7 @@ export default function IpasStatusRemark({ ipas, canEdit = false }) {
   if (!remark && !canEdit) return null;
   return (
     <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm" data-testid="ipas-status-remark">
-      <span className="text-muted-foreground">Remark</span>
+      <span className="font-semibold text-muted-foreground">Remark</span>
       {remark ? <span className="whitespace-pre-line text-foreground">{remark}</span> : <span className="text-muted-foreground">None yet</span>}
       {canEdit && (
         <Button

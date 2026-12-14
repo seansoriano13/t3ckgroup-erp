@@ -138,7 +138,7 @@ export function UsageRow({ indent = false, lead, label, sub, meter, value, value
         {lead}
         <span className="min-w-0">
           <span className="block truncate text-sm font-medium text-foreground">{label}</span>
-          {sub && <span className="block truncate text-xs font-normal text-muted-foreground">{sub}</span>}
+          {sub && <span className="block text-xs font-normal whitespace-normal text-muted-foreground sm:truncate">{sub}</span>}
         </span>
       </span>
       <span className="hidden w-32 shrink-0 sm:block">{meter}</span>
@@ -151,11 +151,11 @@ export function UsageRow({ indent = false, lead, label, sub, meter, value, value
   return (
     <div>
       {detail ? (
-        <Button type="button" variant="ghost" aria-expanded={open} onClick={onToggle} className="h-auto w-full justify-between gap-5 rounded-none px-4 py-3 text-left hover:bg-muted/50">
+        <Button type="button" variant="ghost" aria-expanded={open} onClick={onToggle} className="h-auto w-full justify-between gap-3 rounded-none px-4 py-3 text-left hover:bg-muted/50 sm:gap-5">
           {body}
         </Button>
       ) : (
-        <div className="flex items-center justify-between gap-5 px-4 py-3">{body}</div>
+        <div className="flex items-center justify-between gap-3 px-4 py-3 sm:gap-5">{body}</div>
       )}
       {detail && open && <div className="border-t border-border bg-muted/30 px-4 py-3 pl-11">{detail}</div>}
     </div>

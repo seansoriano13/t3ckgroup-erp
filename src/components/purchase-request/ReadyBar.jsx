@@ -19,12 +19,12 @@ export default function ReadyBar({ summary, jumps }) {
   return (
     <div className="rounded-2xl border border-border bg-card px-4 py-3 2xl:space-y-3 2xl:py-4" data-testid="ready-bar">
       <div className="flex items-center gap-x-3">
-        <p className="min-w-0 flex-1 truncate text-sm text-foreground">
+        <p className="min-w-0 flex-1 truncate text-sm text-foreground max-sm:whitespace-normal">
           <span className="text-lg font-black tracking-tight 2xl:text-lg">
             {summary.ready} of {summary.total} ready
           </span>
-          <span className="text-[13px]" data-testid="ready-sentence">
-            {" · "}
+          <span className="text-[13px] max-sm:block max-sm:text-muted-foreground" data-testid="ready-sentence">
+            <span className="max-sm:hidden">{" · "}</span>
             {summary.sentence}
           </span>
         </p>
