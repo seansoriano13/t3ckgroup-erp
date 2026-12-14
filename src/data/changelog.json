@@ -13,6 +13,7 @@
             "Calendar: SOR dates (Award, PDI and Delivery) now show. Turn them off under Layers.",
             "IPAS: a Draft Landed Cost shows before anything is paid, and names what keeps it a Draft.",
             "Main buttons are now red, and about 80 screens fit phones, tablets and small laptops better.",
+            "Overtime: HR can approve more hours than the employee asked for. Approved as Offset, all the approved hours go to the Offset balance.",
             "Open Release Notes for step-by-step help with each change."
         ],
         "link": "/release-notes"

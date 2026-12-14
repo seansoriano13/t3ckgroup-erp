@@ -24806,9 +24806,6 @@ BEGIN
     IF NOT (v_approved_hours > 0) THEN
       RAISE EXCEPTION 'Approved hours must be greater than zero.';
     END IF;
-    IF v_approved_hours > v_request.hours THEN
-      RAISE EXCEPTION 'Approved hours cannot exceed the requested hours.';
-    END IF;
   END IF;
 
   -- Lock the employee row before reading the balance: this is what

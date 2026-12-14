@@ -583,7 +583,7 @@ export const SECTIONS = [
   {
     key: "time-off",
     label: "Time Off & HR",
-    intro: "Offset approvals, the Document Center and HR Management.",
+    intro: "Offset and Overtime approvals, the Document Center and HR Management.",
     items: [
       {
         id: "offset-over-request",
@@ -603,6 +603,31 @@ export const SECTIONS = [
           {
             title: "Approve",
             text: "Those hours leave the balance, split across the days. The Calendar shows the approved hours, as it does for Overtime.",
+          },
+        ],
+      },
+      {
+        id: "overtime-over-request",
+        kind: "change",
+        title: "Approve more Overtime hours than asked",
+        body: "HR decides the Overtime figure too. A 4-hour request can be approved for 6 hours, or for fewer than asked.",
+        who: ["HR", "Approvers"],
+        flow: [
+          {
+            title: "Open the request",
+            text: "Go to Approvals, Time Off & Overtime, and open the Overtime.",
+          },
+          {
+            title: "Choose how the hours are credited",
+            text: "Under Hours are, pick Credit as Offset or Pay as overtime.",
+          },
+          {
+            title: "Type the Approved hours",
+            text: "It can be more or less than was asked.",
+          },
+          {
+            title: "Approve",
+            text: "As Offset, all the approved hours go to the employee's Offset balance. Paid, the balance does not change. Undo takes back exactly what was added.",
           },
         ],
       },
