@@ -4,6 +4,7 @@ import Avatar from "../Avatar";
 import { useEmployeeAvatarMap } from "../../hooks/useEmployeeAvatarMap";
 import { formatDate } from "../../utils/formatDate.js";
 import { CAPTION_BASE } from "@/lib/captionStyle";
+import { cn } from "@/lib/utils";
 
 /** The approval chain as a vertical stepper, the reviewer's own step marked "Now". */
 export function ApprovalChain({ chain }) {
@@ -83,14 +84,15 @@ export function DetailRow({ label, children }) {
 }
 
 /** Avatar + name + department, resolving the photo the same way every queue does. */
-export function PersonChip({ person, size = "sm", detail }) {
+/** wrapDetail: below 1280px the second line (department or client) wraps instead of being cut, for narrow table columns. */
+export function PersonChip({ person, size = "sm", detail, wrapDetail = false }) {
   const avatarMap = useEmployeeAvatarMap();
   return (
     <div className="flex min-w-0 items-center gap-2">
       <Avatar name={person.name} src={avatarMap.get(person.id) || person.avatarPath} size={size} />
       <div className="min-w-0">
         <p className="truncate text-[13px] font-medium text-foreground">{person.name}</p>
-        {(detail ?? person.dept) && <p className="truncate text-[11px] text-muted-foreground">{detail ?? person.dept}</p>}
+        {(detail ?? person.dept) && <p className={cn("truncate text-[11px] text-muted-foreground", wrapDetail && "max-xl:whitespace-normal max-xl:break-words")}>{detail ?? person.dept}</p>}
       </div>
     </div>
   );

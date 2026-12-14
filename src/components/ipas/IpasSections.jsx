@@ -202,7 +202,9 @@ export function IpasWarnings({ ipas, refresh, onRetry, retrying = false, canMark
                 placeholder="Why is this fine?"
                 aria-label="Reason the S0 warning is fine"
                 maxLength={300}
-                className="h-8 w-64 bg-card"
+                // The box keeps its own width, so its buttons sit beside it where there is room.
+                containerClassName="w-64 max-w-full"
+                className="h-8 bg-card"
               />
               <Button
                 size="sm"

@@ -20,7 +20,8 @@ export default function ReadyBar({ summary, jumps }) {
     <div className="rounded-2xl border border-border bg-card px-4 py-3 2xl:space-y-3 2xl:py-4" data-testid="ready-bar">
       {/* On a phone "N of M ready" and Details share the top line and the sentence takes the full width under them, instead of wrapping in a narrow column beside the button. */}
       <div className="flex items-center gap-x-3 max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-y-0.5">
-        <p className="min-w-0 flex-1 truncate text-sm text-foreground max-sm:contents max-sm:whitespace-normal">
+        {/* At 1024-1279px (an iPad held sideways) the record splits into two columns and the sentence would be cut, so it wraps there. */}
+        <p className="min-w-0 flex-1 truncate text-sm text-foreground max-sm:contents max-sm:whitespace-normal lg:max-xl:whitespace-normal">
           <span className="text-lg font-black tracking-tight 2xl:text-lg">
             {summary.ready} of {summary.total} ready
           </span>

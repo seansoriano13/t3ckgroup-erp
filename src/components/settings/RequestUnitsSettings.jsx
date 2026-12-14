@@ -115,9 +115,10 @@ export default function RequestUnitsSettings() {
           <li
             key={unit.id}
             data-testid="request-unit-row"
-            className={`flex items-center gap-3 px-4 py-2.5 ${unit.active ? "" : "bg-muted/30"}`}
+            // Same row as the IPAS lists above: on a phone the arrows sit side by side, so each unit takes one short line.
+            className={`flex items-center gap-2 px-3 py-2 sm:gap-3 sm:px-4 sm:py-2.5 ${unit.active ? "" : "bg-muted/30"}`}
           >
-            <div className="flex shrink-0 flex-col">
+            <div className="flex shrink-0 sm:flex-col">
               <Button
                 variant="ghost"
                 size="icon-xs"

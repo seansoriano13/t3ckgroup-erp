@@ -105,7 +105,8 @@ export default function OrderAgeingRules() {
                     min={1}
                     step={1}
                     inputMode="numeric"
-                    className="w-24"
+                    // The box keeps its own width, so it sits on the step's line instead of dropping below it.
+                    containerClassName="w-24 shrink-0"
                     placeholder="No rule"
                     aria-label={`Days for ${step.label}`}
                     value={textOf(rule ?? { step: step.key, days: null })}

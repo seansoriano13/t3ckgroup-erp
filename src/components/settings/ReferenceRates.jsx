@@ -89,13 +89,14 @@ function OverrideForm({ today }) {
         if (ready) save.mutate();
       }}
     >
-      <FieldBox label="Currency" bare>
-        <Input aria-label="Currency" value={currency} onChange={(e) => setCurrency(e.target.value)} placeholder="USD" className="w-20" />
+      {/* Each field keeps its own width, so the override form sits on one row where it fits. */}
+      <FieldBox label="Currency" bare className="w-auto">
+        <Input aria-label="Currency" value={currency} onChange={(e) => setCurrency(e.target.value)} placeholder="USD" containerClassName="w-20" />
       </FieldBox>
-      <FieldBox label="Day" bare>
-        <Input aria-label="Day" type="date" value={day} onChange={(e) => setDay(e.target.value)} />
+      <FieldBox label="Day" bare className="w-auto">
+        <Input aria-label="Day" type="date" value={day} onChange={(e) => setDay(e.target.value)} containerClassName="w-44" />
       </FieldBox>
-      <FieldBox label="PHP per unit" bare>
+      <FieldBox label="PHP per unit" bare className="w-auto">
         <Input
           aria-label="PHP per unit"
           type="number"
@@ -103,7 +104,7 @@ function OverrideForm({ today }) {
           step="any"
           value={rate}
           onChange={(e) => setRate(e.target.value)}
-          className="w-32"
+          containerClassName="w-32"
         />
       </FieldBox>
       <Button type="submit" size="sm" disabled={!ready || save.isPending}>

@@ -68,6 +68,7 @@ export default function NextIpasNumber({ isSuperAdmin = false }) {
         </p>
       )}
       {isSuperAdmin && next.data && (
+        // On a phone the box shares the row with the button, so the card stays inside the page.
         <form
           className="mt-3 flex items-end gap-2"
           onSubmit={(e) => {
@@ -75,7 +76,7 @@ export default function NextIpasNumber({ isSuperAdmin = false }) {
             if (digits) save.mutate(digits);
           }}
         >
-          <FieldBox label="Set next number" bare className="w-48">
+          <FieldBox label="Set next number" bare className="w-48 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1">
             <Input
               inputMode="numeric"
               value={value}

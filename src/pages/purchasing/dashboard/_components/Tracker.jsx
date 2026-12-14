@@ -37,7 +37,7 @@ import { Age, DeadlineText, MoveText, StageCircle } from "./trackerParts";
 import { ALL, FILED_INCLUDED, NO_CANVASS } from "./useTrackerFilters";
 import { useStandingLabel } from "./useStandingLabel";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
-import { BELOW_LAPTOP_QUERY } from "@/hooks/useScreenBand";
+import { RAIL_QUERY } from "@/hooks/useScreenBand";
 
 /**
  * The Purchasing Dashboard's tracker: one row per SOR, one circle per stage of
@@ -71,8 +71,9 @@ function StageHeadLabel({ label }) {
     </>
   );
 }
-// Below 1024px the stage columns go, and their circles ride under the SOR so Next move stays on screen.
-const STAGE_HIDDEN_NARROW = "max-lg:hidden";
+// Below 1280px the stage columns go, and their circles ride under the SOR so Next move and Deadline stay on screen
+// (at 1024px, an iPad held sideways, the columns pushed the Deadline off the right edge).
+const STAGE_HIDDEN_NARROW = "max-xl:hidden";
 // The Filed circle column is the first to go when the table is short of room (below 1440px).
 const FILED_NARROW = "max-[1439px]:laptop:hidden";
 const NEXT_MOVE_WIDTH = "lg:min-w-[14rem]";
@@ -265,7 +266,7 @@ export default function Tracker({ filters: f, handlers, suspended = false }) {
   const shown = TRACKER_COLUMNS.filter((column) => column.locked || columns.show(column.key));
 
   const [order, chooseOrder] = useTrackerOrder(user?.id);
-  const stageColumnsHidden = useMediaQuery(BELOW_LAPTOP_QUERY);
+  const stageColumnsHidden = useMediaQuery(RAIL_QUERY);
 
   const today = useMemo(() => new Date(), []);
   const tracker = useMemo(
@@ -344,7 +345,7 @@ export default function Tracker({ filters: f, handlers, suspended = false }) {
       ) : (
         <div className="overflow-hidden rounded-xl border border-border bg-card">
           <div className="overflow-x-auto">
-            <Table tableId="purchasing-tracker" stackOnPhone className="lg:min-w-[62rem]">
+            <Table tableId="purchasing-tracker" stackOnPhone className="xl:min-w-[62rem]">
               <TableHeader>
                 <TableRow className="bg-muted/40 hover:bg-muted/40">
                   {shown.map((column) =>
@@ -400,7 +401,7 @@ export default function Tracker({ filters: f, handlers, suspended = false }) {
                               search={f.search}
                             >
                               <AwardedBadge date={data.awards?.get(sor.key)} className="mt-1" />
-                              {/* Below 1024px the five stage counts ride under the SOR as a mini-row. */}
+                              {/* Below 1280px the five stage counts ride under the SOR as a mini-row. */}
                               {stageColumnsHidden && (
                               <span className="mt-1.5 flex gap-1.5">
                                 {TRACKER_STAGES.map((stage, index) => (

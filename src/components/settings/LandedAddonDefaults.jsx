@@ -49,13 +49,14 @@ export default function LandedAddonDefaults() {
   };
 
   const field = (name, label) => (
-    <FieldBox label={`${label} add-on %`} bare>
+    // The field keeps its own width, so Import, Local and Save sit on one row.
+    <FieldBox label={`${label} add-on %`} bare className="w-auto">
       <Input
         type="number"
         min={0}
         step="0.01"
         inputMode="decimal"
-        className="w-24"
+        containerClassName="w-24"
         aria-label={`${label} add-on percent`}
         value={shown[name]}
         onChange={(e) => {

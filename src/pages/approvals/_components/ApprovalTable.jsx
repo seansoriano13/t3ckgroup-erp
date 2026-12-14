@@ -178,8 +178,9 @@ export function ApprovalTable({
                           </span>
                         )}
                       </p>
-                      {/* A block line, not a flex row, so a line too long for the column ends in "…" instead of being cut mid-figure; the full line is in its tooltip. */}
-                      <p className="truncate text-[11px] text-muted-foreground max-md:whitespace-normal" title={`${item.ref} · ${item.typeLabel}`}>
+                      {/* A block line, not a flex row, so a line too long for the column ends in "…" instead of being cut mid-figure; the full line is in its tooltip.
+                          Below 1280px (an iPad held sideways) the column is too narrow for a Bid Decision's offer and ABC, so the line wraps instead. */}
+                      <p className="truncate text-[11px] text-muted-foreground max-xl:whitespace-normal" title={`${item.ref} · ${item.typeLabel}`}>
                         <span className="font-mono">{item.ref}</span> · <HighlightText text={item.typeLabel} search={searchTerm} />
                         {item.attachmentCount > 0 && (
                           <span className="ml-1 inline-flex items-center gap-0.5 align-middle">
@@ -191,8 +192,8 @@ export function ApprovalTable({
                     </div>
                   </div>
                 </TableCell>
-                <TableCell className="max-w-[180px] max-md:max-w-none md:max-lg:max-w-[140px] md:table-cell max-md:before:hidden">
-                  <PersonChip person={item.person} />
+                <TableCell className="max-w-[180px] max-md:max-w-none md:max-lg:max-w-[170px] md:min-w-[136px] md:table-cell max-md:before:hidden">
+                  <PersonChip person={item.person} wrapDetail />
                 </TableCell>
                 <TableCell phone="hide" className="hidden whitespace-nowrap font-mono text-xs text-muted-foreground lg:table-cell">{shortDate(item.submittedAt)}</TableCell>
                 <TableCell className={`font-mono text-xs tabular-nums md:table-cell ${item.isStale ? "font-bold text-amber-11" : "text-muted-foreground"}`}>

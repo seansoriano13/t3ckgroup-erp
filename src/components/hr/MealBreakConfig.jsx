@@ -46,7 +46,8 @@ export default function MealBreakConfig() {
             <span className="w-24 text-sm font-semibold text-foreground">{LABELS[win.key]}</span>
             <Input
               type="time"
-              className="w-32"
+              // Each time box keeps its own width, so start "to" end reads as one line beside the meal.
+              containerClassName="w-32 shrink-0"
               defaultValue={win.start}
               aria-label={`${LABELS[win.key]} starts`}
               onBlur={(e) => e.target.value && e.target.value !== win.start && save.mutate({ ...win, start: e.target.value })}
@@ -54,7 +55,7 @@ export default function MealBreakConfig() {
             <span className="text-xs text-muted-foreground">to</span>
             <Input
               type="time"
-              className="w-32"
+              containerClassName="w-32 shrink-0"
               defaultValue={win.end}
               aria-label={`${LABELS[win.key]} ends`}
               onBlur={(e) => e.target.value && e.target.value !== win.end && save.mutate({ ...win, end: e.target.value })}

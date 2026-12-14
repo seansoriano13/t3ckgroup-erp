@@ -121,11 +121,11 @@ export function KeyFacts({ p, cols = 2 }) {
     <section>
       <SectionTitle>Key facts</SectionTitle>
       <dl className={cn("grid gap-x-6 gap-y-3", cols === 3 ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2")}>
-        {/* On a phone a long value, like the Sales Division, wraps instead of being cut off. */}
+        {/* A long value, like the Sales Division, wraps instead of being cut off: on a phone, and in the narrow side column of an iPad held sideways or a small laptop. */}
         {detailRows(p).map((r) => (
           <div key={r.label} className="min-w-0">
             <dt className={LABEL}>{r.label}</dt>
-            <dd className="mt-0.5 truncate text-[13px] font-semibold text-foreground max-sm:whitespace-normal max-sm:break-words">{r.value || <span className="text-muted-foreground/60">—</span>}</dd>
+            <dd className="mt-0.5 break-words text-[13px] font-semibold text-foreground">{r.value || <span className="text-muted-foreground/60">—</span>}</dd>
           </div>
         ))}
       </dl>
