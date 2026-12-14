@@ -487,8 +487,10 @@ function OtherCostsPanel({ matrix, save, bands, abcTotal, expenses, floorTotal, 
       </div>
       <div className="overflow-x-auto">
         {/* On a phone the Range moves under each cost's name and the cells tighten, so the sheet fits without scrolling sideways.
-            The remove column stays narrow there, so a cost's name has more room. */}
-        <Table className="border-separate border-spacing-0 max-sm:[&_td]:px-2 max-sm:[&_th]:px-2">
+            The remove column stays narrow there, so a cost's name has more room, and the name needs
+            only 6rem, so the sheet fits a 360-wide phone too. The boxes keep less padding there,
+            so a percent like 11.5 shows whole in its narrow box. */}
+        <Table className="border-separate border-spacing-0 max-sm:[&_td]:px-2 max-sm:[&_th]:px-2 max-sm:[&_input]:px-2">
           <TableHeader className="bg-transparent">
             <TableRow className="hover:bg-transparent">
               <th className={cn(HEAD, "text-left")}>Cost</th>
@@ -501,7 +503,7 @@ function OtherCostsPanel({ matrix, save, bands, abcTotal, expenses, floorTotal, 
           <TableBody>
             {list.map((l) => (
               <TableRow key={l.key} className="hover:bg-transparent" data-testid="corridor-other-cost">
-                <TableCell className={cn(CELL, "min-w-[7rem] py-1.5 sm:min-w-[12rem]")}>
+                <TableCell className={cn(CELL, "min-w-[6rem] py-1.5 sm:min-w-[12rem]")}>
                   {l.row ? (
                     <>
                       <Cell label={`Name of ${nameOf(l)}`} noun="The name" value={l.row.description} placeholder={l.label ? `Name it (${l.label})` : "Name the cost"} readOnly={!can("description")} onSave={(v) => save.costRow(l.row.id, { description: v })} />

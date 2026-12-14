@@ -263,22 +263,25 @@ export function IpasWarnings({ ipas, refresh, onRetry, retrying = false, canMark
                 <span className="font-medium text-foreground">{title}.</span> {body}
               </span>
             </span>
-            {onRetry && (
-              <Button
-                variant="link"
-                className="h-auto gap-1 p-0 text-xs font-medium underline underline-offset-4"
-                disabled={retrying}
-                onClick={onRetry}
-              >
-                <RefreshCw size={12} aria-hidden="true" className={retrying ? "animate-spin" : undefined} />
-                {retrying ? "Trying again…" : "Try again"}
-              </Button>
-            )}
-            {onDismiss && (
-              <Button variant="ghost" size="icon-xs" className="text-muted-foreground" aria-label="Hide this note" onClick={onDismiss}>
-                <X size={12} aria-hidden="true" />
-              </Button>
-            )}
+            {/* Try again and the hide button stay together, so on a small phone the X does not sit alone on its own line. */}
+            <span className="ml-auto flex items-center gap-2">
+              {onRetry && (
+                <Button
+                  variant="link"
+                  className="h-auto gap-1 p-0 text-xs font-medium underline underline-offset-4"
+                  disabled={retrying}
+                  onClick={onRetry}
+                >
+                  <RefreshCw size={12} aria-hidden="true" className={retrying ? "animate-spin" : undefined} />
+                  {retrying ? "Trying again…" : "Try again"}
+                </Button>
+              )}
+              {onDismiss && (
+                <Button variant="ghost" size="icon-xs" className="text-muted-foreground" aria-label="Hide this note" onClick={onDismiss}>
+                  <X size={12} aria-hidden="true" />
+                </Button>
+              )}
+            </span>
           </p>
         ) : (
         <div

@@ -86,7 +86,8 @@ export default function VenueManager() {
                   onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
                   className="flex-1"
                 />
-                <span className="text-xs text-muted-foreground w-10 text-right">{venue.active ? "On" : "Off"}</span>
+                {/* On a phone the switch alone shows On or Off, so the name has room. */}
+                <span className="text-xs text-muted-foreground w-10 text-right max-sm:hidden">{venue.active ? "On" : "Off"}</span>
                 <Switch
                   checked={venue.active}
                   disabled={change.isPending}

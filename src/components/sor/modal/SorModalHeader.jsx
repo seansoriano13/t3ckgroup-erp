@@ -355,7 +355,8 @@ export default function SorModalHeader({
               <Target size={13} strokeWidth={2.5} />
             </div>
             {sorCodeOf(opportunity) && (
-              <span className="font-mono text-[13px] font-bold text-foreground">{sorCodeOf(opportunity)}</span>
+              // Kept whole: on a small phone "SOR-4" broke into "SOR-" and "4".
+              <span className="shrink-0 whitespace-nowrap font-mono text-[13px] font-bold text-foreground">{sorCodeOf(opportunity)}</span>
             )}
             {opportunity.sales_reference && (
               <span className="shrink-0 font-mono text-[13px] font-bold text-muted-foreground">

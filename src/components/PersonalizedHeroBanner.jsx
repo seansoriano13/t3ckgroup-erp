@@ -60,8 +60,9 @@ export default function PersonalizedHeroBanner() {
             Good to see you back!
           </p>
         </div>
-        <div className="hidden md:block">
-          <p className="text-xs md:text-sm text-right text-primary-foreground/85 font-medium leading-relaxed max-w-xs">
+        {/* On a laptop the banner is one short row, so the quote gets the width to stay on one line. */}
+        <div className="hidden min-w-0 md:block">
+          <p className="text-xs md:text-sm text-right text-primary-foreground/85 font-medium leading-relaxed max-w-xs laptop:max-w-xl">
             {displayQuote}
           </p>
         </div>

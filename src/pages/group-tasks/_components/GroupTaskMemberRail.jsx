@@ -169,9 +169,11 @@ export default function GroupTaskMemberRail({
             type="button"
             variant="outline"
             onClick={onAdd}
+            aria-label="Add member"
             className={cn("h-auto w-full gap-2 rounded-xl border-2 border-dashed border-primary/25 py-2.5 text-[11px] font-bold text-primary hover:border-primary/40 hover:bg-primary/5", c.addBtn)}
           >
-            <Plus size={15} /> Add member
+            {/* On a phone the button reads "Add" so the member chips beside it are not cut off. */}
+            <Plus size={15} /> <span className="sm:hidden">Add</span><span className="max-sm:hidden">Add member</span>
           </Button>
         </div>
       )}

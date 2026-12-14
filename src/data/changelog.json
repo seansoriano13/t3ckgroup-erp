@@ -1,5 +1,16 @@
 [
     {
+        "date": "2026-12-15",
+        "time": "00:47",
+        "title": "Layout tidying on phones, tablets and laptops (fixes 121-140)",
+        "version": "1.43.0",
+        "changes": [
+            "The dashboard quote stays on one line on a laptop, and Settings headers, announcement rows, venue names and activity types no longer squeeze or cut off their text on phones and tablets.",
+            "On small phones, the S0 Evaluation's other costs, the SOR code, the Register SOR form, the Group Task members row, the IPAS Odoo note, the Purchasing Dashboard's next moves, HR emails and names, the SOR key facts, the S0 Evaluation header and the commission split rules now show whole.",
+            "On a laptop, long sidebar names like Commission Dashboard and Purchasing Dashboard now show whole."
+        ]
+    },
+    {
         "date": "2026-12-14",
         "time": "23:16",
         "title": "Layout tidying on phones, tablets and laptops (fixes 101-120)",

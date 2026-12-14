@@ -138,7 +138,8 @@ export function UsageRow({ indent = false, lead, label, sub, meter, value, value
         {!detail && indent && <span className="w-3.5 shrink-0" aria-hidden />}
         {lead}
         <span className="min-w-0">
-          <span className="block truncate text-sm font-medium text-foreground">{label}</span>
+          {/* On a phone the name wraps like its sentence below, so "Single Salesperson Project" is not cut off. */}
+          <span className="block text-sm font-medium whitespace-normal text-foreground sm:truncate">{label}</span>
           {sub && <span className="block text-xs font-normal whitespace-normal text-muted-foreground sm:truncate">{sub}</span>}
         </span>
       </span>
