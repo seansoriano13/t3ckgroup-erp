@@ -33,7 +33,10 @@ const REMINDER_OPTIONS = [5, 10, 15, 30, 45, 60, 120, 240, 1440].map((m) => ({
 const MEETING_TYPE_NAME = { ONSITE: "Onsite", ONLINE: "Online", HYBRID: "Hybrid" };
 
 // The type list's columns, shared by the heading row and every type row so they line up.
-const TYPE_COLUMNS = "@2xl:grid-cols-[minmax(0,1fr)_10.5rem_7.5rem_7rem]";
+// Who can file grows with the row, so "Anyone who can open the Group Task" fits on a laptop
+// (and takes two lines on a tablet);
+// the two short columns are only as wide as their longest value.
+const TYPE_COLUMNS = "@2xl:grid-cols-[minmax(8.5rem,1fr)_minmax(10.5rem,1.4fr)_6.5rem_6.5rem]";
 
 /** What one type allows, in the words the columns use. */
 function typeFacts(typeKey, type) {
@@ -229,7 +232,7 @@ function TypeRow({ typeKey, type, open, onToggle, onlyOneOn, save, busy, general
             </Tooltip>
             {/* One hover box per cell: ours when there is a reason (with the full cut text), else the native title. */}
             <Tooltip content={facts.whoWhy ? <><span className="block">{facts.who}</span><span className="block">{facts.whoWhy}</span></> : null}>
-              <span title={facts.whoWhy ? undefined : facts.who} className={cn("hidden truncate text-[13px] @2xl:block", off ? "text-muted-foreground" : "text-foreground")}>{facts.who}</span>
+              <span title={facts.whoWhy ? undefined : facts.who} className={cn("hidden text-[13px] @2xl:line-clamp-2", off ? "text-muted-foreground" : "text-foreground")}>{facts.who}</span>
             </Tooltip>
             <span className={cn("hidden text-[13px] @2xl:block", !type.needsHr || off ? "text-muted-foreground" : "font-medium text-foreground")}>{facts.hr}</span>
             <Tooltip content={facts.lengthWhy ?? null}>

@@ -548,6 +548,8 @@ export default function SideNav() {
                       const linkBadge = navLink.badgeKey ? badges?.[navLink.badgeKey] || 0 : 0;
 
                       return (
+                        // On a laptop the sidebar is narrower, so the link's padding and text are a little smaller
+                        // and long names like "Commission Dashboard" show whole.
                         <NavLink
                           key={navLink.label}
                           to={navLink.link}
@@ -555,7 +557,7 @@ export default function SideNav() {
                           onClick={() => setIsMobileOpen(false)}
                           title={navLink.label}
                           className={({ isActive }) =>
-                            `flex gap-3 items-center px-3 py-2 laptop:py-1.5 rounded-md transition-colors ${collapsed ? "md:justify-center md:px-2" : ""} ${isActive
+                            `flex gap-3 laptop:gap-2 items-center px-3 laptop:px-2 py-2 laptop:py-1.5 rounded-md transition-colors ${collapsed ? "md:justify-center md:px-2" : ""} ${isActive
                               ? "bg-sidebar-accent text-sidebar-primary shadow-sm"
                               : "hover:text-sidebar-foreground hover:bg-sidebar-accent/50 text-sidebar-foreground/80"
                             }`
@@ -570,7 +572,7 @@ export default function SideNav() {
                                   }`}
                               />
                               <span
-                                className={`truncate text-[13.5px] mt-[0.5px] transition-all flex-1 ${collapsed ? "md:hidden" : ""} ${isActive ? "font-bold text-sidebar-primary" : "font-medium"
+                                className={`truncate text-[13.5px] laptop:text-[13px] mt-[0.5px] transition-all flex-1 ${collapsed ? "md:hidden" : ""} ${isActive ? "font-bold text-sidebar-primary" : "font-medium"
                                   }`}
                               >
                                 {navLink.label}

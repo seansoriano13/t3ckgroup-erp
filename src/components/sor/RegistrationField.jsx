@@ -74,7 +74,8 @@ export default function RegistrationField({ field, ctx, disabled = false }) {
     case "sales_reference":
       return (
         <div className="space-y-2">
-          <div className="flex gap-2">
+          {/* On a small phone the button moves under the field, so the label is not squeezed onto two lines. */}
+          <div className="flex flex-wrap gap-x-2">
             <TextField
               label={field.label}
               placeholder="e.g. S01237"
@@ -82,7 +83,7 @@ export default function RegistrationField({ field, ctx, disabled = false }) {
               disabled={disabled || ctx.s0ReadOnly}
               value={form.sales_reference || ""}
               onChange={set("sales_reference")}
-              className="flex-1"
+              className="min-w-[min(100%,15rem)] flex-1"
             />
             {!ctx.s0ReadOnly && (
               <Button

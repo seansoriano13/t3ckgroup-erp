@@ -178,9 +178,10 @@ export default function SystemUpdateManager() {
     <div>
       {/* ── Header ──────────────────────────────────────── */}
       <div
-        className={`flex items-center justify-between px-5 py-4 ${isOpen ? "border-b border-border/60" : ""}`}
+        className={`flex flex-wrap items-center justify-between gap-3 px-5 py-4 ${isOpen ? "border-b border-border/60" : ""}`}
       >
-        <div>
+        {/* On a phone the button moves under the text instead of squeezing it. */}
+        <div className="min-w-[min(100%,16rem)] flex-1">
           <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
             System updates banner
           </h2>
@@ -234,7 +235,8 @@ export default function SystemUpdateManager() {
             </p>
 
             {/* Type Selector Cards */}
-            <div className="grid grid-cols-3 gap-2 mt-3">
+            {/* On a phone the three types stack, one per row, so their notes do not spill into each other. */}
+            <div className="grid grid-cols-1 gap-2 mt-3 sm:grid-cols-3">
               {TYPE_OPTIONS.map((opt) => {
                 const Icon = opt.icon;
                 const isSelected = type === opt.value;
@@ -244,7 +246,7 @@ export default function SystemUpdateManager() {
                     type="button"
                     variant="outline"
                     onClick={() => setType(opt.value)}
-                    className={`h-auto flex flex-col items-start gap-1 p-3 rounded-xl text-left transition-all ${
+                    className={`h-auto min-w-0 whitespace-normal flex max-sm:flex-row max-sm:items-center max-sm:gap-2 sm:flex-col sm:items-start gap-1 p-3 rounded-xl text-left transition-all ${
                       isSelected
                         ? `${opt.bg}`
                         : "bg-muted/20 border-border hover:bg-muted/40"
@@ -261,7 +263,7 @@ export default function SystemUpdateManager() {
                     >
                       {opt.label}
                     </span>
-                    <span className="text-label text-muted-foreground leading-tight">
+                    <span className="text-label text-muted-foreground leading-tight max-sm:ml-auto max-sm:text-right">
                       {opt.description}
                     </span>
                   </Button>
@@ -309,7 +311,8 @@ export default function SystemUpdateManager() {
               <p className="text-label font-bold text-muted-foreground uppercase tracking-widest">
                 History
               </p>
-              <div className="flex items-center gap-2">
+              {/* The page sizes move under the filter on a phone instead of running off the edge. */}
+              <div className="flex flex-wrap items-center gap-2">
                 <TabGroup
                   type="pill"
                   tabs={[

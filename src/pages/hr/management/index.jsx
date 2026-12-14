@@ -413,9 +413,10 @@ export default function EmployeeManagement() {
                             </div>
                           </div>
                         </TableCell>
-                        {/* Below 1440 the email is clipped so Company never slides under Actions. */}
+                        {/* Below 1440 the email is clipped so Company never slides under Actions.
+                            On a phone card the email wraps instead, so the whole address shows. */}
                         <TableCell
-                          className={`text-sm text-muted-foreground max-w-[12rem] truncate min-[1440px]:max-w-none ${TABLET_HIDDEN}`}
+                          className={`text-sm text-muted-foreground max-w-[12rem] truncate min-[1440px]:max-w-none max-md:max-w-none max-md:whitespace-normal max-md:break-all ${TABLET_HIDDEN}`}
                           title={emp.email}
                         >
                           <HighlightText text={emp.email} search={searchTerm} />
@@ -433,7 +434,8 @@ export default function EmployeeManagement() {
                             search={searchTerm}
                           />
                         </TableCell>
-                        <TableCell className="text-sm text-foreground font-semibold">
+                        {/* On a phone card a long role wraps at the right, so the name beside it is not cut off. */}
+                        <TableCell className="text-sm text-foreground font-semibold max-md:max-w-[7rem] max-md:text-right">
                           <HighlightText
                             text={emp.role || "-"}
                             search={searchTerm}

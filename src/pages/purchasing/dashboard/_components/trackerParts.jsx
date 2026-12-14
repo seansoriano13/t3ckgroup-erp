@@ -90,16 +90,17 @@ export const Age = ({ days, late }) => (
   <span className={cn("shrink-0 text-xs tabular-nums", late ? "font-semibold text-destructive" : "text-muted-foreground")}>{formatAgeDays(days)}</span>
 );
 
-/** A SOR's next move as two lines: what to do (red when late), then which record, who owes it and for how long. */
+/** A SOR's next move as two lines: what to do (red when late), then which record, who owes it and for how long.
+ *  Below a laptop both lines wrap instead of cutting off, so "+3 more" stays in view on a phone. */
 export function MoveText({ next }) {
   const move = next.move;
   if (!move) return <span className="text-xs text-muted-foreground">Nothing open</span>;
   return (
     <span className="flex min-w-0 flex-col">
-      <span className={cn("truncate text-sm md:max-lg:whitespace-normal", move.late ? "font-semibold text-destructive" : "font-medium")} title={move.label}>
+      <span className={cn("truncate text-sm max-lg:whitespace-normal", move.late ? "font-semibold text-destructive" : "font-medium")} title={move.label}>
         {move.label}
       </span>
-      <span className="truncate text-xs text-muted-foreground md:max-lg:whitespace-normal">
+      <span className="truncate text-xs text-muted-foreground max-lg:whitespace-normal">
         {move.ref} · {move.ours ? move.ownerLabel : `waiting on ${move.ownerLabel.toLowerCase()}`} · {move.days}d
         {next.more > 0 && ` · +${next.more} more`}
       </span>

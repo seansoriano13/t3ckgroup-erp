@@ -79,8 +79,9 @@ function CostingMatrixWindow() {
         readable ? (
           <>
             {!opportunity?.standalone && (
-              <Button type="button" size="sm" variant="outline" onClick={openPms}>
-                SOR PMS tab
+              // On a phone the buttons are shorter ("SOR PMS", a printer icon), so the SOR's code shows in the header.
+              <Button type="button" size="sm" variant="outline" onClick={openPms} aria-label="SOR PMS tab">
+                SOR PMS<span className="max-sm:sr-only"> tab</span>
               </Button>
             )}
             <PrintButton opportunityId={id} opportunity={opportunity} />

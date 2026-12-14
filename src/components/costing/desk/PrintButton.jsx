@@ -28,7 +28,8 @@ export default function PrintButton({ opportunityId, opportunity }) {
   return (
     <Button type="button" size="sm" variant="outline" disabled={printing} onClick={handlePrint}>
       <Printer size={14} aria-hidden="true" />
-      Print
+      {/* Only the icon on a phone, so the window header keeps room for the record's name. */}
+      <span className="max-sm:sr-only">Print</span>
     </Button>
   );
 }
