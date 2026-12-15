@@ -132,7 +132,8 @@ export default function HRCategoriesConfig({ addOpen = false, onAddOpenChange = 
             <ul className="divide-y divide-border">
               {filteredCategories.map((cat) => (
                 <li key={cat.id} className="flex items-center gap-2 px-3 py-2 min-w-0">
-                  <CategoryChip id={cat.categoryId} className="max-w-[35%]" />
+                  {/* The ID column keeps one width for short IDs (CAT-8, CAT-10, CAT-120), so the names line up. */}
+                  <CategoryChip id={cat.categoryId} className="min-w-[4.5rem] max-w-[35%]" />
                   <span className="flex-1 min-w-0 truncate text-sm text-mauve-11" title={cat.description}>
                     {cat.description}
                   </span>

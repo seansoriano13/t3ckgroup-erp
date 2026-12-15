@@ -17,6 +17,8 @@ export default function WhoIsOut({ approvedLeaves }) {
       label={out.today.length > 0 ? `${out.today.length} out today` : "Everyone’s in"}
       icon={Icon}
       inlineFrom={100000}
+      // 32px, as tall as the "File for Employee" button beside it in the header.
+      triggerClassName="h-8"
     >
       <div className="flex flex-col gap-5 p-4">
         <OutList label="Out today" rows={out.today} empty="Everyone’s in." />

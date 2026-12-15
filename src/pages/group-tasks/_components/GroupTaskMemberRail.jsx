@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 // Below `chipsBelow` the rail is a row of member chips above the details (#984).
 // The Add button keeps the same gap from the right edge as "Members" has from the left: 12px on a phone,
 // 24px from sm up, where it lines up with the member's fields below (they sit 24px in).
+// In the row the Add button is 38px, as tall as the member chips beside it (24px avatar + padding), not a shorter pill.
 // Tailwind needs the class names written out, so each breakpoint has its own set.
 const CHIP_CLASSES = {
   lg: {
@@ -28,7 +29,7 @@ const CHIP_CLASSES = {
     chip: "max-lg:mb-0 max-lg:w-auto max-lg:shrink-0 max-lg:items-center max-lg:py-1.5",
     sub: "max-lg:hidden",
     add: "max-lg:ml-auto max-lg:shrink-0 max-lg:border-t-0 max-lg:pr-3 sm:max-lg:pr-6",
-    addBtn: "max-lg:w-auto max-lg:px-3 max-lg:py-1.5",
+    addBtn: "max-lg:min-h-[38px] max-lg:w-auto max-lg:px-3 max-lg:py-1.5",
   },
   xl: {
     root: "max-xl:h-auto max-xl:flex-row max-xl:items-center max-xl:border-r-0 max-xl:border-b",
@@ -37,7 +38,7 @@ const CHIP_CLASSES = {
     chip: "max-xl:mb-0 max-xl:w-auto max-xl:shrink-0 max-xl:items-center max-xl:py-1.5",
     sub: "max-xl:hidden",
     add: "max-xl:ml-auto max-xl:shrink-0 max-xl:border-t-0 max-xl:pr-3 sm:max-xl:pr-6",
-    addBtn: "max-xl:w-auto max-xl:px-3 max-xl:py-1.5",
+    addBtn: "max-xl:min-h-[38px] max-xl:w-auto max-xl:px-3 max-xl:py-1.5",
   },
 };
 

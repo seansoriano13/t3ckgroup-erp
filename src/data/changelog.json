@@ -1,6 +1,18 @@
 [
     {
         "date": "2026-12-15",
+        "time": "08:25",
+        "title": "Layout tidying on phones, tablets and laptops (fixes 201-220)",
+        "version": "1.47.0",
+        "changes": [
+            "Buttons that sat beside taller boxes now match their height: the Calendar toolbar, Create Group Task, the month box beside Filters, the Files search, the Everyone's in button on Time Off & Overtime, the Add member button in a new Group Task, the Add Category button for leave categories and the search and members boxes on the dashboard's Team pipeline.",
+            "Things line up again: action buttons on phone cards, the Bug report Attachments caption, the category names in Categories Config, the New Purchase Request intro and the Task details grid, which no longer leaves an empty gap.",
+            "On a phone, a task's buttons wrap onto a second line instead of running off the screen, the File Time Off tabs fill the width, and the New Activity hint no longer lets form boxes peek out below it.",
+            "On tablets and small laptops, the Purchase Requests filters get their own line, the My Tasks, Group Tasks and Employee Balances tables no longer cut off their last column, the HR Management Actions heading matches the rest of the heading row, and an empty Group Task says so with room around it."
+        ]
+    },
+    {
+        "date": "2026-12-15",
         "time": "06:42",
         "title": "Layout tidying on phones, tablets and laptops (fixes 181-200)",
         "version": "1.46.0",

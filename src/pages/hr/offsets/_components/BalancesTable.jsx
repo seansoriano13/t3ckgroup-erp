@@ -70,7 +70,8 @@ export default function BalancesTable({ employees, pendingLeaves, onOpenPerson }
         {employees.length === 0 ? (
           <EmptyState icon={Scale} title="No employees match" description="Clear the search or company filter." />
         ) : (
-          <Table stackOnPhone tableId="hr-balances" className="lg:min-w-[900px]">
+          // 880px, not 900: a 1024px laptop leaves the card 892px, so the last column no longer gets cut off at the right.
+          <Table stackOnPhone tableId="hr-balances" className="lg:min-w-[880px]">
             <TableHeader>
               <TableRow className="bg-muted/40 hover:bg-muted/40">
                 <SortHead id="name" phone="title" sortKey="name" sort={tableSort} onSort={toggleSort}>Employee</SortHead>

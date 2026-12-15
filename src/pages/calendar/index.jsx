@@ -38,6 +38,7 @@ export default function CalendarPage() {
               label="My Activities"
               icon={ListChecks}
               inlineFrom={100000}
+              triggerClassName="h-9"
               width="26rem"
               open={mineOpen}
               onOpenChange={setMineOpen}

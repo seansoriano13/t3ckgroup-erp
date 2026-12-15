@@ -143,6 +143,8 @@ export default function FilesPage() {
             placeholder="Search by file name"
             aria-label="Search files by name"
             containerClassName="min-w-0 flex-1 sm:w-64 sm:flex-none"
+            // 36px with rounded-lg, like the search box in every other page's toolbar.
+            className="h-9 rounded-lg text-[13px] text-ellipsis"
           />
           <SelectField
             value={module}
@@ -153,8 +155,8 @@ export default function FilesPage() {
             options={MODULE_OPTIONS}
             aria-label="Module"
             size="sm"
-            // Same 40px height as the search box beside it.
-            className="shrink-0 data-[size=sm]:h-10"
+            // 36px (the small select's own height), the same as the search box beside it.
+            className="shrink-0"
           />
         </div>
       }

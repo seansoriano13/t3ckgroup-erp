@@ -305,6 +305,10 @@ function PurchaseRequests() {
         ]}
       />
       <FilterBar
+        // Below laptop the search and chips get a full row of their own under Open/Closed/All (like the
+        // Approvals toolbar), instead of squeezing beside it and dropping the export and saved-view buttons
+        // onto a second line. "!" beats the page toolbar's flex-1 rule for its last item.
+        className="max-lg:w-full! max-lg:flex-none!"
         search={{ value: search, onChange: setSearch, placeholder: "Search requests" }}
         chips={
           <>

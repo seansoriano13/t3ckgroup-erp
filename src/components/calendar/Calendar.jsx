@@ -249,6 +249,7 @@ export default function Calendar({ presetLayers = null, onWithdraw = null, onPic
             icon={CalendarDays}
             badge={dayEntries.length}
             inlineFrom={100000}
+            triggerClassName="h-9"
             open={panelOpen}
             onOpenChange={setPanelOpen}
           >
@@ -262,7 +263,8 @@ export default function Calendar({ presetLayers = null, onWithdraw = null, onPic
             type="button"
             variant="outline"
             size="sm"
-            className="gap-2 max-md:px-2"
+            // 36px like the Filters button beside it, so the whole toolbar row is one height.
+            className="h-9 gap-2 max-md:w-9 max-md:px-0"
             title={fullScreen ? 'Exit full screen' : 'Full screen'}
             aria-pressed={fullScreen}
             onClick={toggleCalendarFullScreen}

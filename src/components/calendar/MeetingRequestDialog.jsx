@@ -730,9 +730,10 @@ function MeetingRequestForm({ onClose, initial = {}, editing = null, resend = fa
           <li className="text-muted-foreground">You can still send it.</li>
         </ul>
       )}
-      {/* Pinned to the bottom of the scrolling body, so it sits just above the buttons even on a phone. */}
+      {/* Pinned to the bottom of the scrolling body, so it sits just above the buttons even on a phone.
+          -bottom-3/-mb-3 reach past the body's 12px bottom padding, so form fields no longer peek out below the line. */}
       {problem && (
-        <p className="sticky bottom-0 -mx-5 mt-auto border-t border-border bg-background px-5 py-2 text-xs text-muted-foreground" data-testid="form-problem">
+        <p className="sticky -bottom-3 -mx-5 -mb-3 mt-auto border-t border-border bg-background px-5 py-2 text-xs text-muted-foreground" data-testid="form-problem">
           {problem}
         </p>
       )}

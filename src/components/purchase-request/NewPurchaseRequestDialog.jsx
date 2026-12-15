@@ -169,9 +169,10 @@ export default function NewPurchaseRequestDialog({ open, onOpenChange, onOpened 
         </Button>
       }
     >
-      <p className="text-sm text-muted-foreground">
-        <BetaTag className="mr-2 align-middle" />
-        For something to buy outside a project. Purchasing picks it up; you follow it here.
+      {/* The tag sits in its own column, so on a phone the second line starts under the text, not under the tag. */}
+      <p className="flex items-baseline gap-2 text-sm text-muted-foreground">
+        <BetaTag className="shrink-0" />
+        <span>For something to buy outside a project. Purchasing picks it up; you follow it here.</span>
       </p>
       <div className="space-y-4">
           <FieldBox bare label="What is it for?" required>
