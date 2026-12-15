@@ -67,7 +67,10 @@ export default function VenueManager() {
             <Plus size={14} /> Add
           </Button>
         </form>
-        {isLoading ? <PageLoading label="venues" className="py-6" /> : (
+        {isLoading ? <PageLoading label="venues" className="py-6" /> : venues.length === 0 ? (
+          // An empty list says so, like the IPAS lists, instead of drawing an empty box that reads as a stray line.
+          <p className="rounded-lg border border-dashed border-border px-4 py-6 text-sm text-muted-foreground">No Venues yet.</p>
+        ) : (
           <ul className="divide-y divide-border border border-border rounded-xl">
             {venues.map((venue, i) => (
               <li key={venue.id} className="flex items-center gap-2 p-3">

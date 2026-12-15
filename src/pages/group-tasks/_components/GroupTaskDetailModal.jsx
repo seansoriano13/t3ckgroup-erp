@@ -1088,7 +1088,8 @@ export default function GroupTaskDetailModal({
               {/* MEMBERS — detail / master. The selected assignment (the
                   viewer's own, on open) leads; the member rail sits to its
                   left, and below it on narrow screens. */}
-              <div className="animate-content-in stagger-2 flex flex-col xl:flex-row border border-border rounded-2xl overflow-hidden bg-card max-sm:rounded-none max-sm:border-x-0 max-sm:bg-transparent">
+              {/* On a phone the Created by line below already draws the rule, so the box drops its bottom edge rather than show two lines. */}
+              <div className="animate-content-in stagger-2 flex flex-col xl:flex-row border border-border rounded-2xl overflow-hidden bg-card max-sm:rounded-none max-sm:border-x-0 max-sm:border-b-0 max-sm:bg-transparent">
                 <div className="flex-1 flex flex-col min-w-0 min-h-0">
                   {draft ? (
                     <>

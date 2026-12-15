@@ -44,22 +44,25 @@ export default function MealBreakConfig() {
               aria-label={`${LABELS[win.key]} on`}
             />
             <span className="w-24 text-sm font-semibold text-foreground">{LABELS[win.key]}</span>
-            <Input
-              type="time"
-              // Each time box keeps its own width, so start "to" end reads as one line beside the meal.
-              containerClassName="w-32 shrink-0"
-              defaultValue={win.start}
-              aria-label={`${LABELS[win.key]} starts`}
-              onBlur={(e) => e.target.value && e.target.value !== win.start && save.mutate({ ...win, start: e.target.value })}
-            />
-            <span className="text-xs text-muted-foreground">to</span>
-            <Input
-              type="time"
-              containerClassName="w-32 shrink-0"
-              defaultValue={win.end}
-              aria-label={`${LABELS[win.key]} ends`}
-              onBlur={(e) => e.target.value && e.target.value !== win.end && save.mutate({ ...win, end: e.target.value })}
-            />
+            {/* Start "to" end stay together: beside the meal on wider screens, on their own line on a phone, never split. */}
+            <span className="flex items-center gap-3">
+              <Input
+                type="time"
+                // Each time box keeps its own width, so start "to" end reads as one line.
+                containerClassName="w-32 shrink-0"
+                defaultValue={win.start}
+                aria-label={`${LABELS[win.key]} starts`}
+                onBlur={(e) => e.target.value && e.target.value !== win.start && save.mutate({ ...win, start: e.target.value })}
+              />
+              <span className="text-xs text-muted-foreground">to</span>
+              <Input
+                type="time"
+                containerClassName="w-32 shrink-0"
+                defaultValue={win.end}
+                aria-label={`${LABELS[win.key]} ends`}
+                onBlur={(e) => e.target.value && e.target.value !== win.end && save.mutate({ ...win, end: e.target.value })}
+              />
+            </span>
           </li>
         ))}
       </ul>
