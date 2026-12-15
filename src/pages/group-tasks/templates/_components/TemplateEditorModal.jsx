@@ -224,7 +224,9 @@ export default function TemplateEditorModal({
             <form
               id="template-editor-form"
               onSubmit={handleSubmit}
-              className="flex-1 flex flex-col min-h-0"
+              // Scrolls, as the New Group Task form does: below laptop width the member editor stacks
+              // under the fields and ran under the footer, out of reach (Add checklist showed through it).
+              className="flex-1 flex flex-col min-h-0 overflow-y-auto"
             >
               {/* TEMPLATE-LEVEL FIELDS */}
               <div className="shrink-0 px-6 pt-5 pb-4 border-b border-border/60">

@@ -46,7 +46,9 @@ function MemoRow({ memo, onOpen }) {
       className="cursor-pointer outline-none focus-visible:bg-muted"
     >
       <TableCell label="Number" className="whitespace-nowrap font-mono text-xs text-muted-foreground">{memo.number}</TableCell>
-      <TableCell phone="title" className="max-w-[28rem]">
+      {/* The subject takes the room the other columns leave and shortens with "…" (max-w-0 + w-full),
+          so on tablets the table fits instead of pushing Posted by, Posted and Status off to the side. */}
+      <TableCell phone="title" className="md:w-full md:max-w-0">
         <span className="block truncate text-sm font-semibold text-foreground">{memo.version?.subject}</span>
         <span className="block truncate text-xs text-muted-foreground">For {audienceLabel(memo)}</span>
       </TableCell>

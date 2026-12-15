@@ -351,7 +351,8 @@ export default function SorModalHeader({
           instead of wrapping in a narrow column beside the buttons. */}
       <div className={cn("flex items-start justify-between gap-3 sm:gap-6", isEditing ? "max-sm:flex-wrap" : "max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-x-3 max-sm:gap-y-0")}>
         <div className={cn("min-w-0 flex-1", isEditing ? "max-sm:basis-full" : "max-sm:contents")}>
-          <div className={cn("flex min-w-0 items-center gap-x-2.5", !(compact && !isEditing) && "mb-1")}>
+          {/* Phones: the code line wraps (badge on its own line) instead of running under the buttons beside it. */}
+          <div className={cn("flex min-w-0 items-center gap-x-2.5 max-sm:flex-wrap max-sm:gap-y-1", !(compact && !isEditing) && "mb-1")}>
             <div className="flex size-6 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
               <Target size={13} strokeWidth={2.5} />
             </div>

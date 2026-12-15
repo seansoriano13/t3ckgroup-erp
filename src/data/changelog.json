@@ -1,15 +1,34 @@
 [
     {
         "date": "2026-12-15",
-        "time": "17:15",
+        "time": "17:42",
         "title": "Approval status in the Purchase Requests list",
-        "version": "1.50.0",
+        "version": "1.51.0",
         "modules": [
             "purchasing.queue"
         ],
         "changes": [
             "The Purchase Requests list has a new Approval column. It shows whether each request is waiting for approval, approved or declined, so you can see it without opening the request.",
             "Requests opened before approvals started show a dash. The Excel export includes the approval too."
+        ]
+    },
+    {
+        "date": "2026-12-15",
+        "time": "17:30",
+        "title": "Layout tidying on phones, tablets and laptops (fixes 252-269)",
+        "version": "1.50.0",
+        "changes": [
+            "SOR window on phones: the LEAD badge moves to its own line instead of running under the edit pencil, and the figures sit in an even two-column grid.",
+            "Employee window on phones: Copy ID shows as an icon so the header fits.",
+            "SOR forms: drop-down fields are the same height as the text fields.",
+            "Phone card lists (Group Tasks, My Tasks, Purchasing, Activity Log): labels line up with the name next to an avatar.",
+            "Task window: on tablets the buttons wrap onto a second line instead of running over Delete, and on phones the title uses the full width.",
+            "My Tasks grid: the priority is never cut off, and the names shorten instead.",
+            "Phone card lists: a long title or description ends with … instead of being cut mid-word.",
+            "Time Off balances on phones: the hours line up with the other values and the bars show.",
+            "Memos: the table fits on tablets, and on phones the memo facts sit in two even columns.",
+            "Task templates: the template editor scrolls on phones and tablets, and on phones the name lines up with its buttons.",
+            "Group Task cards: the due date wraps onto its own line instead of running past the card."
         ]
     },
     {

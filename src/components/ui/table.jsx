@@ -72,6 +72,9 @@ const CARD_TABLE =
   "max-md:[&_tr]:grid max-md:[&_tr]:grid-cols-[auto_minmax(0,1fr)_auto] max-md:[&_tr]:px-3 max-md:[&_tr]:py-2.5 " +
   "max-md:[&_td]:min-w-0 max-md:[&_td]:p-0 max-md:[&_td]:whitespace-normal " +
   "max-md:[&_td[data-phone=title]]:col-start-2 max-md:[&_td[data-phone=title]]:row-start-1 max-md:[&_td[data-phone=title]]:truncate max-md:[&_td[data-phone=title]]:text-sm max-md:[&_td[data-phone=title]]:font-medium " +
+  // A clamped line inside the title (a title plus a description line) wraps again, so the clamp can
+  // end it with "…"; the cell's nowrap otherwise ran it under the badge, cut mid-word.
+  "max-md:[&_td[data-phone=title]_.line-clamp-1]:whitespace-normal max-md:[&_td[data-phone=title]_.line-clamp-2]:whitespace-normal " +
   "max-md:[&_td[data-phone=badge]]:col-start-3 max-md:[&_td[data-phone=badge]]:row-start-1 max-md:[&_td[data-phone=badge]]:ml-2 max-md:[&_td[data-phone=badge]]:justify-self-end " +
   "max-md:[&_td[data-phone=select]]:col-start-1 max-md:[&_td[data-phone=select]]:row-start-1 max-md:[&_td[data-phone=select]]:mr-2 " +
   "max-md:[&_td[data-phone=meta]]:col-span-3 max-md:[&_td[data-phone=meta]]:flex max-md:[&_td[data-phone=meta]]:gap-1.5 max-md:[&_td[data-phone=meta]]:pt-0.5 max-md:[&_td[data-phone=meta]]:text-muted-foreground max-md:[&_td[data-phone=meta]]:before:shrink-0 max-md:[&_td[data-phone=meta]]:text-left max-md:[&_td[data-phone=meta]]:before:content-[attr(data-label)] max-md:[&_td[data-phone=meta]]:before:text-[11px] max-md:[&_td[data-phone=meta]]:before:font-semibold max-md:[&_td[data-phone=meta]]:before:uppercase max-md:[&_td[data-phone=meta]]:before:tracking-wider max-md:[&_td[data-phone=meta]]:items-baseline max-md:[&_td[data-phone=meta]:not([data-label=''])]:before:w-24 " +

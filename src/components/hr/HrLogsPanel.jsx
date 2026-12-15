@@ -249,7 +249,8 @@ export default function HrLogsPanel() {
                       <TableCell className="max-w-lg whitespace-normal text-sm font-semibold leading-relaxed text-foreground">
                         <HighlightText text={e.content} search={filters.search} />
                       </TableCell>
-                      <TableCell>
+                      {/* Phone cards: the label is centred on the avatar row (see the next cell too). */}
+                      <TableCell className="max-md:items-center!">
                         <div className="flex items-center gap-1.5 whitespace-nowrap">
                           <Avatar
                             name={e.authorName || "System"}
@@ -262,7 +263,7 @@ export default function HrLogsPanel() {
                           </span>
                         </div>
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="max-md:items-center!">
                         {involvedEmployee && involvedEmployee.id !== e.authorId ? (
                           <div className="flex items-center gap-1.5 whitespace-nowrap">
                             <Avatar
