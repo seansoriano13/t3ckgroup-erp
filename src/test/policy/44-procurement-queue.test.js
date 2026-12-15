@@ -115,11 +115,11 @@ describe("purchase_request_queue", () => {
         expect(row.approval_state).toBe("declined")
     })
 
-    it("keeps the old-name alias pr_queue working, with its own columns", async () => {
+    it("keeps the old-name alias pr_queue answering like the new name", async () => {
         const { data, error } = await (await clientFor("dealOwner")).rpc("pr_queue", { p_request_id: assigned })
         expect(error).toBeNull()
         expect(data.map((r) => r.id)).toEqual([assigned])
-        expect(data[0]).not.toHaveProperty("approval_state")
+        expect(data[0].approval_state).toBe("declined")
     })
 
     it("is refused to the signed-out", async () => {

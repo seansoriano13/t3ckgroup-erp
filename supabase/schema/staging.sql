@@ -33838,15 +33838,12 @@ AS $function$
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.pr_queue(p_request_id uuid DEFAULT NULL::uuid)
- RETURNS TABLE(id uuid, opportunity_id uuid, sales_reference text, project_title text, stage_name text, sor_closed text, buyer_id uuid, buyer_name text, buyer_avatar_path text, created_at timestamp with time zone, updated_at timestamp with time zone, item_count integer, open_count integer, last_activity_at timestamp with time zone, sor_status text, title text, pr_number text)
+ RETURNS TABLE(id uuid, opportunity_id uuid, sales_reference text, project_title text, stage_name text, sor_closed text, buyer_id uuid, buyer_name text, buyer_avatar_path text, created_at timestamp with time zone, updated_at timestamp with time zone, item_count integer, open_count integer, last_activity_at timestamp with time zone, sor_status text, title text, pr_number text, approval_state text)
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select q.id, q.opportunity_id, q.sales_reference, q.project_title, q.stage_name, q.sor_closed,
-         q.buyer_id, q.buyer_name, q.buyer_avatar_path, q.created_at, q.updated_at, q.item_count,
-         q.open_count, q.last_activity_at, q.sor_status, q.title, q.pr_number
-    from public.purchase_request_queue(p_request_id) q;
+  select * from public.purchase_request_queue(p_request_id);
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.pr_set_buyer(p_request_id uuid, p_employee_id uuid)

@@ -5,8 +5,8 @@
 -- null for a request opened before approval existed), read straight from
 -- purchase_requests.approval_state, the fact the approval writes.
 -- The return type changes, so the function is dropped and made again with the
--- same grants. Its old-name alias pr_queue keeps its own columns and now names
--- them, so the new column doesn't break it.
+-- same grants. Its old-name alias pr_queue is made again too, still a thin
+-- alias with the very same columns (the rpc-names policy test holds it to that).
 -- SAFE TO RUN more than once.
 -- ============================================================================
 
@@ -102,17 +102,15 @@ returns table (
   last_activity_at timestamptz,
   sor_status text,
   title text,
-  pr_number text
+  pr_number text,
+  approval_state text
 )
 language sql
 stable
 security definer
 set search_path = public
 as $$
-  select q.id, q.opportunity_id, q.sales_reference, q.project_title, q.stage_name, q.sor_closed,
-         q.buyer_id, q.buyer_name, q.buyer_avatar_path, q.created_at, q.updated_at, q.item_count,
-         q.open_count, q.last_activity_at, q.sor_status, q.title, q.pr_number
-    from public.purchase_request_queue(p_request_id) q;
+  select * from public.purchase_request_queue(p_request_id);
 $$;
 
 comment on function public.pr_queue(uuid) is
