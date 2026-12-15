@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { QUEUE_EXPORT_HEADER, REQUEST_STATE, queueExportRows, requestStateOf } from "./queueList";
+import { QUEUE_EXPORT_HEADER, REQUEST_STATE, queueExportRows, requestApprovalLabel, requestStateOf } from "./queueList";
 
 describe("the Purchase Requests export (#683)", () => {
   it("leads with the request's PR number", () => {
@@ -29,6 +29,25 @@ describe("the State of a Purchase Request (#902)", () => {
   });
 
   it("writes the SOR reason in the export too", () => {
-    expect(queueExportRows([{ ...base, sor_closed: "deleted" }])[0][9]).toBe("SOR deleted");
+    expect(queueExportRows([{ ...base, sor_closed: "deleted" }])[0][QUEUE_EXPORT_HEADER.indexOf("State")]).toBe("SOR deleted");
+  });
+});
+
+describe("the Approval of a Purchase Request (#1494)", () => {
+  it("names each approval state in everyday words", () => {
+    expect(requestApprovalLabel({ approval_state: "waiting" })).toBe("Waiting");
+    expect(requestApprovalLabel({ approval_state: "approved" })).toBe("Approved");
+    expect(requestApprovalLabel({ approval_state: "declined" })).toBe("Declined");
+  });
+
+  it("has no label for a request opened before approval existed", () => {
+    expect(requestApprovalLabel({ approval_state: null })).toBeNull();
+  });
+
+  it("writes the approval in the export, after the Stage", () => {
+    const at = QUEUE_EXPORT_HEADER.indexOf("Approval");
+    expect(QUEUE_EXPORT_HEADER[at - 1]).toBe("Stage");
+    const row = { opportunity_id: null, title: "Toner", approval_state: "declined", item_count: 0, open_count: 0, created_at: "2026-10-01T00:00:00Z" };
+    expect(queueExportRows([row])[0][at]).toBe("Declined");
   });
 });

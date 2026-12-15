@@ -24,7 +24,14 @@ import { sorAwardService } from "../../services/sorAwardService";
 import { StateCell, STATE_HEAD_CLASS } from "../../components/purchasing/list/StateCell";
 import ExportButton from "../../components/purchasing/list/ExportButton";
 import { listAge, listAgeDays, listDate } from "../../utils/listDates";
-import { QUEUE_EXPORT_HEADER, REQUEST_STATE, REQUEST_STATE_TONES, queueExportRows, requestStateOf } from "../../components/purchase-request/queueList";
+import {
+  APPROVAL_TONES,
+  QUEUE_EXPORT_HEADER,
+  REQUEST_STATE_TONES,
+  queueExportRows,
+  requestApprovalLabel,
+  requestStateOf,
+} from "../../components/purchase-request/queueList";
 import StatusBadge from "../../components/StatusBadge";
 import Avatar from "../../components/Avatar";
 import DeletedRequestsDialog from "../../components/purchase-request/DeletedRequestsDialog";
@@ -104,14 +111,23 @@ function StageCell({ row, tones, search }) {
   return <StatusBadge label={label} status={row.sor_status} title={label}>{text}</StatusBadge>;
 }
 
+/** The request's approval (#1494) as a badge; a dash for a request opened before approval existed. */
+function ApprovalCell({ row }) {
+  const label = requestApprovalLabel(row);
+  if (!label) return <span className="text-xs text-muted-foreground" title="Opened before approval existed">—</span>;
+  return <StatusBadge label={label} theme={APPROVAL_TONES[row.approval_state]} title={`Approval: ${label}`} />;
+}
+
 // Last activity and Age hide below md (and on a phone card); the row sheet has the rest.
 const NARROW_HIDDEN = new Set(["Last activity", "Age"]);
-// A column's place on a phone card (Table `stackOnPhone`).
-const PHONE_ROLE = { Request: "title", State: "badge", Stage: "meta", Progress: "meta", Buyer: "meta", "Last activity": "hide", Age: "hide" };
+// A column's place on a phone card (Table `stackOnPhone`). A card shows three meta lines: Stage,
+// Approval and Buyer (with Take). Progress steps aside there; the request window lists every item.
+const PHONE_ROLE = { Request: "title", State: "badge", Stage: "meta", Approval: "meta", Progress: "hide", Buyer: "meta", "Last activity": "hide", Age: "hide" };
 
 const REQUEST_SORT = {
   request: (r) => requestIdentity(r).title,
   stage: (r) => requestStageLabel(r),
+  approval: (r) => requestApprovalLabel(r),
   progress: (r) => (r.item_count ? (r.item_count - r.open_count) / r.item_count : null),
   buyer: (r) => r.buyer_name,
   "last-activity": (r) => new Date(r.last_activity_at || r.created_at).getTime(),
@@ -197,6 +213,9 @@ function QueueRow({ row, selected, onOpen, canTake, stageTones, awardedOn, searc
       <TableCell>
         <StageCell row={row} tones={stageTones} search={search} />
         <AwardedBadge date={awardedOn} className="mt-1" />
+      </TableCell>
+      <TableCell>
+        <ApprovalCell row={row} />
       </TableCell>
       <TableCell>
         <ProgressCell row={row} />
@@ -409,7 +428,7 @@ function PurchaseRequests() {
               <Table tableId="purchasing" stackOnPhone className="lg:min-w-[44rem]">
                 <TableHeader>
                   <TableRow className="bg-muted/40 hover:bg-muted/40">
-                    {["Request", "Stage", "Progress", "Buyer", "Last activity", "Age", "State"].map((heading) => (
+                    {["Request", "Stage", "Approval", "Progress", "Buyer", "Last activity", "Age", "State"].map((heading) => (
                       <SortHead
                         key={heading}
                         phone={PHONE_ROLE[heading]}

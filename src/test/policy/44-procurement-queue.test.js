@@ -108,6 +108,20 @@ describe("purchase_request_queue", () => {
         expect(await queueFor("outsider", { p_request_id: assigned })).toEqual([])
     })
 
+    it("carries each request's approval state, read from the request (#1494)", async () => {
+        const set = await svc().from("purchase_requests").update({ approval_state: "declined", approval_reason: `${MARKER} too dear` }).eq("id", assigned)
+        if (set.error) throw set.error
+        const [row] = await queueFor("dealOwner", { p_request_id: assigned })
+        expect(row.approval_state).toBe("declined")
+    })
+
+    it("keeps the old-name alias pr_queue working, with its own columns", async () => {
+        const { data, error } = await (await clientFor("dealOwner")).rpc("pr_queue", { p_request_id: assigned })
+        expect(error).toBeNull()
+        expect(data.map((r) => r.id)).toEqual([assigned])
+        expect(data[0]).not.toHaveProperty("approval_state")
+    })
+
     it("is refused to the signed-out", async () => {
         const { error } = await anonymousClient().rpc("purchase_request_queue")
         expect(error).not.toBeNull()

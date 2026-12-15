@@ -205,6 +205,23 @@ describe("Procurement Queue", () => {
     expect(hit).toHaveClass("text-amber-11")
   })
 
+  it("shows each request's approval in its own column, and a dash for one opened before approval (#1494)", async () => {
+    const rows = db.internal.rowsOf("purchase_requests")
+    rows.find((r) => r.id === unassigned.id).approval_state = "waiting"
+    const rails = rows.find((r) => r.id !== unassigned.id && r.id !== done.id)
+    rails.approval_state = "declined"
+    renderAt()
+
+    expect(await screen.findByRole("columnheader", { name: /approval/i })).toBeInTheDocument()
+    expect(within(await rowFor("S01001")).getByText("Waiting")).toBeInTheDocument()
+    expect(within(await rowFor("S01002")).getByText("Declined")).toBeInTheDocument()
+
+    const user = setupUser()
+    rows.find((r) => r.id === done.id).approval_state = null
+    await user.click(tab("Closed"))
+    expect(within(await rowFor("S01003")).getByTitle("Opened before approval existed")).toHaveTextContent("—")
+  })
+
   it("marks a Direct row with the word and a left border, and a project row with neither (#572)", async () => {
     db.seed("purchase_requests", { opportunity_id: null, title: "Odoo cable", created_by: salesperson.id, buyer_id: null })
     renderAt()
