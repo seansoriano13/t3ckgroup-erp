@@ -90,7 +90,14 @@ export default function FilterBar({
   const body = (api) => (
     <>
       {hasFolded && (
-        <div className="flex flex-wrap items-center gap-2" data-testid="filterbar-folded-chips">
+        <div
+          // In the phone sheet the chips are full-width 46px rows, like the filters listed under them.
+          className={cn(
+            "flex flex-wrap items-center gap-2",
+            phone && "grid grid-cols-1 gap-2.5 [&>*]:w-full! [&_button]:w-full [&_button>div]:h-[46px]! [&_button>div]:w-full! [&_button>div]:px-3!",
+          )}
+          data-testid="filterbar-folded-chips"
+        >
           {folded}
         </div>
       )}

@@ -1,23 +1,45 @@
 [
     {
         "date": "2026-12-15",
-        "time": "09:40",
+        "time": "17:30",
+        "title": "Layout tidying on phones, tablets and laptops (fixes 252-269)",
+        "version": "1.50.0",
+        "changes": [
+            "SOR window on phones: the LEAD badge moves to its own line instead of running under the edit pencil, and the figures sit in an even two-column grid.",
+            "Employee window on phones: Copy ID shows as an icon so the header fits.",
+            "SOR forms: drop-down fields are the same height as the text fields.",
+            "Phone card lists (Group Tasks, My Tasks, Purchasing, Activity Log): labels line up with the name next to an avatar.",
+            "Task window: on tablets the buttons wrap onto a second line instead of running over Delete, and on phones the title uses the full width.",
+            "My Tasks grid: the priority is never cut off, and the names shorten instead.",
+            "Phone card lists: a long title or description ends with … instead of being cut mid-word.",
+            "Time Off balances on phones: the hours line up with the other values and the bars show.",
+            "Memos: the table fits on tablets, and on phones the memo facts sit in two even columns.",
+            "Task templates: the template editor scrolls on phones and tablets, and on phones the name lines up with its buttons.",
+            "Group Task cards: the due date wraps onto its own line instead of running past the card."
+        ]
+    },
+    {
+        "date": "2026-12-15",
+        "time": "16:30",
+        "title": "Layout tidying on phones, tablets and laptops (fixes 241-251)",
+        "version": "1.49.0",
+        "changes": [
+            "In the Apply Leave form, the not-enough-credits warning lines up with the boxes above it, and on a phone the overtime date box fills the width like the leave date.",
+            "On a phone, the group task members box no longer draws a second line under the Created by line, and each Meal Break start, to and end time stays together on one line.",
+            "Empty Settings lists now show the same dashed box everywhere: Venues, request units, cost categories, leave categories, lead sources and reference rates.",
+            "The Working week time boxes use the same plain style and width as the Meal Break card above them."
+        ]
+    },
+    {
+        "date": "2026-12-15",
+        "time": "10:40",
         "title": "Layout tidying on phones, tablets and laptops (fixes 221-240)",
         "version": "1.48.0",
         "changes": [
-            "SOR window on phones: the LEAD badge moves to its own line instead of running under the edit pencil, and the figures sit in an even two-column grid",
-            "Employee window on phones: Copy ID shows as an icon so the header fits",
-            "SOR forms: drop-down fields are the same height as the text fields",
-            "Group Task window on phones: no double line above Created by",
-            "Phone card lists (Group Tasks, My Tasks, Purchasing, Activity Log): labels line up with the name next to an avatar",
-            "Task window: on tablets the buttons wrap onto a second line instead of running over Delete, and on phones the title uses the full width",
-            "My Tasks grid: the priority is never cut off; the names shorten instead",
-            "Group Tasks: the pager sits inside the table, as on My Tasks",
-            "Phone card lists: a long title or description ends with … instead of being cut mid-word",
-            "Time Off balances on phones: the hours line up with the other values and the bars show",
-            "Memos: the table fits on tablets, and on phones the memo facts sit in two even columns",
-            "Task templates: the template editor scrolls on phones and tablets, and on phones the name lines up with its buttons",
-            "Group Task cards: the due date wraps onto its own line instead of running past the card"
+            "On a phone, the What's New legend chips sit two to a line, the HR Management section picker fills the width, the Default pinned hours Save button sits at the bottom of its sheet, and the chips at the top of a filter sheet are full-width rows like the filters below them.",
+            "Pickers now match the boxes around them: the in-charge pickers in a new costing entry, and the Employee, Category and Department Head pickers in File Time Off, which are now the same height as its date and time boxes.",
+            "Small hint and error lines under fields are easier to read and line up with the field's left edge: in File Time Off, the New Activity date range, the Attachments box, the broadcast character count, the task category warning, the SOR value note, the flow editor and the access cards in the employee form.",
+            "The Group Tasks table keeps its pager inside the table card like My Tasks, and the Clear filters button on an empty SOR list has the same space above it as other lists."
         ]
     },
     {

@@ -207,7 +207,8 @@ export default function DetailsTab({ ctx }) {
                     <p className={cn("font-black tracking-tight break-words text-foreground tabular-nums opacity-80", estimatedValueSize)}>
                       {estimatedValueDisplay}
                     </p>
-                    <p className="text-[10px] text-muted-foreground/70 mt-1 font-medium italic">Auto-calculated from Product List</p>
+                    {/* Read at the hint size used elsewhere in the SOR, not a tiny faded line. */}
+                    <p className="mt-1 text-xs text-muted-foreground">Auto-calculated from Product List</p>
                   </div>
                 ) : (
                   <p className={cn("font-black tracking-tight break-words text-foreground tabular-nums", estimatedValueSize)}>{estimatedValueDisplay}</p>

@@ -346,18 +346,19 @@ export function ReleaseNotesOverview({ sections, onOpen }) {
         <p className="text-sm text-muted-foreground">
           Every change in this release, one line each. Click a line to read it and see it working.
         </p>
+        {/* On a phone the chips are a little smaller so they sit two to a line, not one each. */}
         <ul className="flex flex-wrap gap-2" aria-label="What the marks mean">
           {["new", "change", "fix"].map((kind) => {
             const { Icon, tone, legend } = KIND[kind]
             return (
-              <li key={kind} className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-sm text-foreground">
+              <li key={kind} className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-sm text-foreground max-sm:px-2.5 max-sm:text-[13px]">
                 <Icon size={14} aria-hidden="true" className={tone} />
                 <span className="font-semibold">{counts[kind]}</span> {legend}
               </li>
             )
           })}
           {small > 0 && (
-            <li className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-sm text-foreground">
+            <li className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-sm text-foreground max-sm:px-2.5 max-sm:text-[13px]">
               <Check size={14} aria-hidden="true" className="text-green-11" />
               <span className="font-semibold">{small}</span> small fixes
             </li>

@@ -142,7 +142,8 @@ export function AttachmentField({
 
       <UploadProgress attachments={attachments} className="mt-2" />
 
-      <p className="text-[10px] text-muted-foreground/70 mt-1.5">
+      {/* The hint reads at the same size and shade as the hints under other fields. */}
+      <p className="mt-1.5 text-xs text-muted-foreground">
         {hint ||
           `Optional — up to ${max} files, ${formatBytes(maxBytes)} each. Images, documents, and short videos.`}
       </p>

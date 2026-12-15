@@ -249,7 +249,8 @@ export default function BroadcastModal({ isOpen, onClose }) {
               maxLength={MAX_CONTENT_LENGTH + 200}
               rows={4}
             />
-            <p className="text-[10px] text-muted-foreground mt-1.5 text-right">
+            {/* The character count reads at the form's hint size. */}
+            <p className="mt-1.5 text-right text-xs text-muted-foreground">
               {content.trim().length} / {MAX_CONTENT_LENGTH}
             </p>
 

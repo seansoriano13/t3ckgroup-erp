@@ -69,20 +69,22 @@ export default function HeadSelectField({ employee, value, onChange, required = 
         options={options}
         placeholder="Select head..."
         error={!!error}
-        className="w-full"
+        // 40px tall, like the date and time boxes in the same form.
+        className="w-full data-[size=default]:h-10"
       />
+      {/* Hints line up with the box's left edge and read at the same size as the other hints in the form. */}
       {isTie && !value && (
-        <p className="text-[10px] font-semibold text-muted-foreground px-1 pt-1">
+        <p className="pt-1 text-xs text-muted-foreground">
           Your team has {teamHeads.length} heads. Pick the one you report to.
         </p>
       )}
       {suggested && value === suggested.id && (
-        <p className="text-[10px] font-semibold text-muted-foreground px-1 pt-1">
+        <p className="pt-1 text-xs text-muted-foreground">
           Auto-routed to your department head based on your department/sub-department.
         </p>
       )}
       {error && (
-        <p role="alert" className="px-1 pt-1 text-xs font-semibold text-destructive">
+        <p role="alert" className="pt-1 text-xs font-semibold text-destructive">
           {error}
         </p>
       )}

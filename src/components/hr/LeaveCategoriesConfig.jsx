@@ -134,7 +134,8 @@ export default function LeaveCategoriesConfig() {
 
         <div className="space-y-2">
           {categories.length === 0 ? (
-            <p className="text-sm text-muted-foreground font-semibold italic p-4 text-center">No categories configured.</p>
+            // The same dashed empty box as the other Settings lists, not a lone line of italic text.
+            <p className="rounded-lg border border-dashed border-border px-4 py-6 text-sm text-muted-foreground">No categories configured.</p>
           ) : (
             categories.map((cat, index) => (
               <div key={cat.id} className={`flex items-center justify-between p-3 max-sm:px-2.5 rounded-xl border ${cat.is_active ? 'bg-card border-border' : 'bg-muted/30 border-dashed border-border/50 opacity-75'}`}>

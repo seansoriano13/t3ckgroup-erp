@@ -110,9 +110,10 @@ export default function LeadSourceManager() {
         {isLoading ? (
           <PageLoading label="lead sources" className="py-6" />
         ) : leadSources?.length === 0 ? (
-          <div className="py-6 text-center text-sm text-muted-foreground">
+          // The same dashed empty box as the other Settings lists.
+          <p className="rounded-lg border border-dashed border-border px-4 py-6 text-sm text-muted-foreground">
             No lead sources found.
-          </div>
+          </p>
         ) : (
           // One liner list, as on Venues: a long label wraps and the switch stays in its row.
           <ul className="divide-y divide-border rounded-xl border border-border">

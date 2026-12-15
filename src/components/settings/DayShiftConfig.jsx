@@ -33,6 +33,7 @@ function DayShiftRow({ day, onSave, isPending }) {
       <div className="w-24 shrink-0 max-sm:flex-1">
         <p className="font-bold text-foreground text-sm">{WEEKDAY_LABELS[day.weekday]}</p>
       </div>
+      {/* Plain 128px time boxes, the same as the Meal Break card above, not a grey style of their own. */}
       <div className="flex items-center gap-2 flex-1 justify-center max-sm:order-last max-sm:basis-full max-sm:justify-start">
         <Input
           type="time"
@@ -41,7 +42,8 @@ function DayShiftRow({ day, onSave, isPending }) {
           disabled={!day.isWorkingDay || isPending}
           onChange={(e) => setStartTime(e.target.value)}
           onBlur={commitTimes}
-          className="h-auto px-2.5 py-1.5 bg-muted border border-border rounded-lg text-sm font-semibold text-foreground disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-primary/50"
+          containerClassName="w-32 shrink-0"
+          className="disabled:opacity-40"
         />
         <span className="text-xs text-muted-foreground">to</span>
         <Input
@@ -51,7 +53,8 @@ function DayShiftRow({ day, onSave, isPending }) {
           disabled={!day.isWorkingDay || isPending}
           onChange={(e) => setEndTime(e.target.value)}
           onBlur={commitTimes}
-          className="h-auto px-2.5 py-1.5 bg-muted border border-border rounded-lg text-sm font-semibold text-foreground disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-primary/50"
+          containerClassName="w-32 shrink-0"
+          className="disabled:opacity-40"
         />
       </div>
       <div

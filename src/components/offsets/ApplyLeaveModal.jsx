@@ -31,11 +31,11 @@ import WarningLine from "@/components/ui/WarningLine";
 import { useIsPhone } from "@/hooks/useScreenBand";
 const DEFAULT_DAY_HOURS = 8;
 
-/** A red line under a field that failed the submit check. */
+/** A red line under a field that failed the submit check, lined up with the field's left edge. */
 function FieldError({ children }) {
   if (!children) return null;
   return (
-    <p role="alert" className="px-1 pt-1 text-xs font-semibold text-destructive">
+    <p role="alert" className="pt-1 text-xs font-semibold text-destructive">
       {children}
     </p>
   );
@@ -173,7 +173,7 @@ function RangeDayEditor({ startDate, endDate, onStartDateChange, onEndDateChange
             );
           })}
           {removedDays.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5 px-1 pt-0.5">
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
               <span className="text-[10px] font-semibold text-muted-foreground">Removed:</span>
               {removedDays.map((date) => (
                 <Button
@@ -190,12 +190,13 @@ function RangeDayEditor({ startDate, endDate, onStartDateChange, onEndDateChange
               ))}
             </div>
           )}
+          {/* The skipped days and the total read at the form's hint size and line up with the day rows. */}
           {nonWorkingDays.length > 0 && (
-            <p className="text-[10px] font-semibold text-muted-foreground px-1">
+            <p className="text-xs text-muted-foreground">
               Skipped (not a working day): {nonWorkingDays.map(formatRangeDay).join(', ')}
             </p>
           )}
-          <p className="text-[10px] font-semibold text-muted-foreground px-1 pt-0.5">
+          <p className="pt-0.5 text-xs text-muted-foreground">
             {days.length} day{days.length !== 1 ? 's' : ''} · {days.reduce((sum, d) => sum + applyLunchDeduction(rangeDayHours(d, dayShiftConfig, dayHours)), 0)} hrs total (1 hr lunch deducted per day of 5+ hrs)
           </p>
         </div>
@@ -757,8 +758,9 @@ export default function ApplyLeaveModal({ isOpen, onClose, onSuccess, showEmploy
   );
 
   // Plain ink on purpose: a coloured balance reads as "fine" even at 0 hrs.
+  // The balance lines up with the fields' left edge, not set in a few pixels.
   const balanceLine = (hours, pending) => (
-    <div className="text-xs font-semibold text-muted-foreground px-1">
+    <div className="text-xs font-semibold text-muted-foreground">
       Available: <span className="text-foreground font-black">{hours} hrs</span>
       {pending > 0 && ` (${pending} hrs already committed to pending applications)`}
     </div>
@@ -814,14 +816,16 @@ export default function ApplyLeaveModal({ isOpen, onClose, onSuccess, showEmploy
             onChange={setSelectedEmployeeId}
             options={employees.map((x) => ({ value: x.id, label: x.name }))}
             placeholder="Select employee..."
-            className="w-full"
+            // Pickers in this form are 40px tall, like its date and time boxes.
+            className="w-full data-[size=default]:h-10"
           />
         </Field>
       )}
 
       {activeTab === 'overtime' && (
         <div className="space-y-4 animate-in fade-in duration-300">
-          <div className="grid grid-cols-2 gap-4">
+          {/* On a phone the date box fills the width, like the Leave date; wider screens keep it above Start Time. */}
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {dateField('otDate', 'Date Worked', otDate, setOtDate)}
           </div>
           <div className="grid grid-cols-2 gap-4">
@@ -888,7 +892,7 @@ export default function ApplyLeaveModal({ isOpen, onClose, onSuccess, showEmploy
               )}
             </>
           )}
-          {shortfall && <p role="alert" className="px-1 text-xs font-semibold text-destructive">{shortfall}</p>}
+          {shortfall && <p role="alert" className="text-xs font-semibold text-destructive">{shortfall}</p>}
           {headField(offsetHeadId, setOffsetHeadId)}
           {reasonField('Reason', offsetReason, setOffsetReason, 'Reason for the Offset')}
           <AttachmentField
@@ -915,7 +919,8 @@ export default function ApplyLeaveModal({ isOpen, onClose, onSuccess, showEmploy
               onChange={setLeavePay}
               size="sm"
             />
-            <p className="text-[10px] font-semibold text-muted-foreground px-1 pt-1">
+            {/* The hint lines up with the toggle's left edge, at the same size as the form's other hints. */}
+            <p className="pt-1 text-xs text-muted-foreground">
               Service Incentive Leave (SIL)
             </p>
           </div>
@@ -926,7 +931,7 @@ export default function ApplyLeaveModal({ isOpen, onClose, onSuccess, showEmploy
               onChange={setSilCategoryId}
               options={categories.map((x) => ({ value: x.id, label: x.label }))}
               placeholder="Select category..."
-              className="w-full"
+              className="w-full data-[size=default]:h-10"
             />
           </Field>
           {silApplyMode === 'range' ? (
@@ -955,7 +960,7 @@ export default function ApplyLeaveModal({ isOpen, onClose, onSuccess, showEmploy
               )}
             </>
           )}
-          {shortfall && <p role="alert" className="px-1 text-xs font-semibold text-destructive">{shortfall}</p>}
+          {shortfall && <p role="alert" className="text-xs font-semibold text-destructive">{shortfall}</p>}
           {canRecordAbsent && (
             <div
               className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-border px-3.5 py-3 text-sm font-semibold text-foreground"

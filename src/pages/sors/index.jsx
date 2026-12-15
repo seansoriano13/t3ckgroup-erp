@@ -1008,7 +1008,7 @@ export default function OpportunitiesPage() {
             }
             action={
               opportunities.length > 0 ? (
-                <Button variant="outline" size="sm" className="mt-1" onClick={handleClearAll}>
+                <Button variant="outline" size="sm" className="mt-2" onClick={handleClearAll}>
                   Clear filters
                 </Button>
               ) : undefined

@@ -87,12 +87,13 @@ export function NewStandaloneDialog({ open, onOpenChange, onOpen }) {
             aria-label="S0 number"
           />
         </FieldBox>
+        {/* Both pickers fill their column at the S0 number box's 40px height, not small pills. */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <FieldBox label={<>Sales in-charge <RequiredMark /></>} bare>
-            <SelectField options={options} value={sales} onChange={setSales} placeholder="Pick" aria-label="Sales in-charge" />
+            <SelectField options={options} value={sales} onChange={setSales} placeholder="Pick" aria-label="Sales in-charge" className="w-full data-[size=default]:h-10" />
           </FieldBox>
           <FieldBox label={<>Purchasing in-charge <RequiredMark /></>} bare>
-            <SelectField options={options} value={pms} onChange={setPms} placeholder="Pick" aria-label="Purchasing in-charge" />
+            <SelectField options={options} value={pms} onChange={setPms} placeholder="Pick" aria-label="Purchasing in-charge" className="w-full data-[size=default]:h-10" />
           </FieldBox>
         </div>
         {busy && (
