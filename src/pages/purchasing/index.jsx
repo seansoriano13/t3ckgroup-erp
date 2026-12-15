@@ -201,7 +201,9 @@ function QueueRow({ row, selected, onOpen, canTake, stageTones, awardedOn, searc
       <TableCell>
         <ProgressCell row={row} />
       </TableCell>
-      <TableCell>
+      {/* Buyer. Phone cards: the label is centred on the avatar (or Take button) instead of lining
+          up with the avatar's bottom edge, where it sat lower than the name. */}
+      <TableCell className="max-md:items-center!">
         {row.buyer_id ? (
           <div className="flex items-center gap-2">
             <Avatar src={row.buyer_avatar_path} name={row.buyer_name} size="xs" />

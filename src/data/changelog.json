@@ -1,6 +1,27 @@
 [
     {
         "date": "2026-12-15",
+        "time": "09:40",
+        "title": "Layout tidying on phones, tablets and laptops (fixes 221-240)",
+        "version": "1.48.0",
+        "changes": [
+            "SOR window on phones: the LEAD badge moves to its own line instead of running under the edit pencil, and the figures sit in an even two-column grid",
+            "Employee window on phones: Copy ID shows as an icon so the header fits",
+            "SOR forms: drop-down fields are the same height as the text fields",
+            "Group Task window on phones: no double line above Created by",
+            "Phone card lists (Group Tasks, My Tasks, Purchasing, Activity Log): labels line up with the name next to an avatar",
+            "Task window: on tablets the buttons wrap onto a second line instead of running over Delete, and on phones the title uses the full width",
+            "My Tasks grid: the priority is never cut off; the names shorten instead",
+            "Group Tasks: the pager sits inside the table, as on My Tasks",
+            "Phone card lists: a long title or description ends with … instead of being cut mid-word",
+            "Time Off balances on phones: the hours line up with the other values and the bars show",
+            "Memos: the table fits on tablets, and on phones the memo facts sit in two even columns",
+            "Task templates: the template editor scrolls on phones and tablets, and on phones the name lines up with its buttons",
+            "Group Task cards: the due date wraps onto its own line instead of running past the card"
+        ]
+    },
+    {
+        "date": "2026-12-15",
         "time": "08:25",
         "title": "Layout tidying on phones, tablets and laptops (fixes 201-220)",
         "version": "1.47.0",

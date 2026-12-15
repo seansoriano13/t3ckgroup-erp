@@ -42,7 +42,7 @@ import {
 import { useIsPhone } from "@/hooks/useScreenBand";
 
 /** Super Admins only: copies the employee UUID so it never has to be shown. */
-function CopyIdButton({ id, className = "" }) {
+function CopyIdButton({ id, className = "", iconOnPhone = false }) {
   const copy = async (e) => {
     e.stopPropagation();
     try {
@@ -58,9 +58,11 @@ function CopyIdButton({ id, className = "" }) {
       variant="ghost"
       size="xs"
       onClick={copy}
+      title="Copy ID"
       className={`text-muted-foreground hover:text-foreground ${className}`}
     >
-      <Copy /> Copy ID
+      {/* In the window header on a phone only the icon shows, so "Copy ID" is not cut by the buttons beside it. */}
+      <Copy /> <span className={iconOnPhone ? "max-sm:sr-only" : undefined}>Copy ID</span>
     </Button>
   );
 }
@@ -712,7 +714,7 @@ function EmployeeFormModal({ isOpen, employee, onClose }) {
         isEditing ? (
           <span className="inline-flex items-center gap-2">
             Update details & access
-            {!!user?.isSuperAdmin && employee.id && <CopyIdButton id={employee.id} />}
+            {!!user?.isSuperAdmin && employee.id && <CopyIdButton id={employee.id} iconOnPhone />}
           </span>
         ) : (
           "Define system access & roles"

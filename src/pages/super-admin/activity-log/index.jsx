@@ -521,7 +521,9 @@ export default function SuperAdminActivityLogPage() {
                         <ContentDisplay content={displayContent} search={filters.search} />
                       </div>
                     </TableCell>
-                    <TableCell>
+                    {/* By. Phone cards: the label is centred on the avatar row instead of lining up
+                        with the avatar's bottom edge, where it sat lower than the name. */}
+                    <TableCell className="max-md:items-center!">
                       <div className="flex items-center gap-1.5 whitespace-nowrap">
                         <Avatar
                           name={e.authorName || "System"}

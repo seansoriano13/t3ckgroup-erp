@@ -1456,7 +1456,8 @@ export default function GroupTaskDetailModal({
 
               {/* Who set it up — kept, but last: assignees open this to do
                   their part, not to see who filed it. */}
-              <dl className="pt-5 border-t border-border">
+              {/* Phones: the members card above already ends in a full-width line, so no second line here. */}
+              <dl className="pt-5 border-t border-border max-sm:border-t-0 max-sm:pt-0">
                 <dt className={`${CAPTION_BASE} tracking-wider text-muted-foreground`}>
                   Created by
                 </dt>

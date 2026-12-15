@@ -165,7 +165,9 @@ export default function GroupTaskCard({
         </div>
       )}
 
-      <div className="mt-auto pt-4 border-t border-border flex items-center justify-between gap-2 text-xs text-muted-foreground font-medium">
+      {/* The due date wraps onto its own line when the row is full, instead of running past the card's
+          edge and squeezing the creator's name away (its avatar ended up under the member avatars). */}
+      <div className="mt-auto pt-4 border-t border-border flex flex-wrap items-center justify-between gap-x-2 gap-y-2 text-xs text-muted-foreground font-medium">
         <div className="flex items-center gap-1.5 min-w-0" title="Head/Creator">
           <Avatar
             name={task.creator?.name || "Unknown"}
