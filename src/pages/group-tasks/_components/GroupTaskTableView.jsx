@@ -407,9 +407,9 @@ export default function GroupTaskTableView({
             </TableBody>
           </Table>
         </div>
+        {/* The pager sits inside the table card, as on My Tasks, not in a box of its own below it. */}
+        <TablePager {...paging} noun="tasks" />
       </div>
-
-      <TablePager {...paging} noun="tasks" className="rounded-xl border" />
     </div>
   );
 }

@@ -77,7 +77,8 @@ const StandardDetailsSection = ({
               {filteredCategories.length === 0 &&
                 !topologyData?.isLoadingTop &&
                 formData.loggedById && (
-                  <p className="text-[10px] text-destructive px-3 pb-2 font-bold leading-tight">
+                  // Lined up under the picker's left edge, at the size of the form's other error lines.
+                  <p className="pt-1 text-xs font-semibold text-destructive">
                     No categories mapped for this team.
                   </p>
                 )}
