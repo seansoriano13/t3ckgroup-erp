@@ -1,6 +1,18 @@
 [
     {
         "date": "2026-12-15",
+        "time": "10:40",
+        "title": "Layout tidying on phones, tablets and laptops (fixes 221-240)",
+        "version": "1.48.0",
+        "changes": [
+            "On a phone, the What's New legend chips sit two to a line, the HR Management section picker fills the width, the Default pinned hours Save button sits at the bottom of its sheet, and the chips at the top of a filter sheet are full-width rows like the filters below them.",
+            "Pickers now match the boxes around them: the in-charge pickers in a new costing entry, and the Employee, Category and Department Head pickers in File Time Off, which are now the same height as its date and time boxes.",
+            "Small hint and error lines under fields are easier to read and line up with the field's left edge: in File Time Off, the New Activity date range, the Attachments box, the broadcast character count, the task category warning, the SOR value note, the flow editor and the access cards in the employee form.",
+            "The Group Tasks table keeps its pager inside the table card like My Tasks, and the Clear filters button on an empty SOR list has the same space above it as other lists."
+        ]
+    },
+    {
+        "date": "2026-12-15",
         "time": "08:25",
         "title": "Layout tidying on phones, tablets and laptops (fixes 201-220)",
         "version": "1.47.0",

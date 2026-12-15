@@ -303,11 +303,15 @@ export default function EmployeeManagement() {
         }
         tabs={
           phone ? (
+            // Full width and 36px tall, like the section picker other pages show on a phone.
             <SelectField
               aria-label="Section"
               options={viewTabs}
               value={activeTab}
               onChange={setActiveTab}
+              size="sm"
+              containerClassName="w-full"
+              className="w-full"
             />
           ) : (
             <TabGroup

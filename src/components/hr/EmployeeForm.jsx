@@ -630,7 +630,8 @@ function AccessSwitch({
         </div>
         <div className="min-w-0">
           <p className="text-sm font-bold text-foreground">{label}</p>
-          <p className="text-[10px] text-muted-foreground font-medium">
+          {/* The description reads at 12px under the 14px name, not a hard-to-read 10px. */}
+          <p className="text-xs text-muted-foreground">
             {description}
           </p>
         </div>
