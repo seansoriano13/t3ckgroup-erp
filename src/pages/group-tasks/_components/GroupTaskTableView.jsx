@@ -132,7 +132,8 @@ export default function GroupTaskTableView({
       {/* Table Container */}
       <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-sm">
         <div>
-          <Table stackOnPhone tableId="group-tasks" className="lg:min-w-[900px]">
+          {/* 880px, not 900: a 1024px laptop leaves the card 892px, so Actions no longer gets cut off at the right. */}
+          <Table stackOnPhone tableId="group-tasks" className="lg:min-w-[880px]">
             <TableHeader>
               <TableRow>
                 <TableHead

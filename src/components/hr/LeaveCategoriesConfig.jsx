@@ -117,7 +117,7 @@ export default function LeaveCategoriesConfig() {
   return (
     <SettingsCard title="Leave categories" description="Manage the categories available to employees when applying for leaves.">
       <div className="p-5">
-        {/* items-center keeps the button level with the taller name box. */}
+        {/* The button is 40px (h-10), as tall as the name box beside it, so the two read as one row. */}
         <form onSubmit={handleAdd} className="flex items-center gap-2 mb-6">
           <Input
             value={newLabel}
@@ -126,7 +126,7 @@ export default function LeaveCategoriesConfig() {
             containerClassName="flex-1 min-w-0"
             disabled={addMutation.isPending}
           />
-          <Button type="submit" disabled={!newLabel.trim() || addMutation.isPending} className="shrink-0 rounded-xl font-bold">
+          <Button type="submit" disabled={!newLabel.trim() || addMutation.isPending} className="h-10 shrink-0 rounded-xl font-bold">
             {/* "Category" drops on phones so the name box keeps room for its hint. */}
             <Plus size={16} /> <span>Add<span className="max-sm:hidden"> Category</span></span>
           </Button>

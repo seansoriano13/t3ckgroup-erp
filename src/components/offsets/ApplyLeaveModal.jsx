@@ -28,6 +28,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { FieldBox } from "@/components/ui/FieldBox";
 import { SelectField } from "@/components/ui/SelectField";
 import WarningLine from "@/components/ui/WarningLine";
+import { useIsPhone } from "@/hooks/useScreenBand";
 const DEFAULT_DAY_HOURS = 8;
 
 /** A red line under a field that failed the submit check. */
@@ -211,6 +212,8 @@ function RangeDayEditor({ startDate, endDate, onStartDateChange, onEndDateChange
 export default function ApplyLeaveModal({ isOpen, onClose, onSuccess, showEmployeeSelector = false }) {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState('overtime'); // 'overtime' | 'offset' | 'sil' | 'undertime'
+  // On a phone the four type tabs share the full width, instead of stopping a little short of the right edge.
+  const isPhone = useIsPhone();
   const [selectedEmployeeId, setSelectedEmployeeId] = useState('');
   // Set by the first filing attempt on a tab: from then on its missing fields show a red line.
   const [attempted, setAttempted] = useState(false);
@@ -800,6 +803,7 @@ export default function ApplyLeaveModal({ isOpen, onClose, onSuccess, showEmploy
           activeTab={activeTab}
           onChange={switchTab}
           size="sm"
+          fullWidth={isPhone}
         />
       </div>
 

@@ -271,7 +271,8 @@ export default function GroupTasksPage() {
             className="shrink-0"
           />
           {canManage && (
-            <Button onClick={() => setIsCreateOpen(true)} aria-label="Create Group Task">
+            // 36px like the Table/Grid switch beside it (square on a phone, where only the + shows).
+            <Button onClick={() => setIsCreateOpen(true)} aria-label="Create Group Task" className="h-9 max-md:w-9 max-md:px-0">
               <Plus size={16} className="md:mr-1.5" />
               <span className="max-md:hidden">Create Group Task</span>
             </Button>

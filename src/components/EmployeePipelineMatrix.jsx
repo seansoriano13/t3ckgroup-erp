@@ -182,7 +182,8 @@ export default function EmployeePipelineMatrix({ selectedRange }) {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        {/* items-stretch: the search box and the members count are as tall as the view switch between them. */}
+        <div className="flex items-stretch gap-3">
           <div className="flex items-center gap-2 bg-card border border-border rounded-lg px-3 py-1.5 min-w-[200px]">
             <Search size={14} className="text-[#9CA3AF]" />
             <Input

@@ -69,7 +69,9 @@ const TaskFooter = ({ actions, permissions, state }) => {
       {/* ========================================= */}
       {/* RIGHT: PRIMARY ACTIONS ZONE                 */}
       {/* ========================================= */}
-      <div className="flex min-w-0 items-center justify-end gap-2 sm:gap-2.5">
+      {/* On a phone the buttons wrap onto a second line when there are many (Edit, Submit, Return, Approve on
+          your own task as its head), instead of running off the left edge of the screen. */}
+      <div className="flex min-w-0 items-center justify-end gap-2 max-sm:flex-1 max-sm:flex-wrap max-sm:gap-y-2 sm:gap-2.5">
         {/* --- EDITING STATE --- */}
         {isEditing ? (
           <Button
@@ -92,7 +94,8 @@ const TaskFooter = ({ actions, permissions, state }) => {
                 className={`h-8 rounded-lg px-4 text-sm font-bold shadow-sm gap-1.5 ${
                   isOwner && isHrRejected
                     ? "border border-violet-6 bg-violet-3 text-violet-11 hover:bg-violet-4 hover:text-violet-11"
-                    : "border border-mauve-6 bg-mauve-3 text-mauve-11 hover:bg-mauve-4 hover:text-mauve-12"
+                    : // On a phone only the pencil shows, so the button is a 32px square that leaves room for Submit beside it.
+                      "border border-mauve-6 bg-mauve-3 text-mauve-11 hover:bg-mauve-4 hover:text-mauve-12 max-sm:w-8 max-sm:px-0"
                 }`}
                 title={
                   isOwner && isHrRejected

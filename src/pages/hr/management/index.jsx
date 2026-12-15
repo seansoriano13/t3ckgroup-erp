@@ -365,7 +365,8 @@ export default function EmployeeManagement() {
                     <TableHead id="company" phone="hide" className={TABLET_HIDDEN}>Company</TableHead>
                     <TableHead id="balances" phone="hide" className={WIDE_ONLY}>Balances</TableHead>
                     <TableHead id="role-flags" phone="hide" className={WIDE_ONLY}>Role Flags</TableHead>
-                    <TableHead id="actions" phone="meta" className={`${STICKY_ACTIONS} bg-muted`}>Actions</TableHead>
+                    {/* Solid, but the same shade as the rest of the heading row (muted at half over the card), not a darker block. */}
+                    <TableHead id="actions" phone="meta" className={`${STICKY_ACTIONS} bg-[color-mix(in_oklab,var(--muted)_50%,var(--card))]`}>Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>

@@ -40,7 +40,9 @@ export default function TaskMetaDetails({ task, formData, categoryLabel }) {
 
   return (
     <section aria-label="Task details" className="pt-5 border-t border-border">
-      <dl className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-4">
+      {/* Dense flow: with no "Reported To", the wide Category no longer leaves an empty cell after Department
+          on tablets and laptops; Priority moves up into it. */}
+      <dl className="grid grid-flow-row-dense grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-4">
         <Item label="Assignee">{task.loggedByName || "—"}</Item>
         {task.reportedToName && (
           <Item label="Reported To">{task.reportedToName}</Item>

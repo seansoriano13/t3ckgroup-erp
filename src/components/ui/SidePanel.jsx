@@ -25,6 +25,8 @@ export default function SidePanel({
   open: openProp,
   onOpenChange,
   trigger = "button",
+  // Extra classes for the button trigger, e.g. "h-9" where it sits beside 36px controls.
+  triggerClassName,
   className,
   layer,
   children,
@@ -84,7 +86,7 @@ export default function SidePanel({
         </div>
       ) : (
         <DrawerTrigger
-          render={<Button type="button" variant="outline" size="sm" className="max-w-full gap-2" />}
+          render={<Button type="button" variant="outline" size="sm" className={cn("max-w-full gap-2", triggerClassName)} />}
         >
           {content}
         </DrawerTrigger>

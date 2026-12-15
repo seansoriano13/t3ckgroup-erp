@@ -1411,7 +1411,8 @@ export default function GroupTaskDetailModal({
                       );
                     })()
                   ) : (
-                    <div className="flex-1 flex items-center justify-center text-[13px] text-muted-foreground">
+                    // py-6: below the side-by-side layout the line no longer sits flush against the Members bar.
+                    <div className="flex-1 flex items-center justify-center px-4 py-6 text-center text-[13px] text-muted-foreground">
                       No members on this group task yet.
                     </div>
                   )}
