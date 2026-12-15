@@ -279,8 +279,9 @@ export default function GroupTaskTableView({
                       </div>
                     </TableCell>
 
-                    {/* Creator */}
-                    <TableCell className="align-middle hidden lg:table-cell">
+                    {/* Creator. Phone cards: the label is centred on the avatar row (the card's baseline
+                        rule lined it up with the avatar's bottom edge, so it sat lower than the name). */}
+                    <TableCell className="align-middle hidden lg:table-cell max-md:items-center!">
                       <div className="flex items-center gap-2">
                         <Avatar
                           name={task.creator?.name || "Unknown"}
@@ -294,8 +295,8 @@ export default function GroupTaskTableView({
                       </div>
                     </TableCell>
 
-                    {/* Members Avatar Group */}
-                    <TableCell className="align-middle hidden lg:table-cell">
+                    {/* Members Avatar Group (label centred on the avatars on phone cards, as above) */}
+                    <TableCell className="align-middle hidden lg:table-cell max-md:items-center!">
                       <div className="flex items-center gap-1.5">
                         {memberPeople.length > 0 ? (
                           <AvatarGroup people={memberPeople} max={3} size="xs" />

@@ -69,9 +69,9 @@ const TaskFooter = ({ actions, permissions, state }) => {
       {/* ========================================= */}
       {/* RIGHT: PRIMARY ACTIONS ZONE                 */}
       {/* ========================================= */}
-      {/* On a phone the buttons wrap onto a second line when there are many (Edit, Submit, Return, Approve on
-          your own task as its head), instead of running off the left edge of the screen. */}
-      <div className="flex min-w-0 items-center justify-end gap-2 max-sm:flex-1 max-sm:flex-wrap max-sm:gap-y-2 sm:gap-2.5">
+      {/* The buttons wrap onto a second line when there are many (Edit, Submit, Return, Approve on your own
+          task as its head), instead of running off the left edge on phones or over Delete on tablets. */}
+      <div className="flex min-w-0 flex-wrap items-center justify-end gap-2 max-sm:flex-1 max-sm:gap-y-2 sm:gap-2.5">
         {/* --- EDITING STATE --- */}
         {isEditing ? (
           <Button

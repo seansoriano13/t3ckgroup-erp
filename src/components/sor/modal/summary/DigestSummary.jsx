@@ -71,9 +71,10 @@ export function StatsBand({ p, dg, className }) {
   const note = dg.latestNote;
   return (
     // Below 1024 the figures wrap as wide as they fit and share each row, so none sits alone beside an empty half.
-    <dl className={cn("flex flex-wrap divide-border/60 rounded-xl border border-border/70 bg-card max-lg:[&>*]:flex-[1_1_7rem] lg:grid lg:divide-x", showMoney(p) ? "lg:grid-cols-5" : "lg:grid-cols-4", className)}>
+    // Phones: two even columns (the peso amount takes a full row), so the figures line up from row to row.
+    <dl className={cn("flex flex-wrap divide-border/60 rounded-xl border border-border/70 bg-card max-sm:grid max-sm:grid-cols-2 max-lg:[&>*]:flex-[1_1_7rem] lg:grid lg:divide-x", showMoney(p) ? "lg:grid-cols-5" : "lg:grid-cols-4", className)}>
       {/* A peso amount is the widest figure: it starts wider (10rem) so it is not cut to "₱640,0…" on a phone. */}
-      {showMoney(p) && <Stat label="Expected value" value={p.ctx.estimatedValueDisplay} sub={p.opportunity.sales_reference || "No Sales Reference"} className="max-lg:basis-40!" />}
+      {showMoney(p) && <Stat label="Expected value" value={p.ctx.estimatedValueDisplay} sub={p.opportunity.sales_reference || "No Sales Reference"} className="max-lg:basis-40! max-sm:col-span-2" />}
       <Stat label="Products" value={dg.itemsCount} sub={showMoney(p) && dg.itemsCount ? dg.itemsTotal : "lines"} />
       <Stat label="Open tasks" value={dg.openTasks.length} sub={dg.overdueTasks.length ? `${dg.overdueTasks.length} past due` : "on this stage"} tone={dg.overdueTasks.length ? "red" : undefined} />
       <Stat

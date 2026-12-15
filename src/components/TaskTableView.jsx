@@ -308,8 +308,9 @@ export default function TaskTableView({
                       </div>
                     </TableCell>
 
-                    {/* Assignee & Dept */}
-                    <TableCell className="md:max-lg:hidden">
+                    {/* Assignee & Dept. Phone cards: the label is centred on the avatar row (the card's baseline
+                        rule lined it up with the avatar's bottom edge, so it sat lower than the name). */}
+                    <TableCell className="md:max-lg:hidden max-md:items-center!">
                       <div className="flex items-center gap-2">
                         <Avatar
                           name={task.loggedByName || "User"}

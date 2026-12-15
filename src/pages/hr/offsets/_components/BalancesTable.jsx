@@ -137,10 +137,12 @@ export default function BalancesTable({ employees, pendingLeaves, onOpenPerson }
   );
 }
 
+// Phone cards: the figure starts where the other values start (it sat right-aligned in its box,
+// out of line with Company), and the bar takes the rest of the line instead of shrinking to nothing.
 function Bar({ value, max, tone }) {
   return (
-    <span className="flex items-center gap-3">
-      <span className="w-12 text-right font-mono tabular-nums text-foreground">{value}</span>
+    <span className="flex items-center gap-3 max-md:flex-1">
+      <span className="w-12 text-right font-mono tabular-nums text-foreground max-md:w-8 max-md:shrink-0 max-md:text-left">{value}</span>
       <span className="h-2 flex-1 overflow-hidden rounded-full bg-muted" aria-hidden>
         <span className={`block h-full rounded-full ${tone}`} style={{ width: `${(value / max) * 100}%` }} />
       </span>

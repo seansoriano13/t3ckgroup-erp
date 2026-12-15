@@ -153,7 +153,8 @@ export default function GroupTaskTemplatesPage() {
                 const slotCount = (t.members || []).length;
                 return (
                   <TableRow key={t.id}>
-                    <TableCell className="max-w-xs truncate text-sm font-bold text-foreground">{t.name}</TableCell>
+                    {/* Phone cards: the name is centred on its Edit and Archive buttons, not pinned above them. */}
+                    <TableCell className="max-w-xs truncate text-sm font-bold text-foreground max-md:self-center">{t.name}</TableCell>
                     <TableCell className="text-muted-foreground">
                       <span className="flex items-center gap-1">
                         <Users size={12} /> {slotCount} slot{slotCount === 1 ? "" : "s"}
