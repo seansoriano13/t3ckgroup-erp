@@ -1,6 +1,19 @@
 [
     {
         "date": "2026-12-15",
+        "time": "17:42",
+        "title": "Approval status in the Purchase Requests list",
+        "version": "1.51.0",
+        "modules": [
+            "purchasing.queue"
+        ],
+        "changes": [
+            "The Purchase Requests list has a new Approval column. It shows whether each request is waiting for approval, approved or declined, so you can see it without opening the request.",
+            "Requests opened before approvals started show a dash. The Excel export includes the approval too."
+        ]
+    },
+    {
+        "date": "2026-12-15",
         "time": "17:30",
         "title": "Layout tidying on phones, tablets and laptops (fixes 252-269)",
         "version": "1.50.0",

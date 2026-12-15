@@ -1,4 +1,4 @@
-import { requestIdentity, requestStageLabel, sorClosedLabel } from "@/constants/purchaseRequest";
+import { APPROVAL_STATE, requestIdentity, requestStageLabel, sorClosedLabel } from "@/constants/purchaseRequest";
 import { isRequestClosed } from "@/services/purchaseRequestService";
 import { listAge, listDate } from "@/utils/listDates";
 
@@ -25,11 +25,29 @@ export function requestStateOf(row) {
   return { state: REQUEST_STATE.OPEN, label: "Open" };
 }
 
+/** Approval state -> its word and StatusBadge tone, for the Approval column (#1494). */
+export const APPROVAL_LABELS = {
+  [APPROVAL_STATE.WAITING]: "Waiting",
+  [APPROVAL_STATE.APPROVED]: "Approved",
+  [APPROVAL_STATE.DECLINED]: "Declined",
+};
+export const APPROVAL_TONES = {
+  [APPROVAL_STATE.WAITING]: "amber",
+  [APPROVAL_STATE.APPROVED]: "green",
+  [APPROVAL_STATE.DECLINED]: "red",
+};
+
+/** The request's approval as the list shows it; null for one opened before approval existed. */
+export function requestApprovalLabel(row) {
+  return APPROVAL_LABELS[row?.approval_state] ?? null;
+}
+
 export const QUEUE_EXPORT_HEADER = [
   "PR number",
   "Request",
   "Name",
   "Stage",
+  "Approval",
   "Items done",
   "Items",
   "Buyer",
@@ -47,6 +65,7 @@ export function queueExportRows(rows) {
       reference,
       title || null,
       requestStageLabel(row) || null,
+      requestApprovalLabel(row),
       row.item_count ? row.item_count - row.open_count : null,
       row.item_count || null,
       row.buyer_name || "Unassigned",
