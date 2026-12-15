@@ -1,6 +1,25 @@
 [
     {
         "date": "2026-12-15",
+        "time": "17:45",
+        "title": "December update: repeating Activities, Memos to sign and a Files page",
+        "version": "1.51.0",
+        "changes": [
+            "Calendar: an Activity can now repeat. On New Activity, choose how often under Repeat and when it stops under Ends. HR approves all the dates at once.",
+            "Calendar: press Save as template to keep an Activity you file often, then Use a template to fill the form next time.",
+            "Memos: when a Memo is waiting for you, press Read and sign on the bar at the top, read the document to the end, then press Sign.",
+            "Files: the new Files page, under Workspace, lists the files from records you can open. In a Chat, press Files to attach one again without uploading it.",
+            "Chat: tap the quote at the top of a reply to jump to the original message.",
+            "Calendar: SOR dates (Award, PDI and Delivery) now show. Turn them off under Layers.",
+            "IPAS: a Draft Landed Cost shows before anything is paid, and names what keeps it a Draft.",
+            "Main buttons are now red, and about 270 layout fixes help screens fit phones, tablets and small laptops.",
+            "Overtime: HR can approve more hours than the employee asked for. Approved as Offset, all the approved hours go to the Offset balance.",
+            "Open Release Notes for step-by-step help with each change."
+        ],
+        "link": "/release-notes"
+    },
+    {
+        "date": "2026-12-15",
         "time": "17:30",
         "title": "Layout tidying on phones, tablets and laptops (fixes 252-269)",
         "version": "1.50.0",
@@ -127,25 +146,6 @@
             "On a tablet, the Dashboard counts sit two by two, My SORs and Bid Decisions show the full project name, and the SO Evaluation steps sit three and two.",
             "On a laptop, a Purchase Request shows each item's status beside it, the Purchasing Dashboard heading reads \"Purchased (not received)\" on two tidy lines, and the Commission Formula says when there are no departments yet."
         ]
-    },
-    {
-        "date": "2026-12-14",
-        "time": "08:55",
-        "title": "December update: repeating Activities, Memos to sign and a Files page",
-        "version": "1.40.0",
-        "changes": [
-            "Calendar: an Activity can now repeat. On New Activity, choose how often under Repeat and when it stops under Ends. HR approves all the dates at once.",
-            "Calendar: press Save as template to keep an Activity you file often, then Use a template to fill the form next time.",
-            "Memos: when a Memo is waiting for you, press Read and sign on the bar at the top, read the document to the end, then press Sign.",
-            "Files: the new Files page, under Workspace, lists the files from records you can open. In a Chat, press Files to attach one again without uploading it.",
-            "Chat: tap the quote at the top of a reply to jump to the original message.",
-            "Calendar: SOR dates (Award, PDI and Delivery) now show. Turn them off under Layers.",
-            "IPAS: a Draft Landed Cost shows before anything is paid, and names what keeps it a Draft.",
-            "Main buttons are now red, and about 80 screens fit phones, tablets and small laptops better.",
-            "Overtime: HR can approve more hours than the employee asked for. Approved as Offset, all the approved hours go to the Offset balance.",
-            "Open Release Notes for step-by-step help with each change."
-        ],
-        "link": "/release-notes"
     },
     {
         "date": "2026-12-14",
