@@ -824,7 +824,8 @@ export default function ApplyLeaveModal({ isOpen, onClose, onSuccess, showEmploy
 
       {activeTab === 'overtime' && (
         <div className="space-y-4 animate-in fade-in duration-300">
-          <div className="grid grid-cols-2 gap-4">
+          {/* On a phone the date box fills the width, like the Leave date; wider screens keep it above Start Time. */}
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {dateField('otDate', 'Date Worked', otDate, setOtDate)}
           </div>
           <div className="grid grid-cols-2 gap-4">
@@ -891,7 +892,7 @@ export default function ApplyLeaveModal({ isOpen, onClose, onSuccess, showEmploy
               )}
             </>
           )}
-          {shortfall && <p role="alert" className="px-1 text-xs font-semibold text-destructive">{shortfall}</p>}
+          {shortfall && <p role="alert" className="text-xs font-semibold text-destructive">{shortfall}</p>}
           {headField(offsetHeadId, setOffsetHeadId)}
           {reasonField('Reason', offsetReason, setOffsetReason, 'Reason for the Offset')}
           <AttachmentField
@@ -959,7 +960,7 @@ export default function ApplyLeaveModal({ isOpen, onClose, onSuccess, showEmploy
               )}
             </>
           )}
-          {shortfall && <p role="alert" className="px-1 text-xs font-semibold text-destructive">{shortfall}</p>}
+          {shortfall && <p role="alert" className="text-xs font-semibold text-destructive">{shortfall}</p>}
           {canRecordAbsent && (
             <div
               className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-border px-3.5 py-3 text-sm font-semibold text-foreground"

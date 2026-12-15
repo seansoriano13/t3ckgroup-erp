@@ -1,6 +1,18 @@
 [
     {
         "date": "2026-12-15",
+        "time": "16:30",
+        "title": "Layout tidying on phones, tablets and laptops (fixes 241-251)",
+        "version": "1.49.0",
+        "changes": [
+            "In the Apply Leave form, the not-enough-credits warning lines up with the boxes above it, and on a phone the overtime date box fills the width like the leave date.",
+            "On a phone, the group task members box no longer draws a second line under the Created by line, and each Meal Break start, to and end time stays together on one line.",
+            "Empty Settings lists now show the same dashed box everywhere: Venues, request units, cost categories, leave categories, lead sources and reference rates.",
+            "The Working week time boxes use the same plain style and width as the Meal Break card above them."
+        ]
+    },
+    {
+        "date": "2026-12-15",
         "time": "10:40",
         "title": "Layout tidying on phones, tablets and laptops (fixes 221-240)",
         "version": "1.48.0",

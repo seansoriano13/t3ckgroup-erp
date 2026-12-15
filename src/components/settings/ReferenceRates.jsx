@@ -35,7 +35,8 @@ export default function ReferenceRates({ isSuperAdmin = false }) {
       {isLoading ? (
         <PageLoading label="Reference Rates" className="py-6" />
       ) : rates.length === 0 ? (
-        <p className="text-xs text-muted-foreground">No Reference Rates yet.</p>
+        // The same dashed empty box as the other Settings lists, not a lone small line.
+        <p className="rounded-lg border border-dashed border-border px-4 py-6 text-sm text-muted-foreground">No Reference Rates yet.</p>
       ) : (
         <ul className="divide-y divide-border rounded-xl border border-border text-[13px]">
           {rates.map((rate) => (
