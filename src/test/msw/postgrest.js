@@ -93,7 +93,9 @@ const readHandler = ({ request, params }) => {
 
     const matched = filterRows(table, db.internal.rowsOf(table), base)
     const ordered = orderRows(table, matched, url.searchParams.get("order"))
-    const page = paginateRows(ordered, url.searchParams)
+    // The real server never returns more than MAX_ROWS rows, `.range()` or
+    // not, so a read that forgets to page loses rows here too.
+    const page = paginateRows(ordered, url.searchParams).slice(0, MAX_ROWS)
 
     const prefer = preferences(request)
     const offset = Number(url.searchParams.get("offset") ?? 0)

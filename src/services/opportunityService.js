@@ -1,4 +1,5 @@
 import { supabase } from "../lib/supabase";
+import { fetchAllRows } from "../lib/fetchAllRows";
 import { functionErrorMessage } from "../lib/functionErrors";
 import { systemAuditLogService } from "./systemAuditLogService";
 import { itemsForVisit, shapeSorOverview } from "../utils/sorPurchaseRequest";
@@ -2038,17 +2039,18 @@ export const opportunityService = {
    * watched.
    */
   async getOpportunities() {
-    const { data, error } = await supabase
-      .from("sales_opportunities")
-      .select(PARTICIPANT_SELECT)
-      .neq("is_deleted", true)
-      .eq("is_scratch", false)
-      .eq("is_retail", false)
-      .order("registration_date", { ascending: false })
-      .order("created_at", { ascending: false });
-
-    if (error) throw error;
-    return data || [];
+    // Read in pages: the server stops a list at 1,000 rows without an error.
+    return fetchAllRows(() =>
+      supabase
+        .from("sales_opportunities")
+        .select(PARTICIPANT_SELECT)
+        .neq("is_deleted", true)
+        .eq("is_scratch", false)
+        .eq("is_retail", false)
+        .order("registration_date", { ascending: false })
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: true }),
+    );
   },
 
   /**
@@ -2070,17 +2072,17 @@ export const opportunityService = {
   },
 
   async getRetailOpportunities() {
-    const { data, error } = await supabase
-      .from("sales_opportunities")
-      .select(
-        "id, sales_reference, client_name, project_title, expected_value, registration_date, lead_source, created_at",
-      )
-      .neq("is_deleted", true)
-      .eq("is_retail", true)
-      .order("registration_date", { ascending: false });
-
-    if (error) throw error;
-    return data || [];
+    return fetchAllRows(() =>
+      supabase
+        .from("sales_opportunities")
+        .select(
+          "id, sales_reference, client_name, project_title, expected_value, registration_date, lead_source, created_at",
+        )
+        .neq("is_deleted", true)
+        .eq("is_retail", true)
+        .order("registration_date", { ascending: false })
+        .order("id", { ascending: true }),
+    );
   },
 
   async getOpportunityById(id) {
@@ -3130,21 +3132,20 @@ export const opportunityService = {
    * guessing.
    */
   async getDeletedOpportunities(actorId, { isSuperAdmin = false } = {}) {
-    let query = supabase
-      .from("sales_opportunities")
-      .select(`${PARTICIPANT_SELECT}, deleted_by_employee:employees!sales_opportunities_deleted_by_fkey(id, name, avatar_path)`)
-      .eq("is_deleted", true)
-      .eq("is_scratch", false)
-      .order("deleted_at", { ascending: false, nullsFirst: false });
-
-    if (!isSuperAdmin) {
-      if (!actorId) return [];
-      query = query.or(`deal_owner_id.eq.${actorId},registered_by.eq.${actorId}`);
-    }
-
-    const { data, error } = await query;
-    if (error) throw error;
-    return data || [];
+    if (!isSuperAdmin && !actorId) return [];
+    return fetchAllRows(() => {
+      let query = supabase
+        .from("sales_opportunities")
+        .select(`${PARTICIPANT_SELECT}, deleted_by_employee:employees!sales_opportunities_deleted_by_fkey(id, name, avatar_path)`)
+        .eq("is_deleted", true)
+        .eq("is_scratch", false);
+      if (!isSuperAdmin) {
+        query = query.or(`deal_owner_id.eq.${actorId},registered_by.eq.${actorId}`);
+      }
+      return query
+        .order("deleted_at", { ascending: false, nullsFirst: false })
+        .order("id", { ascending: true });
+    });
   },
 
   /**
@@ -4356,15 +4357,16 @@ export const opportunityService = {
 
   /** #1193: the Archived tab. Live (not deleted, not scratch) archived SORs, newest archive first. */
   async getArchivedOpportunities() {
-    const { data, error } = await supabase
-      .from("sales_opportunities")
-      .select(`${PARTICIPANT_SELECT}, archived_by_employee:employees!sales_opportunities_archived_by_fkey(id, name, avatar_path)`)
-      .not("archived_at", "is", null)
-      .neq("is_deleted", true)
-      .eq("is_scratch", false)
-      .order("archived_at", { ascending: false });
-    if (error) throw error;
-    return data || [];
+    return fetchAllRows(() =>
+      supabase
+        .from("sales_opportunities")
+        .select(`${PARTICIPANT_SELECT}, archived_by_employee:employees!sales_opportunities_archived_by_fkey(id, name, avatar_path)`)
+        .not("archived_at", "is", null)
+        .neq("is_deleted", true)
+        .eq("is_scratch", false)
+        .order("archived_at", { ascending: false })
+        .order("id", { ascending: true }),
+    );
   },
 
   /**
