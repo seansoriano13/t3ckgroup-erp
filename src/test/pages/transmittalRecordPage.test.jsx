@@ -265,6 +265,15 @@ describe("Transmittal record page", () => {
     );
   });
 
+  it("keeps Edit on a submitted slip for its preparer", async () => {
+    mockUser.current = { ...ME, id: PREPARER };
+    service.get.mockResolvedValue(shapeTransmittal(raw({ state: "warehouse_checking" })));
+    service.myStaffLists.mockResolvedValue([]);
+    renderPage();
+
+    expect(await screen.findByRole("button", { name: "Edit" })).toBeInTheDocument();
+  });
+
   it("moves Print and Cancel into a More menu, and keeps Edit on a draft", async () => {
     const user = setupUser();
     mockUser.current = { ...ME, id: PREPARER };

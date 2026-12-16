@@ -8477,6 +8477,45 @@ AS $function$
   end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._transmittal_changes(p_old jsonb, p_new jsonb)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+  with header as (
+    select 0 as part, o.n as line_no, 0::bigint as field_no,
+           format('%s: %s → %s', o.v->>0, coalesce(nullif(o.v->>1, ''), 'blank'),
+                  coalesce(nullif(x.v->>1, ''), 'blank')) as text
+      from jsonb_array_elements(p_old->'header') with ordinality o(v, n)
+      join jsonb_array_elements(p_new->'header') with ordinality x(v, n) using (n)
+     where coalesce(o.v->>1, '') <> coalesce(x.v->>1, '')
+  ), before as (
+    select v, n from jsonb_array_elements(p_old->'lines') with ordinality t(v, n)
+  ), after as (
+    select v, n from jsonb_array_elements(p_new->'lines') with ordinality t(v, n)
+  ), edited as (
+    select 1, a.n, f.n,
+           format('Line %s (%s), %s: %s → %s', a.n, b.v->>'name', f.v->>0,
+                  coalesce(nullif(f.v->>1, ''), 'blank'), coalesce(nullif(g.v->>1, ''), 'blank'))
+      from before b
+      join after a on a.v->>'id' = b.v->>'id'
+     cross join lateral jsonb_array_elements(b.v->'fields') with ordinality f(v, n)
+      join lateral jsonb_array_elements(a.v->'fields') with ordinality g(v, n) on g.n = f.n
+     where coalesce(f.v->>1, '') <> coalesce(g.v->>1, '')
+  ), removed as (
+    select 2, b.n, 0::bigint,
+           format('Removed line: %s (%s %s)', b.v->>'name', b.v #>> '{fields,1,1}', coalesce(b.v #>> '{fields,2,1}', ''))
+      from before b where not exists (select 1 from after a where a.v->>'id' = b.v->>'id')
+  ), added as (
+    select 3, a.n, 0::bigint,
+           format('Added line: %s (%s %s)', a.v->>'name', a.v #>> '{fields,1,1}', coalesce(a.v #>> '{fields,2,1}', ''))
+      from after a where not exists (select 1 from before b where b.v->>'id' = a.v->>'id')
+  )
+  select coalesce(string_agg(c.text, E'\n' order by c.part, c.line_no, c.field_no), '')
+    from (select * from header union all select * from edited union all select * from removed union all select * from added) c;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._transmittal_clean_header(p_fields jsonb)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -8688,6 +8727,47 @@ begin
     end if;
   end loop;
 end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._transmittal_snapshot(p_transmittal_id uuid)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select jsonb_build_object(
+    'header', jsonb_build_array(
+      jsonb_build_array('Origin', concat_ws(': ', initcap(t.origin), t.origin_other)),
+      jsonb_build_array('Priority', initcap(t.priority)),
+      jsonb_build_array('Company', t.entity),
+      jsonb_build_array('Location', (select o.label from public.ipas_options o where o.id = t.item_location_id)),
+      jsonb_build_array('Checking, others', t.check_other),
+      jsonb_build_array('Products', (
+        select string_agg(o.label, ', ' order by o.label) from public.transmittal_products p
+          join public.ipas_options o on o.id = p.option_id where p.transmittal_id = t.id)),
+      jsonb_build_array('Products, others', t.product_other),
+      jsonb_build_array('References', (
+        select string_agg(o.label, ', ' order by o.label) from public.transmittal_references r
+          join public.ipas_options o on o.id = r.option_id where r.transmittal_id = t.id))
+    ),
+    'lines', coalesce((
+      select jsonb_agg(jsonb_build_object(
+          'id', l.id,
+          'name', l.description,
+          'fields', jsonb_build_array(
+            jsonb_build_array('description', l.description),
+            jsonb_build_array('quantity', trim_scale(l.quantity)::text),
+            jsonb_build_array('unit', l.unit),
+            jsonb_build_array('SOR', (select o.sales_reference from public.sales_opportunities o where o.id = l.opportunity_id)),
+            jsonb_build_array('serial numbers', l.serial_numbers),
+            jsonb_build_array('box quantity', l.box_quantity),
+            jsonb_build_array('over-quantity remark', l.over_claim_remark)
+          )
+        ) order by l.position)
+        from public.transmittal_lines l where l.transmittal_id = t.id), '[]'::jsonb)
+  )
+    from public.transmittals t
+   where t.id = p_transmittal_id;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._transmittal_sync_links(p_transmittal_id uuid)
@@ -30563,6 +30643,10 @@ declare
   v_state text;
   v_number text;
 begin
+  -- transmittal_update_draft changes a submitted or closed slip (hotfix: editable Transmittals).
+  if coalesce(current_setting('app.transmittal_edit', true), '') = 'on' then
+    return case when tg_op = 'DELETE' then old else new end;
+  end if;
   select state, number into v_state, v_number from public.transmittals where id = v_id;
   if v_state is distinct from 'draft' then
     raise exception 'transmittal: % is %, and its % can''t change', v_number, v_state, tg_table_name
@@ -31148,6 +31232,10 @@ declare
   v_state text;
   v_number text;
 begin
+  -- transmittal_update_draft changes a submitted or closed slip (hotfix: editable Transmittals).
+  if coalesce(current_setting('app.transmittal_edit', true), '') = 'on' then
+    return case when tg_op = 'DELETE' then old else new end;
+  end if;
   select state, number into v_state, v_number from public.transmittals where id = v_id;
 
   if tg_op = 'DELETE' then
@@ -31918,6 +32006,9 @@ declare
   v_row public.transmittals;
   v_header jsonb;
   v_warnings jsonb;
+  v_before jsonb;
+  v_old_lines jsonb;
+  v_changes text;
 begin
   if v_actor is null then
     raise exception 'transmittal_update_draft: not signed in' using errcode = '42501';
@@ -31933,12 +32024,24 @@ begin
   if not (v_row.prepared_by = v_actor or coalesce(public.has_purchasing_access(), false)) then
     raise exception 'transmittal_update_draft: only the preparer or Purchasing changes a slip' using errcode = '42501';
   end if;
-  if v_row.state <> 'draft' then
-    raise exception 'transmittal_update_draft: % is %; only a draft changes', v_row.number, v_row.state
+  if v_row.state = 'cancelled' then
+    raise exception 'transmittal_update_draft: % is cancelled and can''t change', v_row.number
       using errcode = '42501';
+  end if;
+  if v_row.state <> 'draft' and jsonb_array_length(coalesce(p_lines, '[]'::jsonb)) = 0 then
+    raise exception 'transmittal_update_draft: % needs at least one line', v_row.number using errcode = '22023';
   end if;
 
   v_header := public._transmittal_clean_header(coalesce(p_fields, '{}'::jsonb));
+  if v_row.state <> 'draft' then
+    -- The ticks decided which stages exist.
+    v_header := v_header || jsonb_build_object(
+      'check_warehouse', v_row.check_warehouse, 'check_technical', v_row.check_technical);
+    v_before := public._transmittal_snapshot(p_transmittal_id);
+    select coalesce(jsonb_agg(to_jsonb(l)), '[]'::jsonb) into v_old_lines
+      from public.transmittal_lines l where l.transmittal_id = p_transmittal_id;
+    perform set_config('app.transmittal_edit', 'on', true);
+  end if;
 
   update public.transmittals set
     origin = v_header->>'origin',
@@ -31954,10 +32057,37 @@ begin
 
   v_warnings := public._transmittal_write_children(p_transmittal_id, p_product_ids, p_reference_ids, p_lines);
 
-  perform public._transmittal_event(p_transmittal_id, v_actor, 'draft_updated', jsonb_build_object(
-    'number', v_row.number,
-    'lines', coalesce(jsonb_array_length(coalesce(p_lines, '[]'::jsonb)), 0)
-  ));
+  if v_row.state <> 'draft' then
+    -- A line that was already on the slip keeps its id, ratings and quantity received.
+    update public.transmittal_lines l set
+      id = o.id,
+      created_at = o.created_at,
+      wh_in_charge_id = o.wh_in_charge_id,
+      wh_rating = o.wh_rating,
+      wh_remark = o.wh_remark,
+      tech_in_charge_id = o.tech_in_charge_id,
+      tech_rating = o.tech_rating,
+      tech_remark = o.tech_remark,
+      quantity_received = o.quantity_received
+      from jsonb_array_elements(p_lines) with ordinality s(v, n)
+      join jsonb_populate_recordset(null::public.transmittal_lines, v_old_lines) o
+        on o.id = nullif(s.v->>'id', '')::uuid
+     where l.transmittal_id = p_transmittal_id and l.position = s.n;
+    perform set_config('app.transmittal_edit', '', true);
+
+    v_changes := public._transmittal_changes(v_before, public._transmittal_snapshot(p_transmittal_id));
+    if v_changes <> '' then
+      insert into public.transmittal_messages (transmittal_id, author_id, content, metadata)
+      values (p_transmittal_id, v_actor, E'Edited the slip:\n' || v_changes, jsonb_build_object('event', 'edited'));
+      perform public._transmittal_event(p_transmittal_id, v_actor, 'edited', jsonb_build_object(
+        'number', v_row.number, 'changes', v_changes));
+    end if;
+  else
+    perform public._transmittal_event(p_transmittal_id, v_actor, 'draft_updated', jsonb_build_object(
+      'number', v_row.number,
+      'lines', coalesce(jsonb_array_length(coalesce(p_lines, '[]'::jsonb)), 0)
+    ));
+  end if;
 
   return jsonb_build_object('id', p_transmittal_id, 'number', v_row.number, 'warnings', v_warnings);
 end;
@@ -31970,6 +32100,10 @@ CREATE OR REPLACE FUNCTION public.transmittals_guard()
  SET search_path TO 'public'
 AS $function$
 begin
+  -- transmittal_update_draft changes a submitted or closed slip (hotfix: editable Transmittals).
+  if coalesce(current_setting('app.transmittal_edit', true), '') = 'on' then
+    return case when tg_op = 'DELETE' then old else new end;
+  end if;
   if tg_op = 'DELETE' then
     raise exception 'transmittal: a Transmittal is never deleted; cancel it instead' using errcode = '42501';
   end if;

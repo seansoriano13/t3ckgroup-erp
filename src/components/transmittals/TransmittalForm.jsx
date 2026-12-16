@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { transmittalService } from "@/services/transmittalService";
 import { ipasService } from "@/services/ipasService";
 import { companyService } from "@/services/companyService";
-import { TRANSMITTAL_LINE_KIND, TRANSMITTAL_OPTION_LIST } from "@/constants/transmittals";
+import { TRANSMITTAL_LINE_KIND, TRANSMITTAL_OPTION_LIST, TRANSMITTAL_STATE } from "@/constants/transmittals";
 import { matchCompany, slipGaps } from "@/utils/transmittals";
 import FillFromIpas from "./form/FillFromIpas";
 import LineLiner from "./form/LineLiner";
@@ -44,6 +44,7 @@ function headerFrom(existing, defaultOrigin = "") {
 function lineFrom(line) {
   return {
     key: nextLineKey(),
+    id: line.id,
     kind: line.kind,
     ipasId: line.ipasId,
     ipasNumber: line.ipasNumber,
@@ -173,7 +174,11 @@ export default function TransmittalForm({ existing = null, defaultOrigin = "", o
   const addPicks = (picks) => picks.filter((pick) => !lines.some((line) => sameLine(line, pick))).forEach(addPickedLine);
   const addTyped = (description = "") => setLines((prev) => [...prev, typedLine(description)]);
 
+  // A submitted or closed slip is changed in place: no Submit, and its Checking ticks stay.
+  const submitted = Boolean(existing?.state) && existing.state !== TRANSMITTAL_STATE.DRAFT;
+
   const linesPayload = lines.map((line) => ({
+    id: line.id,
     kind: line.kind,
     ipasId: line.ipasId,
     odooPoLineId: line.odooPoLineId,
@@ -249,7 +254,11 @@ export default function TransmittalForm({ existing = null, defaultOrigin = "", o
           }
         }
       }
-      const message = submit ? `${saved.number} submitted.` : `${saved.number} saved as a draft.`;
+      const message = submit
+        ? `${saved.number} submitted.`
+        : submitted
+          ? `${saved.number} updated.`
+          : `${saved.number} saved as a draft.`;
       if (backToIpas) {
         toast.success(
           (t) => (
@@ -292,10 +301,16 @@ export default function TransmittalForm({ existing = null, defaultOrigin = "", o
 
   // Why Submit is off, in plain words (null when it is on).
   const gaps = slipGaps({ header, lines });
-  const submitBlocker = gaps.length > 0 ? (gaps[0].sentence ?? `${gaps[0].text} to submit.`) : null;
+  const submitBlocker =
+    gaps.length > 0 ? (gaps[0].sentence ?? `${gaps[0].text} to ${submitted ? "save" : "submit"}.`) : null;
   const canSubmit = submitBlocker === null;
 
-  const saveButtons = (
+  const saveButtons = submitted ? (
+    <Button type="button" onClick={() => save({ submit: false })} disabled={busy || !canSubmit} className="gap-1.5">
+      <Save size={14} />
+      Save changes
+    </Button>
+  ) : (
     <>
       <Button type="button" variant="outline" onClick={() => save({ submit: false })} disabled={busy} className="gap-1.5">
         <Save size={14} />
@@ -337,6 +352,7 @@ export default function TransmittalForm({ existing = null, defaultOrigin = "", o
             referenceOptions={referenceOptions}
             locationChoices={locationChoices}
             gaps={gaps}
+            checkingLocked={submitted}
           />
         </div>
 
@@ -375,7 +391,7 @@ export default function TransmittalForm({ existing = null, defaultOrigin = "", o
             note="The supplier's list, as PDF, JPG or PNG. Optional."
           />
           {existing ? (
-            <PackingListSection transmittal={existing} canChange onChanged={() => queryClient.invalidateQueries({ queryKey: transmittalKeys.all })} />
+            <PackingListSection transmittal={existing} canChange={![TRANSMITTAL_STATE.CLOSED, TRANSMITTAL_STATE.CANCELLED].includes(existing.state)} onChanged={() => queryClient.invalidateQueries({ queryKey: transmittalKeys.all })} />
           ) : (
             <PackingListFiles
               files={pendingFiles.map((file, index) => ({ key: `${index}-${file.name}`, fileName: file.name, index, note: "uploads when you save" }))}

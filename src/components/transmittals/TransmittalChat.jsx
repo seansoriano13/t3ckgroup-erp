@@ -30,7 +30,7 @@ function formatWhen(iso) {
   return formatDateWith(iso, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }, { time: true });
 }
 
-// A message is only what a person wrote: no event lines on a slip's Chat.
+// What a person wrote, or the database's note of an edit made to the slip.
 const Message = memo(function Message({ message, highlighted = false }) {
   return (
     <li
@@ -48,7 +48,7 @@ const Message = memo(function Message({ message, highlighted = false }) {
             {formatWhen(message.created_at)}
           </span>
         </p>
-        <NoteText content={message.content} mentions={message.metadata?.mentions} className="text-sm break-words text-foreground" />
+        <NoteText content={message.content} mentions={message.metadata?.mentions} className="text-sm break-words whitespace-pre-wrap text-foreground" />
         <AttachmentList attachments={message.metadata?.attachments} className={message.content ? "mt-2" : "mt-1"} />
       </div>
     </li>
