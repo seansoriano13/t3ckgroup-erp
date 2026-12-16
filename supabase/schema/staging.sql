@@ -16406,7 +16406,7 @@ $function$
 CREATE OR REPLACE FUNCTION public._transmittal_snapshot(p_transmittal_id uuid)
  RETURNS jsonb
  LANGUAGE sql
- STABLE SECURITY DEFINER
+ STABLE
  SET search_path TO 'public'
 AS $function$
   select jsonb_build_object(

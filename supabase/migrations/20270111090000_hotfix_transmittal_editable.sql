@@ -174,7 +174,6 @@ create or replace function public._transmittal_snapshot(p_transmittal_id uuid)
 returns jsonb
 language sql
 stable
-security definer
 set search_path = public
 as $$
   select jsonb_build_object(
