@@ -1,4 +1,5 @@
 import { supabase } from "../../lib/supabase";
+import { fetchAllRowsIn } from "../../lib/fetchAllRows";
 import { approvalService } from "../approvalService";
 import { notificationService } from "../notificationService";
 
@@ -30,9 +31,13 @@ function split(results) {
 /** One notice per person for a batch: "3 task(s) ...: a, b, c…". Never stops the answer. */
 async function noticePerEmployee(taskIds, { senderId, type, title, message }) {
   if (!taskIds.length) return;
-  const { data } = await supabase.from("tasks").select("id, logged_by, task_description").in("id", taskIds);
+  // A chunk of ids at a time: a bulk answer of a few hundred tasks in one address
+  // passes its length limit, and the read failed with no notice sent at all.
+  const data = await fetchAllRowsIn(taskIds, (chunk) =>
+    supabase.from("tasks").select("id, logged_by, task_description").in("id", chunk).order("id"),
+  ).catch(() => []);
   const byEmployee = {};
-  for (const t of data || []) (byEmployee[t.logged_by] ||= []).push(short(t));
+  for (const t of data) (byEmployee[t.logged_by] ||= []).push(short(t));
   await Promise.allSettled(
     Object.entries(byEmployee).map(([empId, names]) =>
       notificationService.createNotification({

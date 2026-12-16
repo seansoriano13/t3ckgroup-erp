@@ -1,6 +1,22 @@
 [
     {
         "date": "2026-12-16",
+        "time": "16:53",
+        "title": "SOR lists and bulk task approvals keep working for busy people",
+        "version": "1.55.0",
+        "modules": [
+            "sales",
+            "tasks"
+        ],
+        "changes": [
+            "My SORs no longer fails to load for someone on a few hundred SORs",
+            "The SORs list's check for blocked deals works again when hundreds of deals are moving",
+            "When a Sales Flow gets a new version, the offer to move SORs up now counts, lists and moves every SOR, not just the first 1,000",
+            "Approving hundreds of tasks at once now still tells each person their tasks were approved"
+        ]
+    },
+    {
+        "date": "2026-12-16",
         "time": "16:14",
         "title": "Order Monitoring and Transmittals keep working with long lists",
         "version": "1.54.0",
