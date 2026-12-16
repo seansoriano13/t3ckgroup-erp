@@ -1,4 +1,5 @@
 import { supabase } from "../lib/supabase";
+import { fetchAllRows } from "../lib/fetchAllRows";
 import { notificationService } from "./notificationService";
 import { transmittalService } from "./transmittalService";
 import { readIpasStatusFacts, readWorkedOn } from "./ipasStatusFacts";
@@ -286,9 +287,20 @@ export const ipasService = {
    * figures. The database returns only what the caller may read.
    */
   async list({ state = IPAS_STATE_FILTER_ALL, entity = null, purpose = null } = {}) {
-    let query = supabase.from("ipas").select(LIST_SELECT).order("created_at", { ascending: false });
-    if (state && state !== IPAS_STATE_FILTER_ALL) query = query.eq("state", state);
-    if (purpose) query = query.eq("purpose", purpose);
+    // Read in pages: the server stops a list at 1,000 rows without an error.
+    const query = fetchAllRows(() => {
+      let page = supabase
+        .from("ipas")
+        .select(LIST_SELECT)
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: true });
+      if (state && state !== IPAS_STATE_FILTER_ALL) page = page.eq("state", state);
+      if (purpose) page = page.eq("purpose", purpose);
+      return page;
+    }).then(
+      (data) => ({ data, error: null }),
+      (error) => ({ data: null, error }),
+    );
 
     // Two rounds (#928): the rows and the payment methods side by side, then what is
     // read by the listed ids (their SORs, their sign-off facts, worked on) side by side.
@@ -2193,9 +2205,14 @@ function requireSorsFitPurpose(purpose, sorIds) {
 async function readSorHeaders(ipasIds) {
   const byIpas = new Map();
   if (!ipasIds?.length) return byIpas;
-  const { data, error } = await supabase.rpc("ipas_sor_headers", { p_ipas_ids: ipasIds });
-  if (error) throw error;
-  for (const row of data || []) {
+  // In pages: a long IPAS list has more than 1,000 SOR header rows.
+  const data = await fetchAllRows(() =>
+    supabase
+      .rpc("ipas_sor_headers", { p_ipas_ids: ipasIds })
+      .order("ipas_id", { ascending: true })
+      .order("opportunity_id", { ascending: true }),
+  );
+  for (const row of data) {
     const list = byIpas.get(row.ipas_id) ?? [];
     list.push(row);
     byIpas.set(row.ipas_id, list);
