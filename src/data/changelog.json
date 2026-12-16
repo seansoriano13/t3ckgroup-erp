@@ -1,5 +1,15 @@
 [
     {
+        "date": "2026-12-16",
+        "time": "09:59",
+        "title": "Long lists now show every record",
+        "version": "1.52.0",
+        "changes": [
+            "Some lists stopped at the first 1,000 records and quietly left the rest out. They now load every record.",
+            "This covers the SOR lists (including Retail, Archived and Deleted), the Commission dashboard totals, the Purchasing Dashboard, HR time off for a quarter, a year or a custom range, and Group Tasks."
+        ]
+    },
+    {
         "date": "2026-12-15",
         "time": "17:42",
         "title": "Approval status in the Purchase Requests list",

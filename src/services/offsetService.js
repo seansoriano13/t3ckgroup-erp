@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import { fetchAllRows } from '../lib/fetchAllRows';
 import { broadcastToHrUnlessEngine, decideLeaveThroughEngine, isLeaveEngineLive, undoLeaveThroughEngine } from './leaveApprovalEngine';
 import { decideTimeOffRowThroughEngine, isTimeOffRowEngineLive, undoTimeOffRowThroughEngine } from './timeOffRowApprovalEngine';
 import { notificationService } from './notificationService';
@@ -459,24 +460,28 @@ export const offsetService = {
    * Fetch all overtime requests (HR)
    */
   async getAllOvertimeRequests(startDate = null, endDate = null) {
-    let query = supabase
-      .from('overtime_requests')
-      .select(`
-        *,
-        employee:employees!overtime_requests_employee_id_fkey(id, name, role, department, sub_department, employment_status, avatar_path, offset_hours_balance, signature_path),
-        hr:employees!overtime_requests_hr_processed_by_fkey(id, name, signature_path),
-        head:employees!overtime_requests_head_id_fkey(id, name, signature_path),
-        category:hr_leave_categories(label),
-        company:companies(id, name)
-      `)
-      .order('created_at', { ascending: false });
+    // Read in pages: the server stops a list at 1,000 rows without an error,
+    // so a quarter or a year of requests came back cut short.
+    return fetchAllRows(() => {
+      let query = supabase
+        .from('overtime_requests')
+        .select(`
+          *,
+          employee:employees!overtime_requests_employee_id_fkey(id, name, role, department, sub_department, employment_status, avatar_path, offset_hours_balance, signature_path),
+          hr:employees!overtime_requests_hr_processed_by_fkey(id, name, signature_path),
+          head:employees!overtime_requests_head_id_fkey(id, name, signature_path),
+          category:hr_leave_categories(label),
+          company:companies(id, name)
+        `)
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: true });
 
-    if (startDate) query = query.gte('date', startDate);
-    if (endDate) query = query.lt('date', endDate);
-
-    const { data, error } = await query;
-    if (error) throw new Error(error.message);
-    return data || [];
+      if (startDate) query = query.gte('date', startDate);
+      if (endDate) query = query.lt('date', endDate);
+      return query;
+    }).catch((error) => {
+      throw new Error(error.message);
+    });
   },
 
   /**
@@ -504,24 +509,28 @@ export const offsetService = {
    * Also used by all employees to view the calendar (RLS allows viewing APPROVED leaves)
    */
   async getAllOffsetLeaves(startDate = null, endDate = null) {
-    let query = supabase
-      .from('offset_leaves')
-      .select(`
-        *,
-        employee:employees!offset_leaves_employee_id_fkey(id, name, role, department, sub_department, employment_status, avatar_path, offset_hours_balance, signature_path),
-        hr:employees!offset_leaves_hr_processed_by_fkey(id, name, signature_path),
-        head:employees!offset_leaves_head_id_fkey(id, name, signature_path),
-        category:hr_leave_categories(label),
-        company:companies(id, name)
-      `)
-      .order('created_at', { ascending: false });
+    // Read in pages: the server stops a list at 1,000 rows without an error,
+    // so a quarter or a year of requests came back cut short.
+    return fetchAllRows(() => {
+      let query = supabase
+        .from('offset_leaves')
+        .select(`
+          *,
+          employee:employees!offset_leaves_employee_id_fkey(id, name, role, department, sub_department, employment_status, avatar_path, offset_hours_balance, signature_path),
+          hr:employees!offset_leaves_hr_processed_by_fkey(id, name, signature_path),
+          head:employees!offset_leaves_head_id_fkey(id, name, signature_path),
+          category:hr_leave_categories(label),
+          company:companies(id, name)
+        `)
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: true });
 
-    if (startDate) query = query.gte('date', startDate);
-    if (endDate) query = query.lt('date', endDate);
-
-    const { data, error } = await query;
-    if (error) throw new Error(error.message);
-    return data || [];
+      if (startDate) query = query.gte('date', startDate);
+      if (endDate) query = query.lt('date', endDate);
+      return query;
+    }).catch((error) => {
+      throw new Error(error.message);
+    });
   },
 
   /**
@@ -1044,24 +1053,28 @@ export const offsetService = {
    * Fetch all undertime requests (HR)
    */
   async getAllUndertimeRequests(startDate = null, endDate = null) {
-    let query = supabase
-      .from('undertime_requests')
-      .select(`
-        *,
-        employee:employees!undertime_requests_employee_id_fkey(id, name, role, department, sub_department, employment_status, avatar_path, signature_path),
-        hr:employees!undertime_requests_hr_processed_by_fkey(id, name, signature_path),
-        head:employees!undertime_requests_head_id_fkey(id, name, signature_path),
-        category:hr_leave_categories(label),
-        company:companies(id, name)
-      `)
-      .order('created_at', { ascending: false });
+    // Read in pages: the server stops a list at 1,000 rows without an error,
+    // so a quarter or a year of requests came back cut short.
+    return fetchAllRows(() => {
+      let query = supabase
+        .from('undertime_requests')
+        .select(`
+          *,
+          employee:employees!undertime_requests_employee_id_fkey(id, name, role, department, sub_department, employment_status, avatar_path, signature_path),
+          hr:employees!undertime_requests_hr_processed_by_fkey(id, name, signature_path),
+          head:employees!undertime_requests_head_id_fkey(id, name, signature_path),
+          category:hr_leave_categories(label),
+          company:companies(id, name)
+        `)
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: true });
 
-    if (startDate) query = query.gte('date', startDate);
-    if (endDate) query = query.lt('date', endDate);
-
-    const { data, error } = await query;
-    if (error) throw new Error(error.message);
-    return data || [];
+      if (startDate) query = query.gte('date', startDate);
+      if (endDate) query = query.lt('date', endDate);
+      return query;
+    }).catch((error) => {
+      throw new Error(error.message);
+    });
   },
 
   /**
