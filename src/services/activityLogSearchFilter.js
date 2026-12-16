@@ -9,7 +9,15 @@ import { likePattern, quoteFilterValue, plainLogError } from "../lib/activityLog
  *
  * It returns a function (not the query) because a query builder is thenable and
  * an async function would run it early.
+ *
+ * Every matching task id goes into the address, and the server refuses an
+ * address past about 8 KB (roughly 200 ids), so a common word ("Pasig",
+ * "deliver") left the whole log stuck on Loading. Only the newest
+ * SEARCH_TASK_LIMIT matching tasks are used: the log is read newest first, so
+ * those are the ones whose entries show on the first pages.
  */
+export const SEARCH_TASK_LIMIT = 150;
+
 export async function activitySearchFilter({ search, taskTable, taskTextColumn }) {
   const trimmed = (search || "").trim();
   if (!trimmed) return (query) => query;
@@ -19,7 +27,9 @@ export async function activitySearchFilter({ search, taskTable, taskTextColumn }
     .from(taskTable)
     .select("id")
     .ilike(taskTextColumn, like)
-    .limit(500);
+    .order("created_at", { ascending: false })
+    .order("id")
+    .limit(SEARCH_TASK_LIMIT);
   if (error) throw plainLogError(error);
 
   const ids = (tasksMatch || []).map((t) => t.id).filter(Boolean);
