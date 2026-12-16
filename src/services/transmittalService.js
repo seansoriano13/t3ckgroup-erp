@@ -141,7 +141,11 @@ export const transmittalService = {
     return data;
   },
 
-  /** Replaces a draft's header, products, references and lines. Refused once submitted. */
+  /**
+   * Replaces a slip's header, products, references and lines. Once submitted the
+   * database keeps the Checking ticks and posts what changed on the slip's chat.
+   * Refused on a cancelled slip.
+   */
   async updateDraft(id, { header, productIds = [], referenceIds = [], lines = [] }) {
     const payload = checkedPayload(header, lines);
     const { data, error } = await supabase.rpc("transmittal_update_draft", {
@@ -781,6 +785,8 @@ function checkedPayload(header = {}, lines = []) {
         throw new TransmittalError(TRANSMITTAL_ERROR.INVALID, "Each line is a P0 line or a typed line.");
       }
       return {
+        // A line already on the slip: it keeps its ratings when a submitted slip is edited.
+        ...(line.id && { id: line.id }),
         kind: line.kind,
         ipas_id: line.ipasId ?? null,
         odoo_po_line_id: line.odooPoLineId ?? null,

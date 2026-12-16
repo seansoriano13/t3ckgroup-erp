@@ -1,5 +1,19 @@
 [
     {
+        "date": "2026-12-16",
+        "time": "09:00",
+        "title": "Transmittals can be edited after Submit",
+        "version": "1.28.3",
+        "modules": [
+            "purchasing.transmittals"
+        ],
+        "changes": [
+            "The preparer or Purchasing can now edit a Transmittal after it is submitted, even when it is closed. A cancelled one stays as it is.",
+            "Each edit is written in the slip's chat, showing what it was before and what it is now."
+        ],
+        "link": "/purchasing/transmittals"
+    },
+    {
         "date": "2026-12-11",
         "time": "07:52",
         "title": "Approval counts that match",
