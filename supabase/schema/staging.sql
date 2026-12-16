@@ -15660,6 +15660,45 @@ AS $function$
   );
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._transmittal_changes(p_old jsonb, p_new jsonb)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+  with header as (
+    select 0 as part, o.n as line_no, 0::bigint as field_no,
+           format('%s: %s → %s', o.v->>0, coalesce(nullif(o.v->>1, ''), 'blank'),
+                  coalesce(nullif(x.v->>1, ''), 'blank')) as text
+      from jsonb_array_elements(p_old->'header') with ordinality o(v, n)
+      join jsonb_array_elements(p_new->'header') with ordinality x(v, n) using (n)
+     where coalesce(o.v->>1, '') <> coalesce(x.v->>1, '')
+  ), before as (
+    select v, n from jsonb_array_elements(p_old->'lines') with ordinality t(v, n)
+  ), after as (
+    select v, n from jsonb_array_elements(p_new->'lines') with ordinality t(v, n)
+  ), edited as (
+    select 1, a.n, f.n,
+           format('Line %s (%s), %s: %s → %s', a.n, b.v->>'name', f.v->>0,
+                  coalesce(nullif(f.v->>1, ''), 'blank'), coalesce(nullif(g.v->>1, ''), 'blank'))
+      from before b
+      join after a on a.v->>'id' = b.v->>'id'
+     cross join lateral jsonb_array_elements(b.v->'fields') with ordinality f(v, n)
+      join lateral jsonb_array_elements(a.v->'fields') with ordinality g(v, n) on g.n = f.n
+     where coalesce(f.v->>1, '') <> coalesce(g.v->>1, '')
+  ), removed as (
+    select 2, b.n, 0::bigint,
+           format('Removed line: %s (%s %s)', b.v->>'name', b.v #>> '{fields,1,1}', coalesce(b.v #>> '{fields,2,1}', ''))
+      from before b where not exists (select 1 from after a where a.v->>'id' = b.v->>'id')
+  ), added as (
+    select 3, a.n, 0::bigint,
+           format('Added line: %s (%s %s)', a.v->>'name', a.v #>> '{fields,1,1}', coalesce(a.v #>> '{fields,2,1}', ''))
+      from after a where not exists (select 1 from before b where b.v->>'id' = a.v->>'id')
+  )
+  select coalesce(string_agg(c.text, E'\n' order by c.part, c.line_no, c.field_no), '')
+    from (select * from header union all select * from edited union all select * from removed union all select * from added) c;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._transmittal_check_core(p_actor uuid, p_transmittal_id uuid, p_slot integer)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -15746,45 +15785,6 @@ begin
     'notify_id', case when v_closed then v_row.prepared_by else null end
   );
 end;
-$function$
-;
-CREATE OR REPLACE FUNCTION public._transmittal_changes(p_old jsonb, p_new jsonb)
- RETURNS text
- LANGUAGE sql
- IMMUTABLE
- SET search_path TO 'public'
-AS $function$
-  with header as (
-    select 0 as part, o.n as line_no, 0::bigint as field_no,
-           format('%s: %s → %s', o.v->>0, coalesce(nullif(o.v->>1, ''), 'blank'),
-                  coalesce(nullif(x.v->>1, ''), 'blank')) as text
-      from jsonb_array_elements(p_old->'header') with ordinality o(v, n)
-      join jsonb_array_elements(p_new->'header') with ordinality x(v, n) using (n)
-     where coalesce(o.v->>1, '') <> coalesce(x.v->>1, '')
-  ), before as (
-    select v, n from jsonb_array_elements(p_old->'lines') with ordinality t(v, n)
-  ), after as (
-    select v, n from jsonb_array_elements(p_new->'lines') with ordinality t(v, n)
-  ), edited as (
-    select 1, a.n, f.n,
-           format('Line %s (%s), %s: %s → %s', a.n, b.v->>'name', f.v->>0,
-                  coalesce(nullif(f.v->>1, ''), 'blank'), coalesce(nullif(g.v->>1, ''), 'blank'))
-      from before b
-      join after a on a.v->>'id' = b.v->>'id'
-     cross join lateral jsonb_array_elements(b.v->'fields') with ordinality f(v, n)
-      join lateral jsonb_array_elements(a.v->'fields') with ordinality g(v, n) on g.n = f.n
-     where coalesce(f.v->>1, '') <> coalesce(g.v->>1, '')
-  ), removed as (
-    select 2, b.n, 0::bigint,
-           format('Removed line: %s (%s %s)', b.v->>'name', b.v #>> '{fields,1,1}', coalesce(b.v #>> '{fields,2,1}', ''))
-      from before b where not exists (select 1 from after a where a.v->>'id' = b.v->>'id')
-  ), added as (
-    select 3, a.n, 0::bigint,
-           format('Added line: %s (%s %s)', a.v->>'name', a.v #>> '{fields,1,1}', coalesce(a.v #>> '{fields,2,1}', ''))
-      from after a where not exists (select 1 from before b where b.v->>'id' = a.v->>'id')
-  )
-  select coalesce(string_agg(c.text, E'\n' order by c.part, c.line_no, c.field_no), '')
-    from (select * from header union all select * from edited union all select * from removed union all select * from added) c;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._transmittal_clean_header(p_fields jsonb)
