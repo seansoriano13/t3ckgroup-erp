@@ -24,3 +24,23 @@ export async function fetchAllRows(buildQuery) {
     if (page.length < PAGE_SIZE) return rows;
   }
 }
+
+/**
+ * Ids per request when a read filters on a list of ids. The ids travel in the
+ * address, and a few hundred ids pass the server's address length limit, so
+ * the whole read fails. 100 ids stay well under it.
+ */
+export const ID_CHUNK = 100;
+
+/**
+ * Every row of a read that filters on `ids`: the ids are sent `ID_CHUNK` at a
+ * time and each chunk is read page by page with fetchAllRows. `buildQuery`
+ * gets one chunk of ids and must return a fresh, stably ordered query for it.
+ */
+export async function fetchAllRowsIn(ids, buildQuery) {
+  const unique = [...new Set((ids ?? []).filter((id) => id != null))];
+  const chunks = [];
+  for (let i = 0; i < unique.length; i += ID_CHUNK) chunks.push(unique.slice(i, i + ID_CHUNK));
+  const pages = await Promise.all(chunks.map((chunk) => fetchAllRows(() => buildQuery(chunk))));
+  return pages.flat();
+}
