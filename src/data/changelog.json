@@ -1,6 +1,18 @@
 [
     {
         "date": "2026-12-16",
+        "time": "17:15",
+        "title": "Activity Log search works with common words",
+        "version": "1.56.0",
+        "modules": [
+            "tasks"
+        ],
+        "changes": [
+            "Searching the Task Logs or Group Task Logs for a common word, or even a single letter, no longer leaves the log stuck on Loading. When many tasks match, the search uses the newest ones."
+        ]
+    },
+    {
+        "date": "2026-12-16",
         "time": "16:53",
         "title": "SOR lists and bulk task approvals keep working for busy people",
         "version": "1.55.0",

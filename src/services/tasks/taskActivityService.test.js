@@ -306,6 +306,33 @@ describe("taskActivityService", () => {
       },
     )
 
+    it("still searches when hundreds of tasks match the word", async () => {
+      // Every matching task id used to go into the address; past a couple of
+      // hundred ids the server refuses it and the log never loaded.
+      const categoryId = makeCategory().category_id
+      for (let i = 0; i < 400; i++) {
+        makeTask({
+          logged_by: author.id,
+          category_id: categoryId,
+          task_description: `Deliver kit ${i} to Pasig`,
+          created_at: new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString(),
+        })
+      }
+      const newest = makeTask({
+        logged_by: author.id,
+        category_id: categoryId,
+        task_description: "Deliver the last kit to Pasig",
+        created_at: "2026-12-01T00:00:00.000Z",
+      })
+      await taskActivityService.addComment(newest.id, author.id, "Picked up")
+      await taskActivityService.addComment(task.id, author.id, "Pasig office called")
+      await taskActivityService.addComment(task.id, author.id, "Nothing to report")
+
+      const found = await taskActivityService.getRecentTaskActivity({ search: "pasig" })
+
+      expect(found.map((e) => e.content).sort()).toEqual(["Pasig office called", "Picked up"])
+    })
+
     it("searches a star as a star, not as a wildcard", async () => {
       await taskActivityService.addComment(task.id, author.id, "plain words")
 
