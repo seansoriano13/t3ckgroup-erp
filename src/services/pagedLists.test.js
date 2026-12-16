@@ -5,12 +5,18 @@ import {
   makeCommissionRate,
   makeCommissionSplit,
   makeEmployee,
+  makeFlowSnapshot,
+  makeFlowStage,
   makeGroupTask,
   makeLwopLeave,
   makeOffsetLeave,
   makeOpportunity,
   makeOvertimeRequest,
+  makeSaleType,
+  makeSalesFlow,
   makeSilLeave,
+  makeStageCondition,
+  makeTask,
   makeUndertimeRequest,
 } from "@/test/factories"
 import { fetchAllRows, fetchAllRowsIn, ID_CHUNK, PAGE_SIZE } from "@/lib/fetchAllRows"
@@ -32,6 +38,7 @@ import { transmittalService } from "./transmittalService"
 import { readSection3Signoffs } from "./ipasSection3Signoffs"
 import { deliveryDeadlineService } from "./deliveryDeadlineService"
 import { ipasService } from "./ipasService"
+import { taskApprovalEngine } from "./tasks/taskApprovalEngine"
 
 /**
  * The server stops every list at 1,000 rows (supabase/config.toml `max_rows`)
@@ -295,6 +302,77 @@ describe("lists longer than one page", () => {
 
     const queue = await ipasService.pendingSignoffsFor(approver.id)
     expect(queue.map((entry) => entry.ipasId)).toEqual([waiting.id])
+  })
+  it("moving every SOR of a flow up to a new version", async () => {
+    const saleType = makeSaleType()
+    const flow = makeSalesFlow({ sale_type_id: saleType.id })
+    const stage = makeFlowStage({ flow_id: flow.id })
+    const v1 = makeFlowSnapshot({ flow_id: flow.id })
+    const v2 = makeFlowSnapshot({ flow_id: flow.id })
+    const owner = makeEmployee()
+    const ids = times(MORE_THAN_A_PAGE, (i) =>
+      makeOpportunity({
+        registered_by: owner.id,
+        sale_type_id: saleType.id,
+        flow_stage_id: stage.id,
+        flow_snapshot_id: v1.id,
+        sales_reference: `S${String(i).padStart(5, "0")}`,
+      }).id,
+    )
+
+    expect(await opportunityService.countOpportunitiesOnFlow(flow.id)).toBe(MORE_THAN_A_PAGE)
+    expect(await opportunityService.countOpportunitiesOnFlowMajor(flow.id, v1.version)).toBe(MORE_THAN_A_PAGE)
+    expect((await opportunityService.getVersionMoveOffer(v2.id)).count).toBe(MORE_THAN_A_PAGE)
+    const offered = await opportunityService.listOpportunitiesEligibleForVersionMove(v2.id)
+    expect(new Set(offered.map((sor) => sor.id))).toEqual(new Set(ids))
+    const preview = await opportunityService.previewVersionUpdate(ids, v2.id)
+    expect(preview.lines).toEqual([])
+  })
+  it("My SORs for someone on hundreds of SORs", async () => {
+    const me = makeEmployee()
+    // The first one is archived, so it leaves the list.
+    const ids = times(300, (i) =>
+      makeOpportunity({
+        registered_by: me.id,
+        deal_owner_id: me.id,
+        ...(i === 0 && { archived_at: "2026-12-01T00:00:00Z" }),
+      }).id,
+    )
+    stubRpc("sor_my_deal_team_sor_ids", () => ids)
+    stubRpc("sor_my_sors_facets", () => [])
+    stubRpc("sor_locked_summaries", () => [])
+
+    const rows = await opportunityService.getMySors(me.id)
+    expect(new Set(rows.map((row) => row.opportunityId))).toEqual(new Set(ids.slice(1)))
+  })
+
+  it("blocked deals on a register of hundreds of moving SORs", async () => {
+    const saleType = makeSaleType()
+    const flow = makeSalesFlow({ sale_type_id: saleType.id })
+    const stage = makeFlowStage({ flow_id: flow.id })
+    makeStageCondition({ stage_id: stage.id, kind: "tickbox", label: "Bid documents sent" })
+    const snapshot = makeFlowSnapshot({ flow_id: flow.id })
+    const owner = makeEmployee()
+    const deals = times(300, () =>
+      makeOpportunity({
+        registered_by: owner.id,
+        sale_type_id: saleType.id,
+        flow_snapshot_id: snapshot.id,
+        flow_stage_id: stage.id,
+      }),
+    )
+
+    const blocked = await opportunityService.getBlockedDeals(deals)
+    expect(Object.keys(blocked)).toHaveLength(deals.length)
+  })
+  it("a bulk grade of hundreds of tasks still tells each person", async () => {
+    const people = times(3, () => makeEmployee())
+    const taskIds = times(300, (i) => makeTask({ logged_by: people[i % 3].id }).id)
+    stubRpc("approval_answer_many", (args) => args.p_items.map((item) => ({ record: item.record, ok: true })))
+
+    await taskApprovalEngine.gradeMany(taskIds, { grade: 5, remarks: null, adminId: makeEmployee().id })
+    const told = db.rows("notifications").filter((n) => n.type === "TASK_GRADED")
+    expect(new Set(told.map((n) => n.recipient_id))).toEqual(new Set(people.map((p) => p.id)))
   })
 })
 
