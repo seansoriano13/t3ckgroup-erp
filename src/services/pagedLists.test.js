@@ -22,6 +22,11 @@ import { silService } from "./silService"
 import { offsetService } from "./offsetService"
 import { lwopService } from "./lwopService"
 import { groupTaskService } from "./groupTaskService"
+import { groupTaskTemplateService } from "./groupTaskTemplateService"
+import { purchaseRequestService } from "./purchaseRequestService"
+import { canvassService } from "./canvassService"
+import { costingMatrixService } from "./costingMatrixService"
+import { readIpasStatusFacts, readWorkedOn } from "./ipasStatusFacts"
 
 /**
  * The server stops every list at 1,000 rows (supabase/config.toml `max_rows`)
@@ -136,5 +141,69 @@ describe("lists longer than one page", () => {
 
     const list = await groupTaskService.getGroupTasks(me.id, false, false)
     expect(list.map((t) => t.id)).toContain(mine.id)
+  })
+
+  it("Purchase Requests list", async () => {
+    const rows = times(MORE_THAN_A_PAGE, () => ({ id: crypto.randomUUID(), item_count: 1, open_count: 1 }))
+    stubRpc("purchase_request_queue", () => rows)
+    expect(await purchaseRequestService.listQueue()).toHaveLength(MORE_THAN_A_PAGE)
+  })
+
+  it("Canvasses list", async () => {
+    const rows = times(MORE_THAN_A_PAGE, (i) => ({ id: crypto.randomUUID(), number: `C${i}` }))
+    stubRpc("canvass_list", () => rows)
+    expect(await canvassService.list()).toHaveLength(MORE_THAN_A_PAGE)
+  })
+
+  it("Group task template use counts every task", async () => {
+    const owner = makeEmployee()
+    const template = db.seed("group_task_templates", { name: "Monthly check", created_by: owner.id })
+    times(MORE_THAN_A_PAGE, () => makeGroupTask({ created_by: owner.id, template_id: template.id }))
+    const stats = await groupTaskTemplateService.getUsageStats()
+    expect(stats[template.id].count).toBe(MORE_THAN_A_PAGE)
+  })
+
+  it("IPAS list facts for a long list", async () => {
+    const signer = makeEmployee()
+    const ids = times(300, (i) =>
+      db.seed("ipas", {
+        number: `TGIPAS_${9000 + i}`,
+        po_number: `P0${5000 + i}`,
+        priority: "high",
+        source: "local",
+        purpose: "inventory",
+        odoo_copy: {},
+      }).id,
+    )
+    // Four sign-offs each: 1,200 rows, past one page.
+    for (const ipasId of ids) {
+      for (const section of [1, 6]) {
+        for (const role of ["prepared", "approved"]) {
+          db.seed("ipas_signoffs", { ipas_id: ipasId, section, role, signed_by: signer.id })
+        }
+      }
+    }
+    stubRpc("ipas_worked_on", (args) => args.p_ipas_ids)
+    const facts = await readIpasStatusFacts(ids)
+    expect(facts.section1Started.size).toBe(ids.length)
+    expect(facts.section3Approved.size).toBe(ids.length)
+
+    const many = times(MORE_THAN_A_PAGE, () => crypto.randomUUID())
+    expect((await readWorkedOn(many)).size).toBe(MORE_THAN_A_PAGE)
+  })
+
+  it("Costing Matrix, standalone and Technical lists", async () => {
+    stubRpc("costing_matrix_page", () =>
+      times(MORE_THAN_A_PAGE, () => ({ opportunity_id: crypto.randomUUID(), project_title: "P" })),
+    )
+    stubRpc("costing_standalone_page", () =>
+      times(MORE_THAN_A_PAGE, () => ({ matrix_id: crypto.randomUUID(), s0_number: "S00001" })),
+    )
+    stubRpc("costing_technical_list", () =>
+      times(MORE_THAN_A_PAGE, () => ({ opportunity_id: crypto.randomUUID(), project_title: "P" })),
+    )
+    expect(await costingMatrixService.matrixPage()).toHaveLength(MORE_THAN_A_PAGE)
+    expect(await costingMatrixService.standalonePage()).toHaveLength(MORE_THAN_A_PAGE)
+    expect(await costingMatrixService.technicalList()).toHaveLength(MORE_THAN_A_PAGE)
   })
 })

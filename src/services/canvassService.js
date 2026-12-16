@@ -1,4 +1,5 @@
 import { supabase } from "../lib/supabase";
+import { fetchAllRows } from "../lib/fetchAllRows";
 import { DEFAULT_CURRENCY } from "../constants/canvass";
 import { isExpired, phpFigure } from "../utils/canvassMath";
 
@@ -333,9 +334,9 @@ export const canvassService = {
    * Request (#973). Names and counts only, no money: what the row's status, lock and search read.
    */
   async list() {
-    const { data, error } = await supabase.rpc("canvass_list");
-    if (error) throw error;
-    return (data ?? []).map((row) => ({
+    // Read in pages: the server stops a list at 1,000 rows without an error.
+    const data = await fetchAllRows(() => supabase.rpc("canvass_list").order("id", { ascending: true }));
+    return data.map((row) => ({
       id: row.id,
       number: row.number,
       requestId: row.request_id ?? null,

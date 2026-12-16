@@ -1,6 +1,21 @@
 [
     {
         "date": "2026-12-16",
+        "time": "10:48",
+        "title": "More long lists now show every record",
+        "version": "1.53.0",
+        "modules": [
+            "purchasing",
+            "sales"
+        ],
+        "changes": [
+            "More lists stopped at the first 1,000 records and quietly left the rest out. They now load every record.",
+            "This covers the Purchase Requests list, the Canvasses list, the Costing Matrix, Standalone and Technical lists, and how often each group task template was used.",
+            "On the IPAS list, a long list could show the wrong status for some IPAS. The status is now right however long the list is."
+        ]
+    },
+    {
+        "date": "2026-12-16",
         "time": "09:59",
         "title": "Long lists now show every record",
         "version": "1.52.0",
