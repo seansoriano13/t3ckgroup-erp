@@ -1,6 +1,22 @@
 [
     {
         "date": "2026-12-16",
+        "time": "16:14",
+        "title": "Order Monitoring and Transmittals keep working with long lists",
+        "version": "1.54.0",
+        "modules": [
+            "purchasing"
+        ],
+        "changes": [
+            "Order Monitoring and the Purchasing dashboard no longer fail to load once there are a few hundred IPAS",
+            "The Transmittals list now shows every slip, not just the first 1,000",
+            "Delivery deadlines and section 3 sign-offs now count every order on a long list",
+            "Approvers now see every IPAS waiting on them, even when many open IPAS have sign-offs",
+            "Each IPAS again lists its SORs in reference order"
+        ]
+    },
+    {
+        "date": "2026-12-16",
         "time": "10:48",
         "title": "More long lists now show every record",
         "version": "1.53.0",

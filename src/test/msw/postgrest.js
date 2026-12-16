@@ -15,6 +15,12 @@ import { filterRows, orderRows, paginateRows, projectRows, splitParams } from ".
 const BASE_URL = import.meta.env.VITE_SUPABASE_URL
 /** supabase/config.toml `max_rows`, the same cap hosted Supabase applies. */
 const MAX_ROWS = 1000
+/**
+ * The longest request address the gateway takes (local Supabase answers
+ * 414 past about 8 KB). A read that puts a few hundred ids in one `in (...)`
+ * filter fails here as it does on the server.
+ */
+const MAX_URL_LENGTH = 8192
 
 /** Stubs for endpoints that are not tables: RPCs and edge functions. */
 export const stubs = {
@@ -83,6 +89,9 @@ function respond(rows, { singular, status = 200, headers = {} }) {
 }
 
 const readHandler = ({ request, params }) => {
+  if (request.url.length > MAX_URL_LENGTH) {
+    return HttpResponse.json({ message: "URI Too Long" }, { status: 414 })
+  }
   try {
     const url = new URL(request.url)
     const table = params.table

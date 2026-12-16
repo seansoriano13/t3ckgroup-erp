@@ -1,4 +1,5 @@
 import { supabase } from "../lib/supabase";
+import { fetchAllRows, fetchAllRowsIn } from "../lib/fetchAllRows";
 import { IPAS_COSTING_SECTION, IPAS_SIGNOFF_ROLE } from "../constants/ipas";
 import { section3StateOf } from "../utils/ipasSignoffs";
 
@@ -9,18 +10,20 @@ import { section3StateOf } from "../utils/ipasSignoffs";
  * to read just those IPAS; leave it out for every IPAS the viewer can read.
  */
 export async function readSection3Signoffs(ids) {
-  let query = supabase
-    .from("ipas_signoffs")
-    .select("ipas_id, role")
-    .eq("section", IPAS_COSTING_SECTION)
-    .in("role", [IPAS_SIGNOFF_ROLE.PREPARED, IPAS_SIGNOFF_ROLE.APPROVED])
-    .is("cleared_at", null);
-  if (ids) query = query.in("ipas_id", ids);
-  const { data, error } = await query;
-  if (error) throw error;
+  // Paged, and sent a chunk of ids at a time: a long list passes the address
+  // length limit, and its sign-offs the 1,000-row cap.
+  const build = () =>
+    supabase
+      .from("ipas_signoffs")
+      .select("ipas_id, role")
+      .eq("section", IPAS_COSTING_SECTION)
+      .in("role", [IPAS_SIGNOFF_ROLE.PREPARED, IPAS_SIGNOFF_ROLE.APPROVED])
+      .is("cleared_at", null)
+      .order("id");
+  const rows = ids ? await fetchAllRowsIn(ids, (chunk) => build().in("ipas_id", chunk)) : await fetchAllRows(build);
 
   const rolesByIpas = new Map();
-  for (const row of data ?? []) {
+  for (const row of rows) {
     const roles = rolesByIpas.get(row.ipas_id) ?? [];
     roles.push(row.role);
     rolesByIpas.set(row.ipas_id, roles);

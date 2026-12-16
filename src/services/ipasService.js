@@ -1647,13 +1647,16 @@ export const ipasService = {
     const sections = sevenRoles.length > 0 ? [...new Set([...IPAS_SIGNOFF_SECTIONS, ...firstSections])] : firstSections;
     // Only open IPAS can be waiting on anyone, so only their sign-offs are read (#928):
     // the filed ones' history would otherwise grow this read forever.
-    const { data: rows, error } = await supabase
-      .from("ipas_signoffs")
-      .select(`${SIGNOFF_SELECT}, open_ipas:ipas!ipas_signoffs_ipas_id_fkey!inner(state)`)
-      .is("cleared_at", null)
-      .in("section", sections)
-      .eq("open_ipas.state", IPAS_STATE.OPEN);
-    if (error) throw error;
+    // Paged: many open IPAS together carry more than the 1,000 sign-offs one read returns.
+    const rows = await fetchAllRows(() =>
+      supabase
+        .from("ipas_signoffs")
+        .select(`${SIGNOFF_SELECT}, open_ipas:ipas!ipas_signoffs_ipas_id_fkey!inner(state)`)
+        .is("cleared_at", null)
+        .in("section", sections)
+        .eq("open_ipas.state", IPAS_STATE.OPEN)
+        .order("id"),
+    );
 
     const byIpas = new Map();
     for (const row of rows || []) {
@@ -2209,8 +2212,11 @@ async function readSorHeaders(ipasIds) {
   const data = await fetchAllRows(() =>
     supabase
       .rpc("ipas_sor_headers", { p_ipas_ids: ipasIds })
-      .order("ipas_id", { ascending: true })
-      .order("opportunity_id", { ascending: true }),
+      // The function's own order (SOR reference, then code), with the ids to make it unique for paging.
+      .order("sales_reference", { ascending: true, nullsFirst: false })
+      .order("sor_code")
+      .order("ipas_id")
+      .order("opportunity_id"),
   );
   for (const row of data) {
     const list = byIpas.get(row.ipas_id) ?? [];

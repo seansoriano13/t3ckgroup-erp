@@ -13,7 +13,7 @@ import {
   makeSilLeave,
   makeUndertimeRequest,
 } from "@/test/factories"
-import { fetchAllRows, PAGE_SIZE } from "@/lib/fetchAllRows"
+import { fetchAllRows, fetchAllRowsIn, ID_CHUNK, PAGE_SIZE } from "@/lib/fetchAllRows"
 import { supabase } from "@/lib/supabase"
 import { opportunityService } from "./opportunityService"
 import { commissionService } from "./commissionService"
@@ -27,6 +27,11 @@ import { purchaseRequestService } from "./purchaseRequestService"
 import { canvassService } from "./canvassService"
 import { costingMatrixService } from "./costingMatrixService"
 import { readIpasStatusFacts, readWorkedOn } from "./ipasStatusFacts"
+import { orderMonitoringService } from "./orderMonitoringService"
+import { transmittalService } from "./transmittalService"
+import { readSection3Signoffs } from "./ipasSection3Signoffs"
+import { deliveryDeadlineService } from "./deliveryDeadlineService"
+import { ipasService } from "./ipasService"
 
 /**
  * The server stops every list at 1,000 rows (supabase/config.toml `max_rows`)
@@ -36,6 +41,18 @@ import { readIpasStatusFacts, readWorkedOn } from "./ipasStatusFacts"
 const MORE_THAN_A_PAGE = PAGE_SIZE + 50
 
 const times = (n, make) => Array.from({ length: n }, (_, i) => make(i))
+
+/** An IPAS row the fake database accepts. */
+const seedIpas = (i, extra = {}) =>
+  db.seed("ipas", {
+    number: `TGIPAS_${9000 + i}`,
+    po_number: `P0${5000 + i}`,
+    priority: "high",
+    source: "local",
+    purpose: "inventory",
+    odoo_copy: {},
+    ...extra,
+  })
 
 describe("fetchAllRows", () => {
   it("reads every page, and each row once", async () => {
@@ -205,5 +222,90 @@ describe("lists longer than one page", () => {
     expect(await costingMatrixService.matrixPage()).toHaveLength(MORE_THAN_A_PAGE)
     expect(await costingMatrixService.standalonePage()).toHaveLength(MORE_THAN_A_PAGE)
     expect(await costingMatrixService.technicalList()).toHaveLength(MORE_THAN_A_PAGE)
+  })
+
+  it("Order Monitoring with more IPAS than fit in one request", async () => {
+    // Enough IPAS that their ids no longer fit in one address, and past one page.
+    const ids = times(MORE_THAN_A_PAGE, (i) => seedIpas(i).id)
+    stubRpc("ipas_sor_headers", () => [])
+    stubRpc("sor_delivery_deadlines", () => [])
+
+    const rows = await orderMonitoringService.list({ today: new Date("2026-12-16T04:00:00Z") })
+    expect(rows).toHaveLength(MORE_THAN_A_PAGE)
+    expect(new Set(rows.map((row) => row.id))).toEqual(new Set(ids))
+  })
+
+  it("Transmittals list", async () => {
+    const preparer = makeEmployee()
+    times(MORE_THAN_A_PAGE, (i) =>
+      db.seed("transmittals", { number: `TR-${i}`, prepared_by: preparer.id, origin: "purchasing", entity: "T3ck Trading", priority: "medium", state: "draft" }),
+    )
+    expect(await transmittalService.list()).toHaveLength(MORE_THAN_A_PAGE)
+  })
+
+  it("the Transmittals of a long order list", async () => {
+    const preparer = makeEmployee()
+    const ids = times(300, (i) => seedIpas(i).id)
+    for (const ipasId of ids) {
+      const slip = db.seed("transmittals", { number: `TR-${ipasId}`, prepared_by: preparer.id, origin: "purchasing", entity: "T3ck Trading", priority: "medium", state: "closed" })
+      db.seed("transmittal_lines", { transmittal_id: slip.id, ipas_id: ipasId, kind: "po_line", position: 1, odoo_po_line_id: 1, description: "Item", unit: "Unit", quantity: 1 })
+    }
+    const byIpas = await transmittalService.forOrders(ids)
+    expect(byIpas.size).toBe(ids.length)
+    expect(ids.every((id) => byIpas.get(id).length === 1)).toBe(true)
+  })
+
+  it("section 3 sign-offs of a long order list", async () => {
+    const signer = makeEmployee()
+    const ids = times(300, (i) => seedIpas(i).id)
+    // Four sign-offs each (two of them section 3): past one page in all.
+    for (const ipasId of ids) {
+      for (const section of [1, 6]) {
+        for (const role of ["prepared", "approved"]) {
+          db.seed("ipas_signoffs", { ipas_id: ipasId, section, role, signed_by: signer.id })
+        }
+      }
+    }
+    expect((await readSection3Signoffs(ids)).approved.size).toBe(ids.length)
+    expect((await readSection3Signoffs()).approved.size).toBe(ids.length)
+  })
+
+  it("delivery deadlines of a long order list", async () => {
+    const ids = times(MORE_THAN_A_PAGE, () => crypto.randomUUID())
+    stubRpc("sor_delivery_deadlines", (args) =>
+      args.p_opportunity_ids.map((id) => ({ opportunity_id: id, due_at: "2026-12-20T00:00:00Z", days: 5 })),
+    )
+    expect((await deliveryDeadlineService.forSors(ids)).size).toBe(MORE_THAN_A_PAGE)
+  })
+
+  it("sign-offs waiting on someone, when open IPAS carry many sign-offs", async () => {
+    const approver = makeEmployee()
+    const preparer = makeEmployee()
+    db.seed("ipas_signer_lists", { list_key: "s1_approved", employee_id: approver.id })
+    // 560 open IPAS with section 1 done (two sign-offs each, 1,120 rows), so the
+    // rows pass one page before the one IPAS still waiting.
+    const done = times(560, (i) => seedIpas(i).id)
+    for (const ipasId of done) {
+      for (const role of ["prepared", "approved"]) {
+        db.seed("ipas_signoffs", { ipas_id: ipasId, section: 1, role, signed_by: preparer.id })
+      }
+    }
+    const waiting = seedIpas(999)
+    db.seed("ipas_signoffs", { ipas_id: waiting.id, section: 1, role: "prepared", signed_by: preparer.id })
+
+    const queue = await ipasService.pendingSignoffsFor(approver.id)
+    expect(queue.map((entry) => entry.ipasId)).toEqual([waiting.id])
+  })
+})
+
+describe("fetchAllRowsIn", () => {
+  it("sends the ids a chunk at a time and reads each chunk in pages", async () => {
+    const ids = times(MORE_THAN_A_PAGE, (i) => makeEmployee({ name: `Person ${i}` }).id)
+    const rows = await fetchAllRowsIn([...ids, ids[0], null], (chunk) => {
+      expect(chunk.length).toBeLessThanOrEqual(ID_CHUNK)
+      return supabase.from("employees").select("id").in("id", chunk).order("id")
+    })
+    expect(new Set(rows.map((row) => row.id))).toEqual(new Set(ids))
+    expect(rows).toHaveLength(ids.length)
   })
 })
