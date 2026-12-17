@@ -393,7 +393,8 @@ describe("quick undo right after signing (#935)", () => {
         const rows = await pending(slipId)
         expect(rows).toHaveLength(1)
         for (const n of rows[0].notices) {
-            expect(["TRANSMITTAL_STAGE_READY", "TRANSMITTAL_CONFIRM_SIGNATURE", "TRANSMITTAL_NA_RAISED"]).toContain(n.type)
+            // TRANSMITTAL_APPROVAL_NEEDED: the engine's bell for the next stage, held for the quick-undo window as well.
+            expect(["TRANSMITTAL_STAGE_READY", "TRANSMITTAL_CONFIRM_SIGNATURE", "TRANSMITTAL_NA_RAISED", "TRANSMITTAL_APPROVAL_NEEDED"]).toContain(n.type)
             expect(n.reference_id).toBe(slipId)
             expect(n.recipient_id).not.toBe(ids.ordinary)
         }

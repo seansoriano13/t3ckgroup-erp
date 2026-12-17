@@ -376,7 +376,11 @@ describe("Return and Undo approval on section 3", () => {
         expect(error).toBeNull()
         expect(data.cleared_roles).toEqual(["approved", "prepared"])
         expect(data.cleared_section_7).toEqual(["checked", "noted", "received"])
-        expect([...data.notify_ids].sort()).toEqual([ids.outsider, ids.superAdmin, ids.finance].sort())
+        // Each person whose section 4 sign-off went is named (not the sender); the engine tells the submitter, with the reason.
+        expect([...data.notify_ids].sort()).toEqual([ids.superAdmin, ids.finance].sort())
+        const told = ((await svc().from("notifications").select("recipient_id").eq("reference_id", ipas.id)
+            .eq("type", "IPAS_COSTS_APPROVAL_ANSWERED").like("message", "%Freight is wrong%")).data ?? []).map((n) => n.recipient_id)
+        expect(told).toEqual([ids.outsider])
         expect(await liveKeys(ipas.id)).toEqual([...OTHERS].sort())
 
         const cleared = (await signoffs(ipas.id)).filter((r) => r.cleared_at)

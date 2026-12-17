@@ -23228,6 +23228,9 @@ begin
   if exists (select 1 from public.costing_matrices m where m.id = p_matrix_id and m.compliance = 'deviates' and nullif(btrim(m.compliance_note), '') is null) then
     raise exception 'costing_sign: a deviation needs the Technical note first' using errcode = '22023';
   end if;
+  if exists (select 1 from public.costing_signoffs s where s.matrix_id = p_matrix_id and s.role = p_role and s.cleared_at is null) then
+    raise exception 'costing_sign: the evaluation is already approved' using errcode = '22023';
+  end if;
   perform public._approval_answer_as(v_actor, 'eval_approval', v_opp, 'approve', 'approved', null,
                                      jsonb_build_object('decline_signature', coalesce(p_decline_signature, false)));
   select * into v_row from public.costing_signoffs s
@@ -42612,6 +42615,13 @@ begin
     if v_stage.id is not null and v_stage.completed_at is not null
        and v_stage.stage in ('warehouse_checking', 'warehouse_releasing', 'technical_inspection')
        and exists (select 1 from public.transmittals t where t.id = v_stage.transmittal_id and t.submitted_at is not null) then
+      -- Today's refusal first, in the same words: the co-signer is the slot the completer did not sign (or, when one
+      -- person holds both, the one still open). Then the engine answers.
+      if not ((v_stage.first_signer_id = v_actor and v_stage.second_signer_id = v_actor)
+              or (v_stage.second_signer_id = v_actor and v_actor is distinct from v_stage.completed_by)
+              or (v_stage.first_signer_id = v_actor and v_actor is distinct from v_stage.completed_by)) then
+        raise exception 'transmittal_confirm_signature: only the co-signer confirms this signature' using errcode = '42501';
+      end if;
       perform public._approval_answer_as(
         v_actor, 'transmittal', v_stage.transmittal_id, v_stage.stage,
         case when coalesce(p_confirm, false) then 'approved' else 'declined' end, p_reason, jsonb_build_object('cosign', true));
