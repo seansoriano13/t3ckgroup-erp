@@ -9,14 +9,27 @@ import { describeSeries } from '@/utils/activitySeries.js';
 import MeetingActions from './MeetingActions.jsx';
 import GroupTaskLink from './GroupTaskLink.jsx';
 import { SaveFiledAsTemplate } from './SaveAsTemplate.jsx';
+import { ActivityStatusField } from './ActivityStatus.jsx';
+import { useAuth } from '@/context/AuthContext';
+import { canSetActivityStatus, statusAllowed } from '@/utils/activityStatus';
 
 const dayText = (ymd) => format(parseManilaDate(ymd), 'EEE, MMM d, yyyy');
 
 /** Meeting details are visible to everyone: Venue, Lead, Participants, Guests and purpose. The stage is the panel's header badge. */
 export default function MeetingDetail({ entry }) {
+  const { user } = useAuth();
   const person = entry.employee ?? {};
   const d = entry.details ?? {};
   const participants = d.participants ?? [];
+  const requestId = d.request_id ?? entry.group_id ?? entry.id;
+  // How it went (CONTEXT.md, Status): anyone named on it, HR and Super Admins set it; nobody on a declined or cancelled one.
+  const canSetStatus = canSetActivityStatus({
+    user,
+    stage: d.stage,
+    applicantId: person.id,
+    facilitatorId: d.facilitator?.id,
+    participantIds: participants.map((p) => p.id),
+  });
   const range = entry.span?.days > 1 ? entry.span : null;
   const guests = guestList(d.guests, d.guest_emails);
   return (
@@ -26,6 +39,19 @@ export default function MeetingDetail({ entry }) {
       </DetailSection>
       <DetailSection title="Activity">
         <dl>
+          {statusAllowed(d.stage) && (
+            <DetailRow label="Status">
+              <ActivityStatusField
+                key={requestId}
+                requestId={requestId}
+                status={d.activity_status ?? null}
+                note={d.activity_status_note ?? null}
+                by={d.activity_status_by}
+                at={d.activity_status_at}
+                editable={canSetStatus}
+              />
+            </DetailRow>
+          )}
           {d.activity_type && <DetailRow label="Activity type">{ACTIVITY_TYPE_LABEL[d.activity_type] ?? d.activity_type}</DetailRow>}
           <DetailRow label="Purpose"><span className="break-words">{d.purpose}</span></DetailRow>
           {d.meeting_type && <DetailRow label="Meeting type">{MEETING_TYPE_LABEL[d.meeting_type] ?? d.meeting_type}</DetailRow>}

@@ -313,6 +313,8 @@ export const NOTIFICATION_TARGETS = {
   MEETING_CANCELLED: { module: "meetings", icon: "XCircle", target: calendarMeetingTarget },
   MEETING_CHANGED: { module: "meetings", icon: "Clock", target: calendarMeetingTarget },
   MEETING_REMINDER: { module: "meetings", icon: "Clock", target: calendarMeetingTarget },
+  // An Activity's Status was set or cleared (how it went: "Delivered", "Done"); the click opens the Activity.
+  ACTIVITY_STATUS: { module: "meetings", icon: "CheckCircle2", target: calendarMeetingTarget },
 
   // ---- chat ----
   // (chat mentions live with the record they belong to: TASK_MENTION, PURCHASE_REQUEST_MENTION, ...)

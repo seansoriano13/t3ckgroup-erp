@@ -12,6 +12,7 @@ import { formatEntryTime } from './entryFormat.js';
 import { entryUnderClick, groupByDepartment, outByDay } from './peopleRows.js';
 import { TIME_OFF_KINDS, time12 } from './entrySpan.js';
 import { Face, SeriesMark } from './calendarParts.jsx';
+import { StatusTag } from './ActivityStatus.jsx';
 
 const NAME_W = '13rem';
 // Day and weekend column widths, by how many weeks the chart shows.
@@ -205,6 +206,7 @@ function PersonRow({ row, days, cols, todayYmd, onOpenEntry }) {
                 screen reader; the hover title still names the Activity in full. */}
             <span className="flex min-w-0 items-center gap-1 overflow-hidden">
               <span className="min-w-0 truncate" data-testid="people-bar-label">{label}</span>
+              {activity && span > 1 && <StatusTag status={e.details?.activity_status} />}
               <SeriesMark entry={e} className={cn('text-current', span === 1 && 'sr-only')} />
               {span > 1 && <span className="font-medium opacity-75"> · {span} days</span>}
               {bar.pending && <span className="font-medium opacity-75"> · pending</span>}

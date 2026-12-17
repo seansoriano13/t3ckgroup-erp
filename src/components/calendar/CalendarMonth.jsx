@@ -11,6 +11,7 @@ import { monthWeeks } from './monthWeeks.js';
 import { entriesToBars, entryUnderClick } from './peopleRows.js';
 import { TIME_OFF_KINDS, isMultiDayActivity, shortName, time12 } from './entrySpan.js';
 import { KindDot, SeriesMark } from './calendarParts.jsx';
+import { StatusTag } from './ActivityStatus.jsx';
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 // Weekends are narrower (the office works Monday to Friday), except on a phone, where every day needs the room.
@@ -100,6 +101,7 @@ function Week({ fill, week, entries, selectedYmd, todayYmd, onSelectDay, onOpenD
             )}
             style={{ gridColumn: `${start + 1} / ${end + 2}`, gridRow: bar.lane + 2 }}
           >
+            {activity && <StatusTag status={bar.entry.details?.activity_status} className="max-w-[45%]" />}
             <span className="truncate">
               {activity ? `${name} · ${shortName(bar.entry.employee?.name)}` : `${name} · ${def.label}`}
               {bar.pending && ' · pending'}
@@ -142,6 +144,7 @@ function Week({ fill, week, entries, selectedYmd, todayYmd, onSelectDay, onOpenD
                       {time12(e.starts_at)}
                     </span>
                   )}
+                  {e.kind === 'MEETING' && <StatusTag status={e.details?.activity_status} className="max-w-[45%] @max-[7.5rem]:hidden" />}
                   <span className="min-w-0 truncate">{lineText(e)}</span>
                   <SeriesMark entry={e} className="@max-[7.5rem]:sr-only" />
                 </Button>
