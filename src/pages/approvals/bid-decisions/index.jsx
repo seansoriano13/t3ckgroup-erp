@@ -2,8 +2,6 @@ import { useMemo, useState } from "react";
 import { Navigate } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Gavel } from "lucide-react";
-import PageLoading from "@/components/ui/PageLoading";
-import QueryError from "@/components/ui/QueryError";
 import ProtectedRoute from "../../../components/ProtectedRoute";
 import { useAuth } from "../../../context/AuthContext";
 import { useLiveApprovalTypes } from "../../../components/approval/useApprovalEngine";
@@ -11,7 +9,7 @@ import { costingMatrixService } from "../../../services/costingMatrixService";
 import { bidDecisionToItem } from "../../../utils/approvalItems.js";
 import { APPROVAL_QUEUES, useApprovalRoles } from "../_components/useApprovalQueues";
 import { EngineQueue } from "../_components/EngineQueue";
-import { ApprovalCenterLayout } from "../_components/ApprovalCenterLayout";
+import { ApprovalCenterError, ApprovalCenterLayout, ApprovalCenterLoading } from "../_components/ApprovalCenterLayout";
 import { ApprovalToolbar } from "../_components/ApprovalToolbar";
 import { ApprovalTable } from "../_components/ApprovalTable";
 
@@ -38,7 +36,7 @@ export default function BidDecisionsPage() {
 function BidDecisionsByMode() {
   const { user } = useAuth();
   const { live, isLoading } = useLiveApprovalTypes(user);
-  if (isLoading) return <PageLoading label="Bid Decisions" />;
+  if (isLoading) return <ApprovalCenterLoading label="Bid Decisions" />;
   if (live.some((d) => d.key === "bid_decision")) return <EngineQueue typeKey="bid_decision" />;
   return <BidDecisionsQueue />;
 }
@@ -62,9 +60,9 @@ function BidDecisionsQueue() {
   if (!isBidDecider) return <Navigate to="/" replace />;
 
   if (pendingQuery.isError) {
-    return <QueryError className="m-6" title="Bid Decisions could not be loaded." onRetry={pendingQuery.refetch} />;
+    return <ApprovalCenterError message="Bid Decisions could not be loaded." onRetry={pendingQuery.refetch} />;
   }
-  if (pendingQuery.isLoading) return <PageLoading label="Bid Decisions" />;
+  if (pendingQuery.isLoading) return <ApprovalCenterLoading label="Bid Decisions" />;
 
   return (
     <ApprovalCenterLayout

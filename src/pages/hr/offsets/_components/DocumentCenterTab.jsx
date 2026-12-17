@@ -29,85 +29,94 @@ export default function DocumentCenterTab(props) {
   } = useDocumentCenter(props);
 
   return (
-    <div className="grid grid-cols-1 gap-8 xl:grid-cols-[300px_260px_minmax(0,1fr)]">
-      <Step n={1} title="Choose records" hint="Approved this period">
-        <div className="relative">
-          <Search size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search employees"
-            aria-label="Search approved records by employee name"
-            containerClassName="w-full"
-            className="pl-10"
-          />
-        </div>
-        <ul className="custom-scrollbar max-h-[640px] overflow-y-auto rounded-2xl border border-border bg-card p-2">
-          {filteredRecords.map((req) => {
-            const key = recordKey(req);
-            const on = isInTray(key);
-            return (
-              <li key={key}>
-                <FieldBox inline className={`gap-3 rounded-xl px-3 py-3 transition-colors hover:bg-muted/60 ${on ? 'bg-muted' : ''}`}>
-                  <Avatar name={req.employee?.name} src={req.employee?.avatar_path} size="sm" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-bold text-foreground">
-                      <HighlightText text={req.employee?.name} search={search} />
-                    </span>
-                    <span className="block truncate text-xs font-medium text-muted-foreground">
-                      {TYPE_META[req.type]?.label ?? req.type} · {formatRecordDate(req)} · {fmtHours(req.hours)} hrs
-                    </span>
-                    {req.printed_at && (
-                      <span className={`mt-1 inline-block rounded-full bg-mauve-3 px-2 py-0.5 ${CAPTION_BASE} tracking-wider text-muted-foreground`}>
-                        Already printed
+    // From a laptop up: choosing and ordering on the left, the preview on the right, kept in
+    // view while you work down the list. Below that the three steps stack.
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(18rem,22rem)_minmax(0,1fr)]">
+      <div className="flex min-w-0 flex-col gap-8">
+        <Step n={1} title="Choose records" hint="Approved this period">
+          <div className="relative">
+            <Search size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search employees"
+              aria-label="Search approved records by employee name"
+              containerClassName="w-full"
+              className="pl-10"
+            />
+          </div>
+          <ul className="custom-scrollbar max-h-[640px] overflow-y-auto lg:max-h-[45dvh] rounded-2xl border border-border bg-card p-2">
+            {filteredRecords.map((req) => {
+              const key = recordKey(req);
+              const on = isInTray(key);
+              return (
+                <li key={key}>
+                  <FieldBox inline className={`gap-3 rounded-xl px-3 py-3 transition-colors hover:bg-muted/60 ${on ? 'bg-muted' : ''}`}>
+                    <Avatar name={req.employee?.name} src={req.employee?.avatar_path} size="sm" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-bold text-foreground">
+                        <HighlightText text={req.employee?.name} search={search} />
                       </span>
-                    )}
-                  </span>
-                  <Checkbox
-                    aria-label={`Add ${req.employee?.name}'s ${req.type} record to the tray`}
-                    checked={on}
-                    onCheckedChange={() => toggleTray(req)}
-                    className="size-5 rounded-full"
-                  />
-                </FieldBox>
+                      <span className="block truncate text-xs font-medium text-muted-foreground">
+                        {TYPE_META[req.type]?.label ?? req.type} · {formatRecordDate(req)} · {fmtHours(req.hours)} hrs
+                      </span>
+                      {req.printed_at && (
+                        <span className={`mt-1 inline-block rounded-full bg-mauve-3 px-2 py-0.5 ${CAPTION_BASE} tracking-wider text-muted-foreground`}>
+                          Already printed
+                        </span>
+                      )}
+                    </span>
+                    <Checkbox
+                      aria-label={`Add ${req.employee?.name}'s ${req.type} record to the tray`}
+                      checked={on}
+                      onCheckedChange={() => toggleTray(req)}
+                      className="size-5 rounded-full"
+                    />
+                  </FieldBox>
+                </li>
+              );
+            })}
+            {filteredRecords.length === 0 && (
+              <li>
+                <EmptyState
+                  title={approvedRecords.length === 0 ? 'No approved records for this period' : 'No records match your search'}
+                  className="py-10"
+                />
               </li>
-            );
-          })}
-          {filteredRecords.length === 0 && (
-            <li>
-              <EmptyState
-                title={approvedRecords.length === 0 ? 'No approved records for this period' : 'No records match your search'}
-                className="py-10"
-              />
-            </li>
+            )}
+          </ul>
+        </Step>
+
+        <Step n={2} title="Set the order" hint="Four slips share a sheet, left to right, top then bottom">
+          <p className="text-xs font-bold tabular-nums text-foreground">
+            {tray.length} {tray.length === 1 ? 'form' : 'forms'} queued
+          </p>
+          {tray.length === 0 ? (
+            <EmptyState
+              title="Pick records in step 1, then drag to set the print order."
+              className="rounded-2xl border border-dashed border-border py-10"
+            />
+          ) : (
+            <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+              <SortableContext items={trayKeys} strategy={verticalListSortingStrategy}>
+                <ol className="flex flex-col gap-2.5">
+                  {tray.map((r, i) => (
+                    <TrayRow key={recordKey(r)} id={recordKey(r)} record={r} index={i} onRemove={() => removeFromTray(recordKey(r))} />
+                  ))}
+                </ol>
+              </SortableContext>
+            </DndContext>
           )}
-        </ul>
-      </Step>
+        </Step>
+      </div>
 
-      <Step n={2} title="Set the order" hint="Four slips share a sheet, left to right, top then bottom">
-        <p className="text-xs font-bold tabular-nums text-foreground">
-          {tray.length} {tray.length === 1 ? 'form' : 'forms'} queued
-        </p>
-        {tray.length === 0 ? (
-          <EmptyState
-            title="Pick records in step 1, then drag to set the print order."
-            className="rounded-2xl border border-dashed border-border py-10"
-          />
-        ) : (
-          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-            <SortableContext items={trayKeys} strategy={verticalListSortingStrategy}>
-              <ol className="flex flex-col gap-2.5">
-                {tray.map((r, i) => (
-                  <TrayRow key={recordKey(r)} id={recordKey(r)} record={r} index={i} onRemove={() => removeFromTray(recordKey(r))} />
-                ))}
-              </ol>
-            </SortableContext>
-          </DndContext>
-        )}
-      </Step>
-
-      <Step n={3} title="Check and print" hint={'Pick "Save as PDF" in the print dialog for a file'}>
+      <Step
+        n={3}
+        title="Check and print"
+        hint={'Pick "Save as PDF" in the print dialog for a file'}
+        className="lg:sticky lg:top-4 lg:self-start"
+      >
         <Button
           onClick={handlePrint}
           disabled={tray.length === 0 || isBusy || isRendering}
@@ -116,7 +125,7 @@ export default function DocumentCenterTab(props) {
           <Printer className="h-4 w-4" />
           {isBusy ? 'Working…' : 'Print'}
         </Button>
-        <div className={`flex overflow-hidden rounded-2xl border border-border bg-muted/40 p-5 ${tray.length === 0 ? 'min-h-48 items-center justify-center' : 'min-h-[720px]'}`}>
+        <div className={`flex overflow-hidden rounded-2xl border border-border bg-muted/40 p-5 ${tray.length === 0 ? 'min-h-48 items-center justify-center' : 'min-h-[720px] lg:h-[calc(100dvh-14rem)] lg:min-h-[480px]'}`}>
           {tray.length === 0 ? (
             <EmptyState title="Your forms preview here, exactly as they print." />
           ) : (
@@ -129,9 +138,9 @@ export default function DocumentCenterTab(props) {
   );
 }
 
-function Step({ n, title, hint, children }) {
+function Step({ n, title, hint, className = "", children }) {
   return (
-    <section className="flex min-w-0 flex-col gap-4">
+    <section className={`flex min-w-0 flex-col gap-4 ${className}`}>
       <div>
         <h3 className="flex items-center gap-2.5 text-base font-black text-foreground">
           <span className="flex size-7 items-center justify-center rounded-full bg-mauve-12 text-xs font-black text-mauve-1">{n}</span>

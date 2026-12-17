@@ -247,7 +247,8 @@ export default function FloatingMonthPicker({ selectedRange, onChange, inline = 
           <div
             className={`pointer-events-auto flex items-center transition-all duration-300 border text-sm ${
               inline
-                ? "h-8 gap-1 rounded-lg pl-1 pr-2 shadow-sm"
+                ? // 36px, as tall as the search and Filters boxes it sits beside in a toolbar.
+                  "h-9 gap-1 rounded-lg pl-1 pr-2 shadow-sm"
                 : "gap-1.5 pl-1.5 pr-3 py-1.5 rounded-2xl shadow-lg"
             } ${
               open

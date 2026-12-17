@@ -138,6 +138,6 @@ export function buildBlocks(ctx) {
         ]}
       />
     ),
-    history: <IpasHistorySection events={ipas.events} />,
+    history: <IpasHistorySection events={ipas.events} ipas={ipas} />,
   };
 }

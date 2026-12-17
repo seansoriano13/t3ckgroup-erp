@@ -54,13 +54,16 @@ function HrAnswerDetail({ credit, stepKey, value, onChange }) {
 
 /**
  * What HR's yes carries. Overtime says how the hours are credited (to the Offset balance, or paid) and may approve
- * fewer hours than asked; undertime may approve fewer hours. The department head's yes carries nothing.
+ * more or fewer hours than asked, since HR decides; undertime may approve fewer hours. The department head's yes carries nothing.
  */
 export function OvertimeAnswerDetail(props) {
   return <HrAnswerDetail credit {...props} />;
 }
 
-/** Undertime and Offset: HR's yes may approve fewer hours than asked (#1526 for Offset, as on the HR page). */
+/**
+ * Undertime and Offset: HR's yes may approve a different number of hours than asked (#1526 for Offset, as on the HR
+ * page). Offset may go over the request too; the employee's balance is the only ceiling.
+ */
 export function ApprovedHoursAnswerDetail(props) {
   return <HrAnswerDetail credit={false} {...props} />;
 }

@@ -94,7 +94,7 @@ function p0Row({ p0, productId, chosen, onChoose }) {
       <Button
         type="button"
         size="sm"
-        variant={chosen === p0.name ? "default" : "outline"}
+        variant={chosen === p0.name ? "secondary" : "outline"}
         aria-pressed={chosen === p0.name}
         aria-label={`Choose ${p0.name}`}
         onClick={() => onChoose(p0.name)}

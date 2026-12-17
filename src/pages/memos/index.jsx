@@ -18,7 +18,7 @@ import { useTableSort } from "@/hooks/useTableSort";
 import { useAuth } from "@/context/AuthContext";
 import { getPermissionContext } from "@/utils/permissions";
 import { audienceLabel, memoService } from "@/services/memoService";
-import MemoSheet, { MemoMark } from "./_components/MemoSheet";
+import MemoModal, { MemoMark } from "./_components/MemoModal";
 import { formatWhen } from "./_components/memoFormat";
 import NewMemoDialog from "./_components/NewMemoDialog";
 import DefaultHoursDialog from "./_components/DefaultHoursDialog";
@@ -46,7 +46,9 @@ function MemoRow({ memo, onOpen }) {
       className="cursor-pointer outline-none focus-visible:bg-muted"
     >
       <TableCell label="Number" className="whitespace-nowrap font-mono text-xs text-muted-foreground">{memo.number}</TableCell>
-      <TableCell phone="title" className="max-w-[28rem]">
+      {/* The subject takes the room the other columns leave and shortens with "…" (max-w-0 + w-full),
+          so on tablets the table fits instead of pushing Posted by, Posted and Status off to the side. */}
+      <TableCell phone="title" className="md:w-full md:max-w-0">
         <span className="block truncate text-sm font-semibold text-foreground">{memo.version?.subject}</span>
         <span className="block truncate text-xs text-muted-foreground">For {audienceLabel(memo)}</span>
       </TableCell>
@@ -159,7 +161,7 @@ export default function MemosPage() {
         )}
       </PageShell>
 
-      <MemoSheet
+      <MemoModal
         memo={openMemo}
         index={Math.max(index, 0)}
         total={index >= 0 ? shown.length : 1}

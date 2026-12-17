@@ -223,7 +223,7 @@ The shapes are soft rounded rectangles on a 12px base radius (`--radius: 0.75rem
 Compact, confident, and quiet unless they are *the* action.
 - **Shape:** gently rounded (12px), 32px tall by default (24 / 28 / 36px for xs / sm / lg), 14px medium text, 16px icons. Every size keeps the 12px corner except `xs` (9.6px, so a 24px button does not turn into a pill).
 - **Primary:** Signal Red fill with Desk text and `shadow-sm`. It lifts 2px on hover and presses 1px down on active.
-- **Page main action:** a Page's one New / Register / Add button is primary red, with nothing to add: a plain (default-variant) `Button` placed straight in PageShell's `action` slot turns red through the `[data-page-actions]` rule in `index.css`. Outline, ghost and pill controls beside it keep their look. The fill is the `--primary-action` token: red-11 under white text in light mode, since red-9 gives only 3.8:1 (WCAG AA needs 4.5:1), and red-9 in dark mode. Dialog Save / Make buttons use the `primary` Button variant, which uses the same token.
+- **Main action:** the default `Button` is primary red everywhere: a page's New / Register / Add, a dialog's Save / Make, a Send. No Button is black (ADR 0009, 2026-12-11). A screen, dialog or card has one; a button beside it, or one repeated on every row, is `outline`. The selected choice of a toggle is `secondary`. The fill is the `--primary-action` token: red-11 under white text in light mode, since red-9 gives only 3.8:1 (WCAG AA needs 4.5:1), and red-9 in dark mode.
 - **Outline:** Desk fill with a mauve border, shifting to Muted Desk on hover.
 - **Ghost:** transparent, shifting to Muted Desk on hover.
 - **Destructive:** Red Wash at 10% with Consequence Red text. Red is carried by the text, not a solid fill.
@@ -267,7 +267,7 @@ A **Primitive** is anything in `src/components/ui/`. Raw `<button>`, `<input>`, 
 Headings are stable anchors; a lint message links to the heading of the Primitive it asks for. Paths are under `src/components/`.
 
 #### Button
-`ui/button.jsx`. Replaces raw `<button>`. Props: `variant` (`default` | `primary` | `outline` | `secondary` | `ghost` | `destructive` | `link`; `primary` is a dialog's Save / Make, filled with the `--primary-action` token), `size` (`default` | `xs` | `sm` | `lg` | `icon` | `icon-xs` | `icon-sm` | `icon-lg`), `asChild`, `className`, plus native button props.
+`ui/button.jsx`. Replaces raw `<button>`. Props: `variant` (`default` | `primary` | `outline` | `secondary` | `ghost` | `destructive` | `link`; `default` and `primary` are the same red main action, filled with the `--primary-action` token), `size` (`default` | `xs` | `sm` | `lg` | `icon` | `icon-xs` | `icon-sm` | `icon-lg`), `asChild`, `className`, plus native button props.
 
 #### Dialog
 `ui/dialog.jsx` (base-ui). Replaces hand-rolled full-screen modals. Parts: `Dialog`, `DialogTrigger`, `DialogPortal`, `DialogOverlay`, `DialogContent` (`showCloseButton`, `className`), `DialogHeader`, `DialogFooter` (`showCloseButton`), `DialogTitle`, `DialogDescription`, `DialogClose`.
@@ -433,7 +433,7 @@ Headings are stable anchors; a lint message links to the heading of the Primitiv
 `ui/ReplyPreviewBar.jsx`. Bar above the chat composer for the message being replied to. Props: `replyingTo` (`authorName`, `content`), `onCancel`, `className`.
 
 #### ReplyQuote
-`ui/ReplyQuote.jsx`. Quoted snippet inside a chat bubble sent as a reply. Props: `replyTo` (`authorName`, `content`), `className`.
+`ui/ReplyQuote.jsx`. Quoted snippet inside a chat bubble sent as a reply. Props: `replyTo` (`id`, `authorName`, `content`), `className`. Inside a ChatScroller it is a button that jumps to the quoted Message; elsewhere a plain quote.
 
 #### SwipeToReplyWrapper
 `ui/SwipeToReplyWrapper.jsx`. Wraps one chat bubble: swipe-to-reply and long-press reactions on touch, hover reply button on desktop. Props: `children`, `onReply`, `onReact(emoji)`, `isMe`, `className`.
@@ -463,7 +463,7 @@ Headings are stable anchors; a lint message links to the heading of the Primitiv
 `ui/PageLoading.jsx`. The one page/section loading state: spinner plus sentence-case "Loading X…". Props: `label` (the noun, e.g. "task approvals", not the sentence), `className`.
 
 #### ChatScroller
-`ui/ChatScroller.jsx`. Scrolling body of a Chat that loads older Messages at the top, keeps your place when they arrive, and parks new Messages behind a "New messages" pill unless you were at the bottom. Props: `firstKey`/`lastKey` (ids of oldest/newest loaded Message) plus paging callbacks; drive with `usePagedChat`.
+`ui/ChatScroller.jsx`. Scrolling body of a Chat that loads older Messages at the top, keeps your place when they arrive, and parks new Messages behind a "New messages" pill unless you were at the bottom. Props: `firstKey`/`lastKey` (ids of oldest/newest loaded Message) plus paging callbacks; drive with `usePagedChat`. Mark each Message's row with `data-chat-message-id={id}` so a ReplyQuote can jump to it (the Chat loads older pages until it finds it, then centres and flashes it).
 
 #### TablePager
 `ui/TablePager.jsx`. List footer: "Showing X to Y of N", rows-per-page select, Prev / Next. Drive with `usePaging`: `<TablePager {...paging} noun="tasks" />`. Props: `total`, `page`, `pageSize`, `totalPages`, `setPage`, `setPageSize`, `noun`, `children` (far end of the bar), `className`.

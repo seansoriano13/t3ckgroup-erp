@@ -61,11 +61,12 @@ export default function PageShell({
       {toolbar && (
         <div
           data-testid="page-toolbar"
-          // From 1024px the pills and the FilterBar share one row; if they
+          // From 768px the pills and the FilterBar share one row; if they
           // cannot fit, the pills take the first row and the FilterBar the
-          // second (flex-wrap). Never three rows. A last child that must keep its
+          // second (flex-wrap), so a squeezed FilterBar never stacks its
+          // controls in a narrow column beside the pills. Never three rows. A last child that must keep its
           // own size (pills, not a FilterBar) sets `data-toolbar-no-stretch`.
-          className={`flex flex-wrap items-center gap-3 lg:[&>*:last-child:not(:first-child):not([data-toolbar-no-stretch])]:min-w-[min(100%,28rem)] lg:[&>*:last-child:not(:first-child):not([data-toolbar-no-stretch])]:flex-1 ${pinned}`}
+          className={`flex flex-wrap items-center gap-3 md:[&>*:last-child:not(:first-child):not([data-toolbar-no-stretch])]:min-w-[min(100%,28rem)] md:[&>*:last-child:not(:first-child):not([data-toolbar-no-stretch])]:flex-1 ${pinned}`}
         >
           {toolbar}
         </div>

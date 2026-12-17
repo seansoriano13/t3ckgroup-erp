@@ -89,7 +89,7 @@ export default function RequestUnitsSettings() {
       </div>
 
       <form
-        className="flex items-end gap-2"
+        className="flex items-center gap-2"
         onSubmit={(e) => {
           e.preventDefault();
           if (!busy && label.trim()) add.mutate();
@@ -110,54 +110,60 @@ export default function RequestUnitsSettings() {
         </Button>
       </form>
 
-      <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
-        {units.map((unit, index) => (
-          <li
-            key={unit.id}
-            data-testid="request-unit-row"
-            className={`flex items-center gap-3 px-4 py-2.5 ${unit.active ? "" : "bg-muted/30"}`}
-          >
-            <div className="flex shrink-0 flex-col">
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                aria-label={`Move ${unit.label} up`}
-                disabled={busy || index === 0}
-                onClick={() => move.mutate({ id: unit.id, by: -1 })}
-              >
-                <ArrowUp />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                aria-label={`Move ${unit.label} down`}
-                disabled={busy || index === units.length - 1}
-                onClick={() => move.mutate({ id: unit.id, by: 1 })}
-              >
-                <ArrowDown />
-              </Button>
-            </div>
-            <span
-              className={`min-w-0 flex-1 truncate text-[13px] font-medium ${
-                unit.active ? "text-foreground" : "text-muted-foreground line-through"
-              }`}
+      {/* An empty list says so, like the IPAS lists, instead of drawing an empty box that reads as a stray line. */}
+      {units.length === 0 ? (
+        <p className="rounded-lg border border-dashed border-border px-4 py-6 text-sm text-muted-foreground">No units yet.</p>
+      ) : (
+        <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+          {units.map((unit, index) => (
+            <li
+              key={unit.id}
+              data-testid="request-unit-row"
+              // Same row as the IPAS lists above: on a phone the arrows sit side by side, so each unit takes one short line.
+              className={`flex items-center gap-2 px-3 py-2 sm:gap-3 sm:px-4 sm:py-2.5 ${unit.active ? "" : "bg-muted/30"}`}
             >
-              {unit.label}
-            </span>
-            {!unit.active && <StatusBadge theme="mauve" label="Off" />}
-            <Button variant="ghost" size="icon-xs" aria-label={`Rename ${unit.label}`} onClick={() => setRenaming(unit)}>
-              <Pencil />
-            </Button>
-            <Switch
-              size="sm"
-              checked={unit.active}
-              disabled={busy}
-              aria-label={`${unit.label} is offered`}
-              onCheckedChange={(active) => toggle.mutate({ id: unit.id, active })}
-            />
-          </li>
-        ))}
-      </ul>
+              <div className="flex shrink-0 sm:flex-col">
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={`Move ${unit.label} up`}
+                  disabled={busy || index === 0}
+                  onClick={() => move.mutate({ id: unit.id, by: -1 })}
+                >
+                  <ArrowUp />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={`Move ${unit.label} down`}
+                  disabled={busy || index === units.length - 1}
+                  onClick={() => move.mutate({ id: unit.id, by: 1 })}
+                >
+                  <ArrowDown />
+                </Button>
+              </div>
+              <span
+                className={`min-w-0 flex-1 truncate text-[13px] font-medium ${
+                  unit.active ? "text-foreground" : "text-muted-foreground line-through"
+                }`}
+              >
+                {unit.label}
+              </span>
+              {!unit.active && <StatusBadge theme="mauve" label="Off" />}
+              <Button variant="ghost" size="icon-xs" aria-label={`Rename ${unit.label}`} onClick={() => setRenaming(unit)}>
+                <Pencil />
+              </Button>
+              <Switch
+                size="sm"
+                checked={unit.active}
+                disabled={busy}
+                aria-label={`${unit.label} is offered`}
+                onCheckedChange={(active) => toggle.mutate({ id: unit.id, active })}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
 
       <p className="text-xs text-muted-foreground">
         A unit that is off is no longer offered for new items, and stays on the items that already use it. Renaming

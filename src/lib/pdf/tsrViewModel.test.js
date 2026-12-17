@@ -83,6 +83,23 @@ describe('signature states', () => {
   });
 });
 
+describe('signature images', () => {
+  it('puts the loaded signature on the plate and into the sheet, and says "name only" without one', () => {
+    const withImage = buildTsrViewModel(tsr({ checkedBy: { name: 'Ana', at: '2026-10-15T08:00:00Z', signatureBase64: 'data:image/png;base64,QQ' } }));
+    expect(withImage.signatures.checkedBy.signatureBase64).toBe('data:image/png;base64,QQ');
+    expect(withImage.signatures.checkedBy.stamp).not.toContain('name only');
+    expect(buildTsrSheetHtml(withImage)).toContain('data:image/png;base64,QQ');
+
+    const declined = buildTsrViewModel(tsr({ checkedBy: { name: 'Ana', at: '2026-10-15T08:00:00Z', signatureNote: 'signature not applied' } }));
+    expect(declined.signatures.checkedBy.stamp).toContain('signature not applied');
+    expect(declined.signatures.checkedBy.stamp).not.toContain('no signature on file');
+
+    const without = buildTsrViewModel(tsr());
+    expect(without.signatures.checkedBy.stamp).toContain('name only, no signature on file');
+    expect(buildTsrSheetHtml(without)).not.toContain('data:image/png');
+  });
+});
+
 describe('sheet html', () => {
   it('names the evidence and embeds no images by default', () => {
     const html = buildTsrSheetHtml(buildTsrViewModel(tsr()));

@@ -215,7 +215,7 @@
 
   /* The larger size: a record's headline pills (PropertyPills), 28px like the header buttons beside them (#1379). */
   .property-pill.size-md {
-    @apply h-7 px-3 py-0 text-[13px] font-normal text-foreground;
+    @apply h-7 max-w-full px-3 py-0 text-[13px] font-normal whitespace-nowrap text-foreground;
   }
 
   .property-pill.static {
@@ -912,3 +912,19 @@
   background-color: color-mix(in srgb, var(--primary-action) 90%, transparent);
 }
 
+
+/* A reply's quote jumped here (ChatScroller): flash the quoted Message's row
+   so the eye lands on it. Colour only, so it is safe with reduced motion. */
+@keyframes chat-jump-flash {
+  0%,
+  35% {
+    background-color: color-mix(in srgb, var(--foreground) 10%, transparent);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+[data-chat-highlight] {
+  border-radius: 0.75rem;
+  animation: chat-jump-flash 1.6s ease-out;
+}

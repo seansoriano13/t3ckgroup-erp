@@ -161,7 +161,7 @@ describe("Landed Cost mark", () => {
     expect(lc.status).toBe("unavailable")
     expect(lc.lines).toEqual([])
     expect(lc.total).toBeNull()
-    expect(lc.note).toMatch(/needs a payment./)
+    expect(lc.note).toMatch(/Nothing is paid yet and there is no Reference Rate for it/)
     expect(vm({ extras: { payments: [] } }).footer.landedCost).toBeNull()
   })
 })
@@ -495,6 +495,6 @@ describe("Landed Cost with an ask still open (#1643)", () => {
     }
     const lc = buildIpasViewModel(asking).section6.landedCost
     expect(lc.label).toBe("Draft")
-    expect(lc.note).toMatch(/^Draft because an ask is not paid yet and counted at the amount asked\./)
+    expect(lc.note).toMatch(/^Draft because Freight is not paid yet and counted at the amount asked\./)
   })
 })

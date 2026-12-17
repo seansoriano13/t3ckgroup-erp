@@ -214,7 +214,7 @@ export default function ChangelogModal({ manualOpen = false, onManualClose = nul
           {link ? (
             <div className="flex shrink-0 flex-col gap-2">
               <Button
-                className="w-full bg-foreground text-background hover:bg-foreground/90 font-medium h-11 shadow-sm transition-all rounded-lg"
+                className="w-full font-medium h-11 shadow-sm transition-all rounded-lg"
                 onClick={handleOpenLink}
                 disabled={isUpdating}
               >
@@ -226,7 +226,7 @@ export default function ChangelogModal({ manualOpen = false, onManualClose = nul
             </div>
           ) : (
             <Button
-              className="w-full shrink-0 bg-foreground text-background hover:bg-foreground/90 font-medium h-11 shadow-sm transition-all rounded-lg"
+              className="w-full shrink-0 font-medium h-11 shadow-sm transition-all rounded-lg"
               onClick={handleDismiss}
               disabled={isUpdating}
             >

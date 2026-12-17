@@ -25,6 +25,7 @@ import ReopenButton from "../ReopenButton";
 import { isLostCode, isWonCode } from "../../../constants/sor";
 import { lostStagesOfFlow } from "../../../constants/salesFlow";
 import FlowStageControl from "../FlowStageControl";
+import { stagePickerClass } from "../../../constants/stageColors";
 import FlowVersionBadge from "../FlowVersionBadge";
 import SorVersionUpdate from "../SorVersionUpdate";
 import StageRibbonScroller from "../StageRibbonScroller";
@@ -35,16 +36,6 @@ import { RequiredMark } from "@/components/ui/RequiredMark";
 import { sorCodeOf } from "../../../utils/sorCode";
 import { blockedLabels } from "./summary/shared";
 import { useIsPhone, useShortScreen } from "@/hooks/useScreenBand";
-
-const TONE_CLASSES = {
-  green: { current: "bg-green-9 text-white hover:bg-green-9 hover:text-white", completed: "bg-green-9/20 text-green-11 hover:bg-green-9/30" },
-  amber: { current: "bg-amber-9 text-white hover:bg-amber-9 hover:text-white", completed: "bg-amber-9/20 text-amber-11 hover:bg-amber-9/30" },
-  blue: { current: "bg-blue-9 text-white hover:bg-blue-9 hover:text-white", completed: "bg-blue-9/20 text-blue-11 hover:bg-blue-9/30" },
-  red: { current: "bg-red-9 text-white hover:bg-red-9 hover:text-white", completed: "bg-red-9/20 text-red-11 hover:bg-red-9/30" },
-  violet: { current: "bg-violet-9 text-white hover:bg-violet-9 hover:text-white", completed: "bg-violet-9/20 text-violet-11 hover:bg-violet-9/30" },
-  orange: { current: "bg-orange-9 text-white hover:bg-orange-9 hover:text-white", completed: "bg-orange-9/20 text-orange-11 hover:bg-orange-9/30" },
-  mauve: { current: "bg-mauve-9 text-white hover:bg-mauve-9 hover:text-white", completed: "bg-mauve-9/20 text-mauve-11 hover:bg-mauve-9/30" },
-};
 
 /**
  * Two rows: identity/actions (Sales Reference or Company, stage badge,
@@ -66,7 +57,7 @@ export default function SorModalHeader({
   isFlowDeal,
   flowCanvas,
   currentFlowStage,
-  currentFlowStageTone: _currentFlowStageTone, // the stage strip shows the stage now
+  currentFlowStageTone,
   pipelineStages,
   stageMutation,
   handleStageChange,
@@ -170,7 +161,7 @@ export default function SorModalHeader({
             const isCurrent = index === currentIndex;
             const isUpcoming = index > currentIndex;
             const tone = s.theme || getStatusTheme(s.code);
-            const classes = TONE_CLASSES[tone] || TONE_CLASSES.mauve;
+            const classes = stagePickerClass(tone);
 
             return (
               <li
@@ -195,7 +186,7 @@ export default function SorModalHeader({
                   moveDisabled ? "cursor-default" : "cursor-pointer",
                   isCompleted && classes.completed,
                   isCurrent && cn(classes.current, "shadow-inner"),
-                  isUpcoming && "bg-muted text-muted-foreground hover:bg-muted/80",
+                  isUpcoming && classes.upcoming,
                   stageMutation.isPending && "pointer-events-none opacity-50",
                 )}
                 style={{
@@ -315,6 +306,12 @@ export default function SorModalHeader({
       </div>
   );
 
+  // The phone chip takes its color from the same palette as the popup's ribbon.
+  const currentPipelineStage = pipelineStages[currentIndex];
+  const chipTone = isFlowDeal
+    ? currentFlowStageTone
+    : currentPipelineStage?.theme || getStatusTheme(currentPipelineStage?.code ?? opportunity.status);
+
   const currentStageLabel = isFlowDeal
     ? currentFlowStage?.name || currentFlowStage?.label || "—"
     : pipelineStages[currentIndex]?.label || opportunity.status;
@@ -331,10 +328,10 @@ export default function SorModalHeader({
         popoverClassName="popover-enter z-popover w-[min(92vw,56rem)] rounded-xl bg-popover p-3 shadow-2xl ring-1 ring-mauve-6"
         className="min-w-0 max-w-full"
         trigger={
-          <Button type="button" variant="outline" size="sm" className="max-w-full gap-1.5" aria-label={`Stage: ${currentStageLabel}. Open the stage ribbon`}>
-            <span className="text-muted-foreground">Stage:</span>
+          <Button type="button" variant="outline" size="sm" className={cn("max-w-full gap-1.5 border-transparent", stagePickerClass(chipTone).current)} data-stage-chip aria-label={`Stage: ${currentStageLabel}. Open the stage ribbon`}>
+            <span className="opacity-80">Stage:</span>
             <span className="truncate font-bold">{currentStageLabel}</span>
-            <ChevronDown size={13} className="shrink-0 text-muted-foreground" />
+            <ChevronDown size={13} className="shrink-0" />
           </Button>
         }
       >
@@ -348,15 +345,20 @@ export default function SorModalHeader({
   );
 
   return (
-    <div className="flex shrink-0 flex-col gap-2.5 border-b border-border/60 px-5 pt-3 pb-3 max-sm:gap-2 max-sm:pt-2 max-sm:pb-2 sm:px-8">
-      <div className={cn("flex items-start justify-between gap-3 sm:gap-6", isEditing && "max-sm:flex-wrap")}>
-        <div className={cn("min-w-0 flex-1", isEditing && "max-sm:basis-full")}>
-          <div className={cn("flex min-w-0 items-center gap-x-2.5", !(compact && !isEditing) && "mb-1")}>
+    // px-6 on a phone: the title and the client line up with the tabs' words and the page under them (24px in).
+    <div className="flex shrink-0 flex-col gap-2.5 border-b border-border/60 px-6 pt-3 pb-3 max-sm:gap-2 max-sm:pt-2 max-sm:pb-2 sm:px-8">
+      {/* Phones: the buttons share the code line, and the title takes the full width below it,
+          instead of wrapping in a narrow column beside the buttons. */}
+      <div className={cn("flex items-start justify-between gap-3 sm:gap-6", isEditing ? "max-sm:flex-wrap" : "max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-x-3 max-sm:gap-y-0")}>
+        <div className={cn("min-w-0 flex-1", isEditing ? "max-sm:basis-full" : "max-sm:contents")}>
+          {/* Phones: the code line wraps (badge on its own line) instead of running under the buttons beside it. */}
+          <div className={cn("flex min-w-0 items-center gap-x-2.5 max-sm:flex-wrap max-sm:gap-y-1", !(compact && !isEditing) && "mb-1")}>
             <div className="flex size-6 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
               <Target size={13} strokeWidth={2.5} />
             </div>
             {sorCodeOf(opportunity) && (
-              <span className="font-mono text-[13px] font-bold text-foreground">{sorCodeOf(opportunity)}</span>
+              // Kept whole: on a small phone "SOR-4" broke into "SOR-" and "4".
+              <span className="shrink-0 whitespace-nowrap font-mono text-[13px] font-bold text-foreground">{sorCodeOf(opportunity)}</span>
             )}
             {opportunity.sales_reference && (
               <span className="shrink-0 font-mono text-[13px] font-bold text-muted-foreground">
@@ -399,12 +401,12 @@ export default function SorModalHeader({
           ) : (
             <>
               {/* Phones: the title wraps to two lines instead of being cut. */}
-              <h2 className={cn("text-xl leading-tight font-black tracking-[-0.02em] text-foreground max-sm:line-clamp-2 sm:truncate", compact && "sm:hidden")} title={opportunity.project_title}>{opportunity.project_title}</h2>
-              <p className={cn("truncate text-sm font-medium text-muted-foreground", compact && "sm:hidden")}>{opportunity.client_name}</p>
+              <h2 className={cn("text-xl leading-tight font-black tracking-[-0.02em] text-foreground max-sm:col-span-2 max-sm:line-clamp-2 sm:truncate", compact && "sm:hidden")} title={opportunity.project_title}>{opportunity.project_title}</h2>
+              <p className={cn("truncate text-sm font-medium text-muted-foreground max-sm:col-span-2", compact && "sm:hidden")}>{opportunity.client_name}</p>
             </>
           )}
         </div>
-        <div className="-mt-1 -mr-2 flex shrink-0 items-center gap-1 sm:-mr-3">
+        <div className={cn("-mt-1 -mr-2 flex shrink-0 items-center gap-1 sm:-mr-3", !isEditing && "max-sm:col-start-2 max-sm:row-start-1")}>
           {(hasPrev || hasNext) && (
             <>
               <Button

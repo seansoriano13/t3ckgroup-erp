@@ -212,6 +212,7 @@ export default function StageFieldsForm({ opportunity, fields, currentVisitId, a
                     {!(isSor && field.sor_field === SALES_REFERENCE_COLUMN) && (
                     <Button
                       type="button"
+                      variant="outline"
                       disabled={isSaving || !value}
                       onClick={() => handleSave(field)}
                       className="shrink-0 px-3 text-[11px]"

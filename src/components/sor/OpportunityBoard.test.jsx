@@ -469,7 +469,7 @@ describe("OpportunityBoard", () => {
         const onSaleTypeChange = renderBoard();
 
         expect(await screen.findByText("Gov Lead")).toBeInTheDocument();
-        expect(screen.queryByText("All SORs Selected")).not.toBeInTheDocument();
+        expect(screen.queryByText("All SORs selected")).not.toBeInTheDocument();
         expect(onSaleTypeChange).toHaveBeenCalledWith("st-govt");
       });
 
@@ -478,7 +478,7 @@ describe("OpportunityBoard", () => {
 
         const onSaleTypeChange = renderBoard();
 
-        expect(await screen.findByText("All SORs Selected")).toBeInTheDocument();
+        expect(await screen.findByText("All SORs selected")).toBeInTheDocument();
         expect(onSaleTypeChange).toHaveBeenLastCalledWith("ALL");
       });
     });
@@ -508,8 +508,8 @@ describe("OpportunityBoard", () => {
       await user.click(screen.getByText("All SORs"));
 
       expect(onSaleTypeChange).toHaveBeenCalledWith("ALL");
-      expect(await screen.findByText("All SORs Selected")).toBeInTheDocument();
-      expect(screen.getByText(/Kanban boards visualize one Sales Flow at a time/)).toBeInTheDocument();
+      expect(await screen.findByText("All SORs selected")).toBeInTheDocument();
+      expect(screen.getByText(/The board shows one Sales Flow at a time/)).toBeInTheDocument();
 
       // Click "Switch to List View"
       await user.click(screen.getByText("Switch to List View"));

@@ -475,6 +475,15 @@ describe("the canvasser", () => {
         expect(refused.data ?? []).toEqual([])
     })
 
+    it("can be taken over by yourself, never handed to someone else (#1661)", async () => {
+        const request = await openRequest("Canvasser someone else", 1)
+        const added = await addSupplier(request.id)
+        const handed = await (await clientFor("outsider")).from("request_canvasses").update({ canvasser_id: ids.superAdmin }).eq("id", added.data.canvass_id).select("canvasser_id")
+        expect(handed.error?.message).toMatch(/not someone else/)
+        const canvass = await asSvc(svc().from("request_canvasses").select("canvasser_id").eq("id", added.data.canvass_id).single(), "Canvass")
+        expect(canvass.canvasser_id).not.toBe(ids.superAdmin)
+    })
+
     it("falls back to whoever opened the Canvass when the request has no Purchasing Incharge", async () => {
         const request = await openRequest("Canvasser fallback", 1)
         await asSvc(svc().from("purchase_requests").update({ buyer_id: null }).eq("id", request.id), "no incharge")

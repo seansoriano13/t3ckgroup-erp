@@ -284,7 +284,7 @@ function TransmittalPage({ onClose }) {
       return;
     }
     try {
-      await printTransmittal(id, { printWindow });
+      await printTransmittal(id, { printWindow, printedBy: user?.name ?? null });
     } catch (error) {
       toast.error(ipasErrorMessage(error, "The Transmittal could not be printed."));
     }
@@ -300,7 +300,7 @@ function TransmittalPage({ onClose }) {
     try {
       const tsr = await transmittalService.getTsr(id);
       if (!tsr) throw new Error("This Transmittal has no Technical inspection to report.");
-      await printTsr(tsr, { printWindow, withPhotographs });
+      await printTsr(tsr, { printWindow, withPhotographs, printedBy: user?.name ?? null });
     } catch (error) {
       try {
         printWindow.close();

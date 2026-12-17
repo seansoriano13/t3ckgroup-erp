@@ -23,7 +23,7 @@ import { ids, clientFor, ensureCastLoaded } from "./support/cast.js"
 import { serviceClient } from "./support/stack.js"
 import { MARKER, makeSor } from "./support/rows.js"
 import { tryInsert, tryUpdate, tryDelete, RLS_VIOLATION } from "./support/access.js"
-import { purgeCostingForSors } from "./support/costing.js"
+import { purgeCostingForSors, clearSeededCostRows } from "./support/costing.js"
 import { BID_DECISION_TIERS } from "../../constants/costing.js"
 import { matrixTotals } from "../../utils/costingMath.js"
 
@@ -97,6 +97,7 @@ beforeAll(async () => {
     const opened = await svc().rpc("costing_open_matrix", { p_opportunity_id: sorId })
     if (opened.error) throw new Error(`costing_open_matrix: ${opened.error.message}`)
     matrixId = opened.data
+    await clearSeededCostRows(matrixId)
 
     // Quantity 2.5 at 1001.15 is 2502.875 -> 2502.88 (half-up), which a naive float or banker's round misses.
     lineOneId = (

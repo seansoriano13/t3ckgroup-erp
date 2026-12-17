@@ -225,6 +225,7 @@ function MessageBubble({ entry, currentUserId, onReply, onReact, onUnsend }) {
 
   return (
     <div
+      data-chat-message-id={entry.id}
       className={cn(
         "flex gap-3 px-4 py-2 group",
         isMe ? "flex-row-reverse" : "flex-row",
@@ -1568,7 +1569,8 @@ export default function ComprehensiveChatModal({
                 <h3 className="text-lg font-bold">
                   {chatNotFound ? "Not found" : "Your Conversations"}
                 </h3>
-                <p className="text-sm text-muted-foreground max-w-[280px]">
+                <p className="text-sm text-muted-foreground max-w-[280px] text-balance">
+                  {/* text-balance: the two lines share the words, so "history." is not left alone. */}
                   {chatNotFound
                     ? "This chat was not found."
                     : "Select a task from the list to view its chat history."}

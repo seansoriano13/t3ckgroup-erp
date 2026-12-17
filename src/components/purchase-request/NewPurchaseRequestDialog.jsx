@@ -169,9 +169,10 @@ export default function NewPurchaseRequestDialog({ open, onOpenChange, onOpened 
         </Button>
       }
     >
-      <p className="text-sm text-muted-foreground">
-        <BetaTag className="mr-2 align-middle" />
-        For something to buy outside a project. Purchasing picks it up; you follow it here.
+      {/* The tag sits in its own column, so on a phone the second line starts under the text, not under the tag. */}
+      <p className="flex items-baseline gap-2 text-sm text-muted-foreground">
+        <BetaTag className="shrink-0" />
+        <span>For something to buy outside a project. Purchasing picks it up; you follow it here.</span>
       </p>
       <div className="space-y-4">
           <FieldBox bare label="What is it for?" required>
@@ -225,7 +226,8 @@ export default function NewPurchaseRequestDialog({ open, onOpenChange, onOpened 
                   />
                 </FieldBox>
                 <FieldBox bare label="Unit">
-                  <SelectField options={unitOptions} value={item.unit || defaultUnit} onChange={setItem(item.key, "unit")} />
+                  {/* 40px tall and full width: the same height as Quantity beside it, and the full width of its column. */}
+                  <SelectField options={unitOptions} value={item.unit || defaultUnit} onChange={setItem(item.key, "unit")} className="w-full data-[size=default]:h-10" />
                 </FieldBox>
               </div>
               {quantityTooBig(item) && (

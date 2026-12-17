@@ -14,7 +14,7 @@
  * print "Signature required", which the paper never does.
  */
 
-import { MARK } from './brandMark';
+import { tgFooterHtml, tgFormCss, tgHeaderHtml, printedLine } from './tgForm';
 import { PAPER_CSS as CSS } from './paperSet';
 import { escapeHtml as esc, sigBlock } from './sigBlock';
 
@@ -104,24 +104,23 @@ function checkByHtml(plates) {
     .join('')}</div>`;
 }
 
+const printedOf = (vm) => printedLine({ printedOn: vm.printedOn, printedBy: vm.printedBy });
+
 /** The full sheet set as markup: one sheet per grid page, the last carrying the sections and sign-offs. */
 export function buildTransmittalSheetsHtml(vm) {
   const last = vm.pages.length - 1;
   return vm.pages
     .map((page, i) => {
+      const header = tgHeaderHtml('transmittal', { number: vm.number, date: vm.preparedOn, note: vm.stateLabel, continued: i > 0 });
       const head = i === 0
-        ? `<div class="rail"><span class="mark">${MARK}</span>
-            <span class="org"><b>T3CKGROUP</b>Purchasing department</span>
-            <span class="doc"><div class="t">${esc(vm.number)}</div><div class="s">TG03 · ${esc(vm.stateLabel)}</div></span></div>
+        ? `${header}
           <div class="head">
             <div class="l"><div class="kind">TRANSMITTAL FORM</div>
               <div class="meta">${TICK(vm.techBox)} To be checked by Technical</div></div>
             <div class="r"><div class="f"><span class="k">Date</span><span class="v">${esc(vm.preparedOn)}</span></div><div class="f"><span class="k">TN</span><span class="v mono">${esc(vm.number)}</span></div></div>
           </div>
           ${ticksHtml(vm)}`
-        : `<div class="rail"><span class="mark">${MARK}</span>
-            <span class="org"><b>T3CKGROUP</b>TRANSMITTAL FORM</span>
-            <span class="doc"><div class="t">${esc(vm.number)}</div><div class="s">continued</div></span></div>`;
+        : header;
       const legend = i === 0 ? `<div class="tg-legend">${esc(vm.legend)}</div>` : '';
       const cont = page.continued ? '<div class="tg-cont">Continued from the previous page</div>' : '';
       const tail = i === last
@@ -131,7 +130,7 @@ export function buildTransmittalSheetsHtml(vm) {
              <div class="f"><span class="k">Odoo ref</span><span class="v mono">${esc(vm.odooReceived.ref)}</span></div></div>
            <section class="sec tg-stage"><h3><span>Check by</span></h3><div class="body">${checkByHtml(vm.checkBy)}</div></section>`
         : '';
-      const foot = `<div class="foot"><span>${esc(vm.number)}</span><span class="mid">Sheet ${i + 1} of ${vm.pages.length}</span><span class="r">Purchasing</span></div>`;
+      const foot = tgFooterHtml('transmittal', { number: vm.number, printed: printedOf(vm), page: i + 1, pages: vm.pages.length });
       return `<div class="sheet tg-sheet dense">${head}<div class="tg-lines">${cont}${gridHtml(page)}${legend}</div>${tail}${foot}</div>`;
     })
     .join('');
@@ -146,7 +145,7 @@ export function buildTransmittalDocument(vm, { extraHtml = '', extraCss = '' } =
 <title>${esc(vm.number)} · TG03</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Spectral:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap">
-<style>${CSS}${EXTRA_CSS}${extraCss}</style>
+<style>${CSS}${EXTRA_CSS}${tgFormCss('transmittal', { number: vm.number, printed: printedOf(vm) })}${extraCss}</style>
 </head>
 <body>
 ${buildTransmittalSheetsHtml(vm)}${extraHtml}

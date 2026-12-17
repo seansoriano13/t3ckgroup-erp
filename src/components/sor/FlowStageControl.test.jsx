@@ -68,3 +68,41 @@ describe("FlowStageControl gates on return stages (#831)", () => {
     expect(onMove).toHaveBeenCalledWith("s1")
   })
 })
+
+describe("FlowStageControl colors (#1600)", () => {
+  const stages = [
+    { id: "s1", name: "Lead", sort_order: 1, color: "sky" },
+    { id: "s2", name: "Costing", sort_order: 2, color: "plum" },
+    { id: "s3", name: "Won", sort_order: 3, color: "teal" },
+  ]
+  const edges = [
+    { id: "e1", from_stage_id: "s1", to_stage_id: "s2" },
+    { id: "e2", from_stage_id: "s2", to_stage_id: "s3" },
+  ]
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    salesFlowService.getFlow.mockResolvedValue({ flow: { won_stage_id: null }, stages, edges })
+    salesFlowService.getSnapshot = vi.fn().mockResolvedValue({ snapshot_data: { stages, edges, wonStageId: null } })
+  })
+
+  const tile = async (name) => (await screen.findByText(name)).closest("li")
+
+  it("shows past faded, current solid and upcoming as a light tint, each in its own color", async () => {
+    wrap(<FlowStageControl opportunity={{ id: "o", sale_type_id: "t", flow_stage_id: "s2", flow_snapshot_id: "snap" }} onMove={vi.fn()} />)
+    expect((await tile("Lead")).className).toContain("bg-sky-9/25")
+    expect((await tile("Costing")).className).toContain("bg-plum-9")
+    expect((await tile("Costing")).className).not.toContain("bg-plum-9/")
+    const ahead = (await tile("Won")).className
+    expect(ahead).toContain("bg-teal-4")
+    expect(ahead).not.toContain("mauve")
+  })
+
+  it("takes colors from the saved flow version, not the live flow", async () => {
+    salesFlowService.getSnapshot.mockResolvedValue({
+      snapshot_data: { stages: stages.map((s) => (s.id === "s3" ? { ...s, color: "jade" } : s)), edges, wonStageId: null },
+    })
+    wrap(<FlowStageControl opportunity={{ id: "o", sale_type_id: "t", flow_stage_id: "s1", flow_snapshot_id: "snap" }} onMove={vi.fn()} />)
+    await vi.waitFor(async () => expect((await tile("Won")).className).toContain("bg-jade-4"))
+  })
+})

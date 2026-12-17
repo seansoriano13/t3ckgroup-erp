@@ -7,6 +7,7 @@
 
 import { FileInput } from "./FileInput";
 import { Button } from "./button";
+import { cn } from "@/lib/utils";
 import { useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { FileText, Paperclip, X } from "lucide-react";
@@ -99,6 +100,8 @@ export function AttachmentField({
   hint,
   attachments,
   disabled,
+  // Extra classes for the caption, e.g. "pl-1" to line up with FieldBox captions above it.
+  labelClassName,
 }) {
   const inputRef = useRef(null);
   const { files, addFiles, removeFile, max, maxBytes, anyType } = attachments;
@@ -106,7 +109,7 @@ export function AttachmentField({
 
   return (
     <div>
-      <label className="block text-[11px] font-bold text-muted-foreground mb-1.5 uppercase tracking-wider">
+      <label className={cn("block text-[11px] font-bold text-muted-foreground mb-1.5 uppercase tracking-wider", labelClassName)}>
         {label}
       </label>
 
@@ -139,7 +142,8 @@ export function AttachmentField({
 
       <UploadProgress attachments={attachments} className="mt-2" />
 
-      <p className="text-[10px] text-muted-foreground/70 mt-1.5">
+      {/* The hint reads at the same size and shade as the hints under other fields. */}
+      <p className="mt-1.5 text-xs text-muted-foreground">
         {hint ||
           `Optional — up to ${max} files, ${formatBytes(maxBytes)} each. Images, documents, and short videos.`}
       </p>

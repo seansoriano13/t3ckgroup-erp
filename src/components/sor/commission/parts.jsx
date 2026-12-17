@@ -81,7 +81,7 @@ export function Pager({ page, pageSize, total, onPage }) {
                 size="icon-sm"
                 aria-current={n === page ? "page" : undefined}
                 onClick={() => onPage(n)}
-                className={cn("tabular-nums", n === page ? "bg-foreground text-background hover:bg-foreground hover:text-background" : "text-muted-foreground")}
+                className={cn("tabular-nums", n === page ? "bg-muted font-bold text-foreground" : "text-muted-foreground")}
               >
                 {n + 1}
               </Button>
@@ -116,8 +116,9 @@ export function SplitBar({ parts, className }) {
 export function UsageSection({ title, description, action, children }) {
   return (
     <section className="min-w-0">
-      <div className="mb-3 flex items-start justify-between gap-4">
-        <div>
+      {/* The title and its sentence keep at least 18rem, so on a phone the button (Add rate) moves under them instead of squeezing the sentence into a narrow column. */}
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="min-w-[min(100%,18rem)] flex-1">
           <h3 className="text-base font-semibold text-foreground">{title}</h3>
           {description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
         </div>
@@ -137,8 +138,9 @@ export function UsageRow({ indent = false, lead, label, sub, meter, value, value
         {!detail && indent && <span className="w-3.5 shrink-0" aria-hidden />}
         {lead}
         <span className="min-w-0">
-          <span className="block truncate text-sm font-medium text-foreground">{label}</span>
-          {sub && <span className="block truncate text-xs font-normal text-muted-foreground">{sub}</span>}
+          {/* On a phone the name wraps like its sentence below, so "Single Salesperson Project" is not cut off. */}
+          <span className="block text-sm font-medium whitespace-normal text-foreground sm:truncate">{label}</span>
+          {sub && <span className="block text-xs font-normal whitespace-normal text-muted-foreground sm:truncate">{sub}</span>}
         </span>
       </span>
       <span className="hidden w-32 shrink-0 sm:block">{meter}</span>
@@ -151,11 +153,11 @@ export function UsageRow({ indent = false, lead, label, sub, meter, value, value
   return (
     <div>
       {detail ? (
-        <Button type="button" variant="ghost" aria-expanded={open} onClick={onToggle} className="h-auto w-full justify-between gap-5 rounded-none px-4 py-3 text-left hover:bg-muted/50">
+        <Button type="button" variant="ghost" aria-expanded={open} onClick={onToggle} className="h-auto w-full justify-between gap-3 rounded-none px-4 py-3 text-left hover:bg-muted/50 sm:gap-5">
           {body}
         </Button>
       ) : (
-        <div className="flex items-center justify-between gap-5 px-4 py-3">{body}</div>
+        <div className="flex items-center justify-between gap-3 px-4 py-3 sm:gap-5">{body}</div>
       )}
       {detail && open && <div className="border-t border-border bg-muted/30 px-4 py-3 pl-11">{detail}</div>}
     </div>

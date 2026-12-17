@@ -64,6 +64,8 @@ export default function DeptSubDeptSelector({
               isActive={!!department}
               isOpen={isOpen}
               icon={Building2}
+              // 40px and as round as the form's other boxes, so this row does not stand taller than the rest.
+              className="h-10 rounded-xl"
             />
           )}
         >
@@ -112,6 +114,7 @@ export default function DeptSubDeptSelector({
               isOpen={isOpen}
               icon={Building2}
               disabled={disabled}
+              className="h-10 rounded-xl"
             />
           )}
         >

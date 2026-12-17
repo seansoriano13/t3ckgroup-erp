@@ -46,6 +46,8 @@ function phoneRows(lines, canWriteVerdict, canWriteRequirements, canAnswerSuppli
         // The product name is what is judged: two lines before it is cut (#1328).
         mainWrap: true,
         subWrap: true,
+        // Quantity and verdict under the text: beside it they squeezed the name to a narrow column.
+        metaBelow: true,
         sub: (
           <>
             {asks ? <span className="block break-words">Asks for: {asks}</span> : null}
@@ -156,7 +158,8 @@ export default function TechnicalSheet({ opportunityId, onBack }) {
           ) : (
             <div className="overflow-hidden rounded-xl border border-border bg-card">
               <div className="overflow-x-auto">
-                <Table tableId="technical-sheet" className="lg:min-w-[72rem]">
+                {/* The sheet keeps its 72rem width and wider Verdict and Compliance columns from 1280px; below that they start narrower, so a tablet or a small laptop shows every column without scrolling sideways. */}
+                <Table tableId="technical-sheet" className="xl:min-w-[72rem]">
                   <TableHeader>
                     <TableRow className="bg-muted/40 hover:bg-muted/40">
                       {canWriteVerdict && (
@@ -181,10 +184,11 @@ export default function TechnicalSheet({ opportunityId, onBack }) {
                               <Checkbox aria-label={`Check ${component.number}`} checked={checked.has(component.id)} onCheckedChange={() => toggle(component.id)} />
                             </TableCell>
                           )}
-                          <TableCell className="align-top text-xs font-medium text-foreground">
+                          {/* The item keeps room for its name and the quantity stays on one line ("10 pc"), so neither breaks word by word on a tablet. */}
+                          <TableCell className="min-w-32 align-top text-xs font-medium text-foreground">
                             {component.number} · {component.name || line.tender_specification}
                           </TableCell>
-                          <TableCell className="align-top text-xs tabular-nums text-foreground">
+                          <TableCell className="align-top text-xs tabular-nums whitespace-nowrap text-foreground">
                             {component.quantity} {component.unit ?? ""}
                           </TableCell>
                           <TableCell className="align-top text-xs text-foreground">{index === 0 ? line.tender_specification : ""}</TableCell>
@@ -198,10 +202,10 @@ export default function TechnicalSheet({ opportunityId, onBack }) {
                               <span className="text-muted-foreground">Not entered yet</span>
                             )}
                           </TableCell>
-                          <TableCell className="min-w-56 align-top">
+                          <TableCell className="min-w-40 align-top xl:min-w-56">
                             <ItemVerdict component={component} canWrite={canWriteVerdict} onChanged={refresh} />
                           </TableCell>
-                          <TableCell className="min-w-56 align-top">
+                          <TableCell className="min-w-40 align-top xl:min-w-56">
                             <ComplianceRequirementsCell component={component} canWrite={canWriteRequirements} canAnswerSupplier={canAnswerSupplier} onChanged={refresh} />
                           </TableCell>
                         </TableRow>

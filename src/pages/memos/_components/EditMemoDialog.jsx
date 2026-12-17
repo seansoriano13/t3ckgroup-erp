@@ -1,20 +1,20 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
-import { FileText, X } from "lucide-react";
+import { Megaphone } from "lucide-react";
 import ModalShell from "@/components/ui/ModalShell";
 import { Button } from "@/components/ui/button";
 import { FieldBox } from "@/components/ui/FieldBox";
 import { RequiredMark } from "@/components/ui/RequiredMark";
-import { FileInput } from "@/components/ui/FileInput";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { memoService, isWholeHours, memoPdfProblem, MEMO_MAX_PINNED_HOURS, MEMO_MIN_PINNED_HOURS } from "@/services/memoService";
+import { memoService, isWholeHours, MEMO_MAX_PINNED_HOURS, MEMO_MIN_PINNED_HOURS } from "@/services/memoService";
 import { useAuth } from "@/context/AuthContext";
+import MemoDocumentField from "./MemoDocumentField";
 
 
 const KINDS = [
-  { value: "small", label: "Small fix", hint: "Same Version. Nobody signs again, and the earlier text is kept in the edit record." },
+  { value: "small", label: "Small fix", hint: "Same Version. Nobody signs again, and the change is kept in the edit record." },
   { value: "new", label: "New version", hint: "The next Version. Everyone in the audience signs it again, and it is pinned again from now." },
 ];
 
@@ -26,29 +26,27 @@ function EditMemoForm({ memo, onOpenChange }) {
   const [subject, setSubject] = useState(version?.subject ?? "");
   const [body, setBody] = useState(version?.body ?? "");
   const [hours, setHours] = useState(String(memo.pinned_hours));
-  const [pdf, setPdf] = useState(version?.pdf_path ? { path: version.pdf_path, name: version.pdf_name } : null);
-  const [pdfFile, setPdfFile] = useState(null);
+  const [file, setFile] = useState(null);
+  const [fileStatus, setFileStatus] = useState("ready");
   const [kind, setKind] = useState(null);
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const hoursOk = isWholeHours(hours);
 
-  const pickPdf = (files) => {
-    const file = files[0];
-    if (!file) return;
-    const problem = memoPdfProblem(file);
-    if (problem) return toast.error(problem);
-    setPdfFile(file);
-  };
+  const stored = version?.pdf_path ? { path: version.pdf_path, name: version.pdf_name } : null;
+  // An older Memo was typed. Its text stays editable until a document replaces it.
+  const typed = !!version?.body && !file;
+  const contentOk = file ? fileStatus === "ready" : typed ? !!body.trim() : !!stored;
+  const dirty = subject !== (version?.subject ?? "") || body !== (version?.body ?? "") || hours !== String(memo.pinned_hours) || !!file;
 
   const submit = async (e) => {
     e.preventDefault();
     setTried(true);
-    if (!subject.trim() || !body.trim() || !hoursOk || !kind) return;
+    if (!subject.trim() || !contentOk || !hoursOk || !kind) return;
     setBusy(true);
     try {
-      await memoService.edit(memo.id, { kind, subject, body, pinnedHours: Number(hours), pdf, pdfFile, employeeId: user?.id });
+      await memoService.edit(memo.id, { kind, subject, body: typed ? body : "", pinnedHours: Number(hours), document: stored, file, employeeId: user?.id });
       await queryClient.invalidateQueries({ queryKey: ["memos"] });
       await queryClient.invalidateQueries({ queryKey: ["memoEdits", memo.id] });
       toast.success(kind === "new" ? "New version posted." : "Small fix saved.");
@@ -60,14 +58,18 @@ function EditMemoForm({ memo, onOpenChange }) {
     }
   };
 
-  const shownPdf = pdfFile ? { name: pdfFile.name } : pdf;
-
   return (
     <ModalShell
       open
       onOpenChange={(next) => !busy && onOpenChange(next)}
-      size="compact"
-      badge="M"
+      size="wide"
+      layer="dialog"
+      className="lg:h-[calc(100dvh-4rem)] lg:!max-h-none"
+      bodyClassName="gap-0 p-0 lg:flex-row lg:overflow-hidden"
+      badge={<Megaphone size={11} />}
+      badgeClassName="bg-muted text-muted-foreground"
+      dirty={!busy && dirty}
+      discardWhat="edit"
       crumbs={["Memos", memo.number, "Edit"]}
       onSubmit={submit}
       actions={
@@ -76,15 +78,32 @@ function EditMemoForm({ memo, onOpenChange }) {
         </Button>
       }
     >
-      <div className="space-y-4">
+      <div className="flex min-h-72 min-w-0 shrink-0 flex-col bg-muted lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+        {typed && (
+          <div className="shrink-0 border-b border-border bg-card p-5">
+            <FieldBox label="Memo text" required bare htmlFor="memo-edit-body">
+              <Textarea id="memo-edit-body" rows={7} value={body} onChange={(e) => setBody(e.target.value)} aria-required="true" aria-invalid={tried && !body.trim()} disabled={busy} />
+              {tried && !body.trim() && <p className="text-xs text-red-11">Write the Memo text.</p>}
+            </FieldBox>
+            <p className="mt-2 text-xs text-muted-foreground">
+              A document you upload below replaces this text{stored ? " and the current file" : ""}.
+            </p>
+          </div>
+        )}
+        <MemoDocumentField
+          file={file}
+          stored={version}
+          onPick={setFile}
+          onStatus={setFileStatus}
+          required={!typed}
+          invalid={tried && !contentOk && !typed}
+          disabled={busy}
+        />
+      </div>
+      <div className="shrink-0 space-y-5 border-border bg-card p-5 max-lg:order-first max-lg:border-b lg:w-80 lg:overflow-y-auto lg:border-l">
         <FieldBox label="Subject" required bare htmlFor="memo-edit-subject">
           <Input id="memo-edit-subject" value={subject} onChange={(e) => setSubject(e.target.value)} maxLength={200} aria-required="true" aria-invalid={tried && !subject.trim()} disabled={busy} />
           {tried && !subject.trim() && <p className="text-xs text-red-11">Write a subject.</p>}
-        </FieldBox>
-
-        <FieldBox label="Memo text" required bare htmlFor="memo-edit-body">
-          <Textarea id="memo-edit-body" rows={7} value={body} onChange={(e) => setBody(e.target.value)} aria-required="true" aria-invalid={tried && !body.trim()} disabled={busy} />
-          {tried && !body.trim() && <p className="text-xs text-red-11">Write the Memo text.</p>}
         </FieldBox>
 
         <FieldBox label="Pinned for (hours)" required bare htmlFor="memo-edit-hours">
@@ -93,23 +112,6 @@ function EditMemoForm({ memo, onOpenChange }) {
             Whole hours, from {MEMO_MIN_PINNED_HOURS} to {MEMO_MAX_PINNED_HOURS}.
           </p>
         </FieldBox>
-
-        <div className="space-y-1.5">
-          <FieldBox label="PDF (optional)" />
-          {shownPdf ? (
-            <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm">
-              <FileText size={16} className="shrink-0 text-muted-foreground" />
-              <span className="min-w-0 flex-1 truncate">{shownPdf.name || "Memo PDF"}</span>
-              <Button type="button" variant="ghost" size="icon-xs" aria-label="Remove PDF" onClick={() => { setPdf(null); setPdfFile(null); }} disabled={busy}>
-                <X size={14} />
-              </Button>
-            </div>
-          ) : (
-            <FileInput accept="application/pdf,.pdf" onFiles={pickPdf} disabled={busy} size="sm">
-              Attach a PDF
-            </FileInput>
-          )}
-        </div>
 
         <fieldset className="space-y-2" aria-required="true">
           <legend className="mb-1.5 flex items-center gap-1 pl-1 text-label font-bold uppercase tracking-widest text-muted-foreground">

@@ -92,7 +92,7 @@ export default function PropertyPills({ items, className }) {
           item.links ? (
             <LinkPill key={item.key ?? item.label} label={item.label} links={item.links} />
           ) : item.options && item.onChange ? (
-            <PickerPill key={item.key ?? item.label} {...item} />
+            <PickerPill key={item.key ?? item.label} label={item.label} value={item.value} options={item.options} onChange={item.onChange} footer={item.footer} />
           ) : (
             <ReadOnlyPill key={item.key ?? item.label} label={item.label} value={item.value} />
           );

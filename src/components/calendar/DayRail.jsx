@@ -6,7 +6,7 @@ import { parseManilaDate } from '@/lib/manilaDate.js';
 import { MEETING_STATUS_LABEL } from '@/services/meetingRequestService';
 import { styleOf } from './entryKinds.jsx';
 import { isOut, time12 } from './entrySpan.js';
-import { Face, KindDot, VenueStrip } from './calendarParts.jsx';
+import { Face, KindDot, SeriesMark, VenueStrip } from './calendarParts.jsx';
 
 // The hour marks under each room's strip (8 AM to 7 PM).
 const STRIP_RULER = ['8a', '10a', '12p', '2p', '4p', '6p'];
@@ -16,12 +16,14 @@ function RailSection({ title, count, children }) {
     <section className="flex flex-col gap-2.5" aria-label={title}>
       <h3 className="flex items-baseline justify-between text-label font-bold uppercase tracking-wider text-muted-foreground">
         {title}
-        <span className="font-mono text-sm tabular-nums">{count}</span>
+        <span className="text-sm tabular-nums">{count}</span>
       </h3>
       {children}
     </section>
   );
 }
+
+const TodayMark = () => <span className="rounded-full bg-mauve-12 px-2.5 py-0.5 text-xs font-bold text-mauve-1">Today</span>;
 
 const byStart = (a, b) => String(a.starts_at).localeCompare(String(b.starts_at));
 
@@ -48,12 +50,19 @@ export default function DayRail({ ymd, entries, layers, venues, todayYmd, onOpen
       aria-live="polite"
     >
       <header className="flex items-start justify-between gap-3">
+        {/* Unframed, the rail sits in a panel whose title already names the day, so it shows the date only once. */}
         <div>
-          <p className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
-            {format(date, 'EEEE')}
-            {ymd === todayYmd && <span className="rounded-full bg-mauve-12 px-2.5 py-0.5 text-xs font-bold text-mauve-1">Today</span>}
-          </p>
-          <h2 className="text-xl font-black tracking-tight">{format(date, 'MMMM d')}</h2>
+          {framed ? (
+            <>
+              <p className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
+                {format(date, 'EEEE')}
+                {ymd === todayYmd && <TodayMark />}
+              </p>
+              <h2 className="text-xl font-black tracking-tight">{format(date, 'MMMM d')}</h2>
+            </>
+          ) : (
+            ymd === todayYmd && <TodayMark />
+          )}
         </div>
         {onPickSlot && layers.meetings && (
           <Button variant="outline" onClick={() => onPickSlot({ date: ymd })}>
@@ -113,19 +122,19 @@ export default function DayRail({ ymd, entries, layers, venues, todayYmd, onOpen
                       <span className="text-xs font-medium text-muted-foreground">{here.length ? `${here.length} booked` : 'Free all day'}</span>
                     </span>
                     <VenueStrip venue={v} meetings={here} ymd={ymd} onOpen={onOpenEntry} onPickSlot={onPickSlot} />
-                    <div className="flex justify-between font-mono text-[11px] text-muted-foreground" aria-hidden>
+                    <div className="flex justify-between text-[11px] tabular-nums text-muted-foreground" aria-hidden>
                       {STRIP_RULER.map((r) => (
                         <span key={r}>{r}</span>
                       ))}
                     </div>
                     {here.map((m) => (
-                      <Button key={m.id} variant="ghost" onClick={() => onOpenEntry(m)} className="h-auto justify-start gap-3 px-2 py-1.5 text-left">
-                        <span className="w-28 shrink-0 font-mono text-xs tabular-nums text-muted-foreground">
-                          {time12(m.starts_at)}–{time12(m.ends_at)}
-                        </span>
+                      <Button key={m.id} variant="ghost" onClick={() => onOpenEntry(m)} className="h-auto justify-start gap-3 px-2 py-1.5 text-left" data-testid="rail-room-row">
                         <span className="min-w-0 flex-1">
                           <span className={cn('block truncate text-sm font-medium', m.status === 'PENDING' && 'italic text-muted-foreground')}>
                             {m.title}
+                          </span>
+                          <span className="block text-xs tabular-nums text-muted-foreground" data-testid="rail-time">
+                            {time12(m.starts_at)}–{time12(m.ends_at)}
                           </span>
                           {m.status === 'PENDING' && (
                             <span className="block text-xs text-amber-11">{MEETING_STATUS_LABEL[m.details?.stage] ?? 'Pending'}</span>
@@ -147,15 +156,19 @@ export default function DayRail({ ymd, entries, layers, venues, todayYmd, onOpen
             <p className="text-sm text-muted-foreground">Nothing without a venue.</p>
           ) : (
             unplaced.map((m) => (
-              <Button key={m.id} variant="ghost" onClick={() => onOpenEntry(m)} className="h-auto justify-start gap-3 px-2 py-1.5 text-left">
+              <Button key={m.id} variant="ghost" onClick={() => onOpenEntry(m)} className="h-auto justify-start gap-3 px-2 py-1.5 text-left" data-testid="rail-unplaced-row">
                 <KindDot kind="MEETING" entry={m} />
-                <span className="w-28 shrink-0 font-mono text-xs tabular-nums text-muted-foreground">
-                  {time12(m.starts_at)}–{time12(m.ends_at)}
-                </span>
+                {/* The title gets the row's full width; its type and time sit on the line under it, as on the phone agenda. */}
                 <span className="min-w-0 flex-1">
                   <span className={cn('block truncate text-sm font-medium', m.status === 'PENDING' && 'italic text-muted-foreground')}>{m.title}</span>
-                  <span className="block truncate text-xs text-muted-foreground">{styleOf(m).label}</span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {styleOf(m).label} ·{' '}
+                    <span className="tabular-nums" data-testid="rail-time">
+                      {time12(m.starts_at)}–{time12(m.ends_at)}
+                    </span>
+                  </span>
                 </span>
+                <SeriesMark entry={m} />
               </Button>
             ))
           )}
@@ -173,7 +186,7 @@ export default function DayRail({ ymd, entries, layers, venues, todayYmd, onOpen
                 <span className={cn('flex-1 truncate text-left text-sm font-medium', e.status === 'PENDING' && 'italic text-muted-foreground')}>
                   {e.employee?.name}
                 </span>
-                <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                <span className="text-xs tabular-nums text-muted-foreground">
                   {time12(e.starts_at)}–{time12(e.ends_at)}
                 </span>
               </Button>

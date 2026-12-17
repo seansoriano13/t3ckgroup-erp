@@ -7,9 +7,9 @@ const TICK_MS = 30 * 1000;
 
 /**
  * The Memos this person still has to sign (spec #1580, #1585), split by the pin:
- * `pinned` (banner and popup, newest first) and `ended` (slim reminder only).
+ * `pinned` (the banner, newest first) and `ended` (the reminder only).
  * Shares the Memos page's query key, so signing there (which invalidates ["memos"]) removes
- * the Memo from the banner, popup, reminder and menu count at once.
+ * the Memo from the banner, reminder and menu count at once.
  */
 export function useMemosToSign(user) {
   const [now, setNow] = useState(() => Date.now());

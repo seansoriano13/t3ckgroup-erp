@@ -445,6 +445,7 @@ export default function HrLeavesManagerPage() {
         approvedRecords={approvedForDocuments}
         allLoadedRecords={[...pendingLeaves, ...processedLeaves]}
         hrId={user?.id}
+        printedBy={user?.name ?? null}
         onPrinted={() => queryClient.invalidateQueries({ queryKey: ['hrLeaves'] })}
       />
     );

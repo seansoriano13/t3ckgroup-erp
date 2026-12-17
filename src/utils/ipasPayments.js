@@ -88,7 +88,7 @@ export function paymentProofFiles(row) {
   const rows = [...(row?.ipas_payment_files ?? row?.proofFiles ?? [])].sort((a, b) =>
     String(a.created_at ?? "").localeCompare(String(b.created_at ?? "")),
   );
-  const files = rows.map((file) => ({ id: file.id ?? file.url, url: file.url, fileName: file.file_name ?? file.fileName ?? "Proof of payment" }));
+  const files = rows.map((file) => ({ id: file.id ?? file.url, url: file.url, fileName: file.file_name ?? file.fileName ?? "Proof of payment", at: file.created_at ?? undefined, by: file.creator?.name ?? undefined }));
   if (files.length === 0 && row?.proof_url) return [{ id: row.proof_url, url: row.proof_url, fileName: "Proof of payment" }];
   return files;
 }

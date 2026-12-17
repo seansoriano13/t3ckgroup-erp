@@ -135,6 +135,21 @@ export function percentOfAbcAmount(pct, abcTotal) {
 }
 
 /**
+ * The cost guide's middle percent for a category (#1604): halfway between its low and high percent, to two
+ * decimals (the database copies the same figure into a new evaluation's usual rows). Null when the range is
+ * missing or not a number, so nothing is suggested.
+ */
+export function guideMiddlePct(range) {
+  const low = range?.lowPct;
+  const high = range?.highPct;
+  if (low === null || low === undefined || low === "" || high === null || high === undefined || high === "") return null;
+  const l = Number(low);
+  const h = Number(high);
+  if (!Number.isFinite(l) || !Number.isFinite(h)) return null;
+  return Math.round(((l + h) / 2) * 100) / 100;
+}
+
+/**
  * Cost-only rows with their percent rows worked (#963). A row with `abc_pct` counts at that percent of
  * `abcTotal` (its Acquire is overwritten here, its Final cost dropped so the amount is the one counted),
  * and carries `abcAmount` (the row's peso amount, null while the ABC is unknown) and `abcMissing`.

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
 import { renderWithProviders, setupUser } from "../../test/support";
 import DeletedOpportunitiesView from "./DeletedOpportunitiesView";
 import { opportunityService } from "../../services/opportunityService";
@@ -29,6 +30,17 @@ vi.mock("../../services/opportunityService", () => ({
     purgeOpportunity: vi.fn(async () => ({ id: ROW.id })),
   },
 }));
+
+// The search box lives in the page's toolbar slot; this stands in for it.
+function WithSearch(props) {
+  const [search, setSearch] = useState("");
+  return (
+    <>
+      <input aria-label="Search register" value={search} onChange={(e) => setSearch(e.target.value)} />
+      <DeletedOpportunitiesView {...props} search={search} />
+    </>
+  );
+}
 
 describe("DeletedOpportunitiesView", () => {
   beforeEach(() => {
@@ -61,7 +73,7 @@ describe("DeletedOpportunitiesView", () => {
       { ...ROW, id: "opp-2", client_name: "Beta Ltd", project_title: "Alarm", sales_reference: "S09999", deal_owner: { name: "Dana Ruiz" } },
       { ...ROW, id: "opp-3", client_name: "Acme North", sales_reference: "S05555" },
     ]);
-    renderWithProviders(<DeletedOpportunitiesView currentUserId="owner-1" isSuperAdmin={false} />);
+    renderWithProviders(<WithSearch currentUserId="owner-1" isSuperAdmin={false} />);
     await screen.findByText("Beta Ltd");
 
     await user.type(screen.getByLabelText("Search register"), "acme");

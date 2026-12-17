@@ -2,8 +2,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, Layers, X } from "lucide-react";
 import toast from "react-hot-toast";
-import PageLoading from "@/components/ui/PageLoading";
-import QueryError from "@/components/ui/QueryError";
 import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/Tooltip";
 import ProtectedRoute from "../../../components/ProtectedRoute";
@@ -12,7 +10,7 @@ import { meetingToItem } from "../../../utils/approvalItems.js";
 import { useRecordParam } from "../../../hooks/useRecordParam";
 import { refreshActivityQueries } from "../../../hooks/activityQueries";
 import { APPROVAL_QUEUES, useApprovalQueues } from "../_components/useApprovalQueues";
-import { ApprovalCenterLayout } from "../_components/ApprovalCenterLayout";
+import { ApprovalCenterError, ApprovalCenterLayout, ApprovalCenterLoading } from "../_components/ApprovalCenterLayout";
 import { ApprovalToolbar } from "../_components/ApprovalToolbar";
 import { ApprovalTable } from "../_components/ApprovalTable";
 import { ApprovalSheet } from "../_components/ApprovalSheet";
@@ -40,7 +38,7 @@ export default function MeetingApprovalsPage() {
 function MeetingApprovalsByMode() {
   const { user } = useAuth();
   const { live, isLoading } = useLiveApprovalTypes(user);
-  if (isLoading) return <PageLoading label="activities" />;
+  if (isLoading) return <ApprovalCenterLoading label="activities" />;
   if (live.some((d) => d.key === "activity")) return <EngineQueue typeKey="activity" />;
   return <MeetingApprovalsQueue />;
 }
@@ -113,8 +111,8 @@ function MeetingApprovalsQueue() {
   const onDecide = (item, decision, note) => decide.mutate({ item, decision, note, afterDecided: () => stepAfter(item) });
   const busy = decide.isPending;
 
-  if (q.isErrorMeetings) return <QueryError className="m-6" title="Activities could not be loaded." onRetry={q.refetchMeetings} />;
-  if (q.isLoadingMeetings) return <PageLoading label="activities" />;
+  if (q.isErrorMeetings) return <ApprovalCenterError message="Activities could not be loaded." onRetry={q.refetchMeetings} />;
+  if (q.isLoadingMeetings) return <ApprovalCenterLoading label="activities" />;
 
   return (
     <>

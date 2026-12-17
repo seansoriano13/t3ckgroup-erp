@@ -1,4 +1,5 @@
 import { supabase } from "../lib/supabase";
+import { fetchAllRows, fetchAllRowsIn } from "../lib/fetchAllRows";
 import { notificationService } from "./notificationService";
 import {
   TRANSMITTAL_ERROR,
@@ -186,28 +187,31 @@ export const transmittalService = {
     const ids = [...new Set((ipasIds ?? []).filter(Boolean))];
     if (ids.length === 0) return byIpas;
 
-    const { data: links, error: linkError } = await supabase
-      .from("transmittal_lines")
-      .select("transmittal_id")
-      .in("ipas_id", ids);
-    if (linkError) throw linkError;
-    const slipIds = [...new Set((links ?? []).map((row) => row.transmittal_id))];
+    // Both reads go a chunk of ids at a time and page by page: a long order list
+    // would pass the address length limit, and its lines the 1,000-row cap.
+    const links = await fetchAllRowsIn(ids, (chunk) =>
+      supabase.from("transmittal_lines").select("transmittal_id").in("ipas_id", chunk).order("id"),
+    );
+    const slipIds = [...new Set(links.map((row) => row.transmittal_id))];
     if (slipIds.length === 0) return byIpas;
 
-    let query = supabase
-      .from("transmittals")
-      .select(
-        "id, number, prepared_on, created_at, submitted_at, priority, state, check_warehouse, check_technical, item_location_id," +
-          " stages:transmittal_stages(stage, completed_at), lines:transmittal_lines(ipas_id, odoo_po_line_id, wh_rating, tech_rating)",
-      )
-      .in("id", slipIds)
-      .neq("state", "cancelled");
-    if (!includeDrafts) query = query.neq("state", "draft");
-    const { data, error } = await query;
-    if (error) throw error;
+    const slips = await fetchAllRowsIn(slipIds, (chunk) => {
+      let query = supabase
+        .from("transmittals")
+        .select(
+          "id, number, prepared_on, created_at, submitted_at, priority, state, check_warehouse, check_technical, item_location_id," +
+            " stages:transmittal_stages(stage, completed_at), lines:transmittal_lines(ipas_id, odoo_po_line_id, wh_rating, tech_rating)",
+        )
+        .in("id", chunk)
+        .neq("state", "cancelled")
+        .order("id");
+      if (!includeDrafts) query = query.neq("state", "draft");
+      return query;
+    });
 
-    for (const slip of data ?? []) {
-      const named = new Set((slip.lines ?? []).map((line) => line.ipas_id).filter((id) => ids.includes(id)));
+    const wanted = new Set(ids);
+    for (const slip of slips) {
+      const named = new Set((slip.lines ?? []).map((line) => line.ipas_id).filter((id) => wanted.has(id)));
       for (const id of named) {
         const list = byIpas.get(id) ?? [];
         list.push(slip);
@@ -240,13 +244,19 @@ export const transmittalService = {
    * database returns only what the caller may read.
    */
   async list({ state = null, priority = null, preparedBy = null } = {}) {
-    let query = supabase.from("transmittals").select(TRANSMITTAL_LIST_SELECT).order("created_at", { ascending: false });
-    if (state) query = query.eq("state", state);
-    if (priority) query = query.eq("priority", priority);
-    if (preparedBy) query = query.eq("prepared_by", preparedBy);
-    const { data, error } = await query;
-    if (error) throw error;
-    return (data ?? []).map((row) => ({
+    // Paged: the list grows with every slip, past the 1,000 rows one read returns.
+    const rows = await fetchAllRows(() => {
+      let query = supabase
+        .from("transmittals")
+        .select(TRANSMITTAL_LIST_SELECT)
+        .order("created_at", { ascending: false })
+        .order("id");
+      if (state) query = query.eq("state", state);
+      if (priority) query = query.eq("priority", priority);
+      if (preparedBy) query = query.eq("prepared_by", preparedBy);
+      return query;
+    });
+    return rows.map((row) => ({
       id: row.id,
       number: row.number,
       preparedOn: row.prepared_on,

@@ -1,4 +1,5 @@
 import { supabase } from "../lib/supabase";
+import { fetchAllRows, fetchAllRowsIn } from "../lib/fetchAllRows";
 import { IPAS_STATE } from "../constants/ipas";
 import { ORDER_GROUP } from "../constants/orderMonitoring";
 import { TRANSMITTAL_RATING } from "../constants/transmittals";
@@ -93,13 +94,14 @@ const weightOf = (row) =>
 
 /** The IPAS as the list reads it: every non-cancelled row, each with its standing, loaded in bulk. */
 async function loadOrders(today) {
-  const { data, error } = await supabase
-    .from("ipas")
-    .select("*, status_steps:ipas_status_steps(step, reached_on)")
-    .neq("state", IPAS_STATE.CANCELLED)
-    .order("created_at", { ascending: false });
-  if (error) throw error;
-  const ipasRows = data ?? [];
+  const ipasRows = await fetchAllRows(() =>
+    supabase
+      .from("ipas")
+      .select("*, status_steps:ipas_status_steps(step, reached_on)")
+      .neq("state", IPAS_STATE.CANCELLED)
+      .order("created_at", { ascending: false })
+      .order("id"),
+  );
   if (ipasRows.length === 0) return [];
 
   const ids = ipasRows.map((row) => row.id);
@@ -195,9 +197,16 @@ async function loadOrders(today) {
 /** Every SOR each IPAS names, from `ipas_sor_headers` (one call for the list). */
 async function readSors(ids) {
   const byIpas = new Map();
-  const { data, error } = await supabase.rpc("ipas_sor_headers", { p_ipas_ids: ids });
-  if (error) throw error;
-  for (const row of data ?? []) {
+  const rows = await fetchAllRows(() =>
+    supabase
+      .rpc("ipas_sor_headers", { p_ipas_ids: ids })
+      // The function's own order (SOR reference, then code), with the ids to make it unique for paging.
+      .order("sales_reference", { ascending: true, nullsFirst: false })
+      .order("sor_code")
+      .order("ipas_id")
+      .order("opportunity_id"),
+  );
+  for (const row of rows) {
     const list = byIpas.get(row.ipas_id) ?? [];
     list.push(row);
     byIpas.set(row.ipas_id, list);
@@ -208,9 +217,10 @@ async function readSors(ids) {
 /** Each IPAS's payments (for the With P.O.P proof), one query for the list. */
 async function readPayments(ids) {
   const byIpas = new Map();
-  const { data, error } = await supabase.from("ipas_payments").select("*").in("ipas_id", ids);
-  if (error) throw error;
-  for (const row of data ?? []) {
+  const rows = await fetchAllRowsIn(ids, (chunk) =>
+    supabase.from("ipas_payments").select("*").in("ipas_id", chunk).order("id"),
+  );
+  for (const row of rows) {
     const list = byIpas.get(row.ipas_id) ?? [];
     list.push(row);
     byIpas.set(row.ipas_id, list);
@@ -225,13 +235,15 @@ async function readPayments(ids) {
  */
 async function readCostsCompleteAt(ids) {
   const latest = new Map();
-  const { data, error } = await supabase
-    .from("ipas_events")
-    .select("ipas_id, detail, created_at")
-    .in("ipas_id", ids)
-    .eq("kind", "header_changed");
-  if (error) throw error;
-  for (const event of data ?? []) {
+  const events = await fetchAllRowsIn(ids, (chunk) =>
+    supabase
+      .from("ipas_events")
+      .select("ipas_id, detail, created_at")
+      .in("ipas_id", chunk)
+      .eq("kind", "header_changed")
+      .order("id"),
+  );
+  for (const event of events) {
     const to = event.detail?.fields?.computation_status?.to;
     if (!isLandedCostFinal(to)) continue;
     const previous = latest.get(event.ipas_id);

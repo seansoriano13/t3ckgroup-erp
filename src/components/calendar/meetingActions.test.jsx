@@ -3,6 +3,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { meetingActions } from './meetingActions.js';
 import MeetingActions from './MeetingActions.jsx';
+import { meetingRequestService } from '@/services/meetingRequestService';
 
 let mockUser = { id: 'ana' };
 vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ user: mockUser }) }));
@@ -10,7 +11,10 @@ vi.mock('@/utils/permissions', () => ({
   getPermissionContext: (u) => ({ isHr: Boolean(u?.is_hr), isSuperAdmin: false }),
 }));
 vi.mock('./MeetingRequestDialog', () => ({ default: () => null }));
-vi.mock('@/services/meetingRequestService', () => ({ meetingRequestService: { getRequest: vi.fn(), cancel: vi.fn() } }));
+vi.mock('@/services/meetingRequestService', async (importOriginal) => ({
+  ...(await importOriginal()),
+  meetingRequestService: { getRequest: vi.fn(), cancel: vi.fn(), cancelSeriesFrom: vi.fn(), seriesDates: vi.fn() },
+}));
 
 const FUTURE = '2099-01-01T01:00:00.000Z';
 const PAST = '2020-01-01T01:00:00.000Z';
@@ -95,5 +99,66 @@ describe('MeetingActions', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.getByText(/It comes off the Calendar at once/)).toBeInTheDocument();
     expect(screen.queryByText(/Venue/)).toBeNull();
+  });
+});
+
+describe('a date of a repeating series (#1602)', () => {
+  const dateOfSeries = { id: 'm1', status: 'APPROVED', startsAt: FUTURE, applicantId: 'ana', inSeries: true };
+  const rows = [
+    { id: 'm1', starts_at: FUTURE, status: 'APPROVED', series_changed: false },
+    { id: 'm2', starts_at: '2099-01-08T01:00:00.000Z', status: 'APPROVED', series_changed: true },
+    { id: 'm3', starts_at: '2099-01-15T01:00:00.000Z', status: 'APPROVED', series_changed: false },
+  ];
+
+  it('asks "This meeting only" or "This and the following" when Edit is pressed', async () => {
+    mockUser = { id: 'ana' };
+    meetingRequestService.seriesDates.mockResolvedValue(rows);
+    renderActions(dateOfSeries);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(await screen.findByRole('radio', { name: /This meeting only/ })).toBeChecked();
+    const following = screen.getByRole('radio', { name: /This and the following/ });
+    expect(following).toBeEnabled();
+    // It says how many later dates it reaches, and that the one changed on its own is overwritten.
+    fireEvent.click(following);
+    expect(await screen.findByText(/2 later dates change/)).toBeInTheDocument();
+    expect(screen.getByTestId('scope-overwrite-warning')).toHaveTextContent('1 later date was changed on its own');
+  });
+
+  it('offers only "This meeting only" once the date has passed', () => {
+    mockUser = { id: 'ana' };
+    renderActions({ ...dateOfSeries, startsAt: PAST });
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(screen.getByRole('radio', { name: /This meeting only/ })).toBeChecked();
+    expect(screen.getByRole('radio', { name: /This and the following/ })).toBeDisabled();
+    expect(screen.getByText(/only this meeting can change/)).toBeInTheDocument();
+  });
+
+  it('asks the same two questions when Cancel is pressed, and cancels the following dates in one call', async () => {
+    mockUser = { id: 'ana' };
+    meetingRequestService.seriesDates.mockResolvedValue(rows);
+    meetingRequestService.cancelSeriesFrom.mockResolvedValue({});
+    renderActions(dateOfSeries);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(await screen.findByRole('radio', { name: /This and the following/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel request' }));
+    await vi.waitFor(() => expect(meetingRequestService.cancelSeriesFrom).toHaveBeenCalledWith(expect.objectContaining({ requestId: 'm1' })));
+    expect(meetingRequestService.cancel).not.toHaveBeenCalled();
+  });
+
+  it('cancels one date alone by default', async () => {
+    mockUser = { id: 'ana' };
+    meetingRequestService.seriesDates.mockResolvedValue(rows);
+    meetingRequestService.cancel.mockResolvedValue({});
+    renderActions(dateOfSeries);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel request' }));
+    await vi.waitFor(() => expect(meetingRequestService.cancel).toHaveBeenCalledWith(expect.objectContaining({ requestId: 'm1' })));
+  });
+
+  it('does not ask for a single Activity', () => {
+    mockUser = { id: 'ana' };
+    renderActions({ ...dateOfSeries, inSeries: false });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByTestId('series-scope')).toBeNull();
   });
 });

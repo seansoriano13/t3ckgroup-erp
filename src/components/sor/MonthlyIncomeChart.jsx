@@ -45,7 +45,7 @@ export default function MonthlyIncomeChart({ series, empty }) {
           icon={ShoppingBag}
           title={empty.title}
           description={empty.description}
-          className="min-h-[180px] py-8"
+          className="py-6"
         />
       ) : (
         <div className="h-[260px] w-full">

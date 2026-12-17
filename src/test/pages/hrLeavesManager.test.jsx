@@ -400,7 +400,7 @@ describe('HrLeavesManagerPage', () => {
       renderAt();
       const button = await screen.findByRole('button', { name: /File for Employee/i });
       expect(button.className).not.toMatch(/uppercase/);
-      expect(button.className).toMatch(/bg-foreground/);
+      expect(button.className).toMatch(/bg-primary-action/);
       expect(button.className).toMatch(/h-8/);
     });
 

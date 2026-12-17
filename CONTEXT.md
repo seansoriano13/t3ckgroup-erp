@@ -246,11 +246,11 @@ _Avoid_: Absent, AWOL, Unpaid leave
 ### Memos
 
 **Memo**:
-A numbered notice HR posts to everyone or to chosen departments. It stays pinned on every page for a set number of hours (24 unless HR picks another), then lives on the Memos page. Not a Broadcast, which is a short system message that expires.
+A numbered notice HR posts to everyone or to chosen departments. The document HR uploads is the Memo itself, not an attachment to it. It stays pinned on every page for a set number of hours (24 unless HR picks another), then lives on the Memos page. Not a Broadcast, which is a short system message that expires.
 _Avoid_: Announcement, Broadcast, Notice
 
 **Memo Acknowledgement**:
-An employee's e-signature on a Memo, saying they have read and understood it. A small fix to a Memo keeps the acknowledgements; a new version asks everyone again.
+An employee's e-signature on a Memo, saying they have read and understood it. A small fix to a Memo keeps the acknowledgements; a new version asks everyone again. Anyone who can open a Memo can see who has signed it and who has not; the signatures themselves are for HR only.
 _Avoid_: Read receipt, Seen
 
 ### Meetings & Calendar
@@ -904,8 +904,10 @@ ours is not argued with); it is used only for the blank-pesos estimate and for a
 quiet typo check that warns when a payment's worked-out rate is under a tenth or
 over ten times it. The rate that reaches a final Landed Cost is always the one
 actually paid (the IPAS's Forex rate); until a foreign-currency payment's pesos are
-recorded, its Landed Cost may be shown at the Reference Rate, marked as an estimate
-and never stored.
+recorded, its Landed Cost may be shown at the Reference Rate, marked as a Draft
+and never stored. With nothing paid yet, the Draft Landed Cost uses the rate of the
+day the IPAS was raised, and an ask in a third currency the rate of the day it was
+asked (ADR 0060).
 Never presented as live — a bid that revalued itself overnight could not
 be signed — so it is a fact with a date on it, the way Stock Availability is,
 and a failed fetch keeps the last good rate under its own stale date rather than
@@ -1232,6 +1234,13 @@ or 2 approval. Its one exception is section 3, which vouches for the Landed Cost
 a change that moves the Landed Cost clears section 3's Submitted and Approved.
 _Avoid_: Fee (unqualified), Expense, Importation (as a noun)
 
+**Blank Charge**:
+A Charge on an IPAS whose amount is not filled in yet. It counts as zero in the
+Draft Landed Cost, is named in the draft's why line, and keeps Landed Cost a Draft
+until it is filled in or removed. LC Odoo Done cannot be marked while one is
+blank.
+_Avoid_: Empty charge, Missing charge
+
 **Transmittal**:
 The numbered slip goods travel on after they are bought — the company's
 Transmittal Form, numbered TG03-525, TG03-526 and on — from where they came
@@ -1337,13 +1346,17 @@ every screen, in one of two states: the **Draft Landed Cost** until it is
 confirmed, then the **Final Landed Cost**. The draft also counts every Charge or
 Freight asked for and not paid yet, at the amount asked; once it is paid, the
 amount paid takes its place. An ask in the PO's currency is turned into pesos at
-the IPAS's Forex rate; one in any other currency is left out of the draft, which
-says so. It is final only while all three hold: Purchasing has marked it final
-(Computation status LC Odoo Done), every payment has its pesos, and no ask is
-open. Purchasing may mark it final with an ask still open; it reads Draft until
+the IPAS's Forex rate; one in any other currency at the Reference Rate of the day
+it was asked, and it is left out only when that currency has no rate, which the
+draft says. A Blank Charge counts as zero in the draft. A foreign-currency PO with
+nothing paid yet is converted at the Reference Rate of the day the IPAS was
+raised, so the draft always has a figure unless that currency has no rate (ADR
+0060). It is final only while all of these hold: Purchasing has marked it final
+(Computation status LC Odoo Done), at least one payment is recorded and every
+payment has its pesos, no ask is open, and no charge is blank. Purchasing may mark it final with an ask still open; it reads Draft until
 that ask is paid. An ask opened after it is final turns it back into a Draft.
 The screen says only Draft or Final, with one line saying why a draft is still a
-draft. The basis every
+draft, naming each open ask and each Blank Charge. The basis every
 markup and income figure is taken from. Section 3's approval vouches for one
 Landed Cost: when it changes, section 3 is cleared and approved again.
 _Avoid_: Cost, Unit Cost, Acquire Cost, Local Cost, Provisional and Estimate (the

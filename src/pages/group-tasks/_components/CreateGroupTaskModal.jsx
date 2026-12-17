@@ -658,7 +658,8 @@ export default function CreateGroupTaskModal({
             </div>
 
             {sourceOptions.length > 0 && (
-              <div className="px-5 py-2 border-b border-border flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2">
+              <div className="px-6 py-2 border-b border-border flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2">
+                {/* 24px in, like the title and fields above it and the member's fields below. */}
                 <span className="text-label font-bold text-muted-foreground uppercase tracking-widest">
                   Add a whole Team or Group
                 </span>

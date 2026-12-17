@@ -70,7 +70,8 @@ export default function BalancesTable({ employees, pendingLeaves, onOpenPerson }
         {employees.length === 0 ? (
           <EmptyState icon={Scale} title="No employees match" description="Clear the search or company filter." />
         ) : (
-          <Table stackOnPhone tableId="hr-balances" className="lg:min-w-[900px]">
+          // 880px, not 900: a 1024px laptop leaves the card 892px, so the last column no longer gets cut off at the right.
+          <Table stackOnPhone tableId="hr-balances" className="lg:min-w-[880px]">
             <TableHeader>
               <TableRow className="bg-muted/40 hover:bg-muted/40">
                 <SortHead id="name" phone="title" sortKey="name" sort={tableSort} onSort={toggleSort}>Employee</SortHead>
@@ -136,10 +137,12 @@ export default function BalancesTable({ employees, pendingLeaves, onOpenPerson }
   );
 }
 
+// Phone cards: the figure starts where the other values start (it sat right-aligned in its box,
+// out of line with Company), and the bar takes the rest of the line instead of shrinking to nothing.
 function Bar({ value, max, tone }) {
   return (
-    <span className="flex items-center gap-3">
-      <span className="w-12 text-right font-mono tabular-nums text-foreground">{value}</span>
+    <span className="flex items-center gap-3 max-md:flex-1">
+      <span className="w-12 text-right font-mono tabular-nums text-foreground max-md:w-8 max-md:shrink-0 max-md:text-left">{value}</span>
       <span className="h-2 flex-1 overflow-hidden rounded-full bg-muted" aria-hidden>
         <span className={`block h-full rounded-full ${tone}`} style={{ width: `${(value / max) * 100}%` }} />
       </span>

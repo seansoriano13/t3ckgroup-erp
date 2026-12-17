@@ -366,7 +366,7 @@ export default function RoleSwitcher() {
               <Button
                 onClick={() => handleApply()}
                 disabled={switching}
-                className="w-full h-11 bg-[#111827] flex items-center justify-center gap-2 hover:bg-mauve-12 text-primary-foreground text-[13px] font-bold rounded-lg transition-all shadow-lg active:scale-[0.97] disabled:opacity-50"
+                className="w-full h-11 flex items-center justify-center gap-2 text-[13px] font-bold rounded-lg transition-all shadow-lg active:scale-[0.97] disabled:opacity-50"
               >
                 {switching ? (
                   <Spinner size="sm" />

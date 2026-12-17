@@ -42,7 +42,8 @@ export default function EvaluationBar({ matrix, opportunityId, actorId, nameOf, 
 
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-border/70 bg-card/50 px-4 py-3" data-testid="evaluation-bar">
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+      {/* The title and verdict keep at least 16rem, so on a phone the approval badge drops under them instead of squeezing the title onto two lines. */}
+      <div className="flex min-w-[min(100%,16rem)] flex-1 flex-wrap items-center gap-x-3 gap-y-1">
         <span className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
           <ClipboardCheck size={14} aria-hidden="true" />
           Evaluation of Specification

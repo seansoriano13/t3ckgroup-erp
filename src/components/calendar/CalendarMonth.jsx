@@ -10,7 +10,7 @@ import { formatEntryTime } from './entryFormat.js';
 import { monthWeeks } from './monthWeeks.js';
 import { entriesToBars, entryUnderClick } from './peopleRows.js';
 import { TIME_OFF_KINDS, isMultiDayActivity, shortName, time12 } from './entrySpan.js';
-import { KindDot } from './calendarParts.jsx';
+import { KindDot, SeriesMark } from './calendarParts.jsx';
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 // Weekends are narrower (the office works Monday to Friday), except on a phone, where every day needs the room.
@@ -126,14 +126,24 @@ function Week({ fill, week, entries, selectedYmd, todayYmd, onSelectDay, onOpenD
                   tabIndex={-1}
                   onClick={() => onOpenEntry(e)}
                   title={`${e.title || styleOf(e).label} · ${e.employee?.name} · ${formatEntryTime(e)}`}
+                  data-testid="month-line"
+                  data-pending={e.status === 'PENDING' || undefined}
+                  // The title wins the room: the line is clipped to its own day, the time shows only on a weekday
+                  // from the laptop band up (the day panel always has it), and the repeat mark steps aside when the
+                  // line is narrow (it stays for a screen reader).
                   className={cn(
-                    'pointer-events-auto h-5 min-w-0 justify-start gap-1.5 rounded-md px-1 text-xs font-medium',
-                    e.status === 'PENDING' && 'italic text-muted-foreground',
+                    '@container pointer-events-auto h-5 min-w-0 justify-start gap-1.5 overflow-hidden rounded-md px-1 text-xs font-medium',
+                    e.status === 'PENDING' && 'border-dashed border-mauve-9 italic text-muted-foreground',
                   )}
                 >
                   <KindDot kind={e.kind} entry={e} />
-                  <span className="font-mono text-xs tabular-nums text-muted-foreground">{time12(e.starts_at)}</span>
-                  <span className="truncate">{lineText(e)}</span>
+                  {i < 5 && (
+                    <span data-testid="month-line-time" className="hidden text-xs tabular-nums text-muted-foreground lg:inline">
+                      {time12(e.starts_at)}
+                    </span>
+                  )}
+                  <span className="min-w-0 truncate">{lineText(e)}</span>
+                  <SeriesMark entry={e} className="@max-[7.5rem]:sr-only" />
                 </Button>
               ))}
               {extra > 0 && (
@@ -230,7 +240,7 @@ export default function CalendarMonth({ anchor, entries, onOpenEntry, todayYmd, 
       ref={grid}
       onKeyDown={onKeyDown}
       className={cn(
-        'flex flex-col overflow-hidden rounded-2xl border border-mauve-5 bg-background',
+        'flex flex-col overflow-hidden rounded-xl border border-mauve-5 bg-background',
         fill ? 'min-h-0 flex-1' : 'laptop:h-[max(22rem,calc(100dvh-16rem))]',
       )}
       role="group"

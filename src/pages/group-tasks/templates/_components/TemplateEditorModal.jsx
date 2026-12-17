@@ -16,6 +16,7 @@ import { cleanChecklistForSave } from "@/utils/checklist";
 import { Input } from "@/components/ui/input";
 
 import { Textarea } from "@/components/ui/textarea";
+import { useIsPhone } from "@/hooks/useScreenBand";
 /**
  * TemplateEditorModal — create/edit a Group Task Template.
  *
@@ -46,6 +47,8 @@ export default function TemplateEditorModal({
   const [selectedMemberId, setSelectedMemberId] = useState(null);
 
   const nameRef = useRef(null);
+  // A phone cuts the long placeholders off mid-word, so it gets the short version of each.
+  const phone = useIsPhone();
   const queryClient = useQueryClient();
 
   const { data: roles = [], isLoading: isRolesLoading } = useQuery({
@@ -221,7 +224,9 @@ export default function TemplateEditorModal({
             <form
               id="template-editor-form"
               onSubmit={handleSubmit}
-              className="flex-1 flex flex-col min-h-0"
+              // Scrolls, as the New Group Task form does: below laptop width the member editor stacks
+              // under the fields and ran under the footer, out of reach (Add checklist showed through it).
+              className="flex-1 flex flex-col min-h-0 overflow-y-auto"
             >
               {/* TEMPLATE-LEVEL FIELDS */}
               <div className="shrink-0 px-6 pt-5 pb-4 border-b border-border/60">
@@ -231,7 +236,7 @@ export default function TemplateEditorModal({
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Template Name (e.g. Monthly Safety Audit)"
+                  placeholder={phone ? "Template Name" : "Template Name (e.g. Monthly Safety Audit)"}
                   containerClassName="w-full mb-2" className="border-0 bg-transparent rounded-none px-0 py-0 shadow-none focus-visible:ring-0 h-auto text-xl font-semibold text-foreground bg-transparent outline-none placeholder:text-mauve-6 border-b border-transparent focus-visible:border-primary pb-1"
                   autoComplete="off"
                 />
@@ -244,7 +249,7 @@ export default function TemplateEditorModal({
                       type="text"
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
-                      placeholder="Default group task title (optional — leave blank to type it fresh each time)"
+                      placeholder={phone ? "Default group task title (optional)" : "Default group task title (optional — leave blank to type it fresh each time)"}
                       containerClassName="w-full" className="h-auto bg-card border border-border rounded-lg px-3 py-2 text-[13px] text-foreground outline-none focus:border-primary/50 transition-colors"
                     />
                     <Textarea

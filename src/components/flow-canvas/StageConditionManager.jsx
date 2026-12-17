@@ -296,7 +296,8 @@ export default function StageConditionManager({ stageId, disabled = false }) {
           )}
         </Dropdown>
         {editingId && (
-          <p className="mt-1 text-[10px] text-muted-foreground">
+          // Same hint size as the rest of the flow editor's settings.
+          <p className="mt-1 text-xs text-muted-foreground">
             Kind is fixed once saved. Archive this condition and add a new one to change it.
           </p>
         )}

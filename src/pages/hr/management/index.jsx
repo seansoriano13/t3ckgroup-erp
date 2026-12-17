@@ -27,6 +27,7 @@ import { Button } from "@/components/ui/button";
 import HRFormModal from "../../../components/hr/HRFormModal";
 import EmployeeForm from "../../../components/hr/EmployeeForm";
 import EmployeeFilterBar from "../../../components/hr/EmployeeFilterBar";
+import FilterBar from "../../../components/ui/FilterBar";
 import { confirmActionToast, confirmDeleteToast } from "../../../components/ui/CustomToast";
 import { silService } from "../../../services/silService";
 import { offsetService } from "../../../services/offsetService";
@@ -41,7 +42,7 @@ import {
 import { useIsPhone } from "@/hooks/useScreenBand";
 
 /** Super Admins only: copies the employee UUID so it never has to be shown. */
-function CopyIdButton({ id, className = "" }) {
+function CopyIdButton({ id, className = "", iconOnPhone = false }) {
   const copy = async (e) => {
     e.stopPropagation();
     try {
@@ -57,9 +58,11 @@ function CopyIdButton({ id, className = "" }) {
       variant="ghost"
       size="xs"
       onClick={copy}
+      title="Copy ID"
       className={`text-muted-foreground hover:text-foreground ${className}`}
     >
-      <Copy /> Copy ID
+      {/* In the window header on a phone only the icon shows, so "Copy ID" is not cut by the buttons beside it. */}
+      <Copy /> <span className={iconOnPhone ? "max-sm:sr-only" : undefined}>Copy ID</span>
     </Button>
   );
 }
@@ -68,6 +71,10 @@ function CopyIdButton({ id, className = "" }) {
 const STICKY_ACTIONS = "sticky right-0 z-[1] text-right";
 // Balances and Role Flags only fit from 1600px; below that they live in the Edit window.
 const WIDE_ONLY = "hidden min-[1600px]:table-cell";
+// Its own column from 1440 to 1599px; from 1600px it sits under the department (the page does not get wider).
+const SUB_DEPT_COLUMN = "hidden min-[1440px]:max-[1599.98px]:table-cell";
+// Hidden from 768 to 1023px only: the phone cards and laptops still show it.
+const TABLET_HIDDEN = "md:max-lg:hidden";
 
 export default function EmployeeManagement() {
   const queryClient = useQueryClient();
@@ -75,6 +82,7 @@ export default function EmployeeManagement() {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState("employees");
   const [categoryAddOpen, setCategoryAddOpen] = useState(false);
+  const [categorySearch, setCategorySearch] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [deptFilter, setDeptFilter] = useState("ALL");
   const [subDeptFilter, setSubDeptFilter] = useState("ALL");
@@ -297,11 +305,15 @@ export default function EmployeeManagement() {
         }
         tabs={
           phone ? (
+            // Full width and 36px tall, like the section picker other pages show on a phone.
             <SelectField
               aria-label="Section"
               options={viewTabs}
               value={activeTab}
               onChange={setActiveTab}
+              size="sm"
+              containerClassName="w-full"
+              className="w-full"
             />
           ) : (
             <TabGroup
@@ -314,7 +326,9 @@ export default function EmployeeManagement() {
           )
         }
         toolbar={
-          activeTab === "employees" && (
+          activeTab === "categories" ? (
+            <FilterBar search={{ value: categorySearch, onChange: setCategorySearch, placeholder: "Search categories…" }} />
+          ) : activeTab === "employees" && (
             <EmployeeFilterBar
               filters={{
                 searchTerm,
@@ -339,22 +353,26 @@ export default function EmployeeManagement() {
       >
         {activeTab === "employees" ? (
           <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
+            {/* Table brings its own sideways scroll box, so the frame holds no second one. */}
             <div className="overflow-hidden rounded-xl border border-border bg-card">
-            <div className="overflow-x-auto">
               <Table scrollCue stackOnPhone tableId="hr-employees" className="whitespace-nowrap">
                 <TableHeader>
                   <TableRow>
                     <TableHead id="name" phone="title">Name</TableHead>
-                    <TableHead id="email" phone="meta">Email</TableHead>
-                    <TableHead id="department" phone="meta">Department</TableHead>
-                    {/* Sub-department only has room from 1440px. */}
-                    <TableHead id="sub-dept" phone="hide" className="hidden min-[1440px]:table-cell">Sub-Dept</TableHead>
+                    {/* Email and Company make room for Role and Status on a tablet: the email moves under the name. */}
+                    <TableHead id="email" phone="meta" className={TABLET_HIDDEN}>Email</TableHead>
+                    {/* On a tablet the department moves under the role, so Status keeps its room. */}
+                    <TableHead id="department" phone="meta" className={TABLET_HIDDEN}>Department</TableHead>
+                    {/* Sub-department only has room from 1440px. From 1600px Balances and Role Flags join, and the page stays the
+                        same width, so the sub-department moves under the department instead of pushing Role Flags under Actions. */}
+                    <TableHead id="sub-dept" phone="hide" className={SUB_DEPT_COLUMN}>Sub-Dept</TableHead>
                     <TableHead id="role" phone="badge">Role</TableHead>
                     <TableHead id="status" phone="hide">Status</TableHead>
-                    <TableHead id="company" phone="hide">Company</TableHead>
+                    <TableHead id="company" phone="hide" className={TABLET_HIDDEN}>Company</TableHead>
                     <TableHead id="balances" phone="hide" className={WIDE_ONLY}>Balances</TableHead>
                     <TableHead id="role-flags" phone="hide" className={WIDE_ONLY}>Role Flags</TableHead>
-                    <TableHead id="actions" phone="meta" className={`${STICKY_ACTIONS} bg-muted`}>Actions</TableHead>
+                    {/* Solid, but the same shade as the rest of the heading row (muted at half over the card), not a darker block. */}
+                    <TableHead id="actions" phone="meta" className={`${STICKY_ACTIONS} bg-[color-mix(in_oklab,var(--muted)_50%,var(--card))]`}>Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -380,49 +398,66 @@ export default function EmployeeManagement() {
                         onClick={() => handleEdit(emp)}
                         className="group cursor-pointer"
                       >
-                        <TableCell className="text-sm font-bold text-foreground flex items-center gap-3">
-                          <Avatar
-                            src={resolvedAvatars[emp.id]}
-                            name={emp.name}
-                            size="md"
-                            className="size-8"
-                          />
-                          <div className="truncate">
-                            <p className="font-black text-foreground">
-                              <HighlightText
-                                text={emp.name}
-                                search={searchTerm}
-                              />
-                            </p>
+                        <TableCell className="text-sm font-bold text-foreground">
+                          {/* The flex sits on an inner box: a flex table cell drifts out of line with its row. */}
+                          <div className="flex items-center gap-3">
+                            <Avatar
+                              src={resolvedAvatars[emp.id]}
+                              name={emp.name}
+                              size="md"
+                              className="size-8 shrink-0"
+                            />
+                            <div className="min-w-0 truncate">
+                              <p className="font-black text-foreground">
+                                <HighlightText
+                                  text={emp.name}
+                                  search={searchTerm}
+                                />
+                              </p>
+                              <p className="hidden max-w-[14rem] truncate text-xs font-normal text-muted-foreground md:max-lg:block" title={emp.email}>
+                                <HighlightText text={emp.email} search={searchTerm} />
+                              </p>
 
-                            {!!user?.isSuperAdmin && emp.id && <CopyIdButton id={emp.id} />}
+                              {/* -ml-2 cancels the button padding so the icon lines up under the name. */}
+                              {!!user?.isSuperAdmin && emp.id && <CopyIdButton id={emp.id} className="-ml-2" />}
+                            </div>
                           </div>
                         </TableCell>
-                        {/* Below 1440 the email is clipped so Company never slides under Actions. */}
+                        {/* Below 1440 the email is clipped so Company never slides under Actions.
+                            On a phone card the email wraps instead, so the whole address shows. */}
                         <TableCell
-                          className="text-sm text-muted-foreground max-w-[12rem] truncate min-[1440px]:max-w-none"
+                          className={`text-sm text-muted-foreground max-w-[12rem] truncate min-[1440px]:max-w-none max-md:max-w-none max-md:whitespace-normal max-md:break-all ${TABLET_HIDDEN}`}
                           title={emp.email}
                         >
                           <HighlightText text={emp.email} search={searchTerm} />
                         </TableCell>
 
-                        <TableCell className="text-sm text-muted-foreground">
+                        <TableCell className={`text-sm text-muted-foreground ${TABLET_HIDDEN}`}>
                           <HighlightText
                             text={emp.department || "-"}
                             search={searchTerm}
                           />
+                          {emp.subDepartment && (
+                            <p className="hidden text-xs min-[1600px]:block">
+                              <HighlightText text={emp.subDepartment} search={searchTerm} />
+                            </p>
+                          )}
                         </TableCell>
-                        <TableCell className="hidden text-sm text-muted-foreground min-[1440px]:table-cell">
+                        <TableCell className={`text-sm text-muted-foreground ${SUB_DEPT_COLUMN}`}>
                           <HighlightText
                             text={emp.subDepartment || "-"}
                             search={searchTerm}
                           />
                         </TableCell>
-                        <TableCell className="text-sm text-foreground font-semibold">
+                        {/* On a phone card a long role wraps at the right, so the name beside it is not cut off. */}
+                        <TableCell className="text-sm text-foreground font-semibold max-md:max-w-[7rem] max-md:text-right">
                           <HighlightText
                             text={emp.role || "-"}
                             search={searchTerm}
                           />
+                          <p className="hidden text-xs font-normal text-muted-foreground md:max-lg:block">
+                            <HighlightText text={emp.department || "-"} search={searchTerm} />
+                          </p>
                         </TableCell>
                         <TableCell className="text-sm">
                           {emp.employment_status ? (
@@ -440,7 +475,7 @@ export default function EmployeeManagement() {
                             <span className="text-muted-foreground text-xs italic">-</span>
                           )}
                         </TableCell>
-                        <TableCell className="text-sm">
+                        <TableCell className={`text-sm ${TABLET_HIDDEN}`}>
                           {emp.company?.name ? (
                             <span className="text-muted-foreground">{emp.company.name}</span>
                           ) : (
@@ -535,13 +570,13 @@ export default function EmployeeManagement() {
                   )}
                 </TableBody>
               </Table>
-            </div>
+            
             {!isError && !isLoading && filteredEmployees.length > 0 && <TablePager {...paging} noun="employees" />}
             </div>
           </div>
         ) : activeTab === "categories" ? (
           <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
-            <HRCategoriesConfig addOpen={categoryAddOpen} onAddOpenChange={setCategoryAddOpen} />
+            <HRCategoriesConfig addOpen={categoryAddOpen} onAddOpenChange={setCategoryAddOpen} searchTerm={categorySearch} />
           </div>
         ) : (
           <div className="animate-in fade-in slide-in-from-bottom-2 duration-300 space-y-6">
@@ -653,7 +688,7 @@ function EmployeeFormModal({ isOpen, employee, onClose }) {
               parts.push(`${approvedFutureSil.length} approved SIL leave${approvedFutureSil.length > 1 ? "s" : ""} (${hrs} hrs)`);
             }
             if (approvedFutureOffset.length) {
-              const hrs = approvedFutureOffset.reduce((s, l) => s + (parseFloat(l.hours) || 0), 0);
+              const hrs = approvedFutureOffset.reduce((s, l) => s + (parseFloat(l.approved_hours ?? l.hours) || 0), 0);
               parts.push(`${approvedFutureOffset.length} approved Offset${approvedFutureOffset.length > 1 ? "s" : ""} (${hrs} hrs)`);
             }
 
@@ -683,7 +718,7 @@ function EmployeeFormModal({ isOpen, employee, onClose }) {
         isEditing ? (
           <span className="inline-flex items-center gap-2">
             Update details & access
-            {!!user?.isSuperAdmin && employee.id && <CopyIdButton id={employee.id} />}
+            {!!user?.isSuperAdmin && employee.id && <CopyIdButton id={employee.id} iconOnPhone />}
           </span>
         ) : (
           "Define system access & roles"

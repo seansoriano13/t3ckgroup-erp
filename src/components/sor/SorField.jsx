@@ -171,7 +171,9 @@ export function SelectField({
         required={required}
         aria-labelledby={labelId}
         error={error}
-        className={`w-full h-auto rounded-none border-0 bg-transparent p-0 shadow-none focus-visible:ring-0 aria-invalid:ring-0 dark:bg-transparent data-[popup-open]:bg-transparent data-[popup-open]:ring-0 text-sm font-medium data-placeholder:text-muted-foreground/50`}
+        // data-[size=default]:h-auto: the shared trigger's 46px height (a data-size class) beat plain h-auto,
+        // so a select sat 26px taller than the text and date fields beside it.
+        className={`w-full h-auto data-[size=default]:h-auto rounded-none border-0 bg-transparent p-0 shadow-none focus-visible:ring-0 aria-invalid:ring-0 dark:bg-transparent data-[popup-open]:bg-transparent data-[popup-open]:ring-0 text-sm font-medium data-placeholder:text-muted-foreground/50`}
       />
       <FieldError>{error}</FieldError>
     </div>

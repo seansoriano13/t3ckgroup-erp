@@ -60,6 +60,6 @@ describe("Release Notes on PageShell", () => {
     const tabs = within(screen.getByTestId("page-tabs"))
     expect(tabs.getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true")
     expect(tabs.getByRole("tab", { name: "SORs" })).toBeInTheDocument()
-    expect(tabs.getByRole("tab", { name: "Purchasing (Beta)" })).toBeInTheDocument()
+    expect(tabs.getByRole("tab", { name: "Calendar & Activities" })).toBeInTheDocument()
   })
 })

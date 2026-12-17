@@ -112,7 +112,8 @@ export function ProductRow({ product, index, count, onChange, onRemove, uploader
           />
         </FieldBox>
         <FieldBox bare label="Unit">
-          <SelectField options={unitOptions} value={product.unit || defaultUnit} onChange={set("unit")} />
+          {/* 40px tall and full width: the same height as Quantity beside it, and the full width of its column. */}
+          <SelectField options={unitOptions} value={product.unit || defaultUnit} onChange={set("unit")} className="w-full data-[size=default]:h-10" />
         </FieldBox>
       </div>
       <FieldBox bare label="What is it for?">

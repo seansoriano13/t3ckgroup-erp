@@ -7,6 +7,8 @@ import { Paperclip, Pencil, Trash2 } from "lucide-react";
 import { Button } from "../ui/button";
 import { ExternalLink } from "../ui/external-link";
 import StatusBadge from "../StatusBadge";
+import LinerList from "../record/LinerList";
+import { AskLiners } from "./record/AskRows";
 import IpasAskTableRow from "./IpasAskTableRow";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "../ui/table";
 import { IPAS_PAYMENT_KIND_LABELS } from "../../constants/ipas";
@@ -45,9 +47,81 @@ export default function IpasPaymentsTable({ ipas, canRecord = false, canAsk = fa
   // The grey ask rows carry their own buttons for anyone who may write, even where the rows below are read-only.
   const showActions = canRecord || canAsk;
 
+  const proofOf = (payment) => {
+    const files = paymentProofFiles(payment);
+    if (files.length === 0) return <StatusBadge theme="amber" label="Missing" />;
+    return (
+      <span className="flex flex-col gap-1">
+        {files.map((file, index) => (
+          <ExternalLink key={file.id} href={file.url} className="inline-flex items-center gap-1 text-xs font-medium text-foreground underline underline-offset-2">
+            <Paperclip size={12} aria-hidden="true" />
+            {files.length > 1 ? `View ${index + 1}` : "View"}
+          </ExternalLink>
+        ))}
+      </span>
+    );
+  };
+
   return (
     <div className="space-y-2">
-      <div className="overflow-x-auto rounded-xl border border-mauve-5 bg-card" data-testid="ipas-payments-table">
+      {/* Phone: one liner per payment, amount on the right, as Charges already does; the full sheet is from sm up. */}
+      <div className="sm:hidden" data-testid="ipas-payments-liners">
+        {asks.length > 0 && (
+          <div className="mb-2">
+            <AskLiners asks={asks} currency={currency} canRecord={canAsk} onRecord={onRecordAsk} onEdit={onEditAsk} onWithdraw={onWithdrawAsk} />
+          </div>
+        )}
+        <LinerList
+          label="Payments"
+          empty="No payments recorded yet."
+          rows={rows.map(({ payment, number, pesos, total }) => {
+            const kindLabel = IPAS_PAYMENT_KIND_LABELS[payment.kind] ?? payment.kind;
+            const kindWithPercent = paymentKindWithPercent(payment.kind, realPercent(toCents(payment.amount ?? 0), owed) ?? payment.percent_of_order);
+            return {
+              key: payment.id,
+              main: `${number} · ${kindWithPercent}`,
+              mainWrap: true,
+              subWrap: true,
+              sub: (
+                <>
+                  <span className="block">
+                    {formatDay(payment.paid_on)}
+                    {payment.methodLabel ? ` · ${payment.methodLabel}` : ""}
+                    {payment.check_no ? ` · Check No. ${payment.check_no}` : ""}
+                  </span>
+                  {!isPhp && <span className="block">{pesos === null ? "Pesos not in yet" : `${php(pesos)}${payment.rate ? ` at ${rateText(payment.rate)}` : ""}`}</span>}
+                  {total !== null && total !== pesos && <span className="block">Total with fees {php(total)}</span>}
+                  {payment.paid_before_approval && <StatusBadge theme="amber" label="Paid before approval" />}
+                  <span className="mt-0.5 block">{proofOf(payment)}</span>
+                </>
+              ),
+              quantity: formatAmount(payment.amount, currency),
+              actions: canRecord ? (
+                <span className="inline-flex shrink-0 items-center gap-1">
+                  <Button variant="ghost" size="icon" aria-label={`Edit ${kindLabel ?? "payment"} of ${formatDay(payment.paid_on)}`} onClick={() => onEditPayment(payment)}>
+                    <Pencil />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="text-muted-foreground hover:text-red-11"
+                    aria-label={`Remove ${kindLabel ?? "payment"} of ${formatDay(payment.paid_on)}`}
+                    onClick={() => onRemovePayment(payment)}
+                  >
+                    <Trash2 />
+                  </Button>
+                </span>
+              ) : undefined,
+            };
+          })}
+          total={
+            rows.length > 0
+              ? { label: average ? `Paid · avg ${rateText(average)}` : "Paid", value: formatAmount(paid, currency) }
+              : undefined
+          }
+        />
+      </div>
+      <div className="hidden overflow-x-auto rounded-xl border border-mauve-5 bg-card sm:block" data-testid="ipas-payments-table">
         <Table className="border-separate border-spacing-0">
           <TableHeader className="bg-transparent">
             <TableRow>

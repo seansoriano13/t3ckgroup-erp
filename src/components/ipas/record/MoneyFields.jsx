@@ -594,7 +594,7 @@ export function PaymentsFields({ ipas, form, rows, fresh, canRecord, onRemoveSav
         <EmptyNote>
           No payments recorded yet.
           {canRecord && " Add payment starts one here."}
-          {!form.isPhp && " A foreign-currency Odoo PO needs a payment before Landed Cost can be worked out."}
+          {!form.isPhp && " Until one is, the Draft Landed Cost converts at the Reference Rate."}
         </EmptyNote>
       ) : (
         form.payments.map((row, index) => (
@@ -800,7 +800,7 @@ export function ChargesFields({ ipas, form, rows, fresh, canRecord, onRemoveSave
         <>
           {noAmount > 0 && (
             <p role="status" className="pl-1 text-xs text-amber-11">
-              {noAmount === 1 ? "1 charge has" : `${noAmount} charges have`} no amount. Fill {noAmount === 1 ? "it" : "them"} in or remove {noAmount === 1 ? "it" : "them"}, so Landed Cost can be worked out.
+              {noAmount === 1 ? "1 charge has" : `${noAmount} charges have`} no amount and {noAmount === 1 ? "counts" : "count"} as zero in the Draft Landed Cost. Fill {noAmount === 1 ? "it" : "them"} in or remove {noAmount === 1 ? "it" : "them"} before Landed Cost can be Final.
             </p>
           )}
           {form.charges.map((row, index) => (

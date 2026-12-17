@@ -17,7 +17,7 @@
  * goes through `escapeHtml`, including what `sigBlock` is handed.
  */
 
-import { MARK } from './brandMark';
+import { tgFooterHtml, tgFormCss, tgHeaderHtml, printedLine } from './tgForm';
 import { PAPER_CSS, pageCss } from './paperSet';
 import { escapeHtml as esc, sigBlock } from './sigBlock';
 
@@ -52,6 +52,8 @@ const EXTRA_CSS = `
   .cR .blk .rows { gap: 4px; }
   .blk .row .a .h { margin-left: 4px; font-size: var(--t-micro); color: var(--ink-faint); }
   .blk .row .b.note { font-family: var(--sans); font-style: italic; color: var(--ink-faint); font-weight: 400; }
+  .notes-line { margin-top: auto; font-family: var(--mono); font-size: var(--t-micro); color: var(--ink-faint); text-align: center; }
+  .notes-line + .tgf { margin-top: 0; }
   .fine { font-size: var(--t-fine); line-height: 1.4; color: var(--ink-faint); }
 
   .sig .pending { color: var(--flag); }
@@ -72,12 +74,11 @@ const EXTRA_CSS = `
 
 // ── furniture ────────────────────────────────────────────────────────────────
 
-const sheetLabel = (vm, key, name) => `sheet ${vm.sheets.indexOf(key) + 1} of ${vm.sheets.length} · ${name}`;
+// The record has no date of its own: the header carries the day it was printed.
+const printedOn = (vm) => (vm.printedAt ? vm.printedAt.slice(0, vm.printedAt.lastIndexOf(' ')) : '');
+const printedOf = (vm) => printedLine({ printedOn: vm.printedAt, printedBy: vm.printedBy });
 
-const rail = (vm, key) => `<div class="rail"><span class="mark">${MARK}</span>
-    <span class="org"><b>${esc(vm.entity)}</b>Purchasing department</span>
-    <span class="doc"><div class="t">${esc(vm.number)}</div>
-    <div class="s">S0 Evaluation · sheet ${vm.sheets.indexOf(key) + 1} of ${vm.sheets.length}</div></span></div>`;
+const rail = (vm) => tgHeaderHtml('s0Evaluation', { number: vm.number, date: printedOn(vm) });
 
 const section = (title, aside, body) =>
   `<section class="sec"><h3><span>${title}</span>${aside ? `<b>${aside}</b>` : ''}</h3><div class="body">${body}</div></section>`;
@@ -87,13 +88,9 @@ const row = (label, value, { hint = '', strong = false, wait = false, note = fal
 
 const tick = (on, cls = '') => `<span class="chk${on ? ' done' : ''}${cls ? ` ${cls}` : ''}">${on ? '✓' : cls === 'missing' ? '✗' : ''}</span>`;
 
-function foot(vm, notes, label) {
-  const printed = [vm.printedAt ? `printed ${vm.printedAt}` : null, vm.printedBy ? `by ${vm.printedBy}` : null].filter(Boolean).join(' ');
-  return `<div class="foot">
-    <span>${esc(vm.number)} · S0 Evaluation${printed ? `<br>${esc(printed)}` : ''}</span>
-    <span class="mid">${esc(notes)}</span>
-    <span class="r">${esc(label)}</span>
-  </div>`;
+function foot(vm, notes, key) {
+  return `<div class="notes-line">${esc(notes)}</div>
+    ${tgFooterHtml('s0Evaluation', { number: vm.number, printed: printedOf(vm), page: vm.sheets.indexOf(key) + 1, pages: vm.sheets.length })}`;
 }
 
 // ── sheet 1: money ───────────────────────────────────────────────────────────
@@ -199,13 +196,13 @@ function moneySheet(vm) {
     .map((s) => sigBlock({ role: esc(s.role), who: esc(s.who), title: esc(s.title), state: s.state, signatureBase64: s.signatureBase64, stamp: s.stamp ? esc(s.stamp) : undefined }))
     .join('');
   return `<div class="sheet dense money">
-    ${rail(vm, 'money')}${moneyHead(vm)}
+    ${rail(vm)}${moneyHead(vm)}
     <div class="cols">
       <div class="cL">${section('Tender lines', `${m.lines.length} ${m.lines.length === 1 ? 'line' : 'lines'}`, moneyTable(m))}${section('Evaluation and Bid Decision', '', findings(m))}</div>
       <div class="cR">${figures(m)}</div>
     </div>
     <div class="band"><div class="sigs n4">${boxes}</div></div>
-    ${foot(vm, 'Landed Cost is a Draft until it is Final', sheetLabel(vm, 'money', 'money'))}
+    ${foot(vm, 'Landed Cost is a Draft until it is Final', 'money')}
   </div>`;
 }
 
@@ -262,17 +259,19 @@ function appendixLine(line) {
 function appendixSheet(vm) {
   const body = vm.appendix.lines.length ? vm.appendix.lines.map(appendixLine).join('') : '<div class="empty">No Tender Lines yet.</div>';
   return `<div class="sheet dense appendix">
-    ${rail(vm, 'appendix')}
+    ${rail(vm)}
     <div class="head"><div class="l"><div class="kind">S0 Evaluation · specification appendix</div>
       <div class="who">${esc(vm.projectTitle)}</div><div class="meta">${esc(vm.clientName)}</div></div></div>
     ${body}
-    ${foot(vm, 'The full specification, judged line by line. No figures.', sheetLabel(vm, 'appendix', 'specifications'))}
+    ${foot(vm, 'The full specification, judged line by line. No figures.', 'appendix')}
   </div>`;
 }
 
 // ── document ─────────────────────────────────────────────────────────────────
 
 export const CSS = `${PAPER_CSS}${EXTRA_CSS}`;
+
+const cssFor = (vm) => `${CSS}${tgFormCss('s0Evaluation', { number: vm.number, printed: printedOf(vm) })}`;
 
 export function buildCostingMatrixPagesHtml(vm) {
   return `${vm.money ? moneySheet(vm) : ''}${appendixSheet(vm)}`;
@@ -286,7 +285,7 @@ export function buildCostingMatrixDocument(vm) {
 <title>${esc(vm.number)} · S0 Evaluation</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Spectral:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap">
-<style>${CSS}</style>
+<style>${cssFor(vm)}</style>
 </head>
 <body>
 ${buildCostingMatrixPagesHtml(vm)}

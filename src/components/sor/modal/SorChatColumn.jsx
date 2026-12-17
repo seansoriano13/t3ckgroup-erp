@@ -1,5 +1,6 @@
 import { FileInput } from "@/components/ui/FileInput";
 import BrochureLibraryPicker from "@/components/BrochureLibraryPicker";
+import FileLibraryPicker from "@/components/FileLibraryPicker";
 import { Clock, KeyRound, Lock, Paperclip, Send, Sparkles } from "lucide-react";
 import EmojiPicker from "../../ui/EmojiPicker";
 import { cn } from "@/lib/utils";
@@ -194,6 +195,7 @@ export default function SorChatColumn({
           />
 
           <BrochureLibraryPicker compact disabled={isPosting} onPick={attachments.addLinked} />
+          <FileLibraryPicker compact disabled={isPosting} onPick={attachments.addLinked} />
 
           {files.length > 0 && (
             <div className="mb-2">

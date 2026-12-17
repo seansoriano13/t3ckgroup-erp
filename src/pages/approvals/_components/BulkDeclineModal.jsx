@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { pluralize } from "@/utils/plural";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { X, XSquare } from "lucide-react";
+import ModalShell from "@/components/ui/ModalShell";
+import { XSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FieldBox } from "@/components/ui/FieldBox";
@@ -45,71 +45,41 @@ export default function BulkDeclineModal({
   }, [isOpen, handleSubmit]);
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent
-        showCloseButton={false}
-        layer="record"
-        className="p-0 gap-0 shadow-[0_10px_40px_-10px_rgba(79,70,229,0.15)] flex flex-col transition-all duration-300 w-[500px] sm:max-w-none max-w-[95vw] rounded-2xl max-h-[90vh] overflow-hidden"
-      >
-        {/* HEADER */}
-        <div className="flex items-center justify-between px-5 pt-4 pb-2 border-b border-mauve-3/40 shrink-0">
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <div className="w-[18px] h-[18px] rounded flex items-center justify-center bg-destructive text-primary-foreground font-bold text-[9px] shrink-0">
-              <XSquare size={10} />
-            </div>
-            <span className="font-bold text-muted-foreground">Bulk return</span>
-          </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            onClick={onClose}
-            className="rounded-md text-muted-foreground hover:bg-muted/80 hover:text-foreground"
-            aria-label="Close"
-          >
-            <X size={15} />
-          </Button>
-        </div>
+    <ModalShell
+      open={isOpen}
+      onOpenChange={(open) => !open && onClose()}
+      size="compact"
+      badge={<XSquare size={10} />}
+      badgeClassName="bg-destructive text-primary-foreground"
+      crumbs={["Task Approvals", "Bulk return"]}
+      title={`Return ${pluralize(selectedCount, "task")}`}
+      onSubmit={handleSubmit}
+      bodyClassName="gap-5 py-5"
+      actions={
+        <Button type="submit" disabled={isSubmitting || !remarks.trim()}>
+          {isSubmitting ? "Processing…" : `Return ${pluralize(selectedCount, "task")}`}
+        </Button>
+      }
+    >
+      <div tabIndex={-1} ref={titleRef} className="outline-none">
+        <h2 className="text-lg font-semibold text-foreground">Return {pluralize(selectedCount, "task")}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Provide feedback for returning the {pluralize(selectedCount, "selected task")}. A remark is required.
+        </p>
+      </div>
 
-        {/* BODY */}
-        <form onSubmit={handleSubmit} className="min-h-0 flex-1 overflow-y-auto p-5 flex flex-col gap-6">
-          <div tabIndex={-1} ref={titleRef} className="outline-none">
-            <h2 className="text-xl font-extrabold text-foreground tracking-tight">
-              Return {pluralize(selectedCount, "task")}
-            </h2>
-            <p className="text-sm text-muted-foreground mt-1">
-              Provide feedback for returning the {pluralize(selectedCount, "selected task")}. A remark is required.
-            </p>
-          </div>
-
-          <div>
-            <FieldBox label="Return remarks (required)" htmlFor="bulk-decline-remarks" className="mb-2 block" />
-            <Input
-              id="bulk-decline-remarks"
-              type="text"
-              value={remarks}
-              onChange={(e) => setRemarks(e.target.value)}
-              placeholder="e.g. Please revise these tasks…"
-              className="w-full bg-card mt-1 focus:ring-primary/50"
-              required
-            />
-          </div>
-        </form>
-
-        {/* FOOTER */}
-        <div className="px-5 py-4 border-t border-border bg-muted/30 flex justify-end gap-3 rounded-b-2xl shrink-0">
-          <Button type="button" variant="ghost" onClick={onClose} disabled={isSubmitting}>
-            Cancel
-          </Button>
-          <Button
-            onClick={handleSubmit}
-            disabled={isSubmitting || !remarks.trim()}
-            className="bg-destructive hover:bg-red-700 text-primary-foreground font-bold tracking-wide shadow-sm"
-          >
-            {isSubmitting ? "Processing…" : `Return ${pluralize(selectedCount, "task")}`}
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
+      <div>
+        <FieldBox label="Return remarks (required)" htmlFor="bulk-decline-remarks" className="mb-2 block" />
+        <Input
+          id="bulk-decline-remarks"
+          type="text"
+          value={remarks}
+          onChange={(e) => setRemarks(e.target.value)}
+          placeholder="e.g. Please revise these tasks…"
+          className="mt-1 w-full bg-card"
+          required
+        />
+      </div>
+    </ModalShell>
   );
 }

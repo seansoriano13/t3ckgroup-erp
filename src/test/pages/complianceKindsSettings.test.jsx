@@ -61,7 +61,7 @@ describe("Settings > Purchasing > Compliance kinds, with Purchasing access", () 
     );
     await user.click(await screen.findByRole("tab", { name: "Compliance kinds" }));
     await user.type(await screen.findByLabelText("New compliance kind"), "BFAR");
-    await user.click(screen.getByRole("button", { name: "Add" }));
+    await user.click(within(screen.getByTestId("ipas-lists")).getByRole("button", { name: "Add" }));
 
     await waitFor(async () => expect((await ipasService.complianceKinds()).map((k) => k.label)).toContain("BFAR"));
   });

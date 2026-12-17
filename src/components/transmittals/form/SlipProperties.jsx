@@ -88,7 +88,9 @@ export default function SlipProperties({
         </Property>
         {header.origin === TRANSMITTAL_ORIGIN.OTHER && (
           <Input
-            className="h-8 w-40 rounded-full text-[13px]"
+            // The box keeps its own width, so it sits beside the Origin pill instead of on a line of its own.
+            containerClassName="w-40 shrink-0"
+            className="h-8 rounded-full text-[13px]"
             value={header.originOther}
             onChange={(e) => setField("originOther")(e.target.value)}
             placeholder="Which origin?"

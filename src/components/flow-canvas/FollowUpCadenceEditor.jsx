@@ -98,7 +98,9 @@ function FollowUpCadenceForm({ cadence, stageId, disabled, followUpService, acto
             <Input
               type="number"
               min={1}
-              className="h-8 w-20 text-sm"
+              // The box keeps its own width, so "day(s)" sits right after it instead of at the far edge.
+              containerClassName="w-20 shrink-0"
+              className="h-8 text-sm"
               value={everyDays}
               disabled={disabled}
               onChange={(e) => setEveryDays(e.target.value)}

@@ -13,18 +13,25 @@
  *
  * `s` is `{ role, who, title, state, signatureBase64?, stamp? }`:
  *   state 'wet' | 'awaiting'  the box is still waiting: "Signature required"
- *   otherwise, with signatureBase64   the stored signature image
+ *   otherwise, with signatureBase64   the stored signature image (a base64 data address only)
  *   otherwise                          the name only
  *
  * Nothing here is escaped. Every caller escapes its strings first
  * (`escapeHtml`): `formHTML` does it for the HR forms, and each document
  * builder does it for its own.
  */
+/**
+ * A stored signature as a base64 data address and nothing else (#1668). It goes inside src="…", so anything with a
+ * quote, a space or another kind of address would break out of the attribute: such a value prints the name instead.
+ */
+const SIGNATURE_DATA = /^data:[a-z]+\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/]+=*$/i;
+export const isSignatureData = (value) => typeof value === 'string' && SIGNATURE_DATA.test(value);
+
 export function sigBlock(s) {
   const awaiting = s.state === 'wet' || s.state === 'awaiting';
   let plateContent = '';
   if (!awaiting) {
-    plateContent = s.signatureBase64
+    plateContent = isSignatureData(s.signatureBase64)
       ? '<img src="' + s.signatureBase64 + '" />'
       : '<div class="printed-name">' + s.who + '</div>';
   }

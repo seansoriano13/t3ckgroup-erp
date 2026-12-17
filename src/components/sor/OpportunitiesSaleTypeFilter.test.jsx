@@ -115,7 +115,7 @@ describe("register Sale Type filter", () => {
     expect(screen.getByText("Legacy Deal")).toBeInTheDocument();
   });
 
-  it("offers the filter on the Board inside the Filters popover", async () => {
+  it("on the Board, leaves Sale Type to the Board's own picker instead of repeating it under Filters", async () => {
     const user = setupUser();
     renderRegister();
     await screen.findByText("Government Deal");
@@ -124,7 +124,7 @@ describe("register Sale Type filter", () => {
     await user.click(await screen.findByText("Filters"));
 
     await screen.findByText("All Departments");
-    // Appears on both the Board switcher and the Filters popover
-    expect(screen.getAllByText("All SORs").length).toBeGreaterThanOrEqual(2);
+    // Only the Board's Sales Flow picker names it; the Filters popover no longer repeats it.
+    expect(screen.getAllByText("All SORs")).toHaveLength(1);
   });
 });

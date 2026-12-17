@@ -28,7 +28,9 @@ function ClearDefaultButton({ onClear, size, className = "" }) {
  * - saved: a confirmed status chip with an explicit reset affordance.
  *
  * `compact` keeps the icons and moves the words to the title and screen
- * readers, so the control fits at the end of a one-line FilterBar.
+ * readers, so the control fits at the end of a one-line FilterBar. Its
+ * outlined buttons are 36px square there, as tall as the bar's search and
+ * dropdowns beside them.
  */
 export default function SaveDefaultButton({
   hasSavedDefault,
@@ -46,7 +48,7 @@ export default function SaveDefaultButton({
         <Button
           type="button"
           variant="outline"
-          size={compact ? "icon-sm" : "sm"}
+          size={compact ? "icon-lg" : "sm"}
           onClick={() => {
             onSave();
             toast.success("Default updated");
@@ -65,7 +67,7 @@ export default function SaveDefaultButton({
     return (
       <div
         title={compact ? "Default saved" : undefined}
-        className={`inline-flex h-7 items-center gap-1.5 rounded-lg border border-transparent bg-muted ${compact ? "pl-2" : "pl-2.5"} pr-1 text-[0.8rem] font-medium text-foreground ${className}`}
+        className={`inline-flex ${compact ? "h-9 pl-2" : "h-7 pl-2.5"} items-center gap-1.5 rounded-lg border border-transparent bg-muted pr-1 text-[0.8rem] font-medium text-foreground ${className}`}
       >
         <BookmarkCheck className="size-3.5 text-muted-foreground" aria-hidden="true" />
         <span className={label}>Default saved</span>
@@ -78,7 +80,7 @@ export default function SaveDefaultButton({
     <Button
       type="button"
       variant="outline"
-      size={compact ? "icon-sm" : "sm"}
+      size={compact ? "icon-lg" : "sm"}
       className={className}
       onClick={() => {
         onSave();

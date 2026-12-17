@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import Dropdown from "./ui/Dropdown";
 import FilterBar from "./ui/FilterBar";
 import PeriodFilter from "./ui/PeriodFilter";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { BELOW_LAPTOP_QUERY, NARROW_LAPTOP_QUERY } from "@/hooks/useScreenBand";
 import { FilterSelect, FilterTriggerButton } from "./ui/FilterDropdown";
 
 const STATUS_OPTIONS = [
@@ -99,8 +101,14 @@ export default function GroupTaskFilterBar({
     selectedDateFilter !== "" ||
     activeCount > 0;
 
+  // On a tablet and a 1024px screen only the Status box stays on the line (Created by
+  // folds into Filters), so Filters and the bookmark button stay on the search's row.
+  const belowLaptop = useMediaQuery(BELOW_LAPTOP_QUERY);
+  const narrowLaptop = useMediaQuery(NARROW_LAPTOP_QUERY);
+
   return (
     <FilterBar
+      inlineChips={belowLaptop || narrowLaptop ? 1 : undefined}
       search={{ value: searchTerm, onChange: onSearchChange, placeholder: "Search group tasks, creators, or members" }}
       chips={
         <>

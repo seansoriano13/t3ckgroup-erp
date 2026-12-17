@@ -107,6 +107,8 @@ export function Cell({
             // One height and corner with the SelectCell beside it.
             "h-9 rounded-lg px-3 text-sm",
             numeric && "tabular-nums",
+            // A long name too wide for its box ends in "…" instead of a cut word.
+            !numeric && "text-ellipsis",
             align === "right" && "text-right",
           )}
         />

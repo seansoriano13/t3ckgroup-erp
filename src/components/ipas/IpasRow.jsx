@@ -19,6 +19,9 @@ import IpasStateBadge from "./IpasStateBadge";
 import IpasStatusControl from "./IpasStatusControl";
 import IpasPaymentStatusPill from "./IpasPaymentStatusPill";
 
+// Hidden on a tablet (768 to 1023px) so the money and Status columns fit; the list heading uses the same rule.
+const TABLET_HIDE = "md:max-lg:hidden";
+
 const AMOUNT_SOURCE_NOTE = {
   [IPAS_AMOUNT_SOURCE.PI_QT]: "P.I/QT",
   [IPAS_AMOUNT_SOURCE.ODOO_PO]: "Odoo PO",
@@ -51,21 +54,21 @@ function moneyCells(figures) {
       </TableCell>
     ),
     "payment-scheme": () => (
-      <TableCell className="hidden md:table-cell">
+      <TableCell className="hidden lg:table-cell">
         <span className="block max-w-[12rem] truncate text-xs text-foreground" data-testid="ipas-row-scheme">
           {paymentScheme || "—"}
         </span>
       </TableCell>
     ),
     dp: () => (
-      <TableCell className="hidden md:table-cell">
+      <TableCell className="hidden lg:table-cell">
         <span className={`block ${money}`} data-testid="ipas-row-dp">
           {paymentTotal(downPayment, currency)}
         </span>
       </TableCell>
     ),
     fp: () => (
-      <TableCell className="hidden md:table-cell">
+      <TableCell className="hidden lg:table-cell">
         <span className={`block ${money}`} data-testid="ipas-row-fp">
           {paymentTotal(fullPayment, currency)}
         </span>
@@ -107,15 +110,25 @@ export default function IpasRow({ row, onOpen, columns, search = "" }) {
       {cellsInOrder(columns, {
         ipas: () => (
           <TableCell>
+            {/* On a tablet the supplier gets 15rem, enough for most names, since the money columns beside it have room to spare. */}
             <IdentityText reference={<HighlightText text={row.number} search={search} />}>
-              <span title={row.supplier || undefined} className="mt-0.5 block max-w-[16rem] truncate text-xs text-muted-foreground">
+              <span title={row.supplier || undefined} className="mt-0.5 block max-w-[16rem] truncate text-xs text-muted-foreground md:max-lg:max-w-[15rem]">
                 {row.supplier ? <HighlightText text={row.supplier} search={search} /> : "—"}
               </span>
+              {/* On a tablet the Odoo PO column is hidden, so the PO number shows here under the supplier. It is drawn
+                  from the data attribute, so the row still holds the PO number as text only once. */}
+              {row.po_number && (
+                <span
+                  data-po={row.po_number}
+                  className="mt-0.5 hidden font-mono text-xs text-muted-foreground before:content-[attr(data-po)] md:max-lg:block"
+                  data-testid="ipas-row-po-tablet"
+                />
+              )}
             </IdentityText>
           </TableCell>
         ),
         "odoo-po": () => (
-          <TableCell>
+          <TableCell className={TABLET_HIDE}>
             <span className="font-mono text-xs text-foreground">
               <HighlightText text={row.po_number} search={search} />
             </span>
@@ -134,19 +147,23 @@ export default function IpasRow({ row, onOpen, columns, search = "" }) {
                     {row.status_remark}
                   </span>
                 )}
+                {/* On a tablet the Payment status column is hidden, so it shows here under the IPAS Status. */}
+                <span className="hidden md:max-lg:block">
+                  <IpasPaymentStatusPill figures={row.figures} />
+                </span>
               </div>
             )}
           </TableCell>
         ),
         // The Payment status (ADR 0055), read from the same figures as the record's pill and the export.
         "payment-status": () => (
-          <TableCell>
+          <TableCell className={TABLET_HIDE}>
             <IpasPaymentStatusPill figures={row.figures} />
           </TableCell>
         ),
         // How soon the GM should pay the open ask (#1208); blank when nothing is asked.
         priority: () => (
-          <TableCell>
+          <TableCell className={TABLET_HIDE}>
             {row.figures?.paymentAsk?.priority ? (
               <span className="whitespace-nowrap text-xs text-foreground" data-testid="ipas-ask-priority">
                 {askPriorityLabel(row.figures.paymentAsk.priority)}
@@ -158,7 +175,7 @@ export default function IpasRow({ row, onOpen, columns, search = "" }) {
         ),
         // Withholding (2307): only a Local IPAS has one (CONTEXT.md); the GM reads it before paying.
         withholding: () => (
-          <TableCell>
+          <TableCell className={TABLET_HIDE}>
             {row.source === IPAS_SOURCE.LOCAL && row.withholding ? (
               <span className="whitespace-nowrap text-xs text-foreground" data-testid="ipas-withholding">
                 {IPAS_WITHHOLDING_LABELS[row.withholding] ?? row.withholding}
@@ -169,24 +186,24 @@ export default function IpasRow({ row, onOpen, columns, search = "" }) {
           </TableCell>
         ),
         entity: () => (
-          <TableCell className="hidden md:table-cell">
+          <TableCell className="hidden lg:table-cell">
             <span className="whitespace-nowrap text-xs text-muted-foreground">{row.entity || "—"}</span>
           </TableCell>
         ),
         purpose: () => (
-          <TableCell>
+          <TableCell className={TABLET_HIDE}>
             <span className="text-xs font-medium text-foreground">{IPAS_PURPOSE_LABELS[row.purpose]}</span>
           </TableCell>
         ),
         costing: () => (
-          <TableCell>
+          <TableCell className={TABLET_HIDE}>
             <span className="text-xs text-foreground" data-testid="ipas-row-costing">
               {IPAS_COMPUTATION_STATUS_LABELS[row.computation_status || IPAS_COMPUTATION_STATUS.ENCODING] ?? "—"}
             </span>
           </TableCell>
         ),
         "project-so": () => (
-          <TableCell className="hidden md:table-cell">
+          <TableCell className="hidden lg:table-cell">
             {row.sors.length === 0 ? (
               <span className="text-xs text-muted-foreground">—</span>
             ) : (
@@ -218,12 +235,12 @@ export default function IpasRow({ row, onOpen, columns, search = "" }) {
           </TableCell>
         ),
         raised: () => (
-          <TableCell className="hidden md:table-cell">
+          <TableCell className="hidden lg:table-cell">
             <span className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">{listDate(row.created_at)}</span>
           </TableCell>
         ),
         "raised-by": () => (
-          <TableCell className="hidden md:table-cell">
+          <TableCell className="hidden lg:table-cell">
             {raisedBy ? (
               <span className="block max-w-[14rem] truncate text-xs text-foreground" data-testid="ipas-row-raised-by">
                 {raisedBy.callSign ? `${raisedBy.callSign} · ${raisedBy.name}` : raisedBy.name}

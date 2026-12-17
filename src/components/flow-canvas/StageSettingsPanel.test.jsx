@@ -11,6 +11,18 @@ vi.mock("./FollowUpCadenceEditor", () => ({
   default: () => null,
 }));
 
+// The picker reads employees and groups through react-query; what matters here is the list the panel hands it and saves.
+vi.mock("@/components/ui/PeoplePicker", () => ({
+  default: ({ value, onChange }) => (
+    <div>
+      <span data-testid="picked">{value.map((s) => s.type).join(",")}</span>
+      <button type="button" onClick={() => onChange([...value, { type: "department", department: "SALES" }])}>
+        add a department
+      </button>
+    </div>
+  ),
+}));
+
 describe("StageSettingsPanel", () => {
   const defaultStage = {
     id: "stage-1",
@@ -50,6 +62,36 @@ describe("StageSettingsPanel", () => {
     expect(screen.getByRole("button", { name: "Lost" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(screen.getByRole("button", { name: "Won" }));
     expect(onSetTerminalOutcome).toHaveBeenCalledWith("won");
+  });
+
+  it("saves who to tell when an SOR gets here, keeping the Purchasing choice apart from the people", () => {
+    const onNotifyChange = vi.fn();
+    render(
+      <StageSettingsPanel
+        {...defaultProps}
+        stage={{ ...defaultStage, notify_on_enter: [{ type: "role", role: "deal_owner" }, { type: "purchasing" }] }}
+        onNotifyChange={onNotifyChange}
+      />,
+    );
+    expect(screen.getByTestId("picked")).toHaveTextContent("role");
+    expect(screen.getByRole("checkbox")).toBeChecked();
+
+    fireEvent.click(screen.getByRole("button", { name: "add a department" }));
+    expect(onNotifyChange).toHaveBeenLastCalledWith([
+      { type: "role", role: "deal_owner" },
+      { type: "department", department: "SALES" },
+      { type: "purchasing" },
+    ]);
+
+    fireEvent.click(screen.getByRole("checkbox"));
+    expect(onNotifyChange).toHaveBeenLastCalledWith([{ type: "role", role: "deal_owner" }]);
+  });
+
+  it("does not let a locked flow change who is told", () => {
+    const onNotifyChange = vi.fn();
+    render(<StageSettingsPanel {...defaultProps} disabled onNotifyChange={onNotifyChange} />);
+    fireEvent.click(screen.getByRole("checkbox"));
+    expect(onNotifyChange).not.toHaveBeenCalled();
   });
 
   it("flags and unflags Buying opens here", () => {

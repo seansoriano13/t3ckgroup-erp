@@ -22,7 +22,7 @@ export default function NotesDrawer({ p, open, onClose }) {
   return (
     <div
       className={cn(
-        "absolute inset-y-0 right-0 z-30 w-full max-w-[400px] border-l border-border/60 bg-popover transition-transform duration-300 ease-out-expo",
+        "absolute inset-y-0 right-0 z-30 flex w-full max-w-[400px] flex-col border-l border-border/60 bg-popover transition-transform duration-300 ease-out-expo",
         open ? "translate-x-0 shadow-[-12px_0_32px_-16px_rgba(0,0,0,0.25)]" : "pointer-events-none translate-x-full",
       )}
       inert={!open}
@@ -34,12 +34,22 @@ export default function NotesDrawer({ p, open, onClose }) {
           size="icon-sm"
           onClick={onClose}
           aria-label="Close notes"
-          className="absolute top-2 -left-11 z-10 rounded-full bg-popover text-muted-foreground shadow-sm"
+          className="absolute top-2 -left-11 z-10 rounded-full bg-popover text-muted-foreground shadow-sm max-sm:hidden"
         >
           <X size={14} />
         </Button>
       )}
-      {open && p.chatColumn}
+      {/* On a phone the drawer fills the width, so the round button above would sit off-screen: Close gets its own row inside. */}
+      {open && (
+        <div className="flex shrink-0 items-center justify-between border-b border-border/60 py-1 pr-2 pl-4 sm:hidden">
+          <span className="text-sm font-semibold text-foreground">Notes</span>
+          <Button type="button" variant="ghost" size="sm" onClick={onClose} className="gap-1.5 text-muted-foreground">
+            <X size={14} aria-hidden="true" />
+            Close
+          </Button>
+        </div>
+      )}
+      {open && <div className="min-h-0 flex-1">{p.chatColumn}</div>}
     </div>
   );
 }

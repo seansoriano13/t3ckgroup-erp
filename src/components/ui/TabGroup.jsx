@@ -237,7 +237,10 @@ export default function TabGroup({
         onChange={onChange}
         placeholder="Section"
         containerClassName={cn("w-full", className)}
-        className="h-9"
+        // size="sm" is the 36px trigger (a bare h-9 lost to the default size's 46px), and the trigger
+        // fills the row like the tab strip it replaces.
+        size="sm"
+        className="w-full"
       />
     );
   }

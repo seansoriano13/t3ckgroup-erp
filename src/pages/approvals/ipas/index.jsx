@@ -3,8 +3,6 @@ import { useNavigate } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Check, Clock, CornerUpLeft, Layers } from "lucide-react";
 import toast from "react-hot-toast";
-import PageLoading from "@/components/ui/PageLoading";
-import QueryError from "@/components/ui/QueryError";
 import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/Tooltip";
 import ProtectedRoute from "../../../components/ProtectedRoute";
@@ -19,7 +17,7 @@ import { ipasErrorMessage } from "../../../utils/ipas";
 import { canSendBackItem } from "../../../utils/ipasSignoffs";
 import { useRecordParam } from "../../../hooks/useRecordParam";
 import { APPROVAL_QUEUES, useApprovalRoles } from "../_components/useApprovalQueues";
-import { ApprovalCenterLayout } from "../_components/ApprovalCenterLayout";
+import { ApprovalCenterError, ApprovalCenterLayout, ApprovalCenterLoading } from "../_components/ApprovalCenterLayout";
 import { ApprovalToolbar } from "../_components/ApprovalToolbar";
 import { ApprovalTable } from "../_components/ApprovalTable";
 import { ApprovalSheet } from "../_components/ApprovalSheet";
@@ -144,12 +142,12 @@ function IpasSignoffsQueue() {
 
   if (pendingQuery.isError) {
     return (
-      <QueryError className="m-6" title="IPAS sign-offs could not be loaded." onRetry={pendingQuery.refetch} />
+      <ApprovalCenterError message="IPAS sign-offs could not be loaded." onRetry={pendingQuery.refetch} />
     );
   }
 
   if (pendingQuery.isLoading) {
-    return <PageLoading label="IPAS sign-offs" />;
+    return <ApprovalCenterLoading label="IPAS sign-offs" />;
   }
 
   const busy = approve.isPending || sendBack.isPending;

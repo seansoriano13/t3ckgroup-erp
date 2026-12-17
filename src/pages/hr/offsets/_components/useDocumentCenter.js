@@ -40,7 +40,7 @@ function loadStoredTray() {
  * preview, search, drag-reorder and print. Split from the tab so the layout
  * can change without touching any of it.
  */
-export function useDocumentCenter({ approvedRecords, allLoadedRecords, hrId, onPrinted }) {
+export function useDocumentCenter({ approvedRecords, allLoadedRecords, hrId, printedBy = null, onPrinted }) {
   const [tray, setTray] = useState(loadStoredTray);
   const [previewHtml, setPreviewHtml] = useState('');
   const [isRendering, setIsRendering] = useState(false);
@@ -132,7 +132,10 @@ export function useDocumentCenter({ approvedRecords, allLoadedRecords, hrId, onP
     setIsRendering(true);
     hydrateRecordsForPrint(tray)
       .then((mapped) => {
-        if (!cancelled) setPreviewHtml(QUAD_PREVIEW ? buildQuadDocument(mapped) : buildPrintableDocument(mapped));
+        if (cancelled) return;
+        // The footer says who printed it and when: the same line on the preview and on paper.
+        const opts = { printedAt: new Date().toISOString(), printedBy };
+        setPreviewHtml(QUAD_PREVIEW ? buildQuadDocument(mapped, opts) : buildPrintableDocument(mapped, opts));
       })
       .catch((err) => {
         if (!cancelled) toast.error(err.message || 'Failed to render preview');
@@ -143,7 +146,7 @@ export function useDocumentCenter({ approvedRecords, allLoadedRecords, hrId, onP
     return () => {
       cancelled = true;
     };
-  }, [tray]);
+  }, [tray, printedBy]);
 
   const handlePrint = async () => {
     if (!previewHtml) return;

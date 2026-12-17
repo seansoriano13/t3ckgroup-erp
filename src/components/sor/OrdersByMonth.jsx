@@ -21,9 +21,9 @@ export default function OrdersByMonth({ groups, empty, arrivals, searching }) {
   return (
     <div>
       <h3 className="mb-3 text-sm font-semibold text-foreground">Orders by month</h3>
-      <div className="overflow-hidden rounded-xl border border-border bg-card">
+      <div className={groups.length === 0 ? undefined : "overflow-hidden rounded-xl border border-border bg-card"}>
         {groups.length === 0 ? (
-          <EmptyState icon={ShoppingBag} title={empty.title} description={empty.description} />
+          <EmptyState icon={ShoppingBag} title={empty.title} description={empty.description} className="py-4" />
         ) : (
           <div className="divide-y divide-border">
             {groups.map((group) => {

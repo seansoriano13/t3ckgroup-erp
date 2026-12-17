@@ -180,6 +180,7 @@ export default function NewIpasDialog({ open, onOpenChange, onCreated }) {
             if (!busy && poNumber.trim()) checkMutation.mutate();
           }}
         >
+          {/* The buttons take mb-1 so they sit level with the 40px box. */}
           <FieldBox label="Odoo PO number" bare className="flex-1">
             <Input
               value={poNumber}
@@ -193,6 +194,7 @@ export default function NewIpasDialog({ open, onOpenChange, onCreated }) {
             <Button
               type="button"
               variant="outline"
+              className="mb-1"
               disabled={busy}
               onClick={reset}
             >
@@ -202,6 +204,7 @@ export default function NewIpasDialog({ open, onOpenChange, onCreated }) {
             <Button
               type="submit"
               variant="outline"
+              className="mb-1"
               disabled={busy || !poNumber.trim()}
             >
               {checkMutation.isPending ? (

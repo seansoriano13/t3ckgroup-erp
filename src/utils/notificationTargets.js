@@ -191,6 +191,8 @@ export const NOTIFICATION_TARGETS = {
   OPPORTUNITY_PROCUREMENT_RESOLVED: { module: "sors", icon: "Briefcase", target: sorTarget },
   OPPORTUNITY_MENTION: { module: "sors", icon: "MessageCircle", target: sorTarget },
   SOR_AWARDED: { module: "sors", icon: "Trophy", target: sorTarget },
+  // #1401: a Stage the Sales Flow says to tell people about. reference_id is the SOR.
+  SOR_STAGE_REACHED: { module: "sors", icon: "TrendingUp", target: sorTarget },
   SOR_BID_DECISION: { module: "sors", icon: "Briefcase", target: sorPmsTarget },
   SOR_STAGE_PARTICIPANT_ADDED: { module: "sors", icon: "Briefcase", target: sorTarget },
   EVALUATION_APPROVAL_NEEDED: { module: "sors", icon: "Briefcase", target: evaluationApprovalTarget },

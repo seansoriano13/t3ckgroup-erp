@@ -280,12 +280,24 @@ describe("Time off through the engine", () => {
             }
         })
 
-        it("offset: more than the requested hours is refused", async () => {
+        it("offset: HR may approve more than the requested hours, and that many are spent", async () => {
             await setBalance(ids.dealOwner, 50)
             const id = await makeLeave("offset_leave", { hours: 4 })
             const { error } = await answer("offset_leave", "hr", id, "hr", "approved", null, { approved_hours: 5 })
-            expect(error?.message).toMatch(/cannot exceed/)
+            expect(error).toBeNull()
+            const [row] = await rowsOf("offset_leave", id)
+            expect(row.status).toBe("APPROVED")
+            expect(Number(row.approved_hours)).toBe(5)
+            expect((await balanceOf(ids.dealOwner)).offset).toBe(45)
+        })
+
+        it("offset: more than the employee's balance is still refused", async () => {
+            await setBalance(ids.dealOwner, 4)
+            const id = await makeLeave("offset_leave", { hours: 4 })
+            const { error } = await answer("offset_leave", "hr", id, "hr", "approved", null, { approved_hours: 5 })
+            expect(error?.message).toMatch(/only has/)
             expect((await rowsOf("offset_leave", id))[0].status).toBe("PENDING")
+            expect((await balanceOf(ids.dealOwner)).offset).toBe(4)
         })
     })
 

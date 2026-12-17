@@ -1,4 +1,5 @@
 import { supabase } from "../lib/supabase";
+import { fetchAllRows } from "../lib/fetchAllRows";
 import { REFUSAL } from "../constants/refusal";
 import { ABC_MODE, BID_VERDICT, COMPLIANCE_NOTE_MAX, COMPLIANCE_REQUIREMENTS_ANSWER, COSTING_SIGNER_LIST, DEFAULT_COSTING_SETTINGS, FINAL_ACQUIRE_PERCENT_HIGH, FINAL_ACQUIRE_PERCENT_LOW, STANDALONE_START_PROBLEM, SUPPLIER_ANSWER, bandRefusalMessage, readsBid, tierReadsBidDecision, tierReadsLandedCost, tierReadsSummary } from "../constants/costing";
 import { DEFAULT_FINAL_ACQUIRE_PERCENT, abcSettingOf, offerSettingOf, applyPercentRows, projectExpensesTotal, complianceRollup, componentMarkup, componentTotals, costRowsTotals, costRowTotals, lineMarkup, lineTotals, markupPriceSum, landedCostRollup, matrixMarkup, matrixTotals, revenueComparison, revenueInputs, summary } from "../utils/costingMath";
@@ -1445,8 +1446,10 @@ export const costingMatrixService = {
    * not on a team and not a Super Admin.
    */
   async technicalList() {
-    const { data, error } = await supabase.rpc("costing_technical_list");
-    if (error) fail(error);
+    // Read in pages: the server stops a list at 1,000 rows without an error.
+    const data = await fetchAllRows(() =>
+      supabase.rpc("costing_technical_list").order("opportunity_id", { ascending: true }),
+    ).catch(fail);
     return shapeTechnicalList(data);
   },
 
@@ -1456,9 +1459,12 @@ export const costingMatrixService = {
    * Closed Book only; the database refuses anyone else.
    */
   async matrixPage() {
-    const [read, settings] = await Promise.all([supabase.rpc("costing_matrix_page"), costingMatrixService.getSettings()]);
-    if (read.error) throw read.error;
-    return shapeMatrixPage(read.data, settings ?? DEFAULT_COSTING_SETTINGS);
+    // Read in pages: the server stops a list at 1,000 rows without an error.
+    const [rows, settings] = await Promise.all([
+      fetchAllRows(() => supabase.rpc("costing_matrix_page").order("opportunity_id", { ascending: true })),
+      costingMatrixService.getSettings(),
+    ]);
+    return shapeMatrixPage(rows, settings ?? DEFAULT_COSTING_SETTINGS);
   },
 
   /**
@@ -1466,9 +1472,11 @@ export const costingMatrixService = {
    * figures their tier may see. Each row opens by its matrix id.
    */
   async standalonePage() {
-    const [read, settings] = await Promise.all([supabase.rpc("costing_standalone_page"), costingMatrixService.getSettings()]);
-    if (read.error) throw read.error;
-    return shapeStandalonePage(read.data, settings ?? DEFAULT_COSTING_SETTINGS);
+    const [rows, settings] = await Promise.all([
+      fetchAllRows(() => supabase.rpc("costing_standalone_page").order("matrix_id", { ascending: true })),
+      costingMatrixService.getSettings(),
+    ]);
+    return shapeStandalonePage(rows, settings ?? DEFAULT_COSTING_SETTINGS);
   },
 
   /**

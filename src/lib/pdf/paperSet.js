@@ -4,11 +4,11 @@
  * and one spacing scale. A form adds only what is its own; it never restates a size.
  *
  * The page frame, top to bottom:
- *   rail   mark, department, the record's number
+ *   header the shared TG header (tgForm.js): mark, department, form, code and revision, number, date
  *   head   what the paper is, the name it is about, one big figure
  *   body   `.hdr` facts, then `.sec` sections under ruled heads
  *   band   the signatures, pinned to the foot of the page
- *   foot   number, print line, department
+ *   footer the shared TG footer (tgForm.js): number, print line, department, Page X of Y
  *
  * Type scale (set once here, as variables):
  *   --t-micro  uppercase key labels and table heads     --t-fine   stamps, notes, the footer
@@ -68,15 +68,7 @@ export const PAPER_CSS = `
   .m { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   .k { font-size: var(--t-micro); line-height: 1.3; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-faint); }
 
-  /* Rail and head. The head hangs off the rail, so the two read as one masthead. */
-  .rail { display: flex; align-items: center; gap: 12px; padding-bottom: var(--s-2); border-bottom: 1px solid var(--rule); }
-  .rail .mark { width: 27px; height: 23px; flex: none; color: var(--ink); }
-  .rail .mark svg { width: 100%; height: 100%; display: block; }
-  .rail .org { font-size: var(--t-micro); letter-spacing: .2em; text-transform: uppercase; color: var(--ink-faint); line-height: 1.55; font-weight: 500; }
-  .rail .org b { display: block; font-size: 7.4pt; letter-spacing: .155em; color: var(--ink-mid); font-weight: 600; }
-  .rail .doc { margin-left: auto; text-align: right; line-height: 1.45; }
-  .rail .doc .t { font-size: 10pt; font-weight: 600; letter-spacing: .03em; font-family: var(--mono); }
-  .rail .doc .s { font-family: var(--mono); font-size: var(--t-fine); color: var(--ink-faint); }
+  /* The masthead (mark, form, number) is the shared TG header (tgForm.js). The head hangs off it, so the two read as one. */
   .copy-mark { display: inline-block; margin-left: 6px; padding: 0 5px; border: 1px solid var(--ink); border-radius: 2px; font-family: var(--sans); font-size: var(--t-micro); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--ink); }
   .tag-state { display: inline-block; padding: 0 5px; border: 1px solid var(--rule); border-radius: 2px; font-family: var(--sans); font-size: var(--t-micro); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
   .tag-state.filed { border-color: var(--ink); color: var(--ink); }
@@ -198,9 +190,5 @@ export const PAPER_CSS = `
   .sig .pending { color: var(--ink-faint); letter-spacing: .12em; text-transform: uppercase; }
   .sig .callsign { font-family: var(--mono); font-size: var(--t-fine); color: var(--ink-mid); margin-top: 2px; }
 
-  .foot { display: grid; grid-template-columns: 1fr 1.6fr 1fr; align-items: start; gap: 12px; border-top: 1px solid var(--hair); padding-top: 4px; font-size: var(--t-micro); color: var(--ink-faint); font-family: var(--mono); margin-top: auto; }
-  .band + .foot { margin-top: 0; }
-  .foot .mid { text-align: center; }
-  .foot .r { text-align: right; }
   ${pageCss()}
 `;

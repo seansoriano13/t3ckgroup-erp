@@ -34,7 +34,8 @@ vi.mock("../services/purchaseRequestService", () => ({
   },
 }));
 
-vi.mock("../services/meetingRequestService", () => ({
+vi.mock("../services/meetingRequestService", async (original) => ({
+  ...(await original()),
   meetingRequestService: {
     countPendingForApprover: vi.fn().mockResolvedValue(0),
   },

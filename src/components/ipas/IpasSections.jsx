@@ -40,6 +40,7 @@ import { formatDate } from "../../utils/formatDate.js";
 import ReadTick from "@/components/record/ReadTick";
 import { Link } from "react-router";
 import { sorHref } from "@/utils/sorLink";
+import IpasFilesList from "./IpasFilesList";
 import { useBare, useEditable } from "@/components/record/sectionChrome";
 
 /** One numbered section of the IPAS, as the sheet draws it. */
@@ -201,7 +202,9 @@ export function IpasWarnings({ ipas, refresh, onRetry, retrying = false, canMark
                 placeholder="Why is this fine?"
                 aria-label="Reason the S0 warning is fine"
                 maxLength={300}
-                className="h-8 w-64 bg-card"
+                // The box keeps its own width, so its buttons sit beside it where there is room.
+                containerClassName="w-64 max-w-full"
+                className="h-8 bg-card"
               />
               <Button
                 size="sm"
@@ -256,26 +259,31 @@ export function IpasWarnings({ ipas, refresh, onRetry, retrying = false, canMark
       {banners.map(({ key, tone, alert, onDismiss, icon: Icon = CircleAlert, title, body, retry, extra }) =>
         tone === "quiet" ? (
           <p key={key} role="status" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground" data-testid="ipas-refresh-note">
-            <Icon size={14} className="shrink-0" aria-hidden="true" />
-            <span>
-              <span className="font-medium text-foreground">{title}.</span> {body}
+            <span className="flex min-w-0 flex-1 basis-56 items-start gap-2">
+              <Icon size={14} className="mt-px shrink-0" aria-hidden="true" />
+              <span className="min-w-0">
+                <span className="font-medium text-foreground">{title}.</span> {body}
+              </span>
             </span>
-            {onRetry && (
-              <Button
-                variant="link"
-                className="h-auto gap-1 p-0 text-xs font-medium underline underline-offset-4"
-                disabled={retrying}
-                onClick={onRetry}
-              >
-                <RefreshCw size={12} aria-hidden="true" className={retrying ? "animate-spin" : undefined} />
-                {retrying ? "Trying again…" : "Try again"}
-              </Button>
-            )}
-            {onDismiss && (
-              <Button variant="ghost" size="icon-xs" className="text-muted-foreground" aria-label="Hide this note" onClick={onDismiss}>
-                <X size={12} aria-hidden="true" />
-              </Button>
-            )}
+            {/* Try again and the hide button stay together, so on a small phone the X does not sit alone on its own line. */}
+            <span className="ml-auto flex items-center gap-2">
+              {onRetry && (
+                <Button
+                  variant="link"
+                  className="h-auto gap-1 p-0 text-xs font-medium underline underline-offset-4"
+                  disabled={retrying}
+                  onClick={onRetry}
+                >
+                  <RefreshCw size={12} aria-hidden="true" className={retrying ? "animate-spin" : undefined} />
+                  {retrying ? "Trying again…" : "Try again"}
+                </Button>
+              )}
+              {onDismiss && (
+                <Button variant="ghost" size="icon-xs" className="text-muted-foreground" aria-label="Hide this note" onClick={onDismiss}>
+                  <X size={12} aria-hidden="true" />
+                </Button>
+              )}
+            </span>
           </p>
         ) : (
         <div
@@ -942,9 +950,10 @@ function eventDetail(event) {
 }
 
 /** Every change to the IPAS, oldest first. Nobody can edit or delete it. */
-export function IpasHistorySection({ events }) {
+export function IpasHistorySection({ events, ipas = null }) {
   return (
     <IpasSection title="History" aside="Kept as it happened; nobody can edit it.">
+      {ipas && <IpasFilesList ipas={ipas} />}
       {events.length === 0 ? (
         <p className="py-2 text-sm text-muted-foreground">Nothing recorded yet.</p>
       ) : (

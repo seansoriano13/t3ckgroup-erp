@@ -74,7 +74,7 @@ export default function StageFieldPreview({ draft }) {
             type="button"
             disabled
             size="sm"
-            className="shrink-0 cursor-not-allowed rounded-md bg-mauve-12 px-3 text-[11px] font-medium text-mauve-1 opacity-50 shadow"
+            className="shrink-0 cursor-not-allowed rounded-md px-3 text-[11px] font-medium opacity-50 shadow"
           >
             Save
           </Button>

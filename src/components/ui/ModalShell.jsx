@@ -48,7 +48,8 @@ function writeExpanded(value) {
  * `headerActions` before Expand and Close, a scrolling body, and a gray footer
  * with "Esc to cancel", a Cancel button and the `actions` of the step.
  *
- * `badge` is a module letter or small icon; it defaults to the Purchasing "P".
+ * `badge` is a module letter or small icon; it defaults to the Purchasing "P";
+ * `badgeClassName` recolors it. `escLabel` is the hint after the Esc key.
  *
  * `title` is the dialog's accessible name; it defaults to the last crumb, so pass a
  * fuller one ("File TGIPAS_049?") where the crumb alone would not say what is asked.
@@ -77,6 +78,8 @@ export default function ModalShell({
   open,
   onOpenChange,
   badge = "P",
+  badgeClassName,
+  escLabel = "to cancel",
   crumbs = [],
   title,
   size = "compact",
@@ -126,9 +129,11 @@ export default function ModalShell({
         initialFocus={windowRef}
         showCloseButton={false}
         data-modal-shell={size}
+        // `data-expanded` lets a form inside grow a field when the window is expanded.
+        data-expanded={(expandable && !isRecord && expanded) || undefined}
         layer={layer ?? (size === "wide" || isRecord ? "record" : "dialog")}
         className={cn(
-          "flex flex-col gap-0 overflow-hidden rounded-2xl p-0 shadow-[0_10px_40px_-10px_rgba(0,0,0,0.15)] transition-all duration-300 sm:max-w-none max-w-[95vw] max-h-[90dvh]",
+          "group/modal-shell flex flex-col gap-0 overflow-hidden rounded-2xl p-0 shadow-[0_10px_40px_-10px_rgba(0,0,0,0.15)] transition-all duration-300 max-w-[95vw] sm:max-w-[calc(100vw-2rem)] max-h-[90dvh]",
           SIZE_CLASS[size],
           expandable && !isRecord && expanded && EXPANDED_CLASS,
           className,
@@ -144,14 +149,15 @@ export default function ModalShell({
             <div
               data-modal-shell-badge
               aria-hidden="true"
-              className="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded bg-foreground text-[9px] font-bold text-background"
+              className={cn("flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded bg-foreground text-[9px] font-bold text-background", badgeClassName)}
             >
               {badge}
             </div>
             {crumbs.map((crumb, i) => (
+              // Phones show only the last crumb, so it has room to read instead of every crumb cut to "S…".
               <span
                 key={`${i}-${crumb}`}
-                className="flex min-w-0 items-center gap-2"
+                className={cn("flex min-w-0 items-center gap-2", i < crumbs.length - 1 && "max-sm:hidden")}
               >
                 <ChevronRight size={11} className="shrink-0 text-mauve-6" />
                 <span
@@ -198,6 +204,7 @@ export default function ModalShell({
 
         <Frame {...frameProps} className="flex min-h-0 flex-1 flex-col">
           <div
+            data-modal-shell-body
             className={cn(
               "flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-3",
               bodyClassName,
@@ -213,7 +220,7 @@ export default function ModalShell({
                   <kbd className="rounded border border-border bg-muted/80 px-1.5 py-0.5 font-sans text-[9px] text-muted-foreground">
                     Esc
                   </kbd>
-                  <span>to cancel</span>
+                  <span>{escLabel}</span>
                 </span>
                 {footerStart}
               </div>

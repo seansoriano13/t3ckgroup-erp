@@ -2,15 +2,13 @@ import { useMemo, useState } from "react";
 import { Navigate, useNavigate } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { PackageCheck } from "lucide-react";
-import PageLoading from "@/components/ui/PageLoading";
-import QueryError from "@/components/ui/QueryError";
 import ProtectedRoute, { NoAccess } from "../../../components/ProtectedRoute";
 import { transmittalService } from "../../../services/transmittalService";
 import { useLiveApprovalTypes } from "../../../components/approval/useApprovalEngine";
 import { TRANSMITTAL_STATE } from "../../../constants/transmittals";
 import { transmittalToItem } from "../../../utils/approvalItems.js";
 import { APPROVAL_QUEUES, useApprovalRoles } from "../_components/useApprovalQueues";
-import { ApprovalCenterLayout } from "../_components/ApprovalCenterLayout";
+import { ApprovalCenterError, ApprovalCenterLayout, ApprovalCenterLoading } from "../_components/ApprovalCenterLayout";
 import { ApprovalToolbar } from "../_components/ApprovalToolbar";
 import { ApprovalTable } from "../_components/ApprovalTable";
 
@@ -53,15 +51,15 @@ function TransmittalCheckByQueue() {
   );
 
   if (engineLive) return <Navigate to="/approvals/all" replace />;
-  if (isTransmittalListsLoading) return <PageLoading label="Transmittal Check by" />;
+  if (isTransmittalListsLoading) return <ApprovalCenterLoading label="Transmittal Check by" />;
   if (!isTransmittalCheckBy) return <NoAccess needs="a place on the Transmittal Check by list" grantedBy="a Super Admin" />;
 
   if (slipsQuery.isError) {
     return (
-      <QueryError className="m-6" title="Transmittal Check by could not be loaded." onRetry={slipsQuery.refetch} />
+      <ApprovalCenterError message="Transmittal Check by could not be loaded." onRetry={slipsQuery.refetch} />
     );
   }
-  if (slipsQuery.isLoading) return <PageLoading label="Transmittal Check by" />;
+  if (slipsQuery.isLoading) return <ApprovalCenterLoading label="Transmittal Check by" />;
 
   return (
     <ApprovalCenterLayout
