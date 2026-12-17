@@ -4279,11 +4279,17 @@ export const opportunityService = {
         .neq("status", GROUP_MEMBER_STATUS.DONE)
         .eq("task.status", GROUP_TASK_STATUS.ACTIVE)
         .not("task.opportunity_id", "is", null),
-      supabase
-        .from("purchase_requests")
-        .select("id, opportunity_id, pr_number, title, created_at, items:purchase_request_items(status)")
-        .eq("buyer_id", employeeId)
-        .not("opportunity_id", "is", null),
+      // Every SOR request this person ever bought for, in pages: the server
+      // stops at 1,000 rows without an error, so a long-serving buyer's open
+      // requests could fall off the list.
+      fetchAllRows(() =>
+        supabase
+          .from("purchase_requests")
+          .select("id, opportunity_id, pr_number, title, created_at, items:purchase_request_items(status)")
+          .eq("buyer_id", employeeId)
+          .not("opportunity_id", "is", null)
+          .order("id", { ascending: true }),
+      ).then((data) => ({ data, error: null })),
     ]);
     for (const res of [tasksRes, partsRes, requestsRes]) if (res.error) throw res.error;
 

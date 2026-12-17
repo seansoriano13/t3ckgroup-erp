@@ -3,7 +3,7 @@
         "date": "2026-12-17",
         "time": "12:45",
         "title": "Approvals answered in one place",
-        "version": "1.58.0",
+        "version": "1.60.0",
         "modules": [
             "approvals"
         ],
@@ -12,6 +12,31 @@
             "To decline a time off or overtime request, use the Approval Center, where you give the reason."
         ],
         "link": "/approvals/all"
+    },
+    {
+        "date": "2026-12-17",
+        "time": "13:11",
+        "title": "More long lists find everything",
+        "version": "1.59.0",
+        "changes": [
+            "OPEX Reports lists every report, past 1,000.",
+            "Retail Orders shows every dismissed order, past 1,000.",
+            "My SOR Work lists a buyer's open purchase requests even after more than 1,000 SORs.",
+            "A SOR's task list marks your own part of its group tasks, however many group tasks you have been on."
+        ]
+    },
+    {
+        "date": "2026-12-17",
+        "time": "12:48",
+        "title": "Long lists find everything",
+        "version": "1.58.0",
+        "changes": [
+            "On Tasks, a search, a status or priority filter, or a sort other than newest first now checks every task in the period, not just the 100 loaded so far.",
+            "A head's Tasks view shows all of their department's tasks, a page at a time, instead of only the ones among the company's newest 100.",
+            "Task Approvals marks the tasks you have already replied on, even after you have written more than 1,000 replies.",
+            "Flow version counts and stage rule notes now cover every SOR, past 1,000.",
+            "Bug Reports lists every report, past 1,000."
+        ]
     },
     {
         "date": "2026-12-17",

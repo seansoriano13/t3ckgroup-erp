@@ -218,6 +218,27 @@ export default function TasksPage() {
   // Only the selected period is fetched, and in pages, so a wide filter (a
   // whole year) doesn't pull every task up front. Older pages load on demand.
   const range = createdWindow(filters.timeframe, filters.selectedDateFilter);
+  // Whose tasks the company view shows is narrowed on the server, so a page of
+  // 100 is 100 of that department's or person's tasks, not the company's newest
+  // 100 with most of them filtered out on screen.
+  const scope =
+    fetchStrategy === "all"
+      ? {
+          loggedBy: filters.employeeFilter !== "ALL" ? filters.employeeFilter : null,
+          department: filters.deptFilter !== "ALL" ? filters.deptFilter : null,
+          subDepartment: filters.subDeptFilter !== "ALL" ? filters.subDeptFilter : null,
+        }
+      : {};
+  // A search, a status, priority or "reported to" filter, or a sort other than
+  // newest first checks every task in the period, not just the pages loaded so
+  // far: otherwise a match older than the first 100 tasks never shows.
+  const needsWholePeriod =
+    searchTerm.trim() !== "" ||
+    filters.statusFilter !== "ALL" ||
+    filters.priorityFilter !== "ALL" ||
+    filters.reportedToFilter !== "ALL" ||
+    Boolean(filters.crmOnly) ||
+    filters.sortBy !== "NEWEST";
   const {
     data,
     isLoading,
@@ -227,20 +248,30 @@ export default function TasksPage() {
     fetchNextPage,
     isFetchingNextPage,
   } = useInfiniteQuery({
-    queryKey: ["tasks", user?.id, fetchStrategy, range.createdFrom, range.createdTo],
+    queryKey: [
+      "tasks",
+      user?.id,
+      fetchStrategy,
+      range.createdFrom,
+      range.createdTo,
+      scope.loggedBy ?? null,
+      scope.department ?? null,
+      scope.subDepartment ?? null,
+      needsWholePeriod,
+    ],
     initialPageParam: 0,
     queryFn: ({ pageParam }) => {
-      const page = {
-        ...range,
-        from: pageParam,
-        to: pageParam + TASKS_PAGE_SIZE - 1,
-      };
+      const page = needsWholePeriod
+        ? { ...range, ...scope }
+        : { ...range, ...scope, from: pageParam, to: pageParam + TASKS_PAGE_SIZE - 1 };
       return fetchStrategy === "all"
         ? taskService.getAllTasks(page)
         : taskService.getMyTasks(user?.id, page);
     },
     getNextPageParam: (lastPage, pages) =>
-      lastPage.length === TASKS_PAGE_SIZE ? pages.length * TASKS_PAGE_SIZE : undefined,
+      !needsWholePeriod && lastPage.length === TASKS_PAGE_SIZE
+        ? pages.length * TASKS_PAGE_SIZE
+        : undefined,
     enabled: !!user?.id,
     placeholderData: keepPreviousData,
   });

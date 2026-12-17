@@ -250,6 +250,24 @@ describe("stageConditionService", () => {
       expect(elsewhereNotes).toHaveLength(0)
     })
 
+    it("narrates onto every deal when more than 1,000 sit on that Stage", async () => {
+      const deals = Array.from({ length: 1100 }, (_, i) =>
+        makeOpportunity({
+          registered_by: admin.id,
+          flow_stage_id: stage.id, sale_type_id: saleType.id,
+          sales_reference: `S${String(20000 + i)}`,
+        }),
+      )
+
+      await stageConditionService.add(
+        { stageId: stage.id, kind: "tickbox", label: "Bid documents checked" },
+        admin.id,
+      )
+
+      const noted = new Set(db.rows("sales_opportunity_logs").map((n) => n.opportunity_id))
+      expect(deals.every((d) => noted.has(d.id))).toBe(true)
+    })
+
     it("writes no notes and does not fail when the Stage has no deals on it", async () => {
       await expect(
         stageConditionService.add(
