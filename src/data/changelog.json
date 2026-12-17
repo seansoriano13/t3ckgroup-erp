@@ -1,6 +1,18 @@
 [
     {
         "date": "2026-12-17",
+        "time": "13:11",
+        "title": "More long lists find everything",
+        "version": "1.59.0",
+        "changes": [
+            "OPEX Reports lists every report, past 1,000.",
+            "Retail Orders shows every dismissed order, past 1,000.",
+            "My SOR Work lists a buyer's open purchase requests even after more than 1,000 SORs.",
+            "A SOR's task list marks your own part of its group tasks, however many group tasks you have been on."
+        ]
+    },
+    {
+        "date": "2026-12-17",
         "time": "12:48",
         "title": "Long lists find everything",
         "version": "1.58.0",

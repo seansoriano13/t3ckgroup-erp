@@ -1,4 +1,5 @@
 import { supabase } from "../lib/supabase";
+import { fetchAllRows } from "../lib/fetchAllRows";
 
 /**
  * Fetch queue items.
@@ -6,9 +7,12 @@ import { supabase } from "../lib/supabase";
  * @param {'pending'|'approved'|'dismissed'|'all'} [options.status='pending']
  */
 export async function getRetailQueue({ status = "pending" } = {}) {
-  let query = supabase
-    .from("odoo_retail_queue")
-    .select(
+  // Read in pages: the server stops a list at 1,000 rows without an error, so
+  // a long Dismissed list lost its oldest orders.
+  return fetchAllRows(() => {
+    let query = supabase
+      .from("odoo_retail_queue")
+      .select(
       `
       id,
       created_at,
@@ -36,15 +40,13 @@ export async function getRetailQueue({ status = "pending" } = {}) {
       sales_director:employees!odoo_retail_queue_sales_director_id_fkey ( id, name )
       `
     )
-    .order("created_at", { ascending: false });
-
-  if (status !== "all") {
-    query = query.eq("status", status);
-  }
-
-  const { data, error } = await query;
-  if (error) throw error;
-  return data;
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: true });
+    if (status !== "all") {
+      query = query.eq("status", status);
+    }
+    return query;
+  });
 }
 
 /**
