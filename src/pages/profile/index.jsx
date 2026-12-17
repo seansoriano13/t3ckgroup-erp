@@ -440,9 +440,9 @@ export default function ProfilePage() {
                   <Hash size={20} />
                 </div>
                 <div>
-                  <p className="text-2xl font-black text-foreground">
+                  <div className="text-2xl font-black text-foreground">
                     {isStatsLoading ? <Spinner size="sm" /> : isStatsError ? "—" : stats?.primary}
-                  </p>
+                  </div>
                   <p className="text-xs text-muted-foreground">
                     {stats?.primaryLabel || "Metrics"}
                   </p>
@@ -453,9 +453,9 @@ export default function ProfilePage() {
                   <ShieldCheck size={20} />
                 </div>
                 <div>
-                  <p className="text-2xl font-black text-green-10">
+                  <div className="text-2xl font-black text-green-10">
                     {isStatsLoading ? <Spinner size="sm" /> : isStatsError ? "—" : stats?.secondary}
-                  </p>
+                  </div>
                   <p className="text-xs text-muted-foreground">
                     {stats?.secondaryLabel || "Completed"}
                   </p>

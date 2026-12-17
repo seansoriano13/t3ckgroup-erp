@@ -4208,10 +4208,10 @@ export const opportunityService = {
    * hide the person's own SORs.
    */
   async getMyDealTeamSorIds() {
-    const { data, error } = await supabase.rpc("sor_my_deal_team_sor_ids");
-    if (error) throw error;
-    // A `setof uuid` function comes back as a plain array of uuid strings.
-    return data || [];
+    // A `setof uuid` function comes back as a plain array of uuid strings. Paged: someone can be on
+    // more than the 1,000 Deal Teams one call returns; the function lists them by SOR id, so the
+    // pages line up.
+    return fetchAllRows(() => supabase.rpc("sor_my_deal_team_sor_ids"));
   },
 
   /** #478: `sor_my_sors_facets` keyed by SOR — the SOR code, client, Sales Flow and last activity. */

@@ -40029,6 +40029,7 @@ AS $function$
   where not o.is_deleted and not o.is_scratch
     and me.id in (o.registered_by, o.deal_owner_id, o.closing_sales_id,
                   o.support_sales_1_id, o.support_sales_2_id, o.sales_director_id)
+  order by o.id
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.sor_my_sors_facets(p_opportunity_ids uuid[])

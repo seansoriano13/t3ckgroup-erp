@@ -14,14 +14,24 @@
  */
 export const PAGE_SIZE = 1000;
 
-export async function fetchAllRows(buildQuery) {
+export async function fetchAllRows(buildQuery, { concurrency = 1 } = {}) {
   const rows = [];
-  for (let from = 0; ; from += PAGE_SIZE) {
-    const { data, error } = await buildQuery().range(from, from + PAGE_SIZE - 1);
-    if (error) throw error;
-    const page = data ?? [];
-    rows.push(...page);
-    if (page.length < PAGE_SIZE) return rows;
+  // The first page is read alone, since most lists fit on it. After a full
+  // page, `concurrency` pages are asked for at once: worth it for an RPC that
+  // works out its whole result on every call, where each page costs as much
+  // as the whole list.
+  for (let from = 0, batch = 1; ; batch = Math.max(1, concurrency)) {
+    const starts = Array.from({ length: batch }, (_, i) => from + i * PAGE_SIZE);
+    const pages = await Promise.all(
+      starts.map((start) => buildQuery().range(start, start + PAGE_SIZE - 1)),
+    );
+    for (const { data, error } of pages) {
+      if (error) throw error;
+      const page = data ?? [];
+      rows.push(...page);
+      if (page.length < PAGE_SIZE) return rows;
+    }
+    from += batch * PAGE_SIZE;
   }
 }
 
