@@ -3,13 +3,18 @@
 // spec's copy notes; the "next" part reads the digest, so it stays true as the
 // sign-offs move on. Section names come from the constants, never typed here.
 
-import { IPAS_COMPUTATION_STATUS, IPAS_PART_NAMES, ipasPartWord, ipasSectionLabel } from "@/constants/ipas";
+import { IPAS_PART_NAMES, ipasPartWord, ipasSectionLabel, ipasSectionNo } from "@/constants/ipas";
 
 const approversOf = (part) => `the approvers of ${ipasSectionLabel(part)}`;
 const sectionOf = (part) => `${ipasPartWord(part)} · ${IPAS_PART_NAMES[part]}`;
 
-/** The card's line while no gate is Now: LC Odoo Done is Purchasing's, and it waits for the encoding. */
-export const COSTS_WAITING = "Waiting for Purchasing to finish encoding costs.";
+/**
+ * The card's line while no gate is Now: section 3 is next but not open, because Landed Cost is not
+ * available yet or is still an estimate (a payment's pesos are blank).
+ */
+export function costsWaiting(digest) {
+  return `Section ${ipasSectionNo(6)} opens once ${digest.landedWaiting}.`;
+}
 
 /** True once section 4 has a Received, Noted or Checked that a Return of 1 or 2 would clear. */
 const filingStarted = (d) => Boolean(d.s7.received || d.s7.noted || d.s7.checked);
@@ -38,12 +43,8 @@ const MOVE_HINT = {
   "prepare-1": () => `Submits ${sectionOf("purchasing")} for approval. Nothing locks. Next: ${approversOf("purchasing")}, told now.`,
   "prepare-3": () => `Submits ${sectionOf("finance")} for approval. Nothing locks. Next: ${approversOf("finance")}, told now.`,
   "approve-6": (d) =>
-    `Confirms ${sectionOf("costing")}: the Landed Cost was checked. Nothing locks until filing. Next: ${AFTER_APPROVAL(d, "costing")}`,
+    `Confirms ${sectionOf("costing")}: the Landed Cost was checked, and it becomes final. Undo takes the approval back and it is provisional again. Next: ${AFTER_APPROVAL(d, "costing")}`,
   "prepare-6": () => `Submits ${sectionOf("costing")} for approval. Nothing locks. Next: ${approversOf("costing")}, told now.`,
-  costs: (d) =>
-    d.computationStatus === IPAS_COMPUTATION_STATUS.ENCODED
-      ? "Records that Landed Cost is worked out in the GS sheet. Undo is offered. Next: LC Odoo Done."
-      : `Makes Landed Cost final. Undo is offered, and it clears ${ipasPartWord("costing")}'s Submitted and Approved if it was given. Next: Purchasing submits ${sectionOf("costing")} for approval.`,
   receive: () => `Starts ${sectionOf("filing")}. Next: Noted and Checked, in either order.`,
   note: (d) => `Records Noted on ${sectionOf("filing")}. Next: ${d.s7.checked ? "the filing approvers" : "whoever checks it"}.`,
   check: (d) => `Records Checked on ${sectionOf("filing")}. Next: ${d.s7.noted ? "the filing approvers" : "whoever notes it"}.`,

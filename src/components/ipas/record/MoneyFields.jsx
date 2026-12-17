@@ -25,7 +25,6 @@ import { useReferenceRate } from "@/hooks/useReferenceRate";
 import { storageService } from "@/services/storageService";
 import { cn } from "@/lib/utils";
 import {
-  IPAS_COMPUTATION_STATUSES,
   IPAS_DOCUMENT_APPLIES_TO_LABELS,
   IPAS_OPTION_LIST,
   IPAS_PAYMENT_KINDS,
@@ -717,27 +716,18 @@ export function BankFields({ ipas, form, set, canChange }) {
   );
 }
 
-// ── Section 4: status and spread ────────────────────────────────────────────
+// ── Section 4: spread ────────────────────────────────────────────
 
 /**
- * The computation status and the spread, typed here and stored with the rest. The
- * steps jump to any step either way, and only Purchasing gives them; Landed Cost
- * below is worked out from what is stored.
+ * The spread, typed here and stored with the rest. Landed Cost below is worked out from what is stored.
  */
-export function CostingFields({ ipas, form, set, canChange, canSetStatus }) {
-  const stored = ipas.computationStatus;
-  const shown = { ...ipas, computationStatus: form.computationStatus, landedCostSplit: form.split };
-  const mayGive = (from, to) => {
-    if (to === stored) return true;
-    return canSetStatus ? canSetStatus(stored, to) : canChange;
-  };
+export function CostingFields({ ipas, form, set, canChange }) {
+  const shown = { ...ipas, landedCostSplit: form.split };
   return (
     <div className="space-y-2">
       <IpasCostingSection
         ipas={shown}
         canChange={canChange}
-        canSetStatus={mayGive}
-        onSetStatus={(status) => set("computationStatus", status)}
         onSetSplit={(value) => set("split", value)}
       />
       <p className="pl-1 text-xs text-muted-foreground">Landed Cost is worked out again after Save all.</p>

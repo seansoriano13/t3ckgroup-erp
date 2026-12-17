@@ -23,7 +23,7 @@ function Row({ label, hint, children, strong = false, testId }) {
 /**
  * Planned and Actual side by side (#605): the cost line and Revenue worked on Final Acquire (Planned,
  * today's) and on Landed Cost where an item was bought (Actual), then the difference, highlighted when
- * Actual is lower. Actual reads "estimate" while any IPAS of the SOR is short of LC Odoo Done, and the
+ * Actual is lower. Actual reads "estimate" while any IPAS of the SOR has section 3 not approved, and the
  * items nobody has bought yet are said to be counted at Final Acquire. A figure that cannot be worked
  * says why in words, like the rest of the summary.
  */
@@ -31,7 +31,7 @@ function PlannedVsActual({ comparison, revenueNote }) {
   const { planned, actual, difference, actualLower, estimate, notBought, itemsTotal, plannedCost, actualCost } = comparison;
   const figure = (value) => (value === null || value === undefined ? <span className="font-normal text-muted-foreground">—</span> : pesos(value));
   const actualMark = estimate && (
-    <span className="ml-1.5 rounded bg-amber-a3 px-1.5 py-0.5 text-xs font-normal text-amber-12" data-testid="summary-actual-estimate" title="An IPAS of this SOR has not reached LC Odoo Done yet">
+    <span className="ml-1.5 rounded bg-amber-a3 px-1.5 py-0.5 text-xs font-normal text-amber-12" data-testid="summary-actual-estimate" title="An IPAS of this SOR has not had its section 3 approved yet">
       estimate
     </span>
   );

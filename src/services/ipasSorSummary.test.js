@@ -67,8 +67,6 @@ describe("ipasService.summariesForSor", () => {
       supplier: "Scorpe Technologies",
       purpose: "project",
       state: "open",
-      computationStatus: "encoding",
-      computationLabel: "Encoding",
     })
     expect(rows[0].buyerTrack.map((item) => [item.key, item.label, item.ticked])).toEqual([
       ["purchase_order", "Purchase Order", true],

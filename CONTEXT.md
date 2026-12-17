@@ -948,8 +948,9 @@ What a foreign-currency payment actually cost in pesos, read off the bank
 statement (the column is still called `php_debited`). Optional: Finance may
 record the payment the day it is made and fill this in when the statement
 arrives. While it is blank, that payment is taken at its payment date's
-Reference Rate and the Landed Cost is an estimate; the Computation status cannot
-reach LC Odoo Done, and a payment cannot be saved blank once it has. A PHP
+Reference Rate and the Landed Cost is an estimate; section 3 cannot be submitted
+while any payment is blank. A payment can still be added or blanked afterwards,
+which makes Landed Cost an estimate again and clears section 3. A PHP
 payment has no such figure, since its amount is already pesos.
 _Avoid_: PHP debited (the old label), Peso equivalent, Converted amount
 
@@ -963,8 +964,8 @@ _Avoid_: Payment terms (what the supplier agreed to, not what was done), Payment
 **Filing**:
 The last sign-off on an IPAS — section 4's Approved, given once Finance has
 received the IPAS and it has been noted and checked, and only after sections 1,
-2 and 3 are approved and the Computation status is LC Odoo Done, since filing
-freezes a Landed Cost that would otherwise still be provisional. Section 4 does
+2 and 3 are approved, since filing freezes a Landed Cost that section 3's approval
+has already made final (filing no longer waits for any status). Section 4 does
 not open until sections 1, 2 and 3 are all approved; sign-offs already given on
 an IPAS before the gate existed stay, and only the ones still to be given wait. A filed IPAS is frozen: its copy of the Odoo purchase order,
 its payments and charges, its Purpose and its SORs no longer change. Earlier
@@ -1000,22 +1001,26 @@ the one a person sets, at any point, and clearing it returns the IPAS to the sta
 it has earned. A cancelled IPAS has none. Paid and Done settle the IPAS's
 Remaining balance, since tax withheld from a payment would otherwise leave it
 owing forever. An On-Hold order does not go late. Separate from the IPAS's state
-(open, filed, cancelled) and from its Computation status.
+(open, filed, cancelled).
 _Avoid_: Payment status, Progress
 
-**Computation status**:
-Where an IPAS's cost work stands, in order: Encoding, Encoded, LC GS Done, LC
-Odoo Done. Only Purchasing moves it (one step either way); Landed Cost goes final
-at LC Odoo Done, which is also when section 3 can be submitted. The old last step,
-Checked by, is gone: section 3's sign-off is the check. Shown on the record, the
-IPAS list (with a filter, plus "Section 3 approved") and the printed IPAS.
-_Avoid_: Costs complete (the old name for LC Odoo Done), Costing status, Checked by (the old step)
+**Computation status** (retired):
+The hand-set stepper (Encoding, Encoded, LC GS Done, LC Odoo Done) Purchasing used
+to move, decided gone on 2026-11-05. It was tied to nothing real, yet LC Odoo Done made
+Landed Cost final and opened section 3. Nothing sets or reads it now: the real figures
+decide. Section 3 opens when Landed Cost is available with no estimate left, and
+approving it makes Landed Cost final. The stored column and old history lines stay
+readable. The IPAS list's "Costing" column and filter show section 3's approval
+(Final or Provisional) instead.
+_Avoid_: Costs complete, LC Odoo Done, Costing status, Checked by (the old steps)
 
 **Section 3 sign-off**:
-The sign-off on an IPAS's Computation status & Landed Cost part, with Submitted
-and Approved like sections 1 and 2. Purchasing submits it once the Computation
-status is LC Odoo Done; a member of the "Section 3 Approved" list approves it,
-never the person who submitted it, and a Super Admin only if listed. The database
+The sign-off on an IPAS's Landed Cost part, with Submitted and Approved like
+sections 1 and 2. Purchasing submits it once Landed Cost is available and no
+estimate is left (every payment has its pesos filled in); a member of the
+"Section 3 Approved" list approves it,
+never the person who submitted it, and a Super Admin only if listed. Its approval is
+what makes Landed Cost final. The database
 stores it as sign-off section 6 and shows it as section 3 (`ipasSectionNo` is the
 one mapping). The list starts with everyone who has Finance access. "Checked" now
 means only section 4's Checked step.
@@ -1129,7 +1134,8 @@ An item's true unit cost once everything is apportioned onto it —
 same way for Local and Import purchases. The unit price is the purchase order's,
 before VAT and withholding, turned into PHP at the rate actually paid so far;
 Charges and shipping fees are spread over the order's lines. Provisional until
-the IPAS's Computation status reaches LC Odoo Done, final after. The basis every
+the IPAS's section 3 is approved, final after (and always final once filed). An
+estimate is never final. The basis every
 markup and income figure is taken from. Section 3's approval vouches for one
 Landed Cost: when it changes, section 3 is cleared and approved again.
 _Avoid_: Cost, Unit Cost, Acquire Cost, Local Cost
@@ -1161,7 +1167,7 @@ _Avoid_: Costing Matrix (the old name), PMS (when meaning only the grid), PMS sh
 The S0 Evaluation summary's Revenue worked two ways, side by side. Planned
 Revenue takes each item's cost as its Final Acquire, what Purchasing expected to
 pay; Actual Revenue takes its Landed Cost, what was really paid. Actual is an
-estimate while any of the SOR's IPAS has not reached LC Odoo Done, and an item
+estimate while any open IPAS of the SOR has section 3 not approved, and an item
 nobody has bought yet counts at its Final Acquire, marked not bought yet. The
 gap between the two is what buying cost or saved against the plan.
 _Avoid_: Margin, Profit, Projected Revenue (the Offer's projected margin is a Canvass figure)

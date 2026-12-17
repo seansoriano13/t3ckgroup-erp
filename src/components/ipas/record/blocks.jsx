@@ -83,8 +83,6 @@ export function buildBlocks(ctx) {
       <IpasCostingSection
         ipas={ipas}
         canChange={can.change}
-        canSetStatus={can.setStatus}
-        onSetStatus={on.setComputationStatus}
         onSetSplit={on.setSplit}
         canSetMarkup={can.markup}
         onSetMarkup={on.setMarkup}

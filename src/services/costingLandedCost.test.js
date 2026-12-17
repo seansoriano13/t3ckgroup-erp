@@ -37,7 +37,6 @@ describe("Landed Cost on the S0 Evaluation", () => {
       source: "local",
       priority: "high",
       created_by: owner.id,
-      computation_status: "encoding",
       landed_cost_split: "value",
       odoo_copy: copy([
         { line_id: 11, name: "Cutter", quantity: 6, price_unit: 1250 },
@@ -98,11 +97,11 @@ describe("Landed Cost on the S0 Evaluation", () => {
     expect(m.tenderLines[0].totals.landedCost).toBeNull()
   })
 
-  it("is final once the IPAS reaches Costs complete", async () => {
+  it("is final once the IPAS's section 3 is approved", async () => {
     requestId = request().id
     item(hose, { quantity: 6, odoo_po_line_ids: [11] })
     item(nozzle, { quantity: 5, odoo_po_line_ids: [12] })
-    db.internal.rowsOf("ipas").find((r) => r.id === ipas.id).computation_status = "lc_odoo_done"
+    db.seed("ipas_signoffs", { ipas_id: ipas.id, section: 6, role: "approved", signed_by: owner.id })
     expect((await read()).totals.landedCost.mark).toBe("final")
   })
 
@@ -130,16 +129,17 @@ describe("Landed Cost on the S0 Evaluation", () => {
       expect(m.revenueComparison).toMatchObject({ planned: 6750, actual: 7050, difference: 300, actualLower: false, estimate: true, itemsBought: 1, itemsTotal: 2, notBought: 1 })
     })
 
-    it("is final once every IPAS of the SOR has reached LC Odoo Done", async () => {
+    it("is final once every IPAS of the SOR has section 3 approved", async () => {
       db.seed("costing_settings", { id: 1 })
       requestId = request().id
       item(hose, { quantity: 6, odoo_po_line_ids: [11] })
       const row = db.internal.rowsOf("ipas").find((r) => r.id === ipas.id)
-      row.computation_status = "lc_odoo_done"
+      db.seed("ipas_signoffs", { ipas_id: ipas.id, section: 6, role: "approved", signed_by: owner.id })
+      const approval = db.internal.rowsOf("ipas_signoffs").find((s) => s.ipas_id === ipas.id && s.section === 6)
       db.seed("ipas_sors", { ipas_id: ipas.id, opportunity_id: opportunity.id })
       expect((await read()).revenueComparison.estimate).toBe(false)
 
-      row.computation_status = "encoded"
+      approval.cleared_at = new Date().toISOString()
       expect((await read()).revenueComparison.estimate).toBe(true)
 
       row.state = "filed"

@@ -4,8 +4,8 @@
 //
 // The money is typed in place too: payments, charges and documents are lists of
 // rows (`form.payments` and so on, each row a draft with a `key`; a row with no
-// `id` is new), and the bank details, freight service, spread and computation
-// status are plain keys.
+// `id` is new), and the bank details, freight service and spread
+// are plain keys.
 
 import {
   IPAS_OVERRIDE,
@@ -70,7 +70,7 @@ export const OWNS = {
   header: ["entity", "remarks"],
   purchasing: ["contact", "piNumber", "piQtAmount", "freight", "freightAmount", "freightCurrency", "freightBilled", "freightUrl"],
   finance: ["bankName", "accountName", "accountNumber"],
-  costing: ["split", "computationStatus"],
+  costing: ["split"],
   filing: [],
   sales: ["sourceDoc", "analytic", "googleSheet", "ganttChart"],
   logistics: ["location"],
@@ -197,7 +197,8 @@ export function formFromIpas(ipas) {
     freightBilled: Boolean(ipas.freight_billed_by_supplier),
     freightUrl: ipas.freight_attachment_url ?? "",
     split: ipas.landedCostSplit ?? "value",
-    computationStatus: ipas.computationStatus ?? "",
+    // Read-only: whether section 3 is approved (or the IPAS filed), so Landed Cost is final. Not owned by any section.
+    landedFinal: isLandedCostFinal(ipas.landedCost),
     bankName: bank?.bankName ?? "",
     accountName: bank?.accountName ?? "",
     accountNumber: bank?.accountNumber ?? "",
@@ -309,7 +310,7 @@ export function missingFields(form) {
  */
 function sectionFilled(form, key) {
   if (key === "filing") return false;
-  if (key === "costing") return isLandedCostFinal(form.computationStatus);
+  if (key === "costing") return Boolean(form.landedFinal);
   const has = (value) => value === true || (typeof value !== "boolean" && !blank(value));
   if (OWNS[key].some((field) => has(form[field]))) return true;
   if (key === "finance") return form.documents.length > 0;
@@ -424,7 +425,6 @@ export function planSave(form, base) {
     charges: { add: [], update: [] },
     documents: { add: [], update: [] },
     bank: undefined,
-    status: undefined,
     error: null,
     done: new Set(),
   };
@@ -554,7 +554,6 @@ export function planSave(form, base) {
       accountNumber: form.accountNumber,
     };
   }
-  if (changed.has("computationStatus")) plan.status = form.computationStatus;
   return plan;
 }
 
@@ -571,7 +570,6 @@ export function planIsEmpty(plan) {
     plan.payments.add.length + plan.payments.update.length === 0 &&
     plan.charges.add.length + plan.charges.update.length === 0 &&
     plan.documents.add.length + plan.documents.update.length === 0 &&
-    plan.bank === undefined &&
-    plan.status === undefined
+    plan.bank === undefined
   );
 }

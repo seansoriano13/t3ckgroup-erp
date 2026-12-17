@@ -73,13 +73,13 @@ const blank = <span className="font-normal text-muted-foreground">—</span>;
 const figure = (value) => (value === null || value === undefined ? blank : pesos(value));
 const signed = (value) => (value === null || value === undefined ? blank : `${value > 0 ? "+" : ""}${pesos(value)}`);
 
-/** Actual is an estimate while any IPAS of the SOR is short of LC Odoo Done (the same mark as the SOR's summary). */
+/** Actual is an estimate while any IPAS of the SOR has section 3 not approved (the same mark as the SOR's summary). */
 function EstimateMark({ testId }) {
   return (
     <span
       className="ml-1.5 rounded bg-amber-a3 px-1.5 py-0.5 text-xs font-normal text-amber-12"
       data-testid={testId}
-      title="An IPAS of this SOR has not reached LC Odoo Done yet"
+      title="An IPAS of this SOR has not had its section 3 approved yet"
     >
       estimate
     </span>

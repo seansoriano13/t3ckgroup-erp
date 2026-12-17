@@ -3,7 +3,6 @@
 // and the decision card all read this, so they say the same thing.
 
 import {
-  IPAS_COMPUTATION_STATUS_LABELS,
   IPAS_EVENT_LABELS,
   IPAS_LANDED_COST_STATUS,
   IPAS_PART_NO,
@@ -18,7 +17,7 @@ import { formatAmount } from "@/utils/ipas";
 import { billCheckView } from "@/utils/ipasBillCheck";
 import { ipasFigures } from "@/utils/ipasFigures";
 import { filingChecklist, missingDocumentsByPart } from "@/utils/ipasDocuments";
-import { FILING_STATUS, SIGNOFF_STATUS, isLandedCostFinal } from "@/utils/ipasSignoffs";
+import { FILING_STATUS, SIGNOFF_STATUS, canSubmitLandedCost } from "@/utils/ipasSignoffs";
 import { formatDay } from "@/utils/ipasPayments";
 import { isLandedCostEstimate } from "@/utils/landedCost";
 import { formatDate } from "@/utils/formatDate.js";
@@ -93,7 +92,9 @@ export function digestIpas(ipas) {
   const s6 = ipas.signoffSections[6];
   const s7 = ipas.signoffSections[7];
   const s8 = ipas.signoffSections[8];
-  const costsComplete = isLandedCostFinal(ipas.computationStatus);
+  // Section 3 opens once Landed Cost is available and no estimate is left; approving it makes it final.
+  const landedReady = canSubmitLandedCost(lc);
+  const landedWaiting = lc.status === IPAS_LANDED_COST_STATUS.UNAVAILABLE ? "Landed Cost is available" : "every payment has its pesos filled in";
   const given7 = IPAS_SECTION_7_ROLES.filter((role) => s7[role]).length;
   const purchasingLabel = ipasSectionLabel("purchasing");
   const financeLabel = ipasSectionLabel("finance");
@@ -162,11 +163,11 @@ export function digestIpas(ipas) {
       track.last ? `latest: ${track.last.label}${track.last.on ? ` ${formatDay(track.last.on)}` : ""}` : null,
     ]),
     costing: join([
-      `Computation status: ${IPAS_COMPUTATION_STATUS_LABELS[ipas.computationStatus] ?? "not set"}`,
+      `Landed Cost: ${LANDED_BADGE[lc.status]?.label ?? "Not available"}`,
       s6.approved ? "approved" : s6.prepared ? "awaiting approval" : null,
     ]),
     filing: s7.opened
-      ? join([`${given7} of 4 sign-offs`, `checklist ${docs.filingTicked + (costsComplete ? 1 : 0)} of ${docs.filingTotal + 1}`])
+      ? join([`${given7} of 4 sign-offs`, `checklist ${docs.filingTicked} of ${docs.filingTotal}`])
       : `Opens once ${purchasingLabel}, ${financeLabel} and ${costingLabel} are approved, and Logistics is signed`,
     history: lastEvent
       ? join([
@@ -189,8 +190,8 @@ export function digestIpas(ipas) {
     s7,
     s8,
     given7,
-    costsComplete,
-    computationStatus: ipas.computationStatus,
+    landedReady,
+    landedWaiting,
     docs,
     track,
     lines,
@@ -233,15 +234,10 @@ export function sectionState(key, digest) {
   if (key === "purchasing") return { state: gate("purchasing").state, detail: SIGNOFF_DETAIL[digest.s1.status] };
   if (key === "finance") return { state: gate("finance").state, detail: SIGNOFF_DETAIL[digest.s3.status] };
   // Its Landed Cost mark (Provisional, Final) is said once, in the section body beside Landed Cost.
-  // The section is done when both its LC Odoo Done step and its sign-off are.
+  // The section is done when its sign-off is: that approval is what makes Landed Cost final.
   if (key === "costing") {
-    const parts = [gate("costs"), gate("costing-signoff")];
-    const state = parts.every((g) => g.done)
-      ? STATE.DONE
-      : parts.some((g) => g.now)
-        ? STATE.CURRENT
-        : STATE.WAITING;
-    return { state, detail: digest.costsComplete ? SIGNOFF_DETAIL[digest.s6.status] : null };
+    const signoff = gate("costing-signoff");
+    return { state: signoff.state, detail: digest.landedReady ? SIGNOFF_DETAIL[digest.s6.status] : null };
   }
   if (key === "filing") {
     const filing = digest.gates.filter((g) => g.part === "filing");

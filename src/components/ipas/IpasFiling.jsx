@@ -6,7 +6,6 @@ import StatusBadge from "../StatusBadge";
 import { IpasSection } from "./IpasSections";
 import { SignoffBox } from "./IpasSignoffs";
 import {
-  IPAS_COMPUTATION_STATUS_LABELS,
   IPAS_SECTION_7_ROLES,
   IPAS_SIGNOFF_ROLE,
   IPAS_SIGNOFF_ROLE_LABELS,
@@ -14,7 +13,7 @@ import {
   ipasSectionLabel,
 } from "../../constants/ipas";
 import { filingChecklist } from "../../utils/ipasDocuments";
-import { FILING_STATUS, isLandedCostFinal } from "../../utils/ipasSignoffs";
+import { FILING_STATUS } from "../../utils/ipasSignoffs";
 import { formatDate } from "../../utils/formatDate.js";
 import { useInDrawer } from "@/components/record/sectionChrome";
 
@@ -39,11 +38,6 @@ function waitingText(role, state) {
   return "Waiting for someone on the list.";
 }
 
-const WHY_NOT = {
-  costs_incomplete:
-    "Approved files the IPAS and freezes Landed Cost, so it waits for the computation status to reach LC Odoo Done.",
-};
-
 /**
  * Section 7 (#248): the filing checklist and the four sign-offs, Received
  * first, then Noted and Checked in either order, then Approved, which files the
@@ -60,10 +54,7 @@ export function IpasFilingSection({ ipas, rights, canSendBack = false }) {
   const state = ipas.signoffSections[7];
   const badge = STATUS_BADGE[state.status];
   const checklist = filingChecklist(ipas.documents ?? []);
-  const costsComplete = isLandedCostFinal(ipas.computationStatus);
-  const filed = ipas.state === IPAS_STATE.FILED;
   const offered = IPAS_SECTION_7_ROLES.filter((role) => rights[role]?.canGive);
-  const hint = rights[IPAS_SIGNOFF_ROLE.APPROVED]?.why === "costs_incomplete" ? WHY_NOT.costs_incomplete : null;
   // In the drawer the pinned footer carries the give and send-back moves, so the body only reads.
   const inDrawer = useInDrawer();
 
@@ -76,11 +67,6 @@ export function IpasFilingSection({ ipas, rights, canSendBack = false }) {
         <div>
           <SectionHeader title="Checklist" className="border-b-0 pb-2" />
           <ul className="mt-1 divide-y divide-border">
-            <ChecklistItem
-              ticked={costsComplete}
-              label="LC Odoo Done"
-              detail={`Computation status: ${IPAS_COMPUTATION_STATUS_LABELS[ipas.computationStatus] ?? "—"}`}
-            />
             {checklist.length === 0 ? (
               <li className="py-2 text-sm text-muted-foreground">
                 No filing items are listed for this IPAS. Documents are ticked in section {ipasSectionLabel("finance")}.
@@ -105,7 +91,7 @@ export function IpasFilingSection({ ipas, rights, canSendBack = false }) {
             )}
           </ul>
           <p className="mt-1 text-xs text-muted-foreground">
-            Missing documents only warn: Approved lists them and goes ahead on confirm. LC Odoo Done is required.
+            Missing documents only warn: Approved lists them and goes ahead on confirm. Approved files the IPAS and freezes Landed Cost as final.
           </p>
         </div>
 
@@ -126,10 +112,6 @@ export function IpasFilingSection({ ipas, rights, canSendBack = false }) {
               />
             ))}
           </div>
-
-          {hint && state.noted && state.checked && !filed && (
-            <p className="text-xs text-muted-foreground">{hint}</p>
-          )}
         </div>
 
         {state.history.length > 0 && (

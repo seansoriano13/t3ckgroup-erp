@@ -99,10 +99,6 @@ function SummaryRow({ summary, canOpen }) {
       </div>
 
       <dl className="grid gap-x-6 gap-y-1 text-xs sm:grid-cols-2">
-        <div className="flex items-baseline gap-2">
-          <dt className="text-muted-foreground">Costing</dt>
-          <dd className="font-medium text-foreground">{summary.computationLabel}</dd>
-        </div>
         {summary.landedCost && (
           <div className="flex items-baseline gap-2" data-testid="ipas-summary-landed-cost">
             <dt className="text-muted-foreground">Landed Cost</dt>

@@ -211,7 +211,7 @@ function moneySheet(vm) {
       <div class="cR">${figures(m)}</div>
     </div>
     <div class="band"><div class="sigs n4">${boxes}</div></div>
-    ${foot(vm, 'Landed Cost provisional until purchasing marks costs complete', sheetLabel(vm, 'money', 'money'))}
+    ${foot(vm, 'Landed Cost provisional until the IPAS section 3 is approved', sheetLabel(vm, 'money', 'money'))}
   </div>`;
 }
 

@@ -2,8 +2,6 @@ import { TableCell, TableRow } from "../ui/table";
 import { listDate } from "../../utils/listDates.js";
 import { IdentityText } from "../purchasing/list/IdentityCell";
 import {
-  IPAS_COMPUTATION_STATUS,
-  IPAS_COMPUTATION_STATUS_LABELS,
   IPAS_PURPOSE_LABELS,
   IPAS_STATE,
 } from "../../constants/ipas";
@@ -127,7 +125,7 @@ export default function IpasRow({ row, onOpen, search = "", show = () => true })
       {show("costing") && (
       <TableCell>
         <span className="text-xs text-foreground" data-testid="ipas-row-costing">
-          {IPAS_COMPUTATION_STATUS_LABELS[row.computation_status || IPAS_COMPUTATION_STATUS.ENCODING] ?? "—"}
+          {row.state === IPAS_STATE.FILED || row.section3Approved ? "Final" : "Provisional"}
         </span>
       </TableCell>
       )}

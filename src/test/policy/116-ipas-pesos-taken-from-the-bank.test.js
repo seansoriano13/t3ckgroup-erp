@@ -6,9 +6,10 @@
  *   - Landed Cost is an estimate, each blank payment taken at the Reference Rate of its payment
  *     date (the latest rate on or before it). The estimate is worked out on the way out and never
  *     stored: the payment's column stays blank.
- *   - the Computation status can't move to LC Odoo Done, and the refusal names the payments;
- *   - nothing can be added or edited to blank once the IPAS is at LC Odoo Done.
- * A payment given pesos behaves as it always did: the rate actually paid.
+ *   - section 3 (stored 6) can't be submitted, and the refusal says the pesos are to be filled in;
+ *   - a payment can still be added or blanked later, which makes Landed Cost an estimate again.
+ * A payment given pesos behaves as it always did: the rate actually paid. Landed Cost is final
+ * only once section 3 is approved.
  *
  * `outsider` holds Purchasing access. Reference Rates are written for a currency of this test's
  * own ("ZZZ") and removed again, so the USD and EUR rows stay as they were.
@@ -16,7 +17,7 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest"
 import { CAST_KEYS, FIXTURE_DOMAIN, ids, clientFor, ensureCastLoaded } from "./support/cast.js"
 import { serviceClient } from "./support/stack.js"
-import { purgeFixtureIpas, raiseAsPurchaser } from "./support/ipas.js"
+import { purgeFixtureIpas, raiseAsPurchaser, readyToSign } from "./support/ipas.js"
 
 const svc = () => serviceClient()
 const rpc = async (who, name, args) => (await clientFor(who)).rpc(name, args)
@@ -76,7 +77,11 @@ const updatePayment = (paymentId, over = {}) =>
         p_proof_url: null,
         ...over,
     })
-const setStatus = (ipasId, status) => rpc("outsider", "ipas_set_header", { p_ipas_id: ipasId, p_fields: { computation_status: status } })
+// A sign-off now asks for documents, a Logistics placement and so on (#711, #713); give it what it asks for.
+const sign = async (who, ipasId, section, role) => {
+    await readyToSign(ipasId, section, role)
+    return rpc(who, "ipas_sign", { p_ipas_id: ipasId, p_section: section, p_role: role })
+}
 const landedCost = async (ipasId) => (await rpc("outsider", "ipas_landed_cost", { p_ipas_id: ipasId })).data
 const stored = async (paymentId) => (await svc().from("ipas_payments").select("php_debited").eq("id", paymentId).single()).data.php_debited
 
@@ -90,6 +95,10 @@ beforeAll(async () => {
 
     await svc().from("currency_rates").delete().eq("currency", CURRENCY)
     await svc().from("currency_rate_currencies").delete().eq("currency", CURRENCY)
+    // The approver of section 3 (stored 6).
+    await svc().from("ipas_signer_lists").delete().in("employee_id", CAST_IDS())
+    const listed = await svc().from("ipas_signer_lists").insert({ list_key: "s6_approved", employee_id: ids.ipasSigner })
+    if (listed.error) throw listed.error
     const currency = await svc().from("currency_rate_currencies").insert({ currency: CURRENCY })
     if (currency.error) throw currency.error
     // 2026-09-28 is the latest on or before 2026-10-01 (the 2nd is after it); 2026-10-05 is its own day.
@@ -102,6 +111,7 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
+    await svc().from("ipas_signer_lists").delete().in("employee_id", CAST_IDS())
     await svc().from("employees").update({ has_purchasing_flow: false }).in("id", CAST_IDS())
     await purgeFixtureIpas(`%@${FIXTURE_DOMAIN}`)
     await svc().from("currency_rates").delete().eq("currency", CURRENCY)
@@ -126,7 +136,7 @@ describe("a foreign-currency payment saves with the pesos blank", () => {
         }
     })
 
-    it("can be filled in later, and blanked again before LC Odoo Done", async () => {
+    it("can be filled in later, and blanked again", async () => {
         const ipas = await raise()
         const { data } = await addPayment(ipas.id)
         const filled = await updatePayment(data.id, { p_php_debited: 51000 })
@@ -145,34 +155,45 @@ describe("a foreign-currency payment saves with the pesos blank", () => {
     })
 })
 
-describe("LC Odoo Done does not wait for the pesos (feedback on #595)", () => {
-    it("is accepted while a foreign-currency payment is blank", async () => {
+describe("Section 3 waits for the pesos", () => {
+    it("is refused while Landed Cost is not available yet", async () => {
+        const ipas = await raise()
+        const refused = await sign("outsider", ipas.id, 6, "prepared")
+        expect(refused.error?.code).toBe("22023")
+        expect(refused.error?.message).toMatch(/section 3 can be submitted once Landed Cost is available/)
+    })
+
+    it("is refused while a foreign-currency payment's pesos are blank, an estimate", async () => {
         const ipas = await raise()
         await addPayment(ipas.id, { p_kind: "down_payment", p_paid_on: "2026-10-01", p_amount: 1000 })
         await addPayment(ipas.id, { p_kind: "shipping_fee", p_paid_on: "2026-10-05", p_amount: 25.5 })
 
-        expect((await setStatus(ipas.id, "lc_odoo_done")).error).toBeNull()
-
-        const row = (await svc().from("ipas").select("computation_status").eq("id", ipas.id).single()).data
-        expect(row.computation_status).toBe("lc_odoo_done")
+        const refused = await sign("outsider", ipas.id, 6, "prepared")
+        expect(refused.error?.code).toBe("22023")
+        expect(refused.error?.message).toMatch(/every payment has its pesos filled in/)
     })
 
-    it("jumps straight from Encoding to any step", async () => {
+    it("opens once every payment has its pesos, and a peso PO needs none", async () => {
         const ipas = await raise()
-        await addPayment(ipas.id)
-        expect((await setStatus(ipas.id, "lc_odoo_done")).error).toBeNull()
-        expect((await setStatus(ipas.id, "encoding")).error).toBeNull()
-        expect((await setStatus(ipas.id, "lc_gs_done")).error).toBeNull()
+        const { data } = await addPayment(ipas.id, { p_paid_on: "2026-10-01", p_amount: 1000 })
+        expect((await sign("outsider", ipas.id, 6, "prepared")).error?.code).toBe("22023")
+
+        expect((await updatePayment(data.id, { p_php_debited: 51000 })).error).toBeNull()
+        expect((await sign("outsider", ipas.id, 6, "prepared")).error).toBeNull()
+
+        const pesoPo = await raise("Php")
+        expect((await sign("outsider", pesoPo.id, 6, "prepared")).error).toBeNull()
     })
 
-    it("a payment can still be added or blanked at LC Odoo Done", async () => {
+    it("a payment can still be added or blanked after, and Landed Cost is an estimate again", async () => {
         const ipas = await raise()
         const { data } = await addPayment(ipas.id, { p_php_debited: 51000 })
-        expect((await setStatus(ipas.id, "lc_odoo_done")).error).toBeNull()
+        expect((await sign("outsider", ipas.id, 6, "prepared")).error).toBeNull()
 
         expect((await addPayment(ipas.id, { p_kind: "payment" })).error).toBeNull()
         expect((await updatePayment(data.id, { p_php_debited: null })).error).toBeNull()
         expect(await stored(data.id)).toBeNull()
+        expect((await landedCost(ipas.id)).estimate).toBe(true)
     })
 })
 
@@ -231,7 +252,10 @@ describe("Landed Cost while the pesos are blank", () => {
         expect(Number(provisional.rate.rate)).toBe(56)
         expect(Number(provisional.totals.landedPhp)).toBe(56000)
 
-        expect((await setStatus(ipas.id, "lc_odoo_done")).error).toBeNull()
+        // The approver's check is the lock: submitted and approved, it reads final.
+        expect((await sign("outsider", ipas.id, 6, "prepared")).error).toBeNull()
+        expect((await landedCost(ipas.id)).status).toBe("provisional")
+        expect((await sign("ipasSigner", ipas.id, 6, "approved")).error).toBeNull()
         const final = await landedCost(ipas.id)
         expect(final.status).toBe("final")
         expect(final.estimate).toBe(false)

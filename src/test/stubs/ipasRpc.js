@@ -460,7 +460,7 @@ export function stubIpasRpcs({
       charges: rowsOf("ipas_charges").filter((p) => p.ipas_id === row.id),
       freight: { amount: row.freight_amount, currency: row.freight_currency, billedBySupplier: row.freight_billed_by_supplier },
       split: row.landed_cost_split || "value",
-      computationStatus: row.computation_status || "encoding",
+      approved: liveSignoffs(row.id).some((s) => s.section === 6 && s.role === "approved"),
       filed: row.state === "filed",
       referenceRates: rowsOf("currency_rates"),
     })
@@ -530,7 +530,7 @@ export function stubIpasRpcs({
       charges: rowsOf("ipas_charges").filter((p) => p.ipas_id === row.id),
       freight: { amount: row.freight_amount, currency: row.freight_currency, billedBySupplier: row.freight_billed_by_supplier },
       split: row.landed_cost_split || "value",
-      computationStatus: row.computation_status || "encoding",
+      approved: liveSignoffs(row.id).some((s) => s.section === 6 && s.role === "approved"),
       filed: row.state === "filed",
       referenceRates: rowsOf("currency_rates"),
     })
@@ -544,15 +544,15 @@ export function stubIpasRpcs({
     if (!sorReader) return []
     const sorId = args.p_opportunity_id
     const wanted = new Set(rowsOf("ipas_sors").filter((s) => s.opportunity_id === sorId).map((s) => s.ipas_id))
-    const final = ["lc_odoo_done"]
 
     return rowsOf("ipas")
       .filter((row) => wanted.has(row.id) && row.purpose === "project")
       .sort((a, b) => String(a.number).localeCompare(String(b.number)))
       .map((row) => {
-        const costs = rowsOf("ipas_events")
-          .filter((e) => e.ipas_id === row.id && e.kind === "header_changed" && final.includes(e.detail?.fields?.computation_status?.to))
-          .map((e) => e.created_at)
+        // Costs complete: when section 3 (stored 6) was approved.
+        const costs = liveSignoffs(row.id)
+          .filter((s) => s.section === 6 && s.role === "approved")
+          .map((s) => s.signed_at)
           .sort()
           .pop()
         const proofDates = rowsOf("ipas_payments")
@@ -783,13 +783,12 @@ export function stubIpasRpcs({
     "pi_qt_amount",
     "freight_service_id",
     "landed_cost_split",
-    "computation_status",
+    "computation_status", // accepted and ignored: the hand-set status is gone
     "google_sheet",
     "gantt_chart",
     "remarks",
   ]
   const SPLITS = ["value", "quantity", "equal"]
-  const STATUSES = ["encoding", "encoded", "lc_gs_done", "lc_odoo_done"]
 
   const optionOf = (id) => findRow("ipas_options", id)
 
@@ -879,17 +878,6 @@ export function stubIpasRpcs({
       if (to !== (row.landed_cost_split ?? "value")) {
         next.landed_cost_split = to
         note("landed_cost_split", row.landed_cost_split ?? "value", to)
-      }
-    }
-
-    if ("computation_status" in fields) {
-      const to = fields.computation_status
-      if (!STATUSES.includes(to)) {
-        refuse("22023", "ipas_set_header: the computation status is Encoding, Encoded, LC GS Done or LC Odoo Done")
-      }
-      if (to !== (row.computation_status ?? "encoding")) {
-        next.computation_status = to
-        note("computation_status", row.computation_status ?? "encoding", to)
       }
     }
 
@@ -1538,8 +1526,20 @@ export function stubIpasRpcs({
 
     if (role === "prepared") {
       if (!purchasing) refuse("42501", "ipas_sign: only Purchasing prepares a section")
-      if (section === 6 && ipas.computation_status !== "lc_odoo_done") {
-        refuse("22023", "ipas_sign: section 3 can be submitted once the Computation status is LC Odoo Done")
+      if (section === 6) {
+        const lc = computeLandedCost({
+          copy: ipas.odoo_copy,
+          payments: rowsOf("ipas_payments").filter((p) => p.ipas_id === ipas.id),
+          charges: rowsOf("ipas_charges").filter((p) => p.ipas_id === ipas.id),
+          freight: { amount: ipas.freight_amount, currency: ipas.freight_currency, billedBySupplier: ipas.freight_billed_by_supplier },
+          split: ipas.landed_cost_split || "value",
+          filed: false,
+          referenceRates: rowsOf("currency_rates"),
+        })
+        if (lc.status === "unavailable") refuse("22023", "ipas_sign: section 3 can be submitted once Landed Cost is available")
+        if (lc.estimate) {
+          refuse("22023", "ipas_sign: section 3 can be submitted once every payment has its pesos filled in; Landed Cost is still an estimate")
+        }
       }
     } else if (!onList(LIST_KEY[`${section}/${role}`], actorId)) {
       refuse("42501", "ipas_sign: you are not on the list that may give this sign-off")
@@ -1569,12 +1569,6 @@ export function stubIpasRpcs({
         if (!has(7, "received") || !has(7, "noted") || !has(7, "checked")) {
           refuse("55000", "ipas_sign: Approved needs Received, Noted and Checked first")
         }
-        if (ipas.computation_status !== "lc_odoo_done") {
-          refuse(
-            "55000",
-            `ipas_sign: ${ipas.number} can't be filed until LC Odoo Done: Landed Cost is still provisional, and Filing freezes it as final`,
-          )
-        }
       }
     }
 
@@ -1599,7 +1593,7 @@ export function stubIpasRpcs({
         filedIpas = updateRow("ipas", filedIpas, { on_hold: false, on_hold_note: null })
         event(ipas.id, "on_hold_cleared", { note: null, previous_note: ipas.on_hold_note ?? null, reason: "filed" })
       }
-      event(ipas.id, "filed", { computation_status: ipas.computation_status, signoff_id: signoff.id })
+      event(ipas.id, "filed", { signoff_id: signoff.id })
       stage = "filed"
     } else if (role === "prepared") {
       stage = "section_prepared"

@@ -62,7 +62,7 @@ describe("Settings > Purchasing: Ageing rules", () => {
       "Actual Checking",
       "Delivered, no Transmittal raised",
       "Transmittal check open",
-      "Costs complete, ready to file",
+      "Section 3 approved, ready to file",
     ]) {
       expect(screen.getByLabelText(`Days for ${label}`)).toHaveValue(null);
     }

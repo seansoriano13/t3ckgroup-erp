@@ -21,7 +21,7 @@ let method, kind
 
 const line = (id, quantity, price_unit, over = {}) => ({ line_id: id, name: `Item ${id}`, quantity, unit: "Unit", price_unit, brand: null, ...over })
 
-async function makeIpas({ currency = "Php", lines, split = "value", status = "encoding", payments = [], charges = [], filed = false }) {
+async function makeIpas({ currency = "Php", lines, split = "value", approved = false, payments = [], charges = [], filed = false }) {
     seq += 1
     const po = `P96${RUN}${String(seq).padStart(2, "0")}`
     const copy = { po: { name: po, currency }, supplier: { id: 1, name: "Supplier" }, lines }
@@ -30,11 +30,18 @@ async function makeIpas({ currency = "Php", lines, split = "value", status = "en
         await client.query("begin")
         await client.query("set local session_replication_role = replica")
         const { rows } = await client.query(
-            `insert into public.ipas (po_number, priority, source, purpose, odoo_copy, created_by, landed_cost_split, computation_status, state)
-             values ($1, 'high', 'local', 'supplies', $2, $3, $4, $5, $6) returning id`,
-            [po, copy, ids.outsider, split, status, filed ? "filed" : "open"],
+            `insert into public.ipas (po_number, priority, source, purpose, odoo_copy, created_by, landed_cost_split, state)
+             values ($1, 'high', 'local', 'supplies', $2, $3, $4, $5) returning id`,
+            [po, copy, ids.outsider, split, filed ? "filed" : "open"],
         )
         const id = rows[0].id
+        // Section 3 approved (stored 6): the approver's check is what makes Landed Cost final.
+        if (approved) {
+            await client.query(
+                `insert into public.ipas_signoffs (ipas_id, section, role, signed_by) values ($1, 6, 'prepared', $2), ($1, 6, 'approved', $3)`,
+                [id, ids.outsider, ids.ipasSigner],
+            )
+        }
         for (const p of payments) {
             await client.query(
                 `insert into public.ipas_payments (ipas_id, kind, paid_on, amount, php_debited, charge_fee_php, method_id, created_by)
@@ -121,10 +128,10 @@ const FIXTURES = {
     // #604: a payment whose pesos taken from the bank are blank is taken at the Reference Rate.
     "an estimate: a payment with the pesos blank": { currency: "ZZZ", lines: [line(1, 10, 20)], payments: [{ kind: "payment", amount: 100 }, { kind: "shipping_fee", amount: 10 }], charges: [100] },
     "an estimate mixed with a payment actually paid": { currency: "ZZZ", lines: [line(1, 10, 20), line(2, 3, 7)], payments: [{ kind: "down_payment", amount: 100, php_debited: 5000 }, { kind: "payment", amount: 50 }] },
-    "an estimate is never final, even at LC Odoo Done": { currency: "ZZZ", status: "lc_odoo_done", lines: [line(1, 1, 10)], payments: [{ kind: "payment", amount: 10 }] },
+    "an estimate is never final, even with section 3 approved": { currency: "ZZZ", approved: true, lines: [line(1, 1, 10)], payments: [{ kind: "payment", amount: 10 }] },
     "a blank payment with no Reference Rate": { currency: "YYY", lines: [line(1, 1, 10)], payments: [{ kind: "payment", amount: 10 }] },
-    "final at LC Odoo Done": { status: "lc_odoo_done", lines: [line(1, 1, 10)] },
-    "final when filed, whatever the status": { filed: true, lines: [line(1, 1, 10)] },
+    "final once section 3 is approved": { approved: true, lines: [line(1, 1, 10)] },
+    "final when filed, whatever the sign-off": { filed: true, lines: [line(1, 1, 10)] },
 }
 
 describe("the database and the fake give the same Landed Cost", () => {
@@ -136,7 +143,7 @@ describe("the database and the fake give the same Landed Cost", () => {
             payments: (fixture.payments ?? []).map((p) => ({ php_debited: null, charge_fee_php: 0, paid_on: new Date().toISOString().slice(0, 10), ...p })),
             charges: (fixture.charges ?? []).map((amount_php) => ({ amount_php })),
             split: fixture.split ?? "value",
-            computationStatus: fixture.status ?? "encoding",
+            approved: Boolean(fixture.approved),
             filed: Boolean(fixture.filed),
             referenceRates: REFERENCE_RATES,
         })

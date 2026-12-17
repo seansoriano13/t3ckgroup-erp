@@ -10,7 +10,6 @@ import { readSection3Signoffs } from "./ipasSection3Signoffs";
 import { finiteNumber } from "../utils/landedCost";
 import { ipasCurrency, ipasEntity, ipasSupplier, shapeIpas } from "../utils/ipas";
 import { ipasFigures } from "../utils/ipasFigures";
-import { isLandedCostFinal } from "../utils/ipasSignoffs";
 import { checkResultOf, daysBetweenManila, orderStanding } from "../utils/orderStanding";
 import { inDateOrder } from "../utils/ipasTransmittals";
 import { transmittalStateLabel } from "../utils/transmittals";
@@ -103,10 +102,9 @@ async function loadOrders(today) {
   if (ipasRows.length === 0) return [];
 
   const ids = ipasRows.map((row) => row.id);
-  const [sorsByIpas, paymentsByIpas, costsAt, section3, slipsByIpas, rules, nearDays] = await Promise.all([
+  const [sorsByIpas, paymentsByIpas, section3, slipsByIpas, rules, nearDays] = await Promise.all([
     readSors(ids),
     readPayments(ids),
-    readCostsCompleteAt(ids),
     readSection3Signoffs(ids),
     transmittalService.forOrders(ids, { includeDrafts: true }),
     orderAgeingRulesService.getRules(),
@@ -135,8 +133,7 @@ async function loadOrders(today) {
         source: row.source,
         createdAt: row.created_at,
         updatedAt: row.updated_at,
-        computationStatus: row.computation_status,
-        costsCompletedAt: costsAt.get(row.id),
+        costsCompletedAt: section3.movedAt.get(row.id),
         section3Submitted: section3.submitted.has(row.id),
         section3Approved: section3.approved.has(row.id),
         buyerTrack: shaped.buyerTrack,
@@ -212,28 +209,6 @@ async function readPayments(ids) {
     byIpas.set(row.ipas_id, list);
   }
   return byIpas;
-}
-
-/**
- * When each IPAS's Landed Cost went final, from its history: the latest
- * header change that set computation status to a final value. Orders whose
- * history doesn't say fall back to their last update in orderStanding.
- */
-async function readCostsCompleteAt(ids) {
-  const latest = new Map();
-  const { data, error } = await supabase
-    .from("ipas_events")
-    .select("ipas_id, detail, created_at")
-    .in("ipas_id", ids)
-    .eq("kind", "header_changed");
-  if (error) throw error;
-  for (const event of data ?? []) {
-    const to = event.detail?.fields?.computation_status?.to;
-    if (!isLandedCostFinal(to)) continue;
-    const previous = latest.get(event.ipas_id);
-    if (!previous || event.created_at > previous) latest.set(event.ipas_id, event.created_at);
-  }
-  return latest;
 }
 
 /** The latest payment date that carries proof of payment, or null. */

@@ -10,15 +10,12 @@
  */
 
 import {
-  IPAS_COMPUTATION_STATUS,
   IPAS_LANDED_COST_REASON,
   IPAS_LANDED_COST_SPLIT,
   IPAS_LANDED_COST_STATUS,
   IPAS_PAYMENT_KIND,
 } from "@/constants/ipas"
 import { finiteNumber, isPhpCurrency, paymentPesos, paymentPhp } from "@/utils/landedCost"
-
-const FINAL_STATUSES = new Set([IPAS_COMPUTATION_STATUS.LC_ODOO_DONE, IPAS_COMPUTATION_STATUS.CHECKED])
 
 const centavos = (pesos) => Math.round((finiteNumber(pesos) ?? 0) * 100)
 const pesos = (cents) => cents / 100
@@ -147,7 +144,7 @@ export function allocate(total, weights) {
  * @param {object[]} [input.charges]       ipas_charges rows
  * @param {object}   [input.freight]       { amount, currency, billedBySupplier } (#709)
  * @param {string}   [input.split]         value | quantity | equal
- * @param {string}   [input.computationStatus]
+ * @param {boolean}  [input.approved]        section 3 (stored 6) is approved: the approver's check is the lock
  * @param {boolean}  [input.filed]         a filed IPAS is always final
  * @param {object[]} [input.referenceRates] currency_rates rows, for a payment whose pesos are blank (#604)
  * @returns {{
@@ -170,7 +167,7 @@ export function computeLandedCost({
   charges = [],
   freight = null,
   split = IPAS_LANDED_COST_SPLIT.VALUE,
-  computationStatus = IPAS_COMPUTATION_STATUS.ENCODING,
+  approved = false,
   filed = false,
   referenceRates = [],
 } = {}) {
@@ -286,7 +283,7 @@ export function computeLandedCost({
 
   const goodsC = items.reduce((sum, item) => sum + item.goodsC, 0);
   // An estimate is never final.
-  const final = (filed || FINAL_STATUSES.has(computationStatus)) && estimates.length === 0;
+  const final = (filed || approved) && estimates.length === 0;
 
   return {
     ...base,

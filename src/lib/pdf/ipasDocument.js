@@ -457,17 +457,11 @@ function status(vm) {
   );
 }
 
-/** The computation status and Landed Cost per line, with its provisional or final mark. */
+/** Landed Cost per line, with its provisional or final mark. */
 function costing(vm) {
   const s = vm.section6;
   const lc = s.landedCost;
   const mark = `<span class="prov ${lc.status === 'final' ? 'final' : lc.status === 'unavailable' ? 'na' : ''}">${esc(lc.label)}</span>`;
-
-  const computation = `<div><div class="group-k">IPAS computation</div><div class="stat">${s.computation
-    .map(
-      (c) => `<span class="s${c.reached ? ' done' : ''}${c.current ? ' current' : ''}">${tick(c.reached)}<span class="t">${esc(c.label)}</span></span>`,
-    )
-    .join('')}</div></div>`;
 
   const t = s.landedTable;
   const cell = (v) => (v === null || v === undefined ? '—' : esc(v));
@@ -489,8 +483,7 @@ function costing(vm) {
   return section(
     esc(ipasSectionLabel('costing')),
     '',
-    `${computation}
-    <div class="box"><div class="group-k">Landed cost ${mark}</div>${landed}</div>
+    `<div class="box"><div class="group-k">Landed cost ${mark}</div>${landed}</div>
     ${build(vm)}
     ${docTicks(s.docs)}`,
   );

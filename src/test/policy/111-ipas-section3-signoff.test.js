@@ -1,13 +1,15 @@
 /**
  * Section 3 is a sign-off (#586, spec #584): the database rules.
  *
- * Section 3 (Computation status & Landed Cost) is stored as sign-off section 6 and shown as
+ * Section 3 (Landed Cost) is stored as sign-off section 6 and shown as
  * section 3. It has Submitted ("prepared") and Approved, approved by the `s6_approved` list.
- * It replaces the "Checked by" Computation status step, so the status ends at LC Odoo Done.
+ * It replaced the "Checked by" Computation status step. The hand-set Computation status is gone
+ * altogether: Landed Cost is final once this section is approved.
  *
- *   - Submit needs Purchasing access and is refused until LC Odoo Done (22023)
+ *   - Submit needs Purchasing access and is refused until Landed Cost is available (22023);
+ *     116-ipas-pesos-taken-from-the-bank holds the estimate rule
  *   - Approve needs list membership, never the submitter, a Super Admin only if listed (42501)
- *   - the status can no longer be set past LC Odoo Done, and Finance no longer sets it
+ *   - ipas_set_header ignores a computation_status key, and the table still refuses Checked by
  *   - the list is seeded from Finance access and managed through ipas_set_signer_list
  *   - the migration's conversion turns an old Checked by into a section 3 approval, with the
  *     right person and time, and leaves a filed IPAS filed and frozen
@@ -63,12 +65,8 @@ const clearLists = async () => {
     if (error) throw error
 }
 
-/** A raised IPAS at LC Odoo Done, ready for section 3 to be submitted. */
-async function costed() {
-    const ipas = await raise()
-    expect((await setStatus("outsider", ipas.id, "lc_odoo_done")).error).toBeNull()
-    return ipas
-}
+/** A raised peso IPAS: Landed Cost is available with no estimate, so section 3 can be submitted. */
+const costed = () => raise()
 
 beforeAll(async () => {
     await ensureCastLoaded()
@@ -87,17 +85,17 @@ afterAll(async () => {
 })
 
 describe("Submit section 3", () => {
-    it("is refused before LC Odoo Done, and works at it", async () => {
-        const ipas = await raise()
-        for (const status of ["encoding", "encoded", "lc_gs_done"]) {
-            expect((await setStatus("outsider", ipas.id, status)).error, status).toBeNull()
-            const refused = await sign("outsider", ipas.id, 6, "prepared")
-            expect(refused.error?.code, status).toBe("22023")
-            expect(refused.error?.message).toMatch(/section 3 can be submitted once the Computation status is LC Odoo Done/)
-        }
-        expect(await liveS6(ipas.id)).toEqual([])
+    it("is refused while Landed Cost is not available, and works once it is", async () => {
+        // No item to cost (a quantity of zero): Landed Cost is unavailable.
+        const empty = await raise()
+        const emptied = await svc().from("ipas").update({ odoo_copy: { ...copyFor("P90000"), lines: [] } }).eq("id", empty.id)
+        expect(emptied.error).toBeNull()
+        const refused = await sign("outsider", empty.id, 6, "prepared")
+        expect(refused.error?.code).toBe("22023")
+        expect(refused.error?.message).toMatch(/section 3 can be submitted once Landed Cost is available/)
+        expect(await liveS6(empty.id)).toEqual([])
 
-        expect((await setStatus("outsider", ipas.id, "lc_odoo_done")).error).toBeNull()
+        const ipas = await raise()
         const { data, error } = await sign("outsider", ipas.id, 6, "prepared")
         expect(error).toBeNull()
         expect(data).toMatchObject({ section: 6, role: "prepared", stage: "section_prepared" })
@@ -206,33 +204,43 @@ describe("the section 3 approval list", () => {
     })
 })
 
-describe("the Computation status ends at LC Odoo Done", () => {
-    it("is refused Checked by, by Purchasing and by the table", async () => {
+describe("the Computation status is gone", () => {
+    it("is ignored by ipas_set_header: no error, and nothing changes", async () => {
         const ipas = await costed()
-        const refused = await setStatus("outsider", ipas.id, "checked")
-        expect(refused.error?.code).toBe("22023")
-        expect(refused.error?.message).toMatch(/Encoding, Encoded, LC GS Done or LC Odoo Done/)
-        expect(await statusOf(ipas.id)).toBe("lc_odoo_done")
+        for (const status of ["encoded", "lc_gs_done", "lc_odoo_done", "checked", "nonsense"]) {
+            expect((await setStatus("outsider", ipas.id, status)).error, status).toBeNull()
+        }
+        expect(await statusOf(ipas.id)).toBe("encoding")
+        const events = await svc().from("ipas_events").select("id").eq("ipas_id", ipas.id).eq("kind", "header_changed")
+        expect(events.data).toEqual([])
+    })
 
+    it("does not make Landed Cost final, or open section 3: only the approval does", async () => {
+        const ipas = await costed()
+        await setStatus("outsider", ipas.id, "lc_odoo_done")
+        expect((await rpc("outsider", "ipas_landed_cost", { p_ipas_id: ipas.id })).data.status).toBe("provisional")
+
+        await onList("s6_approved", "ipasSigner")
+        expect((await sign("outsider", ipas.id, 6, "prepared")).error).toBeNull()
+        expect((await rpc("outsider", "ipas_landed_cost", { p_ipas_id: ipas.id })).data.status).toBe("provisional")
+        expect((await sign("ipasSigner", ipas.id, 6, "approved")).error).toBeNull()
+        expect((await rpc("outsider", "ipas_landed_cost", { p_ipas_id: ipas.id })).data.status).toBe("final")
+    })
+
+    it("still leaves the table refusing Checked by", async () => {
+        const ipas = await costed()
         await expect(sql().query(`update public.ipas set computation_status = 'checked' where id = $1`, [ipas.id])).rejects.toMatchObject({
             code: "23514",
         })
     })
 
-    it("is no longer Finance's or a Super Admin's to set", async () => {
+    it("is Purchasing's call like any header field: Finance and a Super Admin are refused", async () => {
         await svc().from("employees").update({ has_purchasing_flow: false }).eq("id", ids.superAdmin)
         const ipas = await costed()
         for (const who of ["finance", "superAdmin", "ordinary"]) {
             expect((await setStatus(who, ipas.id, "lc_gs_done")).error?.code, who).toBe("42501")
         }
-        expect(await statusOf(ipas.id)).toBe("lc_odoo_done")
-    })
-
-    it("lets Purchasing walk it up to LC Odoo Done and back", async () => {
-        const ipas = await raise()
-        for (const status of ["encoded", "lc_gs_done", "lc_odoo_done", "lc_gs_done"]) {
-            expect((await setStatus("outsider", ipas.id, status)).error, status).toBeNull()
-        }
+        expect(await statusOf(ipas.id)).toBe("encoding")
     })
 })
 

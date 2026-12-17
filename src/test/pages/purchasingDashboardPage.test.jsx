@@ -47,7 +47,6 @@ function seedOrder({ filed = false } = {}) {
     purpose: "supplies",
     state: filed ? "filed" : "open",
     filed_at: filed ? timeAgo(1) : null,
-    computation_status: filed ? "lc_odoo_done" : "encoding",
     odoo_copy: {
       po: { id: seq, name: `P0${8000 + seq}`, state: "draft", company: "T3ck Trading", currency: "Php" },
       supplier: { id: 553, name: "Scorpe Technologies" },

@@ -74,8 +74,7 @@ export const IPAS_STATE_FILTER_ALL = "all";
 /**
  * The IPAS Status (spec #595, #597): the six steps the sheet kept, worked out from
  * the IPAS by utils/ipasFigures.js and never stored. Only On-Hold is set by a person
- * (`ipas.on_hold`). A cancelled IPAS has none. Separate from the state above and from
- * the Computation status. In the order the filter lists them.
+ * (`ipas.on_hold`). A cancelled IPAS has none. Separate from the state above. In the order the filter lists them.
  */
 export const IPAS_STATUS = {
   PENDING: "pending",
@@ -135,7 +134,7 @@ export const IPAS_OVERRIDE_FIELDS = {
  * The header values Purchasing types or picks (ipas_set_header's keys). Contact
  * and P.I # are also filled from Odoo while blank (#243); the rest are #244's:
  * P.I/QT Amount (typed), the one freight service, how Landed Cost is spread,
- * and the computation status. Section 2's two ticks (#241) are booleans.
+ * and how Landed Cost is spread. Section 2's two ticks (#241) are booleans.
  */
 export const IPAS_HEADER_FIELD = {
   SUPPLIER_CONTACT: "supplier_contact",
@@ -143,7 +142,6 @@ export const IPAS_HEADER_FIELD = {
   PI_QT_AMOUNT: "pi_qt_amount",
   FREIGHT_SERVICE: "freight_service_id",
   LANDED_COST_SPLIT: "landed_cost_split",
-  COMPUTATION_STATUS: "computation_status",
   GOOGLE_SHEET: "google_sheet",
   GANTT_CHART: "gantt_chart",
   REMARKS: "remarks",
@@ -190,26 +188,16 @@ export const IPAS_LANDED_COST_SPLIT_LABELS = {
   [IPAS_LANDED_COST_SPLIT.EQUAL]: "Equally",
 };
 
-/** Where the costing stands (ipas.computation_status), in order. */
-export const IPAS_COMPUTATION_STATUS = {
-  ENCODING: "encoding",
-  ENCODED: "encoded",
-  LC_GS_DONE: "lc_gs_done",
-  LC_ODOO_DONE: "lc_odoo_done",
-};
-
-export const IPAS_COMPUTATION_STATUSES = [
-  IPAS_COMPUTATION_STATUS.ENCODING,
-  IPAS_COMPUTATION_STATUS.ENCODED,
-  IPAS_COMPUTATION_STATUS.LC_GS_DONE,
-  IPAS_COMPUTATION_STATUS.LC_ODOO_DONE,
-];
-
+/**
+ * The old hand-set Computation status is gone: Landed Cost is final once section 3 is approved.
+ * These labels only read the history lines written while it existed (a header_changed event
+ * that carries `computation_status`), and the stored column is no longer read for anything else.
+ */
 export const IPAS_COMPUTATION_STATUS_LABELS = {
-  [IPAS_COMPUTATION_STATUS.ENCODING]: "Encoding",
-  [IPAS_COMPUTATION_STATUS.ENCODED]: "Encoded",
-  [IPAS_COMPUTATION_STATUS.LC_GS_DONE]: "LC GS Done",
-  [IPAS_COMPUTATION_STATUS.LC_ODOO_DONE]: "LC Odoo Done",
+  encoding: "Encoding",
+  encoded: "Encoded",
+  lc_gs_done: "LC GS Done",
+  lc_odoo_done: "LC Odoo Done",
   // Stored in history before LC GS Done and LC Odoo Done replaced it.
   costs_complete: "LC Odoo Done",
   // The old last step, gone since section 3 became a sign-off (#586). Kept so history lines
@@ -218,15 +206,17 @@ export const IPAS_COMPUTATION_STATUS_LABELS = {
 };
 
 /**
- * The IPAS list's costing filter also finds IPAS whose section 3 (stored 6) is approved.
- * Not a Computation status: the list matches it against the live sign-off (#586).
+ * The IPAS list's costing filter: IPAS whose section 3 (stored 6) is approved, matched against
+ * the live sign-off (#586), and the ones where it is not approved yet. Landed Cost is final from
+ * the approval.
  */
 export const IPAS_SECTION_3_APPROVED_FILTER = "section_3_approved";
+export const IPAS_SECTION_3_OPEN_FILTER = "section_3_open";
 
 /**
- * Landed Cost is `unavailable`, or `provisional` until LC Odoo Done, then `final`. While a
- * foreign-currency payment's "Pesos taken from the bank" is blank it is also an estimate
- * (`estimate: true` beside `provisional`, #604).
+ * Landed Cost is `unavailable`, or `provisional` until section 3 is approved, then `final`.
+ * While a foreign-currency payment's "Pesos taken from the bank" is blank it is also an estimate
+ * (`estimate: true` beside `provisional`, #604), and section 3 cannot be submitted.
  */
 export const IPAS_LANDED_COST_STATUS = {
   UNAVAILABLE: "unavailable",
@@ -456,7 +446,7 @@ export const IPAS_SIGNOFF_SECTIONS = [1, 3, 6, 7];
 export const IPAS_SEND_BACK_SECTIONS = [1, 3, 6, 7];
 /** The sections whose Approved can be undone, leaving Prepared. */
 export const IPAS_UNDO_APPROVAL_SECTIONS = [1, 3, 6];
-/** The stored section that is Filing (shown as 4) and the one that is Computation status & Landed Cost (shown as 3). */
+/** The stored section that is Filing (shown as 4) and the one that is Landed Cost (shown as 3). */
 export const IPAS_FILING_SECTION = 7;
 export const IPAS_COSTING_SECTION = 6;
 /** The stored section that is the Logistics sign-off (shown as 6): one Approved, which Filing waits for (#713). */
@@ -506,7 +496,7 @@ export const IPAS_PART_NO = {
 export const IPAS_PART_NAMES = {
   purchasing: "Purchasing",
   finance: "Purchasing & Finance",
-  costing: "Computation status & Landed Cost",
+  costing: "Landed Cost",
   filing: "Filing",
   sales: "Sales & Operation",
   logistics: "Logistics",

@@ -45,7 +45,6 @@ describe("IpasSorSection (#249)", () => {
     expect(screen.getByText(/Buyer track · 1 of 3/)).toBeInTheDocument()
     expect(screen.getByTitle("Purchase Order: done")).toBeInTheDocument()
     expect(screen.getByTitle("Received in Odoo: partly done")).toBeInTheDocument()
-    expect(screen.getByText("Encoded")).toBeInTheDocument()
     expect(screen.getByText("Submitted, Approved")).toBeInTheDocument()
     expect(screen.getAllByText("Not started")).toHaveLength(2)
   })
@@ -95,8 +94,8 @@ describe("IpasSorSection (#249)", () => {
     const { container } = renderWithProviders(<IpasSorSection opportunityId="sor-1" />)
     await screen.findByText("TGIPAS_052")
 
-    // Section 3 is named "Computation status & Landed Cost"; that is a name, not a figure.
-    expect(container.textContent.replace("Computation status & Landed Cost", "")).not.toMatch(/₱|PHP|Landed|account|payment|charge/i)
+    // Section 3 is named "Landed Cost"; that is a name, not a figure.
+    expect(container.textContent.replace("Landed Cost", "")).not.toMatch(/₱|PHP|Landed|account|payment|charge/i)
   })
 
   it("shows the next thing, who owes it and a late mark per row (#265)", async () => {

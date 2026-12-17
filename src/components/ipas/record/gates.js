@@ -1,10 +1,8 @@
-// The seven gates of an IPAS, in the order they happen, and which one is Now.
+// The six gates of an IPAS, in the order they happen, and which one is Now.
 // Pure: `gatesFor` takes the digest and runs once in `digestIpas`, so the chain,
 // the card and the section rows all read the same answer.
 
 import {
-  IPAS_COMPUTATION_STATUS,
-  IPAS_COMPUTATION_STATUS_LABELS,
   IPAS_PART_NAMES,
   IPAS_PART_NO,
   IPAS_SIGNOFF_ROLE,
@@ -34,7 +32,7 @@ function missingNote(labels, part) {
  * be passed yet; `moveKeys` are the moves (moves.js) that pass it.
  */
 function gateDefs(digest) {
-  const { s1, s3, s6, s7, s8, costsComplete, computationStatus } = digest;
+  const { s1, s3, s6, s7, s8, landedReady, landedWaiting } = digest;
   const missing = digest.docs?.missingByPart ?? {};
   const sectionsApproved = Boolean(s1.approved && s3.approved && s6.approved && s8?.approved);
   const noteAndCheck = Boolean(s7.noted && s7.checked);
@@ -58,25 +56,12 @@ function gateDefs(digest) {
   return [
     section("purchasing", s1, ["prepare-1", "approve-1"]),
     section("finance", s3, ["prepare-3", "approve-3"]),
-    {
-      key: "costs",
-      part: "costing",
-      role: "LC Odoo Done",
-      done: Boolean(costsComplete),
-      // Its turn is once the computation status reaches Encoded, until LC Odoo Done.
-      prereqMet:
-        computationStatus === IPAS_COMPUTATION_STATUS.ENCODED ||
-        computationStatus === IPAS_COMPUTATION_STATUS.LC_GS_DONE,
-      waitsOn: "Purchasing",
-      line: `Computation status: ${IPAS_COMPUTATION_STATUS_LABELS[computationStatus] ?? "not set"}`,
-      at: null,
-      moveKeys: ["costs"],
-    },
-    // Section 3's sign-off (stored 6): Purchasing submits once LC Odoo Done, an approver on its list checks it.
+    // Section 3's sign-off (stored 6): Purchasing submits once Landed Cost is available with no estimate
+    // left, an approver on its list checks it, and that approval makes Landed Cost final.
     section("costing", s6, ["prepare-6", "approve-6"], {
       key: "costing-signoff",
-      prereqMet: Boolean(costsComplete),
-      early: "Opens once the Computation status is LC Odoo Done",
+      prereqMet: Boolean(landedReady),
+      early: `Opens once ${landedWaiting}`,
     }),
     {
       key: "received",
@@ -117,11 +102,11 @@ function gateDefs(digest) {
       part: "filing",
       role: APPROVED,
       done: Boolean(s7.approved),
-      prereqMet: noteAndCheck && Boolean(costsComplete) && sectionsApproved,
+      prereqMet: noteAndCheck && sectionsApproved,
       waitsOn: "the filing approvers",
       line: s7.approved
         ? `Approved by ${name(s7.approved)}`
-        : `Files the IPAS, after Noted, Checked, LC Odoo Done and ${ipasSectionLabel("costing")} approved`,
+        : "Files the IPAS, after Noted and Checked",
       at: s7.approved?.signedAt ?? null,
       moveKeys: ["file"],
     },
@@ -129,7 +114,7 @@ function gateDefs(digest) {
 }
 
 /**
- * The seven gates in order, each with its state and flags:
+ * The six gates in order, each with its state and flags:
  *   now       the first unmet gate whose prerequisites are met: at most one. None
  *             when no gate's turn has come on an open IPAS; the card then says
  *             what it waits on (moveCopy.js)
@@ -140,7 +125,6 @@ function gateDefs(digest) {
  */
 export function gatesFor(digest) {
   const defs = gateDefs(digest);
-  // The costs gate's prerequisite is the encoded status, so it is Now only on its turn.
   const now = digest.open ? (defs.find((gate) => !gate.done && gate.prereqMet) ?? null) : null;
 
   return defs.map((gate) => {

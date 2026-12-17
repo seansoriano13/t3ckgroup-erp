@@ -119,8 +119,8 @@ async function opened() {
         await signOk("outsider", ipas.id, section, "prepared")
         await signOk("ipasSigner", ipas.id, section, "approved")
     }
-    // Section 3 (stored 6) is approved too, or section 4 stays closed (#590). It can only be
-    // submitted at LC Odoo Done, so the rows are written straight to the table.
+    // Section 3 (stored 6) is approved too, or section 4 stays closed (#590); the rows are
+    // written straight to the table.
     await readyToSign(ipas.id, 6, "prepared")
     const { error } = await svc().from("ipas_signoffs").insert([
         { ipas_id: ipas.id, section: 6, role: "prepared", signed_by: ids.outsider },
@@ -464,7 +464,6 @@ describe("undoing an approval", () => {
     it("is refused on a filed or cancelled IPAS", async () => {
         const ipas = await opened()
         await receivedNotedChecked(ipas)
-        await sql().query(`update public.ipas set computation_status = 'lc_odoo_done' where id = $1`, [ipas.id])
         await file(ipas.id)
         expect((await undo("ipasSigner", ipas.id, 1, "Too late")).error?.code).toBe("22023")
 
@@ -478,18 +477,16 @@ describe("the Computation status", () => {
     const setStatus = (who, ipasId, status, extra = {}) =>
         rpc(who, "ipas_set_header", { p_ipas_id: ipasId, p_fields: { computation_status: status, ...extra } })
 
-    it("knows the four steps (Purchasing moves up to LC Odoo Done), and refuses Costs complete and Checked by (#586)", async () => {
+    it("is gone: the key is ignored whatever it holds, and nothing is written", async () => {
         const ipas = await raise()
-        for (const status of ["encoded", "lc_gs_done", "lc_odoo_done"]) {
+        for (const status of ["encoded", "lc_gs_done", "lc_odoo_done", "costs_complete", "checked"]) {
             expect((await setStatus("outsider", ipas.id, status)).error, status).toBeNull()
         }
-        expect((await setStatus("outsider", ipas.id, "costs_complete")).error?.code).toBe("22023")
-        expect((await setStatus("outsider", ipas.id, "checked")).error?.code).toBe("22023")
+        expect((await svc().from("ipas").select("computation_status").eq("id", ipas.id).single()).data.computation_status).toBe("encoding")
     })
 
-    it("is Purchasing's alone: Finance and a Super Admin who isn't Purchasing are refused", async () => {
+    it("is Purchasing's alone to type any header field: Finance and a Super Admin who isn't Purchasing are refused", async () => {
         const ipas = await raise()
-        await setStatus("outsider", ipas.id, "lc_odoo_done")
         expect((await setStatus("finance", ipas.id, "encoded")).error?.code).toBe("42501")
         expect((await rpc("finance", "ipas_set_header", { p_ipas_id: ipas.id, p_fields: { pi_number: "X1" } })).error?.code).toBe("42501")
         expect((await setStatus("ordinary", ipas.id, "lc_odoo_done")).error?.code).toBe("42501")

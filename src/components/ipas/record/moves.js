@@ -1,8 +1,6 @@
 import { Check, CornerUpLeft, FileCheck2, PenLine, Undo2 } from "lucide-react";
 
 import {
-  IPAS_COMPUTATION_STATUSES,
-  IPAS_COMPUTATION_STATUS_LABELS,
   IPAS_FILING_SECTION,
   IPAS_PART_NO,
   IPAS_PRE_FILING_SECTIONS,
@@ -40,7 +38,6 @@ const FILING_SECTION = IPAS_FILING_SECTION;
  * Everything the signed-in person may do on this IPAS right now, in three groups:
  *   moves    the sign-offs: Approve and Prepare for sections 1, 2 and 3, then the
  *            section 4 steps they may give
- *   costs    The next LC step, its own group below the sign-offs
  *   returns  the Return, in pale red: one button whose dialog picks the section
  *   bySection  the per-section Return / Undo approval moves, for the drawer footer
  * Only what the rights say the person may do is offered, so nothing is shown
@@ -48,7 +45,7 @@ const FILING_SECTION = IPAS_FILING_SECTION;
  * banner, for a Super Admin only.
  */
 export function movesFor(ctx, digest) {
-  const { rights, can, on } = ctx;
+  const { rights, on } = ctx;
   const moves = [];
 
   for (const section of SIGN_SECTIONS) {
@@ -98,28 +95,6 @@ export function movesFor(ctx, digest) {
         verb,
         confirm: !filed,
         run: (from) => on.give(role, from),
-      }, digest),
-    );
-  }
-
-  const costs = [];
-  // Offered only on the costs gate's own turn (gates.js), so the card's status
-  // line, which says what it waits on until then, and this move never disagree.
-  // The card offers the next step; section 3's steps jump to any (feedback on #595).
-  const costsGate = digest.gates.find((gate) => gate.key === "costs");
-  if (can.change && !digest.costsComplete && costsGate?.prereqMet) {
-    const at = IPAS_COMPUTATION_STATUSES.indexOf(digest.computationStatus);
-    const next = IPAS_COMPUTATION_STATUSES[Math.min(Math.max(at, 0) + 1, IPAS_COMPUTATION_STATUSES.length - 1)];
-    const nextLabel = IPAS_COMPUTATION_STATUS_LABELS[next];
-    costs.push(
-      move("costs", "costing", {
-        kind: "neutral",
-        icon: Check,
-        label: `Mark ${nextLabel}`,
-        verb: "Mark done",
-        // Undoable from its toast, so no question first (and no "You sign as" line).
-        confirm: false,
-        run: (from) => on.setComputationStatus(next, from),
       }, digest),
     );
   }
@@ -175,7 +150,7 @@ export function movesFor(ctx, digest) {
     });
   }
 
-  return { moves, costs, returns, bySection };
+  return { moves, returns, bySection };
 }
 
 /**
@@ -184,15 +159,15 @@ export function movesFor(ctx, digest) {
  * sections that have moves listed in `also` (part keys, in screen order) for
  * the card's "Also waiting for you" line. Section 4 is one part, so when it is
  * earliest all its steps (Noted and Checked together) stay. The Return button
- * and the LC step are not sign-offs and stay as they are. `all` is the
+ * is not a sign-off and stays as it is. `all` is the
  * unfiltered list, for what the status line says.
  */
 export function cardMovesFor(ctx, digest) {
-  const { moves: all, costs, returns, bySection } = movesFor(ctx, digest);
+  const { moves: all, returns, bySection } = movesFor(ctx, digest);
   const parts = [...new Set(all.map((item) => item.section))].sort((a, b) => IPAS_PART_NO[a] - IPAS_PART_NO[b]);
   const [first, ...also] = parts;
   const moves = all.filter((item) => item.section === first);
-  return { moves, costs, returns, bySection, all, also };
+  return { moves, returns, bySection, all, also };
 }
 
 /**
@@ -219,16 +194,16 @@ export function canEditSection(key, { can }) {
 
 /** The moves a section's foot offers: the same moves as the card, for that section. */
 export function footerMovesFor(ctx, digest, sectionKey) {
-  const { moves, costs, bySection } = movesFor(ctx, digest);
-  return [...moves, ...costs, ...bySection].filter((item) => item.section === sectionKey);
+  const { moves, bySection } = movesFor(ctx, digest);
+  return [...moves, ...bySection].filter((item) => item.section === sectionKey);
 }
 
 /**
  * The section that needs this viewer's action, which opens on arrival: the one
- * the card's sign-off moves are for (the earliest, see `cardMovesFor`), else
- * the Landed Cost step's. Null when nothing waits on the viewer.
+ * the card's sign-off moves are for (the earliest, see `cardMovesFor`). Null
+ * when nothing waits on the viewer.
  */
 export function actionSectionFor(ctx, digest) {
-  const { moves, costs } = cardMovesFor(ctx, digest);
-  return moves[0]?.section ?? costs[0]?.section ?? null;
+  const { moves } = cardMovesFor(ctx, digest);
+  return moves[0]?.section ?? null;
 }

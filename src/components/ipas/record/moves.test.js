@@ -22,8 +22,6 @@ function ctxOf({ s1, s3, s6, s7 } = {}) {
 
 const digest = {
   gates: [],
-  costsComplete: true,
-  computationStatus: "lc_odoo_done",
   s1: {},
   s3: {},
   s6: {},

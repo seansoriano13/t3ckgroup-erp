@@ -4,7 +4,7 @@ import { IPAS_COSTING_SECTION, IPAS_FILING_SECTION, IPAS_SIGNER_LIST, IPAS_SIGNE
  * Order Monitoring (spec #261): the steps an ageing rule can be set on, in the
  * order an order runs. The first seven are the IPAS buyer track; the rest
  * are the hand-off facts (a delivery with no Transmittal, a Transmittal check
- * still open, section 3 waiting for approval, costs complete and ready to file). The keys are the database's
+ * still open, section 3 waiting for approval, section 3 approved and ready to file). The keys are the database's
  * `order_ageing_rules.step` values, so they must match the migration.
  */
 export const ORDER_AGEING_STEPS = [
@@ -18,7 +18,7 @@ export const ORDER_AGEING_STEPS = [
   { key: "no_transmittal", label: "Delivered, no Transmittal raised" },
   { key: "check_open", label: "Transmittal check open" },
   { key: "section_3_approval", label: `Section ${ipasSectionNo(IPAS_COSTING_SECTION)} waiting to be submitted or approved` },
-  { key: "ready_to_file", label: "Costs complete, ready to file" },
+  { key: "ready_to_file", label: "Section 3 approved, ready to file" },
 ];
 
 /**

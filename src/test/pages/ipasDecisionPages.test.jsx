@@ -3,7 +3,6 @@ import { screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import IpasDetailPage from "@/pages/purchasing/ipas/[id]";
 import { renderWithProviders, setupUser } from "@/test/support";
-import { COSTS_WAITING } from "@/components/ipas/record/moveCopy";
 import { makeEmployee } from "@/test/factories";
 import { db } from "@/test/db/store";
 import { stubEdgeFunction } from "@/test/msw/server";
@@ -47,7 +46,6 @@ function ipas(overrides = {}) {
     odoo_fetched_at: "2026-10-13T02:00:00.000Z",
     state: "open",
     landed_cost_split: "value",
-    computation_status: "encoding",
     ...overrides,
   });
 }
@@ -148,22 +146,21 @@ describe("IPAS decider: Your move and the filed state", () => {
     expect(screen.getByRole("button", { name: /^2 · Purchasing & Finance/ })).toHaveAttribute("aria-expanded", "true");
   });
 
-  it("keeps the next LC step in the step it belongs to", async () => {
-    const row = ipas({ computation_status: "lc_gs_done" });
+  it("keeps section 3's Submit in the step it belongs to, once Landed Cost is available", async () => {
+    const row = ipas();
     signoff(row.id, 1, "prepared", purchaser);
     signoff(row.id, 1, "approved", approver);
     renderDetail(row.id);
 
     const region = await screen.findByRole("region", { name: "Your move" });
-    const costs = within(region).getByRole("button", { name: "Mark LC Odoo Done" });
-    const step = costs.closest("ol > li");
-    expect(within(step).getByRole("button", { name: /^Section 3 · Computation status & Landed Cost, LC Odoo Done/ })).toBeInTheDocument();
+    const submit = within(region).getByRole("button", { name: "Submit section 3" });
+    const step = submit.closest("ol > li");
+    expect(within(step).getByRole("button", { name: /^Section 3 · Landed Cost, Approved/ })).toBeInTheDocument();
     expect(step).not.toBe(within(region).getByRole("button", { name: "Submit section 2" }).closest("ol > li"));
-    expect(within(region).getByText(/Makes Landed Cost final/)).toBeInTheDocument();
   });
 
-  it("lists the gates as steps by section and role, and marks exactly one Now (encoding, sections 1 and 2 approved: Received)", async () => {
-    const row = ipas({ computation_status: "encoding" });
+  it("lists the gates as steps by section and role, and marks exactly one Now (sections 1, 2 and 3 approved: Received)", async () => {
+    const row = ipas();
     signoff(row.id, 1, "prepared", purchaser);
     signoff(row.id, 1, "approved", approver);
     signoff(row.id, 3, "prepared", purchaser);
@@ -177,16 +174,16 @@ describe("IPAS decider: Your move and the filed state", () => {
     const region = await screen.findByRole("region", { name: "Your move" });
     expect(stepOf(region, "Section 1 · Purchasing")).toHaveTextContent("Done");
     expect(stepOf(region, "Section 2 · Purchasing & Finance")).toHaveTextContent("Done");
-    expect(stepOf(region, "Section 3 · Computation status & Landed Cost, LC Odoo Done")).toHaveTextContent("Waiting");
+    expect(stepOf(region, "Section 3 · Landed Cost, Approved")).toHaveTextContent("Done");
     expect(stepOf(region, "Section 4 · Filing, Received")).toHaveTextContent("Now");
     expect(stepOf(region, "Section 4 · Filing, Noted and Checked")).toHaveTextContent("Waiting");
     expect(stepOf(region, "Section 4 · Filing, Approved")).toHaveTextContent("Waiting");
     expect(within(region).getAllByText("Now")).toHaveLength(1);
-    expect(within(region).getByText(/^\d+ of 7 signed$/)).toBeInTheDocument();
+    expect(within(region).getByText(/^\d+ of 6 signed$/)).toBeInTheDocument();
   });
 
   it("says who approved a gate and when, and keeps Noted and Checked in either order", async () => {
-    const row = ipas({ computation_status: "encoding" });
+    const row = ipas();
     signoff(row.id, 1, "prepared", purchaser);
     signoff(row.id, 1, "approved", approver, { signed_at: "2026-09-05T06:40:00.000Z" });
     renderDetail(row.id);
@@ -197,7 +194,7 @@ describe("IPAS decider: Your move and the filed state", () => {
   });
 
   it("says nothing needs the purchaser while the Now gate waits on Finance, and names the section", async () => {
-    const row = ipas({ computation_status: "encoding" });
+    const row = ipas();
     signoff(row.id, 1, "prepared", purchaser);
     signoff(row.id, 1, "approved", approver);
     signoff(row.id, 3, "prepared", purchaser);
@@ -210,8 +207,6 @@ describe("IPAS decider: Your move and the filed state", () => {
 
     const region = await screen.findByRole("region", { name: "Your move" });
     expect(within(region).getByText("Next: 4 · Filing, Received, waiting on the Received list")).toBeInTheDocument();
-    // The LC steps are not offered until the computation status is Encoded: the costs gate is not Now.
-    expect(within(region).queryByRole("button", { name: /^Mark LC/ })).not.toBeInTheDocument();
   });
 
   it("offers an approver only Approve and Return on their section, never a Purchasing move", async () => {
@@ -225,7 +220,6 @@ describe("IPAS decider: Your move and the filed state", () => {
     // One Return button on the card; its dialog picks the section.
     expect(within(region).getByRole("button", { name: "Return…" })).toBeInTheDocument();
     expect(within(region).queryByRole("button", { name: /^Submit/ })).not.toBeInTheDocument();
-    expect(within(region).queryByRole("button", { name: /^Mark LC/ })).not.toBeInTheDocument();
     expect(within(region).queryByRole("button", { name: /Approve section 2/ })).not.toBeInTheDocument();
   });
 
@@ -250,8 +244,10 @@ describe("IPAS decider: Your move and the filed state", () => {
     expect(within(region).queryByText(/^Waiting for you/)).not.toBeInTheDocument();
   });
 
-  it("names Purchasing's encoding as the wait when sections 1 and 2 and the filing steps are given but costs are not encoded", async () => {
-    const row = ipas({ computation_status: "encoding" });
+  it("names the pesos as the wait when sections 1 and 2 and the filing steps are given but a payment has no pesos yet", async () => {
+    // A USD PO with no payment: Landed Cost is not available, so section 3 cannot be submitted.
+    const po = "P09999";
+    const row = ipas({ po_number: po, odoo_copy: { ...poCopy(po), po: { ...poCopy(po).po, currency: "USD" } } });
     signoff(row.id, 1, "prepared", purchaser);
     signoff(row.id, 1, "approved", approver);
     signoff(row.id, 3, "prepared", purchaser);
@@ -259,16 +255,16 @@ describe("IPAS decider: Your move and the filed state", () => {
     signoff(row.id, 7, "received", approver);
     signoff(row.id, 7, "noted", approver);
     signoff(row.id, 7, "checked", approver);
-    // Costs are not encoded yet, so the costs gate is not Now and filing waits on it: nothing is Now.
+    // Landed Cost is not available, so section 3 is not open and filing waits on it: nothing is Now.
     renderDetail(row.id);
 
     const region = await screen.findByRole("region", { name: "Your move" });
-    expect(within(region).getByText(`Nothing needs you right now. ${COSTS_WAITING}`)).toBeInTheDocument();
+    expect(within(region).getByText("Nothing needs you right now. Section 3 opens once Landed Cost is available.")).toBeInTheDocument();
     expect(within(region).queryByText("Now")).not.toBeInTheDocument();
   });
 
   it("says Filed, with no moves; Reopen sits in the filed banner and only a Super Admin gets it", async () => {
-    const row = ipas({ state: "filed", filed_at: "2026-10-14T00:00:00.000Z", computation_status: "lc_odoo_done" });
+    const row = ipas({ state: "filed", filed_at: "2026-10-14T00:00:00.000Z" });
     signoff(row.id, 1, "prepared", purchaser);
     signoff(row.id, 1, "approved", approver);
     signoff(row.id, 3, "prepared", purchaser);

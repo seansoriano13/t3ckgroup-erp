@@ -87,7 +87,6 @@ export const ipasRow = (over = {}) => ({
   entity_override: null,
   source_doc_override: null,
   analytic_override: null,
-  computation_status: "encoded",
   landed_cost_split: "value",
   item_location_id: "opt-loc",
   shipped_out_on: "2026-09-05",
@@ -175,7 +174,7 @@ export function makePrintableIpas({
       payments: sections.payments,
       charges: sections.charges,
       split: full.landed_cost_split || "value",
-      computationStatus: full.computation_status || "encoding",
+      approved: sections.signoffs.some((s) => s.section === 6 && s.role === "approved" && !s.cleared_at),
       filed: full.state === "filed",
     })
   const shaped = shapeIpas(full, sors, { ...sections, landedCost })

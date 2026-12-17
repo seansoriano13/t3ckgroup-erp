@@ -46,15 +46,17 @@ const copy = (name, currency, lines) => ({
     lines: lines.map(([line_id, quantity, price_unit]) => ({ line_id, name: `Line ${line_id}`, quantity, price_unit, unit: "Unit" })),
 })
 
-async function makeIpas(tag, currency, lines, { split = "value", status = "encoding", sors = [] } = {}) {
+/** `approved` gives the IPAS an approved section 3 (stored 6): the approver's check is what makes Landed Cost final. */
+async function makeIpas(tag, currency, lines, { split = "value", approved = false, sors = [] } = {}) {
     const client = await sql().connect()
     try {
         await client.query("begin")
         const { rows } = await client.query(
-            `insert into public.ipas (po_number, priority, source, purpose, odoo_copy, created_by, landed_cost_split, computation_status)
-             values ($1, 'high', $2, $3, $4, $5, $6, $7) returning id`,
-            [po(tag), currency === "Php" ? "local" : "import", sors.length ? "project" : "supplies", copy(po(tag), currency, lines), ids.outsider, split, status],
+            `insert into public.ipas (po_number, priority, source, purpose, odoo_copy, created_by, landed_cost_split)
+             values ($1, 'high', $2, $3, $4, $5, $6) returning id`,
+            [po(tag), currency === "Php" ? "local" : "import", sors.length ? "project" : "supplies", copy(po(tag), currency, lines), ids.outsider, split],
         )
+        if (approved) await approveSection3(client, rows[0].id)
         for (const sor of sors) await client.query(`insert into public.ipas_sors (ipas_id, opportunity_id) values ($1, $2)`, [rows[0].id, sor])
         await client.query("commit")
         ipasIds.push(rows[0].id)
@@ -68,6 +70,13 @@ async function makeIpas(tag, currency, lines, { split = "value", status = "encod
 }
 
 const exec = async (text, params = []) => (await sql().query(text, params)).rows
+
+const approveSection3 = (client, ipasId) =>
+    client.query(
+        `insert into public.ipas_signoffs (ipas_id, section, role, signed_by)
+         values ($1, 6, 'prepared', $2), ($1, 6, 'approved', $3)`,
+        [ipasId, ids.outsider, ids.ipasSigner],
+    )
 
 const lineCosts = async (ipasId) =>
     (await exec(`select * from public.ipas_line_landed_costs($1)`, [ipasId])).map((r) => ({
@@ -154,7 +163,7 @@ beforeAll(async () => {
     // P02552's shape: 6 x 1,250 PHP, no charges.
     ipas.php = await makeIpas("PHP", "Php", [[11, 6, 1250], [12, 1, 80]], { sors: [sorA] })
     // USD, two payments at combined 28,200 / 500 = 56.4, a 1,000 charge, by value.
-    ipas.usd = await makeIpas("USD", "USD", [[21, 2, 100], [22, 3, 100]], { status: "lc_odoo_done" })
+    ipas.usd = await makeIpas("USD", "USD", [[21, 2, 100], [22, 3, 100]], { approved: true })
     const option = async (list) => (await exec(`select id from public.ipas_options where list = $1 order by sort limit 1`, [list]))[0].id
     const method = await option("payment_method")
     await exec(
@@ -165,7 +174,7 @@ beforeAll(async () => {
     const kind = await option("charge_kind")
     await exec(`insert into public.ipas_charges (ipas_id, kind_id, charged_on, amount_php, created_by) values ($1, $2, current_date, 1000, $3)`, [ipas.usd, kind, ids.outsider])
     ipas.shared = await makeIpas("SHR", "Php", [[31, 5, 100]])
-    ipas.checked = await makeIpas("CHK", "Php", [[41, 1, 300]], { status: "lc_odoo_done" })
+    ipas.checked = await makeIpas("CHK", "Php", [[41, 1, 300]], { approved: true })
     ipas.noPay = await makeIpas("NOPAY", "USD", [[51, 1, 100]])
 
     requestA = (await asSvc(svc().from("purchase_requests").insert({ opportunity_id: sorA, created_by: ids.dealOwner }).select("id").single(), "request A")).id
@@ -261,11 +270,11 @@ describe("costing_landed_costs: the sums", () => {
         expect(rows.get(c.notOrdered)).toMatchObject({ blank_reason: "not_ordered", total_php: null, ordered_quantity: 0 })
     })
 
-    it("is provisional while any IPAS it draws from is, final once all are, and final when filed", async () => {
+    it("is provisional while any IPAS it draws from is (section 3 not approved), final once all are, and final when filed", async () => {
         expect((await landed("outsider")).get(c.multi)).toMatchObject({ total_php: 380, unit_php: 190, mark: "provisional" })
-        await exec(`update public.ipas set computation_status = 'lc_odoo_done' where id = $1`, [ipas.php])
+        await approveSection3(sql(), ipas.php)
         expect((await landed("outsider")).get(c.multi)).toMatchObject({ mark: "final" })
-        await exec(`update public.ipas set computation_status = 'encoding' where id = $1`, [ipas.php])
+        await exec(`update public.ipas_signoffs set cleared_at = now(), cleared_reason = 'test' where ipas_id = $1 and section = 6`, [ipas.php])
 
         const client = await sql().connect()
         try {

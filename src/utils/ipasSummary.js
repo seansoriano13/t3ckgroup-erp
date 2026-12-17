@@ -9,8 +9,6 @@
 
 import {
   IPAS_BUYER_TRACK_LABELS,
-  IPAS_COMPUTATION_STATUS,
-  IPAS_COMPUTATION_STATUS_LABELS,
   IPAS_STATE,
   ipasSectionName,
 } from "../constants/ipas";
@@ -105,10 +103,6 @@ export function shapeIpasSummary(row) {
     buyerTrack,
     trackDone: buyerTrack.filter((item) => item.ticked).length,
     trackTotal: buyerTrack.length,
-    computationStatus: row.computation_status ?? null,
-    computationLabel:
-      IPAS_COMPUTATION_STATUS_LABELS[row.computation_status] ??
-      IPAS_COMPUTATION_STATUS_LABELS[IPAS_COMPUTATION_STATUS.ENCODING],
     signoffs: signoffProgress(row.signoffs),
     // #283: null for a reader outside the matrix's money tier.
     landedCost:

@@ -10,16 +10,16 @@
  *      the same Odoo P0 line GC at its checking stage)
  *   2. a slip whose checking stage isn't complete (owner: the Warehouse or Technical)
  *   3. a slip awaiting Check by
- *   4. costs complete but section 3 (the Landed Cost check) not approved
+ *   4. section 3 (the Landed Cost check) submitted but not approved
  *      (owner: the section 3 approval list)
- *   5. costs complete, section 3 approved and not filed ("ready to file")
+ *   5. section 3 approved and not filed ("ready to file")
  *   6. Delivered with no Transmittal naming the IPAS (a draft counts as naming it)
  *   7. the first unstamped buyer-track step
- *   8. every step stamped but costs not complete
+ *   8. every step stamped but section 3 not submitted
  *
  * `order` is the IPAS as the service shapes it (see orderMonitoringService):
- *   id, state, source, createdAt, updatedAt, computationStatus,
- *   costsCompletedAt (when costs went complete, or null),
+ *   id, state, source, createdAt, updatedAt,
+ *   costsCompletedAt (when section 3 last moved: its live Submitted or Approved, or null),
  *   section3Submitted and section3Approved (section 3, stored 6, has a live Submitted / Approved), buyerTrack (the
  *   shaped items with key, ticked, on, at), proofPaidOn and arrivedInPhOn
  *   ('YYYY-MM-DD' or null), latestSupplierOrigin ({ label, on } or null), and
@@ -44,7 +44,6 @@ import {
   TRANSMITTAL_STAGE,
   TRANSMITTAL_STATE,
 } from "../constants/transmittals";
-import { isLandedCostFinal } from "./ipasSignoffs";
 import { checkingStageOf, stageRowOf } from "./transmittals";
 import { inDateOrder } from "./ipasTransmittals";
 
@@ -275,23 +274,22 @@ function nextThing(order, slips, track) {
     };
   }
 
-  if (isLandedCostFinal(order.computationStatus)) {
-    // The wait starts at the Costs complete event. An order whose history has no such event
-    // (set outside the app) falls back to its last update, then its creation.
+  if (order.section3Submitted === true || order.section3Approved === true) {
+    // The wait starts when section 3 last moved (submitted, or approved). An order with no such stamp falls back to its
+    // last update, then its creation.
     const since = instantOf(order.costsCompletedAt) ?? instantOf(order.updatedAt) ?? instantOf(order.createdAt);
-    // Filing waits for section 3 (#590). Until Purchasing submits it, Purchasing owes it; once
-    // submitted, the section 3 list owes the approval.
+    // Filing waits for section 3 (#590). Once Purchasing has submitted it, the section 3 list owes
+    // the approval; approving it makes Landed Cost final.
     if (order.section3Approved !== true) {
-      const submitted = order.section3Submitted === true;
       return {
-        label: `Section ${ipasSectionNo(IPAS_COSTING_SECTION)} waiting for ${submitted ? "approval" : "submit"}`,
-        owner: submitted ? ORDER_OWNER.SECTION_3_APPROVERS : ORDER_OWNER.PURCHASING,
+        label: `Section ${ipasSectionNo(IPAS_COSTING_SECTION)} waiting for approval`,
+        owner: ORDER_OWNER.SECTION_3_APPROVERS,
         step: "section_3_approval",
         since,
       };
     }
     return {
-      label: "Costs complete — ready to file",
+      label: "Section 3 approved — ready to file",
       owner: ORDER_OWNER.SIGNERS,
       step: "ready_to_file",
       since,
@@ -326,7 +324,7 @@ function nextThing(order, slips, track) {
 
   const stamps = track.map((item) => stampMs(item, order)).filter((ms) => ms !== null);
   return {
-    label: "Costs not complete",
+    label: `Section ${ipasSectionNo(IPAS_COSTING_SECTION)} not submitted`,
     owner: ORDER_OWNER.PURCHASING,
     step: "ready_to_file",
     since: Math.max(instantOf(order.createdAt), ...stamps),

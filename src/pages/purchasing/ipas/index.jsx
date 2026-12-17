@@ -30,12 +30,11 @@ import ExportButton from "../../../components/purchasing/list/ExportButton";
 import ColumnsMenu from "../../../components/purchasing/list/ColumnsMenu";
 import { useHiddenColumns } from "../../../hooks/useHiddenColumns";
 import {
-  IPAS_COMPUTATION_STATUSES,
-  IPAS_COMPUTATION_STATUS_LABELS,
   IPAS_COSTING_SECTION,
   IPAS_PURPOSES,
   IPAS_PURPOSE_LABELS,
   IPAS_SECTION_3_APPROVED_FILTER,
+  IPAS_SECTION_3_OPEN_FILTER,
   IPAS_STATE,
   IPAS_STATE_FILTER_ALL,
   IPAS_STATUSES,
@@ -69,7 +68,7 @@ const IPAS_SORT = {
   supplier: (r) => r.supplier,
   entity: (r) => r.entity,
   purpose: (r) => IPAS_PURPOSE_LABELS[r.purpose],
-  costing: (r) => IPAS_COMPUTATION_STATUSES.indexOf(r.computation_status),
+  costing: (r) => (r.section3Approved || r.state === IPAS_STATE.FILED ? 1 : 0),
   "project-so": (r) => r.sors[0]?.salesReference ?? r.sors[0]?.sorCode,
   raised: (r) => new Date(r.created_at).getTime(),
   "raised-by": (r) => r.creator?.name,
@@ -88,9 +87,9 @@ const STATUS_OPTIONS = [
 ];
 
 const COSTING_OPTIONS = [
-  { value: ALL, label: "Any costing status" },
-  ...IPAS_COMPUTATION_STATUSES.map((value) => ({ value, label: IPAS_COMPUTATION_STATUS_LABELS[value] })),
-  { value: IPAS_SECTION_3_APPROVED_FILTER, label: `Section ${ipasSectionNo(IPAS_COSTING_SECTION)} approved` },
+  { value: ALL, label: "Any Landed Cost" },
+  { value: IPAS_SECTION_3_APPROVED_FILTER, label: `Section ${ipasSectionNo(IPAS_COSTING_SECTION)} approved (Final)` },
+  { value: IPAS_SECTION_3_OPEN_FILTER, label: `Section ${ipasSectionNo(IPAS_COSTING_SECTION)} not approved (Provisional)` },
 ];
 
 const PURPOSE_OPTIONS = [
@@ -163,7 +162,7 @@ function IpasList() {
   // Search, entity and Purpose narrow first; the state pills count within that.
   const viewed = useMemo(() => (view ? rows.filter((row) => inIpasView(row, view, user?.id)) : rows), [rows, view, user?.id]);
   const scoped = useMemo(
-    () => filterIpas(viewed, { entity, purpose, computationStatus: costing, status, search }),
+    () => filterIpas(viewed, { entity, purpose, costing, status, search }),
     [viewed, entity, purpose, costing, status, search],
   );
   const filtered = useMemo(() => filterIpas(scoped, { state }), [scoped, state]);

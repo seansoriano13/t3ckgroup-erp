@@ -29,7 +29,7 @@ describe("Planned and Actual Revenue on the summary", () => {
   };
 
   /** The first Component bought on the IPAS' PO at the given price per unit. */
-  const buy = (unitPrice, computationStatus) => {
+  const buy = (unitPrice, { approved = false } = {}) => {
     ipas = db.seed("ipas", {
       number: "TGIPAS_050",
       po_number: "P02552",
@@ -38,11 +38,11 @@ describe("Planned and Actual Revenue on the summary", () => {
       source: "local",
       priority: "high",
       created_by: reader.id,
-      computation_status: computationStatus,
       landed_cost_split: "value",
       odoo_copy: { po: { name: "P02552", currency: "Php" }, supplier: { id: 1, name: "Scorpe" }, lines: [{ line_id: 11, name: "Tripod", quantity: 1, price_unit: unitPrice }] },
     });
     db.seed("ipas_sors", { ipas_id: ipas.id, opportunity_id: deal.id });
+    if (approved) db.seed("ipas_signoffs", { ipas_id: ipas.id, section: 6, role: "approved", signed_by: reader.id });
     const request = db.seed("purchase_requests", { opportunity_id: deal.id, created_by: reader.id });
     db.seed("purchase_request_items", {
       request_id: request.id,
@@ -82,8 +82,8 @@ describe("Planned and Actual Revenue on the summary", () => {
     expect(within(block).getByTestId("summary-difference")).toHaveAttribute("data-lower", "false");
   });
 
-  it("highlights the difference when buying cost more, and marks Actual an estimate while the IPAS is short of LC Odoo Done", async () => {
-    buy(1100000, "encoded");
+  it("highlights the difference when buying cost more, and marks Actual an estimate while the IPAS's section 3 is not approved", async () => {
+    buy(1100000);
     mount();
     await openLines();
     const block = await screen.findByTestId("summary-planned-actual");
@@ -96,8 +96,8 @@ describe("Planned and Actual Revenue on the summary", () => {
     expect(within(block).getByTestId("summary-not-bought")).toHaveTextContent("1 of 2 items not bought yet");
   });
 
-  it("drops the estimate mark once the IPAS reached LC Odoo Done, and does not highlight a saving", async () => {
-    buy(900000, "lc_odoo_done");
+  it("drops the estimate mark once the IPAS's section 3 is approved, and does not highlight a saving", async () => {
+    buy(900000, { approved: true });
     mount();
     await openLines();
     const block = await screen.findByTestId("summary-planned-actual");

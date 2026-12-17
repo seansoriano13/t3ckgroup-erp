@@ -1,4 +1,4 @@
-import { CircleAlert, Check, Paperclip, Pencil, Plus, Trash2 } from "lucide-react";
+import { CircleAlert, Paperclip, Pencil, Plus, Trash2 } from "lucide-react";
 
 import { Button } from "../ui/button";
 import DetailGrid from "@/components/record/DetailGrid";
@@ -12,9 +12,6 @@ import IpasLandedCostTable from "./IpasLandedCostTable";
 import IpasPaymentsTable from "./IpasPaymentsTable";
 import { useEditable } from "@/components/record/sectionChrome";
 import {
-  IPAS_COMPUTATION_STATUS,
-  IPAS_COMPUTATION_STATUSES,
-  IPAS_COMPUTATION_STATUS_LABELS,
   IPAS_LANDED_COST_REASON,
   IPAS_LANDED_COST_SPLITS,
   IPAS_LANDED_COST_SPLIT_LABELS,
@@ -22,6 +19,7 @@ import {
   IPAS_OPTION_LIST,
   IPAS_PAYMENT_KIND_LABELS,
   ipasSectionLabel,
+  ipasSectionNo,
 } from "../../constants/ipas";
 import { formatAmount } from "../../utils/ipas";
 import { optionsForPicker } from "../../utils/ipasPayments";
@@ -189,80 +187,20 @@ export function LandedCostBadge({ status, estimate = false }) {
 }
 
 /**
- * Section 3's costing: the computation status (Encoding, Encoded, LC GS Done,
- * LC Odoo Done) and Landed Cost per line and per unit with its provisional or
- * final mark and how it was spread.
- *
- * The status jumps to any step, either way, by Purchasing (`canSetStatus(from, to)`
- * says; feedback on #595: the steps mean little until Purchasing says so). The current step looks selected for everyone and carries a tick like
- * the steps before it; LC Odoo Done, once reached, is green (#586). Section 3's
- * sign-offs arrive as `children`, below the Landed Cost.
+ * Section 3's costing: Landed Cost per line and per unit with its provisional or final mark and
+ * how it was spread. There is no hand-set status: it is provisional until section 3 is approved,
+ * then final. Section 3's sign-offs arrive as `children`, below the Landed Cost.
  */
-export function IpasCostingSection({ ipas, canChange: granted = false, canSetStatus, onSetStatus, onSetSplit, canSetMarkup = false, onSetMarkup, children = null }) {
+export function IpasCostingSection({ ipas, canChange: granted = false, onSetSplit, canSetMarkup = false, onSetMarkup, children = null }) {
   const canChange = useEditable(granted);
-  const canStep = useEditable(true) && Boolean(onSetStatus);
   const lc = ipas.landedCost;
-  const currentIndex = IPAS_COMPUTATION_STATUSES.indexOf(ipas.computationStatus);
   const unavailable = lc.status === IPAS_LANDED_COST_STATUS.UNAVAILABLE;
   const foreign = lc.isForeign;
   const estimate = isLandedCostEstimate(lc);
-  const mayStep = (status, index) =>
-    index !== currentIndex && (canSetStatus ? canSetStatus(ipas.computationStatus, status) : granted);
-  const anyStep = IPAS_COMPUTATION_STATUSES.some((status, index) => mayStep(status, index));
 
   return (
     <IpasSection title={ipasSectionLabel("costing")}>
       <div className="space-y-4">
-        <div>
-          <SectionHeader title="Computation status" className="border-b-0 pb-2" />
-          <ol className="mt-2 flex flex-wrap items-center gap-2" aria-label="Computation status">
-            {IPAS_COMPUTATION_STATUSES.map((status, index) => {
-              const done = index <= currentIndex;
-              const current = index === currentIndex;
-              const finished = current && status === IPAS_COMPUTATION_STATUS.LC_ODOO_DONE;
-              return (
-                <li key={status}>
-                  {canStep && anyStep ? (
-                    <Button
-                      size="sm"
-                      variant={current ? "secondary" : "outline"}
-                      aria-pressed={current}
-                      disabled={!current && !mayStep(status, index)}
-                      className={`gap-1.5 ${
-                        finished
-                          ? "border-green-400 bg-green-2 font-semibold text-green-11"
-                          : current
-                            ? "border-foreground/40 font-semibold"
-                            : ""
-                      }`}
-                      onClick={() => !current && onSetStatus(status)}
-                    >
-                      {done && <Check size={13} aria-hidden="true" />}
-                      {IPAS_COMPUTATION_STATUS_LABELS[status]}
-                    </Button>
-                  ) : (
-                    <span
-                      className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 text-[0.8rem] font-medium ${
-                        finished
-                          ? "border-green-400 bg-green-2 font-semibold text-green-11"
-                          : current
-                            ? "border-foreground/40 bg-secondary font-semibold text-foreground"
-                            : done
-                              ? "border-green-400 text-green-11"
-                              : "border-border text-muted-foreground"
-                      }`}
-                      aria-current={current ? "step" : undefined}
-                    >
-                      {done && <Check size={13} aria-hidden="true" />}
-                      {IPAS_COMPUTATION_STATUS_LABELS[status]}
-                    </span>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
-        </div>
-
         <div className="space-y-3">
           <SectionHeader title="Landed Cost" className="border-b-0 pb-2">
             <LandedCostBadge status={lc.status} estimate={estimate} />
@@ -314,6 +252,11 @@ export function IpasCostingSection({ ipas, canChange: granted = false, canSetSta
                 >
                   <CircleAlert size={14} className="mt-px shrink-0" aria-hidden="true" />
                   <span>{landedCostEstimateNote(lc)}</span>
+                </p>
+              )}
+              {!estimate && lc.status === IPAS_LANDED_COST_STATUS.PROVISIONAL && (
+                <p className="text-xs text-muted-foreground" data-testid="landed-cost-provisional-note">
+                  Provisional until section {ipasSectionNo(6)} is approved. Approving it makes Landed Cost final.
                 </p>
               )}
               {foreign && lc.rate && (

@@ -101,7 +101,7 @@ describe("ipasService: section 7 and Filing", () => {
     approveSection3(ipas)
   }
 
-  /** Section 3 (stored 6) approved without the Computation status dance: Filing opens only with it (#590). */
+  /** Section 3 (stored 6) approved directly: Filing opens only with it (#590). */
   function approveSection3(ipas) {
     db.seed("ipas_signoffs", { ipas_id: ipas.id, section: 6, role: "prepared", signed_by: buyer.id })
     db.seed("ipas_signoffs", { ipas_id: ipas.id, section: 6, role: "approved", signed_by: approver.id })
@@ -122,15 +122,9 @@ describe("ipasService: section 7 and Filing", () => {
     for (const doc of db.internal.rowsOf("ipas_documents")) doc.purchasing_has = true
   }
 
-  async function costsComplete(ipas) {
-    as(buyer)
-    await ipasService.setComputationStatus(ipas.id, "lc_odoo_done")
-  }
-
   /** Every step done, nothing unticked: the IPAS is filed. */
   async function filed(opts) {
     const ipas = await raise(opts)
-    await costsComplete(ipas)
     tickEverything()
     await approveFirstSections(ipas)
     await receivedNotedChecked(ipas)
@@ -166,7 +160,6 @@ describe("ipasService: section 7 and Filing", () => {
         message: expect.stringMatching(/sections 1, 2, 3 and Logistics/),
       })
 
-      await costsComplete(ipas)
       as(buyer)
       await ipasService.sign(ipas.id, 6, "prepared")
       as(approver)
@@ -184,7 +177,6 @@ describe("ipasService: section 7 and Filing", () => {
 
     it("keeps what was already given when section 3 is not approved, and holds the final Approve (#590)", async () => {
       const ipas = await raise()
-      await costsComplete(ipas)
       tickEverything()
       await approveFirstSections(ipas)
       await receivedNotedChecked(ipas)
@@ -228,7 +220,6 @@ describe("ipasService: section 7 and Filing", () => {
 
     it("refuses Approved until all three are given", async () => {
       const ipas = await raise()
-      await costsComplete(ipas)
       await approveFirstSections(ipas)
       as(receiver)
       await ipasService.sign(ipas.id, 7, "received")
@@ -259,40 +250,15 @@ describe("ipasService: section 7 and Filing", () => {
   })
 
   describe("Filing", () => {
-    it("refuses Approved before LC Odoo Done, with the reason, and signs nothing", async () => {
-      const ipas = await raise()
-      tickEverything()
-      await approveFirstSections(ipas)
-      await receivedNotedChecked(ipas)
-
-      for (const status of ["encoding", "encoded"]) {
-        as(buyer)
-        await ipasService.setComputationStatus(ipas.id, status)
-        as(approver)
-        await expect(ipasService.sign(ipas.id, 7, "approved", { confirm: true }), status).rejects.toMatchObject({
-          code: "55000",
-          message: expect.stringMatching(/LC Odoo Done/),
-        })
-      }
-      expect(rowOf(ipas.id)).toMatchObject({ state: "open", filed_at: null })
-      expect(live(ipas.id)).not.toContain("7/approved")
-    })
-
-    it("answers the hard refusal rather than a warning when costs aren't complete", async () => {
-      const ipas = await raise()
-      await approveFirstSections(ipas)
-      await receivedNotedChecked(ipas)
-      // Documents are unticked, but LC Odoo Done comes first: no confirm will help.
-      as(approver)
-      await expect(ipasService.sign(ipas.id, 7, "approved")).rejects.toMatchObject({
-        code: "55000",
-        message: expect.stringMatching(/LC Odoo Done/),
-      })
+    it("needs no computation status: section 3 approved is enough, and filing leaves Landed Cost final", async () => {
+      const ipas = await filed()
+      expect(rowOf(ipas.id)).toMatchObject({ state: "filed" })
+      expect(live(ipas.id)).toContain("7/approved")
+      expect((await read(ipas.id)).landedCost.status).toBe("final")
     })
 
     it("lists the unticked required documents and files only on confirm", async () => {
       const ipas = await raise({ source: "import" })
-      await costsComplete(ipas)
       await approveFirstSections(ipas)
       await receivedNotedChecked(ipas)
       as(approver)
@@ -358,7 +324,6 @@ describe("ipasService: section 7 and Filing", () => {
       /** Everything done but section 7's Approved. */
       async function readyToFile() {
         const ipas = await raise()
-        await costsComplete(ipas)
         tickEverything()
         await approveFirstSections(ipas)
         await receivedNotedChecked(ipas)
@@ -421,7 +386,6 @@ describe("ipasService: section 7 and Filing", () => {
   describe("notifications", () => {
     it("tells exactly the next list at each step, and nobody for the last", async () => {
       const ipas = await raise()
-      await costsComplete(ipas)
       tickEverything()
 
       as(buyer)

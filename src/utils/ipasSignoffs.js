@@ -10,8 +10,7 @@
 
 import {
   IPAS_APPROVAL_LIST,
-  IPAS_COMPUTATION_STATUS,
-  IPAS_COMPUTATION_STATUSES,
+  IPAS_LANDED_COST_STATUS,
   IPAS_SECTION_7_LIST,
   IPAS_SECTION_7_ROLES,
   IPAS_SEND_BACK_SECTIONS,
@@ -87,7 +86,7 @@ export function sectionSignoffs(signoffs = [], section) {
  * What the signed-in person can do on a section, from where it stands.
  *
  *   canPrepare    Purchasing access, an open IPAS, nothing prepared yet; section 6
- *                 (shown as 3) also waits for the Computation status to reach LC Odoo Done
+ *                 (shown as 3) also waits for Landed Cost to be available with no estimate left
  *   canApprove    on the section's approval list, prepared, not approved, and
  *                 not the preparer; a Super Admin is on the list or not like
  *                 anyone else
@@ -98,7 +97,7 @@ export function sectionSignoffs(signoffs = [], section) {
  *
  * `lists` is `ipasService.getSignerLists()`; a missing list reads as nobody.
  */
-export function signoffRights({ section, sectionState, userId, hasPurchasingFlow = false, lists = {}, ipasState, computationStatus }) {
+export function signoffRights({ section, sectionState, userId, hasPurchasingFlow = false, lists = {}, ipasState, landedCost }) {
   const open = ipasState === IPAS_STATE.OPEN;
   const listKey = IPAS_APPROVAL_LIST[section];
   const onList = Boolean(userId) && (lists?.[listKey] ?? []).some((member) => member.employeeId === userId);
@@ -122,7 +121,7 @@ export function signoffRights({ section, sectionState, userId, hasPurchasingFlow
   return {
     open,
     onList,
-    canPrepare: open && hasPurchasingFlow && !prepared && (section !== 6 || isLandedCostFinal(computationStatus)),
+    canPrepare: open && hasPurchasingFlow && !prepared && (section !== 6 || canSubmitLandedCost(landedCost)),
     canApprove: open && whyNotApprove === null,
     canSendBack: returnMode !== null,
     returnMode,
@@ -194,14 +193,14 @@ export function section7Signoffs(signoffs = []) {
  * What the signed-in person can do in section 7, per role, from where it
  * stands: `{ [role]: { canGive, why } }`. `why` is the first thing in the way:
  * "given" | "not_open" (IPAS filed or cancelled) | "sections_not_approved" |
- * "not_on_list" | "needs_received" | "needs_all_three" | "costs_incomplete",
- * or null. The database decides and refuses anything else; this spares people a
- * button that would fail and says why.
+ * "not_on_list" | "needs_received" | "needs_all_three", or null. The database
+ * decides and refuses anything else; this spares people a button that would
+ * fail and says why. Filing waits for section 3 approved (`state.opened`) and
+ * nothing else about Landed Cost: that approval is what makes it final.
  *
- * `lists` is `ipasService.getSignerLists()`. `costsComplete` is whether the
- * computation status is LC Odoo Done or later.
+ * `lists` is `ipasService.getSignerLists()`.
  */
-export function section7Rights({ state, userId, lists = {}, ipasState, costsComplete = false }) {
+export function section7Rights({ state, userId, lists = {}, ipasState }) {
   const open = ipasState === IPAS_STATE.OPEN;
   const onList = (listKey) => Boolean(userId) && (lists?.[listKey] ?? []).some((member) => member.employeeId === userId);
   const out = {};
@@ -213,7 +212,6 @@ export function section7Rights({ state, userId, lists = {}, ipasState, costsComp
     else if (role !== IPAS_SIGNOFF_ROLE.RECEIVED && !state.received) why = "needs_received";
     else if (role === IPAS_SIGNOFF_ROLE.APPROVED && !(state.noted && state.checked)) why = "needs_all_three";
     else if (!onList(IPAS_SECTION_7_LIST[role])) why = "not_on_list";
-    else if (role === IPAS_SIGNOFF_ROLE.APPROVED && !costsComplete) why = "costs_incomplete";
     out[role] = { canGive: why === null, why };
   }
   return out;
@@ -245,21 +243,19 @@ export function canSendBackItem({ section, role }) {
   return section !== 7 || role !== IPAS_SIGNOFF_ROLE.RECEIVED;
 }
 
-/** Whether a computation status is LC Odoo Done, the last one (Landed Cost is final from there). */
-export function isLandedCostFinal(status) {
-  return status === IPAS_COMPUTATION_STATUS.LC_ODOO_DONE;
+/**
+ * Whether Landed Cost (the database's figure, `ipas.landedCost`) is final: section 3 is approved,
+ * or the IPAS is filed. The approver's check is the lock; there is no hand-set status.
+ */
+export function isLandedCostFinal(landedCost) {
+  return landedCost?.status === IPAS_LANDED_COST_STATUS.FINAL;
 }
 
 /**
- * Whether the signed-in person may move the computation status from `from` to
- * `to`: Purchasing (a Super Admin in Purchasing included) moves the steps from
- * Encoding up to LC Odoo Done, and nobody else does. "Checked by" is gone (#586):
- * section 3's sign-off is the check.
+ * Whether section 3 may be submitted: Landed Cost is available and no estimate is left, so every
+ * payment has its pesos filled in (a foreign payment with blank pesos is taken at the Reference Rate).
  */
-export function canSetComputationStatus({ from, to, hasPurchasingFlow = false }) {
-  return (
-    hasPurchasingFlow &&
-    IPAS_COMPUTATION_STATUSES.includes(from) &&
-    IPAS_COMPUTATION_STATUSES.includes(to)
-  );
+export function canSubmitLandedCost(landedCost) {
+  if (!landedCost || landedCost.status === IPAS_LANDED_COST_STATUS.UNAVAILABLE) return false;
+  return !landedCost.estimate;
 }

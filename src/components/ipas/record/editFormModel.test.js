@@ -36,7 +36,7 @@ const ipas = (over = {}) => ({
   bankDetails: null,
   freight_service_id: null,
   landedCostSplit: "value",
-  computationStatus: "encoding",
+  landedCost: { status: "provisional", estimate: false },
   ...over,
 });
 
@@ -100,7 +100,7 @@ describe("IPAS edit form model", () => {
       expect(form.payments).toEqual([expect.objectContaining({ id: "pay-1", amount: "8325", methodId: "m-1", forexRate: "" })]);
       expect(form.charges[0]).toMatchObject({ kindId: "k-1", amountPhp: "300" });
       expect(form.documents[0]).toMatchObject({ purchasingHas: true, attachmentUrl: "" });
-      expect(form).toMatchObject({ bankName: "BDO", freight: "f-1", split: "quantity", computationStatus: "encoding" });
+      expect(form).toMatchObject({ bankName: "BDO", freight: "f-1", split: "quantity" });
     });
 
     it("counts the boxes the old dialogs required: a payment's date, amount and method, a charge's kind, date and amount", () => {
@@ -143,7 +143,6 @@ describe("IPAS edit form model", () => {
         ...base,
         freight: "f-9",
         split: "equal",
-        computationStatus: "encoded",
         bankName: "BPI",
         payments: [{ ...base.payments[0], amount: "8000" }, added],
         documents: [{ ...base.documents[0], purchasingHas: true, attachmentUrl: "https://x/y.pdf" }, { ...newDocumentDraft(), choice: "kind-1" }],
@@ -157,7 +156,6 @@ describe("IPAS edit form model", () => {
       expect(plan.documents.update).toEqual([{ key: "d-1", id: "d-1", purchasing: true, attachmentUrl: "https://x/y.pdf" }]);
       expect(plan.documents.add).toEqual([expect.objectContaining({ choice: { kindId: "kind-1" } })]);
       expect(plan.bank).toEqual({ bankName: "BPI", accountName: "", accountNumber: "" });
-      expect(plan.status).toBe("encoded");
       expect(planIsEmpty(plan)).toBe(false);
     });
 
@@ -230,12 +228,12 @@ describe("the stepper's Filled state", () => {
     const form = formFromIpas(ipas({ contact: "R. Cruz", piNumber: "PI-1", piQtAmount: 10, item_location_id: "opt-1" }));
     expect(filledOf(form, "purchasing")).toBe(false);
     expect(filledOf(form, "logistics")).toBe(false);
-    expect(filledOf({ ...form, remarks: "x", computationStatus: "lc_odoo_done" }, "filing")).toBe(false);
+    expect(filledOf({ ...form, remarks: "x", landedFinal: true }, "filing")).toBe(false);
   });
 
   it("marks part 3 only once Landed Cost is final", () => {
     const form = formFromIpas(ipas());
-    expect(filledOf({ ...form, computationStatus: "encoded" }, "costing")).toBe(false);
-    expect(filledOf({ ...form, computationStatus: "lc_odoo_done" }, "costing")).toBe(true);
+    expect(filledOf({ ...form, landedFinal: false }, "costing")).toBe(false);
+    expect(filledOf({ ...form, landedFinal: true }, "costing")).toBe(true);
   });
 });

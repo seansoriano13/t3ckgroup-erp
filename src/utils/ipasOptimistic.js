@@ -53,7 +53,7 @@ const nowIso = () => new Date().toISOString();
 export const setRow = (fields) => (raw) => ({ ...raw, row: { ...raw.row, ...fields } });
 
 /** The row columns `ipasService.setHeader`'s camelCase values write. */
-export function headerColumns({ supplierContact, piNumber, piQtAmount, freightServiceId, landedCostSplit, computationStatus, googleSheet, ganttChart, remarks }) {
+export function headerColumns({ supplierContact, piNumber, piQtAmount, freightServiceId, landedCostSplit, googleSheet, ganttChart, remarks }) {
   const fields = {};
   if (remarks !== undefined) fields.remarks = (remarks ?? "").trim() || null;
   if (supplierContact !== undefined) fields.supplier_contact = (supplierContact ?? "").trim() || null;
@@ -64,7 +64,6 @@ export function headerColumns({ supplierContact, piNumber, piQtAmount, freightSe
   }
   if (freightServiceId !== undefined) fields.freight_service_id = freightServiceId || null;
   if (landedCostSplit !== undefined) fields.landed_cost_split = landedCostSplit;
-  if (computationStatus !== undefined) fields.computation_status = computationStatus;
   if (googleSheet !== undefined) fields.google_sheet = googleSheet;
   if (ganttChart !== undefined) fields.gantt_chart = ganttChart;
   return fields;

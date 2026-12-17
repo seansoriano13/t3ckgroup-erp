@@ -118,14 +118,13 @@ describe("Who may edit Remarks", () => {
     it("is Purchasing only: Finance and a Super Admin outside Purchasing are refused", async () => {
         await flag("superAdmin", false)
         const ipas = await raise()
-        await sql().query(`update public.ipas set computation_status = 'lc_odoo_done' where id = $1`, [ipas.id])
         for (const who of ["finance", "superAdmin", "ordinary"]) {
             expect((await setRemarks(who, ipas.id, "Nope")).error?.code, who).toBe("42501")
         }
-        // Not even beside a status step.
+        // Not even beside another header field.
         const both = await rpc("finance", "ipas_set_header", {
             p_ipas_id: ipas.id,
-            p_fields: { computation_status: "lc_gs_done", remarks: "Sneaky" },
+            p_fields: { landed_cost_split: "equal", remarks: "Sneaky" },
         })
         expect(both.error?.code).toBe("42501")
         expect(await remarksOf(ipas.id)).toBeNull()

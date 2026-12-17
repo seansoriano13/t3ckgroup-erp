@@ -166,10 +166,10 @@ describe("marks and the legend", () => {
     expect(html.match(/Odoo copy read Sep 15, 2026 09:12/g)).toHaveLength(1)
   })
 
-  it("prints Landed Cost provisional before Costs complete and final after", () => {
-    const provisional = doc({ row: { computation_status: "encoded" } })
-    const final = doc({ row: { computation_status: "lc_odoo_done" } })
-    const filed = doc({ row: { state: "filed", filed_at: "2026-09-20T02:00:00.000Z", computation_status: "encoding" } })
+  it("prints Landed Cost provisional before section 3 is approved and final after", () => {
+    const provisional = doc()
+    const final = doc({ signoffs: [signoffRow(1, "prepared", BAUTISTA), signoffRow(1, "approved", RAMOS), signoffRow(3, "prepared", BAUTISTA), signoffRow(6, "approved", RAMOS)] })
+    const filed = doc({ row: { state: "filed", filed_at: "2026-09-20T02:00:00.000Z" } })
 
     expect(provisional).toContain('<span class="prov ">Provisional</span>')
     expect(provisional).toContain("Landed Cost provisional")

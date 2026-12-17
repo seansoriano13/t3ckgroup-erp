@@ -98,19 +98,19 @@ describe("bank details and account numbers", () => {
 })
 
 describe("Landed Cost mark", () => {
-  it("is provisional on an unfiled IPAS before LC Odoo Done", () => {
-    const { landedCost } = vm({ row: { computation_status: "encoded" } }).section6
+  it("is provisional on an unfiled IPAS until section 3 is approved", () => {
+    const { landedCost } = vm().section6
 
     expect(landedCost.status).toBe("provisional")
     expect(landedCost.label).toBe("Provisional")
   })
 
-  it("turns final once LC Odoo Done is reached", () => {
-    expect(vm({ row: { computation_status: "lc_odoo_done" } }).section6.landedCost.status).toBe("final")
+  it("turns final once section 3 is approved", () => {
+    expect(vm({ signoffs: [signoffRow(1, "prepared", BAUTISTA), signoffRow(1, "approved", RAMOS), signoffRow(3, "prepared", BAUTISTA), signoffRow(6, "approved", RAMOS)] }).section6.landedCost.status).toBe("final")
   })
 
-  it("is always final on a filed IPAS, whatever the computation status says", () => {
-    const filed = vm({ row: { state: "filed", filed_at: "2026-09-20T02:00:00.000Z", computation_status: "encoding" } })
+  it("is always final on a filed IPAS, whatever the sign-off says", () => {
+    const filed = vm({ row: { state: "filed", filed_at: "2026-09-20T02:00:00.000Z" } })
     expect(filed.section6.landedCost.status).toBe("final")
     expect(filed.footer.landedCost).toBe("Landed Cost final")
 
@@ -121,7 +121,7 @@ describe("Landed Cost mark", () => {
   })
 
   it("is marked an estimate while a payment's pesos taken from the bank are blank (#604)", () => {
-    const base = makePrintableIpas({ row: { computation_status: "encoded" } })
+    const base = makePrintableIpas()
     const estimating = {
       ...base,
       landedCost: {
@@ -214,7 +214,7 @@ describe("sign-off rows on page 1", () => {
     expect(model.signoffRows.map((row) => [row.no, row.name])).toEqual([
       [1, "Purchasing"],
       [2, "Purchasing & Finance"],
-      [3, "Computation status & Landed Cost"],
+      [3, "Landed Cost"],
       [6, "Logistics"],
       [4, "Filing"],
     ])
@@ -423,17 +423,11 @@ describe("the page's content", () => {
     expect(vm({ row: { source: "local" } }).section6.origin).toBeNull()
   })
 
-  it("carries the computation ladder and section 7's checklist", () => {
-    const model = vm({ row: { computation_status: "encoded" } })
+  it("carries section 7's checklist, with no computation ladder", () => {
+    const model = vm()
 
-    expect(model.section6.computation.map((c) => [c.label, c.reached, c.current])).toEqual([
-      ["Encoding", true, false],
-      ["Encoded", true, true],
-      ["LC GS Done", false, false],
-      ["LC Odoo Done", false, false],
-    ])
+    expect(model.section6.computation).toBeUndefined()
     expect(model.section7.checklist).toEqual([
-      expect.objectContaining({ label: "LC Odoo Done", ticked: false }),
       expect.objectContaining({ label: "Waybill", ticked: true, detail: "Purchasing" }),
       expect.objectContaining({ label: "BIR 2307", ticked: false }),
     ])

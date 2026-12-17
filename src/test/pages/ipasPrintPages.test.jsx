@@ -81,7 +81,6 @@ describe("IPAS page: print", () => {
       odoo_fetched_at: "2026-10-13T02:00:00.000Z",
       state: "open",
       landed_cost_split: "value",
-      computation_status: "encoding",
     });
   });
 

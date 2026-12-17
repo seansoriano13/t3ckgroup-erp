@@ -16,7 +16,6 @@ const base = {
   buyerTrack: [],
   trackDone: 0,
   trackTotal: 0,
-  computationLabel: "Encoded",
   landedCost: null,
   owner: "check_by",
   daysWaiting: 2,
@@ -25,7 +24,7 @@ const base = {
   signoffs: [
     { section: 1, name: "Purchasing", steps: [{ role: "approved", label: "Approved", done: true }] },
     { section: 3, name: "Purchasing & Finance", steps: [{ role: "approved", label: "Approved", done: false }] },
-    { section: 6, name: "Computation status & Landed Cost", steps: [{ role: "approved", label: "Approved", done: false }] },
+    { section: 6, name: "Landed Cost", steps: [{ role: "approved", label: "Approved", done: false }] },
     { section: 7, name: "Filing", steps: [{ role: "approved", label: "Filed", done: false }] },
   ],
 }
@@ -58,7 +57,7 @@ describe("IpasSorSection (#584)", () => {
 
     expect(screen.getByText("Section 1 · Purchasing")).toBeInTheDocument()
     expect(screen.getByText("Section 2 · Purchasing & Finance")).toBeInTheDocument()
-    expect(screen.getByText("Section 3 · Computation status & Landed Cost")).toBeInTheDocument()
+    expect(screen.getByText("Section 3 · Landed Cost")).toBeInTheDocument()
     expect(screen.getByText("Section 4 · Filing")).toBeInTheDocument()
   })
 })

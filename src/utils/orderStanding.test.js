@@ -24,7 +24,6 @@ const order = (slips) => ({
   source: "local",
   createdAt: "2026-10-01T00:00:00Z",
   updatedAt: "2026-10-01T00:00:00Z",
-  computationStatus: null,
   buyerTrack: [],
   slips,
 });
@@ -94,7 +93,7 @@ describe("standingLabel", () => {
 describe("Filing waits for section 3 (#590)", () => {
   const costsDone = (extra = {}) => ({
     ...order([]),
-    computationStatus: "lc_odoo_done",
+    section3Submitted: true,
     costsCompletedAt: "2026-10-10T00:00:00Z",
     ...extra,
   });
@@ -110,18 +109,17 @@ describe("Filing waits for section 3 (#590)", () => {
     expect(ORDER_OWNER_LABELS[standing.next.owner]).toBe("Section 3 · Approved");
   });
 
-  it("is owed by Purchasing until section 3 is submitted", () => {
+  it("is owed by Purchasing once every step is stamped and section 3 is not submitted", () => {
     const standing = orderStanding(costsDone({ section3Submitted: false, section3Approved: false }), [], TODAY);
     expect(standing.next).toMatchObject({
-      label: "Section 3 waiting for submit",
+      label: "Section 3 not submitted",
       owner: "purchasing",
-      step: "section_3_approval",
     });
   });
 
   it("is ready to file once section 3 is approved", () => {
     const next = orderStanding(costsDone({ section3Approved: true }), [], TODAY).next;
-    expect(next).toMatchObject({ label: "Costs complete — ready to file", owner: "signers", step: "ready_to_file" });
+    expect(next).toMatchObject({ label: "Section 3 approved — ready to file", owner: "signers", step: "ready_to_file" });
   });
 
   it("treats a missing section 3 approval as not approved", () => {

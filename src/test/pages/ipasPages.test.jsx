@@ -107,20 +107,21 @@ describe("IPAS pages", () => {
       expect(within(screen.getByTestId("ipas-row")).getByText("TGIPAS_050")).toBeInTheDocument();
     });
 
-    it("shows where each IPAS's costing stands, and filters by it", async () => {
-      ipas({ po_number: "P02552", computation_status: "encoded" });
-      ipas({ po_number: "P02553", computation_status: "lc_odoo_done" });
+    it("shows where each IPAS's Landed Cost stands, and filters by it", async () => {
+      ipas({ po_number: "P02552" });
+      const approved = ipas({ po_number: "P02553" });
+      db.seed("ipas_signoffs", { ipas_id: approved.id, section: 6, role: "approved", signed_by: purchaser.id });
       const user = setupUser();
 
       renderList();
 
       const rows = await screen.findAllByTestId("ipas-row");
       expect(rows).toHaveLength(2);
-      expect(rows.map((r) => within(r).getByTestId("ipas-row-costing").textContent).sort()).toEqual(["Encoded", "LC Odoo Done"]);
+      expect(rows.map((r) => within(r).getByTestId("ipas-row-costing").textContent).sort()).toEqual(["Final", "Provisional"]);
 
       await user.click(screen.getByRole("button", { name: /^Filters/ }));
-      await user.click(await screen.findByRole("button", { name: /Any costing status/ }));
-      await user.click(await screen.findByRole("button", { name: "LC Odoo Done" }));
+      await user.click(await screen.findByRole("button", { name: /Any Landed Cost/ }));
+      await user.click(await screen.findByRole("button", { name: /Section 3 approved/ }));
 
       await waitFor(() => expect(screen.getAllByTestId("ipas-row")).toHaveLength(1));
       expect(within(screen.getByTestId("ipas-row")).getByText("P02553")).toBeInTheDocument();
@@ -640,8 +641,8 @@ describe("IPAS pages", () => {
       expect(purchasing).toHaveTextContent(/\d+ lines?/);
       expect(purchasing).toHaveTextContent("no payments yet");
       expect(purchasing).not.toHaveTextContent("PHP");
-      const costing = screen.getByRole("button", { name: /^3 · Computation status & Landed Cost/ });
-      expect(costing).toHaveTextContent("Computation status: Encoding");
+      const costing = screen.getByRole("button", { name: /^3 · Landed Cost/ });
+      expect(costing).toHaveTextContent("Landed Cost: Provisional");
       // Money and sign-offs first, sentence case, then everything else.
       expect(screen.getByRole("heading", { name: "Money and sign-offs" })).toBeInTheDocument();
       expect(screen.getByRole("heading", { name: "Everything else" })).toBeInTheDocument();

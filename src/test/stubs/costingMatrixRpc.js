@@ -458,7 +458,7 @@ export function stubCostingMatrixRpcs({ tier = COSTING_TIER.PRICE, bands = ["sal
         payments: rowsOf("ipas_payments").filter((p) => p.ipas_id === ipas.id),
         charges: rowsOf("ipas_charges").filter((p) => p.ipas_id === ipas.id),
         split: ipas.landed_cost_split || "value",
-        computationStatus: ipas.computation_status || "encoding",
+        approved: rowsOf("ipas_signoffs").some((s) => s.ipas_id === ipas.id && s.section === 6 && s.role === "approved" && !s.cleared_at),
         filed: ipas.state === "filed",
         referenceRates: rowsOf("currency_rates"),
       })
@@ -492,12 +492,18 @@ export function stubCostingMatrixRpcs({ tier = COSTING_TIER.PRICE, bands = ["sal
   })
 
   // ipas_summaries_for_sor, as far as Actual Revenue (#605) reads it: the SOR's project IPAS with their state and
-  // Computation status. Tests that care about the IPAS list itself stub their own, after this.
+  // whether section 3 (stored 6) is approved. Tests that care about the IPAS list itself stub their own, after this.
   stubRpc("ipas_summaries_for_sor", (args) => {
     const ids = rowsOf("ipas_sors").filter((s) => s.opportunity_id === args.p_opportunity_id).map((s) => s.ipas_id)
     return rowsOf("ipas")
       .filter((i) => ids.includes(i.id))
-      .map((i) => ({ ipas_id: i.id, number: i.number, po_number: i.po_number, state: i.state, computation_status: i.computation_status ?? "encoding" }))
+      .map((i) => ({
+        ipas_id: i.id,
+        number: i.number,
+        po_number: i.po_number,
+        state: i.state,
+        signoffs: { 6: { approved: rowsOf("ipas_signoffs").some((s) => s.ipas_id === i.id && s.section === 6 && s.role === "approved" && !s.cleared_at) } },
+      }))
   })
 
   // #273: the Requested Items that name a Component of this SOR's matrix, as {id, component_id, status, request_id}.

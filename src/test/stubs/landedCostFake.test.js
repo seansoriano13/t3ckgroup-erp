@@ -191,7 +191,7 @@ describe("computeLandedCost", () => {
       ]
       // 200 x 1 USD of goods, so Landed Cost is the pesos of the payments.
       const oneUsd = copy("USD", [line(1, 200, 1)])
-      const final = { computationStatus: "lc_odoo_done" }
+      const final = { approved: true }
 
       it("takes the blank payment at the Reference Rate of its payment date: the latest on or before it", () => {
         const result = computeLandedCost({
@@ -224,7 +224,7 @@ describe("computeLandedCost", () => {
         expect(result.totals.landedPhp).toBe(11500)
       })
 
-      it("is never final, even at LC Odoo Done or filed", () => {
+      it("is never final, even with section 3 approved or filed", () => {
         const payments = [pay("payment", 200, { paid_on: "2026-10-01" })]
         expect(computeLandedCost({ copy: oneUsd, payments, referenceRates: rates, ...final }).status).toBe(IPAS_LANDED_COST_STATUS.PROVISIONAL)
         expect(computeLandedCost({ copy: oneUsd, payments, referenceRates: rates, filed: true }).status).toBe(IPAS_LANDED_COST_STATUS.PROVISIONAL)
@@ -295,21 +295,20 @@ describe("computeLandedCost", () => {
     const base = { copy: copy("Php", [line(1, 1, 100)]) }
 
     it.each([
-      ["encoding", IPAS_LANDED_COST_STATUS.PROVISIONAL],
-      ["encoded", IPAS_LANDED_COST_STATUS.PROVISIONAL],
-      ["lc_odoo_done", IPAS_LANDED_COST_STATUS.FINAL],
-    ])("reads %s as %s", (computationStatus, status) => {
-      expect(computeLandedCost({ ...base, computationStatus }).status).toBe(status)
+      [false, IPAS_LANDED_COST_STATUS.PROVISIONAL],
+      [true, IPAS_LANDED_COST_STATUS.FINAL],
+    ])("reads section 3 approved = %s as %s", (approved, status) => {
+      expect(computeLandedCost({ ...base, approved }).status).toBe(status)
     })
 
-    it("reads a filed IPAS as final whatever its status", () => {
-      expect(computeLandedCost({ ...base, computationStatus: "encoded", filed: true }).status).toBe(
+    it("reads a filed IPAS as final whatever its sign-off", () => {
+      expect(computeLandedCost({ ...base, approved: false, filed: true }).status).toBe(
         IPAS_LANDED_COST_STATUS.FINAL,
       )
     })
 
-    it("stays unavailable at Costs complete rather than reading final", () => {
-      const result = computeLandedCost({ copy: copy("USD", [line(1, 1, 100)]), computationStatus: "lc_odoo_done" })
+    it("stays unavailable with section 3 approved rather than reading final", () => {
+      const result = computeLandedCost({ copy: copy("USD", [line(1, 1, 100)]), approved: true })
       expect(result.status).toBe(IPAS_LANDED_COST_STATUS.UNAVAILABLE)
     })
   })
@@ -321,7 +320,7 @@ describe("computeLandedCost", () => {
       { copy: null },
       { copy: { po: null, lines: "nope" } },
       { copy: copy("Php", [{ quantity: "abc", price_unit: "x" }, null, line(1, "2", "50")]), payments: [null, {}], charges: [{ amount_php: "x" }] },
-      { copy: copy("Php", [line(1, 1, 10)]), split: "weird", computationStatus: "???" },
+      { copy: copy("Php", [line(1, 1, 10)]), split: "weird", approved: "???" },
     ]
     for (const input of inputs) {
       expect(() => computeLandedCost(input)).not.toThrow()

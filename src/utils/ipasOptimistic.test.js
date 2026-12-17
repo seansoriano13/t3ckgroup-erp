@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { shapeIpas } from "./ipas"
-import { canSetComputationStatus, signoffRights } from "./ipasSignoffs"
+import { canSubmitLandedCost, isLandedCostFinal, signoffRights } from "./ipasSignoffs"
 import * as edit from "./ipasOptimistic"
 
 const OPTION = { id: "m1", list: "payment_method", label: "Alipay", active: true, sort: 1 }
@@ -17,7 +17,6 @@ const row = {
   priority: "normal",
   created_at: "2026-10-14T00:00:00Z",
   odoo_copy: { po: { currency: "Php" }, supplier: { name: "Scorpe" }, lines: [] },
-  computation_status: "encoding",
 }
 
 function cached(over = {}) {
@@ -56,9 +55,8 @@ describe("reshapeIpas", () => {
     expect(next.raw.row.supplier_contact).toBe("Ben")
   })
 
-  it("moves the computation status and the Landed Cost mark with it", () => {
-    const next = edit.reshapeIpas(cached(), edit.setRow({ computation_status: "lc_odoo_done" }))
-    expect(next.computationStatus).toBe("lc_odoo_done")
+  it("keeps no computation status: the header columns carry none", () => {
+    expect(edit.headerColumns({ computationStatus: "lc_odoo_done" })).toEqual({})
   })
 })
 
@@ -189,20 +187,20 @@ describe("what the viewer may return, and who may check", () => {
     expect(signoffRights({ ...section(), ipasState: "filed" }).returnMode).toBeNull()
   })
 
-  it("lets only Purchasing move the Computation status, up to LC Odoo Done", () => {
-    expect(canSetComputationStatus({ from: "lc_gs_done", to: "lc_odoo_done", hasPurchasingFlow: true })).toBe(true)
-    expect(canSetComputationStatus({ from: "lc_odoo_done", to: "lc_gs_done", hasPurchasingFlow: true })).toBe(true)
-    expect(canSetComputationStatus({ from: "encoding", to: "encoded", hasPurchasingFlow: true })).toBe(true)
-    // Checked by is gone: nothing past LC Odoo Done, for anyone.
-    expect(canSetComputationStatus({ from: "lc_odoo_done", to: "checked", hasPurchasingFlow: true })).toBe(false)
-    expect(canSetComputationStatus({ from: "checked", to: "lc_odoo_done", hasPurchasingFlow: true })).toBe(false)
-    // Finance and a Super Admin outside Purchasing no longer set it.
-    expect(canSetComputationStatus({ from: "encoded", to: "lc_gs_done", hasFinanceFlow: true, isSuperAdmin: true })).toBe(false)
-    expect(canSetComputationStatus({ from: "lc_gs_done", to: "lc_odoo_done" })).toBe(false)
+  it("reads Landed Cost as final only from the database's mark, and as submittable once available with no estimate", () => {
+    expect(isLandedCostFinal({ status: "final" })).toBe(true)
+    expect(isLandedCostFinal({ status: "provisional" })).toBe(false)
+    expect(isLandedCostFinal({ status: "unavailable" })).toBe(false)
+    expect(isLandedCostFinal(undefined)).toBe(false)
+    expect(canSubmitLandedCost({ status: "provisional", estimate: false })).toBe(true)
+    expect(canSubmitLandedCost({ status: "final", estimate: false })).toBe(true)
+    expect(canSubmitLandedCost({ status: "provisional", estimate: true })).toBe(false)
+    expect(canSubmitLandedCost({ status: "unavailable", estimate: false })).toBe(false)
+    expect(canSubmitLandedCost(null)).toBe(false)
   })
 
-  it("lets Purchasing submit section 3 only from LC Odoo Done", () => {
-    const section3 = (computationStatus) =>
+  it("lets Purchasing submit section 3 only once Landed Cost is available with no estimate", () => {
+    const section3 = (landedCost) =>
       signoffRights({
         section: 6,
         sectionState: { prepared: null, approved: null },
@@ -210,11 +208,12 @@ describe("what the viewer may return, and who may check", () => {
         hasPurchasingFlow: true,
         lists: {},
         ipasState: "open",
-        computationStatus,
+        landedCost,
       })
-    expect(section3("lc_gs_done").canPrepare).toBe(false)
-    expect(section3("lc_odoo_done").canPrepare).toBe(true)
-    // Sections 1 and 2 don't wait for the status.
-    expect(signoffRights({ section: 1, sectionState: { prepared: null, approved: null }, userId: "pia", hasPurchasingFlow: true, lists: {}, ipasState: "open", computationStatus: "encoding" }).canPrepare).toBe(true)
+    expect(section3({ status: "provisional", estimate: true }).canPrepare).toBe(false)
+    expect(section3({ status: "unavailable", estimate: false }).canPrepare).toBe(false)
+    expect(section3({ status: "provisional", estimate: false }).canPrepare).toBe(true)
+    // Sections 1 and 2 don't wait for Landed Cost.
+    expect(signoffRights({ section: 1, sectionState: { prepared: null, approved: null }, userId: "pia", hasPurchasingFlow: true, lists: {}, ipasState: "open", landedCost: { status: "unavailable" } }).canPrepare).toBe(true)
   })
 })

@@ -5,11 +5,11 @@
  * (run that first) plus one more of its own. Each SOR shows a different case:
  *
  *   Epsilon Final Offers, Final Acquire, both Components bought through an
- *           import IPAS at LC Odoo Done: Actual Revenue is final
+ *           import IPAS whose section 3 is approved: Actual Revenue is final
  *   Beta    Final Offers and Final Acquire, nothing bought yet: no Actual
  *           (short: the purchasing seed's IPAS on it is still open)
- *   Gamma   one Component bought through a local IPAS still at Encoded:
- *           Actual Revenue is an estimate (the IPAS is short of LC Odoo Done)
+ *   Gamma   one Component bought through a local IPAS whose section 3 is not approved:
+ *           Actual Revenue is an estimate (Landed Cost is still provisional)
  *   Delta   a Tender Line with no Final Offer yet: no Planned Revenue
  *
  * Add-only: a re-run sees the mock matrices and stops. It never deletes or
@@ -36,7 +36,7 @@ const MATRICES = {
     costRows: [["Delivery and installation", 1, 15000]],
     title: "Mock: Laptops for Epsilon",
     ref: "S990005",
-    ipas: { po: "P9900021", currency: "USD", status: "lc_odoo_done", supplier: "Shenzhen Brightway Electronics", paidPhp: true },
+    ipas: { po: "P9900021", currency: "USD", approved: true, supplier: "Shenzhen Brightway Electronics", paidPhp: true },
   },
   "Beta Foundation": {
     lines: [
@@ -53,7 +53,7 @@ const MATRICES = {
       ]],
     ],
     costRows: [],
-    ipas: { po: "P9900023", currency: "PHP", status: "encoded", supplier: "Manila Solar Trading", paidPhp: false },
+    ipas: { po: "P9900023", currency: "PHP", supplier: "Manila Solar Trading", paidPhp: false },
   },
   "Delta Hospital": {
     title: "Mock: Hospital beds for Delta",
@@ -151,10 +151,14 @@ async function main() {
           bills: { count: 0, draft: 0 },
         }
         const [ip] = await q(
-          `insert into ipas (po_number, priority, source, purpose, odoo_copy, state, created_by, freight_service_id, landed_cost_split, pi_qt_amount, computation_status, remarks)
-           values ($1,'high',$2,'project',$3,'open',$4,$5,'value',$6,$7,'Mock IPAS for the Costing Matrix.') returning id`,
-          [spec.ipas.po, usd ? "import" : "local", JSON.stringify(copy), buyer, usd ? freight : null, total, spec.ipas.status],
+          `insert into ipas (po_number, priority, source, purpose, odoo_copy, state, created_by, freight_service_id, landed_cost_split, pi_qt_amount, remarks)
+           values ($1,'high',$2,'project',$3,'open',$4,$5,'value',$6,'Mock IPAS for the Costing Matrix.') returning id`,
+          [spec.ipas.po, usd ? "import" : "local", JSON.stringify(copy), buyer, usd ? freight : null, total],
         )
+        // Section 3 (stored 6) approved: the approver's check is what makes Landed Cost final.
+        if (spec.ipas.approved) {
+          await q("insert into ipas_signoffs (ipas_id, section, role, signed_by) values ($1,6,'prepared',$2), ($1,6,'approved',$2)", [ip.id, buyer])
+        }
         made.ipas++
         await q("insert into ipas_sors (ipas_id, opportunity_id) values ($1,$2)", [ip.id, sor.id])
         await q(

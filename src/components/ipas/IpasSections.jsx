@@ -744,6 +744,7 @@ const HEADER_FIELD_NAMES = {
   pi_qt_amount: "P.I/QT Amount",
   freight_service_id: "Freight service",
   landed_cost_split: "Landed Cost spread",
+  // Written while the hand-set status existed; old history lines still read.
   computation_status: "Computation status",
   google_sheet: "Googlesheet",
   gantt_chart: "Gantt Chart",
@@ -868,7 +869,7 @@ function eventDetail(event) {
         .filter(Boolean)
         .join(" · ");
     case "filed":
-      return `Section ${ipasSectionLabel("filing")} approved · ${IPAS_COMPUTATION_STATUS_LABELS[detail.computation_status] ?? "LC Odoo Done"}`;
+      return `Section ${ipasSectionLabel("filing")} approved · Landed Cost final`;
     case "reopened": {
       const cleared = (detail.cleared ?? []).map((role) => IPAS_SIGNOFF_ROLE_LABELS[role]?.toLowerCase() ?? role);
       return [

@@ -102,8 +102,8 @@ beforeAll(async () => {
     try {
         await client.query("begin")
         const { rows } = await client.query(
-            `insert into public.ipas (po_number, priority, source, purpose, odoo_copy, created_by, landed_cost_split, computation_status)
-             values ($1, 'high', 'local', 'project', $2, $3, 'value', 'encoding') returning id`,
+            `insert into public.ipas (po_number, priority, source, purpose, odoo_copy, created_by, landed_cost_split)
+             values ($1, 'high', 'local', 'project', $2, $3, 'value') returning id`,
             [po, copy, ids.outsider],
         )
         ipasId = rows[0].id
@@ -173,7 +173,7 @@ describe("the Closed Book", () => {
         const row = rowOf((await page("ipasSigner")).data, sorA)
         expect(Number(row.final_offer_total)).toBe(2501.1)
         expect(Number(row.final_acquire_total)).toBe(6551.49)
-        // Hose: 6 x 1,250 on the IPAS, provisional while the IPAS is at "encoding".
+        // Hose: 6 x 1,250 on the IPAS, provisional while the IPAS's section 3 is not approved.
         expect(Number(row.landed_cost_total)).toBe(7500)
         expect(Number(row.bought_final_acquire_total)).toBe(6000)
         expect(row.items_bought).toBe(1)

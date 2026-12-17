@@ -175,7 +175,6 @@ describe("section 7", () => {
         userId: "rec",
         lists: LISTS,
         ipasState: "open",
-        costsComplete: true,
         ...over,
       })
 
@@ -193,7 +192,7 @@ describe("section 7", () => {
       expect(rights({ ipasState: "cancelled" }).received.canGive).toBe(false)
     })
 
-    it("holds Approved for all three and for Costs complete", () => {
+    it("holds Approved for all three", () => {
       const received = give(7, "received", "rec", 3)
       const noted = give(7, "noted", "note", 4)
       const checked = give(7, "checked", "check", 5)
@@ -201,7 +200,6 @@ describe("section 7", () => {
       expect(rights({ state: two, userId: "boss" }).approved.why).toBe("needs_all_three")
       const three = section7Signoffs(shaped(...firstSections, received, noted, checked))
       expect(rights({ state: three, userId: "boss" }).approved).toEqual({ canGive: true, why: null })
-      expect(rights({ state: three, userId: "boss", costsComplete: false }).approved.why).toBe("costs_incomplete")
       expect(rights({ state: three, userId: "rec" }).approved.why).toBe("not_on_list")
       expect(rights({ state: three, userId: "boss" }).received.why).toBe("given")
     })
@@ -212,9 +210,9 @@ describe("section 7", () => {
     })
   })
 
-  it("knows LC Odoo Done, the last status", () => {
-    expect(["encoding", "encoded", "lc_gs_done"].map(isLandedCostFinal)).toEqual([false, false, false])
-    expect(isLandedCostFinal("lc_odoo_done")).toBe(true)
+  it("knows Landed Cost is final from the database's mark", () => {
+    expect(["unavailable", "provisional"].map((status) => isLandedCostFinal({ status }))).toEqual([false, false])
+    expect(isLandedCostFinal({ status: "final" })).toBe(true)
     expect(isLandedCostFinal(undefined)).toBe(false)
   })
 })

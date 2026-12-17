@@ -29,7 +29,6 @@ const ipasSummary = {
   purpose: "project",
   state: "open",
   buyer_track: [{ key: "purchase_order", ticked: true, partial: false }],
-  computation_status: "encoded",
   signoffs: { 1: { prepared: true, approved: false }, 3: { prepared: false, approved: false }, 7: { received: false, noted: false, checked: false, approved: false } },
 };
 

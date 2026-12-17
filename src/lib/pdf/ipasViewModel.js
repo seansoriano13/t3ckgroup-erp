@@ -10,8 +10,8 @@
  *   - A sign-off prints three ways: a stored signature prints as the signature,
  *     a signer with none (or who declined) as the name only, and a box still
  *     waiting as "Signature required".
- *   - Landed Cost carries its mark: provisional until LC Odoo Done, final
- *     after, and a filed IPAS is always final.
+ *   - Landed Cost carries its mark: provisional until section 3 is approved,
+ *     final after, and a filed IPAS is always final.
  *   - Statuses Odoo stamped carry a mark; the Odoo read time goes in the footer.
  *   - Account numbers print as the last four, in full only on the filing copy.
  *   - Bank details print only when the person printing may read them, filing
@@ -22,8 +22,6 @@
  */
 
 import {
-  IPAS_COMPUTATION_STATUSES,
-  IPAS_COMPUTATION_STATUS_LABELS,
   IPAS_LANDED_COST_REASON,
   IPAS_LANDED_COST_SPLIT_LABELS,
   IPAS_LANDED_COST_STATUS,
@@ -43,7 +41,6 @@ import {
 import { SECTION_DOCUMENT_KINDS, filingChecklist } from '../../utils/ipasDocuments';
 import { landedTable } from '../../utils/ipasLandedTable';
 import { formatDay } from '../../utils/ipasPayments';
-import { isLandedCostFinal } from '../../utils/ipasSignoffs';
 import { isLandedCostEstimate, isPhpCurrency, landedCostEstimateNote, landedCostMarkLabel } from '../../utils/landedCost';
 
 /** The printed form is read in the company's own timezone, wherever it is printed. */
@@ -215,7 +212,7 @@ function landedCostOf(ipas, filed, charges) {
     return { status: lc.status, label: 'Not available', note, lines: [], total: null, build: [], perUnit: null, units: null };
   }
 
-  // A filed IPAS is final whatever the computation status says.
+  // A filed IPAS is final whatever the sign-off says.
   const status = filed ? IPAS_LANDED_COST_STATUS.FINAL : lc.status;
   const notes = [];
   // An estimate (a payment's pesos still blank, #604) is never final, filed or not.
@@ -445,18 +442,10 @@ export function buildIpasViewModel(ipas, { filingCopy = false, printedAt = null,
       }))
     : null;
   const buyerTrack = (Array.isArray(ipas.buyerTrack) ? ipas.buyerTrack : []).map((item) => trackItem(item, statuses));
-  const reached = IPAS_COMPUTATION_STATUSES.indexOf(ipas.computationStatus);
-  const computation = IPAS_COMPUTATION_STATUSES.map((status, index) => ({
-    key: status,
-    label: IPAS_COMPUTATION_STATUS_LABELS[status],
-    reached: index <= reached,
-    current: index === reached,
-  }));
   const landedCost = landedCostOf(ipas, filed, section3.charges);
   const section6 = {
     origin,
     buyerTrack,
-    computation,
     landedCost,
     landedTable: landedTableOf(ipas),
     docs: documentsOf('costing', documents),
@@ -468,11 +457,6 @@ export function buildIpasViewModel(ipas, { filingCopy = false, printedAt = null,
 
   // ── Section 7 ──
   const checklist = [
-    {
-      label: 'LC Odoo Done',
-      ticked: isLandedCostFinal(ipas.computationStatus),
-      detail: `Computation status: ${IPAS_COMPUTATION_STATUS_LABELS[ipas.computationStatus] ?? BLANK}`,
-    },
     ...filingChecklist(documents).map((doc) => ({
       label: doc.label,
       ticked: Boolean(doc.ticked),

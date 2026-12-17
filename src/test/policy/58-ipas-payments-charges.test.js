@@ -564,14 +564,15 @@ describe("recording charges", () => {
 describe("the typed header values", () => {
     const setHeader = (who, id, fields) => rpc(who, "ipas_set_header", { p_ipas_id: id, p_fields: fields })
 
-    it("types P.I/QT Amount, picks the freight service, the spread and the computation status", async () => {
+    it("types P.I/QT Amount, picks the freight service and the spread, and ignores the old computation status", async () => {
         const ipas = await raise()
-        expect(ipas).toMatchObject({ landed_cost_split: "value", computation_status: "encoding", pi_qt_amount: null, freight_service_id: null })
+        expect(ipas).toMatchObject({ landed_cost_split: "value", pi_qt_amount: null, freight_service_id: null })
 
         const { data, error } = await setHeader("outsider", ipas.id, {
             pi_qt_amount: "1,250.50",
             freight_service_id: freightIds.dhl,
             landed_cost_split: "quantity",
+            // Accepted from a page open during the deploy, and ignored.
             computation_status: "lc_odoo_done",
         })
         expect(error).toBeNull()
@@ -579,7 +580,7 @@ describe("the typed header values", () => {
         expect(data).toMatchObject({
             freight_service_id: freightIds.dhl,
             landed_cost_split: "quantity",
-            computation_status: "lc_odoo_done",
+            computation_status: "encoding",
         })
 
         const [event] = await events(ipas.id, "header_changed")
@@ -588,8 +589,8 @@ describe("the typed header values", () => {
             pi_qt_amount: { from: null, to: 1250.5 },
             freight_service_id: { from: null, to: "DHL" },
             landed_cost_split: { from: "value", to: "quantity" },
-            computation_status: { from: "encoding", to: "lc_odoo_done" },
         })
+        expect(event.detail.fields).not.toHaveProperty("computation_status")
     })
 
     it("clears P.I/QT Amount and the freight service, and keeps the earlier contact and P.I # keys working", async () => {
@@ -605,7 +606,6 @@ describe("the typed header values", () => {
         ["a half-typed amount", { pi_qt_amount: "12abc" }],
         ["a negative amount", { pi_qt_amount: -5 }],
         ["a spread that isn't one", { landed_cost_split: "weight" }],
-        ["a status that isn't one", { computation_status: "done" }],
         ["a charge kind as the freight service", { freight_service_id: "kind" }],
         ["a field it doesn't type", { state: "filed" }],
     ])("refuses %s", async (_, fields) => {

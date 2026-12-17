@@ -52,8 +52,6 @@ describe("shapeIpasSummary", () => {
       state: "open",
       trackDone: 1,
       trackTotal: 3,
-      computationStatus: "encoded",
-      computationLabel: "Encoded",
       isFiled: false,
       isCancelled: false,
     })
@@ -78,10 +76,9 @@ describe("shapeIpasSummary", () => {
   it("never throws on a half-formed row", () => {
     expect(shapeIpasSummary(null)).toBeNull()
     expect(shapeIpasSummary({})).toBeNull()
-    const odd = shapeIpasSummary(row({ buyer_track: "nope", signoffs: [1, 2], supplier: "", computation_status: "weird" }))
+    const odd = shapeIpasSummary(row({ buyer_track: "nope", signoffs: [1, 2], supplier: "" }))
     expect(odd.buyerTrack).toEqual([])
     expect(odd.supplier).toBeNull()
-    expect(odd.computationLabel).toBe("Encoding")
     expect(odd.signoffs.every((s) => s.done === 0)).toBe(true)
   })
 })

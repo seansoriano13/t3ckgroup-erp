@@ -16,13 +16,13 @@ import {
 } from "./ipasDocuments";
 import { section7Signoffs, sectionSignoffs, shapeSignoffs } from "./ipasSignoffs";
 import {
-  IPAS_COMPUTATION_STATUS,
   IPAS_LANDED_COST_SPLIT,
   IPAS_LANDED_COST_STATUS,
   IPAS_OVERRIDE,
   IPAS_OVERRIDE_FIELDS,
   IPAS_PURPOSE,
   IPAS_SECTION_3_APPROVED_FILTER,
+  IPAS_SECTION_3_OPEN_FILTER,
   IPAS_STATE,
   IPAS_WARNING,
 } from "../constants/ipas";
@@ -324,22 +324,20 @@ export function ipasErrorMessage(error, fallback = "Something went wrong.") {
 
 /**
  * The IPAS list's slices over shaped rows. `state` is a lifecycle state or
- * "all"; `entity`, `purpose`, `computationStatus` and `status` (the IPAS Status, from the row's
+ * "all"; `entity`, `purpose`, `costing` and `status` (the IPAS Status, from the row's
  * `figures`) are exact; `search` matches the number, PO,
  * supplier, SO number, SOR number and project name, case-insensitively.
  */
-export function filterIpas(rows, { state = "all", entity = null, purpose = null, computationStatus = null, status = null, search = "" } = {}) {
+export function filterIpas(rows, { state = "all", entity = null, purpose = null, costing = null, status = null, search = "" } = {}) {
   return rows.filter((row) => {
     if (state !== "all" && row.state !== state) return false;
     if (entity && row.entity !== entity) return false;
     if (purpose && row.purpose !== purpose) return false;
     // The IPAS Status is worked out by the IPAS figures (utils/ipasFigures.js), which the list puts on each row.
     if (status && row.figures?.status !== status) return false;
-    if (computationStatus === IPAS_SECTION_3_APPROVED_FILTER) {
-      if (!row.section3Approved) return false;
-    } else if (computationStatus && (row.computation_status || IPAS_COMPUTATION_STATUS.ENCODING) !== computationStatus) {
-      return false;
-    }
+    // Costing: section 3 approved (Landed Cost final), or not approved yet.
+    if (costing === IPAS_SECTION_3_APPROVED_FILTER && !row.section3Approved) return false;
+    if (costing === IPAS_SECTION_3_OPEN_FILTER && row.section3Approved) return false;
     return matchesSearch(search, [row.number, row.po_number, row.supplier, ...row.sors.flatMap(sorSearchFields)]);
   });
 }
@@ -414,7 +412,6 @@ function shapeMoney(row, { payments = [], charges = [], options = [], landedCost
   const shapedCharges = charges.map((charge) => shapeCharge(charge, byId));
   const currency = ipasCurrency(row);
   const split = row.landed_cost_split || IPAS_LANDED_COST_SPLIT.VALUE;
-  const computationStatus = row.computation_status || IPAS_COMPUTATION_STATUS.ENCODING;
 
   return {
     payments: shapedPayments,
@@ -423,7 +420,6 @@ function shapeMoney(row, { payments = [], charges = [], options = [], landedCost
     piQtAmount: finiteNumber(row.pi_qt_amount),
     freightService: row.freight_service_id ? (byId.get(row.freight_service_id) ?? null) : null,
     landedCostSplit: split,
-    computationStatus,
     // Worked out by the database (ipas_landed_cost, #283), the one copy of the maths.
     landedCost: landedCost ?? unreadLandedCost(currency, split),
   };

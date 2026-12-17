@@ -33,7 +33,7 @@ const odooPo = (name) => ({
 
 const NEW_FIELDS = ["daysWaiting", "late", "nextList", "nextSlip", "nextThing", "owner"]
 const SHAPED_KEYS = [
-  "buyerTrack", "computationLabel", "computationStatus", "id", "isCancelled", "isFiled", "landedCost", "number",
+  "buyerTrack", "id", "isCancelled", "isFiled", "landedCost", "number",
   "poNumber", "purpose", "signoffs", "state", "supplier", "trackDone", "trackTotal",
   ...NEW_FIELDS,
 ].sort()

@@ -106,15 +106,16 @@ describe("filterIpas", () => {
     expect(numbers({ entity: "T3ck Trading", purpose: "supplies" })).toEqual(["TGIPAS_051"])
   })
 
-  it("finds the IPAS whose section 3 is approved, apart from the Computation status", () => {
+  it("finds the IPAS whose section 3 is approved (Landed Cost final), and the ones where it is not", () => {
     const costed = [
-      { number: "A", computation_status: "lc_odoo_done", section3Approved: true, state: "open", sors: [] },
-      { number: "B", computation_status: "lc_odoo_done", section3Approved: false, state: "open", sors: [] },
-      { number: "C", computation_status: "encoded", state: "open", sors: [] },
+      { number: "A", section3Approved: true, state: "open", sors: [] },
+      { number: "B", section3Approved: false, state: "open", sors: [] },
+      { number: "C", state: "open", sors: [] },
     ]
-    const found = (computationStatus) => filterIpas(costed, { computationStatus }).map((r) => r.number)
+    const found = (costing) => filterIpas(costed, { costing }).map((r) => r.number)
     expect(found("section_3_approved")).toEqual(["A"])
-    expect(found("lc_odoo_done")).toEqual(["A", "B"])
+    expect(found("section_3_open")).toEqual(["B", "C"])
+    expect(found(null)).toEqual(["A", "B", "C"])
   })
 
   it("searches number, PO, supplier and SORs", () => {

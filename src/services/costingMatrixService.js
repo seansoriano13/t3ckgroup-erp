@@ -511,7 +511,7 @@ async function withPurchases(shaped, opportunityId) {
   shaped.totals = money ? { ...totals, landedCost: matrixTotals(shaped.tenderLines).landedCost } : totals;
   // Planned Revenue is `summary.revenue`, untouched; Actual sits beside it, never inside it.
   if (actual) {
-    const inputs = revenueInputs(shaped, { ipasShort: (ipases.data ?? []).some(ipasShortOfLcOdooDone) });
+    const inputs = revenueInputs(shaped, { ipasShort: (ipases.data ?? []).some(ipasShortOfSection3) });
     // Under a Go, Planned works from the estimate as it stood at the Go (#704); the Actual cost still comes from the real Landed Cost.
     const stamped = shaped.locked ? shaped.bidDecision?.plannedCostTotal : null;
     if (stamped !== null && stamped !== undefined) inputs.finalAcquireTotal = stamped;
@@ -520,8 +520,8 @@ async function withPurchases(shaped, opportunityId) {
   return shaped;
 }
 
-/** An open IPAS (from `ipas_summaries_for_sor`) that has not reached LC Odoo Done. Filed and cancelled ones never hold Actual back. */
-const ipasShortOfLcOdooDone = (row) => row.state === "open" && !["lc_odoo_done", "costs_complete", "checked"].includes(row.computation_status);
+/** An open IPAS (from `ipas_summaries_for_sor`) whose section 3 (stored 6) is not approved, so its Landed Cost is not final. Filed and cancelled ones never hold Actual back. */
+const ipasShortOfSection3 = (row) => row.state === "open" && row.signoffs?.["6"]?.approved !== true;
 
 const numberOrNull = (value) => (value === null || value === undefined || value === "" ? null : Number(value));
 

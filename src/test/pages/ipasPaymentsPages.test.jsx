@@ -48,7 +48,6 @@ function ipas(overrides = {}) {
     odoo_fetched_at: "2026-10-13T02:00:00.000Z",
     state: "open",
     landed_cost_split: "value",
-    computation_status: "encoding",
     ...overrides,
   });
 }
@@ -267,7 +266,7 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
       expect(await screen.findByRole("button", { name: /^1 · Purchasing/ })).toHaveAttribute("aria-expanded", "true");
       expect(queryOtherDialog()).not.toBeInTheDocument();
       // The section header (its number first); the card's "Review section 3 · …" link names it too.
-      await user.click(await screen.findByRole("button", { name: /^3 · Computation status & Landed Cost/ }));
+      await user.click(await screen.findByRole("button", { name: /^3 · Landed Cost/ }));
       expect(await screen.findByTestId("ipas-landed-line")).toBeInTheDocument();
       // Worked out at the Reference Rate, marked as an estimate; the payment's column stays blank.
       expect(screen.getByTestId("landed-cost-estimate-note")).toHaveTextContent(/Estimate: A payment is taken at the Reference Rate/);
@@ -447,70 +446,26 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
 
       renderDetail(row.id, "costing", "edit");
       expect(await screen.findByRole("button", { name: "Back to preview" })).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "LC Odoo Done" })).not.toBeInTheDocument();
       expect(screen.queryByRole("combobox", { name: "Spread charges" })).not.toBeInTheDocument();
     });
 
-    it("gives Finance no status step at all: Checked by is gone", async () => {
-      mockUser.current = finance;
-      stubIpasRpcs({ actorId: finance.id, purchasing: false, money: true });
-      const row = ipas({ po_number: "P02552", computation_status: "lc_odoo_done" });
-
-      renderDetail(row.id, "costing", "edit");
-
-      // The steps read plain for Finance, and none is called Checked by.
-      expect(await screen.findByText("LC Odoo Done", { selector: "[aria-current='step']" })).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "LC GS Done" })).not.toBeInTheDocument();
-      expect(screen.queryByText("Checked by")).not.toBeInTheDocument();
-    });
-
-    it("gives Finance no status step before LC Odoo Done", async () => {
-      mockUser.current = finance;
-      stubIpasRpcs({ actorId: finance.id, purchasing: false, money: true });
-      const row = ipas({ po_number: "P02552", computation_status: "encoded" });
-
-      renderDetail(row.id, "costing", "edit");
-
-      expect(await screen.findByRole("button", { name: "Back to preview" })).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "LC GS Done" })).not.toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "Checked by" })).not.toBeInTheDocument();
-    });
-
-    it("jumps the status to any step for Purchasing (feedback on #595)", async () => {
-      const row = ipas({ po_number: "P02552", computation_status: "encoded" });
-
-      renderDetail(row.id, "costing", "edit");
-
-      expect(await screen.findByRole("button", { name: "LC GS Done" })).toBeEnabled();
-      expect(screen.getByRole("button", { name: "Encoding" })).toBeEnabled();
-      expect(screen.getByRole("button", { name: "LC Odoo Done" })).toBeEnabled();
-      expect(screen.queryByRole("button", { name: "Checked by" })).not.toBeInTheDocument();
-    });
-
-    it("ends the status at LC Odoo Done: the current step is selected, ticked and green", async () => {
-      const row = ipas({ po_number: "P02552", computation_status: "lc_odoo_done" });
-
-      renderDetail(row.id, "costing", "edit");
-
-      const done = await screen.findByRole("button", { name: "LC Odoo Done" });
-      expect(done).toHaveAttribute("aria-pressed", "true");
-      expect(done.querySelector("svg.lucide-check")).not.toBeNull();
-      expect(done.className).toMatch(/text-green-11/);
-      expect(screen.getByRole("button", { name: "LC GS Done" })).toBeEnabled();
-      expect(screen.queryByRole("button", { name: "Checked by" })).not.toBeInTheDocument();
-    });
-
-    it("draws the current step with a tick for a reader too, and a step not reached without one", async () => {
-      mockUser.current = reader;
-      stubIpasRpcs({ actorId: reader.id, purchasing: false, money: false });
-      const row = ipas({ po_number: "P02552", computation_status: "lc_gs_done" });
-
-      renderDetail(row.id, "costing");
-
-      const current = await screen.findByText("LC GS Done", { selector: "[aria-current='step']" });
-      expect(current.querySelector("svg.lucide-check")).not.toBeNull();
-      const ahead = screen.getByText("LC Odoo Done");
-      expect(ahead.querySelector("svg.lucide-check")).toBeNull();
+    it("shows no computation status at all: not to Purchasing, not to Finance, not to a reader", async () => {
+      const row = ipas({ po_number: "P02552" });
+      for (const [who, access] of [
+        [purchaser, undefined],
+        [finance, { purchasing: false, money: true }],
+        [reader, { purchasing: false, money: false }],
+      ]) {
+        mockUser.current = who;
+        stubIpasRpcs({ actorId: who.id, ...access });
+        const view = renderDetail(row.id, "costing", "edit");
+        expect((await screen.findAllByText("Landed Cost")).length).toBeGreaterThan(0);
+        expect(screen.queryByText("Computation status")).not.toBeInTheDocument();
+        for (const label of ["Encoding", "Encoded", "LC GS Done", "LC Odoo Done", "Checked by"]) {
+          expect(screen.queryByText(label)).not.toBeInTheDocument();
+        }
+        view.unmount();
+      }
     });
 
     it("gives a reader with neither access no way to record anything", async () => {
@@ -558,8 +513,8 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
   });
 
   describe("Landed Cost", () => {
-    it("shows each line per unit, provisional until LC Odoo Done and then final", async () => {
-      const row = ipas({ po_number: "P02552", created_by: purchaser.id, computation_status: "lc_gs_done" });
+    it("shows each line per unit, provisional until section 3 is approved and then final", async () => {
+      const row = ipas({ po_number: "P02552", created_by: purchaser.id });
       db.seed("ipas_charges", {
         ipas_id: row.id,
         kind_id: options.charge_kind["Brokerage Fee"].id,
@@ -567,24 +522,24 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
         amount_php: 600,
         created_by: purchaser.id,
       });
-      const user = setupUser();
 
-      renderDetail(row.id, "costing", "edit");
+      const first = renderDetail(row.id, "costing", "edit");
 
       const line = await screen.findByTestId("ipas-landed-line");
       // 6 x 1,250 + 600 of charges: 1,350 a unit.
       expect(within(line).getByText(/1,350\.00/)).toBeInTheDocument();
       expect(screen.getAllByText("Provisional").length).toBeGreaterThan(0);
+      expect(screen.getByTestId("landed-cost-provisional-note")).toBeInTheDocument();
       expect(screen.queryByText("Final")).not.toBeInTheDocument();
+      first.unmount();
 
-      await user.click(screen.getByRole("button", { name: "LC Odoo Done" }));
-      // Landed Cost is worked out from what is stored, so it stays provisional until Save all.
-      expect(screen.queryByText("Final")).not.toBeInTheDocument();
-      await saveAll(user);
+      // The approver's check is the lock: once section 3 is approved it reads final.
+      db.seed("ipas_signoffs", { ipas_id: row.id, section: 6, role: "approved", signed_by: finance.id });
+      renderDetail(row.id, "costing", "edit");
 
-      await waitFor(() => expect(db.rows("ipas")[0].computation_status).toBe("lc_odoo_done"));
       expect((await screen.findAllByText("Final")).length).toBeGreaterThan(0);
       expect(screen.queryByText("Provisional")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("landed-cost-provisional-note")).not.toBeInTheDocument();
     });
 
     it("says it is not available on a foreign-currency PO with no payment, rather than showing a guess", async () => {

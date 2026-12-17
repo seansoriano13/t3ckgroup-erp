@@ -61,7 +61,6 @@ function ipas(overrides = {}) {
     odoo_fetched_at: "2026-10-13T02:00:00.000Z",
     state: "open",
     landed_cost_split: "value",
-    computation_status: "lc_odoo_done",
     ...overrides,
   });
 }
@@ -155,9 +154,9 @@ describe("IPAS section 7 and Filing", () => {
       renderDetail(row.id, "filing");
 
       const filing = await screen.findByTestId("ipas-filing");
-      expect(within(filing).getAllByText("Opens once 1 · Purchasing, 2 · Purchasing & Finance, 3 · Computation status & Landed Cost and 6 · Logistics are signed.")).toHaveLength(4);
+      expect(within(filing).getAllByText("Opens once 1 · Purchasing, 2 · Purchasing & Finance, 3 · Landed Cost and 6 · Logistics are signed.")).toHaveLength(4);
       expect(within(filing).queryByRole("button")).not.toBeInTheDocument();
-      expect(screen.getAllByText("Opens once 1 · Purchasing, 2 · Purchasing & Finance and 3 · Computation status & Landed Cost are approved, and Logistics is signed").length).toBeGreaterThan(0);
+      expect(screen.getAllByText("Opens once 1 · Purchasing, 2 · Purchasing & Finance and 3 · Landed Cost are approved, and Logistics is signed").length).toBeGreaterThan(0);
     });
 
     it("offers Received to its list, then Noted and Checked, each only to its own list", async () => {
@@ -255,19 +254,6 @@ describe("IPAS section 7 and Filing", () => {
       expect(within(filing).queryByRole("button")).not.toBeInTheDocument();
     });
 
-    it("holds Approved for LC Odoo Done, and says why", async () => {
-      const row = ipas({ computation_status: "encoded" });
-      approvedFirstSections(row);
-      givenThroughChecked(row);
-      signIn(boss);
-
-      renderDetail(row.id, "filing");
-
-      const filing = await screen.findByTestId("ipas-filing");
-      expect(within(filing).queryByRole("button", { name: "Approve and file" })).not.toBeInTheDocument();
-      expect(within(filing).getByText(/waits for the computation status to reach LC Odoo Done/)).toBeInTheDocument();
-    });
-
     it("lists the unticked required documents in the Approve dialog and files on confirm", async () => {
       const row = ipas();
       approvedFirstSections(row);
@@ -318,21 +304,19 @@ describe("IPAS section 7 and Filing", () => {
       approvedFirstSections(row);
       givenThroughChecked(row);
       signIn(boss);
-      // The page thinks the viewer may approve; the database says costs aren't complete.
-      db.internal.rowsOf("ipas").find((r) => r.id === row.id).computation_status = "encoded";
+      // The page thinks the viewer may approve; the database says section 3 is no longer approved.
       const user = setupUser();
       renderDetail(row.id, "filing");
-      // Offered from a stale read: Costs complete here, then the status moves underneath.
-      db.internal.rowsOf("ipas").find((r) => r.id === row.id).computation_status = "lc_odoo_done";
+      // Offered from a stale read: section 3 is approved here, then its approval is taken back underneath.
       const drawer = await screen.findByRole("region", { name: "4 · Filing" });
       await user.click(within(drawer).getByRole("button", { name: "Approve and file" }));
-      db.internal.rowsOf("ipas").find((r) => r.id === row.id).computation_status = "encoding";
+      db.internal.rowsOf("ipas_signoffs").find((s) => s.ipas_id === row.id && s.section === 6 && s.role === "approved").cleared_at = new Date().toISOString();
       const dialog = await screen.findByRole("dialog", { name: `File ${row.number}?` });
       await user.click(await within(dialog).findByRole("button", { name: /Approve and file|File anyway/ }));
       // The dialog closes on the failure; the error waits at the footer's move, with Retry.
-      expect(await within(drawer).findByRole("alert")).toHaveTextContent(/can't be filed until LC Odoo Done/);
+      expect(await within(drawer).findByRole("alert")).toHaveTextContent(/opens once sections 1, 2, 3 and Logistics are signed/);
 
-      await waitFor(() => expect(toastError).toHaveBeenCalledWith(expect.stringMatching(/can't be filed until LC Odoo Done/)));
+      await waitFor(() => expect(toastError).toHaveBeenCalledWith(expect.stringMatching(/opens once sections 1, 2, 3 and Logistics are signed/)));
       expect(toastError.mock.calls.at(-1)[0]).not.toMatch(/ipas_sign|55000/);
     });
   });
@@ -383,7 +367,7 @@ describe("IPAS section 7 and Filing", () => {
     it("writes Filing, a reopening and an Odoo change since filing into History in words", async () => {
       const row = filedRow();
       db.seed("ipas_events", [
-        { ipas_id: row.id, actor_id: boss.id, kind: "filed", detail: { computation_status: "lc_odoo_done" } },
+        { ipas_id: row.id, actor_id: boss.id, kind: "filed", detail: {} },
         {
           ipas_id: row.id,
           actor_id: purchaser.id,
@@ -401,7 +385,7 @@ describe("IPAS section 7 and Filing", () => {
 
       renderDetail(row.id, "history");
 
-      expect(await screen.findByText("Section 4 · Filing approved · LC Odoo Done")).toBeInTheDocument();
+      expect(await screen.findByText("Section 4 · Filing approved · Landed Cost final")).toBeInTheDocument();
       expect(screen.getByText("1 added")).toBeInTheDocument();
       expect(screen.getByText("“Charges were misread” · cleared section 4 · Filing: approved, checked")).toBeInTheDocument();
     });

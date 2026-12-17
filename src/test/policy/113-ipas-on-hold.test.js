@@ -200,7 +200,7 @@ describe("worked on since it was raised (ipas_worked_on)", () => {
     it("is false for a fresh IPAS and true once something other than the system's entries is in its history", async () => {
         const fresh = await raise()
         const touched = await raise()
-        expect((await rpc("outsider", "ipas_set_header", { p_ipas_id: touched.id, p_fields: { computation_status: "encoded" } })).error).toBeNull()
+        expect((await rpc("outsider", "ipas_set_header", { p_ipas_id: touched.id, p_fields: { pi_number: "PI-1" } })).error).toBeNull()
 
         const { data, error } = await rpc("outsider", "ipas_worked_on", { p_ipas_ids: [fresh.id, touched.id] })
         expect(error).toBeNull()
@@ -209,7 +209,7 @@ describe("worked on since it was raised (ipas_worked_on)", () => {
 
     it("answers nothing for an IPAS the caller cannot read", async () => {
         const touched = await raise()
-        expect((await rpc("outsider", "ipas_set_header", { p_ipas_id: touched.id, p_fields: { computation_status: "encoded" } })).error).toBeNull()
+        expect((await rpc("outsider", "ipas_set_header", { p_ipas_id: touched.id, p_fields: { pi_number: "PI-1" } })).error).toBeNull()
         const { data } = await rpc("ordinary", "ipas_worked_on", { p_ipas_ids: [touched.id] })
         expect(data ?? []).toEqual([])
     })

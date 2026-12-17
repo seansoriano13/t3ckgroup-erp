@@ -5,7 +5,7 @@
  * Landed Cost that was checked, so the database clears both (kept as history, reason
  * recorded, the people who signed told) when that Landed Cost changes: a payment or charge
  * added, changed or removed, the spread changed, an Odoo refresh that changes the lines or
- * total, or the status moving below LC Odoo Done. A document tick, a payment proof or an
+ * total. A document tick, a payment proof or an
  * Odoo refresh that changes no money leaves it standing. Payments and charges still never
  * clear sections 1 or 2 (stored 1 and 3).
  *
@@ -109,10 +109,9 @@ async function lists() {
     await onList("s7_approved", "hr")
 }
 
-/** Sections 1, 2 and 3 submitted and approved, at LC Odoo Done. */
+/** Sections 1, 2 and 3 submitted and approved. */
 async function approvedAll() {
     const ipas = await raise()
-    expect((await header("outsider", ipas.id, { computation_status: "lc_odoo_done" })).error).toBeNull()
     for (const section of [1, 3, 6]) {
         await signOk("outsider", ipas.id, section, "prepared")
         await signOk("ipasSigner", ipas.id, section, "approved")
@@ -220,10 +219,17 @@ describe("a Landed Cost change clears section 3 only", () => {
         expect(sixEvent.detail).toEqual({ reason: "PO changed in Odoo", sections: [6] })
     })
 
-    it("the status moving below LC Odoo Done, whatever the money", async () => {
+    it("a computation_status key moves nothing: the hand-set status is gone", async () => {
         const ipas = await approvedAll()
         expect((await header("outsider", ipas.id, { computation_status: "lc_gs_done" })).error).toBeNull()
-        await expectClearedOnly3(ipas, "Status moved below LC Odoo Done")
+        expect(await liveKeys(ipas.id)).toEqual(ALL)
+    })
+
+    it("taking the approval back makes Landed Cost provisional again", async () => {
+        const ipas = await approvedAll()
+        expect((await rpc("outsider", "ipas_landed_cost", { p_ipas_id: ipas.id })).data.status).toBe("final")
+        expect((await undo("ipasSigner", ipas.id, 6, "Check again")).error).toBeNull()
+        expect((await rpc("outsider", "ipas_landed_cost", { p_ipas_id: ipas.id })).data.status).toBe("provisional")
     })
 
     it("tells the people who signed, not the person who made the change", async () => {
@@ -266,8 +272,8 @@ describe("what does not clear section 3", () => {
         renamed.lines[0].name = "Item 1 (renamed)"
         expect((await recordOdooCopyAs("outsider", { p_ipas_id: ipas.id, p_odoo_copy: renamed })).error).toBeNull()
 
-        // Raising the status to the same step, and setting the same spread, change nothing.
-        expect((await header("outsider", ipas.id, { computation_status: "lc_odoo_done", landed_cost_split: "value" })).error).toBeNull()
+        // Setting the same spread changes nothing.
+        expect((await header("outsider", ipas.id, { landed_cost_split: "value" })).error).toBeNull()
 
         expect(await liveKeys(ipas.id)).toEqual(ALL)
         expect((await signoffs(ipas.id)).filter((r) => r.cleared_at && r.section === 6)).toEqual([])

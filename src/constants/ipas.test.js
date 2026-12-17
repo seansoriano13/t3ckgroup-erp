@@ -59,7 +59,7 @@ describe("ipasSectionNo (#552)", () => {
 describe("ipasSectionLabel", () => {
   it("formats a part key as its number and name", () => {
     expect(ipasSectionLabel("finance")).toBe("2 · Purchasing & Finance");
-    expect(ipasSectionLabel("costing")).toBe("3 · Computation status & Landed Cost");
+    expect(ipasSectionLabel("costing")).toBe("3 · Landed Cost");
     expect(ipasSectionLabel("filing")).toBe("4 · Filing");
     expect(ipasSectionLabel("status")).toBe("7 · Status");
   });

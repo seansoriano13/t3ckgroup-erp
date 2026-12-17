@@ -16,8 +16,8 @@ import { ipasFilingWarningsKey } from "./ipasKeys";
  * Approving section 7 files the IPAS (#248): one deliberate act that freezes
  * it. This is where the page and the Approval Center ask for it. The required
  * documents nobody has ticked only warn: they are listed, and filing goes
- * ahead on confirm. LC Odoo Done is not a warning (the database refuses
- * Approved before it, and the page doesn't offer the button until then).
+ * ahead on confirm. Section 3 approved is not a warning (filing opens only
+ * after it, which is also what makes Landed Cost final).
  *
  * `onConfirm()` returns a promise (the caller calls `ipasService.sign(...,
  * { confirm: true })` and words a failure with a toast); the dialog closes

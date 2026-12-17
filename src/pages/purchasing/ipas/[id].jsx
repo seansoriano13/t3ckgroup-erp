@@ -46,7 +46,6 @@ import IpasListPage from "./index";
 import { ipasService } from "../../../services/ipasService";
 import * as optimistic from "../../../utils/ipasOptimistic";
 import { openPrintWindow, printIpas } from "../../../lib/pdf/ipasPrinter";
-import { undoableSuccessToast } from "../../../components/ui/CustomToast";
 import { useAuth } from "../../../context/AuthContext";
 import { getPermissionContext } from "../../../utils/permissions";
 import { ipasErrorMessage } from "../../../utils/ipas";
@@ -54,15 +53,11 @@ import IpasStatusControl from "../../../components/ipas/IpasStatusControl";
 import { parseAmountInput } from "../../../utils/ipasPayments";
 import {
   canSendBackSection7,
-  canSetComputationStatus,
-  isLandedCostFinal,
   section7Rights,
   signoffRights,
 } from "../../../utils/ipasSignoffs";
 import { formatDate } from "../../../utils/formatDate.js";
 import {
-  IPAS_COMPUTATION_STATUS,
-  IPAS_COMPUTATION_STATUS_LABELS,
   IPAS_HEADER_FIELD,
   IPAS_OVERRIDE_FIELDS,
   IPAS_SIGNER_LIST,
@@ -123,7 +118,7 @@ function typingInitialValue(field, ipas) {
  *
  * #244 adds the money: payments in section 1 and charges in section 3
  * (Purchasing or Finance), the typed P.I/QT Amount and the freight service,
- * and, in section 6, the computation status and Landed Cost with its
+ * and, in section 6, Landed Cost with its
  * provisional or final mark.
  *
  * #245 adds bank details to section 3, with the changed-account flag beside the
@@ -176,7 +171,7 @@ function IpasPage({ onClose }) {
   // The IPAS this viewer just signed, so the card can point at the next one waiting for them.
   const [signedId, setSignedId] = useState(null);
   // A failed change (see failChange), kept with Retry where it was made: `key` is the
-  // edit view's section, or null on the overview (a Logistics pick, the status stamp, Mark costs undo).
+  // edit view's section, or null on the overview (a Logistics pick, the status stamp).
   const [changeFailure, setChangeFailure] = useState(null);
 
   const [editing, setEditing] = useState(false);
@@ -334,9 +329,6 @@ function IpasPage({ onClose }) {
     },
   });
 
-  // The card's next computation status, or any step the body's control picks.
-  // The card's step is undoable: its toast restores the status it came from,
-  // through this same mutation.
   // #710: only the Markup list sets the retail multiplier and the wholesale discount.
   const { data: canSetMarkup = false } = useQuery({
     queryKey: ["ipas-can-set-markup"],
@@ -347,35 +339,6 @@ function IpasPage({ onClose }) {
     mutationFn: (values) => ipasService.setMarkup(id, values),
     onSuccess: () => changed(),
     onError: (error, vars) => failChange(error, () => setMarkup.mutate(vars)),
-  });
-
-  const setStatus = useMutation({
-    mutationFn: ({ computationStatus }) => ipasService.setHeader(id, { computationStatus }),
-    onMutate: ({ computationStatus }) => ({
-      rollback: patchCache(optimistic.setRow({ computation_status: computationStatus })),
-    }),
-    onSuccess: (_, { computationStatus, undoTo, undo, from }) => {
-      setFailure(null);
-      changed();
-      if (undo) {
-        toast.success(`Computation status is back to ${IPAS_COMPUTATION_STATUS_LABELS[computationStatus]}.`);
-      } else if (undoTo !== undefined && from && computationStatus === IPAS_COMPUTATION_STATUS.LC_ODOO_DONE) {
-        undoableSuccessToast("LC Odoo Done. Landed Cost is final.", "Undo", () =>
-          setStatus.mutate({ computationStatus: undoTo, undo: true }),
-        );
-      } else if (undoTo !== undefined && from) {
-        undoableSuccessToast(`${IPAS_COMPUTATION_STATUS_LABELS[computationStatus]} marked.`, "Undo", () =>
-          setStatus.mutate({ computationStatus: undoTo, undo: true }),
-        );
-      }
-    },
-    onError: (error, vars, context) => {
-      context?.rollback?.();
-      const retry = () => setStatus.mutate(vars);
-      // From the card (the next LC step) the failure shows there; from the edit view, in its header.
-      if (vars.from) failMove(error, vars.from, retry);
-      else failChange(error, retry);
-    },
   });
 
   // The next IPAS waiting for this viewer, after one of their sign-offs here.
@@ -479,7 +442,7 @@ function IpasPage({ onClose }) {
     },
   });
 
-  // Freight service, the computation status and how charges are spread: one
+  // Freight service and how charges are spread: one
   // picked value each, kept in history with what it was.
   const pick = useMutation({
     mutationFn: (values) => ipasService.setHeader(id, values),
@@ -613,8 +576,7 @@ function IpasPage({ onClose }) {
   });
 
   // The long edit form's one Save (#581): every typed change goes in together, in order (the
-  // header and statuses, then payments, charges, documents, bank details and, last, the
-  // computation status), and the page re-reads once at the end. The first failure stops the
+  // header and statuses, then payments, charges, documents and bank details), and the page re-reads once at the end. The first failure stops the
   // rest and is kept with Retry; what was typed stays in the form. Rows already stored are
   // remembered on the plan (`plan.done`), so a Retry never adds a payment twice.
   const saveAll = useMutation({
@@ -663,7 +625,6 @@ function IpasPage({ onClose }) {
             }
           });
         }
-        if (plan.status !== undefined) await ipasService.setHeader(id, { computationStatus: plan.status });
       } catch (error) {
         // Tells the form which rows are stored already, so they leave it.
         if (error && typeof error === "object") error.doneKeys = [...plan.done];
@@ -778,7 +739,7 @@ function IpasPage({ onClose }) {
       hasPurchasingFlow,
       lists: signerLists,
       ipasState: ipas.state,
-      computationStatus: ipas.computationStatus,
+      landedCost: ipas.landedCost,
     });
 
   // Logistics (stored 8): one sign-off by its list; no Submit before it.
@@ -796,7 +757,6 @@ function IpasPage({ onClose }) {
     userId: user?.id,
     lists: signerLists,
     ipasState: ipas.state,
-    costsComplete: isLandedCostFinal(ipas.computationStatus),
   });
   const canReturnSection7 = canSendBackSection7({
     state: ipas.signoffSections[7],
@@ -894,8 +854,6 @@ function IpasPage({ onClose }) {
     editStatus: setDates,
     stamp: () => stamp.mutate(true),
     clearStamp: () => stamp.mutate(false),
-    setComputationStatus: (computationStatus, from) =>
-      setStatus.mutate({ computationStatus, from, undoTo: ipas.computationStatus }),
     setSplit: (landedCostSplit) => pick.mutate({ landedCostSplit }),
     setMarkup: (values) => setMarkup.mutate(values),
     prepare: (section, from) => signoff.mutate({ section, role: IPAS_SIGNOFF_ROLE.PREPARED, from }),
@@ -913,8 +871,6 @@ function IpasPage({ onClose }) {
       pickLocation: canPickLocation,
       record: canRecord,
       tickFinance: canTickFinance,
-      // Only Purchasing moves the Computation status; section 3's sign-off is the check.
-      setStatus: (from, to) => open && canSetComputationStatus({ from, to, hasPurchasingFlow }),
       reopen: isSuperAdmin && filed,
       printFiling: filed && ipas.canReadBankDetails,
       // On-Hold (#597), from the More menu: Purchasing access or Finance access, on an open IPAS.

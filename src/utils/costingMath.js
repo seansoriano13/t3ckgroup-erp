@@ -334,7 +334,7 @@ function taxedOffer(offer, allowance) {
  *   landedCostTotal         the Landed Cost of the bought Components; 0 when none is bought
  *   boughtFinalAcquireTotal the Final Acquire of those same bought Components; 0 when none is bought
  *   itemsBought, itemsTotal bought Components out of all Components (cost-only rows are never bought)
- *   ipasShort               true while any IPAS of the SOR has not reached LC Odoo Done (the caller says so;
+ *   ipasShort               true while any IPAS of the SOR has section 3 not approved (the caller says so;
  *                           a bought Component whose Landed Cost is provisional says so too)
  *
  * A Component is bought by isBoughtComponent; its Landed Cost still decides the Actual figures. One with none (not ordered, or its P0 line not
@@ -369,7 +369,7 @@ export function revenueInputs(matrix, { ipasShort = false } = {}) {
     if (isBoughtComponent(component)) itemsBought += 1;
     const lc = component?.landed_cost ? extendedCentavos(component.landed_cost.total, 1) : null;
     if (lc === null) continue;
-    // A Landed Cost is final only once its IPAS reached LC Odoo Done, so a provisional one is proof of a short IPAS.
+    // A Landed Cost is final only once its IPAS's section 3 is approved, so a provisional one is proof of a short IPAS.
     if (component.landed_cost.mark !== "final") provisional = true;
     landed += lc;
     const fa = extendedCentavos(costUnit(component), component?.quantity);
@@ -399,7 +399,7 @@ export function revenueInputs(matrix, { ipasShort = false } = {}) {
  *                ITR is on the offer, so it is the same for both.
  *   difference   actual - planned: negative when buying cost more than planned
  *   actualLower  actual is below planned (the highlight)
- *   estimate     actual is provisional while any IPAS of the SOR is short of LC Odoo Done
+ *   estimate     actual is provisional while any IPAS of the SOR has section 3 not approved
  *   itemsBought, itemsTotal, notBought   how many Components are bought, and how many are not yet
  *   plannedCost, actualCost              the cost line each Revenue was worked from
  *

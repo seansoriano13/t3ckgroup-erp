@@ -1,6 +1,18 @@
 [
     {
         "date": "2026-11-05",
+        "title": "IPAS Landed Cost follows the real figures",
+        "version": "1.9.98",
+        "changes": [
+            "The IPAS Computation status (Encoding, Encoded, LC GS Done, LC Odoo Done) is gone. Nobody sets it any more.",
+            "Section 3 can be submitted once Landed Cost is available and every payment has its pesos filled in.",
+            "Landed Cost shows Provisional until section 3 is approved, then Final. Taking the approval back makes it Provisional again.",
+            "Filing waits for section 3 to be approved, and no longer for LC Odoo Done. Filing still freezes Landed Cost.",
+            "The IPAS list's Costing column and filter now show whether section 3 is approved. Costing's Real figure and its estimate mark follow the same rule."
+        ]
+    },
+    {
+        "date": "2026-11-05",
         "title": "Approve evaluations from the Technical page",
         "version": "1.9.97",
         "changes": [

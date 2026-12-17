@@ -60,7 +60,7 @@ describe("ipasService: sections 1 and 3 sign-offs", () => {
     for (const person of people) db.seed("ipas_signer_lists", { list_key: listKey, employee_id: person.id })
   }
 
-  /** Section 3 (stored 6) approved without the Computation status dance: section 4 opens only with it (#590). */
+  /** Section 3 (stored 6) approved directly: section 4 opens only with it (#590). */
   const approveSection3 = (ipas) => {
     db.seed("ipas_signoffs", { ipas_id: ipas.id, section: 6, role: "prepared", signed_by: buyer.id })
     db.seed("ipas_signoffs", { ipas_id: ipas.id, section: 6, role: "approved", signed_by: approver.id })

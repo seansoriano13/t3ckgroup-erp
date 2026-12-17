@@ -107,6 +107,6 @@ export function landedCostEstimateNote(landedCost) {
   if (!isLandedCostEstimate(landedCost)) return null;
   const count = landedCost.estimates?.length ?? landedCost.rate?.estimatedPayments ?? 0;
   const which = count === 1 ? "A payment is" : `${count} payments are`;
-  return `Estimate: ${which} taken at the Reference Rate of its payment date, because the pesos taken from the bank are not filled in. It becomes final when they are.`;
+  return `Estimate: ${which} taken at the Reference Rate of its payment date, because the pesos taken from the bank are not filled in. Section 3 can be submitted once they are, and Landed Cost is final once it is approved.`;
 }
 

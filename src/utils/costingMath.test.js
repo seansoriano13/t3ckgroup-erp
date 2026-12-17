@@ -545,7 +545,7 @@ describe("Planned and Actual Revenue (#605)", () => {
     expect(result).toMatchObject({ actualCost: 2438500, actual: 323100, difference: -100000, actualLower: true, notBought: 0 });
   });
 
-  it("is an estimate while any IPAS is short of LC Odoo Done, and final once none is", () => {
+  it("is an estimate while any IPAS has section 3 not approved, and final once none has", () => {
     expect(work({ a: landed(900000), b: notBought, ipasShort: true }).result.estimate).toBe(true);
     expect(work({ a: landed(900000), b: notBought, ipasShort: false }).result.estimate).toBe(false);
   });

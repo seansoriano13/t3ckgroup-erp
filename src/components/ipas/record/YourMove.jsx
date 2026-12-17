@@ -1,6 +1,6 @@
 // The IPAS's "Your move": the shared Your move card, with one step per gate of
 // the chain (gates.js). Each step names where it stands, offers the moves the
-// viewer may make there (Submit, Approve, the filing steps, the next LC step)
+// viewer may make there (Submit, Approve, the filing steps)
 // and links to its section. A move that signs asks first, as it always did.
 
 import { Link } from "react-router";
@@ -12,16 +12,16 @@ import { useMoveConfirm } from "@/components/record/useMoveConfirm";
 import { Button } from "@/components/ui/button";
 import { ipasSectionLabel } from "@/constants/ipas";
 import { nowGate } from "./gates";
-import { COSTS_WAITING } from "./moveCopy";
+import { costsWaiting } from "./moveCopy";
 import { movesFor } from "./moves";
 
 /** One line under "Your move": what the viewer can do, or who the IPAS waits on. */
 function statusLine(digest, offered) {
   if (digest.filed) return "Filed. Nothing left to do.";
   if (digest.cancelled) return "Cancelled. Nothing to do.";
-  // No gate is Now only while LC Odoo Done waits for Purchasing's encoding (gates.js).
+  // No gate is Now only while section 3 waits for Landed Cost to be available with no estimate (gates.js).
   const now = nowGate(digest.gates);
-  if (!now) return offered.length === 0 ? `Nothing needs you right now. ${COSTS_WAITING}` : COSTS_WAITING;
+  if (!now) return offered.length === 0 ? `Nothing needs you right now. ${costsWaiting(digest)}` : costsWaiting(digest);
   const mine = now.moveKeys.some((key) => offered.some((move) => move.key === key));
   // Filing has three steps under one section number, so it names the step too.
   const step = now.part === "filing" ? `${now.label}, ${now.role}` : now.label;
@@ -47,9 +47,9 @@ function MoveList({ items, run, busy, failure }) {
 export default function YourMove({ ctx, digest, onReview, next }) {
   const { busy, failure, viewer } = ctx;
   const { run, dialog } = useMoveConfirm({ restate: (section) => digest.lines[section], viewer, origin: CHROME.CARD });
-  const { moves, costs, returns } = movesFor(ctx, digest);
-  const byKey = new Map([...moves, ...costs].map((item) => [item.key, item]));
-  const offered = [...moves, ...costs, ...returns];
+  const { moves, returns } = movesFor(ctx, digest);
+  const byKey = new Map(moves.map((item) => [item.key, item]));
+  const offered = [...moves, ...returns];
   const working = Boolean(busy.signoff || busy.give);
 
   const steps = digest.gates.map((gate) => {

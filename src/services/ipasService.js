@@ -5,7 +5,6 @@ import { readSection3Signoffs } from "./ipasSection3Signoffs";
 import { readIpasStatusFacts } from "./ipasStatusFacts";
 import {
   IPAS_APPROVAL_LIST,
-  IPAS_COMPUTATION_STATUSES,
   IPAS_DOCUMENT_APPLIES_TO,
   IPAS_DOCUMENT_APPLIES_TO_VALUES,
   IPAS_DOCUMENT_USED_FOR,
@@ -54,7 +53,7 @@ import {
 import { isIsoDate, parseAmountInput, shapePayment } from "../utils/ipasPayments";
 import { sumPesos } from "../utils/landedCost";
 import { shapeDocuments, unfiledRequiredDocuments } from "../utils/ipasDocuments";
-import { isLandedCostFinal, shapeSignoff } from "../utils/ipasSignoffs";
+import { shapeSignoff } from "../utils/ipasSignoffs";
 import { rawOf } from "../utils/ipasOptimistic";
 import { REFUSAL } from "../constants/refusal";
 import { shapeIpasSummaries } from "../utils/ipasSummary";
@@ -519,14 +518,13 @@ export const ipasService = {
    *                                currency; blank clears. Typed, never computed.
    *   freightServiceId             an active freight service, or null to clear
    *   landedCostSplit              value | quantity | equal
-   *   computationStatus            encoding | encoded | lc_gs_done | lc_odoo_done | checked
    *   googleSheet, ganttChart      section 2's ticks: true or false (never sign-off gated)
    * Half-typed numbers are refused with a sentence (IpasError INVALID), never a
    * cast error. Returns the row.
    */
   async setHeader(
     id,
-    { supplierContact, piNumber, piQtAmount, freightServiceId, landedCostSplit, computationStatus, googleSheet, ganttChart, remarks } = {},
+    { supplierContact, piNumber, piQtAmount, freightServiceId, landedCostSplit, googleSheet, ganttChart, remarks } = {},
   ) {
     const fields = {};
     if (remarks !== undefined) fields.remarks = remarks ?? "";
@@ -542,14 +540,6 @@ export const ipasService = {
       requireOneOf(landedCostSplit, IPAS_LANDED_COST_SPLITS, "Spread Landed Cost by value, by quantity or equally.");
       fields.landed_cost_split = landedCostSplit;
     }
-    if (computationStatus !== undefined) {
-      requireOneOf(
-        computationStatus,
-        IPAS_COMPUTATION_STATUSES,
-        "The computation status is Encoding, Encoded, LC GS Done or LC Odoo Done.",
-      );
-      fields.computation_status = computationStatus;
-    }
     if (googleSheet !== undefined) {
       if (typeof googleSheet !== "boolean") throw new IpasError(IPAS_ERROR.INVALID, "Googlesheet is ticked or not.");
       fields.google_sheet = googleSheet;
@@ -564,11 +554,6 @@ export const ipasService = {
     const { data, error } = await supabase.rpc("ipas_set_header", { p_ipas_id: id, p_fields: fields });
     if (error) throw error;
     return data;
-  },
-
-  /** The computation status, set by Purchasing. Landed Cost is final from LC Odoo Done. */
-  setComputationStatus(id, status) {
-    return ipasService.setHeader(id, { computationStatus: status });
   },
 
   /** How charges, charge fees and shipping fees are spread: value, quantity or equal. */
@@ -1071,7 +1056,7 @@ export const ipasService = {
    * and "checked" in either order, then "approved", which files the IPAS; each
    * is its own list's, and section 7 opens once sections 1, 2 and 3 (stored 1, 3 and 6) are approved.
    * The database decides and refuses with its own sentence (42501 not yours to
-   * give, 55000 wrong state, Approved before LC Odoo Done included).
+   * give, 55000 wrong state, Approved before section 3 is approved included).
    * `declineSignature` signs without the stored signature, so the printed form
    * shows the name only.
    *
@@ -1084,7 +1069,7 @@ export const ipasService = {
    * there are any it signs nothing and answers
    *   { signoff: null, notified: 0, filed: false, warnings: [...], needsConfirm: true }
    * and files only when called again with `{ confirm: true }`. Nothing is
-   * checked for a call that couldn't file anyway (costs not complete, a step
+   * checked for a call that couldn't file anyway (section 3 not approved, a step
    * not given): the database's refusal is the answer there.
    *
    * Each step tells exactly the next list, never the signer:
@@ -1471,7 +1456,7 @@ export const ipasService = {
   /**
    * The Project IPAS naming an SOR, as a summary, for anyone who can read the
    * SOR (#249). Each row: `{ id, number, poNumber, supplier, purpose, state,
-   * buyerTrack[{ key, label, ticked, partial }], computationStatus,
+   * buyerTrack[{ key, label, ticked, partial }],
    * signoffs[{ section, name, steps[{ role, label, done }] }] }`. It carries no
    * payments, charges, bank details or Landed Cost: the database's function
    * returns none, so a Deal Team member with no Purchasing or Finance access
@@ -1599,13 +1584,13 @@ function stageNotification(stage, { label, section, role }) {
 }
 
 /**
- * What Filing looks at on one IPAS: whether its Approved could file (costs
- * complete, Received, Noted and Checked given) and the required documents nobody
+ * What Filing looks at on one IPAS: whether its Approved could file (Received,
+ * Noted and Checked given; section 3 approved is what opens the section) and the required documents nobody
  * has ticked. One read each; nothing is written.
  */
 async function readFilingState(id) {
   const [ipas, documents, options, signoffs] = await Promise.all([
-    supabase.from("ipas").select("id, source, state, computation_status").eq("id", id).maybeSingle(),
+    supabase.from("ipas").select("id, source, state").eq("id", id).maybeSingle(),
     supabase.from("ipas_documents").select("*").eq("ipas_id", id),
     supabase.from("ipas_options").select("*"),
     supabase
@@ -1623,7 +1608,6 @@ async function readFilingState(id) {
   const given = new Set((signoffs.data || []).map((row) => row.role));
   const ready =
     ipas.data.state === IPAS_STATE.OPEN &&
-    isLandedCostFinal(ipas.data.computation_status) &&
     [IPAS_SIGNOFF_ROLE.RECEIVED, IPAS_SIGNOFF_ROLE.NOTED, IPAS_SIGNOFF_ROLE.CHECKED].every((role) => given.has(role));
   const shaped = shapeDocuments(documents.data || [], options.data || []);
   return { ready, warnings: unfiledRequiredDocuments(shaped, ipas.data.source) };

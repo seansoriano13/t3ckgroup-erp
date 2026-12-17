@@ -84,8 +84,6 @@ async function signOk(who, ipasId, section, role) {
 }
 
 const reopen = (who, ipasId, reason) => rpc(who, "ipas_reopen", { p_ipas_id: ipasId, p_reason: reason })
-const setStatus = (ipasId, status) =>
-    rpc("outsider", "ipas_set_header", { p_ipas_id: ipasId, p_fields: { computation_status: status } })
 
 const onList = async (listKey, who) => {
     const { error } = await svc().from("ipas_signer_lists").insert({ list_key: listKey, employee_id: ids[who] })
@@ -114,8 +112,8 @@ async function eventKinds(ipasId) {
 
 /**
  * Sections 1, 3 and 6 prepared by the purchaser and approved by `ipasSigner`, and Logistics (8) approved. Section 6
- * (screen 3) can only be submitted at LC Odoo Done, so it is written straight to the
- * table here; the tests of its own gate go through the real `ipas_sign`.
+ * (screen 3) is written straight to the table here; the tests of its own gate go through
+ * the real `ipas_sign`.
  */
 async function approvedThrough(ipas, sections = [1, 3, 6, 8]) {
     for (const section of sections) {
@@ -161,7 +159,6 @@ async function filed({ project = false } = {}) {
         p_ipas_id: ipas.id, p_bank_name: "BDO", p_account_name: "Scorpe", p_account_number: "0011-2233",
     })
     expect(bank.error).toBeNull()
-    expect((await setStatus(ipas.id, "lc_odoo_done")).error).toBeNull()
     await approvedThrough(ipas)
     await receivedNotedChecked(ipas)
     const done = await signOk("ipasSigner", ipas.id, 7, "approved")
@@ -221,8 +218,7 @@ describe("section 7: the order", () => {
         expect(withoutThree.error?.code).toBe("22023")
         expect(withoutThree.error?.message).toMatch(/section 4 opens once sections 1, 2, 3 and Logistics are signed/)
 
-        // Section 3 is submitted at LC Odoo Done; submitted alone does not open section 4 either.
-        expect((await setStatus(ipas.id, "lc_odoo_done")).error).toBeNull()
+        // Section 3 submitted alone does not open section 4 either.
         await signOk("outsider", ipas.id, 6, "prepared")
         expect((await sign("finance", ipas.id, 7, "received")).error?.code).toBe("22023")
         await signOk("ipasSigner", ipas.id, 6, "approved")
@@ -239,7 +235,6 @@ describe("section 7: the order", () => {
 
     it("keeps section 4 sign-offs already given, and holds the final Approve for section 3 (#590)", async () => {
         const ipas = await raise()
-        expect((await setStatus(ipas.id, "lc_odoo_done")).error).toBeNull()
         await approvedThrough(ipas)
         await receivedNotedChecked(ipas)
 
@@ -266,7 +261,6 @@ describe("section 7: the order", () => {
 
     it("tells the Received list when section 3 is the last approval in (#590)", async () => {
         const ipas = await raise()
-        expect((await setStatus(ipas.id, "lc_odoo_done")).error).toBeNull()
         await approvedThrough(ipas, [1, 3, 8])
         await signOk("outsider", ipas.id, 6, "prepared")
         const last = await signOk("ipasSigner", ipas.id, 6, "approved")
@@ -278,7 +272,6 @@ describe("section 7: the order", () => {
 
     it("tells nobody when section 3 is approved first and a section 1 or 2 is still open (#590)", async () => {
         const ipas = await raise()
-        expect((await setStatus(ipas.id, "lc_odoo_done")).error).toBeNull()
         await signOk("outsider", ipas.id, 6, "prepared")
         const early = await signOk("ipasSigner", ipas.id, 6, "approved")
         expect(early).toMatchObject({ stage: null, notify_ids: [] })
@@ -308,7 +301,6 @@ describe("section 7: the order", () => {
     it("refuses Approved until Received, Noted and Checked are all given", async () => {
         const ipas = await raise()
         await approvedThrough(ipas)
-        await setStatus(ipas.id, "lc_odoo_done")
 
         expect((await sign("ipasSigner", ipas.id, 7, "approved")).error?.code).toBe("22023")
         await signOk("finance", ipas.id, 7, "received")
@@ -352,28 +344,24 @@ describe("section 7: the order", () => {
 })
 
 describe("filing", () => {
-    it("is refused before LC Odoo Done, with the reason", async () => {
-        for (const status of ["encoding", "encoded"]) {
-            const ipas = await raise()
-            // Set the status first: dropping a final Landed Cost back clears section 3 (#591), and
-            // this test is about the LC Odoo Done gate, not the section 3 one.
-            await setStatus(ipas.id, status)
-            await approvedThrough(ipas)
-            await receivedNotedChecked(ipas)
+    it("waits for section 3 approved and for nothing else about Landed Cost", async () => {
+        const ipas = await raise()
+        await approvedThrough(ipas, [1, 3, 8])
 
-            const { error } = await sign("ipasSigner", ipas.id, 7, "approved")
-            expect(error?.code, status).toBe("22023")
-            expect(error?.message).toMatch(/LC Odoo Done/)
-            const row = await rowOf(ipas.id)
-            expect(row.state).toBe("open")
-            expect(row.filed_at).toBeNull()
-            expect(await liveKeys(ipas.id)).not.toContain("7/approved")
-        }
+        // No hand-set status to wait for: section 3 not being approved is what holds filing closed.
+        const { error } = await sign("finance", ipas.id, 7, "received")
+        expect(error?.code).toBe("22023")
+        expect(error?.message).toMatch(/section 4 opens once sections 1, 2, 3 and Logistics are signed/)
+        const row = await rowOf(ipas.id)
+        expect(row.state).toBe("open")
+        expect(row.filed_at).toBeNull()
+        expect(await liveKeys(ipas.id)).not.toContain("7/received")
     })
 
-    it("files on Approved once costs are complete: state, filed_at and the history", async () => {
+    it("files on Approved once section 3 is approved: state, filed_at, the history, and Landed Cost final", async () => {
         const { ipas, done } = await filed()
         expect(done).toMatchObject({ filed: true, stage: "filed", notify_ids: [] })
+        expect((await rpc("outsider", "ipas_landed_cost", { p_ipas_id: ipas.id })).data.status).toBe("final")
         const row = await rowOf(ipas.id)
         expect(row.state).toBe("filed")
         expect(row.filed_at).not.toBeNull()
@@ -392,7 +380,6 @@ describe("filing", () => {
 describe("who each step notifies", () => {
     it("names exactly the next list, never the person signing", async () => {
         const ipas = await raise()
-        await setStatus(ipas.id, "lc_odoo_done")
 
         const a = await signOk("outsider", ipas.id, 1, "prepared")
         expect(a).toMatchObject({ stage: "section_prepared", notify_ids: [ids.ipasSigner] })

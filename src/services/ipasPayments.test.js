@@ -413,7 +413,9 @@ describe("ipasService: payments, charges and Landed Cost", () => {
         expect((await read(ipas.id)).landedCost.estimate).toBe(true)
 
         await ipasService.updatePayment(payment.id, peso({ kind: "full_payment", amount: "200", forexRate: "59" }), { isPhpPo: false })
-        await ipasService.setComputationStatus(ipas.id, "lc_odoo_done")
+        // The pesos are in, so it is no estimate; it stays provisional until section 3 is approved.
+        expect((await read(ipas.id)).landedCost).toMatchObject({ estimate: false, status: IPAS_LANDED_COST_STATUS.PROVISIONAL })
+        db.seed("ipas_signoffs", { ipas_id: ipas.id, section: 6, role: "approved", signed_by: buyer.id })
 
         const { landedCost } = await read(ipas.id)
         expect(landedCost.estimate).toBe(false)
@@ -421,12 +423,14 @@ describe("ipasService: payments, charges and Landed Cost", () => {
         expect(landedCost.totals.landedPhp).toBe(11800)
       })
 
-      it("still lets the status reach LC Odoo Done (feedback on #595)", async () => {
+      it("keeps section 3 from being submitted until every payment has its pesos", async () => {
         rate("2026-09-28", 56)
-        const { ipas } = await withBlank()
+        const { ipas, payment } = await withBlank()
 
-        await ipasService.setComputationStatus(ipas.id, "lc_odoo_done")
-        expect((await read(ipas.id)).computationStatus).toBe("lc_odoo_done")
+        await expect(ipasService.sign(ipas.id, 6, "prepared")).rejects.toThrow(/pesos filled in/)
+
+        await ipasService.updatePayment(payment.id, peso({ kind: "full_payment", amount: "200", forexRate: "59" }), { isPhpPo: false })
+        await expect(ipasService.sign(ipas.id, 6, "prepared")).resolves.toBeDefined()
       })
     })
 
@@ -486,45 +490,25 @@ describe("ipasService: payments, charges and Landed Cost", () => {
       })
     })
 
-    describe("the computation status", () => {
-      it("reads provisional until Costs complete, then final", async () => {
+    describe("the Landed Cost mark", () => {
+      const approve = (ipas) => db.seed("ipas_signoffs", { ipas_id: ipas.id, section: 6, role: "approved", signed_by: buyer.id })
+
+      it("reads provisional until section 3 is approved, then final, and provisional again when the approval is taken back", async () => {
         const ipas = await raise()
         expect((await read(ipas.id)).landedCost.status).toBe(IPAS_LANDED_COST_STATUS.PROVISIONAL)
-        expect((await read(ipas.id)).computationStatus).toBe("encoding")
 
-        await ipasService.setComputationStatus(ipas.id, "encoded")
-        expect((await read(ipas.id)).landedCost.status).toBe(IPAS_LANDED_COST_STATUS.PROVISIONAL)
-
-        await ipasService.setComputationStatus(ipas.id, "lc_odoo_done")
+        approve(ipas)
         expect((await read(ipas.id)).landedCost.status).toBe(IPAS_LANDED_COST_STATUS.FINAL)
 
-        // Checked by is gone (#586): LC Odoo Done is the last status.
-        await expect(ipasService.setComputationStatus(ipas.id, "checked")).rejects.toThrow(/LC Odoo Done/)
-
-        stubIpasRpcs({ actorId: buyer.id })
-        await ipasService.setComputationStatus(ipas.id, "encoded")
+        db.internal.rowsOf("ipas_signoffs").find((s) => s.ipas_id === ipas.id && s.section === 6).cleared_at = new Date().toISOString()
         expect((await read(ipas.id)).landedCost.status).toBe(IPAS_LANDED_COST_STATUS.PROVISIONAL)
       })
 
-      it("is set by Purchasing only, and only to one of the four", async () => {
+      it("has no hand-set status to change: the service no longer offers one", async () => {
         const ipas = await raise()
-        await expect(ipasService.setComputationStatus(ipas.id, "done")).rejects.toMatchObject({ code: IPAS_ERROR.INVALID })
-
-        stubIpasRpcs({ actorId: finance.id, purchasing: false, money: true })
-        await expect(ipasService.setComputationStatus(ipas.id, "lc_odoo_done")).rejects.toMatchObject({ code: "42501" })
-        expect((await read(ipas.id)).computationStatus).toBe("encoding")
-      })
-
-      it("keeps each move in history with what it was", async () => {
-        const ipas = await raise()
-        await ipasService.setComputationStatus(ipas.id, "encoded")
-        await ipasService.setComputationStatus(ipas.id, "lc_odoo_done")
-
-        const trail = db.rows("ipas_events").filter((e) => e.kind === "header_changed")
-        expect(trail.map((e) => e.detail.fields.computation_status)).toEqual([
-          { from: "encoding", to: "encoded" },
-          { from: "encoded", to: "lc_odoo_done" },
-        ])
+        expect(ipasService.setComputationStatus).toBeUndefined()
+        await expect(ipasService.setHeader(ipas.id, { computationStatus: "lc_odoo_done" })).rejects.toMatchObject({ code: IPAS_ERROR.INVALID })
+        expect((await read(ipas.id)).landedCost.status).toBe(IPAS_LANDED_COST_STATUS.PROVISIONAL)
       })
     })
 

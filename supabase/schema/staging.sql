@@ -5438,7 +5438,13 @@ begin
   v_currency := v_ipas.odoo_copy #>> '{po,currency}';
   v_php := upper(btrim(coalesce(v_currency, ''))) = 'PHP';
   v_split := case when v_ipas.landed_cost_split in ('value', 'quantity', 'equal') then v_ipas.landed_cost_split else 'value' end;
-  v_final := v_ipas.state = 'filed' or v_ipas.computation_status in ('lc_odoo_done', 'checked');
+  -- Final once section 3 (stored 6) is approved, or the IPAS is filed (Filing freezes it). The
+  -- approver's check is the lock; a payment or charge change clears that approval and Landed Cost
+  -- is provisional again (ipas_lc_money_changed). No hand-set status any more.
+  v_final := v_ipas.state = 'filed' or exists (
+    select 1 from public.ipas_signoffs s
+     where s.ipas_id = v_ipas.id and s.section = 6 and s.role = 'approved' and s.cleared_at is null
+  );
 
   v_base := jsonb_build_object(
     'currency', v_currency,
@@ -11259,7 +11265,10 @@ begin
       where s.opportunity_id = o.id
         and i.purpose = 'project'
         and i.state = 'open'
-        and coalesce(i.computation_status, '') not in ('lc_odoo_done', 'costs_complete', 'checked')
+        and not exists (
+          select 1 from public.ipas_signoffs sg
+           where sg.ipas_id = i.id and sg.section = 6 and sg.role = 'approved' and sg.cleared_at is null
+        )
     ) as open_short
   ) shortage
   cross join lateral (
@@ -15423,10 +15432,7 @@ CREATE OR REPLACE FUNCTION public.ipas_lc_header_changed()
  SET search_path TO 'public'
 AS $function$
 begin
-  if new.computation_status is distinct from old.computation_status
-     and new.computation_status in ('encoding', 'encoded', 'lc_gs_done') then
-    perform public._ipas_clear_section_3_for_lc(new.id, 'Status moved below LC Odoo Done', true);
-  elsif new.odoo_copy is distinct from old.odoo_copy then
+  if new.odoo_copy is distinct from old.odoo_copy then
     perform public._ipas_clear_section_3_for_lc(new.id, 'PO changed in Odoo');
   elsif new.landed_cost_split is distinct from old.landed_cost_split then
     perform public._ipas_clear_section_3_for_lc(new.id, 'Spread changed');
@@ -16695,14 +16701,10 @@ begin
     end if;
   end if;
 
+  -- The hand-set computation status is gone. A 'computation_status' key from an older page is
+  -- accepted and ignored, so a page open during the deploy does not fail; the stored column stays
+  -- as it is (history still reads it) and nothing reads it for a decision.
   v_status := v_row.computation_status;
-  if jsonb_exists(p_fields, 'computation_status') then
-    v_status := p_fields->>'computation_status';
-    if v_status is null or v_status not in ('encoding', 'encoded', 'lc_gs_done', 'lc_odoo_done') then
-      raise exception 'ipas_set_header: the computation status is Encoding, Encoded, LC GS Done or LC Odoo Done'
-        using errcode = '22023';
-    end if;
-  end if;
 
   if v_contact is distinct from v_row.supplier_contact then
     v_changes := v_changes || jsonb_build_object('supplier_contact', jsonb_build_object('from', v_row.supplier_contact, 'to', v_contact));
@@ -17305,6 +17307,7 @@ declare
   v_notify uuid[] := '{}';
   v_stage text;
   v_filed boolean := false;
+  v_lc jsonb;
 begin
   if v_actor is null then
     raise exception 'ipas_sign: not signed in' using errcode = '42501';
@@ -17327,12 +17330,18 @@ begin
     raise exception 'ipas_sign: you are not on the list that may give this sign-off' using errcode = '42501';
   end if;
 
-  -- Section 3 (stored 6) is the Landed Cost check: Purchasing submits it once the
-  -- Computation status is LC Odoo Done, and not before.
-  if p_section = 6 and p_role = 'prepared'
-     and v_ipas.computation_status is distinct from 'lc_odoo_done' then
-    raise exception 'ipas_sign: section % can be submitted once the Computation status is LC Odoo Done', public._ipas_section_no(6)
-      using errcode = '22023';
+  -- Section 3 (stored 6) is the Landed Cost check: Purchasing submits it once Landed Cost is
+  -- available and no estimate is left (every payment has its pesos filled in), and not before.
+  if p_section = 6 and p_role = 'prepared' then
+    v_lc := public._ipas_landed_cost(v_ipas.id);
+    if v_lc is null or v_lc ->> 'status' = 'unavailable' then
+      raise exception 'ipas_sign: section % can be submitted once Landed Cost is available', public._ipas_section_no(6)
+        using errcode = '22023';
+    end if;
+    if coalesce((v_lc ->> 'estimate')::boolean, false) then
+      raise exception 'ipas_sign: section % can be submitted once every payment has its pesos filled in; Landed Cost is still an estimate', public._ipas_section_no(6)
+        using errcode = '22023';
+    end if;
   end if;
 
   if exists (
@@ -17379,10 +17388,8 @@ begin
       ) < 3 then
         raise exception 'ipas_sign: Approved needs Received, Noted and Checked first' using errcode = '22023';
       end if;
-      if v_ipas.computation_status not in ('lc_odoo_done', 'checked') then
-        raise exception 'ipas_sign: % can''t be filed until LC Odoo Done: Landed Cost is still provisional, and Filing freezes it as final', v_ipas.number
-          using errcode = '22023';
-      end if;
+      -- Filing waits for section 3 approved (the gate above); that approval is what makes Landed
+      -- Cost final, and Filing freezes it.
     end if;
   end if;
 
@@ -17414,7 +17421,6 @@ begin
     v_stage := 'filed';
 
     perform public._ipas_write_event(v_ipas.id, v_actor, 'filed', jsonb_build_object(
-      'computation_status', v_ipas.computation_status,
       'signoff_id', v_row.id
     ));
   elsif p_role = 'prepared' then
@@ -17609,12 +17615,11 @@ AS $function$
     i.source,
     i.created_at,
     i.updated_at,
+    -- Costs complete: when section 3 (stored 6) last moved, its live Submitted or Approved.
     (
-      select max(e.created_at)
-        from public.ipas_events e
-       where e.ipas_id = i.id
-         and e.kind = 'header_changed'
-         and e.detail #>> '{fields,computation_status,to}' in ('lc_odoo_done', 'checked')
+      select max(s.signed_at)
+        from public.ipas_signoffs s
+       where s.ipas_id = i.id and s.section = 6 and s.role in ('prepared', 'approved') and s.cleared_at is null
     ),
     (
       select max(p.paid_on)
@@ -29262,7 +29267,7 @@ CREATE TRIGGER ipas_filing_clears_hold BEFORE UPDATE OF state ON public.ipas FOR
 CREATE TRIGGER ipas_fill_from_odoo_copy BEFORE INSERT OR UPDATE OF odoo_copy ON public.ipas FOR EACH ROW EXECUTE FUNCTION ipas_fill_from_odoo_copy();
 CREATE TRIGGER ipas_freeze BEFORE DELETE OR UPDATE ON public.ipas FOR EACH ROW EXECUTE FUNCTION ipas_freeze_guard();
 CREATE TRIGGER ipas_guard BEFORE UPDATE ON public.ipas FOR EACH ROW EXECUTE FUNCTION ipas_guard();
-CREATE TRIGGER ipas_lc_clear AFTER UPDATE OF landed_cost_split, computation_status, odoo_copy ON public.ipas FOR EACH ROW EXECUTE FUNCTION ipas_lc_header_changed();
+CREATE TRIGGER ipas_lc_clear AFTER UPDATE OF landed_cost_split, odoo_copy ON public.ipas FOR EACH ROW EXECUTE FUNCTION ipas_lc_header_changed();
 CREATE TRIGGER ipas_receive_items_from_copy AFTER INSERT OR UPDATE OF odoo_copy, odoo_fetched_at ON public.ipas FOR EACH ROW EXECUTE FUNCTION _ipas_receive_items_from_copy();
 CREATE TRIGGER ipas_seed_blank_charges AFTER INSERT ON public.ipas FOR EACH ROW EXECUTE FUNCTION _ipas_seed_blank_charges();
 CREATE CONSTRAINT TRIGGER ipas_sor_rule_on_ipas AFTER INSERT OR UPDATE OF purpose ON public.ipas DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION ipas_enforce_sor_rule();

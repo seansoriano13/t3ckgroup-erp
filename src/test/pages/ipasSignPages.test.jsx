@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, screen, waitFor, within } from "@testing-library/react";
-import toast from "react-hot-toast";
 import { MemoryRouter, Route, Routes, RouterProvider, createMemoryRouter } from "react-router";
 import IpasDetailPage from "@/pages/purchasing/ipas/[id]";
 import { confirmMove, renderWithProviders, setupUser } from "@/test/support";
@@ -48,7 +47,6 @@ function ipas(overrides = {}) {
     odoo_fetched_at: "2026-10-13T02:00:00.000Z",
     state: "open",
     landed_cost_split: "value",
-    computation_status: "encoding",
     ...overrides,
   });
 }
@@ -100,7 +98,6 @@ function stubWide() {
 
 describe("IPAS signing with the evidence in view", () => {
   let purchaser, approver, other;
-  let toastSpy = null;
 
   const originalMatchMedia = window.matchMedia;
 
@@ -123,8 +120,6 @@ describe("IPAS signing with the evidence in view", () => {
 
   afterEach(() => {
     window.matchMedia = originalMatchMedia;
-    toastSpy?.mockRestore();
-    toastSpy = null;
   });
 
   describe("the section blocks", () => {
@@ -234,22 +229,23 @@ describe("IPAS signing with the evidence in view", () => {
     });
 
     it("a failed change in the edit view shows its error in the view's header, and Retry runs it again", async () => {
-      const row = ipas({ computation_status: "encoding" });
+      const row = ipas();
       // The page offers the change to Purchasing; the database refuses it for this caller.
       signIn(purchaser, { purchasing: false });
       const router = renderRouted(row.id);
       const user = setupUser();
 
       await act(() => router.navigate(`/purchasing/ipas/${row.id}?edit=costing`));
-      await user.click(await screen.findByRole("button", { name: "Encoded" }));
+      await user.click(await screen.findByRole("combobox", { name: "Spread charges" }));
+      await user.click(await screen.findByRole("option", { name: "By quantity" }));
       await user.click(screen.getByRole("button", { name: /^Save all/ }));
       const alert = await screen.findByRole("alert");
       expect(within(alert).getByRole("button", { name: "Retry" })).toBeInTheDocument();
-      expect(rowOf(row.id).computation_status).toBe("encoding");
+      expect(rowOf(row.id).landed_cost_split).toBe("value");
 
       signIn(purchaser);
       await user.click(within(alert).getByRole("button", { name: "Retry" }));
-      await waitFor(() => expect(rowOf(row.id).computation_status).toBe("encoded"));
+      await waitFor(() => expect(rowOf(row.id).landed_cost_split).toBe("quantity"));
       await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
     });
 
@@ -343,42 +339,6 @@ describe("IPAS signing with the evidence in view", () => {
       const drawer = await screen.findByRole("region", { name: "1 · Purchasing" });
       expect(within(drawer).getByRole("button", { name: "Edit section" })).toBeInTheDocument();
       expect(within(drawer).queryByRole("button", { name: "Submit section 1" })).not.toBeInTheDocument();
-    });
-
-    it("marks the next LC step with no question, toasts with Undo, and Undo restores the status", async () => {
-      const row = ipas({ computation_status: "encoded" });
-      // No Toaster in the page tests: draw the undoable toast where it is asked for.
-      toastSpy = vi.spyOn(toast, "custom").mockImplementation((render) => {
-        renderWithProviders(render({ id: "undo", visible: true }));
-        return "undo";
-      });
-      renderDetail(row.id);
-      const user = setupUser();
-
-      await user.click(within(await yourMove()).getByRole("button", { name: "Mark LC GS Done" }));
-      // Undoable from its toast, so it asks nothing first.
-      expect(queryOtherDialog()).not.toBeInTheDocument();
-
-      await waitFor(() => expect(rowOf(row.id).computation_status).toBe("lc_gs_done"));
-      expect(toastSpy).toHaveBeenCalled();
-      await user.click(await screen.findByRole("button", { name: "Undo" }));
-
-      await waitFor(() => expect(rowOf(row.id).computation_status).toBe("encoded"));
-    });
-
-    it("goes on to LC Odoo Done from LC GS Done, which makes Landed Cost final", async () => {
-      const row = ipas({ computation_status: "lc_gs_done" });
-      toastSpy = vi.spyOn(toast, "custom").mockImplementation((render) => {
-        renderWithProviders(render({ id: "undo", visible: true }));
-        return "undo";
-      });
-      renderDetail(row.id);
-      const user = setupUser();
-
-      await user.click(within(await yourMove()).getByRole("button", { name: "Mark LC Odoo Done" }));
-
-      await waitFor(() => expect(rowOf(row.id).computation_status).toBe("lc_odoo_done"));
-      expect(within(await yourMove()).queryByRole("button", { name: /^Mark LC/ })).not.toBeInTheDocument();
     });
 
     it("a failed sign-off shows the error under its move, with Retry running it again", async () => {
@@ -573,16 +533,17 @@ describe("IPAS signing with the evidence in view", () => {
 
   // #586: section 3 (stored 6) is a sign-off of its own, shown as section 3.
   describe("section 3, the Landed Cost sign-off", () => {
-    const TITLE = "3 · Computation status & Landed Cost";
+    const TITLE = "3 · Landed Cost";
 
-    it("offers no Submit before LC Odoo Done, and Submit once it is reached", async () => {
-      const early = ipas({ computation_status: "lc_gs_done" });
+    it("offers no Submit until Landed Cost is available with no estimate, and Submit once it is", async () => {
+      // A USD PO with no payment: Landed Cost is not available yet.
+      const early = ipas({ odoo_copy: { ...poCopy("P09998"), po: { ...poCopy("P09998").po, currency: "USD" } } });
       const view = renderDetail(early.id, "costing");
       await screen.findByRole("region", { name: TITLE });
       expect(within(await yourMove()).queryByRole("button", { name: /^Submit section 3/ })).not.toBeInTheDocument();
       view.unmount();
 
-      const ready = ipas({ computation_status: "lc_odoo_done" });
+      const ready = ipas();
       renderDetail(ready.id, "costing");
       const open = await screen.findByRole("region", { name: TITLE });
       expect(within(open).queryByRole("button", { name: /^Submit section 3/ })).not.toBeInTheDocument();
@@ -590,7 +551,7 @@ describe("IPAS signing with the evidence in view", () => {
     });
 
     it("submits as section 3, stored as section 6, and tells the section 3 list", async () => {
-      const row = ipas({ computation_status: "lc_odoo_done" });
+      const row = ipas();
       onList("s6_approved", other);
       renderDetail(row.id, "costing");
       const user = setupUser();
@@ -606,7 +567,7 @@ describe("IPAS signing with the evidence in view", () => {
     });
 
     it("lets a section 3 list member approve it, but not the person who submitted it", async () => {
-      const row = ipas({ computation_status: "lc_odoo_done" });
+      const row = ipas();
       onList("s6_approved", approver, purchaser);
       signoff(row.id, 6, "prepared", purchaser);
 
@@ -629,7 +590,7 @@ describe("IPAS signing with the evidence in view", () => {
     });
 
     it("reads Submitted and Approved with who gave them, in the section's body", async () => {
-      const row = ipas({ computation_status: "lc_odoo_done" });
+      const row = ipas();
       signoff(row.id, 6, "prepared", purchaser);
       signoff(row.id, 6, "approved", approver);
       renderDetail(row.id, "costing");

@@ -75,7 +75,6 @@ function standingOf(summary, facts, rules, today) {
       source: facts.source,
       createdAt: facts.created_at,
       updatedAt: facts.updated_at,
-      computationStatus: summary.computationStatus,
       costsCompletedAt: facts.costs_completed_at,
       section3Submitted: section3.submitted,
       section3Approved: section3.approved,

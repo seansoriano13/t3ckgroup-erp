@@ -129,7 +129,7 @@ function SectionBody({ sectionKey, ipas, form, set, blocks, disabled, onEditPurp
     case "costing":
       return (
         <Embedded>
-          <CostingFields ipas={ipas} form={form} set={set} canChange={money.can.change} canSetStatus={money.can.setStatus} />
+          <CostingFields ipas={ipas} form={form} set={set} canChange={money.can.change} />
           <Embedded>{blocks.signoffs6}</Embedded>
         </Embedded>
       );
@@ -231,7 +231,7 @@ const emptyAdded = () => ({ payments: [], charges: [], documents: [] });
 
 /**
  * `blocks` holds the sign-off and filing bodies (signoffs1, signoffs3, filing); the rest is typed here.
- * `can` is what this person may type: { change, record, tickFinance, setStatus(from, to) }.
+ * `can` is what this person may type: { change, record, tickFinance }.
  * `onSave(plan)` stores the typed changes and resolves when they are in (a failure carries
  * `doneKeys`, the new or changed rows already stored); `onBack()` leaves.
  */
