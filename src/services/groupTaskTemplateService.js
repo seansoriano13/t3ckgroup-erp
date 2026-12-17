@@ -1,4 +1,5 @@
 import { supabase } from "../lib/supabase";
+import { fetchAllRows } from "../lib/fetchAllRows";
 import { cleanChecklistForSave } from "@/utils/checklist";
 
 export const groupTaskTemplateService = {
@@ -166,12 +167,15 @@ export const groupTaskTemplateService = {
   // getGroupTasks' existing "fetch small, aggregate in JS" pattern for this
   // same table rather than introducing this codebase's first SQL view.
   async getUsageStats() {
-    const { data, error } = await supabase
-      .from("committee_tasks")
-      .select("template_id, created_at")
-      .not("template_id", "is", null);
-
-    if (error) throw error;
+    // Read in pages: the server stops a list at 1,000 rows without an error,
+    // which undercounted how often a template was used.
+    const data = await fetchAllRows(() =>
+      supabase
+        .from("committee_tasks")
+        .select("template_id, created_at")
+        .not("template_id", "is", null)
+        .order("id", { ascending: true }),
+    );
 
     const stats = {};
     for (const row of data) {

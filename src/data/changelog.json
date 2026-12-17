@@ -1,5 +1,87 @@
 [
     {
+        "date": "2026-12-16",
+        "time": "17:15",
+        "title": "Activity Log search works with common words",
+        "version": "1.56.0",
+        "modules": [
+            "tasks"
+        ],
+        "changes": [
+            "Searching the Task Logs or Group Task Logs for a common word, or even a single letter, no longer leaves the log stuck on Loading. When many tasks match, the search uses the newest ones."
+        ]
+    },
+    {
+        "date": "2026-12-16",
+        "time": "16:53",
+        "title": "SOR lists and bulk task approvals keep working for busy people",
+        "version": "1.55.0",
+        "modules": [
+            "sales",
+            "tasks"
+        ],
+        "changes": [
+            "My SORs no longer fails to load for someone on a few hundred SORs",
+            "The SORs list's check for blocked deals works again when hundreds of deals are moving",
+            "When a Sales Flow gets a new version, the offer to move SORs up now counts, lists and moves every SOR, not just the first 1,000",
+            "Approving hundreds of tasks at once now still tells each person their tasks were approved"
+        ]
+    },
+    {
+        "date": "2026-12-16",
+        "time": "16:14",
+        "title": "Order Monitoring and Transmittals keep working with long lists",
+        "version": "1.54.0",
+        "modules": [
+            "purchasing"
+        ],
+        "changes": [
+            "Order Monitoring and the Purchasing dashboard no longer fail to load once there are a few hundred IPAS",
+            "The Transmittals list now shows every slip, not just the first 1,000",
+            "Delivery deadlines and section 3 sign-offs now count every order on a long list",
+            "Approvers now see every IPAS waiting on them, even when many open IPAS have sign-offs",
+            "Each IPAS again lists its SORs in reference order"
+        ]
+    },
+    {
+        "date": "2026-12-16",
+        "time": "10:48",
+        "title": "More long lists now show every record",
+        "version": "1.53.0",
+        "modules": [
+            "purchasing",
+            "sales"
+        ],
+        "changes": [
+            "More lists stopped at the first 1,000 records and quietly left the rest out. They now load every record.",
+            "This covers the Purchase Requests list, the Canvasses list, the Costing Matrix, Standalone and Technical lists, and how often each group task template was used.",
+            "On the IPAS list, a long list could show the wrong status for some IPAS. The status is now right however long the list is."
+        ]
+    },
+    {
+        "date": "2026-12-16",
+        "time": "09:59",
+        "title": "Long lists now show every record",
+        "version": "1.52.0",
+        "changes": [
+            "Some lists stopped at the first 1,000 records and quietly left the rest out. They now load every record.",
+            "This covers the SOR lists (including Retail, Archived and Deleted), the Commission dashboard totals, the Purchasing Dashboard, HR time off for a quarter, a year or a custom range, and Group Tasks."
+        ]
+    },
+    {
+        "date": "2026-12-15",
+        "time": "17:42",
+        "title": "Approval status in the Purchase Requests list",
+        "version": "1.51.0",
+        "modules": [
+            "purchasing.queue"
+        ],
+        "changes": [
+            "The Purchase Requests list has a new Approval column. It shows whether each request is waiting for approval, approved or declined, so you can see it without opening the request.",
+            "Requests opened before approvals started show a dash. The Excel export includes the approval too."
+        ]
+    },
+    {
         "date": "2026-12-15",
         "time": "17:45",
         "title": "December update: repeating Activities, Memos to sign and a Files page",

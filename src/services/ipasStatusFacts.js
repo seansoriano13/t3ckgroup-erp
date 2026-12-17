@@ -1,9 +1,10 @@
 import { supabase } from "../lib/supabase";
+import { fetchAllRows, PAGE_SIZE } from "../lib/fetchAllRows";
 import { IPAS_COSTING_SECTION, IPAS_REQUEST_SECTION, IPAS_SIGNOFF_ROLE } from "../constants/ipas";
 import { section3StateOf } from "../utils/ipasSignoffs";
 
 // Past this many ids the sign-off read asks for every live section 1 and 3 sign-off
-// instead: a long `in` list would overrun the URL, and the table is small.
+// instead: a long `in` list would overrun the URL. That read is paged.
 const IN_LIST_LIMIT = 50;
 
 /**
@@ -13,9 +14,19 @@ const IN_LIST_LIMIT = 50;
 export async function readWorkedOn(ids) {
   if (!ids?.length) return new Set();
   const wanted = new Set(ids);
-  const { data, error } = await supabase.rpc("ipas_worked_on", { p_ipas_ids: ids });
-  if (error) throw error;
-  return new Set((data ?? []).filter((id) => wanted.has(id)));
+  // One mark per IPAS, so asking for at most PAGE_SIZE ids at a time keeps each
+  // answer under the server's 1,000-row cap.
+  const chunks = [];
+  for (let i = 0; i < ids.length; i += PAGE_SIZE) chunks.push(ids.slice(i, i + PAGE_SIZE));
+  const answers = await Promise.all(
+    chunks.map((chunk) => supabase.rpc("ipas_worked_on", { p_ipas_ids: chunk })),
+  );
+  const marked = [];
+  for (const { data, error } of answers) {
+    if (error) throw error;
+    marked.push(...(data ?? []));
+  }
+  return new Set(marked.filter((id) => wanted.has(id)));
 }
 
 /**
@@ -31,20 +42,25 @@ export async function readIpasStatusFacts(ids) {
   if (!ids?.length) return { section1Started: new Set(), section3Approved: new Set(), workedOn: new Set() };
   const wanted = new Set(ids);
 
-  let signoffQuery = supabase
-    .from("ipas_signoffs")
-    .select("ipas_id, section, role")
-    .in("section", [IPAS_REQUEST_SECTION, IPAS_COSTING_SECTION])
-    .in("role", [IPAS_SIGNOFF_ROLE.PREPARED, IPAS_SIGNOFF_ROLE.APPROVED])
-    .is("cleared_at", null);
-  if (ids.length <= IN_LIST_LIMIT) signoffQuery = signoffQuery.in("ipas_id", ids);
+  // Read in pages: an IPAS has up to four of these sign-offs, so past about 250
+  // IPAS the rows ran over the server's 1,000-row cap and the rest were lost.
+  const signoffRows = fetchAllRows(() => {
+    let signoffQuery = supabase
+      .from("ipas_signoffs")
+      .select("ipas_id, section, role")
+      .in("section", [IPAS_REQUEST_SECTION, IPAS_COSTING_SECTION])
+      .in("role", [IPAS_SIGNOFF_ROLE.PREPARED, IPAS_SIGNOFF_ROLE.APPROVED])
+      .is("cleared_at", null)
+      .order("id", { ascending: true });
+    if (ids.length <= IN_LIST_LIMIT) signoffQuery = signoffQuery.in("ipas_id", ids);
+    return signoffQuery;
+  });
 
-  const [signoffs, workedOn] = await Promise.all([signoffQuery, readWorkedOn(ids)]);
-  if (signoffs.error) throw signoffs.error;
+  const [signoffs, workedOn] = await Promise.all([signoffRows, readWorkedOn(ids)]);
 
   const section1Started = new Set();
   const section3Roles = new Map();
-  for (const row of signoffs.data ?? []) {
+  for (const row of signoffs) {
     if (!wanted.has(row.ipas_id)) continue;
     if (Number(row.section) === IPAS_REQUEST_SECTION) section1Started.add(row.ipas_id);
     else {

@@ -1,4 +1,5 @@
 import { supabase } from "../lib/supabase";
+import { fetchAllRows, fetchAllRowsIn } from "../lib/fetchAllRows";
 import { functionErrorMessage } from "../lib/functionErrors";
 import { systemAuditLogService } from "./systemAuditLogService";
 import { itemsForVisit, shapeSorOverview } from "../utils/sorPurchaseRequest";
@@ -1703,11 +1704,14 @@ async function planVersionUpdate(ids, targetSnapshotId) {
     .eq("id", targetSnapshotId)
     .single();
   if (targetError) throw targetError;
-  const { data: sors, error: sorError } = await supabase
-    .from("sales_opportunities")
-    .select("id, sales_reference, project_title, client_name, sale_type_id, deal_owner_id, flow_stage_id, flow_snapshot_id")
-    .in("id", ids);
-  if (sorError) throw sorError;
+  // A chunk of ids at a time: hundreds of picked SORs in one address pass its length limit.
+  const sors = await fetchAllRowsIn(ids, (chunk) =>
+    supabase
+      .from("sales_opportunities")
+      .select("id, sales_reference, project_title, client_name, sale_type_id, deal_owner_id, flow_stage_id, flow_snapshot_id")
+      .in("id", chunk)
+      .order("id"),
+  );
   // The Sale Type is its own row; the action templates want its name (#882).
   const saleTypeIds = [...new Set((sors || []).map((o) => o.sale_type_id).filter(Boolean))];
   const { data: saleTypes, error: saleTypeError } = saleTypeIds.length
@@ -1903,12 +1907,15 @@ async function versionMoveCandidates(targetSnapshotId) {
   if (earlier.length === 0) return none;
   const majorOf = new Map(earlier.map((s) => [s.id, s.version]));
 
-  const { data: deals, error: dealsError } = await supabase
-    .from("sales_opportunities")
-    .select("id, flow_snapshot_id, flow_stage_id")
-    .in("flow_snapshot_id", [...majorOf.keys()])
-    .neq("is_deleted", true);
-  if (dealsError) throw dealsError;
+  // Paged: an older version can hold more than the 1,000 SORs one read returns.
+  const deals = await fetchAllRows(() =>
+    supabase
+      .from("sales_opportunities")
+      .select("id, flow_snapshot_id, flow_stage_id")
+      .in("flow_snapshot_id", [...majorOf.keys()])
+      .neq("is_deleted", true)
+      .order("id"),
+  );
 
   const targetStageIds = new Set((targetSnapshot.snapshot_data?.stages || []).map((st) => st.id));
   const eligible = (deals || []).filter((d) => targetStageIds.has(d.flow_stage_id));
@@ -2038,17 +2045,18 @@ export const opportunityService = {
    * watched.
    */
   async getOpportunities() {
-    const { data, error } = await supabase
-      .from("sales_opportunities")
-      .select(PARTICIPANT_SELECT)
-      .neq("is_deleted", true)
-      .eq("is_scratch", false)
-      .eq("is_retail", false)
-      .order("registration_date", { ascending: false })
-      .order("created_at", { ascending: false });
-
-    if (error) throw error;
-    return data || [];
+    // Read in pages: the server stops a list at 1,000 rows without an error.
+    return fetchAllRows(() =>
+      supabase
+        .from("sales_opportunities")
+        .select(PARTICIPANT_SELECT)
+        .neq("is_deleted", true)
+        .eq("is_scratch", false)
+        .eq("is_retail", false)
+        .order("registration_date", { ascending: false })
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: true }),
+    );
   },
 
   /**
@@ -2070,17 +2078,17 @@ export const opportunityService = {
   },
 
   async getRetailOpportunities() {
-    const { data, error } = await supabase
-      .from("sales_opportunities")
-      .select(
-        "id, sales_reference, client_name, project_title, expected_value, registration_date, lead_source, created_at",
-      )
-      .neq("is_deleted", true)
-      .eq("is_retail", true)
-      .order("registration_date", { ascending: false });
-
-    if (error) throw error;
-    return data || [];
+    return fetchAllRows(() =>
+      supabase
+        .from("sales_opportunities")
+        .select(
+          "id, sales_reference, client_name, project_title, expected_value, registration_date, lead_source, created_at",
+        )
+        .neq("is_deleted", true)
+        .eq("is_retail", true)
+        .order("registration_date", { ascending: false })
+        .order("id", { ascending: true }),
+    );
   },
 
   async getOpportunityById(id) {
@@ -2912,13 +2920,14 @@ export const opportunityService = {
     if (snapshotError) throw snapshotError;
     const ids = (snapshots || []).map((s) => s.id);
     if (ids.length === 0) return 0;
-    const { data: deals, error } = await supabase
+    // Counted by the server: a list of rows would stop at 1,000.
+    const { count, error } = await supabase
       .from("sales_opportunities")
-      .select("id")
+      .select("id", { count: "exact", head: true })
       .in("flow_snapshot_id", ids)
       .neq("is_deleted", true);
     if (error) throw error;
-    return (deals || []).length;
+    return count ?? 0;
   },
 
   async countOpportunitiesEligibleForVersionMove(targetSnapshotId) {
@@ -2949,13 +2958,14 @@ export const opportunityService = {
     if (snapshotError) throw snapshotError;
     const ids = (snapshots || []).map((s) => s.id);
     if (ids.length === 0) return 0;
-    const { data: deals, error } = await supabase
+    // Counted by the server: a list of rows would stop at 1,000.
+    const { count, error } = await supabase
       .from("sales_opportunities")
-      .select("id")
+      .select("id", { count: "exact", head: true })
       .in("flow_snapshot_id", ids)
       .neq("is_deleted", true);
     if (error) throw error;
-    return (deals || []).length;
+    return count ?? 0;
   },
 
   /**
@@ -3014,12 +3024,13 @@ export const opportunityService = {
   async listOpportunitiesEligibleForVersionMove(targetSnapshotId) {
     const ids = await eligibleOpportunityIdsForVersionMove(targetSnapshotId);
     if (ids.length === 0) return [];
-    const { data, error } = await supabase
-      .from("sales_opportunities")
-      .select("id, sales_reference, client_name, project_title")
-      .in("id", ids);
-    if (error) throw error;
-    return data || [];
+    return fetchAllRowsIn(ids, (chunk) =>
+      supabase
+        .from("sales_opportunities")
+        .select("id, sales_reference, client_name, project_title")
+        .in("id", chunk)
+        .order("id"),
+    );
   },
 
   /**
@@ -3130,21 +3141,20 @@ export const opportunityService = {
    * guessing.
    */
   async getDeletedOpportunities(actorId, { isSuperAdmin = false } = {}) {
-    let query = supabase
-      .from("sales_opportunities")
-      .select(`${PARTICIPANT_SELECT}, deleted_by_employee:employees!sales_opportunities_deleted_by_fkey(id, name, avatar_path)`)
-      .eq("is_deleted", true)
-      .eq("is_scratch", false)
-      .order("deleted_at", { ascending: false, nullsFirst: false });
-
-    if (!isSuperAdmin) {
-      if (!actorId) return [];
-      query = query.or(`deal_owner_id.eq.${actorId},registered_by.eq.${actorId}`);
-    }
-
-    const { data, error } = await query;
-    if (error) throw error;
-    return data || [];
+    if (!isSuperAdmin && !actorId) return [];
+    return fetchAllRows(() => {
+      let query = supabase
+        .from("sales_opportunities")
+        .select(`${PARTICIPANT_SELECT}, deleted_by_employee:employees!sales_opportunities_deleted_by_fkey(id, name, avatar_path)`)
+        .eq("is_deleted", true)
+        .eq("is_scratch", false);
+      if (!isSuperAdmin) {
+        query = query.or(`deal_owner_id.eq.${actorId},registered_by.eq.${actorId}`);
+      }
+      return query
+        .order("deleted_at", { ascending: false, nullsFirst: false })
+        .order("id", { ascending: true });
+    });
   },
 
   /**
@@ -4207,10 +4217,12 @@ export const opportunityService = {
   /** #478: `sor_my_sors_facets` keyed by SOR — the SOR code, client, Sales Flow and last activity. */
   async getMySorsFacets(opportunityIds) {
     if (!opportunityIds?.length) return {};
-    const { data, error } = await supabase.rpc("sor_my_sors_facets", { p_opportunity_ids: opportunityIds });
-    if (error) throw error;
+    // Paged: one row per SOR, and someone can be on more than the 1,000 rows one call returns.
+    const data = await fetchAllRows(() =>
+      supabase.rpc("sor_my_sors_facets", { p_opportunity_ids: opportunityIds }).order("opportunity_id"),
+    );
     return Object.fromEntries(
-      (data || []).map((r) => [
+      data.map((r) => [
         r.opportunity_id,
         { sorCode: r.sor_code ?? null, clientName: r.client_name ?? null, saleTypeName: r.sale_type_name ?? null, lastActivityAt: r.last_activity_at ?? null },
       ]),
@@ -4224,11 +4236,9 @@ export const opportunityService = {
    */
   async getMySorsStageColors(opportunityIds) {
     if (!opportunityIds?.length) return {};
-    const { data: opps, error } = await supabase
-      .from("sales_opportunities")
-      .select("id, flow_stage_id, flow_snapshot_id")
-      .in("id", opportunityIds);
-    if (error) throw error;
+    const opps = await fetchAllRowsIn(opportunityIds, (chunk) =>
+      supabase.from("sales_opportunities").select("id, flow_stage_id, flow_snapshot_id").in("id", chunk).order("id"),
+    );
     const snapshotIds = [...new Set((opps || []).map((o) => o.flow_snapshot_id).filter(Boolean))];
     if (!snapshotIds.length) return {};
     const { data: snaps, error: snapError } = await supabase
@@ -4335,13 +4345,11 @@ export const opportunityService = {
   /** #1193: which of these SORs are archived. Archived SORs leave My work, the List and the Board. */
   async getArchivedAmong(opportunityIds) {
     if (!opportunityIds?.length) return [];
-    const { data, error } = await supabase
-      .from("sales_opportunities")
-      .select("id")
-      .in("id", opportunityIds)
-      .not("archived_at", "is", null);
-    if (error) throw error;
-    return (data || []).map((r) => r.id);
+    // A chunk of ids at a time: someone on hundreds of SORs would pass the address length limit.
+    const rows = await fetchAllRowsIn(opportunityIds, (chunk) =>
+      supabase.from("sales_opportunities").select("id").in("id", chunk).not("archived_at", "is", null).order("id"),
+    );
+    return rows.map((r) => r.id);
   },
 
   /** #1193: archives or un-archives an SOR. Super Admin only; the database refuses anyone else. */
@@ -4356,15 +4364,16 @@ export const opportunityService = {
 
   /** #1193: the Archived tab. Live (not deleted, not scratch) archived SORs, newest archive first. */
   async getArchivedOpportunities() {
-    const { data, error } = await supabase
-      .from("sales_opportunities")
-      .select(`${PARTICIPANT_SELECT}, archived_by_employee:employees!sales_opportunities_archived_by_fkey(id, name, avatar_path)`)
-      .not("archived_at", "is", null)
-      .neq("is_deleted", true)
-      .eq("is_scratch", false)
-      .order("archived_at", { ascending: false });
-    if (error) throw error;
-    return data || [];
+    return fetchAllRows(() =>
+      supabase
+        .from("sales_opportunities")
+        .select(`${PARTICIPANT_SELECT}, archived_by_employee:employees!sales_opportunities_archived_by_fkey(id, name, avatar_path)`)
+        .not("archived_at", "is", null)
+        .neq("is_deleted", true)
+        .eq("is_scratch", false)
+        .order("archived_at", { ascending: false })
+        .order("id", { ascending: true }),
+    );
   },
 
   /**
@@ -4464,9 +4473,10 @@ export const opportunityService = {
    */
   async getLockedSummaries(opportunityIds) {
     if (!opportunityIds?.length) return {};
-    const { data, error } = await supabase.rpc("sor_locked_summaries", { p_opportunity_ids: opportunityIds });
-    if (error) throw error;
-    return Object.fromEntries((data || []).map((r) => [r.opportunity_id, r]));
+    const data = await fetchAllRows(() =>
+      supabase.rpc("sor_locked_summaries", { p_opportunity_ids: opportunityIds }).order("opportunity_id"),
+    );
+    return Object.fromEntries(data.map((r) => [r.opportunity_id, r]));
   },
 
   /**
@@ -4852,29 +4862,27 @@ export const opportunityService = {
     const opportunityIds = opportunities.map((o) => o.id);
     const conditionIds = uniqueConditions.map((r) => r.id);
 
-    const [
-      { data: statusRows, error: statusError },
-      logs,
-      { data: memberRows, error: memberError },
-      groups,
-    ] = await Promise.all([
-      supabase
-        .from("sor_condition_status")
-        .select("*")
-        .in("opportunity_id", opportunityIds)
-        .in("condition_id", conditionIds),
+    // The register can hold hundreds of moving SORs: their ids go a chunk at a
+    // time (one address would pass its length limit) and each chunk is paged.
+    // The condition ids are matched here, so they don't lengthen the address.
+    const wantedConditions = new Set(conditionIds);
+    const [statusRows, logs, memberRows, groups] = await Promise.all([
+      fetchAllRowsIn(opportunityIds, (chunk) =>
+        supabase.from("sor_condition_status").select("*").in("opportunity_id", chunk).order("id"),
+      ).then((rows) => rows.filter((row) => wantedConditions.has(row.condition_id))),
       // Only notes that carry a file: `attachmentsFromLog` reads nothing else.
       logsForSors(opportunityIds, (query) => query.not("metadata->attachments", "is", null)),
-      supabase
-        .from("sales_opportunity_members")
-        .select(
-          "opportunity_id, employee_id, added_at, employee:employees!sales_opportunity_members_employee_id_fkey(department, sub_department)",
-        )
-        .in("opportunity_id", opportunityIds),
+      fetchAllRowsIn(opportunityIds, (chunk) =>
+        supabase
+          .from("sales_opportunity_members")
+          .select(
+            "opportunity_id, employee_id, added_at, employee:employees!sales_opportunity_members_employee_id_fkey(department, sub_department)",
+          )
+          .in("opportunity_id", chunk)
+          .order("id"),
+      ),
       employeeGroupService.list(),
     ]);
-    if (statusError) throw statusError;
-    if (memberError) throw memberError;
 
     const attachmentsByOpportunity = {};
     for (const log of logs || []) {

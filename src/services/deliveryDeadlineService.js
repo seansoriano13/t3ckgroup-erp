@@ -1,4 +1,5 @@
 import { supabase } from "../lib/supabase";
+import { fetchAllRows } from "../lib/fetchAllRows";
 import { IPAS_ERROR } from "../constants/ipas";
 import { IpasError } from "./ipasService";
 import { DEFAULT_NEAR_DAYS, INVALID_NEAR_DAYS_MESSAGE, isValidNearDays } from "../utils/deliveryDeadline";
@@ -19,9 +20,16 @@ export const deliveryDeadlineService = {
   async forSors(opportunityIds) {
     const ids = [...new Set((opportunityIds ?? []).filter(Boolean))];
     if (ids.length === 0) return new Map();
-    const { data, error } = await supabase.rpc("sor_delivery_deadlines", { p_opportunity_ids: ids });
-    if (error) return new Map();
-    return new Map((data ?? []).map((row) => [row.opportunity_id, { dueAt: row.due_at, days: row.days }]));
+    // Paged: a long order list has more than the 1,000 rows one call returns.
+    let data;
+    try {
+      data = await fetchAllRows(() =>
+        supabase.rpc("sor_delivery_deadlines", { p_opportunity_ids: ids }).order("opportunity_id"),
+      );
+    } catch {
+      return new Map();
+    }
+    return new Map(data.map((row) => [row.opportunity_id, { dueAt: row.due_at, days: row.days }]));
   },
 
   /** N, the days before the deadline at which an unreceived order is near. Falls back to DEFAULT_NEAR_DAYS. */
