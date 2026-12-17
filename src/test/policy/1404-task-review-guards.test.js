@@ -119,15 +119,15 @@ describe("an employee cannot review their own task", () => {
     })
 
     it("lets the head of the same department review it", async () => {
+        // Since #1529 the head grades through the task's Approval (its "grade" step), not by writing the task.
         const head = await clientFor("head")
         const id = await newTask({ status: "AWAITING APPROVAL" })
 
-        const res = await tryUpdate(head, "tasks", id, {
-            status: "COMPLETED",
-            grade: 4,
-            evaluated_by: ids.head,
+        const { error } = await head.rpc("approval_answer", {
+            p_type: "task", p_record: id, p_step: "grade", p_answer: "approved", p_reason: null, p_detail: { grade: 4 },
         })
-        expect(res.affected).toBe(1)
+        expect(error).toBeNull()
+        expect(await taskRow(id)).toMatchObject({ status: "COMPLETED", grade: 4 })
     })
 })
 

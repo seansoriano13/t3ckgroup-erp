@@ -45,6 +45,19 @@ async function read(table, id) {
     return data
 }
 
+/**
+ * Since #1529 a person cannot call a decision function (EXECUTE is revoked), and the only way to decide is the
+ * Approval, which asks HR at its "hr" step and refuses the applicant. Both doors, for one person.
+ */
+async function decideBothDoors(who, id, args) {
+    const client = await clientFor(who)
+    const direct = await client.rpc("decide_overtime_request", { p_request_id: id, ...args })
+    const answered = await client.rpc("approval_answer", {
+        p_type: "overtime", p_record: id, p_step: "hr", p_answer: "approved", p_reason: null, p_detail: { credit: "offset" },
+    })
+    return { direct: direct.error, answered: answered.error }
+}
+
 describe("#1318 filing", () => {
     it("a request filed as already approved is saved undecided", async () => {
         const client = await clientFor("ordinary")
@@ -139,15 +152,14 @@ describe("#1318 the routed head", () => {
             head_id: ids.subHead,
             head_status: "APPROVED",
         })
-        const client = engineCaller("subHead")
-        const { error } = await client.rpc("decide_overtime_request", {
-            p_request_id: id,
+        const { direct, answered } = await decideBothDoors("subHead", id, {
             p_status: "APPROVED_PAID",
             p_approved_hours: 30,
             p_hr_notes: null,
             p_hr_id: ids.subHead,
         })
-        expect(error).not.toBeNull()
+        expect(direct).not.toBeNull()
+        expect(answered?.code).toBe("42501")
         const row = await read("overtime_requests", id)
         expect(row.status).toBe("PENDING")
         expect(row.approved_hours).toBeNull()
@@ -194,15 +206,14 @@ describe("#1318 the requester", () => {
             date: "2026-05-20",
             head_status: "APPROVED",
         })
-        const client = engineCaller("leaveManager")
-        const { error } = await client.rpc("decide_overtime_request", {
-            p_request_id: id,
+        const { direct, answered } = await decideBothDoors("leaveManager", id, {
             p_status: "APPROVED_PAID",
             p_approved_hours: 2,
             p_hr_notes: null,
             p_hr_id: ids.leaveManager,
         })
-        expect(error).not.toBeNull()
+        expect(direct).not.toBeNull()
+        expect(answered?.code).toBe("42501")
         expect((await read("overtime_requests", id)).status).toBe("PENDING")
     })
 

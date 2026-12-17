@@ -9,7 +9,7 @@
  */
 import { describe, it, expect, afterAll, afterEach, beforeAll } from "vitest"
 import { clientFor, ensureCastLoaded, ids } from "./support/cast.js"
-import { serviceClient } from "./support/stack.js"
+import { serviceClient, sql } from "./support/stack.js"
 import { purgeEngine, runApprovalContract } from "./support/approvalContract.js"
 import { MARKER, makeTask } from "./support/rows.js"
 
@@ -58,6 +58,26 @@ const oldVerify = async (id, who, notes = "", operator = false) =>
 const oldReturn = async (id, who, reason, operator = false) =>
     (await asWho(who, operator)).from("tasks").update({ status: "NOT APPROVED", hr_verified: false, hr_remarks: reason, edited_by: ids[who], edited_at: new Date().toISOString() }).eq("id", id)
 
+// An operator's script verifying a task: no signed-in person, so the engine takes the write as the operator's. The
+// task's own trigger (protect_task_verification) asks for an HR mailbox in the token, so the script carries HR's email
+// and no user id. The service role alone has no email and is refused by that trigger, as it always was.
+const operatorVerify = async (id) => {
+    const { data: hr } = await svc().from("employees").select("email").eq("id", ids.hr).single()
+    const c = await sql().connect()
+    try {
+        await c.query("begin")
+        await c.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ email: hr.email, role: "service_role" })])
+        await c.query("update public.tasks set hr_verified = true, hr_verified_at = now(), hr_remarks = '', edited_at = now() where id = $1", [id])
+        await c.query("commit")
+        return { error: null }
+    } catch (e) {
+        await c.query("rollback").catch(() => {})
+        return { error: { code: e.code, message: e.message } }
+    } finally {
+        c.release()
+    }
+}
+
 const cleanUp = async () => {
     const ours = created.splice(0)
     if (ours.length) {
@@ -101,7 +121,7 @@ runApprovalContract({
         return { error: r.error }
     },
     oldFieldWrite: async (id, a) => {
-        const r = a === "approved" ? await oldVerify(id, "hr", "", true) : await oldReturn(id, "hr", "No", true)
+        const r = a === "approved" ? await operatorVerify(id) : await oldReturn(id, "hr", "No", true)
         if (r.error) throw r.error
     },
 })

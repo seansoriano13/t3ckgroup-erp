@@ -138,11 +138,35 @@ async function approvedThrough(ipas, sections = [1, 3, 6, 8]) {
     }
 }
 
+/**
+ * Filing's one Check, as the app gives it (#1173): `ipas_sign_check`, an answer to the Filing Approval. It gives
+ * whichever of Received, Noted and Checked are still missing. Since #1529 it is the only way to complete the three;
+ * Received and Noted alone may still be given with `ipas_sign`, as the IPAS page offers them.
+ */
+async function checkOk(who, ipasId) {
+    const { data, error } = await rpc(who, "ipas_sign_check", { p_ipas_id: ipasId })
+    if (error) throw new Error(`ipas_sign_check ${who}: ${error.message}`)
+    return data
+}
+
 /** Everything short of Approved in section 7. */
 async function receivedNotedChecked(ipas) {
     await signOk("finance", ipas.id, 7, "received")
     await signOk("ordinary", ipas.id, 7, "noted")
-    await signOk("support", ipas.id, 7, "checked")
+    await checkOk("support", ipas.id)
+}
+
+/**
+ * The "approval needed" bells the engine sent for an IPAS (the database tells the next list itself since the engine;
+ * the functions return no one to tell). `work` runs between clearing them and reading them, so only its bells come
+ * back, as sorted recipient ids. `type` narrows them to one Approval, e.g. "IPAS_FILING".
+ */
+async function bellsFrom(ipasId, work, type = null) {
+    await svc().from("notifications").delete().eq("reference_id", ipasId).like("type", "IPAS_%_APPROVAL_NEEDED")
+    const result = await work()
+    const { data } = await svc().from("notifications").select("recipient_id, type").eq("reference_id", ipasId)
+        .like("type", type ? `${type}_APPROVAL_NEEDED` : "IPAS_%_APPROVAL_NEEDED")
+    return { result, told: (data ?? []).map((n) => n.recipient_id).sort() }
 }
 
 /** A filed IPAS with a payment, a charge, bank details and (for a project) an SOR. */
@@ -269,11 +293,10 @@ describe("section 7: the order", () => {
         expect((await setStatus(ipas.id, "lc_odoo_done")).error).toBeNull()
         await approvedThrough(ipas, [1, 3, 8])
         await signOk("outsider", ipas.id, 6, "prepared")
-        const last = await signOk("ipasSigner", ipas.id, 6, "approved")
-        expect(last.stage).toBe("received_ready")
-        // The Received list, and never the person who just approved.
-        expect(last.notify_ids).toContain(ids.finance)
-        expect(last.notify_ids).not.toContain(ids.ipasSigner)
+        // Filing opens: the engine asks its Check list (the Received list among them), never the person who just approved.
+        const { told } = await bellsFrom(ipas.id, () => signOk("ipasSigner", ipas.id, 6, "approved"), "IPAS_FILING")
+        expect(told).toContain(ids.finance)
+        expect(told).not.toContain(ids.ipasSigner)
     })
 
     it("tells nobody when section 3 is approved first and a section 1 or 2 is still open (#590)", async () => {
@@ -294,9 +317,10 @@ describe("section 7: the order", () => {
             expect(error?.message).toMatch(/Received comes first/)
         }
 
+        // Checked before Noted; the last of the three comes with the Check (ipas_sign_check), as the app gives it.
         await signOk("finance", ipas.id, 7, "received")
         await signOk("support", ipas.id, 7, "checked")
-        await signOk("ordinary", ipas.id, 7, "noted")
+        await checkOk("ordinary", ipas.id)
         expect(await liveKeys(ipas.id)).toEqual(
             ["1/approved", "1/prepared", "3/approved", "3/prepared", "6/approved", "6/prepared", "7/checked", "7/noted", "7/received", "8/approved"],
         )
@@ -394,45 +418,40 @@ describe("who each step notifies", () => {
         const ipas = await raise()
         await setStatus(ipas.id, "lc_odoo_done")
 
-        const a = await signOk("outsider", ipas.id, 1, "prepared")
-        expect(a).toMatchObject({ stage: "section_prepared", notify_ids: [ids.ipasSigner] })
-        const b = await signOk("ipasSigner", ipas.id, 1, "approved")
-        expect(b).toMatchObject({ stage: null, notify_ids: [] })
-        await signOk("outsider", ipas.id, 3, "prepared")
+        const step = (work) => bellsFrom(ipas.id, work).then((r) => r.told)
+
+        // Submitted: that section's approval list.
+        expect(await step(() => signOk("outsider", ipas.id, 1, "prepared"))).toEqual([ids.ipasSigner])
+        expect(await step(() => signOk("ipasSigner", ipas.id, 1, "approved"))).toEqual([])
+        expect(await step(() => signOk("outsider", ipas.id, 3, "prepared"))).toEqual([ids.ipasSigner])
         // Sections 1 and 2 approved is not enough: section 3 has to be approved too (#590).
-        const c = await signOk("ipasSigner", ipas.id, 3, "approved")
-        expect(c).toMatchObject({ stage: null, notify_ids: [] })
-        await signOk("outsider", ipas.id, 6, "prepared")
-        const six = await signOk("ipasSigner", ipas.id, 6, "approved")
-        expect(six).toMatchObject({ stage: null, notify_ids: [] })
-        // The last of sections 1, 2, 3 and Logistics is approved: the Received list (#713).
-        const last = await signOk("ipasSigner", ipas.id, 8, "approved")
-        expect(last).toMatchObject({ stage: "received_ready", notify_ids: [ids.finance] })
+        expect(await step(() => signOk("ipasSigner", ipas.id, 3, "approved"))).toEqual([])
+        expect(await step(() => signOk("outsider", ipas.id, 6, "prepared"))).toEqual([ids.ipasSigner])
+        expect(await step(() => signOk("ipasSigner", ipas.id, 6, "approved"))).toEqual([])
+        // The last of sections 1, 2, 3 and Logistics is approved: Filing opens and asks its Check list (#713, #1173),
+        // which is the Received, Noted and Checked lists together.
+        expect(await step(() => signOk("ipasSigner", ipas.id, 8, "approved"))).toEqual([ids.finance, ids.ordinary, ids.support].sort())
 
-        // Received: the Noted and Checked lists.
-        const received = await signOk("finance", ipas.id, 7, "received")
-        expect(received.stage).toBe("noted_checked_ready")
-        expect([...received.notify_ids].sort()).toEqual([ids.ordinary, ids.support].sort())
-
-        // The first of Noted and Checked tells nobody; both given tell the Approved list.
-        const noted = await signOk("ordinary", ipas.id, 7, "noted")
-        expect(noted).toMatchObject({ stage: null, notify_ids: [] })
-        const checked = await signOk("support", ipas.id, 7, "checked")
-        expect(checked).toMatchObject({ stage: "approve_ready", notify_ids: [ids.ipasSigner] })
+        // Received and Noted on their own are not the Check: nobody new is asked.
+        expect(await step(() => signOk("finance", ipas.id, 7, "received"))).toEqual([])
+        expect(await step(() => signOk("ordinary", ipas.id, 7, "noted"))).toEqual([])
+        // The Check: the Approved list.
+        expect(await step(() => checkOk("support", ipas.id))).toEqual([ids.ipasSigner])
     })
 
     it("tells one person once when they are on both of the lists, and not the person acting", async () => {
         const ipas = await raise()
-        await approvedThrough(ipas)
         await onList("s7_noted", "support")
-        const received = await signOk("finance", ipas.id, 7, "received")
-        expect([...received.notify_ids].sort()).toEqual([ids.ordinary, ids.support].sort())
+        // Filing opens with the last approval: its Check list, support once although on two of its lists.
+        const { told: opened } = await bellsFrom(ipas.id, () => approvedThrough(ipas), "IPAS_FILING")
+        expect(opened).toEqual([ids.finance, ids.ordinary, ids.support].sort())
 
         await onList("s7_approved", "support")
+        await signOk("finance", ipas.id, 7, "received")
         await signOk("ordinary", ipas.id, 7, "noted")
-        const checked = await signOk("support", ipas.id, 7, "checked")
-        // support signed, so isn't told; the other Approved list member is.
-        expect(checked.notify_ids).toEqual([ids.ipasSigner])
+        // support gives the Check, so isn't told; the other Approved list member is.
+        const { told } = await bellsFrom(ipas.id, () => checkOk("support", ipas.id))
+        expect(told).toEqual([ids.ipasSigner])
     })
 })
 

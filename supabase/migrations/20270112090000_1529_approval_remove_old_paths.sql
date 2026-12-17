@@ -854,13 +854,22 @@ CREATE OR REPLACE FUNCTION public._approval_ipas_observe_signoff()
 AS $function$
 declare
   v_type text := public._approval_ipas_type(new.section::integer);
+  v_by_rule text := coalesce(current_setting('approval.by_rule', true), '');
 begin
   if coalesce(current_setting('approval.engine', true), '') = 'on' then
     return null;
   end if;
   if v_type is not null then
     begin
+      -- A sign-off cleared by a change (Odoo, Landed Cost, costs) is the module's rule, not a person's answer: the
+      -- section reads as returned, and the engine takes that. Only a Return ("Returned: ...") is a person's, and it
+      -- goes through the engine.
+      if tg_op = 'UPDATE' and old.cleared_at is null and new.cleared_at is not null
+         and coalesce(new.cleared_reason, '') not like 'Returned: %' then
+        perform set_config('approval.by_rule', 'on', true);
+      end if;
       perform public._approval_ipas_observe(v_type, new.ipas_id, tg_op = 'INSERT' and new.role = 'prepared');
+      perform set_config('approval.by_rule', v_by_rule, true);
     exception when sqlstate 'AP403' then raise;
       when others then
       perform public._approval_log_error(v_type, new.ipas_id, 'observe', sqlerrm, sqlstate);
@@ -1011,7 +1020,10 @@ declare
   v_desc jsonb;
   v_steps jsonb;
   v_id uuid;
+  v_by_rule text := coalesce(current_setting('approval.by_rule', true), '');
 begin
+  -- Moving the anchor is the series' own rule: the new anchor carries the answers HR already gave through the engine.
+  perform set_config('approval.by_rule', 'on', true);
   begin
     select * into v_a from public.approvals a
      where a.type_key = 'activity' and a.record_id = p_record
@@ -1020,10 +1032,12 @@ begin
       -- HR is told (the one new item). Only the series' ONE anchor comes here, and an anchor that already waits
       -- is never moved again, so several dates going back never ring twice.
       perform public._approval_ensure('activity', p_record, true);
+      perform set_config('approval.by_rule', v_by_rule, true);
       return;
     end if;
     v_desc := public._approval_activity_describe(p_record);
     if v_desc is null then
+      perform set_config('approval.by_rule', v_by_rule, true);
       return;
     end if;
     if v_desc->>'state' = 'waiting' and v_a.state <> 'waiting' then
@@ -1046,6 +1060,7 @@ begin
     when others then
     perform public._approval_log_error('activity', p_record, 'repoint', sqlerrm, sqlstate);
   end;
+  perform set_config('approval.by_rule', v_by_rule, true);
 end;
 $function$
 ;
@@ -1361,9 +1376,13 @@ begin
          or v_have.answered_by is distinct from nullif(v_want->>'by', '')::uuid
          or nullif(v_have.reason, '') is distinct from nullif(v_want->>'reason', '') then
         -- #1529: the module's fields hold an answer the engine did not take. A person may not answer this way.
-        if v_have.id is null
-           or v_have.answer is distinct from v_want->>'answer'
-           or v_have.answered_by is distinct from nullif(v_want->>'by', '')::uuid then
+        -- An answer by rule (no person, or detail.by_rule: an edit that runs a filing rule again) still follows,
+        -- as it does when a record first reaches the engine (_approval_ensure).
+        if (v_have.id is null
+            or v_have.answer is distinct from v_want->>'answer'
+            or v_have.answered_by is distinct from nullif(v_want->>'by', '')::uuid)
+           and nullif(v_want->>'by', '') is not null
+           and not coalesce((v_want->'detail'->>'by_rule')::boolean, false) then
           perform public._approval_refuse_old_path(p_type);
         end if;
         update public.approval_answers set cleared_at = now(), cleared_reason = 'changed on the old path'
@@ -1653,10 +1672,16 @@ CREATE OR REPLACE FUNCTION public._purchase_request_approval_ask()
  SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
+declare
+  v_by_rule text := coalesce(current_setting('approval.by_rule', true), '');
 begin
   -- A new request waits for approval: the engine opens it and tells the approver list.
+  -- The answer it starts with is always the rule's (_purchase_request_approval_start sets it on every insert, whatever
+  -- the caller sent): an approver who opens a request approves it by rule, so the engine takes that answer.
   begin
+    perform set_config('approval.by_rule', 'on', true);
     perform public._approval_ensure('request_approval', new.id, true);
+    perform set_config('approval.by_rule', v_by_rule, true);
   exception when sqlstate 'AP403' then raise;
     when others then
     perform public._approval_log_error('request_approval', new.id, 'ask', sqlerrm, sqlstate);

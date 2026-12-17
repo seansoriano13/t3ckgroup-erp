@@ -188,13 +188,19 @@ describe("decide_lwop_leave_decision", () => {
     it("an ordinary employee cannot decide their own LWOP", async () => {
         const { tomorrow } = await manilaDates()
         const { groupId } = await seedGroup({ dates: [tomorrow] })
-        const client = engineCaller("ordinary")
-        await client.rpc("decide_lwop_leave_decision", {
+        // Since #1529 neither door is theirs: the function is not callable by a person, and the Approval refuses the applicant.
+        const client = await clientFor("ordinary")
+        const direct = await client.rpc("decide_lwop_leave_decision", {
             p_group_id: groupId,
             p_status: "APPROVED",
             p_hr_notes: null,
             p_hr_id: ids.ordinary,
         })
+        expect(direct.error).not.toBeNull()
+        const answered = await client.rpc("approval_answer", {
+            p_type: "lwop_leave", p_record: groupId, p_step: "hr", p_answer: "approved", p_reason: null, p_detail: {},
+        })
+        expect(answered.error?.code).toBe("42501")
         expect(await statusesOf(groupId)).toEqual(["PENDING"])
     })
 })

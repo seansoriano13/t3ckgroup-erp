@@ -20,6 +20,7 @@ import { serviceClient, rlsStatus, sql } from "./support/stack.js"
 import { MARKER, makeSor } from "./support/rows.js"
 import { canRead, tryInsert, tryUpdate, tryDelete, RLS_VIOLATION } from "./support/access.js"
 import { purgeCostingForSors, clearSeededCostRows } from "./support/costing.js"
+import { snapshotCostingFunctions } from "./support/replay.js"
 
 const svc = () => serviceClient()
 const CHECK_VIOLATION = "23514"
@@ -647,8 +648,15 @@ describe("the registries and settings", () => {
         await giveVerdict({ compliance: "complies" })
         // 908 itself cannot run again: its Technical check read the template setting, which the door migration drops.
         // Its columns and data are covered by the later migrations, which are the ones to run twice.
-        await sql().query(COMPLIANCE_MIGRATION)
-        await sql().query(COMPLIANCE_MIGRATION)
+        // Replaying it puts back its older costing functions (costing_sign included, from before the engine): the
+        // snapshot puts the live ones back, so the files that run after see today's.
+        const restoreFunctions = await snapshotCostingFunctions(sql())
+        try {
+            await sql().query(COMPLIANCE_MIGRATION)
+            await sql().query(COMPLIANCE_MIGRATION)
+        } finally {
+            await restoreFunctions()
+        }
         expect(await matrixRow()).toMatchObject({ technical_incharge_id: ids.technical, compliance: "complies" })
         expect(await canRead(await clientFor("outsider"), "costing_components", compA)).toBe(true)
     })

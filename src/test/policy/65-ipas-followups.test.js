@@ -91,6 +91,16 @@ const signoffs = async (ipasId) => {
 const liveKeys = async (ipasId) =>
     (await signoffs(ipasId)).filter((r) => !r.cleared_at).map((r) => `${r.section}/${r.role}`).sort()
 
+/**
+ * Filing's one Check, as the app gives it (#1173): `ipas_sign_check`, an answer to the Filing Approval. It gives
+ * whichever of Received, Noted and Checked are still missing; since #1529 it is the only way to complete the three.
+ */
+async function checkOk(who, ipasId) {
+    const { data, error } = await rpc(who, "ipas_sign_check", { p_ipas_id: ipasId })
+    if (error) throw new Error(`ipas_sign_check ${who}: ${error.message}`)
+    return data
+}
+
 async function events(ipasId, ...kinds) {
     let query = svc().from("ipas_events").select("*").eq("ipas_id", ipasId).order("created_at")
     if (kinds.length) query = query.in("kind", kinds)
@@ -135,7 +145,7 @@ async function opened() {
 async function receivedNotedChecked(ipas) {
     await signOk("ipasSigner", ipas.id, 7, "received")
     await signOk("superAdmin", ipas.id, 7, "noted")
-    await signOk("finance", ipas.id, 7, "checked")
+    await checkOk("finance", ipas.id)
 }
 
 // A one-pixel PNG, small enough for the bucket's limit.

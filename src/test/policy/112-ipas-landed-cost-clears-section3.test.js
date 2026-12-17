@@ -56,6 +56,16 @@ async function raise() {
 }
 
 const sign = (who, ipasId, section, role) => rpc(who, "ipas_sign", { p_ipas_id: ipasId, p_section: section, p_role: role })
+/**
+ * Filing's one Check, as the app gives it (#1173): `ipas_sign_check`, an answer to the Filing Approval. It gives
+ * whichever of Received, Noted and Checked are still missing; since #1529 it is the only way to complete the three.
+ */
+async function checkOk(who, ipasId) {
+    const { data, error } = await rpc(who, "ipas_sign_check", { p_ipas_id: ipasId })
+    if (error) throw new Error(`ipas_sign_check ${who}: ${error.message}`)
+    return data
+}
+
 async function signOk(who, ipasId, section, role) {
     const { data, error } = await sign(who, ipasId, section, role)
     if (error) throw new Error(`ipas_sign ${who} ${section}/${role}: ${error.message}`)
@@ -356,7 +366,7 @@ describe("Return and Undo approval on section 3", () => {
         const ipas = await approvedAll()
         await signOk("ipasSigner", ipas.id, 7, "received")
         await signOk("superAdmin", ipas.id, 7, "noted")
-        await signOk("finance", ipas.id, 7, "checked")
+        await checkOk("finance", ipas.id)
         return ipas
     }
 
