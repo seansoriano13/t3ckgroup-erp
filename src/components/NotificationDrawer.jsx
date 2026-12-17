@@ -245,10 +245,7 @@ export default function NotificationDrawer({ isOpen, onClose }) {
     if (!oldest || loadingOlder) return;
     setLoadingOlder(true);
     try {
-      const older = await notificationService.getOlderNotifications(
-        user?.id,
-        oldest.created_at,
-      );
+      const older = await notificationService.getOlderNotifications(user?.id, oldest);
       queryClient.setQueryData(["notifications", user?.id], (old = []) =>
         appendOlderNotifications(old, older),
       );

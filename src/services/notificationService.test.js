@@ -378,3 +378,23 @@ async function recipientsOf() {
   const { db } = await import("@/test/db/store")
   return db.rows("notifications").map((n) => n.recipient_id)
 }
+
+describe("notificationService.getOlderNotifications", () => {
+  // One action can notify a person many times in the same instant. When the
+  // newest page of 50 ended among them, "Load older" asked only for older
+  // times and the rest of that instant never showed.
+  it("keeps every notification when a page ends among ones sent at the same time", async () => {
+    const me = makeEmployee()
+    const at = (n) => new Date(Date.UTC(2026, 0, 1, 8, 0, n)).toISOString()
+    for (let n = 1; n <= 60; n += 1) {
+      // Notifications 5 to 15 arrived in the same instant.
+      makeNotification({ recipient_id: me.id, title: `N${n}`, created_at: at(n >= 5 && n <= 15 ? 5 : n) })
+    }
+
+    const newest = await notificationService.getMyNotifications(me.id)
+    expect(newest).toHaveLength(50)
+    const older = await notificationService.getOlderNotifications(me.id, newest[newest.length - 1])
+
+    expect(new Set([...newest, ...older].map((n) => n.title)).size).toBe(60)
+  })
+})
