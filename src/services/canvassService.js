@@ -28,6 +28,8 @@ import { isExpired, phpFigure } from "../utils/canvassMath";
 
 const MONEY_SUPPLIER_KEYS = ["comparison_rate"];
 const MONEY_QUOTE_KEYS = ["unit_price", "php_figure"];
+/** An Offer's Files hold the supplier's quotation, which shows its prices: only a money reader gets them. */
+const FILE_QUOTE_KEYS = ["brochure"];
 
 /** A stale copy of money must never reach a caller who may not see it. */
 const without = (row, keys) => {
@@ -186,7 +188,7 @@ export const canvassService = {
     for (const result of [suppliersResult, quotesResult, noOtherResult]) if (result.error) throw result.error;
 
     const supplierRows = (suppliersResult.data || []).map((s) => without(s, MONEY_SUPPLIER_KEYS));
-    const quoteRows = (quotesResult.data || []).map((q) => without(q, MONEY_QUOTE_KEYS));
+    const quoteRows = (quotesResult.data || []).map((q) => without(q, canReadMoney ? MONEY_QUOTE_KEYS : [...MONEY_QUOTE_KEYS, ...FILE_QUOTE_KEYS]));
 
     const rates = new Map();
     const prices = new Map();

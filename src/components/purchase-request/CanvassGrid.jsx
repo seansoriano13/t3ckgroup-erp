@@ -37,6 +37,7 @@ import { projectOffer } from "../../utils/offerProjection";
 import { getPermissionContext } from "../../utils/permissions";
 import { isAllowedAttachment } from "../../utils/attachments";
 import CanvassReasonDialog from "./CanvassReasonDialog";
+import OfferFilePreviews from "./OfferFilePreviews";
 import CanvassSupplierDialog from "./CanvassSupplierDialog";
 import { useCanvassSupplierActions } from "./useCanvassSupplierActions";
 import { useCanvassWinnerActions } from "./useCanvassWinnerActions";
@@ -47,7 +48,8 @@ import { refusal, useRefreshRequest } from "./requestHooks";
  * The request's Canvass as one grid (#970, spec #956, ADR 0053), like the sheet's PMS 3 CANVASS
  * MATRIX tab: the request's lines go down, the suppliers across. The line column stays put while
  * the suppliers scroll sideways. Each place where a line meets a supplier takes that supplier's
- * price (and, in the liner under the row, brand, description, source link, remarks and brochure);
+ * price, with the Offer's Files under it (and, in the liner under the row, brand, description, source
+ * link, remarks and the Files to attach or remove);
  * an empty place means the supplier did not quote the line.
  *
  * What a cell opens is a one-line liner under the row, never a table inside it. A line that has a
@@ -136,8 +138,8 @@ function Projection({ projection, label = "If this offer wins" }) {
   );
 }
 
-/** The brochure of one cell: the files already there with a remove, and an attach button that uploads on choosing. */
-function Brochure({ files, readOnly, onChange }) {
+/** The Files of one cell (a quotation, a brochure): the files already there with a remove, and an attach button that uploads on choosing. */
+function OfferFiles({ files, readOnly, onChange }) {
   const picker = useRef(null);
   const [busy, setBusy] = useState(false);
 
@@ -161,7 +163,7 @@ function Brochure({ files, readOnly, onChange }) {
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      <Caption>Brochure</Caption>
+      <Caption>Files</Caption>
       {files.length === 0 && readOnly && <span className={HINT}>—</span>}
       <AttachmentList attachments={files} compact />
       {!readOnly &&
@@ -192,9 +194,10 @@ function Brochure({ files, readOnly, onChange }) {
 
 /**
  * What one place of the grid opens: the brand, description, source link and remarks as boxes in one
- * wrapping line, the brochure, and "No quote" to take the supplier's answer off the line.
+ * wrapping line, the Files (only to whoever may see prices: a quotation shows them), and "No quote"
+ * to take the supplier's answer off the line.
  */
-function CellLiner({ line, supplier, cell, editable, save, onRemove, onClose, projection }) {
+function CellLiner({ line, supplier, cell, editable, canReadMoney, save, onRemove, onClose, projection }) {
   const quote = cell.quote ?? {};
   const tag = `${supplier.name}, ${line.item.name}`;
   const field = (key, caption, extra = {}) => (
@@ -219,7 +222,7 @@ function CellLiner({ line, supplier, cell, editable, save, onRemove, onClose, pr
       </Labeled>
       {field("remarks", "Remarks")}
       <div className="flex min-w-0 flex-wrap items-center gap-2 pb-1">
-        <Brochure files={quote.brochure ?? []} readOnly={!editable || !cell.quoted} onChange={(files) => save({ brochure: files })} />
+        {canReadMoney && <OfferFiles files={quote.brochure ?? []} readOnly={!editable || !cell.quoted} onChange={(files) => save({ brochure: files })} />}
         {editable && cell.quoted && (
           <Button type="button" variant="ghost" size="sm" onClick={onRemove} className="h-7 px-2 text-xs text-muted-foreground">
             <Trash2 size={12} aria-hidden="true" />
@@ -529,6 +532,7 @@ export default function CanvassGrid({ request, focusItemId = null, className }) 
                               Total {formatAmount(cell.total, supplier.currency)}
                             </p>
                           )}
+                          {canReadMoney && <OfferFilePreviews files={cell.quote?.brochure} tag={tag} />}
                           {hint && <p className={cn(HINT, "truncate")} title={hint}>{hint}</p>}
                           <div className="flex flex-wrap items-center gap-1">
                             {cell.cheapest && <StatusBadge label="Cheapest" theme="blue" title="The lowest quote on this line, compared in PHP" />}
@@ -615,6 +619,7 @@ export default function CanvassGrid({ request, focusItemId = null, className }) 
                           supplier={openHere}
                           cell={openCellData}
                           editable={editable}
+                          canReadMoney={canReadMoney}
                           save={(patch) => saveQuote(line, openHere, patch)}
                           onRemove={() => attempt(() => canvassService.removeQuote(openCellData.quote.id), "Quote removed.")}
                           onClose={() => setOpenCell(null)}
