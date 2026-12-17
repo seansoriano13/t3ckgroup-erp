@@ -56,6 +56,18 @@ create table if not exists public."activity_series" (
   "created_at" timestamp with time zone not null default now()
 );
 
+create table if not exists public."activity_status_words" (
+  "id" uuid not null default gen_random_uuid(),
+  "word" text not null,
+  "uses" integer not null default 0,
+  "hidden" boolean not null default false,
+  "hidden_by" uuid,
+  "hidden_at" timestamp with time zone,
+  "created_by" uuid,
+  "created_at" timestamp with time zone not null default now(),
+  "last_used_at" timestamp with time zone not null default now()
+);
+
 create table if not exists public."activity_templates" (
   "id" uuid not null default gen_random_uuid(),
   "owner_id" uuid not null,
@@ -1236,7 +1248,11 @@ create table if not exists public."meeting_requests" (
   "group_task_id" uuid,
   "series_id" uuid,
   "series_anchor" boolean not null default false,
-  "series_changed" boolean not null default false
+  "series_changed" boolean not null default false,
+  "activity_status" text,
+  "activity_status_note" text,
+  "activity_status_by" uuid,
+  "activity_status_at" timestamp with time zone
 );
 
 create table if not exists public."memo_acknowledgements" (
@@ -2391,6 +2407,7 @@ create table if not exists public."verification_rate_limits" (
 
 alter table activity_general_settings add constraint "activity_general_settings_pkey" PRIMARY KEY (id);
 alter table activity_series add constraint "activity_series_pkey" PRIMARY KEY (id);
+alter table activity_status_words add constraint "activity_status_words_pkey" PRIMARY KEY (id);
 alter table activity_templates add constraint "activity_templates_pkey" PRIMARY KEY (id);
 alter table activity_type_settings add constraint "activity_type_settings_pkey" PRIMARY KEY (activity_type);
 alter table app_settings add constraint "app_settings_pkey" PRIMARY KEY (id);
@@ -2640,6 +2657,7 @@ alter table activity_series add constraint "activity_series_every_check" CHECK (
 alter table activity_series add constraint "activity_series_one_end" CHECK (((ends_on IS NOT NULL) <> (ends_after IS NOT NULL)));
 alter table activity_series add constraint "activity_series_unit_check" CHECK ((unit = ANY (ARRAY['day'::text, 'week'::text, 'month'::text])));
 alter table activity_series add constraint "activity_series_weekdays_check" CHECK ((weekdays <@ ARRAY[(1)::smallint, (2)::smallint, (3)::smallint, (4)::smallint, (5)::smallint, (6)::smallint, (7)::smallint]));
+alter table activity_status_words add constraint "activity_status_words_shape" CHECK (((word = btrim(word)) AND (word <> ''::text) AND (char_length(word) <= 60)));
 alter table activity_templates add constraint "activity_templates_activity_type_check" CHECK ((activity_type = ANY (ARRAY['MEETING'::text, 'ADMIN_TASK'::text, 'OPERATIONS_TASK'::text, 'EVENT'::text])));
 alter table activity_templates add constraint "activity_templates_length_minutes_check" CHECK (((length_minutes >= 15) AND (length_minutes <= 1440)));
 alter table activity_templates add constraint "activity_templates_meeting_type_check" CHECK (((meeting_type IS NULL) OR (meeting_type = ANY (ARRAY['ONSITE'::text, 'ONLINE'::text, 'HYBRID'::text]))));
@@ -2836,6 +2854,7 @@ alter table lwop_leaves add constraint "lwop_leaves_status_check" CHECK ((status
 alter table meeting_request_days add constraint "meeting_request_days_end_after_start" CHECK ((ends_at > starts_at));
 alter table meeting_request_days add constraint "meeting_request_days_quarter_hours" CHECK (((mod((EXTRACT(epoch FROM starts_at))::bigint, (900)::bigint) = 0) AND (mod((EXTRACT(epoch FROM ends_at))::bigint, (900)::bigint) = 0)));
 alter table meeting_request_days add constraint "meeting_request_days_same_manila_day" CHECK ((((starts_at AT TIME ZONE 'Asia/Manila'::text))::date = ((ends_at AT TIME ZONE 'Asia/Manila'::text))::date));
+alter table meeting_requests add constraint "meeting_requests_activity_status_shape" CHECK (((activity_status IS NULL) OR ((activity_status = btrim(activity_status)) AND (activity_status <> ''::text) AND (char_length(activity_status) <= 60))));
 alter table meeting_requests add constraint "meeting_requests_activity_type_check" CHECK ((activity_type = ANY (ARRAY['MEETING'::text, 'ADMIN_TASK'::text, 'OPERATIONS_TASK'::text, 'EVENT'::text, 'GROUP_TASK'::text])));
 alter table meeting_requests add constraint "meeting_requests_anchor_in_series" CHECK (((NOT series_anchor) OR (series_id IS NOT NULL)));
 alter table meeting_requests add constraint "meeting_requests_end_after_start" CHECK ((ends_at > starts_at));
@@ -2980,6 +2999,8 @@ alter table undertime_requests add constraint "undertime_requests_head_status_ch
 alter table undertime_requests add constraint "undertime_requests_hours_range_check" CHECK (((hours > (0)::numeric) AND (hours <= (24)::numeric))) NOT VALID;
 alter table undertime_requests add constraint "undertime_requests_status_check" CHECK ((status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text, 'CANCELLED'::text])));
 alter table activity_series add constraint "activity_series_filed_by_fkey" FOREIGN KEY (filed_by) REFERENCES employees(id);
+alter table activity_status_words add constraint "activity_status_words_created_by_fkey" FOREIGN KEY (created_by) REFERENCES employees(id);
+alter table activity_status_words add constraint "activity_status_words_hidden_by_fkey" FOREIGN KEY (hidden_by) REFERENCES employees(id);
 alter table activity_templates add constraint "activity_templates_owner_id_fkey" FOREIGN KEY (owner_id) REFERENCES employees(id) ON DELETE CASCADE;
 alter table activity_templates add constraint "activity_templates_venue_id_fkey" FOREIGN KEY (venue_id) REFERENCES calendar_venues(id) ON DELETE SET NULL;
 alter table approval_answers add constraint "approval_answers_answered_by_fkey" FOREIGN KEY (answered_by) REFERENCES employees(id);
@@ -3142,6 +3163,7 @@ alter table meeting_request_events add constraint "meeting_request_events_actor_
 alter table meeting_request_events add constraint "meeting_request_events_request_id_fkey" FOREIGN KEY (request_id) REFERENCES meeting_requests(id) ON DELETE CASCADE;
 alter table meeting_request_participants add constraint "meeting_request_participants_employee_id_fkey" FOREIGN KEY (employee_id) REFERENCES employees(id);
 alter table meeting_request_participants add constraint "meeting_request_participants_request_id_fkey" FOREIGN KEY (request_id) REFERENCES meeting_requests(id) ON DELETE CASCADE;
+alter table meeting_requests add constraint "meeting_requests_activity_status_by_fkey" FOREIGN KEY (activity_status_by) REFERENCES employees(id);
 alter table meeting_requests add constraint "meeting_requests_applicant_id_fkey" FOREIGN KEY (applicant_id) REFERENCES employees(id);
 alter table meeting_requests add constraint "meeting_requests_cancelled_by_fkey" FOREIGN KEY (cancelled_by) REFERENCES employees(id);
 alter table meeting_requests add constraint "meeting_requests_facilitator_id_fkey" FOREIGN KEY (facilitator_id) REFERENCES employees(id);
@@ -3397,6 +3419,7 @@ alter table meeting_requests add constraint "meeting_requests_venue_clash" TRIGG
 -- Indexes (excluding those backing constraints)
 -- ============================================================
 
+CREATE UNIQUE INDEX activity_status_words_lower_word ON public.activity_status_words USING btree (lower(word));
 CREATE INDEX activity_templates_owner_idx ON public.activity_templates USING btree (owner_id);
 CREATE INDEX activity_templates_shared_idx ON public.activity_templates USING btree (name) WHERE shared;
 CREATE INDEX approval_answers_by_approval ON public.approval_answers USING btree (approval_id);
@@ -3652,6 +3675,7 @@ CREATE INDEX undertime_requests_head_id_idx ON public.undertime_requests USING b
 
 alter table public."activity_general_settings" enable row level security;
 alter table public."activity_series" enable row level security;
+alter table public."activity_status_words" enable row level security;
 alter table public."activity_templates" enable row level security;
 alter table public."activity_type_settings" enable row level security;
 alter table public."app_settings" enable row level security;
@@ -3843,6 +3867,11 @@ create policy "activity_general_settings_update" on public."activity_general_set
   using (can_manage_activity_settings())
   with check (can_manage_activity_settings());
 create policy "activity_series_read" on public."activity_series"
+  as permissive
+  for select
+  to authenticated
+  using (true);
+create policy "activity_status_words_read" on public."activity_status_words"
   as permissive
   for select
   to authenticated
@@ -17907,7 +17936,14 @@ begin
           where mp.request_id = m.id
         ), '[]'::jsonb),
         'guests', to_jsonb(m.guests),
-        'guest_emails', to_jsonb(m.guest_emails)
+        'guest_emails', to_jsonb(m.guest_emails),
+        -- How it went, in the team's words (not its Approval): the pill beside the badge.
+        'activity_status', m.activity_status,
+        'activity_status_note', m.activity_status_note,
+        'activity_status_at', m.activity_status_at,
+        'activity_status_by', case when m.activity_status_by is null then null else (
+          select jsonb_build_object('id', sb.id, 'name', sb.name) from public.employees sb where sb.id = m.activity_status_by
+        ) end
       )
     from public.meeting_requests m
     join (
@@ -37576,6 +37612,166 @@ begin
   select count(*) into v_count from ins;
 
   return coalesce(v_count, 0);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.set_activity_status(p_request_id uuid, p_status text, p_note text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- An Activity's Status: how it went, in the team's own words. Anyone named on it sets it, HR and Super Admins too.
+-- A blank Status clears it. The word joins the shared list, the change goes in the Activity's history and the
+-- Activity Log, and the filer, the Lead and the Participants are told (minus whoever made it).
+declare
+  v_actor uuid := public.get_employee_id();
+  v_me public.employees%rowtype;
+  v_req public.meeting_requests%rowtype;
+  v_status text := nullif(regexp_replace(btrim(coalesce(p_status, '')), '\s+', ' ', 'g'), '');
+  v_note text := nullif(btrim(coalesce(p_note, '')), '');
+  v_known text;
+  v_action text;
+  v_changed jsonb := '{}'::jsonb;
+  v_told integer := 0;
+  v_label text;
+  v_when text;
+  v_line text;
+begin
+  if v_actor is null then
+    raise exception 'Sign in to set an Activity''s Status.' using errcode = '42501';
+  end if;
+  select * into v_req from public.meeting_requests where id = p_request_id for update;
+  if not found then
+    raise exception 'Activity not found.' using errcode = 'P0002';
+  end if;
+  select * into v_me from public.employees where id = v_actor;
+  if not (v_req.applicant_id = v_actor or v_req.facilitator_id = v_actor
+          or coalesce(v_me.is_hr, false) or coalesce(v_me.is_super_admin, false)
+          or exists (select 1 from public.meeting_request_participants mp
+                      where mp.request_id = p_request_id and mp.employee_id = v_actor)) then
+    raise exception 'Only the person who filed this Activity, its Lead, its Participants, HR or a Super Admin can set its Status.'
+      using errcode = '42501';
+  end if;
+  if v_req.status in ('DECLINED', 'CANCELLED') then
+    raise exception 'A % Activity did not happen, so it has no Status.', lower(v_req.status) using errcode = '22023';
+  end if;
+  if v_status is not null and lower(v_status) in ('approved', 'approve', 'pending', 'returned', 'declined', 'decline', 'cancelled', 'canceled', 'cancel') then
+    raise exception '“%” is the Activity’s approval, not a Status. If it did not happen, cancel the Activity instead.', v_status
+      using errcode = '22023';
+  end if;
+  if char_length(v_status) > 60 then
+    raise exception 'Keep the Status to 60 characters; put the rest in the note.' using errcode = '22023';
+  end if;
+  if char_length(v_note) > 300 then
+    raise exception 'Keep the note to 300 characters.' using errcode = '22023';
+  end if;
+  if v_status is null then
+    v_note := null;
+  else
+    -- A word used before keeps the casing it was first written in, so the list never has "Delivered" twice.
+    select w.word into v_known from public.activity_status_words w where lower(w.word) = lower(v_status);
+    v_status := coalesce(v_known, v_status);
+  end if;
+
+  if v_status is not distinct from v_req.activity_status and v_note is not distinct from v_req.activity_status_note then
+    return jsonb_build_object('id', p_request_id, 'activity_status', v_status, 'activity_status_note', v_note,
+                              'changed', false, 'told', 0);
+  end if;
+
+  if v_status is not null and v_status is distinct from v_req.activity_status then
+    insert into public.activity_status_words as w (word, uses, created_by, last_used_at)
+    values (v_status, 1, v_actor, now())
+    on conflict ((lower(word))) do update set uses = w.uses + 1, last_used_at = now();
+  end if;
+
+  update public.meeting_requests set
+    activity_status = v_status,
+    activity_status_note = v_note,
+    activity_status_by = case when v_status is null then null else v_actor end,
+    activity_status_at = case when v_status is null then null else now() end
+  where id = p_request_id;
+
+  -- The Activity's own history line: who, what, when, old -> new.
+  v_action := case when v_status is null then 'STATUS_CLEARED' else 'STATUS_SET' end;
+  if v_status is distinct from v_req.activity_status then
+    v_changed := jsonb_build_object('activity_status', jsonb_build_object('from', v_req.activity_status, 'to', v_status));
+  end if;
+  if v_note is distinct from v_req.activity_status_note then
+    v_changed := v_changed || jsonb_build_object('activity_status_note', jsonb_build_object('from', v_req.activity_status_note, 'to', v_note));
+  end if;
+  perform public.log_meeting_request_event(p_request_id, v_actor, v_action, v_req.status, v_req.status, v_changed, v_note);
+
+  select coalesce(t.name, 'Activity') into v_label
+    from (select 1) x left join public.activity_type_settings t on t.activity_type = v_req.activity_type;
+  v_when := to_char(v_req.starts_at at time zone 'Asia/Manila', 'FMMon FMDD, YYYY FMHH12:MI AM');
+  v_line := case
+    when v_status is null then 'cleared the Status of the Activity for ' || v_when
+                               || ' (was “' || v_req.activity_status || '”)'
+    when v_req.activity_status is null then 'set the Status of the Activity for ' || v_when || ' to “' || v_status || '”'
+    when v_status = v_req.activity_status then 'changed the Status note of the Activity for ' || v_when
+    else 'set the Status of the Activity for ' || v_when || ' to “' || v_status || '” (was “' || v_req.activity_status || '”)'
+  end || case when v_note is not null then '. Note: ' || v_note else '.' end;
+
+  insert into public.system_audit_logs (author_id, type, entity_type, entity_id, content, metadata)
+  values (v_actor, 'SYSTEM', 'MEETING_REQUEST', p_request_id::text, coalesce(v_me.name, 'Someone') || ' ' || v_line,
+          jsonb_build_object('action', v_action, 'event', 'MEETING_REQUEST_' || v_action,
+                             'from', v_req.activity_status, 'to', v_status, 'note', v_note));
+
+  insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+  select r.id, v_actor, 'ACTIVITY_STATUS',
+         case when v_status is null then 'Activity Status cleared' else 'Activity Status: ' || v_status end,
+         left(v_label || ': ' || v_when || ': ' || v_req.purpose || '. ' || coalesce(v_me.name, 'Someone') || ' ' ||
+              case when v_status is null then 'cleared its Status' else 'set its Status to “' || v_status || '”' end
+              || case when v_note is not null then '. Note: ' || v_note else '.' end, 500),
+         p_request_id::text
+    from (select v_req.applicant_id as id
+          union select v_req.facilitator_id
+          union select mp.employee_id from public.meeting_request_participants mp where mp.request_id = p_request_id) r
+   where r.id is not null and r.id <> v_actor;
+  get diagnostics v_told = row_count;
+
+  return jsonb_build_object('id', p_request_id, 'activity_status', v_status, 'activity_status_note', v_note,
+                            'changed', true, 'told', v_told);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.set_activity_status_word_hidden(p_word_id uuid, p_hidden boolean)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- HR keeps the shared list of Activity Statuses tidy: a typo is hidden from the suggestions (never deleted, so the
+-- Activities that carry it keep it). Shown again the same way.
+declare
+  v_actor uuid := public.get_employee_id();
+  v_me public.employees%rowtype;
+  v_word public.activity_status_words%rowtype;
+begin
+  select * into v_me from public.employees where id = v_actor;
+  if v_actor is null or not (coalesce(v_me.is_hr, false) or coalesce(v_me.is_super_admin, false)) then
+    raise exception 'Only HR or a Super Admin can tidy the list of Activity Statuses.' using errcode = '42501';
+  end if;
+  select * into v_word from public.activity_status_words where id = p_word_id for update;
+  if not found then
+    raise exception 'That Status is no longer on the list.' using errcode = 'P0002';
+  end if;
+  if v_word.hidden = coalesce(p_hidden, false) then
+    return;
+  end if;
+  update public.activity_status_words set
+    hidden = coalesce(p_hidden, false),
+    hidden_by = case when coalesce(p_hidden, false) then v_actor end,
+    hidden_at = case when coalesce(p_hidden, false) then now() end
+  where id = p_word_id;
+  insert into public.system_audit_logs (author_id, type, entity_type, entity_id, content, metadata)
+  values (v_actor, 'SYSTEM', 'HR_SETTINGS', p_word_id::text,
+          coalesce(v_me.name, 'Someone') || case when coalesce(p_hidden, false)
+            then ' hid the Activity Status “' || v_word.word || '” from the suggestions.'
+            else ' showed the Activity Status “' || v_word.word || '” in the suggestions again.' end,
+          jsonb_build_object('action', case when coalesce(p_hidden, false) then 'STATUS_WORD_HIDDEN' else 'STATUS_WORD_SHOWN' end,
+                             'word', v_word.word));
 end;
 $function$
 ;

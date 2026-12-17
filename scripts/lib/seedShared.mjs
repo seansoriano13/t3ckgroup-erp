@@ -244,6 +244,8 @@ export const SEED_EXCLUDED_TABLES = {
     "The repeat rule of a series of Activities (#1592). Belongs to meeting_requests, which the seed leaves out.",
   activity_templates:
     "People's own saved Activities (#1593). A local stack saves its own.",
+  activity_status_words:
+    "The Activity Status words people have used. They follow meeting_requests, which the seed leaves out; a local stack builds its own as people set Statuses.",
   costing_tables:
     "The Costing Matrix access registry (#267): which tier reads and which band writes each column. The migrations write every row, so a seed would only replace them with whatever the remote held.",
   costing_column_tiers:

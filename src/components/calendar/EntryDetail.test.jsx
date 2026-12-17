@@ -52,7 +52,10 @@ describe("EntryDetail header and footer", () => {
     render(<EntryDetail entry={activity()} onClose={() => {}} entries={[]} viewerId="me" />);
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getAllByText("Waiting for HR")).toHaveLength(1);
-    expect(within(dialog).queryByText("Status")).toBeNull();
+    // The "Status" row is how the Activity went (CONTEXT.md, Status), never its Approval's words.
+    const row = within(dialog).getByText("Status", { selector: "dt" }).parentElement;
+    expect(within(row).queryByText("Waiting for HR")).toBeNull();
+    expect(within(row).getByRole("button", { name: /^Set the Status/ })).toBeInTheDocument();
   });
 
   it("pins the Activity's actions to the footer", async () => {

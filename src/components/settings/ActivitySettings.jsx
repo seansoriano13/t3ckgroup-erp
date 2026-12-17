@@ -20,6 +20,7 @@ import { ACTIVITY_TYPE } from "@/services/meetingRequestService";
 import { activitySettingsService } from "@/services/activitySettingsService";
 import { ACTIVITY_TYPE_KEYS, ALL_ACTIVITY_TYPE_KEYS, MEETING_TYPE_KEYS, fitDefaults, timeOptions, timesOfDay } from "@/utils/activitySettings";
 import SettingsCard from "./SettingsCard";
+import ActivityStatusWords from "./ActivityStatusWords";
 
 const WHO_OPTIONS = [
   { value: "EVERYONE", label: "Everyone" },
@@ -459,6 +460,8 @@ export default function ActivitySettings() {
           </Row>
         </div>
       </SettingsBlock>
+
+      <ActivityStatusWords />
     </div>
   );
 }

@@ -1,6 +1,23 @@
 [
     {
         "date": "2026-12-17",
+        "time": "16:39",
+        "title": "Activity Status, and quotations under the price",
+        "version": "1.61.0",
+        "modules": [
+            "workspace.calendar",
+            "purchasing"
+        ],
+        "changes": [
+            "An Activity now has a Status for how it went, like Delivered or Done. Click + Status beside its badge in My Activities or in the Calendar's Activity panel, pick a word used before or type your own, and add a note if you like.",
+            "When the Status changes, the person who filed the Activity, its Lead and its Participants are told, and the Activity keeps a history of every change.",
+            "An Activity that happened no longer needs to be cancelled to say so. The ones cancelled only to say Delivered, Done or Collected already are back as Approved, with that word as their Status.",
+            "On the Canvass, each offer's files (the supplier's quotation, a brochure) now show under the price as small previews of their first page. Click one to open it.",
+            "HR can hide a mistyped Status in Settings, Activities, so it is not offered again."
+        ]
+    },
+    {
+        "date": "2026-12-17",
         "time": "12:45",
         "title": "Approvals answered in one place",
         "version": "1.60.0",

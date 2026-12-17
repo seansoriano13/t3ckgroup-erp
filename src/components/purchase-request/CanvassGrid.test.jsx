@@ -513,6 +513,42 @@ describe("who can see and who can change", () => {
   })
 })
 
+describe("the Offer's Files", () => {
+  const quotation = { name: "Q-0188 Redleaf.pdf", url: "https://res.cloudinary.com/demo/image/upload/v1/task-attachments/q0188.pdf" }
+  const sheet = { name: "Specs.docx", url: "https://res.cloudinary.com/demo/image/upload/v1/task-attachments/specs.docx" }
+
+  it("shows each file under the price as its first page, opening in a new tab", async () => {
+    const redleaf = await addSupplier("Redleaf Inc.")
+    await quote(redleaf, lineA, { unitPrice: 1000, brochure: [quotation, sheet] })
+    show()
+    await screen.findByRole("grid", { name: "Canvass" })
+    const files = within(cell(lineA, redleaf)).getByRole("group", { name: "Files, Redleaf Inc., Folding stretcher" })
+    const open = within(files).getByRole("link", { name: "Open Q-0188 Redleaf.pdf, Redleaf Inc., Folding stretcher" })
+    expect(open).toHaveAttribute("href", quotation.url)
+    expect(open).toHaveAttribute("target", "_blank")
+    expect(open.querySelector("img").getAttribute("src")).toBe(
+      "https://res.cloudinary.com/demo/image/upload/pg_1,c_limit,w_240,q_auto/v1/task-attachments/q0188.jpg",
+    )
+    // A file Cloudinary cannot draw is still there to open, with an icon for a picture.
+    const word = within(files).getByRole("link", { name: "Open Specs.docx, Redleaf Inc., Folding stretcher" })
+    expect(word.querySelector("img")).toBeNull()
+    // The liner calls them Files too.
+    await userDetails("Redleaf Inc.", "Folding stretcher")
+    expect(within(screen.getByTestId("cell-liner")).getByText("Files")).toBeInTheDocument()
+  })
+
+  it("never shows them to a reader who may not see prices: a quotation shows its prices", async () => {
+    const redleaf = await addSupplier("Redleaf Inc.")
+    await quote(redleaf, lineA, { unitPrice: 1000, brochure: [quotation] })
+    show({ money: false })
+    await screen.findByRole("grid", { name: "Canvass" })
+    expect(screen.queryByTestId("cell-files")).toBeNull()
+    expect(screen.queryByRole("link", { name: /Q-0188/ })).toBeNull()
+    await userDetails("Redleaf Inc.", "Folding stretcher")
+    expect(within(screen.getByTestId("cell-liner")).queryByText("Files")).toBeNull()
+  })
+})
+
 describe("the offer projection", () => {
   it("shows what a line's Component would cost if the quote won, in the liner", async () => {
     const redleaf = await addSupplier("Redleaf Inc.")

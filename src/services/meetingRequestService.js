@@ -107,7 +107,7 @@ export function collapseSeries(rows, now = new Date()) {
       return {
         ...shown,
         series_next: { starts_at: next.starts_at, ends_at: next.ends_at },
-        series_dates: dates.map((d) => ({ id: d.id, starts_at: d.starts_at, ends_at: d.ends_at, status: d.status })),
+        series_dates: dates.map((d) => ({ id: d.id, starts_at: d.starts_at, ends_at: d.ends_at, status: d.status, activity_status: d.activity_status ?? null })),
         series_total: pool.length,
       };
     });
@@ -465,6 +465,53 @@ export const meetingRequestService = {
       { action, ...metadata },
       authorId,
     );
+  },
+
+  /**
+   * Sets an Activity's Status (CONTEXT.md, Status), or clears it when blank. The database checks who may, refuses
+   * the Approval's words, keeps the history line and tells the people on it. Returns `{ changed, told }`.
+   */
+  async setStatus(requestId, status, note = null) {
+    const { data, error } = await supabase.rpc('set_activity_status', {
+      p_request_id: requestId,
+      p_status: status ?? '',
+      p_note: note || null,
+    });
+    if (error) throw new Error(error.message);
+    return data ?? { changed: false, told: 0 };
+  },
+
+  /** The shared Status words, most used first. HR's list asks for the hidden ones too. */
+  async statusWords({ includeHidden = false } = {}) {
+    let query = supabase
+      .from('activity_status_words')
+      .select('id, word, uses, hidden, last_used_at')
+      .order('uses', { ascending: false })
+      .order('last_used_at', { ascending: false })
+      .order('id');
+    if (!includeHidden) query = query.eq('hidden', false);
+    const { data, error } = await query.limit(200);
+    if (error) throw new Error(error.message);
+    return data ?? [];
+  },
+
+  /** HR hides a typo from the suggestions, or shows it again. The Activities that carry it keep it. */
+  async setStatusWordHidden(wordId, hidden) {
+    const { error } = await supabase.rpc('set_activity_status_word_hidden', { p_word_id: wordId, p_hidden: hidden });
+    if (error) throw new Error(error.message);
+  },
+
+  /** The Status changes on one Activity, newest first: who set what, when, and what it was before. */
+  async statusHistory(requestId) {
+    const { data, error } = await supabase
+      .from('meeting_request_events')
+      .select('id, action, changed_fields, note, created_at, actor:employees(id, name)')
+      .eq('request_id', requestId)
+      .in('action', ['STATUS_SET', 'STATUS_CLEARED'])
+      .order('created_at', { ascending: false })
+      .limit(20);
+    if (error) throw new Error(error.message);
+    return data ?? [];
   },
 
   /** One request with its Venue, people and history. */
