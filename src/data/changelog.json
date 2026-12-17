@@ -1,6 +1,19 @@
 [
     {
         "date": "2026-12-17",
+        "time": "21:30",
+        "title": "Big amounts show in full on SOR products",
+        "version": "1.64.0",
+        "modules": [
+            "sales"
+        ],
+        "changes": [
+            "On a phone, an SOR's Product Line Total no longer runs off the screen when it is in the tens of millions; it moves under its label instead.",
+            "In the SOR edit form on a tablet, each product's line total now shows in full instead of being cut short."
+        ]
+    },
+    {
+        "date": "2026-12-17",
         "time": "20:40",
         "title": "Older messages, notifications and busy Calendar months load in full",
         "version": "1.63.0",
