@@ -50,7 +50,7 @@ export default function OpportunityItemsEditor({ items, onChange }) {
           <div className="sm:min-w-[600px] divide-y divide-border">
             <div className="hidden sm:grid grid-cols-12 gap-2 px-3 py-1.5 bg-muted/40 text-label font-bold text-muted-foreground uppercase tracking-widest">
               <span className="col-span-5">Product</span>
-              <span className="col-span-2">Unit</span>
+              <span className="col-span-1">Unit</span>
               <span className="col-span-1">Qty</span>
               <span className="col-span-2">Unit Price</span>
               <span className="col-span-2 text-right">Total</span>
@@ -70,7 +70,7 @@ export default function OpportunityItemsEditor({ items, onChange }) {
                   value={item.unit}
                   onChange={(e) => updateRow(idx, "unit", e.target.value)}
                   placeholder="Units"
-                  containerClassName="col-span-2 min-w-0" className="border-0 bg-transparent rounded-none px-0 py-0 shadow-none focus-visible:ring-0 h-auto bg-transparent text-sm text-foreground placeholder:text-muted-foreground/50 outline-none font-medium"
+                  containerClassName="col-span-2 sm:col-span-1 min-w-0" className="border-0 bg-transparent rounded-none px-0 py-0 shadow-none focus-visible:ring-0 h-auto bg-transparent text-sm text-foreground placeholder:text-muted-foreground/50 outline-none font-medium"
                 />
                 <Input
                   type="number"
@@ -91,7 +91,7 @@ export default function OpportunityItemsEditor({ items, onChange }) {
                   placeholder="0.00"
                   containerClassName="col-span-2 min-w-0" className="border-0 bg-transparent rounded-none px-0 py-0 shadow-none focus-visible:ring-0 h-auto bg-transparent text-sm text-foreground placeholder:text-muted-foreground/50 outline-none font-medium"
                 />
-                <div className="col-span-4 sm:col-span-1 text-xs font-bold text-foreground text-left sm:text-right truncate" title={item.removed_from_s0 ? "Removed from S0: left out of Expected Value" : undefined}>
+                <div className="col-span-4 sm:col-span-2 text-xs font-bold text-foreground text-left sm:text-right truncate" title={item.removed_from_s0 ? "Removed from S0: left out of Expected Value" : formatPHP(lineTotal(item))}>
                   {item.removed_from_s0 ? "Removed" : formatPHP(lineTotal(item))}
                 </div>
                 <Button

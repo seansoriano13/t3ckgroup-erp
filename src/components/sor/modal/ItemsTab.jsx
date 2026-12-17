@@ -288,8 +288,8 @@ export default function ItemsTab({ ctx, hasOpened }) {
       </div>
 
       {showMoney && (
-        <div className="grid shrink-0 grid-cols-3 items-center gap-3 border-t border-border/80 sm:grid-cols-12 bg-muted/30 px-6 py-3 text-sm">
-          <span className="col-span-2 text-right text-label sm:col-span-9 font-bold tracking-widest text-muted-foreground uppercase">
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-x-3 gap-y-1 border-t border-border/80 sm:grid sm:grid-cols-12 bg-muted/30 px-6 py-3 text-sm">
+          <span className="text-right text-label sm:col-span-9 font-bold tracking-widest text-muted-foreground uppercase">
             {search.trim() ? "Filtered Line Total" : "Product Line Total"}
           </span>
           <span className="whitespace-nowrap text-right text-base font-black sm:col-span-3 tabular-nums text-foreground">{formatPHP(total)}</span>
