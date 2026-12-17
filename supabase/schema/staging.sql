@@ -29266,9 +29266,22 @@ declare
   v_type text := case when p_section in (1, 3, 6, 7) then public._approval_ipas_type(p_section) end;
   v_reason text := nullif(btrim(p_reason), '');
   v_res jsonb;
+  v_ipas public.ipas;
 begin
   if v_type is not null and v_actor is not null and v_reason is not null and length(v_reason) <= 500
      and coalesce(current_setting('approval.engine', true), '') <> 'on' then
+    -- Today's refusals first, in the same words the IPAS page shows; then the engine answers.
+    v_ipas := public._ipas_lock_open('ipas_send_back', p_ipas_id);
+    if not public._ipas_can_sign_section(p_section, v_actor) then
+      raise exception 'ipas_send_back: only a signer of section % returns it', public._ipas_section_no(p_section) using errcode = '42501';
+    end if;
+    if not exists (select 1 from public.ipas_signoffs s
+                    where s.ipas_id = v_ipas.id and s.section = p_section and s.cleared_at is null
+                      and s.role in ('prepared', 'approved', 'received', 'noted', 'checked'))
+       or (p_section = 7 and not public._ipas_filing_open(v_ipas.id)) then
+      -- Nothing to return, or section 4 not open: the old function refuses in its own words, and writes nothing.
+      return public._ipas_send_back_core(v_actor, p_ipas_id, p_section, p_reason);
+    end if;
     perform public._approval_answer_as(v_actor, v_type, p_ipas_id, public._approval_ipas_return_step(v_type, p_ipas_id), 'returned', v_reason);
     v_res := nullif(current_setting('approval.ipas_result', true), '')::jsonb;
     if v_type = 'ipas_filing' then
@@ -30590,10 +30603,36 @@ declare
   v_actor uuid := public.get_employee_id();
   v_type text := public._approval_ipas_type(p_section);
   v_res jsonb;
+  v_ipas public.ipas;
+  v_prepared public.ipas_signoffs;
 begin
   if v_type is not null and v_actor is not null
      and coalesce(current_setting('approval.engine', true), '') <> 'on' then
     if p_role = 'approved' then
+      -- Today's refusals first, in the same words the IPAS page shows (as costing_sign does); then the engine answers.
+      -- Filing (7) has its own refusals in the engine (_approval_ipas_filing_refusal).
+      if p_section in (1, 3, 6, 8) then
+        v_ipas := public._ipas_lock_open('ipas_sign', p_ipas_id);
+        if not public._ipas_on_list(public._ipas_signoff_list_key(p_section, p_role), v_actor) then
+          raise exception 'ipas_sign: you are not on the list that may give this sign-off' using errcode = '42501';
+        end if;
+        if exists (select 1 from public.ipas_signoffs s
+                    where s.ipas_id = v_ipas.id and s.section = p_section and s.role = 'approved' and s.cleared_at is null) then
+          raise exception 'ipas_sign: section % is already % on %', public._ipas_section_no(p_section), p_role, v_ipas.number
+            using errcode = '22023';
+        end if;
+        if p_section <> 8 then
+          select * into v_prepared from public.ipas_signoffs s
+           where s.ipas_id = v_ipas.id and s.section = p_section and s.role = 'prepared' and s.cleared_at is null;
+          if v_prepared.id is null then
+            raise exception 'ipas_sign: section % hasn''t been prepared yet', public._ipas_section_no(p_section) using errcode = '22023';
+          end if;
+          if v_prepared.signed_by = v_actor then
+            raise exception 'ipas_sign: you prepared section %, so someone else approves it', public._ipas_section_no(p_section)
+              using errcode = '42501';
+          end if;
+        end if;
+      end if;
       perform public._approval_answer_as(
         v_actor, v_type, p_ipas_id, public._approval_ipas_step(v_type), 'approved', null,
         jsonb_build_object('decline_signature', coalesce(p_decline_signature, false)));
@@ -31172,9 +31211,21 @@ declare
   v_actor uuid := public.get_employee_id();
   v_type text := case when p_section in (1, 3, 6) then public._approval_ipas_type(p_section) end;
   v_reason text := nullif(btrim(p_reason), '');
+  v_ipas public.ipas;
 begin
   if v_type is not null and v_actor is not null and v_reason is not null and length(v_reason) <= 500
      and coalesce(current_setting('approval.engine', true), '') <> 'on' then
+    -- Today's refusals first, in the same words the IPAS page shows; then the engine takes the approval back.
+    v_ipas := public._ipas_lock_open('ipas_undo_approval', p_ipas_id);
+    if not public._ipas_can_sign_section(p_section, v_actor) then
+      raise exception 'ipas_undo_approval: only a signer of section % undoes its approval', public._ipas_section_no(p_section)
+        using errcode = '42501';
+    end if;
+    if not exists (select 1 from public.ipas_signoffs s
+                    where s.ipas_id = v_ipas.id and s.section = p_section and s.role = 'approved' and s.cleared_at is null) then
+      -- No approval to undo: the old function refuses in its own words, and writes nothing.
+      return public._ipas_undo_approval_core(v_actor, p_ipas_id, p_section, p_reason);
+    end if;
     perform public.approval_take_back(v_type, p_ipas_id, 'approve', v_reason);
     return nullif(current_setting('approval.ipas_result', true), '')::jsonb;
   end if;
