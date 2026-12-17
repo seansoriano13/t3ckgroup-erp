@@ -1,4 +1,5 @@
 import { supabase } from "../lib/supabase";
+import { newestFirst, olderThan } from "../lib/chatCursor";
 import { fetchAllRows, fetchAllRowsIn } from "../lib/fetchAllRows";
 import { functionErrorMessage } from "../lib/functionErrors";
 import { systemAuditLogService } from "./systemAuditLogService";
@@ -3318,9 +3319,8 @@ export const opportunityService = {
     let query = supabase
       .rpc("sor_logs_for_sors", { p_opportunity_ids: [opportunityId] })
       .select("*, author:employees!sales_opportunity_logs_author_id_fkey(id, name, avatar_path)")
-      .order("created_at", { ascending: false })
       .limit(limit);
-    if (before) query = query.lt("created_at", before);
+    query = olderThan(newestFirst(query), before);
     const { data, error } = await query;
     if (error) throw error;
     return (data || []).reverse();

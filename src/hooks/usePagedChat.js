@@ -1,20 +1,17 @@
 import { useMemo } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
+import { chatCursor } from "../lib/chatCursor";
 
 export const CHAT_PAGE_SIZE = 30;
-
-// The time to page back from. Task and group-task Chats map rows to camelCase
-// (`createdAt`); the rest pass raw rows (`created_at`). Reading only one name
-// made every task Chat stop at its newest page.
-const pageCursor = (message) => message?.created_at ?? message?.createdAt;
 
 /**
  * A Chat that loads its newest Messages first and older ones on demand, so a
  * long Chat costs what is on screen rather than what was ever said.
  *
  * `fetchPage({ before, limit })` returns up to `limit` Messages oldest-first —
- * the newest ones strictly older than the `before` timestamp (the newest of
- * all when `before` is null). A full page means there may be more behind it.
+ * the newest ones before the `before` cursor, `{ at, id }` from the oldest
+ * Message loaded so far (see chatCursor), or the newest of all when `before`
+ * is null. A full page means there may be more behind it.
  *
  * `messages` is every loaded page flattened oldest-first. A realtime
  * invalidation refetches only the pages loaded so far, so reactions and
@@ -28,14 +25,14 @@ export function usePagedChat({ queryKey, fetchPage, enabled = true, pageSize = C
     initialPageParam: null,
     queryFn: ({ pageParam }) => fetchPage({ before: pageParam, limit: pageSize }),
     getNextPageParam: (lastPage) =>
-      lastPage.length >= pageSize ? pageCursor(lastPage[0]) : undefined,
+      lastPage.length >= pageSize ? chatCursor(lastPage[0]) : undefined,
   });
 
   const messages = useMemo(() => {
     const seen = new Set();
     const out = [];
-    // pages[0] is the newest page; walk oldest page first, dropping repeats
-    // that a shared timestamp at a page edge can produce.
+    // pages[0] is the newest page; walk oldest page first. A Message that
+    // arrives between a refetch of two pages can show up in both, so drop repeats.
     for (const page of [...(query.data?.pages || [])].reverse()) {
       for (const m of page) {
         if (seen.has(m.id)) continue;
