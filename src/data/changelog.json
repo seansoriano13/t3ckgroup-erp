@@ -1,6 +1,19 @@
 [
     {
         "date": "2026-12-17",
+        "time": "18:58",
+        "title": "Long approval lists show everything",
+        "version": "1.62.0",
+        "changes": [
+            "All approvals and the menu counts list every approval waiting for you, past 1,000.",
+            "My work on SORs lists every SOR you are on the Deal Team of, past 1,000.",
+            "Settings, Activity Statuses shows every word people have typed, not only the 200 most used, so HR can hide any typo.",
+            "The dashboard loads the company's tasks once instead of twice for heads and HR, and the team pipeline updates when a task changes.",
+            "My Profile no longer shows a page warning while its numbers load."
+        ]
+    },
+    {
+        "date": "2026-12-17",
         "time": "16:39",
         "title": "Activity Status, and quotations under the price",
         "version": "1.61.0",
