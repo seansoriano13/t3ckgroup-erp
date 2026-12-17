@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import { fetchAllRows } from '../lib/fetchAllRows';
 import { notificationService } from './notificationService';
 import { systemAuditLogService } from './systemAuditLogService';
 import { formatManilaDateTime, formatManilaTime, manilaTime } from '../lib/manilaDate.js';
@@ -481,16 +482,30 @@ export const meetingRequestService = {
     return data ?? { changed: false, told: 0 };
   },
 
-  /** The shared Status words, most used first. HR's list asks for the hidden ones too. */
+  /**
+   * The shared Status words, most used first. The suggestions offered while typing are the 200 most used;
+   * HR's list asks for the hidden ones too, and for every word, since the typos it is there to hide are the
+   * words used least, at the end of a long list.
+   */
   async statusWords({ includeHidden = false } = {}) {
-    let query = supabase
-      .from('activity_status_words')
-      .select('id, word, uses, hidden, last_used_at')
-      .order('uses', { ascending: false })
-      .order('last_used_at', { ascending: false })
-      .order('id');
-    if (!includeHidden) query = query.eq('hidden', false);
-    const { data, error } = await query.limit(200);
+    const build = () => {
+      let query = supabase
+        .from('activity_status_words')
+        .select('id, word, uses, hidden, last_used_at')
+        .order('uses', { ascending: false })
+        .order('last_used_at', { ascending: false })
+        .order('id');
+      if (!includeHidden) query = query.eq('hidden', false);
+      return query;
+    };
+    if (includeHidden) {
+      try {
+        return await fetchAllRows(build);
+      } catch (error) {
+        throw new Error(error.message);
+      }
+    }
+    const { data, error } = await build().limit(200);
     if (error) throw new Error(error.message);
     return data ?? [];
   },
