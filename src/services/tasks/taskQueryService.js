@@ -301,7 +301,7 @@ export const taskQueryService = {
     if (!userId || !opportunityId) return [];
     // Every open task on the SOR the viewer may read (RLS decides), not only
     // their own. The viewer's own come first.
-    const [tasksResult, groupsResult, membersResult] = await Promise.all([
+    const [tasksResult, groupsResult] = await Promise.all([
       supabase
         .from("tasks")
         .select("id, logged_by, project_title, task_description, checklist, status, priority, end_at, created_at")
@@ -313,13 +313,20 @@ export const taskQueryService = {
         .select("id, title, status, due_date, created_at")
         .eq("opportunity_id", opportunityId)
         .eq("status", "ACTIVE"),
-      supabase
-        .from("committee_task_members")
-        .select("committee_task_id, task_description, checklist, status")
-        .eq("employee_id", userId),
     ]);
     if (tasksResult.error) throw tasksResult.error;
     if (groupsResult.error) throw groupsResult.error;
+    // Only the viewer's places on this SOR's open Group Tasks. Reading every
+    // Group Task they were ever on stopped at 1,000 rows, so for someone on
+    // many Group Tasks their own assignment here could read as someone else's.
+    const groupIds = (groupsResult.data || []).map((g) => g.id);
+    const membersResult = groupIds.length
+      ? await supabase
+          .from("committee_task_members")
+          .select("committee_task_id, task_description, checklist, status")
+          .eq("employee_id", userId)
+          .in("committee_task_id", groupIds)
+      : { data: [], error: null };
     if (membersResult.error) throw membersResult.error;
 
     // Headline is `title`, the line under it is `taskDescription` — for a Group

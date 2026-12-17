@@ -268,6 +268,28 @@ describe("taskQueryService", () => {
       expect(tasks.map((t) => t.id)).toEqual([awaiting.id])
     })
 
+    it("still marks the viewer's own Group Task when they have been on more than 1,000", async () => {
+      const opportunity = makeOpportunity({ registered_by: author.id })
+      const colleague = makeEmployee({ name: "Ben Cruz" })
+      for (let i = 0; i < 1100; i++) {
+        const old = makeGroupTask({ created_by: colleague.id, status: "COMPLETED" })
+        db.seed("committee_task_members", { committee_task_id: old.id, employee_id: author.id, status: "DONE", task_description: "" })
+      }
+      const mine = makeGroupTask({ created_by: colleague.id, opportunity_id: opportunity.id, title: "Bid pack" })
+      db.seed("committee_task_members", {
+        committee_task_id: mine.id,
+        employee_id: author.id,
+        status: "PENDING",
+        task_description: "Assemble the bid",
+      })
+
+      const tasks = await taskQueryService.getMyOpenTasksForOpportunity(author.id, opportunity.id)
+
+      expect(tasks).toEqual([
+        expect.objectContaining({ id: mine.id, mine: true, taskDescription: "Assemble the bid" }),
+      ])
+    })
+
     it("includes an open Group Task this employee is a member of, marked as a group", async () => {
       const opportunity = makeOpportunity({ registered_by: author.id })
       const colleague = makeEmployee({ name: "Ben Cruz" })
