@@ -1,4 +1,5 @@
 import { supabase } from "../lib/supabase";
+import { fetchAllRows } from "../lib/fetchAllRows";
 import { systemAuditLogService } from "./systemAuditLogService";
 import { CONDITION_KINDS, NEW_CONDITION_KINDS } from "../constants/stageGate";
 
@@ -34,19 +35,23 @@ async function requireSuperAdmin(_actorId) {
  * own prior art in commissionService).
  */
 async function noteConditionEventOnDealsAtStage(condition, actorId, { event, content }) {
-  const { data: deals, error } = await supabase
-    .from("sales_opportunities")
-    .select("id")
-    .eq("flow_stage_id", condition.stage_id)
-    .neq("is_deleted", true)
-    // Issue #36, migration 0046 — a Scratch SOR has no timeline anybody reads
-    // for its own sake, so a config-change note on one is noise.
-    .eq("is_scratch", false)
-    // Issue #170/#171 — same reasoning for a retail order: nobody reads its
-    // timeline for its own sake either.
-    .eq("is_retail", false);
-  if (error) throw error;
-  if (!deals || deals.length === 0) return;
+  // Read in pages: the server stops a list at 1,000 rows without an error, so
+  // a busy Stage's later deals never got the note.
+  const deals = await fetchAllRows(() =>
+    supabase
+      .from("sales_opportunities")
+      .select("id")
+      .eq("flow_stage_id", condition.stage_id)
+      .neq("is_deleted", true)
+      // Issue #36, migration 0046 — a Scratch SOR has no timeline anybody reads
+      // for its own sake, so a config-change note on one is noise.
+      .eq("is_scratch", false)
+      // Issue #170/#171 — same reasoning for a retail order: nobody reads its
+      // timeline for its own sake either.
+      .eq("is_retail", false)
+      .order("id", { ascending: true }),
+  );
+  if (deals.length === 0) return;
 
   const rows = deals.map((deal) => ({
     opportunity_id: deal.id,

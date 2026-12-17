@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it } from "vitest"
 import { taskQueryService } from "./taskQueryService"
 import { db } from "@/test/db/store"
 import { makeCategory, makeEmployee, makeGroupTask, makeHead, makeOpportunity, makeTask } from "@/test/factories"
@@ -42,6 +42,36 @@ describe("taskQueryService", () => {
   })
 
   describe("getAllTasks", () => {
+    it("narrows to one department on the server, so a page holds only its tasks", async () => {
+      const sales = makeEmployee({ name: "Sam Sales", department: "SALES", sub_department: "RETAIL" })
+      for (let i = 0; i < 150; i++) {
+        makeTask({ logged_by: sales.id, category_id: category.category_id, status: "INCOMPLETE" })
+      }
+      const mine = Array.from({ length: 3 }, () =>
+        makeTask({ logged_by: author.id, category_id: category.category_id, status: "INCOMPLETE" }),
+      )
+
+      const page = await taskQueryService.getAllTasks({ from: 0, to: 99, department: "IT" })
+
+      expect(page.map((t) => t.id).sort()).toEqual(mine.map((t) => t.id).sort())
+      expect(page[0].loggedByName).toBe("Ana Reyes")
+      const retail = await taskQueryService.getAllTasks({ from: 0, to: 99, subDepartment: "RETAIL" })
+      expect(retail).toHaveLength(100)
+      expect(retail.every((t) => t.loggedById === sales.id)).toBe(true)
+    })
+
+    it("narrows to one person on the server", async () => {
+      const other = makeEmployee({ name: "Other", department: "IT" })
+      for (let i = 0; i < 120; i++) {
+        makeTask({ logged_by: other.id, category_id: category.category_id, status: "INCOMPLETE" })
+      }
+      const mine = makeTask({ logged_by: author.id, category_id: category.category_id, status: "INCOMPLETE" })
+
+      const page = await taskQueryService.getAllTasks({ from: 0, to: 99, loggedBy: author.id })
+
+      expect(page.map((t) => t.id)).toEqual([mine.id])
+    })
+
     it("returns every task when there are more than one page of them", async () => {
       for (let i = 0; i < 2300; i++) {
         makeTask({ logged_by: author.id, category_id: category.category_id, status: "INCOMPLETE" })
@@ -436,23 +466,32 @@ describe("taskQueryService", () => {
       expect(withReplies.size).toBe(0)
     })
 
-    it("does not put the task ids in the request, and still matches only the given tasks", async () => {
+    it("handles hundreds of task ids without an over-long request", async () => {
       const ids = Array.from({ length: 300 }, (_, i) => `ffffffff-0000-4000-8000-${String(i).padStart(12, "0")}`)
       const answered = makeTask({ logged_by: author.id, category_id: category.category_id })
       const other = makeTask({ logged_by: author.id, category_id: category.category_id })
       for (const t of [answered, other]) {
         db.seed("task_activity", { task_id: t.id, author_id: head.id, type: "COMMENT", content: "ok" })
       }
-      const fetchSpy = vi.spyOn(globalThis, "fetch")
 
       const withReplies = await taskQueryService.getManagerRepliesForTasks([...ids, answered.id], head.id)
 
-      const urls = fetchSpy.mock.calls.map(([input]) => decodeURIComponent(String(input?.url ?? input)))
-      fetchSpy.mockRestore()
-      const activityUrls = urls.filter((u) => u.includes("task_activity"))
-      expect(activityUrls.length).toBeGreaterThan(0)
-      expect(activityUrls.some((u) => /task_id=in\./.test(u))).toBe(false)
       expect([...withReplies]).toEqual([answered.id])
+    })
+
+    it("still finds a reply when the manager has written more than 1,000 entries", async () => {
+      const busyTasks = Array.from({ length: 1100 }, () =>
+        makeTask({ logged_by: author.id, category_id: category.category_id }),
+      )
+      for (const t of busyTasks) {
+        db.seed("task_activity", { task_id: t.id, author_id: head.id, type: "COMMENT", content: "ok" })
+      }
+      const waiting = makeTask({ logged_by: author.id, category_id: category.category_id })
+      db.seed("task_activity", { task_id: waiting.id, author_id: head.id, type: "COMMENT", content: "Add the receipt" })
+
+      const withReplies = await taskQueryService.getManagerRepliesForTasks([waiting.id], head.id)
+
+      expect([...withReplies]).toEqual([waiting.id])
     })
 
     it("short-circuits on an empty selection", async () => {

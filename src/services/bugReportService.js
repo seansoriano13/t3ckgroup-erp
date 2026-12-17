@@ -1,4 +1,5 @@
 import { supabase } from "../lib/supabase";
+import { fetchAllRows } from "../lib/fetchAllRows";
 import { isLocal, isStaging } from "../lib/appEnv";
 import { formatBuildFingerprint } from "../utils/buildFingerprint";
 
@@ -69,12 +70,19 @@ export const bugReportService = {
 
   /** Every report the caller can see (all for a reader, their own otherwise), newest first. */
   async list() {
-    const { data, error } = await supabase
-      .from("bug_reports")
-      .select("*, reporter:employees!bug_reports_reporter_id_fkey(name, department, sub_department)")
-      .order("created_at", { ascending: false });
-    if (error) throw new Error(error.message);
-    return data || [];
+    // Read in pages: the server stops a list at 1,000 rows without an error,
+    // so past that many reports the oldest ones were missing.
+    try {
+      return await fetchAllRows(() =>
+        supabase
+          .from("bug_reports")
+          .select("*, reporter:employees!bug_reports_reporter_id_fkey(name, department, sub_department)")
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: true }),
+      );
+    } catch (error) {
+      throw new Error(error.message);
+    }
   },
 
   async setResolved(id, resolved) {
