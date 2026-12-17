@@ -292,7 +292,7 @@ export default function ProfilePage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* LEFT COLUMN: The ID Card */}
         <div className="lg:col-span-1 h-full">
-          <div className="bg-card border border-border rounded-2xl p-4 md:p-6 flex flex-col gap-3 items-center text-center shadow-sm h-full justify-start">
+          <div className="bg-card border border-border rounded-xl p-4 flex flex-col gap-3 items-center text-center shadow-sm h-full justify-start">
             <div className="relative">
               <Image
                 src={user?.picture || "/default-avatar.png"}
@@ -340,7 +340,7 @@ export default function ProfilePage() {
         {/* RIGHT COLUMN: Details & Stats */}
         <div className="lg:col-span-2 space-y-6 flex flex-col">
           {/* Department Info */}
-          <div className="bg-card border border-border rounded-2xl p-4 md:p-8 shadow-sm flex-1">
+          <div className="bg-card border border-border rounded-xl p-4 shadow-sm flex-1">
             <h3 className="text-base font-semibold text-foreground mb-5 border-b border-border pb-3">
               Organizational details
             </h3>
@@ -351,7 +351,7 @@ export default function ProfilePage() {
                   <Building2 size={20} />
                 </div>
                 <div>
-                  <p className="text-label font-black text-muted-foreground uppercase tracking-[0.15em]">
+                  <p className="text-xs text-muted-foreground">
                     Department
                   </p>
                   <p className="text-foreground font-black mt-0.5 text-sm">
@@ -365,7 +365,7 @@ export default function ProfilePage() {
                   <Briefcase size={20} />
                 </div>
                 <div>
-                  <p className="text-label font-black text-muted-foreground uppercase tracking-[0.15em]">
+                  <p className="text-xs text-muted-foreground">
                     Sub-Department
                   </p>
                   <p className="text-foreground font-black mt-0.5 text-sm">
@@ -376,14 +376,15 @@ export default function ProfilePage() {
 
               {user?.isSuperAdmin && (
               <div className="flex gap-4 items-start sm:col-span-2 border-t border-border pt-4 mt-2">
-                <div className="w-10 h-10 bg-muted/50 border border-border rounded-xl flex items-center justify-center text-foreground">
+                <div className="w-10 h-10 shrink-0 bg-muted/50 border border-border rounded-xl flex items-center justify-center text-foreground">
                   <ShieldCheck size={20} />
                 </div>
-                <div>
-                  <p className="text-label font-black text-muted-foreground uppercase tracking-[0.15em]">
+                <div className="min-w-0">
+                  <p className="text-xs text-muted-foreground">
                     System ID
                   </p>
-                  <p className="mt-1 max-w-[12rem] truncate font-mono text-xs text-foreground" title={user?.id}>
+                  {/* The whole ID, wrapping on a phone, instead of cut off at 12rem with room to spare. */}
+                  <p className="mt-1 font-mono text-xs break-all text-foreground" title={user?.id}>
                     {user?.id}
                   </p>
                   <Button
@@ -405,7 +406,7 @@ export default function ProfilePage() {
           </div>
 
           {/* Signature */}
-          <div className="bg-card border border-border rounded-2xl p-4 md:p-6 shadow-sm">
+          <div className="bg-card border border-border rounded-xl p-4 shadow-sm">
             <div className="flex items-center justify-between border-b border-border pb-3 mb-5">
               <h3 className="text-base font-semibold text-foreground">
                 Signature
@@ -434,28 +435,28 @@ export default function ProfilePage() {
           {/* Live Dynamic Stats */}
           {!user?.isSuperAdmin && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="bg-card border border-border rounded-2xl p-5 shadow-sm flex items-center gap-4">
-                <div className="w-12 h-12 bg-violet-2 border border-mauve-3 rounded-2xl flex items-center justify-center text-violet-9">
+              <div className="bg-card border border-border rounded-xl p-4 shadow-sm flex items-center gap-4">
+                <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-violet-2 border border-mauve-3 text-violet-9">
                   <Hash size={20} />
                 </div>
                 <div>
                   <p className="text-2xl font-black text-foreground">
                     {isStatsLoading ? <Spinner size="sm" /> : isStatsError ? "—" : stats?.primary}
                   </p>
-                  <p className="text-label font-black text-muted-foreground uppercase tracking-[0.15em]">
+                  <p className="text-xs text-muted-foreground">
                     {stats?.primaryLabel || "Metrics"}
                   </p>
                 </div>
               </div>
-              <div className="bg-card border border-border rounded-2xl p-5 shadow-sm flex items-center gap-4">
-                <div className="w-12 h-12 bg-green-2 border border-green-3 rounded-2xl flex items-center justify-center text-green-9">
+              <div className="bg-card border border-border rounded-xl p-4 shadow-sm flex items-center gap-4">
+                <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-green-2 border border-green-3 text-green-9">
                   <ShieldCheck size={20} />
                 </div>
                 <div>
                   <p className="text-2xl font-black text-green-10">
                     {isStatsLoading ? <Spinner size="sm" /> : isStatsError ? "—" : stats?.secondary}
                   </p>
-                  <p className="text-label font-black text-muted-foreground uppercase tracking-[0.15em]">
+                  <p className="text-xs text-muted-foreground">
                     {stats?.secondaryLabel || "Completed"}
                   </p>
                 </div>
@@ -464,7 +465,7 @@ export default function ProfilePage() {
           )}
         </div>
 
-        <div className="lg:col-span-3 bg-card border border-border rounded-2xl p-4 md:p-6 shadow-sm space-y-5">
+        <div className="lg:col-span-3 bg-card border border-border rounded-xl p-4 shadow-sm space-y-5">
           <div className="flex items-start justify-between gap-3 border-b border-border pb-4">
             <div>
               <h3 className="text-base font-semibold text-foreground">
@@ -723,8 +724,10 @@ export default function ProfilePage() {
         employeeId={user?.id}
         onSuccess={(updated) => updateUserPreferences({ signaturePath: updated.signature_path })}
       />
+      {/* While the phone Save bar shows, room at the end of the page so it never covers the last field. */}
+      {phone && hasChanges && <div aria-hidden="true" className="h-20" data-testid="profile-save-bar-spacer" />}
       {phone && hasChanges && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-lg">
+        <div className="fixed inset-x-0 bottom-0 z-bar border-t border-border bg-card p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-lg">
           {saveButton}
         </div>
       )}

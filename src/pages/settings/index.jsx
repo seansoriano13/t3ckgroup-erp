@@ -7,6 +7,7 @@ import ChangelogModal from "../../components/ChangelogModal";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { useRecordParam } from "@/hooks/useRecordParam";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import TabGroup from "@/components/ui/TabGroup";
 import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "../../hooks/useTheme";
@@ -39,14 +40,14 @@ const buildFingerprint = formatBuildFingerprint(__APP_VERSION__, __BUILD_TIME__)
 
 function SettingToggle({ label, description, icon: Icon, checked, onToggle, isPending }) {
   return (
-    <div className="p-5 flex items-center justify-between hover:bg-muted/30 transition-colors group">
-      <div className="flex items-center gap-4">
-        <div className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors ${checked ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>
+    <div className="p-4 sm:p-5 flex items-center justify-between gap-3 sm:gap-4 hover:bg-muted/30 transition-colors group">
+      <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+        <div className={`w-9 h-9 shrink-0 rounded-xl flex items-center justify-center transition-colors ${checked ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>
           <Icon size={18} />
         </div>
         <div>
           <p className="font-bold text-foreground text-sm">{label}</p>
-          <p className="text-xs text-muted-foreground mt-0.5 max-w-sm leading-relaxed">{description}</p>
+          <p className="text-xs text-muted-foreground mt-0.5 max-w-xl leading-relaxed">{description}</p>
         </div>
       </div>
       <Switch checked={!!checked} onCheckedChange={() => onToggle?.()} disabled={isPending} aria-label={label} />
@@ -96,9 +97,9 @@ function GeneralPanel() {
       <SettingsCard title="App preferences" className="overflow-hidden">
         <div className="divide-y divide-border">
           {/* Theme Toggle */}
-          <div className="p-5 flex items-center justify-between hover:bg-muted/30 transition-colors">
-            <div className="flex items-center gap-4">
-              <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${theme === "dark" ? "bg-primary/10 text-primary" : "bg-mauve-4 text-mauve-10"}`}>
+          <div className="p-4 sm:p-5 flex items-center justify-between gap-3 sm:gap-4 hover:bg-muted/30 transition-colors">
+            <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+              <div className={`w-9 h-9 shrink-0 rounded-xl flex items-center justify-center ${theme === "dark" ? "bg-primary/10 text-primary" : "bg-mauve-4 text-mauve-10"}`}>
                 {theme === "dark" ? <Moon size={18} /> : <Sun size={18} />}
               </div>
               <div>
@@ -125,11 +126,11 @@ function GeneralPanel() {
           <Button
             type="button"
             variant="ghost"
-            className="h-auto w-full justify-between rounded-none p-5 text-left font-normal whitespace-normal hover:bg-muted/30 group"
+            className="h-auto w-full justify-between gap-3 sm:gap-4 rounded-none p-4 sm:p-5 text-left font-normal whitespace-normal hover:bg-muted/30 group"
             onClick={() => setShowChangelog(true)}
           >
-            <div className="flex items-center gap-4">
-              <div className="w-9 h-9 rounded-xl bg-muted flex items-center justify-center text-muted-foreground group-hover:text-foreground transition-colors">
+            <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+              <div className="w-9 h-9 shrink-0 rounded-xl bg-muted flex items-center justify-center text-muted-foreground group-hover:text-foreground transition-colors">
                 <Sparkles size={18} className="size-[18px]" />
               </div>
               <div>
@@ -154,10 +155,10 @@ function GeneralPanel() {
         <SettingsCard title="Content" className="overflow-hidden">
           <Link
             to="/settings/FAQEditor"
-            className="p-5 flex items-center justify-between hover:bg-muted/30 transition-colors cursor-pointer group outline-none focus-visible:bg-muted/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50"
+            className="p-4 sm:p-5 flex items-center justify-between gap-3 sm:gap-4 hover:bg-muted/30 transition-colors cursor-pointer group outline-none focus-visible:bg-muted/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50"
           >
-            <div className="flex items-center gap-4">
-              <div className="w-9 h-9 rounded-xl bg-muted flex items-center justify-center text-muted-foreground group-hover:text-foreground transition-colors">
+            <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+              <div className="w-9 h-9 shrink-0 rounded-xl bg-muted flex items-center justify-center text-muted-foreground group-hover:text-foreground transition-colors">
                 <BookOpen size={18} />
               </div>
               <div>
@@ -172,7 +173,7 @@ function GeneralPanel() {
 
       {/* DANGER ZONE SECTION */}
       <SettingsCard title="Account actions">
-        <div className="p-6">
+        <div className="p-4 sm:p-5">
           <p className="text-sm text-muted-foreground mb-5 leading-relaxed">
             Signing out will clear your current session. You will need to
             re-authenticate with your T3CKGROUP Google account to access the
@@ -267,20 +268,61 @@ function AnnouncementsPanel() {
   );
 }
 
+/** The headings the Settings side list groups its sections under, in order. */
+const TAB_GROUPS = ["Personal", "People and schedule", "Sales and purchasing", "System"];
+
+/** From a laptop up the sections sit in a grouped list beside the page instead of one long tab strip. */
+const LAPTOP_UP_QUERY = "(min-width: 1024px)";
+
 /** Each tab and the one panel it mounts. General comes first and is the fallback. */
 const TAB_DEFS = [
-  { value: "general", label: "General", isPermitted: () => true, Panel: GeneralPanel },
-  { value: "hr", label: "HR & Schedule", isPermitted: (c) => c.isSuperAdmin || c.isHr, Panel: HrPanel },
-  { value: "venues", label: "Venues", isPermitted: (c) => c.isSuperAdmin || c.isHr, Panel: VenueManager },
-  { value: "activities", label: "Activities", isPermitted: (c) => c.isSuperAdmin || c.isHr, Panel: ActivitySettings },
-  { value: "sales", label: "Sales Configuration", isPermitted: (c) => c.isSuperAdmin, Panel: SalesPanel },
-  { value: "purchasing", label: "Purchasing", isPermitted: (c) => canReadIpas(c), Panel: PurchasingPanel },
-  { value: "costing", label: "S0 Evaluation", isPermitted: (c) => c.isSuperAdmin || c.hasFinanceFlow || c.hasPurchasingFlow || c.managesCostingMarkup, Panel: CostingMatrixPanel },
-  { value: "approvers", label: "Approvers", isPermitted: (c) => c.isSuperAdmin, Panel: ApproversSettings },
-  { value: "groups", label: "Employee Groups", isPermitted: (c) => c.isSuperAdmin, Panel: EmployeeGroupManager },
-  { value: "beta", label: "Beta tags", isPermitted: (c) => c.isSuperAdmin, Panel: BetaTagSettings },
-  { value: "announcements", label: "System Announcements", isPermitted: (c) => c.isSuperAdmin, Panel: AnnouncementsPanel },
+  { value: "general", group: "Personal", label: "General", isPermitted: () => true, Panel: GeneralPanel },
+  { value: "hr", group: "People and schedule", label: "HR & Schedule", isPermitted: (c) => c.isSuperAdmin || c.isHr, Panel: HrPanel },
+  { value: "venues", group: "People and schedule", label: "Venues", isPermitted: (c) => c.isSuperAdmin || c.isHr, Panel: VenueManager },
+  { value: "activities", group: "People and schedule", label: "Activities", isPermitted: (c) => c.isSuperAdmin || c.isHr, Panel: ActivitySettings },
+  { value: "sales", group: "Sales and purchasing", label: "Sales Configuration", isPermitted: (c) => c.isSuperAdmin, Panel: SalesPanel },
+  { value: "purchasing", group: "Sales and purchasing", label: "Purchasing", isPermitted: (c) => canReadIpas(c), Panel: PurchasingPanel },
+  { value: "costing", group: "Sales and purchasing", label: "S0 Evaluation", isPermitted: (c) => c.isSuperAdmin || c.hasFinanceFlow || c.hasPurchasingFlow || c.managesCostingMarkup, Panel: CostingMatrixPanel },
+  { value: "approvers", group: "People and schedule", label: "Approvers", isPermitted: (c) => c.isSuperAdmin, Panel: ApproversSettings },
+  { value: "groups", group: "People and schedule", label: "Employee Groups", isPermitted: (c) => c.isSuperAdmin, Panel: EmployeeGroupManager },
+  { value: "beta", group: "System", label: "Beta tags", isPermitted: (c) => c.isSuperAdmin, Panel: BetaTagSettings },
+  { value: "announcements", group: "System", label: "System Announcements", isPermitted: (c) => c.isSuperAdmin, Panel: AnnouncementsPanel },
 ];
+
+/** The grouped list of Settings sections beside the page, from a laptop up. */
+function SettingsNav({ tabs, activeTab, onChange }) {
+  return (
+    <nav aria-label="Settings sections" className="sticky top-4 space-y-5">
+      {TAB_GROUPS.map((group) => {
+        const items = tabs.filter((t) => t.group === group);
+        if (items.length === 0) return null;
+        return (
+          <div key={group}>
+            <p className="px-3 pb-1.5 text-xs font-medium text-muted-foreground">{group}</p>
+            <ul className="space-y-0.5">
+              {items.map(({ value, label }) => {
+                const active = value === activeTab;
+                return (
+                  <li key={value}>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      aria-current={active ? "page" : undefined}
+                      onClick={() => onChange(value)}
+                      className={`h-8 w-full justify-start rounded-lg px-3 text-sm ${active ? "bg-muted font-semibold text-foreground hover:bg-muted" : "font-normal text-muted-foreground hover:text-foreground"}`}
+                    >
+                      {label}
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        );
+      })}
+    </nav>
+  );
+}
 
 export default function SettingsPage() {
   const { user } = useAuth();
@@ -300,6 +342,9 @@ export default function SettingsPage() {
   const requestedTab = searchParams.get("tab");
   const requested = visibleTabs.find((t) => t.value === requestedTab);
   const { value: activeTab, Panel: ActivePanel } = requested ?? TAB_DEFS[0];
+  const laptopUp = useMediaQuery(LAPTOP_UP_QUERY);
+  const chooseTab = (value) =>
+    setSearchParams((prev) => { const next = new URLSearchParams(prev); next.set("tab", value); return next; }, { replace: true });
 
   useEffect(() => {
     // A link to the Costing Matrix tab waits for the answer about the Final Acquire list before it is called forbidden.
@@ -311,7 +356,7 @@ export default function SettingsPage() {
 
   return (
     <PageShell
-      frame="narrow"
+      frame={laptopUp ? "centred" : "narrow"}
       title="Settings"
       description="Configure your portal experience."
       action={
@@ -321,33 +366,37 @@ export default function SettingsPage() {
         </Button>
       }
       tabs={
-        <TabGroup
-          variant="underline"
-          size="md"
-          tabs={visibleTabs.map(({ value, label }) => ({ value, label }))}
-          activeTab={activeTab}
-          onChange={(value) => setSearchParams((prev) => { const next = new URLSearchParams(prev); next.set("tab", value); return next; }, { replace: true })}
-        />
+        !laptopUp && (
+          <TabGroup
+            variant="underline"
+            size="md"
+            tabs={visibleTabs.map(({ value, label }) => ({ value, label }))}
+            activeTab={activeTab}
+            onChange={chooseTab}
+          />
+        )
       }
     >
       <FAQModal isOpen={showFAQ} onClose={() => setShowFAQ(false)} />
 
       {/* Only the active panel is mounted, so an inactive tab issues no queries. */}
-      <div className="space-y-6">
-        {activeTab === "hr" && <DesktopNotice />}
-        <ActivePanel />
-      </div>
-
-      {/* FAQ floating hint */}
-      <div className="mt-8 flex items-center justify-center">
-        <Button
-          variant="link"
-          onClick={() => setShowFAQ(true)}
-          className="h-auto gap-1.5 p-0 max-md:min-h-10 text-xs font-normal text-muted-foreground/60 hover:text-muted-foreground hover:no-underline"
-        >
-          <HelpCircle size={12} />
-          Have questions? View the Help & FAQ
-        </Button>
+      <div className={laptopUp ? "grid grid-cols-[13rem_minmax(0,56rem)] items-start gap-8" : undefined}>
+        {laptopUp && <SettingsNav tabs={visibleTabs} activeTab={activeTab} onChange={chooseTab} />}
+        <div className="min-w-0 space-y-6">
+          {activeTab === "hr" && <DesktopNotice />}
+          <ActivePanel />
+          {/* FAQ floating hint, centred under the panel rather than the whole page */}
+          <div className="mt-8 flex items-center justify-center">
+            <Button
+              variant="link"
+              onClick={() => setShowFAQ(true)}
+              className="h-auto gap-1.5 p-0 max-md:min-h-10 text-xs font-normal text-muted-foreground/60 hover:text-muted-foreground hover:no-underline"
+            >
+              <HelpCircle size={12} />
+              Have questions? View the Help & FAQ
+            </Button>
+          </div>
+        </div>
       </div>
     </PageShell>
   );

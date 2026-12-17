@@ -44,6 +44,7 @@ export function stubProcurementQueueRpcs({ actorId, canManage = false, approver 
       item_count: items.length,
       open_count: items.filter((i) => !isClosedStatus(i.status)).length,
       last_activity_at: [r.updated_at, lastMessage].filter(Boolean).sort().at(-1) ?? null,
+      approval_state: r.approval_state ?? null,
     }
   }
 

@@ -1,12 +1,14 @@
 import { useEffect } from "react";
 import { Navigate, Outlet, useLocation } from "react-router";
 import { routeTitle } from "../lib/routeTitle";
+import { useUsageTracker } from "../hooks/useUsageTracker";
 import SideNav from "../components/SideNav";
 import { useAuth } from "../context/AuthContext";
 import { isResetPasswordPath } from "../lib/recoveryLink";
 import ChangelogModal from "../components/ChangelogModal";
 import IssuedPasswordBanner from "../components/IssuedPasswordBanner";
 import MemoBanner from "../components/memos/MemoBanner";
+import ActivityBanner from "../components/activity-banner/ActivityBanner";
 
 import { useCalendarFullScreenOn } from "../lib/calendarFullScreen";
 import PageLoading from "@/components/ui/PageLoading";
@@ -19,6 +21,9 @@ export default function AppLayout() {
   useEffect(() => {
     document.title = routeTitle(location.pathname);
   }, [location.pathname]);
+
+  // Counts the pages this person opens by their plain name (never the address); sent in batches.
+  useUsageTracker(location.pathname, Boolean(user));
 
   // Editor screens fill the frame instead of sitting in the centred page
   // column: a canvas that pans and zooms wants every pixel of it, and its own
@@ -37,8 +42,9 @@ export default function AppLayout() {
     calendarFullScreen ||
     location.pathname.startsWith("/super-admin/flow-canvas") ||
     location.pathname.startsWith("/flow-versions/") ||
-    (location.pathname.startsWith("/sors") &&
-      !location.pathname.startsWith("/sors/commission"));
+    // Only the register itself: a wrong /sors/... link shows the "Page not found" page, which
+    // needs its usual margins. The Commission pages under /sors stay ordinary pages too.
+    /^\/sors\/?$/.test(location.pathname);
 
   if (
     location.pathname === "/login" ||
@@ -76,6 +82,8 @@ export default function AppLayout() {
       <ChangelogModal />
 
       <main className="flex-1 flex flex-col min-w-0 bg-background md:my-2 md:mr-2 md:ml-2 md:rounded-2xl border-l md:border border-border shadow-sm overflow-hidden relative z-10 transition-transform">
+        {/* The Activity banner (#1594) sits above the page frame, so full-screen pages show it too. */}
+        <ActivityBanner />
         {/* One tree for both shapes, so the page keeps its place when the frame flips (Calendar
             full screen does that while the page is open). Two different trees remounted the page,
             and the Calendar's own hook ends full screen when it unmounts: the button did nothing.

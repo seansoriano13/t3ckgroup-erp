@@ -1,9 +1,49 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowDown } from "lucide-react";
+import toast from "react-hot-toast";
 import Spinner from "@/components/ui/Spinner";
 import { cn } from "@/lib/utils";
+import { ChatJumpContext, CHAT_MESSAGE_ATTR, MAX_JUMP_PAGES } from "@/lib/chatJump";
 
 const NEAR_BOTTOM_PX = 80;
+const HIGHLIGHT_MS = 1600;
+const MISSING_MESSAGE = "The original message is no longer in this chat.";
+
+const prefersReducedMotion = () =>
+  typeof window !== "undefined" &&
+  typeof window.matchMedia === "function" &&
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function findMessage(root, id) {
+  if (!root) return null;
+  const key = String(id);
+  for (const node of root.querySelectorAll(`[${CHAT_MESSAGE_ATTR}]`)) {
+    if (node.getAttribute(CHAT_MESSAGE_ATTR) === key) return node;
+  }
+  return null;
+}
+
+// Centres `el` in the Chat (only the Chat scrolls, not the page) and flashes it.
+function revealMessage(root, el, highlight) {
+  const offset = el.getBoundingClientRect().top - root.getBoundingClientRect().top;
+  const top = Math.max(0, root.scrollTop + offset - (root.clientHeight - el.offsetHeight) / 2);
+  if (typeof root.scrollTo === "function") {
+    root.scrollTo({ top, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+  } else {
+    root.scrollTop = top;
+  }
+
+  clearTimeout(highlight.timer);
+  highlight.el?.removeAttribute("data-chat-highlight");
+  // Restart the flash when the same Message is jumped to twice in a row.
+  void el.offsetWidth;
+  el.setAttribute("data-chat-highlight", "");
+  highlight.el = el;
+  highlight.timer = setTimeout(() => {
+    el.removeAttribute("data-chat-highlight");
+    if (highlight.el === el) highlight.el = null;
+  }, HIGHLIGHT_MS);
+}
 
 /**
  * The scrolling body of a Chat that loads older Messages as you reach the top.
@@ -12,6 +52,10 @@ const NEAR_BOTTOM_PX = 80;
  * - Older Messages arriving above keep what you were reading where it was.
  * - A new Message jumps you down if you sent it or were already at the bottom;
  *   otherwise it waits behind a "New messages" pill.
+ *
+ * - A reply's quote can jump to the Message it quotes: the Chat scrolls to it,
+ *   loading older Messages until it is found, and flashes it. Each Message's
+ *   row carries `data-chat-message-id` so the jump can find it.
  *
  * `firstKey`/`lastKey` are the ids of the oldest/newest loaded Message.
  */
@@ -32,6 +76,54 @@ export default function ChatScroller({
   const atBottom = useRef(true);
   const prev = useRef({ firstKey: null, lastKey: null, height: 0 });
   const [showPill, setShowPill] = useState(false);
+
+  // A jump that is still loading older pages to find its Message.
+  const pendingJump = useRef(null);
+  const highlight = useRef({ el: null, timer: null });
+  const latest = useRef({ hasMore, isFetchingMore, onLoadMore });
+  useLayoutEffect(() => {
+    latest.current = { hasMore, isFetchingMore, onLoadMore };
+  }, [hasMore, isFetchingMore, onLoadMore]);
+
+  useEffect(() => {
+    const h = highlight.current;
+    return () => clearTimeout(h.timer);
+  }, []);
+
+  // Finds the pending jump's Message, or asks for one more older page.
+  const continueJump = useCallback(() => {
+    const job = pendingJump.current;
+    if (!job) return;
+    const root = scrollRef.current;
+    const el = findMessage(root, job.id);
+    if (el) {
+      pendingJump.current = null;
+      revealMessage(root, el, highlight.current);
+      return;
+    }
+    const { hasMore: more, isFetchingMore: fetching, onLoadMore: load } = latest.current;
+    if (fetching) return; // tried again once that page lands
+    if (more && load && job.pagesLeft > 0) {
+      job.pagesLeft -= 1;
+      load();
+      return;
+    }
+    pendingJump.current = null;
+    toast(MISSING_MESSAGE);
+  }, []);
+
+  const jumpTo = useCallback(
+    (id) => {
+      if (id == null) return;
+      pendingJump.current = { id, pagesLeft: MAX_JUMP_PAGES };
+      continueJump();
+    },
+    [continueJump],
+  );
+
+  useEffect(() => {
+    if (pendingJump.current) continueJump();
+  }, [firstKey, hasMore, isFetchingMore, continueJump]);
 
   useLayoutEffect(() => {
     const el = scrollRef.current;
@@ -95,7 +187,7 @@ export default function ChatScroller({
             <Spinner size="sm" />
           </div>
         )}
-        {children}
+        <ChatJumpContext.Provider value={jumpTo}>{children}</ChatJumpContext.Provider>
       </div>
       {showPill && (
         <button

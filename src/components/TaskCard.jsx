@@ -471,13 +471,14 @@ const TaskCard = memo(({ task, onView, onSilentUpdate, searchTerm }) => {
 
       {/* Row 3: The Footer (Metadata) */}
       <div className="mt-5 pt-4 flex items-center justify-between gap-2 overflow-hidden text-xs text-muted-foreground w-full border-t border-mauve-3">
-        {/* Left side: SOR link -> Author -> Head */}
-        <div className="flex items-center gap-2 shrink-0 min-w-0">
+        {/* Left side: SOR link -> Author -> Head. It gives way (the names shorten) so the priority on
+            the right is never cut off ("HIG") in a two-column grid. */}
+        <div className="flex items-center gap-2 min-w-0">
           <SorQuickLinkButton opportunityId={task.opportunityId} />
 
           {isManagement && task.loggedByName && (
             <div
-              className="flex items-center gap-1.5 shrink-0"
+              className="flex min-w-0 items-center gap-1.5"
               title={`Logged by ${task.loggedByName}`}
             >
               <Avatar
@@ -506,7 +507,7 @@ const TaskCard = memo(({ task, onView, onSilentUpdate, searchTerm }) => {
 
           {task.reportedToName && (
             <div
-              className="flex items-center gap-1.5 shrink-0"
+              className="flex min-w-0 items-center gap-1.5"
               title={`Reported to ${task.reportedToName}`}
             >
               <Avatar

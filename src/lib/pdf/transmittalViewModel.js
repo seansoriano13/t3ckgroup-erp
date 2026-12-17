@@ -194,12 +194,14 @@ export function tickRows(t) {
 }
 
 /** The whole slip as the paper prints it. */
-export function buildTransmittalViewModel(t) {
+export function buildTransmittalViewModel(t, { printedAt = null, printedBy = null } = {}) {
   return {
     number: t.number,
     state: t.state,
     stateLabel: TRANSMITTAL_STATE_LABELS[t.state] ?? t.state ?? '',
     preparedOn: printDate(t.preparedOn) || BLANK,
+    printedOn: printDate(printedAt),
+    printedBy: printedBy || null,
     techBox: !!t.checkTechnical,
     ticks: tickRows(t),
     legend: LEGEND,

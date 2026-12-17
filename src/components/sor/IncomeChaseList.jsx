@@ -41,9 +41,9 @@ export default function IncomeChaseList({ orders, allOrders = orders }) {
         </p>
       )}
 
-      <div className="mt-3 overflow-hidden rounded-xl border border-border bg-card">
+      <div className={list.groups.length === 0 ? "mt-3" : "mt-3 overflow-hidden rounded-xl border border-border bg-card"}>
         {list.groups.length === 0 ? (
-          <EmptyState icon={CheckCircle2} title="Nothing to chase in this range" className="py-10" />
+          <EmptyState icon={CheckCircle2} title="Nothing to chase in this range" className="py-4" />
         ) : (
           <div className="divide-y divide-border">
             {list.groups.map((group) => {

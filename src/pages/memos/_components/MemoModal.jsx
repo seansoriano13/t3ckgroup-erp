@@ -205,7 +205,9 @@ function OpenMemo({ memo, index, total, onStep, onClose, canEdit }) {
             <MemoMark memo={memo} />
           </div>
           <div className="mt-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-            <dl className="flex flex-wrap gap-x-8 gap-y-3">
+            {/* Phones: the facts sit in two even columns, so From and For line up
+                (wrapping each row on its own put them at different places). */}
+            <dl className="flex flex-wrap gap-x-8 gap-y-3 max-sm:grid max-sm:w-full max-sm:grid-cols-2 max-sm:gap-x-4">
               <Fact label="Memo no." mono>{memo.number}</Fact>
               <Fact label="From">{memo.poster?.name ?? "HR"}</Fact>
               <Fact label="Date">{formatWhen(memo.posted_at)}</Fact>

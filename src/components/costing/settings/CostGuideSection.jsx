@@ -44,6 +44,9 @@ export default function CostGuideSection({ canEdit = true }) {
           <PageLoading label="cost guide" />
         ) : isError ? (
           <QueryError title="The cost guide could not be loaded." onRetry={refetch} />
+        ) : categories.length === 0 ? (
+          // An empty guide says so, like the IPAS lists, instead of drawing an empty box that reads as a stray line.
+          <p className="rounded-lg border border-dashed border-border px-4 py-6 text-sm text-muted-foreground">No cost categories yet.</p>
         ) : (
           <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
             {categories.map((category) => (

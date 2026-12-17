@@ -1,9 +1,9 @@
 [
     {
-        "date": "2026-12-11",
-        "time": "21:00",
+        "date": "2026-12-17",
+        "time": "12:45",
         "title": "Approvals answered in one place",
-        "version": "1.28.3",
+        "version": "1.58.0",
         "modules": [
             "approvals"
         ],
@@ -12,6 +12,464 @@
             "To decline a time off or overtime request, use the Approval Center, where you give the reason."
         ],
         "link": "/approvals/all"
+    },
+    {
+        "date": "2026-12-17",
+        "time": "10:38",
+        "title": "December update: repeating Activities, Memos to sign and a Files page",
+        "version": "1.57.0",
+        "changes": [
+            "Calendar: an Activity can now repeat. On New Activity, choose how often under Repeat and when it stops under Ends. HR approves all the dates at once.",
+            "Calendar: press Save as template to keep an Activity you file often, then Use a template to fill the form next time.",
+            "Memos: when a Memo is waiting for you, press Read and sign on the bar at the top, read the document to the end, then press Sign.",
+            "Files: the new Files page, under Workspace, lists the files from records you can open. In a Chat, press Files to attach one again without uploading it.",
+            "Chat: tap the quote at the top of a reply to jump to the original message.",
+            "Calendar: SOR dates (Award, PDI and Delivery) now show. Turn them off under Layers.",
+            "IPAS: a Draft Landed Cost shows before anything is paid, and names what keeps it a Draft.",
+            "Main buttons are now red, and about 270 layout fixes help screens fit phones, tablets and small laptops.",
+            "Overtime: HR can approve more hours than the employee asked for. Approved as Offset, all the approved hours go to the Offset balance.",
+            "Open Release Notes for step-by-step help with each change."
+        ],
+        "link": "/release-notes"
+    },
+    {
+        "date": "2026-12-16",
+        "time": "17:15",
+        "title": "Activity Log search works with common words",
+        "version": "1.56.0",
+        "modules": [
+            "tasks"
+        ],
+        "changes": [
+            "Searching the Task Logs or Group Task Logs for a common word, or even a single letter, no longer leaves the log stuck on Loading. When many tasks match, the search uses the newest ones."
+        ]
+    },
+    {
+        "date": "2026-12-16",
+        "time": "16:53",
+        "title": "SOR lists and bulk task approvals keep working for busy people",
+        "version": "1.55.0",
+        "modules": [
+            "sales",
+            "tasks"
+        ],
+        "changes": [
+            "My SORs no longer fails to load for someone on a few hundred SORs",
+            "The SORs list's check for blocked deals works again when hundreds of deals are moving",
+            "When a Sales Flow gets a new version, the offer to move SORs up now counts, lists and moves every SOR, not just the first 1,000",
+            "Approving hundreds of tasks at once now still tells each person their tasks were approved"
+        ]
+    },
+    {
+        "date": "2026-12-16",
+        "time": "16:14",
+        "title": "Order Monitoring and Transmittals keep working with long lists",
+        "version": "1.54.0",
+        "modules": [
+            "purchasing"
+        ],
+        "changes": [
+            "Order Monitoring and the Purchasing dashboard no longer fail to load once there are a few hundred IPAS",
+            "The Transmittals list now shows every slip, not just the first 1,000",
+            "Delivery deadlines and section 3 sign-offs now count every order on a long list",
+            "Approvers now see every IPAS waiting on them, even when many open IPAS have sign-offs",
+            "Each IPAS again lists its SORs in reference order"
+        ]
+    },
+    {
+        "date": "2026-12-16",
+        "time": "10:48",
+        "title": "More long lists now show every record",
+        "version": "1.53.0",
+        "modules": [
+            "purchasing",
+            "sales"
+        ],
+        "changes": [
+            "More lists stopped at the first 1,000 records and quietly left the rest out. They now load every record.",
+            "This covers the Purchase Requests list, the Canvasses list, the Costing Matrix, Standalone and Technical lists, and how often each group task template was used.",
+            "On the IPAS list, a long list could show the wrong status for some IPAS. The status is now right however long the list is."
+        ]
+    },
+    {
+        "date": "2026-12-16",
+        "time": "09:59",
+        "title": "Long lists now show every record",
+        "version": "1.52.0",
+        "changes": [
+            "Some lists stopped at the first 1,000 records and quietly left the rest out. They now load every record.",
+            "This covers the SOR lists (including Retail, Archived and Deleted), the Commission dashboard totals, the Purchasing Dashboard, HR time off for a quarter, a year or a custom range, and Group Tasks."
+        ]
+    },
+    {
+        "date": "2026-12-15",
+        "time": "17:42",
+        "title": "Approval status in the Purchase Requests list",
+        "version": "1.51.0",
+        "modules": [
+            "purchasing.queue"
+        ],
+        "changes": [
+            "The Purchase Requests list has a new Approval column. It shows whether each request is waiting for approval, approved or declined, so you can see it without opening the request.",
+            "Requests opened before approvals started show a dash. The Excel export includes the approval too."
+        ]
+    },
+    {
+        "date": "2026-12-15",
+        "time": "17:30",
+        "title": "Layout tidying on phones, tablets and laptops (fixes 252-269)",
+        "version": "1.50.0",
+        "changes": [
+            "SOR window on phones: the LEAD badge moves to its own line instead of running under the edit pencil, and the figures sit in an even two-column grid.",
+            "Employee window on phones: Copy ID shows as an icon so the header fits.",
+            "SOR forms: drop-down fields are the same height as the text fields.",
+            "Phone card lists (Group Tasks, My Tasks, Purchasing, Activity Log): labels line up with the name next to an avatar.",
+            "Task window: on tablets the buttons wrap onto a second line instead of running over Delete, and on phones the title uses the full width.",
+            "My Tasks grid: the priority is never cut off, and the names shorten instead.",
+            "Phone card lists: a long title or description ends with … instead of being cut mid-word.",
+            "Time Off balances on phones: the hours line up with the other values and the bars show.",
+            "Memos: the table fits on tablets, and on phones the memo facts sit in two even columns.",
+            "Task templates: the template editor scrolls on phones and tablets, and on phones the name lines up with its buttons.",
+            "Group Task cards: the due date wraps onto its own line instead of running past the card."
+        ]
+    },
+    {
+        "date": "2026-12-15",
+        "time": "16:30",
+        "title": "Layout tidying on phones, tablets and laptops (fixes 241-251)",
+        "version": "1.49.0",
+        "changes": [
+            "In the Apply Leave form, the not-enough-credits warning lines up with the boxes above it, and on a phone the overtime date box fills the width like the leave date.",
+            "On a phone, the group task members box no longer draws a second line under the Created by line, and each Meal Break start, to and end time stays together on one line.",
+            "Empty Settings lists now show the same dashed box everywhere: Venues, request units, cost categories, leave categories, lead sources and reference rates.",
+            "The Working week time boxes use the same plain style and width as the Meal Break card above them."
+        ]
+    },
+    {
+        "date": "2026-12-15",
+        "time": "10:40",
+        "title": "Layout tidying on phones, tablets and laptops (fixes 221-240)",
+        "version": "1.48.0",
+        "changes": [
+            "On a phone, the What's New legend chips sit two to a line, the HR Management section picker fills the width, the Default pinned hours Save button sits at the bottom of its sheet, and the chips at the top of a filter sheet are full-width rows like the filters below them.",
+            "Pickers now match the boxes around them: the in-charge pickers in a new costing entry, and the Employee, Category and Department Head pickers in File Time Off, which are now the same height as its date and time boxes.",
+            "Small hint and error lines under fields are easier to read and line up with the field's left edge: in File Time Off, the New Activity date range, the Attachments box, the broadcast character count, the task category warning, the SOR value note, the flow editor and the access cards in the employee form.",
+            "The Group Tasks table keeps its pager inside the table card like My Tasks, and the Clear filters button on an empty SOR list has the same space above it as other lists."
+        ]
+    },
+    {
+        "date": "2026-12-15",
+        "time": "08:25",
+        "title": "Layout tidying on phones, tablets and laptops (fixes 201-220)",
+        "version": "1.47.0",
+        "changes": [
+            "Buttons that sat beside taller boxes now match their height: the Calendar toolbar, Create Group Task, the month box beside Filters, the Files search, the Everyone's in button on Time Off & Overtime, the Add member button in a new Group Task, the Add Category button for leave categories and the search and members boxes on the dashboard's Team pipeline.",
+            "Things line up again: action buttons on phone cards, the Bug report Attachments caption, the category names in Categories Config, the New Purchase Request intro and the Task details grid, which no longer leaves an empty gap.",
+            "On a phone, a task's buttons wrap onto a second line instead of running off the screen, the File Time Off tabs fill the width, and the New Activity hint no longer lets form boxes peek out below it.",
+            "On tablets and small laptops, the Purchase Requests filters get their own line, the My Tasks, Group Tasks and Employee Balances tables no longer cut off their last column, the HR Management Actions heading matches the rest of the heading row, and an empty Group Task says so with room around it."
+        ]
+    },
+    {
+        "date": "2026-12-15",
+        "time": "06:42",
+        "title": "Layout tidying on phones, tablets and laptops (fixes 181-200)",
+        "version": "1.46.0",
+        "changes": [
+            "Boxes and buttons that sat side by side at different heights now match: the Other costs bin, the New Meeting date, the Edit Employee department boxes, the commission Export button, the purchasing dashboard chips, the filter bookmark button and the sidebar's Create button.",
+            "Edges line up again in the New Group Task members list, the Register SOR Fetch from Odoo button, the SOR window's title on a phone and Bid Decisions cards on a phone.",
+            "Filter rows on the Canvasses, Group Tasks, My Tasks, Order Monitoring and SOR Register pages stay on one line on tablets, instead of dropping one button onto a line of its own.",
+            "A wrong SOR link's Page not found page keeps its margins, and the Chats window's empty message no longer leaves one word alone."
+        ]
+    },
+    {
+        "date": "2026-12-15",
+        "time": "05:00",
+        "title": "Layout tidying on phones, tablets and laptops (fixes 161-180)",
+        "version": "1.45.0",
+        "changes": [
+            "On approval lists, the client or department under a person's name now wraps onto a second line instead of being cut off.",
+            "On the Purchasing dashboard and Order Monitoring, the next-move line now wraps on laptops, so the days at the end are never cut off.",
+            "On a phone, the Leave categories list in HR settings keeps its Deactivate buttons inside each row, and the Add button is shorter so the name box shows its hint.",
+            "In the IPAS lists, a switched-off option now shows its name with the Deactivated tag under it, instead of squeezing the name down to two letters.",
+            "Add buttons now sit level with the box beside them in the IPAS lists, Request units, Leave categories, Venues, Markup presets, Reference rates, Lead sources, Employee groups, Commission rates, Next IPAS number, TG03 first number and the Raise IPAS check.",
+            "Pickers next to a text box now match its height: the Unit picker on a Purchase Request (and it now fills its column), the document kind pickers, the Commission rate type and the Module filter on Files."
+        ]
+    },
+    {
+        "date": "2026-12-15",
+        "time": "03:33",
+        "title": "Layout tidying on phones, tablets and laptops (fixes 141-160)",
+        "version": "1.44.0",
+        "changes": [
+            "On a phone, the Purchasing settings no longer run off the screen: the document kinds, Next IPAS number, TG03 first number and Request units now fit, and a phone held sideways gets the short dashboard banner.",
+            "On tablets and an iPad held sideways, document kind names, the Purchasing Dashboard deadline, Bid Decision offers and client names, SOR key facts and the purchase request ready line now show whole.",
+            "Number and time boxes in Settings (ageing rules, delivery deadline, reference rates, landed cost add-ons, meal breaks), the follow-up cadence and the Transmittal origin now sit on the same line as their labels, and HR Management fits a large desktop screen."
+        ]
+    },
+    {
+        "date": "2026-12-15",
+        "time": "00:47",
+        "title": "Layout tidying on phones, tablets and laptops (fixes 121-140)",
+        "version": "1.43.0",
+        "changes": [
+            "The dashboard quote stays on one line on a laptop, and Settings headers, announcement rows, venue names and activity types no longer squeeze or cut off their text on phones and tablets.",
+            "On small phones, the S0 Evaluation's other costs, the SOR code, the Register SOR form, the Group Task members row, the IPAS Odoo note, the Purchasing Dashboard's next moves, HR emails and names, the SOR key facts, the S0 Evaluation header and the commission split rules now show whole.",
+            "On a laptop, long sidebar names like Commission Dashboard and Purchasing Dashboard now show whole."
+        ]
+    },
+    {
+        "date": "2026-12-14",
+        "time": "23:16",
+        "title": "Layout tidying on phones, tablets and laptops (fixes 101-120)",
+        "version": "1.42.0",
+        "changes": [
+            "On phones, the S0 Evaluation offers, the Sales Flow toolbar, a Purchase Request's ready line and the Technical sheet's header no longer squeeze or spill, and Bid Decisions wrap their figures instead of cutting them.",
+            "On phones, the Dashboard's View All sits beside its heading, the Commission search shows its whole hint, cost names end in … instead of a cut word, My work groups run edge to edge, and the Notifications dropdown lines up with its heading.",
+            "On a tablet, the S0 Evaluation uses the phone's tidy figure layout, the IPAS list shows more of the supplier's name, the Technical sheet keeps quantities on one line, and the Purchasing Dashboard shows No client deadline on one line.",
+            "On a laptop, the Purchasing Dashboard and Approvals tables fit without cutting the last column, the S0 Evaluation steps share one row, Bid Decisions show the offer and ABC, and long search hints end in ….",
+            "The S0 Evaluation card on a SOR no longer ends with an empty divider, and the Commission Formula headings give their description room, moving the button under it when space is short."
+        ]
+    },
+    {
+        "date": "2026-12-14",
+        "time": "22:16",
+        "title": "Layout tidying on phones, tablets and laptops (fixes 81-100)",
+        "version": "1.41.0",
+        "changes": [
+            "On phones, list labels such as Amount line up on the left, the SOR list says \"On it as\" on one line, and Bid Decisions show the whole Final Offer and ABC.",
+            "On phones, a Purchase Request's ready line, the IPAS Odoo note and the Technical sheet's products no longer squeeze their text into a narrow column.",
+            "The phone menu's Close button is a single X, and Settings gives the sign-out note more room.",
+            "On a tablet, the Dashboard counts sit two by two, My SORs and Bid Decisions show the full project name, and the SO Evaluation steps sit three and two.",
+            "On a laptop, a Purchase Request shows each item's status beside it, the Purchasing Dashboard heading reads \"Purchased (not received)\" on two tidy lines, and the Commission Formula says when there are no departments yet."
+        ]
+    },
+    {
+        "date": "2026-12-14",
+        "time": "08:37",
+        "title": "Tap a reply's quote to see the original message",
+        "version": "1.39.0",
+        "changes": [
+            "In every chat, tap or click the quoted message at the top of a reply to jump to the original message. The chat scrolls to it, loading older messages if needed, and briefly highlights it.",
+            "If the original message is no longer in the chat, a short note says so."
+        ]
+    },
+    {
+        "date": "2026-12-14",
+        "time": "08:03",
+        "title": "Offset approvals can go over the hours asked",
+        "version": "1.38.0",
+        "changes": [
+            "HR can approve more Offset hours than the employee asked for. The only limit is the employee's Offset balance.",
+            "The calendar shows an Offset's approved hours, the same way it already does for overtime."
+        ]
+    },
+    {
+        "date": "2026-12-14",
+        "time": "06:50",
+        "title": "Layout tidying on phones, tablets and laptops (fixes 61-80)",
+        "version": "1.37.0",
+        "changes": [
+            "The commission pool shows a short note instead of an empty chart or an empty bar when there are no SORs or no departments yet.",
+            "On a tablet, the record button says what is next, for example \"Next move · Waiting for an approver\", instead of a bare label.",
+            "On phones, each requested item on a Purchase Request shows its status under the name, and empty retail lists are no longer drawn as boxes.",
+            "The calendar's Full screen button is an icon on phones, and Settings rows and their descriptions line up on every screen size.",
+            "On phones, the purchasing stage totals sit in two even columns, and labels on phone cards share one column.",
+            "Avatar initials skip notes in brackets, so \"Ayla (local)\" shows A instead of A(.",
+            "The SOR window header on phones gives the title the full width, and the expected value is no longer cut off.",
+            "Clickable figures on the dashboard and reports line up with the plain ones.",
+            "Copy ID on HR Management lines up under the name, and Profile shows the whole system ID.",
+            "On phones, window crumbs show only the last part so it can be read, and S0 Evaluation step cards wrap their text instead of cutting it off.",
+            "Task Templates shows a labelled New Template button on phones, and My Tasks keeps its filters on one line on a tablet."
+        ]
+    },
+    {
+        "date": "2026-12-13",
+        "time": "21:26",
+        "title": "More layout tidying on phones, tablets and laptops",
+        "version": "1.36.0",
+        "changes": [
+            "Windows fit a phone screen, and toolbars on a tablet stretch their last control to fill the row.",
+            "On a tablet, HR Management shows each employee's department under their role, and IPAS shows the Odoo PO under the supplier, so no column is cut off.",
+            "The Technical sheet and its Verdict column fit a small laptop without scrolling sideways.",
+            "On tablets and small laptops, filter bars show two filters in the row and keep the rest under Filters.",
+            "The Flow Canvas top bar wraps neatly, and its lock warnings sit inside the bar instead of covering the canvas.",
+            "The page-not-found and no-access screens look like the rest of the app, with a proper Back to dashboard button.",
+            "Bug Reports switches between Open, Resolved and All with pills that show a count.",
+            "Sign in and Save Password use the app's standard red button.",
+            "The notifications panel has a shorter header and shorter filter names.",
+            "On a phone, the section menu that replaces tabs fills the width, and a costing record's title has the full width.",
+            "Release Notes body text is the normal size.",
+            "On a tablet, the SOR summary figures share one row.",
+            "My Requests headings, the SOR Register loading screen and the Profile figure boxes match the rest of the app."
+        ]
+    },
+    {
+        "date": "2026-12-13",
+        "time": "06:59",
+        "title": "Draft Landed Cost before anything is paid",
+        "version": "1.35.0",
+        "modules": [
+            "purchasing",
+            "sales.costingMatrix",
+            "sales.sors"
+        ],
+        "changes": [
+            "An imported IPAS now shows a Draft Landed Cost even before any payment is recorded. Until the first payment, the goods are converted at the Reference Rate of the day the IPAS was raised, and the screen says which rate and day.",
+            "Charges with no amount yet count as zero in the Draft, and the Draft names each one, along with each Charge or Freight that is asked for but not paid yet.",
+            "Landed Cost is Final only once every charge has an amount and is paid.",
+            "A Charge or Freight asked for in a currency other than pesos or the PO's currency now counts in the Draft at that day's Reference Rate, instead of being left out."
+        ]
+    },
+    {
+        "date": "2026-12-12",
+        "time": "19:45",
+        "title": "Tidier layouts on phones, tablets and laptops",
+        "version": "1.34.0",
+        "changes": [
+            "In a Purchase Request, the detail pills wrap to a new line on a phone instead of running off the edge.",
+            "The SOR register's Archived and Deleted views and HR Management's Employees list fit a tablet without cutting off a column.",
+            "On OPEX, the search box fits a small tablet.",
+            "On Canvasses and IPAS, the search and filters sit in one tidy row on a laptop, and IPAS shows the payment status under the status on a tablet.",
+            "On a phone, the S0 Evaluation other costs list shows the range under each cost, so the amounts have room.",
+            "On a phone, the Notes drawer has its own Close button at the top.",
+            "On the technical sheet, the verdict and compliance columns are wide enough to read.",
+            "The Commission Formula settings sit in one centered column.",
+            "Your Profile cards match the rest of the app, and the save bar on a phone no longer covers the last field.",
+            "On the SOR Board, the message when every SOR is selected is plain text with the flow buttons below it.",
+            "Lead sources show as a simple list with an on and off switch.",
+            "The S0 Evaluation list fits a smaller laptop without scrolling sideways.",
+            "Employee Groups show their labels above the boxes.",
+            "On a phone, IPAS payments show as a short list instead of a wide table.",
+            "On a phone, the Files search box and module picker sit side by side, and the Purchasing lists in Settings have shorter rows."
+        ]
+    },
+    {
+        "date": "2026-12-12",
+        "time": "15:55",
+        "title": "Tidier layouts on tablets and laptops",
+        "version": "1.33.0",
+        "changes": [
+            "Home now opens with one headline figure and a status bar, then your team, group tasks and your tasks. Long team lists show 8 people and a Show all button instead of a small scroll box.",
+            "On a tablet, wide lists such as My Tasks, Purchase Requests, Canvasses, Transmittals, IPAS, OPEX and the Costing Matrix keep the State column in view.",
+            "Every Approval Center list has its own title, and the title stays on screen while the list loads.",
+            "The approval lists use the same filter bar as the rest of the app. Task Approvals keeps its extra filters under Filters.",
+            "On a laptop, the Your move card now shows on the record page instead of behind a button.",
+            "With no tasks logged yet, Home shows a short message and a Log a task button instead of a large empty box.",
+            "The main button at the top of Purchase Requests, IPAS, Transmittals, OPEX and S0 Evaluation is now the same size as everywhere else.",
+            "In a Purchase Request, the item list switches to stacked rows when the window is too narrow for the full table, so no column is cut off.",
+            "On the SOR register's Archived and Deleted views, the search box sits in the same place as on the List.",
+            "Bulk Return and Bulk HR Verification open in the same window style as other forms.",
+            "In a Purchase Request, Members and Chat open in a drawer on the right, so the item list keeps the window's full width.",
+            "HR Management's Categories tab has its search in the same place as Employees, and the same frame and loading message.",
+            "The SOR register's Archived and Deleted views now show page numbers for long lists.",
+            "Add Employee, Edit Employee, Register SOR and the category form open in the same window style as other forms.",
+            "On the Calendar, the month name is smaller and My Activities sits beside the other panel button.",
+            "Log Task uses the same window as the rest of the app, with Create more and Log Task in its footer.",
+            "On the SOR Board, the Sales Flow picker and the card size switch sit in the filter row, so there is one row of controls.",
+            "My Tasks has one page counter under the table, with Load older tasks beside it.",
+            "Document Center shows two columns on a laptop: choose and order on the left, and the preview stays in view on the right.",
+            "Settings lists its sections in groups down the left on a laptop, and each Purchasing setting is its own card."
+        ]
+    },
+    {
+        "date": "2026-12-12",
+        "time": "14:50",
+        "title": "Repeating Activities show the right day",
+        "version": "1.32.2",
+        "modules": [
+            "workspace.calendar"
+        ],
+        "changes": [
+            "When you use This and the following on a date you changed on its own, the line above the dates now names the series' own day."
+        ]
+    },
+    {
+        "date": "2026-12-12",
+        "time": "10:55",
+        "title": "Fixes to repeating Activities",
+        "version": "1.32.1",
+        "modules": [
+            "workspace.calendar"
+        ],
+        "changes": [
+            "When you change one date of a repeating Activity and then use This and the following, the later dates now keep their own days.",
+            "When HR answers a repeating Activity, a date you changed on its own now waits for its own answer."
+        ]
+    },
+    {
+        "date": "2026-12-12",
+        "time": "01:50",
+        "title": "Repeating Activities, templates and a reminder bar",
+        "version": "1.32.0",
+        "modules": [
+            "workspace.calendar"
+        ],
+        "changes": [
+            "An Activity can now repeat every day, week or month. File it once, and HR approves all its dates once.",
+            "If some dates have a Venue that is already booked, the form shows them before you send. Skip the date or pick another Venue.",
+            "When you change or cancel one date, choose This meeting only or This and the following.",
+            "Save an Activity as a template and reuse it. HR can share a template with everyone.",
+            "A bar at the top of the page tells you when your Activity is about to start, is happening now, or is next."
+        ],
+        "link": "/calendar"
+    },
+    {
+        "date": "2026-12-12",
+        "time": "01:40",
+        "title": "SOR dates on the Calendar, Stage notices and Files",
+        "version": "1.31.0",
+        "changes": [
+            "The Calendar now shows each SOR's Date of Award, Date of PDI and Date of Delivery. Click one to open the SOR, or turn the SOR dates layer off.",
+            "In Flow Canvas, a Stage can now list who gets told when an SOR reaches it. Purchasing is still told when an SOR is Awarded.",
+            "The new Files page lists files attached in SORs, Purchase Requests, IPAS, Transmittals and Group Tasks. You only see files from records you can open.",
+            "When you attach a file in a Chat, choose Files to reuse one that is already in the app."
+        ],
+        "link": "/files"
+    },
+    {
+        "date": "2026-12-12",
+        "time": "01:30",
+        "title": "Signatures on printouts, stage colours and other quick fixes",
+        "version": "1.30.0",
+        "modules": [
+            "purchasing",
+            "sales.costingMatrix",
+            "sales.sors"
+        ],
+        "changes": [
+            "Anyone who can open a Transmittal, Canvass, S0 Evaluation, TSR or HR form now prints it with the signers' signatures.",
+            "The IPAS Landed cost table lists open For Payment requests in grey, under the totals.",
+            "The stage picker on an SOR shows each stage in the colour set in the Flow Canvas.",
+            "Files attached to a condition on the current stage open straight from Now and the History tab.",
+            "A Group Task's countdown turns amber when it is due within a day, and light red when overdue.",
+            "A new S0 Evaluation starts its five usual Other costs at the cost guide's middle value. Change any of them as you need."
+        ]
+    },
+    {
+        "date": "2026-12-11",
+        "time": "12:35",
+        "title": "Files in IPAS History, links on Group Tasks",
+        "version": "1.29.0",
+        "changes": [
+            "The History of an IPAS now lists every file on it in one place: documents, Compliance Requirements, payments, charges and Chat.",
+            "A Group Task made by hand can now carry References: links to a Purchase Request, an SOR, an IPAS or a Canvass, pinned at the top of the task.",
+            "All printed forms now have the same top and bottom, with the form code and 'Page 1 of 2' on every sheet.",
+            "Super Admins have a Usage tab in the Activity Log: who used the app, which pages are opened most, and how much happens in each module. It counts only which pages are opened, never what you type."
+        ]
+    },
+    {
+        "date": "2026-12-16",
+        "time": "09:00",
+        "title": "Transmittals can be edited after Submit",
+        "version": "1.28.3",
+        "modules": [
+            "purchasing.transmittals"
+        ],
+        "changes": [
+            "The preparer or Purchasing can now edit a Transmittal after it is submitted, even when it is closed. A cancelled one stays as it is.",
+            "Each edit is written in the slip's chat, showing what it was before and what it is now."
+        ],
+        "link": "/purchasing/transmittals"
     },
     {
         "date": "2026-12-11",

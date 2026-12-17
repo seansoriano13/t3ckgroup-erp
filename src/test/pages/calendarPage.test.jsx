@@ -68,24 +68,43 @@ beforeEach(() => {
 });
 
 describe("Calendar page", () => {
-  it("shows a Retention release date, all day, named after the SOR and the field, and opens the SOR", async () => {
+  const sorDateEntry = () => ({
+    ...entry("SOR_DATE", "sor-1", "x", {
+      opportunity_id: "11111111-1111-4111-8111-111111111111",
+      field_label: "Date of Delivery",
+      sales_reference: "S00123",
+    }),
+    employee: null,
+    all_day: true,
+    hours: null,
+    title: "Acme Rescue Depot · Date of Delivery",
+  });
+  const PathProbe = () => {
+    const { pathname, search } = useLocation();
+    return <output data-testid="path">{pathname + search}</output>;
+  };
+
+  it("shows an SOR date, all day, named after the SOR and the date, and clicking it opens the SOR", async () => {
+    mocks.entries = [sorDateEntry()];
     const user = userEvent.setup();
-    mocks.entries = [
-      {
-        ...entry("SOR_DATE", "sor-1", "x", {
-          opportunity_id: "11111111-1111-4111-8111-111111111111",
-          field_label: "Retention release",
-          sales_reference: "S00123",
-        }),
-        employee: null,
-        all_day: true,
-        hours: null,
-        title: "Acme Rescue Depot · Retention release",
-      },
-    ];
-    renderPage();
+    renderWithProviders(
+      <MemoryRouter initialEntries={[`/calendar?date=${day}`]}>
+        <CalendarPage />
+        <PathProbe />
+      </MemoryRouter>,
+    );
     const cell = await screen.findByTestId(`day-${day}`);
-    await user.click(await within(cell.parentElement).findByText("Acme Rescue Depot · Retention release"));
+    await user.click(await within(cell.parentElement).findByText("Acme Rescue Depot · Date of Delivery"));
+    expect(screen.getByTestId("path")).toHaveTextContent("/sors?open=sor:11111111-1111-4111-8111-111111111111");
+  });
+
+  it("an entry link to an SOR date still shows its detail, with a link to the SOR", async () => {
+    mocks.entries = [sorDateEntry()];
+    renderWithProviders(
+      <MemoryRouter initialEntries={[`/calendar?date=${day}&entry=sor_date:sor-1`]}>
+        <CalendarPage />
+      </MemoryRouter>,
+    );
     const link = await screen.findByRole("link", { name: /open sor/i });
     expect(link).toHaveAttribute("href", "/sors?open=sor:11111111-1111-4111-8111-111111111111");
   });

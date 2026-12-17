@@ -82,11 +82,11 @@ export default function PoolTab({ access, departments }) {
         ]}
         chart={
           // #1420 UB4: no bars can be drawn when amounts are hidden, so no empty chart band.
-          canViewAllFinancials && (
+          canViewAllFinancials && (months.length === 0 ? (
+            // No bars: a short note, not a tall empty chart band that pushes the page down.
+            <EmptyState icon={TrendingUp} title="No SORs in this period" className="min-w-0 py-2 lg:h-full lg:py-6" />
+          ) : (
           <div className="h-[120px] min-w-0 md:h-[200px] laptop:h-[160px]">
-            {months.length === 0 ? (
-              <EmptyState icon={TrendingUp} title="No SORs in this period" className="h-full" />
-            ) : (
               <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 600, height: 200 }}>
                 {/* #1047 S12: bars, so two months do not read as a falling line. */}
                 <BarChart data={months} margin={{ top: 8, right: 4, left: 4, bottom: 0 }}>
@@ -95,14 +95,17 @@ export default function PoolTab({ access, departments }) {
                   <Bar dataKey="pool" fill="var(--blue-9)" radius={[4, 4, 0, 0]} maxBarSize={48} />
                 </BarChart>
               </ResponsiveContainer>
-            )}
           </div>
-          )
+          ))
         }
       />
 
       <section>
         <h3 className="text-sm font-semibold text-foreground">Where the pool goes</h3>
+        {departments.length === 0 ? (
+          <p className="mt-1 text-sm text-muted-foreground">No Commission Departments share the pool yet. Add them on the Formula tab.</p>
+        ) : (
+        <>
         <div className="mt-3 flex h-2.5 w-full gap-0.5 overflow-hidden rounded-full">
           {departments.map((d) => (
             <span key={d.name} title={`${d.name} ${d.allocationPercent}%`} className="h-full" style={{ width: `${d.allocationPercent}%`, background: d.color }} />
@@ -122,6 +125,8 @@ export default function PoolTab({ access, departments }) {
             </li>
           ))}
         </ul>
+        </>
+        )}
       </section>
 
       <section>
@@ -150,12 +155,15 @@ export default function PoolTab({ access, departments }) {
                 }}
                 placeholder={list === "deals" ? "Search SORs, companies, owners…" : "Search people…"}
                 aria-label="Search"
-                className="h-8 rounded-lg border border-border bg-card pl-8 pr-3 text-sm outline-none"
+                className="h-8 rounded-lg border border-border bg-card pl-8 pr-3 text-sm text-ellipsis outline-none"
               />
             </div>
+            {/* On a phone Export CSV shrinks to its icon, so the search has room for its whole hint.
+                It is 32px tall like the search box beside it. */}
             {canViewAllFinancials && (
-              <Button type="button" variant="outline" size="sm" onClick={() => downloadLedgerCsv(deals)}>
-                <Download /> Export CSV
+              <Button type="button" variant="outline" size="sm" className="h-8" onClick={() => downloadLedgerCsv(deals)} title="Export CSV">
+                <Download aria-hidden="true" />
+                <span className="max-sm:sr-only">Export CSV</span>
               </Button>
             )}
           </div>

@@ -26,6 +26,8 @@ import { Input } from "@/components/ui/input";
 import { CAPTION_BASE } from "@/lib/captionStyle";
 import { useIsPhone } from "@/hooks/useScreenBand";
 
+const PREVIEW_COUNT = 8;
+
 const THEME_BAR = {
   green: "bg-green-a7",
   amber: "bg-amber-a7",
@@ -46,6 +48,10 @@ const THEME_BAR = {
  *
  * Reused for both the Head/HR/Super Admin team view and (by the caller
  * passing a single-employee list) an individual's own row.
+ *
+ * `scrollInside` (the Dashboard): show the first 8 salespeople and a "Show all"
+ * button, so the page scrolls and not the section. The SOR register passes false
+ * and lists everyone.
  */
 export default function EmployeeOpportunityMatrix({
   opportunities,
@@ -123,6 +129,8 @@ export default function EmployeeOpportunityMatrix({
   const userDepartment = user?.department;
   const [searchTerm, setSearchTerm] = useState("");
   const [layoutMode, setLayoutMode] = useState("grid"); // "list" | "leaderboard" | "grid"
+  // The page scrolls, not the section: the first 8 people, then "Show all" (no 500px box that traps the wheel).
+  const [showAll, setShowAll] = useState(false);
   // Phones show the grid as compact rows instead of tall cards.
   const phone = useIsPhone();
 
@@ -187,6 +195,9 @@ export default function EmployeeOpportunityMatrix({
   const goToEmployee = (empId, status) => {
     navigate(sorsHref({ employee: empId, status }));
   };
+
+  const capped = scrollInside && !showAll && filteredStats.length > PREVIEW_COUNT;
+  const visibleStats = capped ? filteredStats.slice(0, PREVIEW_COUNT) : filteredStats;
 
   if (employeeStats.length === 0) return null;
 
@@ -278,7 +289,7 @@ export default function EmployeeOpportunityMatrix({
 
       {/* DYNAMIC PIPELINE MATRIX CONTAINER */}
       <div
-        className={`${scrollInside ? "max-h-[500px] overflow-y-auto overflow-x-hidden pr-1" : ""}
+        className={`
         ${layoutMode === "list" ? "flex flex-col gap-3 pb-1" : ""}
         ${layoutMode === "leaderboard" ? "flex flex-col gap-2.5 pb-1" : ""}
         ${layoutMode === "grid" && phone ? "flex flex-col gap-2 pb-1" : ""}
@@ -288,7 +299,7 @@ export default function EmployeeOpportunityMatrix({
           }
       `}
       >
-        {filteredStats.map((emp, index) => {
+        {visibleStats.map((emp, index) => {
           if (layoutMode === "list") {
             return (
               <div
@@ -610,6 +621,11 @@ export default function EmployeeOpportunityMatrix({
           );
         })}
       </div>
+      {capped && (
+        <Button type="button" variant="ghost" size="sm" className="mt-2 self-start text-muted-foreground" onClick={() => setShowAll(true)}>
+          Show all {filteredStats.length} salespeople
+        </Button>
+      )}
     </div>
   );
 }

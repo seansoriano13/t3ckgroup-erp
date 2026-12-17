@@ -115,7 +115,7 @@ function ActivityEntry({ entry, currentUserId, avatarMap, onReply, onReact, onUn
 
   // --- COMMENT (Human message) ---
   return (
-    <div className={`flex gap-2.5 group ${isMe ? "flex-row-reverse" : "flex-row"}`}>
+    <div data-chat-message-id={entry.id} className={`flex gap-2.5 group ${isMe ? "flex-row-reverse" : "flex-row"}`}>
       {/* Avatar */}
       <Avatar
         name={entry.authorName}

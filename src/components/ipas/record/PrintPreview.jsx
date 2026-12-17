@@ -29,6 +29,20 @@ function deskStyle() {
 }</style>`;
 }
 
+// The IPAS is one long sheet on screen. Its footer sits at the end of the flow, so it is the last sheet's footer:
+// "Page N of N", with N the number of A4 sheets the flow fills (the printable height is the page less its margins).
+const PRINTABLE_MM = 297 - 9 - 8;
+const MARGINS_MM = 9 + 8;
+function fitPageCount(event) {
+  const doc = event.currentTarget.contentDocument;
+  const sheet = doc?.querySelector(".sheet");
+  const footer = doc?.querySelector(".tgf-pg");
+  if (!sheet || !footer) return;
+  const mm = 96 / 25.4;
+  const pages = Math.max(1, Math.ceil((sheet.scrollHeight - MARGINS_MM * mm) / (PRINTABLE_MM * mm) - 0.02));
+  footer.textContent = `Page ${pages} of ${pages}`;
+}
+
 export function PreviewFrame({ ctx, filingCopy, frame }) {
   const { ipas, refresh, printedBy } = ctx;
   const [html, setHtml] = useState(null);
@@ -60,7 +74,7 @@ export function PreviewFrame({ ctx, filingCopy, frame }) {
       </div>
     );
   }
-  return <iframe ref={frame} title={`Print preview of ${ipas.number}`} srcDoc={html} className="h-full w-full border-0" />;
+  return <iframe ref={frame} title={`Print preview of ${ipas.number}`} srcDoc={html} onLoad={fitPageCount} className="h-full w-full border-0" />;
 }
 
 /** The header's Preview button, and the dialog it opens. */

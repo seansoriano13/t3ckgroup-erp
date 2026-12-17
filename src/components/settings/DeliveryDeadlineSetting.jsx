@@ -68,7 +68,8 @@ export default function DeliveryDeadlineSetting() {
           min={1}
           step={1}
           inputMode="numeric"
-          className="w-24"
+          // The box keeps its own width, so "Mark as near within 5 days" reads as one line.
+          containerClassName="w-24 shrink-0"
           aria-label="Days before the delivery deadline"
           value={shown}
           onChange={(e) => {

@@ -25,9 +25,9 @@ export function SectionTitle({ children, aside, className }) {
   );
 }
 
-function Stat({ label, value, sub, tone }) {
+function Stat({ label, value, sub, tone, className }) {
   return (
-    <div className="min-w-0 px-4 py-3">
+    <div className={cn("min-w-0 px-3 py-3 lg:px-4", className)}>
       <dt className={LABEL}>{label}</dt>
       <dd className={cn("mt-1 truncate text-lg font-black tabular-nums", tone === "red" ? "text-red-11" : "text-foreground")}>{value}</dd>
       {sub && <p className="truncate text-[11px] text-muted-foreground">{sub}</p>}
@@ -70,12 +70,15 @@ export function StatusLine({ p, dg }) {
 export function StatsBand({ p, dg, className }) {
   const note = dg.latestNote;
   return (
-    <dl className={cn("grid grid-cols-2 divide-border/60 rounded-xl border border-border/70 bg-card lg:divide-x", showMoney(p) ? "lg:grid-cols-5" : "lg:grid-cols-4", className)}>
-      {showMoney(p) && <Stat label="Expected value" value={p.ctx.estimatedValueDisplay} sub={p.opportunity.sales_reference || "No Sales Reference"} />}
+    // Below 1024 the figures wrap as wide as they fit and share each row, so none sits alone beside an empty half.
+    // Phones: two even columns (the peso amount takes a full row), so the figures line up from row to row.
+    <dl className={cn("flex flex-wrap divide-border/60 rounded-xl border border-border/70 bg-card max-sm:grid max-sm:grid-cols-2 max-lg:[&>*]:flex-[1_1_7rem] lg:grid lg:divide-x", showMoney(p) ? "lg:grid-cols-5" : "lg:grid-cols-4", className)}>
+      {/* A peso amount is the widest figure: it starts wider (10rem) so it is not cut to "₱640,0…" on a phone. */}
+      {showMoney(p) && <Stat label="Expected value" value={p.ctx.estimatedValueDisplay} sub={p.opportunity.sales_reference || "No Sales Reference"} className="max-lg:basis-40! max-sm:col-span-2" />}
       <Stat label="Products" value={dg.itemsCount} sub={showMoney(p) && dg.itemsCount ? dg.itemsTotal : "lines"} />
       <Stat label="Open tasks" value={dg.openTasks.length} sub={dg.overdueTasks.length ? `${dg.overdueTasks.length} past due` : "on this stage"} tone={dg.overdueTasks.length ? "red" : undefined} />
       <Stat
-        label="Next follow-up"
+        label="Follow-up"
         value={dg.followUpDue ? formatShort(dg.followUpDue) : "—"}
         sub={dg.followUpDue ? (dg.followUpOverdue ? "overdue" : "reminder") : "no cadence"}
         tone={dg.followUpOverdue ? "red" : undefined}
@@ -119,10 +122,11 @@ export function KeyFacts({ p, cols = 2 }) {
     <section>
       <SectionTitle>Key facts</SectionTitle>
       <dl className={cn("grid gap-x-6 gap-y-3", cols === 3 ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2")}>
+        {/* A long value, like the Sales Division, wraps instead of being cut off: on a phone, and in the narrow side column of an iPad held sideways or a small laptop. */}
         {detailRows(p).map((r) => (
           <div key={r.label} className="min-w-0">
             <dt className={LABEL}>{r.label}</dt>
-            <dd className="mt-0.5 truncate text-[13px] font-semibold text-foreground">{r.value || <span className="text-muted-foreground/60">—</span>}</dd>
+            <dd className="mt-0.5 break-words text-[13px] font-semibold text-foreground">{r.value || <span className="text-muted-foreground/60">—</span>}</dd>
           </div>
         ))}
       </dl>

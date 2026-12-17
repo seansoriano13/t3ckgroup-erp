@@ -135,12 +135,14 @@ describe("self-update allowlist on employees", () => {
     it("saves avatar, banner, quote, signature and the changelog version", async () => {
         const result = await tryUpdate(clients.ordinary, "employees", ids.ordinary, {
             ...ALLOWED,
+            // A saved signature sits in the employee's own folder (#1598).
+            signature_path: `${ids.ordinary}/new.png`,
             updated_at: new Date().toISOString(),
         })
         expect(result.ok, result.message).toBe(true)
         expect(result.affected).toBe(1)
         const after = await rowOf(ids.ordinary)
-        for (const [column, value] of Object.entries(ALLOWED)) expect(after[column]).toBe(value)
+        for (const [column, value] of Object.entries({ ...ALLOWED, signature_path: `${ids.ordinary}/new.png` })) expect(after[column]).toBe(value)
     })
 
     it("refuses a mixed save that carries one forbidden column, and saves nothing", async () => {

@@ -8,9 +8,9 @@ import { LEGACY_TYPE_ALIASES, NOTIFICATION_TARGETS } from "./notificationTargets
 
 /** Bell tabs, in order. `modules` are the map modules each tab shows. */
 export const MODULE_TABS = [
-  { value: "TASKS", label: "TASKS", modules: ["tasks", "chat"] },
-  { value: "SORS", label: "SORS", modules: ["sors"] },
-  { value: "PURCHASING", label: "PURCHASING", modules: ["purchasing"] },
+  { value: "TASKS", label: "Tasks", modules: ["tasks", "chat"] },
+  { value: "SORS", label: "SORs", modules: ["sors"] },
+  { value: "PURCHASING", label: "Purchasing", modules: ["purchasing"] },
   // Meetings are calendar/HR business. "other" (bug reports, old rows) shows under All and Unread only.
   { value: "HR", label: "HR", modules: ["hr", "meetings"] },
 ];
@@ -29,8 +29,8 @@ export function tabsFor(ctx) {
     HR: true,
   };
   return [
-    { value: "ALL", label: "ALL" },
-    { value: "UNREAD", label: "UNREAD" },
+    { value: "ALL", label: "All" },
+    { value: "UNREAD", label: "Unread" },
     ...MODULE_TABS.filter((t) => shows[t.value]).map(({ value, label }) => ({ value, label })),
   ];
 }

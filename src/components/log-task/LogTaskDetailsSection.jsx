@@ -26,7 +26,6 @@ export default function LogTaskDetailsSection({
     showChecklist,
     onToggleChecklist,
     onChecklistChange,
-    isExpanded,
     onAttachmentsChange,
     mode = 'normal',
 }) {
@@ -190,7 +189,7 @@ export default function LogTaskDetailsSection({
                         value={formData.taskDescription || ''}
                         onChange={handleChange}
                         placeholder='Add description…'
-                        className={`text-sm placeholder:text-mauve-6 ${isExpanded ? 'h-48' : 'h-24'}`}
+                        className={`text-sm placeholder:text-mauve-6 h-24 group-data-expanded/modal-shell:h-48`}
                     />
                 ) : (
                     <Textarea
@@ -200,9 +199,7 @@ export default function LogTaskDetailsSection({
                         value={formData.taskDescription || ''}
                         onChange={handleChange}
                         placeholder='Add description…'
-                        className={`resize-y text-sm md:text-sm placeholder:text-mauve-6  ${
-                            isExpanded ? 'h-48' : 'h-24'
-                        }`}
+                        className='h-24 resize-y text-sm placeholder:text-mauve-6 md:text-sm group-data-expanded/modal-shell:h-48'
                     />
                 )}
                 {mode === 'automation' && (

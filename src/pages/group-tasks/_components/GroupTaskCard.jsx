@@ -5,7 +5,7 @@ import GradeSelector from "../../../components/GradeSelector";
 import Avatar from "../../../components/Avatar";
 import AvatarGroup from "../../../components/AvatarGroup";
 import { formatDueDate } from "../../../utils/formatDate";
-import { getDueCountdown } from "../utils/dueCountdown";
+import { getDueCountdown, dueToneClass } from "../utils/dueCountdown";
 import { useEmployeeAvatarMap } from "../../../hooks/useEmployeeAvatarMap";
 import HighlightText from "../../../components/HighlightText";
 import { SorLinkChip } from "../../../components/ui/SorLinkChip";
@@ -41,6 +41,8 @@ export default function GroupTaskCard({
 
   const isHrPending = task.status === "HR_PENDING";
   const isHrVerified = task.status === "HR_VERIFIED";
+  const countdown = task.status === "ACTIVE" ? getDueCountdown(task.due_date) : null;
+  const isOverdue = countdown?.tone === "overdue";
 
   return (
     <div
@@ -163,7 +165,9 @@ export default function GroupTaskCard({
         </div>
       )}
 
-      <div className="mt-auto pt-4 border-t border-border flex items-center justify-between gap-2 text-xs text-muted-foreground font-medium">
+      {/* The due date wraps onto its own line when the row is full, instead of running past the card's
+          edge and squeezing the creator's name away (its avatar ended up under the member avatars). */}
+      <div className="mt-auto pt-4 border-t border-border flex flex-wrap items-center justify-between gap-x-2 gap-y-2 text-xs text-muted-foreground font-medium">
         <div className="flex items-center gap-1.5 min-w-0" title="Head/Creator">
           <Avatar
             name={task.creator?.name || "Unknown"}
@@ -185,22 +189,15 @@ export default function GroupTaskCard({
           <div className="flex items-center gap-1.5 shrink-0" title="Due Date">
             <Calendar
               size={14}
-              className={
-                new Date(task.due_date) < new Date() && task.status === "ACTIVE"
-                  ? "text-destructive"
-                  : "text-muted-foreground"
-              }
+              className={isOverdue ? dueToneClass("overdue") : "text-muted-foreground"}
             />
-            <span
-              className={
-                new Date(task.due_date) < new Date() && task.status === "ACTIVE"
-                  ? "text-destructive"
-                  : ""
-              }
-            >
+            <span className={isOverdue ? dueToneClass("overdue") : ""}>
               {formatDueDate(task.due_date)}
-              {task.status === "ACTIVE" && getDueCountdown(task.due_date) && (
-                <> · {getDueCountdown(task.due_date).label}</>
+              {countdown && (
+                <>
+                  {" · "}
+                  <span className={dueToneClass(countdown.tone)}>{countdown.label}</span>
+                </>
               )}
             </span>
           </div>

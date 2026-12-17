@@ -15,7 +15,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest"
 import { ids, clientFor, anonymousClient, ensureCastLoaded } from "./support/cast.js"
 import { serviceClient } from "./support/stack.js"
 import { MARKER, makeSor } from "./support/rows.js"
-import { purgeCostingForSors } from "./support/costing.js"
+import { purgeCostingForSors, clearSeededCostRows } from "./support/costing.js"
 
 const svc = () => serviceClient()
 
@@ -114,6 +114,7 @@ describe("the evidence: who may ask, and what it says", () => {
         const opened = await svc().rpc("costing_open_matrix", { p_opportunity_id: sorId })
         if (opened.error) throw new Error(`costing_open_matrix: ${opened.error.message}`)
         matrixId = opened.data
+        await clearSeededCostRows(matrixId)
 
         expect((await inputs("dealOwner")).data).toEqual({
             has_matrix: true,

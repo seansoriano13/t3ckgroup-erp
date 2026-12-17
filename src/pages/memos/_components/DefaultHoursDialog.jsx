@@ -36,7 +36,8 @@ export default function DefaultHoursDialog({ open, onOpenChange, employeeId }) {
   return (
     <Dialog open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
       <DialogContent className="sm:max-w-sm">
-        <form onSubmit={save} className="space-y-4">
+        {/* On a phone the form fills the sheet, so Save sits at the bottom like other dialogs, not mid-screen. */}
+        <form onSubmit={save} className="space-y-4 max-md:flex max-md:flex-1 max-md:flex-col">
           <DialogHeader>
             <DialogTitle>Default pinned hours</DialogTitle>
             <DialogDescription>A new Memo starts with this many hours. You can still change it on each Memo.</DialogDescription>

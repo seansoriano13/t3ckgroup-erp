@@ -83,6 +83,21 @@ describe("ApproveOvertimeModal", () => {
     await waitFor(() => expect(balanceOf(employee.id)).toBe(19.5))
   })
 
+  it("credits more hours than were requested when HR approves more", async () => {
+    const request = makeOvertimeRequest({ employee_id: employee.id, hours: 4 })
+    open(request)
+    const user = setupUser()
+
+    const hoursField = screen.getByLabelText(/approved hours/i)
+    await user.clear(hoursField)
+    await user.type(hoursField, "6")
+    await user.click(screen.getByRole("button", { name: /confirm approval/i }))
+
+    await waitFor(() => expect(balanceOf(employee.id)).toBe(22))
+    expect(db.rows("overtime_requests")[0].approved_hours).toBe(6)
+    expect(onSuccess).toHaveBeenCalled()
+  })
+
   it("credits nothing when approving as paid", async () => {
     const request = makeOvertimeRequest({ employee_id: employee.id, hours: 4 })
     open(request, "APPROVED_PAID")

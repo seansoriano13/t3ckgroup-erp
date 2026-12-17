@@ -175,7 +175,7 @@ describe("OPEX list", () => {
     expect(screen.queryByText("Made-up Project")).not.toBeInTheDocument();
     expect(screen.getByText("Thin Bridge")).toBeInTheDocument();
     await user.click(screen.getByRole("tab", { name: /All/ }));
-    await user.type(screen.getByPlaceholderText("Search S0 or project"), "made-up");
+    await user.type(screen.getByPlaceholderText("S0 or project"), "made-up");
     const shown = screen.getAllByTestId("opex-row");
     expect(shown).toHaveLength(1);
     expect(shown[0]).toHaveTextContent("Made-up Project");

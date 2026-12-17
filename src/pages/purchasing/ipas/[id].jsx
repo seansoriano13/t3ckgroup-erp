@@ -1133,14 +1133,14 @@ function IpasPage({ onClose }) {
 
           {/* Top to bottom: the money, then every section as a block that opens in place; Your move is the rail beside them. */}
           {/* Rows: the money summary keeps its own height, the sections row takes whatever the tall rail adds (no gap between them). */}
-          {/* Your move is a SidePanel: a right rail from 1440px, a button on a small laptop, a sticky bottom bar on a phone. */}
+          {/* Your move: on the page from 1024px (a right rail, or a block above the body when the record is narrow), a button on a tablet, a sticky bottom bar on a phone. */}
           <RecordWithRail
             status={journey.headline}
             mine={journey.mine.length > 0}
             editing={!!editKey}
             rail={<IpasJourney ctx={ctx} digest={digest} journey={journey} onEdit={openEdit} onGoToSignoff={sections.showSignoff} next={nextIpas} />}
           >
-            {/* The facts first in the body, so on a small laptop the Your move button sits above the pills as on Transmittal and Packing List (#1378). */}
+            {/* The facts first in the body, so on a tablet the Your move button sits above the pills as on Transmittal and Packing List (#1378). */}
             <div className="space-y-3">
               <PropertyPills
                 items={ipasPills(ipas, digest.figures, {
@@ -1182,15 +1182,17 @@ function IpasPage({ onClose }) {
               />
               {/* The Payment status (ADR 0055), beside the IPAS Status and separate from it. */}
               {digest.figures.paymentStatus && digest.figures.paymentStatus !== "not_due_yet" && (
-                <div className="flex items-start gap-2 text-sm text-muted-foreground" data-testid="ipas-record-payment-status">
-                  <span>Payment</span>
+                // Same label look as the Compliance Requirements and Remark lines, and on their baseline.
+                <div className="flex items-baseline gap-2 text-sm text-muted-foreground" data-testid="ipas-record-payment-status">
+                  <span className="shrink-0 font-semibold">Payment</span>
                   <IpasPaymentStatusPill figures={digest.figures} withPriority />
                 </div>
               )}
               <IpasComplianceLine view={digest.compliance?.view} className="text-sm" />
               {/* The IPAS Status (#597): read from the same IPAS figures as the list, so the two never disagree.
-                  Putting it On-Hold is More's item; the dialog it opens lives here. */}
-              <div data-testid="ipas-record-status" className="empty:hidden [&:not(:has(:not(:empty)))]:hidden">
+                  Putting it On-Hold is More's item; the dialog it opens lives here. Its empty holder is hidden,
+                  so it leaves no blank line above the suggestion. */}
+              <div data-testid="ipas-record-status" className="empty:hidden [&:not(:has(:not(:empty)))]:hidden [&>span:empty]:hidden">
                 <IpasStatusControl
                   ipas={ipas}
                   figures={digest.figures}

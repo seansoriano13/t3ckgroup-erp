@@ -11,7 +11,7 @@ import { styleOf } from './entryKinds.jsx';
 import { formatEntryTime } from './entryFormat.js';
 import { entryUnderClick, groupByDepartment, outByDay } from './peopleRows.js';
 import { TIME_OFF_KINDS, time12 } from './entrySpan.js';
-import { Face } from './calendarParts.jsx';
+import { Face, SeriesMark } from './calendarParts.jsx';
 
 const NAME_W = '13rem';
 // Day and weekend column widths, by how many weeks the chart shows.
@@ -91,7 +91,7 @@ function GroupRow({ label, count, open, onToggle }) {
       >
         {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
         {label}
-        <span className="ml-auto font-mono text-sm normal-case tracking-normal">{count}</span>
+        <span className="ml-auto text-sm tabular-nums normal-case tracking-normal">{count}</span>
       </Button>
       <div className="flex-1" />
     </div>
@@ -125,7 +125,7 @@ function VenueRow({ venue, days, cols, meetings, todayYmd, compact, onOpenEntry,
                 title={`${m.title} · ${formatEntryTime(m)}`}
                 aria-label={`${m.title}, ${formatEntryTime(m)}`}
                 className={cn(
-                  'h-6 justify-center rounded-md px-1 font-mono text-xs font-semibold tabular-nums',
+                  'h-6 justify-center rounded-md px-1 text-xs font-semibold tabular-nums',
                   m.status === 'PENDING' ? ['border border-dashed', styleOf(m).pending, styleOf(m).text] : [styleOf(m).soft, styleOf(m).text],
                 )}
               >
@@ -197,11 +197,15 @@ function PersonRow({ row, days, cols, todayYmd, onOpenEntry }) {
               def.chip,
               bar.pending && 'border-dashed',
               timed && 'justify-center px-2',
+              span === 1 && 'px-1.5',
             )}
             style={{ gridColumn: `${start + 1} / ${end + 2}`, gridRow: bar.lane + 1 }}
           >
-            <span className="truncate">
-              {label}
+            {/* The title comes first so a one-day bar shows its start. On a one-day bar the repeat mark is left to a
+                screen reader; the hover title still names the Activity in full. */}
+            <span className="flex min-w-0 items-center gap-1 overflow-hidden">
+              <span className="min-w-0 truncate" data-testid="people-bar-label">{label}</span>
+              <SeriesMark entry={e} className={cn('text-current', span === 1 && 'sr-only')} />
               {span > 1 && <span className="font-medium opacity-75"> · {span} days</span>}
               {bar.pending && <span className="font-medium opacity-75"> · pending</span>}
             </span>
@@ -261,7 +265,7 @@ export default function CalendarGantt({ days, entries, layers, venues, todayYmd,
     <div className="relative min-w-0">
       <div
         ref={chart}
-        className="max-h-[calc(100vh-16rem)] min-h-96 min-w-0 overflow-auto rounded-2xl border border-mauve-6 bg-background"
+        className="max-h-[calc(100vh-16rem)] min-h-96 min-w-0 overflow-auto rounded-xl border border-mauve-6 bg-background"
         data-testid="calendar-gantt"
       >
         <AnimatePresence mode="wait" initial={false} custom={dir}>

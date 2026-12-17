@@ -274,14 +274,14 @@ describe("the printed S0 Evaluation, document", () => {
     const html = buildCostingMatrixDocument(build(COSTING_TIER.CLOSED_BOOK));
     expect(html).toMatch(/@page \{ size: A4 landscape; margin: 9mm 0 8mm; \}/);
     expect(html).toContain("width: 297mm");
-    expect(html).toContain('<div class="rail">');
+    expect(html).toContain('<div class="tgh">');
     expect(html).toContain('<tr class="band owner">');
     expect(html).toContain("Management");
     expect(html).toContain('<div class="k">Margin</div>');
     expect(html).toContain('<div class="big">₱');
     expect(html).toContain("awaiting purchase");
-    expect(html).toContain("sheet 1 of 2 · money");
-    expect(html).toContain("sheet 2 of 2 · specifications");
+    expect(html).toContain('data-page="1">Page 1 of <span class="tgf-of">2</span>');
+    expect(html).toContain('data-page="2">Page 2 of <span class="tgf-of">2</span>');
     expect(html.match(/class="sheet /g)).toHaveLength(2);
   });
 

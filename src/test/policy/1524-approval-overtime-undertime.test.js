@@ -268,12 +268,29 @@ describe("Overtime and undertime through the engine", () => {
             expect(await balanceOf(ids.dealOwner)).toBe(50)
         })
 
-        it("more than the requested hours is refused, with nothing saved", async () => {
+        it("HR may approve more than the requested hours, and that many are credited; undo takes them back", async () => {
             await setBalance(ids.dealOwner, 50)
             const id = await makeRequest("overtime", { hours: 4 })
-            const { error } = await answer("overtime", "hr", id, "hr", "approved", null, { credit: "offset", approved_hours: 5 })
-            expect(error?.message).toMatch(/cannot exceed/)
+            const { error } = await answer("overtime", "hr", id, "hr", "approved", null, { credit: "offset", approved_hours: 6 })
+            expect(error).toBeNull()
+            const row = await rowOf("overtime", id)
+            expect(row.status).toBe("APPROVED_OFFSET")
+            expect(Number(row.approved_hours)).toBe(6)
+            expect(await balanceOf(ids.dealOwner)).toBe(56)
+
+            expect((await takeBack("overtime", "hr", id, "hr", "Wrong figure")).error).toBeNull()
             expect((await rowOf("overtime", id)).status).toBe("PENDING")
+            expect(await balanceOf(ids.dealOwner)).toBe(50)
+        })
+
+        it("more than the requested hours approved as paid credits nothing to the balance", async () => {
+            await setBalance(ids.dealOwner, 50)
+            const id = await makeRequest("overtime", { hours: 4 })
+            const { error } = await answer("overtime", "hr", id, "hr", "approved", null, { credit: "paid", approved_hours: 6 })
+            expect(error).toBeNull()
+            const row = await rowOf("overtime", id)
+            expect(row.status).toBe("APPROVED_PAID")
+            expect(Number(row.approved_hours)).toBe(6)
             expect(await balanceOf(ids.dealOwner)).toBe(50)
         })
 

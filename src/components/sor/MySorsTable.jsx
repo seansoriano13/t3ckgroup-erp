@@ -211,8 +211,9 @@ export default function MySorsTable({ rows: unsortedRows, onOpen }) {
         <TableBody>
           {groups.map((group) => (
             <Fragment key={group.key}>
-              <TableRow className="hover:bg-transparent" data-testid={`my-sors-group-${group.key}`}>
-                <TableHead colSpan={5} className="h-9 bg-muted/40 max-md:col-span-3 text-xs font-semibold text-foreground">
+              {/* On a phone the group's shaded heading runs edge to edge, like a section break, not a box inside the card. */}
+              <TableRow className="hover:bg-transparent max-md:px-0! max-md:py-0!" data-testid={`my-sors-group-${group.key}`}>
+                <TableHead colSpan={5} className="h-9 bg-muted/40 max-md:col-span-3 max-md:flex max-md:items-center max-md:px-3 text-xs font-semibold text-foreground">
                   {group.label}
                   <span className="ml-2 tabular-nums font-normal text-muted-foreground">{group.rows.length}</span>
                 </TableHead>
@@ -231,18 +232,19 @@ export default function MySorsTable({ rows: unsortedRows, onOpen }) {
                   className="group cursor-pointer"
                 >
                   {/* On a phone the title takes the whole card; the Stage badge shares its first line. */}
-                  <TableCell className="max-w-0 w-[26%] max-md:w-auto max-md:max-w-none max-md:col-span-full!">
+                  <TableCell className="max-w-0 w-[26%] md:max-lg:w-[34%] max-md:w-auto max-md:max-w-none max-md:col-span-full!">
                     <span className="font-mono text-[13px] font-semibold text-foreground">
                       {row.sorCode || row.salesReference || "—"}
                     </span>
-                    <div className="truncate text-muted-foreground">
+                    {/* On a tablet the project name gets two lines: cut to one it read as "Mock: Offic…". */}
+                    <div className="truncate text-muted-foreground md:max-lg:line-clamp-2 md:max-lg:whitespace-normal">
                       {[row.sorCode ? row.salesReference : null, row.projectTitle || "Untitled"].filter(Boolean).join(" · ")}
                     </div>
                   </TableCell>
-                  <TableCell className="max-w-0 w-[20%] max-md:w-auto max-md:max-w-none">
+                  <TableCell label="On it as" className="max-w-0 w-[20%] max-md:w-auto max-md:max-w-none">
                     <WhyCell windows={row.windows} />
                   </TableCell>
-                  <TableCell className="max-w-0 w-[30%] max-md:w-auto max-md:max-w-none">
+                  <TableCell className="max-w-0 w-[30%] md:max-lg:w-[24%] max-md:w-auto max-md:max-w-none">
                     <MoveCell moves={row.moves} />
                   </TableCell>
                   <TableCell className="max-md:self-start">

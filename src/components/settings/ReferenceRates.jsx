@@ -35,7 +35,8 @@ export default function ReferenceRates({ isSuperAdmin = false }) {
       {isLoading ? (
         <PageLoading label="Reference Rates" className="py-6" />
       ) : rates.length === 0 ? (
-        <p className="text-xs text-muted-foreground">No Reference Rates yet.</p>
+        // The same dashed empty box as the other Settings lists, not a lone small line.
+        <p className="rounded-lg border border-dashed border-border px-4 py-6 text-sm text-muted-foreground">No Reference Rates yet.</p>
       ) : (
         <ul className="divide-y divide-border rounded-xl border border-border text-[13px]">
           {rates.map((rate) => (
@@ -89,13 +90,14 @@ function OverrideForm({ today }) {
         if (ready) save.mutate();
       }}
     >
-      <FieldBox label="Currency" bare>
-        <Input aria-label="Currency" value={currency} onChange={(e) => setCurrency(e.target.value)} placeholder="USD" className="w-20" />
+      {/* Each field keeps its own width, so the override form sits on one row where it fits. */}
+      <FieldBox label="Currency" bare className="w-auto">
+        <Input aria-label="Currency" value={currency} onChange={(e) => setCurrency(e.target.value)} placeholder="USD" containerClassName="w-20" />
       </FieldBox>
-      <FieldBox label="Day" bare>
-        <Input aria-label="Day" type="date" value={day} onChange={(e) => setDay(e.target.value)} />
+      <FieldBox label="Day" bare className="w-auto">
+        <Input aria-label="Day" type="date" value={day} onChange={(e) => setDay(e.target.value)} containerClassName="w-44" />
       </FieldBox>
-      <FieldBox label="PHP per unit" bare>
+      <FieldBox label="PHP per unit" bare className="w-auto">
         <Input
           aria-label="PHP per unit"
           type="number"
@@ -103,10 +105,11 @@ function OverrideForm({ today }) {
           step="any"
           value={rate}
           onChange={(e) => setRate(e.target.value)}
-          className="w-32"
+          containerClassName="w-32"
         />
       </FieldBox>
-      <Button type="submit" size="sm" disabled={!ready || save.isPending}>
+      {/* mb-1.5 centres the small button on the 40px boxes beside it. */}
+      <Button type="submit" size="sm" className="mb-1.5" disabled={!ready || save.isPending}>
         Override
       </Button>
     </form>

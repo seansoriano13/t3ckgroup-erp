@@ -1,7 +1,7 @@
 /**
- * #1318 follow-up (migration 20261230110000): HR's overtime decision cannot
- * approve more hours than were asked for, and a decision that moves a leave
- * balance must change exactly one employee row.
+ * #1318 follow-up (migration 20261230110000): a decision that moves a leave
+ * balance must change exactly one employee row. HR's overtime decision may
+ * approve more hours than were asked for (20270110110000): HR decides.
  */
 import { describe, it, expect, beforeAll, afterEach } from "vitest"
 import { ids, ensureCastLoaded } from "./support/cast.js"
@@ -48,14 +48,14 @@ function decide(client, id, status, hours) {
 }
 
 describe("#1318 overtime decision checks", () => {
-    it("refuses approving more overtime hours than were requested", async () => {
+    it("approves more overtime hours than were requested, since HR decides", async () => {
         const id = await seedOvertime({ employee_id: ids.ordinary, date: "2026-05-22" })
         const client = engineCaller("hr")
         const { error } = await decide(client, id, "APPROVED_PAID", 30)
-        expect(error?.message).toMatch(/cannot exceed the requested hours/)
+        expect(error).toBeNull()
         const { data } = await svc().from("overtime_requests").select("status, approved_hours").eq("id", id).single()
-        expect(data.status).toBe("PENDING")
-        expect(data.approved_hours).toBeNull()
+        expect(data.status).toBe("APPROVED_PAID")
+        expect(Number(data.approved_hours)).toBe(30)
     })
 
     it("approving as Offset adds exactly the approved hours to one balance", async () => {

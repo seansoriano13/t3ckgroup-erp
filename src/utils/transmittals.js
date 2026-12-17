@@ -199,6 +199,14 @@ export function tsrOf(transmittal) {
     checkedBy: {
       name: stage?.second_signer?.name ?? stage?.second_signer_name ?? null,
       at: stage?.second_signed_at ?? null,
+      // The signer's current signature file, for the printout (#1598). A declined or unconfirmed
+      // signature prints the name only, with the same note as the Transmittal.
+      signaturePath: stage?.second_signature_declined || !stage?.second_confirmed ? null : (stage?.second_signer?.signature_path ?? null),
+      signatureNote: stage?.second_signature_declined
+        ? "signature not applied"
+        : stage?.second_signed_at && !stage?.second_confirmed
+          ? "name only, not yet confirmed"
+          : null,
     },
     notedBy: { name: null, at: null },
     evidence: evidenceOf(transmittal, TRANSMITTAL_STAGE.TECHNICAL_INSPECTION).map((e) => ({

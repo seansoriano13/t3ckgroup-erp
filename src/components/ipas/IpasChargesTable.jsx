@@ -1,6 +1,7 @@
 // Section 3's Freight and charges as one bordered table (spec #699, ticket #709, layout M1), in the
 // same chrome as the Payments table: Charge, Date, Amount and File, freight first, and a totals row
-// "Spread over the lines". A blank charge is tinted amber and reads "Fill or remove".
+// "Spread over the lines". A blank charge is tinted amber and reads "Fill or remove"; it counts as zero in the
+// Draft Landed Cost and keeps it a Draft (ADR 0060).
 // One table, nothing nested in its rows.
 
 import { CircleAlert, Paperclip, Pencil, Trash2 } from "lucide-react";
@@ -257,7 +258,8 @@ export default function IpasChargesTable({ ipas, canRecord = false, canAsk = fal
         <p role="status" data-testid="ipas-charges-blank-note" className="flex items-start gap-2 text-xs text-amber-11">
           <CircleAlert size={14} className="mt-px shrink-0" aria-hidden="true" />
           <span>
-            {blanks} {blanks === 1 ? "charge is" : "charges are"} blank. Fill each in or remove it, so Landed Cost can be worked out.
+            {blanks} {blanks === 1 ? "charge is" : "charges are"} blank and {blanks === 1 ? "counts" : "count"} as zero in the Draft Landed Cost. Fill{" "}
+            {blanks === 1 ? "it" : "each"} in or remove it before Landed Cost can be Final.
           </span>
         </p>
       )}

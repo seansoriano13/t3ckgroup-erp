@@ -1,5 +1,6 @@
 import { supabase } from "../lib/supabase";
 import { approvalService } from "./approvalService";
+import { fetchAllRows } from "../lib/fetchAllRows";
 import { ITEM_STATUS, REQUEST_KIND, requestKind } from "../constants/purchaseRequest";
 import { PO_NUMBER_HINT, PO_VERIFICATION, isValidPoNumber, normalizePoNumber } from "../constants/procurement";
 import { shapeSorOverview } from "../utils/sorPurchaseRequest";
@@ -145,9 +146,10 @@ export const purchaseRequestService = {
    * `filterQueue`); "mine" needs `userId`.
    */
   async listQueue({ filter, userId = null } = {}) {
-    const { data, error } = await supabase.rpc("purchase_request_queue");
-    if (error) throw error;
-    const rows = data || [];
+    // Read in pages: the server stops a list at 1,000 rows without an error.
+    const rows = await fetchAllRows(() =>
+      supabase.rpc("purchase_request_queue").order("id", { ascending: true }),
+    );
     return filter ? filterQueue(rows, filter, userId) : rows;
   },
 

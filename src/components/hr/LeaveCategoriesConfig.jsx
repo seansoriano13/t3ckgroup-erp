@@ -117,26 +117,29 @@ export default function LeaveCategoriesConfig() {
   return (
     <SettingsCard title="Leave categories" description="Manage the categories available to employees when applying for leaves.">
       <div className="p-5">
-        <form onSubmit={handleAdd} className="flex gap-2 mb-6">
+        {/* The button is 40px (h-10), as tall as the name box beside it, so the two read as one row. */}
+        <form onSubmit={handleAdd} className="flex items-center gap-2 mb-6">
           <Input
             value={newLabel}
             onChange={(e) => setNewLabel(e.target.value)}
             placeholder="New category name..."
-            className="flex-1"
+            containerClassName="flex-1 min-w-0"
             disabled={addMutation.isPending}
           />
-          <Button type="submit" disabled={!newLabel.trim() || addMutation.isPending} className="shrink-0 rounded-xl font-bold">
-            <Plus size={16} /> Add Category
+          <Button type="submit" disabled={!newLabel.trim() || addMutation.isPending} className="h-10 shrink-0 rounded-xl font-bold">
+            {/* "Category" drops on phones so the name box keeps room for its hint. */}
+            <Plus size={16} /> <span>Add<span className="max-sm:hidden"> Category</span></span>
           </Button>
         </form>
 
         <div className="space-y-2">
           {categories.length === 0 ? (
-            <p className="text-sm text-muted-foreground font-semibold italic p-4 text-center">No categories configured.</p>
+            // The same dashed empty box as the other Settings lists, not a lone line of italic text.
+            <p className="rounded-lg border border-dashed border-border px-4 py-6 text-sm text-muted-foreground">No categories configured.</p>
           ) : (
             categories.map((cat, index) => (
-              <div key={cat.id} className={`flex items-center justify-between p-3 rounded-xl border ${cat.is_active ? 'bg-card border-border' : 'bg-muted/30 border-dashed border-border/50 opacity-75'}`}>
-                <div className="flex items-center gap-3 flex-1">
+              <div key={cat.id} className={`flex items-center justify-between p-3 max-sm:px-2.5 rounded-xl border ${cat.is_active ? 'bg-card border-border' : 'bg-muted/30 border-dashed border-border/50 opacity-75'}`}>
+                <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
                   <div className="flex flex-col -my-1">
                     <Button
                       variant="ghost"
@@ -172,10 +175,10 @@ export default function LeaveCategoriesConfig() {
                       }}
                     />
                   ) : (
-                    <span className={`font-semibold text-sm ${!cat.is_active && 'text-muted-foreground line-through'}`}>{cat.label}</span>
+                    <span className={`min-w-0 break-words font-semibold text-sm ${!cat.is_active && 'text-muted-foreground line-through'}`}>{cat.label}</span>
                   )}
                 </div>
-                <div className="flex items-center gap-2 ml-4 shrink-0">
+                <div className="ml-2 flex shrink-0 items-center gap-1 sm:ml-4 sm:gap-2">
                   {editingId === cat.id ? (
                     <>
                       <Button variant="ghost" size="icon-sm" onClick={() => handleSaveEdit(cat.id)} className="h-auto w-auto p-1.5 text-green-11 hover:bg-green-3 rounded-lg transition-colors">
@@ -202,7 +205,7 @@ export default function LeaveCategoriesConfig() {
                       <Button
                         variant="outline"
                         onClick={() => toggleActive(cat.id, cat.label, cat.is_active)}
-                        className={`h-auto px-3 py-1.5 text-xs font-bold rounded-lg transition-all ${cat.is_active ? 'bg-destructive/10 text-destructive border-destructive/20 hover:bg-destructive/20' : 'bg-green-3 text-green-11 border-green-6 hover:bg-green-4'}`}
+                        className={`h-auto px-2 py-1.5 text-xs font-bold rounded-lg sm:px-3 transition-all ${cat.is_active ? 'bg-destructive/10 text-destructive border-destructive/20 hover:bg-destructive/20' : 'bg-green-3 text-green-11 border-green-6 hover:bg-green-4'}`}
                       >
                         {cat.is_active ? 'Deactivate' : 'Reactivate'}
                       </Button>

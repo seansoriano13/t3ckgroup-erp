@@ -60,13 +60,17 @@ export default function VenueManager() {
       description="A Venue that is switched off is not offered in the Activity form and has no column in the day view. It still shows on its existing meetings. A Venue that has any request can only be switched off, not deleted."
     >
       <div className="p-5 space-y-4">
-        <form onSubmit={add} className="flex gap-2">
+        {/* items-center keeps Add level with the taller name box. */}
+        <form onSubmit={add} className="flex items-center gap-2">
           <Input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="New Venue name" aria-label="New Venue name" />
           <Button type="submit" disabled={!newName.trim() || change.isPending}>
             <Plus size={14} /> Add
           </Button>
         </form>
-        {isLoading ? <PageLoading label="venues" className="py-6" /> : (
+        {isLoading ? <PageLoading label="venues" className="py-6" /> : venues.length === 0 ? (
+          // An empty list says so, like the IPAS lists, instead of drawing an empty box that reads as a stray line.
+          <p className="rounded-lg border border-dashed border-border px-4 py-6 text-sm text-muted-foreground">No Venues yet.</p>
+        ) : (
           <ul className="divide-y divide-border border border-border rounded-xl">
             {venues.map((venue, i) => (
               <li key={venue.id} className="flex items-center gap-2 p-3">
@@ -86,7 +90,8 @@ export default function VenueManager() {
                   onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
                   className="flex-1"
                 />
-                <span className="text-xs text-muted-foreground w-10 text-right">{venue.active ? "On" : "Off"}</span>
+                {/* On a phone the switch alone shows On or Off, so the name has room. */}
+                <span className="text-xs text-muted-foreground w-10 text-right max-sm:hidden">{venue.active ? "On" : "Off"}</span>
                 <Switch
                   checked={venue.active}
                   disabled={change.isPending}

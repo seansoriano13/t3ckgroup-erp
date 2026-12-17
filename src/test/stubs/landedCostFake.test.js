@@ -177,6 +177,66 @@ describe("computeLandedCost", () => {
       expect(result.rate).toBeNull()
     })
 
+    describe("a Draft with nothing paid yet (ADR 0060)", () => {
+      const rates = [
+        { currency: "USD", rate_date: "2026-09-28", php_per_unit: 55 },
+        { currency: "USD", rate_date: "2026-10-02", php_per_unit: 99 },
+      ]
+      const oneUsd = copy("USD", [line(1, 200, 1)])
+
+      it("converts the goods at the Reference Rate of the day the IPAS was raised (Manila)", () => {
+        // 2026-09-30 20:00 UTC is Oct 1 in Manila: still the Sep 28 rate, not Oct 2's.
+        const result = computeLandedCost({ copy: oneUsd, payments: [], referenceRates: rates, raisedAt: "2026-09-30T20:00:00Z" })
+        expect(result.status).toBe(IPAS_LANDED_COST_STATUS.PROVISIONAL)
+        expect(result.rate).toMatchObject({ rate: 55, referenceRate: 55, rateDate: "2026-09-28", payments: 0 })
+        expect(result.totals.landedPhp).toBe(11000)
+        expect(result.reasons.noPaymentsYet).toBe(true)
+      })
+
+      it("stays a Draft at LC Odoo Done, since nothing is paid", () => {
+        const result = computeLandedCost({ copy: oneUsd, payments: [], referenceRates: rates, raisedAt: "2026-10-05T01:00:00Z", computationStatus: "lc_odoo_done" })
+        expect(result.status).toBe(IPAS_LANDED_COST_STATUS.PROVISIONAL)
+        expect(result.rate.rate).toBe(99)
+      })
+
+      it("counts an open ask on top, so the figure is the whole picture", () => {
+        const result = computeLandedCost({
+          copy: oneUsd,
+          payments: [],
+          referenceRates: rates,
+          raisedAt: "2026-10-05T01:00:00Z",
+          asks: [{ purpose: "charge", amount: 1000, currency: "PHP", kind: "Freight" }],
+        })
+        expect(result.totals.landedPhp).toBe(200 * 99 + 1000)
+      })
+    })
+
+    it("counts blank charges as zero, names each, and keeps Landed Cost a Draft (ADR 0060)", () => {
+      const result = computeLandedCost({
+        copy: copy("PHP", [line(1, 1, 100)]),
+        charges: [{ id: "a", amount_php: 50, kindLabel: "Brokerage Fee" }, { id: "b", amount_php: null, kindLabel: "Arrastre" }, { id: "c", amount_php: null }],
+        computationStatus: "lc_odoo_done",
+      })
+      expect(result.status).toBe(IPAS_LANDED_COST_STATUS.PROVISIONAL)
+      expect(result.totals.landedPhp).toBe(150)
+      expect(result.reasons.blankCharges).toEqual({
+        count: 2,
+        items: [
+          { chargeId: "b", kind: "Arrastre" },
+          { chargeId: "c", kind: "Charge" },
+        ],
+      })
+    })
+
+    it("converts an ask in a third currency at the Reference Rate of the day it was asked (ADR 0060)", () => {
+      const result = computeLandedCost({
+        copy: copy("PHP", [line(1, 1, 100)]),
+        asks: [{ purpose: "charge", amount: 10, currency: "EUR", kind: "Freight", asked_at: "2026-10-01T02:00:00Z" }],
+        referenceRates: [{ currency: "EUR", rate_date: "2026-09-28", php_per_unit: 66 }],
+      })
+      expect(result.totals.landedPhp).toBe(100 + 660)
+    })
+
     it("is not available while a payment's pesos are blank and no Reference Rate can stand in", () => {
       const result = computeLandedCost({ ...usd, payments: [pay("payment", 400, { paid_on: "2026-10-01" })] })
       expect(result.status).toBe(IPAS_LANDED_COST_STATUS.UNAVAILABLE)

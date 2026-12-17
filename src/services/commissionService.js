@@ -1,4 +1,5 @@
 import { supabase } from "../lib/supabase";
+import { fetchAllRows } from "../lib/fetchAllRows";
 import {
   RATE_TYPES,
   assertPercentagesInRange,
@@ -372,8 +373,10 @@ async function getCommissionDashboardData({
   scope = "REALIZED",
   dateFilter = null,
 } = {}) {
-  const [oppsResult, ratesResult, departments, splitsSsp, splitsCp, splitsStrategic] = await Promise.all([
-    supabase
+  const [opportunities, ratesResult, departments, splitsSsp, splitsCp, splitsStrategic] = await Promise.all([
+    // Read in pages: the server stops a list at 1,000 rows without an error,
+    // which left the older deals out of every total.
+    fetchAllRows(() => supabase
       .from("sales_opportunities")
       .select(
         `id, opportunity_no, project_title, client_name, expected_value, status, project_type, contract_date, created_at, sale_type_id, flow_stage_id,
@@ -394,7 +397,8 @@ async function getCommissionDashboardData({
       // Realized. The flag removes it from both instead of fixing one.
       .eq("is_retail", false)
       .order("contract_date", { ascending: false, nullsFirst: false })
-      .order("created_at", { ascending: false }),
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: true })),
     supabase
       .from("commission_rates")
       .select("rate_type, percent, effective_from")
@@ -405,7 +409,6 @@ async function getCommissionDashboardData({
     getSplitsForProjectType("STRATEGIC"),
   ]);
 
-  if (oppsResult.error) throw oppsResult.error;
   if (ratesResult.error) throw ratesResult.error;
 
   const rateList = ratesResult.data || [];
@@ -418,7 +421,7 @@ async function getCommissionDashboardData({
   };
 
   return aggregateOpportunityCommissions({
-    opportunities: oppsResult.data || [],
+    opportunities,
     ratesResolver,
     departments,
     splitsByProjectType,

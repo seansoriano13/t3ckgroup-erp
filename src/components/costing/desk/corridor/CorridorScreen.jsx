@@ -34,9 +34,10 @@ import { useInchargeOptions } from "../../useCostingWrites";
 import { costingMatrixService } from "../../../../services/costingMatrixService";
 import { useAuth } from "../../../../context/AuthContext";
 import { ABC_MODE, COMPONENT_BANDS, COMPONENT_STATUS_LABEL, COSTING_BAND, COSTING_TIER, COST_ROW_BANDS, MATRIX_MONEY_BANDS, ROW_EDIT_BANDS, USUAL_COST_CATEGORIES, inAnyBand, tierReads, tierReadsCost, tierReadsCostRow } from "../../../../constants/costing";
-import { costUnit, finalAcquireByRule, finalAcquireTotal, projectExpensesTotal } from "../../../../utils/costingMath";
+import { costUnit, finalAcquireByRule, finalAcquireTotal, guideMiddlePct, projectExpensesTotal } from "../../../../utils/costingMath";
 import { isStandaloneMatrix } from "../../../../utils/standaloneEvaluation";
-import { useIsPhone } from "@/hooks/useScreenBand";
+import { BELOW_LAPTOP_QUERY } from "@/hooks/useScreenBand";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 
 const STATUS_OPTIONS = Object.entries(COMPONENT_STATUS_LABEL).map(([value, label]) => ({ value, label }));
 const num = (v) => (v === null || v === undefined || v === "" ? null : Number(v));
@@ -237,17 +238,17 @@ function PartLiner({ part, step, save, canWrite, canStatus, factor, faPercent })
     );
   }
   return (
-        // Phones (#1327): the name takes its own line, then the figures and the box two to a row, so nothing falls off the edge.
-    <li className={cn("grid grid-cols-2 items-center gap-x-4 gap-y-1.5 py-2 text-[13px] md:gap-y-0 md:py-1.5", markupCol ? "md:grid-cols-[minmax(0,1fr)_5rem_8rem_10rem_12rem]" : statusCol ? "md:grid-cols-[minmax(0,1fr)_5rem_8rem_9rem_10rem]" : "md:grid-cols-[minmax(0,1fr)_5rem_8rem_10rem]")} data-testid="corridor-part">
-      <span className="col-span-2 min-w-0 font-medium md:col-span-1 md:truncate md:font-normal">{partName(part)}</span>
-      <span className="tabular-nums text-muted-foreground md:text-right">
+        // Phones (#1327) and tablets: the name takes its own line, then the figures and the box two to a row, so nothing falls off the edge.
+    <li className={cn("grid grid-cols-2 items-center gap-x-4 gap-y-1.5 py-2 text-[13px] lg:gap-y-0 lg:py-1.5", markupCol ? "lg:grid-cols-[minmax(0,1fr)_5rem_8rem_10rem_12rem]" : statusCol ? "lg:grid-cols-[minmax(0,1fr)_5rem_8rem_9rem_10rem]" : "lg:grid-cols-[minmax(0,1fr)_5rem_8rem_10rem]")} data-testid="corridor-part">
+      <span className="col-span-2 min-w-0 font-medium lg:col-span-1 lg:truncate lg:font-normal">{partName(part)}</span>
+      <span className="tabular-nums text-muted-foreground lg:text-right">
         {num(part.quantity)} {part.unit}
       </span>
       <span className="text-right tabular-nums text-muted-foreground" title="Odoo SRP / unit">
         SRP {money(srp)}
       </span>
       {statusCol && (
-        <div className="max-md:col-span-2" title={canStatus ? undefined : "Sales sets the Status"} data-testid="corridor-part-status">
+        <div className="max-lg:col-span-2" title={canStatus ? undefined : "Sales sets the Status"} data-testid="corridor-part-status">
           <SelectCell label={`Status ${partName(part)}`} value={part.status} options={STATUS_OPTIONS} readOnly={!canStatus} onSave={(v) => save.part(part.id, { status: v })} />
           {!canStatus && <p className="text-xs text-muted-foreground">Sales sets the Status</p>}
         </div>
@@ -260,7 +261,7 @@ function PartLiner({ part, step, save, canWrite, canStatus, factor, faPercent })
         <span className="text-right tabular-nums text-muted-foreground">FA {money(fa)}</span>
       )}
       {markupCol && (
-        <span className="text-right tabular-nums text-muted-foreground max-md:col-span-2" title="Acquire × markup (the part's own, else the evaluation's), worked out by itself" data-testid="corridor-markup-price">
+        <span className="text-right tabular-nums text-muted-foreground max-lg:col-span-2" title="Acquire × markup (the part's own, else the evaluation's), worked out by itself" data-testid="corridor-markup-price">
           <span className="mr-1.5 text-xs">Markup price</span>
           {money(num(part.acquire_unit) === null ? null : Math.round(num(part.acquire_unit) * Number(num(part.markup_factor) ?? factor) * 100) / 100)}
         </span>
@@ -342,7 +343,7 @@ function LineRow({ row, step, save, bands, sees, open, onToggle, abcByLine, offe
   );
   const margin = row.marginPct === null ? "—" : `${row.marginPct.toFixed(1)}%`;
   const partList = (
-    <ul className="max-w-3xl divide-y divide-border/60 md:ml-8">
+    <ul className="max-w-3xl divide-y divide-border/60 md:max-lg:max-w-lg lg:ml-8">
       {parts.map(({ part }) => (
         <PartLiner key={part.id} part={part} step={step} save={save} canWrite={canPart} canStatus={canStatus} factor={factor} faPercent={faPercent} />
       ))}
@@ -355,13 +356,13 @@ function LineRow({ row, step, save, bands, sees, open, onToggle, abcByLine, offe
     const figure = (label, value, extra) => (
       <div className={cn("min-w-0", extra)}>
         <div className="text-label font-bold uppercase tracking-wider text-muted-foreground">{label}</div>
-        <div className="mt-0.5 text-sm">{value}</div>
+        <div className="mt-0.5 text-sm md:[&_div.text-right]:text-left">{value}</div>
       </div>
     );
     return (
       <li className="space-y-3 px-3 py-3" data-testid="corridor-line">
         {name}
-        <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-4">
           {sees.cost && figure(step === "costs" ? "Final Acquire / unit" : "Our cost", <div className="tabular-nums">{cost}</div>)}
           {showAbc && figure("ABC / unit", abc)}
           {showBar && figure(abcByLine && sees.abc ? "Corridor · per unit" : "Go floor · per unit", bar, "col-span-2")}
@@ -412,6 +413,15 @@ function RangeCell({ range, share }) {
   );
 }
 
+/** The range under a cost's name, on a phone only (the Range column hides there). */
+function PhoneRange({ range, share }) {
+  return (
+    <span className="mt-0.5 block text-xs text-muted-foreground sm:hidden">
+      Range <RangeCell range={range} share={share} />
+    </span>
+  );
+}
+
 /**
  * Other costs, the sheet's "Project Cost Summary": each cost, the range the company expects, its amount and
  * its share of the ABC. Type the amount, or the % of the ABC (the database then works the amount, #963). The
@@ -426,6 +436,7 @@ function OtherCostsPanel({ matrix, save, bands, abcTotal, expenses, floorTotal, 
   const guide = new Map(categories.map((cat) => [cat.key, cat]));
   const can = (column) => inAnyBand(bands, COST_ROW_BANDS[column]);
   const canRows = inAnyBand(bands, ROW_EDIT_BANDS);
+  const canSuggest = canRows && can("abc_pct");
   const canMarketing = inAnyBand(bands, MATRIX_MONEY_BANDS.marketing);
   const amountOf = (row) => {
     const unit = num(costUnit(row));
@@ -442,7 +453,9 @@ function OtherCostsPanel({ matrix, save, bands, abcTotal, expenses, floorTotal, 
     // Flag from the rows that have an amount (an empty second row does not hide it); 0 counts and is below.
     const amounts = own.map(amountOf).filter((a) => a !== null);
     const groupShare = share(amounts.length === 0 ? null : amounts.reduce((a, b) => a + b, 0));
-    if (own.length === 0) list.push({ key: cat, cat, label, range: guide.get(cat), row: null, share: null });
+    // An empty usual line (an evaluation made before the guide pre-filled its rows) suggests the guide's middle percent;
+    // it is saved only when accepted or typed over (#1604), and only for someone who may add the row.
+    if (own.length === 0) list.push({ key: cat, cat, label, range: guide.get(cat), row: null, share: null, suggest: canSuggest ? guideMiddlePct(guide.get(cat)) : null });
     else own.forEach((row, i) => list.push({ key: row.id, cat, label, range: i === 0 ? guide.get(cat) : null, row, share: i === 0 ? groupShare : null, more: i > 0 }));
   }
   for (const row of rows.filter((r) => !USUAL_COST_CATEGORIES.includes(r.category_key))) {
@@ -473,11 +486,15 @@ function OtherCostsPanel({ matrix, save, bands, abcTotal, expenses, floorTotal, 
         <span className="text-xs text-muted-foreground">Type the amount, or the % of the ABC. They count in OPEX (planned) and raise the Go floor.</span>
       </div>
       <div className="overflow-x-auto">
-        <Table className="border-separate border-spacing-0">
+        {/* On a phone the Range moves under each cost's name and the cells tighten, so the sheet fits without scrolling sideways.
+            The remove column stays narrow there, so a cost's name has more room, and the name needs
+            only 6rem, so the sheet fits a 360-wide phone too. The boxes keep less padding there,
+            so a percent like 11.5 shows whole in its narrow box. */}
+        <Table className="border-separate border-spacing-0 max-sm:[&_td]:px-2 max-sm:[&_th]:px-2 max-sm:[&_input]:px-2">
           <TableHeader className="bg-transparent">
             <TableRow className="hover:bg-transparent">
               <th className={cn(HEAD, "text-left")}>Cost</th>
-              <th className={cn(HEAD, "text-right")}>Range</th>
+              <th className={cn(HEAD, "text-right max-sm:hidden")}>Range</th>
               <th className={cn(HEAD, "text-right")}>Amount</th>
               <th className={cn(HEAD, "text-right")} title="Share of the ABC">%</th>
               {canRows && <th className={HEAD}><span className="sr-only">Remove</span></th>}
@@ -486,20 +503,29 @@ function OtherCostsPanel({ matrix, save, bands, abcTotal, expenses, floorTotal, 
           <TableBody>
             {list.map((l) => (
               <TableRow key={l.key} className="hover:bg-transparent" data-testid="corridor-other-cost">
-                <TableCell className={cn(CELL, "min-w-[12rem] py-1.5")}>
+                <TableCell className={cn(CELL, "min-w-[6rem] py-1.5 sm:min-w-[12rem]")}>
                   {l.row ? (
                     <>
                       <Cell label={`Name of ${nameOf(l)}`} noun="The name" value={l.row.description} placeholder={l.label ? `Name it (${l.label})` : "Name the cost"} readOnly={!can("description")} onSave={(v) => save.costRow(l.row.id, { description: v })} />
                       {l.label && l.row.description && l.row.description !== l.label && <span className="mt-0.5 block text-xs text-muted-foreground">under {l.label}</span>}
+                      {!l.more && l.range && <PhoneRange range={l.range} share={l.share} />}
                     </>
                   ) : (
-                    <span className="block py-1.5">{l.label}</span>
+                    <>
+                      <span className="block py-1.5">{l.label}</span>
+                      {l.suggest != null && (
+                        <Button type="button" variant="ghost" size="sm" className="-ml-2 h-7 px-2 text-xs text-muted-foreground" data-testid="other-cost-suggestion" onClick={() => savePercent(l, l.suggest)}>
+                          Use {l.suggest}% of the ABC
+                        </Button>
+                      )}
+                      {l.range && <PhoneRange range={l.range} share={l.share} />}
+                    </>
                   )}
                 </TableCell>
-                <TableCell className={cn(CELL, NUM, "w-28 py-1.5 align-middle")}>
+                <TableCell className={cn(CELL, NUM, "w-28 py-1.5 align-middle max-sm:hidden")}>
                   {!l.more && <RangeCell range={l.range} share={l.share} />}
                 </TableCell>
-                <TableCell className={cn(CELL, "w-44 py-1.5")}>
+                <TableCell className={cn(CELL, "w-28 py-1.5 sm:w-44")}>
                   <Cell
                     label={`Amount of ${nameOf(l)}`}
                     noun="The amount"
@@ -512,22 +538,23 @@ function OtherCostsPanel({ matrix, save, bands, abcTotal, expenses, floorTotal, 
                     onSave={(v) => saveAmount(l, v)}
                   />
                 </TableCell>
-                <TableCell className={cn(CELL, "w-28 py-1.5")}>
+                <TableCell className={cn(CELL, "w-20 py-1.5 sm:w-28")}>
                   <Cell
                     label={`Percent of the ABC for ${nameOf(l)}`}
                     noun="The percent of the ABC"
                     value={l.row ? (l.row.abc_pct != null ? Number(l.row.abc_pct) : pctOf(share(amountOf(l.row)))) : null}
                     numeric
                     align="right"
-                    placeholder="%"
+                    placeholder={l.suggest != null ? String(l.suggest) : "%"}
                     readOnly={!can("abc_pct")}
                     onSave={(v) => savePercent(l, v)}
                   />
                 </TableCell>
                 {canRows && (
-                  <TableCell className={cn(CELL, "w-12 py-1.5 text-right align-middle")}>
+                  <TableCell className={cn(CELL, "w-10 py-1.5 text-right max-sm:px-1 sm:w-12")}>
+                    {/* Top-aligned like the boxes beside it, so the bin sits level with them when a phone puts the Range under the name. */}
                     {l.row && (
-                      <Button type="button" variant="ghost" size="icon" aria-label={`Remove ${nameOf(l)}`} onClick={() => setRemoving(l.row)}>
+                      <Button type="button" variant="ghost" size="icon" className="mt-0.5" aria-label={`Remove ${nameOf(l)}`} onClick={() => setRemoving(l.row)}>
                         <Trash2 size={14} aria-hidden="true" />
                       </Button>
                     )}
@@ -539,7 +566,7 @@ function OtherCostsPanel({ matrix, save, bands, abcTotal, expenses, floorTotal, 
               <TableCell className={cn(CELL, "py-1.5")}>
                 <span className="block py-1.5">Marketing</span>
               </TableCell>
-              <TableCell className={cn(CELL, NUM, "py-1.5 align-middle text-muted-foreground")}>—</TableCell>
+              <TableCell className={cn(CELL, NUM, "py-1.5 align-middle text-muted-foreground max-sm:hidden")}>—</TableCell>
               <TableCell className={cn(CELL, "py-1.5")}>
                 <Cell label="Marketing" noun="Marketing" value={marketing} numeric money align="right" placeholder="0.00" readOnly={!canMarketing} onSave={(v) => save.marketing(v)} />
               </TableCell>
@@ -548,7 +575,7 @@ function OtherCostsPanel({ matrix, save, bands, abcTotal, expenses, floorTotal, 
             </TableRow>
             <TableRow className="hover:bg-transparent" data-testid="corridor-other-costs-total">
               <TableCell className="px-3 py-2.5 text-sm font-semibold">Total</TableCell>
-              <TableCell className="px-3 py-2.5" />
+              <TableCell className="px-3 py-2.5 max-sm:hidden" />
               <TableCell className="px-3 py-2.5 text-right font-mono text-sm font-semibold tabular-nums">{money(total)}</TableCell>
               <TableCell className="px-3 py-2.5 text-right text-sm tabular-nums text-muted-foreground">{total === null || !abcTotal ? "—" : `${pctOf(share(total))}%`}</TableCell>
               {canRows && <TableCell className="px-3 py-2.5" />}
@@ -614,7 +641,8 @@ export default function CorridorScreen({ data, opportunity, onOverview, onOpenLi
   });
   const bands = matrix.bands ?? [];
   const closed = matrix.tier === COSTING_TIER.CLOSED_BOOK;
-  const phone = useIsPhone();
+  // Phones and tablets get each line as a liner: the five columns need a laptop's width, and on a tablet the inputs and the Offer column were cut off at the edge.
+  const phone = useMediaQuery(BELOW_LAPTOP_QUERY);
   // Markup is Purchasing's (the sheet's "Markup Price · PMS – Automatic"): Acquire × the evaluation's markup, 1.35 by default.
   const factor = matrix.defaultFactor ?? 1.35;
   const canFactor = inAnyBand(bands, MATRIX_MONEY_BANDS.default_factor);
@@ -656,9 +684,11 @@ export default function CorridorScreen({ data, opportunity, onOverview, onOpenLi
 
   return (
     <div className="space-y-5 pb-16" data-testid="proto-corridor">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      {/* On a phone the title takes the whole row and People and Overview wrap under it, so the name is not squeezed
+          into a narrow column. */}
+      <div className="flex flex-wrap items-start justify-between gap-4 max-md:gap-3">
         <RecordHeader
-          className="min-w-0 flex-1"
+          className="min-w-0 flex-1 max-md:basis-full"
           reference={standalone ? "No SOR" : (opportunity?.sor_code ?? "SOR")}
           name={opportunity?.project_title ?? "S0 Evaluation"}
           line={[opportunity?.sales_reference && `SO ${opportunity.sales_reference}`, opportunity?.client_name].filter(Boolean).join(" · ") || null}
@@ -752,8 +782,10 @@ export default function CorridorScreen({ data, opportunity, onOverview, onOpenLi
           </section>
           )}
 
-          {/* The relay, in the order the work happens. */}
-          <ol className="grid grid-cols-[repeat(auto-fit,minmax(10.5rem,1fr))] gap-2" aria-label="Steps">
+          {/* The relay, in the order the work happens. On a tablet the five steps split three and two, each
+              wide enough for its line, instead of four cramped ones with the fifth alone under them. On a
+              laptop, where the Decision card takes the right column, all five share one row. */}
+          <ol className="flex flex-wrap gap-2 [&>li]:flex-[1_1_12rem] lg:[&>li]:flex-[1_1_10rem]" aria-label="Steps">
             {c.steps.map((s, i) => {
               const on = s.key === step;
               const done = s.left === 0 && s.of > 0;
@@ -764,14 +796,15 @@ export default function CorridorScreen({ data, opportunity, onOverview, onOpenLi
                     variant="outline"
                     aria-current={on ? "step" : undefined}
                     onClick={() => setStep(s.key)}
-                    className={cn("h-auto min-w-0 flex-1 justify-start gap-2.5 overflow-hidden rounded-xl px-3 py-2 text-left", on ? "border-mauve-9 bg-card shadow-sm" : "bg-muted/50 text-muted-foreground")}
+                    className={cn("h-auto min-w-0 flex-1 justify-start gap-2.5 overflow-hidden rounded-xl px-3 py-2 text-left whitespace-normal", on ? "border-mauve-9 bg-card shadow-sm" : "bg-muted/50 text-muted-foreground")}
                   >
                     <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold", on ? "bg-mauve-12 text-mauve-1" : done ? "border border-mauve-7 text-mauve-11" : "bg-mauve-4 text-mauve-11")}>
                       {done ? <Check size={13} aria-label="Done" /> : i + 1}
                     </span>
                     <span className="min-w-0">
                       <span className={cn("block text-sm font-semibold", on && "text-foreground")}>{s.label}</span>
-                      <span className="block truncate text-xs font-normal">
+                      {/* Wraps instead of cutting off, so "Purchasing · all filled" reads in full on a phone. */}
+                      <span className="block text-xs font-normal">
                         {s.who} · {s.words ?? (s.of === 0 ? "nothing to fill" : done ? "all filled" : `${s.left} of ${s.of} left`)}
                       </span>
                     </span>
@@ -812,8 +845,9 @@ export default function CorridorScreen({ data, opportunity, onOverview, onOpenLi
               )}
               {step === "offers" && (
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-border bg-card px-4 py-2.5" data-testid="corridor-abc-mode">
+                  {/* Each choice (its name, the two buttons and the total) stays together as one group, so on a phone the Final Offer's name never sits beside the ABC total with its buttons on the next row. */}
                   {sees.abc && (
-                  <>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                   <span className="text-sm font-semibold">Client ABC</span>
                   <div className="flex gap-1 rounded-lg bg-muted p-0.5" role="group" aria-label="How the ABC is typed">
                     <Button type="button" size="xs" variant={abcByLine ? "outline" : "ghost"} className={cn(abcByLine && "bg-card shadow-sm")} aria-pressed={abcByLine} disabled={!canAbc} onClick={() => save.abc({ mode: ABC_MODE.BY_LINE })}>
@@ -830,11 +864,11 @@ export default function CorridorScreen({ data, opportunity, onOverview, onOpenLi
                       <Cell label="ABC total" noun="The ABC total" value={matrix.abc?.total} numeric money align="right" placeholder="Type the total" readOnly={!canAbc} onSave={(v) => save.abc({ total: v })} className="w-40" />
                     </>
                   )}
-                  </>
+                  </div>
                   )}
-                  {sees.abc && sees.offer && <span className="mx-1 h-6 w-px bg-border" aria-hidden="true" />}
+                  {sees.abc && sees.offer && <span className="mx-1 h-6 w-px bg-border max-md:hidden" aria-hidden="true" />}
                   {sees.offer && (
-                  <>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                   <span className="text-sm font-semibold">Final Offer</span>
                   <div className="flex gap-1 rounded-lg bg-muted p-0.5" role="group" aria-label="How the Final Offer is typed">
                     <Button type="button" size="xs" variant={offerByLine ? "outline" : "ghost"} className={cn(offerByLine && "bg-card shadow-sm")} aria-pressed={offerByLine} disabled={!canOfferTotal} onClick={() => save.offer({ mode: ABC_MODE.BY_LINE })}>
@@ -849,7 +883,7 @@ export default function CorridorScreen({ data, opportunity, onOverview, onOpenLi
                   ) : (
                     <Cell label="Final Offer total" noun="The Final Offer total" value={matrix.offer?.total} numeric money align="right" placeholder="Type the total" readOnly={!canOfferTotal} onSave={(v) => save.offer({ total: v })} className="w-40" />
                   )}
-                  </>
+                  </div>
                   )}
                 </div>
               )}

@@ -35,6 +35,7 @@ describe("AppLayout full-bleed routes", () => {
               <Route path="/purchasing/ipas" element={<div>IPAS Register</div>} />
               <Route path="/sors/commission" element={<div>Commission Dashboard</div>} />
               <Route path="/sors/commission-formula" element={<div>Commission Formula</div>} />
+              <Route path="*" element={<div>Page not found</div>} />
             </Route>
           </Routes>
         </MemoryRouter>
@@ -68,6 +69,11 @@ describe("AppLayout full-bleed routes", () => {
     renderAt("/sors/commission-formula");
     const content = screen.getByText("Commission Formula");
     expect(content.closest(".wrapper")).not.toBeNull();
+  });
+
+  it("keeps a wrong /sors/... link's Page not found a normal, centred page", () => {
+    renderAt("/sors/an-old-link");
+    expect(screen.getByText("Page not found").closest(".wrapper")).not.toBeNull();
   });
 });
 

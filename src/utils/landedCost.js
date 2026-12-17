@@ -126,24 +126,63 @@ export function landedCostOpenAsks(landedCost) {
   return { count, counted, leftOut, supplier: Math.max(count - counted - leftOut, 0), names };
 }
 
+/** "A", "A and B", "A, B and C". A kind named more than once reads "Freight (2)". */
+export function namesList(names = []) {
+  const counts = new Map();
+  for (const name of names) if (name) counts.set(name, (counts.get(name) ?? 0) + 1);
+  const words = [...counts].map(([name, n]) => (n > 1 ? `${name} (${n})` : name));
+  if (words.length <= 1) return words[0] ?? "";
+  return `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** "2026-12-03" reads "Dec 3, 2026"; anything else as it is. */
+const rateDay = (value) => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value ?? ""));
+  return match ? `${MONTHS[Number(match[2]) - 1]} ${Number(match[3])}, ${match[1]}` : String(value ?? "");
+};
+
+/** The charges with no amount yet, by kind (ADR 0060): `{ count, names }`. They count as zero in a Draft. */
+export function landedCostBlankCharges(landedCost) {
+  const blank = landedCost?.reasons?.blankCharges;
+  const items = blank?.items ?? [];
+  return { count: blank?.count ?? items.length, names: items.map((item) => item.kind).filter(Boolean) };
+}
+
 /**
- * The one line under a Draft saying why it is still a Draft (#1643, ADR 0059), or null when the figure is Final or
- * not available. Each reason that holds is said, in the same order everywhere: an ask not paid yet, an ask left out
- * for its currency, a supplier ask not paid yet, a payment without pesos, not marked final yet.
+ * The one line under a Draft saying why it is still a Draft (#1643, ADR 0059, ADR 0060), or null when the figure is
+ * Final or not available. Each reason that holds is said, in the same order everywhere, and every unpaid ask and
+ * blank charge is named, so the team knows what to chase: asks not paid yet, asks left out for their currency,
+ * supplier asks not paid yet, blank charges, nothing paid yet, payments without pesos, not marked final yet.
  */
 export function landedCostWhy(landedCost) {
   if (!landedCost || landedCost.status !== "provisional") return null;
   const reasons = landedCost.reasons ?? {};
-  const asks = landedCostOpenAsks(landedCost);
+  const items = reasons.openAsks?.items ?? [];
+  const counted = items.filter((item) => item.counted).map((item) => item.kind);
+  const leftOut = items.filter((item) => item.inPool !== false && !item.counted).map((item) => item.kind);
+  const supplier = items.filter((item) => item.inPool === false).map((item) => item.kind);
+  const blank = landedCostBlankCharges(landedCost);
   const noPesos = reasons.paymentsWithoutPesos ?? landedCost.estimates?.length ?? 0;
   const notMarked = reasons.notMarkedFinal ?? true;
+  const are = (list) => (list.length === 1 ? "is" : "are");
   const parts = [];
-  if (asks.counted > 0) parts.push(`${asks.counted === 1 ? "an ask is" : `${asks.counted} asks are`} not paid yet and counted at the amount asked`);
-  if (asks.leftOut > 0) parts.push(`${asks.leftOut === 1 ? "an ask is left out because of its currency" : `${asks.leftOut} asks are left out because of their currency`}`);
-  if (asks.supplier > 0) parts.push(`${asks.supplier === 1 ? "an ask for the supplier is" : `${asks.supplier} asks for the supplier are`} not paid yet`);
+  if (counted.length > 0) parts.push(`${namesList(counted)} ${are(counted)} not paid yet and counted at the amount asked`);
+  if (leftOut.length > 0) parts.push(`${namesList(leftOut)} ${are(leftOut)} left out because there is no rate for ${leftOut.length === 1 ? "its" : "their"} currency`);
+  if (supplier.length > 0) parts.push(`the ${namesList(supplier)} ${supplier.length === 1 ? "ask is" : "asks are"} not paid yet`);
+  if (blank.count > 0) {
+    const names = namesList(blank.names);
+    parts.push(`${names || `${blank.count} ${blank.count === 1 ? "charge" : "charges"}`} ${blank.count === 1 ? "is" : "are"} blank and counted as zero`);
+  }
+  if (reasons.noPaymentsYet) {
+    const rate = landedCost.rate;
+    const day = rate?.rateDate ? ` of ${rateDay(rate.rateDate)}` : "";
+    parts.push(`nothing is paid yet, so the goods are converted at the ${landedCost.currency ? `${landedCost.currency} ` : ""}Reference Rate${day}`);
+  }
   if (noPesos > 0) parts.push(`${noPesos === 1 ? "a payment has" : `${noPesos} payments have`} no pesos taken from the bank yet`);
   if (notMarked) parts.push("it is not marked final yet");
   if (parts.length === 0) return null;
-  const last = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0];
-  return `Draft because ${last}.`;
+  // A part can hold its own list of names, so the parts are kept apart with semicolons.
+  const text = parts.length > 1 ? `${parts.slice(0, -1).join("; ")}; and ${parts[parts.length - 1]}` : parts[0];
+  return `Draft because ${text}.`;
 }

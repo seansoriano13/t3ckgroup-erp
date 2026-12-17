@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { getDueCountdown, dueDateInputValue, dueDateFromInput } from "./dueCountdown";
+import { getDueCountdown, dueToneClass, dueDateInputValue, dueDateFromInput } from "./dueCountdown";
 
 const now = new Date("2026-10-28T08:00:00Z");
 
@@ -9,16 +9,28 @@ describe("getDueCountdown", () => {
     expect(getDueCountdown("nope", now)).toBeNull();
   });
   it("shows days left", () => {
-    expect(getDueCountdown("2026-11-02T08:00:00Z", now)).toEqual({ label: "5 days left", overdue: false });
-    expect(getDueCountdown("2026-10-29T09:00:00Z", now)).toEqual({ label: "1 day left", overdue: false });
+    expect(getDueCountdown("2026-11-02T08:00:00Z", now)).toEqual({ label: "5 days left", overdue: false, tone: "muted" });
+    expect(getDueCountdown("2026-10-29T09:00:00Z", now)).toEqual({ label: "1 day left", overdue: false, tone: "muted" });
   });
   it("shows hours under a day", () => {
-    expect(getDueCountdown("2026-10-28T13:00:00Z", now)).toEqual({ label: "5 hours left", overdue: false });
-    expect(getDueCountdown("2026-10-28T08:10:00Z", now)).toEqual({ label: "1 hour left", overdue: false });
+    expect(getDueCountdown("2026-10-28T13:00:00Z", now)).toEqual({ label: "5 hours left", overdue: false, tone: "soon" });
+    expect(getDueCountdown("2026-10-28T08:10:00Z", now)).toEqual({ label: "1 hour left", overdue: false, tone: "soon" });
   });
   it("shows overdue by days", () => {
-    expect(getDueCountdown("2026-10-25T08:00:00Z", now)).toEqual({ label: "Overdue by 3 days", overdue: true });
-    expect(getDueCountdown("2026-10-28T07:00:00Z", now)).toEqual({ label: "Overdue by 1 day", overdue: true });
+    expect(getDueCountdown("2026-10-25T08:00:00Z", now)).toEqual({ label: "Overdue by 3 days", overdue: true, tone: "overdue" });
+    expect(getDueCountdown("2026-10-28T07:00:00Z", now)).toEqual({ label: "Overdue by 1 day", overdue: true, tone: "overdue" });
+  });
+});
+
+describe("dueToneClass", () => {
+  it("is amber when due soon, light red when overdue, muted otherwise, never bold", () => {
+    const soon = dueToneClass(getDueCountdown("2026-10-28T13:00:00Z", now).tone);
+    const late = dueToneClass(getDueCountdown("2026-10-25T08:00:00Z", now).tone);
+    const far = dueToneClass(getDueCountdown("2026-11-02T08:00:00Z", now).tone);
+    expect(soon).toContain("amber");
+    expect(late).toContain("red");
+    expect(far).toContain("muted");
+    for (const c of [soon, late, far]) expect(c).not.toMatch(/bold|semibold/);
   });
 });
 

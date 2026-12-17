@@ -131,6 +131,34 @@ describe("a required Stage Field that is still empty", () => {
   })
 })
 
+describe("a satisfied Attachment condition", () => {
+  it("lists its files, each a link that opens in a new tab", async () => {
+    opportunityService.getStageChecklist.mockResolvedValue([
+      item({
+        condition: { id: "att-1", kind: "attachment", label: "Signed quotation", is_required: true, sort_order: 0 },
+        status: CONDITION_STATUS.SATISFIED,
+        satisfiedBy: "emp-1",
+        satisfiedAt: "2026-09-28T11:36:30.000Z",
+        files: [{ url: "https://res.cloudinary.test/quote.pdf", name: "Quote.pdf" }],
+      }),
+    ])
+    renderWithProviders(<StageChecklist opportunity={OPPORTUNITY} employees={EMPLOYEES} actorId="emp-1" />)
+
+    const link = await screen.findByRole("link", { name: "Quote.pdf" })
+    expect(link).toHaveAttribute("href", "https://res.cloudinary.test/quote.pdf")
+    expect(link).toHaveAttribute("target", "_blank")
+  })
+
+  it("lists no files when it has none", async () => {
+    opportunityService.getStageChecklist.mockResolvedValue([
+      item({ condition: { id: "att-1", kind: "attachment", label: "Signed quotation", is_required: true, sort_order: 0 }, status: CONDITION_STATUS.SATISFIED }),
+    ])
+    renderWithProviders(<StageChecklist opportunity={OPPORTUNITY} employees={EMPLOYEES} actorId="emp-1" />)
+    await screen.findByText("Satisfied.")
+    expect(screen.queryByRole("link")).not.toBeInTheDocument()
+  })
+})
+
 describe("nothing configured", () => {
   it("says nothing blocks the stage when the current Stage has no conditions", async () => {
     opportunityService.getStageChecklist.mockResolvedValue([])

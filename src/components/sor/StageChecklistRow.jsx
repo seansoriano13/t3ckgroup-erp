@@ -8,6 +8,7 @@ import { FilterOptionList, FilterTrigger } from "../ui/FilterDropdown";
 import { acceptsLabel } from "../../utils/attachments";
 import { resolvePeople } from "../../utils/resolvePeople";
 import { Button } from "../ui/button";
+import { ExternalLink as ExternalAnchor } from "../ui/external-link";
 import { Input } from "@/components/ui/input";
 import SalesReferenceStageField, { SALES_REFERENCE_COLUMN } from "./SalesReferenceStageField";
 import { DateField } from "./SorField";
@@ -60,6 +61,8 @@ export default function StageChecklistRow({
   status,
   satisfiedBy,
   satisfiedAt,
+  // The files that met an Attachment condition (#1601), each opened in one click.
+  files = [],
   // Why a condition is unmet, where the kind can say (Costing settled, #272):
   // { failing: [keys], messages: [plain sentences] }. Goods checked and Orders
   // filed add `basis` ([{ number, state }]), the records they read, met or not.
@@ -169,6 +172,22 @@ export default function StageChecklistRow({
                 "Satisfied."
               )}
             </p>
+            {files.length > 0 && (
+              <ul aria-label={`${condition.label}: files`} className="mt-1 space-y-0.5">
+                {files.map((file, idx) => (
+                  <li key={file.url || idx} className="flex min-w-0 items-center gap-1.5 text-[11px]">
+                    <Paperclip size={11} className="shrink-0 text-muted-foreground" />
+                    <ExternalAnchor
+                      href={file.url}
+                      className="min-w-0 truncate font-semibold text-foreground underline-offset-2 hover:underline"
+                      title={file.name}
+                    >
+                      {file.name || "Attachment"}
+                    </ExternalAnchor>
+                  </li>
+                ))}
+              </ul>
+            )}
             <ConditionBasis label={condition.label} basis={detail?.basis} />
           </>
         ) : (

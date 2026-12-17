@@ -1,6 +1,7 @@
 import { checklistDueDateError } from "@/utils/checklist";
 import { groupTaskApprovalEngine } from "./groupTaskApprovalEngine";
 import { supabase } from "../lib/supabase";
+import { fetchAllRows } from "../lib/fetchAllRows";
 import { notificationService } from "./notificationService";
 import { groupTaskActivityService } from "./groupTaskActivityService";
 import { formatTaskPreview } from "../utils/taskFormatters";
@@ -398,14 +399,17 @@ export const groupTaskService = {
 
   // READ (Heads see all they created or are part of, super admin sees all, employees see where they are members)
   async getGroupTasks(userId, isHead, isSuperAdmin, department = null) {
-    let query = supabase
-      .from("committee_tasks")
-      .select(GROUP_TASK_SELECT)
-      .not("status", "in", HIDDEN_GROUP_TASK_STATUS_FILTER)
-      .order("created_at", { ascending: false });
-
-    const { data, error } = await query;
-    if (error) throw error;
+    // Read in pages: the server stops a list at 1,000 rows without an error,
+    // and the filter below runs on what came back, so newer tasks pushed a
+    // person's own older tasks out of their list.
+    const data = await fetchAllRows(() =>
+      supabase
+        .from("committee_tasks")
+        .select(GROUP_TASK_SELECT)
+        .not("status", "in", HIDDEN_GROUP_TASK_STATUS_FILTER)
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: true }),
+    );
 
     if (isSuperAdmin) return data;
 

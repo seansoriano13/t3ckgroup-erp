@@ -37,15 +37,17 @@ export default function Avatar({
     !hasBg && !isSelected ? "bg-muted text-muted-foreground border-border" : "";
 
   const [imgError, setImgError] = React.useState(false);
-  const initials = name
-    ? name
-        .split(" ")
-        .filter(Boolean)
-        .map((n) => n[0])
-        .join("")
-        .substring(0, 2)
-        .toUpperCase()
-    : "?";
+  // A note in brackets ("Ayla (local)") and stray punctuation are not part of the initials,
+  // so the circle never shows "A(".
+  const initials =
+    (name || "")
+      .replace(/\([^)]*\)/g, " ")
+      .split(/\s+/)
+      .map((word) => word.match(/[\p{L}\p{N}]/u)?.[0])
+      .filter(Boolean)
+      .join("")
+      .substring(0, 2)
+      .toUpperCase() || "?";
 
   return (
     <div

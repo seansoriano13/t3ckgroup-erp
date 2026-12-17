@@ -24,7 +24,14 @@ import { sorAwardService } from "../../services/sorAwardService";
 import { StateCell, STATE_HEAD_CLASS } from "../../components/purchasing/list/StateCell";
 import ExportButton from "../../components/purchasing/list/ExportButton";
 import { listAge, listAgeDays, listDate } from "../../utils/listDates";
-import { QUEUE_EXPORT_HEADER, REQUEST_STATE, REQUEST_STATE_TONES, queueExportRows, requestStateOf } from "../../components/purchase-request/queueList";
+import {
+  APPROVAL_TONES,
+  QUEUE_EXPORT_HEADER,
+  REQUEST_STATE_TONES,
+  queueExportRows,
+  requestApprovalLabel,
+  requestStateOf,
+} from "../../components/purchase-request/queueList";
 import StatusBadge from "../../components/StatusBadge";
 import Avatar from "../../components/Avatar";
 import DeletedRequestsDialog from "../../components/purchase-request/DeletedRequestsDialog";
@@ -104,14 +111,23 @@ function StageCell({ row, tones, search }) {
   return <StatusBadge label={label} status={row.sor_status} title={label}>{text}</StatusBadge>;
 }
 
+/** The request's approval (#1494) as a badge; a dash for a request opened before approval existed. */
+function ApprovalCell({ row }) {
+  const label = requestApprovalLabel(row);
+  if (!label) return <span className="text-xs text-muted-foreground" title="Opened before approval existed">—</span>;
+  return <StatusBadge label={label} theme={APPROVAL_TONES[row.approval_state]} title={`Approval: ${label}`} />;
+}
+
 // Last activity and Age hide below md (and on a phone card); the row sheet has the rest.
 const NARROW_HIDDEN = new Set(["Last activity", "Age"]);
-// A column's place on a phone card (Table `stackOnPhone`).
-const PHONE_ROLE = { Request: "title", State: "badge", Stage: "meta", Progress: "meta", Buyer: "meta", "Last activity": "hide", Age: "hide" };
+// A column's place on a phone card (Table `stackOnPhone`). A card shows three meta lines: Stage,
+// Approval and Buyer (with Take). Progress steps aside there; the request window lists every item.
+const PHONE_ROLE = { Request: "title", State: "badge", Stage: "meta", Approval: "meta", Progress: "hide", Buyer: "meta", "Last activity": "hide", Age: "hide" };
 
 const REQUEST_SORT = {
   request: (r) => requestIdentity(r).title,
   stage: (r) => requestStageLabel(r),
+  approval: (r) => requestApprovalLabel(r),
   progress: (r) => (r.item_count ? (r.item_count - r.open_count) / r.item_count : null),
   buyer: (r) => r.buyer_name,
   "last-activity": (r) => new Date(r.last_activity_at || r.created_at).getTime(),
@@ -199,9 +215,14 @@ function QueueRow({ row, selected, onOpen, canTake, stageTones, awardedOn, searc
         <AwardedBadge date={awardedOn} className="mt-1" />
       </TableCell>
       <TableCell>
-        <ProgressCell row={row} />
+        <ApprovalCell row={row} />
       </TableCell>
       <TableCell>
+        <ProgressCell row={row} />
+      </TableCell>
+      {/* Buyer. Phone cards: the label is centred on the avatar (or Take button) instead of lining
+          up with the avatar's bottom edge, where it sat lower than the name. */}
+      <TableCell className="max-md:items-center!">
         {row.buyer_id ? (
           <div className="flex items-center gap-2">
             <Avatar src={row.buyer_avatar_path} name={row.buyer_name} size="xs" />
@@ -215,10 +236,10 @@ function QueueRow({ row, selected, onOpen, canTake, stageTones, awardedOn, searc
           <span className="text-xs text-muted-foreground">Unassigned</span>
         )}
       </TableCell>
-      <TableCell className="hidden md:table-cell">
+      <TableCell className="hidden lg:table-cell">
         <span className="text-xs tabular-nums text-muted-foreground">{listDate(row.last_activity_at || row.created_at)}</span>
       </TableCell>
-      <TableCell className="hidden md:table-cell">
+      <TableCell className="hidden lg:table-cell">
         <AgeCell row={row} />
       </TableCell>
       <StateCell {...requestStateOf(row)} tones={REQUEST_STATE_TONES} />
@@ -305,6 +326,10 @@ function PurchaseRequests() {
         ]}
       />
       <FilterBar
+        // Below laptop the search and chips get a full row of their own under Open/Closed/All (like the
+        // Approvals toolbar), instead of squeezing beside it and dropping the export and saved-view buttons
+        // onto a second line. "!" beats the page toolbar's flex-1 rule for its last item.
+        className="max-lg:w-full! max-lg:flex-none!"
         search={{ value: search, onChange: setSearch, placeholder: "Search requests" }}
         chips={
           <>
@@ -364,12 +389,12 @@ function PurchaseRequests() {
         action={
           <>
             {purchaser && (
-              <Button size="sm" variant="outline" onClick={() => setShowDeleted(true)} className="gap-1.5">
+              <Button variant="outline" onClick={() => setShowDeleted(true)} className="gap-1.5">
                 <Trash2 size={14} />
                 Deleted
               </Button>
             )}
-            <Button size="sm" onClick={() => setCreating(true)} className="gap-1.5">
+            <Button onClick={() => setCreating(true)} className="gap-1.5">
               <Plus size={14} />
               New Purchase Request
             </Button>
@@ -402,10 +427,10 @@ function PurchaseRequests() {
         {!isLoading && !isError && visible.length > 0 && (
           <div className="overflow-hidden rounded-xl border border-border bg-card">
             <div className="overflow-x-auto">
-              <Table tableId="purchasing" stackOnPhone className="md:min-w-[44rem]">
+              <Table tableId="purchasing" stackOnPhone className="lg:min-w-[44rem]">
                 <TableHeader>
                   <TableRow className="bg-muted/40 hover:bg-muted/40">
-                    {["Request", "Stage", "Progress", "Buyer", "Last activity", "Age", "State"].map((heading) => (
+                    {["Request", "Stage", "Approval", "Progress", "Buyer", "Last activity", "Age", "State"].map((heading) => (
                       <SortHead
                         key={heading}
                         phone={PHONE_ROLE[heading]}
@@ -413,7 +438,7 @@ function PurchaseRequests() {
                         sortKey={heading.toLowerCase().replace(/[^a-z0-9]+/g, "-")}
                         sort={sort}
                         onSort={toggle}
-                        className={`${HEAD} ${heading === "State" ? STATE_HEAD_CLASS : ""} ${NARROW_HIDDEN.has(heading) ? "hidden md:table-cell" : ""}`}
+                        className={`${HEAD} ${heading === "State" ? STATE_HEAD_CLASS : ""} ${NARROW_HIDDEN.has(heading) ? "hidden lg:table-cell" : ""}`}
                       >
                         {heading}
                       </SortHead>

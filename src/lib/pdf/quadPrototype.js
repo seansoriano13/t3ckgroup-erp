@@ -1,4 +1,4 @@
-import { buildPrintableDocument, formHTML } from './htmlPrinter';
+import { buildPrintableDocument, formHTML, groupIntoSheets, hrPrintedLine, sheetPageStyle } from './htmlPrinter';
 
 /**
  * Prototype for #858 (spec #844, decision 14): the leave / overtime / offset
@@ -8,12 +8,18 @@ import { buildPrintableDocument, formHTML } from './htmlPrinter';
  * Preview only: open the Document Center with ?quad=1.
  */
 
-// Each quarter is 408x528 px. The form is laid out at 544x704 (portrait) and scaled by 0.75.
+// Each quarter is 408x528 px, less the bottom margin the footer needs for the lower two (408x496). The form is laid out at 544x704 (portrait; 661 for the lower two) and scaled by 0.75.
 const QUAD_CSS = `
-  .paper.quad { display: grid; grid-template-columns: 408px 408px; grid-template-rows: 528px 528px; }
+  .paper.quad { display: grid; grid-template-columns: 408px 408px; grid-template-rows: 528px 496px; }
   .quad .cell { position: relative; width: 408px; height: 528px; overflow: hidden; }
+  .quad .cell.low { height: 496px; }
   .quad .cell .scale { width: 544px; height: 704px; transform: scale(.75); transform-origin: 0 0; }
-  .quad .form { padding: 18px 24px 14px; }
+  .quad .cell.low .scale { height: 661px; }
+  .quad .form { padding: 18px 24px 0; }
+  .quad .tgh { gap: 8px; }
+  .quad .tgh-org { letter-spacing: .12em; }
+  .quad .tgh-doc { padding-left: 8px; min-width: 0; }
+  .quad .tgf { grid-template-columns: auto 1fr auto; gap: 8px; white-space: nowrap; }
   .quad .head { flex-wrap: wrap; gap: 10px; padding: 10px 0; }
   .quad .head .who { font-size: 21px; }
   .quad .head .r { text-align: left; }
@@ -44,23 +50,26 @@ const FIT_SCRIPT = `
   window.addEventListener('load', function () { fit(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit); });
 `;
 
-export function buildQuadSheetsHtml(mappedData) {
-  const pages = [];
-  for (let i = 0; i < mappedData.length; i += 4) pages.push(mappedData.slice(i, i + 4));
-  return pages.map((group) => {
+export function buildQuadSheetsHtml(mappedData, opts = {}) {
+  const printed = hrPrintedLine(opts);
+  const pages = groupIntoSheets(mappedData, 4);
+  return pages.map((group, i) => {
+    const foot = { printed, page: i + 1, pages: pages.length };
     const cells = [0, 1, 2, 3].map((n) => {
       const d = group[n];
-      return '<div class="cell">' + (d
-        ? '<div class="scale">' + formHTML(d) + '</div>'
+      return '<div class="cell' + (n > 1 ? ' low' : '') + '">' + (d
+        ? '<div class="scale">' + formHTML(d, foot) + '</div>'
         : '<div class="blank">Blank</div>') + '</div>';
     }).join('');
-    return '<div class="paper quad">' + cells + '<div class="vline"></div><div class="hline"></div></div>';
+    return '<div class="paper quad" style="' + sheetPageStyle(i + 1) + '">' + cells + '<div class="vline"></div><div class="hline"></div></div>';
   }).join('');
 }
 
-export function buildQuadDocument(mappedData) {
-  const base = buildPrintableDocument(mappedData);
-  return base
-    .replace(/<div id="pages">[\s\S]*<\/div>\s*<\/body>/, '<div id="pages">' + buildQuadSheetsHtml(mappedData) + '</div><script>' + FIT_SCRIPT + '</script></body>')
-    .replace('</style>', QUAD_CSS + '</style>');
+export function buildQuadDocument(mappedData, opts = {}) {
+  return buildPrintableDocument(mappedData, opts, {
+    perSheet: 4,
+    sheetsHtml: buildQuadSheetsHtml(mappedData, opts),
+    extraCss: QUAD_CSS,
+    extraBody: '<script>' + FIT_SCRIPT + '</script>',
+  });
 }

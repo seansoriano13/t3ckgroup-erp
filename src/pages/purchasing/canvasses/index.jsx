@@ -59,6 +59,9 @@ const CHIP = "h-9 w-auto gap-2 px-2.5";
 const CHIP_WRAPPER = "w-auto shrink-0";
 
 // The third item is the column's place on a phone card (Table `stackOnPhone`).
+// Suppliers and Winners hide on a tablet (768 to 1023px), so Status stays in view.
+const TABLET_HIDE = "md:max-lg:hidden";
+const TABLET_HIDDEN = new Set(["suppliers", "winners"]);
 const HEADINGS = [
   ["canvass", "Canvass", "title"],
   ["project", "Project", "meta"],
@@ -158,12 +161,16 @@ function CanvassesPage() {
                 })),
               ]}
             />
+            {/* On a tablet the bar takes its own row under the pills, so the search and its chips stay together. */}
             <FilterBar
+              className="sm:max-lg:basis-full"
               search={{
                 value: search,
                 onChange: setSearch,
                 placeholder: "Search number, request, supplier or product",
-                containerClassName: "sm:min-w-[22rem] sm:max-w-[22rem]",
+                // The fixed 22rem width starts at laptop size: on a tablet it pushed the bar past the right edge.
+                // 16rem on a 1024px screen, so the Canvasser box and the download button stay on the search's row.
+                containerClassName: "lg:min-w-[16rem] lg:max-w-[16rem] xl:min-w-[22rem] xl:max-w-[22rem]",
               }}
               chips={
                 <FilterSelect
@@ -218,7 +225,7 @@ function CanvassesPage() {
       {ready && shown.length > 0 && (
         <div className="overflow-hidden rounded-xl border border-border bg-card">
           <div className="overflow-x-auto">
-            <Table tableId="canvasses" stackOnPhone className="md:min-w-[52rem]">
+            <Table tableId="canvasses" stackOnPhone className="lg:min-w-[52rem]">
               <TableHeader>
                 <TableRow className="bg-muted/40 hover:bg-muted/40">
                   {HEADINGS.map(([key, heading, phone]) => (
@@ -229,7 +236,7 @@ function CanvassesPage() {
                       sortKey={key}
                       sort={sort}
                       onSort={toggle}
-                      className={`${HEAD} ${key === "status" ? STATE_HEAD_CLASS : ""}`}
+                      className={`${HEAD} ${key === "status" ? STATE_HEAD_CLASS : ""} ${TABLET_HIDDEN.has(key) ? TABLET_HIDE : ""}`}
                     >
                       {heading}
                     </SortHead>
@@ -274,8 +281,8 @@ function CanvassesPage() {
                       </TableCell>
                       <TableCell>{canvassProjectLabel(row)}</TableCell>
                       <TableCell>{row.canvasserName ?? "—"}</TableCell>
-                      <TableCell className="tabular-nums">{row.supplierCount}</TableCell>
-                      <TableCell className="tabular-nums">{canvassWinnersLabel(row)}</TableCell>
+                      <TableCell className={`tabular-nums ${TABLET_HIDE}`}>{row.supplierCount}</TableCell>
+                      <TableCell className={`tabular-nums ${TABLET_HIDE}`}>{canvassWinnersLabel(row)}</TableCell>
                       <TableCell className="tabular-nums">
                         {formatDate(canvassChangedAt(row))}
                       </TableCell>

@@ -236,6 +236,8 @@ export default function EmployeeLeavesPage() {
           activeTab === 'requests' && (
             <>
             <FloatingMonthPicker inline selectedRange={dateRange} onChange={setDateRange} />
+            {/* One chip needs no stretched filter row: it sits beside the month instead of on a row of its own. */}
+            <div data-toolbar-no-stretch className="flex min-w-0">
             <FilterBar
               chips={
                 <FilterSelect
@@ -251,6 +253,7 @@ export default function EmployeeLeavesPage() {
               hasActiveFilters={typeFilter !== 'ALL'}
               onClearAll={() => setTypeFilter('ALL')}
             />
+            </div>
             </>
           )
         }
@@ -272,7 +275,7 @@ export default function EmployeeLeavesPage() {
             <>
               {stillPending.length > 0 && (
                 <section className="mb-6" aria-label="Still pending">
-                  <h2 className={`${CAPTION_BASE} mb-2 tracking-wider text-muted-foreground`}>Still pending</h2>
+                  <h2 className="mb-2 text-sm font-semibold text-muted-foreground">Still pending</h2>
                   <RequestsTable rows={stillPending} onWithdraw={handleWithdraw} openKey={openKey} />
                 </section>
               )}
@@ -291,7 +294,7 @@ export default function EmployeeLeavesPage() {
               ) : (
                 <>
                   {stillPending.length > 0 && (
-                    <h2 className={`${CAPTION_BASE} mb-2 tracking-wider text-muted-foreground`}>{periodLabel}</h2>
+                    <h2 className="mb-2 text-sm font-semibold text-muted-foreground">{periodLabel}</h2>
                   )}
                   <RequestsTable rows={monthRequests} onWithdraw={handleWithdraw} openKey={openKey} />
                 </>

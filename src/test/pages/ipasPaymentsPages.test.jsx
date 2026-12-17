@@ -392,7 +392,7 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
 
         renderDetail(row.id, "costs");
         const why = await screen.findByTestId("landed-cost-why");
-        expect(why).toHaveTextContent("Draft because an ask is not paid yet and counted at the amount asked.");
+        expect(why).toHaveTextContent("Draft because Brokerage Fee is not paid yet and counted at the amount asked.");
         expect(why).not.toHaveTextContent(/marked final/);
         expect(screen.getAllByText("Draft").length).toBeGreaterThan(0);
         expect(screen.queryByText("Final")).not.toBeInTheDocument();
@@ -1361,7 +1361,7 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
       expect(heading).toHaveStyle({ width: "160px" });
     });
 
-    it("says it is not available on a foreign-currency PO with no payment, rather than showing a guess", async () => {
+    it("says it is not available on a foreign-currency PO with no payment and no Reference Rate, rather than showing a guess", async () => {
       const row = ipas({ po_number: "P02445", source: "import", odoo_copy: poCopy("P02445", { currency: "USD" }), created_by: purchaser.id });
       stubEdgeFunction("odoo-po-ipas", { success: true, found: true, ...poCopy("P02445", { currency: "USD" }) });
 
@@ -1370,6 +1370,21 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
       expect(await screen.findByText("Landed Cost is not available yet")).toBeInTheDocument();
       expect(screen.getAllByText("Not available").length).toBeGreaterThan(0);
       expect(screen.queryByTestId("ipas-landed-line")).not.toBeInTheDocument();
+    });
+
+    it("shows a Draft at the Reference Rate on a foreign-currency PO with nothing paid yet (ADR 0060)", async () => {
+      const row = ipas({ po_number: "P02445", source: "import", odoo_copy: poCopy("P02445", { currency: "USD" }), created_by: purchaser.id });
+      stubEdgeFunction("odoo-po-ipas", { success: true, found: true, ...poCopy("P02445", { currency: "USD" }) });
+      db.seed("currency_rate_currencies", { currency: "USD" });
+      db.seed("currency_rates", { currency: "USD", rate_date: "2000-01-01", php_per_unit: 56, source: "test" });
+
+      renderDetail(row.id, "costs", "edit");
+
+      expect(await screen.findByTestId("ipas-landed-line")).toBeInTheDocument();
+      expect(screen.queryByText("Landed Cost is not available yet")).not.toBeInTheDocument();
+      expect(screen.getAllByText("Draft").length).toBeGreaterThan(0);
+      expect(screen.getByTestId("ipas-reference-rate")).toHaveTextContent("Converted at 56.0000 PHP per USD, the Reference Rate of Jan 1, 2000, until a payment is recorded.");
+      expect(screen.getByTestId("landed-cost-why")).toHaveTextContent(/nothing is paid yet, so the goods are converted at the USD Reference Rate of Jan 1, 2000/);
     });
 
     it("spreads by quantity when Purchasing picks it", async () => {
@@ -1445,16 +1460,16 @@ describe("IPAS settings", () => {
     renderSettings();
     await screen.findAllByTestId("ipas-option-row");
     await user.type(screen.getByRole("textbox", { name: "New payment method" }), "Wise");
-    await user.click(screen.getByRole("button", { name: "Add" }));
+    await user.click(within(screen.getByTestId("ipas-lists")).getByRole("button", { name: "Add" }));
 
     await waitFor(() => expect(db.rows("ipas_options").some((o) => o.label === "Wise")).toBe(true));
     expect((await screen.findAllByTestId("ipas-option-row")).at(-1)).toHaveTextContent("Wise");
 
     await user.type(screen.getByRole("textbox", { name: "New payment method" }), "alipay");
-    await user.click(screen.getByRole("button", { name: "Add" }));
+    await user.click(within(screen.getByTestId("ipas-lists")).getByRole("button", { name: "Add" }));
 
     // Refused with a sentence (toasted); nothing was added.
-    await waitFor(() => expect(screen.getByRole("button", { name: "Add" })).toBeEnabled());
+    await waitFor(() => expect(within(screen.getByTestId("ipas-lists")).getByRole("button", { name: "Add" })).toBeEnabled());
     expect(db.rows("ipas_options").filter((o) => o.list === "payment_method")).toHaveLength(12);
   });
 

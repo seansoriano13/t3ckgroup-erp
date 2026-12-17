@@ -12,7 +12,8 @@ import WarningLine from "../ui/WarningLine.jsx";
 /**
  * HR approves an overtime request, editing the hours actually rendered
  * before they're credited — the paper process routinely overrides the
- * requested figure, and the system previously had no way to.
+ * requested figure, and the system previously had no way to. HR decides the
+ * figure, so it may be more or less than was requested.
  */
 export default function ApproveOvertimeModal({ isOpen, onClose, request, status, hrId, onSuccess }) {
   const [approvedHours, setApprovedHours] = useState('');
@@ -90,11 +91,10 @@ export default function ApproveOvertimeModal({ isOpen, onClose, request, status,
               containerClassName="w-full" className="font-semibold"
               required
             />
-            {isOffset && (
-              <p className="text-[11px] font-semibold text-muted-foreground mt-1.5">
-                This many hours will be credited to the employee's offset balance.
-              </p>
-            )}
+            <p className="text-[11px] font-semibold text-muted-foreground mt-1.5">
+              {isOffset && "This many hours will be credited to the employee's offset balance. "}
+              It can be more or less than the {request.hours} hrs requested.
+            </p>
           </div>
 
           <Button

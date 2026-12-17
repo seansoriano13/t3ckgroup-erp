@@ -72,6 +72,7 @@ export default function SlipProperties({
   referenceOptions,
   locationChoices,
   gaps,
+  checkingLocked = false,
 }) {
   const needs = (key) => gaps.some((g) => g.key === key);
   const products = productOptions.filter((o) => productIds.includes(o.id)).map((o) => o.label);
@@ -87,7 +88,9 @@ export default function SlipProperties({
         </Property>
         {header.origin === TRANSMITTAL_ORIGIN.OTHER && (
           <Input
-            className="h-8 w-40 rounded-full text-[13px]"
+            // The box keeps its own width, so it sits beside the Origin pill instead of on a line of its own.
+            containerClassName="w-40 shrink-0"
+            className="h-8 rounded-full text-[13px]"
             value={header.originOther}
             onChange={(e) => setField("originOther")(e.target.value)}
             placeholder="Which origin?"
@@ -110,6 +113,14 @@ export default function SlipProperties({
             />
           )}
         </Property>
+        {checkingLocked ? (
+          <PropertyPill isActive className="h-8 cursor-default text-[13px]" disabled>
+            <span className="font-medium text-muted-foreground">Checking</span>
+            <span className="max-w-56 truncate font-bold text-foreground">
+              {[header.checkWarehouse && "Warehouse", header.checkTechnical && "TCA Technical", header.checkOther].filter(Boolean).join(" + ")}
+            </span>
+          </PropertyPill>
+        ) : (
         <Property
           label="Checking"
           required
@@ -123,6 +134,7 @@ export default function SlipProperties({
           />
           <OthersBox value={header.checkOther} onChange={setField("checkOther")} label="Checking, others" />
         </Property>
+        )}
         <Property label="Product" value={[...products, header.productOther].filter(Boolean).join(", ")}>
           <MultiFilterOptionList
             options={productOptions.map((o) => ({ value: o.id, label: o.label }))}

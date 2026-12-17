@@ -37,7 +37,7 @@ import { Age, DeadlineText, MoveText, StageCircle } from "./trackerParts";
 import { ALL, FILED_INCLUDED, NO_CANVASS } from "./useTrackerFilters";
 import { useStandingLabel } from "./useStandingLabel";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
-import { BELOW_LAPTOP_QUERY } from "@/hooks/useScreenBand";
+import { BELOW_LAPTOP_QUERY, RAIL_QUERY } from "@/hooks/useScreenBand";
 
 /**
  * The Purchasing Dashboard's tracker: one row per SOR, one circle per stage of
@@ -59,8 +59,21 @@ const TRACKER_COLUMN_KEYS = TRACKER_COLUMNS.map((column) => column.key);
 const HEAD = "whitespace-nowrap text-label font-bold uppercase tracking-wider";
 // Stage columns are narrow: a long stage name wraps rather than widening its circle's column.
 const STAGE_HEAD = "w-[5.5rem] whitespace-normal px-1.5 text-center leading-tight";
-// Below 1024px the stage columns go, and their circles ride under the SOR so Next move stays on screen.
-const STAGE_HIDDEN_NARROW = "max-lg:hidden";
+
+// "Purchased (not received)" took three lines in a 5.5rem heading: the part in brackets goes under it in small letters.
+function StageHeadLabel({ label }) {
+  const match = /^(.*) \((.*)\)$/.exec(label);
+  if (!match) return label;
+  return (
+    <>
+      {match[1]}{" "}
+      <span className="block whitespace-nowrap font-medium normal-case tracking-normal">({match[2]})</span>
+    </>
+  );
+}
+// Below 1280px the stage columns go, and their circles ride under the SOR so Next move and Deadline stay on screen
+// (at 1024px, an iPad held sideways, the columns pushed the Deadline off the right edge).
+const STAGE_HIDDEN_NARROW = "max-xl:hidden";
 // The Filed circle column is the first to go when the table is short of room (below 1440px).
 const FILED_NARROW = "max-[1439px]:laptop:hidden";
 const NEXT_MOVE_WIDTH = "lg:min-w-[14rem]";
@@ -253,7 +266,8 @@ export default function Tracker({ filters: f, handlers, suspended = false }) {
   const shown = TRACKER_COLUMNS.filter((column) => column.locked || columns.show(column.key));
 
   const [order, chooseOrder] = useTrackerOrder(user?.id);
-  const stageColumnsHidden = useMediaQuery(BELOW_LAPTOP_QUERY);
+  const stageColumnsHidden = useMediaQuery(RAIL_QUERY);
+  const belowLaptop = useMediaQuery(BELOW_LAPTOP_QUERY);
 
   const today = useMemo(() => new Date(), []);
   const tracker = useMemo(
@@ -317,8 +331,11 @@ export default function Tracker({ filters: f, handlers, suspended = false }) {
       </p>
     ) : null;
 
+  // On a tablet one chip stays on the line (the rest fold into Filters), so the
+  // download button does not drop onto a row of its own.
   const toolbar = (
     <FilterBar
+      inlineChips={belowLaptop ? 1 : undefined}
       {...trackerBar(f, data, { list: TRACKER_COLUMNS, hidden: columns.hidden, toggle: columns.toggle }, exportRows, { order, choose: chooseOrder })}
     />
   );
@@ -332,14 +349,14 @@ export default function Tracker({ filters: f, handlers, suspended = false }) {
       ) : (
         <div className="overflow-hidden rounded-xl border border-border bg-card">
           <div className="overflow-x-auto">
-            <Table tableId="purchasing-tracker" stackOnPhone className="lg:min-w-[62rem]">
+            <Table tableId="purchasing-tracker" stackOnPhone className="xl:min-w-[62rem]">
               <TableHeader>
                 <TableRow className="bg-muted/40 hover:bg-muted/40">
                   {shown.map((column) =>
                     column.stage ? (
                       // A stage circle column does not sort: its circles are the same shape for every row.
                       <TableHead key={column.key} phone="hide" className={cn(HEAD, STAGE_HEAD, STAGE_HIDDEN_NARROW, column.key === "filed" && FILED_NARROW)}>
-                        {column.label}
+                        <StageHeadLabel label={column.label} />
                       </TableHead>
                     ) : (
                       <SortHead
@@ -351,7 +368,7 @@ export default function Tracker({ filters: f, handlers, suspended = false }) {
                         phone={column.key === "sor" ? "title" : "meta"}
                         className={cn(
                           HEAD,
-                          column.key === "sor" && "lg:min-w-[18rem]",
+                          column.key === "sor" && "lg:min-w-[15rem] 2xl:min-w-[18rem]",
                           column.key === "next-move" && NEXT_MOVE_WIDTH,
                         )}
                       >
@@ -388,7 +405,7 @@ export default function Tracker({ filters: f, handlers, suspended = false }) {
                               search={f.search}
                             >
                               <AwardedBadge date={data.awards?.get(sor.key)} className="mt-1" />
-                              {/* Below 1024px the five stage counts ride under the SOR as a mini-row. */}
+                              {/* Below 1280px the five stage counts ride under the SOR as a mini-row. */}
                               {stageColumnsHidden && (
                               <span className="mt-1.5 flex gap-1.5">
                                 {TRACKER_STAGES.map((stage, index) => (
@@ -417,7 +434,8 @@ export default function Tracker({ filters: f, handlers, suspended = false }) {
                           );
                         }
                         return (
-                          <TableCell key={column.key} className="lg:min-w-[11rem]">
+                          // "No client deadline" fits on one line in 8.5rem, on a tablet too; with the SOR at 15rem the table stays inside a 1280px laptop instead of cutting the Deadline off.
+                          <TableCell key={column.key} className="md:min-w-[8.5rem]">
                             <div className="flex flex-col gap-0.5">
                               <DeadlineText deadline={sor.deadline} />
                               <Age days={sor.ageDays} late={sor.lateCount > 0} />

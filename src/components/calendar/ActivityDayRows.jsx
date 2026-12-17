@@ -64,7 +64,7 @@ export default function ActivityDayRows({ from, to, edits, onEdit, start, end, f
           );
         })}
         {removed.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 px-1 pt-0.5">
+          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
             <span className="text-[10px] font-semibold text-muted-foreground">Removed:</span>
             {removed.map(({ date }) => (
               <Button
@@ -81,7 +81,8 @@ export default function ActivityDayRows({ from, to, edits, onEdit, start, end, f
             ))}
           </div>
         )}
-        <p className="px-1 pt-0.5 text-[10px] font-semibold text-muted-foreground">
+        {/* The day count reads at the form's hint size and lines up with the day rows above it. */}
+        <p className="pt-0.5 text-xs text-muted-foreground">
           {kept.length} day{kept.length !== 1 ? 's' : ''}
         </p>
       </div>

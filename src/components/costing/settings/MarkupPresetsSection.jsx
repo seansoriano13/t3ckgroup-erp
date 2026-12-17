@@ -125,7 +125,8 @@ export default function MarkupPresetsSection() {
                   aria-label="New markup preset factor"
                 />
               </FieldBox>
-              <Button type="submit" className="gap-1.5" disabled={busy || label.trim() === "" || factor === ""}>
+              {/* mb-1 centres the shorter button on the 40px boxes beside it. */}
+              <Button type="submit" className="mb-1 gap-1.5" disabled={busy || label.trim() === "" || factor === ""}>
                 <Plus size={14} />
                 Add
               </Button>

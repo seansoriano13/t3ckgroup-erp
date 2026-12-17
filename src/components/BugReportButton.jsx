@@ -128,6 +128,8 @@ export default function BugReportButton({ variant = "menu", collapsed = false })
           <AttachmentField
             attachments={attachments}
             disabled={busy}
+            // 4px in, like the "What went wrong?" caption above it.
+            labelClassName="pl-1"
             hint={`Optional — up to ${attachments.max} files, ${formatBytes(BUG_REPORT_MAX_BYTES)} each. Any file type.`}
           />
 

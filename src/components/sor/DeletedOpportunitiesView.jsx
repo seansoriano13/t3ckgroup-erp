@@ -9,9 +9,11 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useTableSort } from "@/hooks/useTableSort";
+import { usePaging } from "@/hooks/usePaging";
+import { TablePager } from "@/components/ui/TablePager";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
-import { Trash2, RotateCcw, AlertTriangle, Search } from "lucide-react";
+import { Trash2, RotateCcw, AlertTriangle } from "lucide-react";
 import HighlightText from "../HighlightText";
 import { sorCodeOf, matchesSorSearch } from "../../utils/sorCode";
 import Spinner from "../ui/Spinner";
@@ -51,7 +53,7 @@ const DELETED_SORT = {
   "deleted-at": (r) => (r.deleted_at ? new Date(r.deleted_at).getTime() : null),
 };
 
-export default function DeletedOpportunitiesView({ currentUserId, isSuperAdmin }) {
+export default function DeletedOpportunitiesView({ currentUserId, isSuperAdmin, search = "" }) {
   const queryClient = useQueryClient();
   const [purgeTarget, setPurgeTarget] = useState(null);
   const [confirmText, setConfirmText] = useState("");
@@ -61,14 +63,16 @@ export default function DeletedOpportunitiesView({ currentUserId, isSuperAdmin }
     queryFn: () => opportunityService.getDeletedOpportunities(currentUserId, { isSuperAdmin }),
     enabled: Boolean(currentUserId),
   });
-  const [search, setSearch] = useState("");
   // Same fields as the main register's search box.
   const searched = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return unsortedRows;
     return unsortedRows.filter((o) => matchesSorSearch(o, q));
   }, [unsortedRows, search]);
-  const { sorted: rows, sort, toggle } = useTableSort(searched, DELETED_SORT);
+  const { sorted, sort, toggle } = useTableSort(searched, DELETED_SORT);
+  // Paged like the List, so a long bin stays one screen of rows.
+  const paging = usePaging(sorted);
+  const rows = paging.rows;
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ["deletedOpportunities"] });
@@ -109,7 +113,7 @@ export default function DeletedOpportunitiesView({ currentUserId, isSuperAdmin }
 
   if (isLoading) {
     return (
-      <div className="mt-4 flex items-center justify-center gap-2 rounded-2xl border border-border bg-card py-16 text-muted-foreground">
+      <div className="flex items-center justify-center gap-2 rounded-2xl border border-border bg-card py-16 text-muted-foreground">
         <Spinner size="sm" />
         <span className="text-sm font-bold uppercase tracking-widest">Loading Deleted…</span>
       </div>
@@ -117,7 +121,7 @@ export default function DeletedOpportunitiesView({ currentUserId, isSuperAdmin }
   }
 
   if (isError) {
-    return <QueryError title="The Deleted list could not be loaded." onRetry={refetch} className="mt-4" />;
+    return <QueryError title="The Deleted list could not be loaded." onRetry={refetch} />;
   }
 
   if (unsortedRows.length === 0) {
@@ -132,28 +136,17 @@ export default function DeletedOpportunitiesView({ currentUserId, isSuperAdmin }
 
   return (
     <div className={STICKY_HEAD_STACK}>
-    <div className="mt-4 flex h-9 shrink-0 max-w-[360px] items-center gap-2 rounded-xl border border-border bg-muted/30 px-2.5 focus-within:border-mauve-7 sm:px-3">
-      <Search size={15} className="shrink-0 text-muted-foreground" />
-      <Input
-        value={search}
-        aria-label="Search register"
-        onChange={(e) => setSearch(e.target.value)}
-        placeholder="Search number, client, project, deal owner…"
-        containerClassName="w-full"
-        className="h-auto rounded-none border-0 bg-transparent px-0 py-0 text-sm font-medium text-foreground shadow-none outline-none placeholder:text-muted-foreground/50 focus-visible:ring-0"
-      />
-    </div>
-    <div className={`mt-3 ${STICKY_HEAD_FRAME}`}>
+    <div className={STICKY_HEAD_FRAME}>
         <Table tableId="deleted-opportunities" stackOnPhone containerClassName={STICKY_HEAD_CONTAINER} className={STICKY_HEAD_CLASS}>
           <TableHeader>
             <TableRow>
               <SortHead id="number" sortKey="number" sort={sort} onSort={toggle} phone="title">Number</SortHead>
               <SortHead id="company" sortKey="company" sort={sort} onSort={toggle} phone="meta">Company</SortHead>
-              <SortHead id="project" sortKey="project" sort={sort} onSort={toggle} phone="meta">Project</SortHead>
-              <SortHead id="deal-owner" sortKey="deal-owner" sort={sort} onSort={toggle} phone="hide">Deal Owner</SortHead>
+              <SortHead id="project" sortKey="project" sort={sort} onSort={toggle} phone="meta" className="md:max-lg:hidden">Project</SortHead>
+              <SortHead id="deal-owner" sortKey="deal-owner" sort={sort} onSort={toggle} phone="hide" className="hidden lg:table-cell">Deal Owner</SortHead>
               <SortHead id="expected-value" sortKey="expected-value" sort={sort} onSort={toggle} className="text-right" phone="badge">Expected Value</SortHead>
-              <SortHead id="deleted-by" sortKey="deleted-by" sort={sort} onSort={toggle} phone="hide">Deleted By</SortHead>
-              <SortHead id="deleted-at" sortKey="deleted-at" sort={sort} onSort={toggle} phone="hide">Deleted At</SortHead>
+              <SortHead id="deleted-by" sortKey="deleted-by" sort={sort} onSort={toggle} phone="hide" className="hidden lg:table-cell">Deleted By</SortHead>
+              <SortHead id="deleted-at" sortKey="deleted-at" sort={sort} onSort={toggle} phone="hide" className="hidden lg:table-cell">Deleted At</SortHead>
               <TableHead id="actions" className="text-right" phone="meta">Actions</TableHead>
             </TableRow>
           </TableHeader>
@@ -181,15 +174,19 @@ export default function DeletedOpportunitiesView({ currentUserId, isSuperAdmin }
                         <HighlightText text={row.client_name} search={search} />
                       </span>
                     </Tooltip>
+                    {/* On a tablet the project sits under the company, so the row fits without scrolling sideways. */}
+                    <span className="hidden max-w-[14rem] truncate text-xs font-normal text-muted-foreground md:max-lg:block" title={row.project_title}>
+                      <HighlightText text={row.project_title} search={search} />
+                    </span>
                   </TableCell>
-                  <TableCell className="text-muted-foreground">
+                  <TableCell className="text-muted-foreground md:max-lg:hidden">
                     <HighlightText text={row.project_title} search={search} />
                   </TableCell>
-                  <TableCell className="text-xs font-semibold">
+                  <TableCell className="hidden text-xs font-semibold lg:table-cell">
                     <HighlightText text={row.deal_owner?.name} search={search} />
                   </TableCell>
                   <TableCell className="text-right font-bold">{formatPHP(row.expected_value)}</TableCell>
-                  <TableCell>
+                  <TableCell className="hidden lg:table-cell">
                     {row.deleted_by_employee ? (
                       <span className="inline-flex items-center gap-1.5">
                         <Avatar name={row.deleted_by_employee.name} src={row.deleted_by_employee.avatar_path} size="xs" />
@@ -199,7 +196,7 @@ export default function DeletedOpportunitiesView({ currentUserId, isSuperAdmin }
                       <span className="text-xs italic text-muted-foreground/60">Unknown</span>
                     )}
                   </TableCell>
-                  <TableCell className="whitespace-nowrap text-xs text-muted-foreground" title={formatWhen(row.deleted_at)}>
+                  <TableCell className="hidden whitespace-nowrap text-xs text-muted-foreground lg:table-cell" title={formatWhen(row.deleted_at)}>
                     {row.deleted_at ? listDate(row.deleted_at) : formatWhen(row.deleted_at)}
                   </TableCell>
                   <TableCell data-label="">
@@ -226,9 +223,11 @@ export default function DeletedOpportunitiesView({ currentUserId, isSuperAdmin }
                             setConfirmText("");
                           }}
                           title="Permanently delete"
+                          aria-label="Delete forever"
                           className="gap-1 border border-red-500/30 text-red-600 hover:bg-red-500/10 hover:text-red-600 dark:text-red-400 dark:hover:text-red-400"
                         >
-                          <Trash2 size={12} /> Delete forever
+                          {/* Icon only on a tablet, so the row's buttons stay on screen. */}
+                          <Trash2 size={12} aria-hidden="true" /> <span className="md:max-lg:sr-only">Delete forever</span>
                         </Button>
                       )}
                     </div>
@@ -238,6 +237,7 @@ export default function DeletedOpportunitiesView({ currentUserId, isSuperAdmin }
             })}
           </TableBody>
         </Table>
+        {paging.total > 0 && <TablePager {...paging} noun="deleted SORs" />}
 
       {purgeTarget && (
         <Dialog

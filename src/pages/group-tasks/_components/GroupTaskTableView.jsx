@@ -24,7 +24,7 @@ import StatusBadge from "../../../components/StatusBadge";
 import HighlightText from "../../../components/HighlightText";
 import EmptyState from "../../../components/ui/EmptyState";
 import { formatDueDate } from "../../../utils/formatDate";
-import { getDueCountdown } from "../utils/dueCountdown";
+import { getDueCountdown, dueToneClass } from "../utils/dueCountdown";
 import { useEmployeeAvatarMap } from "../../../hooks/useEmployeeAvatarMap";
 import { SorLinkChip } from "../../../components/ui/SorLinkChip";
 import { Button } from "@/components/ui/button";
@@ -132,7 +132,8 @@ export default function GroupTaskTableView({
       {/* Table Container */}
       <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-sm">
         <div>
-          <Table stackOnPhone tableId="group-tasks" className="lg:min-w-[900px]">
+          {/* 880px, not 900: a 1024px laptop leaves the card 892px, so Actions no longer gets cut off at the right. */}
+          <Table stackOnPhone tableId="group-tasks" className="lg:min-w-[880px]">
             <TableHeader>
               <TableRow>
                 <TableHead
@@ -232,10 +233,8 @@ export default function GroupTaskTableView({
 
                 const isHrPending = task.status === "HR_PENDING";
                 const isHrVerified = task.status === "HR_VERIFIED";
-                const isOverdue =
-                  task.due_date &&
-                  new Date(task.due_date) < new Date() &&
-                  task.status === "ACTIVE";
+                const countdown = task.status === "ACTIVE" ? getDueCountdown(task.due_date) : null;
+                const isOverdue = countdown?.tone === "overdue";
 
                 return (
                   <TableRow
@@ -280,8 +279,9 @@ export default function GroupTaskTableView({
                       </div>
                     </TableCell>
 
-                    {/* Creator */}
-                    <TableCell className="align-middle hidden lg:table-cell">
+                    {/* Creator. Phone cards: the label is centred on the avatar row (the card's baseline
+                        rule lined it up with the avatar's bottom edge, so it sat lower than the name). */}
+                    <TableCell className="align-middle hidden lg:table-cell max-md:items-center!">
                       <div className="flex items-center gap-2">
                         <Avatar
                           name={task.creator?.name || "Unknown"}
@@ -295,8 +295,8 @@ export default function GroupTaskTableView({
                       </div>
                     </TableCell>
 
-                    {/* Members Avatar Group */}
-                    <TableCell className="align-middle hidden lg:table-cell">
+                    {/* Members Avatar Group (label centred on the avatars on phone cards, as above) */}
+                    <TableCell className="align-middle hidden lg:table-cell max-md:items-center!">
                       <div className="flex items-center gap-1.5">
                         {memberPeople.length > 0 ? (
                           <AvatarGroup people={memberPeople} max={3} size="xs" />
@@ -347,21 +347,17 @@ export default function GroupTaskTableView({
                         <div className="flex flex-col">
                           <span
                             className={`text-[12px] font-medium flex items-center gap-1 ${
-                              isOverdue
-                                ? "text-destructive font-semibold"
-                                : "text-foreground"
+                              isOverdue ? dueToneClass("overdue") : "text-foreground"
                             }`}
                           >
                             <Calendar size={12} className="shrink-0 opacity-70" />
                             {formatDueDate(task.due_date)}
                           </span>
-                          {task.status === "ACTIVE" && getDueCountdown(task.due_date) && (
+                          {countdown && (
                             <span
-                              className={`text-label font-bold tracking-tight ${
-                                isOverdue ? "text-destructive" : "text-muted-foreground"
-                              }`}
+                              className={`text-label font-medium tracking-tight ${dueToneClass(countdown.tone)}`}
                             >
-                              {getDueCountdown(task.due_date).label}
+                              {countdown.label}
                             </span>
                           )}
                         </div>
@@ -412,9 +408,9 @@ export default function GroupTaskTableView({
             </TableBody>
           </Table>
         </div>
+        {/* The pager sits inside the table card, as on My Tasks, not in a box of its own below it. */}
+        <TablePager {...paging} noun="tasks" />
       </div>
-
-      <TablePager {...paging} noun="tasks" className="rounded-xl border" />
     </div>
   );
 }

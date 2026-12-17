@@ -433,7 +433,7 @@ Headings are stable anchors; a lint message links to the heading of the Primitiv
 `ui/ReplyPreviewBar.jsx`. Bar above the chat composer for the message being replied to. Props: `replyingTo` (`authorName`, `content`), `onCancel`, `className`.
 
 #### ReplyQuote
-`ui/ReplyQuote.jsx`. Quoted snippet inside a chat bubble sent as a reply. Props: `replyTo` (`authorName`, `content`), `className`.
+`ui/ReplyQuote.jsx`. Quoted snippet inside a chat bubble sent as a reply. Props: `replyTo` (`id`, `authorName`, `content`), `className`. Inside a ChatScroller it is a button that jumps to the quoted Message; elsewhere a plain quote.
 
 #### SwipeToReplyWrapper
 `ui/SwipeToReplyWrapper.jsx`. Wraps one chat bubble: swipe-to-reply and long-press reactions on touch, hover reply button on desktop. Props: `children`, `onReply`, `onReact(emoji)`, `isMe`, `className`.
@@ -463,7 +463,7 @@ Headings are stable anchors; a lint message links to the heading of the Primitiv
 `ui/PageLoading.jsx`. The one page/section loading state: spinner plus sentence-case "Loading X…". Props: `label` (the noun, e.g. "task approvals", not the sentence), `className`.
 
 #### ChatScroller
-`ui/ChatScroller.jsx`. Scrolling body of a Chat that loads older Messages at the top, keeps your place when they arrive, and parks new Messages behind a "New messages" pill unless you were at the bottom. Props: `firstKey`/`lastKey` (ids of oldest/newest loaded Message) plus paging callbacks; drive with `usePagedChat`.
+`ui/ChatScroller.jsx`. Scrolling body of a Chat that loads older Messages at the top, keeps your place when they arrive, and parks new Messages behind a "New messages" pill unless you were at the bottom. Props: `firstKey`/`lastKey` (ids of oldest/newest loaded Message) plus paging callbacks; drive with `usePagedChat`. Mark each Message's row with `data-chat-message-id={id}` so a ReplyQuote can jump to it (the Chat loads older pages until it finds it, then centres and flashes it).
 
 #### TablePager
 `ui/TablePager.jsx`. List footer: "Showing X to Y of N", rows-per-page select, Prev / Next. Drive with `usePaging`: `<TablePager {...paging} noun="tasks" />`. Props: `total`, `page`, `pageSize`, `totalPages`, `setPage`, `setPageSize`, `noun`, `children` (far end of the bar), `className`.

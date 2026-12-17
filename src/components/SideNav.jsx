@@ -401,13 +401,14 @@ export default function SideNav() {
               render={
                 <Button
                   variant="outline"
-                  size="sm"
-                  className="h-9 shrink-0 gap-1.5 px-2.5 text-sidebar-foreground/80 hover:text-sidebar-foreground bg-sidebar border-sidebar-border rounded-md shadow-sm"
+                  size="icon"
+                  aria-label="Close"
+                  title="Close"
+                  className="size-9 shrink-0 text-sidebar-foreground/80 hover:text-sidebar-foreground bg-sidebar border-sidebar-border rounded-md shadow-sm"
                 />
               }
             >
-              <X size={16} strokeWidth={2} />
-              Close
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </DrawerClose>
           )}
           </div>
@@ -475,7 +476,8 @@ export default function SideNav() {
                 trigger={({ isOpen }) => (
                   <Button
                     variant="outline"
-                    className={`h-auto w-full relative flex-1 flex items-center justify-center py-2 px-3 rounded-lg transition-all ${
+                    // laptop:py-1.5 like the bell and chat buttons beside it, so all four are the same height.
+                    className={`h-auto w-full relative flex-1 flex items-center justify-center py-2 px-3 laptop:py-1.5 rounded-lg transition-all ${
                       isOpen
                         ? "bg-sidebar-accent text-sidebar-primary border-sidebar-primary/10 shadow-sm"
                         : "border-sidebar-border bg-sidebar-accent text-sidebar-foreground/80 hover:text-sidebar-foreground hover:bg-sidebar-accent/50 hover:border-sidebar-accent"
@@ -547,6 +549,8 @@ export default function SideNav() {
                       const linkBadge = navLink.badgeKey ? badges?.[navLink.badgeKey] || 0 : 0;
 
                       return (
+                        // On a laptop the sidebar is narrower, so the link's padding and text are a little smaller
+                        // and long names like "Commission Dashboard" show whole.
                         <NavLink
                           key={navLink.label}
                           to={navLink.link}
@@ -554,7 +558,7 @@ export default function SideNav() {
                           onClick={() => setIsMobileOpen(false)}
                           title={navLink.label}
                           className={({ isActive }) =>
-                            `flex gap-3 items-center px-3 py-2 laptop:py-1.5 rounded-md transition-colors ${collapsed ? "md:justify-center md:px-2" : ""} ${isActive
+                            `flex gap-3 laptop:gap-2 items-center px-3 laptop:px-2 py-2 laptop:py-1.5 rounded-md transition-colors ${collapsed ? "md:justify-center md:px-2" : ""} ${isActive
                               ? "bg-sidebar-accent text-sidebar-primary shadow-sm"
                               : "hover:text-sidebar-foreground hover:bg-sidebar-accent/50 text-sidebar-foreground/80"
                             }`
@@ -569,7 +573,7 @@ export default function SideNav() {
                                   }`}
                               />
                               <span
-                                className={`truncate text-[13.5px] mt-[0.5px] transition-all flex-1 ${collapsed ? "md:hidden" : ""} ${isActive ? "font-bold text-sidebar-primary" : "font-medium"
+                                className={`truncate text-[13.5px] laptop:text-[13px] mt-[0.5px] transition-all flex-1 ${collapsed ? "md:hidden" : ""} ${isActive ? "font-bold text-sidebar-primary" : "font-medium"
                                   }`}
                               >
                                 {navLink.label}

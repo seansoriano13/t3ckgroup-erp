@@ -635,6 +635,16 @@ function FlowCanvasInner() {
     onError: (err) => toast.error(flowErrorMessage(err)),
   });
 
+  // The "tell people" list gets its own mutation too, so the picker shows the list being saved (#1401).
+  const stageNotify = useMutation({
+    mutationFn: ({ stageId, selectors }) => salesFlowService.setStageNotify(stageId, selectors, user?.id),
+    onSuccess: () => {
+      refresh();
+      toast.success("Saved.");
+    },
+    onError: (err) => toast.error(flowErrorMessage(err)),
+  });
+
   // Publish gets its own mutation, rather than running through `run` above,
   // because the post-publish "move deals up" offer (issue #190) needs the
   // published snapshot's version numbers — `run`'s success handler only
@@ -1337,7 +1347,7 @@ function FlowCanvasInner() {
 
       {/* ── Toolbar ─────────────────────────────────────────────────────── */}
       {/* Below 1024px the two toolbars wrap onto two rows instead of covering each other. */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-4 px-4 py-3 max-lg:flex-wrap max-lg:gap-2">
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 max-lg:gap-x-2">
         <div className="pointer-events-auto flex min-w-0 items-center gap-1.5 rounded-2xl max-lg:max-w-full max-lg:flex-wrap bg-card/85 p-1.5 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_28px_-18px_rgba(0,0,0,0.4)] backdrop-blur-md">
           <div className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
             <Workflow size={16} strokeWidth={2.5} />
@@ -1650,8 +1660,10 @@ function FlowCanvasInner() {
           </div>
         </div>
 
+        {/* On a phone this bar wraps onto several rows, so it starts from the left and drops the thin
+            dividers, which would otherwise hang at the end of a row. */}
         {flow && (
-          <div className="pointer-events-auto flex shrink-0 items-center gap-2 rounded-2xl max-lg:ml-auto max-lg:max-w-full max-lg:shrink max-lg:flex-wrap max-lg:justify-end bg-card/85 p-1.5 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_28px_-18px_rgba(0,0,0,0.4)] backdrop-blur-md">
+          <div className="pointer-events-auto flex shrink-0 items-center gap-2 rounded-2xl max-lg:ml-auto max-lg:max-w-full max-lg:shrink max-lg:flex-wrap max-lg:justify-end max-md:justify-start bg-card/85 p-1.5 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_28px_-18px_rgba(0,0,0,0.4)] backdrop-blur-md">
             {stages.length > 0 && !hasLostStage && (
               <Tooltip content="Mark as Lost needs one." side="bottom">
                 <span
@@ -1687,7 +1699,7 @@ function FlowCanvasInner() {
 
             {!viewingSnapshot && (
               <>
-                <div className="mx-1 h-4 w-px bg-border" />
+                <div className="mx-1 h-4 w-px bg-border max-md:hidden" />
 
                 <Button
                   variant="ghost"
@@ -1746,7 +1758,7 @@ function FlowCanvasInner() {
                   )}
                 </Dropdown>
 
-                <div className="mx-1 h-4 w-px bg-border" />
+                <div className="mx-1 h-4 w-px bg-border max-md:hidden" />
 
                 {canEditFlow && !isLegacyPipeline && (isLocked ? (
                   <Button
@@ -1779,6 +1791,18 @@ function FlowCanvasInner() {
             )}
           </div>
         )}
+
+        {/* ── Lock blockers: their own row under the top panels, so when the panels wrap on a tablet or phone
+            the list sits below them instead of on top of their buttons. ─────────── */}
+        {flow && !readOnly && !viewingSnapshot && lockBlockers.length > 0 && (
+          <div className="flex basis-full justify-center">
+            <ul className="pointer-events-auto space-y-0.5 rounded-2xl bg-card/90 px-3.5 py-2.5 text-xs text-muted-foreground shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_28px_-18px_rgba(0,0,0,0.4)] backdrop-blur-md">
+              {lockBlockers.map((blocker) => (
+                <li key={blocker}>• {blocker}</li>
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
 
       {/* ── Access view: takes over the canvas for this Sale Type ──────── */}
@@ -1795,17 +1819,6 @@ function FlowCanvasInner() {
           disabled={readOnly}
           onClose={() => setAccessOpen(false)}
         />
-      )}
-
-      {/* ── Lock blockers ───────────────────────────────────────────────── */}
-      {flow && !readOnly && !viewingSnapshot && lockBlockers.length > 0 && (
-        <div className="pointer-events-none absolute left-1/2 top-16 z-20 -translate-x-1/2">
-          <ul className="pointer-events-auto space-y-0.5 rounded-2xl bg-card/90 px-3.5 py-2.5 text-xs text-muted-foreground shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_28px_-18px_rgba(0,0,0,0.4)] backdrop-blur-md">
-            {lockBlockers.map((blocker) => (
-              <li key={blocker}>• {blocker}</li>
-            ))}
-          </ul>
-        </div>
       )}
 
       {/* ── Empty states ────────────────────────────────────────────────── */}
@@ -1899,6 +1912,10 @@ function FlowCanvasInner() {
           }
           buyingOpensPending={
             buyingOpens.isPending && buyingOpens.variables?.stageId === selectedStage.id ? buyingOpens.variables.value : null
+          }
+          onNotifyChange={(selectors) => stageNotify.mutate({ stageId: selectedStage.id, selectors })}
+          notifyPending={
+            stageNotify.isPending && stageNotify.variables?.stageId === selectedStage.id ? stageNotify.variables.selectors : null
           }
           onSetTerminalOutcome={(outcome) =>
             run(() => salesFlowService.setStageTerminalOutcome(selectedStage.id, outcome, user?.id))
@@ -2180,8 +2197,9 @@ function FlowCanvasInner() {
   );
 }
 
+// On a phone the top panels wrap to several rows, so the note sits between them and the zoom buttons instead of under them.
 const CanvasEmptyState = ({ title, body }) => (
-  <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6">
+  <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6 max-md:pt-72 max-md:pb-28">
     <div className="max-w-md rounded-2xl bg-card/80 px-8 py-7 text-center shadow-[0_1px_2px_rgba(0,0,0,0.04),0_16px_40px_-24px_rgba(0,0,0,0.45)] backdrop-blur-sm">
       <p className="text-base font-bold tracking-[-0.01em] text-foreground">{title}</p>
       <p className="mx-auto mt-2 text-sm leading-relaxed text-muted-foreground">{body}</p>

@@ -26,7 +26,7 @@
  */
 
 import { ipasSectionLabel } from '../../constants/ipas';
-import { MARK } from './brandMark';
+import { tgFooterHtml, tgFormCss, tgHeaderHtml } from './tgForm';
 import { PAPER_CSS } from './paperSet';
 import { escapeHtml as esc, sigBlock } from './sigBlock';
 
@@ -36,11 +36,16 @@ const IPAS_CSS = `
   .frow { break-inside: avoid; page-break-inside: avoid; }
   .ticks { display: flex; flex-wrap: wrap; gap: 3px 14px; }
   .ticks span { display: inline-flex; gap: 4px; align-items: center; font-size: var(--t-table); }
+  .ipas-read { margin-top: auto; padding-top: var(--s-2); font-family: var(--mono); font-size: var(--t-micro); color: var(--ink-faint); text-align: center; }
+  .ipas-read + .tgf { margin-top: 0; }
   .track { display: flex; flex-direction: column; gap: var(--s-2); }
 `;
 
 /** The paper set plus the IPAS's own rules. Other forms import `PAPER_CSS` from paperSet.js. */
 export const CSS = `${PAPER_CSS}${IPAS_CSS}`;
+
+/** What the browser prints for this IPAS: the paper set, the IPAS's own rules, and the shared header and footer. */
+const cssFor = (vm) => `${CSS}${tgFormCss('ipas', { number: vm.number, printed: vm.footer.printed ?? '' })}`;
 
 // ── Small pieces ─────────────────────────────────────────────────────────────
 
@@ -82,11 +87,12 @@ const docTicks = (docs = []) =>
 
 // ── Chrome ───────────────────────────────────────────────────────────────────
 
-function rail(vm, continued = false) {
-  return `<div class="rail"><span class="mark">${MARK}</span>
-    <span class="org"><b>T3CKGROUP</b>Purchasing department</span>
-    <span class="doc"><div class="t">${esc(vm.number)}${vm.filingCopy ? '<span class="copy-mark">Filing copy</span>' : ''}</div>
-    <div class="s">IPAS${continued ? ' · continued' : ''}</div></span></div>`;
+function rail(vm) {
+  return tgHeaderHtml('ipas', {
+    number: vm.number,
+    date: vm.header.created === '—' ? '' : vm.header.created,
+    numberHtml: vm.filingCopy ? '<span class="copy-mark">Filing copy</span>' : '',
+  });
 }
 
 /** Page 1's head: who it is from, and the one figure the form exists to prove. */
@@ -133,11 +139,8 @@ function build(vm) {
 function footer(vm) {
   const f = vm.footer;
   const middle = [f.landedCost, f.odooRead + (f.odooNote ? ` (${f.odooNote})` : '')].filter(Boolean).map(esc).join(' · ');
-  return `<div class="foot">
-    <span>${esc(f.reference)}${f.printed ? `<br>${esc(f.printed)}` : ''}</span>
-    <span class="mid">${middle}</span>
-    <span class="r">${esc(vm.number)}</span>
-  </div>`;
+  return `<div class="ipas-read">${esc(f.reference)}${middle ? ` · ${middle}` : ''}</div>
+    ${tgFooterHtml('ipas', { number: vm.number, printed: f.printed ?? '' })}`;
 }
 
 // ── Sections ─────────────────────────────────────────────────────────────────
@@ -389,7 +392,7 @@ export function buildIpasDocument(vm) {
 <title>${esc(ipasFileName(vm))}</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Spectral:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap">
-<style>${CSS}</style>
+<style>${cssFor(vm)}</style>
 </head>
 <body>
 ${buildIpasPagesHtml(vm)}

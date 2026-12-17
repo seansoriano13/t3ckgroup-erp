@@ -31,7 +31,7 @@ function renderPage(entry = "/bug-reports") {
 
 // Bug Reports: the list the IT Team and Super Admins read (anyone else sees
 // their own, as My Bug Reports). Open reports by default; Resolved ones behind
-// "Show resolved". Each report carries a thread of Notes.
+// the Resolved or All pill. Each report carries a thread of Notes.
 describe("Bug Reports page", () => {
   let reader;
   let reporter;
@@ -63,7 +63,7 @@ describe("Bug Reports page", () => {
     expect(screen.getByText("Ana Reyes")).toBeInTheDocument();
     expect(screen.queryByText("Old crash")).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("switch", { name: "Show resolved" }));
+    await user.click(screen.getByRole("tab", { name: /^Resolved/ }));
     expect(await screen.findByText("Old crash")).toBeInTheDocument();
   });
 
@@ -166,7 +166,7 @@ describe("Bug Reports links that cannot be opened", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("still opens a resolved report a person can see, with Show resolved off", async () => {
+  it("still opens a resolved report a person can see, with the Open pill picked", async () => {
     const reader = makeEmployee({ name: "Ian", has_bug_report_access: true });
     mockUser.current = reader;
     const sender = makeEmployee({ name: "Ana Reyes" });
@@ -184,7 +184,7 @@ describe("Bug Reports links that cannot be opened", () => {
     const sheet = await screen.findByRole("dialog");
     expect(await within(sheet).findByRole("heading", { name: "Old crash" })).toBeInTheDocument();
     // The page behind the open sheet is hidden from the accessibility tree.
-    expect(screen.getByRole("switch", { name: "Show resolved", hidden: true })).not.toBeChecked();
+    expect(screen.getByRole("tab", { name: /^Open/, hidden: true })).toHaveAttribute("aria-selected", "true");
     expect(toast).not.toHaveBeenCalled();
     expect(screen.getByTestId("where").textContent).toBe(`?record=${resolved.id}`);
   });

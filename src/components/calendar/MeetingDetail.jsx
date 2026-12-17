@@ -4,13 +4,15 @@ import { formatEntryDate, formatEntryTime } from './entryFormat.js';
 import { ExternalLink } from '@/components/ui/external-link';
 import { SlideOverBody } from '@/components/ui/SlideOver';
 import { DetailRow, DetailSection, PersonChip } from '@/components/ui/DetailParts';
-import { ACTIVITY_TYPE_LABEL, MEETING_STATUS_LABEL, MEETING_TYPE_LABEL, guestList, guestText, safeLink } from '@/services/meetingRequestService';
+import { ACTIVITY_TYPE_LABEL, MEETING_TYPE_LABEL, guestList, guestText, safeLink } from '@/services/meetingRequestService';
+import { describeSeries } from '@/utils/activitySeries.js';
 import MeetingActions from './MeetingActions.jsx';
 import GroupTaskLink from './GroupTaskLink.jsx';
+import { SaveFiledAsTemplate } from './SaveAsTemplate.jsx';
 
 const dayText = (ymd) => format(parseManilaDate(ymd), 'EEE, MMM d, yyyy');
 
-/** Meeting details are visible to everyone: Venue, Lead, Participants, Guests, purpose and stage. */
+/** Meeting details are visible to everyone: Venue, Lead, Participants, Guests and purpose. The stage is the panel's header badge. */
 export default function MeetingDetail({ entry }) {
   const person = entry.employee ?? {};
   const d = entry.details ?? {};
@@ -63,14 +65,33 @@ export default function MeetingDetail({ entry }) {
               </ul>
             </DetailRow>
           )}
-          <DetailRow label="Status">{MEETING_STATUS_LABEL[d.stage] ?? d.stage}</DetailRow>
+          {d.series && (
+            <DetailRow label="Repeats">
+              <span data-testid="series-rule">{describeSeries(d.series)}</span>
+              {d.series.dates_total > 1 && <span className="text-muted-foreground">{` · ${d.series.dates_total} dates`}</span>}
+            </DetailRow>
+          )}
           <DetailRow label="Lead">{d.facilitator?.name}</DetailRow>
           <DetailRow label="Participants">{participants.length ? participants.map((p) => p.name).join(', ') : 'None'}</DetailRow>
           <DetailRow label="Guests"><span className="break-words">{guests.length ? guests.map(guestText).join(', ') : 'None'}</span></DetailRow>
         </dl>
       </DetailSection>
       {d.group_task_id && <GroupTaskLink groupTaskId={d.group_task_id} />}
-      <MeetingActions request={{ id: d.request_id ?? entry.group_id ?? entry.id, status: d.stage, startsAt: d.last_day_starts_at ?? entry.starts_at, applicantId: person.id, hasVenue: Boolean(d.venue ?? entry.venue) }} />
     </SlideOverBody>
+  );
+}
+
+/** An Activity's actions, for the detail panel's pinned footer (#1675): Save as template, then Edit, Send again and Cancel. */
+export function MeetingDetailActions({ entry }) {
+  const d = entry.details ?? {};
+  const id = d.request_id ?? entry.group_id ?? entry.id;
+  return (
+    <>
+      <SaveFiledAsTemplate requestId={id} activityType={d.activity_type} size="default" />
+      <MeetingActions
+        size="default"
+        request={{ id, status: d.stage, startsAt: d.last_day_starts_at ?? entry.starts_at, applicantId: entry.employee?.id, hasVenue: Boolean(d.venue ?? entry.venue), inSeries: Boolean(d.series) }}
+      />
+    </>
   );
 }

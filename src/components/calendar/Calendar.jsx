@@ -71,7 +71,7 @@ function WeeksSwitch({ weeks, onChange }) {
  *   onPickSlot    when given, rooms can be booked from the rail and the Gantt;
  *                 called with a pre-fill for the request form
  */
-export default function Calendar({ presetLayers = null, onWithdraw = null, onPickSlot = null, allowFullScreen = false }) {
+export default function Calendar({ presetLayers = null, onWithdraw = null, onPickSlot = null, allowFullScreen = false, toolbarExtra = null }) {
   const { user } = useAuth();
   const fullScreen = useCalendarFullScreenOn() && allowFullScreen;
   const ctx = getPermissionContext(user);
@@ -145,7 +145,12 @@ export default function Calendar({ presetLayers = null, onWithdraw = null, onPic
   const location = useLocation();
   const navigate = useNavigate();
   const openedHere = location.state?.entryOpenedHere === true;
-  const open = (e) =>
+  // An SOR date (#1400) has no panel of its own: it opens the SOR.
+  const open = (e) => {
+    if (e.kind === 'SOR_DATE' && e.details?.opportunity_id) {
+      navigate(`/sors?open=sor:${e.details.opportunity_id}`);
+      return;
+    }
     setParams(
       (prev) => {
         const out = new URLSearchParams(prev);
@@ -154,6 +159,7 @@ export default function Calendar({ presetLayers = null, onWithdraw = null, onPic
       },
       { replace: Boolean(wanted), state: wanted ? location.state : { entryOpenedHere: true } },
     );
+  };
   const closeEntry = () => {
     if (openedHere) {
       navigate(-1);
@@ -209,7 +215,7 @@ export default function Calendar({ presetLayers = null, onWithdraw = null, onPic
   const toolbar = (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
       {!phone && <LayoutSwitch layout={layout} onChange={pickLayout} />}
-      <h2 className="min-w-28 text-lg font-black tracking-tight" data-testid="calendar-title">
+      <h2 className="min-w-28 text-base font-semibold text-foreground" data-testid="calendar-title">
         {layoutTitle(layout, anchor, weeks)}
       </h2>
       <NavArrows
@@ -243,23 +249,29 @@ export default function Calendar({ presetLayers = null, onWithdraw = null, onPic
             icon={CalendarDays}
             badge={dayEntries.length}
             inlineFrom={100000}
+            triggerClassName="h-9"
             open={panelOpen}
             onOpenChange={setPanelOpen}
           >
             {dayRail}
           </SidePanel>
         )}
+        {/* The page's own side panels (the Calendar page's My Activities) sit beside the day panel. */}
+        {toolbarExtra}
         {allowFullScreen && (
           <Button
             type="button"
             variant="outline"
             size="sm"
-            className="gap-2"
+            // 36px like the Filters button beside it, so the whole toolbar row is one height.
+            className="h-9 gap-2 max-md:w-9 max-md:px-0"
+            title={fullScreen ? 'Exit full screen' : 'Full screen'}
             aria-pressed={fullScreen}
             onClick={toggleCalendarFullScreen}
           >
             {fullScreen ? <Minimize2 className="size-4" aria-hidden /> : <Maximize2 className="size-4" aria-hidden />}
-            {fullScreen ? 'Exit full screen' : 'Full screen'}
+            {/* On a phone the words go, so the button fits the Filters row instead of wrapping alone. */}
+            <span className="max-md:sr-only">{fullScreen ? 'Exit full screen' : 'Full screen'}</span>
           </Button>
         )}
       </div>

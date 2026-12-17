@@ -57,6 +57,11 @@ vi.mock("@/services/groupRoleService", () => ({
   groupRoleService: { getRoles: vi.fn(async () => []) },
 }))
 
+vi.mock("@/services/groupTaskReferenceService", async (importActual) => ({
+  ...(await importActual()),
+  groupTaskReferenceService: { list: vi.fn(async () => []), search: vi.fn(async () => []), add: vi.fn(), remove: vi.fn() },
+}))
+
 vi.mock("@/services/groupTaskTemplateService", () => ({
   groupTaskTemplateService: { createTemplate: vi.fn(async () => ({})) },
 }))

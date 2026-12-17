@@ -97,6 +97,11 @@ const sameOrder = (result) => ({
             // Asks open in one go share a timestamp, so the database has no fixed order for them; and the ask ids are its own.
             items: result.reasons.openAsks.items.map(({ askId: _askId, ...rest }) => rest).sort((a, b) => a.amount - b.amount || a.currency.localeCompare(b.currency)),
         },
+        // ADR 0060: blank charges share a created_at in a fixture, and their ids are the database's.
+        blankCharges: result.reasons.blankCharges && {
+            ...result.reasons.blankCharges,
+            items: result.reasons.blankCharges.items.map(({ chargeId: _chargeId, ...rest }) => rest),
+        },
     },
     estimates: (result.estimates ?? []).map(({ paymentId: _paymentId, ...rest }) => rest).sort((a, b) => a.kind.localeCompare(b.kind)),
 })
@@ -181,6 +186,21 @@ const FIXTURES = {
     "a Draft at LC Odoo Done while a peso Balance ask is open": { status: "lc_odoo_done", lines: [line(1, 1, 10)], asks: [{ purpose: "balance", amount: 6, currency: "PHP" }] },
     "final at LC Odoo Done once the ask is closed": { status: "lc_odoo_done", lines: [line(1, 1, 10)], asks: [{ purpose: "charge", amount: 40, currency: "PHP", closed: true }] },
     "final when filed, whatever the status": { filed: true, lines: [line(1, 1, 10)] },
+    // ADR 0060: the Draft always has a figure. Nothing paid on a foreign PO takes the Reference Rate of the day the
+    // IPAS was raised; a blank charge counts as zero and keeps it a Draft; a third-currency ask takes its day's rate.
+    "nothing paid on a foreign PO: a Draft at the Reference Rate": {
+        currency: "ZZZ",
+        lines: [line(1, 4, 25), line(2, 1, 10)],
+        freight: { amount: 3, currency: "ZZZ" },
+        asks: [{ purpose: "charge", amount: 226906.96, currency: "PHP" }],
+    },
+    "nothing paid on a foreign PO stays a Draft at LC Odoo Done": { currency: "ZZZ", status: "lc_odoo_done", lines: [line(1, 1, 10)] },
+    "blank charges count as zero and are named": { lines: [line(1, 2, 500)], charges: [1000, null, null] },
+    "a Draft at LC Odoo Done while a charge is blank": { status: "lc_odoo_done", lines: [line(1, 1, 10)], charges: [50, null] },
+    "a peso PO: an ask in a third currency takes its day's Reference Rate": {
+        lines: [line(1, 2, 500)],
+        asks: [{ purpose: "charge", amount: 20, currency: "ZZZ" }, { purpose: "charge", amount: 5, currency: "YYY" }],
+    },
 }
 
 describe("the database and the fake give the same Landed Cost", () => {
@@ -190,7 +210,8 @@ describe("the database and the fake give the same Landed Cost", () => {
             copy,
             // The fixtures are paid `current_date` in the database (UTC in the local stack).
             payments: (fixture.payments ?? []).map((p) => ({ php_debited: null, charge_fee_php: 0, paid_on: new Date().toISOString().slice(0, 10), ...p })),
-            charges: (fixture.charges ?? []).map((amount_php) => ({ amount_php })),
+            charges: (fixture.charges ?? []).map((amount_php) => ({ amount_php, kindLabel })),
+            raisedAt: new Date().toISOString(),
             split: fixture.split ?? "value",
             computationStatus: fixture.status ?? "encoding",
             filed: Boolean(fixture.filed),
@@ -201,6 +222,7 @@ describe("the database and the fake give the same Landed Cost", () => {
                 kind: a.purpose === "charge" ? kindLabel : null,
                 closed_at: a.closed ? "2026-01-01" : null,
                 currency: a.currency ?? null,
+                asked_at: new Date().toISOString(),
                 ...a,
             })),
             referenceRates: REFERENCE_RATES,

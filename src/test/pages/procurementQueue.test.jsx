@@ -140,11 +140,12 @@ describe("Procurement Queue", () => {
     expect(sheet.dataset.modalShell).toBe("record")
     expect(await within(sheet).findByRole("heading", { name: /Bridge rails/ })).toBeInTheDocument()
     expect(await within(sheet).findByText("Rail")).toBeInTheDocument()
-    // Members and Chat sit behind their toggles, in the same window.
+    // Members and Chat sit behind their toggles and open in a drawer over the window.
     await user.click(within(sheet).getByRole("button", { name: "Members" }))
-    expect(await within(sheet).findByText("Ana Reyes")).toBeInTheDocument()
+    expect(await screen.findByText("Ana Reyes")).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Close Members" }))
     await user.click(within(sheet).getByRole("button", { name: "Chat" }))
-    expect(await within(sheet).findByRole("region", { name: "Request chat" })).toBeInTheDocument()
+    expect(await screen.findByRole("region", { name: "Request chat" })).toBeInTheDocument()
   })
 
   it("opens straight from a notification's link", async () => {
@@ -202,6 +203,23 @@ describe("Procurement Queue", () => {
     await waitFor(() => expect(screen.queryByText("S01002")).not.toBeInTheDocument())
     const hit = within(await rowFor("S01001")).getByText("PR_0042")
     expect(hit).toHaveClass("text-amber-11")
+  })
+
+  it("shows each request's approval in its own column, and a dash for one opened before approval (#1494)", async () => {
+    const rows = db.internal.rowsOf("purchase_requests")
+    rows.find((r) => r.id === unassigned.id).approval_state = "waiting"
+    const rails = rows.find((r) => r.id !== unassigned.id && r.id !== done.id)
+    rails.approval_state = "declined"
+    renderAt()
+
+    expect(await screen.findByRole("columnheader", { name: /approval/i })).toBeInTheDocument()
+    expect(within(await rowFor("S01001")).getByText("Waiting")).toBeInTheDocument()
+    expect(within(await rowFor("S01002")).getByText("Declined")).toBeInTheDocument()
+
+    const user = setupUser()
+    rows.find((r) => r.id === done.id).approval_state = null
+    await user.click(tab("Closed"))
+    expect(within(await rowFor("S01003")).getByTitle("Opened before approval existed")).toHaveTextContent("—")
   })
 
   it("marks a Direct row with the word and a left border, and a project row with neither (#572)", async () => {

@@ -619,22 +619,24 @@ function AccessSwitch({
   return (
     <div
       onClick={() => onChange(!checked)}
-      className="flex items-center justify-between p-3 rounded-xl border border-border bg-muted/20 hover:bg-muted/40 cursor-pointer transition-colors group select-none"
+      className="flex items-center justify-between gap-3 p-3 rounded-xl border border-border bg-muted/20 hover:bg-muted/40 cursor-pointer transition-colors group select-none"
     >
-      <div className="flex items-center gap-3">
+      {/* The icon tile keeps its size when a long description wraps, so every card's icon and name line up. */}
+      <div className="flex min-w-0 items-center gap-3">
         <div
-          className={`w-10 h-10 rounded-lg flex items-center justify-center transition-colors ${checked ? activeColor : `bg-muted text-muted-foreground ${hoverColor}`}`}
+          className={`w-10 h-10 shrink-0 rounded-lg flex items-center justify-center transition-colors ${checked ? activeColor : `bg-muted text-muted-foreground ${hoverColor}`}`}
         >
           <Icon size={18} strokeWidth={iconStrokeWidth} />
         </div>
-        <div>
+        <div className="min-w-0">
           <p className="text-sm font-bold text-foreground">{label}</p>
-          <p className="text-[10px] text-muted-foreground font-medium">
+          {/* The description reads at 12px under the 14px name, not a hard-to-read 10px. */}
+          <p className="text-xs text-muted-foreground">
             {description}
           </p>
         </div>
       </div>
-      <div onClick={(e) => e.stopPropagation()}>
+      <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
         <Switch
           className="data-checked:bg-foreground data-checked:text-background"
           checked={checked}

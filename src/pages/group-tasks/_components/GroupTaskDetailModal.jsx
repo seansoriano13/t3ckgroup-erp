@@ -60,9 +60,10 @@ import { groupRoleService } from "@/services/groupRoleService";
 import GroupRoleManagerModal from "./GroupRoleManagerModal";
 import GroupTaskMemberRail from "./GroupTaskMemberRail";
 import GroupTaskMemberPanel from "./GroupTaskMemberPanel";
+import GroupTaskReferences from "./GroupTaskReferences";
 import { groupTaskTemplateService } from "@/services/groupTaskTemplateService";
 import { computeDueDateOffsetDays } from "../utils/templateApply";
-import { getDueCountdown, dueDateInputValue, dueDateFromInput } from "../utils/dueCountdown";
+import { getDueCountdown, dueToneClass, dueDateInputValue, dueDateFromInput } from "../utils/dueCountdown";
 import SaveGroupTaskTemplateModal from "./SaveGroupTaskTemplateModal";
 import {
   hasChecklistContent,
@@ -919,7 +920,7 @@ export default function GroupTaskDetailModal({
                       <Calendar size={14} className="text-mauve-9" /> Due{" "}
                       {formatDueDate(task.due_date)}
                       {countdown && (
-                        <span className={countdown.overdue ? "text-destructive font-bold" : ""}>
+                        <span className={dueToneClass(countdown.tone)}>
                           ({countdown.label})
                         </span>
                       )}
@@ -1014,6 +1015,9 @@ export default function GroupTaskDetailModal({
         <div className="overflow-y-auto min-h-0 custom-scrollbar bg-card/50 p-6 max-sm:p-4 laptop:py-4 space-y-8 flex-1">
           {activeTab === "overview" ? (
             <>
+              {/* References pinned at the top (#1607): hand-made tasks only. Creator and managers edit. */}
+              <GroupTaskReferences task={task} canEdit={(isCreator || canManageTask) && !isReadOnly} />
+
               {isReadOnly && (
                 <ReadOnlyTaskBanner
                   noun="Group Task"
@@ -1084,7 +1088,8 @@ export default function GroupTaskDetailModal({
               {/* MEMBERS — detail / master. The selected assignment (the
                   viewer's own, on open) leads; the member rail sits to its
                   left, and below it on narrow screens. */}
-              <div className="animate-content-in stagger-2 flex flex-col xl:flex-row border border-border rounded-2xl overflow-hidden bg-card max-sm:rounded-none max-sm:border-x-0 max-sm:bg-transparent">
+              {/* On a phone the Created by line below already draws the rule, so the box drops its bottom edge rather than show two lines. */}
+              <div className="animate-content-in stagger-2 flex flex-col xl:flex-row border border-border rounded-2xl overflow-hidden bg-card max-sm:rounded-none max-sm:border-x-0 max-sm:border-b-0 max-sm:bg-transparent">
                 <div className="flex-1 flex flex-col min-w-0 min-h-0">
                   {draft ? (
                     <>
@@ -1407,7 +1412,8 @@ export default function GroupTaskDetailModal({
                       );
                     })()
                   ) : (
-                    <div className="flex-1 flex items-center justify-center text-[13px] text-muted-foreground">
+                    // py-6: below the side-by-side layout the line no longer sits flush against the Members bar.
+                    <div className="flex-1 flex items-center justify-center px-4 py-6 text-center text-[13px] text-muted-foreground">
                       No members on this group task yet.
                     </div>
                   )}
@@ -1569,6 +1575,7 @@ export default function GroupTaskDetailModal({
                   return (
                     <div
                       key={m.id}
+                      data-chat-message-id={m.id}
                       className={cn("flex gap-2 px-3 py-1.5", isMe ? "flex-row-reverse" : "flex-row")}
                     >
                       <Avatar

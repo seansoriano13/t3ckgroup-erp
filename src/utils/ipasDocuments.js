@@ -48,7 +48,7 @@ function filesOf(row) {
   if (Array.isArray(row.files)) {
     return [...row.files]
       .sort((a, b) => String(a.created_at ?? "").localeCompare(String(b.created_at ?? "")))
-      .map((file) => ({ id: file.id ?? null, url: file.url, fileName: clean(file.file_name) ?? "File" }))
+      .map((file) => ({ id: file.id ?? null, url: file.url, fileName: clean(file.file_name) ?? "File", at: file.created_at ?? undefined, by: file.creator?.name ?? undefined }))
       .filter((file) => file.url);
   }
   const legacy = clean(row.attachment_url);

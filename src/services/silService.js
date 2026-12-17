@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import { fetchAllRows } from '../lib/fetchAllRows';
 import { decideLeaveThroughEngine, undoLeaveThroughEngine } from './leaveApprovalEngine';
 import { mealBreakService } from './mealBreakService';
 import { notificationService } from './notificationService';
@@ -271,24 +272,28 @@ export const silService = {
    * Also used by all employees to view the calendar (RLS allows viewing APPROVED leaves)
    */
   async getAllSilLeaves(startDate = null, endDate = null) {
-    let query = supabase
-      .from('sil_leaves')
-      .select(`
-        *,
-        employee:employees!sil_leaves_employee_id_fkey(id, name, role, department, sub_department, employment_status, avatar_path, sil_hours_balance, signature_path),
-        hr:employees!sil_leaves_hr_processed_by_fkey(id, name, signature_path),
-        head:employees!sil_leaves_head_id_fkey(id, name, signature_path),
-        category:hr_leave_categories(label),
-        company:companies(id, name)
-      `)
-      .order('created_at', { ascending: false });
+    // Read in pages: the server stops a list at 1,000 rows without an error,
+    // so a quarter or a year of requests came back cut short.
+    return fetchAllRows(() => {
+      let query = supabase
+        .from('sil_leaves')
+        .select(`
+          *,
+          employee:employees!sil_leaves_employee_id_fkey(id, name, role, department, sub_department, employment_status, avatar_path, sil_hours_balance, signature_path),
+          hr:employees!sil_leaves_hr_processed_by_fkey(id, name, signature_path),
+          head:employees!sil_leaves_head_id_fkey(id, name, signature_path),
+          category:hr_leave_categories(label),
+          company:companies(id, name)
+        `)
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: true });
 
-    if (startDate) query = query.gte('date', startDate);
-    if (endDate) query = query.lt('date', endDate);
-
-    const { data, error } = await query;
-    if (error) throw new Error(error.message);
-    return data || [];
+      if (startDate) query = query.gte('date', startDate);
+      if (endDate) query = query.lt('date', endDate);
+      return query;
+    }).catch((error) => {
+      throw new Error(error.message);
+    });
   },
 
   /**

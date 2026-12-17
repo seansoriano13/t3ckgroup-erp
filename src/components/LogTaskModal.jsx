@@ -6,12 +6,13 @@ import { useLogTaskData } from "../hooks/useLogTaskData";
 import { useLogTaskHandlers } from "../hooks/useLogTaskHandlers";
 
 // Components
-import LogTaskHeader from "./log-task/LogTaskHeader";
 import LogTaskDetailsSection from "./log-task/LogTaskDetailsSection";
 import LogTaskPropertyBar from "./log-task/LogTaskPropertyBar";
 import LogTaskAssignmentBar from "./log-task/LogTaskAssignmentBar";
-import LogTaskFooter from "./log-task/LogTaskFooter";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import ModalShell from "@/components/ui/ModalShell";
+import { Checkbox } from "@/components/ui/checkbox";
+import Spinner from "@/components/ui/Spinner";
+import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import PeoplePicker from "@/components/ui/PeoplePicker";
 import { Switch } from "@/components/ui/switch";
@@ -73,8 +74,6 @@ export default function LogTaskModal({ isOpen, onClose, mode = "normal", onSubmi
     setHrDeptFilter,
     hrSubDeptFilter,
     setHrSubDeptFilter,
-    isExpanded,
-    setIsExpanded,
   } = useLogTaskHandlers({
     isOpen,
     onClose,
@@ -220,23 +219,50 @@ export default function LogTaskModal({ isOpen, onClose, mode = "normal", onSubmi
 
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
-      <DialogContent
-        showCloseButton={false}
-        layer="record"
-        className={`p-0 gap-0 shadow-[0_10px_40px_-10px_rgba(79,70,229,0.15)] flex flex-col transition-all duration-300 w-[680px] sm:max-w-none max-w-[95vw] rounded-2xl max-sm:rounded-b-none ${
-          isExpanded
-            ? "top-4 bottom-4 !translate-y-0 h-[calc(100vh-2rem)] max-h-none overflow-hidden"
-            : "max-h-[90vh] overflow-hidden"
-        }`}
-      >
-        <LogTaskHeader
-          user={user}
-          isExpanded={isExpanded}
-          onToggleExpand={() => setIsExpanded(!isExpanded)}
-          onClose={handleClose}
-        />
-
+    <ModalShell
+      open={isOpen}
+      onOpenChange={(open) => !open && handleClose()}
+      layer="record"
+      size="compact"
+      expandable
+      badge={user?.department?.charAt(0)?.toUpperCase() || "T"}
+      badgeClassName="bg-muted text-muted-foreground"
+      crumbs={["New task"]}
+      title="Log a task"
+      // The form below is the scroller, so the shell's body only frames it.
+      bodyClassName="gap-0 overflow-hidden p-0"
+      footerStart={
+        <>
+          <FieldBox inline className="group flex cursor-pointer items-center gap-2">
+            <Checkbox checked={createMore} onCheckedChange={setCreateMore} />
+            <span className="text-[11px] font-semibold text-muted-foreground transition-colors group-hover:text-foreground">
+              Create more
+            </span>
+          </FieldBox>
+          <span className="hidden items-center gap-1.5 sm:flex">
+            <kbd className="rounded border border-border bg-muted/80 px-1.5 py-0.5 font-sans text-[9px] text-muted-foreground">Ctrl</kbd>
+            <span>+</span>
+            <kbd className="rounded border border-border bg-muted/80 px-1.5 py-0.5 font-sans text-[9px] text-muted-foreground">Enter</kbd>
+            <span className="ml-0.5">to save</span>
+          </span>
+        </>
+      }
+      actions={
+        <Button type="submit" form="log-task-form" disabled={isSubmitting} className="h-8 rounded-lg px-6">
+          {isSubmitting ? (
+            <>
+              <Spinner size="sm" />
+              <span>Logging…</span>
+            </>
+          ) : (
+            <>
+              <Check size={16} strokeWidth={3} />
+              <span>Log Task</span>
+            </>
+          )}
+        </Button>
+      }
+    >
         <form
           id="log-task-form"
           ref={scrollContainerRef}
@@ -253,7 +279,6 @@ export default function LogTaskModal({ isOpen, onClose, mode = "normal", onSubmi
             onChecklistChange={(value) =>
               setFormData((prev) => ({ ...prev, checklist: value }))
             }
-            isExpanded={isExpanded}
             onAttachmentsChange={(urls) =>
               setFormData((prev) => ({ ...prev, attachments: urls }))
             }
@@ -371,14 +396,6 @@ export default function LogTaskModal({ isOpen, onClose, mode = "normal", onSubmi
             mode={mode}
           />
         </form>
-
-        <LogTaskFooter
-          createMore={createMore}
-          setCreateMore={setCreateMore}
-          isSubmitting={isSubmitting}
-          onClose={handleClose}
-        />
-      </DialogContent>
-    </Dialog>
+    </ModalShell>
   );
 }
