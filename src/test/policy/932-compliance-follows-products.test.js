@@ -16,6 +16,7 @@ import { serviceClient, sql } from "./support/stack.js"
 import { MARKER, makeSor } from "./support/rows.js"
 import { tryUpdate } from "./support/access.js"
 import { purgeCostingForSors } from "./support/costing.js"
+import { snapshotCostingFunctions } from "./support/replay.js"
 
 const svc = () => serviceClient()
 const NOT_ALLOWED = "42501"
@@ -167,7 +168,14 @@ describe("the Technical list counts products", () => {
 describe("the migration", () => {
     it("runs again without harm and keeps the derived verdict", async () => {
         const before = await overall()
-        await sql().query(MIGRATION)
+        // Replaying it puts back its older costing functions (costing_sign included, from before the engine): the
+        // snapshot puts the live ones back, so the files that run after see today's.
+        const restoreFunctions = await snapshotCostingFunctions(sql())
+        try {
+            await sql().query(MIGRATION)
+        } finally {
+            await restoreFunctions()
+        }
         expect(await overall()).toBe(before)
     })
 })

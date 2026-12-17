@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import IpasDetailPage from "@/pages/purchasing/ipas/[id]";
-import IpasSignoffsQueuePage from "@/pages/approvals/ipas";
 import { renderWithProviders, setupUser } from "@/test/support";
 import { makeEmployee } from "@/test/factories";
 import { db } from "@/test/db/store";
@@ -125,16 +124,6 @@ describe("IPAS section 7 and Filing", () => {
     signoff(row.id, 7, "received", receiver);
     signoff(row.id, 7, "noted", receiver);
     signoff(row.id, 7, "checked", receiver);
-  };
-  const quotation = (row, over = {}) => {
-    const kind = db.rows("ipas_options").find((o) => o.list === "document_kind" && o.label === "Quotation (Local)");
-    return db.seed("ipas_documents", {
-      ipas_id: row.id,
-      kind_id: kind.id,
-      purchasing_has: false,
-      finance_has: false,
-      ...over,
-    });
   };
 
   beforeEach(() => {
@@ -487,104 +476,6 @@ describe("IPAS section 7 and Filing", () => {
       expect(within(rail).getByTestId("ipas-journey-approve")).toHaveTextContent("Approved.");
       expect(within(rail).getByTestId("ipas-journey-check")).not.toHaveTextContent("Checked by");
       expect(within(rail).getByTestId("ipas-journey-file")).not.toHaveTextContent("Filed by");
-    });
-  });
-
-  describe("the Approval Center queue", () => {
-    const renderQueue = () =>
-      renderWithProviders(
-        <MemoryRouter initialEntries={["/approvals/ipas"]}>
-          <Routes>
-            <Route path="/approvals/ipas" element={<IpasSignoffsQueuePage />} />
-            <Route path="/purchasing/ipas/:id" element={<p>The IPAS page</p>} />
-            <Route path="/" element={<p>Home</p>} />
-          </Routes>
-        </MemoryRouter>,
-      );
-
-    it("lists section 7's one Check for its list and gives it from the row", async () => {
-      const row = ipas();
-      approvedFirstSections(row);
-      signIn(receiver);
-      const user = setupUser();
-
-      renderQueue();
-      await user.click(await screen.findByRole("button", { name: `Check ${row.number} section 6` }));
-
-      await waitFor(() => expect(screen.getByText("Nothing waiting on you right now")).toBeInTheDocument());
-      expect(db.rows("ipas_signoffs").filter((s) => s.section === 7).map((s) => s.role).sort()).toEqual(["checked", "noted", "received"]);
-    });
-
-    it("offers no Return on a section 7 step", async () => {
-      const row = ipas();
-      approvedFirstSections(row);
-      signIn(receiver);
-
-      renderQueue();
-
-      await screen.findByRole("button", { name: `Check ${row.number} section 6` });
-      expect(screen.queryByRole("button", { name: /^Return/ })).not.toBeInTheDocument();
-    });
-
-    it("offers Return on section 7's Approve and file, and returns the section", async () => {
-      const row = ipas();
-      approvedFirstSections(row);
-      givenThroughChecked(row);
-      signIn(boss);
-      const user = setupUser();
-
-      renderQueue();
-      await user.click(await screen.findByRole("button", { name: `Return ${row.number} section 6` }));
-
-      const dialog = await findOtherDialog();
-      await user.type(within(dialog).getByPlaceholderText(/What needs fixing before it is filed/), "Wrong supplier");
-      await user.click(within(dialog).getByRole("button", { name: "Return" }));
-
-      await waitFor(() => expect(db.rows("ipas_signoffs").filter((s) => s.section === 7 && !s.cleared_at)).toHaveLength(0));
-      expect(db.rows("ipas_signoffs").find((s) => s.role === "received")).toMatchObject({
-        cleared_reason: "Returned: Wrong supplier",
-        cleared_by: boss.id,
-      });
-    });
-
-    it("asks before filing from the row, listing what isn't ticked", async () => {
-      const row = ipas();
-      approvedFirstSections(row);
-      givenThroughChecked(row);
-      quotation(row);
-      signIn(boss);
-      const user = setupUser();
-
-      renderQueue();
-      await user.click(await screen.findByRole("button", { name: `Approve ${row.number} section 6` }));
-
-      const dialog = await findOtherDialog();
-      expect(within(dialog).getByText(/Approving Section 6 · Sign-offs files this IPAS/)).toBeInTheDocument();
-      expect(await within(dialog).findByTestId("ipas-filing-warnings")).toBeInTheDocument();
-      expect(db.rows("ipas").find((r) => r.id === row.id).state).toBe("open");
-      await user.click(within(dialog).getByRole("button", { name: "File anyway" }));
-
-      await waitFor(() => expect(screen.getByText("Nothing waiting on you right now")).toBeInTheDocument());
-      expect(db.rows("ipas").find((r) => r.id === row.id).state).toBe("filed");
-    });
-
-    it("opens a review sheet that names the step and has no Return before the Check", async () => {
-      const row = ipas();
-      approvedFirstSections(row);
-      signIn(receiver);
-      const user = setupUser();
-
-      renderQueue();
-      // The queue row names the part as the record does (#1130).
-      expect(await screen.findByText(/Section 6 · Sign-offs · Check/)).toBeInTheDocument();
-      await user.click(await screen.findByText("Scorpe Technologies"));
-
-      const sheet = await findOtherDialog();
-      expect(within(sheet).getByText("You are on the Section 6 · Sign-offs Received, Noted or Checked list, and it is your turn.")).toBeInTheDocument();
-      expect(within(sheet).getByText("Your step")).toBeInTheDocument();
-      expect(within(sheet).getByText("Gave the sign-off before yours")).toBeInTheDocument();
-      expect(within(sheet).getByRole("button", { name: "Check" })).toBeInTheDocument();
-      expect(within(sheet).queryByRole("button", { name: "Return" })).not.toBeInTheDocument();
     });
   });
 });

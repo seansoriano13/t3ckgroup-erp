@@ -237,8 +237,9 @@ describe("the one-time approval", () => {
         expect(byRule.map((e) => e.request_id).sort()).toEqual([approver, superAdmin, headEvent].sort())
         expect(byRule.every((e) => e.from_status === "PENDING_HR" && e.to_status === "APPROVED")).toBe(true)
 
-        // The Lead and Participants are told; the filer is not.
-        const notes = (await svc().from("notifications").select("recipient_id, type, title, message, reference_id").eq("reference_id", headEvent)).data
+        // The Lead and Participants are told; the filer is not. (HR's own bell, asking for the Approval while the Event
+        // waited, is the engine's and is left out here.)
+        const notes = (await svc().from("notifications").select("recipient_id, type, title, message, reference_id").eq("reference_id", headEvent).eq("type", "MEETING_APPROVED")).data
         expect(notes.map((x) => x.recipient_id)).toEqual([ids.outsider])
         expect(notes[0]).toMatchObject({ type: "MEETING_APPROVED", title: "You're on an Activity" })
         expect(notes[0].message).toMatch(/^Event: /)

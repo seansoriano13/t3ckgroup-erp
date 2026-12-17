@@ -3,7 +3,6 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import IpasDetailPage from "@/pages/purchasing/ipas/[id]";
 import SettingsPage from "@/pages/settings";
-import IpasSignoffsQueuePage from "@/pages/approvals/ipas";
 import { renderWithProviders, setupUser } from "@/test/support";
 import { makeEmployee } from "@/test/factories";
 import { db } from "@/test/db/store";
@@ -13,7 +12,6 @@ import { seedIpasOptions, stubIpasRpcs } from "@/test/stubs/ipasRpc";
 import { makeReady } from "@/test/support/ipasReady";
 import { openSignReview } from "@/test/support/ipasSignRow";
 import { stubRoomyScreen } from "@/test/roomyScreen";
-import { findOtherDialog } from "@/test/support/dialogs";
 
 const mockUser = vi.hoisted(() => ({ current: null }));
 const toastError = vi.hoisted(() => vi.fn());
@@ -425,102 +423,6 @@ describe("IPAS sign-offs", () => {
 
       renderSettings();
             expect(await within(await screen.findByTestId("approver-log")).findByText("No changes yet.")).toBeInTheDocument();
-    });
-  });
-
-  describe("the Approval Center queue", () => {
-    const renderQueue = (initial = "/approvals/ipas") =>
-      renderWithProviders(
-        <MemoryRouter initialEntries={[initial]}>
-          <Routes>
-            <Route path="/approvals/ipas" element={<IpasSignoffsQueuePage />} />
-            <Route path="/purchasing/ipas/:id" element={<p>The IPAS page</p>} />
-            <Route path="/" element={<p>Home</p>} />
-          </Routes>
-        </MemoryRouter>,
-      );
-
-    it("lists the IPAS waiting on the approver, with the preparer", async () => {
-      onList("s1_approved", approver);
-      const row = ipas({ created_by: purchaser.id });
-      signoff(row.id, 1, "prepared", purchaser);
-      const mine = ipas({ created_by: purchaser.id });
-      signoff(mine.id, 1, "prepared", approver);
-      signIn(approver, { purchasing: false });
-      mockUser.current = { ...approver, isIpasApprover: true };
-
-      renderQueue();
-
-      const rows = await screen.findAllByRole("row");
-      expect(rows.some((r) => within(r).queryByText(row.number))).toBe(true);
-      expect(screen.getByText("Scorpe Technologies")).toBeInTheDocument();
-      expect(screen.getByText("Buyer")).toBeInTheDocument();
-      // What they prepared themselves isn't theirs to approve.
-      expect(screen.queryByText(mine.number)).not.toBeInTheDocument();
-    });
-
-    it("approves from the row, and the IPAS leaves the queue", async () => {
-      onList("s1_approved", approver);
-      const row = ipas({ created_by: purchaser.id });
-      signoff(row.id, 1, "prepared", purchaser);
-      signIn(approver);
-      mockUser.current = { ...approver, isIpasApprover: true };
-      const user = setupUser();
-
-      renderQueue();
-      await user.click(await screen.findByRole("button", { name: `Approve ${row.number} section 1` }));
-
-      await waitFor(() => expect(screen.getByText("Nothing waiting on you right now")).toBeInTheDocument());
-      expect(db.rows("ipas_signoffs").filter((s) => !s.cleared_at).map((s) => s.role).sort()).toEqual(["approved", "prepared"]);
-    });
-
-    it("returns from the row with a reason, and tells the preparer", async () => {
-      onList("s3_approved", approver);
-      const row = ipas({ created_by: purchaser.id });
-      signoff(row.id, 3, "prepared", purchaser);
-      signIn(approver);
-      mockUser.current = { ...approver, isIpasApprover: true };
-      const user = setupUser();
-
-      renderQueue();
-      await user.click(await screen.findByRole("button", { name: `Return ${row.number} section 2` }));
-      const dialog = await findOtherDialog();
-      await user.type(within(dialog).getByPlaceholderText(/What does the submitter need to fix/), "Wrong supplier");
-      await user.click(within(dialog).getByRole("button", { name: "Return" }));
-
-      await waitFor(() => expect(screen.getByText("Nothing waiting on you right now")).toBeInTheDocument());
-      await waitForNetworkIdle();
-      expect(db.rows("ipas_signoffs")[0]).toMatchObject({ cleared_reason: "Returned: Wrong supplier", cleared_by: approver.id });
-      expect(db.rows("notifications").find((n) => n.type === "IPAS_SENT_BACK")).toMatchObject({ recipient_id: purchaser.id });
-    });
-
-    it("opens a review sheet that links to the IPAS", async () => {
-      onList("s1_approved", approver);
-      const row = ipas({ created_by: purchaser.id });
-      signoff(row.id, 1, "prepared", purchaser);
-      signIn(approver);
-      mockUser.current = { ...approver, isIpasApprover: true };
-      const user = setupUser();
-
-      renderQueue();
-      await user.click(await screen.findByText("Scorpe Technologies"));
-
-      const sheet = await findOtherDialog();
-      expect(within(sheet).getByText("Submitted it")).toBeInTheDocument();
-      expect(within(sheet).getByText(row.po_number)).toBeInTheDocument();
-      expect(within(sheet).getByRole("link", { name: "Open the IPAS" })).toHaveAttribute("href", `/purchasing/ipas/${row.id}`);
-      expect(within(sheet).getByRole("button", { name: "Approve" })).toBeInTheDocument();
-      expect(within(sheet).getByRole("button", { name: "Return" })).toBeInTheDocument();
-    });
-
-    it("tells someone who isn't on an approval list they have no access", async () => {
-      signIn(superAdmin);
-      mockUser.current = { ...superAdmin, isSuperAdmin: true, isIpasApprover: false };
-
-      renderQueue();
-
-      expect(await screen.findByText("You don't have access to this page")).toBeInTheDocument();
-      expect(screen.queryByRole("row")).not.toBeInTheDocument();
     });
   });
 });

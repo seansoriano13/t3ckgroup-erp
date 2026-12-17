@@ -28,10 +28,11 @@ const setApprovers = async (...people) => {
 }
 const bells = async (id, recipient) =>
     (await svc().from("notifications").select("id").eq("reference_id", id).eq("type", "PURCHASE_REQUEST_APPROVAL_NEEDED").eq("recipient_id", recipient)).data
+// The list is the approval engine's (#1529); the old queue function is gone.
 const queue = async (who) => {
-    const { data, error } = await rpc(who, "purchase_request_approval_queue")
+    const { data, error } = await rpc(who, "approval_waiting_for_me", { p_type: "request_approval" })
     if (error) throw new Error(error.message)
-    return data.map((r) => r.id)
+    return data.map((r) => r.record_id)
 }
 
 beforeAll(async () => {
@@ -71,7 +72,7 @@ describe("Request approval queue", () => {
     it("lists waiting requests for an approver and takes one off once answered", async () => {
         const id = await open()
         expect(await queue("ipasSigner")).toContain(id)
-        const { error } = await rpc("ipasSigner", "purchase_request_answer_approval", { p_request_id: id, p_answer: "approved" })
+        const { error } = await rpc("ipasSigner", "approval_answer", { p_type: "request_approval", p_record: id, p_step: "approve", p_answer: "approved" })
         expect(error).toBeNull()
         expect(await queue("ipasSigner")).not.toContain(id)
     })

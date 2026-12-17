@@ -1,4 +1,5 @@
 import { supabase } from "../lib/supabase";
+import { fetchAllRows } from "../lib/fetchAllRows";
 import { systemAuditLogService } from "./systemAuditLogService";
 import { flowLockBlockers, buildDraftSnapshotData, diffFlowSnapshots, TERMINAL_OUTCOME } from "../constants/salesFlow";
 import { stageActionService } from "./stageActionService";
@@ -1280,16 +1281,20 @@ export const salesFlowService = {
   async getSnapshotUsageCounts(flowId) {
     const flow = await loadFlow(flowId);
 
-    const { data: rows, error } = await supabase
-      .from("sales_opportunities")
-      .select("flow_snapshot_id")
-      .eq("sale_type_id", flow.sale_type_id)
-      .eq("is_scratch", false)
-      // Issue #170/#171 — a retail order never runs a Sales Flow, so it must
-      // not appear in a flow's live-usage count.
-      .eq("is_retail", false)
-      .neq("is_deleted", true);
-    if (error) throw error;
+    // Read in pages: the server stops a list at 1,000 rows without an error,
+    // so past that many SORs the counts came out short.
+    const rows = await fetchAllRows(() =>
+      supabase
+        .from("sales_opportunities")
+        .select("id, flow_snapshot_id")
+        .eq("sale_type_id", flow.sale_type_id)
+        .eq("is_scratch", false)
+        // Issue #170/#171 — a retail order never runs a Sales Flow, so it must
+        // not appear in a flow's live-usage count.
+        .eq("is_retail", false)
+        .neq("is_deleted", true)
+        .order("id", { ascending: true }),
+    );
 
     const counts = {};
     for (const row of rows || []) {

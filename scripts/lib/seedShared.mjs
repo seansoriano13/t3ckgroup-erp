@@ -208,8 +208,6 @@ export const SEED_EXCLUDED_TABLES = {
     "Approval engine (#1508): answers belong to real people and are filled in from the module's records. A local stack makes its own.",
   approval_errors:
     "Approval engine (#1508): an operator log of engine faults. Nothing to copy.",
-  approval_known_differences:
-    "Approval engine (#1508): differences the daily check has already told Super Admins about. Filled by that check, so a seed would only hide new ones.",
   page_visits:
     "Usage tracker (#1609): page visits belong to real people and real days, are kept 90 days and deleted daily. A local stack records its own.",
   meal_break_settings:
@@ -246,6 +244,8 @@ export const SEED_EXCLUDED_TABLES = {
     "The repeat rule of a series of Activities (#1592). Belongs to meeting_requests, which the seed leaves out.",
   activity_templates:
     "People's own saved Activities (#1593). A local stack saves its own.",
+  activity_status_words:
+    "The Activity Status words people have used. They follow meeting_requests, which the seed leaves out; a local stack builds its own as people set Statuses.",
   costing_tables:
     "The Costing Matrix access registry (#267): which tier reads and which band writes each column. The migrations write every row, so a seed would only replace them with whatever the remote held.",
   costing_column_tiers:

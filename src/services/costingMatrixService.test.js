@@ -934,14 +934,6 @@ describe("costingMatrixService", () => {
       expect((await read()).bidDecision).toMatchObject({ verdict: "go" });
     });
 
-    it("lists the pending decisions for the Approval Center", async () => {
-      stubRpc("costing_pending_bid_decisions", () => [
-        { matrix_id: matrix.id, opportunity_id: opportunity.id, project_title: "Fire truck", client_name: "BFP", deal_owner_id: "emp-1", deal_owner_name: "Dee Owner", final_offer_total: "3942.88", abc_total: null, waiting_since: "2026-10-16T01:00:00Z" },
-      ]);
-      expect(await costingMatrixService.pendingBidDecisions()).toEqual([
-        { matrixId: matrix.id, opportunityId: opportunity.id, projectTitle: "Fire truck", clientName: "BFP", dealOwnerId: "emp-1", dealOwnerName: "Dee Owner", finalOfferTotal: 3942.88, abcTotal: null, waitingSince: "2026-10-16T01:00:00Z" },
-      ]);
-    });
   });
 });
 

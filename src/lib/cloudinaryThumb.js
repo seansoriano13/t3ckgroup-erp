@@ -20,3 +20,19 @@ export function cloudinaryThumb(url, { width, height } = {}) {
     : `c_limit,w_${width},q_auto,f_auto`;
   return url.replace(IMAGE_UPLOAD, `$1${transform}/`);
 }
+
+const PDF = /\.pdf(?=$|[?#])/i;
+const PICTURE = /\.(png|jpe?g|webp|gif|avif)(?=$|[?#])/i;
+
+/**
+ * A picture of a file's first page, for a preview tile (the Files under a Canvass price). Cloudinary
+ * draws page 1 of a PDF that was uploaded as an image, and makes a picture small. Anything it cannot
+ * draw (a Word or Excel file, a raw upload, a private file, an already-transformed URL) has no
+ * picture: null, and the tile shows a file icon instead.
+ */
+export function cloudinaryFirstPage(url, { width = 240 } = {}) {
+  if (!url || !IMAGE_UPLOAD.test(url)) return null;
+  if (PDF.test(url)) return url.replace(IMAGE_UPLOAD, `$1pg_1,c_limit,w_${width},q_auto/`).replace(PDF, ".jpg");
+  if (PICTURE.test(url)) return cloudinaryThumb(url, { width });
+  return null;
+}

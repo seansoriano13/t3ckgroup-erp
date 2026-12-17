@@ -194,7 +194,7 @@ export default function TaskDetails({
     isEditing,
   )
 
-  // The engine's Your move card (#1521) shows while tasks are Live and the viewer grades or verifies. When it does,
+  // The engine's Your move card (#1521) shows while the viewer grades or verifies. When it does,
   // the window is laid out like IPAS: the task on the left, the card in a right rail on a wide screen. The decisions
   // then live only in the card, as the engine decides who answers: the grade picker, the remarks and the buttons sit
   // in the step the viewer is asked at, and someone not asked (the task's own author, a head of another team) gets
@@ -340,7 +340,8 @@ export default function TaskDetails({
 
     const payload = { id: task.id, ...dbPayload, editedBy: user.id }
 
-    // If re-evaluating a COMPLETE, non-HR-verified task, include grade fields
+    // Re-evaluating a COMPLETE, non-HR-verified task: the new grade is an answer, which the Tasks service passes to
+    // the approval engine (#1529) before it saves the edit.
     if (canReEvalGrade && editGrade !== null) {
       payload.grade = editGrade
       payload.evaluatedBy = user.id

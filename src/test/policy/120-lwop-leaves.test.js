@@ -7,6 +7,7 @@
 import { describe, it, expect, beforeAll, afterEach } from "vitest"
 import { ids, clientFor, ensureCastLoaded } from "./support/cast.js"
 import { serviceClient, sql } from "./support/stack.js"
+import { engineCaller } from "./support/engineCaller.js"
 
 const svc = () => serviceClient()
 const cleanup = []
@@ -119,14 +120,15 @@ describe("the head-stage guard", () => {
         expect(data.map((r) => r.head_status)).toEqual(["PENDING"])
     })
 
-    it("lets the routed head clear the head stage", async () => {
+    it("refuses the routed head writing the head stage directly: they answer through the engine (#1529)", async () => {
         const { tomorrow } = await manilaDates()
         const { groupId } = await seedGroup({ dates: [tomorrow], headStatus: "PENDING", headId: ids.head })
 
         const client = await clientFor("head")
         const res = await client.from("lwop_leaves").update({ head_status: "APPROVED" }).eq("leave_group_id", groupId).select("head_status")
-        expect(res.error).toBeNull()
-        expect(res.data.map((r) => r.head_status)).toEqual(["APPROVED"])
+        expect(res.error?.code).toBe("AP403")
+        const { data } = await svc().from("lwop_leaves").select("head_status").eq("leave_group_id", groupId)
+        expect(data.map((r) => r.head_status)).toEqual(["PENDING"])
     })
 })
 
@@ -136,7 +138,7 @@ describe("decide_lwop_leave_decision", () => {
         const before = await readBalances(ids.ordinary)
         const { groupId } = await seedGroup({ dates: [tomorrow, tomorrow] })
 
-        const client = await clientFor("hr")
+        const client = engineCaller("hr")
         const { data, error } = await client.rpc("decide_lwop_leave_decision", {
             p_group_id: groupId,
             p_status: "APPROVED",
@@ -159,7 +161,7 @@ describe("decide_lwop_leave_decision", () => {
     it("refuses a group whose head stage is not cleared, and accepts it once HR overrides", async () => {
         const { tomorrow } = await manilaDates()
         const { groupId } = await seedGroup({ dates: [tomorrow], headStatus: "PENDING", headId: ids.head })
-        const client = await clientFor("hr")
+        const client = engineCaller("hr")
         const args = { p_group_id: groupId, p_status: "APPROVED", p_hr_notes: null, p_hr_id: ids.hr }
 
         const refused = await client.rpc("decide_lwop_leave_decision", args)
@@ -173,7 +175,7 @@ describe("decide_lwop_leave_decision", () => {
     it("refuses a group that is not pending", async () => {
         const { tomorrow } = await manilaDates()
         const { groupId } = await seedGroup({ dates: [tomorrow], status: "APPROVED" })
-        const client = await clientFor("hr")
+        const client = engineCaller("hr")
         const { error } = await client.rpc("decide_lwop_leave_decision", {
             p_group_id: groupId,
             p_status: "REJECTED",
@@ -186,13 +188,19 @@ describe("decide_lwop_leave_decision", () => {
     it("an ordinary employee cannot decide their own LWOP", async () => {
         const { tomorrow } = await manilaDates()
         const { groupId } = await seedGroup({ dates: [tomorrow] })
+        // Since #1529 neither door is theirs: the function is not callable by a person, and the Approval refuses the applicant.
         const client = await clientFor("ordinary")
-        await client.rpc("decide_lwop_leave_decision", {
+        const direct = await client.rpc("decide_lwop_leave_decision", {
             p_group_id: groupId,
             p_status: "APPROVED",
             p_hr_notes: null,
             p_hr_id: ids.ordinary,
         })
+        expect(direct.error).not.toBeNull()
+        const answered = await client.rpc("approval_answer", {
+            p_type: "lwop_leave", p_record: groupId, p_step: "hr", p_answer: "approved", p_reason: null, p_detail: {},
+        })
+        expect(answered.error?.code).toBe("42501")
         expect(await statusesOf(groupId)).toEqual(["PENDING"])
     })
 })
@@ -201,7 +209,7 @@ describe("undo_lwop_leave_decision", () => {
     it("returns an approved group to pending and clears the HR stamps", async () => {
         const { tomorrow } = await manilaDates()
         const { groupId } = await seedGroup({ dates: [tomorrow, tomorrow] })
-        const client = await clientFor("hr")
+        const client = engineCaller("hr")
         await client.rpc("decide_lwop_leave_decision", { p_group_id: groupId, p_status: "APPROVED", p_hr_notes: "ok", p_hr_id: ids.hr })
 
         const { error } = await client.rpc("undo_lwop_leave_decision", { p_group_id: groupId, p_hr_id: ids.hr })
@@ -216,7 +224,7 @@ describe("undo_lwop_leave_decision", () => {
     it("refuses a group that is already pending", async () => {
         const { tomorrow } = await manilaDates()
         const { groupId } = await seedGroup({ dates: [tomorrow] })
-        const { error } = await (await clientFor("hr")).rpc("undo_lwop_leave_decision", { p_group_id: groupId, p_hr_id: ids.hr })
+        const { error } = await engineCaller("hr").rpc("undo_lwop_leave_decision", { p_group_id: groupId, p_hr_id: ids.hr })
         expect(error?.message).toMatch(/already pending/)
     })
 })

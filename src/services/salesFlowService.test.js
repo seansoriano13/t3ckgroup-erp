@@ -831,6 +831,17 @@ describe("salesFlowService", () => {
       expect(counts).toEqual({ [v1.id]: 2, [v2.id]: 1, none: 1 })
     })
 
+    it("counts every SOR when a Snapshot runs more than 1,000 of them", async () => {
+      const { flow, snapshot: v1 } = await buildLockedFlowFor("Distribution")
+      for (let i = 0; i < 1200; i++) {
+        makeOpportunity({ sale_type_id: flow.sale_type_id, flow_snapshot_id: v1.id })
+      }
+
+      const counts = await salesFlowService.getSnapshotUsageCounts(flow.id)
+
+      expect(counts).toEqual({ [v1.id]: 1200 })
+    })
+
     async function buildLockedFlowFor(saleTypeName) {
       const saleType = await salesFlowService.createSaleType(saleTypeName, admin.id)
       const flow = (await salesFlowService.getFlow(saleType.id)).flow

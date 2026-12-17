@@ -79,6 +79,18 @@ describe("bugReportService", () => {
       expect(reports.map((r) => r.description)).toEqual(["newer", "older"])
       expect(reports[0].reporter.name).toBe("Ana Reyes")
     })
+
+    it("returns every report when there are more than 1,000", async () => {
+      const ana = makeEmployee({ name: "Ana Reyes" })
+      db.seed(
+        "bug_reports",
+        Array.from({ length: 1200 }, (_, i) => ({ reporter_id: ana.id, description: `report ${i}` })),
+      )
+
+      const reports = await bugReportService.list()
+
+      expect(reports).toHaveLength(1200)
+    })
   })
 
   describe("resolving", () => {

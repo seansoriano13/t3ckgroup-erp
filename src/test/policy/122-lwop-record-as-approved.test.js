@@ -6,6 +6,7 @@
 import { describe, it, expect, beforeAll, afterEach } from "vitest"
 import { ids, clientFor, ensureCastLoaded } from "./support/cast.js"
 import { serviceClient, sql } from "./support/stack.js"
+import { engineCaller } from "./support/engineCaller.js"
 
 const svc = () => serviceClient()
 const cleanup = []
@@ -113,7 +114,7 @@ describe("record_lwop_leave_as_approved", () => {
         const groupId = await seedPendingGroup()
         expect((await record("hr", groupId)).error).toBeNull()
 
-        const client = await clientFor("hr")
+        const client = engineCaller("hr")
         const { error } = await client.rpc("undo_lwop_leave_decision", { p_group_id: groupId, p_hr_id: ids.hr })
         expect(error).toBeNull()
 

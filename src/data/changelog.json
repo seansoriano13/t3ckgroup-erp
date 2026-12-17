@@ -1,6 +1,62 @@
 [
     {
         "date": "2026-12-17",
+        "time": "16:39",
+        "title": "Activity Status, and quotations under the price",
+        "version": "1.61.0",
+        "modules": [
+            "workspace.calendar",
+            "purchasing"
+        ],
+        "changes": [
+            "An Activity now has a Status for how it went, like Delivered or Done. Click + Status beside its badge in My Activities or in the Calendar's Activity panel, pick a word used before or type your own, and add a note if you like.",
+            "When the Status changes, the person who filed the Activity, its Lead and its Participants are told, and the Activity keeps a history of every change.",
+            "An Activity that happened no longer needs to be cancelled to say so. The ones cancelled only to say Delivered, Done or Collected already are back as Approved, with that word as their Status.",
+            "On the Canvass, each offer's files (the supplier's quotation, a brochure) now show under the price as small previews of their first page. Click one to open it.",
+            "HR can hide a mistyped Status in Settings, Activities, so it is not offered again."
+        ]
+    },
+    {
+        "date": "2026-12-17",
+        "time": "12:45",
+        "title": "Approvals answered in one place",
+        "version": "1.60.0",
+        "modules": [
+            "approvals"
+        ],
+        "changes": [
+            "Every approval is now answered through the Approval Center or the record's own Your move card. The old ways of answering are switched off, and nothing you answered before is lost.",
+            "To decline a time off or overtime request, use the Approval Center, where you give the reason."
+        ],
+        "link": "/approvals/all"
+    },
+    {
+        "date": "2026-12-17",
+        "time": "13:11",
+        "title": "More long lists find everything",
+        "version": "1.59.0",
+        "changes": [
+            "OPEX Reports lists every report, past 1,000.",
+            "Retail Orders shows every dismissed order, past 1,000.",
+            "My SOR Work lists a buyer's open purchase requests even after more than 1,000 SORs.",
+            "A SOR's task list marks your own part of its group tasks, however many group tasks you have been on."
+        ]
+    },
+    {
+        "date": "2026-12-17",
+        "time": "12:48",
+        "title": "Long lists find everything",
+        "version": "1.58.0",
+        "changes": [
+            "On Tasks, a search, a status or priority filter, or a sort other than newest first now checks every task in the period, not just the 100 loaded so far.",
+            "A head's Tasks view shows all of their department's tasks, a page at a time, instead of only the ones among the company's newest 100.",
+            "Task Approvals marks the tasks you have already replied on, even after you have written more than 1,000 replies.",
+            "Flow version counts and stage rule notes now cover every SOR, past 1,000.",
+            "Bug Reports lists every report, past 1,000."
+        ]
+    },
+    {
+        "date": "2026-12-17",
         "time": "10:38",
         "title": "December update: repeating Activities, Memos to sign and a Files page",
         "version": "1.57.0",

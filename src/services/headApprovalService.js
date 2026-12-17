@@ -1,8 +1,5 @@
 import { supabase } from '../lib/supabase';
-import { notificationService } from './notificationService';
 import { systemAuditLogService } from './systemAuditLogService';
-import { LEAVE_APPROVAL_TYPE, decideHeadThroughEngine, isLeaveEngineLive } from './leaveApprovalEngine';
-import { TIME_OFF_ROW_APPROVAL_TYPE, decideHeadTimeOffRowThroughEngine, isTimeOffRowEngineLive } from './timeOffRowApprovalEngine';
 import { availableHoursForRequest, drawsOnBalance, pendingHoursByEmployee } from './leaveRules';
 
 /**
@@ -54,89 +51,6 @@ async function fetchRows(table, matchColumn, matchValue) {
   if (error) throw new Error(error.message);
   if (!data || data.length === 0) throw new Error('Request not found.');
   return data;
-}
-
-/**
- * Records the department head's own decision (APPROVED/REJECTED) on a
- * request routed to them. Only the RLS-permitted actor (the routed head, HR,
- * or a super admin — see guard_head_status_change) can move head_status to
- * APPROVED; this function does not re-check identity beyond what RLS already
- * enforces, matching the rest of the service layer's pattern of trusting the
- * database's own guard.
- */
-export async function decideHeadApproval({ table, matchColumn, matchValue, headId, status, headNote }) {
-  if (!TABLE_NOTIFICATION_TYPE[table]) throw new Error(`Unsupported table: ${table}`);
-  if (!HEAD_STATUSES.includes(status) || status === 'PENDING') {
-    throw new Error(`head status must be APPROVED or REJECTED, got ${status}`);
-  }
-
-  // Once the type is Live the engine takes the head's answer and sends its own notices (#1523).
-  if (LEAVE_APPROVAL_TYPE[table] && matchColumn === 'leave_group_id' && (await isLeaveEngineLive(LEAVE_APPROVAL_TYPE[table]))) {
-    return decideHeadThroughEngine({ table, groupId: matchValue, status, headNote });
-  }
-  // Overtime and undertime too (#1524).
-  if (TIME_OFF_ROW_APPROVAL_TYPE[table] && matchColumn === 'id' && (await isTimeOffRowEngineLive(TIME_OFF_ROW_APPROVAL_TYPE[table]))) {
-    return decideHeadTimeOffRowThroughEngine({ table, requestId: matchValue, status, headNote });
-  }
-
-  const rows = await fetchRows(table, matchColumn, matchValue);
-  const employeeId = rows[0].employee_id;
-
-  let headSignatureVersion = null;
-  let deciderName = null;
-  if (headId) {
-    const { data: head } = await supabase
-      .from('employees')
-      .select('signature_path, name')
-      .eq('id', headId)
-      .single();
-    headSignatureVersion = head?.signature_path ?? null;
-    deciderName = head?.name ?? null;
-  }
-
-  // HR and super admins can decide any request, not just ones routed to them.
-  // The update below rewrites head_id to the decider, so the routed head is
-  // kept only in the audit trail.
-  const routedHeadId = rows[0].head_id ?? null;
-  const onBehalf = !!headId && !!routedHeadId && headId !== routedHeadId;
-
-  const now = new Date().toISOString();
-  const { data: updatedRows, error } = await supabase
-    .from(table)
-    .update({
-      head_status: status,
-      head_note: headNote || null,
-      head_decided_at: now,
-      head_signature_version: headSignatureVersion,
-      head_id: headId ?? rows[0].head_id,
-    })
-    .eq(matchColumn, matchValue)
-    .select();
-
-  if (error) throw new Error(error.message);
-
-  notificationService.createNotification({
-    recipient_id: employeeId,
-    sender_id: headId,
-    type: TABLE_NOTIFICATION_TYPE[table],
-    title: 'Department Head Decision',
-    message: onBehalf
-      ? `Your request was ${status.toLowerCase()} on the department head's behalf${deciderName ? ` by ${deciderName}` : ''}.`
-      : `Your request was ${status.toLowerCase()} by the department head.`,
-    reference_id: matchValue,
-  });
-
-  systemAuditLogService.addApprovalEvent(
-    table.toUpperCase(),
-    matchValue,
-    onBehalf
-      ? `${deciderName || 'HR/admin'} ${status.toLowerCase()} the request on behalf of the routed department head.`
-      : `Department head ${status.toLowerCase()} the request.`,
-    { event: 'HEAD_DECISION', status, employeeId, ...(onBehalf ? { onBehalfOfHeadId: routedHeadId } : {}) },
-    headId,
-  ).catch(console.error);
-
-  return updatedRows;
 }
 
 /**
@@ -276,4 +190,4 @@ async function withBalanceFigures(rows) {
 }
 
 
-export const headApprovalService = { decideHeadApproval, hrOverrideApprove, assertHeadCleared, getPendingForHead };
+export const headApprovalService = { hrOverrideApprove, assertHeadCleared, getPendingForHead };

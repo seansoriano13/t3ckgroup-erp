@@ -7,6 +7,7 @@ import { formatEntryTime } from './entryFormat.js';
 import { monthWeeks } from './monthWeeks.js';
 import { shortName } from './entrySpan.js';
 import { KindDot, SeriesMark } from './calendarParts.jsx';
+import { StatusTag } from './ActivityStatus.jsx';
 
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
@@ -107,6 +108,7 @@ export default function CalendarAgenda({ anchor, entries, onOpenEntry, todayYmd,
                         {styleOf(e)?.label} · {formatEntryTime(e)}
                       </span>
                     </span>
+                    {e.kind === 'MEETING' && <StatusTag status={e.details?.activity_status} className="max-w-[40%]" />}
                     <SeriesMark entry={e} />
                   </Button>
                 </li>

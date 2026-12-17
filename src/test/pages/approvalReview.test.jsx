@@ -288,7 +288,7 @@ describe("TaskReview", () => {
             await user.click(screen.getByRole("button", { name: /^approve$/i }))
 
             await waitFor(() => expect(onProcess).toHaveBeenCalled())
-            await expect(onProcess.mock.results[0].value).rejects.toThrow(/Invalid pipeline transition/i)
+            await expect(onProcess.mock.results[0].value).rejects.toThrow(/already been verified by HR/i)
             expect(rowOf(task.id).grade).toBe(0)
             expect(onDecided).not.toHaveBeenCalled()
         })

@@ -99,11 +99,11 @@ describe("meetingRequestService edit, resend and cancel", () => {
     expect(audit()).toHaveLength(1)
   })
 
-  it("sending a head applicant's request again goes to HR", async () => {
+  it("sending a head applicant's request again goes to HR, who the approval engine tells (#1529)", async () => {
     stub("resend_meeting_request", { action: "RESENT", from_status: "RETURNED", to_status: "PENDING_HR" })
     await meetingRequestService.resend({ requestId: request.id, actor: applicant })
     await waitForNetworkIdle()
-    expect(to("MEETING_REQUEST")).toContain(hr.id)
+    expect(to("MEETING_REQUEST")).not.toContain(hr.id)
   })
 
   it("cancelling an approved request by the applicant tells the Facilitator and Participants", async () => {

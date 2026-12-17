@@ -1,7 +1,6 @@
 import { supabase } from '../lib/supabase';
 import { notificationService } from './notificationService';
 import { systemAuditLogService } from './systemAuditLogService';
-import { approvalService } from './approvalService';
 import { formatManilaDateTime, formatManilaTime, manilaTime } from '../lib/manilaDate.js';
 import { ruleParams } from '../utils/activitySeries.js';
 import { signalActivityNotification } from '../lib/activityBannerSignal.js';
@@ -31,12 +30,6 @@ export const MEETING_STATUS_LABEL = {
   APPROVED: 'Approved',
   DECLINED: 'Declined',
   CANCELLED: 'Cancelled',
-};
-
-const DECISION_VERB = {
-  HR_APPROVED: 'approved',
-  HR_DECLINED: 'declined',
-  HR_RETURNED: 'returned',
 };
 
 export const ACTIVITY_TYPE = { MEETING: 'MEETING', ADMIN_TASK: 'ADMIN_TASK', OPERATIONS_TASK: 'OPERATIONS_TASK', EVENT: 'EVENT', GROUP_TASK: 'GROUP_TASK' };
@@ -114,7 +107,7 @@ export function collapseSeries(rows, now = new Date()) {
       return {
         ...shown,
         series_next: { starts_at: next.starts_at, ends_at: next.ends_at },
-        series_dates: dates.map((d) => ({ id: d.id, starts_at: d.starts_at, ends_at: d.ends_at, status: d.status })),
+        series_dates: dates.map((d) => ({ id: d.id, starts_at: d.starts_at, ends_at: d.ends_at, status: d.status, activity_status: d.activity_status ?? null })),
         series_total: pool.length,
       };
     });
@@ -216,21 +209,6 @@ async function pendingRows({ isHr = false, isSuperAdmin = false } = {}) {
   if (error) throw new Error(error.message);
   return data ?? [];
 }
-
-/** How many are waiting on HR: a head-only count, so no row and none of its joins are read. */
-async function pendingCount({ isHr = false, isSuperAdmin = false } = {}) {
-  if (!isHr && !isSuperAdmin) return 0;
-  const { count, error } = await supabase.from('meeting_requests').select('id', { count: 'exact', head: true }).eq('status', MEETING_STATUS.PENDING_HR).or(ONE_PER_SERIES);
-  if (error) throw new Error(error.message);
-  return count ?? 0;
-}
-
-/**
- * True once Activities are Live in the approval engine (#1515). Then the database tells HR a request needs
- * answering, tells the person who filed it each answer, tells the Lead and Participants it is on, and writes the
- * audit line, so the app's own notices for those stop and nobody is told twice. A failed read counts as Off.
- */
-const engineLive = async () => (await approvalService.mode('activity')) === 'live';
 
 export const meetingRequestService = {
   /** Open Venues by default (what the request form offers); `includeInactive` is for Settings. */
@@ -439,15 +417,8 @@ export const meetingRequestService = {
     // The Activity banner reads again (its own throttle applies): the person just filed something.
     signalActivityNotification();
 
-    if (request.status === MEETING_STATUS.PENDING_HR) {
-      if (!(await engineLive())) await notificationService.broadcastToRole(['HR', 'SUPER_ADMIN'], {
-        type: 'MEETING_REQUEST',
-        title: 'Activity awaiting approval',
-        message: `${applicantName} requested ${slot}: ${request.purpose}`,
-        reference_id: request.id,
-        sender_id: request.applicant_id,
-      });
-    } else if (request.status === MEETING_STATUS.APPROVED) {
+    // One that needs HR: the approval engine tells HR.
+    if (request.status === MEETING_STATUS.APPROVED) {
       await this.notifyApproved(request, slot, request.applicant_id);
     }
 
@@ -494,6 +465,53 @@ export const meetingRequestService = {
       { action, ...metadata },
       authorId,
     );
+  },
+
+  /**
+   * Sets an Activity's Status (CONTEXT.md, Status), or clears it when blank. The database checks who may, refuses
+   * the Approval's words, keeps the history line and tells the people on it. Returns `{ changed, told }`.
+   */
+  async setStatus(requestId, status, note = null) {
+    const { data, error } = await supabase.rpc('set_activity_status', {
+      p_request_id: requestId,
+      p_status: status ?? '',
+      p_note: note || null,
+    });
+    if (error) throw new Error(error.message);
+    return data ?? { changed: false, told: 0 };
+  },
+
+  /** The shared Status words, most used first. HR's list asks for the hidden ones too. */
+  async statusWords({ includeHidden = false } = {}) {
+    let query = supabase
+      .from('activity_status_words')
+      .select('id, word, uses, hidden, last_used_at')
+      .order('uses', { ascending: false })
+      .order('last_used_at', { ascending: false })
+      .order('id');
+    if (!includeHidden) query = query.eq('hidden', false);
+    const { data, error } = await query.limit(200);
+    if (error) throw new Error(error.message);
+    return data ?? [];
+  },
+
+  /** HR hides a typo from the suggestions, or shows it again. The Activities that carry it keep it. */
+  async setStatusWordHidden(wordId, hidden) {
+    const { error } = await supabase.rpc('set_activity_status_word_hidden', { p_word_id: wordId, p_hidden: hidden });
+    if (error) throw new Error(error.message);
+  },
+
+  /** The Status changes on one Activity, newest first: who set what, when, and what it was before. */
+  async statusHistory(requestId) {
+    const { data, error } = await supabase
+      .from('meeting_request_events')
+      .select('id, action, changed_fields, note, created_at, actor:employees(id, name)')
+      .eq('request_id', requestId)
+      .in('action', ['STATUS_SET', 'STATUS_CLEARED'])
+      .order('created_at', { ascending: false })
+      .limit(20);
+    if (error) throw new Error(error.message);
+    return data ?? [];
   },
 
   /** One request with its Venue, people and history. */
@@ -564,11 +582,6 @@ export const meetingRequestService = {
     return rows.map((r) => ({ ...r, events: events.filter((e) => e.request_id === r.id) }));
   },
 
-  /** The count behind the sidebar badge (same filter as the queue). */
-  async countPendingForApprover(args) {
-    return pendingCount(args);
-  },
-
   /**
    * Applicant edit before the start (#628). Pending-HR and approved requests go back to the head;
    * the head is told, and the Lead and Participants when it was approved.
@@ -626,17 +639,7 @@ export const meetingRequestService = {
     });
     if (error) throw new Error(error.message);
     await this.afterChange(data, { actor });
-    // A new series that waits for HR is a new item for HR, even when the old one was waiting too.
-    if (data.to_status === MEETING_STATUS.PENDING_HR && data.from_status === MEETING_STATUS.PENDING_HR && !(await engineLive())) {
-      const request = await this.getRequest(data.id);
-      await notificationService.broadcastToRole(['HR', 'SUPER_ADMIN'], {
-        type: 'MEETING_REQUEST',
-        title: 'Activity awaiting approval',
-        message: `${actor?.name ?? 'An employee'} requested ${slotText(request, activityWhen(request), data.series_dates)}: ${request.purpose}`,
-        reference_id: request.id,
-        sender_id: actor?.id ?? null,
-      });
-    }
+    // A new series that waits for HR: the approval engine opens its round and tells HR.
     return data;
   },
 
@@ -731,11 +734,8 @@ export const meetingRequestService = {
     if (!cancelled && [MEETING_STATUS.PENDING_HEAD, MEETING_STATUS.PENDING_HR].includes(result.to_status) && result.to_status !== result.from_status) {
       const message = `${actorName} ${result.action === 'RESENT' ? 'sent again' : 'changed'}: ${slot}: ${request.purpose}`;
       const base = { type: 'MEETING_REQUEST', title: 'Activity back for approval', message, reference_id: request.id, sender_id: senderId };
-      if (result.to_status === MEETING_STATUS.PENDING_HR) {
-        // Live: the engine opened a new round and told HR.
-        if (!(await engineLive())) await notificationService.broadcastToRole(['HR', 'SUPER_ADMIN'], base);
-      }
-      else if (request.head_id) await notificationService.createNotification({ ...base, recipient_id: request.head_id });
+      // Back with HR: the engine opened a new round and told HR.
+      if (result.to_status !== MEETING_STATUS.PENDING_HR && request.head_id) await notificationService.createNotification({ ...base, recipient_id: request.head_id });
     }
 
     // An edit that makes an Activity approved on the spot (it no longer needs HR) tells people it is on.
@@ -809,67 +809,6 @@ export const meetingRequestService = {
         changed_fields: result.changed_fields ?? null,
         note: note || null,
       },
-    });
-  },
-
-  /** decision: 'APPROVE' | 'DECLINE' | 'RETURN'. Decline and return need a note. */
-  async decide({ requestId, decision, note = '', actor }) {
-    const { data, error } = await supabase.rpc('decide_meeting_request', {
-      p_request_id: requestId,
-      p_decision: decision,
-      p_note: note || null,
-    });
-    if (error) throw new Error(error.message);
-    await this.afterDecision(data, { note, actor });
-    return data;
-  },
-
-  /**
-   * Notifications and the audit line for one transition. The event row was written by the database;
-   * this mirrors it into the system audit log under MEETING_REQUEST.
-   *   - HR, when it reaches the HR step
-   *   - the applicant, on every decision and return
-   *   - the Lead and Participants, when it is approved
-   */
-  async afterDecision(result, { note = '', actor } = {}) {
-    const request = await this.getRequest(result.id);
-    const when = activityWhen(request);
-    const slot = slotText(request, when, result.series_dates);
-    const actorName = actor?.name ?? 'Someone';
-    const senderId = actor?.id ?? null;
-    const verb = DECISION_VERB[result.action] ?? 'updated';
-    const withNote = note ? ` Note: ${note}` : '';
-
-    // Live: the engine told the person who filed it and the Lead and Participants, and wrote the audit line.
-    if (await engineLive()) return;
-
-    if (result.to_status === MEETING_STATUS.PENDING_HR) {
-      await notificationService.broadcastToRole(['HR', 'SUPER_ADMIN'], {
-        type: 'MEETING_REQUEST',
-        title: 'Activity awaiting HR',
-        message: `${request.applicant?.name ?? 'An employee'} requested ${slot}: ${request.purpose}`,
-        reference_id: request.id,
-        sender_id: senderId,
-      });
-    }
-
-    await notificationService.createNotification({
-      recipient_id: request.applicant_id,
-      sender_id: senderId,
-      type: 'MEETING_REQUEST_DECISION',
-      title: `Activity ${MEETING_STATUS_LABEL[result.to_status]?.toLowerCase() ?? 'updated'}`,
-      message: `${actorName} ${verb} your Activity for ${slot}.${withNote}`,
-      reference_id: request.id,
-    });
-
-    if (result.to_status === MEETING_STATUS.APPROVED) await this.notifyApproved(request, slot, senderId);
-
-    await this.mirrorEvent({
-      request,
-      action: result.action,
-      content: `${actorName} ${verb} the Activity for ${slot}.${withNote}`,
-      authorId: senderId,
-      metadata: { event: `MEETING_REQUEST_${result.action}`, from: result.from_status, to: result.to_status, note: note || null },
     });
   },
 };

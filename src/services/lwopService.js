@@ -1,6 +1,6 @@
 import { supabase } from '../lib/supabase';
 import { fetchAllRows } from '../lib/fetchAllRows';
-import { broadcastToHrUnlessEngine, decideLeaveThroughEngine, isLeaveEngineLive, undoLeaveThroughEngine } from './leaveApprovalEngine';
+import { decideLeaveThroughEngine, undoLeaveThroughEngine } from './leaveApprovalEngine';
 import { notificationService } from './notificationService';
 import { systemAuditLogService } from './systemAuditLogService';
 import { cleanAttachments, checkOverlap, checkDateTaken, stampApplication } from './offsetService';
@@ -18,6 +18,7 @@ import { assertNotWeekend, applyLunchDeduction, deriveLeaveHours } from './leave
  * The decide / undo / withdraw functions live in Postgres
  * (`decide_lwop_leave_decision`, `undo_lwop_leave_decision`,
  * `cancel_lwop_leave`) and act on the whole `leave_group_id`, ADR 0013.
+ * HR's decide and undo go through the approval engine, the only caller (#1529).
  */
 export const lwopService = {
   /**
@@ -84,14 +85,6 @@ export const lwopService = {
       .single();
 
     if (error) throw new Error(error.message);
-
-    broadcastToHrUnlessEngine('lwop_leave', {
-      sender_id: employeeId,
-      type: 'LWOP_LEAVE_REQUEST',
-      title: 'New LWOP Request',
-      message: `${employeeName || 'An employee'} applied for ${parsedHours} hrs LWOP (${formatWindow(startTime, endTime)}) on ${date}.`,
-      reference_id: data.id,
-    });
 
     systemAuditLogService.addSystemEvent(
       'LWOP_LEAVE',
@@ -174,14 +167,6 @@ export const lwopService = {
     const rangeLabel = normalizedDays.length > 1
       ? `${normalizedDays[0].date} to ${normalizedDays[normalizedDays.length - 1].date} (${normalizedDays.length} days)`
       : normalizedDays[0].date;
-
-    broadcastToHrUnlessEngine('lwop_leave', {
-      sender_id: employeeId,
-      type: 'LWOP_LEAVE_REQUEST',
-      title: 'New LWOP Request',
-      message: `${employeeName || 'An employee'} applied for ${totalHours} hrs LWOP (${rangeLabel}).`,
-      reference_id: leaveGroupId,
-    });
 
     systemAuditLogService.addSystemEvent(
       'LWOP_LEAVE',
@@ -277,42 +262,10 @@ export const lwopService = {
   /**
    * HR decision on an LWOP group ('APPROVED', 'REJECTED'). Acts on every
    * day-row sharing `groupId`. The head-stage gate and the group lock live
-   * inside `decide_lwop_leave_decision`; no balance moves.
+   * inside `decide_lwop_leave_decision`, which the engine runs; no balance moves.
    */
-  async handleLwopLeaveDecision({ groupId, status, hrNotes, hrId }) {
-    if (await isLeaveEngineLive('lwop_leave')) {
-      return decideLeaveThroughEngine({ table: 'lwop_leaves', groupId, status, hrNotes });
-    }
-    const { data: result, error } = await supabase.rpc('decide_lwop_leave_decision', {
-      p_group_id: groupId,
-      p_status: status,
-      p_hr_notes: hrNotes || null,
-      p_hr_id: hrId || null,
-    });
-
-    if (error) throw new Error(error.message);
-
-    const { rows: updatedRows, employee_id: employeeId, total_hours: totalHours } = result;
-    const rangeLabel = describeLeaveRange(result.dates, { withDayCount: true });
-
-    notificationService.createNotification({
-      recipient_id: employeeId,
-      sender_id: hrId,
-      type: 'LWOP_LEAVE_DECISION',
-      title: 'LWOP Application Status',
-      message: `Your LWOP application for ${totalHours} hrs (${rangeLabel}) was ${status.toLowerCase()}.`,
-      reference_id: groupId,
-    });
-
-    systemAuditLogService.addApprovalEvent(
-      'LWOP_LEAVE',
-      groupId,
-      `LWOP application for ${totalHours} hrs (${rangeLabel}) was ${status.toLowerCase()}.`,
-      { event: 'LWOP_LEAVE_DECISION', status, employeeId, leaveGroupId: groupId },
-      hrId,
-    ).catch(console.error);
-
-    return updatedRows;
+  async handleLwopLeaveDecision({ groupId, status, hrNotes }) {
+    return decideLeaveThroughEngine({ table: 'lwop_leaves', groupId, status, hrNotes });
   },
 
   /**
@@ -379,38 +332,8 @@ export const lwopService = {
   },
 
   /** Undo HR's decision: every day-row returns to PENDING and the HR stamps clear. */
-  async undoLwopLeaveDecision({ groupId, hrId }) {
-    if (await isLeaveEngineLive('lwop_leave')) {
-      return undoLeaveThroughEngine({ table: 'lwop_leaves', groupId });
-    }
-    const { data: result, error } = await supabase.rpc('undo_lwop_leave_decision', {
-      p_group_id: groupId,
-      p_hr_id: hrId || null,
-    });
-
-    if (error) throw new Error(error.message);
-
-    const { rows: updatedRows, employee_id: employeeId, previous_status: previousStatus } = result;
-    const dateLabel = describeLeaveRange(result.dates);
-
-    notificationService.createNotification({
-      recipient_id: employeeId,
-      sender_id: hrId,
-      type: 'LWOP_LEAVE_DECISION',
-      title: 'LWOP Request Reverted',
-      message: `HR has reverted the decision on your LWOP request for ${dateLabel}. It is now PENDING again.`,
-      reference_id: groupId,
-    });
-
-    systemAuditLogService.addSystemEvent(
-      'LWOP_LEAVE',
-      groupId,
-      `LWOP decision for ${dateLabel} was reverted to PENDING (was ${previousStatus}).`,
-      { event: 'LWOP_LEAVE_DECISION_UNDONE', previousStatus, employeeId, leaveGroupId: groupId },
-      hrId,
-    ).catch(console.error);
-
-    return updatedRows;
+  async undoLwopLeaveDecision({ groupId }) {
+    return undoLeaveThroughEngine({ table: 'lwop_leaves', groupId });
   },
 
   /**

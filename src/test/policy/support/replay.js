@@ -33,11 +33,37 @@ export async function replayCostingFunctions(sql, file) {
  */
 export async function snapshotCostingFunctions(sql) {
     const { rows } = await sql.query(
-        `select pg_get_functiondef(p.oid) as def
+        `select p.oid::regprocedure::text as sig,
+                pg_get_functiondef(p.oid) as def,
+                obj_description(p.oid, 'pg_proc') as note,
+                coalesce((select array_agg(case when a.grantee = 0 then 'public' else quote_ident(r.rolname) end)
+                            from aclexplode(p.proacl) a
+                            left join pg_roles r on r.oid = a.grantee
+                           where a.privilege_type = 'EXECUTE'), '{}') as runners,
+                p.proacl is null as default_acl
            from pg_proc p
           where p.pronamespace = 'public'::regnamespace and p.prokind = 'f' and p.proname like 'costing\\_%'`,
     )
     return async () => {
-        for (const { def } of rows) await sql.query(def)
+        for (const { sig, def, note, runners, default_acl } of rows) {
+            try {
+                await sql.query(def)
+            } catch (error) {
+                // 42P13: the replayed migration changed what the function returns, which create or replace
+                // cannot undo. Drop it and make it again, with the same comment and the same callers.
+                if (error.code !== "42P13") throw error
+                await sql.query(`drop function ${sig}`)
+                await sql.query(def)
+                if (note !== null) await sql.query(`comment on function ${sig} is ${quoteLiteral(note)}`)
+                if (!default_acl) {
+                    await sql.query(`revoke all on function ${sig} from public, anon, authenticated, service_role`)
+                    for (const runner of runners) await sql.query(`grant execute on function ${sig} to ${runner}`)
+                }
+            }
+        }
     }
+}
+
+function quoteLiteral(text) {
+    return `'${text.replace(/'/g, "''")}'`
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { cloudinaryThumb } from "./cloudinaryThumb"
+import { cloudinaryFirstPage, cloudinaryThumb } from "./cloudinaryThumb"
 
 /**
  * Previews and avatars were loading the full upload (about 300 KB, up to
@@ -41,5 +41,35 @@ describe("cloudinaryThumb", () => {
   it("passes empty values through", () => {
     expect(cloudinaryThumb(null, { width: 400 })).toBeNull()
     expect(cloudinaryThumb("", { width: 400 })).toBe("")
+  })
+})
+
+/**
+ * The Files under a Canvass price show each file's first page, so the Boss sees which quotation it is
+ * before opening it. Cloudinary draws page 1 of a PDF uploaded as an image when the URL asks for it.
+ */
+describe("cloudinaryFirstPage", () => {
+  const pdf = "https://res.cloudinary.com/dz83w2ck8/image/upload/v1793925588/task-attachments/quote.pdf"
+
+  it("asks Cloudinary for page 1 of a PDF as a small JPEG", () => {
+    expect(cloudinaryFirstPage(pdf)).toBe(
+      "https://res.cloudinary.com/dz83w2ck8/image/upload/pg_1,c_limit,w_240,q_auto/v1793925588/task-attachments/quote.jpg",
+    )
+  })
+
+  it("makes a picture small, like any preview", () => {
+    expect(cloudinaryFirstPage("https://res.cloudinary.com/c/image/upload/v1/a/photo.PNG", { width: 160 })).toBe(
+      "https://res.cloudinary.com/c/image/upload/c_limit,w_160,q_auto,f_auto/v1/a/photo.PNG",
+    )
+  })
+
+  it.each([
+    ["a Word file", "https://res.cloudinary.com/c/image/upload/v1/a/quote.docx"],
+    ["a raw upload", "https://res.cloudinary.com/c/raw/upload/v1/a/quote.pdf"],
+    ["an already-transformed URL", "https://res.cloudinary.com/c/image/upload/pg_1,w_240/v1/a/quote.pdf"],
+    ["a Supabase signed URL", "https://x.supabase.co/storage/v1/object/sign/files/quote.pdf?token=t"],
+    ["no URL", undefined],
+  ])("has no picture for %s", (_name, url) => {
+    expect(cloudinaryFirstPage(url)).toBeNull()
   })
 })

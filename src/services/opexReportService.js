@@ -1,4 +1,5 @@
 import { supabase } from "../lib/supabase";
+import { fetchAllRows } from "../lib/fetchAllRows";
 import { DEFAULT_COST_GROUP } from "../utils/opexReport";
 
 /**
@@ -9,12 +10,16 @@ import { DEFAULT_COST_GROUP } from "../utils/opexReport";
 export const opexReportService = {
   /** Every report with its last snapshot, newest first. */
   async list() {
-    const { data, error } = await supabase
-      .from("opex_reports")
-      .select("id, s0_number, contract_price, retention, created_at, snapshot:opex_report_snapshots(*)")
-      .order("created_at", { ascending: false });
-    if (error) throw error;
-    return (data ?? []).map((row) => ({ ...row, snapshot: Array.isArray(row.snapshot) ? (row.snapshot[0] ?? null) : row.snapshot }));
+    // Read in pages: the server stops a list at 1,000 rows without an error,
+    // so past that many reports the oldest ones were missing from the list.
+    const data = await fetchAllRows(() =>
+      supabase
+        .from("opex_reports")
+        .select("id, s0_number, contract_price, retention, created_at, snapshot:opex_report_snapshots(*)")
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: true }),
+    );
+    return data.map((row) => ({ ...row, snapshot: Array.isArray(row.snapshot) ? (row.snapshot[0] ?? null) : row.snapshot }));
   },
 
   /**

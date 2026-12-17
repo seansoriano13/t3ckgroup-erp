@@ -100,21 +100,25 @@ const readHandler = ({ request, params }) => {
     const select = url.searchParams.get("select")
     const { base, embedded } = splitParams(select, url.searchParams)
 
-    const matched = filterRows(table, db.internal.rowsOf(table), base)
-    const ordered = orderRows(table, matched, url.searchParams.get("order"))
+    const filtered = filterRows(table, db.internal.rowsOf(table), base)
+    const ordered = orderRows(table, filtered, url.searchParams.get("order"))
+    // A filter on an `!inner` join drops parent rows. The real server does that
+    // before it pages, so a page here is cut from the rows that survive it.
+    const projectedAll = embedded.size > 0 ? projectRows(table, ordered, select, embedded) : null
+    const matchedCount = projectedAll ? projectedAll.length : ordered.length
     // The real server never returns more than MAX_ROWS rows, `.range()` or
     // not, so a read that forgets to page loses rows here too.
-    const page = paginateRows(ordered, url.searchParams).slice(0, MAX_ROWS)
+    const page = paginateRows(projectedAll ?? ordered, url.searchParams).slice(0, MAX_ROWS)
 
     const prefer = preferences(request)
     const offset = Number(url.searchParams.get("offset") ?? 0)
     const headers = {
-      "Content-Range": contentRange(offset, page.length, prefer.count ? matched.length : null),
+      "Content-Range": contentRange(offset, page.length, prefer.count ? matchedCount : null),
     }
 
     if (request.method === "HEAD") return new HttpResponse(null, { status: 200, headers })
 
-    const projected = projectRows(table, page, select, embedded)
+    const projected = projectedAll ? page : projectRows(table, page, select, embedded)
     return respond(projected, { singular: wantsSingleObject(request), headers })
   } catch (error) {
     return errorResponse(error)
