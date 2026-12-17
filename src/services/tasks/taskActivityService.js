@@ -1,4 +1,5 @@
 import { supabase } from "../../lib/supabase";
+import { newestFirst, olderThan } from "../../lib/chatCursor";
 import { notificationService } from "../notificationService";
 import { creatorIdsForDepartment } from "../activityLogCreatorFilter";
 import { plainLogError } from "../../lib/activityLogSearch";
@@ -54,10 +55,9 @@ export const taskActivityService = {
         author:employees!task_activity_author_id_fkey(name, is_head, is_hr, is_super_admin, avatar_path)
       `)
       .eq("task_id", taskId)
-      .order("created_at", { ascending: false })
       .limit(limit);
     if (!includeEvents) query = query.eq("type", "COMMENT");
-    if (before) query = query.lt("created_at", before);
+    query = olderThan(newestFirst(query), before);
     const { data, error } = await query;
     if (error) throw error;
     return (data || []).reverse().map((entry) => ({

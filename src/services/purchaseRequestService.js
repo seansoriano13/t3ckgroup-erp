@@ -1,4 +1,5 @@
 import { supabase } from "../lib/supabase";
+import { newestFirst, olderThan } from "../lib/chatCursor";
 import { approvalService } from "./approvalService";
 import { fetchAllRows } from "../lib/fetchAllRows";
 import { ITEM_STATUS, REQUEST_KIND, requestKind } from "../constants/purchaseRequest";
@@ -738,9 +739,8 @@ export const purchaseRequestService = {
       .from("purchase_request_messages")
       .select(MESSAGE_SELECT)
       .eq("request_id", requestId)
-      .order("created_at", { ascending: false })
       .limit(limit);
-    if (before) query = query.lt("created_at", before);
+    query = olderThan(newestFirst(query), before);
     const { data, error } = await query;
     if (error) throw error;
     return (data || []).reverse();

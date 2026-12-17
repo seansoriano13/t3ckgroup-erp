@@ -28,6 +28,7 @@ import { silService } from "./silService"
 import { offsetService } from "./offsetService"
 import { lwopService } from "./lwopService"
 import { groupTaskService } from "./groupTaskService"
+import { calendarService } from "./calendarService"
 import { groupTaskTemplateService } from "./groupTaskTemplateService"
 import { purchaseRequestService } from "./purchaseRequestService"
 import { canvassService } from "./canvassService"
@@ -171,6 +172,12 @@ describe("lists longer than one page", () => {
     const rows = times(MORE_THAN_A_PAGE, () => ({ id: crypto.randomUUID(), item_count: 1, open_count: 1 }))
     stubRpc("purchase_request_queue", () => rows)
     expect(await purchaseRequestService.listQueue()).toHaveLength(MORE_THAN_A_PAGE)
+  })
+
+  it("Calendar month with more than 1,000 entries", async () => {
+    const rows = times(MORE_THAN_A_PAGE, () => ({ kind: "OVERTIME", id: crypto.randomUUID(), manila_date: "2026-08-03" }))
+    stubRpc("calendar_entries", () => rows)
+    expect(await calendarService.fetchEntries({ from: "2026-07-26", to: "2026-09-05" })).toHaveLength(MORE_THAN_A_PAGE)
   })
 
   it("Canvasses list", async () => {

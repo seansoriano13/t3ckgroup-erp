@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import { groupTaskActivityService } from "./groupTaskActivityService"
 import { makeGroupTask, makeEmployee, makeHead, makeHrEmployee } from "@/test/factories"
+import { insertRow } from "@/test/db/store"
+import { chatCursor } from "@/lib/chatCursor"
 
 /**
  * The group equivalent of the task timeline. It feeds the same super-admin
@@ -194,5 +196,36 @@ describe("groupTaskActivityService", () => {
 
       expect(await groupTaskActivityService.getRecentGroupActivity({ search: "*" })).toEqual([])
     })
+  })
+})
+
+describe("groupTaskActivityService.getCommentsPage", () => {
+  // Messages posted in the same instant share a time. When a page of 30 ends
+  // between two of them, "load older" used to ask only for older times and the
+  // rest of that instant never showed.
+  it("keeps every comment when a page ends between two with the same time", async () => {
+    const author = makeEmployee()
+    const task = makeGroupTask({ created_by: author.id })
+    const at = (n) => new Date(Date.UTC(2026, 0, 1, 8, 0, n)).toISOString()
+    for (let n = 1; n <= 32; n += 1) {
+      insertRow("committee_task_activity", {
+        task_id: task.id,
+        author_id: author.id,
+        type: "COMMENT",
+        content: `Comment ${n}`,
+        // Comments 2, 3 and 4 were posted in the same instant.
+        created_at: at(n >= 2 && n <= 4 ? 2 : n),
+      })
+    }
+
+    const newest = await groupTaskActivityService.getCommentsPage(task.id, { limit: 30 })
+    expect(newest).toHaveLength(30)
+    const older = await groupTaskActivityService.getCommentsPage(task.id, {
+      limit: 30,
+      before: chatCursor(newest[0]),
+    })
+
+    const seen = new Set([...older, ...newest].map((c) => c.content))
+    expect(seen.size).toBe(32)
   })
 })
