@@ -20,6 +20,7 @@ import { describe, it, expect, beforeAll, afterEach } from "vitest"
 import { createHash } from "node:crypto"
 import { ids, clientFor, ensureCastLoaded } from "./support/cast.js"
 import { serviceClient, sql } from "./support/stack.js"
+import { engineCaller } from "./support/engineCaller.js"
 
 /** Seeding and teardown only. */
 const svc = () => serviceClient()
@@ -59,7 +60,7 @@ async function setBalances(id, { offset = 0, sil = 0, status = "Regular" } = {})
 
 /** Calls a decision function as a given cast member, failing loudly on error. */
 async function rpcAs(key, name, args) {
-    const client = await clientFor(key)
+    const client = engineCaller(key)
     const { data, error } = await client.rpc(name, args)
     if (error) throw new Error(`${name} as ${key}: ${error.message}`)
     return data
@@ -67,10 +68,23 @@ async function rpcAs(key, name, args) {
 
 /** Calls one expecting it to raise, and returns the message. */
 async function rpcExpectingFailure(key, name, args) {
-    const client = await clientFor(key)
+    const client = engineCaller(key)
     const { error } = await client.rpc(name, args)
     if (!error) throw new Error(`${name} was expected to raise and did not`)
     return error.message
+}
+
+/**
+ * Since #1529 a person cannot call a decision function at all (EXECUTE is revoked), and the only way to decide is to
+ * answer the Approval, which refuses the applicant and anyone who is not asked. Both doors, for one person.
+ */
+async function expectBothDoorsShut(who, name, args, { type, record }) {
+    const direct = await (await clientFor(who)).rpc(name, args)
+    expect(direct.error, `${name} called directly by ${who}`).not.toBeNull()
+    const answered = await (await clientFor(who)).rpc("approval_answer", {
+        p_type: type, p_record: record, p_step: "hr", p_answer: "approved", p_reason: null, p_detail: {},
+    })
+    expect(answered.error?.code, `approval_answer by ${who}`).toBe("42501")
 }
 
 const APPLICATION_HASH = "seeded-application-hash"
@@ -164,9 +178,9 @@ describe("who may decide", () => {
         // award themselves Offset hours with no HR involvement and still end up
         // with a valid approval hash and an hr_processed_by of their choosing.
         //
-        // #180 narrowed the decision policies to the HR capabilities, so the
-        // function's UPDATE now violates RLS and the whole call is refused. The
-        // request stays PENDING and no hours move.
+        // #180 narrowed the decision policies to the HR capabilities. Since #1529
+        // the function cannot be called by a person at all, and the Approval
+        // refuses the applicant. The request stays PENDING and no hours move.
         await setBalances(ids.ordinary, { offset: 0 })
         const id = await makeOvertime({ employeeId: ids.ordinary, hours: 4, date: "2026-03-06" })
         cleanup.push(async () => {
@@ -174,13 +188,13 @@ describe("who may decide", () => {
             await setBalances(ids.ordinary, { offset: 0 })
         })
 
-        await rpcExpectingFailure("ordinary", "decide_overtime_request", {
+        await expectBothDoorsShut("ordinary", "decide_overtime_request", {
             p_request_id: id,
             p_status: "APPROVED_OFFSET",
             p_approved_hours: 4,
             p_hr_notes: "approved by the applicant",
             p_hr_id: ids.ordinary,
-        })
+        }, { type: "overtime", record: id })
 
         await expectOffsetBalance(ids.ordinary, 0)
         const { data: after } = await svc()
@@ -196,8 +210,8 @@ describe("who may decide", () => {
         // The same hole, one table over: `offset_leaves_update` used to permit
         // an update on one's own row. Spending your own balance is less
         // lucrative than awarding it, but it still produced a leave the system
-        // recorded as approved and a TG-11 that printed as authorised. The
-        // narrowed policy refuses the function's UPDATE, so nothing is spent.
+        // recorded as approved and a TG-11 that printed as authorised. Neither
+        // door lets the applicant decide it (#1529), so nothing is spent.
         await setBalances(ids.ordinary, { offset: 16 })
         const group = await makeLeaveGroup("offset_leaves", {
             employeeId: ids.ordinary,
@@ -209,12 +223,12 @@ describe("who may decide", () => {
             await setBalances(ids.ordinary, { offset: 0 })
         })
 
-        await rpcExpectingFailure("ordinary", "decide_offset_leave_decision", {
+        await expectBothDoorsShut("ordinary", "decide_offset_leave_decision", {
             p_group_id: group,
             p_status: "APPROVED",
             p_hr_notes: "approved by the applicant",
             p_hr_id: ids.ordinary,
-        })
+        }, { type: "offset_leave", record: group })
 
         await expectOffsetBalance(ids.ordinary, 16)
         const { data: after } = await svc()
@@ -226,7 +240,7 @@ describe("who may decide", () => {
 
     it("an employee cannot approve their own SIL leave without HR (#180)", async () => {
         // `sil_leaves_update` carried the identical policy shape and is narrowed
-        // with the other two.
+        // with the other two; neither door lets the applicant decide it (#1529).
         await setBalances(ids.ordinary, { sil: 16, status: "Regular" })
         const group = await makeLeaveGroup("sil_leaves", {
             employeeId: ids.ordinary,
@@ -238,12 +252,12 @@ describe("who may decide", () => {
             await setBalances(ids.ordinary, { sil: 0, status: "Regular" })
         })
 
-        await rpcExpectingFailure("ordinary", "decide_sil_leave_decision", {
+        await expectBothDoorsShut("ordinary", "decide_sil_leave_decision", {
             p_group_id: group,
             p_status: "APPROVED",
             p_hr_notes: "approved by the applicant",
             p_hr_id: ids.ordinary,
-        })
+        }, { type: "sil_leave", record: group })
 
         await expectSilBalance(ids.ordinary, 16)
         const { data: after } = await svc()
@@ -316,23 +330,19 @@ describe("who may decide", () => {
     })
 
     it("a stranger cannot decide somebody else's overtime", async () => {
-        // The refusal that does hold: the policy is scoped to *your own* row or
-        // an HR capability, so an unrelated employee is filtered out and the
-        // function finds nothing to update.
+        // An unrelated employee is not asked, so the Approval refuses them, and
+        // the function itself is not theirs to call (#1529).
         await setBalances(ids.ordinary, { offset: 0 })
         const id = await makeOvertime({ employeeId: ids.ordinary, hours: 4, date: "2026-03-08" })
         cleanup.push(() => svc().from("overtime_requests").delete().eq("id", id))
 
-        const client = await clientFor("outsider")
-        const { data, error } = await client.rpc("decide_overtime_request", {
+        await expectBothDoorsShut("outsider", "decide_overtime_request", {
             p_request_id: id,
             p_status: "APPROVED_OFFSET",
             p_approved_hours: 4,
             p_hr_notes: null,
             p_hr_id: ids.outsider,
-        })
-
-        expect(error !== null || data === null).toBe(true)
+        }, { type: "overtime", record: id })
         await expectOffsetBalance(ids.ordinary, 0)
 
         const { data: after } = await svc()
@@ -585,8 +595,8 @@ describe("two officers deciding at the same moment", () => {
         const second = await makeOvertime({ employeeId: ids.ordinary, hours: 5, date: "2026-06-02" })
         cleanup.push(() => svc().from("overtime_requests").delete().in("id", [first, second]))
 
-        const officer = await clientFor("hr")
-        const assistant = await clientFor("leaveManager")
+        const officer = engineCaller("hr")
+        const assistant = engineCaller("leaveManager")
 
         const results = await Promise.all([
             officer.rpc("decide_overtime_request", {
@@ -620,8 +630,8 @@ describe("two officers deciding at the same moment", () => {
         })
         cleanup.push(() => svc().from("offset_leaves").delete().eq("leave_group_id", group))
 
-        const officer = await clientFor("hr")
-        const assistant = await clientFor("leaveManager")
+        const officer = engineCaller("hr")
+        const assistant = engineCaller("leaveManager")
         const call = (client, hrId) =>
             client.rpc("decide_offset_leave_decision", {
                 p_group_id: group,
@@ -880,13 +890,13 @@ describe("approving Offset leave with edited hours (#328)", () => {
             await setBalances(ids.ordinary, { offset: 0 })
         })
 
-        await rpcExpectingFailure("ordinary", "decide_offset_leave_decision", {
+        await expectBothDoorsShut("ordinary", "decide_offset_leave_decision", {
             p_group_id: group,
             p_status: "APPROVED",
             p_approved_hours: 2,
             p_hr_notes: null,
             p_hr_id: ids.ordinary,
-        })
+        }, { type: "offset_leave", record: group })
         await expectOffsetBalance(ids.ordinary, 16)
     })
 

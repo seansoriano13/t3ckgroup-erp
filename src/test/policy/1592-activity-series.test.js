@@ -2,8 +2,8 @@
  * Repeating Activities (#1592, spec #1584): a series is filed all or nothing, and approved once.
  *
  *   file_activity_series saves every date or none; a booked Venue on one date saves nothing and names the date
- *   a series that needs HR waits as ONE item: one anchor date, one engine Approval when Live
- *   Approve, Decline and Return reach every waiting date, on the old path and through the engine
+ *   a series that needs HR waits as ONE item: one anchor date, one engine Approval
+ *   Approve, Decline and Return reach every waiting date (through the engine, the only way since #1529)
  *   only HR or a Super Admin answers, never the person who filed it
  *   a returned series is sent again as one
  *   a series that needs no HR is approved when filed
@@ -16,7 +16,7 @@ import { describe, it, expect, beforeAll, afterAll, afterEach } from "vitest"
 import { ids, clientFor, ensureCastLoaded } from "./support/cast.js"
 import { serviceClient } from "./support/stack.js"
 import { MARKER } from "./support/rows.js"
-import { purgeEngine, setMode } from "./support/approvalContract.js"
+import { purgeEngine } from "./support/approvalContract.js"
 import { ahead, msToManilaMidnight, quarterBlockStartIn } from "./support/dates.js"
 
 const svc = () => serviceClient()
@@ -96,7 +96,6 @@ beforeAll(async () => {
 afterEach(cleanUp)
 afterAll(async () => {
     await cleanUp()
-    await setMode("activity", "off")
     if (venues.length) await svc().from("calendar_venues").delete().in("id", venues)
 })
 
@@ -190,70 +189,7 @@ describe("filing a series", () => {
     })
 })
 
-describe("one approval for a series (the old path)", () => {
-    const fileWaiting = async () => {
-        const venue = await newVenue()
-        const { data, error } = await fileSeries("ordinary", { p_venue_id: venue })
-        expect(error).toBeNull()
-        return data
-    }
-
-    it("approves every waiting date with one answer, and writes a history line on each", async () => {
-        const series = await fileWaiting()
-        const { data, error } = await rpc("hr", "decide_meeting_request", { p_request_id: series.anchor_id, p_decision: "APPROVE" })
-        expect(error).toBeNull()
-        expect(data.series_dates).toBe(3)
-        const saved = await rows(series.ids)
-        expect(saved.map((r) => r.status)).toEqual(["APPROVED", "APPROVED", "APPROVED"])
-        expect(saved.every((r) => r.hr_decided_by === ids.hr)).toBe(true)
-        for (const id of series.ids) expect((await events(id)).at(-1)).toMatchObject({ action: "HR_APPROVED", from_status: "PENDING_HR", to_status: "APPROVED" })
-    })
-
-    it("acts on the anchor when it is given another date of the series", async () => {
-        const series = await fileWaiting()
-        const { error } = await rpc("hr", "decide_meeting_request", { p_request_id: series.ids[2], p_decision: "DECLINE", p_note: "Not this month" })
-        expect(error).toBeNull()
-        const saved = await rows(series.ids)
-        expect(saved.map((r) => r.status)).toEqual(["DECLINED", "DECLINED", "DECLINED"])
-        expect(saved.every((r) => r.hr_note === "Not this month")).toBe(true)
-    })
-
-    it("never lets the person who filed it, or an ordinary employee, answer", async () => {
-        const series = await fileWaiting()
-        expect((await rpc("ordinary", "decide_meeting_request", { p_request_id: series.anchor_id, p_decision: "APPROVE" })).error?.code).toBe("42501")
-        expect((await rpc("head", "decide_meeting_request", { p_request_id: series.anchor_id, p_decision: "APPROVE" })).error?.code).toBe("42501")
-        expect((await rows(series.ids)).map((r) => r.status)).toEqual(["PENDING_HR", "PENDING_HR", "PENDING_HR"])
-    })
-
-    it("returns every date, and sends the series again as one", async () => {
-        const series = await fileWaiting()
-        expect((await rpc("hr", "decide_meeting_request", { p_request_id: series.anchor_id, p_decision: "RETURN", p_note: "Pick another room" })).error).toBeNull()
-        expect((await rows(series.ids)).map((r) => r.status)).toEqual(["RETURNED", "RETURNED", "RETURNED"])
-        // Any date sends the whole series again.
-        const { data, error } = await rpc("ordinary", "resend_meeting_request", { p_request_id: series.ids[1] })
-        expect(error).toBeNull()
-        expect(data.id).toBe(series.anchor_id)
-        expect(data.series_dates).toBe(3)
-        expect((await rows(series.ids)).map((r) => r.status)).toEqual(["PENDING_HR", "PENDING_HR", "PENDING_HR"])
-        expect((await events(series.ids[2])).at(-1)).toMatchObject({ action: "RESENT", from_status: "RETURNED", to_status: "PENDING_HR" })
-    })
-
-    it("only answers dates still waiting, leaving a date that was cancelled alone", async () => {
-        const series = await fileWaiting()
-        expect((await rpc("ordinary", "cancel_meeting_request", { p_request_id: series.ids[2], p_reason: "Not needed" })).error).toBeNull()
-        expect((await rpc("hr", "decide_meeting_request", { p_request_id: series.anchor_id, p_decision: "APPROVE" })).error).toBeNull()
-        expect((await rows(series.ids)).map((r) => r.status)).toEqual(["APPROVED", "APPROVED", "CANCELLED"])
-    })
-})
-
-describe("one approval for a series (the approval engine, Live)", () => {
-    beforeAll(async () => {
-        await setMode("activity", "live")
-    })
-    afterAll(async () => {
-        await setMode("activity", "off")
-    })
-
+describe("one approval for a series (the approval engine)", () => {
     const fileWaiting = async () => {
         const venue = await newVenue()
         const { data, error } = await fileSeries("ordinary", { p_venue_id: venue })
@@ -279,39 +215,50 @@ describe("one approval for a series (the approval engine, Live)", () => {
     it("approves every date with one answer, and tells the Lead once", async () => {
         const series = await fileWaiting()
         expect((await answer("hr", series.anchor_id, "approved")).error).toBeNull()
-        expect((await rows(series.ids)).map((r) => r.status)).toEqual(["APPROVED", "APPROVED", "APPROVED"])
+        const saved = await rows(series.ids)
+        expect(saved.map((r) => r.status)).toEqual(["APPROVED", "APPROVED", "APPROVED"])
+        expect(saved.every((r) => r.hr_decided_by === ids.hr)).toBe(true)
+        for (const id of series.ids) expect((await events(id)).at(-1)).toMatchObject({ action: "HR_APPROVED", from_status: "PENDING_HR", to_status: "APPROVED" })
         expect((await approvalsOf(series.ids)).map((a) => a.state)).toEqual(["approved"])
         expect((await notices(series.ids, "MEETING_APPROVED")).map((n) => n.recipient_id)).toEqual([ids.head])
         expect((await notices(series.ids, "ACTIVITY_APPROVAL_ANSWERED")).map((n) => n.recipient_id)).toEqual([ids.ordinary])
     })
 
-    it("declines every date, and refuses the filer", async () => {
+    it("declines every date, and refuses the filer and anyone who is not HR", async () => {
         const series = await fileWaiting()
         expect((await answer("ordinary", series.anchor_id, "approved")).error).not.toBeNull()
+        expect((await answer("head", series.anchor_id, "approved")).error).not.toBeNull()
+        expect((await rows(series.ids)).map((r) => r.status)).toEqual(["PENDING_HR", "PENDING_HR", "PENDING_HR"])
         expect((await answer("hr", series.anchor_id, "declined", "Double-booked")).error).toBeNull()
-        expect((await rows(series.ids)).map((r) => r.status)).toEqual(["DECLINED", "DECLINED", "DECLINED"])
+        const saved = await rows(series.ids)
+        expect(saved.map((r) => r.status)).toEqual(["DECLINED", "DECLINED", "DECLINED"])
+        expect(saved.every((r) => r.hr_note === "Double-booked")).toBe(true)
+    })
+
+    it("only answers dates still waiting, leaving a date that was cancelled alone", async () => {
+        const series = await fileWaiting()
+        expect((await rpc("ordinary", "cancel_meeting_request", { p_request_id: series.ids[2], p_reason: "Not needed" })).error).toBeNull()
+        expect((await answer("hr", series.anchor_id, "approved")).error).toBeNull()
+        expect((await rows(series.ids)).map((r) => r.status)).toEqual(["APPROVED", "APPROVED", "CANCELLED"])
     })
 
     it("returns every date, then opens a new round as one when it is sent again", async () => {
         const series = await fileWaiting()
         expect((await answer("hr", series.anchor_id, "returned", "Shorten it")).error).toBeNull()
         expect((await rows(series.ids)).map((r) => r.status)).toEqual(["RETURNED", "RETURNED", "RETURNED"])
-        expect((await rpc("ordinary", "resend_meeting_request", { p_request_id: series.anchor_id })).error).toBeNull()
+        // Any date sends the whole series again.
+        const { data: resent, error: re } = await rpc("ordinary", "resend_meeting_request", { p_request_id: series.ids[1] })
+        expect(re).toBeNull()
+        expect(resent.id).toBe(series.anchor_id)
+        expect(resent.series_dates).toBe(3)
         expect((await rows(series.ids)).map((r) => r.status)).toEqual(["PENDING_HR", "PENDING_HR", "PENDING_HR"])
+        expect((await events(series.ids[2])).at(-1)).toMatchObject({ action: "RESENT", from_status: "RETURNED", to_status: "PENDING_HR" })
         const approvals = await approvalsOf(series.ids)
         expect(approvals.map((a) => [a.record_id, a.round, a.state]).sort((x, y) => x[1] - y[1])).toEqual([
             [series.anchor_id, 1, "returned"],
             [series.anchor_id, 2, "waiting"],
         ])
         expect((await answer("hr", series.anchor_id, "approved")).error).toBeNull()
-        expect((await rows(series.ids)).map((r) => r.status)).toEqual(["APPROVED", "APPROVED", "APPROVED"])
-    })
-
-    it("answers the series through the old function too, once Live", async () => {
-        const series = await fileWaiting()
-        const { data, error } = await rpc("hr", "decide_meeting_request", { p_request_id: series.ids[1], p_decision: "APPROVE" })
-        expect(error).toBeNull()
-        expect(data.series_dates).toBe(3)
         expect((await rows(series.ids)).map((r) => r.status)).toEqual(["APPROVED", "APPROVED", "APPROVED"])
     })
 

@@ -1,8 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest"
-import { assertHeadCleared, decideHeadApproval, getPendingForHead, hrOverrideApprove } from "./headApprovalService"
+import { assertHeadCleared, getPendingForHead, hrOverrideApprove } from "./headApprovalService"
 import { offsetService } from "./offsetService"
 import { silService } from "./silService"
-import { stubEdgeFunction } from "@/test/msw/server"
 import {
   makeEmployee,
   makeHead,
@@ -13,7 +12,6 @@ import {
 } from "@/test/factories"
 import { stubOvertimeDecisionRpcs } from "@/test/stubs/overtimeRpc"
 import { stubOffsetLeaveDecisionRpcs, stubSilLeaveDecisionRpcs } from "@/test/stubs/leaveDecisionRpc"
-import { waitForNetworkIdle } from "@/test/network"
 
 beforeEach(() => {
   stubOvertimeDecisionRpcs()
@@ -54,97 +52,6 @@ describe("headApprovalService", () => {
       expect(() =>
         assertHeadCleared({ head_status: "PENDING", hr_override: true }),
       ).not.toThrow()
-    })
-  })
-
-  describe("decideHeadApproval", () => {
-    it("records the head's decision on every row in the group and stamps head_decided_at", async () => {
-      const head = makeHead({ signature_path: "sigs/head.png" })
-      const leave = makeOffsetLeave({ head_status: "PENDING" })
-
-      const [updated] = await decideHeadApproval({
-        table: "offset_leaves",
-        matchColumn: "leave_group_id",
-        matchValue: leave.leave_group_id,
-        headId: head.id,
-        status: "APPROVED",
-        headNote: "Looks fine",
-      })
-
-      expect(updated.head_status).toBe("APPROVED")
-      expect(updated.head_note).toBe("Looks fine")
-      expect(updated.head_id).toBe(head.id)
-      expect(updated.head_signature_version).toBe("sigs/head.png")
-      expect(updated.head_decided_at).toBeTruthy()
-    })
-
-    it("notifies the employee of the head's decision", async () => {
-      // A decision on your own request is one of the four types #168 pushes to
-      // a closed tab, so it goes through the send-push edge function.
-      const pushed = []
-      stubEdgeFunction("send-push", (body) => {
-        pushed.push(body)
-        return { success: true }
-      })
-
-      const head = makeHead()
-      const leave = makeSilLeave({ head_status: "PENDING" })
-
-      await decideHeadApproval({
-        table: "sil_leaves",
-        matchColumn: "leave_group_id",
-        matchValue: leave.leave_group_id,
-        headId: head.id,
-        status: "REJECTED",
-      })
-      await waitForNetworkIdle()
-
-      const mine = pushed.find((n) => n.recipient_id === leave.employee_id)
-      expect(mine).toBeTruthy()
-      expect(mine.type).toBe("SIL_LEAVE_HEAD_DECISION")
-    })
-
-    it("says so when HR decides on behalf of the routed head", async () => {
-      const pushed = []
-      stubEdgeFunction("send-push", (body) => {
-        pushed.push(body)
-        return { success: true }
-      })
-
-      const routedHead = makeHead({ name: "Routed Head" })
-      const hr = makeHrEmployee({ name: "HR Officer" })
-      const leave = makeSilLeave({ head_id: routedHead.id, head_status: "PENDING" })
-
-      const [updated] = await decideHeadApproval({
-        table: "sil_leaves",
-        matchColumn: "leave_group_id",
-        matchValue: leave.leave_group_id,
-        headId: hr.id,
-        status: "APPROVED",
-      })
-      await waitForNetworkIdle()
-
-      expect(updated.head_status).toBe("APPROVED")
-      const mine = pushed.find((n) => n.recipient_id === leave.employee_id)
-      expect(JSON.stringify(mine)).toContain("on the department head's behalf by HR Officer")
-    })
-
-    it("rejects an unsupported table", async () => {
-      await expect(
-        decideHeadApproval({ table: "not_a_real_table", matchColumn: "id", matchValue: "x", status: "APPROVED" }),
-      ).rejects.toThrow(/Unsupported table/)
-    })
-
-    it("rejects a PENDING status (the head can only approve or reject)", async () => {
-      const leave = makeOffsetLeave({ head_status: "PENDING" })
-      await expect(
-        decideHeadApproval({
-          table: "offset_leaves",
-          matchColumn: "leave_group_id",
-          matchValue: leave.leave_group_id,
-          status: "PENDING",
-        }),
-      ).rejects.toThrow(/head status must be/)
     })
   })
 
@@ -243,6 +150,7 @@ describe("headApprovalService", () => {
       const [updated] = await offsetService.handleOffsetLeaveDecision({
         groupId: leave.leave_group_id,
         status: "REJECTED",
+        hrNotes: "Not this time",
         hrId: hr.id,
       })
       expect(updated.status).toBe("REJECTED")
@@ -283,6 +191,7 @@ describe("headApprovalService", () => {
       const updated = await offsetService.handleOvertimeDecision({
         requestId: request.id,
         status: "REJECTED",
+        hrNotes: "Not this time",
         hrId: hr.id,
       })
       expect(updated.status).toBe("REJECTED")

@@ -133,13 +133,13 @@ describe("SideNav Component", () => {
     };
 
     vi.spyOn(useNavBadgesModule, "useNavBadges").mockReturnValue({
-      taskApprovals: 5,
-      leaveApprovals: 0,
+      allApprovals: 5,
+      allApprovalsVisible: true,
     });
 
     renderSideNav(user);
 
-    const linkBadge = screen.getByTestId("link-badge-Task Approvals");
+    const linkBadge = screen.getByTestId("link-badge-All");
     expect(linkBadge).toBeInTheDocument();
     expect(linkBadge).toHaveTextContent("5");
   });

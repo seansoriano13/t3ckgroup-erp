@@ -58,8 +58,11 @@ describe("#1319 withdrawn requests", () => {
             head_id: ids.subHead,
             head_status: "PENDING",
         })
+        // Since #1529 the head answers the Approval's head step; writing head_status directly is refused (AP403).
         const client = await clientFor("subHead")
-        const { error } = await client.from("overtime_requests").update({ head_status: "APPROVED" }).eq("id", id)
+        const { error } = await client.rpc("approval_answer", {
+            p_type: "overtime", p_record: id, p_step: "head", p_answer: "approved", p_reason: null, p_detail: {},
+        })
         expect(error).toBeNull()
         expect(await headStatus("overtime_requests", id)).toBe("APPROVED")
     })

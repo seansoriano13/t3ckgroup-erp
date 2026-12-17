@@ -4,8 +4,9 @@
  * approve more hours than were asked for (20270110110000): HR decides.
  */
 import { describe, it, expect, beforeAll, afterEach } from "vitest"
-import { ids, clientFor, ensureCastLoaded } from "./support/cast.js"
+import { ids, ensureCastLoaded } from "./support/cast.js"
 import { serviceClient } from "./support/stack.js"
+import { engineCaller } from "./support/engineCaller.js"
 
 const svc = () => serviceClient()
 const cleanup = []
@@ -49,7 +50,7 @@ function decide(client, id, status, hours) {
 describe("#1318 overtime decision checks", () => {
     it("approves more overtime hours than were requested, since HR decides", async () => {
         const id = await seedOvertime({ employee_id: ids.ordinary, date: "2026-05-22" })
-        const client = await clientFor("hr")
+        const client = engineCaller("hr")
         const { error } = await decide(client, id, "APPROVED_PAID", 30)
         expect(error).toBeNull()
         const { data } = await svc().from("overtime_requests").select("status, approved_hours").eq("id", id).single()
@@ -63,7 +64,7 @@ describe("#1318 overtime decision checks", () => {
             svc().from("employees").update({ offset_hours_balance: before }).eq("id", ids.ordinary),
         )
         const id = await seedOvertime({ employee_id: ids.ordinary, date: "2026-05-23" })
-        const client = await clientFor("hr")
+        const client = engineCaller("hr")
         const { error } = await decide(client, id, "APPROVED_OFFSET", 2)
         expect(error).toBeNull()
         expect(await offsetBalance(ids.ordinary)).toBeCloseTo(before + 2, 2)

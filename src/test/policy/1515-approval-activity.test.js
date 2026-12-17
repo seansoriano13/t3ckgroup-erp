@@ -7,7 +7,7 @@
 import { describe, it, expect, afterAll, afterEach, beforeAll } from "vitest"
 import { clientFor, ensureCastLoaded, ids } from "./support/cast.js"
 import { serviceClient } from "./support/stack.js"
-import { purgeEngine, runApprovalContract, setMode } from "./support/approvalContract.js"
+import { purgeEngine, runApprovalContract } from "./support/approvalContract.js"
 import { MARKER } from "./support/rows.js"
 
 const TYPE = "activity"
@@ -84,7 +84,6 @@ runApprovalContract({
     notAsked: "ordinary",
     cannotRead: "outsider",
     canChange: false,
-    silentBells: 0, // the old way tells HR from the app, not from the database
     setup: async () => {},
     teardown: cleanUp,
     open: () => seed("PENDING_HR"),
@@ -95,6 +94,7 @@ runApprovalContract({
     breakApply: (id) => svc().from("meeting_requests").delete().eq("id", id),
     bells: async (id, who) =>
         (await svc().from("notifications").select("id").eq("reference_id", id).eq("type", "ACTIVITY_APPROVAL_NEEDED").eq("recipient_id", ids[who])).data,
+    oldPathRefused: true, // decide_meeting_request is gone (#1529)
     oldPath: (id, who, a, reason = null) =>
         rpc(who, "decide_meeting_request", { p_request_id: id, p_decision: a === "approved" ? "APPROVE" : "DECLINE", p_note: a === "approved" ? null : (reason ?? "No") }),
     oldFieldWrite: async (id, a) => {
@@ -108,11 +108,9 @@ runApprovalContract({
 
 describe("Activities through the engine", () => {
     beforeAll(async () => {
-        await setMode(TYPE, "live")
     })
     afterEach(cleanUp)
     afterAll(async () => {
-        await setMode(TYPE, "off")
         await cleanUp()
     })
 
@@ -199,8 +197,6 @@ describe("Activities through the engine", () => {
         expect(await waitingFor("superAdmin", id)).toBe(true)
         const own = await answer("hr", id, "approved")
         expect(own.error?.code).toBe("42501")
-        const old = await rpc("hr", "decide_meeting_request", { p_request_id: id, p_decision: "APPROVE", p_note: null })
-        expect(old.error?.code).toBe("42501")
         expect((await row(id)).status).toBe("PENDING_HR")
         expect((await answer("superAdmin", id, "approved")).error).toBeNull()
     })
@@ -224,14 +220,15 @@ describe("Activities through the engine", () => {
         await expect(seed("PENDING_HR", { at })).rejects.toThrow(/already booked/i)
     })
 
-    it("keeps the old function and the engine in step: an old-path answer is not asked for again", async () => {
+    it("returns through the engine with the note, logs the event once, and is not asked for again", async () => {
         const id = await seed()
-        expect((await rpc("hr", "decide_meeting_request", { p_request_id: id, p_decision: "RETURN", p_note: "Fix the time" })).error).toBeNull()
+        expect((await answer("hr", id, "returned", "Fix the time")).error).toBeNull()
         expect(await row(id)).toMatchObject({ status: "RETURNED", return_note: "Fix the time" })
         const { approvals, answers } = await engineRows(id)
         expect(approvals.map((a) => a.state)).toEqual(["returned"])
         expect(answers.filter((a) => a.cleared_at === null).map((a) => [a.answer, a.reason])).toEqual([["returned", "Fix the time"]])
         expect((await events(id)).filter((e) => e.action === "HR_RETURNED")).toHaveLength(1)
-        expect((await rpc("hr", "decide_meeting_request", { p_request_id: id, p_decision: "APPROVE", p_note: null })).error?.message).toMatch(/not waiting/)
+        expect(await waitingFor("hr", id)).toBe(false)
+        expect((await answer("hr", id, "approved")).error).not.toBeNull()
     })
 })

@@ -116,10 +116,13 @@ describe("Submit section 3", () => {
         await onList("s6_approved", "ipasSigner")
         await onList("s6_approved", "outsider")
         const ipas = await costed()
-        const { data } = await sign("outsider", ipas.id, 6, "prepared")
-        // Everyone on the list, whoever else the seed put there, and not the submitter.
-        expect(data.notify_ids).toContain(ids.ipasSigner)
-        expect(data.notify_ids).not.toContain(ids.outsider)
+        const { error } = await sign("outsider", ipas.id, 6, "prepared")
+        expect(error).toBeNull()
+        // The engine asks everyone on the list, whoever else the seed put there, and not the submitter.
+        const asked = ((await svc().from("notifications").select("recipient_id").eq("reference_id", ipas.id)
+            .eq("type", "IPAS_COSTS_APPROVAL_NEEDED")).data ?? []).map((n) => n.recipient_id)
+        expect(asked).toContain(ids.ipasSigner)
+        expect(asked).not.toContain(ids.outsider)
     })
 
     it("has no other sign-off on section 3", async () => {

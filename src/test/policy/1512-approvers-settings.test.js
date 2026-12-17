@@ -8,7 +8,7 @@ import { describe, it, expect, beforeAll, afterAll, afterEach } from "vitest"
 import { clientFor, ensureCastLoaded, ids } from "./support/cast.js"
 import { serviceClient } from "./support/stack.js"
 import { MARKER } from "./support/rows.js"
-import { purgeEngine, setMode } from "./support/approvalContract.js"
+import { purgeEngine } from "./support/approvalContract.js"
 
 const svc = () => serviceClient()
 const rpc = async (who, name, args) => (await clientFor(who)).rpc(name, args)
@@ -37,13 +37,11 @@ const state = async (id) => (await svc().from("purchase_requests").select("appro
 beforeAll(async () => {
     await ensureCastLoaded()
     await setApprovers(ids.ipasSigner)
-    await setMode(TYPE, "live")
 })
 afterAll(async () => {
     await svc().from("approval_steps").delete().eq("type_key", TYPE).neq("key", "approve")
     await svc().from("approval_steps").update({ locked: true, enabled: true, people_needed: 1 }).eq("type_key", TYPE).eq("key", "approve")
     await svc().from("approval_types").update({ blocks_editable: false, no_blocks: false }).eq("key", TYPE)
-    await setMode(TYPE, "off")
     await setApprovers()
     await svc().from("ipas_signer_list_log").delete().in("list_key", ["markup"])
     await svc().from("costing_signer_lists").delete().eq("list_key", "markup")

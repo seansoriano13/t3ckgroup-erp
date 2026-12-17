@@ -6,6 +6,7 @@ import { db } from "@/test/db/store"
 import { waitForNetworkIdle } from "@/test/network"
 import { makeCategory, makeEmployee, makeHead, makeHrEmployee, makeSuperAdmin, seedPipeline } from "@/test/factories"
 import { stubEdgeFunction } from "@/test/msw/server"
+import { actAs } from "@/test/stubs/approvalEngineApply"
 
 /**
  * The task pipeline is the product: INCOMPLETE → AWAITING APPROVAL → head
@@ -101,26 +102,12 @@ describe("taskMutationService", () => {
       })
     })
 
-    it("notifies only the named head when one is reported to", async () => {
-      const otherHead = makeHead({ name: "Other Head", department: "IT" })
-
+    it("leaves telling the head to the approval engine (#1529)", async () => {
       await createTask({ reportedTo: head.id })
       await waitForNetworkIdle()
 
-      const recipients = db.rows("notifications").map((n) => n.recipient_id)
-      expect(recipients).toEqual([head.id])
-      expect(recipients).not.toContain(otherHead.id)
-    })
-
-    it("falls back to the department head when no one is named", async () => {
-      const salesHead = makeHead({ name: "Sales Head", department: "SALES" })
-
-      await createTask()
-      await waitForNetworkIdle()
-
-      const recipients = db.rows("notifications").map((n) => n.recipient_id)
-      expect(recipients).toEqual([head.id])
-      expect(recipients).not.toContain(salesHead.id)
+      // The task's Approval tells the head once it waits for a grade; the app sends nothing of its own.
+      expect(db.rows("notifications").map((n) => n.recipient_id)).not.toContain(head.id)
     })
 
     it("tells the employee when someone else logged the task for them", async () => {
@@ -211,7 +198,7 @@ describe("taskMutationService", () => {
           evaluatedBy: head.id,
           editedBy: head.id,
         }),
-      ).rejects.toThrow(/can only approve tasks from INCOMPLETE or AWAITING APPROVAL/)
+      ).rejects.toThrow(/already been verified by HR/)
     })
 
     it("lets a head re-grade a task HR has not verified yet", async () => {
@@ -264,13 +251,16 @@ describe("taskMutationService", () => {
       const task = await createTask()
       await approveByHead(task.id)
 
+      // Graded, it waits for HR: the head is not asked any more (#1529).
+      actAs(head.id)
       await expect(
         taskMutationService.updateTask(task.id, {
           status: "NOT APPROVED",
+          remarks: "Redo it",
           evaluatedBy: head.id,
           editedBy: head.id,
         }),
-      ).rejects.toThrow(/can only reject tasks from INCOMPLETE or AWAITING APPROVAL/)
+      ).rejects.toThrow(/not asked/)
     })
   })
 
@@ -350,13 +340,16 @@ describe("taskMutationService", () => {
     it("refuses an HR rejection of a task that is not awaiting verification", async () => {
       const task = await createTask()
 
+      // Not graded yet, it waits for the head: HR is not asked (#1529).
+      actAs(hr.id)
       await expect(
         taskMutationService.updateTask(task.id, {
           status: "NOT APPROVED",
           hrVerified: false,
+          hrRemarks: "Missing the receipt",
           editedBy: hr.id,
         }),
-      ).rejects.toThrow(/HR reject requires status=COMPLETE and hrVerified=false/)
+      ).rejects.toThrow(/not asked/)
     })
   })
 
@@ -440,15 +433,14 @@ describe("taskMutationService", () => {
       expect(await readTask(task.id)).toMatchObject({ hr_remarks: "", remarks: "" })
     })
 
-    it("tells the head the task is back for re-evaluation", async () => {
+    it("leaves telling the head it is back to the approval engine (#1529)", async () => {
       await taskMutationService.updateTask(task.id, {
         status: "INCOMPLETE",
         editedBy: employee.id,
       })
       await waitForNetworkIdle()
 
-      const resubmitted = db.rows("notifications").filter((n) => n.title === "Task Resubmitted for Review")
-      expect(resubmitted).toHaveLength(1)
+      expect(db.rows("notifications").filter((n) => n.title === "Task Resubmitted for Review")).toHaveLength(0)
     })
 
     it("calls the second submission a resubmission on the timeline", async () => {
@@ -584,7 +576,7 @@ describe("taskMutationService", () => {
       const ungraded = await createTask()
 
       await expect(taskMutationService.bulkVerifyTasks([ungraded.id], hr.id)).rejects.toThrow(
-        /None of the selected tasks are eligible/,
+        /HR verify requires status=COMPLETE/,
       )
     })
 

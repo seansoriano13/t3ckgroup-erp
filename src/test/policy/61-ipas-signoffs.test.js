@@ -93,6 +93,15 @@ const clearLists = async () => {
     if (error) throw error
 }
 
+/**
+ * The notices the engine sent for an IPAS, of one kind ("IPAS_ORDER_APPROVAL_NEEDED", ...), as sorted recipient ids.
+ * Since the engine the database tells people itself; the functions return no one to tell.
+ */
+const noticesTo = async (ipasId, type) =>
+    ((await svc().from("notifications").select("recipient_id").eq("reference_id", ipasId).eq("type", type)).data ?? [])
+        .map((n) => n.recipient_id)
+        .sort()
+
 const signoffRows = async (ipasId) => {
     const { data, error } = await svc().from("ipas_signoffs").select("*").eq("ipas_id", ipasId).order("signed_at")
     if (error) throw error
@@ -361,18 +370,19 @@ describe("ipas_sign: Prepared", () => {
         await onList("s3_approved", "finance")
         const ipas = await raise()
 
-        const one = await signOk("outsider", ipas.id, 1, "prepared")
-        expect([...one.notify_ids].sort()).toEqual([ids.ipasSigner, ids.superAdmin].sort())
+        // The engine asks the section's list when it is submitted (section 1 is the Order, stored 3 the Payments).
+        await signOk("outsider", ipas.id, 1, "prepared")
+        expect(await noticesTo(ipas.id, "IPAS_ORDER_APPROVAL_NEEDED")).toEqual([ids.ipasSigner, ids.superAdmin].sort())
 
-        const three = await signOk("outsider", ipas.id, 3, "prepared")
-        expect([...three.notify_ids].sort()).toEqual([ids.finance, ids.ipasSigner].sort())
+        await signOk("outsider", ipas.id, 3, "prepared")
+        expect(await noticesTo(ipas.id, "IPAS_PAYMENTS_APPROVAL_NEEDED")).toEqual([ids.finance, ids.ipasSigner].sort())
     })
 
     it("doesn't tell a soft-deleted person on the list", async () => {
         await onList("s1_approved", "deleted")
         const ipas = await raise()
-        const out = await signOk("outsider", ipas.id, 1, "prepared")
-        expect(out.notify_ids).toEqual([ids.ipasSigner])
+        await signOk("outsider", ipas.id, 1, "prepared")
+        expect(await noticesTo(ipas.id, "IPAS_ORDER_APPROVAL_NEEDED")).toEqual([ids.ipasSigner])
     })
 
     it("can't be given twice for a section", async () => {
@@ -547,7 +557,11 @@ describe("ipas_send_back", () => {
 
         expect(error).toBeNull()
         expect(data.cleared_roles).toEqual(["approved", "prepared"])
-        expect(data.preparer_ids).toEqual([ids.outsider])
+        // The engine tells the person who submitted it, with the reason; the function names no one to tell.
+        expect(data.preparer_ids).toEqual([])
+        const told = (await svc().from("notifications").select("recipient_id, message").eq("reference_id", ipas.id)
+            .eq("type", "IPAS_ORDER_APPROVAL_ANSWERED").like("message", "%Supplier is wrong%")).data
+        expect(told.map((n) => n.recipient_id)).toEqual([ids.outsider])
         // Section 3 is untouched.
         expect(await liveKeys(ipas.id)).toEqual(["3/approved", "3/prepared"])
 

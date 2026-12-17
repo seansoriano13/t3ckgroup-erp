@@ -40,7 +40,7 @@ const ANSWERED = { approved: "Approved.", declined: "Declined.", returned: "Retu
 export function EngineQueue({ typeKey = null, typeKeys = null }) {
   const queryClient = useQueryClient();
   const { user } = useAuth();
-  const { live, rows, query, isLoading } = useApprovalWaiting(user);
+  const { mine, rows, query, isLoading } = useApprovalWaiting(user);
   const [view, setView] = useState("ALL");
   const [askedOnly, setAskedOnly] = useState(true);
   const [search, setSearch] = useState("");
@@ -118,7 +118,7 @@ export function EngineQueue({ typeKey = null, typeKeys = null }) {
     }
     // Answered already, or never waiting for me: the record's own window shows it and its answer.
     const [rowType, rowRecord] = recordId.includes("~") ? recordId.split("~") : [null, recordId];
-    const def = (rowType && APPROVAL_TYPES[rowType]) ?? narrowed ?? Object.values(APPROVAL_TYPES).find((d) => live.some((l) => l.key === d.key));
+    const def = (rowType && APPROVAL_TYPES[rowType]) ?? narrowed ?? Object.values(APPROVAL_TYPES).find((d) => mine.some((l) => l.key === d.key));
     if (!def) return;
     showRecord(def, rowRecord, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -152,13 +152,13 @@ export function EngineQueue({ typeKey = null, typeKeys = null }) {
     });
   };
 
-  if (!isLoading && live.length === 0) {
+  if (!isLoading && mine.length === 0) {
     return <NoAccess needs={narrowed ? `a place on the ${narrowed.label} approver list` : "a place on an approver list"} grantedBy="a Super Admin" />;
   }
   if (query.isError) return <ApprovalCenterError message="Approvals could not be loaded." onRetry={query.refetch} />;
   if (isLoading) return <ApprovalCenterLoading label="Approvals" />;
 
-  const typeOptions = [{ value: "ALL", label: "Every type" }, ...live.map((d) => ({ value: d.key, label: d.label }))];
+  const typeOptions = [{ value: "ALL", label: "Every type" }, ...mine.map((d) => ({ value: d.key, label: d.label }))];
   const openItemDef = open ? APPROVAL_TYPES[open.typeKey] : null;
 
   return (
@@ -200,7 +200,7 @@ export function EngineQueue({ typeKey = null, typeKeys = null }) {
                     }}
                   />
                 )}
-                {!narrowed && live.length > 1 && (
+                {!narrowed && mine.length > 1 && (
                   <PillFilter label="Type" icon={<Inbox size={13} className="text-muted-foreground" />} value={type} options={typeOptions} onChange={setType} />
                 )}
               </>

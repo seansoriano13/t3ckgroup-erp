@@ -353,7 +353,7 @@ describe("groupTaskService", () => {
       expect((await groupTaskService.getGroupTaskById(task.id)).status).toBe("ACTIVE")
     })
 
-    it("tells the evaluator once, when the task is ready, and not after every member", async () => {
+    it("tells the evaluator nothing after each member; the approval engine tells them when it is ready (#1529)", async () => {
       const task = await createTask({ evaluatorId: dana.id })
       await waitForNetworkIdle()
       const [first, second] = await membersOf(task.id)
@@ -366,10 +366,10 @@ describe("groupTaskService", () => {
       await groupTaskService.updateMemberStatus(second.id, "DONE", second.employee_id)
       await waitForNetworkIdle()
       expect(notificationsFor(dana.id, "GROUP_MEMBER_DONE")).toEqual([])
-      expect(notificationsFor(dana.id, "GROUP_TASK_AWAITING_EVALUATION")).toHaveLength(1)
+      expect(notificationsFor(dana.id, "GROUP_TASK_AWAITING_EVALUATION")).toEqual([])
     })
 
-    it("tells a creator who is also the evaluator only when the task is ready", async () => {
+    it("tells a creator who is also the evaluator nothing after each member", async () => {
       const task = await createTask()
       await waitForNetworkIdle()
       const [first, second] = await membersOf(task.id)
@@ -380,7 +380,7 @@ describe("groupTaskService", () => {
 
       await groupTaskService.updateMemberStatus(second.id, "DONE", second.employee_id)
       await waitForNetworkIdle()
-      expect(notificationsFor(creator.id, "GROUP_TASK_AWAITING_EVALUATION")).toHaveLength(1)
+      expect(notificationsFor(creator.id, "GROUP_MEMBER_DONE")).toEqual([])
     })
 
     it("still tells the creator and evaluator about every member on an older task", async () => {
@@ -405,7 +405,6 @@ describe("groupTaskService", () => {
 
       const waiting = await groupTaskService.getGroupTaskById(task.id)
       expect(waiting.status).toBe("AWAITING_EVALUATION")
-      expect(notificationsFor(dana.id, "GROUP_TASK_AWAITING_EVALUATION")).toHaveLength(1)
     })
 
     it("refuses to send a task that is not active", async () => {
@@ -511,6 +510,7 @@ describe("groupTaskService", () => {
       const hr = makeHrEmployee({ name: "HR Officer" })
       const task = await createTask()
       const members = await membersOf(task.id)
+      await groupTaskService.rateMembers(task.id, members.map((m) => ({ memberId: m.id, grade: 3 })), creator.id)
       await groupTaskService.rejectGroupTask(task.id, hr.id, "Recount aisle B")
 
       await groupTaskService.rateMembers(
@@ -528,6 +528,8 @@ describe("groupTaskService", () => {
       const hr = makeHrEmployee({ name: "HR Officer" })
       const task = await createTask()
       await groupTaskService.sendToEvaluation(task.id, creator.id)
+      // HR answers once the Evaluator rated (#1529).
+      await groupTaskService.rateMembers(task.id, (await membersOf(task.id)).map((m) => ({ memberId: m.id, grade: 4 })), creator.id)
 
       await groupTaskService.verifyGroupTask(task.id, hr.id, "Checked the counts")
 
@@ -543,6 +545,7 @@ describe("groupTaskService", () => {
       for (const member of members) {
         await groupTaskService.updateMemberStatus(member.id, "DONE", member.employee_id)
       }
+      await groupTaskService.rateMembers(task.id, members.map((m) => ({ memberId: m.id, grade: 4 })), creator.id)
 
       await groupTaskService.rejectGroupTask(task.id, hr.id, "Recount aisle B")
 

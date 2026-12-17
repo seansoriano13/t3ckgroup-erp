@@ -1,6 +1,20 @@
 [
     {
         "date": "2026-12-17",
+        "time": "12:45",
+        "title": "Approvals answered in one place",
+        "version": "1.60.0",
+        "modules": [
+            "approvals"
+        ],
+        "changes": [
+            "Every approval is now answered through the Approval Center or the record's own Your move card. The old ways of answering are switched off, and nothing you answered before is lost.",
+            "To decline a time off or overtime request, use the Approval Center, where you give the reason."
+        ],
+        "link": "/approvals/all"
+    },
+    {
+        "date": "2026-12-17",
         "time": "13:11",
         "title": "More long lists find everything",
         "version": "1.59.0",

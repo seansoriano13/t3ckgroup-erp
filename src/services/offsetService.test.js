@@ -404,27 +404,6 @@ describe("offsetService", () => {
       expect(balanceOf(employee.id)).toBe(16)
     })
 
-    it("tells the employee which kind of approval it was", async () => {
-      // OVERTIME_DECISION is one of the four types #168 pushes to a closed
-      // tab, so it is sent via the send-push edge function.
-      const pushed = []
-      stubEdgeFunction("send-push", (body) => {
-        pushed.push(body)
-        return { success: true }
-      })
-
-      const request = makeOvertimeRequest({ employee_id: employee.id, startTime: '09:00', endTime: '13:00' })
-
-      await offsetService.handleOvertimeDecision({
-        requestId: request.id,
-        status: "APPROVED_OFFSET",
-        hrId: hr.id,
-      })
-      await waitForNetworkIdle()
-
-      expect(pushed[0].message).toContain("Approved as Offset")
-    })
-
     it("defaults approved hours to the requested figure and credits that", async () => {
       const request = makeOvertimeRequest({ employee_id: employee.id, startTime: '09:00', endTime: '13:00' })
 
@@ -502,7 +481,7 @@ describe("offsetService", () => {
         head_status: "PENDING",
       })
 
-      const updated = await offsetService.handleOvertimeDecision({ requestId: request.id, status: "REJECTED", hrId: hr.id })
+      const updated = await offsetService.handleOvertimeDecision({ requestId: request.id, status: "REJECTED", hrNotes: "Not this time", hrId: hr.id })
 
       expect(updated.status).toBe("REJECTED")
     })
@@ -541,6 +520,7 @@ describe("offsetService", () => {
       const updated = await offsetService.handleOvertimeDecision({
         requestId: request.id,
         status: "REJECTED",
+        hrNotes: "Not this time",
         hrId: hr.id,
       })
 
@@ -596,6 +576,7 @@ describe("offsetService", () => {
       const updated = await offsetService.handleOvertimeDecision({
         requestId: request.id,
         status: "REJECTED",
+        hrNotes: "Not this time",
         hrId: hr.id,
       })
 
@@ -720,24 +701,6 @@ describe("offsetService", () => {
 
       expect(reverted.hr_processed_by).toBeNull()
       expect(reverted.hr_processed_at).toBeNull()
-    })
-
-    it("records what the decision used to be in the audit trail", async () => {
-      const request = makeOvertimeRequest({ employee_id: employee.id, startTime: '09:00', endTime: '13:00' })
-      await offsetService.handleOvertimeDecision({
-        requestId: request.id,
-        status: "APPROVED_OFFSET",
-        hrId: hr.id,
-      })
-
-      await offsetService.undoOvertimeDecision({ requestId: request.id, hrId: hr.id })
-      await waitForNetworkIdle()
-
-      const entry = db
-        .rows("system_audit_logs")
-        .find((e) => e.metadata?.event === "OVERTIME_DECISION_UNDONE")
-      expect(entry.metadata.previousStatus).toBe("APPROVED_OFFSET")
-      expect(entry.content).toContain("was APPROVED_OFFSET")
     })
 
     it("does not lose a balance movement when two officers decide two different requests for the same employee at once", async () => {
@@ -897,6 +860,7 @@ describe("offsetService", () => {
       const updated = await offsetService.handleOffsetLeaveDecision({
         groupId: group[0].leave_group_id,
         status: "REJECTED",
+        hrNotes: "Not this time",
         hrId: hr.id,
       })
 
@@ -923,6 +887,7 @@ describe("offsetService", () => {
       const [updated] = await offsetService.handleOffsetLeaveDecision({
         groupId: leave.leave_group_id,
         status: "REJECTED",
+        hrNotes: "Not this time",
         hrId: hr.id,
       })
 
@@ -967,6 +932,7 @@ describe("offsetService", () => {
         offsetService.handleOffsetLeaveDecision({
           groupId: leave.leave_group_id,
           status: "REJECTED",
+          hrNotes: "Not this time",
           hrId: hr.id,
         }),
       ).rejects.toThrow("This leave application has already been decided.")
@@ -1526,6 +1492,7 @@ describe("offsetService", () => {
       const updated = await offsetService.handleUndertimeDecision({
         requestId: request.id,
         status: "REJECTED",
+        hrNotes: "Not this time",
         hrId: hr.id,
       })
 

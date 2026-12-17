@@ -9,6 +9,7 @@
 import { describe, it, expect, beforeAll, afterEach } from "vitest"
 import { ids, clientFor, ensureCastLoaded } from "./support/cast.js"
 import { serviceClient } from "./support/stack.js"
+import { engineCaller } from "./support/engineCaller.js"
 
 const svc = () => serviceClient()
 const cleanup = []
@@ -42,6 +43,19 @@ async function read(table, id) {
     const { data, error } = await svc().from(table).select("*").eq("id", id).single()
     if (error) throw new Error(error.message)
     return data
+}
+
+/**
+ * Since #1529 a person cannot call a decision function (EXECUTE is revoked), and the only way to decide is the
+ * Approval, which asks HR at its "hr" step and refuses the applicant. Both doors, for one person.
+ */
+async function decideBothDoors(who, id, args) {
+    const client = await clientFor(who)
+    const direct = await client.rpc("decide_overtime_request", { p_request_id: id, ...args })
+    const answered = await client.rpc("approval_answer", {
+        p_type: "overtime", p_record: id, p_step: "hr", p_answer: "approved", p_reason: null, p_detail: { credit: "offset" },
+    })
+    return { direct: direct.error, answered: answered.error }
 }
 
 describe("#1318 filing", () => {
@@ -105,7 +119,7 @@ describe("#1318 filing", () => {
 })
 
 describe("#1318 the routed head", () => {
-    it("records the head decision", async () => {
+    it("cannot write the head decision directly: it is answered through the engine (#1529)", async () => {
         const id = await seed("overtime_requests", {
             employee_id: ids.ordinary,
             date: "2026-05-11",
@@ -114,8 +128,8 @@ describe("#1318 the routed head", () => {
         })
         const client = await clientFor("subHead")
         const { error } = await client.from("overtime_requests").update({ head_status: "APPROVED" }).eq("id", id)
-        expect(error).toBeNull()
-        expect((await read("overtime_requests", id)).head_status).toBe("APPROVED")
+        expect(error?.code).toBe("AP403")
+        expect((await read("overtime_requests", id)).head_status).toBe("PENDING")
     })
 
     it("cannot set the HR status", async () => {
@@ -138,15 +152,14 @@ describe("#1318 the routed head", () => {
             head_id: ids.subHead,
             head_status: "APPROVED",
         })
-        const client = await clientFor("subHead")
-        const { error } = await client.rpc("decide_overtime_request", {
-            p_request_id: id,
+        const { direct, answered } = await decideBothDoors("subHead", id, {
             p_status: "APPROVED_PAID",
             p_approved_hours: 30,
             p_hr_notes: null,
             p_hr_id: ids.subHead,
         })
-        expect(error).not.toBeNull()
+        expect(direct).not.toBeNull()
+        expect(answered?.code).toBe("42501")
         const row = await read("overtime_requests", id)
         expect(row.status).toBe("PENDING")
         expect(row.approved_hours).toBeNull()
@@ -193,15 +206,14 @@ describe("#1318 the requester", () => {
             date: "2026-05-20",
             head_status: "APPROVED",
         })
-        const client = await clientFor("leaveManager")
-        const { error } = await client.rpc("decide_overtime_request", {
-            p_request_id: id,
+        const { direct, answered } = await decideBothDoors("leaveManager", id, {
             p_status: "APPROVED_PAID",
             p_approved_hours: 2,
             p_hr_notes: null,
             p_hr_id: ids.leaveManager,
         })
-        expect(error).not.toBeNull()
+        expect(direct).not.toBeNull()
+        expect(answered?.code).toBe("42501")
         expect((await read("overtime_requests", id)).status).toBe("PENDING")
     })
 
@@ -211,7 +223,7 @@ describe("#1318 the requester", () => {
             date: "2026-05-21",
             head_status: "APPROVED",
         })
-        const client = await clientFor("hr")
+        const client = engineCaller("hr")
         const { error } = await client.rpc("decide_overtime_request", {
             p_request_id: id,
             p_status: "APPROVED_PAID",

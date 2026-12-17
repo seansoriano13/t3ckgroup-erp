@@ -91,6 +91,25 @@ const signoffs = async (ipasId) => {
 const liveKeys = async (ipasId) =>
     (await signoffs(ipasId)).filter((r) => !r.cleared_at).map((r) => `${r.section}/${r.role}`).sort()
 
+/**
+ * Filing's one Check, as the app gives it (#1173): `ipas_sign_check`, an answer to the Filing Approval. It gives
+ * whichever of Received, Noted and Checked are still missing; since #1529 it is the only way to complete the three.
+ */
+async function checkOk(who, ipasId) {
+    const { data, error } = await rpc(who, "ipas_sign_check", { p_ipas_id: ipasId })
+    if (error) throw new Error(`ipas_sign_check ${who}: ${error.message}`)
+    return data
+}
+
+/**
+ * Who the engine told that an IPAS Approval was answered, for answers whose notice carries `text` (the reason), as
+ * sorted ids. Since the engine the database tells them itself; the functions name only the others.
+ */
+const answeredNoticesTo = async (ipasId, type, text) =>
+    ((await svc().from("notifications").select("recipient_id").eq("reference_id", ipasId).eq("type", type).like("message", `%${text}%`)).data ?? [])
+        .map((n) => n.recipient_id)
+        .sort()
+
 async function events(ipasId, ...kinds) {
     let query = svc().from("ipas_events").select("*").eq("ipas_id", ipasId).order("created_at")
     if (kinds.length) query = query.in("kind", kinds)
@@ -135,7 +154,7 @@ async function opened() {
 async function receivedNotedChecked(ipas) {
     await signOk("ipasSigner", ipas.id, 7, "received")
     await signOk("superAdmin", ipas.id, 7, "noted")
-    await signOk("finance", ipas.id, 7, "checked")
+    await checkOk("finance", ipas.id)
 }
 
 // A one-pixel PNG, small enough for the bucket's limit.
@@ -267,8 +286,9 @@ describe("sending back section 7", () => {
         const { data, error } = await sendBack("finance", ipas.id, 7, "Wrong landed cost split")
         expect(error).toBeNull()
         expect(data.cleared_roles).toEqual(["checked", "noted", "received"])
-        expect([...data.notify_ids].sort()).toEqual([ids.ipasSigner, ids.superAdmin].sort())
-        expect(data.notify_ids).not.toContain(ids.finance)
+        // The engine tells the people who gave the Check, not the one sending it back; the function names no one.
+        expect(data.notify_ids).toEqual([])
+        expect(await answeredNoticesTo(ipas.id, "IPAS_FILING_APPROVAL_ANSWERED", "Wrong landed cost split")).toEqual([ids.ipasSigner, ids.superAdmin].sort())
 
         expect(await liveKeys(ipas.id)).toEqual(["1/approved", "1/prepared", "3/approved", "3/prepared", "6/approved", "6/prepared", "8/approved"])
         const cleared = (await signoffs(ipas.id)).filter((r) => r.section === 7)
@@ -293,7 +313,7 @@ describe("sending back section 7", () => {
         const back = await sendBack("hr", ipas.id, 7, "Hold on")
         expect(back.error).toBeNull()
         expect(back.data.cleared_roles).toEqual(["received"])
-        expect(back.data.notify_ids).toEqual([ids.ipasSigner])
+        expect(await answeredNoticesTo(ipas.id, "IPAS_FILING_APPROVAL_ANSWERED", "Hold on")).toEqual([ids.ipasSigner])
     })
 
     it("doesn't tell the person who sent it back about their own sign-off", async () => {
@@ -370,8 +390,9 @@ describe("returning section 1 or 3 after section 4 has begun", () => {
         expect(back.error).toBeNull()
         expect(back.data.cleared_roles).toEqual(["approved", "prepared"])
         expect(back.data.cleared_section_7).toEqual(["checked", "noted", "received"])
-        // The preparer is told, and so is each person whose section 4 sign-off went (not the sender).
-        expect([...back.data.notify_ids].sort()).toEqual([ids.outsider, ids.superAdmin, ids.finance].sort())
+        // Each person whose section 4 sign-off went is named (not the sender); the engine tells the preparer, with the reason.
+        expect([...back.data.notify_ids].sort()).toEqual([ids.superAdmin, ids.finance].sort())
+        expect(await answeredNoticesTo(ipas.id, "IPAS_ORDER_APPROVAL_ANSWERED", "Wrong supplier")).toEqual([ids.outsider])
         expect(await liveKeys(ipas.id)).toEqual(["3/approved", "3/prepared", "6/approved", "6/prepared", "8/approved"])
 
         const history = await signoffs(ipas.id)

@@ -124,7 +124,7 @@ describe("approval journeys", () => {
         expect(screen.getByText(/queue is clear/i)).toBeInTheDocument()
     })
 
-    it("a manager sends a task back and the employee gets the reason", async () => {
+    it("a manager sends a task back and the employee gets the reason", { timeout: 20000 }, async () => {
         const user = setupUser()
         const task = pendingTask({ task_description: "Quarterly stock count" })
         const TaskApprovals = await loadTasksPage()

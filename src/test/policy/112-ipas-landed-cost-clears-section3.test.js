@@ -56,6 +56,16 @@ async function raise() {
 }
 
 const sign = (who, ipasId, section, role) => rpc(who, "ipas_sign", { p_ipas_id: ipasId, p_section: section, p_role: role })
+/**
+ * Filing's one Check, as the app gives it (#1173): `ipas_sign_check`, an answer to the Filing Approval. It gives
+ * whichever of Received, Noted and Checked are still missing; since #1529 it is the only way to complete the three.
+ */
+async function checkOk(who, ipasId) {
+    const { data, error } = await rpc(who, "ipas_sign_check", { p_ipas_id: ipasId })
+    if (error) throw new Error(`ipas_sign_check ${who}: ${error.message}`)
+    return data
+}
+
 async function signOk(who, ipasId, section, role) {
     const { data, error } = await sign(who, ipasId, section, role)
     if (error) throw new Error(`ipas_sign ${who} ${section}/${role}: ${error.message}`)
@@ -356,7 +366,7 @@ describe("Return and Undo approval on section 3", () => {
         const ipas = await approvedAll()
         await signOk("ipasSigner", ipas.id, 7, "received")
         await signOk("superAdmin", ipas.id, 7, "noted")
-        await signOk("finance", ipas.id, 7, "checked")
+        await checkOk("finance", ipas.id)
         return ipas
     }
 
@@ -366,7 +376,11 @@ describe("Return and Undo approval on section 3", () => {
         expect(error).toBeNull()
         expect(data.cleared_roles).toEqual(["approved", "prepared"])
         expect(data.cleared_section_7).toEqual(["checked", "noted", "received"])
-        expect([...data.notify_ids].sort()).toEqual([ids.outsider, ids.superAdmin, ids.finance].sort())
+        // Each person whose section 4 sign-off went is named (not the sender); the engine tells the submitter, with the reason.
+        expect([...data.notify_ids].sort()).toEqual([ids.superAdmin, ids.finance].sort())
+        const told = ((await svc().from("notifications").select("recipient_id").eq("reference_id", ipas.id)
+            .eq("type", "IPAS_COSTS_APPROVAL_ANSWERED").like("message", "%Freight is wrong%")).data ?? []).map((n) => n.recipient_id)
+        expect(told).toEqual([ids.outsider])
         expect(await liveKeys(ipas.id)).toEqual([...OTHERS].sort())
 
         const cleared = (await signoffs(ipas.id)).filter((r) => r.cleared_at)
