@@ -119,6 +119,12 @@ local `attachments` bucket (`supabase/config.toml`), so `pnpm dev` never writes
 to the company's Cloudinary account (issue #894).
 
 
+### History lines
+
+Every action a user takes leaves a history line on the record (who, what, when, old → new), written by
+the database function that makes the change. Any new or changed write path needs one: the rule is in
+`CODING_STANDARDS.md` ("History lines"), the reasons in ADR 0061.
+
 ### Review standards
 
 `CODING_STANDARDS.md` holds the judgement rules the reviewer applies: the render path must not throw, migration review points, data access, changelog wording. Read it when a change touches one of those.

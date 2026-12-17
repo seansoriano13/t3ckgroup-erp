@@ -32,6 +32,14 @@ Code and scripts reach the local Supabase stack only. Only the scripts named in 
 ("Local-first development") may touch the staging or production database, and none may delete
 production data.
 
+## History lines
+
+Every create, change or delete a person makes leaves a history line on the record: who, what, when,
+and old → new for a change, readable without the code. The database function that makes the change
+writes it, in the same transaction, to the record's history (its events table, chat or timeline) and
+to the Activity Log when the module writes there. A policy test reads the line back. New and changed
+write paths follow this; an older one catches up when touched. See `docs/adr/0061-every-user-action-leaves-a-history-line.md`.
+
 ## Changelog
 
 A change to what a user sees or can do needs an entry in `src/data/changelog.json`
