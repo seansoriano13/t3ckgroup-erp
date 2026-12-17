@@ -412,7 +412,7 @@ function TransmittalPage({ onClose }) {
               Back to {backToIpas.number}
             </Button>
           )}
-          {rights.draft && rights.canChange && !editing && (
+          {t.state !== TRANSMITTAL_STATE.CANCELLED && rights.canChange && !editing && (
             <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
               <Pencil size={14} />
               Edit
