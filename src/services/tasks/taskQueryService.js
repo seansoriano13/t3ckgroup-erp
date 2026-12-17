@@ -1,6 +1,7 @@
 import { supabase } from "../../lib/supabase";
 import { HIDDEN_TASK_STATUS_FILTER, TASK_STATUS } from "../../constants/status";
 import { countChecklist } from "../../utils/checklist";
+import { fetchAllRowsIn } from "../../lib/fetchAllRows";
 
 /**
  * Backward-compatible field resolution for the checklist/description split.
@@ -128,6 +129,13 @@ const TASK_LIST_SELECT = `
         categories(description)
 `;
 
+// The same columns, with the task owner joined as a filter: a department or
+// sub-department filter on `creator` keeps only tasks whose owner matches.
+const TASK_LIST_SELECT_BY_TEAM = TASK_LIST_SELECT.replace(
+  "creator:employees!tasks_logged_by_fk(",
+  "creator:employees!tasks_logged_by_fk!inner(",
+);
+
 function mapTaskRow(task) {
   return {
     id: task.id,
@@ -172,12 +180,29 @@ function mapTaskRow(task) {
 
 export const taskQueryService = {
   // 1. HR/HEAD VIEW: Get everything
-  async getAllTasks({ from = null, to = null, createdFrom = null, createdTo = null } = {}) {
-    const buildQuery = (opts) => supabase
-      .from("tasks")
-      .select(TASK_LIST_SELECT, opts)
-      .not("status", "in", HIDDEN_TASK_STATUS_FILTER)
-      .order("created_at", { ascending: false });
+  // `loggedBy`, `department` and `subDepartment` narrow the list to whose
+  // tasks they are on the server, so a page of 100 holds 100 of those people's
+  // tasks rather than the company's newest 100 with most of them filtered away.
+  async getAllTasks({
+    from = null,
+    to = null,
+    createdFrom = null,
+    createdTo = null,
+    loggedBy = null,
+    department = null,
+    subDepartment = null,
+  } = {}) {
+    const byTeam = Boolean(department || subDepartment);
+    const buildQuery = (opts) => {
+      let query = supabase
+        .from("tasks")
+        .select(byTeam ? TASK_LIST_SELECT_BY_TEAM : TASK_LIST_SELECT, opts)
+        .not("status", "in", HIDDEN_TASK_STATUS_FILTER);
+      if (loggedBy) query = query.eq("logged_by", loggedBy);
+      if (department) query = query.eq("creator.department", department);
+      if (subDepartment) query = query.eq("creator.sub_department", subDepartment);
+      return query.order("created_at", { ascending: false });
+    };
 
     const data = await fetchRows(buildQuery, { from, to, createdFrom, createdTo });
 
@@ -345,14 +370,18 @@ export const taskQueryService = {
   // 2.3. MANAGER REPLIES: Fetch all task IDs where the current user has any activity entry
   async getManagerRepliesForTasks(taskIds, userId) {
     if (!taskIds?.length || !userId) return new Set();
-    const { data, error } = await supabase
-      .from("task_activity")
-      .select("task_id")
-      .eq("author_id", userId);
-    if (error) throw error;
-    // No task_id "in" filter: hundreds of ids make the URL too long. Intersect here.
-    const wanted = new Set(taskIds);
-    return new Set((data || []).map((r) => r.task_id).filter((id) => wanted.has(id)));
+    // Only the waiting tasks' entries, 100 ids a request so the address stays
+    // short, each read in pages. Reading every entry this person ever wrote
+    // stopped at 1,000 rows, so a busy head's replies went missing.
+    const data = await fetchAllRowsIn(taskIds, (chunk) =>
+      supabase
+        .from("task_activity")
+        .select("id, task_id")
+        .eq("author_id", userId)
+        .in("task_id", chunk)
+        .order("id", { ascending: true }),
+    );
+    return new Set(data.map((r) => r.task_id));
   },
 
   // 2.5. SINGLE FETCH: Get one task by ID (for deep linking)
