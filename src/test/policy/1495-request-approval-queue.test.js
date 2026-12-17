@@ -1,6 +1,6 @@
 /**
  * Request approval, the Approval Center tab (#1495, spec #1493): who is asked when a request opens, and
- * who reads the waiting list. `ipasSigner` is the Request approver; `ordinary` opens requests; `outsider`
+ * who reads the waiting list. Since #1529 the list is the engine's (approval_waiting_for_me). `ipasSigner` is the Request approver; `ordinary` opens requests; `outsider`
  * is not on the list. 20261231090000_1495_request_approval_queue.sql
  */
 import { describe, it, expect, beforeAll, afterAll, afterEach } from "vitest"
@@ -29,9 +29,9 @@ const setApprovers = async (...people) => {
 const bells = async (id, recipient) =>
     (await svc().from("notifications").select("id").eq("reference_id", id).eq("type", "PURCHASE_REQUEST_APPROVAL_NEEDED").eq("recipient_id", recipient)).data
 const queue = async (who) => {
-    const { data, error } = await rpc(who, "purchase_request_approval_queue")
+    const { data, error } = await rpc(who, "approval_waiting_for_me", { p_type: "request_approval" })
     if (error) throw new Error(error.message)
-    return data.map((r) => r.id)
+    return data.map((r) => r.record_id)
 }
 
 beforeAll(async () => {

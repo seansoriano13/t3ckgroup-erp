@@ -1,30 +1,26 @@
 import { approvalService } from "./approvalService";
 
 /**
- * Group Tasks in the approval engine (#1522, spec #1508): the bridge the Group Task service uses for the
- * Evaluator's rating and HR's verification or return once the type is Live. While it is Off or Silent none of
- * this runs and the old functions answer as before.
+ * Group Tasks in the approval engine (#1522, #1529, spec #1508): the bridge the Group Task service uses for the
+ * Evaluator's rating and HR's verification or return. The engine is the only way to answer.
  *
  * The database writes the members' grades, the history lines and the notices, so the service skips its own.
  */
 export const GROUP_TASK_TYPE = "group_task";
 
-/** True once Group Tasks are Live. A read that fails counts as Off, so the old path stays. */
-export const isGroupTaskEngineLive = async () => (await approvalService.mode(GROUP_TASK_TYPE)) === "live";
-
 /**
- * Whether this person's answer at `step` goes through the engine: the type is Live, the Approval waits at
- * that step, and they may answer it. Anything else (a task with no Approval yet, a manager rating for the
- * Evaluator, rating again while HR waits) keeps the old function, which the engine follows.
+ * Whether a rating is the Evaluator's answer, which goes through the engine (whoever may manage Group Tasks may
+ * give it, as before). The one exception is changing the grades while HR waits: the answer stays a yes and only its
+ * grades change, so the Group Task's own function saves them. A read that fails counts as an answer, so the engine
+ * gives the refusal if there is one.
  */
-export async function engineTakes(groupTaskId, step) {
+export async function ratingIsAnAnswer(groupTaskId) {
   try {
-    if (!(await isGroupTaskEngineLive())) return false;
     const approval = await approvalService.forRecord(GROUP_TASK_TYPE, groupTaskId);
     const current = approval?.steps?.[(approval.current_step ?? 1) - 1];
-    return approval?.state === "waiting" && !!approval.can_answer && current?.key === step;
+    return !(approval?.state === "waiting" && current?.key === "verify");
   } catch {
-    return false;
+    return true;
   }
 }
 

@@ -13,7 +13,7 @@ import { clientFor, ensureCastLoaded, ids } from "./support/cast.js"
 import { serviceClient } from "./support/stack.js"
 import { MARKER, makeSor } from "./support/rows.js"
 import { purgeCostingForSors } from "./support/costing.js"
-import { purgeEngine, runApprovalContract, setMode } from "./support/approvalContract.js"
+import { purgeEngine, runApprovalContract } from "./support/approvalContract.js"
 
 const svc = () => serviceClient()
 const rpc = async (who, name, args) => (await clientFor(who)).rpc(name, args)
@@ -97,7 +97,6 @@ runApprovalContract({
     yes: "approved",
     no: "declined",
     yesReason: "Go ahead",
-    oldBell: false,
     asked: "ipasSigner",
     notAsked: "ordinary",
     cannotRead: "ordinary",
@@ -112,6 +111,7 @@ runApprovalContract({
     // A Go with no approved evaluation: Apply refuses it, the engine's own checks pass.
     breakApply: (sor) => unevaluate(sor),
     bells: (sor, who) => bells(sor, "BID_DECISION_APPROVAL_NEEDED", ids[who]),
+    oldPathRoutes: true,
     oldPath: (sor, who, a, reason = "Go ahead") => decide(who, sor, VERDICT[a], reason),
     oldFieldWrite: async (sor) => {
         await asSvc(
@@ -127,13 +127,11 @@ describe("Bid Decision through the engine", () => {
         await setup()
     })
     afterAll(async () => {
-        await setMode("bid_decision", "off")
         await purgeEngine("bid_decision")
         await teardown()
     })
 
     it("opens when every Tender Line has a Final Offer, tells the deciders, and closes and reopens with the sheet", async () => {
-        await setMode("bid_decision", "live")
         const sor = await open({ ready: false })
         expect((await engine(sor)).approvals).toHaveLength(0)
         await price(sor, 1000)
@@ -142,9 +140,6 @@ describe("Bid Decision through the engine", () => {
         expect(await bells(sor, "BID_DECISION_APPROVAL_NEEDED", ids.dealOwner)).toHaveLength(0)
         const { data: rows } = await rpc("ipasSigner", "approval_waiting_for_me", { p_type: "bid_decision" })
         expect(rows.find((r) => r.record_id === sor)).toMatchObject({ type_label: "Bid Decision", step_word: "Decide" })
-        // The old page lists the same sheet.
-        const { data: pending } = await rpc("ipasSigner", "costing_pending_bid_decisions")
-        expect(pending.some((p) => p.matrix_id === matrixOf(sor))).toBe(true)
 
         // An offer taken away: nothing to decide, the round closes. Put back, a new round opens.
         await unprice(sor)
@@ -154,7 +149,6 @@ describe("Bid Decision through the engine", () => {
     })
 
     it("takes Go, No-go and Revise, each with a reason, and refuses one without", async () => {
-        await setMode("bid_decision", "live")
         const sor = await open()
         // No-go and Revise need a reason in the engine's words; a Go needs one too, in the module's.
         for (const a of ["declined", "returned"]) {
@@ -182,7 +176,6 @@ describe("Bid Decision through the engine", () => {
     })
 
     it("lets a Super Admin decide, and refuses the Deal Team, in the engine and the old way", async () => {
-        await setMode("bid_decision", "live")
         const sor = await open()
         const { data: asked } = await rpc("superAdmin", "approval_waiting_for_me", { p_type: "bid_decision" })
         expect(asked.some((r) => r.record_id === sor)).toBe(true)
@@ -199,7 +192,6 @@ describe("Bid Decision through the engine", () => {
     })
 
     it("refuses a Go without the evaluation, and any decision without every Final Offer, in the module's own words", async () => {
-        await setMode("bid_decision", "live")
         const noEval = await open({ evaluated: false })
         const refused = await answer("ipasSigner", noEval, "approved", "Go ahead")
         expect(refused.error?.message).toBe("costing_bid: approve the Evaluation of Specification first")
@@ -216,7 +208,6 @@ describe("Bid Decision through the engine", () => {
     })
 
     it("locks the sheet on a Go; unlocking takes it back with a reason, keeps the decision, and it can be decided again", async () => {
-        await setMode("bid_decision", "live")
         const sor = await open()
         expect((await answer("ipasSigner", sor, "approved", "Go ahead")).error).toBeNull()
         const locked = await answer("ipasSigner", sor, "returned", "Changed my mind")
@@ -244,7 +235,6 @@ describe("Bid Decision through the engine", () => {
     })
 
     it("clears a decision when a Final Offer changes, as today, and asks the deciders again", async () => {
-        await setMode("bid_decision", "live")
         const sor = await open()
         expect((await answer("ipasSigner", sor, "returned", "Revise the offer")).error).toBeNull()
         expect((await engine(sor)).approvals[0].state).toBe("returned")
@@ -264,7 +254,6 @@ describe("Bid Decision through the engine", () => {
     })
 
     it("tells the Deal Team of a No-go and a Revise as today, and of a Go not at all, with no second notice", async () => {
-        await setMode("bid_decision", "live")
         const sor = await open()
         const heard = async (who) => (await svc().from("notifications").select("type, title").eq("reference_id", sor).eq("recipient_id", ids[who]).like("type", "%BID%")).data ?? []
         expect((await answer("ipasSigner", sor, "returned", "Revise it")).error).toBeNull()
@@ -280,7 +269,6 @@ describe("Bid Decision through the engine", () => {
     })
 
     it("meets the Go lock for the stage condition and the Closed Book as it did", async () => {
-        await setMode("bid_decision", "live")
         const sor = await open()
         expect((await answer("ipasSigner", sor, "approved", "Go ahead")).error).toBeNull()
         const { data: read } = await rpc("ipasSigner", "costing_matrix_read", { p_opportunity_id: sor })
@@ -289,19 +277,6 @@ describe("Bid Decision through the engine", () => {
         // The sheet is locked: a price change is refused by the module's own lock.
         const { error } = await rpc("dealOwner", "costing_set_money", { p_table: "costing_tender_line_prices", p_row: sheets.get(sor).lineId, p_patch: { final_offer_unit: 1 } })
         expect(error).not.toBeNull()
-    })
-
-    it("keeps today's functions unchanged while Off and Silent, and the engine follows in Silent", async () => {
-        for (const mode of ["off", "silent"]) {
-            await setMode("bid_decision", mode)
-            const sor = await open()
-            expect((await decide("ipasSigner", sor, "revise", "Look again")).error, mode).toBeNull()
-            expect((await decide("ipasSigner", sor, "go", "Go ahead")).error, mode).toBeNull()
-            expect((await rpc("ipasSigner", "costing_unlock_bid", { p_matrix_id: matrixOf(sor), p_reason: "Unlock" })).error, mode).toBeNull()
-            expect((await decisions(sor)).map((d) => [d.verdict, d.cleared_at !== null]), mode).toEqual([["revise", true], ["go", true]])
-            const { approvals } = await engine(sor)
-            expect(approvals.map((a) => a.state), mode).toEqual(mode === "off" ? [] : ["waiting"])
-        }
     })
 
     it("lets nobody pick block or warn for it", async () => {

@@ -12,7 +12,7 @@ const auth = vi.hoisted(() => ({ user: null }))
 vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ user: auth.user, isAuthLoading: false }) }))
 
 /**
- * Time off in the Approval Center (#1523, spec #1508): once a Time off type is Live, the head sees it on
+ * Time off in the Approval Center (#1523, spec #1508): the head sees it on
  * the All page and on the Leaves page (the same page narrowed), and answers from the row or the panel.
  * What the engine enforces (who may answer, the reason, the balances) is proven in the policy tier.
  */
@@ -20,11 +20,10 @@ vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ user: auth.user, isA
 const GROUP = "11111111-1111-4111-8111-111111111111"
 let answers
 
-const stubTimeOff = ({ mode = "live", stepKey = "head" } = {}) => {
+const stubTimeOff = ({ stepKey = "head" } = {}) => {
   answers = []
-  stubRpc("approval_mode", (args) => (String(args.p_type).endsWith("_leave") ? mode : "off"))
   stubRpc("approval_waiting_for_me", (args) => {
-    if (mode !== "live" || (args?.p_type && args.p_type !== "offset_leave")) return []
+    if (args?.p_type && args.p_type !== "offset_leave") return []
     return [
       {
         approval_id: "approval-1",
@@ -44,7 +43,6 @@ const stubTimeOff = ({ mode = "live", stepKey = "head" } = {}) => {
   stubRpc("approval_for_record", () => ({
     approval_id: "approval-1",
     type: "offset_leave",
-    mode,
     round: 1,
     state: "waiting",
     current_step: stepKey === "head" ? 1 : 2,
@@ -86,7 +84,7 @@ describe("Time off in the Approval Center", () => {
     expect(answers[0]).toMatchObject({ p_type: "offset_leave", p_record: GROUP, p_step: "head", p_answer: "approved", p_reason: null })
   })
 
-  it("the Leaves page is the same page narrowed to Time off once a type is Live", async () => {
+  it("the Leaves page is the same page narrowed to Time off", async () => {
     stubTimeOff()
     renderAt("/approvals/leaves")
     expect(await screen.findByText("8 hrs Offset")).toBeInTheDocument()
@@ -101,10 +99,4 @@ describe("Time off in the Approval Center", () => {
     expect(decline).toBeDisabled()
   })
 
-  it("shows nothing for Time off while the types are Off", async () => {
-    stubTimeOff({ mode: "off" })
-    renderAt("/approvals/all")
-    expect(await screen.findByText("You don't have access to this page")).toBeInTheDocument()
-    expect(screen.queryByText("8 hrs Offset")).not.toBeInTheDocument()
-  })
 })

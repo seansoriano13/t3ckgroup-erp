@@ -14,7 +14,7 @@
 import { describe, it, expect, afterAll, beforeAll } from "vitest"
 import { clientFor, ensureCastLoaded, ids } from "./support/cast.js"
 import { serviceClient, sql } from "./support/stack.js"
-import { purgeEngine, runApprovalContract, setMode } from "./support/approvalContract.js"
+import { purgeEngine, runApprovalContract } from "./support/approvalContract.js"
 import { raiseAsPurchaser } from "./support/ipas.js"
 
 const svc = () => serviceClient()
@@ -143,8 +143,7 @@ runApprovalContract({
     notAsked: "ordinary",
     cannotRead: "ordinary",
     canChange: true,
-    silentBells: 0, // the old way tells people from the app, not from the database
-    oldBell: false,
+    oldPathRoutes: true,
     setup,
     teardown: cleanUp,
     open: () => openAtSecondCheck(),
@@ -170,28 +169,13 @@ runApprovalContract({
             .eq("id", id)
         if (error) throw error
     },
-    twoStep: {
-        steps: ["warehouse_checking", "check_by_first", "check_by_second"],
-        open: () => submittedSlip({ check_technical: false }),
-        answerFirst: async (id) => {
-            await toAwaitingCheck(id)
-        },
-        answerLast: async (id) => {
-            const first = await rpc("dealOwner", "transmittal_check", { p_transmittal_id: id, p_slot: 1 })
-            if (first.error) throw first.error
-            const second = await rpc("checkByTwo", "transmittal_check", { p_transmittal_id: id, p_slot: 2 })
-            if (second.error) throw second.error
-        },
-    },
 })
 
 describe("The Transmittal through the engine", () => {
     beforeAll(async () => {
         await setup()
-        await setMode(TYPE, "live")
     })
     afterAll(async () => {
-        await setMode(TYPE, "off")
         await cleanUp()
     })
 

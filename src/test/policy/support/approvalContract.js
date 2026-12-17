@@ -1,8 +1,9 @@
 /**
  * The shared contract suite for the approval engine (#1509, spec #1508, ADR 0057).
  *
- * Every Approval type runs the same checks; a new type only adds its own fixture. It leaves out
- * Silent, which has its own suite. See "Adding an Approval type to the contract" in docs/testing.md.
+ * Every Approval type runs the same checks; a new type only adds its own fixture. Since #1529 the engine is the
+ * only way to answer: a module's old decision function and a direct write to its fields are refused by the
+ * database. See "Adding an Approval type to the contract" in docs/testing.md and docs/approvals/adding-a-type.md.
  *
  * A fixture says how to open a record of the type and how to read the module's own fields:
  *
@@ -17,33 +18,37 @@
  *   breakApply(id) makes the module refuse the next answer (Apply raises), without touching the engine
  *   bells(id, who) the "needs your approval" notices the cast key `who` holds for the record
  *   setup()/teardown()  once per file (who is asked, and so on)
- *   oldPath(id, who, answer, reason)  answers through the module's old path (the old function)
- *   oldFieldWrite(id, answer)         writes the module's fields directly, as an old copy of the app does
+ *   oldPath(id, who, answer, reason)  answers through the module's own function, as an old copy of the app does
+ *   oldPathRoutes  true when that function is the module's button and answers through the engine (ipas_sign,
+ *                  transmittal_check, ...); false when it is an old decision function the database now refuses
+ *   oldFieldWrite(id, answer)         writes the module's fields directly; the database refuses it
  *   yesDetail      optional: the detail sent with every yes (a task's grade)
  *   yesReason      optional: the reason sent with every yes that is given none (a Go needs one)
  *   canChange      whether an answer can change or be taken back
  *   no             null for a type whose step only allows a yes (the no checks are skipped)
- *   oldBell        false when the old way sends no "needs your approval" notice (default true)
- *   twoStep        optional, for a type with more than one step: { open(), answerFirst(id), answerLast(id), steps: [first, last] }.
- *                  open() makes a record that waits at the first step; answerFirst/answerLast answer each step through
- *                  the module's old path (no engine). The catch-up check then proves every step is caught up, not only the first.
- *                  The checks count only the answers of stepKey, so a record that opens with an earlier step already
- *                  answered (a task the head graded, waiting for HR) is read the same as a one-step record.
  *   openBell       false for a type whose Approval opens without telling anyone (IPAS Delivery opens when the IPAS is raised and
  *                  is listed once the sign-off can be given), which skips the "tells the people asked once" check
- *   silentBells    optional: how many "needs your approval" notices the old way holds in the database (default 1;
- *                  0 where the old way tells people from the app, not the database)
+ *
+ * The checks count only the answers of stepKey, so a record that opens with an earlier step already answered (a task
+ * the head graded, waiting for HR) is read the same as a one-step record.
  */
 import { describe, it, expect, beforeAll, afterAll } from "vitest"
 import { clientFor, ensureCastLoaded, ids } from "./cast.js"
-import { serviceClient, sql } from "./stack.js"
+import { serviceClient } from "./stack.js"
 
 const svc = () => serviceClient()
 const rpc = async (who, name, args) => (await clientFor(who)).rpc(name, args)
 
-export const setMode = async (typeKey, mode) => {
-    const { error } = await svc().rpc("approval_set_mode", { p_type: typeKey, p_mode: mode })
-    if (error) throw new Error(`approval_set_mode: ${error.message}`)
+/** The database's refusal of an answer given outside the engine (#1529). */
+export const OLD_PATH_REFUSED = /Answers are given in Approvals/
+
+/** The error a call gave, whether it returned one ({ error }) or threw it; null when it worked. */
+export const errorOf = async (fn) => {
+    try {
+        return (await fn())?.error ?? null
+    } catch (e) {
+        return e
+    }
 }
 
 /** Teardown: the engine's rows for a type (they point at employees, which the cast teardown deletes). */
@@ -76,10 +81,8 @@ export function runApprovalContract(fx) {
         beforeAll(async () => {
             await ensureCastLoaded()
             await fx.setup()
-            await setMode(fx.typeKey, "live")
         })
         afterAll(async () => {
-            await setMode(fx.typeKey, "off")
             await fx.teardown()
             await purgeEngine(fx.typeKey)
         })
@@ -202,207 +205,42 @@ export function runApprovalContract(fx) {
             expect((await rpc(fx.notAsked, "approval_take_back", { p_type: fx.typeKey, p_record: id, p_step: fx.stepKey, p_reason: "x" })).error).not.toBeNull()
         })
 
-        it("reaches the engine once when answered through the old path", async () => {
+        it.runIf(fx.oldPathRoutes)("answers through the engine when the module's own button is used, once", async () => {
             const id = await fx.open()
             expect((await fx.oldPath(id, fx.asked, fx.yes)).error).toBeNull()
             expect((await fx.fields(id)).state).toBe(fx.yes)
             const { approvals, answers } = await engineRows(id)
             expect(approvals).toHaveLength(1)
-            expect(answers.filter((a) => a.cleared_at === null)).toHaveLength(1)
+            expect(approvals[0].state).toBe(fx.yes)
+            const held = answers.filter((a) => a.cleared_at === null)
+            expect(held).toHaveLength(1)
+            expect(held[0].answered_by).toBe(ids[fx.asked])
         })
 
-        it("catches a direct write to the module's fields (an old copy of the app), once", async () => {
+        it.skipIf(fx.oldPathRoutes)("refuses the module's old decision function, and saves nothing", async () => {
+            const id = await fx.open()
+            const error = await errorOf(() => fx.oldPath(id, fx.asked, fx.yes))
+            expect(error?.message).toMatch(OLD_PATH_REFUSED)
+            expect((await fx.fields(id)).state).toBe("waiting")
+            const { approvals, answers } = await engineRows(id)
+            expect(approvals[0].state).toBe("waiting")
+            expect(answers.filter((a) => a.cleared_at === null)).toHaveLength(0)
+        })
+
+        it("refuses a direct write to the module's fields (an old copy of the app), and saves nothing", async () => {
             const id = await fx.open()
             await forRecord(fx.asked, id) // the Approval already exists from opening
-            await fx.oldFieldWrite(id, fx.yes)
+            const error = await errorOf(() => fx.oldFieldWrite(id, fx.yes))
+            expect(error?.message).toMatch(OLD_PATH_REFUSED)
+            expect((await fx.fields(id)).state).toBe("waiting")
             const { approvals, answers } = await engineRows(id)
-            expect(approvals).toHaveLength(1)
-            expect(approvals[0].state).toBe(fx.yes)
-            expect(answers.filter((a) => a.cleared_at === null && a.detail?.via === "old path")).toHaveLength(1)
+            expect(approvals[0].state).toBe("waiting")
+            expect(answers.filter((a) => a.cleared_at === null)).toHaveLength(0)
         })
 
         it("hides the Approval from someone who cannot read the record", async () => {
             const id = await fx.open()
             expect(await forRecord(fx.cannotRead, id)).toBeNull()
-        })
-
-        it("does nothing while Off", async () => {
-            await setMode(fx.typeKey, "off")
-            try {
-                const id = await fx.open()
-                const { error } = await answer(fx.asked, id, fx.yes)
-                expect(error?.code).toBe("55000")
-                expect((await engineRows(id)).approvals).toHaveLength(0)
-                expect((await fx.oldPath(id, fx.asked, fx.yes)).error).toBeNull()
-                expect((await engineRows(id)).approvals).toHaveLength(0)
-                expect((await rpc(fx.asked, "approval_waiting_for_me", { p_type: fx.typeKey })).data ?? []).toHaveLength(0)
-            } finally {
-                await setMode(fx.typeKey, "live")
-            }
-        })
-    })
-
-    describe(`Approval contract, Silent: ${fx.typeKey}`, () => {
-        const engineErrors = async (id) =>
-            (await svc().from("approval_errors").select("*").eq("type_key", fx.typeKey).eq("record_id", id)).data ?? []
-        const notices = async (id) =>
-            (await svc().from("notifications").select("type, recipient_id").eq("reference_id", id)).data ?? []
-        const check = async (id) =>
-            ((await svc().rpc("approval_agreement_check", { p_type: fx.typeKey })).data ?? []).filter((r) => r.record_id === id)
-
-        beforeAll(async () => {
-            await ensureCastLoaded()
-            await fx.setup()
-            await setMode(fx.typeKey, "silent")
-        })
-        afterAll(async () => {
-            await setMode(fx.typeKey, "off")
-            await fx.teardown()
-            await purgeEngine(fx.typeKey)
-        })
-
-        it("follows a real answer into the engine, and shows, sends and changes nothing", async () => {
-            // The same steps in Off give the baseline for what the old way sends.
-            await setMode(fx.typeKey, "off")
-            const base = await fx.open()
-            await fx.oldPath(base, fx.asked, fx.yes)
-            const baseline = (await notices(base)).map((n) => n.type).sort()
-            await setMode(fx.typeKey, "silent")
-
-            const id = await fx.open()
-            expect((await fx.bells(id, fx.asked)).length).toBe(fx.oldBell === false ? 0 : (fx.silentBells ?? 1)) // the old bell only, not doubled
-            expect((await fx.oldPath(id, fx.asked, fx.yes)).error).toBeNull()
-            expect((await fx.fields(id)).state).toBe(fx.yes)
-            const { approvals, answers } = await engineRows(id)
-            expect(approvals).toHaveLength(1)
-            expect(approvals[0].state).toBe(fx.yes)
-            expect(answers.filter((a) => a.cleared_at === null && a.detail?.via === "old path")).toHaveLength(1)
-            expect((await notices(id)).map((n) => n.type).sort()).toEqual(baseline)
-            // Nothing on screen: the lists and the record's card stay empty, and the engine takes no answer.
-            expect(await forRecord(fx.asked, id)).toBeNull()
-            expect(await waitingFor(fx.asked, id)).toBe(false)
-            expect((await answer(fx.asked, id, fx.no ?? fx.yes, "x")).error?.code).toBe("55000")
-            expect(await engineErrors(id)).toHaveLength(0)
-        })
-
-        it("catches a direct write to the module's fields, once", async () => {
-            const id = await fx.open()
-            await fx.oldFieldWrite(id, fx.yes)
-            const { approvals, answers } = await engineRows(id)
-            expect(approvals).toHaveLength(1)
-            expect(approvals[0].state).toBe(fx.yes)
-            expect(answers.filter((a) => a.cleared_at === null)).toHaveLength(1)
-        })
-
-        it("saves the real answer when the engine fails, and logs the error", async () => {
-            const id = await fx.open()
-            await sql().query(`
-                create or replace function public._approval_fail_for_test() returns trigger language plpgsql as
-                $$ begin raise exception 'engine broken on purpose'; end $$;
-                create trigger approval_fail_for_test before insert or update on public.approval_answers
-                  for each row execute function public._approval_fail_for_test();
-                create trigger approval_fail_for_test2 before update on public.approvals
-                  for each row execute function public._approval_fail_for_test();`)
-            try {
-                expect((await fx.oldPath(id, fx.asked, fx.yes)).error).toBeNull()
-            } finally {
-                await sql().query(`
-                    drop trigger if exists approval_fail_for_test on public.approval_answers;
-                    drop trigger if exists approval_fail_for_test2 on public.approvals;
-                    drop function if exists public._approval_fail_for_test();`)
-            }
-            expect((await fx.fields(id)).state).toBe(fx.yes)
-            const errs = await engineErrors(id)
-            expect(errs).toHaveLength(1)
-            expect(errs[0].source).toBe("observe")
-            expect(errs[0].message).toMatch(/engine broken on purpose/)
-        })
-
-        it("fills in from the module's fields once, for waiting and finished records", async () => {
-            await setMode(fx.typeKey, "off")
-            const waiting = await fx.open()
-            const done = await fx.open()
-            expect((await fx.oldPath(done, fx.asked, fx.yes)).error).toBeNull()
-            expect((await engineRows(waiting)).approvals).toHaveLength(0)
-
-            const snapshot = async () => {
-                const w = await engineRows(waiting)
-                const d = await engineRows(done)
-                return JSON.stringify([w.approvals.map((a) => [a.state, a.round]), w.answers.length, d.approvals.map((a) => [a.state, a.round]), d.answers.map((a) => [a.answer, a.answered_by])])
-            }
-            await setMode(fx.typeKey, "silent")
-            const once = await snapshot()
-            const parsed = JSON.parse(once)
-            expect(parsed[0]).toEqual([["waiting", 1]])
-            expect(parsed[2]).toEqual([[fx.yes, 1]])
-            expect(parsed[3]).toEqual([[fx.yes, ids[fx.asked]]])
-
-            await setMode(fx.typeKey, "live") // silent -> live: nothing more to fill
-            await setMode(fx.typeKey, "off")
-            await setMode(fx.typeKey, "silent") // off -> silent again
-            expect(await snapshot()).toBe(once)
-            expect((await svc().rpc("approval_backfill", { p_type: fx.typeKey })).data).toBe(0)
-        })
-
-        it("catches up with an answer given while the type was Off", async () => {
-            const id = await fx.open()
-            expect((await engineRows(id)).approvals.map((a) => a.state)).toEqual(["waiting"])
-            await setMode(fx.typeKey, "off")
-            expect((await fx.oldPath(id, fx.asked, fx.yes)).error).toBeNull()
-            await setMode(fx.typeKey, "silent")
-            const { approvals, answers } = await engineRows(id)
-            expect(approvals.map((a) => a.state)).toEqual([fx.yes])
-            expect(answers.filter((a) => a.cleared_at === null).map((a) => [a.answer, a.answered_by])).toEqual([[fx.yes, ids[fx.asked]]])
-            expect(await check(id)).toEqual([])
-        })
-
-        if (fx.twoStep) {
-            it("catches up every step of a two-step type answered while the type was Off", async () => {
-                const t = fx.twoStep
-                await setMode(fx.typeKey, "live")
-                const id = await t.open()
-                expect((await engineRows(id)).approvals.map((a) => a.state)).toEqual(["waiting"])
-                await setMode(fx.typeKey, "off")
-                await t.answerFirst(id)
-                await t.answerLast(id)
-                await setMode(fx.typeKey, "silent")
-                const { approvals, answers } = await engineRows(id, { allSteps: true })
-                expect(approvals.map((a) => a.state)).toEqual([fx.yes])
-                const held = answers.filter((a) => a.cleared_at === null)
-                expect(held.map((a) => a.step_key).sort()).toEqual([...t.steps].sort())
-                expect(held.every((a) => a.answer === fx.yes)).toBe(true)
-                expect(await check(id)).toEqual([])
-                // Run again: nothing more to do.
-                expect((await svc().rpc("approval_backfill", { p_type: fx.typeKey })).data).toBe(0)
-            })
-        }
-
-        it("reports nothing when the engine and the module agree", async () => {
-            const id = await fx.open()
-            expect(await check(id)).toEqual([])
-            await fx.oldPath(id, fx.asked, fx.yes)
-            expect(await check(id)).toEqual([])
-        })
-
-        it("names the record, and the person, for a difference planted by the test", async () => {
-            const id = await fx.open()
-            await forRecord(fx.asked, id)
-            // Plant: the engine thinks it was answered, the module's fields still say waiting.
-            const { error } = await svc().from("approvals").update({ state: fx.yes, closed_at: new Date().toISOString() })
-                .eq("type_key", fx.typeKey).eq("record_id", id)
-            expect(error).toBeNull()
-            const rows = await check(id)
-            expect(rows.find((r) => r.kind === "state" && r.person_id === null)).toMatchObject({ engine: fx.yes, describe: "waiting" })
-            expect(rows.filter((r) => r.kind === "old page only").map((r) => r.person_id)).toContain(ids[fx.asked])
-            // The daily run writes the same differences to the engine's log.
-            const { data: n, error: logError } = await svc().rpc("approval_agreement_log")
-            expect(logError).toBeNull()
-            expect(n).toBeGreaterThanOrEqual(rows.length)
-            expect((await engineErrors(id)).filter((e) => e.source === "agreement").length).toBe(rows.length)
-        })
-
-        it("lets nobody but the operator run the check", async () => {
-            expect((await rpc(fx.asked, "approval_agreement_check", { p_type: fx.typeKey })).error).not.toBeNull()
         })
     })
 }

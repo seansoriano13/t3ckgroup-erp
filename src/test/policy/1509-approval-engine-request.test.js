@@ -7,7 +7,7 @@ import { describe, it, expect, afterAll } from "vitest"
 import { clientFor, ids } from "./support/cast.js"
 import { serviceClient } from "./support/stack.js"
 import { MARKER } from "./support/rows.js"
-import { purgeEngine, runApprovalContract, setMode } from "./support/approvalContract.js"
+import { purgeEngine, runApprovalContract } from "./support/approvalContract.js"
 
 const svc = () => serviceClient()
 const rpc = async (who, name, args) => (await clientFor(who)).rpc(name, args)
@@ -52,6 +52,7 @@ runApprovalContract({
     },
     breakApply: (id) => svc().from("purchase_requests").update({ approval_state: null }).eq("id", id),
     bells: (id, who) => bells(id, "PURCHASE_REQUEST_APPROVAL_NEEDED", ids[who]),
+    oldPathRoutes: true,
     oldPath: (id, who, answer, reason = null) =>
         rpc(who, "purchase_request_answer_approval", { p_request_id: id, p_answer: answer, p_reason: reason }),
     oldFieldWrite: async (id, answer) => {
@@ -63,30 +64,13 @@ runApprovalContract({
 
 describe("Request approval through the engine", () => {
     afterAll(async () => {
-        await setMode("request_approval", "off")
         await purgeEngine("request_approval")
         await svc().from("purchase_requests").delete().in("id", created)
         await setApprovers()
     })
 
-    it("the daily check ignores a request soft-deleted while it waited, and sees it again when restored", async () => {
-        await setApprovers(ids.ipasSigner)
-        await setMode("request_approval", "live")
-        const id = await open()
-        const rows = async () => (await svc().rpc("approval_agreement_check", { p_type: "request_approval" })).data.filter((r) => r.record_id === id)
-        expect(await rows()).toEqual([])
-        await svc().from("purchase_requests").update({ deleted_at: new Date().toISOString() }).eq("id", id)
-        expect(await rows()).toEqual([]) // no "extra: waiting / nothing waits"
-        // Restored: checked as usual again, so a real difference shows.
-        await svc().from("purchase_requests").update({ deleted_at: null }).eq("id", id)
-        expect(await rows()).toEqual([])
-        await svc().from("approvals").update({ state: "approved", closed_at: new Date().toISOString() }).eq("record_id", id)
-        expect((await rows()).map((r) => r.kind)).toContain("state")
-    })
-
     it("opens an approved Approval, with no bell, when an approver opens the request", async () => {
         await setApprovers(ids.ipasSigner)
-        await setMode("request_approval", "live")
         const id = await open("ipasSigner")
         const { data: a } = await svc().from("approvals").select("state").eq("record_id", id)
         expect(a).toEqual([{ state: "approved" }])
@@ -95,46 +79,19 @@ describe("Request approval through the engine", () => {
 
     it("tells the approver once, not twice, when a request opens", async () => {
         await setApprovers(ids.ipasSigner)
-        await setMode("request_approval", "live")
         const id = await open()
         const { data } = await svc().from("notifications").select("id").eq("reference_id", id).like("type", "%_NEEDED").eq("recipient_id", ids.ipasSigner)
         expect(data).toHaveLength(1)
     })
 
-    it("fills in a request that was waiting before the switch, once, when the type goes Live", async () => {
-        await setApprovers(ids.ipasSigner)
-        await setMode("request_approval", "off")
-        const id = await open()
-        await setMode("request_approval", "live")
-        await setMode("request_approval", "off")
-        await setMode("request_approval", "live")
-        const { data: a } = await svc().from("approvals").select("state").eq("record_id", id)
-        expect(a).toEqual([{ state: "waiting" }])
-        expect((await rpc("ipasSigner", "approval_answer", { p_type: "request_approval", p_record: id, p_step: "approve", p_answer: "approved" })).error).toBeNull()
-        expect((await row(id)).approval_state).toBe("approved")
-    })
-
     it("keeps buying open: a decline only warns", async () => {
         await setApprovers(ids.ipasSigner)
-        await setMode("request_approval", "live")
         const { data: t } = await svc().from("approval_types").select("no_blocks").eq("key", "request_approval").single()
         expect(t.no_blocks).toBe(false)
     })
 
-    it("lists in the Approval Center queue through the engine, and drops a deleted request", async () => {
-        await setApprovers(ids.ipasSigner)
-        await setMode("request_approval", "live")
-        const id = await open()
-        let { data } = await rpc("ipasSigner", "purchase_request_approval_queue", {})
-        expect(data.map((r) => r.id)).toContain(id)
-        await svc().from("purchase_requests").update({ deleted_at: new Date().toISOString() }).eq("id", id)
-        ;({ data } = await rpc("ipasSigner", "purchase_request_approval_queue", {}))
-        expect(data.map((r) => r.id)).not.toContain(id)
-    })
-
-    it("lets nobody set the mode or read the engine's tables directly", async () => {
+    it("lets nobody read the engine's tables directly", async () => {
         const c = await clientFor("superAdmin")
-        expect((await c.rpc("approval_set_mode", { p_type: "request_approval", p_mode: "live" })).error).not.toBeNull()
         expect((await c.from("approvals").select("id")).error).not.toBeNull()
         expect((await c.from("approval_answers").select("id")).error).not.toBeNull()
         expect((await c.from("approval_types").select("key")).data?.length).toBeGreaterThan(0)

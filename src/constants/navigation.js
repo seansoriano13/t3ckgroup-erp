@@ -269,9 +269,9 @@ export const NAV_MODULES = {
     defaultExpanded: true,
     links: [
       {
-        // #1513: every Live Approval waiting for me, in one list. Shown once a type is Live
-        // (`requiresBadge`); the badge hook shows it only to someone who can be asked at one or has a record waiting
-        // (a Group Task Evaluator is asked without being on any list).
+        // #1513: every Approval waiting for me, in one list. The badge hook shows it (`requiresBadge`) only to
+        // someone who can be asked at one or has a record waiting (a Group Task Evaluator is asked without being on
+        // any list). Each link below is the same list narrowed to its type, so only All carries a count.
         key: "approvals.all",
         label: "All",
         link: "/approvals/all",
@@ -286,7 +286,6 @@ export const NAV_MODULES = {
         label: "Task Approvals",
         link: "/approvals/tasks",
         icon: ShieldCheck,
-        badgeKey: "taskApprovals",
         // Both steps of a task: the head's grade and HR verification.
         isPermitted: (ctx) => {
           if (ctx.isSuperAdmin || ctx.isHr) return true;
@@ -302,7 +301,6 @@ export const NAV_MODULES = {
         label: "Time Off & Overtime",
         link: "/approvals/leaves",
         icon: Clock,
-        badgeKey: "leaveApprovals",
         isPermitted: (ctx) => ctx.isSuperAdmin || ctx.isHead || ctx.isHr,
         exactMatch: true,
       },
@@ -312,7 +310,6 @@ export const NAV_MODULES = {
         label: "Activities",
         link: "/approvals/meetings",
         icon: Clock,
-        badgeKey: "meetingApprovals",
         isPermitted: (ctx) => ctx.isSuperAdmin || ctx.isHead || ctx.isHr,
         exactMatch: true,
       },
@@ -325,7 +322,6 @@ export const NAV_MODULES = {
         label: "IPAS Sign-offs",
         link: "/approvals/ipas",
         icon: ReceiptText,
-        badgeKey: "ipasSignoffs",
         isPermitted: (ctx) => ctx.isIpasApprover,
         exactMatch: true,
       },
@@ -347,7 +343,6 @@ export const NAV_MODULES = {
         label: "Purchase Requests",
         link: "/approvals/purchase-requests",
         icon: ShoppingCart,
-        badgeKey: "purchaseRequestApprovals",
         isPermitted: (ctx) => ctx.isRequestApprover,
         exactMatch: true,
       },

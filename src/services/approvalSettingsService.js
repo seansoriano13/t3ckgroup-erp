@@ -6,10 +6,10 @@ import { supabase } from "../lib/supabase";
  * from a Super Admin, and refuses a locked step for everyone.
  */
 export const approvalSettingsService = {
-  /** `[{ key, module, label, mode, noBlocks, blocksEditable, steps: [{ key, position, word, whoKind, whoRef, answers, peopleNeeded, enabled, locked }] }]` */
+  /** `[{ key, module, label, noBlocks, blocksEditable, steps: [{ key, position, word, whoKind, whoRef, answers, peopleNeeded, enabled, locked }] }]` */
   async getTypes() {
     const [types, steps] = await Promise.all([
-      supabase.from("approval_types").select("key, module, label, mode, no_blocks, blocks_editable").order("label"),
+      supabase.from("approval_types").select("key, module, label, no_blocks, blocks_editable").order("label"),
       supabase.from("approval_steps").select("type_key, key, position, word, who_kind, who_ref, answers, people_needed, enabled, locked").order("position"),
     ]);
     if (types.error) throw types.error;
@@ -18,7 +18,6 @@ export const approvalSettingsService = {
       key: t.key,
       module: t.module,
       label: t.label,
-      mode: t.mode,
       noBlocks: t.no_blocks,
       blocksEditable: t.blocks_editable,
       steps: (steps.data ?? [])

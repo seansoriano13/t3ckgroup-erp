@@ -12,7 +12,7 @@ const auth = vi.hoisted(() => ({ user: null }))
 vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ user: auth.user, isAuthLoading: false }) }))
 
 /**
- * Activities in the Approval Center (#1515, spec #1508): once the type is Live, HR sees them on the All page and
+ * Activities in the Approval Center (#1515, spec #1508): HR sees them on the All page and
  * on the Activities page (the same page narrowed), and approves from the row or declines and returns from the
  * panel with a reason. What the engine enforces is proven in the policy tier.
  */
@@ -20,11 +20,10 @@ vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ user: auth.user, isA
 const ID = "22222222-2222-4222-8222-222222222222"
 let answers
 
-const stubActivities = ({ mode = "live" } = {}) => {
+const stubActivities = () => {
   answers = []
-  stubRpc("approval_mode", (args) => (args.p_type === "activity" ? mode : "off"))
   stubRpc("approval_waiting_for_me", (args) => {
-    if (mode !== "live" || (args?.p_type && args.p_type !== "activity")) return []
+    if (args?.p_type && args.p_type !== "activity") return []
     return [
       {
         approval_id: "approval-2",
@@ -44,7 +43,6 @@ const stubActivities = ({ mode = "live" } = {}) => {
   stubRpc("approval_for_record", () => ({
     approval_id: "approval-2",
     type: "activity",
-    mode,
     round: 1,
     state: "waiting",
     current_step: 1,
@@ -83,7 +81,7 @@ describe("Activities in the Approval Center", () => {
     expect(answers[0]).toMatchObject({ p_type: "activity", p_record: ID, p_step: "hr", p_answer: "approved", p_reason: null })
   })
 
-  it("the Activities page is the same page narrowed once the type is Live", async () => {
+  it("the Activities page is the same page narrowed", async () => {
     stubActivities()
     renderAt("/approvals/meetings")
     expect(await screen.findByText("Quarterly planning")).toBeInTheDocument()
@@ -103,10 +101,4 @@ describe("Activities in the Approval Center", () => {
     expect(answers[0]).toMatchObject({ p_type: "activity", p_answer: "returned", p_reason: "Shorten it" })
   })
 
-  it("shows nothing for Activities while the type is Off", async () => {
-    stubActivities({ mode: "off" })
-    renderAt("/approvals/all")
-    expect(await screen.findByText("You don't have access to this page")).toBeInTheDocument()
-    expect(screen.queryByText("Quarterly planning")).not.toBeInTheDocument()
-  })
 })

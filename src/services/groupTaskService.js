@@ -1,5 +1,5 @@
 import { checklistDueDateError } from "@/utils/checklist";
-import { engineTakes, groupTaskApprovalEngine, isGroupTaskEngineLive } from "./groupTaskApprovalEngine";
+import { groupTaskApprovalEngine, ratingIsAnAnswer } from "./groupTaskApprovalEngine";
 import { supabase } from "../lib/supabase";
 import { notificationService } from "./notificationService";
 import { groupTaskActivityService } from "./groupTaskActivityService";
@@ -85,19 +85,7 @@ const enterAwaitingEvaluation = async (task, actorId, { automatic }) => {
       { event: "AWAITING_EVALUATION" },
     )
     .catch(console.error);
-
-  const evaluatorId = evaluatorOf(task);
-  // Live (#1522): the engine told the evaluator when the task went to them.
-  if (evaluatorId && evaluatorId !== actorId && !(await isGroupTaskEngineLive())) {
-    notificationService.createNotification({
-      recipient_id: evaluatorId,
-      sender_id: actorId,
-      type: "GROUP_TASK_AWAITING_EVALUATION",
-      title: "Group Task Ready to Rate",
-      message: `"${task.title || "A group task"}" is ready for your rating.`,
-      reference_id: task.id,
-    });
-  }
+  // The engine tells the evaluator (#1522).
 };
 
 // Keeps a new-flow task's status in step with its members: all done moves it to
@@ -607,9 +595,10 @@ export const groupTaskService = {
   // RATE EMPLOYEES
   async rateMembers(groupTaskId, ratings, actorId) {
     // ratings = [{ memberId, grade, gradeRemarks }]
-    // One step: every grade is saved and the group task moves to HR_PENDING together.
-    // Live (#1522): the engine takes the rating; it writes the history and tells HR.
-    if (await engineTakes(groupTaskId, "rate")) {
+    // The Evaluator's answer goes through the engine (#1522, #1529): every grade is saved and the group task
+    // moves to HR_PENDING together, and the engine writes the history and tells HR. Below: grades changed while HR
+    // waits, which keeps the answer a yes.
+    if (await ratingIsAnAnswer(groupTaskId)) {
       await groupTaskApprovalEngine.rate(groupTaskId, ratings);
       return true;
     }
@@ -794,73 +783,15 @@ export const groupTaskService = {
   },
 
   // HR VERIFICATION
-  async verifyGroupTask(id, actorId, remarks = "") {
-    if (await engineTakes(id, "verify")) {
-      await groupTaskApprovalEngine.verify(id, remarks);
-      return true;
-    }
-    const { error } = await supabase
-      .from("committee_tasks")
-      .update({
-        status: "HR_VERIFIED",
-        hr_verified: true,
-        hr_verified_at: new Date().toISOString(),
-        hr_verified_by: actorId,
-        hr_remarks: remarks,
-      })
-      .eq("id", id);
-
-    if (error) throw error;
-
-    await logGroupTaskActivity(id, "HR_VERIFIED", { remarks }, actorId);
-    groupTaskActivityService.addHrEntry(
-      id,
-      actorId,
-      remarks ? `HR verified. Remarks: ${remarks}` : "HR verified the group task.",
-      { event: "HR_VERIFIED", remarks },
-    ).catch(console.error);
-
+  async verifyGroupTask(id, _actorId, remarks = "") {
+    // Through the engine (#1522, #1529): it writes the history and the notices.
+    await groupTaskApprovalEngine.verify(id, remarks);
     return true;
   },
 
-  async rejectGroupTask(id, actorId, remarks) {
-    if (await engineTakes(id, "verify")) {
-      await groupTaskApprovalEngine.returnIt(id, remarks);
-      return true;
-    }
-    // Reset member statuses to PENDING so they can resubmit
-    const { data: members } = await supabase
-      .from("committee_task_members")
-      .select("id")
-      .eq("committee_task_id", id);
-
-    if (members && members.length > 0) {
-      // Update each member individually to avoid RLS policies blocking bulk updates
-      for (const member of members) {
-        await supabase
-          .from("committee_task_members")
-          .update({ status: "PENDING", grade: null, grade_remarks: null, rated_at: null, rated_by: null })
-          .eq("id", member.id);
-      }
-    }
-
-    const { error } = await supabase
-      .from("committee_tasks")
-      .update({
-        status: "ACTIVE", // Goes back to ACTIVE so members can resubmit
-        hr_remarks: remarks,
-      })
-      .eq("id", id);
-      
-    if (error) throw error;
-
-    await logGroupTaskActivity(id, "HR_REJECTED", { remarks }, actorId);
-    groupTaskActivityService.addSystemEvent(
-      id,
-      remarks ? `HR rejected — task returned for revision. Remarks: ${remarks}` : "HR rejected — task returned for revision.",
-      { event: "HR_REJECTED", remarks },
-    ).catch(console.error);
-
+  async rejectGroupTask(id, _actorId, remarks) {
+    // Through the engine (#1522, #1529): the members' grades are cleared and the task goes back to them.
+    await groupTaskApprovalEngine.returnIt(id, remarks);
     return true;
   },
 

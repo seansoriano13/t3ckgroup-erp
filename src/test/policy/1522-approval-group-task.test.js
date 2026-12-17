@@ -1,7 +1,7 @@
 /**
  * Group Task rating and HR verification through the approval engine (#1522, spec #1508, ADR 0057): the shared
- * contract suite for the type, plus the checks only Group Tasks have. The same answer leaves the same Group
- * Task, members and history lines as the old path (the rating function, and HR's direct writes).
+ * contract suite for the type, plus the checks only Group Tasks have. Since #1529 the engine is the only way to
+ * answer: the old rating function (as an answer) and HR's direct writes are refused.
  * 20270102112000_1522_approval_group_task.sql, and the panel's read 20270102121000_1526_approval_group_task_ratings.sql
  *
  * NOTE: written without a local database; the first run is the PR check. Cast: hr created the Group Task (HR sees
@@ -11,7 +11,7 @@
 import { describe, it, expect, afterAll, afterEach, beforeAll } from "vitest"
 import { clientFor, ensureCastLoaded, ids } from "./support/cast.js"
 import { serviceClient } from "./support/stack.js"
-import { purgeEngine, runApprovalContract, setMode } from "./support/approvalContract.js"
+import { OLD_PATH_REFUSED, purgeEngine, runApprovalContract } from "./support/approvalContract.js"
 import { MARKER } from "./support/rows.js"
 
 const TYPE = "group_task"
@@ -57,10 +57,8 @@ const rate = (who, id, memberIds, grade = 4, remarks = null) =>
     answer(who, id, "rate", "approved", null, { ratings: memberIds.map((member_id) => ({ member_id, grade, grade_remarks: remarks })) })
 const waitingFor = async (who, id) =>
     ((await rpc(who, "approval_waiting_for_me", { p_type: TYPE })).data ?? []).some((r) => r.record_id === id)
-const check = async (id) =>
-    ((await svc().rpc("approval_agreement_check", { p_type: TYPE })).data ?? []).filter((r) => r.record_id === id)
 
-// What the old path writes: the evaluator's rating function, then HR's direct writes (the guards read the signed-in person).
+// What the old path wrote: the evaluator's rating function, then HR's direct writes. Refused as answers since #1529.
 const oldRate = (who, id, memberIds, grade = 4) =>
     rpc(who, "group_task_rate_members", { p_group_task_id: id, p_ratings: memberIds.map((member_id) => ({ member_id, grade, grade_remarks: null })) })
 const oldVerify = async (id, who = "hr", remarks = "") =>
@@ -105,22 +103,9 @@ runApprovalContract({
     // A Return sends the Group Task back to its members, so HR cannot change it to a Verify; the module says it was
     // already answered. Rating again before HR verifies has its own test below.
     canChange: false,
-    silentBells: 0, // the old way tells people from the app, not the database
     setup: async () => {},
     teardown: cleanUp,
     open: async () => (await seed("HR_PENDING", { graded: true })).id,
-    twoStep: {
-        steps: ["rate", "verify"],
-        open: async () => (await seed("AWAITING_EVALUATION")).id,
-        answerFirst: async (id) => {
-            const { error } = await oldRate("ordinary", id, (await memberRows(id)).map((m) => m.id))
-            if (error) throw error
-        },
-        answerLast: async (id) => {
-            const { error } = await oldVerify(id)
-            if (error) throw error
-        },
-    },
     fields: async (id) => {
         const r = await row(id)
         if (r.status === "HR_VERIFIED") return { state: "approved", by: r.hr_verified_by, reason: r.hr_remarks || null }
@@ -138,6 +123,7 @@ runApprovalContract({
     },
     bells: async (id, who) =>
         (await svc().from("notifications").select("id").eq("reference_id", id).eq("type", "GROUP_TASK_APPROVAL_NEEDED").eq("recipient_id", ids[who])).data,
+    oldPathRoutes: false,
     oldPath: async (id, who, a, reason = null) => {
         const r = a === "approved" ? await oldVerify(id, who) : await oldReturn(id, who, reason ?? "No")
         return { error: r.error }
@@ -149,12 +135,8 @@ runApprovalContract({
 })
 
 describe("Group Tasks through the engine", () => {
-    beforeAll(async () => {
-        await setMode(TYPE, "live")
-    })
     afterEach(cleanUp)
     afterAll(async () => {
-        await setMode(TYPE, "off")
         await cleanUp()
     })
 
@@ -196,21 +178,25 @@ describe("Group Tasks through the engine", () => {
         expect(bells).toHaveLength(1)
     })
 
-    it("rates every member in one answer, the same way as the old function, and sends it to HR", async () => {
+    it("rates every member in one answer, as the old function did, and sends it to HR", async () => {
         const a = await seed()
-        const b = await seed()
         expect((await rate("ordinary", a.id, a.members, 4, "Good")).error).toBeNull()
-        expect((await oldRate("ordinary", b.id, b.members, 4)).error).toBeNull()
         expect(await row(a.id)).toMatchObject({ status: "HR_PENDING", hr_remarks: null })
-        expect((await row(b.id)).status).toBe("HR_PENDING")
         for (const m of await memberRows(a.id)) expect(m).toMatchObject({ grade: 4, grade_remarks: "Good", rated_by: ids.ordinary })
-        for (const m of await memberRows(b.id)) expect(m).toMatchObject({ grade: 4, rated_by: ids.ordinary })
         expect((await logs(a.id)).map((l) => l.action)).toContain("RATED")
         expect((await activity(a.id)).map((e) => e.type)).toContain("APPROVAL")
         // HR is asked next, and the Evaluator no longer is.
         expect(await waitingFor("hr", a.id)).toBe(true)
         expect(await waitingFor("ordinary", a.id)).toBe(false)
-        expect(await check(a.id)).toEqual([])
+    })
+
+    it("refuses the old rating function as an answer (#1529), and saves nothing", async () => {
+        const g = await seed()
+        const { error } = await oldRate("ordinary", g.id, g.members, 4)
+        expect(error?.message).toMatch(OLD_PATH_REFUSED)
+        expect((await row(g.id)).status).toBe("AWAITING_EVALUATION")
+        expect((await memberRows(g.id)).every((m) => m.grade == null)).toBe(true)
+        expect(await waitingFor("ordinary", g.id)).toBe(true)
     })
 
     it("refuses a rating with a member of another Group Task, or none, and saves nothing", async () => {
@@ -247,18 +233,14 @@ describe("Group Tasks through the engine", () => {
         expect(held[0].answered_by).toBe(ids.ordinary)
     })
 
-    it("lets only HR or a Super Admin verify, the same way as the old path", async () => {
+    it("lets only HR or a Super Admin verify, writing what the old path wrote", async () => {
         const a = await seed("HR_PENDING", { graded: true })
-        const b = await seed("HR_PENDING", { graded: true })
         for (const who of ["ordinary", "head", "outsider"]) {
             expect((await answer(who, a.id, "verify", "approved")).error?.code, who).toBe("42501")
         }
         expect((await row(a.id)).status).toBe("HR_PENDING")
         expect((await answer("hr", a.id, "verify", "approved", "Checked")).error).toBeNull()
-        expect((await oldVerify(b.id, "hr", "Checked")).error).toBeNull()
-        const [va, vb] = [await row(a.id), await row(b.id)]
-        for (const k of ["status", "hr_verified", "hr_verified_by", "hr_remarks"]) expect(va[k], k).toEqual(vb[k])
-        expect(va).toMatchObject({ status: "HR_VERIFIED", hr_verified: true, hr_verified_by: ids.hr })
+        expect(await row(a.id)).toMatchObject({ status: "HR_VERIFIED", hr_verified: true, hr_verified_by: ids.hr, hr_remarks: "Checked" })
         expect((await logs(a.id)).map((l) => l.action)).toContain("HR_VERIFIED")
         expect((await activity(a.id)).map((e) => e.type)).toContain("HR_NOTE")
         const c = await seed("HR_PENDING", { graded: true })
@@ -281,18 +263,14 @@ describe("Group Tasks through the engine", () => {
         expect(await waitingFor("ordinary", g.id)).toBe(true)
         expect((await rate("ordinary", g.id, g.members, 4)).error).toBeNull()
         expect(await waitingFor("hr", g.id)).toBe(true)
-        expect(await check(g.id)).toEqual([])
     })
 
-    it("follows HR's return made on the old path, and names who returned it", async () => {
+    it("refuses HR's return written straight to the Group Task (#1529)", async () => {
         const g = await seed("HR_PENDING", { graded: true })
-        expect((await oldReturn(g.id, "hr", "Wrong date")).error).toBeNull()
-        const [round] = await rounds(g.id)
-        expect(round.state).toBe("returned")
-        const held = (await answersOf(round.id)).filter((x) => x.step_key === "verify" && x.cleared_at === null)
-        expect(held).toHaveLength(1)
-        expect(held[0]).toMatchObject({ answer: "returned", answered_by: ids.hr, reason: "Wrong date" })
-        expect(await check(g.id)).toEqual([])
+        const { error } = await oldReturn(g.id, "hr", "Wrong date")
+        expect(error?.message).toMatch(OLD_PATH_REFUSED)
+        expect((await row(g.id)).status).toBe("HR_PENDING")
+        expect((await rounds(g.id)).map((r) => r.state)).toEqual(["waiting"])
     })
 
     it("answers once: a verified Group Task is not verified or returned again, and nothing is taken back", async () => {
@@ -321,7 +299,6 @@ describe("Group Tasks through the engine", () => {
         expect((await answersOf(after[0].id)).length).toBe(kept)
         expect(after[1].current_step).toBe(2)
         expect(await waitingFor("hr", g.id)).toBe(true)
-        expect(await check(g.id)).toEqual([])
     })
 
     it("stops waiting for the Evaluator when a member takes their part back", async () => {
@@ -330,6 +307,5 @@ describe("Group Tasks through the engine", () => {
         await svc().from("committee_tasks").update({ status: "ACTIVE", awaiting_evaluation_at: null }).eq("id", g.id)
         expect((await rounds(g.id)).map((r) => r.state)).toEqual(["cancelled"])
         expect(await waitingFor("ordinary", g.id)).toBe(false)
-        expect(await check(g.id)).toEqual([])
     })
 })

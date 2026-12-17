@@ -2,14 +2,12 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import IpasDetailPage from "@/pages/purchasing/ipas/[id]";
-import IpasSignoffsQueuePage from "@/pages/approvals/ipas";
-import { renderWithProviders, setupUser } from "@/test/support";
+import { renderWithProviders } from "@/test/support";
 import { makeEmployee } from "@/test/factories";
 import { db } from "@/test/db/store";
 import { stubEdgeFunction } from "@/test/msw/server";
 import { seedIpasOptions, stubIpasRpcs } from "@/test/stubs/ipasRpc";
 import { makeReady } from "@/test/support/ipasReady";
-import { findOtherDialog } from "@/test/support/dialogs";
 
 const mockUser = vi.hoisted(() => ({ current: null }));
 
@@ -19,8 +17,8 @@ vi.mock("@/context/AuthContext", () => ({
 
 /**
  * The Supplier bill check (#603) as people meet it: the money summary at the top
- * of the IPAS, and the warning beside section 1's Approve on the record and in
- * the Approval Center's review. It warns and never blocks.
+ * of the IPAS, and the warning beside section 1's Approve on the record. It warns
+ * and never blocks.
  */
 
 const poCopy = (po, { stated = true } = {}) => ({
@@ -230,64 +228,6 @@ describe("IPAS Supplier bill check", () => {
       const step = await within(await screen.findByRole("region", { name: "Your move" })).findByTestId("ipas-journey-send");
       expect(within(step).getByRole("button", { name: "Go to sign-off" })).toBeInTheDocument();
       expect(step).not.toHaveTextContent("Supplier bill check");
-    });
-  });
-
-  describe("in the Approval Center's IPAS review", () => {
-    const renderQueue = () =>
-      renderWithProviders(
-        <MemoryRouter initialEntries={["/approvals/ipas"]}>
-          <Routes>
-            <Route path="/approvals/ipas" element={<IpasSignoffsQueuePage />} />
-            <Route path="/purchasing/ipas/:id" element={<p>The IPAS page</p>} />
-            <Route path="/" element={<p>Home</p>} />
-          </Routes>
-        </MemoryRouter>,
-      );
-
-    it("warns beside Approve when the bill differs", async () => {
-      const row = ipas({ pi_qt_amount: 10800, created_by: purchaser.id });
-      signoff(row.id, 1, "prepared", purchaser);
-      signIn(approver);
-      mockUser.current = { ...approver, isIpasApprover: true };
-      const user = setupUser();
-
-      renderQueue();
-      await user.click(await screen.findByText("Scorpe Technologies"));
-
-      const sheet = await findOtherDialog();
-      expect(within(sheet).getByTestId("review-bill-warning")).toHaveTextContent("the P.I is ₱400.00 less than the Odoo PO");
-      expect(within(sheet).getByTestId("review-bill-check")).toHaveTextContent("P.I is ₱400.00 less than the Odoo PO");
-      expect(within(sheet).getByRole("button", { name: "Approve" })).toBeEnabled();
-    });
-
-    it("warns when the P.I/QT Amount is blank", async () => {
-      const row = ipas({ created_by: purchaser.id });
-      signoff(row.id, 1, "prepared", purchaser);
-      signIn(approver);
-      mockUser.current = { ...approver, isIpasApprover: true };
-      const user = setupUser();
-
-      renderQueue();
-      await user.click(await screen.findByText("Scorpe Technologies"));
-
-      const sheet = await findOtherDialog();
-      expect(within(sheet).getByTestId("review-bill-warning")).toHaveTextContent("P.I/QT Amount is not typed yet");
-    });
-
-    it("has no warning when the bill matches", async () => {
-      const row = ipas({ pi_qt_amount: 11200, created_by: purchaser.id });
-      signoff(row.id, 1, "prepared", purchaser);
-      signIn(approver);
-      mockUser.current = { ...approver, isIpasApprover: true };
-      const user = setupUser();
-
-      renderQueue();
-      await user.click(await screen.findByText("Scorpe Technologies"));
-
-      const sheet = await findOtherDialog();
-      expect(within(sheet).getByTestId("review-bill-check")).toHaveTextContent("Matches the Odoo PO");
-      expect(within(sheet).queryByTestId("review-bill-warning")).not.toBeInTheDocument();
     });
   });
 });

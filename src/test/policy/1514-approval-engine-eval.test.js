@@ -11,7 +11,7 @@ import { clientFor, ensureCastLoaded, ids } from "./support/cast.js"
 import { serviceClient } from "./support/stack.js"
 import { MARKER, makeSor } from "./support/rows.js"
 import { purgeCostingForSors } from "./support/costing.js"
-import { purgeEngine, runApprovalContract, setMode } from "./support/approvalContract.js"
+import { purgeEngine, runApprovalContract } from "./support/approvalContract.js"
 
 const svc = () => serviceClient()
 const rpc = async (who, name, args) => (await clientFor(who)).rpc(name, args)
@@ -79,7 +79,6 @@ runApprovalContract({
     stepKey: "approve",
     yes: "approved",
     no: null,
-    oldBell: false,
     asked: "outsider",
     notAsked: "ordinary",
     cannotRead: "ordinary",
@@ -94,6 +93,7 @@ runApprovalContract({
     // A deviation with no Technical note: Apply refuses it, the engine's own checks pass.
     breakApply: (sor) => judge(sor, "deviates"),
     bells: (sor, who) => bells(sor, "EVALUATION_APPROVAL_NEEDED", ids[who]),
+    oldPathRoutes: true,
     oldPath: (sor, who) => rpc(who, "costing_sign", { p_matrix_id: matrixOf(sor), p_role: "evaluation_approved" }),
     oldFieldWrite: async (sor) => {
         const { error } = await svc().from("costing_signoffs").insert({ matrix_id: matrixOf(sor), role: "evaluation_approved", signed_by: ids.outsider, signature_declined: true })
@@ -107,14 +107,12 @@ describe("S0 Evaluation approval through the engine", () => {
         await setup()
     })
     afterAll(async () => {
-        await setMode("eval_approval", "off")
         await purgeEngine("eval_approval")
         await teardown()
         await svc().from("approval_types").update({ no_blocks: true }).eq("key", "eval_approval")
     })
 
     it("opens when the Technical verdict is given, and tells the Evaluation list, not the in-charge", async () => {
-        await setMode("eval_approval", "live")
         const sor = await open({ verdict: null })
         expect((await engine(sor)).approvals).toHaveLength(0)
         await judge(sor, "complies")
@@ -127,7 +125,6 @@ describe("S0 Evaluation approval through the engine", () => {
     })
 
     it("never asks the Technical in-charge, even on the list, and refuses them", async () => {
-        await setMode("eval_approval", "live")
         await onList("evaluation", "technical")
         try {
             const sor = await open()
@@ -143,7 +140,6 @@ describe("S0 Evaluation approval through the engine", () => {
     })
 
     it("refuses a deviation with no Technical note, in the module's own words", async () => {
-        await setMode("eval_approval", "live")
         const sor = await open({ verdict: "deviates" })
         const { error } = await rpc("outsider", "approval_answer", { p_type: "eval_approval", p_record: sor, p_step: "approve", p_answer: "approved" })
         expect(error?.message).toBe("costing_sign: a deviation needs the Technical note first")
@@ -151,7 +147,6 @@ describe("S0 Evaluation approval through the engine", () => {
     })
 
     it("clears with its reason kept when a change clears it today, and waits again", async () => {
-        await setMode("eval_approval", "live")
         const sor = await open()
         expect((await rpc("outsider", "approval_answer", { p_type: "eval_approval", p_record: sor, p_step: "approve", p_answer: "approved" })).error).toBeNull()
         expect(await live(sor)).not.toBeNull()
@@ -173,7 +168,6 @@ describe("S0 Evaluation approval through the engine", () => {
     })
 
     it("opens a new round when the verdict goes away and comes back", async () => {
-        await setMode("eval_approval", "live")
         const sor = await open()
         await judge(sor, null)
         expect((await engine(sor)).approvals.map((a) => a.state)).toEqual(["cancelled"])
@@ -182,7 +176,6 @@ describe("S0 Evaluation approval through the engine", () => {
     })
 
     it("meets the stage condition and lets a Go through once approved through the engine", async () => {
-        await setMode("eval_approval", "live")
         const sor = await open()
         await asSvc(svc().from("costing_tender_line_prices").insert({ tender_line_id: evals.get(sor).lineId, abc_unit: 1100, final_offer_unit: 1000 }), "price")
         const go = (extra = {}) => rpc("ipasSigner", "costing_decide_bid", { p_matrix_id: matrixOf(sor), p_verdict: "go", p_reason: "Go", ...extra })
@@ -194,7 +187,6 @@ describe("S0 Evaluation approval through the engine", () => {
     })
 
     it("blocks a Go by default; set to warn, a Go asks first, then goes and says so", async () => {
-        await setMode("eval_approval", "live")
         const sor = await open()
         await asSvc(svc().from("costing_tender_line_prices").insert({ tender_line_id: evals.get(sor).lineId, abc_unit: 1100, final_offer_unit: 1000 }), "price")
         const go = (extra = {}) => rpc("ipasSigner", "costing_decide_bid", { p_matrix_id: matrixOf(sor), p_verdict: "go", p_reason: "Go anyway", ...extra })
@@ -211,18 +203,6 @@ describe("S0 Evaluation approval through the engine", () => {
         expect((await go({ p_go_without_approval: true })).error).toBeNull()
         const { data: d } = await svc().from("costing_bid_decisions").select("verdict, evaluation_waived").eq("matrix_id", matrixOf(sor)).is("cleared_at", null)
         expect(d).toEqual([{ verdict: "go", evaluation_waived: true }])
-    })
-
-    it("keeps blocking a Go while Off or Silent, whatever block or warn says", async () => {
-        await svc().from("approval_types").update({ no_blocks: false }).eq("key", "eval_approval")
-        for (const mode of ["off", "silent"]) {
-            await setMode("eval_approval", mode)
-            const sor = await open()
-            await asSvc(svc().from("costing_tender_line_prices").insert({ tender_line_id: evals.get(sor).lineId, abc_unit: 1100, final_offer_unit: 1000 }), "price")
-            const { error } = await rpc("ipasSigner", "costing_decide_bid", { p_matrix_id: matrixOf(sor), p_verdict: "go", p_reason: "Go", p_go_without_approval: true })
-            expect(error?.code, mode).toBe("22023")
-        }
-        await svc().from("approval_types").update({ no_blocks: true }).eq("key", "eval_approval")
     })
 
     it("lets nobody turn the step off, and only a Super Admin pick block or warn", async () => {

@@ -7,7 +7,7 @@
 import { describe, it, expect, afterAll, afterEach, beforeAll } from "vitest"
 import { clientFor, ensureCastLoaded, ids } from "./support/cast.js"
 import { serviceClient } from "./support/stack.js"
-import { purgeEngine, runApprovalContract, setMode } from "./support/approvalContract.js"
+import { purgeEngine, runApprovalContract } from "./support/approvalContract.js"
 import { MARKER } from "./support/rows.js"
 
 const TYPE = "activity"
@@ -84,7 +84,6 @@ runApprovalContract({
     notAsked: "ordinary",
     cannotRead: "outsider",
     canChange: false,
-    silentBells: 0, // the old way tells HR from the app, not from the database
     setup: async () => {},
     teardown: cleanUp,
     open: () => seed("PENDING_HR"),
@@ -95,6 +94,7 @@ runApprovalContract({
     breakApply: (id) => svc().from("meeting_requests").delete().eq("id", id),
     bells: async (id, who) =>
         (await svc().from("notifications").select("id").eq("reference_id", id).eq("type", "ACTIVITY_APPROVAL_NEEDED").eq("recipient_id", ids[who])).data,
+    oldPathRoutes: true,
     oldPath: (id, who, a, reason = null) =>
         rpc(who, "decide_meeting_request", { p_request_id: id, p_decision: a === "approved" ? "APPROVE" : "DECLINE", p_note: a === "approved" ? null : (reason ?? "No") }),
     oldFieldWrite: async (id, a) => {
@@ -107,12 +107,8 @@ runApprovalContract({
 })
 
 describe("Activities through the engine", () => {
-    beforeAll(async () => {
-        await setMode(TYPE, "live")
-    })
     afterEach(cleanUp)
     afterAll(async () => {
-        await setMode(TYPE, "off")
         await cleanUp()
     })
 

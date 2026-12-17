@@ -3,16 +3,13 @@ import { approvalService } from "../approvalService";
 import { notificationService } from "../notificationService";
 
 /**
- * Tasks in the approval engine (#1521, spec #1508): the bridge the Tasks service uses for bulk grade,
- * verify, return and undo once the task type is Live. While it is Off or Silent none of this runs.
+ * Tasks in the approval engine (#1521, #1529, spec #1508): the bridge the Tasks service uses for bulk grade,
+ * verify, return and undo. The engine is the only way to answer.
  *
  * The database answers a batch one task at a time, so a task it refuses does not stop the others. The
  * result names the refused ones (`failed`) so the person is told which. The engine's own per-task notice
  * is skipped for a bulk answer; the one batched notice per person is sent here, as the old path did.
  */
-
-/** True once tasks are Live. A read that fails counts as Off, so the old path stays. */
-export const isTaskEngineLive = async () => (await approvalService.mode("task")) === "live";
 
 const short = (task) => task.task_description?.substring(0, 30) || "a task";
 

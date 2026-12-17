@@ -19,8 +19,8 @@ function summary(step, approval, { answerWord, detailOf }) {
 
 /**
  * The one "Your move" card an Approval type draws in its record's window (#1521, #1522, #1523, #1524), drawn like the
- * IPAS and Purchase Request ones. It shows when the type is Live and the record has an Approval: each step, who
- * answered and why, and the moves the viewer may make. It renders nothing when the type is Off or Silent.
+ * IPAS and Purchase Request ones. It shows when the record has an Approval: each step, who answered and why, and the
+ * moves the viewer may make.
  *
  * The type supplies only what is its own: `lines` (the status line for a finished Approval, `done`, `returned`,
  * `cancelled`, and for an open one `asked` and `waiting`, each keyed by step), `movesAt(current, move)` which
