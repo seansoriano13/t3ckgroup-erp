@@ -26,7 +26,7 @@
 
 export const RELEASE = {
   title: "What's new: mid-December",
-  window: "Everything that changed in the ERP from 11 to 14 December 2026, with the steps to use each new feature.",
+  window: "Everything that changed in the ERP from 11 to 15 December 2026, with the steps to use each new feature.",
 }
 
 export const SECTIONS = [
@@ -693,20 +693,20 @@ export const SECTIONS = [
         id: "fits-every-screen",
         kind: "change",
         title: "Screens fit phones, tablets and small laptops",
-        body: "About 80 screens were tidied so nothing is cut off or runs off the edge.",
+        body: "About 270 layout fixes, so nothing is cut off, squeezed or runs off the edge.",
         who: ["Everyone"],
         highlights: [
           {
             title: "Phones",
-            text: "Windows fit the screen, and the section menu that replaces tabs fills the width.",
+            text: "Windows fit the screen, the section menu that replaces tabs fills the width, and a long title ends with … instead of a cut word.",
           },
           {
             title: "Tablets",
-            text: "Wide lists keep the State column in view, and filter bars show two filters with the rest under Filters.",
+            text: "Wide lists keep the State column in view, filter bars stay on one line, and tables no longer cut off their last column.",
           },
           {
             title: "Laptops",
-            text: "Settings lists its sections in groups down the left, and wide sheets fit without scrolling sideways.",
+            text: "Settings lists its sections in groups down the left, wide sheets fit without scrolling sideways, and boxes and buttons side by side are the same height.",
           },
         ],
       },
