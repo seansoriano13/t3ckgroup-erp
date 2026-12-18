@@ -19,6 +19,14 @@ describe("taskHeadline", () => {
         ])
         expect(taskHeadline({ taskDescription: desc })).toBe("Checklist · 1/2")
     })
+
+    it("summarises a checklist kept in its own column", () => {
+        const checklist = [
+            { text: "a", checked: true },
+            { text: "b", checked: false },
+        ]
+        expect(taskHeadline({ taskDescription: "", checklist })).toBe("Checklist · 1/2")
+    })
 })
 
 describe("taskChain", () => {

@@ -276,6 +276,15 @@ export function isChecklistDescription(description) {
 }
 
 /**
+ * A task's checklist: its own checklist column, or checklist JSON left in an
+ * older task's description. `null` when the task has no checklist items.
+ */
+export function taskChecklistOf(task) {
+    const source = task?.checklist ?? (isChecklistDescription(task?.taskDescription) ? task.taskDescription : null);
+    return parseChecklist(source).length > 0 ? source : null;
+}
+
+/**
  * "2/5" for the checklist badge, or `null` when there is nothing to count.
  *
  * Progress is read off `item.checked`, which is the field the checklist
@@ -283,7 +292,8 @@ export function isChecklistDescription(description) {
  * untouched.
  */
 export function checklistProgressLabel(description) {
-    if (!isChecklistDescription(description)) return null;
+    // A string must be checklist JSON; an array or object is a checklist column value.
+    if (typeof description === "string" ? !isChecklistDescription(description) : !description) return null;
     const items = parseChecklist(description);
     if (items.length === 0) return null;
     const { total, checked } = countChecklist(description);
@@ -430,7 +440,8 @@ export function byPriorityThenAge(a, b) {
  * The manager queue: tasks waiting on this reviewer's grade.
  *
  * A task that names its head (`reportedTo`) goes to that head. Legacy tasks
- * without one fall back to department matching; an AWAITING_APPROVAL Marketing
+ * without one, and tasks whose named head has left or is no longer a head,
+ * fall back to department matching; an AWAITING_APPROVAL Marketing
  * task among them reaches no department head, only the "System-wide" scope.
  * `reportedToMeOnly` off (the "System-wide" scope, heads and super admins only)
  * takes every open task. Your own tasks never come to you.
@@ -443,7 +454,9 @@ export function selectManagerPending(tasks = [], ctx = {}) {
     return tasks
         .filter((t) => {
             if (t.loggedById === userId) return false;
-            if (t.reportedTo) return isOpenTask(t) && (wide || t.reportedTo === userId);
+            // A named head who has left or is no longer a head can't grade, so the task falls back to the
+            // department's heads, as the database does.
+            if (t.reportedTo && t.reportedToCanGrade !== false) return isOpenTask(t) && (wide || t.reportedTo === userId);
 
             const taskSubDept = t.sub_department || t.subDepartment || t.creator?.sub_department || t.employees?.sub_department || "";
             const taskDept = t.creator?.department || t.employees?.department || "";

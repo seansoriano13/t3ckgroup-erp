@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react"
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { approvalQueueKey } from "./purchase-request/queryKeys"
 import { toast } from "react-hot-toast"
 import { employeeService } from "../services/employeeService"
 import { taskService } from "../services/taskService"
@@ -42,11 +43,17 @@ export default function ConvertToGroupTaskDialog({ open, onOpenChange, task, onC
   const toggle = (id) =>
     setPicked((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
 
+  const queryClient = useQueryClient()
+
   const handleConvert = async () => {
     setBusy(true)
     try {
       const groupTaskId = await taskService.convertToGroupTask(task.id, picked)
       toast.success("Task converted into a Group Task.")
+      // The old task leaves the task lists and the approval counts, and the Group Task joins its lists.
+      for (const queryKey of [["tasks"], ["dashboardTasks"], ["quickViewTasks"], ["globalTask"], ["headPendingApprovals"], ["groupTasks"], approvalQueueKey]) {
+        queryClient.invalidateQueries({ queryKey })
+      }
       onOpenChange(false)
       onConverted?.(groupTaskId)
     } catch (err) {

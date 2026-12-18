@@ -54,3 +54,26 @@ export async function fetchAllRowsIn(ids, buildQuery) {
   const pages = await Promise.all(chunks.map((chunk) => fetchAllRows(() => buildQuery(chunk))));
   return pages.flat();
 }
+
+/**
+ * A range leave writes one row per day under a shared `leave_group_id`. A read
+ * for one period (a month) cut a range that crosses the period's edge, so the
+ * request showed and printed with only its in-period days. This adds the
+ * missing days of every group the period touched. `buildQuery` must return a
+ * fresh query with the same columns as the period read.
+ */
+export async function withWholeLeaveGroups(rows, buildQuery) {
+  const groupIds = rows.map((row) => row.leave_group_id).filter(Boolean);
+  if (groupIds.length === 0) return rows;
+  const have = new Set(rows.map((row) => row.id));
+  const more = await fetchAllRowsIn(groupIds, (chunk) =>
+    buildQuery().in('leave_group_id', chunk).order('id', { ascending: true }),
+  );
+  const extra = [];
+  for (const row of more) {
+    if (have.has(row.id)) continue;
+    have.add(row.id);
+    extra.push(row);
+  }
+  return extra.length ? [...rows, ...extra] : rows;
+}

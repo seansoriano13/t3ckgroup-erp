@@ -10,7 +10,7 @@
  */
 
 import { TASK_STATUS } from "../constants/status.js";
-import { checklistProgressLabel, isChecklistDescription, isStaleSince } from "./approvalQueue.js";
+import { checklistProgressLabel, isChecklistDescription, isStaleSince, taskChecklistOf } from "./approvalQueue.js";
 
 /** Overtime past this many hours on one row gets a plain warning line (#1320). */
 export const LONG_OVERTIME_HOURS = 12;
@@ -34,8 +34,11 @@ export function shortRef(prefix, id) {
 export function taskHeadline(task) {
     if (task?.projectTitle) return task.projectTitle;
     const desc = task?.taskDescription;
-    if (isChecklistDescription(desc)) return `Checklist · ${checklistProgressLabel(desc) ?? "0/0"}`;
-    const line = String(desc || "").split("\n").find((l) => l.trim()) || "";
+    const checklist = taskChecklistOf(task);
+    // A checklist task with no written description is named by its progress.
+    const prose = isChecklistDescription(desc) ? "" : String(desc || "").trim();
+    if (checklist && !prose) return `Checklist · ${checklistProgressLabel(checklist) ?? "0/0"}`;
+    const line = prose.split("\n").find((l) => l.trim()) || "";
     return line.trim() || task?.categoryId || "Task";
 }
 

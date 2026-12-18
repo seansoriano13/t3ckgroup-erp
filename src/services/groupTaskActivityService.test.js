@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+import { notificationService } from "@/services/notificationService"
 import { groupTaskActivityService } from "./groupTaskActivityService"
 import { makeGroupTask, makeEmployee, makeHead, makeHrEmployee } from "@/test/factories"
 import { insertRow } from "@/test/db/store"
@@ -27,6 +28,20 @@ describe("groupTaskActivityService", () => {
       content: "Aisle A is counted",
       authorName: "Alice Santos",
     })
+  })
+
+  it("notifies only the people still named in the message", async () => {
+    const kept = makeEmployee({ name: "Bea Santos" })
+    const dropped = makeEmployee({ name: "Carl Diaz" })
+    const spy = vi.spyOn(notificationService, "createNotification").mockResolvedValue(null)
+
+    await groupTaskActivityService.addComment(task.id, author.id, "@Bea Santos please check", {
+      mentions: [{ id: kept.id, name: "Bea Santos" }, { id: dropped.id, name: "Carl Diaz" }],
+    })
+
+    const told = spy.mock.calls.map(([n]) => n.recipient_id)
+    expect(told).toContain(kept.id)
+    expect(told).not.toContain(dropped.id)
   })
 
   it("accepts a comment that is only an attachment", async () => {

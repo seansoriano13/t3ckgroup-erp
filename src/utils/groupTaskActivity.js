@@ -1,4 +1,4 @@
-import { manilaToday } from '@/lib/manilaDate.js';
+import { manilaDayOf, manilaToday } from '@/lib/manilaDate.js';
 import { defaultSlot, latestDate } from '@/components/calendar/meetingDraft.js';
 
 /**
@@ -18,7 +18,7 @@ export function groupTaskDays({ startDate, dueDate }, rules, now = new Date()) {
   const wanted = startDate && startDate > today ? (startDate > limit ? limit : startDate) : today;
   // "Today" is today only while a slot is left; the form's usual default time rolls to tomorrow otherwise.
   const { date } = defaultSlot(rules, now, wanted);
-  const due = dueDate ? String(dueDate).slice(0, 10) : '';
+  const due = manilaDayOf(dueDate);
   const end = due && due > limit ? limit : due;
   return { date, dateTo: end && end > date ? end : '' };
 }

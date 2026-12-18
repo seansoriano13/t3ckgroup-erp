@@ -4,6 +4,7 @@ import {
   isFifteenMinuteStep,
   isSameManilaDay,
   manilaDate,
+  manilaDayOf,
   manilaTime,
   manilaToday,
   monthGrid,
@@ -48,5 +49,23 @@ describe('manilaDate', () => {
     expect(isFifteenMinuteStep('09:45')).toBe(true)
     expect(isFifteenMinuteStep('09:10')).toBe(false)
     expect(isFifteenMinuteStep('nope')).toBe(false)
+  })
+})
+
+describe('manilaDayOf', () => {
+  it('keeps a plain day as it is', () => {
+    expect(manilaDayOf('2026-05-02')).toBe('2026-05-02')
+  })
+  it('reads a stored timestamp as its Manila day, not its UTC day', () => {
+    // 7:00 AM Manila on May 2 is still May 1 in UTC.
+    expect(manilaDayOf('2026-05-01T23:00:00+00:00')).toBe('2026-05-02')
+  })
+  it('reads a picked Date as its Manila day', () => {
+    expect(manilaDayOf(new Date('2026-05-02T07:00:00+08:00'))).toBe('2026-05-02')
+  })
+  it('gives an empty day for nothing or nonsense', () => {
+    expect(manilaDayOf(null)).toBe('')
+    expect(manilaDayOf('')).toBe('')
+    expect(manilaDayOf('not a date')).toBe('')
   })
 })

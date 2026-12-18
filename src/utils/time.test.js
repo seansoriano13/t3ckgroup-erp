@@ -220,3 +220,18 @@ describe('time.js', () => {
     });
   });
 });
+
+describe("windowOnTimeline and shiftDay", () => {
+  it("moves a day across month and year ends", async () => {
+    const { shiftDay } = await import("./time")
+    expect(shiftDay("2026-02-28", 1)).toBe("2026-03-01")
+    expect(shiftDay("2026-01-01", -1)).toBe("2025-12-31")
+  })
+
+  it("runs an overnight window into the next day and shifts by whole days", async () => {
+    const { windowOnTimeline } = await import("./time")
+    expect(windowOnTimeline("22:00", "02:00")).toEqual({ start: 1320, end: 1560 })
+    expect(windowOnTimeline("22:00", "02:00", -1)).toEqual({ start: -120, end: 120 })
+    expect(windowOnTimeline("", "02:00")).toBeNull()
+  })
+})

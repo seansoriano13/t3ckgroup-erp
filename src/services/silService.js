@@ -1,5 +1,5 @@
 import { supabase } from '../lib/supabase';
-import { fetchAllRows } from '../lib/fetchAllRows';
+import { fetchAllRows, withWholeLeaveGroups } from '../lib/fetchAllRows';
 import { decideLeaveThroughEngine, undoLeaveThroughEngine } from './leaveApprovalEngine';
 import { mealBreakService } from './mealBreakService';
 import { notificationService } from './notificationService';
@@ -147,6 +147,8 @@ export const silService = {
    * `[{ date, hours }]`; the apply form defaults each day to 8 hours.
    */
   async applySilLeaveRange({ employeeId, days, reason, categoryId, employeeName, attachments = [], headId }) {
+    // HR's meal windows decide each day's net hours, as on a single day.
+    await mealBreakService.refresh();
     if (!Array.isArray(days) || days.length === 0) {
       throw new Error('Please select at least one day.');
     }
@@ -274,28 +276,31 @@ export const silService = {
    * Also used by all employees to view the calendar (RLS allows viewing APPROVED leaves)
    */
   async getAllSilLeaves(startDate = null, endDate = null) {
-    // Read in pages: the server stops a list at 1,000 rows without an error,
-    // so a quarter or a year of requests came back cut short.
-    return fetchAllRows(() => {
-      let query = supabase
-        .from('sil_leaves')
-        .select(`
+    const base = () => supabase.from('sil_leaves').select(`
           *,
           employee:employees!sil_leaves_employee_id_fkey(id, name, role, department, sub_department, employment_status, avatar_path, sil_hours_balance, signature_path),
           hr:employees!sil_leaves_hr_processed_by_fkey(id, name, signature_path),
           head:employees!sil_leaves_head_id_fkey(id, name, signature_path),
           category:hr_leave_categories(label),
           company:companies(id, name)
-        `)
-        .order('created_at', { ascending: false })
-        .order('id', { ascending: true });
+        `);
+    // Read in pages: the server stops a list at 1,000 rows without an error,
+    // so a quarter or a year of requests came back cut short.
+    try {
+      const rows = await fetchAllRows(() => {
+        let query = base()
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: true });
 
-      if (startDate) query = query.gte('date', startDate);
-      if (endDate) query = query.lt('date', endDate);
-      return query;
-    }).catch((error) => {
+        if (startDate) query = query.gte('date', startDate);
+        if (endDate) query = query.lt('date', endDate);
+        return query;
+      });
+      // A range that crosses the period's edge keeps all of its days.
+      return startDate || endDate ? await withWholeLeaveGroups(rows, base) : rows;
+    } catch (error) {
       throw new Error(error.message);
-    });
+    }
   },
 
   /**

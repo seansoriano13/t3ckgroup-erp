@@ -4,6 +4,7 @@ import { notificationService } from "./notificationService";
 import { creatorIdsForDepartment } from "./activityLogCreatorFilter";
 import { plainLogError } from "../lib/activityLogSearch";
 import { activitySearchFilter } from "./activityLogSearchFilter";
+import { withMentionsInText } from "../utils/mentions";
 
 export const groupTaskActivityService = {
   async getActivityForTask(taskId) {
@@ -99,6 +100,8 @@ export const groupTaskActivityService = {
   },
 
   async addComment(taskId, authorId, content, metadata = null) {
+    // Only the people still named in the text are mentioned (a picked name may have been deleted).
+    metadata = withMentionsInText(metadata, content);
     if (!taskId || !authorId) return null;
     const hasContent = content?.trim();
     const hasAttachments = metadata?.attachments?.length > 0;

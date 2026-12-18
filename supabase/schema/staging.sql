@@ -4112,6 +4112,13 @@ create policy "committee_task_logs_insert" on public."committee_task_logs"
   for insert
   to authenticated
   with check (((actor_id = get_employee_id()) AND committee_task_visible(committee_task_id)));
+create policy "committee_task_logs_read_hr_step" on public."committee_task_logs"
+  as permissive
+  for select
+  to authenticated
+  using ((( SELECT is_hr() AS is_hr) AND (EXISTS ( SELECT 1
+   FROM committee_tasks ct
+  WHERE ((ct.id = committee_task_logs.committee_task_id) AND (ct.status = ANY (ARRAY['HR_PENDING'::text, 'HR_VERIFIED'::text])))))));
 create policy "committee_task_members_delete" on public."committee_task_members"
   as permissive
   for delete
@@ -4178,6 +4185,11 @@ create policy "committee_tasks_read" on public."committee_tasks"
   for select
   to authenticated
   using ((( SELECT is_super_admin() AS is_super_admin) OR (evaluator_id = ( SELECT get_employee_id() AS get_employee_id)) OR (id IN ( SELECT my_committee_task_ids() AS my_committee_task_ids)) OR ((created_by = ( SELECT get_employee_id() AS get_employee_id)) AND ((opportunity_id IS NULL) OR ((stage_visit_id IS NOT NULL) AND (stage_visit_id IN ( SELECT sor_visible_visit_ids(committee_tasks.opportunity_id) AS sor_visible_visit_ids))) OR ((stage_visit_id IS NULL) AND (sor_access_level(opportunity_id) = ANY (ARRAY['full'::text, 'participant'::text])))))));
+create policy "committee_tasks_read_hr_step" on public."committee_tasks"
+  as permissive
+  for select
+  to authenticated
+  using ((( SELECT is_hr() AS is_hr) AND (status = ANY (ARRAY['HR_PENDING'::text, 'HR_VERIFIED'::text]))));
 create policy "committee_tasks_read_on_hold" on public."committee_tasks"
   as permissive
   for select
@@ -9673,15 +9685,19 @@ CREATE OR REPLACE FUNCTION public._approval_task_grade_people(p_record uuid)
  SET search_path TO 'public'
 AS $function$
   -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  -- r: the named head, only while they can still grade (active, and a head or a Super Admin).
   select e.id
     from public.tasks t
     join public.employees c on c.id = t.logged_by
+    left join public.employees r
+      on r.id = t.reported_to and not coalesce(r.is_deleted, false)
+     and (coalesce(r.is_head, false) or coalesce(r.is_super_admin, false))
     join public.employees e on not coalesce(e.is_deleted, false) and e.id is distinct from t.logged_by
    where t.id = p_record
      and t.status in ('INCOMPLETE', 'AWAITING APPROVAL')
      and (
-       (t.reported_to is not null and e.id = t.reported_to and (coalesce(e.is_head, false) or coalesce(e.is_super_admin, false)))
-       or (t.reported_to is null and coalesce(e.is_head, false)
+       (r.id is not null and e.id = r.id)
+       or (r.id is null and coalesce(e.is_head, false)
            and ((nullif(e.sub_department, '') is not null and coalesce(c.sub_department, '') = e.sub_department)
                 or (nullif(e.sub_department, '') is null and c.department = e.department))
            and (t.status = 'INCOMPLETE'
@@ -9712,9 +9728,9 @@ AS $function$
       when coalesce(e.is_super_admin, false) then true
       when p_step = 'verify' then coalesce(e.is_hr, false)
       else
-        (t.reported_to is not null and t.reported_to = e.id and coalesce(e.is_head, false))
+        (r.id is not null and r.id = e.id and coalesce(e.is_head, false))
         or (t.evaluated_by = e.id and coalesce(e.is_head, false))
-        or (t.reported_to is null and coalesce(e.is_head, false)
+        or (r.id is null and coalesce(e.is_head, false)
             and ((nullif(e.sub_department, '') is not null and coalesce(c.sub_department, '') = e.sub_department)
                  or (nullif(e.sub_department, '') is null and c.department = e.department))
             and (t.status <> 'AWAITING APPROVAL'
@@ -9722,6 +9738,9 @@ AS $function$
     end
       from public.tasks t
       join public.employees c on c.id = t.logged_by
+      left join public.employees r
+        on r.id = t.reported_to and not coalesce(r.is_deleted, false)
+       and (coalesce(r.is_head, false) or coalesce(r.is_super_admin, false))
       join public.employees e on e.id = p_actor and not coalesce(e.is_deleted, false)
      where t.id = p_record
   ), false);
@@ -44985,6 +45004,51 @@ BEGIN
     RETURN result_json;
   END IF;
 
+  -- Try Undertime Requests. The printed undertime form carries a QR code like
+  -- every other form, so its token must resolve here. Undertime moves no
+  -- balance, so the approval hash commits to an empty credit, as
+  -- decide_undertime_request writes it.
+  SELECT ut.*, e.name AS employee_name, c.label AS category_label,
+         hr.name AS hr_name
+  INTO rec
+  FROM public.undertime_requests ut
+  JOIN public.employees e ON ut.employee_id = e.id
+  LEFT JOIN public.hr_leave_categories c ON ut.category_id = c.id
+  LEFT JOIN public.employees hr ON ut.hr_processed_by = hr.id
+  WHERE ut.verification_token = lookup_token;
+
+  IF FOUND THEN
+    canon_hours := COALESCE(trim_scale(round(rec.hours, 2))::text, '');
+    computed_app_hash := encode(digest(
+      format('%s|%s|%s|%s|%s', rec.employee_id, COALESCE(rec.category_id::text, ''), rec.date::TEXT, canon_hours, COALESCE(rec.reason, '')),
+      'sha256'), 'hex');
+    app_valid := (rec.application_hash IS NOT NULL) AND (computed_app_hash = rec.application_hash);
+
+    appr_valid := NULL;
+    IF rec.approval_hash IS NOT NULL AND (rec.status LIKE 'APPROVED%' OR rec.status = 'REJECTED') THEN
+      computed_appr_hash := encode(digest(
+        format('%s|%s|%s|%s', rec.application_hash, rec.status, COALESCE(rec.hr_processed_by::text, ''), ''),
+        'sha256'), 'hex');
+      appr_valid := (computed_appr_hash = rec.approval_hash);
+    END IF;
+
+    result_json := jsonb_build_object(
+      'form_type', 'Undertime',
+      'employee_name', rec.employee_name,
+      'category', rec.category_label,
+      'inclusive_dates', to_char(rec.date, 'Mon DD, YYYY'),
+      'total_hours', COALESCE(rec.approved_hours, rec.hours),
+      'status', rec.status,
+      'approver_name', rec.hr_name,
+      'approval_date', to_char(rec.hr_processed_at, 'Mon DD, YYYY'),
+      'application_valid', app_valid,
+      'approval_valid', appr_valid,
+      'employee_signature_timestamp', rec.employee_signature_timestamp,
+      'hr_signature_timestamp', rec.hr_signature_timestamp
+    );
+    RETURN result_json;
+  END IF;
+
   -- If not found
   RETURN NULL;
 END;
@@ -44997,7 +45061,9 @@ CREATE OR REPLACE FUNCTION public.visible_committee_task_ids()
  SET search_path TO 'public'
 AS $function$
   with me as (
-    select public.get_employee_id() as id, coalesce(public.is_super_admin(), false) as super_admin
+    select public.get_employee_id() as id,
+           coalesce(public.is_super_admin(), false) as super_admin,
+           coalesce(public.is_hr(), false) as hr
   )
   select ct.id
     from public.committee_tasks ct, me
@@ -45022,6 +45088,7 @@ AS $function$
              and h.department = c.department
         )
       )
+      or (me.hr and ct.status in ('HR_PENDING', 'HR_VERIFIED'))
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.withdraw_offset_leave(p_leave_id uuid, p_employee_id uuid)
