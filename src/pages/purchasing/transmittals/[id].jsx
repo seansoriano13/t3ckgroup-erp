@@ -17,6 +17,7 @@ import RecordMoreMenu from "../../../components/record/RecordMoreMenu";
 import TransmittalDesk from "../../../components/transmittals/record/TransmittalDesk";
 import TransmittalForm from "../../../components/transmittals/TransmittalForm";
 import { transmittalKeys } from "../../../components/transmittals/transmittalKeys";
+import { refreshApprovalQueue } from "../../../components/approval/afterAnswer";
 import {
   CheckByBody,
   DetailsBody,
@@ -141,6 +142,7 @@ function TransmittalPage({ onClose }) {
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: transmittalKeys.all });
     queryClient.invalidateQueries({ queryKey: ["transmittalCheckByQueue"] });
+    refreshApprovalQueue(queryClient);
   };
 
   // Runs one move: busy while it runs, a toast either way, and on a failure the message shows inline
