@@ -165,6 +165,23 @@ export const notificationService = {
   },
 
   /**
+   * Marks every unread notification of one chat read, older pages included: the drawer's grouped
+   * row only holds the loaded ones, and the bell counts the chat while any of them is unread.
+   */
+  async markChatAsRead(recipientId, types, referenceId) {
+    if (!recipientId || !types?.length || !referenceId) return;
+    const { error } = await supabase
+      .from('notifications')
+      .update({ is_read: true })
+      .eq('recipient_id', recipientId)
+      .eq('reference_id', String(referenceId))
+      .in('type', types)
+      .eq('is_read', false);
+
+    if (error) throw new Error(error.message);
+  },
+
+  /**
    * #901: resolve a Stage Action's "Create or Skip" notice for one Decider once
    * the action is decided. Matches the notice on the SOR and its title; the
    * already-read ones are left alone.

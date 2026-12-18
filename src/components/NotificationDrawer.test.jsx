@@ -1,6 +1,8 @@
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, act } from "@testing-library/react";
+import { render, screen, act, waitFor } from "@testing-library/react";
+import { setupUser } from "@/test/support";
+import { notificationService } from "../services/notificationService";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const live = { cb: null };
@@ -12,6 +14,9 @@ const stored = [
 vi.mock("../services/notificationService", () => ({
   notificationService: {
     getMyNotifications: vi.fn(async () => stored),
+    markChatAsRead: vi.fn(async () => {}),
+    markManyAsRead: vi.fn(async () => {}),
+    markAsRead: vi.fn(async () => ({})),
     subscribeToNotifications: vi.fn((_id, cb) => {
       live.cb = cb;
       return null;
@@ -58,5 +63,26 @@ describe("NotificationDrawer", () => {
 
     expect(await screen.findByText("Activity starts soon")).toBeInTheDocument();
     expect(screen.getByText("Added to Active Group Task")).toBeInTheDocument();
+  });
+
+  it("marks a whole chat read when its row is opened, not only the messages loaded", async () => {
+    stored.push({ id: "chat-2", type: "GROUP_TASK_COMMENT", title: "Group chat news", reference_id: "g7", is_read: false, created_at: "2026-12-06T10:00:00Z" });
+    stored.push({ id: "chat-1", type: "COMMITTEE_TASK_COMMENT", title: "Group chat news", reference_id: "g7", is_read: false, created_at: "2026-12-06T09:00:00Z" });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <NotificationDrawer isOpen onClose={() => {}} />
+      </QueryClientProvider>,
+    );
+
+    await setupUser().click(await screen.findByText("Group chat news"));
+
+    await waitFor(() =>
+      expect(notificationService.markChatAsRead).toHaveBeenCalledWith(
+        "kai",
+        expect.arrayContaining(["GROUP_TASK_COMMENT", "COMMITTEE_TASK_COMMENT", "GROUP_TASK_MENTION", "GROUP_TASK_REACTION"]),
+        "g7",
+      ),
+    );
   });
 });
