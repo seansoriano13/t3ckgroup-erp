@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { transmittalService, TransmittalError } from "./transmittalService"
-import { db } from "@/test/db/store"
+import { db, deleteRows } from "@/test/db/store"
 import { notificationService } from "./notificationService"
 import { stubTransmittalRpcs } from "@/test/stubs/transmittalRpc"
+import { stubRpc } from "@/test/msw/server"
 import { makeEmployee, makeOpportunity } from "@/test/factories"
 import { TRANSMITTAL_NOTIFICATION } from "@/constants/transmittals"
 
@@ -459,5 +460,21 @@ describe("transmittalService", () => {
       "TG03 numbering has already started, so the first number can't be changed.",
     )
     expect(await transmittalService.firstNumber()).toBe("TG03-526")
+  })
+
+  it("names a slip's P0 on the list when its IPAS reads empty for the reader", async () => {
+    const ipas = seedIpas({ po: "P07771" })
+    const made = await transmittalService.create({
+      header: HEADER,
+      lines: [{ kind: "po_line", ipasId: ipas.id, odooPoLineId: 11400, quantity: 2 }],
+    })
+    // The reader can't read the IPAS, so its embed reads empty; the database still names the P0.
+    deleteRows("ipas", db.internal.rowsOf("ipas").filter((row) => row.id === ipas.id))
+    const asked = vi.fn(() => ({ [made.id]: ["P07771"] }))
+    stubRpc("transmittal_list_po_numbers", ({ p_ids }) => asked(p_ids))
+
+    const [row] = await transmittalService.list()
+    expect(row.poNumbers).toEqual(["P07771"])
+    expect(asked).toHaveBeenCalledWith([made.id])
   })
 })
