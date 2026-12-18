@@ -1,5 +1,28 @@
 [
     {
+        "date": "2026-12-19",
+        "time": "02:48",
+        "title": "Sales, costing, commission and purchasing fixes",
+        "version": "1.67.0",
+        "modules": [
+            "sales",
+            "costing",
+            "commission",
+            "purchasing"
+        ],
+        "changes": [
+            "Moving an SOR back a stage no longer skips the checks it should run, and the stage order now follows the deal's own flow.",
+            "Mark as Lost works even when a stage's requirements are not met, and the closing salesperson can mark a deal Lost or reopen it.",
+            "Stage deadlines and their notices count Philippine calendar days, show the right label, and warn again when a new deadline comes up.",
+            "The Status column sorts SORs that follow a flow, and lead sources that were turned off still show on the deals that use them.",
+            "My SOR work and follow-up reminders leave out deleted and archived SORs.",
+            "Lines included at no charge count as zero on the Costing Matrix, so the Bid Decision is no longer refused when the card says it is ready.",
+            "Commission pages leave out deals dated before the first rate instead of failing, use Philippine dates, and refresh after an SOR changes.",
+            "Landed cost gives each part of a mixed line its own add-on, peso amounts are exact to the centavo, and no percent shows when the expected cost is zero.",
+            "A deleted Purchase Request no longer blocks S0 changes, stays out of the Purchasing Dashboard and the stage gate, and comes back up to date when restored."
+        ]
+    },
+    {
         "date": "2026-12-18",
         "time": "22:03",
         "title": "Tasks and time off fixes",

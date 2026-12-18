@@ -462,6 +462,41 @@ describe("aggregateOpportunityCommissions", () => {
     deal_owner: alice,
   };
 
+  it("leaves out a deal dated before the first Commission Rate instead of throwing (M2)", () => {
+    const rateList = [
+      { rate_type: "VAT", percent: 12, effective_from: "2026-01-01" },
+      { rate_type: "WITHHOLDING", percent: 8, effective_from: "2026-01-01" },
+      { rate_type: "POOL", percent: 1, effective_from: "2026-01-01" },
+    ]
+    const oldDeal = { ...opp1, id: "opp-old", contract_date: "2025-06-30" }
+    const agg = aggregateOpportunityCommissions({
+      opportunities: [opp1, oldDeal],
+      ratesResolver: (asOf) => resolveEffectiveRatesFromList(rateList, asOf),
+      departments: DEPARTMENTS,
+      splitsByProjectType: SPLITS,
+      scope: "REALIZED",
+    })
+    expect(agg.totalDealsCount).toBe(1)
+    expect(agg.wonDealsCount).toBe(1)
+    expect(agg.totalContractValue).toBe(1_000_000)
+    expect(agg.dealLedger.map((d) => d.id)).toEqual(["opp-1"])
+    expect(agg.unratedDeals).toEqual([expect.objectContaining({ id: "opp-old", contractDate: "2025-06-30" })])
+  })
+
+  it("filters an undated deal by the Manila day it was made, not the UTC day (M4)", () => {
+    // 7:30 AM Manila on March 1 is still February 28 in UTC.
+    const early = { ...oppPipeline, id: "opp-early", created_at: "2026-02-28T23:30:00.000Z" }
+    const agg = aggregateOpportunityCommissions({
+      opportunities: [early],
+      ratesResolver: () => RATES,
+      departments: DEPARTMENTS,
+      splitsByProjectType: SPLITS,
+      scope: "FORECAST",
+      dateFilter: { startDate: "2026-03-01", endDate: "2026-03-31" },
+    })
+    expect(agg.dealLedger.map((d) => d.id)).toEqual(["opp-early"])
+  })
+
   it("aggregates realized deals by default (excluding pipeline leads and closed lost)", () => {
     const agg = aggregateOpportunityCommissions({
       opportunities: [opp1, opp2, oppPipeline, oppLost],

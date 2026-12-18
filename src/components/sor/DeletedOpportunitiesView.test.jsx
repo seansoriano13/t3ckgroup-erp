@@ -115,6 +115,17 @@ describe("DeletedOpportunitiesView", () => {
     expect(screen.queryByText("Restore")).not.toBeInTheDocument();
   });
 
+  it("refreshes the Commission Dashboard after a restore (M3)", async () => {
+    const { client } = renderWithProviders(<DeletedOpportunitiesView currentUserId="owner-1" isSuperAdmin={false} />);
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    const user = setupUser();
+
+    await user.click(await screen.findByText("Restore"));
+
+    await waitFor(() => expect(opportunityService.restoreOpportunity).toHaveBeenCalled());
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["commissionDashboard"] }));
+  });
+
   it("offers both Restore and permanent delete to a Super Admin", async () => {
     renderWithProviders(<DeletedOpportunitiesView currentUserId="admin-1" isSuperAdmin={true} />);
 

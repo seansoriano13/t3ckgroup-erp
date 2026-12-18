@@ -12,7 +12,7 @@ vi.mock("react-hot-toast", () => ({ default: { error: vi.fn(), success: vi.fn() 
 vi.mock("../context/AuthContext", () => ({ useAuth: () => ({ user: mockUser }) }));
 vi.mock("../services/groupTaskService", () => ({ groupTaskService: { getGroupTaskById: vi.fn() } }));
 vi.mock("../services/employeeService", () => ({ employeeService: { getAllEmployees: vi.fn(async () => []) } }));
-vi.mock("../services/leadSourceService", () => ({ leadSourceService: { getActiveLeadSources: vi.fn(async () => []) } }));
+vi.mock("../services/leadSourceService", () => ({ leadSourceService: { getActiveLeadSources: vi.fn(async () => []), getAllLeadSources: vi.fn(async () => []) } }));
 vi.mock("../pages/group-tasks/_components/GroupTaskDetailModal", () => ({
   default: ({ onOpenRateModal }) => <button onClick={onOpenRateModal}>Rate</button>,
 }));

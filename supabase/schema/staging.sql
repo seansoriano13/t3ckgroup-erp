@@ -11014,6 +11014,32 @@ AS $function$
   where pri.component_id is null
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._costing_line_prices_for_totals(p_matrix_id uuid)
+ RETURNS TABLE(tender_line_id uuid, quantity numeric, abc_unit numeric, final_offer_unit numeric)
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  select
+    x.id,
+    x.quantity,
+    case when x.included then coalesce(x.abc_unit, 0) else x.abc_unit end,
+    case when x.included then coalesce(x.final_offer_unit, 0) else x.final_offer_unit end
+  from (
+    select
+      l.id,
+      l.quantity,
+      p.abc_unit,
+      p.final_offer_unit,
+      l.source = 'sor_line'
+        and public.costing_quotation_price_unit(l.id) = 0
+        and row_number() over (order by l.position, l.created_at) > 1 as included
+    from public.costing_tender_lines l
+    left join public.costing_tender_line_prices p on p.tender_line_id = l.id
+    where l.matrix_id = p_matrix_id
+  ) x
+$function$
+;
 CREATE OR REPLACE FUNCTION public._costing_notify_compliance_officer()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -14715,6 +14741,13 @@ AS $function$
 declare
   v_request_id uuid := case when tg_op = 'DELETE' then old.request_id else new.request_id end;
 begin
+  -- A Product List line removed from the SOR only unlinks the item (the
+  -- foreign key's ON DELETE SET NULL); that is not an edit of the request.
+  if tg_op = 'UPDATE' and old.sor_item_id is not null and new.sor_item_id is null
+     and (to_jsonb(new) - 'sor_item_id') = (to_jsonb(old) - 'sor_item_id') then
+    return new;
+  end if;
+
   if public.get_employee_id() is not null and exists (
     select 1 from public.purchase_requests r
     where r.id = v_request_id and r.deleted_at is not null
@@ -15381,7 +15414,9 @@ begin
   end if;
 
   select * into v_req from public.purchase_requests where opportunity_id = p_line.opportunity_id;
-  if v_req.id is null then
+  -- A deleted request takes no S0 line changes (#1308 refuses them); its
+  -- lines catch up when it is restored.
+  if v_req.id is null or v_req.deleted_at is not null then
     return;
   end if;
 
@@ -20204,17 +20239,16 @@ CREATE OR REPLACE FUNCTION public.costing_bid_totals(p_matrix_id uuid)
 AS $function$
   select
     public.costing_offer_total(m.id),
-    case when m.abc_mode = 'total_only' then (case when count(l.id) > 0 then m.abc_total end)
-         when count(l.id) > 0 and count(l.id) filter (where p.abc_unit is null) = 0
-         then sum(round(p.abc_unit * l.quantity, 2)) end,
-    count(l.id)::integer,
-    case when m.offer_mode = 'total_only' then (case when count(l.id) > 0 and m.offer_total is null then 1 else 0 end)
-         else (count(l.id) filter (where p.final_offer_unit is null))::integer end,
-    case when m.abc_mode = 'total_only' then (case when count(l.id) > 0 and m.abc_total is null then 1 else 0 end)
-         else (count(l.id) filter (where p.abc_unit is null))::integer end
+    case when m.abc_mode = 'total_only' then (case when count(l.tender_line_id) > 0 then m.abc_total end)
+         when count(l.tender_line_id) > 0 and count(l.tender_line_id) filter (where l.abc_unit is null) = 0
+         then sum(round(l.abc_unit * l.quantity, 2)) end,
+    count(l.tender_line_id)::integer,
+    case when m.offer_mode = 'total_only' then (case when count(l.tender_line_id) > 0 and m.offer_total is null then 1 else 0 end)
+         else (count(l.tender_line_id) filter (where l.final_offer_unit is null))::integer end,
+    case when m.abc_mode = 'total_only' then (case when count(l.tender_line_id) > 0 and m.abc_total is null then 1 else 0 end)
+         else (count(l.tender_line_id) filter (where l.abc_unit is null))::integer end
   from public.costing_matrices m
-  left join public.costing_tender_lines l on l.matrix_id = m.id
-  left join public.costing_tender_line_prices p on p.tender_line_id = l.id
+  left join lateral public._costing_line_prices_for_totals(m.id) l on true
   where m.id = p_matrix_id
   group by m.id, m.abc_mode, m.abc_total, m.offer_mode, m.offer_total
 $function$
@@ -22347,13 +22381,12 @@ CREATE OR REPLACE FUNCTION public.costing_offer_total(p_matrix_id uuid)
  SET search_path TO 'public'
 AS $function$
   select case
-    when m.offer_mode = 'total_only' then (case when count(l.id) > 0 then m.offer_total end)
-    when count(l.id) > 0 and count(l.id) filter (where p.final_offer_unit is null) = 0
-      then sum(round(p.final_offer_unit * l.quantity, 2))
+    when m.offer_mode = 'total_only' then (case when count(l.tender_line_id) > 0 then m.offer_total end)
+    when count(l.tender_line_id) > 0 and count(l.tender_line_id) filter (where l.final_offer_unit is null) = 0
+      then sum(round(l.final_offer_unit * l.quantity, 2))
   end
   from public.costing_matrices m
-  left join public.costing_tender_lines l on l.matrix_id = m.id
-  left join public.costing_tender_line_prices p on p.tender_line_id = l.id
+  left join lateral public._costing_line_prices_for_totals(m.id) l on true
   where m.id = p_matrix_id
   group by m.offer_mode, m.offer_total
 $function$
@@ -25392,6 +25425,77 @@ CREATE OR REPLACE FUNCTION public.float8_dist(double precision, double precision
  LANGUAGE c
  IMMUTABLE PARALLEL SAFE STRICT
 AS '$libdir/btree_gist', $function$float8_dist$function$
+;
+CREATE OR REPLACE FUNCTION public.flow_move_is_backward(p_stages jsonb, p_edges jsonb, p_from uuid, p_to uuid)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_order uuid[];
+  v_on_path uuid[] := '{}';
+  v_done uuid[] := '{}';
+  v_stack uuid[];
+  v_next int[];
+  v_children uuid[];
+  v_node uuid;
+  v_child uuid;
+  v_n int;
+begin
+  if p_from is null or p_to is null or jsonb_typeof(p_stages) <> 'array' or jsonb_typeof(p_edges) <> 'array' then
+    return null;
+  end if;
+
+  select array_agg((s->>'id')::uuid order by coalesce((s->>'sort_order')::numeric, 0), s->>'name')
+    into v_order
+    from jsonb_array_elements(p_stages) s;
+  if v_order is null then
+    return null;
+  end if;
+
+  v_stack := array[v_order[1]];
+  v_next := array[0];
+  v_on_path := array[v_order[1]];
+
+  while coalesce(array_length(v_stack, 1), 0) > 0 loop
+    v_n := array_length(v_stack, 1);
+    v_node := v_stack[v_n];
+
+    select array_agg(t.id order by t.pos)
+      into v_children
+      from (
+        select distinct (e->>'to_stage_id')::uuid as id, array_position(v_order, (e->>'to_stage_id')::uuid) as pos
+          from jsonb_array_elements(p_edges) e
+         where (e->>'from_stage_id')::uuid = v_node
+           and array_position(v_order, (e->>'to_stage_id')::uuid) is not null
+      ) t;
+
+    if v_next[v_n] >= coalesce(array_length(v_children, 1), 0) then
+      v_on_path := array_remove(v_on_path, v_node);
+      v_done := v_done || v_node;
+      v_stack := v_stack[1:v_n - 1];
+      v_next := v_next[1:v_n - 1];
+      continue;
+    end if;
+
+    v_next[v_n] := v_next[v_n] + 1;
+    v_child := v_children[v_next[v_n]];
+
+    if v_node = p_from and v_child = p_to then
+      return v_child = any(v_on_path);
+    end if;
+
+    if not (v_child = any(v_on_path) or v_child = any(v_done)) then
+      v_on_path := v_on_path || v_child;
+      v_stack := v_stack || v_child;
+      v_next := v_next || 0;
+    end if;
+  end loop;
+
+  return null;
+end;
+$function$
 ;
 CREATE OR REPLACE FUNCTION public.flow_snapshot_next_version(p_flow_id uuid, p_snapshot_data jsonb)
  RETURNS TABLE(version_major integer, version_minor integer)
@@ -31858,6 +31962,9 @@ begin
 
     -- The move itself: the visit trigger closes the open Stage Visit and opens
     -- one on the Lost Stage; the move guard re-checks the permission above.
+    -- Losing or reopening a deal is not a move forward through the flow, so
+    -- the move guard skips the gates of the Stage being left (SA2).
+    perform set_config('app.sor_lost_move', 'on', true);
     update public.sales_opportunities
       set flow_stage_id = v_to_id,
           lost_reason_code = v_code,
@@ -31865,6 +31972,7 @@ begin
           lost_from_flow_stage_id = v_opp.flow_stage_id
       where id = v_opp.id
       returning * into v_opp;
+    perform set_config('app.sor_lost_move', 'off', true);
 
     v_from_text := v_from->>'id';
     v_to_text := v_to_id::text;
@@ -35055,6 +35163,10 @@ begin
      set deleted_at = null, deleted_by = null, delete_reason = null, updated_at = now()
    where id = p_request_id;
 
+  -- Bring the S0 lines up to date with Product List edits made while it
+  -- was deleted.
+  perform public._purchase_request_sync_sor_items(p_request_id);
+
   perform public._purchase_request_post_event(
     p_request_id, v_actor, 'Restored this request.', jsonb_build_object('event', 'restored')
   );
@@ -35594,6 +35706,7 @@ AS $function$
       left join public.costing_tender_lines ct on ct.id = c.tender_line_id
       left join public.costing_matrices cm on cm.id = ct.matrix_id
      where gate.ok
+       and r.deleted_at is null
        and (r.opportunity_id is null or r.opportunity_id in (select id from sors))
   ),
   matrices as (
@@ -36170,6 +36283,9 @@ begin
     v_from_text := v_opp.flow_stage_id::text;
     v_to_text := v_opp.lost_from_flow_stage_id::text;
 
+    -- Losing or reopening a deal is not a move forward through the flow, so
+    -- the move guard skips the gates of the Stage being left (SA2).
+    perform set_config('app.sor_lost_move', 'on', true);
     update public.sales_opportunities
       set flow_stage_id = lost_from_flow_stage_id,
           lost_reason_code = null,
@@ -36178,6 +36294,7 @@ begin
           lost_from_status = null
       where id = v_opp.id
       returning * into v_opp;
+    perform set_config('app.sor_lost_move', 'off', true);
   else
     select * into v_status from public.crm_pipeline_stages where code = v_opp.status;
     if v_status.code is null or not v_status.is_lost then
@@ -38865,6 +38982,9 @@ AS $function$
     from public.sor_stage_visits v
     join public.sales_opportunities so on so.id = v.opportunity_id
     where v.left_at is null
+      -- SA12: a deleted or archived SOR is put away; nobody should be reminded about it.
+      and not coalesce(so.is_deleted, false)
+      and so.archived_at is null
   ),
   cadences as (
     select
@@ -39009,6 +39129,8 @@ CREATE OR REPLACE FUNCTION public.sor_guard_non_editor_update()
  SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
+declare
+  v_skip text[] := array['flow_stage_id', 'contract_date', 'date_of_award', 'updated_at', 'sor_code'];
 begin
   if auth.role() = 'service_role' or auth.uid() is null then
     return NEW;
@@ -39018,8 +39140,12 @@ begin
     return NEW;
   end if;
 
-  if (to_jsonb(NEW) - 'flow_stage_id' - 'contract_date' - 'date_of_award' - 'updated_at' - 'sor_code')
-     is distinct from (to_jsonb(OLD) - 'flow_stage_id' - 'contract_date' - 'date_of_award' - 'updated_at' - 'sor_code') then
+  -- Mark as Lost and Reopen write the reason and the Stage it came from (SA3).
+  if coalesce(current_setting('app.sor_lost_move', true), '') = 'on' then
+    v_skip := v_skip || array['lost_reason_code', 'lost_reason', 'lost_from_flow_stage_id', 'lost_from_status'];
+  end if;
+
+  if (to_jsonb(NEW) - v_skip) is distinct from (to_jsonb(OLD) - v_skip) then
     raise exception 'You can move this SOR, but not edit it.' using errcode = '42501';
   end if;
 
@@ -39094,6 +39220,7 @@ declare
   v_snapshot_data jsonb;
   v_from_sort_order integer;
   v_to_sort_order integer;
+  v_backward boolean;
   v_current_visit_id uuid;
   v_missing_fields text[] := '{}';
   v_missing_conditions text[] := '{}';
@@ -39132,6 +39259,11 @@ begin
     return NEW;
   end if;
 
+  -- Mark as Lost and Reopen check their own rights and skip the gates (SA2).
+  if coalesce(current_setting('app.sor_lost_move', true), '') = 'on' then
+    return NEW;
+  end if;
+
   -- Resolve sort orders of the from-stage and to-stage
   if OLD.flow_snapshot_id is not null then
     select snapshot_data into v_snapshot_data
@@ -39163,7 +39295,32 @@ begin
 
   -- A move skips gates only when going backward (#390, #831, #832).
   -- A forward move to a visited stage still checks gates.
-  if v_from_sort_order is not null and v_to_sort_order is not null and v_to_sort_order < v_from_sort_order then
+  -- Direction comes from the edges, not from canvas order: a Stage added out
+  -- of order sorts before the Stage that leads to it, and a forward move onto
+  -- it skipped the gates. Canvas order decides only a move the walk never
+  -- reaches (src/constants/salesFlow.js, movesBackward).
+  if v_snapshot_data is not null
+     and jsonb_typeof(v_snapshot_data->'stages') = 'array'
+     and jsonb_typeof(v_snapshot_data->'edges') = 'array' then
+    v_backward := public.flow_move_is_backward(
+      v_snapshot_data->'stages', v_snapshot_data->'edges', OLD.flow_stage_id, NEW.flow_stage_id);
+  else
+    select public.flow_move_is_backward(
+             (select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name, 'sort_order', s.sort_order)), '[]'::jsonb)
+                from public.flow_stages s where s.flow_id = fs.flow_id),
+             (select coalesce(jsonb_agg(jsonb_build_object('from_stage_id', e.from_stage_id, 'to_stage_id', e.to_stage_id)), '[]'::jsonb)
+                from public.flow_edges e where e.flow_id = fs.flow_id),
+             OLD.flow_stage_id, NEW.flow_stage_id)
+      into v_backward
+      from public.flow_stages fs
+     where fs.id = OLD.flow_stage_id;
+  end if;
+
+  if v_backward is null then
+    v_backward := v_from_sort_order is not null and v_to_sort_order is not null and v_to_sort_order < v_from_sort_order;
+  end if;
+
+  if v_backward then
     return NEW;
   end if;
 
@@ -39308,7 +39465,7 @@ begin
           );
 
         when v_cond.kind = 'purchasing_settled' then
-          if not exists (select 1 from public.purchase_requests where opportunity_id = OLD.id) then
+          if not exists (select 1 from public.purchase_requests where opportunity_id = OLD.id and deleted_at is null) then
             v_cond_met := true;
           else
             v_cond_met := not exists (
@@ -39316,6 +39473,7 @@ begin
                 from public.purchase_request_items pri
                 join public.purchase_requests pr on pr.id = pri.request_id
                where pr.opportunity_id = OLD.id
+                 and pr.deleted_at is null
                  and pri.status not in ('available', 'received', 'cannot_source', 'cancelled')
             );
           end if;
@@ -39523,7 +39681,7 @@ begin
           );
 
         when v_cond.kind = 'purchasing_settled' then
-          if not exists (select 1 from public.purchase_requests where opportunity_id = OLD.id) then
+          if not exists (select 1 from public.purchase_requests where opportunity_id = OLD.id and deleted_at is null) then
             v_cond_met := true;
           else
             v_cond_met := not exists (
@@ -39531,6 +39689,7 @@ begin
                 from public.purchase_request_items pri
                 join public.purchase_requests pr on pr.id = pri.request_id
                where pr.opportunity_id = OLD.id
+                 and pr.deleted_at is null
                  and pri.status not in ('available', 'received', 'cannot_source', 'cancelled')
             );
           end if;
@@ -40584,7 +40743,8 @@ begin
 
   select r.id into v_request_id
     from public.purchase_requests r
-   where r.opportunity_id = p_opportunity_id;
+   where r.opportunity_id = p_opportunity_id
+     and r.deleted_at is null;
   if v_request_id is null then
     return null;
   end if;
@@ -40693,6 +40853,34 @@ begin
     'committee_tasks_unlinked', v_committee_task_count
   );
 end $function$
+;
+CREATE OR REPLACE FUNCTION public.sor_put_away_among(p_opportunity_ids uuid[])
+ RETURNS SETOF uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  with me as materialized (
+    select public.get_employee_id() as employee_id, public.is_super_admin() as is_super_admin
+  )
+  select o.id
+  from me
+  cross join public.sales_opportunities o
+  where o.id = any (p_opportunity_ids)
+    and (o.archived_at is not null or coalesce(o.is_deleted, false))
+    and (
+      me.is_super_admin
+      or public._sor_access_level_as(o.id, me.employee_id, me.is_super_admin) <> 'none'
+      or exists (select 1 from public.tasks t where t.opportunity_id = o.id and t.logged_by = me.employee_id)
+      or exists (
+        select 1 from public.committee_task_members m
+        join public.committee_tasks c on c.id = m.committee_task_id
+        where c.opportunity_id = o.id and m.employee_id = me.employee_id
+      )
+      or exists (select 1 from public.purchase_requests r where r.opportunity_id = o.id and r.buyer_id = me.employee_id)
+    )
+  order by o.id
+$function$
 ;
 CREATE OR REPLACE FUNCTION public.sor_readable_log_sor_ids()
  RETURNS SETOF uuid

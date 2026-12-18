@@ -17,11 +17,14 @@ import {
   isAtEntryStage,
   isFlowLockable,
   isLegalMove,
+  isBackwardMove,
+  movesBackward,
   isPreWonFlowStage,
   isWonOrPostWonFlowStage,
   outgoingStages,
   snapshotRows,
   stageActionTaskTitle,
+  dealFlowOf,
 } from "./salesFlow"
 
 /**
@@ -917,5 +920,56 @@ describe("isLegacyPipelineSaleType", () => {
     expect(isLegacyPipelineSaleType({ name: "Renamed", system_key: "legacy_pipeline" })).toBe(true)
     expect(isLegacyPipelineSaleType({ name: "Legacy Pipeline", system_key: null })).toBe(false)
     expect(isLegacyPipelineSaleType(null)).toBe(false)
+  })
+})
+
+describe("isBackwardMove / movesBackward (SA1)", () => {
+  // Lead -> Qualified -> Bidding -> Award, and Bidding can send a deal back to
+  // Qualified. The Stages were added out of order, so canvas order is not the
+  // direction of travel.
+  const stages = [
+    { id: "lead", name: "Lead", sort_order: 0 },
+    { id: "award", name: "Award", sort_order: 1 },
+    { id: "bidding", name: "Bidding", sort_order: 2 },
+    { id: "qualified", name: "Qualified", sort_order: 3 },
+  ]
+  const edges = [
+    { from_stage_id: "lead", to_stage_id: "qualified" },
+    { from_stage_id: "qualified", to_stage_id: "bidding" },
+    { from_stage_id: "bidding", to_stage_id: "qualified" },
+    { from_stage_id: "bidding", to_stage_id: "award" },
+  ]
+  const byId = Object.fromEntries(stages.map((s) => [s.id, s]))
+
+  it("reads a forward edge to a Stage that sorts earlier as forward", () => {
+    expect(isBackwardMove("qualified", "bidding", stages, edges)).toBe(false)
+    expect(isBackwardMove("bidding", "award", stages, edges)).toBe(false)
+    expect(movesBackward(byId.qualified, byId.bidding, stages, edges)).toBe(false)
+  })
+
+  it("reads the edge that closes a loop as backward", () => {
+    expect(isBackwardMove("bidding", "qualified", stages, edges)).toBe(true)
+    expect(movesBackward(byId.bidding, byId.qualified, stages, edges)).toBe(true)
+  })
+
+  it("answers null for an edge the walk never reaches, and the fallback uses canvas order", () => {
+    expect(isBackwardMove("award", "lead", stages, edges)).toBeNull()
+    expect(movesBackward(byId.award, byId.lead, stages, edges)).toBe(true)
+    expect(isBackwardMove("lead", "qualified", [], edges)).toBeNull()
+  })
+})
+
+describe("dealFlowOf (SA4)", () => {
+  const live = { flow: { id: "f", won_stage_id: "liveWon" }, stages: [{ id: "a" }, { id: "b" }], edges: [{ from_stage_id: "a", to_stage_id: "b" }] }
+
+  it("uses the deal's snapshot once it has loaded", () => {
+    const snap = { stages: [{ id: "a" }], edges: [], wonStageId: "oldWon" }
+    expect(dealFlowOf(snap, live)).toEqual({ flow: { id: "f", won_stage_id: "oldWon" }, stages: [{ id: "a" }], edges: [] })
+  })
+
+  it("falls back to the live flow while the snapshot loads or has no Stages", () => {
+    expect(dealFlowOf(undefined, live)).toBe(live)
+    expect(dealFlowOf({ stages: [] }, live)).toBe(live)
+    expect(dealFlowOf(undefined, undefined)).toBeNull()
   })
 })

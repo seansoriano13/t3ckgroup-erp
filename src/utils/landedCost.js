@@ -8,6 +8,8 @@
  * src/test/stubs/landedCostFake.js, and the policy tier holds the two equal.
  */
 
+import { extendedCentavos, pesosFromCentavos } from "./costingMath";
+
 /** A finite number, or null. Numeric columns can arrive as strings. */
 export function finiteNumber(value) {
   if (value === null || value === undefined || value === "") return null;
@@ -37,11 +39,16 @@ export function paymentRate(payment) {
   return php !== null && amount !== null && amount > 0 ? php / amount : null;
 }
 
-/** The pesos of a foreign payment: amount x rate, to the centavo. Null when there is no rate. */
+/**
+ * The pesos of a foreign payment: amount x rate, to the centavo, rounded half away from zero as the
+ * database's round(amount * rate, 2) does. Null when there is no rate. Multiplied exactly (M6):
+ * Math.round(amount * rate * 100) lost a centavo on halves (0.36 x 56.125 gave 20.20, not 20.21),
+ * so a prefilled peso amount was saved a centavo off the database's own figure.
+ */
 export function pesosFromRate(amount, rate) {
   const a = finiteNumber(amount);
   const r = finiteNumber(rate);
-  return a === null || r === null ? null : fromCents(Math.round(a * r * 100));
+  return a === null || r === null ? null : pesosFromCentavos(extendedCentavos(r, a));
 }
 
 /**

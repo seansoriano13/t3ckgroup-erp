@@ -51,7 +51,7 @@ vi.mock("../../services/employeeService", () => ({
 }));
 
 vi.mock("../../services/leadSourceService", () => ({
-  leadSourceService: { getActiveLeadSources: vi.fn(async () => [{ value: "LGU", label: "LGU" }]) },
+  leadSourceService: { getActiveLeadSources: vi.fn(async () => [{ value: "LGU", label: "LGU" }]), getAllLeadSources: vi.fn(async () => [{ value: "LGU", label: "LGU" }]) },
 }));
 
 vi.mock("../../context/AuthContext", () => ({

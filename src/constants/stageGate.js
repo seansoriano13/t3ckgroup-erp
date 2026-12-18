@@ -20,6 +20,7 @@ import { stageByCode } from "./sor"
 import { isSettled } from "./purchaseRequest"
 import { evaluateCostingCondition } from "../utils/costingConditions"
 import { evaluateOrderCondition } from "../utils/orderConditions"
+import { manilaDayOf } from "../lib/manilaDate"
 
 export const CONDITION_KINDS = {
   ATTACHMENT: "attachment",
@@ -345,9 +346,16 @@ export function deadlineStatus(condition, { enteredAt, asOf } = {}) {
     return { daysRemaining: null, isBreached: false, isApproaching: false }
   }
 
-  const msPerDay = 24 * 60 * 60 * 1000
-  const due = new Date(enteredAt).getTime() + days * msPerDay
-  const daysRemaining = Math.ceil((due - new Date(asOf).getTime()) / msPerDay)
+  // Manila calendar days (SA7): counted from the day the Stage was entered,
+  // not in 24-hour blocks from the hour of entry, which moved the breach to
+  // the entry hour of the day after and showed a day too many late at night.
+  const entryDay = manilaDayOf(enteredAt)
+  const today = manilaDayOf(asOf)
+  if (!entryDay || !today) {
+    return { daysRemaining: null, isBreached: false, isApproaching: false }
+  }
+  const dayNumber = (ymd) => Date.UTC(Number(ymd.slice(0, 4)), Number(ymd.slice(5, 7)) - 1, Number(ymd.slice(8, 10))) / 86400000
+  const daysRemaining = dayNumber(entryDay) + days - dayNumber(today)
   const isBreached = daysRemaining < 0
   const isApproaching = !isBreached && daysRemaining <= DEADLINE_APPROACHING_DAYS
   return { daysRemaining, isBreached, isApproaching }

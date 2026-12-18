@@ -54,6 +54,7 @@ import {
   PROJECT_TYPE_SHORT,
   matchesSaleType,
   formatLeadSource,
+  leadSourceChoices,
   formatPHP,
   PROJECT_TYPES,
 } from "../../constants/sor";
@@ -185,6 +186,14 @@ const openRecord = (id) => openRecordWindow({ id, type: "OPPORTUNITY" });
 // same Stage: flow Stages and the pipeline list were typed separately.
 const stageNameKey = (name) => String(name ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const sameStageName = (a, b) => stageNameKey(a) === stageNameKey(b);
+
+// A sortable key for a Stage: its pipeline rank, then its place in its own
+// flow, then its name. Strings so the three compare as one.
+const SORT_PAD = 12;
+function stageSortKey(rank, flowOrder, label) {
+  const part = (n) => String(Number.isFinite(n) ? Math.max(0, Math.round(n)) : 10 ** SORT_PAD - 1).padStart(SORT_PAD, "0");
+  return `${part(rank)}|${part(flowOrder)}|${stageNameKey(label)}`;
+}
 
 function shownStage(o, flowStagesIndex, pipelineStages) {
   if (o.sale_type_id) {
@@ -348,9 +357,11 @@ export default function OpportunitiesPage() {
 
   const isSuperAdmin = !!(user?.is_super_admin || user?.isSuperAdmin);
 
+  // Every Lead Source, active or not (SA10): a source switched off still
+  // names the SORs that carry it, and still filters them.
   const { data: activeLeadSources = [] } = useQuery({
-    queryKey: ["leadSources", "active"],
-    queryFn: () => leadSourceService.getActiveLeadSources(),
+    queryKey: ["leadSources", "all"],
+    queryFn: () => leadSourceService.getAllLeadSources(),
   });
 
   const createMutation = useMutation({
@@ -612,8 +623,16 @@ export default function OpportunitiesPage() {
           return text(PROJECT_TYPE_SHORT[o.project_type] || o.project_type);
         case "deal_owner":
           return text(o.deal_owner?.name);
-        case "status":
-          return stageRank[o.status] ?? Number.MAX_SAFE_INTEGER;
+        case "status": {
+          // A flow SOR's status never moves off "LEAD", so rank the Stage it
+          // shows (SA9): the pipeline Stage of the same name, else after the
+          // pipeline in its own flow's order.
+          if (!o.sale_type_id) return stageSortKey(stageRank[o.status], 0, o.status);
+          const stage = flowStagesIndex?.stagesById?.[o.flow_stage_id];
+          const label = stage?.name || "";
+          const match = pipelineStages.find((s) => sameStageName(s.label, label));
+          return stageSortKey(match ? stageRank[match.code] : undefined, stage?.sort_order, label);
+        }
         default:
           return 0;
       }
@@ -638,7 +657,7 @@ export default function OpportunitiesPage() {
       // Stable tiebreak so equal keys never shuffle between renders.
       return (Number(b.serial_no) || 0) - (Number(a.serial_no) || 0);
     });
-  }, [filtered, sortField, sortOrder, stageRank, activeLeadSources, stageContext, hasExplicitSort]);
+  }, [filtered, sortField, sortOrder, stageRank, activeLeadSources, stageContext, hasExplicitSort, flowStagesIndex, pipelineStages]);
   const paging = usePaging(sorted);
 
   const totals = useMemo(() => {
@@ -671,7 +690,7 @@ export default function OpportunitiesPage() {
 
   const leadSourceOptions = [
     { value: "ALL", label: "All Lead Sources" },
-    ...activeLeadSources.map((s) => ({ value: s.value, label: s.label })),
+    ...leadSourceChoices(activeLeadSources, opportunities.map((o) => o.lead_source)).map((s) => ({ value: s.value, label: s.label })),
   ];
 
   const projectTypeOptions = [

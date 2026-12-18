@@ -66,7 +66,7 @@ vi.mock("../services/employeeService", () => ({
 
 vi.mock("../services/leadSourceService", () => ({
   leadSourceService: {
-    getActiveLeadSources: vi.fn(async () => []),
+    getActiveLeadSources: vi.fn(async () => []), getAllLeadSources: vi.fn(async () => []),
   },
 }));
 
