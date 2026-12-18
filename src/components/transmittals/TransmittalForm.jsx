@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate, useSearchParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -10,7 +10,7 @@ import { transmittalService } from "@/services/transmittalService";
 import { ipasService } from "@/services/ipasService";
 import { companyService } from "@/services/companyService";
 import { TRANSMITTAL_LINE_KIND, TRANSMITTAL_OPTION_LIST, TRANSMITTAL_STATE } from "@/constants/transmittals";
-import { matchCompany, slipGaps } from "@/utils/transmittals";
+import { matchCompany, slipGaps, storedClaims, withOwnClaims } from "@/utils/transmittals";
 import FillFromIpas from "./form/FillFromIpas";
 import LineLiner from "./form/LineLiner";
 import PoLineBrowser from "./form/PoLineBrowser";
@@ -163,8 +163,10 @@ export default function TransmittalForm({ existing = null, defaultOrigin = "", o
   const removeLine = (key) => setLines((prev) => prev.filter((line) => line.key !== key));
 
   // The first P0 line sets the Company, unless one was already picked.
+  // A reopened slip: the picker's "left" counts this slip's own stored lines, so give them back.
+  const ownClaims = useMemo(() => storedClaims(existing), [existing]);
   const addPickedLine = (pick) => {
-    setLines((prev) => [...prev, poLineFromPick(pick)]);
+    setLines((prev) => [...prev, poLineFromPick(withOwnClaims(pick, ownClaims))]);
     setHeader((prev) => (prev.entity ? prev : { ...prev, entity: matchCompany(companyNames, pick.entity) }));
   };
   const togglePick = (pick) =>
@@ -230,7 +232,18 @@ export default function TransmittalForm({ existing = null, defaultOrigin = "", o
         onSaved?.(saved.id, { backToIpas: null });
         return;
       }
-      if (submit) await transmittalService.submit(saved.id);
+      if (submit) {
+        try {
+          await transmittalService.submit(saved.id);
+        } catch (error) {
+          if (existing) throw error;
+          // The new slip is saved; a second Submit here would raise another one. Leave for the draft.
+          toast.error(`${saved.number} is saved as a draft, but it could not be submitted: ${ipasErrorMessage(error, "please try again.")} Open the draft and Submit it again.`);
+          queryClient.invalidateQueries({ queryKey: transmittalKeys.all });
+          onSaved?.(saved.id, { backToIpas: null });
+          return;
+        }
+      }
 
       (saved.warnings ?? []).forEach((w) => {
         if (w.kind === "over_claim") {
@@ -333,7 +346,7 @@ export default function TransmittalForm({ existing = null, defaultOrigin = "", o
       <aside className="min-w-0">
         <SectionTitle title="Live P0 lines" note="Click a line to put it on the slip. Click it again to take it off." />
         <FillFromIpas onFill={addPicks} initialNumber={fromIpas} />
-        <PoLineBrowser lines={lines} onToggle={togglePick} onAddAll={addPicks} onAddTyped={addTyped} />
+        <PoLineBrowser lines={lines} onToggle={togglePick} onAddAll={addPicks} onAddTyped={addTyped} ownClaims={ownClaims} />
       </aside>
 
       <section className="min-w-0 space-y-6">
