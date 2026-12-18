@@ -24,8 +24,9 @@ export const activeChatService = {
   async markAsRead(userId, entityType, entityId) {
     if (!userId || !entityType || !entityId) return;
 
-    // Upsert the read receipt. Convert entityId to string to match the DB schema (TEXT)
-    // Add 1000ms strictly to overwrite any clock-skew and ensure it lands after created_at
+    // Upsert the read receipt. Convert entityId to string to match the DB schema (TEXT).
+    // The database stamps last_read_at with its own clock (chat_reads_one_name), so a device
+    // clock that runs behind or ahead can't leave a thread unread or hide a later message.
     const { error } = await supabase
       .from("chat_read_receipts")
       .upsert(
