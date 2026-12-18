@@ -32,6 +32,19 @@ export function manilaDate(instant) {
   return format(toManila(instant), 'yyyy-MM-dd')
 }
 
+/**
+ * The Manila `YYYY-MM-DD` of a date that may be a plain day, a stored
+ * timestamp or a picked Date. A plain day is kept as it is; a timestamp is
+ * read in Manila, so 7:00 AM Manila stays on its own day even though it is
+ * the day before in UTC. Nothing, or something that is not a date, gives ''.
+ */
+export function manilaDayOf(value) {
+  if (!value) return ''
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) return value
+  const d = new Date(value)
+  return Number.isNaN(d.getTime()) ? '' : manilaDate(d)
+}
+
 /** An instant as a Manila `HH:mm` (24h). */
 export function manilaTime(instant) {
   return format(toManila(instant), 'HH:mm')

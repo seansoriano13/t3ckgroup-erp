@@ -786,6 +786,7 @@ export const taskMutationService = {
 
           taskActivityService.upsertChecklistEvent(taskId, msg, {
             event: "CHECKLIST_UPDATED",
+            editor_id: payload.editedBy,
             field: "checklist",
             old: current.checklist,
             new: payload.checklist,

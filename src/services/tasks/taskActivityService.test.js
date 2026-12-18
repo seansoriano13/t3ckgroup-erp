@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+import { notificationService } from "@/services/notificationService"
 import { taskActivityService } from "./taskActivityService"
 import { db } from "@/test/db/store"
 import { makeCategory, makeEmployee, makeHead, makeTask } from "@/test/factories"
@@ -49,6 +50,23 @@ describe("taskActivityService", () => {
     it("does nothing without a task or an author", async () => {
       expect(await taskActivityService.addComment(null, author.id, "Hi")).toBeNull()
       expect(await taskActivityService.addComment(task.id, null, "Hi")).toBeNull()
+    })
+
+    it("notifies only the people still named in the message", async () => {
+      const kept = makeEmployee({ name: "Bea Santos" })
+      const dropped = makeEmployee({ name: "Carl Diaz" })
+      const spy = vi.spyOn(notificationService, "createNotification").mockResolvedValue(null)
+
+      // Carl was picked from the list, then his name was deleted before sending.
+      await taskActivityService.addComment(task.id, author.id, "@Bea Santos please check", {
+        mentions: [{ id: kept.id, name: "Bea Santos" }, { id: dropped.id, name: "Carl Diaz" }],
+      })
+
+      const told = spy.mock.calls.map(([n]) => n.recipient_id)
+      expect(told).toContain(kept.id)
+      expect(told).not.toContain(dropped.id)
+      const [entry] = await taskActivityService.getActivityForTask(task.id)
+      expect(entry.metadata.mentions).toEqual([{ id: kept.id, name: "Bea Santos" }])
     })
 
     it("reads the timeline oldest first", async () => {
@@ -180,6 +198,30 @@ describe("taskActivityService", () => {
       )
 
       expect(await taskActivityService.getActivityForTask(task.id)).toHaveLength(2)
+    })
+
+    it("keeps checklist edits by two different people as two entries", async () => {
+      const otherHead = makeHead({ name: "Other Head" })
+
+      await taskActivityService.upsertChecklistEvent(task.id, "Head Ito completed a checklist item.", {
+        event: "CHECKLIST_UPDATED",
+        editor_id: head.id,
+      })
+      await taskActivityService.upsertChecklistEvent(task.id, "Other Head unchecked a checklist item.", {
+        event: "CHECKLIST_UPDATED",
+        editor_id: otherHead.id,
+      })
+
+      const contents = (await taskActivityService.getActivityForTask(task.id)).map((e) => e.content)
+      expect(contents).toHaveLength(2)
+      expect(contents).toContain("Head Ito completed a checklist item.")
+    })
+
+    it("still folds one person's repeated checklist edits", async () => {
+      await taskActivityService.upsertChecklistEvent(task.id, "first", { event: "CHECKLIST_UPDATED", editor_id: head.id })
+      await taskActivityService.upsertChecklistEvent(task.id, "second", { event: "CHECKLIST_UPDATED", editor_id: head.id })
+
+      expect(await taskActivityService.getActivityForTask(task.id)).toHaveLength(1)
     })
 
     it("keeps a different event separate", async () => {

@@ -1,10 +1,10 @@
 import { supabase } from '../lib/supabase';
-import { fetchAllRows } from '../lib/fetchAllRows';
+import { fetchAllRows, withWholeLeaveGroups } from '../lib/fetchAllRows';
 import { decideLeaveThroughEngine, undoLeaveThroughEngine } from './leaveApprovalEngine';
 import { decideTimeOffRowThroughEngine, undoTimeOffRowThroughEngine } from './timeOffRowApprovalEngine';
 import { notificationService } from './notificationService';
 import { systemAuditLogService } from './systemAuditLogService';
-import { deriveHours, describeLeaveRange, formatWindow, windowsOverlap } from '../utils/time';
+import { deriveHours, describeLeaveRange, formatWindow, shiftDay, windowOnTimeline } from '../utils/time';
 import { generateApplicationHash } from '../utils/formHashes';
 import { mealBreakService } from './mealBreakService';
 import { netHoursAfterMealBreak } from '../utils/mealBreak';
@@ -50,16 +50,24 @@ export async function stampApplication({ employeeId, categoryId, dates, totalHou
 // A day filed as part of a multi-day range has no window, so it holds the whole
 // date: a leave or undertime window that lands on it is refused. Overtime passes
 // `fullDayBlocks: false`, because it is worked outside the leave's hours.
+//
+// An overnight window (e.g. 22:00-02:00) runs into the next day, so the day
+// before and the day after are read too and every window is placed on one
+// timeline before comparing.
 export async function checkOverlap(employeeId, date, startTime, endTime, { fullDayBlocks = true } = {}) {
+  const prevDay = shiftDay(date, -1);
+  const nextDay = shiftDay(date, 1);
+  const days = [prevDay, date, nextDay];
+  const active = (q) => q.eq('employee_id', employeeId).in('date', days).not('status', 'in', '("REJECTED","CANCELLED")').or('head_status.neq.REJECTED,hr_override.eq.true');
   const [ot, offset, sil, lwop, undertime] = await Promise.all([
-    supabase.from('overtime_requests').select('start_time, end_time').eq('employee_id', employeeId).eq('date', date).not('status', 'in', '("REJECTED","CANCELLED")').or('head_status.neq.REJECTED,hr_override.eq.true'),
-    supabase.from('offset_leaves').select('start_time, end_time').eq('employee_id', employeeId).eq('date', date).not('status', 'in', '("REJECTED","CANCELLED")').or('head_status.neq.REJECTED,hr_override.eq.true'),
-    supabase.from('sil_leaves').select('start_time, end_time').eq('employee_id', employeeId).eq('date', date).not('status', 'in', '("REJECTED","CANCELLED")').or('head_status.neq.REJECTED,hr_override.eq.true'),
-    supabase.from('lwop_leaves').select('start_time, end_time').eq('employee_id', employeeId).eq('date', date).not('status', 'in', '("REJECTED","CANCELLED")').or('head_status.neq.REJECTED,hr_override.eq.true'),
+    active(supabase.from('overtime_requests').select('date, start_time, end_time')),
+    active(supabase.from('offset_leaves').select('date, start_time, end_time')),
+    active(supabase.from('sil_leaves').select('date, start_time, end_time')),
+    active(supabase.from('lwop_leaves').select('date, start_time, end_time')),
     // Undertime carries no single start/end pair — the window that actually
     // occupied the employee's day is the actual (worked) window, not the
     // original schedule, so that's what's compared here.
-    supabase.from('undertime_requests').select('actual_start_time, actual_end_time').eq('employee_id', employeeId).eq('date', date).not('status', 'in', '("REJECTED","CANCELLED")').or('head_status.neq.REJECTED,hr_override.eq.true').or('head_status.neq.REJECTED,hr_override.eq.true'),
+    active(supabase.from('undertime_requests').select('date, actual_start_time, actual_end_time')),
   ]);
 
   const allExisting = [
@@ -67,14 +75,24 @@ export async function checkOverlap(employeeId, date, startTime, endTime, { fullD
     ...(offset.data || []),
     ...(sil.data || []),
     ...(lwop.data || []),
-    ...(undertime.data || []).map((r) => ({ start_time: r.actual_start_time, end_time: r.actual_end_time })),
+    ...(undertime.data || []).map((r) => ({ date: r.date, start_time: r.actual_start_time, end_time: r.actual_end_time })),
   ];
 
-  if (fullDayBlocks && allExisting.some((r) => !r.start_time || !r.end_time)) {
+  if (fullDayBlocks && allExisting.some((r) => r.date === date && (!r.start_time || !r.end_time))) {
     throw new Error(`A full-day application already exists on ${date}.`);
   }
 
-  if (allExisting.filter((r) => r.start_time && r.end_time).some(r => windowsOverlap({start: startTime, end: endTime}, {start: r.start_time, end: r.end_time}))) {
+  const offsetOf = { [prevDay]: -1, [date]: 0, [nextDay]: 1 };
+  const mine = windowOnTimeline(startTime, endTime, 0);
+  if (!mine) return;
+
+  const clashes = allExisting.some((r) => {
+    if (!r.start_time || !r.end_time || !(r.date in offsetOf)) return false;
+    const theirs = windowOnTimeline(r.start_time, r.end_time, offsetOf[r.date]);
+    return theirs && Math.max(mine.start, theirs.start) < Math.min(mine.end, theirs.end);
+  });
+
+  if (clashes) {
     throw new Error('This time window overlaps with an existing application on this date.');
   }
 }
@@ -267,6 +285,8 @@ export const offsetService = {
    * half-day inside the range.
    */
   async applyOffsetLeaveRange({ employeeId, days, reason, categoryId, employeeName, attachments = [], headId }) {
+    // HR's meal windows decide each day's net hours, as on a single day.
+    await mealBreakService.refresh();
     if (!Array.isArray(days) || days.length === 0) {
       throw new Error('Please select at least one day.');
     }
@@ -490,28 +510,31 @@ export const offsetService = {
    * Also used by all employees to view the calendar (RLS allows viewing APPROVED leaves)
    */
   async getAllOffsetLeaves(startDate = null, endDate = null) {
-    // Read in pages: the server stops a list at 1,000 rows without an error,
-    // so a quarter or a year of requests came back cut short.
-    return fetchAllRows(() => {
-      let query = supabase
-        .from('offset_leaves')
-        .select(`
+    const base = () => supabase.from('offset_leaves').select(`
           *,
           employee:employees!offset_leaves_employee_id_fkey(id, name, role, department, sub_department, employment_status, avatar_path, offset_hours_balance, signature_path),
           hr:employees!offset_leaves_hr_processed_by_fkey(id, name, signature_path),
           head:employees!offset_leaves_head_id_fkey(id, name, signature_path),
           category:hr_leave_categories(label),
           company:companies(id, name)
-        `)
-        .order('created_at', { ascending: false })
-        .order('id', { ascending: true });
+        `);
+    // Read in pages: the server stops a list at 1,000 rows without an error,
+    // so a quarter or a year of requests came back cut short.
+    try {
+      const rows = await fetchAllRows(() => {
+        let query = base()
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: true });
 
-      if (startDate) query = query.gte('date', startDate);
-      if (endDate) query = query.lt('date', endDate);
-      return query;
-    }).catch((error) => {
+        if (startDate) query = query.gte('date', startDate);
+        if (endDate) query = query.lt('date', endDate);
+        return query;
+      });
+      // A range that crosses the period's edge keeps all of its days.
+      return startDate || endDate ? await withWholeLeaveGroups(rows, base) : rows;
+    } catch (error) {
       throw new Error(error.message);
-    });
+    }
   },
 
   /**
@@ -762,6 +785,7 @@ export const offsetService = {
     attachments = [],
     headId,
   }) {
+    await mealBreakService.refresh();
     assertNotWeekend(date);
 
     const parsedHours = deriveUndertimeHours(

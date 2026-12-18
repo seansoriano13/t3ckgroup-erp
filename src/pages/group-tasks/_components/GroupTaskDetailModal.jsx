@@ -1896,17 +1896,18 @@ export default function GroupTaskDetailModal({
               </Button>
             )}
 
-            {/* Rate Button for the evaluator and Super Admins */}
+            {/* Rate Button for the evaluator and Super Admins: only once the task waits for its rating, the one
+                status the approval engine takes a rating at (an active task is refused). */}
             {(isEvaluator || isSuperAdmin) &&
-              (isOpenForWork || task.status === "COMPLETED") && (
+              task.status === "AWAITING_EVALUATION" && (
                 <Button
                   onClick={onOpenRateModal}
                   className="h-8 px-4 sm:px-6 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground flex items-center gap-2"
-                  title={isOpenForWork && task.hr_remarks ? "Resubmit" : "Rate"}
+                  title={task.hr_remarks ? "Resubmit" : "Rate"}
                 >
                   <Star size={16} fill="currentColor" />
                   <span className="font-bold">
-                    {isOpenForWork && task.hr_remarks ? "Resubmit" : "Rate"}
+                    {task.hr_remarks ? "Resubmit" : "Rate"}
                   </span>
                 </Button>
               )}

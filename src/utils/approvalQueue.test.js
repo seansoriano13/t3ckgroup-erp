@@ -832,6 +832,12 @@ describe("checklistProgressLabel", () => {
     })
 })
 
+describe("checklistProgressLabel on a checklist column", () => {
+    it("counts an array as stored in the checklist column", () => {
+        expect(checklistProgressLabel([{ text: "a", checked: true }, { text: "b" }])).toBe("1/2")
+    })
+})
+
 describe("resolveApprovalShortcut", () => {
     it("returns nothing when handed no event", () => {
         expect(resolveApprovalShortcut(null)).toBeNull()

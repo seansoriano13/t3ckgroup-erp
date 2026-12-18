@@ -4,6 +4,7 @@ import { notificationService } from "../notificationService";
 import { creatorIdsForDepartment } from "../activityLogCreatorFilter";
 import { plainLogError } from "../../lib/activityLogSearch";
 import { activitySearchFilter } from "../activityLogSearchFilter";
+import { withMentionsInText } from "../../utils/mentions";
 
 export const taskActivityService = {
   /**
@@ -194,6 +195,8 @@ export const taskActivityService = {
    * Add a human comment to the task timeline
    */
   async addComment(taskId, authorId, content, metadata = null) {
+    // Only the people still named in the text are mentioned (a picked name may have been deleted).
+    metadata = withMentionsInText(metadata, content);
     if (!taskId || !authorId) return null;
     const hasContent = content?.trim();
     const hasAttachments = metadata?.attachments?.length > 0;
@@ -333,6 +336,9 @@ export const taskActivityService = {
 
       if (authorId === null) {
         query = query.is("author_id", null);
+        // A system line written for someone (a checklist edit) folds only that person's edits,
+        // so one person's change never overwrites another's.
+        if (metadata?.editor_id) query = query.eq("metadata->>editor_id", metadata.editor_id);
       } else {
         query = query.eq("author_id", authorId);
       }

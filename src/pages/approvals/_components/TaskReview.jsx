@@ -10,7 +10,7 @@ import HighlightText from "../../../components/HighlightText";
 import { TASK_STATUS } from "../../../constants/status.js";
 import { formatDate } from "../../../utils/formatDate.js";
 import { relativeAge } from "../../../utils/approvalItems.js";
-import { checklistProgressLabel, isChecklistDescription, resolveApprovalShortcut } from "../../../utils/approvalQueue.js";
+import { checklistProgressLabel, isChecklistDescription, resolveApprovalShortcut, taskChecklistOf } from "../../../utils/approvalQueue.js";
 import { ApprovalChain, DetailRow, DetailSection, NotePresets, PersonChip } from "@/components/ui/DetailParts";
 import { SlideOverBody, SlideOverFooter } from "@/components/ui/SlideOver";
 import { NOTE_PRESETS, whyYouSeeThis } from "./approvalUi";
@@ -38,8 +38,10 @@ export function TaskReview({ item, currentUserId, onProcess, isSubmitting, onDec
   const noteRef = useRef(null);
 
   const isReadOnly = item.done && !isEditing;
-  const isChecklist = isChecklistDescription(task.taskDescription);
-  const checklistLabel = checklistProgressLabel(task.taskDescription);
+  const checklist = taskChecklistOf(task);
+  const checklistLabel = checklistProgressLabel(checklist);
+  // Prose written beside a checklist; a legacy description that is itself the checklist is not prose.
+  const prose = isChecklistDescription(task.taskDescription) ? "" : task.taskDescription;
 
   const run = async (payload, { loading, success, failure }) => {
     const id = toast.loading(loading);
@@ -187,12 +189,15 @@ export function TaskReview({ item, currentUserId, onProcess, isSubmitting, onDec
               <HighlightText text={task.projectTitle} search={searchTerm} />
             </p>
           )}
-          {isChecklist ? (
-            <ChecklistTaskRenderer description={task.taskDescription} isOwner={false} disabled searchTerm={searchTerm} />
-          ) : (
+          {(prose || !checklist) && (
             <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-foreground">
-              <HighlightText text={task.taskDescription || "No description provided."} search={searchTerm} />
+              <HighlightText text={prose || "No description provided."} search={searchTerm} />
             </p>
+          )}
+          {checklist && (
+            <div className={prose ? "mt-2" : undefined}>
+              <ChecklistTaskRenderer description={checklist} isOwner={false} disabled searchTerm={searchTerm} />
+            </div>
           )}
         </DetailSection>
 

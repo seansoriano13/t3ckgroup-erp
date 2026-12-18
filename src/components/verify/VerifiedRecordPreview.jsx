@@ -22,6 +22,7 @@ function treatedAsLabel(formType, category) {
   if (formType === "Offset") return "Offset";
   if (formType === "LWOP") return "Leave Without Pay (LWOP)";
   if (formType === "Leave") return "Leave With Pay (LWP)";
+  if (formType === "Undertime") return category || "Undertime";
   return category;
 }
 
@@ -90,6 +91,11 @@ export default function VerifiedRecordPreview({ token, standalone = false }) {
             table = "overtime_requests";
             employeeFkey = "overtime_requests_employee_id_fkey";
             hrFkey = "overtime_requests_hr_processed_by_fkey";
+          }
+          if (record.form_type === "Undertime") {
+            table = "undertime_requests";
+            employeeFkey = "undertime_requests_employee_id_fkey";
+            hrFkey = "undertime_requests_hr_processed_by_fkey";
           }
 
           const { data: foundFull, error: fullErr } = await supabase

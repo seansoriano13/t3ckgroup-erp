@@ -50,6 +50,13 @@ describe("selectManagerPending", () => {
         expect(selectManagerPending([mine, theirs, done], head)).toEqual([mine])
     })
 
+    it("sends a task whose named head has left or stepped down to its department's heads", () => {
+        const orphaned = task({ reportedTo: "head-gone", reportedToCanGrade: false, subDepartment: "IT" })
+
+        expect(selectManagerPending([orphaned], { ...head, userSubDept: "IT" })).toEqual([orphaned])
+        expect(selectManagerPending([orphaned], { ...head, userSubDept: "SALES" })).toEqual([])
+    })
+
     it("widens to every open task on the System-wide scope", () => {
         const theirs = task({ reportedTo: "head-2" })
 

@@ -1,6 +1,31 @@
 [
     {
         "date": "2026-12-18",
+        "time": "22:03",
+        "title": "Tasks and time off fixes",
+        "version": "1.66.0",
+        "modules": [
+            "tasks",
+            "hr",
+            "approvals"
+        ],
+        "changes": [
+            "Checklist dates now show the right day in Philippine time.",
+            "Task reviews now show the task's checklist.",
+            "A task whose named head has left can now be graded by the department's heads.",
+            "HR can now open group tasks.",
+            "The Rate button only shows on tasks that are waiting for a grade.",
+            "Checklist history now shows who made each change.",
+            "Task lists refresh right after a task is turned into a group task.",
+            "Removing an @mention before saving no longer notifies that person.",
+            "Overtime that runs past midnight is now checked against the next day's time off.",
+            "A leave that spans two months now shows in full on both months.",
+            "Undertime QR codes can now be verified.",
+            "Meal break settings are now applied when a leave covers several days."
+        ]
+    },
+    {
+        "date": "2026-12-18",
         "time": "21:22",
         "title": "Safer access and steadier time off",
         "version": "1.65.0",

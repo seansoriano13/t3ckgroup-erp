@@ -124,7 +124,7 @@ const TASK_LIST_SELECT = `
         creator:employees!tasks_logged_by_fk(name, department, sub_department, email, is_super_admin, avatar_path),
         editor:employees!tasks_edited_by_fk(name, avatar_path),
         evaluator:employees!tasks_evaluated_by_fkey(name, avatar_path),
-        reportedToHead:employees!tasks_reported_to_fkey(name, avatar_path),
+        reportedToHead:employees!tasks_reported_to_fkey(name, avatar_path, is_head, is_super_admin, is_deleted),
         opportunity:sales_opportunities(client_name, sales_reference),
         categories(description)
 `;
@@ -135,6 +135,12 @@ const TASK_LIST_SELECT_BY_TEAM = TASK_LIST_SELECT.replace(
   "creator:employees!tasks_logged_by_fk(",
   "creator:employees!tasks_logged_by_fk!inner(",
 );
+
+/** Can the head a task names still grade it? Unknown (not loaded) counts as yes. */
+function reportedToCanGrade(head) {
+  if (!head || head.is_deleted === undefined) return true;
+  return !head.is_deleted && Boolean(head.is_head || head.is_super_admin);
+}
 
 function mapTaskRow(task) {
   return {
@@ -163,6 +169,8 @@ function mapTaskRow(task) {
     reportedTo: task.reported_to,
     reportedToName: task.reportedToHead?.name || null,
     reportedToAvatar: task.reportedToHead?.avatar_path || null,
+    // false when the named head has left or is no longer a head: the grade then falls to the department's heads.
+    reportedToCanGrade: reportedToCanGrade(task.reportedToHead),
     startAt: task.start_at,
     endAt: task.end_at,
     status: task.status,

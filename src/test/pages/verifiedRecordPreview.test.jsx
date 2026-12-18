@@ -4,12 +4,13 @@ import { MemoryRouter } from "react-router";
 import VerifiedRecordPreview from "@/components/verify/VerifiedRecordPreview";
 
 const rpc = vi.fn();
+const fromTables = [];
 let mockUser = null;
 
 vi.mock("@/lib/supabase", () => ({
   supabase: {
     rpc: (...a) => rpc(...a),
-    from: () => ({
+    from: (table) => (fromTables.push(table), {
       select: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve({ data: null, error: null }) }) }),
     }),
   },
@@ -40,6 +41,7 @@ function renderPage() {
 
 beforeEach(() => {
   rpc.mockReset();
+  fromTables.length = 0;
   mockUser = null;
 });
 
@@ -108,5 +110,22 @@ describe("Verify page status and rows", () => {
     expect(screen.queryByText("Treated as")).toBeNull();
     expect(screen.queryByText(/By:/)).toBeNull();
     expect(screen.getByText(/On:/)).toBeTruthy();
+  });
+});
+
+describe("Verify page for an undertime form", () => {
+  it("names the form and how it is treated when no category was picked", async () => {
+    rpc.mockResolvedValue({ data: record({ form_type: "Undertime", category: null, status: "APPROVED" }), error: null });
+    renderPage();
+    await screen.findByText("Verified Record");
+    expect(screen.getByText("Treated as")).toBeTruthy();
+    expect(screen.getAllByText("Undertime")).toHaveLength(2);
+  });
+
+  it("reads the full record from the undertime table for a signed-in viewer", async () => {
+    mockUser = { id: "someone" };
+    rpc.mockResolvedValue({ data: record({ form_type: "Undertime", category: null, status: "APPROVED" }), error: null });
+    renderPage();
+    await vi.waitFor(() => expect(fromTables).toContain("undertime_requests"));
   });
 });

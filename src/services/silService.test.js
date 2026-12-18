@@ -1035,3 +1035,20 @@ async function approveWithoutEligibilityCheck(leaveId, employeeId, hrId) {
     .eq("id", leaveId)
   await supabase.from("employees").update({ sil_hours_balance: 0 }).eq("id", employeeId)
 }
+
+describe("silService.getAllSilLeaves for one month (H7)", () => {
+  it("keeps every day of a range that crosses the month's end", async () => {
+    const emp = makeEmployee({ name: "Range Person" })
+    const groupId = crypto.randomUUID()
+    for (const date of ["2026-01-29", "2026-01-30", "2026-02-02", "2026-02-03"]) {
+      makeSilLeave({ employee_id: emp.id, status: "APPROVED", leave_group_id: groupId, date })
+    }
+    makeSilLeave({ employee_id: emp.id, status: "APPROVED", date: "2026-02-10" })
+
+    const january = await silService.getAllSilLeaves("2026-01-01", "2026-02-01")
+    expect(january.map((r) => r.date).sort()).toEqual(["2026-01-29", "2026-01-30", "2026-02-02", "2026-02-03"])
+
+    const february = await silService.getAllSilLeaves("2026-02-01", "2026-03-01")
+    expect(february.map((r) => r.date).sort()).toEqual(["2026-01-29", "2026-01-30", "2026-02-02", "2026-02-03", "2026-02-10"])
+  })
+})

@@ -5,11 +5,12 @@ import { makeCategory, makeEmployee, makeHead, makeTask } from "@/test/factories
 import { useProfileStats } from "@/pages/profile/useProfileStats"
 
 describe("useProfileStats for a head", () => {
-  let head, author
+  let head, otherHead, author
 
   beforeEach(() => {
     head = makeHead({ name: "Head" })
     author = makeEmployee({ name: "Author", department: head.department })
+    otherHead = makeHead({ name: "Other Head", department: head.department })
     makeCategory({ category_id: "IT-01", description: "Support" })
   })
 
@@ -17,7 +18,9 @@ describe("useProfileStats for a head", () => {
     const base = { logged_by: author.id, category_id: "IT-01", reported_to: head.id }
     makeTask({ ...base, status: "AWAITING APPROVAL" })
     makeTask({ ...base, status: "INCOMPLETE" })
-    makeTask({ ...base, status: "AWAITING APPROVAL", reported_to: author.id })
+    // Named for another head, so it is theirs to grade. (A task named for
+    // someone who is not a head falls back to the department's heads.)
+    makeTask({ ...base, status: "AWAITING APPROVAL", reported_to: otherHead.id })
     makeTask({ ...base, status: "COMPLETED", evaluated_by: head.id })
     makeTask({ ...base, status: "COMPLETED", evaluated_by: author.id })
 
