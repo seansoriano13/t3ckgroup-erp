@@ -46,6 +46,28 @@ describe("lineLanded", () => {
     expect(lineLanded(row, ADDONS).kind).toBe("estimate")
   })
 
+  it("gives each part of a several-part line its own add-on (M5)", () => {
+    // Two imported parts, one unit each, for a line of one: the Import add-on, not the Local one.
+    const imported = {
+      quantity: 1,
+      components: [
+        { quantity: 1, p0_unit_price: 1000, p0_quoted_unit_price: 18, p0_currency: "USD" },
+        { quantity: 1, p0_unit_price: 500, p0_quoted_unit_price: 9, p0_currency: "USD" },
+      ],
+    }
+    expect(lineLanded(imported, ADDONS)).toEqual({ kind: "estimate", unit: 1770, percent: 18, local: false })
+
+    // One imported part and one local part: 1000 + 18% and 200 + 0%.
+    const mixed = {
+      quantity: 1,
+      components: [
+        { quantity: 1, p0_unit_price: 1000, p0_quoted_unit_price: 18, p0_currency: "USD" },
+        { quantity: 1, acquire_unit: 200, acquire_source: "typed" },
+      ],
+    }
+    expect(lineLanded(mixed, ADDONS)).toEqual({ kind: "estimate", unit: 1380, percent: null, local: false, mixed: true })
+  })
+
   it("is blank with no cost", () => {
     expect(lineLanded({ components: [], quantity: 1 }, ADDONS)).toBeNull()
   })

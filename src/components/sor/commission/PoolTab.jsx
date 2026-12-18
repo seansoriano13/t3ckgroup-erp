@@ -61,8 +61,17 @@ export default function PoolTab({ access, departments }) {
   const pageRows = rows.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
   const openDeal = ledger.find((d) => d.id === openDealId);
 
+  const unrated = dashboard.unratedDeals || [];
+
   return (
     <div className="space-y-8">
+      {unrated.length > 0 && (
+        <p role="status" className="rounded-md border border-border bg-muted px-3 py-2 text-sm text-muted-foreground">
+          {unrated.length} SOR{unrated.length === 1 ? " is" : "s are"} left out of these figures: no Commission Rate was set yet on{" "}
+          {unrated.length === 1 ? "its" : "their"} Contract Date. Add an earlier rate on the Formula tab to count{" "}
+          {unrated.length === 1 ? "it" : "them"}.
+        </p>
+      )}
       <ReportFigure
         label="Commission Pool"
         figure={canViewAllFinancials ? formatPHP(dashboard.totalCommissionPool) : MASK}

@@ -26,6 +26,7 @@ import {
   itbGateSatisfiedBy,
   requiresSalesReference,
   STAGE_LABELS,
+  leadSourceChoices,
 } from "./sor"
 
 /**
@@ -744,5 +745,24 @@ describe("formatLostReason (#814)", () => {
     expect(formatLostReason({ lost_reason_code: "PRICE_TOO_HIGH" })).toBe("Price too high")
     expect(formatLostReason({ lost_reason_code: "OTHER", lost_reason: "Merged" })).toBe("Other: Merged")
     expect(formatLostReason({})).toBe("")
+  })
+})
+
+describe("leadSourceChoices (SA10)", () => {
+  const all = [
+    { value: "WEB", label: "Website", is_active: true },
+    { value: "EXPO", label: "Exhibition", is_active: false },
+    { value: "LGU", label: "LGU", is_active: true },
+    { value: "OLD", label: "Old Source", is_active: false },
+  ]
+
+  it("offers the active sources by label, and an inactive one only while it is in use", () => {
+    expect(leadSourceChoices(all, ["EXPO"]).map((s) => s.label)).toEqual(["LGU", "Website", "Exhibition (inactive)"])
+    expect(leadSourceChoices(all, "EXPO").map((s) => s.value)).toEqual(["LGU", "WEB", "EXPO"])
+    expect(leadSourceChoices(all).map((s) => s.value)).toEqual(["LGU", "WEB"])
+  })
+
+  it("names an inactive source by its label, not its code", () => {
+    expect(formatLeadSource("EXPO", null, all)).toBe("Exhibition")
   })
 })

@@ -60,7 +60,7 @@ function Landed({ line, addons }) {
             <StatusBadge label={LANDED_COST_MARK_LABEL[landed.mark]} theme={landed.mark === "final" ? "green" : "amber"} />
           </>
         ) : (
-          <span>{landed.local ? "Estimate · local" : `Estimate · +${landed.percent}%`}</span>
+          <span>{landed.mixed ? "Estimate · import and local" : landed.local ? "Estimate · local" : `Estimate · +${landed.percent}%`}</span>
         )}
       </span>
     </span>

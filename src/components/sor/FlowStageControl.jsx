@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { cn } from "../../lib/utils";
 import { salesFlowService } from "../../services/salesFlowService";
-import { dealStageAndTone, isLostFlowStage, lostStagesOfFlow, outgoingStages } from "../../constants/salesFlow";
+import { dealStageAndTone, isLostFlowStage, lostStagesOfFlow, outgoingStages, movesBackward, dealFlowOf } from "../../constants/salesFlow";
 import { stagePickerClass } from "../../constants/stageColors";
 import { bracketRuns } from "../flow-canvas/flowCanvasLayout";
 import RevertStageButton from "./RevertStageButton";
@@ -68,7 +68,11 @@ export default function FlowStageControl({ opportunity, onMove, isMoving, blocke
 
   if (!canvas) return null;
 
-  const { flow, stages, edges } = canvas;
+  // Stages and moves come from the version the deal runs, the same one the
+  // server checks a move against (SA4).
+  const dealFlow = dealFlowOf(flowSnapshot?.snapshot_data, canvas);
+  const { stages, edges } = dealFlow;
+  const wonStageId = dealFlow.flow?.won_stage_id ?? null;
   const current = stages.find((s) => s.id === opportunity.flow_stage_id) || null;
   const destinations = outgoingStages(opportunity.flow_stage_id, stages, edges);
 
@@ -104,10 +108,10 @@ export default function FlowStageControl({ opportunity, onMove, isMoving, blocke
       {showMarkLost && current && !current.is_terminal && (
         <MarkLostButton
           opportunity={opportunity}
-          lostStages={lostStagesOfFlow(stages, flow?.won_stage_id)}
+          lostStages={lostStagesOfFlow(stages, wonStageId)}
         />
       )}
-      {current && isLostFlowStage(current, flow?.won_stage_id ?? null) && (
+      {current && isLostFlowStage(current, wonStageId) && (
         <ReopenButton opportunity={opportunity} />
       )}
     </div>
@@ -158,7 +162,7 @@ export default function FlowStageControl({ opportunity, onMove, isMoving, blocke
 
                     const isDestination = destinations.some((d) => d.id === s.id);
                     // A move skips gates only when going backward (#390, #831).
-                    const isBackwardReturn = returnStageIds.includes(s.id) && current && s.sort_order < current.sort_order;
+                    const isBackwardReturn = returnStageIds.includes(s.id) && current && movesBackward(current, s, stages, edges);
                     const isBlockedDestination = isDestination && isBlocked && !isBackwardReturn;
                     const isClickable = isDestination && !isBlockedDestination && !disabled;
 

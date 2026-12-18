@@ -16,7 +16,7 @@ import { quotationService } from "../../../services/quotationService";
 import { salesFlowService } from "../../../services/salesFlowService";
 import { stageFieldService } from "../../../services/stageFieldService";
 import { missingStageFields } from "../../../constants/stageGate";
-import { dealStageAndTone } from "../../../constants/salesFlow";
+import { dealFlowOf, dealStageAndTone } from "../../../constants/salesFlow";
 import { usePipelineStages } from "../../../hooks/usePipelineStages";
 import {
   isJudgedByStageCode,
@@ -286,6 +286,8 @@ export default function SorModal({
     enabled: !!activeOpportunity?.flow_snapshot_id && isOpen,
     staleTime: Infinity,
   });
+  // The moves, Won Stage and Lost Stages the deal's own version has (SA4).
+  const dealFlow = useMemo(() => dealFlowOf(flowSnapshot?.snapshot_data, flowCanvas), [flowSnapshot, flowCanvas]);
   const { stage: currentFlowStage, tone: currentFlowStageTone } = dealStageAndTone(
     activeOpportunity?.flow_stage_id,
     flowSnapshot?.snapshot_data,
@@ -374,9 +376,10 @@ export default function SorModal({
   const blockersPending = checklistLoading || stageFieldsLoading;
 
   // Only Details shows or edits a Lead Source (#302), so it waits for Details.
+  // Every Lead Source, active or not: one switched off still names this SOR (SA10).
   const { data: activeLeadSources = [] } = useQuery({
-    queryKey: ["leadSources", "active"],
-    queryFn: () => leadSourceService.getActiveLeadSources(),
+    queryKey: ["leadSources", "all"],
+    queryFn: () => leadSourceService.getAllLeadSources(),
     enabled: isOpen && hasOpened("details"),
   });
 
@@ -405,6 +408,8 @@ export default function SorModal({
     queryClient.invalidateQueries({ queryKey: ["sorCanEdit"] });
     queryClient.invalidateQueries({ queryKey: ["superAdminActivityLog"] });
     queryClient.invalidateQueries({ queryKey: ["commissionBreakdown", id] });
+    // M3: the Commission Dashboard sums every SOR's value and Contract Date; a save can change either.
+    queryClient.invalidateQueries({ queryKey: ["commissionDashboard"] });
     queryClient.invalidateQueries({ queryKey: ["opportunityAutomations", id] });
     queryClient.invalidateQueries({ queryKey: ["stageChecklist", id] });
     queryClient.invalidateQueries({ queryKey: ["quickViewChecklist", id] });
@@ -524,7 +529,7 @@ export default function SorModal({
   // layouts) moves through this, so a Return always reaches the prompt.
   const returnPrompt = useReturnPrompt({
     opportunity: activeOpportunity,
-    stages: flowCanvas?.stages,
+    stages: dealFlow?.stages,
     enabled: runsFlow,
     move: stageMutation.mutate,
   });
@@ -538,6 +543,11 @@ export default function SorModal({
     mutationFn: (targetId) => opportunityService.deleteOpportunity(targetId ?? id, user?.id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["opportunities"] });
+      // The Deleted list is kept for 15 minutes like any read; without this the
+      // SOR just deleted was missing from it until then (SA6).
+      queryClient.invalidateQueries({ queryKey: ["deletedOpportunities"] });
+      // M3: a deleted SOR leaves the Commission Dashboard's totals.
+      queryClient.invalidateQueries({ queryKey: ["commissionDashboard"] });
       toast.success("SOR deleted.");
       onClose();
     },
@@ -937,7 +947,7 @@ export default function SorModal({
     canArchive: Boolean(user?.is_super_admin || user?.isSuperAdmin),
     onClose,
     isFlowDeal,
-    flowCanvas,
+    flowCanvas: dealFlow,
     currentFlowStage,
     currentFlowStageTone,
     pipelineStages,

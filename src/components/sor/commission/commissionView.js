@@ -1,4 +1,4 @@
-import { manilaDate } from "@/lib/manilaDate.js";
+import { manilaDate, manilaDayOf } from "@/lib/manilaDate.js";
 // Pure helpers for the Commission Dashboard screens: period presets, the
 // colour legend, the formula walked step by step, and the ledger CSV. No
 // React here, so every screen file only exports components.
@@ -134,7 +134,7 @@ export function walkFormula({ contractValue, vatPercent, withholdingPercent, poo
 export function monthlyPool(ledger = []) {
   const months = {};
   for (const deal of ledger) {
-    const key = (deal.contractDate || deal.createdAt || "").slice(0, 7);
+    const key = (deal.contractDate || manilaDayOf(deal.createdAt) || "").slice(0, 7);
     if (!key) continue;
     months[key] ??= {
       key,
@@ -178,7 +178,7 @@ export function downloadLedgerCsv(ledger = [], filename = "commission_ledger.csv
   const rows = ledger.map((deal) =>
     [
       esc(deal.opportunityNo), esc(deal.clientName), esc(deal.projectTitle), esc(deal.status), esc(deal.projectType),
-      esc(deal.contractDate || "—"), esc(deal.createdAt ? deal.createdAt.slice(0, 10) : "—"),
+      esc(deal.contractDate || "—"), esc(deal.createdAt ? manilaDayOf(deal.createdAt) : "—"),
       (deal.contractValue || 0).toFixed(2), deal.rates?.vatPercent ?? "", deal.rates?.withholdingPercent ?? "",
       (deal.commissionableRevenue || 0).toFixed(2), deal.rates?.poolPercent ?? "",
       (deal.commissionPool || 0).toFixed(2), (deal.salesShareAmount || 0).toFixed(2),

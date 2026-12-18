@@ -31,4 +31,10 @@ describe("costComparisonText", () => {
     expect(text).not.toMatch(/₱388|%/);
     expect(costComparisonText({ expected: null, actual: null, quoted: 388, currency: "USD" })).toBe("Actual $388.00 in USD, not compared: no USD Canvass winner to turn it into pesos");
   });
+
+  it("gives no percentage when the Expected cost is ₱0 (M7)", () => {
+    const text = costComparisonText({ expected: 0, actual: 12 });
+    expect(text).not.toMatch(/Infinity|NaN|%/);
+    expect(text).toMatch(/^Expected .*0\.00 · Actual .*12\.00$/);
+  });
 });

@@ -73,6 +73,9 @@ vi.mock("../../services/leadSourceService", () => ({
     getActiveLeadSources: vi.fn(async () => [
       { value: "LGU", label: "LGU" },
       { value: "DIRECT", label: "Direct" },
+    ]), getAllLeadSources: vi.fn(async () => [
+      { value: "LGU", label: "LGU" },
+      { value: "DIRECT", label: "Direct" },
     ]),
   },
 }));
@@ -503,6 +506,51 @@ describe("Stage filter follows the Stage a flow SOR sits on", () => {
 
     expect(await screen.findByText("Flow deal on Qualified")).toBeInTheDocument()
     expect(screen.queryByText("Flow deal on Lead")).toBeNull()
+  })
+})
+
+describe("Status sort on flow SORs (SA9)", () => {
+  const stages = [
+    { id: "stage-lead", flow_id: "flow-1", name: "Lead", sort_order: 10 },
+    { id: "stage-q", flow_id: "flow-1", name: "Qualified", sort_order: 30 },
+  ]
+  const index = {
+    flowsById: { "flow-1": { id: "flow-1", sale_type_id: "st-1" } },
+    stagesById: Object.fromEntries(stages.map((s) => [s.id, s])),
+    stagesByFlow: { "flow-1": stages },
+  }
+  // Every flow SOR keeps status "LEAD"; the Stage it shows is its flow Stage.
+  const flowRow = (id, title, stageId, serial) => ({
+    ...MOCK_OPP_1, id, serial_no: serial, project_title: title,
+    status: "LEAD", sale_type_id: "st-1", flow_stage_id: stageId, flow_snapshot_id: null,
+  })
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.spyOn(salesFlowService, "getAllStagesIndex").mockResolvedValue(index)
+    opportunityService.getOpportunities.mockResolvedValue([
+      flowRow("f-q", "Deal on Qualified", "stage-q", 12),
+      flowRow("f-lead", "Deal on Lead", "stage-lead", 11),
+    ])
+  })
+
+  it("orders flow SORs by the Stage they show", async () => {
+    const user = setupUser()
+    renderWithProviders(
+      <MemoryRouter initialEntries={["/opportunities"]}>
+        <OpportunitiesPage />
+      </MemoryRouter>,
+    )
+    await screen.findByText("Deal on Qualified")
+    const order = () => screen.getAllByText(/^Deal on /).map((el) => el.textContent)
+    const header = () => within(screen.getByRole("columnheader", { name: /^Status/ })).getByRole("button")
+
+    await user.click(header())
+    const first = order()
+    await user.click(header())
+    const second = order()
+    expect([first, second]).toContainEqual(["Deal on Lead", "Deal on Qualified"])
+    expect([first, second]).toContainEqual(["Deal on Qualified", "Deal on Lead"])
   })
 })
 

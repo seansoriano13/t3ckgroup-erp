@@ -1121,10 +1121,30 @@ export function lineLanded(line, addons) {
   }
   const cost = lineCost(line);
   if (!cost) return null;
-  const local = cost.currency === "PHP";
-  const percent = Number((local ? addons?.local : addons?.import) ?? 0);
-  const unit = estimateLanded(cost.pesos, percent);
-  return unit === null ? null : { kind: "estimate", unit, percent, local };
+  const parts = line.components;
+  const addonOf = (local) => Number((local ? addons?.local : addons?.import) ?? 0);
+  if (parts.length === 1) {
+    const local = cost.currency === "PHP";
+    const percent = addonOf(local);
+    const unit = estimateLanded(cost.pesos, percent);
+    return unit === null ? null : { kind: "estimate", unit, percent, local };
+  }
+  // M5: several parts. lineCost adds them up in pesos and calls the sum "PHP", which gave an imported
+  // part the Local add-on. Each part takes its own add-on (Import for a foreign P0, Local otherwise).
+  const costs = parts.map(resolveCost);
+  const locals = costs.map((c) => c.currency === "PHP");
+  let total = 0n;
+  for (const [i, part] of parts.entries()) {
+    const unitLanded = estimateLanded(costs[i].pesos, addonOf(locals[i]));
+    const cents = unitLanded === null ? null : extendedCentavos(unitLanded, part.quantity);
+    if (cents === null) return null;
+    total += cents;
+  }
+  const unit = Math.round(Number(total) / Number(line.quantity)) / 100;
+  const allLocal = locals.every(Boolean);
+  const allImport = locals.every((l) => !l);
+  if (allLocal || allImport) return { kind: "estimate", unit, percent: addonOf(allLocal), local: allLocal };
+  return { kind: "estimate", unit, percent: null, local: false, mixed: true };
 }
 
 /**

@@ -15,7 +15,8 @@
  * directed graph, so there is no canonical path between two arbitrary Stages
  * and no interval of "Stages crossed" — a move traverses exactly one edge.
  * `sort_order` is read in exactly one place (`entryStage`) and never to decide
- * whether something is permitted.
+ * whether something is permitted. Whether a move goes backward is read from
+ * the edges too (`isBackwardMove`).
  */
 
 /**
@@ -66,6 +67,61 @@ function byFlowOrder(a, b) {
 export function entryStage(stages = []) {
   if (stages.length === 0) return null
   return [...stages].sort(byFlowOrder)[0]
+}
+
+/**
+ * Whether a move along the edge `fromStageId -> toStageId` goes backward.
+ *
+ * Canvas order (`sort_order`) says nothing about direction: a Stage added
+ * later sorts last wherever it sits, so a forward edge can point at a Stage
+ * that sorts earlier. Reading direction from it let a forward move skip the
+ * gates of the Stage being left.
+ *
+ * A move goes backward when its edge closes a loop. The flow is walked
+ * depth first from the entry Stage, children in canvas order; an edge whose
+ * destination is still on the walk's path when the edge is reached points
+ * back. `public.flow_move_is_backward` walks the same way, so the server and
+ * the app agree. Returns null when the walk never reaches that edge (no such
+ * edge, or a Stage the entry cannot reach), and the caller decides then.
+ */
+export function isBackwardMove(fromStageId, toStageId, stages = [], edges = []) {
+  if (!fromStageId || !toStageId || stages.length === 0) return null
+  const ordered = [...stages].sort(byFlowOrder)
+  const rank = new Map(ordered.map((s, i) => [s.id, i]))
+  const childrenOf = (id) =>
+    edges
+      .filter((e) => e.from_stage_id === id && rank.has(e.to_stage_id))
+      .map((e) => e.to_stage_id)
+      .sort((a, b) => rank.get(a) - rank.get(b))
+
+  const state = new Map([[ordered[0].id, "path"]])
+  const stack = [{ id: ordered[0].id, children: childrenOf(ordered[0].id), next: 0 }]
+  while (stack.length > 0) {
+    const top = stack[stack.length - 1]
+    if (top.next >= top.children.length) {
+      state.set(top.id, "done")
+      stack.pop()
+      continue
+    }
+    const child = top.children[top.next++]
+    if (top.id === fromStageId && child === toStageId) return state.get(child) === "path"
+    if (!state.has(child)) {
+      state.set(child, "path")
+      stack.push({ id: child, children: childrenOf(child), next: 0 })
+    }
+  }
+  return null
+}
+
+/**
+ * Backward by the edges when the walk can tell, otherwise by canvas order —
+ * the rule this replaced, kept only for a move the walk never reaches.
+ */
+export function movesBackward(from, to, stages = [], edges = []) {
+  if (!from || !to) return false
+  const byEdges = isBackwardMove(from.id, to.id, stages, edges)
+  if (byEdges !== null) return byEdges
+  return to.sort_order < from.sort_order
 }
 
 /**
@@ -679,3 +735,21 @@ export function countFlowSnapshotChanges(diffResult) {
  * rename doesn't lift the block. The database trigger makes the same match.
  */
 export const isLegacyPipelineSaleType = (saleType) => saleType?.system_key === "legacy_pipeline";
+
+/**
+ * The flow a deal runs: its Flow Snapshot's Stages, edges and Won Stage when
+ * the snapshot has loaded, else the live flow standing in. The server checks
+ * every move against the snapshot, so a deal on an older version must be
+ * offered that version's moves and Lost Stages, not the live flow's (SA4).
+ * Shaped like `salesFlowService.getFlow`: `{ flow, stages, edges }`.
+ */
+export function dealFlowOf(snapshotData, liveCanvas) {
+  const frozen = Array.isArray(snapshotData?.stages) && snapshotData.stages.length > 0;
+  if (!frozen) return liveCanvas ?? null;
+  return {
+    ...(liveCanvas || {}),
+    flow: { ...(liveCanvas?.flow || {}), won_stage_id: snapshotData.wonStageId ?? null },
+    stages: snapshotData.stages,
+    edges: snapshotData.edges || [],
+  };
+}

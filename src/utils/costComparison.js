@@ -30,6 +30,8 @@ export function costComparisonText({ expected, actual, quoted, currency, fromCan
   if (!hasActual) return hasExpected && fromCanvass ? `${formatPHP(expected)} (Canvass winner)` : null;
   const atRate = foreign ? ` · ${formatAmount(quoted, currency)} at the Canvass rate` : "";
   if (!hasExpected || Number(expected) === Number(actual)) return `${formatPHP(actual)}${atRate}`;
+  // M7: a ₱0 Expected has no percentage change ("+Infinity%"); the two figures say it.
+  if (Number(expected) === 0) return `Expected ${formatPHP(expected)} · Actual ${formatPHP(actual)}${atRate}`;
   const change = ((Number(actual) - Number(expected)) / Number(expected)) * 100;
   return `Expected ${formatPHP(expected)} · Actual ${formatPHP(actual)} (${change > 0 ? "+" : ""}${change.toFixed(1)}%)${atRate}`;
 }

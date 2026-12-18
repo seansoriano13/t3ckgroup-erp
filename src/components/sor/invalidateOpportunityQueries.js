@@ -10,6 +10,8 @@ const OPPORTUNITY_QUERY_KEYS = [
   "sorCanEdit",
   "superAdminActivityLog",
   "commissionBreakdown",
+  // M3: a Lost deal leaves the Commission Dashboard's totals, a reopened one comes back.
+  "commissionDashboard",
   "stageChecklist",
   "quickViewChecklist",
   "stageFieldValues",
