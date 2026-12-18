@@ -184,15 +184,32 @@ export async function findOrder(
     { limit: 1 },
   );
   if (exact.length) return exact[0];
+  return findByNumberWithoutZeroes(uid, "sale.order", ref, fields);
+}
 
-  const fuzzy = await executeKw(
-    uid,
-    "sale.order",
-    "search_read",
-    [[["name", "ilike", ref]], fields],
-    { limit: 1 },
-  );
-  return fuzzy[0] || null;
+/**
+ * "S1234" and "S01234" are one order number: the same letters, then the same number once
+ * leading zeroes are dropped. "S0123" is not "S01234", though a plain `ilike` matched it.
+ */
+export function isSameOrderNumber(name: unknown, ref: unknown): boolean {
+  const split = (value: unknown) => /^([A-Z]+)0*(\d+)$/.exec(String(value ?? "").trim().toUpperCase());
+  const a = split(name);
+  const b = split(ref);
+  return Boolean(a && b && a[1] === b[1] && a[2] === b[2]);
+}
+
+/** The `=ilike` pattern for the numbers a typed one may stand for: its letters, any zeroes, its digits. */
+export function withoutZeroesPattern(ref: unknown): string | null {
+  const parts = /^([A-Z]+)0*(\d+)$/.exec(String(ref ?? "").trim().toUpperCase());
+  return parts ? `${parts[1]}%${parts[2]}` : null;
+}
+
+/** The order whose number is `ref` written with more or fewer leading zeroes, or null. */
+async function findByNumberWithoutZeroes(uid, model, ref, fields) {
+  const pattern = withoutZeroesPattern(ref);
+  if (!pattern) return null;
+  const near = await executeKw(uid, model, "search_read", [[["name", "=ilike", pattern]], fields], { limit: 50 });
+  return (near || []).find((order) => isSameOrderNumber(order?.name, ref)) || null;
 }
 
 export const ORDER_TOKEN_FIELDS = ["id", "name", "state", "access_token"];
@@ -396,8 +413,8 @@ export function normalizePoNumber(value: unknown) {
 }
 
 /**
- * Finds a purchase order by its exact number. With `fuzzy`, falls back to an
- * `ilike` match for the same reason findOrder does (references get typed
+ * Finds a purchase order by its exact number. With `fuzzy`, falls back to the
+ * same number written with other leading zeroes, for the same reason findOrder does (references get typed
  * without their leading zeroes): fine for confirming a typed number exists,
  * but never for raising a record against it.
  */
@@ -415,13 +432,5 @@ export async function findPurchaseOrder(
     { limit: 1 },
   );
   if (exact.length || !fuzzy) return exact[0] || null;
-
-  const near = await executeKw(
-    uid,
-    "purchase.order",
-    "search_read",
-    [[["name", "ilike", ref]], fields],
-    { limit: 1 },
-  );
-  return near[0] || null;
+  return findByNumberWithoutZeroes(uid, "purchase.order", ref, fields);
 }
