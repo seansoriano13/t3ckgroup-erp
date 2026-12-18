@@ -6,7 +6,7 @@ import { TablePager } from "@/components/ui/TablePager";
 import QueryError from "@/components/ui/QueryError";
 import { useNavigate, useSearchParams } from "react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { employeeService } from "../../../services/employeeService";
+import { dropUnchangedBalances, employeeService } from "../../../services/employeeService";
 import { companyService, matchesCompanyFilter } from "../../../services/companyService";
 import ProtectedRoute from "../../../components/ProtectedRoute.jsx";
 import toast from "react-hot-toast";
@@ -626,7 +626,7 @@ function EmployeeFormModal({ isOpen, employee, onClose }) {
     mutationFn: (data) => {
       const payload = { ...data };
       return isEditing
-        ? employeeService.updateEmployee(employee.id, payload, user?.id || null)
+        ? employeeService.updateEmployee(employee.id, dropUnchangedBalances(payload, employee), user?.id || null)
         : employeeService.createEmployee({
           ...payload,
           updatedBy: user?.id || null,

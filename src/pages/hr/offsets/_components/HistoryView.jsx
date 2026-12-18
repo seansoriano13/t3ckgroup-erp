@@ -4,15 +4,15 @@ import { CheckCircle2, ChevronRight, History, XCircle } from 'lucide-react';
 import Avatar from '../../../../components/Avatar';
 import EmptyState from '@/components/ui/EmptyState';
 import { StatusPill } from './LeaveParts';
-import { TYPE_META, fmtDay, fmtRange, hoursOf, recordKey } from './leaveDisplay';
+import { TYPE_META, decidedAt, decidedDay, fmtDay, fmtRange, hoursOf, recordKey } from './leaveDisplay';
 
 /** Decisions this period, grouped by the day they were made. Read-only; a row opens the record. */
 export default function HistoryView({ rows, loading, onOpen }) {
-  const sorted = useMemo(() => [...rows].sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || '')), [rows]);
+  const sorted = useMemo(() => [...rows].sort((a, b) => String(decidedAt(b) || '').localeCompare(String(decidedAt(a) || ''))), [rows]);
   const days = useMemo(() => {
     const m = new Map();
     sorted.forEach((r) => {
-      const k = (r.updated_at || '').slice(0, 10);
+      const k = decidedDay(r);
       if (!m.has(k)) m.set(k, []);
       m.get(k).push(r);
     });
@@ -29,7 +29,7 @@ export default function HistoryView({ rows, loading, onOpen }) {
         days.map(([day, dayRows]) => (
           <section key={day} className="grid grid-cols-1 gap-4 md:grid-cols-[180px_minmax(0,1fr)]">
             <div className="md:pt-5">
-              {/* Some legacy rows carry no updated_at; they group together at the end. */}
+              {/* A record with no decision time groups at the end. */}
               <p className="text-base font-black text-foreground">{day ? fmtDay(day, { weekday: 'long' }) : 'Date not recorded'}</p>
               {day && <p className="text-sm font-medium text-muted-foreground">{fmtDay(day, { month: 'long', day: 'numeric' })}</p>}
             </div>

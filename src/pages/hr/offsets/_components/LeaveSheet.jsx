@@ -10,7 +10,7 @@ import { AttachmentList } from '../../../../components/ui/Attachments';
 import { APPROVE_CLASS } from '@/components/ui/approveClass';
 import TimeOffYourMove from '@/components/TimeOffYourMove';
 import { StatusPill } from './LeaveParts';
-import { LABEL, TYPE_META, ago, balanceFor, fmtDay, fmtRange, fmtHours, hoursOf, recordKey, statusOf, windowOf } from './leaveDisplay';
+import { LABEL, TYPE_META, ago, decidedAt, balanceFor, fmtDay, fmtRange, fmtHours, hoursOf, recordKey, statusOf, windowOf } from './leaveDisplay';
 
 const LONG_DATE = { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' };
 
@@ -113,7 +113,7 @@ function LeaveSheetContent({ request, actions, overtimeAs, onOvertimeAs, availab
                 <span className="font-mono">{hours.granted}{hours.changed ? ` of ${hours.requested}` : ''}</span>
               </DetailRow>
               <DetailRow label="Decided">
-                {request.updated_at ? fmtDay(request.updated_at, { month: 'short', day: 'numeric', year: 'numeric' }) : null}
+                {decidedAt(request) ? fmtDay(decidedAt(request), { month: 'short', day: 'numeric', year: 'numeric' }) : null}
               </DetailRow>
             </dl>
           </DetailSection>
@@ -142,7 +142,7 @@ function LeaveSheetContent({ request, actions, overtimeAs, onOvertimeAs, availab
             {pending ? (
               <ActivityItem dot="bg-amber-9">Waiting on HR decision</ActivityItem>
             ) : (
-              <ActivityItem dot={decision.dot} when={request.updated_at}>
+              <ActivityItem dot={decision.dot} when={decidedAt(request)}>
                 HR decision: <b>{decision.label}</b>{hours.changed ? ` at ${hours.granted} hrs` : ''}
               </ActivityItem>
             )}

@@ -146,7 +146,7 @@ export const silService = {
    * of day-rows was chosen over an end-date column. `days` is
    * `[{ date, hours }]`; the apply form defaults each day to 8 hours.
    */
-  async applySilLeaveRange({ employeeId, days, reason, categoryId, employeeName, attachments = [] }) {
+  async applySilLeaveRange({ employeeId, days, reason, categoryId, employeeName, attachments = [], headId }) {
     if (!Array.isArray(days) || days.length === 0) {
       throw new Error('Please select at least one day.');
     }
@@ -205,6 +205,8 @@ export const silService = {
         application_hash: applicationHash,
         employee_signature_version: employeeSignatureVersion,
         employee_signature_timestamp: employeeSignatureTimestamp,
+        head_id: headId || null,
+        head_status: headId ? 'PENDING' : 'APPROVED',
         company_id: companyId,
       })))
       .select();

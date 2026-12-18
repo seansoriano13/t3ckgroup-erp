@@ -53,6 +53,14 @@ describe('HeadSelectField', () => {
     expect(screen.queryByText(/heads\. Pick/)).toBeNull();
   });
 
+  it('never offers a head filing for themselves as their own head', async () => {
+    const onChange = setup({ id: 'g', department: 'Sales', sub_department: 'NGO' });
+    // Grace's team now has one other head, so Shara is picked.
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith('s'));
+    const items = screen.getAllByRole('listitem').map((li) => li.textContent);
+    expect(items).not.toContain('Grace (Sales / NGO)');
+  });
+
   it('marks the caption required and shows an error line when asked', async () => {
     employeeService.getAllEmployees.mockResolvedValue(all);
     render(

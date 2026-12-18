@@ -5777,12 +5777,12 @@ create policy "Users and Managers can insert tasks" on public."tasks"
   as permissive
   for insert
   to public
-  with check (((logged_by = get_employee_id()) OR is_head() OR is_hr() OR is_super_admin()));
+  with check (((logged_by = get_employee_id()) OR is_hr() OR is_super_admin() OR task_head_can_manage(logged_by, reported_to)));
 create policy "Users and Managers can update tasks" on public."tasks"
   as permissive
   for update
   to public
-  using (((logged_by = get_employee_id()) OR is_head() OR is_hr() OR is_super_admin()));
+  using (((logged_by = get_employee_id()) OR is_hr() OR is_super_admin() OR task_head_can_manage(logged_by, reported_to)));
 create policy "transmittal_cleared_signatures_read" on public."transmittal_cleared_signatures"
   as permissive
   for select
@@ -33224,6 +33224,7 @@ BEGIN
   IF NEW.is_super_admin IS NOT TRUE
      AND NEW.can_manage_leaves IS NOT TRUE
      AND NEW.can_edit_sales_flows IS NOT TRUE
+     AND NEW.is_role_simulator IS NOT TRUE
   THEN
     RETURN NEW;
   END IF;
@@ -33240,7 +33241,18 @@ BEGIN
   FROM   public.employees
   WHERE  id = v_caller_id;
 
-  IF v_caller_is_role_simulator IS TRUE OR v_caller_is_super_admin IS TRUE THEN
+  IF v_caller_is_super_admin IS TRUE THEN
+    RETURN NEW;
+  END IF;
+
+  -- Role simulator access skips the update checks, so only a Super Admin may create it.
+  IF NEW.is_role_simulator IS TRUE THEN
+    RAISE EXCEPTION
+      'Insufficient privileges: only a super-admin can give role simulator access.'
+      USING ERRCODE = '42501';
+  END IF;
+
+  IF v_caller_is_role_simulator IS TRUE THEN
     RETURN NEW;
   END IF;
 
@@ -33308,6 +33320,31 @@ BEGIN
   THEN
     RAISE EXCEPTION 'The banner must be a web address that starts with https://.'
       USING ERRCODE = '23514';
+  END IF;
+
+  -- Only a Super Admin hands out role simulator access: a role simulator skips every check below,
+  -- so HR granting it to themselves was a path to Super Admin. A caller with no employee row is the
+  -- service role or a migration, and is trusted.
+  IF v_caller_id IS NOT NULL
+     AND NOT (v_caller_is_super_admin IS TRUE)
+     AND NEW.is_role_simulator IS DISTINCT FROM OLD.is_role_simulator
+  THEN
+    RAISE EXCEPTION
+      'Insufficient privileges: only a super-admin can change role simulator access.'
+      USING ERRCODE = '42501';
+  END IF;
+
+  -- The sign-in email of a Super Admin or role simulator is theirs and a Super Admin's to change:
+  -- HR moving it to an address they control, then issuing a password for it, signed HR in as them.
+  IF v_caller_id IS NOT NULL
+     AND NOT (v_caller_is_super_admin IS TRUE)
+     AND OLD.id IS DISTINCT FROM v_caller_id
+     AND (OLD.is_super_admin IS TRUE OR OLD.is_role_simulator IS TRUE)
+     AND NEW.email IS DISTINCT FROM OLD.email
+  THEN
+    RAISE EXCEPTION
+      'Insufficient privileges: only a super-admin can change a super-admin''s email.'
+      USING ERRCODE = '42501';
   END IF;
 
   IF v_caller_is_role_simulator IS TRUE THEN
@@ -42148,6 +42185,26 @@ AS $function$
   )
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.task_head_can_manage(p_owner uuid, p_reported_to uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select coalesce(
+    public.is_head() and (
+      p_reported_to = public.get_employee_id()
+      or exists (
+        select 1
+        from public.employees me
+        join public.employees owner on owner.id = p_owner
+        where me.id = public.get_employee_id()
+          and not (me.department is distinct from owner.department)
+      )
+    ),
+    false)
+$function$
+;
 CREATE OR REPLACE FUNCTION public.tasks_broadcast_change()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -42386,6 +42443,41 @@ begin
 
   return new;
 end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.time_off_taken_cancel_guard()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_me uuid := public.get_employee_id();
+  v_first date;
+begin
+  if not (old.status = 'APPROVED' and new.status = 'CANCELLED') then
+    return new;
+  end if;
+  -- Only the employee cancelling their own leave is held to the rule; HR, leave managers and
+  -- Super Admins (and the service role, with no employee row) keep their own paths.
+  if v_me is null or old.employee_id is distinct from v_me then
+    return new;
+  end if;
+  if exists (select 1 from public.employees e
+             where e.id = v_me and (e.is_hr or e.is_super_admin or e.can_manage_leaves)) then
+    return new;
+  end if;
+  if old.leave_group_id is null then
+    v_first := old.date;
+  else
+    execute format('select min(date) from public.%I where leave_group_id = $1', tg_table_name)
+      into v_first using old.leave_group_id;
+  end if;
+  if v_first < public.manila_today() then
+    raise exception 'This leave started on % and has already been taken, so it cannot be withdrawn. Ask HR to undo the approval if the leave was not actually taken.', v_first
+      using errcode = '42501';
+  end if;
+  return new;
+end
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.toggle_chat_reaction(p_table text, p_message_id uuid, p_user_id uuid, p_emoji text)
@@ -45192,6 +45284,7 @@ CREATE TRIGGER lwop_leaves_approval_ask AFTER INSERT ON public.lwop_leaves REFER
 CREATE TRIGGER lwop_leaves_approval_observe AFTER UPDATE ON public.lwop_leaves FOR EACH ROW WHEN (((old.status IS DISTINCT FROM new.status) OR (old.head_status IS DISTINCT FROM new.head_status) OR (old.hr_override IS DISTINCT FROM new.hr_override))) EXECUTE FUNCTION _approval_observe_leave('lwop_leave');
 CREATE TRIGGER lwop_leaves_guard_head_status BEFORE UPDATE ON public.lwop_leaves FOR EACH ROW EXECUTE FUNCTION guard_head_status_change();
 CREATE TRIGGER lwop_leaves_head_decision_pending BEFORE UPDATE ON public.lwop_leaves FOR EACH ROW EXECUTE FUNCTION time_off_head_decision_pending_guard();
+CREATE TRIGGER lwop_leaves_taken_cancel_guard BEFORE UPDATE OF status ON public.lwop_leaves FOR EACH ROW EXECUTE FUNCTION time_off_taken_cancel_guard();
 CREATE TRIGGER lwop_leaves_time_off_guard BEFORE INSERT OR UPDATE ON public.lwop_leaves FOR EACH ROW EXECUTE FUNCTION time_off_request_guard();
 CREATE TRIGGER time_off_signature_paths_guard BEFORE INSERT OR UPDATE ON public.lwop_leaves FOR EACH ROW EXECUTE FUNCTION time_off_signature_paths_guard();
 CREATE TRIGGER meeting_request_days_broadcast_change_trigger AFTER INSERT OR DELETE OR UPDATE ON public.meeting_request_days FOR EACH ROW EXECUTE FUNCTION meeting_request_days_broadcast_change();
@@ -45214,6 +45307,7 @@ CREATE TRIGGER offset_leaves_approval_ask AFTER INSERT ON public.offset_leaves R
 CREATE TRIGGER offset_leaves_approval_observe AFTER UPDATE ON public.offset_leaves FOR EACH ROW WHEN (((old.status IS DISTINCT FROM new.status) OR (old.head_status IS DISTINCT FROM new.head_status) OR (old.hr_override IS DISTINCT FROM new.hr_override))) EXECUTE FUNCTION _approval_observe_leave('offset_leave');
 CREATE TRIGGER offset_leaves_guard_head_status BEFORE UPDATE ON public.offset_leaves FOR EACH ROW EXECUTE FUNCTION guard_head_status_change();
 CREATE TRIGGER offset_leaves_head_decision_pending BEFORE UPDATE ON public.offset_leaves FOR EACH ROW EXECUTE FUNCTION time_off_head_decision_pending_guard();
+CREATE TRIGGER offset_leaves_taken_cancel_guard BEFORE UPDATE OF status ON public.offset_leaves FOR EACH ROW EXECUTE FUNCTION time_off_taken_cancel_guard();
 CREATE TRIGGER offset_leaves_time_off_guard BEFORE INSERT OR UPDATE ON public.offset_leaves FOR EACH ROW EXECUTE FUNCTION time_off_request_guard();
 CREATE TRIGGER time_off_signature_paths_guard BEFORE INSERT OR UPDATE ON public.offset_leaves FOR EACH ROW EXECUTE FUNCTION time_off_signature_paths_guard();
 CREATE TRIGGER order_ageing_rules_stamp BEFORE INSERT OR UPDATE ON public.order_ageing_rules FOR EACH ROW EXECUTE FUNCTION order_ageing_rules_stamp();
@@ -45290,6 +45384,7 @@ CREATE TRIGGER sil_leaves_approval_ask AFTER INSERT ON public.sil_leaves REFEREN
 CREATE TRIGGER sil_leaves_approval_observe AFTER UPDATE ON public.sil_leaves FOR EACH ROW WHEN (((old.status IS DISTINCT FROM new.status) OR (old.head_status IS DISTINCT FROM new.head_status) OR (old.hr_override IS DISTINCT FROM new.hr_override))) EXECUTE FUNCTION _approval_observe_leave('sil_leave');
 CREATE TRIGGER sil_leaves_guard_head_status BEFORE UPDATE ON public.sil_leaves FOR EACH ROW EXECUTE FUNCTION guard_head_status_change();
 CREATE TRIGGER sil_leaves_head_decision_pending BEFORE UPDATE ON public.sil_leaves FOR EACH ROW EXECUTE FUNCTION time_off_head_decision_pending_guard();
+CREATE TRIGGER sil_leaves_taken_cancel_guard BEFORE UPDATE OF status ON public.sil_leaves FOR EACH ROW EXECUTE FUNCTION time_off_taken_cancel_guard();
 CREATE TRIGGER sil_leaves_time_off_guard BEFORE INSERT OR UPDATE ON public.sil_leaves FOR EACH ROW EXECUTE FUNCTION time_off_request_guard();
 CREATE TRIGGER time_off_signature_paths_guard BEFORE INSERT OR UPDATE ON public.sil_leaves FOR EACH ROW EXECUTE FUNCTION time_off_signature_paths_guard();
 CREATE TRIGGER trg_sor_inclusions_touch BEFORE UPDATE ON public.sor_inclusions FOR EACH ROW EXECUTE FUNCTION sor_inclusions_touch();

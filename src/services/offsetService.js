@@ -46,7 +46,11 @@ export async function stampApplication({ employeeId, categoryId, dates, totalHou
 
 // A department head decline sets head_status only; status stays PENDING until HR acts,
 // so a head-declined request must not hold its window or date.
-export async function checkOverlap(employeeId, date, startTime, endTime) {
+//
+// A day filed as part of a multi-day range has no window, so it holds the whole
+// date: a leave or undertime window that lands on it is refused. Overtime passes
+// `fullDayBlocks: false`, because it is worked outside the leave's hours.
+export async function checkOverlap(employeeId, date, startTime, endTime, { fullDayBlocks = true } = {}) {
   const [ot, offset, sil, lwop, undertime] = await Promise.all([
     supabase.from('overtime_requests').select('start_time, end_time').eq('employee_id', employeeId).eq('date', date).not('status', 'in', '("REJECTED","CANCELLED")').or('head_status.neq.REJECTED,hr_override.eq.true'),
     supabase.from('offset_leaves').select('start_time, end_time').eq('employee_id', employeeId).eq('date', date).not('status', 'in', '("REJECTED","CANCELLED")').or('head_status.neq.REJECTED,hr_override.eq.true'),
@@ -64,9 +68,13 @@ export async function checkOverlap(employeeId, date, startTime, endTime) {
     ...(sil.data || []),
     ...(lwop.data || []),
     ...(undertime.data || []).map((r) => ({ start_time: r.actual_start_time, end_time: r.actual_end_time })),
-  ].filter(r => r.start_time && r.end_time);
+  ];
 
-  if (allExisting.some(r => windowsOverlap({start: startTime, end: endTime}, {start: r.start_time, end: r.end_time}))) {
+  if (fullDayBlocks && allExisting.some((r) => !r.start_time || !r.end_time)) {
+    throw new Error(`A full-day application already exists on ${date}.`);
+  }
+
+  if (allExisting.filter((r) => r.start_time && r.end_time).some(r => windowsOverlap({start: startTime, end: endTime}, {start: r.start_time, end: r.end_time}))) {
     throw new Error('This time window overlaps with an existing application on this date.');
   }
 }
@@ -125,7 +133,7 @@ export const offsetService = {
       throw new Error('Please provide a reason for the overtime request.');
     }
 
-    await checkOverlap(employeeId, date, startTime, endTime);
+    await checkOverlap(employeeId, date, startTime, endTime, { fullDayBlocks: false });
 
     const { applicationHash, employeeSignatureVersion, employeeSignatureTimestamp, companyId } = await stampApplication({
       employeeId,

@@ -384,6 +384,22 @@ describe("silService", () => {
       expect(balanceOf(employee.id)).toBe(29) // 40 - 7 (8 minus lunch) - 4
     })
 
+    it("sends a multi-day range to the chosen head first, like a single day", async () => {
+      const head = makeEmployee({ name: "Range Head", is_head: true })
+      const group = await silService.applySilLeaveRange({
+        employeeId: employee.id,
+        days: [
+          { date: "2026-03-10", hours: 8 },
+          { date: "2026-03-11", hours: 8 },
+        ],
+        reason: "Trip",
+        headId: head.id,
+      })
+
+      expect(group).toHaveLength(2)
+      expect(group.every((row) => row.head_id === head.id && row.head_status === "PENDING")).toBe(true)
+    })
+
     it("leaves every day in the range untouched when the group can't be approved", async () => {
       const group = await silService.applySilLeaveRange({
         employeeId: employee.id,

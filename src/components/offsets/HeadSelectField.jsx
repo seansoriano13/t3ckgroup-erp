@@ -16,7 +16,7 @@ import { SelectField } from "@/components/ui/SelectField";
  * the team's heads are listed first and a note explains why (#1005).
  */
 export default function HeadSelectField({ employee, value, onChange, required = false, error }) {
-  const { data: heads = [] } = useQuery({
+  const { data: allHeads = [] } = useQuery({
     queryKey: ['departmentHeads'],
     queryFn: async () => {
       const all = await employeeService.getAllEmployees();
@@ -27,6 +27,9 @@ export default function HeadSelectField({ employee, value, onChange, required = 
         .sort((a, b) => a.name.localeCompare(b.name));
     },
   });
+
+  // A head filing for themselves cannot route the request to themselves.
+  const heads = useMemo(() => allHeads.filter((h) => !employee?.id || h.id !== employee.id), [allHeads, employee?.id]);
 
   const target = useMemo(
     () => ({
