@@ -6,10 +6,10 @@
 -- the Canvass no longer showed. Those edits now fill again from the winner.
 -- A Purchased (locked) line is left as it was.
 
+-- Runs with the rights of the triggers below that call it (they are the only callers).
 create or replace function public._canvass_refill_winners(p_supplier_id uuid, p_item_id uuid default null)
 returns void
 language plpgsql
-security definer
 set search_path to 'public'
 as $$
 declare

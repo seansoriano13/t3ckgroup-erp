@@ -34,7 +34,7 @@ const blankItem = () => ({ key: nextKey++, name: "", quantity: "1", unit: "", de
 
 const quantityTooBig = (item) => Number(item.quantity) > QUANTITY_MAX;
 // P6: quantities keep two decimals, so 0.004 would be stored as 0 and refused.
-export const quantityTooSmall = (item) => Number(item.quantity) > 0 && Math.round(Number(item.quantity) * 100) === 0;
+const quantityTooSmall = (item) => Number(item.quantity) > 0 && Math.round(Number(item.quantity) * 100) === 0;
 const quantityProblem = (item) => quantityTooBig(item) || quantityTooSmall(item);
 
 const isItemReady = (item) => item.name.trim() !== "" && Number(item.quantity) > 0 && !quantityProblem(item);

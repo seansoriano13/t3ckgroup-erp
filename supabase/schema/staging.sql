@@ -10699,7 +10699,6 @@ $function$
 CREATE OR REPLACE FUNCTION public._canvass_refill_winners(p_supplier_id uuid, p_item_id uuid DEFAULT NULL::uuid)
  RETURNS void
  LANGUAGE plpgsql
- SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
 declare
