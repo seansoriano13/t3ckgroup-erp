@@ -33,8 +33,11 @@ let nextKey = 0;
 const blankItem = () => ({ key: nextKey++, name: "", quantity: "1", unit: "", description: "" });
 
 const quantityTooBig = (item) => Number(item.quantity) > QUANTITY_MAX;
+// P6: quantities keep two decimals, so 0.004 would be stored as 0 and refused.
+export const quantityTooSmall = (item) => Number(item.quantity) > 0 && Math.round(Number(item.quantity) * 100) === 0;
+const quantityProblem = (item) => quantityTooBig(item) || quantityTooSmall(item);
 
-const isItemReady = (item) => item.name.trim() !== "" && Number(item.quantity) > 0 && !quantityTooBig(item);
+const isItemReady = (item) => item.name.trim() !== "" && Number(item.quantity) > 0 && !quantityProblem(item);
 
 const sorLabel = (sor) =>
   [sor.sor_code, sor.sales_reference, sor.project_title].filter(Boolean).join(" · ");
@@ -220,8 +223,8 @@ export default function NewPurchaseRequestDialog({ open, onOpenChange, onOpened 
                     step="any"
                     inputMode="decimal"
                     value={item.quantity}
-                    aria-invalid={quantityTooBig(item) || undefined}
-                    aria-describedby={quantityTooBig(item) ? `qty-too-big-${item.key}` : undefined}
+                    aria-invalid={quantityProblem(item) || undefined}
+                    aria-describedby={quantityProblem(item) ? `qty-too-big-${item.key}` : undefined}
                     onChange={(e) => setItem(item.key, "quantity")(e.target.value)}
                   />
                 </FieldBox>
@@ -233,6 +236,11 @@ export default function NewPurchaseRequestDialog({ open, onOpenChange, onOpened 
               {quantityTooBig(item) && (
                 <p id={`qty-too-big-${item.key}`} role="alert" className="pl-1 text-xs text-destructive">
                   The quantity is too big. It can be at most {QUANTITY_MAX_TEXT}.
+                </p>
+              )}
+              {quantityTooSmall(item) && (
+                <p id={`qty-too-big-${item.key}`} role="alert" className="pl-1 text-xs text-destructive">
+                  The quantity must be at least 0.01.
                 </p>
               )}
               <FieldBox bare label="Details">
