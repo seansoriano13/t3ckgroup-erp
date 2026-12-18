@@ -34,7 +34,7 @@
 //         Purchased line (verified / refused naming the PO / saved as not checked).
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.8";
-import { callerEmail } from "../_shared/caller.ts";
+import { callerEmail, requireEmployee } from "../_shared/caller.ts";
 import { readPo } from "../_shared/odooIpasCopy.ts";
 import { readP0s } from "../_shared/odooP0.ts";
 import { lacksRowForProduct, pickedLineIds } from "../_shared/p0Matching.ts";
@@ -489,6 +489,12 @@ Deno.serve(async (req) => {
       item: data,
       ...(odoo.answer === "unreachable" ? { message: odoo.message } : {}),
     });
+  }
+
+  // The plain lookup returns a P0's supplier, totals and lines, so only a signed-in employee may
+  // ask. The gateway's JWT check alone lets the public anon key through.
+  if (!(await requireEmployee(req))) {
+    return jsonResponse({ success: false, refused: true, message: "Sign in to look up a P0." }, 401);
   }
 
   if (!isConfigured()) {

@@ -348,6 +348,18 @@ describe("ApplyLeaveModal", () => {
       expect(screen.getByRole("button", { name: FILE_BUTTON })).toBeDisabled()
     })
 
+    it("reads the balance as stored now, not the copy held since sign-in", async () => {
+      // Overtime approved after sign-in raised the stored balance to 8 hours.
+      const earned = makeEmployee({ name: "Ben Cruz", offset_hours_balance: 8, department: employee.department })
+      mockUser.current = { id: earned.id, name: earned.name, department: earned.department, offset_hours_balance: 0 }
+      open()
+      await goToOffset()
+      await fillForm({ date: "2026-03-12", startTime: "09:00", endTime: "17:00", reason: "Rest" })
+
+      await waitFor(() => expect(screen.getByRole("button", { name: FILE_BUTTON })).toBeEnabled())
+      expect(screen.queryByText(/^You have 0 Offset hours/)).not.toBeInTheDocument()
+    })
+
     it("refuses a weekend", async () => {
       open()
       await goToOffset()
@@ -592,7 +604,7 @@ describe("ApplyLeaveModal", () => {
       // distinctly from the top-level describe's own seeded head, since both
       // beforeEach hooks stack and both heads land in the same employee pool.
       targetHead = makeHead({ name: "Alice's Dept Head", department: targetEmployee.department })
-      mockUser.current = { id: hrOfficer.id, name: hrOfficer.name }
+      mockUser.current = { id: hrOfficer.id, name: hrOfficer.name, isHr: true }
     })
 
     const openForHr = () => open({ showEmployeeSelector: true })
@@ -605,6 +617,15 @@ describe("ApplyLeaveModal", () => {
 
       await user.click(screen.getByRole("tab", { name: /without pay/i }))
       expect(screen.getByText("Record as absent (already approved)")).toBeInTheDocument()
+    })
+
+    it("does not offer 'Record as absent' to a leave manager who is not HR", async () => {
+      mockUser.current = { id: hrOfficer.id, name: hrOfficer.name, isHr: false, canManageLeaves: true }
+      openForHr()
+      const user = setupUser()
+      await user.click(screen.getByRole("tab", { name: /^leave$/i }))
+      await user.click(screen.getByRole("tab", { name: /without pay/i }))
+      expect(screen.queryByText("Record as absent (already approved)")).not.toBeInTheDocument()
     })
 
     it("files an overtime request for the selected employee", async () => {

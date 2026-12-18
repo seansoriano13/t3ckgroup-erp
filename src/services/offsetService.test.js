@@ -219,6 +219,40 @@ describe("offsetService", () => {
       expect((await offsetService.getMyOffsetLeaves(employee.id))[0].hours).toBe(4)
     })
 
+    it("refuses a window on a day already taken by a multi-day leave", async () => {
+      await offsetService.applyOffsetLeaveRange({
+        employeeId: employee.id,
+        days: [{ date: "2026-03-10", hours: 8 }],
+        reason: "Trip",
+      })
+
+      await expect(
+        offsetService.applyOffsetLeave({
+          employeeId: employee.id,
+          date: "2026-03-10",
+          startTime: "13:00", endTime: "17:00",
+          reason: "Half day",
+        }),
+      ).rejects.toThrow("A full-day application already exists on 2026-03-10.")
+    })
+
+    it("still lets overtime be filed on a day taken by a multi-day leave", async () => {
+      await offsetService.applyOffsetLeaveRange({
+        employeeId: employee.id,
+        days: [{ date: "2026-03-10", hours: 8 }],
+        reason: "Trip",
+      })
+
+      await expect(
+        offsetService.applyOvertime({
+          employeeId: employee.id,
+          date: "2026-03-10",
+          startTime: "18:00", endTime: "21:00",
+          reason: "Urgent deploy",
+        }),
+      ).resolves.toBeTruthy()
+    })
+
     it("refuses a Saturday or Sunday", async () => {
       // 2026-03-14 is a Saturday, 2026-03-15 a Sunday.
       for (const date of ["2026-03-14", "2026-03-15"]) {

@@ -32,7 +32,7 @@
 //     `ilike`, which is fine for confirming a typed number exists but would let
 //     an IPAS be raised against a different PO than the one typed.
 
-import { callerEmail } from "../_shared/caller.ts";
+import { callerEmail, requireEmployee } from "../_shared/caller.ts";
 import { corsHeaders, jsonResponse } from "../_shared/odoo.ts";
 import { readPo } from "../_shared/odooIpasCopy.ts";
 
@@ -138,7 +138,11 @@ Deno.serve(async (req) => {
   if (body?.action === "raise") return await raiseIpas(req, body);
   if (body?.action === "refresh") return await refreshIpas(req, body);
 
-  // Read one PO (the raise dialog's preview). Nothing is stored.
+  // Read one PO (the raise dialog's preview). Nothing is stored. Only a signed-in employee may
+  // read: the gateway's JWT check alone lets the public anon key through.
+  if (!(await requireEmployee(req))) {
+    return jsonResponse({ success: false, refused: true, message: "Sign in to read a P0." }, 401);
+  }
   const answer = await readPo(body?.poNumber);
   if (answer.verdict === "found") return jsonResponse({ success: true, found: true, ...answer.copy });
   if (answer.verdict === "not_found") return jsonResponse({ success: true, found: false, message: answer.message });

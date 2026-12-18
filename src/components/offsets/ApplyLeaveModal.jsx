@@ -320,7 +320,10 @@ export default function ApplyLeaveModal({ isOpen, onClose, onSuccess, showEmploy
     return employees.find((e) => e.id === selectedEmployeeId)?.name || 'Unknown';
   }, [employees, selectedEmployeeId]);
 
-  const canRecordAbsent = showEmployeeSelector && leavePay === 'lwop';
+  // Recording an absence also records the head's decision, which only HR or a
+  // Super Admin may do; a leave manager who is neither files the LWOP for review.
+  const canRecordForEmployee = !!(user?.isHr || user?.is_hr || user?.isSuperAdmin || user?.is_super_admin);
+  const canRecordAbsent = showEmployeeSelector && leavePay === 'lwop' && canRecordForEmployee;
   const employeeId = showEmployeeSelector ? selectedEmployeeId : user.id;
   const employeeName = showEmployeeSelector ? selectedEmployeeName : user.name;
 
@@ -331,18 +334,29 @@ export default function ApplyLeaveModal({ isOpen, onClose, onSuccess, showEmploy
 
   // What the employee can still commit — the balance minus what their own
   // pending applications already claim, not the raw balance (issue #106).
+  // Read fresh each time the form opens: a request filed, approved or withdrawn
+  // since the last look moves these, and a cached copy greyed out (or wrongly
+  // allowed) the File button.
   const { data: pendingOffsetHours = 0 } = useQuery({
     queryKey: ['pendingOffsetHours', employeeId],
     queryFn: () => offsetService.getPendingOffsetHours(employeeId),
-    enabled: !!employeeId,
+    enabled: isOpen && !!employeeId,
+    staleTime: 0,
   });
   const { data: pendingSilHours = 0 } = useQuery({
     queryKey: ['pendingSilHours', employeeId],
     queryFn: () => silService.getPendingSilHours(employeeId),
-    enabled: !!employeeId,
+    enabled: isOpen && !!employeeId,
+    staleTime: 0,
   });
-  const availableOffsetHours = computeAvailableHours(selectedEmployee?.offset_hours_balance, pendingOffsetHours);
-  const availableSilHours = computeAvailableHours(selectedEmployee?.sil_hours_balance, pendingSilHours);
+  const { data: freshBalances } = useQuery({
+    queryKey: ['leaveBalances', employeeId],
+    queryFn: () => employeeService.getLeaveBalances(employeeId),
+    enabled: isOpen && !!employeeId,
+    staleTime: 0,
+  });
+  const availableOffsetHours = computeAvailableHours(freshBalances?.offset_hours_balance ?? selectedEmployee?.offset_hours_balance, pendingOffsetHours);
+  const availableSilHours = computeAvailableHours(freshBalances?.sil_hours_balance ?? selectedEmployee?.sil_hours_balance, pendingSilHours);
 
   useEffect(() => {
     if (silDate && silApplyMode === 'single') {

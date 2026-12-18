@@ -124,12 +124,21 @@ Deno.serve(async (req) => {
 
   const { data: employee, error: employeeError } = await admin
     .from("employees")
-    .select("id, email, is_issued_password")
+    .select("id, email, is_issued_password, is_super_admin, is_role_simulator")
     .eq("id", employeeId)
     .single();
 
   if (employeeError || !employee?.email) {
     return jsonResponse({ success: false, message: "Employee not found." }, 404);
+  }
+
+  // A password issued here is handed to the caller, who could then sign in as that person. Only a
+  // Super Admin may do that for an account that holds Super Admin or role simulator access.
+  if (!isSuperAdmin && (employee.is_super_admin || employee.is_role_simulator)) {
+    return jsonResponse(
+      { success: false, message: "Only a Super Admin can issue a password for a Super Admin." },
+      403,
+    );
   }
 
   const password = generatePassword();

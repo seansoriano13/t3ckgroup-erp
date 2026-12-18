@@ -1,5 +1,29 @@
 [
     {
+        "date": "2026-12-18",
+        "time": "21:22",
+        "title": "Safer access and steadier time off",
+        "version": "1.65.0",
+        "modules": [
+            "hr",
+            "tasks",
+            "purchasing",
+            "access"
+        ],
+        "changes": [
+            "Only a Super Admin can turn on role testing, change a Super Admin's email, or set a Super Admin's password.",
+            "Purchase order checks from Odoo now need a signed-in employee.",
+            "A department head can only manage tasks for their own department or tasks sent to them.",
+            "Employees can no longer withdraw an approved unpaid leave after its first day has passed.",
+            "A multi-day leave now goes to the chosen head first, the same as a single day.",
+            "You can no longer file a time window on a day that already has a full-day leave.",
+            "Saving an employee's details no longer resets a leave balance that changed while the form was open.",
+            "The leave form now reads the latest balance instead of an old copy from sign-in.",
+            "Only HR can record an absence without filing; heads are not offered themselves as approver.",
+            "Time off history now sorts by when a request was decided, and Who is out now shows every leave type for today and the next days."
+        ]
+    },
+    {
         "date": "2026-12-17",
         "time": "21:30",
         "title": "Big amounts show in full on SOR products",
