@@ -27,7 +27,11 @@ function AudienceForm({ memo, onOpenChange }) {
     setBusy(true);
     try {
       await memoService.setAudience(memo.id, { audienceAll: everyone, departments: picked });
-      await queryClient.invalidateQueries({ queryKey: ["memos"] });
+      // The signing list changes with the audience (added people asked, unsigned removed), on the same Version.
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["memos"] }),
+        queryClient.invalidateQueries({ queryKey: ["memoSigning", memo.id] }),
+      ]);
       toast.success("Audience saved.");
       onOpenChange(false);
     } catch (err) {
