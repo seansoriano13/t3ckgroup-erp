@@ -97,6 +97,14 @@ describe("incomeStatus", () => {
     expect(incomeStatus(order({ amount: 100, marketplace_fee: 100, order_income: 50 }))).toBe("suspect")
   })
 
+  it("is OK for a zero-amount order with no fee and no income", () => {
+    expect(incomeStatus(order({ amount: 0, marketplace_fee: 0, order_income: 0 }))).toBe("ok")
+  })
+
+  it("is still Suspect when a zero-amount order carries a fee", () => {
+    expect(incomeStatus(order({ amount: 0, marketplace_fee: 5, order_income: 0 }))).toBe("suspect")
+  })
+
   it("does not flag fee + income differing from the Order Amount alone", () => {
     expect(incomeStatus(order({ amount: 100, marketplace_fee: 10, order_income: 70 }))).toBe("ok")
   })
