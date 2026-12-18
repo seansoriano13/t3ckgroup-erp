@@ -30,3 +30,27 @@ describe("ipasChatService.listAttachments", () => {
     expect(await ipasChatService.listAttachments(null)).toEqual([])
   })
 })
+
+describe("ipasChatService.listPeople", () => {
+  it("offers exactly the people who can open an IPAS, so a mention always reaches someone", async () => {
+    const logistics = makeEmployee({ name: "Ana Logistics", has_logistics_flow: true })
+    const payer = makeEmployee({ name: "Ben Payer" })
+    const approver = makeEmployee({ name: "Cy Approver" })
+    const signer = makeEmployee({ name: "Di Signer" })
+    const warehouse = makeEmployee({ name: "Ed Warehouse" })
+    db.seed("ipas_signer_lists", [
+      { list_key: "payers", employee_id: payer.id },
+      { list_key: "request_approvers", employee_id: approver.id },
+      { list_key: "s3_approved", employee_id: signer.id },
+      { list_key: "transmittal_warehouse", employee_id: warehouse.id },
+    ])
+
+    const names = (await ipasChatService.listPeople()).map((person) => person.name)
+
+    expect(names).toContain(logistics.name)
+    expect(names).toContain(signer.name)
+    expect(names).not.toContain(payer.name)
+    expect(names).not.toContain(approver.name)
+    expect(names).not.toContain(warehouse.name)
+  })
+})
