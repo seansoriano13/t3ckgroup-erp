@@ -1,6 +1,27 @@
 [
     {
         "date": "2026-12-19",
+        "time": "14:02",
+        "title": "Chats, Sales flows, approvals and exports fixes",
+        "version": "1.69.0",
+        "modules": [
+            "tasks",
+            "sales",
+            "approvals",
+            "hr",
+            "calendar"
+        ],
+        "changes": [
+            "Unsending a chat message now also removes its words from the notifications it sent.",
+            "People in an Employee Group's Teams can now decide SOR actions and count for stage gates, like named members.",
+            "A stage gate that names a department now matches the member's department or sub-department, like the SOR page shows.",
+            "The HR Activity queue keeps every request's full history, even with many requests and edits.",
+            "The head approval queue now lists every pending day, and Available hours count all pending leave.",
+            "Names that start with -, +, = or @ now stay as plain text in the commission CSV."
+        ]
+    },
+    {
+        "date": "2026-12-19",
         "time": "03:41",
         "title": "Purchasing, Transmittals, chats and notifications fixes",
         "version": "1.68.0",
