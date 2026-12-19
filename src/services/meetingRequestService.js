@@ -173,17 +173,19 @@ async function readPages(build) {
 /** Ids per read: a long queue's ids in one `in (...)` would pass the URL length limit. */
 const EVENT_READ_CHUNK = 100;
 
-/** The events of these requests, oldest first within each request (#1085). Read in chunks of ids. */
+/**
+ * The events of these requests, oldest first within each request (#1085). Read in chunks of ids, and each
+ * chunk page by page: 100 requests edited a few times each pass the 1000 rows the API returns per call.
+ */
 async function loadEvents(requestIds) {
   const chunks = [];
   for (let i = 0; i < requestIds.length; i += EVENT_READ_CHUNK) chunks.push(requestIds.slice(i, i + EVENT_READ_CHUNK));
   const reads = await Promise.all(
-    chunks.map((ids) => supabase.from('meeting_request_events').select('*, actor:employees(id, name)').in('request_id', ids).order('created_at')),
+    chunks.map((ids) =>
+      readPages(() => supabase.from('meeting_request_events').select('*, actor:employees(id, name)').in('request_id', ids).order('created_at').order('id')),
+    ),
   );
-  return reads.flatMap(({ data, error }) => {
-    if (error) throw new Error(error.message);
-    return data ?? [];
-  });
+  return reads.flat();
 }
 
 const timeRange = (startsAt, endsAt) => `${manilaTime(startsAt)} to ${manilaTime(endsAt)}`;

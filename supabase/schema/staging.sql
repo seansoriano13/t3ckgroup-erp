@@ -39027,9 +39027,8 @@ begin
         v_allowed := true;
       elsif v_selector->>'type' = 'group'
         and exists (
-          select 1 from public.employee_group_members egm
-          where egm.group_id = (v_selector->>'id')::uuid
-            and egm.employee_id = v_actor
+          select 1 from public.employee_group_member_ids((v_selector->>'id')::uuid) gm
+          where gm = v_actor
         ) then
         v_allowed := true;
       elsif v_selector->>'type' = 'team'
@@ -39745,18 +39744,17 @@ begin
                and (
                  case
                    when nullif(btrim(v_cond.config->>'department'), '') is not null then
-                     e.department = v_cond.config->>'department'
+                     v_cond.config->>'department' in (e.department, e.sub_department)
                    when v_cond.config ? 'who' and jsonb_array_length(coalesce(v_cond.config->'who', '[]'::jsonb)) > 0 then
                      exists (
                        select 1
                          from jsonb_array_elements(v_cond.config->'who') sel
                         where (
                           (sel->>'type' = 'employee' and (sel->>'id')::uuid = som.employee_id)
-                          or (sel->>'type' = 'group' and exists (
-                            select 1 from public.employee_group_members egm
-                             where egm.group_id = (sel->>'id')::uuid and egm.employee_id = som.employee_id
-                          ))
-                          or (sel->>'type' = 'team' and (e.sub_department = sel->>'team' or e.sub_department = sel->>'id'))
+                          or (sel->>'type' = 'group'
+                              and som.employee_id in (select public.employee_group_member_ids((sel->>'id')::uuid)))
+                          or (sel->>'type' = 'team'
+                              and upper(btrim(e.sub_department)) in (upper(btrim(sel->>'team')), upper(btrim(sel->>'id'))))
                         )
                      )
                    else false
@@ -39961,18 +39959,17 @@ begin
                and (
                  case
                    when nullif(btrim(v_cond.config->>'department'), '') is not null then
-                     e.department = v_cond.config->>'department'
+                     v_cond.config->>'department' in (e.department, e.sub_department)
                    when v_cond.config ? 'who' and jsonb_array_length(coalesce(v_cond.config->'who', '[]'::jsonb)) > 0 then
                      exists (
                        select 1
                          from jsonb_array_elements(v_cond.config->'who') sel
                         where (
                           (sel->>'type' = 'employee' and (sel->>'id')::uuid = som.employee_id)
-                          or (sel->>'type' = 'group' and exists (
-                            select 1 from public.employee_group_members egm
-                             where egm.group_id = (sel->>'id')::uuid and egm.employee_id = som.employee_id
-                          ))
-                          or (sel->>'type' = 'team' and (e.sub_department = sel->>'team' or e.sub_department = sel->>'id'))
+                          or (sel->>'type' = 'group'
+                              and som.employee_id in (select public.employee_group_member_ids((sel->>'id')::uuid)))
+                          or (sel->>'type' = 'team'
+                              and upper(btrim(e.sub_department)) in (upper(btrim(sel->>'team')), upper(btrim(sel->>'id'))))
                         )
                      )
                    else false
@@ -44858,6 +44855,11 @@ AS $function$
 declare
   v_author uuid;
   v_created timestamptz;
+  v_record uuid;
+  v_content text;
+  v_snippet text;
+  v_quote text;
+  v_types text[];
   v_removed jsonb;
 begin
   if auth.uid() is null then
@@ -44867,8 +44869,8 @@ begin
     raise exception 'Invalid table %', p_table;
   end if;
 
-  execute format('select author_id, created_at from public.%I where id = $1 and type = ''COMMENT''', p_table)
-    into v_author, v_created using p_message_id;
+  execute format('select author_id, created_at, task_id, content from public.%I where id = $1 and type = ''COMMENT''', p_table)
+    into v_author, v_created, v_record, v_content using p_message_id;
 
   if v_created is null then
     raise exception 'Message not found';
@@ -44890,6 +44892,24 @@ begin
       (metadata->'replyTo') || '{"content":"Message removed","removed":true}'::jsonb)
     where metadata->'replyTo'->>'id' = $1::text$q$, p_table)
     using p_message_id;
+
+  -- The quote the app puts in the notification: the first 50 characters, then "...".
+  if coalesce(btrim(v_content), '') <> '' and v_content <> 'Message removed' then
+    v_snippet := case when length(v_content) > 50 then left(v_content, 50) || '...' else v_content end;
+    v_quote := '"' || v_snippet || '"';
+    v_types := case when p_table = 'task_activity'
+                    then array['TASK_COMMENT', 'TASK_MENTION']
+                    else array['GROUP_TASK_COMMENT', 'GROUP_TASK_MENTION', 'COMMITTEE_TASK_COMMENT'] end;
+
+    update public.notifications n
+       set message = left(n.message, length(n.message) - length(v_quote)) || '"Message removed"'
+     where n.sender_id = v_author
+       and n.reference_id = v_record::text
+       and n.type = any (v_types)
+       and n.created_at >= v_created - interval '1 minute'
+       and n.created_at <= v_created + interval '16 minutes'
+       and right(n.message, length(v_quote)) = v_quote;
+  end if;
 
   return v_removed;
 end;
