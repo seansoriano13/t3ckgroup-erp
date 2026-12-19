@@ -1,5 +1,5 @@
 import { supabase } from "../lib/supabase";
-import { fetchAllRows } from "../lib/fetchAllRows";
+import { fetchAllRows, fetchAllRowsIn } from "../lib/fetchAllRows";
 import { notificationService } from "./notificationService";
 import { transmittalService } from "./transmittalService";
 import { readIpasStatusFacts, readWorkedOn } from "./ipasStatusFacts";
@@ -1708,13 +1708,16 @@ export const ipasService = {
     }
     if (waiting.length === 0) return [];
 
-    const { data: ipasRows, error: ipasError } = await supabase
-      .from("ipas")
-      .select("id, number, po_number, purpose, priority, state, odoo_copy, pi_qt_amount")
-      .in("id", [...new Set(waiting.map((entry) => entry.ipasId))])
-      .eq("state", IPAS_STATE.OPEN);
-    if (ipasError) throw ipasError;
-    const ipasById = new Map((ipasRows || []).map((ipas) => [ipas.id, ipas]));
+    // Chunks of ids: a backlog of a few hundred IPAS in one address was refused as too long.
+    const ipasRows = await fetchAllRowsIn([...new Set(waiting.map((entry) => entry.ipasId))], (ids) =>
+      supabase
+        .from("ipas")
+        .select("id, number, po_number, purpose, priority, state, odoo_copy, pi_qt_amount")
+        .in("id", ids)
+        .eq("state", IPAS_STATE.OPEN)
+        .order("id"),
+    );
+    const ipasById = new Map(ipasRows.map((ipas) => [ipas.id, ipas]));
     const documentsByIpas = await readFilesForReview([...ipasById.keys()]);
 
     return waiting
@@ -1966,14 +1969,18 @@ async function readDocumentsWithFiles(ipasId) {
 }
 
 async function attachFiles(documents) {
-  const { data, error } = await supabase
-    .from("ipas_document_files")
-    .select("*, creator:employees!ipas_document_files_created_by_fkey(id, name)")
-    .in("document_id", documents.map((d) => d.id))
-    .order("created_at", { ascending: true });
-  if (error) throw error;
+  // Chunks of ids, each read page by page: many IPAS together have hundreds of documents.
+  const data = await fetchAllRowsIn(documents.map((d) => d.id), (ids) =>
+    supabase
+      .from("ipas_document_files")
+      .select("*, creator:employees!ipas_document_files_created_by_fkey(id, name)")
+      .in("document_id", ids)
+      .order("created_at", { ascending: true })
+      .order("id"),
+  );
+  data.sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
   const byDocument = new Map();
-  for (const file of data || []) byDocument.set(file.document_id, [...(byDocument.get(file.document_id) ?? []), file]);
+  for (const file of data) byDocument.set(file.document_id, [...(byDocument.get(file.document_id) ?? []), file]);
   return documents.map((d) => ({ ...d, files: byDocument.get(d.id) ?? [] }));
 }
 
@@ -1982,12 +1989,16 @@ async function readFilesForReview(ipasIds) {
   const out = new Map();
   if (ipasIds.length === 0) return out;
   const [documents, options] = await Promise.all([
-    supabase.from("ipas_documents").select("*").in("ipas_id", ipasIds).order("created_at", { ascending: true }),
+    fetchAllRowsIn(ipasIds, (ids) =>
+      supabase.from("ipas_documents").select("*").in("ipas_id", ids).order("created_at", { ascending: true }).order("id"),
+    ),
     supabase.from("ipas_options").select("*"),
   ]);
-  for (const result of [documents, options]) if (result.error) throw result.error;
-  if (!documents.data?.length) return out;
-  const shaped = shapeDocuments(await attachFiles(documents.data), options.data || []);
+  if (options.error) throw options.error;
+  if (!documents.length) return out;
+  // Chunks come back one after another: keep the documents oldest first across them.
+  documents.sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+  const shaped = shapeDocuments(await attachFiles(documents), options.data || []);
   for (const doc of shaped) {
     if (!doc.hasFile) continue;
     out.set(doc.ipas_id, [...(out.get(doc.ipas_id) ?? []), { id: doc.id, label: doc.label, files: doc.files }]);

@@ -602,6 +602,26 @@ describe("ipasService: sections 1 and 3 sign-offs", () => {
   })
 
   describe("the Approval Center queue: pendingSignoffsFor", () => {
+    it("lists every IPAS waiting on this person, past a few hundred, with its documents", async () => {
+      addToList("s1_approved", approver)
+      const first = await raise()
+      const template = db.rows("ipas").find((r) => r.id === first.id)
+      const kind = db.rows("ipas_options").find((o) => o.list === "document_kind")
+      const many = [first]
+      for (let i = 0; i < 250; i++) {
+        const { id: _id, ...rest } = template
+        many.push(db.seed("ipas", { ...rest, number: template.number + 1000 + i, po_number: `P0${9000 + i}` }))
+      }
+      for (const ipas of many) {
+        db.seed("ipas_signoffs", { ipas_id: ipas.id, section: 1, role: "prepared", signed_by: buyer.id })
+        const doc = db.seed("ipas_documents", { ipas_id: ipas.id, kind_id: kind.id })
+        db.seed("ipas_document_files", { document_id: doc.id, url: "https://files.test/a.pdf", file_name: "a.pdf", created_by: buyer.id })
+      }
+
+      const pending = await ipasService.pendingSignoffsFor(approver.id)
+      expect(pending).toHaveLength(251)
+    })
+
     it("lists what waits on this person's signature, oldest first, with what the row needs", async () => {
       addToList("s1_approved", approver)
       addToList("s3_approved", approver)
