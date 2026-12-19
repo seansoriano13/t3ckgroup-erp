@@ -30,6 +30,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.8";
 import { isAuthorizedCaller } from "../_shared/cronAuth.ts";
+import { resolveFollowUpRecipients } from "../_shared/followUpRecipients.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
@@ -51,55 +52,6 @@ type DueRow = {
   recipients: Array<Record<string, unknown>>;
   due_at: string;
 };
-
-/**
- * Selector resolution mirrors src/utils/resolvePeople.js, but this function
- * can't import client code (separately-deployed Deno runtime) — a minimal,
- * server-side mirror covering `employee` and `role` selectors (the two the
- * default cadence recipients list uses: deal_owner). `group`/`team`
- * selectors are resolved best-effort against `employee_group_members` /
- * `employees.sub_department` when present.
- */
-async function resolveRecipients(
-  selectors: Array<Record<string, unknown>>,
-  opportunity: Record<string, unknown>,
-): Promise<string[]> {
-  const ROLE_COLUMNS: Record<string, string[]> = {
-    deal_owner: ["deal_owner_id"],
-    closing_sales: ["closing_sales_id"],
-    support_sales: ["support_sales_1_id", "support_sales_2_id"],
-    sales_director: ["sales_director_id"],
-    registrar: ["registered_by"],
-  };
-
-  const ids = new Set<string>();
-  for (const selector of selectors || []) {
-    if (!selector) continue;
-    const type = selector.type as string;
-    if (type === "employee" && selector.id) {
-      ids.add(String(selector.id));
-    } else if (type === "role") {
-      for (const col of ROLE_COLUMNS[selector.role as string] || []) {
-        const value = opportunity[col];
-        if (value) ids.add(String(value));
-      }
-    } else if (type === "group" && selector.id) {
-      const { data } = await admin
-        .from("employee_group_members")
-        .select("employee_id")
-        .eq("group_id", selector.id);
-      for (const row of data || []) ids.add(String(row.employee_id));
-    } else if (type === "team" && selector.team) {
-      const { data } = await admin
-        .from("employees")
-        .select("id")
-        .eq("sub_department", selector.team)
-        .neq("is_deleted", true);
-      for (const row of data || []) ids.add(String(row.id));
-    }
-  }
-  return [...ids];
-}
 
 Deno.serve(async (req: Request) => {
   // verify_jwt is off for this function (supabase/config.toml): pg_cron sends
@@ -168,7 +120,7 @@ Deno.serve(async (req: Request) => {
         .single();
       if (oppError) throw oppError;
 
-      const recipientIds = await resolveRecipients(row.recipients || [], opportunity || {});
+      const recipientIds = await resolveFollowUpRecipients(admin, row.recipients || [], opportunity || {});
       const title = "Follow-up due";
       const label = opportunity?.sales_reference || opportunity?.project_title || "this deal";
       const message = `Follow-up due on ${label} · ${daysSince} day(s) since the last follow-up.`;

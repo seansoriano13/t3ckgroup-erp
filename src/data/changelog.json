@@ -1,6 +1,19 @@
 [
     {
         "date": "2026-12-19",
+        "time": "15:12",
+        "title": "Follow-up reminders for Employee Group Teams",
+        "version": "1.71.0",
+        "modules": [
+            "sales"
+        ],
+        "changes": [
+            "Follow-up reminders now reach everyone in an Employee Group, including the people in its Teams, and skip deactivated people.",
+            "A Team in a follow-up reminder now matches people whatever the spelling case or spacing."
+        ]
+    },
+    {
+        "date": "2026-12-19",
         "time": "14:46",
         "title": "Big lists in Purchasing, HR and Sales fixes",
         "version": "1.70.0",
