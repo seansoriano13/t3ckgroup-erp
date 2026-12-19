@@ -1963,11 +1963,13 @@ async function eligibleOpportunityIdsForVersionMove(targetSnapshotId) {
  * names in one round trip each instead of one per window.
  */
 async function shapeAccessWindows(windows) {
+  // Chunks of ids: someone called into a few hundred SORs sent too long an address, and the
+  // failed read left every "called in at" Stage blank. A failed read still leaves them blank.
   const visitIds = [...new Set(windows.map((w) => w.opened_visit_id).filter(Boolean))];
-  const { data: visits } = visitIds.length
-    ? await supabase.from("sor_stage_visits").select("id, flow_stage_id").in("id", visitIds)
-    : { data: [] };
-  const stageIdByVisit = Object.fromEntries((visits || []).map((v) => [v.id, v.flow_stage_id]));
+  const visits = await fetchAllRowsIn(visitIds, (ids) =>
+    supabase.from("sor_stage_visits").select("id, flow_stage_id").in("id", ids).order("id"),
+  ).catch(() => []);
+  const stageIdByVisit = Object.fromEntries(visits.map((v) => [v.id, v.flow_stage_id]));
 
   const stageIds = [
     ...new Set([
@@ -1975,10 +1977,10 @@ async function shapeAccessWindows(windows) {
       ...windows.map((w) => w.until_stage_id).filter(Boolean),
     ]),
   ];
-  const { data: stages } = stageIds.length
-    ? await supabase.from("flow_stages").select("id, name").in("id", stageIds)
-    : { data: [] };
-  const stageNameById = Object.fromEntries((stages || []).map((s) => [s.id, s.name]));
+  const stages = await fetchAllRowsIn(stageIds, (ids) =>
+    supabase.from("flow_stages").select("id, name").in("id", ids).order("id"),
+  ).catch(() => []);
+  const stageNameById = Object.fromEntries(stages.map((s) => [s.id, s.name]));
 
   return (w) => {
     // `accessWindowSummary` is the Flow Canvas Access tab's own wording, and
