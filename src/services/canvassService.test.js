@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs"
 import { beforeEach, describe, expect, it } from "vitest"
 
 import { canvassService } from "./canvassService"
-import { db } from "@/test/db/store"
+import { purchaseRequestService } from "./purchaseRequestService"
+import { db, insertRow } from "@/test/db/store"
 import { makeEmployee, makeOpportunity } from "@/test/factories"
 import { seedCanvass, stubCanvassMoneyRpc } from "@/test/stubs/canvassRpc"
 import { stubEdgeFunction } from "@/test/msw/server"
@@ -384,3 +385,63 @@ describe("canvassService", () => {
     })
   })
 })
+
+describe("canvassService.get on a large Canvass", () => {
+  beforeEach(() => stubCanvassMoneyRpc({ money: true }))
+
+  it("opens a Canvass with hundreds of quotes and keeps every price", async () => {
+    const purchaser = makeEmployee({ name: "Marco Dizon", has_purchasing_flow: true })
+    const request = db.seed("purchase_requests", { created_by: purchaser.id, title: "Big supplies" })
+    const lines = Array.from({ length: 120 }, (_, i) =>
+      db.seed("purchase_request_items", { request_id: request.id, name: `Item ${i}`, quantity: 1, source: "new", requested_by: purchaser.id }),
+    )
+    const suppliers = []
+    for (const name of ["Redleaf", "Ferno", "North"]) {
+      suppliers.push((await canvassService.addSupplier(request.id, { supplierName: name }, purchaser.id)).supplier)
+    }
+    const canvassId = suppliers[0].canvass_id
+    for (const supplier of suppliers) {
+      for (const line of lines) {
+        const quote = insertRow("request_canvass_quotes", { brochure: [], canvass_id: canvassId, supplier_id: supplier.id, item_id: line.id })
+        insertRow("request_canvass_quote_prices", { quote_id: quote.id, unit_price: 100 })
+      }
+    }
+
+    const canvass = await canvassService.get({ canvassId })
+    expect(canvass.quotes).toHaveLength(360)
+    expect(canvass.quotes.every((q) => q.unit_price === 100)).toBe(true)
+  })
+
+  it("names the Canvass of every line of hundreds of items and Components", async () => {
+    const purchaser = makeEmployee({ name: "Marco Dizon", has_purchasing_flow: true })
+    const request = db.seed("purchase_requests", { created_by: purchaser.id, title: "Big supplies" })
+    const deal = makeOpportunity({ registered_by: purchaser.id })
+    const matrix = db.seed("costing_matrices", { opportunity_id: deal.id })
+    const tender = db.seed("costing_tender_lines", { matrix_id: matrix.id, position: 1, tender_specification: "Supplies", quantity: 1 })
+    const lines = Array.from({ length: 300 }, (_, i) => {
+      const component = db.seed("costing_components", { tender_line_id: tender.id, position: i + 1, name: `Part ${i}` })
+      return db.seed("purchase_request_items", { request_id: request.id, name: `Item ${i}`, quantity: 1, source: "new", requested_by: purchaser.id, component_id: component.id })
+    })
+    const suppliers = []
+    for (const name of ["Redleaf", "Ferno", "North", "South"]) {
+      suppliers.push((await canvassService.addSupplier(request.id, { supplierName: name }, purchaser.id)).supplier)
+    }
+    for (const supplier of suppliers) {
+      for (const line of lines) insertRow("request_canvass_quotes", { brochure: [], canvass_id: supplier.canvass_id, supplier_id: supplier.id, item_id: line.id })
+    }
+    for (const line of lines) {
+      insertRow("purchase_request_item_prices", { item_id: line.id, unit_price: 5, currency: "PHP" })
+    }
+
+    const byItem = await purchaseRequestService.canvassesForItems(lines)
+    expect(byItem.size).toBe(300)
+    expect([...byItem.values()].every((e) => e.supplierCount === 4)).toBe(true)
+
+    const prices = await purchaseRequestService.pricesForItems(lines)
+    expect(prices.size).toBe(300)
+
+    const byComponent = await canvassService.listForComponents(lines.map((l) => l.component_id))
+    expect(byComponent).toHaveLength(300)
+  })
+})
+

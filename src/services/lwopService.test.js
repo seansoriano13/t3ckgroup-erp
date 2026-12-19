@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import { lwopService } from "./lwopService"
-import { db } from "@/test/db/store"
+import { db, insertRow } from "@/test/db/store"
 import { makeEmployee, makeHrEmployee, makeHead, makeLwopLeave, makeOffsetLeave } from "@/test/factories"
 import { stubLwopLeaveDecisionRpcs } from "@/test/stubs/leaveDecisionRpc"
 import { waitForNetworkIdle } from "@/test/network"
@@ -174,6 +174,15 @@ describe("lwopService", () => {
 
       const totals = await lwopService.getMonthlyLwopTotals()
       expect(totals[employee.id]).toBe(12)
+    })
+
+    it("counts every approved day this month, past the 1000-row cap", async () => {
+      const today = manilaToday()
+      for (let i = 0; i < 1100; i++) {
+        insertRow("lwop_leaves", { employee_id: employee.id, date: today, status: "APPROVED", hours: 1, start_time: "09:00", end_time: "10:00", leave_group_id: `g-${i}`, reason: "Family matter" })
+      }
+      const totals = await lwopService.getMonthlyLwopTotals()
+      expect(totals[employee.id]).toBe(1100)
     })
   })
 

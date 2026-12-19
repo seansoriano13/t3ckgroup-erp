@@ -320,17 +320,21 @@ export const lwopService = {
     const [y, m] = today.split('-').map(Number);
     const monthEnd = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`;
 
-    const { data, error } = await supabase
-      .from('lwop_leaves')
-      .select('employee_id, hours')
-      .eq('status', 'APPROVED')
-      .gte('date', monthStart)
-      .lt('date', monthEnd);
-
-    if (error) throw new Error(error.message);
+    // Every page: a range leave is one row a day, so a busy month passes 1,000 rows.
+    const data = await fetchAllRows(() =>
+      supabase
+        .from('lwop_leaves')
+        .select('id, employee_id, hours')
+        .eq('status', 'APPROVED')
+        .gte('date', monthStart)
+        .lt('date', monthEnd)
+        .order('id'),
+    ).catch((error) => {
+      throw new Error(error.message);
+    });
 
     const totals = {};
-    for (const row of data || []) {
+    for (const row of data) {
       totals[row.employee_id] = (totals[row.employee_id] || 0) + parseFloat(row.hours || 0);
     }
     return totals;

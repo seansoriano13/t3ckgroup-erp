@@ -353,6 +353,30 @@ describe("lists longer than one page", () => {
     expect(new Set(rows.map((row) => row.opportunityId))).toEqual(new Set(ids.slice(1)))
   })
 
+  it("My SORs names the Stage of each call-in for someone called into hundreds of SORs", async () => {
+    const me = makeEmployee()
+    const owner = makeEmployee()
+    const saleType = makeSaleType()
+    const flow = makeSalesFlow({ sale_type_id: saleType.id })
+    const stage = makeFlowStage({ flow_id: flow.id, name: "Bidding" })
+    const ids = times(250, () => {
+      const sor = makeOpportunity({ registered_by: owner.id, flow_stage_id: stage.id })
+      const visit =
+        db.rows("sor_stage_visits").find((v) => v.opportunity_id === sor.id) ??
+        db.seed("sor_stage_visits", { opportunity_id: sor.id, flow_stage_id: stage.id, sequence: 1, entered_at: "2026-12-01T00:00:00Z" })
+      db.seed("sor_stage_participants", { opportunity_id: sor.id, employee_id: me.id, source: "assignment", opened_visit_id: visit.id, until_rule: "stage_left" })
+      return sor.id
+    })
+    stubRpc("sor_my_deal_team_sor_ids", () => [])
+    stubRpc("sor_my_sors_facets", () => [])
+    stubRpc("sor_locked_summaries", () => [])
+
+    const rows = await opportunityService.getMySors(me.id)
+    expect(rows).toHaveLength(ids.length)
+    const names = rows.flatMap((row) => row.windows.map((w) => w.calledInAtStageName))
+    expect(new Set(names)).toEqual(new Set(["Bidding"]))
+  })
+
   it("blocked deals on a register of hundreds of moving SORs", async () => {
     const saleType = makeSaleType()
     const flow = makeSalesFlow({ sale_type_id: saleType.id })

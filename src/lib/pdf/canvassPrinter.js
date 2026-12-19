@@ -12,6 +12,7 @@
  */
 
 import { supabase } from '../supabase';
+import { fetchAllRows, fetchAllRowsIn } from '../fetchAllRows';
 import { canvassService } from '../../services/canvassService';
 import { signatureService } from '../../services/signatureService';
 import { buildCanvassDocument } from './canvassDocument';
@@ -71,12 +72,13 @@ async function readRequest(canvass) {
     opportunityId
       ? readOrThrow(supabase.from('sales_opportunities').select('client_name, project_title, sales_reference').eq('id', opportunityId).maybeSingle())
       : null,
-    readOrThrow(
+    fetchAllRows(() =>
       supabase
         .from('purchase_request_items')
         .select('id, name, description, unit, quantity, status, component_id, created_at')
         .eq('request_id', canvass.request_id)
-        .order('created_at', { ascending: true }),
+        .order('created_at', { ascending: true })
+        .order('id', { ascending: true }),
     ),
     (async () => {
       const id = canvass.canvasser_id ?? canvass.created_by;
@@ -88,10 +90,11 @@ async function readRequest(canvass) {
 
   const kept = items ?? [];
   const componentIds = [...new Set(kept.map((item) => item.component_id).filter(Boolean))];
-  const components = componentIds.length
-    ? await readOrThrow(supabase.from('costing_components').select('id, brand').in('id', componentIds))
-    : [];
-  const brandOf = new Map((components ?? []).map((c) => [c.id, c.brand]));
+  // Chunks of ids: a request with a few hundred Components sent too long an address and the print failed.
+  const components = await fetchAllRowsIn(componentIds, (ids) =>
+    supabase.from('costing_components').select('id, brand').in('id', ids).order('id'),
+  );
+  const brandOf = new Map(components.map((c) => [c.id, c.brand]));
 
   return {
     request: {

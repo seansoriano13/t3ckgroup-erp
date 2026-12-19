@@ -1,6 +1,26 @@
 [
     {
         "date": "2026-12-19",
+        "time": "14:46",
+        "title": "Big lists in Purchasing, HR and Sales fixes",
+        "version": "1.70.0",
+        "modules": [
+            "purchasing",
+            "hr",
+            "sales",
+            "settings"
+        ],
+        "changes": [
+            "A Canvass with hundreds of quotes now opens with every price, and its printout works.",
+            "Purchase requests and Costing Matrices with hundreds of lines now show every Canvass and price.",
+            "The IPAS sign-off queue now opens even with hundreds of IPAS waiting.",
+            "This month's undertime and LWOP totals now count every approved request, using the Manila month.",
+            "My SOR work now shows the Stage you were called in at, even on hundreds of SORs.",
+            "An Employee Group that a Sales Flow still uses can no longer be deleted by mistake when the flows are large."
+        ]
+    },
+    {
+        "date": "2026-12-19",
         "time": "14:02",
         "title": "Chats, Sales flows, approvals and exports fixes",
         "version": "1.69.0",

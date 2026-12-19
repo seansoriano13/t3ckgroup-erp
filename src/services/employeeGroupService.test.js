@@ -143,6 +143,21 @@ describe("employeeGroupService", () => {
       expect(await employeeGroupService.get(group.id)).toMatchObject({ id: group.id })
     })
 
+    it("is refused when the condition that uses the group comes after a thousand others", async () => {
+      const admin = makeSuperAdmin()
+      const group = await employeeGroupService.create({ name: "Purchasing" }, admin.id)
+      const busy = makeFlowStage({ flow_id: makeSalesFlow({ sale_type_id: makeSaleType({ name: "Busy" }).id }).id })
+      for (let i = 0; i < 1100; i++) makeStageCondition({ stage_id: busy.id, kind: "tickbox", label: `Check ${i}`, config: {} })
+      const flow = makeSalesFlow({ sale_type_id: makeSaleType({ name: "Supply Only" }).id })
+      makeStageCondition({
+        stage_id: makeFlowStage({ flow_id: flow.id }).id,
+        kind: "assignment",
+        config: { assignees: [{ type: "group", id: group.id }] },
+      })
+
+      await expect(employeeGroupService.remove(group.id, admin.id)).rejects.toThrow(/Supply Only/)
+    })
+
     it("is refused while a stage action's config uses the group", async () => {
       const admin = makeSuperAdmin()
       const group = await employeeGroupService.create({ name: "Deciders" }, admin.id)

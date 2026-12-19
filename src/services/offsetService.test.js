@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import { cleanAttachments, offsetService } from "./offsetService"
 import { db, insertRow } from "@/test/db/store"
+import { manilaToday } from "@/lib/manilaDate"
 import { setMealWindows } from "@/utils/mealBreak"
 import { stubOvertimeDecisionRpcs } from "@/test/stubs/overtimeRpc"
 import { stubUndertimeDecisionRpcs } from "@/test/stubs/undertimeRpc"
@@ -1597,6 +1598,15 @@ describe("offsetService", () => {
 
       const row = db.rows("undertime_requests").find((r) => r.id === request.id)
       expect(row.status).toBe("CANCELLED")
+    })
+
+    it("counts every approved undertime this month, past the 1000-row cap", async () => {
+      const today = manilaToday()
+      for (let i = 0; i < 1100; i++) {
+        insertRow("undertime_requests", { employee_id: employee.id, date: today, status: "APPROVED", hours: 1, approved_hours: 1 })
+      }
+      const totals = await offsetService.getMonthlyUndertimeTotals()
+      expect(totals[employee.id]).toBe(1100)
     })
 
     it("sums only APPROVED hours into the current month's derived total", async () => {

@@ -1,7 +1,7 @@
 import { supabase } from "../lib/supabase";
 import { newestFirst, olderThan } from "../lib/chatCursor";
 import { approvalService } from "./approvalService";
-import { fetchAllRows } from "../lib/fetchAllRows";
+import { fetchAllRows, fetchAllRowsIn } from "../lib/fetchAllRows";
 import { ITEM_STATUS, REQUEST_KIND, requestKind } from "../constants/purchaseRequest";
 import { PO_NUMBER_HINT, PO_VERIFICATION, isValidPoNumber, normalizePoNumber } from "../constants/procurement";
 import { shapeSorOverview } from "../utils/sorPurchaseRequest";
@@ -378,12 +378,11 @@ export const purchaseRequestService = {
   async pricesForItems(items = []) {
     const byItem = new Map();
     if (items.length === 0) return byItem;
-    const { data, error } = await supabase
-      .from("purchase_request_item_prices")
-      .select("item_id, unit_price, currency")
-      .in("item_id", items.map((i) => i.id));
-    if (error) throw error;
-    for (const p of data || []) byItem.set(p.item_id, { unitPrice: Number(p.unit_price), currency: p.currency });
+    // Chunks of ids, each read page by page: a request with hundreds of items passed the address limit.
+    const data = await fetchAllRowsIn(items.map((i) => i.id), (ids) =>
+      supabase.from("purchase_request_item_prices").select("item_id, unit_price, currency").in("item_id", ids).order("item_id"),
+    );
+    for (const p of data) byItem.set(p.item_id, { unitPrice: Number(p.unit_price), currency: p.currency });
     return byItem;
   },
 
@@ -398,22 +397,27 @@ export const purchaseRequestService = {
     const ids = items.map((i) => i.id);
     if (ids.length === 0) return byItem;
 
-    const { data: quotes, error } = await supabase
-      .from("request_canvass_quotes")
-      .select("canvass_id, supplier_id, item_id")
-      .in("item_id", ids);
-    if (error) throw error;
-    if (!quotes || quotes.length === 0) return byItem;
+    // Chunks of ids, each read page by page: hundreds of items passed the address limit, and their
+    // quotes (suppliers x items) passed the 1,000 rows a call returns.
+    const quotes = await fetchAllRowsIn(ids, (chunk) =>
+      supabase.from("request_canvass_quotes").select("id, canvass_id, supplier_id, item_id").in("item_id", chunk).order("id"),
+    );
+    if (quotes.length === 0) return byItem;
 
     const [canvasses, suppliers, winners] = await Promise.all([
-      supabase.from("request_canvasses").select("id, number").in("id", [...new Set(quotes.map((q) => q.canvass_id))]),
-      supabase.from("request_canvass_suppliers").select("id, supplier_name").in("id", [...new Set(quotes.map((q) => q.supplier_id))]),
-      supabase.from("request_canvass_winners").select("item_id, supplier_id").in("item_id", ids),
+      fetchAllRowsIn([...new Set(quotes.map((q) => q.canvass_id))], (chunk) =>
+        supabase.from("request_canvasses").select("id, number").in("id", chunk).order("id"),
+      ),
+      fetchAllRowsIn([...new Set(quotes.map((q) => q.supplier_id))], (chunk) =>
+        supabase.from("request_canvass_suppliers").select("id, supplier_name").in("id", chunk).order("id"),
+      ),
+      fetchAllRowsIn(ids, (chunk) =>
+        supabase.from("request_canvass_winners").select("item_id, supplier_id").in("item_id", chunk).order("item_id"),
+      ),
     ]);
-    for (const result of [canvasses, suppliers, winners]) if (result.error) throw result.error;
-    const numberOf = new Map((canvasses.data || []).map((c) => [c.id, c.number]));
-    const nameOf = new Map((suppliers.data || []).map((s) => [s.id, s.supplier_name]));
-    const winnerOf = new Map((winners.data || []).map((w) => [w.item_id, w.supplier_id]));
+    const numberOf = new Map(canvasses.map((c) => [c.id, c.number]));
+    const nameOf = new Map(suppliers.map((s) => [s.id, s.supplier_name]));
+    const winnerOf = new Map(winners.map((w) => [w.item_id, w.supplier_id]));
 
     for (const quote of quotes) {
       const entry = byItem.get(quote.item_id) ?? {
