@@ -7,6 +7,7 @@ import { systemAuditLogService } from './systemAuditLogService';
 import { deriveHours, describeLeaveRange, formatWindow, shiftDay, windowOnTimeline } from '../utils/time';
 import { generateApplicationHash } from '../utils/formHashes';
 import { mealBreakService } from './mealBreakService';
+import { manilaToday } from '../lib/manilaDate';
 import { netHoursAfterMealBreak } from '../utils/mealBreak';
 import { assertNotWeekend, applyLunchDeduction, deriveLeaveHours, deriveUndertimeHours, assertWithinAvailableBalance } from './leaveRules';
 
@@ -1021,22 +1022,27 @@ export const offsetService = {
    * underlying rows the way a cached balance column could.
    */
   async getMonthlyUndertimeTotals() {
-    const now = new Date();
-    const monthStart = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
-    const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-    const monthEnd = `${nextMonth.getFullYear()}-${String(nextMonth.getMonth() + 1).padStart(2, '0')}-01`;
+    // The Manila month, as the LWOP figure uses: a device on another clock showed last month's totals.
+    const today = manilaToday();
+    const monthStart = `${today.slice(0, 7)}-01`;
+    const [y, m] = today.split('-').map(Number);
+    const monthEnd = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`;
 
-    const { data, error } = await supabase
-      .from('undertime_requests')
-      .select('employee_id, hours, approved_hours')
-      .eq('status', 'APPROVED')
-      .gte('date', monthStart)
-      .lt('date', monthEnd);
-
-    if (error) throw new Error(error.message);
+    // Every page: past 1,000 approved requests a month the rest were left out of the totals.
+    const data = await fetchAllRows(() =>
+      supabase
+        .from('undertime_requests')
+        .select('id, employee_id, hours, approved_hours')
+        .eq('status', 'APPROVED')
+        .gte('date', monthStart)
+        .lt('date', monthEnd)
+        .order('id'),
+    ).catch((error) => {
+      throw new Error(error.message);
+    });
 
     const totals = {};
-    for (const row of data || []) {
+    for (const row of data) {
       const hours = row.approved_hours != null ? parseFloat(row.approved_hours) : parseFloat(row.hours || 0);
       totals[row.employee_id] = (totals[row.employee_id] || 0) + hours;
     }
