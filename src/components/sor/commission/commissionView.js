@@ -162,8 +162,16 @@ export function formatContractDate(iso) {
   return new Date(`${iso.slice(0, 10)}T00:00:00`).toLocaleDateString("en-PH", { day: "numeric", month: "short", year: "numeric" });
 }
 
-/** Downloads the ledger as an audit-ready CSV. */
-export function downloadLedgerCsv(ledger = [], filename = "commission_ledger.csv") {
+// A cell that starts with = + - @ runs as a formula in a spreadsheet: a company named "-Acme"
+// opened as #NAME?. A leading apostrophe keeps it text (same rule as the memo signing list).
+const csvCell = (v) => {
+  let text = v === null || v === undefined ? "" : String(v);
+  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+  return `"${text.replace(/"/g, '""')}"`;
+};
+
+/** The Pool tab's ledger as CSV text, with a byte-order mark so Excel reads it as UTF-8. */
+export function ledgerCsv(ledger = []) {
   const headers = [
     "SOR Number", "Company", "Project Title", "Stage", "Project Type", "Contract Date", "Created Date",
     "Contract Value (PHP)", "VAT Percent", "Withholding Percent", "Commissionable Revenue (PHP)",
@@ -172,7 +180,7 @@ export function downloadLedgerCsv(ledger = [], filename = "commission_ledger.csv
     "Support Sales 1", "Support Sales 2", "Support Sales Total (PHP)",
     "Sales Director", "Sales Director Share (PHP)", "Unattributed Sales (PHP)",
   ];
-  const esc = (v) => (v === null || v === undefined ? '""' : `"${String(v).replace(/"/g, '""')}"`);
+  const esc = csvCell;
   const share = (deal, role) => deal.salesRoleShares.filter((s) => s.role === role).reduce((sum, s) => sum + s.amount, 0);
 
   const rows = ledger.map((deal) =>
@@ -191,7 +199,12 @@ export function downloadLedgerCsv(ledger = [], filename = "commission_ledger.csv
     ].join(","),
   );
 
-  const blob = new Blob(["﻿" + [headers.join(","), ...rows].join("\r\n")], { type: "text/csv;charset=utf-8;" });
+  return "﻿" + [headers.join(","), ...rows].join("\r\n");
+}
+
+/** Downloads the ledger as an audit-ready CSV. */
+export function downloadLedgerCsv(ledger = [], filename = "commission_ledger.csv") {
+  const blob = new Blob([ledgerCsv(ledger)], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.setAttribute("href", url);
