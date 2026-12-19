@@ -234,22 +234,28 @@ export const silService = {
    * Get employee's own SIL applications
    */
   async getMySilLeaves(employeeId, startDate = null, endDate = null) {
-    let query = supabase
-      .from('sil_leaves')
-      .select(`
-        *,
-        category:hr_leave_categories(label),
-        head:employees!sil_leaves_head_id_fkey(id, name)
-      `)
-      .eq('employee_id', employeeId)
-      .order('created_at', { ascending: false });
-
-    if (startDate) query = query.gte('date', startDate);
-    if (endDate) query = query.lt('date', endDate);
-
-    const { data, error } = await query;
-    if (error) throw new Error(error.message);
-    return data || [];
+    const base = () =>
+      supabase
+        .from('sil_leaves')
+        .select(`
+          *,
+          category:hr_leave_categories(label),
+          head:employees!sil_leaves_head_id_fkey(id, name)
+        `)
+        .eq('employee_id', employeeId);
+    // Every page, and a range that crosses the month's edge keeps all of its days (the HR page
+    // already did this): a leave from the 30th to the 2nd showed only its in-month days.
+    try {
+      const rows = await fetchAllRows(() => {
+        let query = base().order('created_at', { ascending: false }).order('id', { ascending: true });
+        if (startDate) query = query.gte('date', startDate);
+        if (endDate) query = query.lt('date', endDate);
+        return query;
+      });
+      return startDate || endDate ? await withWholeLeaveGroups(rows, base) : rows;
+    } catch (error) {
+      throw new Error(error.message);
+    }
   },
 
   /**
