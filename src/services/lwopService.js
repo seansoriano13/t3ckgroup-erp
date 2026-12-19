@@ -249,19 +249,22 @@ export const lwopService = {
 
   /** Every pending LWOP the head stage has cleared, across all time (HR). */
   async getAllPendingLwopLeaves() {
-    const { data, error } = await supabase
-      .from('lwop_leaves')
-      .select(`
-        *,
-        employee:employees!lwop_leaves_employee_id_fkey(id, name, role, department, sub_department, employment_status, avatar_path),
-        company:companies(id, name)
-      `)
-      .eq('status', 'PENDING')
-      .or('head_status.eq.APPROVED,hr_override.eq.true')
-      .order('date', { ascending: true });
-
-    if (error) throw new Error(error.message);
-    return data || [];
+    // Every page: a range leave is one row a day, so HR's pending list passes 1,000 rows.
+    return fetchAllRows(() =>
+      supabase
+        .from('lwop_leaves')
+        .select(`
+          *,
+          employee:employees!lwop_leaves_employee_id_fkey(id, name, role, department, sub_department, employment_status, avatar_path),
+          company:companies(id, name)
+        `)
+        .eq('status', 'PENDING')
+        .or('head_status.eq.APPROVED,hr_override.eq.true')
+        .order('date', { ascending: true })
+        .order('id', { ascending: true }),
+    ).catch((error) => {
+      throw new Error(error.message);
+    });
   },
 
   /**
