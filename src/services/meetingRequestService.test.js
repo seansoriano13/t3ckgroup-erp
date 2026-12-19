@@ -280,4 +280,20 @@ describe("meetingRequestService pending queue", () => {
     expect(queue).toHaveLength(requests.length)
     for (const row of queue) expect(row.events.map((e) => e.request_id)).toEqual([row.id])
   })
+
+  it("keeps every event when a chunk of requests has more than 1000 between them", async () => {
+    const applicant = makeEmployee({ name: "Ana Reyes" })
+    const venue = insertRow("calendar_venues", { name: "Conference Room", active: true, sort_order: 1 })
+    Array.from({ length: 100 }, (_, i) => {
+      const r = insertRow("meeting_requests", { applicant_id: applicant.id, venue_id: venue.id, starts_at: "2031-03-10T01:00:00.000Z", ends_at: "2031-03-10T02:00:00.000Z", facilitator_id: applicant.id, purpose: `Sync ${i}`, guests: [], status: "PENDING_HR" })
+      for (let e = 0; e < 12; e++) {
+        insertRow("meeting_request_events", { request_id: r.id, actor_id: applicant.id, action: e === 0 ? "FILED" : "EDITED", from_status: null, to_status: "PENDING_HR" })
+      }
+      return r
+    })
+
+    const queue = await meetingRequestService.listPendingForApprover({ isHr: true })
+    expect(queue).toHaveLength(100)
+    for (const row of queue) expect(row.events).toHaveLength(12)
+  })
 })
