@@ -116,8 +116,19 @@ function personOptions(rows, key, names, allLabel) {
 
 /** The tracker's data: what the two old tabs read, plus the client deadlines of the SORs they name. */
 function useTrackerData() {
-  const rowsQuery = useQuery({ queryKey: ["purchasing-dashboard", "rows"], queryFn: () => purchasingDashboardService.rows() });
-  const ordersQuery = useQuery({ queryKey: ["order-monitoring", "list"], queryFn: () => orderMonitoringService.list() });
+  // A live work queue: the lines change on the request, IPAS and transmittal
+  // pages it links to, and nothing there refreshes it, so read it afresh each
+  // time the page opens rather than showing what it held up to 15 minutes ago.
+  const rowsQuery = useQuery({
+    queryKey: ["purchasing-dashboard", "rows"],
+    queryFn: () => purchasingDashboardService.rows(),
+    refetchOnMount: "always",
+  });
+  const ordersQuery = useQuery({
+    queryKey: ["order-monitoring", "list"],
+    queryFn: () => orderMonitoringService.list(),
+    refetchOnMount: "always",
+  });
   const rows = useMemo(() => rowsQuery.data ?? [], [rowsQuery.data]);
   const orders = useMemo(() => ordersQuery.data ?? [], [ordersQuery.data]);
 
@@ -150,7 +161,11 @@ function useTrackerData() {
   });
 
   // Last request change or chat message per request, from the Purchase Requests list's own figure.
-  const activityQuery = useQuery({ queryKey: ["purchasing-dashboard", "activity"], queryFn: () => purchaseRequestService.listQueue() });
+  const activityQuery = useQuery({
+    queryKey: ["purchasing-dashboard", "activity"],
+    queryFn: () => purchaseRequestService.listQueue(),
+    refetchOnMount: "always",
+  });
   const activity = useMemo(
     () => new Map((activityQuery.data ?? []).map((request) => [request.id, request.last_activity_at || request.created_at])),
     [activityQuery.data],

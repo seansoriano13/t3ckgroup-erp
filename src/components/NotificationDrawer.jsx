@@ -16,7 +16,7 @@ import Dot from "./ui/Dot";
 import { Button } from "./ui/button";
 import { Drawer, DrawerContent, DrawerTitle } from "./ui/drawer";
 import { handleNotificationRoute } from "../utils/notificationRouter";
-import { groupChatNotifications } from "../utils/groupChatNotifications";
+import { chatTypesOf, groupChatNotifications } from "../utils/groupChatNotifications";
 import {
   addLiveNotification,
   appendOlderNotifications,
@@ -186,6 +186,23 @@ export default function NotificationDrawer({ isOpen, onClose }) {
     },
   });
 
+  // A chat's row stands for every message of that chat, loaded or not.
+  const markChatReadMutation = useMutation({
+    mutationFn: ({ types, referenceId }) => notificationService.markChatAsRead(user?.id, types, referenceId),
+    onSuccess: (_, { types, referenceId }) => {
+      refreshBell();
+      queryClient.setQueryData(["notifications", user?.id], (old = []) =>
+        old.map((n) => (types.includes(n.type) && String(n.reference_id) === String(referenceId) ? { ...n, is_read: true } : n)),
+      );
+    },
+  });
+  const markRowRead = (notif) => {
+    const types = chatTypesOf(notif);
+    if (types) markChatReadMutation.mutate({ types, referenceId: notif.reference_id });
+    else if (notif.groupIds?.length > 1) markManyReadMutation.mutate(notif.groupIds);
+    else markReadMutation.mutate(notif.id);
+  };
+
   const markUnreadMutation = useMutation({
     mutationFn: (id) => notificationService.markAsUnread(id),
     onSuccess: (_, id) => {
@@ -259,8 +276,7 @@ export default function NotificationDrawer({ isOpen, onClose }) {
 
   // ── Handler ───────────────────────────────────────────────────────────────
   const handleNotificationClick = (notif) => {
-    if (notif.groupIds?.length > 1) markManyReadMutation.mutate(notif.groupIds);
-    else if (!notif.is_read) markReadMutation.mutate(notif.id);
+    if (!notif.is_read) markRowRead(notif);
     handleNotificationRoute(notif, user, navigate, onClose);
   };
 
@@ -335,11 +351,7 @@ export default function NotificationDrawer({ isOpen, onClose }) {
                 key={notif.id}
                 notif={notif}
                 avatarMap={avatarMap}
-                onMarkRead={() =>
-                  notif.groupIds?.length > 1
-                    ? markManyReadMutation.mutate(notif.groupIds)
-                    : markReadMutation.mutate(notif.id)
-                }
+                onMarkRead={() => markRowRead(notif)}
                 onMarkUnread={() => markUnreadMutation.mutate(notif.id)}
                 onDelete={() =>
                   confirmDeleteToast(

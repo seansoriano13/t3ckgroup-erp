@@ -46,6 +46,7 @@ import {
   refreshIpasList,
 } from "../../../components/ipas/ipasKeys";
 import IpasListPage from "./index";
+import { refreshApprovalQueue } from "../../../components/approval/afterAnswer";
 import { ipasService } from "../../../services/ipasService";
 import * as optimistic from "../../../utils/ipasOptimistic";
 import { suggestStatus } from "../../../utils/ipasStatusSuggestion";
@@ -311,6 +312,7 @@ function IpasPage({ onClose }) {
   const signoffChanged = () => {
     changed();
     queryClient.invalidateQueries({ queryKey: ipasPendingPrefix });
+    refreshApprovalQueue(queryClient);
   };
 
   // A failed move: the toast as ever, and the message kept at the move's origin

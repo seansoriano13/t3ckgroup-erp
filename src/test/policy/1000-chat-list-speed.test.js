@@ -79,7 +79,7 @@ describe("get_user_active_chats as a staff user (#1001)", () => {
         expect(took).toBeLessThan(BUDGET_MS)
         const byKey = (rows) => new Set(rows.map((r) => `${r.entity_type}:${r.entity_id}`))
         expect(byKey(data)).toContain(`TASK:${taskId}`)
-        expect(byKey(data)).toContain(`COMMITTEE_TASK:${group.taskId}`)
+        expect(byKey(data)).toContain(`GROUP_TASK:${group.taskId}`)
     })
 
     it("returns one row per chat, newest message first", async () => {

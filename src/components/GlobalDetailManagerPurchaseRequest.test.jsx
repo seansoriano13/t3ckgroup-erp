@@ -60,6 +60,20 @@ describe("PURCHASE_REQUEST in GlobalDetailManager", () => {
     await waitFor(() => expect(screen.queryByTestId("pr-view")).not.toBeInTheDocument())
   })
 
+  it("closing it refreshes the Purchasing Dashboard it may have been opened from (P8)", async () => {
+    const user = setupUser()
+    const { client } = renderWithProviders(<MemoryRouter><GlobalDetailManager /></MemoryRouter>)
+    client.setQueryData(["purchasing-dashboard", "rows"], [])
+    client.setQueryData(["order-monitoring", "list"], [])
+    open("22222222-2222-4222-8222-222222222222", "PURCHASE_REQUEST")
+    await screen.findByTestId("pr-view")
+
+    await user.keyboard("{Escape}")
+    await waitFor(() => expect(screen.queryByTestId("pr-view")).not.toBeInTheDocument())
+    expect(client.getQueryState(["purchasing-dashboard", "rows"]).isInvalidated).toBe(true)
+    expect(client.getQueryState(["order-monitoring", "list"]).isInvalidated).toBe(true)
+  })
+
   it("stacks over an open SOR instead of replacing it, and closing returns to the SOR", async () => {
     const user = setupUser()
     renderWithProviders(<MemoryRouter><GlobalDetailManager /></MemoryRouter>)

@@ -411,6 +411,9 @@ export default function GlobalDetailManager() {
     // #310: an SOR behind the request re-reads its card and item statuses.
     queryClient.invalidateQueries({ queryKey: ["sor-purchase-request"] });
     queryClient.invalidateQueries({ queryKey: ["sorModalTab"] });
+    // P8: so does the Purchasing Dashboard the request may have been opened from.
+    queryClient.invalidateQueries({ queryKey: ["purchasing-dashboard"] });
+    queryClient.invalidateQueries({ queryKey: ["order-monitoring", "list"] });
     if (underKey && !leaving) navigate(-1);
     else setSearchParams((prev) => withRecord(prev, null), { replace: true });
   };

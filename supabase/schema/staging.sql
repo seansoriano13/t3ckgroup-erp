@@ -5234,6 +5234,12 @@ create policy "Users can delete own push subscriptions" on public."push_subscrip
   for delete
   to authenticated
   using ((employee_id = get_employee_id()));
+create policy "Users can update own push subscriptions" on public."push_subscriptions"
+  as permissive
+  for update
+  to authenticated
+  using ((employee_id = get_employee_id()))
+  with check ((employee_id = get_employee_id()));
 create policy "Users can view own push subscriptions" on public."push_subscriptions"
   as permissive
   for select
@@ -10690,6 +10696,27 @@ AS $function$
      and i.sor_item_id is not null;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._canvass_refill_winners(p_supplier_id uuid, p_item_id uuid DEFAULT NULL::uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_item uuid;
+begin
+  for v_item in
+    select w.item_id
+      from public.request_canvass_winners w
+     where w.supplier_id = p_supplier_id
+       and (p_item_id is null or w.item_id = p_item_id)
+       and not public.canvass_item_is_locked(w.item_id)
+     order by w.item_id
+  loop
+    perform public.canvass_fill_from_winner(v_item, p_supplier_id);
+  end loop;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._costing_action_open_args(p_opp sales_opportunities, p_config jsonb, p_visit uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -14610,6 +14637,11 @@ AS $function$
 declare
   v_prefix text := initcap(left(coalesce(p_prefix, ''), 1)) || substr(coalesce(p_prefix, ''), 2);
 begin
+  -- Quantities keep two decimals: 0.004 would be stored as 0 and hit the
+  -- table's "more than zero" check as a raw database error.
+  if p_quantity is not null and p_quantity > 0 and round(p_quantity, 2) = 0 then
+    raise exception '%The quantity must be at least 0.01.', v_prefix using errcode = '22023';
+  end if;
   if p_quantity is not null and round(p_quantity, 2) > 9999999999.99 then
     raise exception '%The quantity is too big. It can be at most 9,999,999,999.99.', v_prefix using errcode = '22023';
   end if;
@@ -17056,7 +17088,14 @@ declare
   v_sor_count integer;
   v_warnings jsonb := '[]'::jsonb;
 begin
-  perform public._transmittal_precheck(p_product_ids, p_reference_ids, p_lines);
+  perform public._transmittal_precheck(
+    array(select x from unnest(coalesce(p_product_ids, '{}'::uuid[])) x
+           where not exists (select 1 from public.transmittal_products p
+                              where p.transmittal_id = p_transmittal_id and p.option_id = x)),
+    array(select x from unnest(coalesce(p_reference_ids, '{}'::uuid[])) x
+           where not exists (select 1 from public.transmittal_references r
+                              where r.transmittal_id = p_transmittal_id and r.option_id = x)),
+    p_lines);
 
   select t.entity into v_entity from public.transmittals t where t.id = p_transmittal_id;
 
@@ -19471,6 +19510,22 @@ begin
 
   if current_user in ('authenticated', 'anon') and (old.type = 'COMMENT' or new.type = 'COMMENT') then
     raise exception 'Chat messages can only be changed through reactions or unsend' using errcode = '42501';
+  end if;
+  return new;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.chat_reads_one_name()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+begin
+  if new.entity_type = 'COMMITTEE_TASK' then
+    new.entity_type := 'GROUP_TASK';
+  end if;
+  if tg_table_name = 'chat_read_receipts' then
+    new.last_read_at := now();
   end if;
   return new;
 end;
@@ -26685,7 +26740,7 @@ begin
     committee_chats as (
         select
             ct.id::text as entity_id,
-            'COMMITTEE_TASK'::text as entity_type,
+            'GROUP_TASK'::text as entity_type,
             ct.title as title,
             'Committee Task'::text as subtitle,
             ct.status as status,
@@ -33900,6 +33955,12 @@ begin
          bought_as = null,
          bought_product_id = null,
          odoo_po_line_ids = '{}',
+         po_eta = null,
+         po_synced_at = null,
+         odoo_received_qty = null,
+         ipas_pending = false,
+         ipas_number = null,
+         ordered_early_reason = null,
          closed_note = format('Closed · %s and its delivery moved onto %s', v_po, v_s0.name)
    where id = v_other.id;
 
@@ -33915,6 +33976,12 @@ begin
          bought_as = v_other.bought_as,
          bought_product_id = v_other.bought_product_id,
          odoo_po_line_ids = v_other.odoo_po_line_ids,
+         po_eta = v_other.po_eta,
+         po_synced_at = v_other.po_synced_at,
+         odoo_received_qty = v_other.odoo_received_qty,
+         ipas_pending = v_other.ipas_pending,
+         ipas_number = v_other.ipas_number,
+         ordered_early_reason = coalesce(v_s0.ordered_early_reason, v_other.ordered_early_reason),
          new_on_s0 = false,
          yours_item_id = null
    where id = v_s0.id
@@ -35813,6 +35880,22 @@ AS $function$
    where r.item_count > 0 or r.target_kind = 'costing_matrix'
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.push_subscriptions_one_owner()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  -- Runs as the row's writer, for their own row (the insert policy holds): only rows for the
+  -- same browser endpoint under someone else are removed.
+  delete from public.push_subscriptions s
+   where s.endpoint = new.endpoint
+     and s.employee_id <> new.employee_id;
+  return null;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.recheck_sales_reference(p_actor_email text, p_opportunity_id uuid, p_odoo text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -36500,6 +36583,26 @@ begin
 end
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.request_canvass_quote_prices_refill_winner()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_quote public.request_canvass_quotes;
+begin
+  if tg_op = 'UPDATE' and new.unit_price is not distinct from old.unit_price then
+    return null;
+  end if;
+  select * into v_quote from public.request_canvass_quotes q where q.id = new.quote_id;
+  if v_quote.id is not null then
+    perform public._canvass_refill_winners(v_quote.supplier_id, v_quote.item_id);
+  end if;
+  return null;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.request_canvass_quotes_check_line()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -36552,6 +36655,20 @@ begin
 end
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.request_canvass_quotes_refill_winner()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if new.description is distinct from old.description or new.brochure is distinct from old.brochure then
+    perform public._canvass_refill_winners(new.supplier_id, new.item_id);
+  end if;
+  return null;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.request_canvass_supplier_prices_check_rate()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -36568,6 +36685,21 @@ begin
   end if;
   return new;
 end
+$function$
+;
+CREATE OR REPLACE FUNCTION public.request_canvass_supplier_prices_refill_winner()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if tg_op = 'UPDATE' and new.comparison_rate is not distinct from old.comparison_rate then
+    return null;
+  end if;
+  perform public._canvass_refill_winners(new.supplier_id);
+  return null;
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.request_canvass_suppliers_check_currency()
@@ -36596,6 +36728,59 @@ begin
   new.created_by := old.created_by;
   return new;
 end
+$function$
+;
+CREATE OR REPLACE FUNCTION public.request_canvass_suppliers_keep_winners_covered()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_left integer;
+begin
+  -- The Canvass is going (a cascade): nothing left to protect.
+  if not exists (select 1 from public.request_canvasses where id = old.canvass_id) then
+    return old;
+  end if;
+
+  select count(*)::integer - 1 into v_left
+    from public.request_canvass_suppliers
+   where canvass_id = old.canvass_id;
+
+  if v_left >= 3 or v_left = 0 then
+    return old;
+  end if;
+  if exists (select 1 from public.request_canvass_no_other_supplier m where m.canvass_id = old.canvass_id) then
+    return old;
+  end if;
+
+  if exists (
+    select 1
+      from public.request_canvass_winners w
+      join public.request_canvass_quotes q on q.item_id = w.item_id and q.supplier_id = w.supplier_id
+     where q.canvass_id = old.canvass_id
+       and w.supplier_id <> old.id
+  ) then
+    raise exception 'A winner needs three suppliers. Take the winners off first, add another supplier, or add a No other supplier note.'
+      using errcode = '22023';
+  end if;
+  return old;
+end
+$function$
+;
+CREATE OR REPLACE FUNCTION public.request_canvass_suppliers_refill_winner()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if new.currency is distinct from old.currency then
+    perform public._canvass_refill_winners(new.id);
+  end if;
+  return null;
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.request_canvass_touch()
@@ -43493,6 +43678,31 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.transmittal_list_po_numbers(p_ids uuid[])
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if auth.uid() is null then
+    raise exception 'transmittal_list_po_numbers: not signed in' using errcode = '42501';
+  end if;
+  return coalesce((
+    select jsonb_object_agg(x.transmittal_id, x.po_numbers)
+      from (
+        select l.transmittal_id, jsonb_agg(distinct i.po_number) as po_numbers
+          from public.transmittal_lines l
+          join public.ipas i on i.id = l.ipas_id
+         where l.transmittal_id = any(coalesce(p_ids, '{}'))
+           and i.po_number is not null
+           and public.transmittal_can_read(l.transmittal_id)
+         group by l.transmittal_id
+      ) x
+  ), '{}'::jsonb);
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.transmittal_messages_broadcast_change()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -45360,6 +45570,8 @@ CREATE TRIGGER activity_general_settings_touch BEFORE UPDATE ON public.activity_
 CREATE TRIGGER trg_activity_templates_touch BEFORE UPDATE ON public.activity_templates FOR EACH ROW EXECUTE FUNCTION activity_templates_touch();
 CREATE TRIGGER activity_type_settings_guard BEFORE UPDATE ON public.activity_type_settings FOR EACH ROW EXECUTE FUNCTION activity_type_settings_guard();
 CREATE TRIGGER approval_steps_guard BEFORE UPDATE ON public.approval_steps FOR EACH ROW EXECUTE FUNCTION _approval_step_guard();
+CREATE TRIGGER chat_read_receipts_one_name BEFORE INSERT OR UPDATE ON public.chat_read_receipts FOR EACH ROW EXECUTE FUNCTION chat_reads_one_name();
+CREATE TRIGGER chat_user_archives_one_name BEFORE INSERT OR UPDATE ON public.chat_user_archives FOR EACH ROW EXECUTE FUNCTION chat_reads_one_name();
 CREATE TRIGGER trg_committee_task_activity_update_guard BEFORE UPDATE ON public.committee_task_activity FOR EACH ROW EXECUTE FUNCTION chat_message_update_guard();
 CREATE TRIGGER committee_task_logs_approval_observe AFTER INSERT ON public.committee_task_logs FOR EACH ROW WHEN ((new.action = 'HR_REJECTED'::text)) EXECUTE FUNCTION _approval_observe_group_task_log();
 CREATE TRIGGER trg_committee_task_logs_stamp_actor BEFORE INSERT ON public.committee_task_logs FOR EACH ROW EXECUTE FUNCTION committee_task_logs_stamp_actor();
@@ -45595,17 +45807,23 @@ CREATE TRIGGER purchase_requests_updated_at BEFORE UPDATE ON public.purchase_req
 CREATE TRIGGER trg_purchase_requests_assign_number BEFORE INSERT ON public.purchase_requests FOR EACH ROW EXECUTE FUNCTION purchase_requests_assign_number();
 CREATE TRIGGER trg_purchase_requests_keep_number BEFORE UPDATE ON public.purchase_requests FOR EACH ROW EXECUTE FUNCTION purchase_requests_keep_number();
 CREATE TRIGGER trg_purchase_requests_sync_items AFTER INSERT ON public.purchase_requests FOR EACH ROW EXECUTE FUNCTION trg_purchase_request_sync_items();
+CREATE TRIGGER push_subscriptions_one_owner AFTER INSERT OR UPDATE OF endpoint, employee_id ON public.push_subscriptions FOR EACH ROW EXECUTE FUNCTION push_subscriptions_one_owner();
 CREATE TRIGGER trg_request_canvass_no_other_supplier_guard BEFORE INSERT OR DELETE OR UPDATE ON public.request_canvass_no_other_supplier FOR EACH ROW EXECUTE FUNCTION request_canvass_no_other_supplier_guard();
 CREATE TRIGGER trg_request_canvass_no_other_supplier_stamp BEFORE INSERT OR UPDATE ON public.request_canvass_no_other_supplier FOR EACH ROW EXECUTE FUNCTION request_canvass_no_other_supplier_stamp();
 CREATE TRIGGER trg_request_canvass_quote_prices_guard_locked BEFORE INSERT OR DELETE OR UPDATE ON public.request_canvass_quote_prices FOR EACH ROW EXECUTE FUNCTION request_canvass_quote_prices_guard_locked();
 CREATE TRIGGER trg_request_canvass_quote_prices_mark_canvassing AFTER INSERT OR UPDATE OF unit_price ON public.request_canvass_quote_prices FOR EACH ROW EXECUTE FUNCTION request_canvass_quote_prices_mark_canvassing();
+CREATE TRIGGER trg_request_canvass_quote_prices_refill_winner AFTER INSERT OR UPDATE OF unit_price ON public.request_canvass_quote_prices FOR EACH ROW EXECUTE FUNCTION request_canvass_quote_prices_refill_winner();
 CREATE TRIGGER trg_request_canvass_quote_prices_touch BEFORE UPDATE ON public.request_canvass_quote_prices FOR EACH ROW EXECUTE FUNCTION request_canvass_touch();
 CREATE TRIGGER trg_request_canvass_quotes_check_line BEFORE INSERT OR UPDATE OF item_id, canvass_id ON public.request_canvass_quotes FOR EACH ROW EXECUTE FUNCTION request_canvass_quotes_check_line();
 CREATE TRIGGER trg_request_canvass_quotes_guard_locked BEFORE INSERT OR DELETE OR UPDATE ON public.request_canvass_quotes FOR EACH ROW EXECUTE FUNCTION request_canvass_quotes_guard_locked();
+CREATE TRIGGER trg_request_canvass_quotes_refill_winner AFTER UPDATE OF description, brochure ON public.request_canvass_quotes FOR EACH ROW EXECUTE FUNCTION request_canvass_quotes_refill_winner();
 CREATE TRIGGER trg_request_canvass_quotes_touch BEFORE UPDATE ON public.request_canvass_quotes FOR EACH ROW EXECUTE FUNCTION request_canvass_touch();
 CREATE TRIGGER trg_request_canvass_supplier_prices_check_rate BEFORE INSERT OR UPDATE ON public.request_canvass_supplier_prices FOR EACH ROW EXECUTE FUNCTION request_canvass_supplier_prices_check_rate();
+CREATE TRIGGER trg_request_canvass_supplier_prices_refill_winner AFTER INSERT OR UPDATE OF comparison_rate ON public.request_canvass_supplier_prices FOR EACH ROW EXECUTE FUNCTION request_canvass_supplier_prices_refill_winner();
 CREATE TRIGGER trg_request_canvass_suppliers_check_currency BEFORE UPDATE OF currency ON public.request_canvass_suppliers FOR EACH ROW EXECUTE FUNCTION request_canvass_suppliers_check_currency();
 CREATE TRIGGER trg_request_canvass_suppliers_keep_created_by BEFORE UPDATE OF created_by ON public.request_canvass_suppliers FOR EACH ROW EXECUTE FUNCTION request_canvass_suppliers_keep_created_by();
+CREATE TRIGGER trg_request_canvass_suppliers_keep_winners_covered BEFORE DELETE ON public.request_canvass_suppliers FOR EACH ROW EXECUTE FUNCTION request_canvass_suppliers_keep_winners_covered();
+CREATE TRIGGER trg_request_canvass_suppliers_refill_winner AFTER UPDATE OF currency ON public.request_canvass_suppliers FOR EACH ROW EXECUTE FUNCTION request_canvass_suppliers_refill_winner();
 CREATE TRIGGER trg_request_canvass_suppliers_touch BEFORE UPDATE ON public.request_canvass_suppliers FOR EACH ROW EXECUTE FUNCTION request_canvass_touch();
 CREATE TRIGGER trg_request_canvass_winners_fill AFTER INSERT OR UPDATE ON public.request_canvass_winners FOR EACH ROW EXECUTE FUNCTION request_canvass_winners_fill();
 CREATE TRIGGER trg_request_canvass_winners_guard BEFORE INSERT OR DELETE OR UPDATE ON public.request_canvass_winners FOR EACH ROW EXECUTE FUNCTION request_canvass_winners_guard();

@@ -1,6 +1,43 @@
 [
     {
         "date": "2026-12-19",
+        "time": "03:41",
+        "title": "Purchasing, Transmittals, chats and notifications fixes",
+        "version": "1.68.0",
+        "modules": [
+            "purchasing",
+            "transmittals",
+            "ipas",
+            "sales",
+            "tasks",
+            "notifications",
+            "memos",
+            "settings"
+        ],
+        "changes": [
+            "Changing the winning quote's price, description or brochure, or the supplier's currency or rate, now updates the request and Costing Matrix too.",
+            "Taking a request line as yours now also carries its IPAS and expected delivery date with it.",
+            "A supplier can't be removed from a Canvass when that would leave a picked winner with fewer than three quotes.",
+            "A very small quantity like 0.004 now shows a clear message instead of a database error.",
+            "The Purchasing Dashboard now counts how many days a request has waited by Manila calendar days.",
+            "The Purchasing Dashboard and Order Monitoring refresh after a request changes.",
+            "Answering in the Approval Center now refreshes the IPAS and Transmittal pages, and the other way around.",
+            "Reopening a draft Transmittal no longer says its own lines are already claimed.",
+            "If a new Transmittal saves but can't be submitted, trying again no longer makes a second slip.",
+            "The Transmittals list now shows each slip's P0 number even to people who can't open its IPAS.",
+            "A Transmittal that uses a list item that was later retired can still be saved.",
+            "The IPAS chat now offers to mention exactly the people who can read that IPAS.",
+            "Typing an S0 or P0 number now finds only that order, with or without leading zeroes.",
+            "Push notices now go only to the last person who turned them on in a browser, and stop after signing out.",
+            "Group task chats now remember what you've read in one place, using the server's clock.",
+            "If the FAQ fails to load, the editor now shows Try again and won't let you save over it.",
+            "The memo signing list updates right after the memo's audience changes.",
+            "Opening a chat notice now marks the whole chat as read, so the bell clears.",
+            "A Retail order fully covered by a voucher is no longer marked Suspect."
+        ]
+    },
+    {
+        "date": "2026-12-19",
         "time": "02:48",
         "title": "Sales, costing, commission and purchasing fixes",
         "version": "1.67.0",

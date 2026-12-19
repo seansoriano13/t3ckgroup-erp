@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DASHBOARD_GROUP, dashboardView, linkFor, rowLabel, sorSummary } from "./purchasingDashboard";
+import { DASHBOARD_GROUP, ageDays, dashboardView, linkFor, rowLabel, sorSummary } from "./purchasingDashboard";
 
 const NOW = new Date("2026-10-21T00:00:00Z");
 const daysAgo = (days) => new Date(NOW.getTime() - days * 86_400_000).toISOString();
@@ -106,5 +106,19 @@ describe("Direct requests and the ageing rules", () => {
     ];
     const view = dashboardView(rows, { lateIpasIds: new Set(["ip-late"]) }, NOW);
     expect(view.groups.map((group) => group.itemCount)).toEqual([0, 0, 0, 3]);
+  });
+});
+
+describe("ageDays (P7)", () => {
+  it("counts Manila calendar days, like Order Monitoring", () => {
+    // In at 10 PM Manila on Dec 16, read at 9 AM on Dec 18: two days, though only 35 hours.
+    expect(ageDays("2026-12-16T14:00:00Z", new Date("2026-12-18T01:00:00Z"))).toBe(2);
+    // In at 11 PM Manila, read just after midnight: one day.
+    expect(ageDays("2026-12-17T15:00:00Z", new Date("2026-12-17T16:30:00Z"))).toBe(1);
+  });
+
+  it("is never below zero and is zero with no start", () => {
+    expect(ageDays("2026-12-18T05:00:00Z", new Date("2026-12-18T01:00:00Z"))).toBe(0);
+    expect(ageDays(null)).toBe(0);
   });
 });

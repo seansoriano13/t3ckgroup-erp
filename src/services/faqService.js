@@ -5,7 +5,8 @@ const SINGLETON_ID = 1; // We store the entire FAQ as a single JSON row
 
 /**
  * Fetch FAQ categories from Supabase.
- * Returns an empty array if no row exists yet.
+ * Returns an empty array if no row exists yet. A read that fails throws: an
+ * empty list here would let the editor save over the whole FAQ.
  */
 export async function loadFAQFromDB() {
   const { data, error } = await supabase
@@ -16,7 +17,7 @@ export async function loadFAQFromDB() {
 
   if (error) {
     console.error("[faqService] loadFAQFromDB error:", error);
-    return [];
+    throw error;
   }
 
   return data?.categories ?? [];

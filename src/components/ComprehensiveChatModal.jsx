@@ -124,12 +124,12 @@ const timeAgo = (dateString) => {
   return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 };
 
-// get_user_active_chats still names a group task's thread by the table's old
-// name, COMMITTEE_TASK, and its read/archive rows are keyed on it — so
-// `selectedChat` keeps the raw value for those writes. Anything that leaves
+// get_user_active_chats used to name a group task's thread by the table's old
+// name, COMMITTEE_TASK. It names it GROUP_TASK now, and the database files a
+// read or archive still sent as COMMITTEE_TASK under GROUP_TASK, so the chat
+// window and the group task's page share one "Seen by". Anything that leaves
 // this modal (the Details event, the entity lookup) or is shown to the user
-// goes through here, since GlobalDetailManager and the rest of the app only
-// know GROUP_TASK.
+// still goes through here, for a list read before the change.
 const canonicalEntityType = (type) =>
   type === "COMMITTEE_TASK" ? "GROUP_TASK" : type;
 

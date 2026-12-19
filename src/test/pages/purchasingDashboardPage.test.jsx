@@ -1,10 +1,10 @@
 import { screen, within } from "@testing-library/react";
 import GlobalDetailManager from "@/components/GlobalDetailManager"
-import { MemoryRouter, Route, Routes, useLocation } from "react-router";
+import { Link, MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import OrderMonitoringRedirect from "@/pages/purchasing/order-monitoring/index";
 import PurchasingDashboardPage from "@/pages/purchasing/dashboard/index";
-import { renderWithProviders, setupUser } from "@/test/support";
+import { createTestQueryClient, renderWithProviders, setupUser } from "@/test/support";
 import { makeEmployee } from "@/test/factories";
 import { db } from "@/test/db/store";
 import { stubRpc } from "@/test/msw/server";
@@ -89,20 +89,21 @@ function Where() {
   return <output data-testid="where">{location.pathname}{location.search}</output>;
 }
 
-const renderPage = (entry = "/purchasing/dashboard") =>
+const renderPage = (entry = "/purchasing/dashboard", options) =>
   renderWithProviders(
     <MemoryRouter initialEntries={[entry]}>
       <GlobalDetailManager />
       <Routes>
         <Route path="/purchasing/order-monitoring" element={<OrderMonitoringRedirect />} />
         <Route path="/purchasing/dashboard" element={<PurchasingDashboardPage />} />
-        <Route path="/purchasing/ipas/:id" element={<p>IPAS page</p>} />
+        <Route path="/purchasing/ipas/:id" element={<Link to="/purchasing/dashboard">Back to the dashboard</Link>} />
         <Route path="/purchasing/transmittals/:id" element={<p>Slip page</p>} />
         <Route path="/sors" element={<p>SOR Register</p>} />
         <Route path="/" element={<p>Home page</p>} />
       </Routes>
       <Where />
     </MemoryRouter>,
+    options,
   );
 
 const QUEUE_ROW = {
@@ -168,6 +169,28 @@ describe("Purchasing Dashboard page", () => {
     expect(within(panel).getByRole("heading", { name: "Where it stands" })).toBeInTheDocument();
     expect(within(panel).getByRole("button", { name: /Ambulance kit/ })).toBeInTheDocument();
     expect(within(panel).getByRole("button", { name: new RegExp(ipas.number) })).toBeInTheDocument();
+  });
+
+  it("reads its rows afresh on coming back from a record it opened (P8)", async () => {
+    const ipas = seedOrder();
+    let reads = 0;
+    stubRpc("ipas_sor_headers", () => [header(ipas, "sor-1")]);
+    stubRpc("purchasing_dashboard_rows", () => {
+      reads += 1;
+      return [ipasRow(ipas)];
+    });
+    // The app keeps data fresh for 15 minutes (main.jsx); the test client keeps none.
+    const client = createTestQueryClient();
+    client.setDefaultOptions({ queries: { ...client.getDefaultOptions().queries, staleTime: 15 * 60 * 1000 } });
+    renderPage("/purchasing/dashboard?sor=sor-1", { client });
+    const user = setupUser();
+
+    const panel = await screen.findByRole("dialog");
+    await user.click(await within(panel).findByRole("button", { name: new RegExp(ipas.number) }));
+    const before = reads;
+    await user.click(await screen.findByRole("link", { name: "Back to the dashboard" }));
+    await screen.findAllByText(/Ambulance|S07983/);
+    await vi.waitFor(() => expect(reads).toBeGreaterThan(before));
   });
 
   it("opens an order from the panel on its IPAS", async () => {

@@ -522,6 +522,17 @@ export function stubTransmittalRpcs({ actorId, purchasing = false, superAdmin = 
     return { id: t.id, number: t.number, received_at: at, receipt_ref: ref }
   })
 
+  stubRpc("transmittal_list_po_numbers", ({ p_ids }) => {
+    const out = {}
+    for (const l of rowsOf("transmittal_lines")) {
+      if (!(p_ids ?? []).includes(l.transmittal_id) || !l.ipas_id) continue
+      const po = findRow("ipas", l.ipas_id)?.po_number
+      if (!po) continue
+      out[l.transmittal_id] = [...new Set([...(out[l.transmittal_id] ?? []), po])]
+    }
+    return out
+  })
+
   stubRpc("transmittal_line_refs", ({ p_transmittal_id }) =>
     rowsOf("transmittal_lines")
       .filter((l) => l.transmittal_id === p_transmittal_id)
