@@ -506,10 +506,12 @@ export default function TasksPage() {
           });
           if (allGroupTasks.length === 0) return null;
 
-          const currentGroupPage = groupPages[statusKey] || 1;
           const totalGroupPages = Math.ceil(
             allGroupTasks.length / ITEMS_PER_GROUP,
           );
+          // A task finished or deleted on the group's last page can leave that
+          // page empty; show the last page that still has tasks.
+          const currentGroupPage = Math.min(groupPages[statusKey] || 1, totalGroupPages);
           const groupTasks = allGroupTasks.slice(
             (currentGroupPage - 1) * ITEMS_PER_GROUP,
             currentGroupPage * ITEMS_PER_GROUP,
