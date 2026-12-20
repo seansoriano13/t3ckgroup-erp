@@ -5,6 +5,7 @@ import { creatorIdsForDepartment } from "../activityLogCreatorFilter";
 import { plainLogError } from "../../lib/activityLogSearch";
 import { activitySearchFilter } from "../activityLogSearchFilter";
 import { withMentionsInText } from "../../utils/mentions";
+import { clipText } from "../../utils/clipText";
 
 export const taskActivityService = {
   /**
@@ -233,7 +234,7 @@ export const taskActivityService = {
         .single();
 
       const snippet = hasContent
-        ? (content.length > 50 ? content.substring(0, 50) + "..." : content)
+        ? (content.length > 50 ? clipText(content, 50) + "..." : content)
         : "📷 Sent a photo";
 
       if (task) {

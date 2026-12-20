@@ -1,6 +1,23 @@
 [
     {
         "date": "2026-12-21",
+        "time": "05:23",
+        "title": "Emoji no longer stop notices from saving",
+        "version": "1.76.0",
+        "modules": [
+            "tasks",
+            "group-tasks",
+            "sors",
+            "profile"
+        ],
+        "changes": [
+            "A mention or comment with an emoji near its start no longer loses the notice that tells people about it.",
+            "History lines for task edits, approval notices, SOR mention notices and the announcement log line are no longer lost when an emoji sits where the preview is cut.",
+            "A profile quote with an emoji at its last allowed character now saves."
+        ]
+    },
+    {
+        "date": "2026-12-21",
         "time": "05:05",
         "title": "Load older tasks keeps every task",
         "version": "1.75.0",

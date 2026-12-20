@@ -63,6 +63,7 @@ import {
 } from "../constants/journey";
 import { AVAILABLE_RETURN_CHOICES, RETURN_CHOICE } from "../constants/returnChoice";
 import { REVERT_CHOICE } from "../constants/revertChoice";
+import { clipText } from "../utils/clipText";
 
 /**
  * Decides what `odoo_partner_id` should be after an update.
@@ -3420,7 +3421,7 @@ export const opportunityService = {
 
       const label =
         opportunity?.sales_reference || opportunity?.client_name || "an opportunity";
-      const snippet = trimmed.length > 90 ? `${trimmed.slice(0, 90)}…` : trimmed;
+      const snippet = trimmed.length > 90 ? `${clipText(trimmed, 90)}…` : trimmed;
 
       // A mention is an invitation on any SOR: it records a read-only grant
       // (sor_grant_mention_view, a no-op for anyone who already has access)
