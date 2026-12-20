@@ -1,5 +1,6 @@
 import { supabase } from "../lib/supabase";
 import { systemAuditLogService } from "./systemAuditLogService";
+import { clipText } from "../utils/clipText";
 
 const DEFAULT_EXPIRY_HOURS = 24;
 
@@ -138,7 +139,7 @@ export const systemUpdateService = {
     systemAuditLogService.addSystemEvent(
       "ANNOUNCEMENT",
       data.id,
-      `System announcement posted: "${(data.content || "").substring(0, 80)}${data.content?.length > 80 ? "…" : ""}".`,
+      `System announcement posted: "${clipText(data.content, 80)}${data.content?.length > 80 ? "…" : ""}".`,
       { event: "ANNOUNCEMENT_CREATED", type: data.type },
       updateData.user_id || null,
     ).catch(console.error);

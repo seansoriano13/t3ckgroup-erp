@@ -4,6 +4,7 @@ import { taskApprovalEngine } from "./taskApprovalEngine";
 import { taskActivityService } from "./taskActivityService";
 import { TASK_STATUS } from "../../constants/status";
 import { parseChecklist } from "../../utils/checklist";
+import { clipText } from "../../utils/clipText";
 
 /**
  * Extracts a readable plain-text snippet from a task description.
@@ -66,7 +67,7 @@ function withoutAnswer(payload) {
  * verification, as before. Never stops the answer.
  */
 function noticeAfterAnswer(taskId, answer, before, senderId) {
-  const name = `"${(before.task_description || "a task").substring(0, 30)}"`;
+  const name = `"${clipText(before.task_description || "a task", 30)}"`;
   if (answer.step === "grade" && answer.answer === "approved" && !answer.regrade) {
     notificationService
       .createNotification({
@@ -708,7 +709,7 @@ export const taskMutationService = {
         const truncate = (str, len = 60) =>
           str
             ? str.length > len
-              ? str.substring(0, len) + "…"
+              ? clipText(str, len) + "…"
               : str
             : "(none)";
 

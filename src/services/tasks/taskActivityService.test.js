@@ -52,6 +52,19 @@ describe("taskActivityService", () => {
       expect(await taskActivityService.addComment(task.id, null, "Hi")).toBeNull()
     })
 
+    it("sends a mention notice whose preview stays valid text when an emoji sits at the cut", async () => {
+      const bea = makeEmployee({ name: "Bea Santos" })
+      const spy = vi.spyOn(notificationService, "createNotification").mockResolvedValue(null)
+      const text = `@Bea Santos ${"x".repeat(37)}😀 thanks for checking`
+
+      await taskActivityService.addComment(task.id, author.id, text, {
+        mentions: [{ id: bea.id, name: "Bea Santos" }],
+      })
+
+      const sent = spy.mock.calls.map(([n]) => n).find((n) => n.recipient_id === bea.id)
+      expect(sent.message.isWellFormed()).toBe(true)
+    })
+
     it("notifies only the people still named in the message", async () => {
       const kept = makeEmployee({ name: "Bea Santos" })
       const dropped = makeEmployee({ name: "Carl Diaz" })
