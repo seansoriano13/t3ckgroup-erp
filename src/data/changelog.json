@@ -1,6 +1,18 @@
 [
     {
         "date": "2026-12-21",
+        "time": "05:05",
+        "title": "Load older tasks keeps every task",
+        "version": "1.75.0",
+        "modules": [
+            "tasks"
+        ],
+        "changes": [
+            "On the Tasks page, Load older tasks no longer shows a task twice or skips the oldest one when someone logs a new task in the meantime."
+        ]
+    },
+    {
+        "date": "2026-12-21",
         "time": "04:46",
         "title": "Awarded badges on long purchasing lists",
         "version": "1.74.0",
