@@ -1,6 +1,18 @@
 [
     {
         "date": "2026-12-21",
+        "time": "04:46",
+        "title": "Awarded badges on long purchasing lists",
+        "version": "1.74.0",
+        "modules": [
+            "purchasing"
+        ],
+        "changes": [
+            "The Purchase Requests list and the Purchasing Dashboard now show the Awarded badge on every SOR that has a Date of Award, even past the first 1,000."
+        ]
+    },
+    {
+        "date": "2026-12-21",
         "time": "04:36",
         "title": "Task table keeps showing tasks after a search",
         "version": "1.73.0",
