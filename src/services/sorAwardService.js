@@ -1,4 +1,5 @@
 import { supabase } from "../lib/supabase";
+import { PAGE_SIZE } from "../lib/fetchAllRows";
 
 /**
  * "Awarded" (#746, spec #735): an SOR with a Date of Award. The Date of Award
@@ -13,8 +14,14 @@ export const sorAwardService = {
     const ids = [...new Set((opportunityIds ?? []).filter(Boolean))];
     if (ids.length === 0) return new Map();
     // A database function, not a table read: sor_read hides SORs the Purchasing user is not on.
-    const { data, error } = await supabase.rpc("sor_award_dates", { p_opportunity_ids: ids });
-    if (error) return new Map();
-    return new Map((data ?? []).map((row) => [row.id, row.date_of_award]));
+    // At most one row per id, so asking for PAGE_SIZE ids at a time keeps each answer under the
+    // server's 1,000-row cap; one call for every id lost the badges past the first 1,000.
+    const chunks = [];
+    for (let i = 0; i < ids.length; i += PAGE_SIZE) chunks.push(ids.slice(i, i + PAGE_SIZE));
+    const answers = await Promise.all(
+      chunks.map((chunk) => supabase.rpc("sor_award_dates", { p_opportunity_ids: chunk })),
+    );
+    if (answers.some((a) => a.error)) return new Map();
+    return new Map(answers.flatMap((a) => a.data ?? []).map((row) => [row.id, row.date_of_award]));
   },
 };
