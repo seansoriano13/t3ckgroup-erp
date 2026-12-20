@@ -335,6 +335,22 @@ describe("lists longer than one page", () => {
     const preview = await opportunityService.previewVersionUpdate(ids, v2.id)
     expect(preview.lines).toEqual([])
   })
+  it("HR's pending lists for every kind of time off, past 1000 rows", async () => {
+    const filer = makeEmployee({ sil_hours_balance: 100000, offset_hours_balance: 100000 })
+    const pending = { status: "PENDING", head_status: "APPROVED", employee_id: filer.id }
+    times(MORE_THAN_A_PAGE, () => makeSilLeave(pending))
+    times(MORE_THAN_A_PAGE, () => makeLwopLeave(pending))
+    times(MORE_THAN_A_PAGE, () => makeOffsetLeave(pending))
+    times(MORE_THAN_A_PAGE, () => makeOvertimeRequest(pending))
+    times(MORE_THAN_A_PAGE, () => makeUndertimeRequest(pending))
+
+    expect(await silService.getAllPendingSilLeaves()).toHaveLength(MORE_THAN_A_PAGE)
+    expect(await lwopService.getAllPendingLwopLeaves()).toHaveLength(MORE_THAN_A_PAGE)
+    expect(await offsetService.getAllPendingOffsetLeaves()).toHaveLength(MORE_THAN_A_PAGE)
+    expect(await offsetService.getAllPendingOvertimeRequests()).toHaveLength(MORE_THAN_A_PAGE)
+    expect(await offsetService.getAllPendingUndertimeRequests()).toHaveLength(MORE_THAN_A_PAGE)
+  })
+
   it("My SORs for someone on hundreds of SORs", async () => {
     const me = makeEmployee()
     // The first one is archived, so it leaves the list.

@@ -1,5 +1,19 @@
 [
     {
+        "date": "2026-12-20",
+        "time": "12:26",
+        "title": "Time off lists show every request",
+        "version": "1.72.0",
+        "modules": [
+            "hr",
+            "time-off"
+        ],
+        "changes": [
+            "HR's pending time-off lists now show every waiting request.",
+            "An employee's own Time Off page now shows the whole leave when it crosses into the next month."
+        ]
+    },
+    {
         "date": "2026-12-19",
         "time": "15:12",
         "title": "Follow-up reminders for Employee Group Teams",

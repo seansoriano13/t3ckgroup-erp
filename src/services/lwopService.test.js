@@ -284,3 +284,15 @@ describe("lwopService", () => {
     })
   })
 })
+
+describe("the employee's own list for one month", () => {
+  it("keeps every day of a leave that crosses the month's edge", async () => {
+    const me = makeEmployee({ name: "Filer" })
+    const group = crypto.randomUUID()
+    for (const date of ["2026-03-30", "2026-03-31", "2026-04-01", "2026-04-02"]) {
+      makeLwopLeave({ employee_id: me.id, status: "APPROVED", date, leave_group_id: group })
+    }
+    const rows = await lwopService.getMyLwopLeaves(me.id, "2026-03-01", "2026-04-01")
+    expect(rows.map((r) => r.date).sort()).toEqual(["2026-03-30", "2026-03-31", "2026-04-01", "2026-04-02"])
+  })
+})

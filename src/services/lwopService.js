@@ -183,22 +183,28 @@ export const lwopService = {
 
   /** The employee's own LWOP applications. */
   async getMyLwopLeaves(employeeId, startDate = null, endDate = null) {
-    let query = supabase
-      .from('lwop_leaves')
-      .select(`
-        *,
-        category:hr_leave_categories(label),
-        head:employees!lwop_leaves_head_id_fkey(id, name)
-      `)
-      .eq('employee_id', employeeId)
-      .order('created_at', { ascending: false });
-
-    if (startDate) query = query.gte('date', startDate);
-    if (endDate) query = query.lt('date', endDate);
-
-    const { data, error } = await query;
-    if (error) throw new Error(error.message);
-    return data || [];
+    const base = () =>
+      supabase
+        .from('lwop_leaves')
+        .select(`
+          *,
+          category:hr_leave_categories(label),
+          head:employees!lwop_leaves_head_id_fkey(id, name)
+        `)
+        .eq('employee_id', employeeId);
+    // Every page, and a range that crosses the month's edge keeps all of its days (the HR page
+    // already did this): a leave from the 30th to the 2nd showed only its in-month days.
+    try {
+      const rows = await fetchAllRows(() => {
+        let query = base().order('created_at', { ascending: false }).order('id', { ascending: true });
+        if (startDate) query = query.gte('date', startDate);
+        if (endDate) query = query.lt('date', endDate);
+        return query;
+      });
+      return startDate || endDate ? await withWholeLeaveGroups(rows, base) : rows;
+    } catch (error) {
+      throw new Error(error.message);
+    }
   },
 
   /** The employee's own pending LWOP applications (dateless). */
@@ -249,19 +255,22 @@ export const lwopService = {
 
   /** Every pending LWOP the head stage has cleared, across all time (HR). */
   async getAllPendingLwopLeaves() {
-    const { data, error } = await supabase
-      .from('lwop_leaves')
-      .select(`
-        *,
-        employee:employees!lwop_leaves_employee_id_fkey(id, name, role, department, sub_department, employment_status, avatar_path),
-        company:companies(id, name)
-      `)
-      .eq('status', 'PENDING')
-      .or('head_status.eq.APPROVED,hr_override.eq.true')
-      .order('date', { ascending: true });
-
-    if (error) throw new Error(error.message);
-    return data || [];
+    // Every page: a range leave is one row a day, so HR's pending list passes 1,000 rows.
+    return fetchAllRows(() =>
+      supabase
+        .from('lwop_leaves')
+        .select(`
+          *,
+          employee:employees!lwop_leaves_employee_id_fkey(id, name, role, department, sub_department, employment_status, avatar_path),
+          company:companies(id, name)
+        `)
+        .eq('status', 'PENDING')
+        .or('head_status.eq.APPROVED,hr_override.eq.true')
+        .order('date', { ascending: true })
+        .order('id', { ascending: true }),
+    ).catch((error) => {
+      throw new Error(error.message);
+    });
   },
 
   /**
