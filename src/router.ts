@@ -22,6 +22,7 @@ export type Path =
   | `/crm`
   | `/crm/commission`
   | `/crm/commission-formula`
+  | `/files`
   | `/finance/opex`
   | `/finance/opex/:s0`
   | `/flow-versions/:snapshotId`
@@ -31,6 +32,7 @@ export type Path =
   | `/hr/management`
   | `/hr/offsets`
   | `/login`
+  | `/memos`
   | `/my-sors`
   | `/offsets`
   | `/opportunities`
