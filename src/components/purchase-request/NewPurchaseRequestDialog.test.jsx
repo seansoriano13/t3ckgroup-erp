@@ -4,8 +4,10 @@
  * says why; the product name and details stop at 200 and 2,000 characters.
  */
 import { describe, expect, it } from "vitest"
-import { fireEvent, screen } from "@testing-library/react"
-import { renderWithProviders } from "@/test/support"
+import { fireEvent, screen, waitFor } from "@testing-library/react"
+import { renderWithProviders, setupUser } from "@/test/support"
+import { db } from "@/test/db/store"
+import { stubRpc } from "@/test/msw/server"
 import NewPurchaseRequestDialog, { DETAILS_MAX, NAME_MAX } from "./NewPurchaseRequestDialog"
 
 function setup() {
@@ -50,5 +52,44 @@ describe("NewPurchaseRequestDialog limits", () => {
     setup()
     expect(screen.getByPlaceholderText("What do you need?")).toHaveAttribute("maxlength", String(NAME_MAX))
     expect(screen.getByPlaceholderText("Brand, specs, a link")).toHaveAttribute("maxlength", String(DETAILS_MAX))
+  })
+})
+
+describe("NewPurchaseRequestDialog type", () => {
+  it("asks for no type while only one can be picked", async () => {
+    db.seed("purchase_request_types", [
+      { key: "project", label: "Project", sort: 10, active: true },
+      { key: "direct", label: "Direct", sort: 20, active: true },
+    ])
+    setup()
+    await screen.findByPlaceholderText("What do you need?")
+    expect(screen.queryByText("Type")).not.toBeInTheDocument()
+  })
+
+  it("offers the types that are on, never Project, and sends the one picked", async () => {
+    const [, direct, office] = db.seed("purchase_request_types", [
+      { key: "project", label: "Project", sort: 10, active: true },
+      { key: "direct", label: "Direct", sort: 20, active: true },
+      { key: null, label: "Office supplies", sort: 30, active: true },
+      { key: null, label: "Repairs", sort: 40, active: false },
+    ])
+    let sent
+    stubRpc("purchase_request_open", (args) => {
+      sent = args
+      return "r1"
+    })
+    setup()
+    const user = setupUser()
+
+    const picker = await screen.findByRole("combobox", { name: "Type" })
+    expect(picker).toHaveTextContent("Direct")
+    await user.click(picker)
+    const options = (await screen.findAllByRole("option")).map((o) => o.textContent)
+    expect(options).toEqual(["Direct", "Office supplies"])
+    await user.click(screen.getByRole("option", { name: "Office supplies" }))
+    await user.click(send())
+
+    await waitFor(() => expect(sent?.p_type_id).toBe(office.id))
+    expect(direct.id).not.toBe(office.id)
   })
 })

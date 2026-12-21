@@ -115,10 +115,20 @@ export const REQUEST_KIND_LABELS = {
 
 export const requestKind = (row) => (row?.opportunity_id ? REQUEST_KIND.PROJECT : REQUEST_KIND.DIRECT);
 
-/** What names a request: its SOR's reference and project, or a Direct request's title. */
+/**
+ * The keys of the two types the code relies on (purchase_request_types.key). The list itself is edited in
+ * Settings > Purchasing > Request types; every type the business adds has no key and is a Direct kind.
+ * What a request can do still follows its kind (whether it has an SOR), never its type.
+ */
+export const REQUEST_TYPE_KEY = { PROJECT: "project", DIRECT: "direct" };
+
+/** The name of a request's type, as the list calls it now; the kind's word when the row carries no type. */
+export const requestTypeLabel = (row) => row?.type_label || REQUEST_KIND_LABELS[requestKind(row)];
+
+/** What names a request: its SOR's reference and project, or a Direct request's type and title. */
 export function requestIdentity(row) {
   if (requestKind(row) === REQUEST_KIND.DIRECT) {
-    return { reference: REQUEST_KIND_LABELS[REQUEST_KIND.DIRECT], title: row?.title || "Purchase Request" };
+    return { reference: requestTypeLabel(row), title: row?.title || "Purchase Request" };
   }
   return { reference: row?.sales_reference || "No SOR", title: row?.project_title || "Purchase Request" };
 }

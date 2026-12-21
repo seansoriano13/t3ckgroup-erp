@@ -21,6 +21,8 @@ export function stubProcurementQueueRpcs({ actorId, canManage = false, approver 
     const sor = findRow("sales_opportunities", r.opportunity_id)
     const stage = sor?.flow_stage_id ? findRow("flow_stages", sor.flow_stage_id) : null
     const buyer = r.buyer_id ? findRow("employees", r.buyer_id) : null
+    // purchase_request_types (20270115121000): the fake runs no triggers, so a row seeded without a type has none.
+    const type = r.type_id ? findRow("purchase_request_types", r.type_id) : null
     const items = rowsOf("purchase_request_items").filter((i) => i.request_id === r.id)
     const lastMessage = rowsOf("purchase_request_messages")
       .filter((m) => m.request_id === r.id)
@@ -45,6 +47,10 @@ export function stubProcurementQueueRpcs({ actorId, canManage = false, approver 
       open_count: items.filter((i) => !isClosedStatus(i.status)).length,
       last_activity_at: [r.updated_at, lastMessage].filter(Boolean).sort().at(-1) ?? null,
       approval_state: r.approval_state ?? null,
+      type_id: r.type_id ?? null,
+      type_key: type?.key ?? null,
+      type_label: type?.label ?? null,
+      created_by: r.created_by ?? null,
     }
   }
 

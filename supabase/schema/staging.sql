@@ -1643,6 +1643,16 @@ create table if not exists public."purchase_request_messages" (
   "created_at" timestamp with time zone not null default now()
 );
 
+create table if not exists public."purchase_request_types" (
+  "id" uuid not null default gen_random_uuid(),
+  "key" text,
+  "label" text not null,
+  "sort" integer not null default 0,
+  "active" boolean not null default true,
+  "created_at" timestamp with time zone not null default now(),
+  "updated_at" timestamp with time zone not null default now()
+);
+
 create table if not exists public."purchase_requests" (
   "id" uuid not null default gen_random_uuid(),
   "opportunity_id" uuid,
@@ -1664,7 +1674,8 @@ create table if not exists public."purchase_requests" (
   "approval_state" text,
   "approval_by" uuid,
   "approval_at" timestamp with time zone,
-  "approval_reason" text
+  "approval_reason" text,
+  "type_id" uuid not null default purchase_request_default_type_id()
 );
 
 create table if not exists public."push_subscriptions" (
@@ -2530,6 +2541,7 @@ alter table purchase_request_item_prices add constraint "purchase_request_item_p
 alter table purchase_request_items add constraint "purchase_request_items_pkey" PRIMARY KEY (id);
 alter table purchase_request_members add constraint "purchase_request_members_pkey" PRIMARY KEY (id);
 alter table purchase_request_messages add constraint "purchase_request_messages_pkey" PRIMARY KEY (id);
+alter table purchase_request_types add constraint "purchase_request_types_pkey" PRIMARY KEY (id);
 alter table purchase_requests add constraint "purchase_requests_pkey" PRIMARY KEY (id);
 alter table push_subscriptions add constraint "push_subscriptions_pkey" PRIMARY KEY (id);
 alter table request_canvass_line_unlocks add constraint "request_canvass_line_unlocks_pkey" PRIMARY KEY (id);
@@ -2928,6 +2940,8 @@ alter table purchase_request_items add constraint "purchase_request_items_quanti
 alter table purchase_request_items add constraint "purchase_request_items_source_chk" CHECK ((source = ANY (ARRAY['sor_line'::text, 'new'::text, 'component'::text])));
 alter table purchase_request_items add constraint "purchase_request_items_status_chk" CHECK ((status = ANY (ARRAY['not_checked'::text, 'available'::text, 'to_purchase'::text, 'still_canvassing'::text, 'purchased'::text, 'received'::text, 'cannot_source'::text, 'cancelled'::text])));
 alter table purchase_request_members add constraint "purchase_request_members_side_chk" CHECK ((side = ANY (ARRAY['purchasing'::text, 'sales'::text, 'requester'::text, 'other'::text])));
+alter table purchase_request_types add constraint "purchase_request_types_key_chk" CHECK (((key IS NULL) OR (key = ANY (ARRAY['project'::text, 'direct'::text]))));
+alter table purchase_request_types add constraint "purchase_request_types_label_chk" CHECK (((btrim(label) <> ''::text) AND (char_length(btrim(label)) <= 40)));
 alter table purchase_requests add constraint "purchase_requests_access_until_chk" CHECK ((access_until = ANY (ARRAY['stage_left'::text, 'stage_entered'::text, 'later_stage_left'::text, 'terminal'::text])));
 alter table purchase_requests add constraint "purchase_requests_approval_state_chk" CHECK (((approval_state IS NULL) OR (approval_state = ANY (ARRAY['waiting'::text, 'approved'::text, 'declined'::text]))));
 alter table purchase_requests add constraint "purchase_requests_for_opportunity_chk" CHECK (((for_opportunity_id IS NULL) OR (opportunity_id IS NULL)));
@@ -3242,6 +3256,7 @@ alter table purchase_requests add constraint "purchase_requests_for_opportunity_
 alter table purchase_requests add constraint "purchase_requests_opened_by_action_id_fkey" FOREIGN KEY (opened_by_action_id) REFERENCES flow_stage_actions(id) ON DELETE SET NULL;
 alter table purchase_requests add constraint "purchase_requests_opened_visit_id_fkey" FOREIGN KEY (opened_visit_id) REFERENCES sor_stage_visits(id) ON DELETE SET NULL;
 alter table purchase_requests add constraint "purchase_requests_opportunity_id_fkey" FOREIGN KEY (opportunity_id) REFERENCES sales_opportunities(id) ON DELETE CASCADE;
+alter table purchase_requests add constraint "purchase_requests_type_id_fkey" FOREIGN KEY (type_id) REFERENCES purchase_request_types(id);
 alter table push_subscriptions add constraint "push_subscriptions_employee_id_fkey" FOREIGN KEY (employee_id) REFERENCES employees(id);
 alter table request_canvass_line_unlocks add constraint "request_canvass_line_unlocks_actor_id_fkey" FOREIGN KEY (actor_id) REFERENCES employees(id) ON DELETE SET NULL;
 alter table request_canvass_line_unlocks add constraint "request_canvass_line_unlocks_item_id_fkey" FOREIGN KEY (item_id) REFERENCES purchase_request_items(id) ON DELETE CASCADE;
@@ -3581,9 +3596,13 @@ CREATE INDEX purchase_request_items_sor_item_id_idx ON public.purchase_request_i
 CREATE UNIQUE INDEX purchase_request_items_sor_item_uidx ON public.purchase_request_items USING btree (sor_item_id) WHERE (sor_item_id IS NOT NULL);
 CREATE INDEX purchase_request_members_employee_id_idx ON public.purchase_request_members USING btree (employee_id);
 CREATE INDEX purchase_request_messages_request_id_idx ON public.purchase_request_messages USING btree (request_id, created_at);
+CREATE UNIQUE INDEX purchase_request_types_key_key ON public.purchase_request_types USING btree (key) WHERE (key IS NOT NULL);
+CREATE UNIQUE INDEX purchase_request_types_label_key ON public.purchase_request_types USING btree (lower(btrim(label)));
+CREATE INDEX purchase_request_types_sort_idx ON public.purchase_request_types USING btree (sort);
 CREATE INDEX purchase_requests_for_opportunity_idx ON public.purchase_requests USING btree (for_opportunity_id) WHERE (for_opportunity_id IS NOT NULL);
 CREATE UNIQUE INDEX purchase_requests_opportunity_id_key ON public.purchase_requests USING btree (opportunity_id);
 CREATE UNIQUE INDEX purchase_requests_pr_number_key ON public.purchase_requests USING btree (pr_number);
+CREATE INDEX purchase_requests_type_id_idx ON public.purchase_requests USING btree (type_id);
 CREATE INDEX purchase_requests_unassigned_idx ON public.purchase_requests USING btree (created_at) WHERE (buyer_id IS NULL);
 CREATE INDEX push_subscriptions_employee_id_idx ON public.push_subscriptions USING btree (employee_id);
 CREATE INDEX request_canvass_line_unlocks_item_idx ON public.request_canvass_line_unlocks USING btree (item_id, created_at DESC);
@@ -3798,6 +3817,7 @@ alter table public."purchase_request_item_prices" enable row level security;
 alter table public."purchase_request_items" enable row level security;
 alter table public."purchase_request_members" enable row level security;
 alter table public."purchase_request_messages" enable row level security;
+alter table public."purchase_request_types" enable row level security;
 alter table public."purchase_requests" enable row level security;
 alter table public."push_subscriptions" enable row level security;
 alter table public."request_canvass_line_unlocks" enable row level security;
@@ -5219,6 +5239,22 @@ create policy "purchase_request_messages_read" on public."purchase_request_messa
   for select
   to authenticated
   using (can_read_purchase_request(request_id));
+create policy "purchase_request_types_insert" on public."purchase_request_types"
+  as permissive
+  for insert
+  to authenticated
+  with check (((key IS NULL) AND (has_purchasing_access() OR COALESCE(is_super_admin(), false))));
+create policy "purchase_request_types_read" on public."purchase_request_types"
+  as permissive
+  for select
+  to authenticated
+  using (true);
+create policy "purchase_request_types_update" on public."purchase_request_types"
+  as permissive
+  for update
+  to authenticated
+  using ((has_purchasing_access() OR COALESCE(is_super_admin(), false)))
+  with check ((has_purchasing_access() OR COALESCE(is_super_admin(), false)));
 create policy "purchase_requests_read" on public."purchase_requests"
   as permissive
   for select
@@ -33357,7 +33393,7 @@ AS $function$
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.pr_queue(p_request_id uuid DEFAULT NULL::uuid)
- RETURNS TABLE(id uuid, opportunity_id uuid, sales_reference text, project_title text, stage_name text, sor_closed text, buyer_id uuid, buyer_name text, buyer_avatar_path text, created_at timestamp with time zone, updated_at timestamp with time zone, item_count integer, open_count integer, last_activity_at timestamp with time zone, sor_status text, title text, pr_number text, approval_state text)
+ RETURNS TABLE(id uuid, opportunity_id uuid, sales_reference text, project_title text, stage_name text, sor_closed text, buyer_id uuid, buyer_name text, buyer_avatar_path text, created_at timestamp with time zone, updated_at timestamp with time zone, item_count integer, open_count integer, last_activity_at timestamp with time zone, sor_status text, title text, pr_number text, approval_state text, type_id uuid, type_key text, type_label text, created_by uuid)
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
@@ -34184,6 +34220,20 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.purchase_request_default_type_id()
+ RETURNS uuid
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  select coalesce(
+    (select t.id from public.purchase_request_types t
+      where t.active and t.key is distinct from 'project'
+      order by t.sort, t.label limit 1),
+    (select t.id from public.purchase_request_types t where t.key = 'direct')
+  );
+$function$
+;
 CREATE OR REPLACE FUNCTION public.purchase_request_delete(p_request_id uuid, p_reason text)
  RETURNS void
  LANGUAGE plpgsql
@@ -34867,7 +34917,7 @@ begin
 end;
 $function$
 ;
-CREATE OR REPLACE FUNCTION public.purchase_request_open(p_title text, p_items jsonb, p_for_opportunity_id uuid DEFAULT NULL::uuid)
+CREATE OR REPLACE FUNCTION public.purchase_request_open(p_title text, p_items jsonb, p_for_opportunity_id uuid DEFAULT NULL::uuid, p_type_id uuid DEFAULT NULL::uuid)
  RETURNS uuid
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -34877,6 +34927,7 @@ declare
   v_actor uuid := public.get_employee_id();
   v_title text := btrim(p_title);
   v_req public.purchase_requests;
+  v_type public.purchase_request_types;
   v_item jsonb;
   v_emp uuid;
 begin
@@ -34899,9 +34950,21 @@ begin
      and not exists (select 1 from public.sales_opportunities o where o.id = p_for_opportunity_id) then
     raise exception 'purchase_request_open: that project does not exist' using errcode = '22023';
   end if;
+  if p_type_id is not null then
+    select * into v_type from public.purchase_request_types where id = p_type_id;
+    if v_type.id is null then
+      raise exception 'purchase_request_open: that type does not exist' using errcode = '22023';
+    end if;
+    if v_type.key = 'project' then
+      raise exception 'purchase_request_open: the Project type is only for requests raised from an SOR' using errcode = '22023';
+    end if;
+    if not v_type.active then
+      raise exception 'purchase_request_open: the type "%" is switched off', v_type.label using errcode = '22023';
+    end if;
+  end if;
 
-  insert into public.purchase_requests (title, created_by, for_opportunity_id)
-  values (v_title, v_actor, p_for_opportunity_id)
+  insert into public.purchase_requests (title, created_by, for_opportunity_id, type_id)
+  values (v_title, v_actor, p_for_opportunity_id, p_type_id)
   returning * into v_req;
 
   -- The Requester, then everyone with Purchasing access (a live request).
@@ -34914,7 +34977,7 @@ begin
 
   -- No Buyer yet: the `opened` event tells everyone with Purchasing access.
   insert into public.purchase_request_messages (request_id, author_id, content, metadata)
-  values (v_req.id, v_actor, 'Purchase Request opened.', jsonb_build_object('event', 'opened'));
+  values (v_req.id, v_actor, 'Purchase Request opened.', jsonb_build_object('event', 'opened', 'type_id', v_req.type_id));
 
   for v_item in select * from jsonb_array_elements(p_items)
   loop
@@ -35006,7 +35069,7 @@ end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.purchase_request_queue(p_request_id uuid DEFAULT NULL::uuid)
- RETURNS TABLE(id uuid, opportunity_id uuid, sales_reference text, project_title text, stage_name text, sor_closed text, buyer_id uuid, buyer_name text, buyer_avatar_path text, created_at timestamp with time zone, updated_at timestamp with time zone, item_count integer, open_count integer, last_activity_at timestamp with time zone, sor_status text, title text, pr_number text, approval_state text)
+ RETURNS TABLE(id uuid, opportunity_id uuid, sales_reference text, project_title text, stage_name text, sor_closed text, buyer_id uuid, buyer_name text, buyer_avatar_path text, created_at timestamp with time zone, updated_at timestamp with time zone, item_count integer, open_count integer, last_activity_at timestamp with time zone, sor_status text, title text, pr_number text, approval_state text, type_id uuid, type_key text, type_label text, created_by uuid)
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
@@ -35029,11 +35092,16 @@ AS $function$
     o.status,
     r.title,
     r.pr_number,
-    r.approval_state
+    r.approval_state,
+    r.type_id,
+    t.key,
+    t.label,
+    r.created_by
   from public.purchase_requests r
   left join public.sales_opportunities o on o.id = r.opportunity_id
   left join public.flow_stages fs on fs.id = o.flow_stage_id
   left join public.employees b on b.id = r.buyer_id
+  left join public.purchase_request_types t on t.id = r.type_id
   left join lateral (
     select
       count(*) as item_count,
@@ -35389,6 +35457,68 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.purchase_request_set_type(p_request_id uuid, p_type_id uuid)
+ RETURNS purchase_requests
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_req public.purchase_requests;
+  v_type public.purchase_request_types;
+  v_before text;
+  v_before_id uuid;
+begin
+  if v_actor is null then
+    raise exception 'purchase_request_set_type: not signed in' using errcode = '42501';
+  end if;
+
+  select * into v_req from public.purchase_requests where id = p_request_id for update;
+  if v_req.id is null or not public.can_read_purchase_request(p_request_id) then
+    raise exception 'purchase_request_set_type: request % not found', p_request_id using errcode = 'P0002';
+  end if;
+  if not (v_req.created_by = v_actor or public.purchase_request_can_manage_members(p_request_id)) then
+    raise exception 'purchase_request_set_type: only the Requester, a purchasing member or a Super Admin may change the type' using errcode = '42501';
+  end if;
+  if v_req.deleted_at is not null then
+    raise exception 'purchase_request_set_type: the request is deleted' using errcode = '22023';
+  end if;
+  if v_req.opportunity_id is not null then
+    raise exception 'purchase_request_set_type: a request raised from an SOR is always the Project type' using errcode = '22023';
+  end if;
+
+  select * into v_type from public.purchase_request_types where id = p_type_id;
+  if v_type.id is null then
+    raise exception 'purchase_request_set_type: that type does not exist' using errcode = '22023';
+  end if;
+  if v_type.key = 'project' then
+    raise exception 'purchase_request_set_type: the Project type is only for requests raised from an SOR' using errcode = '22023';
+  end if;
+  if v_req.type_id = v_type.id then
+    raise exception 'purchase_request_set_type: nothing to change' using errcode = '22023';
+  end if;
+  if not v_type.active then
+    raise exception 'purchase_request_set_type: the type "%" is switched off', v_type.label using errcode = '22023';
+  end if;
+
+  v_before_id := v_req.type_id;
+  select label into v_before from public.purchase_request_types where id = v_before_id;
+
+  update public.purchase_requests set type_id = v_type.id where id = p_request_id
+  returning * into v_req;
+
+  perform public._purchase_request_post_event(
+    p_request_id, v_actor,
+    format('Type changed from %s to %s.', coalesce(v_before, 'none'), v_type.label),
+    jsonb_build_object('event', 'type_set', 'type_id', v_type.id, 'previous_type_id', v_before_id,
+                       'from', v_before, 'to', v_type.label)
+  );
+
+  return v_req;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.purchase_request_stock_snapshot(p_request_id uuid)
  RETURNS jsonb
  LANGUAGE sql
@@ -35526,6 +35656,42 @@ begin
   );
 
   return v_req;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.purchase_request_types_keep_on()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+begin
+  if new.active = false and old.active then
+    if old.key = 'project' then
+      raise exception 'purchase_request_types: the Project type cannot be switched off' using errcode = '22023';
+    end if;
+    if not exists (
+      select 1 from public.purchase_request_types t
+       where t.active and t.id <> new.id and t.key is distinct from 'project'
+    ) then
+      raise exception 'purchase_request_types: at least one type for requests without an SOR must stay on' using errcode = '22023';
+    end if;
+  end if;
+  return new;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.purchase_request_types_touch()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+begin
+  new.updated_at := now();
+  new.label := btrim(new.label);
+  if tg_op = 'UPDATE' and new.key is distinct from old.key then
+    raise exception 'purchase_request_types: a type''s key cannot change' using errcode = '22023';
+  end if;
+  return new;
 end;
 $function$
 ;
@@ -35742,6 +35908,24 @@ begin
   end if;
   return new;
 end
+$function$
+;
+CREATE OR REPLACE FUNCTION public.purchase_requests_set_type()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_project uuid;
+begin
+  select id into v_project from public.purchase_request_types where key = 'project';
+  if new.opportunity_id is not null then
+    new.type_id := v_project;
+  elsif new.type_id is null or new.type_id is not distinct from v_project then
+    new.type_id := public.purchase_request_default_type_id();
+  end if;
+  return new;
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.purchasing_dashboard_rows()
@@ -45820,9 +46004,12 @@ CREATE TRIGGER trg_purchase_request_items_clear_s0_still_lists BEFORE UPDATE OF 
 CREATE TRIGGER purchase_request_messages_broadcast_change_trigger AFTER INSERT ON public.purchase_request_messages FOR EACH ROW EXECUTE FUNCTION purchase_request_messages_broadcast_change();
 CREATE TRIGGER purchase_request_messages_buy_anyway BEFORE INSERT ON public.purchase_request_messages FOR EACH ROW EXECUTE FUNCTION _purchase_request_message_buy_anyway();
 CREATE TRIGGER purchase_request_messages_notify AFTER INSERT ON public.purchase_request_messages FOR EACH ROW EXECUTE FUNCTION _purchase_request_message_notify();
+CREATE TRIGGER purchase_request_types_keep_on BEFORE UPDATE ON public.purchase_request_types FOR EACH ROW EXECUTE FUNCTION purchase_request_types_keep_on();
+CREATE TRIGGER purchase_request_types_touch BEFORE INSERT OR UPDATE ON public.purchase_request_types FOR EACH ROW EXECUTE FUNCTION purchase_request_types_touch();
 CREATE TRIGGER purchase_requests_approval_ask AFTER INSERT ON public.purchase_requests FOR EACH ROW EXECUTE FUNCTION _purchase_request_approval_ask();
 CREATE TRIGGER purchase_requests_approval_observe AFTER UPDATE OF approval_state ON public.purchase_requests FOR EACH ROW WHEN ((old.approval_state IS DISTINCT FROM new.approval_state)) EXECUTE FUNCTION _approval_observe_request();
 CREATE TRIGGER purchase_requests_approval_start BEFORE INSERT ON public.purchase_requests FOR EACH ROW EXECUTE FUNCTION _purchase_request_approval_start();
+CREATE TRIGGER purchase_requests_set_type BEFORE INSERT OR UPDATE OF type_id, opportunity_id ON public.purchase_requests FOR EACH ROW EXECUTE FUNCTION purchase_requests_set_type();
 CREATE TRIGGER purchase_requests_updated_at BEFORE UPDATE ON public.purchase_requests FOR EACH ROW EXECUTE FUNCTION set_purchase_requests_updated_at();
 CREATE TRIGGER trg_purchase_requests_assign_number BEFORE INSERT ON public.purchase_requests FOR EACH ROW EXECUTE FUNCTION purchase_requests_assign_number();
 CREATE TRIGGER trg_purchase_requests_keep_number BEFORE UPDATE ON public.purchase_requests FOR EACH ROW EXECUTE FUNCTION purchase_requests_keep_number();

@@ -85,6 +85,10 @@ export const SEED_TABLES = [
   "sor_inclusions",
   "sor_procurement_requests",
   "sor_purchase_order_links",
+  // The types a Purchase Request is filed under (20270115121000). Copied, not
+  // left to the migration's two rows, because each request points at its type
+  // by id; before purchase_requests.
+  "purchase_request_types",
   // Purchase Requests (#303). After sales_opportunities, flow_stage_actions
   // and sor_stage_visits, which the request points at; the rest point at it.
   "purchase_requests",

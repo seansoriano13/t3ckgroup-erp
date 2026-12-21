@@ -1,6 +1,22 @@
 [
     {
         "date": "2026-12-21",
+        "time": "13:49",
+        "title": "Purchase Request types you can set up",
+        "version": "1.79.0",
+        "modules": [
+            "purchasing"
+        ],
+        "changes": [
+            "Purchase Request types are now a list you can edit in Settings > Purchasing > Request types. It starts with the two types the app already had: Project and Direct.",
+            "Purchasing and Super Admins can add types (such as Office supplies or Repairs), rename them, change their order and switch them off. Types are never deleted.",
+            "Project is the type of every request raised from an SOR. It can be renamed, but it always stays on.",
+            "When there is more than one type to choose from, the New Purchase Request form asks for a Type. The request's Type pill shows it, and the person who opened the request or Purchasing can change it. Each change is noted in the request's history.",
+            "The Purchase Requests list has a Type filter in place of Kind. A type that is switched off stays on the requests that already use it."
+        ]
+    },
+    {
+        "date": "2026-12-21",
         "time": "12:07",
         "title": "See an IPAS's files in Your move",
         "version": "1.78.0",
