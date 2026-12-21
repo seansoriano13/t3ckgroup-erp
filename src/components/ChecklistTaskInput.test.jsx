@@ -71,4 +71,29 @@ describe("ChecklistTaskInput", () => {
     const itemInputs = screen.getAllByPlaceholderText("List detailed condition...");
     expect(itemInputs).toHaveLength(2);
   });
+
+  it("never hands a new item an id the saved list already uses", () => {
+    // The ids used to come from a counter that restarted on each page load,
+    // so editing a saved list reused its ids and one tick then ticked two.
+    const saved = [
+      {
+        id: "group-1",
+        title: "Phase 1",
+        items: Array.from({ length: 30 }, (_, n) => ({
+          id: `item-${n + 1}`,
+          text: `Step ${n + 1}`,
+          checked: false,
+        })),
+      },
+      { id: "group-31", title: "Phase 2", items: [{ id: "item-32", text: "Wrap up", checked: false }] },
+    ];
+    const handleChange = vi.fn();
+    render(<ChecklistTaskInput value={JSON.stringify(saved)} onChange={handleChange} />);
+
+    fireEvent.click(screen.getAllByText(/Add item to this section/)[0]);
+
+    const emitted = JSON.parse(handleChange.mock.calls.at(-1)[0].target.value);
+    const ids = emitted.flatMap((g) => [g.id, ...g.items.map((i) => i.id)]);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
 });

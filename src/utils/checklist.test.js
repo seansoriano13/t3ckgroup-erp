@@ -9,6 +9,7 @@ import {
   cleanChecklistForSave,
   checklistDueDateError,
   isGroupedChecklist,
+  checklistSignature,
 } from "./checklist"
 
 /**
@@ -336,5 +337,29 @@ describe("checklist item due dates and remarks", () => {
   it("checks against a due date picked as a Date, as the create form sends it", () => {
     const list = [{ text: "A", dueDate: "2026-05-03" }];
     expect(checklistDueDateError(list, new Date("2026-05-02T17:00:00+08:00"))).toMatch(/2026-05-02/);
+  });
+});
+
+describe("parseChecklistGroups ids", () => {
+  it("gives repeated ids a unique, stable replacement", () => {
+    const saved = [
+      { id: "group-1", title: "A", items: [{ id: "item-2", text: "x" }, { id: "item-2", text: "y" }] },
+      { id: "group-1", title: "B", items: [{ id: "item-2", text: "z" }] },
+    ];
+    const groups = parseChecklistGroups(saved);
+    const ids = [...groups.map((g) => g.id), ...groups.flatMap((g) => g.items.map((i) => i.id))];
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(groups[0].items[0].id).toBe("item-2");
+    expect(parseChecklistGroups(saved)).toEqual(groups);
+  });
+});
+
+describe("checklistSignature", () => {
+  it("matches a flat list and its JSON string, and differs once a tick changes", () => {
+    const flat = [{ text: "a", checked: false }];
+    expect(checklistSignature(flat)).toBe(checklistSignature(JSON.stringify(flat)));
+    expect(checklistSignature(flat)).not.toBe(
+      checklistSignature([{ text: "a", checked: true }]),
+    );
   });
 });
