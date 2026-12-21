@@ -281,7 +281,8 @@ describe("IPAS sign-offs", () => {
 
       const region = await screen.findByRole("region", { name: "Your move" });
       expect(within(region).getByText("Filed. Nothing left to do.")).toBeInTheDocument();
-      expect(within(region).queryAllByRole("button")).toHaveLength(0);
+      // The Files line (shown at every step) only opens the list of files; it is no move.
+      expect(within(region).queryAllByRole("button").filter((button) => !/^Files:/.test(button.textContent))).toHaveLength(0);
     });
 
     it("words the database's refusal in a sentence, not a code", async () => {

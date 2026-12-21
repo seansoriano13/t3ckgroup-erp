@@ -404,7 +404,8 @@ describe("IPAS section 7 and Filing", () => {
       expect(screen.queryByRole("button", { name: "Purpose and SORs" })).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /Add payment|Add charge/ })).not.toBeInTheDocument();
       const region = await screen.findByRole("region", { name: "Your move" });
-      expect(within(region).queryAllByRole("button")).toHaveLength(0);
+      // The Files line (shown at every step) only opens the list of files; it is no move.
+      expect(within(region).queryAllByRole("button").filter((button) => !/^Files:/.test(button.textContent))).toHaveLength(0);
       expect(within(screen.getByRole("region", { name: "6 · Sign-offs" })).queryByRole("button", { name: /^(Edit section|Review and|Return|Undo)/ })).not.toBeInTheDocument();
       // The header badge and the Sign-offs row both say so.
       expect(screen.getAllByText("Filed").length).toBeGreaterThanOrEqual(2);
