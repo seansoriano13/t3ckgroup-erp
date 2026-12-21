@@ -58,6 +58,7 @@ import {
   requestIdentity,
   requestKind,
   requestStageLabel,
+  requestTypeLabel,
 } from "../../constants/purchaseRequest";
 import { flowStageTonesByName } from "../../constants/salesFlow";
 
@@ -92,25 +93,35 @@ const FILTER_DEFAULTS = { state: QUEUE_STATE.OPEN, kind: QUEUE_KIND.ALL, buyer: 
 /**
  * The Type filter (Settings > Purchasing > Request types): any type, Project (every request with an SOR), every
  * request without one, then each of the other types. The two kind values keep a saved default working.
- * A type that is off is still offered while a request on the list holds it.
+ * A type that is off is still offered while a request on the list holds it, and so is the type the filter is
+ * on (a saved default can name one that was switched off since), so the chip never shows a choice it can't name.
  */
-function typeFilterOptions(types, rows) {
+function typeFilterOptions(types, rows, selected) {
   const used = new Set((rows || []).map((r) => r.type_id).filter(Boolean));
   const project = types.find((t) => t.key === REQUEST_TYPE_KEY.PROJECT);
-  const others = types.filter((t) => t.key !== REQUEST_TYPE_KEY.PROJECT && (t.active || used.has(t.id)));
+  const others = types.filter(
+    (t) => t.key !== REQUEST_TYPE_KEY.PROJECT && (t.active || used.has(t.id) || t.id === selected),
+  );
   return [
     { value: QUEUE_KIND.ALL, label: "Any type" },
     { value: REQUEST_KIND.PROJECT, label: project?.label || REQUEST_KIND_LABELS[REQUEST_KIND.PROJECT] },
     { value: REQUEST_KIND.DIRECT, label: "Any without an SOR" },
     // With only one such type it is the same list as the line above.
-    ...(others.length > 1 ? others.map((t) => ({ value: t.id, label: t.label })) : []),
+    ...(others.length > 1 || others.some((t) => t.id === selected) ? others.map((t) => ({ value: t.id, label: t.label })) : []),
   ];
 }
 
+// A Direct request's type word is the first thing its row shows, so a search finds it by that word too.
 const matches = (row, term) =>
-  [row.pr_number, row.sales_reference, row.project_title, row.title, requestStageLabel(row), row.buyer_name].some((field) =>
-    field?.toLowerCase().includes(term),
-  );
+  [
+    row.pr_number,
+    row.sales_reference,
+    row.project_title,
+    row.title,
+    requestKind(row) === REQUEST_KIND.DIRECT ? requestTypeLabel(row) : null,
+    requestStageLabel(row),
+    row.buyer_name,
+  ].some((field) => field?.toLowerCase().includes(term));
 
 /**
  * The SOR's Stage as the SOR list shows it: a flow Stage in its tone (looked up
@@ -294,7 +305,7 @@ function PurchaseRequests() {
     queryFn: () => purchaseRequestService.listQueue(),
   });
   const { types } = useRequestTypes();
-  const typeOptions = useMemo(() => typeFilterOptions(types, rows), [types, rows]);
+  const typeOptions = useMemo(() => typeFilterOptions(types, rows, kind), [types, rows, kind]);
   // Every flow's Stages, shared with the SOR list's cache, to colour the Stage column.
   const { data: flowStagesIndex } = useQuery({
     queryKey: ["allFlowStagesIndex"],

@@ -117,6 +117,7 @@ export default function GroupTasksPage() {
     "group_tasks",
     user?.id,
     GROUP_TASK_FILTER_DEFAULTS,
+    { period: { timeframe: "timeframe", value: "selectedDateFilter" } },
   );
 
   const [searchTerm, setSearchTerm] = useState("");
