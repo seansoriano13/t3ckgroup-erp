@@ -1,6 +1,7 @@
 import "@testing-library/jest-dom/vitest"
 import { afterEach, beforeAll } from "vitest"
 import { cleanup } from "@testing-library/react"
+import { __resetSyncedChecklists } from "@/hooks/useSyncedChecklist"
 
 /**
  * What a rendered screen needs on top of the fake Supabase: Testing Library's
@@ -45,5 +46,7 @@ beforeAll(() => {
 })
 
 afterEach(() => {
+  // Checklist save queues live outside React (keyed by task); start each test clean.
   cleanup()
+  __resetSyncedChecklists()
 })

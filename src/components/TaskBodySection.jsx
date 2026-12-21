@@ -185,6 +185,7 @@ export default function TaskBodySection({
                 <FieldBox label="Checklist" className="pl-1 mb-2" />
                 <ChecklistTaskRenderer
                   description={formData.checklist}
+                  syncKey={`task:${task.id}`}
                   isOwner={isOwner}
                   disabled={!canEdit || !isOwner}
                   searchTerm={searchTerm}
@@ -193,13 +194,15 @@ export default function TaskBodySection({
                       ...prev,
                       checklist: newChecklist,
                     }))
-                    executeUpdate(
+                    // Returned so the renderer can send ticks one at a time.
+                    return executeUpdate(
                       {
                         id: task.id,
                         checklist: newChecklist,
                         editedBy: user.id,
                       },
                       true,
+                      { rethrow: true },
                     )
                   }}
                 />

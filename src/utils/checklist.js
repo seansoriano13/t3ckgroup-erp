@@ -23,6 +23,21 @@ function itemExtras(item) {
   return extras;
 }
 
+/**
+ * Hands out ids that never repeat within one checklist: a missing or repeated
+ * id falls back to its position-based id (made unique too if that is taken).
+ */
+function makeUniqueId() {
+  const seen = new Set();
+  return (id, fallback) => {
+    let next = id && !seen.has(id) ? id : fallback;
+    let n = 1;
+    while (seen.has(next)) next = `${fallback}-${n++}`;
+    seen.add(next);
+    return next;
+  };
+}
+
 /** True when a value is structured as an array of group sections. */
 export function isGroupedChecklist(value) {
   if (!Array.isArray(value) || value.length === 0) return false;
@@ -57,11 +72,16 @@ export function parseChecklistGroups(value) {
     if (raw.length === 0) return [];
 
     if (isGroupedChecklist(raw)) {
+      // Ticks are matched by id, so ids must be unique. Older checklists can
+      // hold the same id twice (the editor used to restart its id counter on
+      // every page load), which made one click tick two items. A repeat gets
+      // a fresh, stable id here; the next save writes it back.
+      const uniqueId = makeUniqueId();
       return raw.map((group, gIdx) => ({
-        id: group?.id || `group-${gIdx}`,
+        id: uniqueId(group?.id, `group-${gIdx}`),
         title: typeof group?.title === "string" ? group.title : "",
         items: (Array.isArray(group?.items) ? group.items : []).map((item, iIdx) => ({
-          id: item?.id || `item-${gIdx}-${iIdx}`,
+          id: uniqueId(item?.id, `item-${gIdx}-${iIdx}`),
           text:
             typeof item?.text === "string"
               ? item.text
@@ -75,12 +95,13 @@ export function parseChecklistGroups(value) {
     }
 
     // 2. Flat array of items: [{ text: '...', checked: false }]
+    const uniqueId = makeUniqueId();
     return [
       {
         id: "group-default",
         title: "",
         items: raw.map((item, iIdx) => ({
-          id: item?.id || `item-0-${iIdx}`,
+          id: uniqueId(item?.id, `item-0-${iIdx}`),
           text:
             typeof item?.text === "string"
               ? item.text
@@ -98,12 +119,13 @@ export function parseChecklistGroups(value) {
   if (typeof raw === "object") {
     const items = Array.isArray(raw.items) ? raw.items : [];
     if (items.length === 0 && !raw.title) return [];
+    const uniqueId = makeUniqueId();
     return [
       {
         id: raw.id || "group-default",
         title: typeof raw.title === "string" ? raw.title : "",
         items: items.map((item, iIdx) => ({
-          id: item?.id || `item-0-${iIdx}`,
+          id: uniqueId(item?.id, `item-0-${iIdx}`),
           text:
             typeof item?.text === "string"
               ? item.text
@@ -330,4 +352,44 @@ export function checklistDueDateError(checklist, taskDueDate) {
     .find((i) => i.dueDate && i.dueDate > limit);
   if (!late) return null;
   return `Checklist item "${late.text}" is due after the task's Due Date (${limit}).`;
+}
+
+/**
+ * A stable fingerprint of what a checklist shows: phase titles and each item's
+ * text, tick, due date and remarks, in order. Ids and storage shape (flat or
+ * grouped, string or array) are left out, so two values that look the same on
+ * screen get the same fingerprint.
+ */
+export function checklistSignature(value) {
+  return JSON.stringify(
+    parseChecklistGroups(value).map((g) => [
+      g.title,
+      g.items.map((i) => [i.text, i.checked, i.dueDate || "", i.remarks || ""]),
+    ]),
+  );
+}
+
+/**
+ * Flips the item at a flat position (counted across phases, in order) and
+ * returns the whole list to save: a flat array for a single untitled list,
+ * phases otherwise, as a JSON string like the rest of the inline ticks.
+ */
+export function toggleChecklistAt(value, index) {
+  let count = 0;
+  const groups = parseChecklistGroups(value).map((g) => ({
+    ...g,
+    items: g.items.map((item) =>
+      count++ === index ? { ...item, checked: !item.checked } : item,
+    ),
+  }));
+  if (groups.length === 1 && !groups[0].title?.trim()) {
+    return JSON.stringify(
+      groups[0].items.map((i) => ({
+        text: i.text,
+        checked: i.checked,
+        ...itemExtras(i),
+      })),
+    );
+  }
+  return JSON.stringify(groups);
 }

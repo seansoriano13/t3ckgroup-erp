@@ -5,10 +5,15 @@ import { manilaDayOf } from "@/lib/manilaDate";
 import { Button } from "./ui/button";
 import { Input } from "@/components/ui/input";
 
-let idCounter = 0;
+// Ids are saved with the checklist, so they must not repeat across page
+// loads. A counter that restarts at 1 on every load handed out ids the saved
+// list already used, and one click then ticked two items.
 function createLocalId(prefix) {
-  idCounter += 1;
-  return `${prefix}-${idCounter}`;
+  const random =
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  return `${prefix}-${random}`;
 }
 
 export default function ChecklistTaskInput({

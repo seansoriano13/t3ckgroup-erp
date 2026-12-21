@@ -1,9 +1,9 @@
 [
     {
         "date": "2026-12-21",
-        "time": "18:40",
+        "time": "18:50",
         "title": "One queue for everything to pay on an IPAS",
-        "version": "1.81.0",
+        "version": "1.82.0",
         "modules": [
             "purchasing"
         ],
@@ -16,6 +16,17 @@
             "When you mark Landed Cost final, the app asks about any charges not asked yet and clears them in one click.",
             "The missing files in Your move are now a list with one file per line, instead of one long sentence.",
             "A file attached to a new charge is now saved with it. Before, it was lost and had to be attached again."
+        ]
+    },
+    {
+        "date": "2026-12-21",
+        "time": "18:27",
+        "title": "Checklist ticks stay put",
+        "version": "1.81.0",
+        "changes": [
+            "Ticking an item in a checklist, phased or not, no longer unticks another item, even when you tick several quickly.",
+            "One click now ticks only the item you clicked, also on checklists saved before this fix.",
+            "Ticks are saved one at a time with the newest list last, so a slow save can no longer undo a newer one."
         ]
     },
     {

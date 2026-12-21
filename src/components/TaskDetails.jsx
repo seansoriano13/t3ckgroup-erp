@@ -22,7 +22,7 @@ import RecordWithRail from "@/components/record/RecordWithRail"
 import { useRecordApproval } from "@/components/approval/useRecordApproval"
 import { isTaskClosedOff } from "../constants/journey"
 import { TASK_STATUS } from "../constants/status.js"
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "react-hot-toast"
 import { confirmDeleteToast } from "./ui/CustomToast"
 import { activeChatService } from "../services/tasks/activeChatService"
@@ -61,6 +61,7 @@ export default function TaskDetails({
 
   // 🔥 FULL TASK FETCH: Fetch complete details ONLY when drawer is open
   // This allows the main Dashboard/Task list to be lightweight (no attachments/large remarks)
+  const queryClient = useQueryClient()
   const { data: fullTask } = useQuery({
     queryKey: ["taskDetails", task?.id],
     queryFn: () => taskQueryService.getTaskById(task.id),
@@ -314,7 +315,7 @@ export default function TaskDetails({
   const handleAssigneeChange = (e) =>
     setFormData({ ...formData, loggedById: e.target.value, categoryId: "" })
 
-  const executeUpdate = async (payload, silent = false) => {
+  const executeUpdate = async (payload, silent = false, { rethrow = false } = {}) => {
     // Belt-and-braces: every mutation flows through here, so a held/cancelled
     // task cannot change even if some control slipped past its own gating.
     if (isReadOnly) return
@@ -322,14 +323,24 @@ export default function TaskDetails({
     const toastId = !silent ? toast.loading("Processing...") : undefined
     try {
       await onUpdateTask(payload)
+      // The full-task copy is what this drawer refills its form from (also on
+      // reopen within a minute). A checklist tick must refresh it, or the
+      // next refill puts old ticks back and the next tick saves over them.
+      if (payload?.checklist !== undefined) {
+        queryClient.invalidateQueries({ queryKey: ["taskDetails", payload.id] })
+      }
       if (!silent) {
         toast.success("Task updated!", { id: toastId })
         onClose()
       }
-    } catch {
+    } catch (err) {
       if (!silent) {
         toast.error("Failed to process task", { id: toastId })
         setIsSubmitting(false)
+      }
+      if (rethrow) {
+        if (silent) toast.error("Could not save that tick. Try again.")
+        throw err
       }
     }
   }
