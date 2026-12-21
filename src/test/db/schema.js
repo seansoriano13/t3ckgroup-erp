@@ -456,6 +456,13 @@ function applyAlterTable(sql, registry) {
         /alter\s+table\s+(?:only\s+)?(?:public\.)?"?([a-z_0-9]+)"?\s+alter\s+column\s+"?([a-z_0-9]+)"?\s+drop\s+not\s+null/gi,
     },
     {
+      // `alter column a drop not null, alter column b drop not null, add column c text` is one statement: the first
+      // clause is read by the patterns above, the rest here (20261106130000 changes ipas_charges this way).
+      kind: "moreClauses",
+      regex:
+        /alter\s+table\s+(?:only\s+)?(?:public\.)?"?([a-z_0-9]+)"?\s+(alter\s+column\s+[\s\S]*?);/gi,
+    },
+    {
       kind: "renameTable",
       regex:
         /alter\s+table\s+(?:only\s+)?(?:public\.)?"?([a-z_0-9]+)"?\s+rename\s+to\s+"?([a-z_0-9]+)"?\s*;/gi,
@@ -520,6 +527,13 @@ function applyAlterTable(sql, registry) {
       if (table.columns[statement.payload]) table.columns[statement.payload].default = parseDefault(statement.extra.trim())
     } else if (statement.kind === "dropNotNull") {
       if (table.columns[statement.payload]) table.columns[statement.payload].notNull = false
+    } else if (statement.kind === "moreClauses") {
+      for (const clause of splitTopLevel(statement.payload).slice(1)) {
+        const nullable = clause.trim().match(/^alter\s+column\s+"?([a-z_0-9]+)"?\s+drop\s+not\s+null$/i)?.[1]
+        if (nullable && table.columns[nullable]) table.columns[nullable].notNull = false
+        const added = clause.trim().match(/^add\s+column\s+(?:if\s+not\s+exists\s+)?([\s\S]+)$/i)?.[1]
+        if (added) parseColumn(table, added.trim(), registry)
+      }
     } else if (statement.kind === "renameTable") {
       const newTableName = statement.payload
       registry.tables[newTableName] = table

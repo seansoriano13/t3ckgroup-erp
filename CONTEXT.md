@@ -1131,7 +1131,7 @@ step a person sets: Purchasing, Finance or a Super Admin asks for a payment, say
 much and what for: a down payment, the balance, or a Charge of any kind. Anything that
 needs paying is asked for, and an IPAS may have several asks open at once. People
 make an ask by adding a payment or Charge as "For payment" (not paid yet) rather than
-"Paid already", and see it among the payments until it is paid; its amount, priority
+"Paid already", and see it in the Payment queue until it is paid; its amount, priority
 and note can be changed meanwhile. It has no due date: its priority says how urgent. A supplier
 ask is in the PO's currency; a Charge's ask is in the currency it is billed in.
 Recording the payment or Charge that pays an ask clears it, even for less than was asked
@@ -1143,6 +1143,22 @@ words "For payment" are the IPAS Status's to say, once. DP paid (some paid, a ba
 worked out from the payments recorded, never picked. On-Hold is the IPAS's own.
 _Avoid_: Pending (an old IPAS Status step; here it is Not due yet), Paid (the
 team says Fully paid), Payment Approval (an old IPAS Status step)
+
+**Payment queue**:
+Everything asked for on one IPAS and not paid yet, for the product and for Charges
+alike, most urgent first, in its Payments section. Recording the payment or Charge
+that pays an ask takes it off at once, even while its proof is still missing, and even
+when less was paid than asked. It is one IPAS's own; the Payment Forecast is the list
+across all of them.
+_Avoid_: Payables, Pending payments
+
+**Paid summary**:
+Everything already paid on one IPAS, the product payments and the Charges, with one
+total in pesos, in its Costs section above the Landed Cost. Nothing is added there: a
+new payment or Charge starts in the Payments section, and one that is Paid already
+goes straight here. A paid one is corrected or removed here, by whoever may record
+payments. The Draft Landed Cost under it still counts the unpaid asks (ADR 0059).
+_Avoid_: Payment history, Costs list
 
 **Freight** (on an IPAS):
 What it cost to ship an order, kept in the IPAS's Charges in the currency it was
@@ -1285,12 +1301,14 @@ or 2 approval. Its one exception is section 3, which vouches for the Landed Cost
 a change that moves the Landed Cost clears section 3's Submitted and Approved.
 _Avoid_: Fee (unqualified), Expense, Importation (as a noun)
 
-**Blank Charge**:
-A Charge on an IPAS whose amount is not filled in yet. It counts as zero in the
-Draft Landed Cost, is named in the draft's why line, and keeps Landed Cost a Draft
-until it is filled in or removed. LC Odoo Done cannot be marked while one is
-blank.
-_Avoid_: Empty charge, Missing charge
+**Not asked yet** (a charge):
+A kind of Charge an import usually has, listed under the Payment queue from the day the
+IPAS is raised so nobody forgets it, until someone asks for its payment, records it as
+paid, or says it is not needed. It has no amount, so it counts as zero in the Draft
+Landed Cost, which names it, and is never shown as paid. It hides while its kind is
+asked for or paid, and comes back if that ask is withdrawn. Marking the Landed Cost
+final asks about the ones left and takes them off the list.
+_Avoid_: Blank Charge (the old name), Preset charge, Empty charge, Missing charge
 
 **Transmittal**:
 The numbered slip goods travel on after they are bought — the company's
@@ -1400,15 +1418,15 @@ Freight asked for and not paid yet, at the amount asked; once it is paid, the
 amount paid takes its place. An ask in the PO's currency is turned into pesos at
 the IPAS's Forex rate; one in any other currency at the Reference Rate of the day
 it was asked, and it is left out only when that currency has no rate, which the
-draft says. A Blank Charge counts as zero in the draft. A foreign-currency PO with
+draft says. A charge Not asked yet counts as zero in the draft. A foreign-currency PO with
 nothing paid yet is converted at the Reference Rate of the day the IPAS was
 raised, so the draft always has a figure unless that currency has no rate (ADR
 0060). It is final only while all of these hold: Purchasing has marked it final
 (Computation status LC Odoo Done), at least one payment is recorded and every
-payment has its pesos, no ask is open, and no charge is blank. Purchasing may mark it final with an ask still open; it reads Draft until
+payment has its pesos, no ask is open, and no charge is Not asked yet. Purchasing may mark it final with an ask still open; it reads Draft until
 that ask is paid. An ask opened after it is final turns it back into a Draft.
 The screen says only Draft or Final, with one line saying why a draft is still a
-draft, naming each open ask and each Blank Charge. The basis every
+draft, naming each open ask and the charges Not asked yet. The basis every
 markup and income figure is taken from. Section 3's approval vouches for one
 Landed Cost: when it changes, section 3 is cleared and approved again.
 _Avoid_: Cost, Unit Cost, Acquire Cost, Local Cost, Provisional and Estimate (the

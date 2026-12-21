@@ -38,7 +38,7 @@ describe("the Your move Files line", () => {
     renderWithProviders(<YourMoveFiles ipas={ipas} digest={digest} />);
     const summary = await screen.findByRole("button", { name: /Files: 2 attached, 1 missing/ });
     expect(summary).toHaveAttribute("aria-expanded", "false");
-    expect(screen.getByTestId("ipas-move-files-missing")).toHaveTextContent("Missing: Bill of Lading");
+    expect(within(screen.getByRole("list", { name: "Missing files" })).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Bill of Lading"]);
     expect(screen.queryByRole("region", { name: "Documents" })).not.toBeInTheDocument();
   });
 
