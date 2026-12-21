@@ -174,6 +174,16 @@ describe("stages", () => {
     });
     expect(sors[0]).toMatchObject({ direct: true, short: "Direct request" });
   });
+
+  it("names each Direct request by its title, so one can be searched for among many", () => {
+    const direct = (id, title) =>
+      row({ opportunity_id: null, sales_reference: null, project_title: title, request_id: id, target_id: id });
+    const rows = [direct("pr-1", "Printer ink"), direct("pr-2", "Tent fabric")];
+    const { sors } = buildTracker({ rows, today: TODAY });
+    expect(sors.map((s) => s.name).sort()).toEqual(["Printer ink", "Tent fabric"]);
+    const found = buildTracker({ rows, filters: { search: "tent" }, today: TODAY }).sors;
+    expect(found.map((s) => s.name)).toEqual(["Tent fabric"]);
+  });
 });
 
 describe("next move", () => {
