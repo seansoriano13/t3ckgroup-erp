@@ -802,8 +802,12 @@ The Module carrying purchasing's own work — buying against Purchase Requests, 
 _Avoid_: Procurement, PMS (when meaning the Module)
 
 **Purchase Request**:
-Every request for Purchasing to buy something — whether it comes from a project or not. Holds Requested Items, its own members, and its own Chat, so each request's buying talk stays apart from every other's. Every request has a short number in the Canvass style, PR_0042, from a sequence so a number is never reused; it shows on the request and in the list (searchable by "PR_0042" or "0042"), and Purchasing writes it in a P0's Source Document for a Direct request. A Buyer from Purchasing takes it and buys; nobody approves it first. Every Purchase Request, Project ones included, makes every Purchasing holder a member.
+Every request for Purchasing to buy something — whether it comes from a project or not. Holds Requested Items, its own members, and its own Chat, so each request's buying talk stays apart from every other's. Every request has a short number in the Canvass style, PR_0042, from a sequence so a number is never reused; it shows on the request and in the list (searchable by "PR_0042" or "0042"), and Purchasing writes it in a P0's Source Document for a Direct request. A Buyer from Purchasing takes it and buys, once its items have Request approval; buying before it only warns. Every Purchase Request, Project ones included, makes every Purchasing holder a member.
 _Avoid_: Procurement Request, Requisition, PR Batch, Non-SOR Purchase Request
+
+**Request approval**:
+A yes from the Request approver list (Ma'am Grace, and whoever covers for her) that what a Purchase Request asks for should be bought — the need, not the price. One yes per request, asked for the moment the request is opened (a Project request when its Stage Action opens it), so it comes before Purchasing canvasses; the approvers are told then and find it in the Approval Center. She approves, or declines with a reason, and may change her answer; the Requesters and the Buyer are told either way. A yes is final for the request: items added or edited later are covered. A request an approver opens is approved by opening it. A request stops waiting only when she answers or its deal is Lost; an item being in stock (Available) does not settle it. Every Purchase Request has it, Project and Direct alike, in its own approval section, and being on the list lets one open every Purchase Request. It never stops the Buyer: buying without a yes, or after a decline, asks first and records who went ahead. Given in the app, not on paper.
+_Avoid_: PR sign, Canvass sign-off (a removed step), Payment Approval (an IPAS step), Section 1 approval (the IPAS's)
 
 **Project** (a Purchase Request's kind):
 A Purchase Request for one SOR — at most one per SOR, opened by a Stage Action, showing the SOR's reference. Opened as early as Sales' first "do we carry this?" and at the latest by award; the same request then carries the buying after award, so a product question and the order it becomes stay on one record. Its purchasing members also see the SOR's Stage Visit it was opened in; any other member sees only the request and the SOR's locked header.
@@ -938,6 +942,45 @@ _Avoid_: Draft Matrix, Scenario, What-if, Alternative Costing
 **Canvasser**:
 The purchaser who owns a Canvass, defaulting to the Purchase Request's Buyer, changeable by Purchasing, and the name printed as "Canvassed by". Ownership, not access: every employee with Purchasing access reads every Canvass, and the Canvasser is who answers for this one. Research runs over days and people go on leave, so the paper names whoever holds it now rather than whoever opened it; the creator stays in the audit trail.
 _Avoid_: Assignee, Creator, Canvassed by (as the field name), Buyer (a Purchase Request's role)
+
+**Accreditation**:
+An outside company's application to be trusted by T3CK: the documents it sends, our
+checks of them, and the decision. A Supplier Accreditation is for a company we buy
+from; a Dealer Accreditation is for a company that buys from us. Construction
+Supplier is a kind of supplier that owes extra papers. It starts only from an
+Accreditation Invite. Accreditation never stops a purchase: an unaccredited
+supplier shows a "Not accredited" warning only.
+_Avoid_: SAP (the name of another ERP), DAP, Vendor accreditation, Registration
+
+**Accreditation Invite**:
+The private link Purchasing sends one company so it can apply, tied to its Odoo
+supplier when it has one. The same link lets the company follow its Accreditation
+Status and send papers again. There is no open sign-up.
+_Avoid_: Registration link, Sign-up, Portal account
+
+**Dealer**:
+A company that buys from T3CK, applying through Dealer Accreditation, tied to the
+planned online store. Not a supplier.
+_Avoid_: Reseller, Partner, Customer (alone)
+
+**Accreditation Status**:
+Where an Accreditation stands: Submitted, Under Review, Returned (the applicant
+must fix and send again), For Approval, Approved, Rejected, or Expired (a required
+document passed its expiry date).
+_Avoid_: In Progress, For Review, Pending
+
+**Accreditation Document**:
+One paper an applicant sends, in one of three groups: Legal & Business
+Registration, Tax & Financial Documents, or Company Profile, Capabilities &
+Compliance. Each is required or optional per applicant kind, may carry an expiry
+date, and comes from a list the business edits. Distinct from a Compliance
+Requirement, a government clearance an order needs.
+_Avoid_: Requirement (alone), Attachment
+
+**Certificate of Accreditation**:
+The printable proof an Approved Accreditation gives: company, kind, certificate
+number, approval date and valid-until date.
+_Avoid_: Certification, Accreditation letter
 
 ### Philippine Government Procurement
 
@@ -1261,8 +1304,9 @@ pictures; one person may fill both (spec #251). Received in Odoo by and two Chec
 naming the purchase order line and the SOR (Project Name) it is for, because one
 delivery is often split across slips and one slip often carries several orders. A
 line rated NA still lets the slip close — the check happened — and a replacement
-comes on a new Transmittal. It carries goods, not papers; documents for Finance
-travel on the IPAS document list. Deliveries to the client are not transmittals;
+comes on a new Transmittal. It carries goods, not papers; the one paper it
+holds is the supplier's Packing List that came with them. Documents for
+Finance travel on the IPAS document list. Deliveries to the client are not transmittals;
 they stay in Odoo.
 _Avoid_: Transmittal Form (when meaning the record), Delivery Receipt, Gate Pass,
 TSR or Technical Service Report (Technical's check is the Transmittal's Technical
