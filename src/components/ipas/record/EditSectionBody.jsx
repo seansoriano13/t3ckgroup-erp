@@ -16,6 +16,7 @@ import { optionsForPicker } from "@/utils/ipasPayments";
 import { formatDate } from "@/utils/formatDate.js";
 import { Embedded, Field, GroupTitle, PickField, ReadValue, Tick } from "./FormFields";
 import { GRID } from "./formHelpers";
+import PaymentQueue from "./PaymentQueue";
 import { BankFields, ChargesFields, CostingFields, DocumentsFields, FreightField, PaymentsFields, WithholdingField } from "./MoneyFields";
 import { actualCheckingStampable } from "./editFormModel";
 
@@ -25,6 +26,16 @@ export const EDITABLE_SECTIONS = new Set(["order", "payments", "costs", "deliver
 /** The typed sections' bodies: `form` and `set(key, value)` come from the form. */
 function PartBody({ sectionKey, ipas, form, set, blocks, disabled, onEditPurpose, money }) {
   const odoo = (key) => ipas.overrides?.[key]?.odoo;
+  const moneyRows = {
+    ipas,
+    form,
+    rows: money?.rows,
+    fresh: money?.fresh,
+    canRecord: Boolean(money?.can?.record),
+    onRemoveSaved: money?.onRemoveSaved,
+    request: money?.request ?? null,
+    onRequestHandled: money?.onRequestHandled,
+  };
   switch (sectionKey) {
     case "header":
       return (
@@ -75,39 +86,22 @@ function PartBody({ sectionKey, ipas, form, set, blocks, disabled, onEditPurpose
           </div>
         </div>
       );
-    case "payments-only":
+    // 2 · Payments: the queue to read, then the new payments and charges being typed, and the account they go to.
+    case "queue":
       return (
         <div className="space-y-6">
-          <PaymentsFields
-            ipas={ipas}
-            form={form}
-            rows={money.rows}
-            fresh={money.fresh}
-            canRecord={money.can.record}
-            onRemoveSaved={money.onRemoveSaved}
-            onEditAsk={money.onEditAsk}
-            onWithdrawAsk={money.onWithdrawAsk}
-            recordingAsk={money.recordingAsk}
-            onRecordingHandled={money.onRecordingHandled}
-          />
+          <PaymentQueue ipas={ipas} editing />
+          <PaymentsFields {...moneyRows} />
+          <ChargesFields {...moneyRows} />
           <BankFields ipas={ipas} form={form} set={set} canChange={money.can.change} />
         </div>
       );
-    case "finance":
+    // 3 · Costs: what is already paid, to correct.
+    case "paid":
       return (
         <div className="space-y-6">
-          <ChargesFields
-            ipas={ipas}
-            form={form}
-            rows={money.rows}
-            fresh={money.fresh}
-            canRecord={money.can.record}
-            onRemoveSaved={money.onRemoveSaved}
-            onEditAsk={money.onEditAsk}
-            onWithdrawAsk={money.onWithdrawAsk}
-            recordingAsk={money.recordingAsk}
-            onRecordingHandled={money.onRecordingHandled}
-          />
+          <PaymentsFields {...moneyRows} saved />
+          <ChargesFields {...moneyRows} saved />
         </div>
       );
     case "documents-only":
@@ -228,8 +222,8 @@ function PartBody({ sectionKey, ipas, form, set, blocks, disabled, onEditPurpose
 /** Each screen section's typed parts, in reading order (1 Order … 5 Documents). */
 const PARTS = {
   order: ["purchasing", "sales", "header"],
-  payments: ["payments-only"],
-  costs: ["finance", "costing"],
+  payments: ["queue"],
+  costs: ["paid", "costing"],
   delivery: ["logistics", "status"],
   documents: ["documents-only"],
 };

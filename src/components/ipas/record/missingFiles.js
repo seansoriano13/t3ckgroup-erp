@@ -11,7 +11,7 @@ export function missingRequiredFiles({ ipas, digest }) {
   const labels = [...(byPart.purchasing ?? []), ...(byPart.finance ?? []), ...(byPart.costing ?? []), ...(byPart.filing ?? [])];
   const out = labels.map((label) => ({
     label,
-    section: label.startsWith("Proof of payment") ? "payments" : "documents",
+    section: label.startsWith("Proof of payment") ? "costs" : "documents",
   }));
   for (const charge of chargesLackingFile(ipas)) out.push({ label: "Charge file", section: "costs", id: charge.id });
   return out;

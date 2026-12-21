@@ -55,7 +55,9 @@ import { undoableSuccessToast } from "../../../components/ui/CustomToast";
 import { useAuth } from "../../../context/AuthContext";
 import { getPermissionContext } from "../../../utils/permissions";
 import { ipasErrorMessage, odooRefreshMoved } from "../../../utils/ipas";
-import { askLine, askPurposeLocks } from "../../../utils/ipasPaymentAsk";
+import { askLine, askPurposeLocks, askWhat } from "../../../utils/ipasPaymentAsk";
+import { isBlankCharge } from "../../../utils/ipasDocuments";
+import { notAskedYet } from "../../../utils/ipasPaymentQueue";
 import IpasStatusControl from "../../../components/ipas/IpasStatusControl";
 import IpasStatusRemark from "../../../components/ipas/IpasStatusRemark";
 import IpasComplianceLine from "../../../components/ipas/IpasComplianceLine";
@@ -91,6 +93,11 @@ import {
 } from "../../../constants/ipas";
 
 const LIST_PATH = "/purchasing/ipas";
+
+/** A new charge is saved before its file; when only the file failed, the charge stays and this says so. */
+function sayFileNotSaved(charge) {
+  if (charge?.fileNotSaved) toast.error("The charge is saved, but its file is not. Attach it in 3 · Costs.", { duration: 8000 });
+}
 
 const HEADER_LABELS = {
   [IPAS_HEADER_FIELD.SUPPLIER_CONTACT]: "Supplier's name",
@@ -188,8 +195,11 @@ function IpasPage({ onClose }) {
   const [holding, setHolding] = useState(false);
   const [editingAsk, setEditingAsk] = useState(null); // the open ask being changed from its grey row (#1225)
   const [askingPayment, setAskingPayment] = useState(false); // opened by picking For Payment (2026-11-27)
-  // "Record as paid" on a grey row: the edit form opens on its section with a new row filled from this ask.
-  const [recordingAsk, setRecordingAsk] = useState(null); // { section: "payments" | "costs", ask }
+  // What the edit form starts on when a button of the read view opened it: { add: "payments" | "charges" } for a new
+  // row in 2 · Payments, { show: <row id> } for a paid row's pencil in 3 · Costs.
+  const [editRequest, setEditRequest] = useState(null);
+  // Marking Landed Cost final while some usual charges were never asked for: { status, from } while it asks (ADR 0063).
+  const [finalizing, setFinalizing] = useState(null);
   // A failed move, shown at the place it was started (card or drawer footer), with Retry.
   const [failure, setFailure] = useState(null);
   // The IPAS this viewer just signed, so the card can point at the next one waiting for them.
@@ -220,7 +230,7 @@ function IpasPage({ onClose }) {
     if (editKey) sawEditKey.current = true;
     else if (sawEditKey.current) {
       sawEditKey.current = false;
-      setRecordingAsk(null);
+      setEditRequest(null);
     }
   }, [editKey]);
   const editedKey = useRef(null);
@@ -587,45 +597,18 @@ function IpasPage({ onClose }) {
   });
 
   const remove = useMutation({
-    mutationFn: async ({ type, row, rows }) => {
-      if (type === "blank-charges") {
-        // Same single-remove call per charge; Landed Cost is worked out once, in onSuccess.
-        for (const charge of rows) await ipasService.removeCharge(charge.id);
-        return;
-      }
-      return type === "payment" ? ipasService.removePayment(row.id) : ipasService.removeCharge(row.id);
-    },
-    onMutate: ({ type, row, rows }) => {
+    // "reminder" is a charge not asked yet that is not needed: the same removal, said in its own words.
+    mutationFn: ({ type, row }) => (type === "payment" ? ipasService.removePayment(row.id) : ipasService.removeCharge(row.id)),
+    onMutate: ({ type, row }) => {
       setRemoving(null);
-      return {
-        rollback: patchCache(
-          type === "blank-charges"
-            ? optimistic.removeCharges(rows.map((charge) => charge.id))
-            : type === "payment"
-              ? optimistic.removePayment(row.id)
-              : optimistic.removeCharge(row.id),
-        ),
-      };
+      return { rollback: patchCache(type === "payment" ? optimistic.removePayment(row.id) : optimistic.removeCharge(row.id)) };
     },
-    onSuccess: (_, { type, rows }) => {
-      toast.success(
-        type === "blank-charges"
-          ? `${rows.length} blank ${rows.length === 1 ? "charge" : "charges"} removed.`
-          : type === "payment"
-            ? "Payment removed."
-            : "Charge removed.",
-      );
+    onSuccess: (_, { type, row }) => {
+      toast.success(type === "payment" ? "Payment removed." : type === "reminder" ? `${row.kindLabel ?? "The charge"} is off the list.` : "Charge removed.");
       changed();
       if (type === "payment") refreshIpasList(queryClient);
     },
     onError: (error, vars, context) => {
-      if (vars.type === "blank-charges") {
-        // Some charges may already be gone on the server: don't roll them back. Say why and
-        // read the IPAS again; the button then lists whatever blank charges are left.
-        toast.error(ipasErrorMessage(error));
-        changed();
-        return;
-      }
       context?.rollback?.();
       failChange(error, () => remove.mutate(vars));
     },
@@ -774,7 +757,7 @@ function IpasPage({ onClose }) {
         const { isPhpPo } = plan.payments;
         for (const item of plan.payments.add) await once(item.key, () => ipasService.addPayment(id, item.values, { isPhpPo }));
         for (const item of plan.payments.update) await once(item.key, () => ipasService.updatePayment(item.id, item.values, { isPhpPo }));
-        for (const item of plan.charges.add) await once(item.key, () => ipasService.addCharge(id, item.values));
+        for (const item of plan.charges.add) await once(item.key, async () => sayFileNotSaved(await ipasService.addCharge(id, item.values)));
         for (const item of plan.charges.update) await once(item.key, () => ipasService.fillCharge(item.id, item.values));
         for (const item of plan.documents.add) await once(item.key, () => ipasService.addDocument(id, item.choice));
         for (const item of plan.documents.update) {
@@ -842,6 +825,30 @@ function IpasPage({ onClose }) {
       failChange(error, () => locate.mutate(optionId));
     },
   });
+
+  // A payment, a charge or an ask was saved from the queue: resolves once the IPAS is read again, so its row is gone.
+  const moneyChanged = () => {
+    setChangeFailure(null);
+    markIpasListStale(queryClient);
+    refreshIpasList(queryClient);
+    return queryClient.invalidateQueries({ queryKey: ipasKey(id) });
+  };
+
+  // The database marks Landed Cost final only when no charge is blank. Whatever reminder is left (the ones the person
+  // just said are not needed, and those hidden behind an ask or a paid charge of their kind) goes first.
+  const markComputationStatus = async (computationStatus, from) => {
+    if (isLandedCostFinal(computationStatus)) {
+      const blanks = (queryClient.getQueryData(ipasKey(id))?.charges ?? []).filter(isBlankCharge);
+      try {
+        for (const charge of blanks) await ipasService.removeCharge(charge.id);
+      } catch (error) {
+        changed();
+        failMove(error, from, () => markComputationStatus(computationStatus, from));
+        return;
+      }
+    }
+    setStatus.mutate({ computationStatus, from, undoTo: ipas.computationStatus });
+  };
 
   const cancel = useMutation({
     mutationFn: () => ipasService.cancel(id, reason),
@@ -1012,14 +1019,40 @@ function IpasPage({ onClose }) {
     pickFreight: (optionId) => pick.mutate({ freightServiceId: optionId }),
     editAsk: setEditingAsk,
     withdrawAsk: (ask) => withdrawAsk.mutateAsync(ask.id).catch((error) => toast.error(ipasErrorMessage(error))),
-    recordAsk: (section, ask) => {
-      setRecordingAsk({ section, ask });
-      openEdit(section);
+    // 2 · Payments, the queue (ADR 0063). A row's own form saves at once; the row leaves when the IPAS is read again.
+    recordPaid: async ({ ask = null, reminder = null }, list, values, isPhpPo) => {
+      try {
+        // A usual charge paid without asking fills its own reminder; anything else is a new payment or charge.
+        if (reminder) await ipasService.fillCharge(reminder.id, values);
+        else if (list === "charges") sayFileNotSaved(await ipasService.addCharge(id, values));
+        else await ipasService.addPayment(id, values, { isPhpPo });
+      } catch (error) {
+        // Part of it may be stored (a charge is saved before its file): the toast stays even if the row leaves.
+        toast.error(ipasErrorMessage(error));
+        changed();
+        throw error;
+      }
+      await moneyChanged();
+      toast.success(`${ask ? askWhat(ask) : (reminder.kindLabel ?? "The charge")} is paid. It's in 3 · Costs now.`);
     },
+    askCharge: async (values) => {
+      await ipasService.askForPayment(id, values);
+      await moneyChanged();
+      toast.success("Payment asked.");
+    },
+    dropReminder: (charge) => remove.mutate({ type: "reminder", row: charge }),
+    addMoney: (list) => {
+      setEditRequest({ add: list });
+      openEdit("payments");
+    },
+    editPaid: (rowId) => {
+      setEditRequest({ show: rowId });
+      openEdit("costs");
+    },
+    showSection: sections.show,
     removePayment: (payment) => setRemoving({ type: "payment", row: payment }),
     tickSheet: (field, value) => tickSheet.mutate({ field, value }),
     removeCharge: (charge) => setRemoving({ type: "charge", row: charge }),
-    removeBlankCharges: (rows) => setRemoving({ type: "blank-charges", rows }),
     tickDocument: (document, side, value) => tick.mutate({ document, side, value }),
     // attach's onError has already toasted the reason; the catch keeps the rejection from escaping.
     attach: (document, file) => attach.mutateAsync({ document, file }).catch(() => {}),
@@ -1029,8 +1062,10 @@ function IpasPage({ onClose }) {
     pickLocation: (optionId) => locate.mutate(optionId),
     stamp: () => stamp.mutate(true),
     clearStamp: () => stamp.mutate(false),
-    setComputationStatus: (computationStatus, from) =>
-      setStatus.mutate({ computationStatus, from, undoTo: ipas.computationStatus }),
+    setComputationStatus: (computationStatus, from) => {
+      if (isLandedCostFinal(computationStatus) && notAskedYet(ipas).length > 0) setFinalizing({ computationStatus, from });
+      else markComputationStatus(computationStatus, from);
+    },
     setSplit: (landedCostSplit) => pick.mutate({ landedCostSplit }),
     setMarkup: (values) => setMarkup.mutate(values),
     prepare: (section, from) => signoff.mutate({ section, role: IPAS_SIGNOFF_ROLE.PREPARED, from }),
@@ -1281,10 +1316,8 @@ function IpasPage({ onClose }) {
                 onSave={(plan) => saveAll.mutateAsync(plan)}
                 onEditPurpose={canChange && !ipas.sors?.length ? on.editPurpose : null}
                 onRemoveSaved={(type, row) => setRemoving({ type, row })}
-                onEditAsk={on.editAsk}
-                onWithdrawAsk={on.withdrawAsk}
-                recordingAsk={recordingAsk}
-                onRecordingHandled={() => setRecordingAsk(null)}
+                request={editRequest}
+                onRequestHandled={() => setEditRequest(null)}
                 onRemoveDocument={setRemovingDocument}
                 onSuggest={() => suggest.mutate()}
                 notice={editNotice}
@@ -1350,13 +1383,7 @@ function IpasPage({ onClose }) {
       <ConfirmDialog
         open={removing !== null}
         onOpenChange={(next) => !next && setRemoving(null)}
-        title={
-          removing?.type === "payment"
-            ? "Remove this payment?"
-            : removing?.type === "blank-charges"
-              ? `Remove ${removing.rows.length} blank ${removing.rows.length === 1 ? "charge" : "charges"}?`
-              : "Remove this charge?"
-        }
+        title={removing?.type === "payment" ? "Remove this payment?" : "Remove this charge?"}
         description={`It leaves the IPAS and Landed Cost is worked out again. The history keeps what was removed.${
           paidAsk ? ` It paid this ask: ${askLine(paidAsk, ipas.currency)}. That ask stays closed; ask again if it still needs paying.` : ""
         }`}
@@ -1365,6 +1392,22 @@ function IpasPage({ onClose }) {
         tone="destructive"
         onConfirm={() => removing && remove.mutate(removing)}
       />
+
+      <ConfirmDialog
+        open={finalizing !== null}
+        onOpenChange={(next) => !next && setFinalizing(null)}
+        title="Mark Landed Cost final?"
+        description="Nobody asked for these charges yet. If this order doesn't need them, marking it final takes them off the list."
+        confirmLabel="Not needed, mark final"
+        cancelLabel="Go back"
+        onConfirm={() => finalizing && markComputationStatus(finalizing.computationStatus, finalizing.from)}
+      >
+        <ul className="list-disc space-y-1 pl-5 text-sm text-foreground" aria-label="Not asked yet">
+          {notAskedYet(ipas).map((charge) => (
+            <li key={charge.id}>{charge.kindLabel ?? "Charge"}</li>
+          ))}
+        </ul>
+      </ConfirmDialog>
 
       <EditValueDialog
         open={overriding !== null}

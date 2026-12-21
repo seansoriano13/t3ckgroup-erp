@@ -26,10 +26,8 @@ export default function EditableSections({
   onSave,
   onEditPurpose,
   onRemoveSaved,
-  onEditAsk,
-  onWithdrawAsk,
-  recordingAsk,
-  onRecordingHandled,
+  request,
+  onRequestHandled,
   onRemoveDocument,
   onSuggest,
   notice,
@@ -47,7 +45,7 @@ export default function EditableSections({
   const missingFiles = missingRequiredFiles({ ipas, digest });
 
   const edit = editKey
-    ? { ...editor, ipas, can, focusKey: editKey, onEditPurpose, money: { onRemoveSaved, onEditAsk, onWithdrawAsk, recordingAsk, onRecordingHandled, onRemoveDocument, onSuggest } }
+    ? { ...editor, ipas, can, focusKey: editKey, onEditPurpose, money: { onRemoveSaved, request, onRequestHandled, onRemoveDocument, onSuggest } }
     : null;
 
   return (
