@@ -68,6 +68,14 @@ describe("journeyFor: Finance (#937)", () => {
     expect(journey.headline).toContain("Attach the files");
   });
 
+  it("lists the missing files and proofs one by one, and nothing once they are in", () => {
+    const missing = digest({ docs: { missingByPart: { purchasing: ["Proforma Invoice", "Packing List"], finance: ["Proof of payment of Oct 1, 2026", "Proof of payment of Oct 1, 2026"], costing: [], filing: ["BL or Waybill"] } } });
+    const journey = run({ dig: missing });
+    expect(item(journey, "files")).toMatchObject({ line: "Still missing:", list: ["Proforma Invoice", "Packing List", "BL or Waybill"] });
+    expect(item(journey, "proof")).toMatchObject({ line: "Still missing:", list: ["Proof of payment of Oct 1, 2026 (×2)"] });
+    expect(item(run(), "files")).toMatchObject({ line: "Every required file is attached.", list: [] });
+  });
+
   it("lets Purchasing attach the other files", () => {
     const journey = run({ dig: missingProof, can: { change: true, record: true } });
     expect(item(journey, "files").action).toMatchObject({ section: "documents" });

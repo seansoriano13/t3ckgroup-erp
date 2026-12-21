@@ -14,6 +14,7 @@
             "If you add a payment or charge that is already in the queue, the form tells you and lets you use that request, so nothing is paid twice.",
             "The usual import charges are now listed under the queue as Not asked yet. For each one you can ask for payment, record it as paid, or mark it as not needed.",
             "When you mark Landed Cost final, the app asks about any charges not asked yet and clears them in one click.",
+            "The missing files in Your move are now a list with one file per line, instead of one long sentence.",
             "A file attached to a new charge is now saved with it. Before, it was lost and had to be attached again."
         ]
     },

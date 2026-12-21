@@ -45,6 +45,15 @@ function Item({ item, number, locked, onAct, onGo, busy }) {
           <p className="mt-0.5 text-xs text-muted-foreground">
             {done && item.links?.length > 0 ? <RecordLinks links={item.links} /> : item.line}
           </p>
+          {!done && item.list?.length > 0 && (
+            <ul className="mt-0.5 list-disc space-y-0.5 pl-4 text-xs text-foreground marker:text-muted-foreground" aria-label={`${item.label}: still missing`}>
+              {item.list.map((entry) => (
+                <li key={entry} className="break-words">
+                  {entry}
+                </li>
+              ))}
+            </ul>
+          )}
           {item.warning && !done && <p className="mt-1 text-xs font-medium text-red-11">{item.warning}</p>}
           {!done && (
             <p className={`mt-1 text-xs ${item.who.empty ? "font-medium text-red-11" : "text-muted-foreground"}`}>
