@@ -23,6 +23,7 @@ import { complianceViewOfIpas, complianceWarning } from "@/utils/ipasCompliance"
 import { ipasFigures } from "@/utils/ipasFigures";
 import { filingChecklist, fileRulesOf, missingDocumentsByPart } from "@/utils/ipasDocuments";
 import { FILING_STATUS, SIGNOFF_STATUS, isLandedCostFinal } from "@/utils/ipasSignoffs";
+import { notAskedYetNames, paidCharges } from "@/utils/ipasPaymentQueue";
 import { formatDay } from "@/utils/ipasPayments";
 import { forexRate, LANDED_COST_MARK_LABEL, landedCostMarkLabel, landedCostOpenAsks, landedCostWhy } from "@/utils/landedCost";
 import { formatDate } from "@/utils/formatDate.js";
@@ -59,6 +60,8 @@ export function digestIpas(ipas, signerLists = null) {
   // Money. Headline amounts live in the figures only; rows say what their section holds.
   const sum = ipas.paymentSummary;
   const lc = ipas.landedCost;
+  // Paid charges only: one not asked yet is a reminder, not a charge.
+  const charged = paidCharges(ipas).length;
   const poTotal = ipas.lines.reduce((total, line) => total + (Number(line.price_subtotal) || 0), 0);
   const money = {
     currency: ipas.currency,
@@ -70,14 +73,14 @@ export function digestIpas(ipas, signerLists = null) {
     paidText: sum.count > 0 ? formatAmount(sum.paid, ipas.currency) : "—",
     paymentCount: sum.count,
     debitedPhpText: sum.count > 0 ? pesos(sum.totalDebitedPhp) : "—",
-    chargeCount: ipas.charges.length,
-    chargesPhpText: ipas.charges.length > 0 ? pesos(sum.chargesPhp) : "—",
+    chargeCount: charged,
+    chargesPhpText: charged > 0 ? pesos(sum.chargesPhp) : "—",
     missingPhp: sum.missingPhp,
     landedStatus: lc.status,
     landedPhp: lc.totals?.landedPhp ?? null,
     // The one mark and its why line (#1643): Draft or Final, said the same wherever the figure shows.
     landedMark: landedCostMarkLabel(lc),
-    landedWhy: landedCostWhy(lc),
+    landedWhy: landedCostWhy(lc, notAskedYetNames(ipas)),
     landedOpenAsks: landedCostOpenAsks(lc),
     landedFigureText: lc.totals ? pesos(lc.totals.landedPhp) : "Not available yet",
     landedText: lc.totals ? `${pesos(lc.totals.landedPhp)} (${landedCostMarkLabel(lc)})` : "Not available yet",
@@ -150,9 +153,7 @@ export function digestIpas(ipas, signerLists = null) {
       ipas.ganttChart ? "Gantt Chart ticked" : null,
     ]),
     finance: join([
-      ipas.charges.length > 0
-        ? `${plural(ipas.charges.length, "charge", "charges")}, ${pesos(sum.chargesPhp)}`
-        : "no charges yet",
+      charged > 0 ? `${plural(charged, "charge", "charges")}, ${pesos(sum.chargesPhp)}` : "no charges yet",
       `documents ${docs.ticked} of ${docs.total} in hand`,
       ipas.canReadBankDetails
         ? ipas.bankDetails
@@ -180,6 +181,7 @@ export function digestIpas(ipas, signerLists = null) {
   };
 
   // The screen's sections (1 Order … 6 Sign-offs): one line each, what it holds.
+  const queue = paymentsProgress(ipas);
   const missingFiles = Object.values(docs.missingByPart).flat();
   const prepared = [s1, s3, s6].every((state) => state?.prepared || state?.approved);
   const approvedAll = [s1, s3, s6].every((state) => state?.approved);
@@ -192,11 +194,13 @@ export function digestIpas(ipas, signerLists = null) {
       ipas.sors.length > 0 ? ipas.sors.map((sor) => sor.salesReference).join(", ") : null,
     ]),
     payments: join([
-      sum.count > 0 ? `${plural(sum.count, "payment", "payments")}, ${money.paidText} paid` : "no payments yet",
+      queue.toPay > 0 ? `${queue.toPay} for payment` : sum.count > 0 ? "nothing to pay" : "no payments yet",
+      queue.notAsked > 0 ? `${queue.notAsked} not asked yet` : null,
       ipas.canReadBankDetails ? (ipas.bankDetails ? (ipas.bankDetails.flagged ? "account # changed" : "bank details in") : "no bank details") : null,
     ]),
     costs: join([
-      ipas.charges.length > 0 ? `${plural(ipas.charges.length, "charge", "charges")}, ${pesos(sum.chargesPhp)}` : "no charges",
+      sum.count > 0 ? `${plural(sum.count, "payment", "payments")}, ${money.paidText} paid` : "nothing paid to the supplier",
+      charged > 0 ? `${plural(charged, "charge", "charges")}, ${pesos(sum.chargesPhp)}` : "no charges",
       money.landedPhp === null ? "Landed Cost not worked out yet" : `Landed Cost ${money.landedText}`,
     ]),
     delivery: join([
@@ -237,7 +241,7 @@ export function digestIpas(ipas, signerLists = null) {
     computationStatus: ipas.computationStatus,
     docs,
     order: orderProgress(ipas),
-    paymentsProgress: paymentsProgress(ipas),
+    paymentsProgress: queue,
     status: statusNow,
     lines,
     lastEvent,

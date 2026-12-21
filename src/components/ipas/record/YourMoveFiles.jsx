@@ -96,9 +96,16 @@ export default function YourMoveFiles({ ipas, digest }) {
         </p>
       )}
       {files.missing.length > 0 && (
-        <p className="mt-0.5 pl-6 text-xs text-red-11" data-testid="ipas-move-files-missing">
-          Missing: {files.missing.join(", ")}
-        </p>
+        <div className="mt-0.5 pl-6 text-xs text-red-11" data-testid="ipas-move-files-missing">
+          <p>Missing:</p>
+          <ul className="mt-0.5 list-disc space-y-0.5 pl-4" aria-label="Missing files">
+            {files.missing.map((label) => (
+              <li key={label} className="break-words">
+                {label}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {hasList && (
         <Reveal open={open} id={panelId} className="pl-6 pt-1">

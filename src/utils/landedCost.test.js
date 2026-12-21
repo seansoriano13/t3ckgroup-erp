@@ -55,12 +55,18 @@ describe("the mark Landed Cost carries (#1643, ADR 0059)", () => {
     expect(landedCostOpenAsks(draft(asks([{ kind: "Balance", counted: false, inPool: false }])))).toMatchObject({ count: 1, counted: 0, leftOut: 0, supplier: 1 })
   })
 
-  it("names each blank charge, counted as zero (ADR 0060)", () => {
+  it("names up to three charges not asked yet, counts more, and counts them as zero (ADR 0060, ADR 0063)", () => {
     const blank = (kinds) => ({ blankCharges: { count: kinds.length, items: kinds.map((kind) => ({ chargeId: kind, kind })) } })
-    expect(landedCostWhy(draft(blank(["Docs Stamp"])))).toBe("Draft because Docs Stamp is blank and counted as zero.")
+    expect(landedCostWhy(draft(blank(["Docs Stamp"])))).toBe("Draft because Docs Stamp is not asked yet and counted as zero.")
     expect(landedCostWhy(draft(blank(["Docs Stamp", "Delivery Fee", "Truck Rental"])))).toBe(
-      "Draft because Docs Stamp, Delivery Fee and Truck Rental are blank and counted as zero.",
+      "Draft because Docs Stamp, Delivery Fee and Truck Rental are not asked yet and counted as zero.",
     )
+    expect(landedCostWhy(draft(blank(["Docs Stamp", "Delivery Fee", "Truck Rental", "Freight"])))).toBe(
+      "Draft because 4 charges are not asked yet and counted as zero.",
+    )
+    // The record says which are really still to ask: a kind already asked for or paid is left out.
+    expect(landedCostWhy(draft(blank(["Docs Stamp", "Truck Rental"])), ["Truck Rental"])).toBe("Draft because Truck Rental is not asked yet and counted as zero.")
+    expect(landedCostWhy(draft(blank(["Docs Stamp"])), [])).toBeNull()
     expect(landedCostBlankCharges(draft(blank(["Docs Stamp", "Truck Rental"])))).toEqual({ count: 2, names: ["Docs Stamp", "Truck Rental"] })
     expect(landedCostBlankCharges(final)).toEqual({ count: 0, names: [] })
   })
@@ -80,7 +86,7 @@ describe("the mark Landed Cost carries (#1643, ADR 0059)", () => {
       }),
     )
     expect(why).toBe(
-      "Draft because Freight is not paid yet and counted at the amount asked; Docs Stamp and Truck Rental are blank and counted as zero; a payment has no pesos taken from the bank yet; and it is not marked final yet.",
+      "Draft because Freight is not paid yet and counted at the amount asked; Docs Stamp and Truck Rental are not asked yet and counted as zero; a payment has no pesos taken from the bank yet; and it is not marked final yet.",
     )
   })
 

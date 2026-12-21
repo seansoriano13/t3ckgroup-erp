@@ -1,9 +1,6 @@
-// When "1 · Order" and "2 · Payments" are done, in one place (#923). The section rows read
-// these through the digest; the proof rule is the same one the rail's "Attach the files" step
-// uses (paymentsLackingProof via missingDocumentsByPart), so they never disagree.
+// When "1 · Order" and "2 · Payments" are done, in one place (#923). The section rows read these through the digest.
 
-import { paymentsLackingProof } from "@/utils/ipasDocuments";
-import { isPhpCurrency } from "@/utils/landedCost";
+import { notAskedYet, paymentQueue } from "@/utils/ipasPaymentQueue";
 
 const filled = (value) => value !== null && value !== undefined && String(value).trim() !== "";
 
@@ -17,18 +14,15 @@ export function orderProgress(ipas) {
   return { done: missing.length === 0, missing, detail: missing.length === 0 ? "Filled in" : `Needs ${missing.join(", ")}` };
 }
 
-/** Payments is done when every payment has its proof (and, on a foreign PO, its Pesos taken from the bank). */
+/**
+ * Payments is a queue (ADR 0063): done once something is paid and nothing waits in it, asked for or not asked yet.
+ * A missing proof or missing pesos is said by the paid rows in 3 · Costs and by the rail.
+ */
 export function paymentsProgress(ipas) {
-  const payments = ipas?.payments ?? [];
-  const foreign = !isPhpCurrency(ipas?.currency);
-  const noProof = paymentsLackingProof(payments).length;
-  const noRate = foreign ? payments.filter((payment) => !payment.rate).length : 0;
-  const withProof = payments.length - noProof;
-  const done = payments.length > 0 && noProof === 0 && noRate === 0;
-  let detail = "No payments yet";
-  if (payments.length > 0) {
-    detail = `${withProof} of ${payments.length} with proof`;
-    if (foreign && noRate > 0) detail += `, ${noRate} without Pesos taken from the bank`;
-  }
-  return { done, total: payments.length, withProof, noRate, detail };
+  const toPay = paymentQueue(ipas).length;
+  const notAsked = notAskedYet(ipas).length;
+  const paid = (ipas?.payments ?? []).length;
+  const done = paid > 0 && toPay === 0 && notAsked === 0;
+  const detail = toPay > 0 ? `${toPay} to pay` : notAsked > 0 ? `${notAsked} not asked yet` : paid > 0 ? "Nothing to pay" : "No payments yet";
+  return { done, toPay, notAsked, paid, detail };
 }

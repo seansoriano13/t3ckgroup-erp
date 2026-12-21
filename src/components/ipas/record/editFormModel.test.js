@@ -5,11 +5,14 @@ import {
   BY_HAND,
   changeCount,
   changedKeys,
+  chargeFromAsk,
+  chargeMoneyPatch,
   formFromIpas,
   missingFields,
   newChargeDraft,
   newDocumentDraft,
   newPaymentDraft,
+  paymentFromAsk,
   planIsEmpty,
   planSave,
   requiredFields,
@@ -131,8 +134,9 @@ describe("IPAS edit form model", () => {
       ]);
       const progress = sectionProgress(form);
       expect(progress.find((p) => p.key === "order")).toMatchObject({ total: 3, left: 0 });
-      expect(progress.find((p) => p.key === "payments")).toMatchObject({ total: 4, left: 2 });
-      expect(progress.find((p) => p.key === "costs")).toMatchObject({ total: 4, left: 2 });
+      // Both are new, so both are typed in 2 · Payments (ADR 0063).
+      expect(progress.find((p) => p.key === "payments")).toMatchObject({ total: 8, left: 4 });
+      expect(progress.find((p) => p.key === "costs")).toMatchObject({ total: 0, left: 0 });
       expect(progress.find((p) => p.key === "delivery")).toMatchObject({ total: 1, left: 1 });
     });
 
@@ -286,16 +290,43 @@ describe("IPAS edit form model", () => {
       expect(planSave({ ...base, charges: [row] }, base).charges.add[0].values.askId).toBe("a-1");
     });
 
-    it("section 2 is not complete when a charge has a blank amount", () => {
+    it("leaves a charge not asked yet out of the form, and asks for the amount of a paid one that was cleared (ADR 0063)", () => {
       const form = formFromIpas(
         ipas({
-          charges: [{ id: "c-1", kind_id: "k-1", charged_on: "2026-10-02", amount_php: null }],
+          charges: [
+            { id: "c-1", kind_id: "k-1", charged_on: null, amount_php: null },
+            { id: "c-2", kind_id: "k-2", charged_on: "2026-10-02", amount_php: 500 },
+          ],
         }),
       );
-      const progress = sectionProgress(form);
-      const finance = progress.find((p) => p.key === "costs");
-      expect(finance.complete).toBe(false);
-      expect(finance.left).toBeGreaterThan(0);
+      expect(form.charges.map((row) => row.id)).toEqual(["c-2"]);
+      expect(sectionProgress(form).find((p) => p.key === "costs")).toMatchObject({ left: 0, complete: true });
+
+      const cleared = { ...form, charges: [{ ...form.charges[0], amountPhp: "" }] };
+      const costs = sectionProgress(cleared).find((p) => p.key === "costs");
+      expect(costs.complete).toBe(false);
+      expect(costs.left).toBe(1);
+    });
+
+    it("asks for a saved payment's boxes in 3 · Costs, where it is corrected (ADR 0063)", () => {
+      const form = formFromIpas(ipas({ payments: [{ ...saved, method_id: null }] }));
+      expect(missingFields(form).find((m) => m.id === "pay-pay-1-methodId")).toMatchObject({ section: "costs" });
+    });
+
+    it("fills a payment and a charge from the ask they pay, in the currency asked", () => {
+      const usd = ipas({ currency: "USD" });
+      expect(paymentFromAsk({ id: "a", purpose: "down_payment", amount: "800", percent_of_order: 30 }, usd)).toEqual({ askId: "a", kind: "down_payment", amount: "800", phpDebited: "", percentOfOrder: "30" });
+      expect(paymentFromAsk({ id: "a", purpose: "balance", amount: 3000, currency: "PHP" }, usd)).toMatchObject({ amount: "", phpDebited: "3000" });
+      expect(chargeFromAsk({ id: "b", charge_kind_id: "k-1", amount: 400, currency: "PHP" })).toMatchObject({ askId: "b", kindId: "k-1", currency: "PHP", amountPhp: "400", amountForeign: "" });
+      expect(chargeFromAsk({ id: "b", charge_kind_id: "k-1", amount: 70, currency: "usd" })).toMatchObject({ currency: "USD", amountPhp: "", amountForeign: "70" });
+    });
+
+    it("works a charge's pesos out again when its amount, rate or currency changes", () => {
+      const row = { ...newChargeDraft("", "paid"), currency: "USD", amountForeign: "70", rate: "" };
+      expect(chargeMoneyPatch(row, { rate: "58" })).toEqual({ rate: "58", amountPhp: "4060" });
+      expect(chargeMoneyPatch({ ...row, rate: "58" }, { amountForeign: "" })).toEqual({ amountForeign: "", amountPhp: "" });
+      // Back to pesos: the pesos worked out stay, the foreign boxes empty.
+      expect(chargeMoneyPatch({ ...row, rate: "58", amountPhp: "4060" }, { currency: "PHP" })).toEqual({ currency: "PHP", amountForeign: "", rate: "" });
     });
 
     it("section 2 is complete when all required fields and charges have amounts", () => {

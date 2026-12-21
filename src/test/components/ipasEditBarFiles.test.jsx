@@ -9,14 +9,14 @@ const editor = { changed: 0, missing: [], done: 11, total: 19, saved: false, pla
 const digestWith = (byPart) => ({ docs: { missingByPart: byPart } });
 
 describe("missingRequiredFiles (#924)", () => {
-  it("uses the rail's missing documents and sends proofs to Payments", () => {
+  it("uses the rail's missing documents and sends proofs to Costs, where a paid one is corrected", () => {
     const files = missingRequiredFiles({
       ipas: { charges: [] },
       digest: digestWith({ purchasing: ["Supplier invoice"], finance: ["Proof of payment, 5 Nov"] }),
     });
     expect(files).toEqual([
       { label: "Supplier invoice", section: "documents" },
-      { label: "Proof of payment, 5 Nov", section: "payments" },
+      { label: "Proof of payment, 5 Nov", section: "costs" },
     ]);
   });
 
