@@ -4,12 +4,14 @@ import Avatar from "../components/Avatar";
 import NotificationTypeIcon from "../components/NotificationTypeIcon";
 import { handleNotificationRoute } from "./notificationRouter";
 
-export const showNotificationPopup = (notif, navigate, user, avatarUrl) => {
+// `onOpen` marks the notice read: opening it from the popup counts as reading it.
+export const showNotificationPopup = (notif, navigate, user, avatarUrl, onOpen) => {
   toast.custom(
     (t) => (
       <div
         onClick={() => {
           toast.dismiss(t.id);
+          onOpen?.();
           handleNotificationRoute(notif, user, navigate, () => {});
         }}
         className={`${
