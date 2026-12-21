@@ -146,7 +146,7 @@ export default function NotificationDrawer({ isOpen, onClose }) {
           });
           if (movedToTop) {
             const url = avatarMap.get(newNotif.sender_id || newNotif.sender?.id);
-            showNotificationPopup(newNotif, navigate, userRef.current, url);
+            showNotificationPopup(newNotif, navigate, userRef.current, url, () => markRowReadRef.current(newNotif));
           }
           return;
         }
@@ -157,7 +157,9 @@ export default function NotificationDrawer({ isOpen, onClose }) {
         );
         
         const avatarUrl = avatarMap.get(newNotif.sender_id || newNotif.sender?.id);
-        showNotificationPopup(newNotif, navigate, userRef.current, avatarUrl);
+        showNotificationPopup(newNotif, navigate, userRef.current, avatarUrl, () =>
+          markRowReadRef.current(newNotif),
+        );
       },
     );
     return () => {
@@ -166,88 +168,110 @@ export default function NotificationDrawer({ isOpen, onClose }) {
   }, [user?.id, queryClient, navigate, avatarMap]);
 
   // ── Mutations ─────────────────────────────────────────────────────────────
-  const markReadMutation = useMutation({
-    mutationFn: (id) => notificationService.markAsRead(id),
-    onSuccess: (_, id) => {
+  // Every change shows at once, and a list fetch that was already on its way
+  // can't paint the old state back over it: the fetch is cancelled first, and
+  // the list is fetched again once the change is saved. A change that fails is
+  // said out loud and the list is reloaded from the server, so a row never
+  // looks read when it isn't (the click still opens the record either way).
+  const listKey = ["notifications", user?.id];
+  const patchList = (apply) =>
+    queryClient.setQueryData(listKey, (old) => (old ? apply(old) : old));
+
+  const panelChange = ({ mutationFn, apply, done, failed }) => ({
+    mutationFn,
+    onMutate: async (vars) => {
+      const wasFetching = queryClient.isFetching({ queryKey: listKey }) > 0;
+      await queryClient.cancelQueries({ queryKey: listKey });
+      patchList((old) => apply(old, vars));
+      return { wasFetching };
+    },
+    onSuccess: () => {
+      if (done) toast.success(done);
+    },
+    onError: () => toast.error(failed),
+    onSettled: (_data, error, _vars, context) => {
       refreshBell();
-      queryClient.setQueryData(["notifications", user?.id], (old = []) =>
-        old.map((n) => (n.id === id ? { ...n, is_read: true } : n)),
-      );
+      if (error || context?.wasFetching || queryClient.isFetching({ queryKey: listKey }) > 0) {
+        queryClient.invalidateQueries({ queryKey: listKey });
+      }
     },
   });
 
-  const markManyReadMutation = useMutation({
-    mutationFn: (ids) => notificationService.markManyAsRead(ids),
-    onSuccess: (_, ids) => {
-      refreshBell();
-      queryClient.setQueryData(["notifications", user?.id], (old = []) =>
-        old.map((n) => (ids.includes(n.id) ? { ...n, is_read: true } : n)),
-      );
-    },
-  });
+  const READ_FAILED = "Couldn't mark it as read. Please try again.";
+
+  const markReadMutation = useMutation(
+    panelChange({
+      mutationFn: (id) => notificationService.markAsRead(id),
+      apply: (old, id) => old.map((n) => (n.id === id ? { ...n, is_read: true } : n)),
+      failed: READ_FAILED,
+    }),
+  );
+
+  const markManyReadMutation = useMutation(
+    panelChange({
+      mutationFn: (ids) => notificationService.markManyAsRead(ids),
+      apply: (old, ids) => old.map((n) => (ids.includes(n.id) ? { ...n, is_read: true } : n)),
+      failed: READ_FAILED,
+    }),
+  );
 
   // A chat's row stands for every message of that chat, loaded or not.
-  const markChatReadMutation = useMutation({
-    mutationFn: ({ types, referenceId }) => notificationService.markChatAsRead(user?.id, types, referenceId),
-    onSuccess: (_, { types, referenceId }) => {
-      refreshBell();
-      queryClient.setQueryData(["notifications", user?.id], (old = []) =>
-        old.map((n) => (types.includes(n.type) && String(n.reference_id) === String(referenceId) ? { ...n, is_read: true } : n)),
-      );
-    },
-  });
+  const markChatReadMutation = useMutation(
+    panelChange({
+      mutationFn: ({ types, referenceId }) => notificationService.markChatAsRead(user?.id, types, referenceId),
+      apply: (old, { types, referenceId }) =>
+        old.map((n) =>
+          types.includes(n.type) && String(n.reference_id) === String(referenceId) ? { ...n, is_read: true } : n,
+        ),
+      failed: READ_FAILED,
+    }),
+  );
   const markRowRead = (notif) => {
     const types = chatTypesOf(notif);
     if (types) markChatReadMutation.mutate({ types, referenceId: notif.reference_id });
     else if (notif.groupIds?.length > 1) markManyReadMutation.mutate(notif.groupIds);
     else markReadMutation.mutate(notif.id);
   };
-
-  const markUnreadMutation = useMutation({
-    mutationFn: (id) => notificationService.markAsUnread(id),
-    onSuccess: (_, id) => {
-      refreshBell();
-      queryClient.setQueryData(["notifications", user?.id], (old = []) =>
-        old.map((n) => (n.id === id ? { ...n, is_read: false } : n)),
-      );
-      toast.success("Marked as unread");
-    },
-    onError: (err) => toast.error(err.message),
+  // A popup opened from a live notice reads it too, as a click in the list does.
+  const markRowReadRef = useRef(markRowRead);
+  useEffect(() => {
+    markRowReadRef.current = markRowRead;
   });
 
-  const markAllReadMutation = useMutation({
-    mutationFn: () => notificationService.markAllAsRead(user?.id),
-    onSuccess: () => {
-      refreshBell();
-      queryClient.setQueryData(["notifications", user?.id], (old = []) =>
-        old.map((n) => ({ ...n, is_read: true })),
-      );
-    },
-  });
+  const markUnreadMutation = useMutation(
+    panelChange({
+      mutationFn: (id) => notificationService.markAsUnread(id),
+      apply: (old, id) => old.map((n) => (n.id === id ? { ...n, is_read: false } : n)),
+      done: "Marked as unread",
+      failed: "Couldn't mark it as unread. Please try again.",
+    }),
+  );
 
-  const markAllUnreadMutation = useMutation({
-    mutationFn: () => notificationService.markAllAsUnread(user?.id),
-    onSuccess: () => {
-      refreshBell();
-      queryClient.setQueryData(["notifications", user?.id], (old = []) =>
-        old.map((n) => ({ ...n, is_read: false })),
-      );
-      toast.success("All notifications reset to unread");
-    },
-    onError: (err) => toast.error(err.message),
-  });
+  const markAllReadMutation = useMutation(
+    panelChange({
+      mutationFn: () => notificationService.markAllAsRead(user?.id),
+      apply: (old) => old.map((n) => ({ ...n, is_read: true })),
+      failed: "Couldn't mark them all as read. Please try again.",
+    }),
+  );
 
-  const deleteNotifMutation = useMutation({
-    mutationFn: (id) => notificationService.deleteNotification(id),
-    onSuccess: (_, id) => {
-      refreshBell();
-      queryClient.setQueryData(["notifications", user?.id], (old = []) =>
-        old.filter((n) => n.id !== id),
-      );
-      toast.success("Notification removed");
-    },
-    onError: (err) => toast.error(err.message),
-  });
+  const markAllUnreadMutation = useMutation(
+    panelChange({
+      mutationFn: () => notificationService.markAllAsUnread(user?.id),
+      apply: (old) => old.map((n) => ({ ...n, is_read: false })),
+      done: "All notifications reset to unread",
+      failed: "Couldn't mark them all as unread. Please try again.",
+    }),
+  );
+
+  const deleteNotifMutation = useMutation(
+    panelChange({
+      mutationFn: (id) => notificationService.deleteNotification(id),
+      apply: (old, id) => old.filter((n) => n.id !== id),
+      done: "Notification removed",
+      failed: "Couldn't remove it. Please try again.",
+    }),
+  );
 
   // ── Derived state ─────────────────────────────────────────────────────────
   const filteredNotifs = useMemo(
