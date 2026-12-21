@@ -1,7 +1,7 @@
 # ADR 0055 — The Payment status is worked out from payments; only "For payment" is set by a person
 
 ## Status
-Accepted (2026-11-23). Sits beside ADR 0054 and does not change it.
+Accepted (2026-11-23). Sits beside ADR 0054 and does not change it. ADR 0063 (2026-12-21) shows the asks as a queue.
 
 ## Context
 

@@ -1,6 +1,24 @@
 [
     {
         "date": "2026-12-21",
+        "time": "18:40",
+        "title": "One queue for everything to pay on an IPAS",
+        "version": "1.81.0",
+        "modules": [
+            "purchasing"
+        ],
+        "changes": [
+            "On an IPAS, 2 · Payments is now a queue of everything still to pay, for the product and for charges together, with the most urgent first. Once something is paid, it leaves the queue.",
+            "3 · Costs now shows everything already paid, product and charges, with one total. Paid entries are corrected or removed there.",
+            "Record as paid now opens right under the request. It only asks for the date, amount and proof, plus the method and bank fees when you are paying the supplier. The question about which open item it pays is gone.",
+            "If you add a payment or charge that is already in the queue, the form tells you and lets you use that request, so nothing is paid twice.",
+            "The usual import charges are now listed under the queue as Not asked yet. For each one you can ask for payment, record it as paid, or mark it as not needed.",
+            "When you mark Landed Cost final, the app asks about any charges not asked yet and clears them in one click.",
+            "A file attached to a new charge is now saved with it. Before, it was lost and had to be attached again."
+        ]
+    },
+    {
+        "date": "2026-12-21",
         "time": "16:44",
         "title": "Read notifications stay read",
         "version": "1.80.0",

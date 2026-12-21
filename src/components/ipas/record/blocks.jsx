@@ -7,7 +7,7 @@ import { IpasBankDetails } from "@/components/ipas/IpasBankDetails";
 import { IpasDocuments } from "@/components/ipas/IpasDocuments";
 import { IpasFilingSection } from "@/components/ipas/IpasFiling";
 import { IpasLogisticsSection } from "@/components/ipas/IpasLogistics";
-import { IpasChargesSection, IpasCostingSection, IpasPaymentsBlock } from "@/components/ipas/IpasMoneySections";
+import { IpasCostingSection } from "@/components/ipas/IpasMoneySections";
 import {
   IpasHeaderSection,
   IpasHistorySection,
@@ -16,27 +16,13 @@ import {
   IpasStatusSection,
 } from "@/components/ipas/IpasSections";
 
+import PaidSummary from "./PaidSummary";
+import PaymentQueue from "./PaymentQueue";
 import SignoffList from "./SignoffList";
 import { complianceFor } from "@/utils/ipasCompliance";
 
 export function buildBlocks(ctx) {
   const { ipas, can, on, rights } = ctx;
-
-  const payments = (
-    <IpasPaymentsBlock
-      ipas={ipas}
-      canChange={can.change}
-      canRecord={can.record}
-      onEditAmount={on.editAmount}
-      onPickFreight={on.pickFreight}
-      onAddPayment={on.addPayment}
-      onEditPayment={on.editPayment}
-      onRemovePayment={on.removePayment}
-      onRecordAsk={(ask) => on.recordAsk("payments", ask)}
-      onEditAsk={on.editAsk}
-      onWithdrawAsk={on.withdrawAsk}
-    />
-  );
 
   const documents = (
     <IpasDocuments
@@ -61,18 +47,6 @@ export function buildBlocks(ctx) {
       onSetSplit={on.setSplit}
       canSetMarkup={can.markup}
       onSetMarkup={on.setMarkup}
-    />
-  );
-  const charges = (
-    <IpasChargesSection
-      ipas={ipas}
-      canRecord={can.record}
-      onAddCharge={on.addCharge}
-      onEditCharge={on.editCharge}
-      onRemoveCharge={on.removeCharge}
-      onRecordAsk={(ask) => on.recordAsk("costs", ask)}
-      onEditAsk={on.editAsk}
-      onWithdrawAsk={on.withdrawAsk}
     />
   );
   const sales = (
@@ -104,17 +78,17 @@ export function buildBlocks(ctx) {
         <IpasHeaderSection ipas={ipas} canChange={can.change} onEditOverride={on.editOverride} onResetOverride={on.resetOverride} onEditHeader={on.editHeader} />
       </div>
     ),
-    // 2 · Payments: what was paid, and to which account.
+    // 2 · Payments: what is still to pay, for the product and for charges, and to which account (ADR 0063).
     payments: (
       <div className="space-y-6">
-        {payments}
+        <PaymentQueue ipas={ipas} canRecord={can.record} on={on} />
         <IpasBankDetails ipas={ipas} canChange={can.change} onEdit={on.editBank} />
       </div>
     ),
-    // 3 · Costs: the charges on top of the price, and the Landed Cost they make.
+    // 3 · Costs: everything already paid, and the Landed Cost it makes.
     costs: (
       <div className="space-y-6">
-        {charges}
+        <PaidSummary ipas={ipas} canRecord={can.record} on={on} />
         {costing}
       </div>
     ),

@@ -1,18 +1,17 @@
 // The "For payment" pieces of the record's money rows (#1225), written so Charges reuse them (#1227):
 //   PaidOrAskChoice  the required "Paid already / For payment (not paid yet)" pick on a new row
 //   AskDraftFields   the ask's own boxes: % of order, amount, what for, priority, note
-//   AskLiners        the open asks as grey one-line rows above the rows being edited, with Record as paid, Edit, Withdraw
-// The grey row inside the read-only table is `IpasAskTableRow` (../IpasAskTableRow.jsx); both read an ask with askLine.
+//   ChargeAskFields  a Charge ask's boxes: the kind, currency, amount, priority, note
+// The open asks themselves are listed by PaymentQueue.
 
-import { Circle, CircleDot, Pencil, Undo2, WalletCards } from "lucide-react";
+import { Circle, CircleDot } from "lucide-react";
 
-import StatusBadge from "@/components/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { FieldBox } from "@/components/ui/FieldBox";
 import { RequiredMark } from "@/components/ui/RequiredMark";
 import { IPAS_ASK_PURPOSE_LABELS } from "@/constants/ipas";
 import { cn } from "@/lib/utils";
-import { askLine, askPriorityOptions, askWhat, lockNoteLines } from "@/utils/ipasPaymentAsk";
+import { askPriorityOptions, lockNoteLines } from "@/utils/ipasPaymentAsk";
 import { afterPercentEdit, parsePercentInput } from "@/utils/ipasPaymentPercent";
 import { parseAmountInput } from "@/utils/ipasPayments";
 import { Field, NeededTag, PickField } from "./FormFields";
@@ -186,50 +185,11 @@ export function AskDraftFields({ id, row, purposes, locks = {}, currencyLabel, p
 }
 
 /**
- * The open asks as grey one-line rows: "Not paid yet", then the ask in one line (what for, amount, % of order,
- * priority, note). `canRecord` shows Record as paid, Edit and Withdraw; `recording` is the ids of asks a new payment
- * below already pays (their Record as paid waits).
- */
-export function AskLiners({ asks, currency, canRecord, recording = [], onRecord, onEdit, onWithdraw }) {
-  if (asks.length === 0) return null;
-  return (
-    <ul className="space-y-2" data-testid="payment-ask-liners" aria-label="Asked for payment, not paid yet">
-      {asks.map((ask) => (
-        <li
-          key={ask.id}
-          data-testid="payment-ask-liner"
-          className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-dashed border-mauve-7 bg-mauve-2 px-3 py-2.5 text-[13px] text-muted-foreground"
-        >
-          <StatusBadge theme="mauve" label="Not paid yet" />
-          <span className="min-w-0 flex-1 basis-60 text-foreground/80">{askLine(ask, currency)}</span>
-          {canRecord && (
-            <span className="flex shrink-0 flex-wrap gap-1.5">
-              <Button type="button" size="sm" variant="outline" className="gap-1.5" disabled={recording.includes(ask.id)} onClick={() => onRecord(ask)}>
-                <WalletCards size={14} aria-hidden="true" />
-                Record as paid
-              </Button>
-              <Button type="button" size="sm" variant="ghost" className="gap-1.5" aria-label={`Edit ${askWhat(ask)}`} onClick={() => onEdit(ask)}>
-                <Pencil size={13} aria-hidden="true" />
-                Edit
-              </Button>
-              <Button type="button" size="sm" variant="ghost" className="gap-1.5 text-muted-foreground hover:text-red-11" aria-label={`Withdraw ${askWhat(ask)}`} onClick={() => onWithdraw(ask)}>
-                <Undo2 size={13} aria-hidden="true" />
-                Withdraw
-              </Button>
-            </span>
-          )}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/**
  * A Charge ask's boxes (#1227): which charge, the currency it is billed in (PHP to start), the amount in that
  * currency, the priority and a note. `row` is a charge draft (`kindId`, `amountPhp` (the asked amount), `askCurrency`, `askPriority`,
- * `askNote`); `kinds` are the charge-kind options on offer.
+ * `askNote`); `kinds` are the charge-kind options on offer. `kindFixed` leaves the kind out: the row above names it.
  */
-export function ChargeAskFields({ id, row, kinds, disabled, onPatch }) {
+export function ChargeAskFields({ id, row, kinds = [], kindFixed = false, disabled, onPatch }) {
   // The charge draft keeps its amount under `amountPhp`; on an ask it is the asked amount, in the ask's own currency.
   const askedAmount = row.amountPhp;
   const amount = parseAmountInput(askedAmount);
@@ -238,7 +198,7 @@ export function ChargeAskFields({ id, row, kinds, disabled, onPatch }) {
   return (
     <div className="space-y-3" data-testid="charge-ask-fields">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <PickField id={id("kindId")} label="Kind" required placeholder="Pick a kind" options={kinds} value={row.kindId} disabled={disabled} onChange={(v) => onPatch({ kindId: v })} />
+        {!kindFixed && <PickField id={id("kindId")} label="Kind" required placeholder="Pick a kind" options={kinds} value={row.kindId} disabled={disabled} onChange={(v) => onPatch({ kindId: v })} />}
         <Field
           id={id("askCurrency")}
           label="Currency"

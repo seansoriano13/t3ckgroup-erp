@@ -2,7 +2,8 @@
 
 ## Status
 Accepted (2026-12-13), grilled with the maintainer on a request from Purchasing. Builds
-on ADR 0059.
+on ADR 0059. ADR 0063 (2026-12-21) moved the blank charges to 2 · Payments as "Not asked
+yet"; the rules here stand.
 
 ## Context
 

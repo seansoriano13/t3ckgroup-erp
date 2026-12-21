@@ -86,6 +86,7 @@ export default function IpasJourney({ ctx, digest, journey, onEdit, onGoToSignof
   const act = (item) => {
     const { action } = item;
     if (action.kind === "edit") onEdit(action.section);
+    else if (action.kind === "show") on.showSection(action.section);
     else if (action.kind === "landed") on.setComputationStatus(action.status, { key: "costs", origin: CHROME.CARD });
   };
 

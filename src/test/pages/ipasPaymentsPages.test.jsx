@@ -11,8 +11,13 @@ import { stubEdgeFunction, stubRpc } from "@/test/msw/server";
 import { seedIpasOptions, stubIpasRpcs } from "@/test/stubs/ipasRpc";
 import { stubRoomyScreen } from "@/test/roomyScreen";
 import { findOtherDialog, queryOtherDialog } from "@/test/support/dialogs"
+import toast from "react-hot-toast";
 
 const mockUser = vi.hoisted(() => ({ current: null }));
+
+vi.mock("@/components/ipas/uploadDocumentFile", () => ({
+  uploadDocumentFile: vi.fn(async (file) => `https://res.cloudinary.com/demo/raw/upload/${file.name}`),
+}));
 
 vi.mock("@/context/AuthContext", () => ({
   useAuth: () => ({ user: mockUser.current, isAuthLoading: false }),
@@ -106,6 +111,16 @@ const addCharge = async (user) => {
   await user.click(radios[radios.length - 1]);
 };
 
+/** The request's own form, opened under its row in the queue ("Record as paid"). */
+const openPaidForm = async (user, what) => {
+  await user.click(await screen.findByRole("button", { name: `Record as paid: ${what}` }));
+  return screen.findByRole("form", { name: `Record ${what} as paid` });
+};
+const savePaid = (user, form) => user.click(within(form).getByRole("button", { name: "Save as paid" }));
+
+/** The paid table of 3 · Costs, one row per payment and charge. */
+const paidTable = () => screen.findByTestId("paid-summary");
+
 beforeEach(() => stubRoomyScreen());
 
 describe("IPAS page: payments, charges and Landed Cost", () => {
@@ -124,7 +139,7 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
   });
 
   describe("payments", () => {
-    it("records a payment from the page, and shows it with the header amounts derived from the rows", async () => {
+    it("records a payment from 2 · Payments, and it goes to the paid list of 3 · Costs", async () => {
       const row = ipas({ po_number: "P02552", created_by: purchaser.id });
       const user = setupUser();
 
@@ -145,13 +160,15 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
       await waitFor(() => expect(db.rows("ipas_payments")).toHaveLength(1));
       expect(db.rows("ipas_payments")[0]).toMatchObject({ kind: "down_payment", amount: 3000, check_no: "CHK-0042", created_by: purchaser.id });
 
-      const saved = await screen.findByTestId("ipas-payment-row");
-      expect(within(saved).getByText("Down payment")).toBeInTheDocument();
-      expect(within(saved).getByDisplayValue("CHK-0042")).toBeInTheDocument();
-      // DP is read off the rows. The record page shows no balance yet (the IPAS list does, #596).
-      // The IPAS list sits behind the record window, so read the window only.
-      const record = screen.getAllByRole("dialog").find((dialog) => dialog.dataset.modalShell === "record");
-      await waitFor(() => expect(within(record).getByText("DP").parentElement).toHaveTextContent(/3,000\.00/));
+      // It left 2 · Payments: nothing is being typed there any more.
+      await waitFor(() => expect(screen.queryByRole("group", { name: "Payment 1" })).not.toBeInTheDocument());
+      cleanup();
+
+      renderDetail(row.id, "costs");
+      const saved = await within(await paidTable()).findByTestId("ipas-payment-row");
+      expect(saved).toHaveTextContent(/Down payment/);
+      expect(saved).toHaveTextContent(/Check No\. CHK-0042/);
+      expect(screen.getByTestId("paid-total")).toHaveTextContent(/3,000\.00/);
     }, 20_000);
 
     it("refuses a half-typed amount with a sentence on Save all, keeps what was typed, and never breaks", { timeout: 20000 }, async () => {
@@ -314,7 +331,7 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
         const row = ipas({ po_number: "P02552", created_by: purchaser.id });
         const user = setupUser();
 
-        renderDetail(row.id, "costs", "edit");
+        renderDetail(row.id, "payments", "edit");
         await user.click(await screen.findByRole("button", { name: /Add charge/ }));
         const charge = await screen.findByRole("group", { name: "Charge 1" });
         const choice = within(charge).getByTestId("payment-mode-choice");
@@ -331,7 +348,7 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
         const row = ipas({ po_number: "P02552", created_by: purchaser.id });
         const user = setupUser();
 
-        renderDetail(row.id, "costs", "edit");
+        renderDetail(row.id, "payments", "edit");
         await user.click(await screen.findByRole("button", { name: /Add charge/ }));
         await user.click(await screen.findByRole("radio", { name: /^For payment \(not paid yet\)/ }));
         const ask = await screen.findByRole("group", { name: "For payment" });
@@ -351,39 +368,48 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
           charge_kind_id: options.charge_kind["Brokerage Fee"].id,
         });
         expect(db.rows("ipas_charges")).toHaveLength(0);
-        const liner = await screen.findByTestId("payment-ask-liner");
+        const liner = await screen.findByTestId("payment-queue-row");
         expect(liner).toHaveTextContent(/Brokerage Fee/);
         expect(liner).toHaveTextContent(/700\.00/);
       });
 
-      it("shows an open Charge ask as a grey row in the Charges table, in its own currency", async () => {
+      it("shows an open Charge ask in the queue, in its own currency, and never as a paid charge", async () => {
         const row = ipas({ po_number: "P02552", created_by: purchaser.id });
         seedChargeAsk(row, { amount: 700, currency: "USD", note: "Forwarder bill" });
 
+        const view = renderDetail(row.id, "payments");
+        const asked = await screen.findByTestId("payment-queue-row");
+        expect(asked).toHaveTextContent(/Brokerage Fee/);
+        expect(asked).toHaveTextContent(/Charge · asked/);
+        expect(asked).toHaveTextContent(/700\.00/);
+        expect(asked).toHaveTextContent(/Forwarder bill/);
+        view.unmount();
+
         renderDetail(row.id, "costs");
-        const grey = await screen.findByTestId("ipas-charge-ask-row");
-        expect(grey).toHaveTextContent(/Brokerage Fee/);
-        expect(grey).toHaveTextContent(/Not paid yet/);
-        expect(grey).toHaveTextContent(/700\.00/);
-        expect(grey).toHaveTextContent(/Forwarder bill/);
-        // It is not in Payments.
-        expect(screen.queryByTestId("ipas-payment-ask-row")).not.toBeInTheDocument();
+        expect(await screen.findByText("Nothing is paid yet.")).toBeInTheDocument();
+        // One line says what still waits, with the way to it.
+        const waiting = screen.getByTestId("still-to-pay");
+        expect(waiting).toHaveTextContent(/Not paid yet: Brokerage Fee/);
+        expect(within(waiting).getByRole("button", { name: /2 · Payments/ })).toBeInTheDocument();
       });
 
-      it("adds the grey rows to the Spread over the lines total, and leaves a third-currency ask out (#1642)", async () => {
+      it("adds up only what is paid: an open ask is in no total of the paid list", async () => {
         const row = ipas({ po_number: "P02552", created_by: purchaser.id });
-        db.seed("ipas_charges", { ipas_id: row.id, kind_id: options.charge_kind["Brokerage Fee"].id, charged_on: "2026-11-03", amount_php: 1000, created_by: purchaser.id });
+        db.seed("ipas_charges", { ipas_id: row.id, kind_id: options.charge_kind["Delivery Fee"].id, charged_on: "2026-11-03", amount_php: 1000, created_by: purchaser.id });
+        db.seed("ipas_payments", {
+          ipas_id: row.id, kind: "down_payment", paid_on: "2026-11-01", amount: 2500, php_debited: null, charge_fee_php: 100,
+          method_id: options.payment_method["Dated Check"].id, check_no: null, proof_url: null, created_by: purchaser.id,
+        });
         seedChargeAsk(row, { amount: 4000 });
-        seedChargeAsk(row, { amount: 700, currency: "EUR", note: "Forwarder bill" });
 
         renderDetail(row.id, "costs");
-        const table = await screen.findByTestId("ipas-charges-table");
-        // The rows stay grey and say "Not paid yet", both of them.
-        expect(within(table).getAllByTestId("ipas-charge-ask-row")).toHaveLength(2);
-        expect(within(table).getAllByText("Not paid yet")).toHaveLength(2);
-        // 1,000 recorded + 4,000 asked in pesos; the euro ask is not a peso figure, so it is not in the total.
-        const foot = within(table).getByText("Spread over the lines").closest("tr");
-        await waitFor(() => expect(foot).toHaveTextContent(/5,000\.00/));
+        const table = await paidTable();
+        expect(within(table).getAllByTestId("ipas-payment-row")).toHaveLength(1);
+        expect(within(table).getAllByTestId("ipas-charge-row")).toHaveLength(1);
+        // 2,500 to the supplier with its 100 bank fee, and 1,000 of charges. The 4,000 asked is not paid.
+        expect(within(table).getByRole("row", { name: /^Product · 1/ })).toHaveTextContent(/2,600\.00/);
+        expect(within(table).getByRole("row", { name: /^Charges · 1/ })).toHaveTextContent(/1,000\.00/);
+        expect(within(table).getByTestId("paid-total")).toHaveTextContent(/3,600\.00/);
       });
 
       it("reads Draft with its why line while an ask is open, even marked final, and never says Estimate (#1643)", async () => {
@@ -399,16 +425,16 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
         expect(screen.queryByText(/Estimate|Provisional/)).not.toBeInTheDocument();
       });
 
-      it("gives the grey row Record as paid, Edit and Withdraw to a writer, and a Charge ask has no % of order", async () => {
+      it("gives a queue row Record as paid, Edit and Withdraw to a writer, and a Charge ask has no % of order", async () => {
         const row = ipas({ po_number: "P02552", created_by: purchaser.id });
         const open = seedChargeAsk(row, { amount: 4000 });
         const user = setupUser();
 
-        renderDetail(row.id, "costs");
-        const grey = await screen.findByTestId("ipas-charge-ask-row");
-        expect(within(grey).getByRole("button", { name: "Record as paid" })).toBeInTheDocument();
+        renderDetail(row.id, "payments");
+        const asked = await screen.findByTestId("payment-queue-row");
+        expect(within(asked).getByRole("button", { name: "Record as paid: Brokerage Fee" })).toBeInTheDocument();
 
-        await user.click(within(grey).getByRole("button", { name: /^Edit/ }));
+        await user.click(within(asked).getByRole("button", { name: /^Edit/ }));
         const dialog = await topDialog();
         expect(within(dialog).queryByRole("textbox", { name: /% of order/ })).not.toBeInTheDocument();
         const amount = within(dialog).getByRole("textbox", { name: /^Amount/ });
@@ -417,42 +443,51 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
         await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
         await waitFor(() => expect(db.rows("ipas_payment_asks").find((a) => a.id === open.id).amount).toBe(4500));
 
-        await user.click(await within(await screen.findByTestId("ipas-charge-ask-row")).findByRole("button", { name: /^Withdraw/ }));
+        await user.click(await within(await screen.findByTestId("payment-queue-row")).findByRole("button", { name: /^Withdraw/ }));
         await waitFor(() => expect(db.rows("ipas_payment_asks").find((a) => a.id === open.id)).toMatchObject({ closed_reason: "withdrawn" }));
-        await waitFor(() => expect(screen.queryByTestId("ipas-charge-ask-row")).not.toBeInTheDocument());
+        await waitFor(() => expect(screen.queryByTestId("payment-queue-row")).not.toBeInTheDocument());
       });
 
-      it("Record as paid on the grey row opens the edit form on a filled charge linked to that ask", async () => {
+      it("Record as paid opens under the request, filled in, asks nothing it already says, and Escape closes it", async () => {
         const row = ipas({ po_number: "P02552", created_by: purchaser.id });
-        const open = seedChargeAsk(row, { amount: 4000 });
+        seedChargeAsk(row, { amount: 4000 });
         const user = setupUser();
 
-        renderDetail(row.id, "costs");
-        await user.click(await within(await screen.findByTestId("ipas-charge-ask-row")).findByRole("button", { name: "Record as paid" }));
-        const charge = await screen.findByRole("group", { name: "Charge 1" });
-        expect(within(charge).getByRole("combobox", { name: /^Kind/ })).toHaveTextContent("Brokerage Fee");
-        expect(within(charge).getByRole("textbox", { name: /^Amount \(PHP\)/ })).toHaveValue("4000");
-        expect(within(charge).getByRole("checkbox", { name: /Does this pay the open item\?/ })).toBeChecked();
-        await saveAll(user);
-        await waitFor(() => expect(db.rows("ipas_charges")[0]).toMatchObject({ amount_php: 4000, ask_id: open.id }));
+        renderDetail(row.id, "payments");
+        const form = await openPaidForm(user, "Brokerage Fee");
+        // It is inside the request's own row, not a card of its own, and the page is not in edit mode.
+        expect(screen.getByTestId("payment-queue-row")).toContainElement(form);
+        expect(screen.queryByRole("group", { name: /^Charge/ })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: /^Save all/ })).not.toBeInTheDocument();
+        expect(within(form).getByRole("textbox", { name: /^Amount paid/ })).toHaveValue("4000");
+        expect(within(form).queryByRole("combobox", { name: /^Kind/ })).not.toBeInTheDocument();
+        expect(within(form).queryByRole("combobox", { name: /^Currency/ })).not.toBeInTheDocument();
+        expect(within(form).queryByText(/Does this pay|Is it paid yet/)).not.toBeInTheDocument();
+
+        await user.click(within(form).getByRole("textbox", { name: /^Amount paid/ }));
+        await user.keyboard("{Escape}");
+        await waitFor(() => expect(screen.queryByRole("form", { name: "Record Brokerage Fee as paid" })).not.toBeInTheDocument());
+        // Only the row's form closed; the record is still there and nothing was saved.
+        expect(screen.getByTestId("payment-queue-row")).toBeInTheDocument();
+        expect(db.rows("ipas_charges")).toHaveLength(0);
       });
 
-      it("shows no buttons on the grey row to someone who cannot write", async () => {
+      it("shows no buttons on a queue row to someone who cannot write", async () => {
         const row = ipas({ po_number: "P02552", created_by: purchaser.id });
         seedChargeAsk(row);
         mockUser.current = reader;
         stubIpasRpcs({ actorId: reader.id, purchasing: false, money: false });
 
-        renderDetail(row.id, "costs");
-        const grey = await screen.findByTestId("ipas-charge-ask-row");
-        expect(within(grey).queryByRole("button")).not.toBeInTheDocument();
+        renderDetail(row.id, "payments");
+        const asked = await screen.findByTestId("payment-queue-row");
+        expect(within(asked).queryByRole("button")).not.toBeInTheDocument();
       });
 
       it("marks Currency and Amount as required on a Charge ask", async () => {
         const row = ipas({ po_number: "P02552", created_by: purchaser.id });
         const user = setupUser();
 
-        renderDetail(row.id, "costs", "edit");
+        renderDetail(row.id, "payments", "edit");
         await user.click(await screen.findByRole("button", { name: /Add charge/ }));
         await user.click(await screen.findByRole("radio", { name: /^For payment \(not paid yet\)/ }));
         const ask = await screen.findByRole("group", { name: "For payment" });
@@ -462,55 +497,150 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
         }
       });
 
-      it("Record as paid fills the kind and, for a PHP ask, the amount; saving closes that ask", async () => {
+      it("Save as paid stores the charge, closes the ask, and moves it from the queue to 3 · Costs", async () => {
+        const row = ipas({ po_number: "P02552", created_by: purchaser.id });
+        const open = seedChargeAsk(row, { amount: 4000 });
+        const user = setupUser();
+        const said = vi.spyOn(toast, "success");
+
+        const view = renderDetail(row.id, "payments");
+        const form = await openPaidForm(user, "Brokerage Fee");
+        await savePaid(user, form);
+
+        await waitFor(() => expect(db.rows("ipas_charges")).toHaveLength(1));
+        expect(db.rows("ipas_charges")[0]).toMatchObject({ kind_id: options.charge_kind["Brokerage Fee"].id, amount_php: 4000, ask_id: open.id });
+        expect(db.rows("ipas_payment_asks").find((a) => a.id === open.id)).toMatchObject({ closed_reason: "paid" });
+        await waitFor(() => expect(said).toHaveBeenCalledWith("Brokerage Fee is paid. It's in 3 · Costs now."));
+        await waitFor(() => expect(screen.queryByTestId("payment-queue-row")).not.toBeInTheDocument());
+        view.unmount();
+
+        renderDetail(row.id, "costs");
+        expect(await within(await paidTable()).findByTestId("ipas-charge-row")).toHaveTextContent(/Brokerage Fee/);
+      });
+
+      it("keeps the proof attached to a new charge", async () => {
+        const row = ipas({ po_number: "P02552", created_by: purchaser.id });
+        seedChargeAsk(row, { amount: 4000 });
+        const user = setupUser();
+
+        const view = renderDetail(row.id, "payments");
+        const form = await openPaidForm(user, "Brokerage Fee");
+        await user.upload(form.querySelector('input[type="file"]'), new File(["x"], "receipt.pdf", { type: "application/pdf" }));
+        expect(await within(form).findByRole("link", { name: "View file" })).toBeInTheDocument();
+        await savePaid(user, form);
+        await waitFor(() => expect(db.rows("ipas_charges")[0]).toMatchObject({ amount_php: 4000, attachment_url: "https://res.cloudinary.com/demo/raw/upload/receipt.pdf" }));
+        view.unmount();
+
+        renderDetail(row.id, "costs");
+        const paid = await within(await paidTable()).findByTestId("ipas-charge-row");
+        expect(within(paid).getByRole("link", { name: "View" })).toHaveAttribute("href", "https://res.cloudinary.com/demo/raw/upload/receipt.pdf");
+      });
+
+      it("saves the charge once and says so when only its file could not be stored", async () => {
+        const row = ipas({ po_number: "P02552", created_by: purchaser.id });
+        seedChargeAsk(row, { amount: 4000 });
+        const user = setupUser();
+        const said = vi.spyOn(toast, "error");
+
+        renderDetail(row.id, "payments");
+        const form = await openPaidForm(user, "Brokerage Fee");
+        await user.upload(form.querySelector('input[type="file"]'), new File(["x"], "receipt.pdf", { type: "application/pdf" }));
+        await within(form).findByRole("link", { name: "View file" });
+        stubRpc("ipas_fill_charge", () => {
+          throw new Error("no connection");
+        });
+        await savePaid(user, form);
+        await waitFor(() => expect(said).toHaveBeenCalledWith("The charge is saved, but its file is not. Attach it in 3 · Costs.", expect.anything()));
+        await waitFor(() => expect(screen.queryByTestId("payment-queue-row")).not.toBeInTheDocument());
+        expect(db.rows("ipas_charges")).toHaveLength(1);
+      });
+
+      it("says how much is left when less is paid than asked, and still closes the ask", async () => {
         const row = ipas({ po_number: "P02552", created_by: purchaser.id });
         const open = seedChargeAsk(row, { amount: 4000 });
         const user = setupUser();
 
-        renderDetail(row.id, "costs", "edit");
-        await user.click(await screen.findByRole("button", { name: "Record as paid" }));
-        const charge = await screen.findByRole("group", { name: "Charge 1" });
-        expect(within(charge).getByRole("combobox", { name: /^Kind/ })).toHaveTextContent("Brokerage Fee");
-        expect(within(charge).getByRole("textbox", { name: /^Amount \(PHP\)/ })).toHaveValue("4000");
-        expect(within(charge).getByRole("checkbox", { name: /Does this pay the open item\?/ })).toBeChecked();
-        await saveAll(user);
+        renderDetail(row.id, "payments");
+        const form = await openPaidForm(user, "Brokerage Fee");
+        expect(within(form).queryByTestId("paid-against-asked")).not.toBeInTheDocument();
+        const amount = within(form).getByRole("textbox", { name: /^Amount paid/ });
+        await user.clear(amount);
+        await user.type(amount, "3500");
+        expect(within(form).getByTestId("paid-against-asked")).toHaveTextContent(/500\.00 less than asked\. The request still leaves the queue, so ask again for the rest\./);
+        await savePaid(user, form);
 
-        await waitFor(() => expect(db.rows("ipas_charges")).toHaveLength(1));
-        expect(db.rows("ipas_charges")[0]).toMatchObject({ amount_php: 4000, ask_id: open.id });
-        expect(db.rows("ipas_payment_asks").find((a) => a.id === open.id)).toMatchObject({ closed_reason: "paid" });
+        await waitFor(() => expect(db.rows("ipas_payment_asks").find((a) => a.id === open.id)).toMatchObject({ closed_reason: "paid" }));
+        expect(db.rows("ipas_charges")[0]).toMatchObject({ amount_php: 3500 });
       });
 
-      it("keeps the amount blank for a foreign-currency ask and shows the asked amount as a hint", async () => {
-        const row = ipas({ po_number: "P02552", created_by: purchaser.id });
-        seedChargeAsk(row, { amount: 700, currency: "USD" });
-        const user = setupUser();
-
-        renderDetail(row.id, "costs", "edit");
-        await user.click(await screen.findByRole("button", { name: "Record as paid" }));
-        const charge = await screen.findByRole("group", { name: "Charge 1" });
-        expect(within(charge).getByRole("textbox", { name: /^Amount \(PHP\)/ })).toHaveValue("");
-        expect(within(charge).getByTestId("charge-ask-hint")).toHaveTextContent(/700\.00/);
-      });
-
-      it("asks \"Does this pay the open item?\" on a plain Add charge, and a charge cannot be offered a payment's ask", async () => {
+      it("keeps the form and says why when the save is refused", async () => {
         const row = ipas({ po_number: "P02552", created_by: purchaser.id });
         seedChargeAsk(row, { amount: 4000 });
-        seedChargeAsk(row, { amount: 900, asked_at: "2026-11-05T00:00:00Z" });
         const user = setupUser();
 
-        renderDetail(row.id, "costs", "edit");
+        renderDetail(row.id, "payments");
+        const form = await openPaidForm(user, "Brokerage Fee");
+        const amount = within(form).getByRole("textbox", { name: /^Amount paid/ });
+        await user.clear(amount);
+        await savePaid(user, form);
+        expect(within(form).getByRole("alert")).toHaveTextContent(/Amount/);
+        expect(db.rows("ipas_charges")).toHaveLength(0);
+
+        // The database refuses: what was typed stays, with Retry.
+        await user.type(amount, "4000");
+        stubRpc("ipas_add_charge", () => {
+          throw new Error("that ask for payment is already closed");
+        });
+        await savePaid(user, form);
+        expect(await within(form).findByRole("button", { name: "Retry" })).toBeInTheDocument();
+        expect(amount).toHaveValue("4000");
+        expect(db.rows("ipas_charges")).toHaveLength(0);
+      });
+
+      it("types a foreign-currency ask in its own currency with a rate, and stores the pesos", async () => {
+        const row = ipas({ po_number: "P02552", created_by: purchaser.id });
+        const open = seedChargeAsk(row, { amount: 700, currency: "USD" });
+        const user = setupUser();
+
+        renderDetail(row.id, "payments");
+        const form = await openPaidForm(user, "Brokerage Fee");
+        expect(within(form).getByRole("combobox", { name: /^Currency/ })).toHaveTextContent("USD");
+        expect(within(form).getByRole("textbox", { name: /^Amount paid/ })).toHaveValue("700");
+        const rate = within(form).getByRole("textbox", { name: /^Rate \(PHP per USD\)/ });
+        await user.clear(rate);
+        await user.type(rate, "58");
+        expect(form).toHaveTextContent(/40,600\.00/);
+        await savePaid(user, form);
+
+        await waitFor(() => expect(db.rows("ipas_charges")[0]).toMatchObject({ amount_php: 40600, currency: "USD", amount_foreign: 700, rate: 58, ask_id: open.id }));
+      });
+
+      it("says a plain Add charge is already in the queue once its kind matches, and a payment is never offered a Charge ask", async () => {
+        const row = ipas({ po_number: "P02552", created_by: purchaser.id });
+        const open = seedChargeAsk(row, { amount: 4000 });
+        const user = setupUser();
+
+        const view = renderDetail(row.id, "payments", "edit");
         await addCharge(user);
         const charge = await screen.findByRole("group", { name: "Charge 1" });
-        expect(within(charge).getByTestId("payment-pays-ask")).toHaveTextContent(/Does this pay the open item\?/);
-        cleanup();
+        // Another kind of charge is not the one in the queue.
+        await pick(user, charge, /^Kind/, "Delivery Fee");
+        expect(within(charge).queryByTestId("already-in-queue")).not.toBeInTheDocument();
+        await pick(user, charge, /^Kind/, "Brokerage Fee");
+        const note = within(charge).getByTestId("already-in-queue");
+        expect(note).toHaveTextContent(/Already in the queue: Brokerage Fee.*Is this the same one\?/);
+        await user.click(within(note).getByRole("button", { name: "Yes, same one" }));
+        expect(within(charge).getByRole("textbox", { name: /^Amount \(PHP\)/ })).toHaveValue("4000");
+        await saveAll(user);
+        await waitFor(() => expect(db.rows("ipas_charges")[0]).toMatchObject({ amount_php: 4000, ask_id: open.id }));
+        view.unmount();
 
-        // A payment is never offered a Charge ask, and Payments shows no grey row for it.
-        renderDetail(row.id, "payments", "edit");
+        const other = ipas({ po_number: "P02556", created_by: purchaser.id });
+        seedChargeAsk(other);
+        renderDetail(other.id, "payments", "edit");
         await addPayment(user);
-        const payment = await screen.findByRole("group", { name: "Payment 1" });
-        expect(within(payment).queryByTestId("payment-pays-ask")).not.toBeInTheDocument();
-        expect(screen.queryByTestId("payment-ask-liner")).not.toBeInTheDocument();
-      });
+        expect(within(await screen.findByRole("group", { name: "Payment 1" })).queryByTestId("already-in-queue")).not.toBeInTheDocument();
+      }, 20_000);
     });
 
     describe("For payment inside Payments (#1225)", () => {
@@ -568,20 +698,18 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
         await waitFor(() => expect(db.rows("ipas_payment_asks")).toHaveLength(1));
         expect(db.rows("ipas_payment_asks")[0]).toMatchObject({ amount: 3000, purpose: "down_payment", priority: "high", note: "Supplier wants it Friday" });
         expect(db.rows("ipas_payments")).toHaveLength(0);
-        const liner = await screen.findByTestId("payment-ask-liner");
-        expect(liner).toHaveTextContent(/Not paid yet/);
+        const liner = await screen.findByTestId("payment-queue-row");
         expect(liner).toHaveTextContent(/3,000\.00/);
         expect(liner).toHaveTextContent(/Supplier wants it Friday/);
       });
 
-      it("offers a USD | PHP switch only on a foreign-currency PO and shows the duties hint (#1277)", async () => {
+      it("offers a USD | PHP switch only on a foreign-currency PO (#1277)", async () => {
         const foreign = ipas({ po_number: "P02601", odoo_copy: poCopy("P02601", { currency: "USD" }), created_by: purchaser.id });
         stubEdgeFunction("odoo-po-ipas", { success: true, found: true, ...poCopy("P02601", { currency: "USD" }) });
         db.seed("currency_rate_currencies", { currency: "USD" });
         stubRpc("reference_rate", () => [{ currency: "USD", rate_date: "2000-01-01", php_per_unit: 56, source: "test", overridden: false, divergence_pct: 0 }]);
         const user = setupUser();
         renderDetail(foreign.id, "payments", "edit");
-        expect(await screen.findByTestId("payment-duties-hint")).toHaveTextContent("Paying duties, taxes or brokerage? Use 3 · Costs, which is in pesos.");
         await user.click(await screen.findByRole("button", { name: "Add payment" }));
         await user.click(await screen.findByRole("radio", { name: /^For payment \(not paid yet\)/ }));
         const ask = await screen.findByRole("group", { name: "For payment" });
@@ -597,7 +725,7 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
         await saveAll(user);
         await waitFor(() => expect(db.rows("ipas_payment_asks")).toHaveLength(1));
         expect(db.rows("ipas_payment_asks")[0]).toMatchObject({ amount: 3000, currency: "PHP", percent_of_order: null });
-        expect(await screen.findByTestId("payment-ask-liner")).toHaveTextContent(/PHP\s?3,000\.00|₱\s?3,000\.00/);
+        expect(await screen.findByTestId("payment-queue-row")).toHaveTextContent(/PHP\s?3,000\.00|₱\s?3,000\.00/);
       });
 
       it("greys Full payment with its note once a request is open (#1280)", async () => {
@@ -624,14 +752,15 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
         expect(within(ask).getAllByTestId("ask-purpose-note").map((n) => n.textContent)).toContain("Down payment and Balance: A Full payment is already asked.");
       });
 
-      it("Record as paid on a Full payment request fills the kind Full payment (#1280)", async () => {
+      it("Record as paid on a Full payment request is stored as a Full payment (#1280)", async () => {
         const asked = ipas({ po_number: "P02612", created_by: purchaser.id });
         seedAsk(asked, { purpose: "full_payment", amount: 9000 });
         const user = setupUser();
-        renderDetail(asked.id, "payments", "edit");
-        await user.click(await screen.findByRole("button", { name: "Record as paid" }));
-        const payment = await screen.findByRole("group", { name: "Payment 1" });
-        expect(within(payment).getByRole("combobox", { name: /^Kind/ })).toHaveTextContent("Full payment");
+        renderDetail(asked.id, "payments");
+        const form = await openPaidForm(user, "Full payment");
+        await pick(user, form, /^Method/, "Dated Check");
+        await savePaid(user, form);
+        await waitFor(() => expect(db.rows("ipas_payments")[0]).toMatchObject({ kind: "full_payment", amount: 9000 }));
       });
 
       it("shows no switch on a peso PO (#1277)", async () => {
@@ -652,39 +781,41 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
         return row;
       };
 
-      it("Record as paid on a PHP request fills the pesos, leaves USD sent empty and required, and closes the request (#1279)", async () => {
+      it("Record as paid on a PHP request fills the pesos, leaves the USD empty and required, and closes the request (#1279)", async () => {
         const row = foreignPo();
         const open = seedAsk(row, { amount: 3000, currency: "PHP" });
         const user = setupUser();
 
-        renderDetail(row.id, "payments", "edit");
-        await user.click(await screen.findByRole("button", { name: "Record as paid" }));
-        const payment = await screen.findByRole("group", { name: "Payment 1" });
-        const sent = within(payment).getByRole("textbox", { name: /^USD sent/ });
+        renderDetail(row.id, "payments");
+        const form = await openPaidForm(user, "Down payment");
+        const sent = within(form).getByRole("textbox", { name: /^Amount paid/ });
         expect(sent).toHaveValue("");
-        expect(payment.querySelector(`label[for="${sent.id}"]`)).toHaveTextContent("*");
-        expect(within(payment).getByTestId("payment-sent-hint")).toHaveTextContent("Copy the USD that reached the supplier from the bank's debit memo.");
-        expect(within(payment).getByRole("textbox", { name: /^Pesos taken from the bank/ })).toHaveValue("3000");
-        await pick(user, payment, /^Method/, "Dated Check");
+        expect(form.querySelector(`label[for="${sent.id}"]`)).toHaveTextContent("*");
+        expect(form).toHaveTextContent("Copy the USD that reached the supplier from the bank's debit memo.");
+        expect(within(form).getByRole("textbox", { name: /^Pesos taken from the bank/ })).toHaveValue("3000");
+        await pick(user, form, /^Method/, "Dated Check");
         await user.type(sent, "53.5");
-        await saveAll(user);
+        await savePaid(user, form);
 
         await waitFor(() => expect(db.rows("ipas_payments")).toHaveLength(1));
         expect(db.rows("ipas_payments")[0]).toMatchObject({ amount: 53.5, php_debited: 3000, ask_id: open.id });
         expect(db.rows("ipas_payment_asks").find((a) => a.id === open.id)).toMatchObject({ closed_reason: "paid" });
       });
 
-      it("Record as paid on a request in the PO's currency still fills the amount and not the pesos (#1279)", async () => {
+      it("Record as paid on a request in the PO's currency fills the amount and not the pesos, and warns of a wrong zero (#1278, #1279)", async () => {
         const row = foreignPo();
         seedAsk(row, { amount: 800 });
         const user = setupUser();
 
-        renderDetail(row.id, "payments", "edit");
-        await user.click(await screen.findByRole("button", { name: "Record as paid" }));
-        const payment = await screen.findByRole("group", { name: "Payment 1" });
-        expect(within(payment).getByRole("textbox", { name: /^USD sent/ })).toHaveValue("800");
-        expect(within(payment).getByRole("textbox", { name: /^Pesos taken from the bank/ })).toHaveValue("");
-        expect(within(payment).queryByTestId("payment-sent-hint")).not.toBeInTheDocument();
+        renderDetail(row.id, "payments");
+        const form = await openPaidForm(user, "Down payment");
+        expect(within(form).getByRole("textbox", { name: /^Amount paid/ })).toHaveValue("800");
+        const pesos = within(form).getByRole("textbox", { name: /^Pesos taken from the bank/ });
+        expect(pesos).toHaveValue("");
+        expect(form).not.toHaveTextContent(/that reached the supplier/);
+        // 4,000 pesos for 800 dollars is over ten times too small.
+        await user.type(pesos, "4000");
+        expect(await within(form).findByTestId("payment-rate-typo")).toBeInTheDocument();
       });
 
       it("labels the amount of any paid payment on a foreign PO as sent, with the debit-memo line only for a PHP request", async () => {
@@ -712,83 +843,94 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
         expect(within(ask).getByRole("textbox", { name: /^% of order/ })).toHaveValue("100");
       });
 
-      it("shows each open ask as a grey row with no payments yet, with its priority and note", async () => {
+      it("lists every open ask in the queue, product and charges alike, the most urgent first", async () => {
         const row = ipas({ po_number: "P02552", created_by: purchaser.id });
-        seedAsk(row, { note: "Before the vessel leaves", priority: "very_high" });
-        seedAsk(row, { amount: 2000, purpose: "balance", asked_at: "2026-11-09T00:00:00Z" });
-        const user = setupUser();
+        seedAsk(row, { amount: 2000, purpose: "balance", priority: "medium", asked_at: "2026-11-01T00:00:00Z" });
+        seedAsk(row, { note: "Before the vessel leaves", priority: "very_high", asked_at: "2026-11-09T00:00:00Z" });
+        seedAsk(row, { amount: 900, purpose: "charge", charge_kind_id: options.charge_kind["Brokerage Fee"].id, currency: "PHP", priority: "high", asked_at: "2026-11-05T00:00:00Z" });
 
-        renderDetail(row.id, "payments", "edit");
-        const liners = await screen.findAllByTestId("payment-ask-liner");
-        expect(liners).toHaveLength(2);
-        expect(liners[0]).toHaveTextContent(/Not paid yet/);
-        expect(liners[0]).toHaveTextContent(/Down payment/);
-        expect(liners[0]).toHaveTextContent(/Before the vessel leaves/);
-        expect(liners[0]).toHaveTextContent(/Very High priority/);
-        expect(within(liners[0]).getByRole("button", { name: "Record as paid" })).toBeInTheDocument();
-        expect(within(liners[0]).getByRole("button", { name: /^Edit/ })).toBeInTheDocument();
-        expect(within(liners[0]).getByRole("button", { name: /^Withdraw/ })).toBeInTheDocument();
+        renderDetail(row.id, "payments");
+        const rows = await screen.findAllByTestId("payment-queue-row");
+        expect(screen.getByText("For payment · 3")).toBeInTheDocument();
+        expect(rows).toHaveLength(3);
+        expect(rows[0]).toHaveTextContent(/Down payment.*Product · asked.*Before the vessel leaves.*Very High/);
+        expect(rows[1]).toHaveTextContent(/Brokerage Fee.*Charge · asked.*High/);
+        expect(rows[2]).toHaveTextContent(/Balance.*Medium/);
+        expect(screen.getByRole("button", { name: /^2 · Payments/ })).toHaveTextContent(/3 for payment/);
         // Nothing has been paid.
         expect(db.rows("ipas_payments")).toHaveLength(0);
-        expect(user).toBeTruthy();
       });
 
-      it("Record as paid opens a filled, linked payment; saving it closes the ask and its grey row goes", async () => {
+      it("only reads the queue while the page is being edited: a new payment is typed in the form under it", async () => {
+        const row = ipas({ po_number: "P02552", created_by: purchaser.id });
+        seedAsk(row);
+
+        renderDetail(row.id, "payments", "edit");
+        const asked = await screen.findByTestId("payment-queue-row");
+        expect(within(asked).queryByRole("button")).not.toBeInTheDocument();
+        expect(screen.getAllByRole("button", { name: "Add payment" })).toHaveLength(1);
+        expect(screen.getAllByRole("button", { name: "Add charge" })).toHaveLength(1);
+      });
+
+      it("Record as paid needs only the method; saving closes the ask and its row goes, with the page still reading", async () => {
         const row = ipas({ po_number: "P02552", created_by: purchaser.id });
         const open = seedAsk(row, { amount: 2250 });
         const user = setupUser();
 
-        renderDetail(row.id, "payments", "edit");
-        await user.click(await screen.findByRole("button", { name: "Record as paid" }));
-        const payment = await screen.findByRole("group", { name: "Payment 1" });
-        expect(within(payment).getByRole("textbox", { name: /^Amount \(PHP\)/ })).toHaveValue("2250");
-        expect(within(payment).getByRole("combobox", { name: /^Kind/ })).toHaveTextContent("Down payment");
-        expect(within(payment).getByRole("checkbox", { name: /Does this pay the open item\?/ })).toBeChecked();
-        // The same ask cannot be recorded twice at once.
-        expect(screen.getByRole("button", { name: "Record as paid" })).toBeDisabled();
-        await pick(user, payment, /^Method/, "Dated Check");
-        await saveAll(user);
+        renderDetail(row.id, "payments");
+        const form = await openPaidForm(user, "Down payment");
+        expect(within(form).getByRole("textbox", { name: /^Amount paid/ })).toHaveValue("2250");
+        await savePaid(user, form);
+        expect(within(form).getByRole("alert")).toHaveTextContent("Pick the payment method.");
+        expect(db.rows("ipas_payments")).toHaveLength(0);
+
+        await pick(user, form, /^Method/, "Dated Check");
+        expect(within(form).queryByRole("alert")).not.toBeInTheDocument();
+        await savePaid(user, form);
 
         await waitFor(() => expect(db.rows("ipas_payments")).toHaveLength(1));
         expect(db.rows("ipas_payments")[0]).toMatchObject({ kind: "down_payment", amount: 2250, ask_id: open.id });
         expect(db.rows("ipas_payment_asks").find((a) => a.id === open.id)).toMatchObject({ closed_reason: "paid" });
-        await waitFor(() => expect(screen.queryByTestId("payment-ask-liner")).not.toBeInTheDocument());
+        await waitFor(() => expect(screen.queryByTestId("payment-queue-row")).not.toBeInTheDocument());
+        expect(screen.getByText("Nothing to pay right now.")).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: /^Save all/ })).not.toBeInTheDocument();
       });
 
-      it("fills Full payment for a Balance that pays off what is left", async () => {
+      it("stores a Balance that pays off what is left as a Full payment", async () => {
         const row = ipas({ po_number: "P02552", created_by: purchaser.id });
         // The PO totals 8,325.00 with nothing paid, so a Balance of that pays it off.
         seedAsk(row, { amount: 8325, purpose: "balance" });
         const user = setupUser();
 
-        renderDetail(row.id, "payments", "edit");
-        await user.click(await screen.findByRole("button", { name: "Record as paid" }));
-        const payment = await screen.findByRole("group", { name: "Payment 1" });
-        expect(within(payment).getByRole("combobox", { name: /^Kind/ })).toHaveTextContent("Full payment");
+        renderDetail(row.id, "payments");
+        const form = await openPaidForm(user, "Balance");
+        await pick(user, form, /^Method/, "Dated Check");
+        await savePaid(user, form);
+        await waitFor(() => expect(db.rows("ipas_payments")[0]).toMatchObject({ kind: "full_payment", amount: 8325 }));
       });
 
-      it("fills Payment for a Balance that leaves something unpaid", async () => {
+      it("stores a Balance that leaves something unpaid as a Payment", async () => {
         const row = ipas({ po_number: "P02552", created_by: purchaser.id });
+        // The PO totals 8,325.00, so something is left after this.
         seedAsk(row, { amount: 2000, purpose: "balance" });
         const user = setupUser();
 
-        renderDetail(row.id, "payments", "edit");
-        await user.click(await screen.findByRole("button", { name: "Record as paid" }));
-        const payment = await screen.findByRole("group", { name: "Payment 1" });
-        const kind = within(payment).getByRole("combobox", { name: /^Kind/ });
-        expect(kind).toHaveTextContent("Payment");
-        expect(kind).not.toHaveTextContent(/Full payment|Down payment/);
+        renderDetail(row.id, "payments");
+        const form = await openPaidForm(user, "Balance");
+        await pick(user, form, /^Method/, "Dated Check");
+        await savePaid(user, form);
+        await waitFor(() => expect(db.rows("ipas_payments")[0]).toMatchObject({ kind: "payment", amount: 2000 }));
       });
 
-      it("withdraws an ask from its grey row, and changes one with Edit", async () => {
+      it("withdraws an ask from its row in the queue, and changes one with Edit", async () => {
         const row = ipas({ po_number: "P02552", created_by: purchaser.id });
         const first = seedAsk(row, { amount: 5000 });
         const second = seedAsk(row, { amount: 2000, purpose: "balance", asked_at: "2026-11-09T00:00:00Z" });
         const user = setupUser();
 
-        renderDetail(row.id, "payments", "edit");
-        const [firstLiner] = await screen.findAllByTestId("payment-ask-liner");
-        await user.click(within(firstLiner).getByRole("button", { name: /^Edit/ }));
+        renderDetail(row.id, "payments");
+        const [firstRow] = await screen.findAllByTestId("payment-queue-row");
+        await user.click(within(firstRow).getByRole("button", { name: /^Edit/ }));
         const dialog = await topDialog();
         const amount = within(dialog).getByRole("textbox", { name: /^Amount/ });
         expect(amount).toHaveValue("5000");
@@ -797,44 +939,23 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
         await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
         await waitFor(() => expect(db.rows("ipas_payment_asks").find((a) => a.id === first.id).amount).toBe(4500));
 
-        const liners = await screen.findAllByTestId("payment-ask-liner");
-        await user.click(within(liners[1]).getByRole("button", { name: /^Withdraw/ }));
+        const rows = await screen.findAllByTestId("payment-queue-row");
+        await user.click(within(rows[1]).getByRole("button", { name: /^Withdraw/ }));
         await waitFor(() => expect(db.rows("ipas_payment_asks").find((a) => a.id === second.id)).toMatchObject({ closed_reason: "withdrawn" }));
-        await waitFor(() => expect(screen.getAllByTestId("payment-ask-liner")).toHaveLength(1));
+        await waitFor(() => expect(screen.getAllByTestId("payment-queue-row")).toHaveLength(1));
       });
 
-      it("gives a Payments grey row Record as paid, Edit and Withdraw; Record as paid opens a filled, linked payment", async () => {
+      it("marks Amount as required in the Edit window, with one Cancel", async () => {
         const row = ipas({ po_number: "P02552", created_by: purchaser.id });
-        const open = seedAsk(row, { amount: 2250 });
+        seedAsk(row, { amount: 2250 });
         const user = setupUser();
 
         renderDetail(row.id, "payments");
-        const grey = await screen.findByTestId("ipas-payment-ask-row");
-        expect(within(grey).getByRole("button", { name: /^Edit/ })).toBeInTheDocument();
-        expect(within(grey).getByRole("button", { name: /^Withdraw/ })).toBeInTheDocument();
-        await user.click(within(grey).getByRole("button", { name: "Record as paid" }));
-        const payment = await screen.findByRole("group", { name: "Payment 1" });
-        expect(within(payment).getByRole("textbox", { name: /^Amount \(PHP\)/ })).toHaveValue("2250");
-        expect(within(payment).getByRole("checkbox", { name: /Does this pay the open item\?/ })).toBeChecked();
-        await pick(user, payment, /^Method/, "Dated Check");
-        await saveAll(user);
-        await waitFor(() => expect(db.rows("ipas_payments")[0]).toMatchObject({ amount: 2250, ask_id: open.id }));
-      });
-
-      it("withdraws a Payments ask from its grey row, and Amount is marked required in the dialog", async () => {
-        const row = ipas({ po_number: "P02552", created_by: purchaser.id });
-        const open = seedAsk(row, { amount: 2250 });
-        const user = setupUser();
-
-        renderDetail(row.id, "payments");
-        await user.click(await within(await screen.findByTestId("ipas-payment-ask-row")).findByRole("button", { name: /^Edit/ }));
+        await user.click(await within(await screen.findByTestId("payment-queue-row")).findByRole("button", { name: /^Edit/ }));
         const dialog = await topDialog();
         expect(dialog.querySelector('label[for="ask-amount"]')).toHaveTextContent("*");
         // One Cancel: the window's own (#1236).
         expect(within(dialog).getAllByRole("button", { name: "Cancel" })).toHaveLength(1);
-        await user.keyboard("{Escape}");
-        await user.click(await within(await screen.findByTestId("ipas-payment-ask-row")).findByRole("button", { name: /^Withdraw/ }));
-        await waitFor(() => expect(db.rows("ipas_payment_asks").find((a) => a.id === open.id)).toMatchObject({ closed_reason: "withdrawn" }));
       });
 
       it("names the ask a payment paid when it is removed, and says that ask stays closed", async () => {
@@ -846,8 +967,8 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
         seedAsk(row, { amount: 5000, purpose: "down_payment", closed_at: "2026-10-02T00:00:00Z", closed_reason: "paid", paid_by_payment_id: paying.id });
         const user = setupUser();
 
-        renderDetail(row.id, "payments", "edit");
-        await user.click(await screen.findByRole("button", { name: /^Remove Down payment of Oct 1, 2026/ }));
+        renderDetail(row.id, "costs");
+        await user.click(await within(await paidTable()).findByRole("button", { name: /^Remove 1st · Down payment.*Oct 1, 2026/ }));
         const confirm = await topDialog();
         expect(confirm).toHaveTextContent(/It paid this ask: Down payment/);
         expect(confirm).toHaveTextContent(/stays closed/);
@@ -866,7 +987,7 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
       });
     });
 
-    describe("Does this pay the open item? (#1224)", () => {
+    describe("a payment typed by hand that is already in the queue (#1224)", () => {
       const seedAsk = (row, over = {}) =>
         db.seed("ipas_payment_asks", {
           ipas_id: row.id,
@@ -883,7 +1004,7 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
         await pick(user, payment, /^Method/, "Dated Check");
       };
 
-      it("offers a tick, on by default, for one open ask; the smaller payment closes only that ask", async () => {
+      it("asks if it is the same one; Yes fills it from the ask, and a smaller payment still closes it", async () => {
         const row = ipas({ po_number: "P02552", created_by: purchaser.id });
         const open = seedAsk(row);
         const user = setupUser();
@@ -891,8 +1012,13 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
         renderDetail(row.id, "payments", "edit");
         await addPayment(user);
         const payment = await screen.findByRole("group", { name: "Payment 1" });
-        const tick = within(payment).getByRole("checkbox", { name: /Does this pay the open item\?/ });
-        expect(tick).toBeChecked();
+        const note = within(payment).getByTestId("already-in-queue");
+        expect(note).toHaveTextContent(/Already in the queue: Down payment.*Is this the same one\?/);
+        await user.click(within(note).getByRole("button", { name: "Yes, same one" }));
+        expect(within(payment).getByTestId("already-in-queue")).toHaveTextContent(/This pays the request in the queue/);
+        const amount = within(payment).getByRole("textbox", { name: /^Amount \(PHP\)/ });
+        expect(amount).toHaveValue("5000");
+        await user.clear(amount);
         await fillPayment(user, payment);
         await saveAll(user);
 
@@ -901,7 +1027,7 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
         expect(db.rows("ipas_payment_asks").find((a) => a.id === open.id)).toMatchObject({ closed_reason: "paid" });
       });
 
-      it("closes nothing when the tick is taken off", async () => {
+      it("closes nothing when it is said to be separate", async () => {
         const row = ipas({ po_number: "P02553", created_by: purchaser.id });
         const open = seedAsk(row);
         const user = setupUser();
@@ -909,7 +1035,9 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
         renderDetail(row.id, "payments", "edit");
         await addPayment(user);
         const payment = await screen.findByRole("group", { name: "Payment 1" });
-        await user.click(within(payment).getByRole("checkbox", { name: /Does this pay the open item\?/ }));
+        await user.click(within(payment).getByRole("button", { name: "Yes, same one" }));
+        await user.click(within(payment).getByRole("button", { name: "No, it's separate" }));
+        await user.clear(within(payment).getByRole("textbox", { name: /^Amount \(PHP\)/ }));
         await fillPayment(user, payment);
         await saveAll(user);
 
@@ -918,7 +1046,7 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
         expect(db.rows("ipas_payment_asks").find((a) => a.id === open.id).closed_at).toBeNull();
       });
 
-      it("offers a pick of the open asks plus None for several, defaulting to the oldest", { timeout: 20000 }, async () => {
+      it("names each open ask when there are several, and pays only the one said to be the same", { timeout: 20000 }, async () => {
         const row = ipas({ po_number: "P02554", created_by: purchaser.id });
         const older = seedAsk(row, { amount: 5000, asked_at: "2026-11-02T00:00:00Z" });
         const newer = seedAsk(row, { amount: 2000, purpose: "balance", asked_at: "2026-11-09T00:00:00Z" });
@@ -927,11 +1055,12 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
         renderDetail(row.id, "payments", "edit");
         await addPayment(user);
         const payment = await screen.findByRole("group", { name: "Payment 1" });
-        const choose = within(payment).getByRole("combobox", { name: /Does this pay the open item\?/ });
-        expect(choose).toHaveTextContent(/Down payment/);
-        await user.click(choose);
-        expect(await screen.findByRole("option", { name: "None" })).toBeInTheDocument();
-        await user.click(screen.getByRole("option", { name: /Balance/ }));
+        const lines = within(within(payment).getByTestId("already-in-queue")).getAllByRole("listitem");
+        expect(lines).toHaveLength(2);
+        expect(lines[0]).toHaveTextContent(/Down payment/);
+        expect(lines[1]).toHaveTextContent(/Balance/);
+        await user.click(within(lines[1]).getByRole("button", { name: "Yes, same one" }));
+        await user.clear(within(payment).getByRole("textbox", { name: /^Amount \(PHP\)/ }));
         await fillPayment(user, payment);
         await saveAll(user);
 
@@ -950,7 +1079,7 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
         renderDetail(row.id, "payments", "edit");
         await addPayment(user);
         const payment = await screen.findByRole("group", { name: "Payment 1" });
-        expect(within(payment).queryByText(/Does this pay the open item\?/)).not.toBeInTheDocument();
+        expect(within(payment).queryByTestId("already-in-queue")).not.toBeInTheDocument();
       });
     });
 
@@ -1060,7 +1189,7 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
       });
       const user = setupUser();
 
-      renderDetail(row.id, "payments", "edit");
+      renderDetail(row.id, "costs", "edit");
       // The saved payment is a form already: type over it and Save all.
       const saved = await screen.findByTestId("ipas-payment-row");
       const amount = within(saved).getByRole("textbox", { name: /^Amount \(PHP\)/ });
@@ -1079,6 +1208,29 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
       await waitFor(() => expect(db.rows("ipas_payments")).toHaveLength(0));
       expect(db.rows("ipas_events").map((e) => e.kind)).toContain("payment_removed");
     });
+
+    it("corrects a paid row from its pencil in 3 · Costs, and removes one from there", async () => {
+      const row = ipas({ po_number: "P02552", created_by: purchaser.id });
+      const charge = db.seed("ipas_charges", { ipas_id: row.id, kind_id: options.charge_kind["Brokerage Fee"].id, charged_on: "2026-10-12", amount_php: 300, created_by: purchaser.id });
+      const user = setupUser();
+
+      renderDetail(row.id, "costs");
+      await user.click(await within(await paidTable()).findByRole("button", { name: /^Edit Brokerage Fee/ }));
+      const typed = await screen.findByRole("group", { name: "Charge 1" });
+      const amount = within(typed).getByRole("textbox", { name: /^Amount \(PHP\)/ });
+      await waitFor(() => expect(amount).toHaveFocus());
+      await user.clear(amount);
+      await user.type(amount, "450");
+      await saveAll(user);
+      await waitFor(() => expect(db.rows("ipas_charges").find((c) => c.id === charge.id).amount_php).toBe(450));
+
+      await user.click(await screen.findByRole("button", { name: "Done" }));
+      await user.click(await within(await paidTable()).findByRole("button", { name: /^Remove Brokerage Fee/ }));
+      const confirm = await topDialog();
+      expect(within(confirm).getByText("Remove this charge?")).toBeInTheDocument();
+      await user.click(within(confirm).getByRole("button", { name: "Remove" }));
+      await waitFor(() => expect(db.rows("ipas_charges")).toHaveLength(0));
+    }, 20_000);
 
     it("types P.I/QT Amount, and refuses a half-typed one with a sentence", { timeout: 20000 }, async () => {
       const row = ipas({ po_number: "P02552", created_by: purchaser.id });
@@ -1118,11 +1270,11 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
   });
 
   describe("charges", () => {
-    it("records a charge in section 3 and totals the list", async () => {
+    it("records a charge from 2 · Payments, and 3 · Costs lists it with the total", async () => {
       const row = ipas({ po_number: "P02552", created_by: purchaser.id });
       const user = setupUser();
 
-      renderDetail(row.id, "costs", "edit");
+      const view = renderDetail(row.id, "payments", "edit");
       await addCharge(user);
       const charge = await screen.findByRole("group", { name: "Charge 1" });
       expect(queryOtherDialog()).not.toBeInTheDocument();
@@ -1130,9 +1282,12 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
       await user.type(within(charge).getByRole("textbox", { name: /^Amount \(PHP\)/ }), "4,200");
       await saveAll(user);
 
-      const rowEl = await screen.findByTestId("ipas-charge-row");
-      expect(within(rowEl).getByText("Brokerage Fee")).toBeInTheDocument();
-      await waitFor(() => expect(screen.getByText(/Total charges saved/)).toHaveTextContent(/4,200\.00/));
+      await waitFor(() => expect(db.rows("ipas_charges")).toHaveLength(1));
+      view.unmount();
+
+      renderDetail(row.id, "costs");
+      expect(await within(await paidTable()).findByTestId("ipas-charge-row")).toHaveTextContent(/Brokerage Fee/);
+      expect(screen.getByTestId("paid-total")).toHaveTextContent(/4,200\.00/);
       expect(db.rows("ipas_charges")[0]).toMatchObject({ kind_id: options.charge_kind["Brokerage Fee"].id, amount_php: 4200 });
     });
 
@@ -1149,7 +1304,7 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
 
       renderDetail(row.id, "costs", "edit");
 
-      expect(await screen.findByText("Delivery Fee")).toBeInTheDocument();
+      expect(within(await screen.findByTestId("ipas-charge-row")).getByRole("combobox", { name: /^Kind/ })).toHaveTextContent(/Delivery Fee/);
     });
 
     it("shows the kind of a saved charge as fixed, with a hint to remove and add it again", async () => {
@@ -1170,6 +1325,124 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
     });
   });
 
+  describe("charges not asked yet (ADR 0063)", () => {
+    const reminder = (row, kind, over = {}) =>
+      db.seed("ipas_charges", { ipas_id: row.id, kind_id: options.charge_kind[kind].id, charged_on: null, amount_php: null, created_by: purchaser.id, ...over });
+    /** Opens the folded list and returns it. */
+    const openReminders = async (user) => {
+      const box = await screen.findByTestId("not-asked-yet");
+      await user.click(within(box).getByRole("button", { name: /^Not asked yet/ }));
+      return box;
+    };
+
+    it("lists the usual charges under the queue, folded with their names, and never among the paid ones", async () => {
+      const row = ipas({ po_number: "P02552", created_by: purchaser.id });
+      reminder(row, "Brokerage Fee");
+      reminder(row, "Delivery Fee");
+
+      const view = renderDetail(row.id, "payments");
+      const fold = await screen.findByRole("button", { name: /^Not asked yet · 2/ });
+      expect(fold).toHaveAttribute("aria-expanded", "false");
+      expect(fold).toHaveTextContent(/Brokerage Fee, Delivery Fee|Delivery Fee, Brokerage Fee/);
+      expect(screen.getByRole("button", { name: /^2 · Payments/ })).toHaveTextContent(/2 not asked yet/);
+      view.unmount();
+
+      renderDetail(row.id, "costs");
+      expect(await screen.findByText("Nothing is paid yet.")).toBeInTheDocument();
+      expect(screen.getByTestId("landed-cost-why")).toHaveTextContent(/(Brokerage Fee and Delivery Fee|Delivery Fee and Brokerage Fee) are not asked yet and counted as zero/);
+    });
+
+    it("Ask for payment opens under the row; once asked it is in the queue, and withdrawing it brings the reminder back", async () => {
+      const row = ipas({ po_number: "P02552", created_by: purchaser.id });
+      reminder(row, "Brokerage Fee");
+      const user = setupUser();
+
+      renderDetail(row.id, "payments");
+      await openReminders(user);
+      await user.click(screen.getByRole("button", { name: "Ask for payment: Brokerage Fee" }));
+      const form = await screen.findByRole("form", { name: "Ask for payment of Brokerage Fee" });
+      expect(within(form).queryByRole("combobox", { name: /^Kind/ })).not.toBeInTheDocument();
+      await user.type(within(form).getByRole("textbox", { name: /^Amount \(PHP\)/ }), "4200");
+      await user.click(within(form).getByRole("button", { name: "Ask for payment" }));
+
+      await waitFor(() => expect(db.rows("ipas_payment_asks")).toHaveLength(1));
+      expect(db.rows("ipas_payment_asks")[0]).toMatchObject({ purpose: "charge", charge_kind_id: options.charge_kind["Brokerage Fee"].id, amount: 4200, currency: "PHP" });
+      const asked = await screen.findByTestId("payment-queue-row");
+      expect(asked).toHaveTextContent(/Brokerage Fee/);
+      await waitFor(() => expect(screen.queryByTestId("not-asked-yet")).not.toBeInTheDocument());
+
+      await user.click(within(asked).getByRole("button", { name: /^Withdraw/ }));
+      expect(await screen.findByTestId("not-asked-yet")).toHaveTextContent(/Brokerage Fee/);
+    });
+
+    it("Record as paid on one that was never asked fills that same charge", async () => {
+      const row = ipas({ po_number: "P02552", created_by: purchaser.id });
+      const blank = reminder(row, "Brokerage Fee");
+      const user = setupUser();
+
+      renderDetail(row.id, "payments");
+      await openReminders(user);
+      const form = await openPaidForm(user, "Brokerage Fee");
+      await user.type(within(form).getByRole("textbox", { name: /^Amount paid/ }), "4200");
+      await savePaid(user, form);
+
+      await waitFor(() => expect(db.rows("ipas_charges").find((c) => c.id === blank.id).amount_php).toBe(4200));
+      expect(db.rows("ipas_charges")).toHaveLength(1);
+      await waitFor(() => expect(screen.queryByTestId("not-asked-yet")).not.toBeInTheDocument());
+    });
+
+    it("Not needed takes one off the list at once", async () => {
+      const row = ipas({ po_number: "P02552", created_by: purchaser.id });
+      reminder(row, "Brokerage Fee");
+      const kept = reminder(row, "Delivery Fee");
+      const user = setupUser();
+      const said = vi.spyOn(toast, "success");
+
+      renderDetail(row.id, "payments");
+      await openReminders(user);
+      await user.click(screen.getByRole("button", { name: "Not needed: Brokerage Fee" }));
+      await waitFor(() => expect(db.rows("ipas_charges").map((c) => c.id)).toEqual([kept.id]));
+      await waitFor(() => expect(said).toHaveBeenCalledWith("Brokerage Fee is off the list."));
+    });
+
+    it("asks about them when Landed Cost is marked final: one click clears them and marks it", async () => {
+      const row = ipas({ po_number: "P02552", created_by: purchaser.id, computation_status: "encoded" });
+      reminder(row, "Brokerage Fee");
+      reminder(row, "Delivery Fee");
+      const user = setupUser();
+
+      renderDetail(row.id, "costs");
+      const landed = await screen.findByTestId("ipas-journey-landed");
+      await user.click(within(landed).getByRole("button", { name: "Mark Landed Cost final" }));
+      const ask = await topDialog();
+      expect(within(ask).getByText("Mark Landed Cost final?")).toBeInTheDocument();
+      expect(within(ask).getAllByRole("listitem").map((item) => item.textContent).sort()).toEqual(["Brokerage Fee", "Delivery Fee"]);
+
+      // Go back changes nothing.
+      await user.click(within(ask).getByRole("button", { name: "Go back" }));
+      expect(db.rows("ipas_charges")).toHaveLength(2);
+      expect(db.rows("ipas")[0].computation_status).toBe("encoded");
+
+      await user.click(within(landed).getByRole("button", { name: "Mark Landed Cost final" }));
+      await user.click(within(await topDialog()).getByRole("button", { name: "Not needed, mark final" }));
+      await waitFor(() => expect(db.rows("ipas")[0].computation_status).toBe("lc_odoo_done"));
+      expect(db.rows("ipas_charges")).toHaveLength(0);
+    });
+
+    it("sends the rail to 2 · Payments for them, without opening the edit form", async () => {
+      const row = ipas({ po_number: "P02552", created_by: purchaser.id });
+      reminder(row, "Brokerage Fee");
+      const user = setupUser();
+
+      renderDetail(row.id, "order");
+      const step = await screen.findByTestId("ipas-journey-charges");
+      expect(step).toHaveTextContent(/1 charge is not asked yet/);
+      await user.click(within(step).getByRole("button", { name: "Go to 2 · Payments" }));
+      expect(await screen.findByRole("button", { name: /^2 · Payments/ })).toHaveAttribute("aria-expanded", "true");
+      expect(screen.queryByRole("button", { name: "Done" })).not.toBeInTheDocument();
+    });
+  });
+
   describe("who is offered what", () => {
     it("gives Finance payments and charges, but not the typed amount, the freight service or the status", async () => {
       mockUser.current = finance;
@@ -1184,11 +1457,11 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
       expect(screen.getByRole("combobox", { name: /^Freight service/ })).toBeDisabled();
       payments.unmount();
 
-      renderDetail(row.id, "costs", "edit");
-      // Each section holds its own controls: payments in 2 · Payments, charges in 3 · Costs.
-      const costsSection = within(await screen.findByRole("region", { name: "3 · Costs" }));
-      expect(await costsSection.findByRole("button", { name: /Add charge/ })).toBeInTheDocument();
-      expect(costsSection.queryByRole("button", { name: /Add payment/ })).not.toBeInTheDocument();
+      renderDetail(row.id, "payments", "edit");
+      // Both are added in 2 · Payments; 3 · Costs only shows what is paid.
+      const paymentsSection = within(await screen.findByRole("region", { name: "2 · Payments" }));
+      expect(await paymentsSection.findByRole("button", { name: /Add charge/ })).toBeInTheDocument();
+      expect(within(screen.getByRole("region", { name: "3 · Costs" })).queryByRole("button", { name: /^Add/ })).not.toBeInTheDocument();
       cleanup();
 
       renderDetail(row.id, "costs", "edit");
@@ -1204,11 +1477,8 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
       const open = ipas({ po_number: "P02552" });
       const paymentsView = renderDetail(open.id, "payments", "edit");
       expect(await screen.findByRole("button", { name: "Add payment" })).toBeInTheDocument();
-      paymentsView.unmount();
-
-      renderDetail(open.id, "costs", "edit");
       expect(await screen.findByRole("button", { name: /Add charge/ })).toBeInTheDocument();
-      cleanup();
+      paymentsView.unmount();
 
       const filed = ipas({ po_number: "P02553", state: "filed" });
       renderDetail(filed.id, "payments", "edit");
@@ -1285,13 +1555,19 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
         method_id: options.payment_method["Dated Check"].id,
       });
 
-      renderDetail(row.id, "payments", "edit");
+      db.seed("ipas_charges", { ipas_id: row.id, kind_id: options.charge_kind["Brokerage Fee"].id, charged_on: null, amount_php: null });
 
-      expect(await screen.findByTestId("ipas-payment-row")).toBeInTheDocument();
+      const view = renderDetail(row.id, "payments");
+      expect(await screen.findByTestId("not-asked-yet")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Add payment|Add charge|Record as paid|Not needed|Ask for payment/ })).not.toBeInTheDocument();
+      view.unmount();
+
+      renderDetail(row.id, "costs");
+      expect(await within(await paidTable()).findByTestId("ipas-payment-row")).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /Add payment/ })).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /Add charge/ })).not.toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: /^Edit Payment/ })).not.toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: /^Remove Payment/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^Edit 1st/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^Remove 1st/ })).not.toBeInTheDocument();
     });
 
     it("offers no money controls on a filed IPAS", async () => {

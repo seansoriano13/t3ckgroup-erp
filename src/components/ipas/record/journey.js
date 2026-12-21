@@ -13,8 +13,9 @@ import {
 import { TRANSMITTAL_STAFF_LIST } from "@/constants/transmittals";
 import { hasDelivered } from "@/utils/ipasLogistics";
 import { isPhpCurrency, paymentRate } from "@/utils/landedCost";
-import { chargesLackingFile, isBlankCharge } from "@/utils/ipasDocuments";
+import { chargesLackingFile } from "@/utils/ipasDocuments";
 import { openAskPhrases } from "@/utils/ipasPaymentAsk";
+import { notAskedYet } from "@/utils/ipasPaymentQueue";
 import { slipLinks } from "./slipLinks";
 
 /** "Marked final" with an ask still open (#1643): the figure stays a Draft until the named asks are paid. */
@@ -102,19 +103,19 @@ export function journeyFor({ ipas, digest, lists, userId, can }) {
   const lcReason = ipas.landedCost?.reason;
   const noFigure =
     lcReason === IPAS_LANDED_COST_REASON.NO_REFERENCE_RATE
-      ? { line: "A payment has no Pesos taken from the bank yet. Type it in 2 · Payments.", section: "payments", label: "Type pesos in 2 · Payments" }
+      ? { line: "A payment has no Pesos taken from the bank yet. Type it in 3 · Costs.", section: "costs", label: "Type pesos in 3 · Costs" }
       : lcReason === IPAS_LANDED_COST_REASON.FREIGHT_CURRENCY
-        ? { line: "The freight is in a currency that can't be converted. Enter it in pesos or the PO's currency.", section: "costs", label: "Fix freight in 3 · Costs" }
+        ? { line: "The freight is in a currency that can't be converted. Enter it in pesos or the PO's currency.", section: "order", label: "Fix freight in 1 · Order" }
         : lcReason === IPAS_LANDED_COST_REASON.NO_PAYMENTS
           ? { line: "Nothing is paid yet and there is no Reference Rate for the PO's currency. Record a payment.", section: "payments", label: "Add payment in 2 · Payments" }
           : { line: "Landed Cost has no figure yet.", section: null, label: null };
 
-  // A charge with no amount stops section 2's sign-off in the database: it is fixed (or removed) before signing.
-  const blankCharges = (ipas.charges ?? []).filter(isBlankCharge).length;
-  // …and a charge with an amount needs its file (the database checks both when signing).
+  // A usual charge nobody asked for yet stops the signing in the database: it is asked for, paid, or said to be not needed.
+  const notAsked = notAskedYet(ipas).length;
+  // …and a paid charge needs its file (the database checks both when signing).
   const chargesNoFile = chargesLackingFile(ipas).length;
   const chargeProblems = [
-    blankCharges > 0 && `${blankCharges} ${blankCharges === 1 ? "charge has" : "charges have"} no amount (fill in or remove)`,
+    notAsked > 0 && `${notAsked} ${notAsked === 1 ? "charge is" : "charges are"} not asked yet`,
     chargesNoFile > 0 && `${chargesNoFile} ${chargesNoFile === 1 ? "charge has" : "charges have"} no file`,
   ].filter(Boolean);
 
@@ -134,7 +135,11 @@ export function journeyFor({ ipas, digest, lists, userId, can }) {
       done: chargeProblems.length === 0,
       line: chargeProblems.length === 0 ? "Every charge has an amount and a file." : `${chargeProblems.join("; ")}.`,
       who: finance,
-      action: can.record && chargeProblems.length > 0 ? { kind: "edit", section: "costs", label: "Fill in 3 · Costs" } : null,
+      action: !can.record || chargeProblems.length === 0
+        ? null
+        : notAsked > 0
+          ? { kind: "show", section: "payments", label: "Go to 2 · Payments" }
+          : { kind: "edit", section: "costs", label: "Attach the file in 3 · Costs" },
     },
     {
       key: "proof",
@@ -142,7 +147,7 @@ export function journeyFor({ ipas, digest, lists, userId, can }) {
       done: proofs.length === 0,
       line: proofs.length === 0 ? "Every payment has its proof." : `Still missing: ${proofs.join(", ")}.`,
       who: finance,
-      action: can.record && proofs.length > 0 ? { kind: "edit", section: "payments", label: "Attach proof in 2 · Payments" } : null,
+      action: can.record && proofs.length > 0 ? { kind: "edit", section: "costs", label: "Attach proof in 3 · Costs" } : null,
     },
     {
       key: "forex",
@@ -150,7 +155,7 @@ export function journeyFor({ ipas, digest, lists, userId, can }) {
       done: noRate === 0,
       line: noRate === 0 ? "Every payment has its pesos." : `${noRate} ${noRate === 1 ? "payment has" : "payments have"} no Pesos taken from the bank yet.`,
       who: finance,
-      action: can.record && noRate > 0 ? { kind: "edit", section: "payments", label: "Type pesos in 2 · Payments" } : null,
+      action: can.record && noRate > 0 ? { kind: "edit", section: "costs", label: "Type pesos in 3 · Costs" } : null,
     },
     {
       key: "landed",
@@ -158,16 +163,12 @@ export function journeyFor({ ipas, digest, lists, userId, can }) {
       done: Boolean(digest.costsComplete),
       line: digest.costsComplete
         ? landedDoneLine(digest.money)
-        : blankCharges > 0
-          ? `Can't be marked final while ${blankCharges} ${blankCharges === 1 ? "charge has" : "charges have"} no amount. Fill in or remove ${blankCharges === 1 ? "it" : "them"} in 3 · Costs.`
         : digest.landedUnavailable
           ? noFigure.line
-          : `Now ${digest.money.landedText}. Check 3 · Costs, then mark it final.${asksNote(digest.money)}`,
+          : `Now ${digest.money.landedText}. Check 3 · Costs, then mark it final.${asksNote(digest.money)}${notAsked > 0 ? ` It asks about the ${notAsked} ${notAsked === 1 ? "charge" : "charges"} not asked yet first.` : ""}`,
       who: buyer,
       action: !(can.change || can.record) || digest.costsComplete
         ? null
-        : blankCharges > 0
-          ? { kind: "edit", section: "costs", label: "Fill in 3 · Costs" }
         : digest.landedUnavailable
           ? (noFigure.section ? { kind: "edit", section: noFigure.section, label: noFigure.label } : null)
           : can.change

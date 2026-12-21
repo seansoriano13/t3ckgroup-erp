@@ -16,11 +16,14 @@ import {
 } from "@/constants/ipas";
 import { getCurrentLocalDate } from "@/utils/formatDate.js";
 import { isIsoDate, isOthersMethod, paymentProofFiles, parseAmountInput, pesosReplaceRate } from "@/utils/ipasPayments";
+import { ipasFigures } from "@/utils/ipasFigures";
+import { paidKindForAsk } from "@/utils/ipasPaymentAsk";
+import { paidCharges } from "@/utils/ipasPaymentQueue";
 import { ipasDateIssue } from "@/utils/ipasDateLimits";
 import { IPAS_LIMITS, amountSizeIssue, textLengthIssue } from "@/utils/ipasLimits";
-import { PERCENT_ERROR, parsePercentInput, percentApplies } from "@/utils/ipasPaymentPercent";
+import { PERCENT_ERROR, formatPercent, parsePercentInput, percentApplies } from "@/utils/ipasPaymentPercent";
 import { isLandedCostFinal } from "@/utils/ipasSignoffs";
-import { isPhpCurrency } from "@/utils/landedCost";
+import { isPhpCurrency, pesosFromRate } from "@/utils/landedCost";
 
 /** The sections of the form, in reading order: Header, then 1 to 7 as on the record. */
 export const FORM_SECTIONS = [
@@ -182,7 +185,6 @@ export const chargeDraft = (charge) => ({
   rate: text(charge.rate),
   attachmentUrl: charge.attachment_url ?? "",
   askId: "", // only a new charge can be saved as paying an open Charge ask (#1227)
-  askHint: null, // a foreign-currency ask's asked amount, shown while the pesos are typed
   ...chargeAskFields(),
   mode: PAYMENT_MODE.PAID, // a saved charge is paid
 });
@@ -199,10 +201,42 @@ export const newChargeDraft = (askId = "", mode = "") => ({
   rate: "",
   attachmentUrl: "",
   askId,
-  askHint: null,
   ...chargeAskFields(),
   mode,
 });
+
+/**
+ * What an open ask fills on the payment that pays it (#1225): the kind, the amount, and the ask itself, so saving
+ * closes it. An ask in pesos on a foreign-currency PO fills the pesos and leaves the PO-currency amount to be typed.
+ */
+export function paymentFromAsk(ask, ipas) {
+  const kind = paidKindForAsk(ask, ipasFigures(ipas).remainingBalance);
+  const inPesosAsk = ask.currency === "PHP" && !isPhpCurrency(ipas.currency);
+  const asked = String(Number(ask.amount));
+  return {
+    askId: ask.id,
+    kind,
+    amount: inPesosAsk ? "" : asked,
+    phpDebited: inPesosAsk ? asked : "",
+    percentOfOrder: percentApplies(kind) && ask.percent_of_order ? formatPercent(ask.percent_of_order) : "",
+  };
+}
+
+/** What an open Charge ask fills on the charge that pays it (#1227): the kind and the amount, in the currency asked. */
+export function chargeFromAsk(ask) {
+  const currency = String(ask.currency || "PHP").trim().toUpperCase();
+  const asked = String(Number(ask.amount));
+  const inPesos = isPhpCurrency(currency);
+  return { askId: ask.id, kindId: ask.charge_kind_id ?? "", currency, amountPhp: inPesos ? asked : "", amountForeign: inPesos ? "" : asked, rate: "" };
+}
+
+/** A change to a charge's currency, amount or rate, with its pesos worked out again when it is not in pesos. */
+export function chargeMoneyPatch(row, next) {
+  const merged = { ...row, ...next };
+  if (!chargeIsForeign(merged)) return { ...next, ...(chargeIsForeign(row) ? { amountForeign: "", rate: "" } : {}) };
+  const pesos = pesosFromRate(parseAmountInput(merged.amountForeign).value, parseAmountInput(merged.rate).value);
+  return { ...next, amountPhp: pesos === null ? "" : String(pesos) };
+}
 
 export const documentDraft = (document) => ({
   key: document.id,
@@ -258,7 +292,8 @@ export function formFromIpas(ipas) {
     // Not typed: whether the PO is in pesos decides which payment boxes are required.
     isPhp: isPhpCurrency(ipas.currency),
     payments: (ipas.payments ?? []).map(paymentDraft),
-    charges: (ipas.charges ?? []).map(chargeDraft),
+    // A charge not asked yet has no amount: it is a reminder in 2 · Payments, not a row to type here (ADR 0063).
+    charges: paidCharges(ipas).map(chargeDraft),
     documents: (ipas.documents ?? []).map(documentDraft),
   };
   return form;
@@ -303,7 +338,8 @@ export function changeCount(form, base) {
 
 /**
  * Every required field, in reading order: { section, id (the control's DOM id), label, filled }.
- * The money rows add theirs: what the old payment, charge and document dialogs asked for.
+ * The money rows add theirs: what the old payment, charge and document dialogs asked for. A new payment or charge is
+ * typed in 2 · Payments, a saved one is corrected in 3 · Costs (ADR 0063).
  */
 export function requiredFields(form) {
   const out = [];
@@ -314,36 +350,38 @@ export function requiredFields(form) {
   need("order", "f-piQtAmount", "P.I/QT Amount", form.piQtAmount);
   form.payments.forEach((p, i) => {
     const n = `Payment ${i + 1}`;
-    if (!p.id) need("payments", `pay-${p.key}-mode`, `${n}: Paid already or For payment`, p.mode);
+    const at = p.id ? "costs" : "payments";
+    if (!p.id) need(at, `pay-${p.key}-mode`, `${n}: Paid already or For payment`, p.mode);
     if (p.mode === PAYMENT_MODE.ASK) {
-      need("payments", `pay-${p.key}-amount`, `${n} amount`, p.amount);
-      need("payments", `pay-${p.key}-askPriority`, `${n} priority`, p.askPriority);
+      need(at, `pay-${p.key}-amount`, `${n} amount`, p.amount);
+      need(at, `pay-${p.key}-askPriority`, `${n} priority`, p.askPriority);
       return;
     }
     if (!p.id && !p.mode) return;
-    need("payments", `pay-${p.key}-paidOn`, `${n} date`, p.paidOn);
-    need("payments", `pay-${p.key}-amount`, `${n} amount`, p.amount);
+    need(at, `pay-${p.key}-paidOn`, `${n} date`, p.paidOn);
+    need(at, `pay-${p.key}-amount`, `${n} amount`, p.amount);
     // "Pesos taken from the bank" is optional (#604): not a required field.
-    need("payments", `pay-${p.key}-methodId`, `${n} method`, p.methodId);
-    if (p.methodIsOthers === true) need("payments", `pay-${p.key}-methodOther`, `${n} method (typed)`, p.methodOther);
+    need(at, `pay-${p.key}-methodId`, `${n} method`, p.methodId);
+    if (p.methodIsOthers === true) need(at, `pay-${p.key}-methodOther`, `${n} method (typed)`, p.methodOther);
   });
   form.charges.forEach((c, i) => {
     const n = `Charge ${i + 1}`;
-    if (!c.id) need("costs", `chg-${c.key}-mode`, `${n}: Paid already or For payment`, c.mode);
-    need("costs", `chg-${c.key}-kindId`, `${n} kind`, c.kindId);
+    const at = c.id ? "costs" : "payments";
+    if (!c.id) need(at, `chg-${c.key}-mode`, `${n}: Paid already or For payment`, c.mode);
+    need(at, `chg-${c.key}-kindId`, `${n} kind`, c.kindId);
     if (c.mode === PAYMENT_MODE.ASK) {
-      need("costs", `chg-${c.key}-amountPhp`, `${n} amount`, c.amountPhp);
-      need("costs", `chg-${c.key}-askCurrency`, `${n} currency`, c.askCurrency);
-      need("costs", `chg-${c.key}-askPriority`, `${n} priority`, c.askPriority);
+      need(at, `chg-${c.key}-amountPhp`, `${n} amount`, c.amountPhp);
+      need(at, `chg-${c.key}-askCurrency`, `${n} currency`, c.askCurrency);
+      need(at, `chg-${c.key}-askPriority`, `${n} priority`, c.askPriority);
       return;
     }
     // A saved charge may be blank (unknown); only a new one must be filled in.
     if (!c.id && c.mode) {
-      need("costs", `chg-${c.key}-chargedOn`, `${n} date`, c.chargedOn);
+      need(at, `chg-${c.key}-chargedOn`, `${n} date`, c.chargedOn);
       if (chargeIsForeign(c)) {
-        need("costs", `chg-${c.key}-amountForeign`, `${n} amount`, c.amountForeign);
-        need("costs", `chg-${c.key}-rate`, `${n} rate`, c.rate);
-      } else need("costs", `chg-${c.key}-amountPhp`, `${n} amount`, c.amountPhp);
+        need(at, `chg-${c.key}-amountForeign`, `${n} amount`, c.amountForeign);
+        need(at, `chg-${c.key}-rate`, `${n} rate`, c.rate);
+      } else need(at, `chg-${c.key}-amountPhp`, `${n} amount`, c.amountPhp);
     }
   });
   form.documents
@@ -387,12 +425,8 @@ export function sectionProgress(form) {
   return SCREEN_SECTIONS.map((section) => {
     const mine = all.filter((f) => f.section === section.key);
     let left = mine.filter((f) => !f.filled).length;
-    const blankCharges =
-      section.key === "costs"
-        ? (form.charges ?? []).filter(
-            (c) => c.amountPhp === "" || c.amountPhp === null || c.amountPhp === undefined || String(c.amountPhp).trim() === "",
-          ).length
-        : 0;
+    // A paid charge whose amount was cleared: it stops being paid, so the section says there is a box to fill.
+    const blankCharges = section.key === "costs" ? (form.charges ?? []).filter((c) => c.id && blank(c.amountPhp)).length : 0;
     const hasBlankCharges = blankCharges > 0;
     if (hasBlankCharges && left === 0) left = blankCharges;
     const complete = mine.length > 0 && left === 0 && !hasBlankCharges;

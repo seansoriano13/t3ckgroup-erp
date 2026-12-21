@@ -1391,6 +1391,24 @@ export function stubIpasRpcs({
     })
   })
 
+  // The currency a charge was typed in, beside its pesos; back to pesos clears it.
+  stubRpc("ipas_set_charge_currency", (args) => {
+    requireMoney("ipas_set_charge_currency")
+    const before = findRow("ipas_charges", args.p_charge_id)
+    if (!before) refuse("22023", `ipas_set_charge_currency: charge ${args.p_charge_id} not found`)
+    requireOpenIpas("ipas_set_charge_currency", before.ipas_id)
+    const currency = String(args.p_currency ?? "").trim().toUpperCase()
+    if (!currency || currency === "PHP") return updateRow("ipas_charges", before, { currency: null, amount_foreign: null, rate: null })
+    if (!(args.p_amount > 0)) refuse("22023", "ipas_set_charge_currency: the amount must be more than zero")
+    if (!(args.p_rate > 0)) refuse("22023", `ipas_set_charge_currency: give the rate, in pesos for one ${currency}`)
+    return updateRow("ipas_charges", before, {
+      currency,
+      amount_foreign: args.p_amount,
+      rate: args.p_rate,
+      amount_php: Math.round(args.p_amount * args.p_rate * 100) / 100,
+    })
+  })
+
   // #709: freight amount, currency, the supplier-billed mark and its file.
   stubRpc("ipas_set_freight", (args) => {
     requireMoney("ipas_set_freight")

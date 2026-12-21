@@ -40,7 +40,8 @@ import {
   IPAS_STATUS_LABELS,
   ipasStatusesFor,
 } from '../../constants/ipas';
-import { filingChecklist } from '../../utils/ipasDocuments';
+import { filingChecklist, isBlankCharge } from '../../utils/ipasDocuments';
+import { notAskedYet, notAskedYetNames } from '../../utils/ipasPaymentQueue';
 import { paymentKindWithPercent } from '../../utils/ipasPaymentPercent';
 import { ipasFigures, realPercent } from '../../utils/ipasFigures';
 import { toCents } from '../../utils/landedCost';
@@ -195,7 +196,7 @@ function landedCostOf(ipas, filed, charges) {
   const status = filed ? IPAS_LANDED_COST_STATUS.FINAL : lc.status;
   const notes = [];
   // One line under a Draft says why it is still one (#1643); a filed IPAS is frozen, so it is Final.
-  const why = filed ? null : landedCostWhy(lc);
+  const why = filed ? null : landedCostWhy(lc, notAskedYetNames(ipas));
   if (why) notes.push(why);
   // With nothing paid (ADR 0060) the rate is the Reference Rate, and the Draft line already says so.
   if (lc.isForeign && lc.rate && !(lc.estimate && !filed) && !lc.reasons?.noPaymentsYet) {
@@ -301,7 +302,9 @@ export function buildIpasViewModel(ipas, { filingCopy = false, printedAt = null,
   const sors = Array.isArray(ipas.sors) ? ipas.sors : [];
   const lines = Array.isArray(ipas.lines) ? ipas.lines : [];
   const payments = Array.isArray(ipas.payments) ? ipas.payments : [];
-  const charges = Array.isArray(ipas.charges) ? ipas.charges : [];
+  // A charge not asked yet prints blank, unless its kind is already asked for or paid.
+  const reminders = new Set(notAskedYet(ipas));
+  const charges = (Array.isArray(ipas.charges) ? ipas.charges : []).filter((charge) => !isBlankCharge(charge) || reminders.has(charge));
   const documents = Array.isArray(ipas.documents) ? ipas.documents : [];
   const summary = ipas.paymentSummary ?? {};
   // #1192: a payment's share is worked out from what is owed, as on the screen.
