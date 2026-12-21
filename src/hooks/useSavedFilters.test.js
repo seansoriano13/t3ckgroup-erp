@@ -1,5 +1,5 @@
 import { renderHook, act } from "@testing-library/react"
-import { beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { useSavedFilters } from "./useSavedFilters"
 
 /**
@@ -81,5 +81,55 @@ describe("useSavedFilters", () => {
     expect(result.current.isDirty({ crmOnly: true, tags: ["a"] })).toBe(false)
     expect(result.current.isDirty({ crmOnly: false, tags: ["a"] })).toBe(true)
     expect(result.current.isDirty({ crmOnly: true, tags: ["a", "b"] })).toBe(true)
+  })
+
+  describe("a saved date on today's period follows the calendar", () => {
+    const period = { timeframe: "timeframe", value: "selectedDateFilter" }
+    const defaults = { timeframe: "YEARLY", selectedDateFilter: "", statusFilter: "ALL" }
+    const key = "erp_saved_filters_tasks_user-1"
+    afterEach(() => vi.useRealTimers())
+
+    it("saved on this year, opens on the new year once it turns", () => {
+      vi.useFakeTimers({ toFake: ["Date"] })
+      vi.setSystemTime(new Date(2026, 11, 21, 10))
+      const first = renderHook(() => useSavedFilters("tasks", "user-1", defaults, { period }))
+      act(() => first.result.current.saveDefault({ timeframe: "YEARLY", selectedDateFilter: "2026", statusFilter: "ALL" }))
+      expect(first.result.current.isDirty({ timeframe: "YEARLY", selectedDateFilter: "2026", statusFilter: "ALL" })).toBe(false)
+
+      vi.setSystemTime(new Date(2027, 0, 2, 9))
+      const next = renderHook(() => useSavedFilters("tasks", "user-1", defaults, { period }))
+      expect(next.result.current.initial.selectedDateFilter).toBe("2027")
+      expect(next.result.current.isDirty({ timeframe: "YEARLY", selectedDateFilter: "2027", statusFilter: "ALL" })).toBe(false)
+    })
+
+    it("keeps a month picked from another period as that month", () => {
+      vi.useFakeTimers({ toFake: ["Date"] })
+      vi.setSystemTime(new Date(2026, 11, 21, 10))
+      const first = renderHook(() => useSavedFilters("tasks", "user-1", defaults, { period }))
+      act(() => first.result.current.saveDefault({ timeframe: "MONTHLY", selectedDateFilter: "2026-03", statusFilter: "ALL" }))
+
+      vi.setSystemTime(new Date(2027, 0, 2, 9))
+      const next = renderHook(() => useSavedFilters("tasks", "user-1", defaults, { period }))
+      expect(next.result.current.initial.selectedDateFilter).toBe("2026-03")
+    })
+
+    it("reads an older saved default that is still today's month as the current month from then on", () => {
+      vi.useFakeTimers({ toFake: ["Date"] })
+      vi.setSystemTime(new Date(2026, 11, 21, 10))
+      localStorage.setItem(key, JSON.stringify({ timeframe: "MONTHLY", selectedDateFilter: "2026-12", statusFilter: "ALL" }))
+      const first = renderHook(() => useSavedFilters("tasks", "user-1", defaults, { period }))
+      expect(first.result.current.initial.selectedDateFilter).toBe("2026-12")
+
+      vi.setSystemTime(new Date(2027, 0, 5, 9))
+      const next = renderHook(() => useSavedFilters("tasks", "user-1", defaults, { period }))
+      expect(next.result.current.initial.selectedDateFilter).toBe("2027-01")
+    })
+
+    it("leaves pages without a period filter as they were", () => {
+      localStorage.setItem(key, JSON.stringify({ timeframe: "YEARLY", selectedDateFilter: "2026", statusFilter: "ALL" }))
+      const { result } = renderHook(() => useSavedFilters("tasks", "user-1", defaults))
+      expect(result.current.initial.selectedDateFilter).toBe("2026")
+      expect(JSON.parse(localStorage.getItem(key)).selectedDateFilter).toBe("2026")
+    })
   })
 })
