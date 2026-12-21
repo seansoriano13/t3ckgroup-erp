@@ -42,11 +42,12 @@ export function selectedIds(sel, options, viewerId) {
 /**
  * Entries that belong to a chosen person. Time Off and overtime belong to the
  * person they are for; an Activity to whoever filed it, leads it or is a Participant.
+ * An SOR date belongs to no person, so this filter leaves it in (its layer toggle hides it).
  */
 export function filterByPeople(entries, ids) {
   if (!ids) return entries;
   return entries.filter((e) => {
-    if (ids.has(e.employee?.id)) return true;
+    if (e.kind === 'SOR_DATE' || ids.has(e.employee?.id)) return true;
     if (e.kind !== 'MEETING') return false;
     return ids.has(e.details?.facilitator?.id) || (e.details?.participants ?? []).some((p) => ids.has(p.id));
   });

@@ -6,7 +6,7 @@
  */
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useLocation } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import CalendarPage from "@/pages/calendar/index";
 import { renderWithProviders } from "@/test/support";
@@ -46,11 +46,17 @@ const all = [
   row("OFFSET", "b", ben, `${month}12`, "PENDING"),
 ];
 
+const PathProbe = () => {
+  const { pathname, search } = useLocation();
+  return <output data-testid="path">{pathname + search}</output>;
+};
+
 const renderGantt = async () => {
   const user = userEvent.setup();
   renderWithProviders(
     <MemoryRouter initialEntries={[`/calendar?layout=gantt&weeks=2&date=${month}10`]}>
       <CalendarPage />
+      <PathProbe />
     </MemoryRouter>,
   );
   await screen.findByTestId("calendar-gantt");
@@ -65,6 +71,27 @@ beforeEach(() => {
 });
 
 describe("Calendar Gantt", () => {
+  it("shows SOR dates in their own group, one row per SOR, and a click opens the SOR", async () => {
+    mocks.user = makeEmployee({ name: "Dana Reyes" });
+    const sorDate = (id, date, label) => ({
+      ...row("SOR_DATE", id, ana, date),
+      group_id: "opp-1",
+      employee: null,
+      all_day: true,
+      hours: null,
+      title: `Acme Depot · ${label}`,
+      details: { opportunity_id: "opp-1", field_label: label, client_name: "Acme", sales_reference: "S00123" },
+    });
+    mocks.fetch = vi.fn(async () => [sorDate("v1", `${month}10`, "Retention release date"), sorDate("v2", `${month}12`, "Warranty check")]);
+    const user = await renderGantt();
+
+    const sorRow = await screen.findByTestId("sor-row-opp-1");
+    expect(within(sorRow).getByText("S00123")).toBeInTheDocument();
+    expect(within(sorRow).getAllByRole("button")).toHaveLength(2);
+    await user.click(within(sorRow).getByRole("button", { name: /Retention release date/ }));
+    expect(screen.getByTestId("path")).toHaveTextContent("/sors?open=sor:opp-1");
+  });
+
   it("shows an HR viewer pending bars once asked, styled apart from approved ones", async () => {
     mocks.user = makeHrEmployee();
     const user = await renderGantt();

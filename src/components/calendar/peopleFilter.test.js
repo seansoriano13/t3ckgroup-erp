@@ -27,6 +27,13 @@ describe('people filter', () => {
     expect(filterByPeople(entries, ids).map((e) => e.id)).toEqual(['m1']);
   });
 
+  it('keeps SOR dates, which belong to no person', () => {
+    const sorDate = { kind: 'SOR_DATE', id: 's1', employee: null, details: {} };
+    const all = [...entries, sorDate];
+    const ids = selectedIds({ ...NO_PEOPLE, onlyMe: true }, peopleOptions(all), 'a');
+    expect(filterByPeople(all, ids).map((e) => e.id)).toEqual(['l1', 's1']);
+  });
+
   it('an Activity shows for its filer, Lead or a Participant', () => {
     for (const id of ['c', 'd', 'e']) {
       const ids = selectedIds({ ...NO_PEOPLE, people: [id] }, [], 'x');

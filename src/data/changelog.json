@@ -1,6 +1,21 @@
 [
     {
         "date": "2026-12-21",
+        "time": "08:49",
+        "title": "SOR dates in every Calendar view",
+        "version": "1.77.0",
+        "modules": [
+            "calendar"
+        ],
+        "changes": [
+            "The Gantt view of the Calendar now has an SOR dates group, with one row for each SOR that has a date in the weeks shown.",
+            "The day panel now lists the SOR dates of that day, at the top.",
+            "Filtering the Calendar by person or department no longer hides SOR dates.",
+            "In the month, an SOR date no longer shows 12am or the word undefined in its hover text."
+        ]
+    },
+    {
+        "date": "2026-12-21",
         "time": "05:23",
         "title": "Emoji no longer stop notices from saving",
         "version": "1.76.0",
