@@ -1,4 +1,4 @@
-// The Files line of the Your move panel (Micko's ask, Dec 21): which files the IPAS already
+// The Files line of the Your move panel (a Purchasing request, Dec 21): which files the IPAS already
 // holds and which required ones are still missing, so the ERP can be checked against Odoo and
 // nothing is uploaded twice. It starts folded into one line ("Files: 6 attached, 2 missing")
 // with the missing names under it; a tap opens the list. Display only: files are added and
