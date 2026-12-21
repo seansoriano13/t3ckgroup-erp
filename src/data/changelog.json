@@ -1,6 +1,15 @@
 [
     {
         "date": "2026-12-21",
+        "time": "19:35",
+        "title": "Direct requests named on the Purchasing Dashboard",
+        "version": "1.85.0",
+        "changes": [
+            "The Purchasing Dashboard names each Direct request by its own title instead of calling every one \"Direct request\", so you can tell them apart and find one with the search box. The Excel export shows the title too."
+        ]
+    },
+    {
+        "date": "2026-12-21",
         "time": "19:08",
         "title": "Saved filters follow the calendar",
         "version": "1.83.0",
