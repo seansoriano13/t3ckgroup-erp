@@ -1,6 +1,21 @@
 [
     {
         "date": "2026-12-21",
+        "time": "12:07",
+        "title": "See an IPAS's files in Your move",
+        "version": "1.78.0",
+        "modules": [
+            "purchasing"
+        ],
+        "changes": [
+            "The Your move panel of an IPAS now has a Files line under the checklist, such as \"Files: 6 attached, 2 missing\", with the names of the missing files under it.",
+            "Tap the line to see every file grouped as Documents, Compliance Requirements, Payments, Charges and freight, and Chat, each with who added it and when. Tap a file to open it.",
+            "Required documents are marked Required, and a required file that is not attached yet is listed as Missing in its group.",
+            "The list shows at every step, even after Filing. Files are still added and removed in their own sections."
+        ]
+    },
+    {
+        "date": "2026-12-21",
         "time": "08:49",
         "title": "SOR dates in every Calendar view",
         "version": "1.77.0",

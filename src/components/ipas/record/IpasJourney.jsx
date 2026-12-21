@@ -3,6 +3,7 @@
 // it is all ticked. A sign-off is only pointed to here ("Go to sign-off"); it is signed from its
 // own row in 6 · Sign-offs, after the signer reads the final IPAS form.
 // Each item names who does it; the viewer's own items carry their button.
+// Under the checklist, a folded Files line lists what the IPAS holds and what is missing.
 
 import { useState } from "react";
 import { Link } from "react-router";
@@ -15,6 +16,7 @@ import { useMoveConfirm } from "@/components/record/useMoveConfirm";
 import { Button } from "@/components/ui/button";
 import { isSignAction } from "./journey";
 import { movesFor } from "./moves";
+import YourMoveFiles from "./YourMoveFiles";
 
 function Item({ item, number, locked, onAct, onGo, busy }) {
   const { done, action } = item;
@@ -137,6 +139,9 @@ export default function IpasJourney({ ctx, digest, journey, onEdit, onGoToSignof
           </ol>
         </>
       )}
+
+      {/* Which files the IPAS holds and which are missing, at every step; the checklist stays first. */}
+      {ctx.ipas && <YourMoveFiles ipas={ctx.ipas} digest={digest} />}
 
       {returns.length > 0 && (
         <ul className="mt-4 border-t border-border pt-3">
