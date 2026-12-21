@@ -1,6 +1,17 @@
 [
     {
         "date": "2026-12-21",
+        "time": "18:27",
+        "title": "Checklist ticks stay put",
+        "version": "1.81.0",
+        "changes": [
+            "Ticking an item in a checklist, phased or not, no longer unticks another item, even when you tick several quickly.",
+            "One click now ticks only the item you clicked, also on checklists saved before this fix.",
+            "Ticks are saved one at a time with the newest list last, so a slow save can no longer undo a newer one."
+        ]
+    },
+    {
+        "date": "2026-12-21",
         "time": "16:44",
         "title": "Read notifications stay read",
         "version": "1.80.0",

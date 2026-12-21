@@ -162,7 +162,6 @@ export default function GroupTaskDetailModal({
     enabled: !!task?.id,
   });
   const queryClient = useQueryClient();
-  const [checklistOverrides, setChecklistOverrides] = useState({});
   const fileInputRef = useRef(null);
   const [messageContent, setMessageContent] = useState("");
   const [mentions, setMentions] = useState([]);
@@ -1248,15 +1247,15 @@ export default function GroupTaskDetailModal({
                               </div>
                               <div className="bg-muted/30 rounded-xl p-3 border border-border/50">
                                 <ChecklistTaskRenderer
-                                  description={checklistOverrides[member.id] ?? (member.checklist || checklistItems)}
+                                  description={member.checklist || checklistItems}
+                                  syncKey={`member:${member.id}`}
                                   isOwner={isMe}
                                   disabled={!isMe || isDone || isReadOnly}
                                   searchTerm={searchTerm}
                                   onInlineCheck={(next) => {
-                                    if (isReadOnly) return;
-                                    // Show the tick now; put it back if the save fails.
-                                    const previous = checklistOverrides[member.id];
-                                    setChecklistOverrides((o) => ({ ...o, [member.id]: next }));
+                                    if (isReadOnly) return undefined;
+                                    // The renderer shows the tick at once and
+                                    // sends saves one at a time, newest last.
                                     const save = onInlineCheck
                                       ? onInlineCheck(member.id, next)
                                       : groupTaskService.updateMemberChecklist(
@@ -1265,23 +1264,10 @@ export default function GroupTaskDetailModal({
                                           task.id,
                                           currentUserId,
                                         );
-                                    Promise.resolve(save)
-                                      .then(() =>
-                                        setChecklistOverrides((o) => {
-                                          const { [member.id]: _done, ...rest } = o;
-                                          return rest;
-                                        }),
-                                      )
-                                      .catch((err) => {
-                                        setChecklistOverrides((o) => {
-                                          const copy = { ...o };
-                                          if (previous === undefined) delete copy[member.id];
-                                          else copy[member.id] = previous;
-                                          return copy;
-                                        });
-                                        toast.error(err?.message || "Could not save that change. Try again.");
-                                        console.error("Checklist update error:", err);
-                                      });
+                                    return Promise.resolve(save).catch((err) => {
+                                      toast.error(err?.message || "Could not save that change. Try again.");
+                                      throw err;
+                                    });
                                   }}
                                 />
                               </div>

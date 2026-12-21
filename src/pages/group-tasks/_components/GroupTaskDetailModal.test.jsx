@@ -98,11 +98,18 @@ vi.mock("./GroupTaskMemberPanel", () => ({
 }))
 
 vi.mock("@/components/ChecklistTaskRenderer", () => ({
-  default: ({ disabled, description, onInlineCheck }) => (
+  default: ({ disabled, description, onInlineCheck, syncKey }) => (
     <div>
       ChecklistTaskRenderer disabled:{String(disabled)}
       <span data-testid="shown">{JSON.stringify(description)}</span>
-      <button onClick={() => onInlineCheck('"ticked"')}>tick</button>
+      <span data-testid="sync-key">{syncKey}</span>
+      <button
+        onClick={() => {
+          globalThis.__lastSave = onInlineCheck('"ticked"')
+        }}
+      >
+        tick
+      </button>
     </div>
   ),
 }))
@@ -491,15 +498,20 @@ describe("GroupTaskDetailModal who evaluates", () => {
 })
 
 describe("GroupTaskDetailModal checklist tick", () => {
-  it("shows the tick at once and puts it back with an error when the save fails", async () => {
-    groupTaskService.updateMemberChecklist.mockImplementationOnce(
-      () => new Promise((_, reject) => setTimeout(() => reject(new Error("Save failed")), 150)),
+  // The renderer shows the tick and queues the saves (see useSyncedChecklist);
+  // the modal hands it a per-member queue and a save that reports failure.
+  it("gives each member's checklist its own save queue", () => {
+    renderModal()
+    expect(screen.getByTestId("sync-key").textContent).toMatch(/^member:/)
+  })
+
+  it("tells the person and rejects when the save fails, so the tick goes back", async () => {
+    groupTaskService.updateMemberChecklist.mockImplementationOnce(() =>
+      Promise.reject(new Error("Save failed")),
     )
     renderModal()
-    const before = screen.getByTestId("shown").textContent
     fireEvent.click(screen.getByText("tick"))
-    expect(screen.getByTestId("shown").textContent).toBe('"\\"ticked\\""')
-    await waitFor(() => expect(screen.getByTestId("shown").textContent).toBe(before))
+    await expect(globalThis.__lastSave).rejects.toThrow("Save failed")
     expect(toast.error).toHaveBeenCalledWith("Save failed")
   })
 })
