@@ -143,6 +143,26 @@ comment on column public.purchase_requests.type_id is
 
 create index if not exists purchase_requests_type_id_idx on public.purchase_requests (type_id);
 
+-- The type a request with no SOR starts on: the first type that is on, Project
+-- aside, or Direct when none is. Also the column's default, so a row written
+-- with triggers off (a seed, a restore) still gets a type.
+create or replace function public.purchase_request_default_type_id()
+returns uuid
+language sql
+stable
+set search_path = public
+as $function$
+  select coalesce(
+    (select t.id from public.purchase_request_types t
+      where t.active and t.key is distinct from 'project'
+      order by t.sort, t.label limit 1),
+    (select t.id from public.purchase_request_types t where t.key = 'direct')
+  );
+$function$;
+
+revoke all on function public.purchase_request_default_type_id() from public, anon;
+grant execute on function public.purchase_request_default_type_id() to authenticated, service_role;
+
 -- A request with an SOR is always Project. One without keeps the type it names,
 -- and without one (or naming Project) gets the first type that is on.
 create or replace function public.purchase_requests_set_type()
@@ -157,12 +177,7 @@ begin
   if new.opportunity_id is not null then
     new.type_id := v_project;
   elsif new.type_id is null or new.type_id is not distinct from v_project then
-    new.type_id := coalesce(
-      (select t.id from public.purchase_request_types t
-        where t.active and t.key is distinct from 'project'
-        order by t.sort, t.label limit 1),
-      (select t.id from public.purchase_request_types t where t.key = 'direct')
-    );
+    new.type_id := public.purchase_request_default_type_id();
   end if;
   return new;
 end;
@@ -180,7 +195,13 @@ update public.purchase_requests r
  where r.type_id is null
    and t.key = case when r.opportunity_id is not null then 'project' else 'direct' end;
 
+alter table public.purchase_requests alter column type_id set default public.purchase_request_default_type_id();
 alter table public.purchase_requests alter column type_id set not null;
+
+-- Trigger functions: nobody calls them directly.
+revoke all on function public.purchase_request_types_touch() from public, anon, authenticated;
+revoke all on function public.purchase_request_types_keep_on() from public, anon, authenticated;
+revoke all on function public.purchase_requests_set_type() from public, anon, authenticated;
 
 -- ------------------------------------------------------------------------------
 -- purchase_request_open: the same as 20261104140000, plus the type.

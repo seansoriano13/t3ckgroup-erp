@@ -1675,7 +1675,7 @@ create table if not exists public."purchase_requests" (
   "approval_by" uuid,
   "approval_at" timestamp with time zone,
   "approval_reason" text,
-  "type_id" uuid not null
+  "type_id" uuid not null default purchase_request_default_type_id()
 );
 
 create table if not exists public."push_subscriptions" (
@@ -34220,6 +34220,20 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.purchase_request_default_type_id()
+ RETURNS uuid
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  select coalesce(
+    (select t.id from public.purchase_request_types t
+      where t.active and t.key is distinct from 'project'
+      order by t.sort, t.label limit 1),
+    (select t.id from public.purchase_request_types t where t.key = 'direct')
+  );
+$function$
+;
 CREATE OR REPLACE FUNCTION public.purchase_request_delete(p_request_id uuid, p_reason text)
  RETURNS void
  LANGUAGE plpgsql
@@ -35908,12 +35922,7 @@ begin
   if new.opportunity_id is not null then
     new.type_id := v_project;
   elsif new.type_id is null or new.type_id is not distinct from v_project then
-    new.type_id := coalesce(
-      (select t.id from public.purchase_request_types t
-        where t.active and t.key is distinct from 'project'
-        order by t.sort, t.label limit 1),
-      (select t.id from public.purchase_request_types t where t.key = 'direct')
-    );
+    new.type_id := public.purchase_request_default_type_id();
   end if;
   return new;
 end;
