@@ -16,10 +16,10 @@ import { paymentQueue } from "@/utils/ipasPaymentQueue";
 import { formatDay } from "@/utils/ipasPayments";
 import { paidRows, paidTotal } from "./paidRows";
 
-const th = "border-b border-r border-mauve-5 bg-mauve-2 px-3 py-2 text-left text-label uppercase tracking-wider text-mauve-11 whitespace-nowrap last:border-r-0";
-const td = "border-b border-r border-mauve-5 px-3 py-2.5 align-top text-[13px] leading-snug last:border-r-0";
+const th = "border-b border-r border-mauve-5 bg-mauve-2 px-2.5 py-2 text-left text-label uppercase tracking-wider text-mauve-11 whitespace-nowrap last:border-r-0";
+const td = "border-b border-r border-mauve-5 px-2.5 py-2.5 align-top text-[13px] leading-snug last:border-r-0";
 const num = "text-right tabular-nums whitespace-nowrap";
-const group = "border-b border-mauve-5 bg-mauve-2 px-3 py-2 text-[13px] font-semibold";
+const group = "border-b border-mauve-5 bg-mauve-2 px-2.5 py-2 text-[13px] font-semibold";
 const php = (value) => (value === null || value === undefined ? "—" : formatAmount(value, "PHP"));
 
 function Files({ row }) {
@@ -41,12 +41,12 @@ function RowActions({ row, on }) {
   const name = row.date ? `${row.name}, ${formatDay(row.date)}` : row.name;
   return (
     <span className="inline-flex shrink-0 items-center gap-1">
-      <Button variant="ghost" size="icon" title="Edit" aria-label={`Edit ${name}`} onClick={() => on.editPaid(row.key)}>
+      <Button variant="ghost" size="icon-xs" title="Edit" aria-label={`Edit ${name}`} onClick={() => on.editPaid(row.key)}>
         <Pencil />
       </Button>
       <Button
         variant="ghost"
-        size="icon"
+        size="icon-xs"
         title="Remove"
         className="text-muted-foreground hover:text-red-11"
         aria-label={`Remove ${name}`}
@@ -65,12 +65,14 @@ function PaidRow({ row, canRecord, on }) {
     <TableRow data-testid={row.type === "payment" ? "ipas-payment-row" : "ipas-charge-row"} className="hover:bg-transparent">
       <TableCell className={cn(td, "min-w-36")}>
         <div className="font-semibold">{row.name}</div>
-        {row.checkNo && <div className="text-xs text-mauve-11">Check No. {row.checkNo}</div>}
         {row.note && <div className="text-xs text-mauve-11">{row.note}</div>}
         {row.beforeApproval && beforeApproval}
       </TableCell>
-      <TableCell className={cn(td, "whitespace-nowrap")}>{row.date ? formatDay(row.date) : "—"}</TableCell>
-      <TableCell className={td}>{row.method ?? "—"}</TableCell>
+      <TableCell className={td}>
+        <div className="whitespace-nowrap">{row.date ? formatDay(row.date) : "—"}</div>
+        {row.method && <div className="text-xs text-mauve-11">{row.method}</div>}
+        {row.checkNo && <div className="text-xs text-mauve-11">Check No. {row.checkNo}</div>}
+      </TableCell>
       <TableCell className={cn(td, num)}>
         {row.amount}
         {row.rate && <div className="text-xs text-mauve-11">× ₱{row.rate.toFixed(2)}</div>}
@@ -96,7 +98,7 @@ function Group({ title, rows, empty, canRecord, on }) {
   return (
     <TableBody className="divide-y-0" aria-label={title}>
       <TableRow className="hover:bg-transparent">
-        <TableCell className={group} colSpan={6}>
+        <TableCell className={group} colSpan={5}>
           {title} <span className="font-normal text-mauve-11">· {rows.length}</span>
         </TableCell>
         <TableCell className={cn(group, num)}>{php(paidTotal(rows))}</TableCell>
@@ -104,7 +106,7 @@ function Group({ title, rows, empty, canRecord, on }) {
       </TableRow>
       {rows.length === 0 && (
         <TableRow className="hover:bg-transparent">
-          <TableCell className={cn(td, "text-muted-foreground")} colSpan={canRecord ? 9 : 8}>
+          <TableCell className={cn(td, "text-muted-foreground")} colSpan={canRecord ? 8 : 7}>
             {empty}
           </TableCell>
         </TableRow>
@@ -183,8 +185,7 @@ export default function PaidSummary({ ipas, canRecord = false, on = {} }) {
               <TableHeader className="bg-transparent">
                 <TableRow>
                   <th className={th}>Paid for</th>
-                  <th className={th}>Date</th>
-                  <th className={th}>Method</th>
+                  <th className={th}>Date and method</th>
                   <th className={cn(th, "text-right")}>Amount</th>
                   <th className={cn(th, "text-right")}>In pesos</th>
                   <th className={cn(th, "text-right")}>Bank fees</th>
@@ -201,10 +202,10 @@ export default function PaidSummary({ ipas, canRecord = false, on = {} }) {
               <Group title="Charges" rows={charges} canRecord={canRecord} on={on} empty="No charges paid yet." />
               <tfoot>
                 <tr>
-                  <td className="bg-mauve-2 px-3 py-2.5 text-[13px] font-semibold" colSpan={6}>
+                  <td className="bg-mauve-2 px-2.5 py-2.5 text-[13px] font-semibold" colSpan={5}>
                     Total paid
                   </td>
-                  <td className={cn("bg-mauve-2 px-3 py-2.5 text-[13px] font-semibold", num)} data-testid="paid-total">
+                  <td className={cn("bg-mauve-2 px-2.5 py-2.5 text-[13px] font-semibold", num)} data-testid="paid-total">
                     {total}
                   </td>
                   <td className="bg-mauve-2" colSpan={canRecord ? 2 : 1} />

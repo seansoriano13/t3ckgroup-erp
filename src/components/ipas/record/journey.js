@@ -165,7 +165,7 @@ export function journeyFor({ ipas, digest, lists, userId, can }) {
         ? landedDoneLine(digest.money)
         : digest.landedUnavailable
           ? noFigure.line
-          : `Now ${digest.money.landedText}. Check 3 · Costs, then mark it final.${asksNote(digest.money)}${notAsked > 0 ? ` It asks about the ${notAsked} ${notAsked === 1 ? "charge" : "charges"} not asked yet first.` : ""}`,
+          : `Now ${digest.money.landedText}. Check 3 · Costs, then mark it final.${asksNote(digest.money)}${notAsked > 0 ? ` You are asked about the ${notAsked} ${notAsked === 1 ? "charge" : "charges"} not asked yet before it is marked.` : ""}`,
       who: buyer,
       action: !(can.change || can.record) || digest.costsComplete
         ? null

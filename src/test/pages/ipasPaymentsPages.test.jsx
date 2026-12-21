@@ -606,7 +606,7 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
         const form = await openPaidForm(user, "Brokerage Fee");
         expect(within(form).getByRole("combobox", { name: /^Currency/ })).toHaveTextContent("USD");
         expect(within(form).getByRole("textbox", { name: /^Amount paid/ })).toHaveValue("700");
-        const rate = within(form).getByRole("textbox", { name: /^Rate \(PHP per USD\)/ });
+        const rate = within(form).getByRole("textbox", { name: /^Rate per USD/ });
         await user.clear(rate);
         await user.type(rate, "58");
         expect(form).toHaveTextContent(/40,600\.00/);

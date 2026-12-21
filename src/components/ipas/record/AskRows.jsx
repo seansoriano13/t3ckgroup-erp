@@ -195,33 +195,40 @@ export function ChargeAskFields({ id, row, kinds = [], kindFixed = false, disabl
   const amount = parseAmountInput(askedAmount);
   const currency = (row.askCurrency ?? "").trim().toUpperCase();
   const priorityOptions = askPriorityOptions();
+  const currencyBox = (
+    <Field
+      id={id("askCurrency")}
+      label="Currency"
+      required
+      placeholder="PHP"
+      value={row.askCurrency}
+      disabled={disabled}
+      error={currency !== "" && !/^[A-Z]{3}$/.test(currency) ? "Three letters, like PHP" : undefined}
+      onChange={(v) => onPatch({ askCurrency: v.toUpperCase() })}
+    />
+  );
+  const amountBox = (
+    <Field
+      id={id("amountPhp")}
+      label={`Amount${currency ? ` (${currency})` : ""}`}
+      kind="amount"
+      prefix={currency || undefined}
+      required
+      value={askedAmount}
+      disabled={disabled}
+      error={askedAmount !== "" && !amount.ok ? "Not a number" : undefined}
+      onChange={(v) => onPatch({ amountPhp: v })}
+    />
+  );
   return (
     <div className="space-y-3" data-testid="charge-ask-fields">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className={cn("grid grid-cols-1 gap-3 sm:grid-cols-2", kindFixed ? "@2xl:grid-cols-3" : "lg:grid-cols-4")}>
         {!kindFixed && <PickField id={id("kindId")} label="Kind" required placeholder="Pick a kind" options={kinds} value={row.kindId} disabled={disabled} onChange={(v) => onPatch({ kindId: v })} />}
-        <Field
-          id={id("askCurrency")}
-          label="Currency"
-          required
-          placeholder="PHP"
-          value={row.askCurrency}
-          disabled={disabled}
-          error={currency !== "" && !/^[A-Z]{3}$/.test(currency) ? "Three letters, like PHP" : undefined}
-          onChange={(v) => onPatch({ askCurrency: v.toUpperCase() })}
-        />
-        <Field
-          id={id("amountPhp")}
-          label={`Amount${currency ? ` (${currency})` : ""}`}
-          kind="amount"
-          prefix={currency || undefined}
-          required
-          value={askedAmount}
-          disabled={disabled}
-          error={askedAmount !== "" && !amount.ok ? "Not a number" : undefined}
-          onChange={(v) => onPatch({ amountPhp: v })}
-        />
+        {/* Under a row that names the charge, the amount is the first thing to type. */}
+        {kindFixed ? amountBox : currencyBox}
+        {kindFixed ? currencyBox : amountBox}
         <PickField id={id("askPriority")} label="Priority" required options={priorityOptions} value={row.askPriority} disabled={disabled} onChange={(v) => onPatch({ askPriority: v })} />
-        <div className="min-w-0 sm:col-span-2 lg:col-span-4">
+        <div className="min-w-0 col-span-full">
           <Field id={id("askNote")} label="Note (optional)" value={row.askNote} disabled={disabled} onChange={(v) => onPatch({ askNote: v })} />
         </div>
       </div>

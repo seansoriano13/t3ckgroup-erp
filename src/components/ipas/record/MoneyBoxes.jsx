@@ -196,7 +196,7 @@ export function ChargeMoneyBoxes({ id, row, saved = false, disabled, showCurrenc
           <div className="min-w-0">
             <Field
               id={id("rate")}
-              label={`Rate (PHP per ${code || "unit"})`}
+              label={amountLabel ? `Rate per ${code}` : `Rate (PHP per ${code || "unit"})`}
               kind="amount"
               prefix="PHP"
               required={!saved}

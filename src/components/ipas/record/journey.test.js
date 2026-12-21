@@ -96,7 +96,7 @@ describe("rail: Mark Landed Cost final", () => {
     const item = landed(build([{ amount_php: null }, {}, { amount_php: 5, attachment_url: "x" }]));
 
     expect(item.action).toMatchObject({ kind: "landed", status: IPAS_COMPUTATION_STATUS.LC_ODOO_DONE });
-    expect(item.line).toMatch(/It asks about the 2 charges not asked yet first\.$/);
+    expect(item.line).toMatch(/You are asked about the 2 charges not asked yet before it is marked\.$/);
   });
 
   it("sends the charges not asked yet to 2 · Payments, then a paid one with no file to 3 · Costs", () => {
