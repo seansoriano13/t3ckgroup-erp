@@ -1,5 +1,5 @@
 /**
- * The Your move panel's Files line (Micko's ask, Dec 21): every file grouped where it came from,
+ * The Your move panel's Files line (a Purchasing request, Dec 21): every file grouped where it came from,
  * required documents marked, and each required file still missing listed in its group.
  */
 import { describe, expect, it } from "vitest";
