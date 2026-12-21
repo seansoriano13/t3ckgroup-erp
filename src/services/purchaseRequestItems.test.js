@@ -165,6 +165,6 @@ describe("purchaseRequestService — a new product's fields, on every path", () 
     const expected = { name: "Bracket", quantity: 3, unit: null, description: null }
     expect(added).toEqual([{ p_request_id: "r1", p_items: [{ ...expected, images: [], purpose: "client" }] }])
     // A Direct request's items go as one list, and carry no images.
-    expect(opened).toEqual([{ p_title: "Office", p_items: [expected], p_for_opportunity_id: null }])
+    expect(opened).toEqual([{ p_title: "Office", p_items: [expected], p_for_opportunity_id: null, p_type_id: null }])
   })
 })

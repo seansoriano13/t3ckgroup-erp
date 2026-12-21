@@ -49,10 +49,12 @@ import { salesFlowService } from "../../services/salesFlowService";
 import { useAuth } from "../../context/AuthContext";
 import { useRecordParam } from "../../hooks/useRecordParam";
 import { useTableRealtime } from "../../hooks/useTableRealtime";
+import { useRequestTypes } from "../../hooks/useRequestTypes";
 import { getPermissionContext } from "../../utils/permissions";
 import {
   REQUEST_KIND,
   REQUEST_KIND_LABELS,
+  REQUEST_TYPE_KEY,
   requestIdentity,
   requestKind,
   requestStageLabel,
@@ -87,11 +89,23 @@ const BUYER_OPTIONS = [
 // What "Save as default" remembers. Buyer only counts for Purchasing.
 const FILTER_DEFAULTS = { state: QUEUE_STATE.OPEN, kind: QUEUE_KIND.ALL, buyer: QUEUE_BUYER.ALL };
 
-const KIND_OPTIONS = [
-  { value: QUEUE_KIND.ALL, label: "Project or Direct" },
-  { value: REQUEST_KIND.PROJECT, label: REQUEST_KIND_LABELS[REQUEST_KIND.PROJECT] },
-  { value: REQUEST_KIND.DIRECT, label: REQUEST_KIND_LABELS[REQUEST_KIND.DIRECT] },
-];
+/**
+ * The Type filter (Settings > Purchasing > Request types): any type, Project (every request with an SOR), every
+ * request without one, then each of the other types. The two kind values keep a saved default working.
+ * A type that is off is still offered while a request on the list holds it.
+ */
+function typeFilterOptions(types, rows) {
+  const used = new Set((rows || []).map((r) => r.type_id).filter(Boolean));
+  const project = types.find((t) => t.key === REQUEST_TYPE_KEY.PROJECT);
+  const others = types.filter((t) => t.key !== REQUEST_TYPE_KEY.PROJECT && (t.active || used.has(t.id)));
+  return [
+    { value: QUEUE_KIND.ALL, label: "Any type" },
+    { value: REQUEST_KIND.PROJECT, label: project?.label || REQUEST_KIND_LABELS[REQUEST_KIND.PROJECT] },
+    { value: REQUEST_KIND.DIRECT, label: "Any without an SOR" },
+    // With only one such type it is the same list as the line above.
+    ...(others.length > 1 ? others.map((t) => ({ value: t.id, label: t.label })) : []),
+  ];
+}
 
 const matches = (row, term) =>
   [row.pr_number, row.sales_reference, row.project_title, row.title, requestStageLabel(row), row.buyer_name].some((field) =>
@@ -279,6 +293,8 @@ function PurchaseRequests() {
     queryKey: procurementQueueKey,
     queryFn: () => purchaseRequestService.listQueue(),
   });
+  const { types } = useRequestTypes();
+  const typeOptions = useMemo(() => typeFilterOptions(types, rows), [types, rows]);
   // Every flow's Stages, shared with the SOR list's cache, to colour the Stage column.
   const { data: flowStagesIndex } = useQuery({
     queryKey: ["allFlowStagesIndex"],
@@ -347,8 +363,8 @@ function PurchaseRequests() {
             )}
             <FilterSelect
               icon={Layers}
-              label="Kind"
-              options={KIND_OPTIONS}
+              label="Type"
+              options={typeOptions}
               value={kind}
               onChange={setKind}
               allValue={QUEUE_KIND.ALL}

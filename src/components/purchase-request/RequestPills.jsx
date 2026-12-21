@@ -10,7 +10,8 @@ import Spinner from "@/components/ui/Spinner";
 import { getPermissionContext } from "@/utils/permissions";
 import { employeeService } from "@/services/employeeService";
 import { purchaseRequestService } from "@/services/purchaseRequestService";
-import { REQUEST_KIND, REQUEST_KIND_LABELS, requestKind, requestStageLabel } from "@/constants/purchaseRequest";
+import { REQUEST_KIND, requestKind, requestStageLabel, requestTypeLabel } from "@/constants/purchaseRequest";
+import { useRequestTypes } from "@/hooks/useRequestTypes";
 import { purchaseRequestKeys } from "./queryKeys";
 import { refusal, useRefreshRequest, useTakeRequest } from "./requestHooks";
 
@@ -19,7 +20,11 @@ const NO_BUYER_LABEL = "No Buyer";
 
 /**
  * Issue #308 — a Purchase Request's headline facts as pills: the Buyer first,
- * then the SOR, Stage and Items of a Project request, or the Kind of a Direct one.
+ * then the SOR, Stage and Items of a Project request, or the Type of a Direct one.
+ *
+ * The Type pill (Settings > Purchasing > Request types) is a picker for the request's Requester, a purchasing
+ * member or a Super Admin (`purchase_request_set_type`, which writes the history line), and read-only for
+ * everyone else. A request raised from an SOR is always Project, so it shows no Type pill.
  *
  * The Buyer pill is a picker for a purchasing member or Super Admin
  * (`purchase_request_set_buyer`; "No Buyer" sends it back to the queue) and
@@ -43,8 +48,17 @@ export default function RequestPills({ request }) {
     enabled: canManage,
   });
 
+  const typeId = request?.type_id ?? null;
+  const { options: typeOptions } = useRequestTypes(typeId);
+
   const refresh = useRefreshRequest(requestId);
   const take = useTakeRequest(requestId);
+  const setType = useMutation({
+    mutationFn: (nextTypeId) => purchaseRequestService.setType(requestId, nextTypeId),
+    onSuccess: () => toast.success("Type changed."),
+    onError: (err) => toast.error(refusal(err)),
+    onSettled: refresh,
+  });
   const setBuyer = useMutation({
     mutationFn: (employeeId) => purchaseRequestService.setBuyer(requestId, employeeId),
     onError: (err) => toast.error(refusal(err)),
@@ -66,7 +80,7 @@ export default function RequestPills({ request }) {
 
   if (!request) return null;
   const unassigned = !buyerId;
-  const busy = take.isPending || setBuyer.isPending;
+  const busy = take.isPending || setBuyer.isPending || setType.isPending;
   const direct = requestKind(request) === REQUEST_KIND.DIRECT;
   const open = request.open_count ?? request.open_item_count ?? 0;
 
@@ -84,8 +98,23 @@ export default function RequestPills({ request }) {
         }
       : {}),
   };
+  const canSetType =
+    direct && !!typeId && (canManage || (!!user?.id && request.created_by === user.id)) && typeOptions.length > 1;
+  const type = {
+    key: "type",
+    label: "Type",
+    value: requestTypeLabel(request),
+    ...(canSetType && !busy
+      ? {
+          options: typeOptions,
+          onChange: (next) => {
+            if (next && next !== typeId) setType.mutate(next);
+          },
+        }
+      : {}),
+  };
   const facts = direct
-    ? [{ key: "kind", label: "Kind", value: REQUEST_KIND_LABELS[REQUEST_KIND.DIRECT] }]
+    ? [type]
     : [
         { key: "sor", label: "SOR", value: request.sales_reference },
         { key: "stage", label: "Stage", value: requestStageLabel(request) },

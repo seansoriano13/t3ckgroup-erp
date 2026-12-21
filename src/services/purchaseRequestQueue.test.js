@@ -56,6 +56,16 @@ describe("filterQueue", () => {
     expect(ids(filterQueue(mixed, { kind: QUEUE_KIND.DIRECT }))).toEqual(["d"])
     expect(ids(filterQueue(mixed, { kind: QUEUE_KIND.ALL }))).toEqual(["p", "d"])
   })
+
+  it("narrows to one type when the filter names a type", () => {
+    const typed = [
+      { id: "p", opportunity_id: "s1", type_id: "t-project" },
+      { id: "d", opportunity_id: null, type_id: "t-direct" },
+      { id: "o", opportunity_id: null, type_id: "t-office" },
+    ]
+    expect(ids(filterQueue(typed, { kind: "t-office" }))).toEqual(["o"])
+    expect(ids(filterQueue(typed, { kind: QUEUE_KIND.DIRECT }))).toEqual(["d", "o"])
+  })
 })
 
 describe("opening a Direct request", () => {
@@ -75,7 +85,34 @@ describe("opening a Direct request", () => {
       p_title: "Office",
       p_items: [{ name: "Toner", quantity: 2, unit: "pc", description: null }],
       p_for_opportunity_id: null,
+      p_type_id: null,
     })
+  })
+
+  it("sends the type picked for it", async () => {
+    let sent
+    stubRpc("purchase_request_open", (args) => {
+      sent = args
+      return "r10"
+    })
+
+    await purchaseRequestService.openDirect("Office", [{ name: "Toner", quantity: "1", unit: "pc", description: "" }], null, "t-office")
+
+    expect(sent.p_type_id).toBe("t-office")
+  })
+})
+
+describe("changing a Direct request's type", () => {
+  it("calls purchase_request_set_type with the request and the type", async () => {
+    let sent
+    stubRpc("purchase_request_set_type", (args) => {
+      sent = args
+      return { id: "r1", type_id: "t2" }
+    })
+
+    await purchaseRequestService.setType("r1", "t2")
+
+    expect(sent).toEqual({ p_request_id: "r1", p_type_id: "t2" })
   })
 })
 

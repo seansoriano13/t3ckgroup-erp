@@ -13,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import Spinner from "@/components/ui/Spinner";
 import { purchaseRequestService } from "../../services/purchaseRequestService";
 import { useRequestUnits } from "../../hooks/useRequestUnits";
+import { useRequestTypes } from "../../hooks/useRequestTypes";
 import { ipasService } from "../../services/ipasService";
 import { ipasSorSearchKey } from "../ipas/ipasKeys";
 import { procurementQueueKey } from "./queryKeys";
@@ -124,7 +125,10 @@ export default function NewPurchaseRequestDialog({ open, onOpenChange, onOpened 
   const [title, setTitle] = useState("");
   const [project, setProject] = useState(null);
   const [items, setItems] = useState(() => [blankItem()]);
+  // Empty until someone picks one: an empty type means the list's first (see useRequestTypes).
+  const [typeId, setTypeId] = useState("");
   const { options: unitOptions, defaultUnit } = useRequestUnits();
+  const { options: typeOptions, defaultTypeId } = useRequestTypes();
 
   const setItem = (key, field) => (value) =>
     setItems((prev) => prev.map((item) => (item.key === key ? { ...item, [field]: value } : item)));
@@ -133,6 +137,7 @@ export default function NewPurchaseRequestDialog({ open, onOpenChange, onOpened 
     setTitle("");
     setProject(null);
     setItems([blankItem()]);
+    setTypeId("");
     onOpenChange(false);
   };
 
@@ -149,6 +154,7 @@ export default function NewPurchaseRequestDialog({ open, onOpenChange, onOpened 
           description: item.description.trim(),
         })),
         project?.id ?? null,
+        typeId || defaultTypeId,
       ),
     onSuccess: (id) => {
       toast.success("Purchase Request sent to Purchasing.");
@@ -186,6 +192,19 @@ export default function NewPurchaseRequestDialog({ open, onOpenChange, onOpened 
               placeholder="e.g. Printer toner for the 3rd floor"
             />
           </FieldBox>
+
+          {/* The types come from Settings > Purchasing > Request types. With only one on, there is nothing to choose. */}
+          {typeOptions.length > 1 && (
+            <FieldBox bare label="Type">
+              <SelectField
+                options={typeOptions}
+                value={typeId || defaultTypeId}
+                onChange={setTypeId}
+                aria-label="Type"
+                className="w-full data-[size=default]:h-10"
+              />
+            </FieldBox>
+          )}
 
           <ProjectField value={project} onChange={setProject} />
 
