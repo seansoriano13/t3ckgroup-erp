@@ -7,6 +7,7 @@ import { MEETING_STATUS_LABEL } from '@/services/meetingRequestService';
 import { styleOf } from './entryKinds.jsx';
 import { isOut, time12 } from './entrySpan.js';
 import { Face, KindDot, SeriesMark, VenueStrip } from './calendarParts.jsx';
+import { sorDateName } from './entryFormat.js';
 
 // The hour marks under each room's strip (8 AM to 7 PM).
 const STRIP_RULER = ['8a', '10a', '12p', '2p', '4p', '6p'];
@@ -29,7 +30,7 @@ const byStart = (a, b) => String(a.starts_at).localeCompare(String(b.starts_at))
 
 /**
  * The selected day beside the month: who is out, each room's day as a strip
- * (click a free spot to request it), and overtime. Sections follow the layer
+ * (click a free spot to request it), overtime, and any SOR dates. Sections follow the layer
  * toggles, so a filtered Calendar (no Meetings) shows no rooms.
  *
  *   onPickSlot  when given, "Book a room" and the strips open the request form
@@ -42,6 +43,7 @@ export default function DayRail({ ymd, entries, layers, venues, todayYmd, onOpen
   // Admin Tasks, Operations Tasks, Events and Online Meetings have no Venue, so no room strip.
   const unplaced = meetings.filter((m) => !m.venue);
   const overtime = day.filter((e) => e.kind === 'OVERTIME').sort(byStart);
+  const sorDates = day.filter((e) => e.kind === 'SOR_DATE');
 
   return (
     <div
@@ -71,6 +73,24 @@ export default function DayRail({ ymd, entries, layers, venues, todayYmd, onOpen
           </Button>
         )}
       </header>
+
+      {/* Only on a day that has one, and first, so a date to collect on is not below the rooms. */}
+      {layers.sorDates && sorDates.length > 0 && (
+        <RailSection title="SOR dates" count={sorDates.length}>
+          {sorDates.map((e) => (
+            <Button key={e.id} variant="ghost" onClick={() => onOpenEntry(e)} title={e.title} className="h-auto justify-start gap-3 px-2 py-1.5 text-left">
+              <KindDot kind="SOR_DATE" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium">{sorDateName(e)}</span>
+                {/* The label sits on its own line, so a long project name never hides which date this is. */}
+                <span className="block truncate text-xs text-muted-foreground">
+                  {[e.details?.field_label, e.details?.sales_reference].filter(Boolean).join(' · ')}
+                </span>
+              </span>
+            </Button>
+          ))}
+        </RailSection>
+      )}
 
       {layers.timeOff && (
         <RailSection title="Out of office" count={out.length}>

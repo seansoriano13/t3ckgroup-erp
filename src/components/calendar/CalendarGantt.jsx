@@ -8,7 +8,7 @@ import { useScrollCue } from '@/hooks/useScrollCue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { styleOf } from './entryKinds.jsx';
-import { formatEntryTime } from './entryFormat.js';
+import { formatEntryTime, sorDateName } from './entryFormat.js';
 import { entryUnderClick, groupByDepartment, outByDay } from './peopleRows.js';
 import { TIME_OFF_KINDS, time12 } from './entrySpan.js';
 import { Face, SeriesMark } from './calendarParts.jsx';
@@ -218,11 +218,48 @@ function PersonRow({ row, days, cols, todayYmd, onOpenEntry }) {
   );
 }
 
+/** One SOR's dates: a button on each day that has one. They belong to no person, so they get their own rows. */
+function SorDateRow({ id, entries, days, cols, todayYmd, onOpenEntry }) {
+  const name = sorDateName(entries[0]);
+  return (
+    <Row
+      cols={cols}
+      testId={`sor-row-${id}`}
+      name={
+        <span className="flex min-w-0 flex-col py-2">
+          <span className="truncate text-sm font-semibold" title={name}>{name}</span>
+          <span className="truncate text-xs text-muted-foreground">{entries[0].details?.sales_reference}</span>
+        </span>
+      }
+    >
+      {days.map((d) => (
+        <div key={d.ymd} className={cn('flex min-w-0 flex-col justify-center gap-1 border-l border-mauve-5 p-1.5', dayTint(d, todayYmd))}>
+          {entries
+            .filter((e) => e.manila_date === d.ymd)
+            .map((e) => (
+              <Button
+                key={e.id}
+                variant="ghost"
+                onClick={() => onOpenEntry(e)}
+                title={`${e.title} · ${format(d.date, 'MMM d')}`}
+                aria-label={`${e.title}, ${format(d.date, 'MMMM d')}`}
+                className={cn('h-6 min-w-0 justify-start rounded-md border px-1 text-xs font-semibold', styleOf(e).chip)}
+              >
+                <span className="truncate">{e.details?.field_label}</span>
+              </Button>
+            ))}
+        </div>
+      ))}
+    </Row>
+  );
+}
+
 const EASE = [0.16, 1, 0.3, 1];
 
 /**
  * The Gantt: two or four weeks across. Rows are what people plan around: each
- * room (meeting start times, free days to book), then each person grouped by
+ * room (meeting start times, free days to book), then each SOR with a date in
+ * range, then each person grouped by
  * department, with every request a bar across the days it covers. The header
  * counts how many people are out each day. Weekends are narrower.
  *
@@ -258,6 +295,13 @@ export default function CalendarGantt({ days, entries, layers, venues, todayYmd,
   const cueInset = { top: 1, bottom: Math.max(1, cue.barY - 1) };
 
   const meetings = entries.filter((e) => e.kind === 'MEETING');
+  // The range loaded can be wider than the days on screen; count only what is drawn.
+  const sorDates = entries.filter((e) => e.kind === 'SOR_DATE' && days.some((d) => d.ymd === e.manila_date));
+  const sorRows = [
+    ...sorDates
+      .reduce((byId, e) => byId.set(e.group_id, [...(byId.get(e.group_id) ?? []), e]), new Map())
+      .entries(),
+  ];
   const out = outByDay(entries);
   const needle = query.trim();
   const groups = groupByDepartment(entries, days.map((d) => d.ymd), needle);
@@ -300,6 +344,16 @@ export default function CalendarGantt({ days, entries, layers, venues, todayYmd,
                       onOpenEntry={onOpenEntry}
                       onPickSlot={onPickSlot}
                     />
+                  ))}
+              </>
+            )}
+
+            {layers.sorDates && sorRows.length > 0 && (
+              <>
+                <GroupRow label="SOR dates" count={sorDates.length} open={!closed.__sorDates} onToggle={() => toggle('__sorDates')} />
+                {!closed.__sorDates &&
+                  sorRows.map(([id, list]) => (
+                    <SorDateRow key={id} id={id} entries={list} days={days} cols={cols} todayYmd={todayYmd} onOpenEntry={onOpenEntry} />
                   ))}
               </>
             )}

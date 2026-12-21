@@ -61,6 +61,16 @@ export const isRequestClosed = (row) =>
   // A request whose SOR was deleted or lost is finished with, whatever lines it still holds (A8).
   Boolean(row?.sor_closed) || ((row?.item_count ?? 0) > 0 && (row?.open_count ?? 0) === 0);
 
+/**
+ * `kind` is "all", a kind ("project" / "direct": every request with or without an SOR), or a type's id
+ * (purchase_request_types) for the requests filed under that type.
+ */
+const matchesKind = (row, kind) => {
+  if (!kind || kind === QUEUE_KIND.ALL) return true;
+  if (kind === QUEUE_KIND.PROJECT || kind === QUEUE_KIND.DIRECT) return requestKind(row) === kind;
+  return row.type_id === kind;
+};
+
 /** The queue rows matching `filter`; "mine" compares the Buyer with `userId`. */
 export function filterQueue(
   rows,
@@ -68,7 +78,7 @@ export function filterQueue(
   userId = null,
 ) {
   return (rows || []).filter((row) => {
-    if (kind !== QUEUE_KIND.ALL && requestKind(row) !== kind) return false;
+    if (!matchesKind(row, kind)) return false;
     if (buyer === QUEUE_BUYER.UNASSIGNED && row.buyer_id) return false;
     if (buyer === QUEUE_BUYER.MINE && (!userId || row.buyer_id !== userId)) return false;
     if (state === QUEUE_STATE.OPEN && isRequestClosed(row)) return false;
@@ -172,13 +182,27 @@ export const purchaseRequestService = {
    * Opens a Direct request (#179): no SOR, a title, and new products
    * (`{ name, quantity, unit, description }`). Any employee; returns its id.
    */
-  async openDirect(title, items, forOpportunityId = null) {
+  async openDirect(title, items, forOpportunityId = null, typeId = null) {
     const { data, error } = await supabase.rpc("purchase_request_open", {
       p_title: title,
       p_items: items.map(({ name, quantity, unit, description }) =>
         itemFields({ name, quantity, unit, description }),
       ),
       p_for_opportunity_id: forOpportunityId,
+      p_type_id: typeId,
+    });
+    if (error) throw error;
+    return data;
+  },
+
+  /**
+   * Changes a Direct request's type (Settings > Purchasing > Request types). Its Requester, a purchasing member
+   * or a Super Admin; the database posts the history line. A request raised from an SOR is always Project.
+   */
+  async setType(requestId, typeId) {
+    const { data, error } = await supabase.rpc("purchase_request_set_type", {
+      p_request_id: requestId,
+      p_type_id: typeId,
     });
     if (error) throw error;
     return data;

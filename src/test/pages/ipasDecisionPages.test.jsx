@@ -313,7 +313,8 @@ describe("IPAS rail: Your move and the filed state", () => {
 
     const region = await screen.findByRole("region", { name: "Your move" });
     expect(within(region).getByText("Filed. Nothing left to do.")).toBeInTheDocument();
-    expect(within(region).queryAllByRole("button")).toHaveLength(0);
+    // The Files line (shown at every step) only opens the list of files; it is no move.
+    expect(within(region).queryAllByRole("button").filter((button) => !/^Files:/.test(button.textContent))).toHaveLength(0);
     expect(within(screen.getByTestId("ipas-filed-notice")).queryByRole("button", { name: "Reopen" })).not.toBeInTheDocument();
     unmount();
 

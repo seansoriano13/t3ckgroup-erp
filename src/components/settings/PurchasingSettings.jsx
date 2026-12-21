@@ -10,6 +10,7 @@ import DeliveryDeadlineSetting from "./DeliveryDeadlineSetting";
 import ReferenceRates from "./ReferenceRates";
 import LandedAddonDefaults from "./LandedAddonDefaults";
 import RequestUnitsSettings from "./RequestUnitsSettings";
+import RequestTypesSettings from "./RequestTypesSettings";
 import { IPAS_OPTION_LIST, IPAS_OPTION_LISTS, IPAS_OPTION_LIST_LABELS } from "../../constants/ipas";
 import { TRANSMITTAL_OPTION_LIST } from "../../constants/transmittals";
 import SettingsCard from "./SettingsCard";
@@ -69,6 +70,10 @@ export default function PurchasingSettings({ isSuperAdmin = false, readOnly = fa
         <NextIpasNumber isSuperAdmin={isSuperAdmin} />
         {isSuperAdmin && <TransmittalFirstNumber />}
       </div>
+
+      <section className="rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5">
+        <RequestTypesSettings />
+      </section>
 
       <section className="rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5">
         <RequestUnitsSettings />
