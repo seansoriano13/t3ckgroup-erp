@@ -3,6 +3,7 @@ import { CheckCircle2, ChevronDown, ChevronRight, Check } from "lucide-react";
 import HighlightText from "./HighlightText";
 import { Button } from "./ui/button";
 import { parseChecklistGroups, getChecklistProgress } from "../utils/checklist";
+import { useSyncedChecklist } from "../hooks/useSyncedChecklist";
 
 export default function ChecklistTaskRenderer({
   description,
@@ -10,27 +11,18 @@ export default function ChecklistTaskRenderer({
   isOwner,
   disabled,
   searchTerm,
+  syncKey,
 }) {
-  // Parse incoming value into structured groups
-  const initialGroups = useMemo(
-    () => parseChecklistGroups(description),
-    [description],
+  // The checklist to show: the newest local ticks while saves are queued or
+  // the server is still catching up, otherwise the server's copy. Ticks are
+  // saved one at a time, newest list last, so they cannot undo each other.
+  const [shown, commit] = useSyncedChecklist(
+    syncKey ?? null,
+    description,
+    (next) => onInlineCheck?.(next),
   );
-
-  const [localGroups, setLocalGroups] = useState(initialGroups);
+  const localGroups = useMemo(() => parseChecklistGroups(shown), [shown]);
   const [userExpanded, setUserExpanded] = useState({});
-
-  // Sync with prop changes
-  const currentGroups = useMemo(() => {
-    return parseChecklistGroups(description);
-  }, [description]);
-
-  // Keep localGroups in sync when description prop changes
-  const [prevDesc, setPrevDesc] = useState(description);
-  if (description !== prevDesc) {
-    setPrevDesc(description);
-    setLocalGroups(currentGroups);
-  }
 
   const isChecklist = localGroups.length > 0;
   const isMultiPhase = localGroups.length > 1;
@@ -66,35 +58,35 @@ export default function ChecklistTaskRenderer({
   };
 
   const handleCheck = (groupId, itemId) => {
-    if (disabled || !isOwner || !isChecklist) return;
+    if (disabled || !isOwner || !isChecklist || !onInlineCheck) return;
 
-    const nextGroups = localGroups.map((group) => {
-      if (group.id !== groupId) return group;
-      return {
-        ...group,
-        items: group.items.map((item) => {
-          if (item.id !== itemId) return item;
-          return { ...item, checked: !item.checked };
-        }),
-      };
-    });
+    // Built on the newest list (not on what this render saw), so two quick
+    // clicks both land.
+    commit((current) => {
+      const groups = parseChecklistGroups(current);
+      const nextGroups = groups.map((group) => {
+        if (group.id !== groupId) return group;
+        return {
+          ...group,
+          items: group.items.map((item) =>
+            item.id === itemId ? { ...item, checked: !item.checked } : item,
+          ),
+        };
+      });
 
-    setLocalGroups(nextGroups); // Optimistic UI update
-
-    if (onInlineCheck) {
-      if (!isMultiPhase && nextGroups.length === 1 && !nextGroups[0].title) {
+      if (nextGroups.length === 1 && !nextGroups[0].title) {
         // Save as flat array for backward-compatibility
-        const flatItems = nextGroups[0].items.map((i) => ({
-          text: i.text,
-          checked: i.checked,
-          ...(i.dueDate ? { dueDate: i.dueDate } : {}),
-          ...(i.remarks ? { remarks: i.remarks } : {}),
-        }));
-        onInlineCheck(JSON.stringify(flatItems));
-      } else {
-        onInlineCheck(JSON.stringify(nextGroups));
+        return JSON.stringify(
+          nextGroups[0].items.map((i) => ({
+            text: i.text,
+            checked: i.checked,
+            ...(i.dueDate ? { dueDate: i.dueDate } : {}),
+            ...(i.remarks ? { remarks: i.remarks } : {}),
+          })),
+        );
       }
-    }
+      return JSON.stringify(nextGroups);
+    });
   };
 
   // Plaintext prose fallback (when value is not a checklist)

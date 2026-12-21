@@ -257,6 +257,30 @@ describe("TaskCard", () => {
       ])
     })
 
+    it("keeps the first tick when a second comes before the list refreshes", async () => {
+      // The list cache only refreshes after a save. A second tick used to be
+      // built on that stale copy and saved over the first one.
+      let finishFirst
+      const onSilentUpdate = vi
+        .fn()
+        .mockImplementationOnce(() => new Promise((resolve) => (finishFirst = resolve)))
+        .mockResolvedValue(undefined)
+      renderCard({ as: owner, task: task({ taskDescription: items }), onSilentUpdate })
+      const user = setupUser()
+
+      await user.click(screen.getByText("Order the part"))
+      await user.click(screen.getByText("Swap the unit"))
+      // One save at a time: the second waits for the first.
+      expect(onSilentUpdate).toHaveBeenCalledTimes(1)
+      finishFirst()
+
+      await vi.waitFor(() => expect(onSilentUpdate).toHaveBeenCalledTimes(2))
+      expect(JSON.parse(onSilentUpdate.mock.calls[1][0].checklist)).toEqual([
+        { text: "Order the part", checked: true },
+        { text: "Swap the unit", checked: true },
+      ])
+    })
+
     it("does not let a colleague tick someone else's checklist", async () => {
       const { onSilentUpdate } = renderCard({
         as: colleague,

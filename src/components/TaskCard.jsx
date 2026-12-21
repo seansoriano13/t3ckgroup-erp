@@ -20,8 +20,9 @@ import HighlightText from "./HighlightText"
 import {
   getChecklistProgress,
   parseChecklist,
-  parseChecklistGroups,
+  toggleChecklistAt,
 } from "../utils/checklist"
+import { useSyncedChecklist } from "../hooks/useSyncedChecklist"
 
 const getRelativeTime = (dateString) => {
   if (!dateString) return ""
@@ -53,8 +54,36 @@ const getRelativeTime = (dateString) => {
   })
 }
 
-const TaskCard = memo(({ task, onView, onSilentUpdate, searchTerm }) => {
+const TaskCard = memo(({ task: serverTask, onView, onSilentUpdate, searchTerm }) => {
   const { user } = useAuth()
+
+  // Ticks on the card go through the same queue as the task drawer: the card
+  // shows each tick at once, saves go one at a time with the newest list last,
+  // and each tick is built on the newest list rather than on the list cache,
+  // which refreshes only after a save. Rows from before the 0016 split keep
+  // the list in task_description, so that is the server copy for them.
+  const legacyChecklist =
+    !serverTask.checklist &&
+    (Array.isArray(serverTask.taskDescription) ||
+      (typeof serverTask.taskDescription === "string" &&
+        /^\s*[[{]/.test(serverTask.taskDescription)))
+      ? serverTask.taskDescription
+      : null
+  const serverChecklist = serverTask.checklist || legacyChecklist
+  const [shownChecklist, commitChecklist] = useSyncedChecklist(
+    `task:${serverTask.id}`,
+    serverChecklist,
+    (next) =>
+      onSilentUpdate?.({ id: serverTask.id, checklist: next, editedBy: user?.id }),
+  )
+  const task =
+    shownChecklist === serverChecklist
+      ? serverTask
+      : {
+          ...serverTask,
+          checklist: shownChecklist,
+          ...(legacyChecklist ? { taskDescription: "" } : {}),
+        }
   const avatarMap = useEmployeeAvatarMap()
   const [isExpanded, setIsExpanded] = useState(false)
   const [isHighlighted, setIsHighlighted] = useState(false)
@@ -164,52 +193,17 @@ const TaskCard = memo(({ task, onView, onSilentUpdate, searchTerm }) => {
     }
   }
 
-  const handleInlineCheck = (newDesc) => {
-    if (onSilentUpdate) {
-      onSilentUpdate({
-        id: task.id,
-        checklist: newDesc,
-        editedBy: user?.id,
-      })
-    }
-  }
-
   const handleItemClick = (e, index) => {
     e.stopPropagation()
-    if (!onSilentUpdate || isDisabled) return
-
-    let newDesc
-    if (task.checklist && checklistProgress?.isGrouped) {
-      const groups = parseChecklistGroups(task.checklist);
-      let count = 0;
-      newDesc = groups.map((g) => ({
-        ...g,
-        items: g.items.map((item) => {
-          const isTarget = count === index;
-          count++;
-          return isTarget ? { ...item, checked: !item.checked } : item;
-        }),
-      }));
-    } else if (Array.isArray(parsedDesc)) {
-      newDesc = parsedDesc.map((item, i) =>
-        i === index ? { ...item, checked: !item.checked } : item,
-      )
-    } else if (parsedDesc && Array.isArray(parsedDesc.items)) {
-      newDesc = {
-        ...parsedDesc,
-        items: parsedDesc.items.map((item, i) =>
-          i === index ? { ...item, checked: !item.checked } : item,
-        ),
-      }
-    } else {
-      return
-    }
-
-    const payloadDesc =
-      typeof task.checklist === "string" || typeof task.taskDescription === "string"
-        ? JSON.stringify(newDesc)
-        : newDesc
-    handleInlineCheck(payloadDesc)
+    if (!onSilentUpdate || isDisabled || !isChecklistFormat) return
+    // A list that came in parsed (no string on either field) is saved parsed.
+    const keepParsed =
+      typeof serverTask.checklist !== "string" &&
+      typeof serverTask.taskDescription !== "string"
+    commitChecklist((current) => {
+      const next = toggleChecklistAt(current, index)
+      return keepParsed ? JSON.parse(next) : next
+    })
   }
 
   let displayTitle = ""

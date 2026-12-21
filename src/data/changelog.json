@@ -1,6 +1,28 @@
 [
     {
         "date": "2026-12-21",
+        "time": "18:27",
+        "title": "Checklist ticks stay put",
+        "version": "1.81.0",
+        "changes": [
+            "Ticking an item in a checklist, phased or not, no longer unticks another item, even when you tick several quickly.",
+            "One click now ticks only the item you clicked, also on checklists saved before this fix.",
+            "Ticks are saved one at a time with the newest list last, so a slow save can no longer undo a newer one."
+        ]
+    },
+    {
+        "date": "2026-12-21",
+        "time": "16:44",
+        "title": "Read notifications stay read",
+        "version": "1.80.0",
+        "changes": [
+            "A notification you open or mark as read no longer turns unread again when the list refreshes at the same moment.",
+            "If marking a notification as read or unread, or deleting it, does not save, the panel now says so and reloads the list, instead of looking saved.",
+            "Opening a notification from its popup now marks it as read, the same as opening it from the list."
+        ]
+    },
+    {
+        "date": "2026-12-21",
         "time": "13:49",
         "title": "Purchase Request types you can set up",
         "version": "1.79.0",
