@@ -46,20 +46,20 @@ afterAll(async () => {
 
 describe("Group chats of a put-away SOR", () => {
     it("shows while the SOR is live", async () => {
-        expect(await chatKeys()).toContain(`COMMITTEE_TASK:${group.taskId}`)
+        expect(await chatKeys()).toContain(`GROUP_TASK:${group.taskId}`)
     })
 
     it("hides while the SOR is archived, and comes back on un-archive", async () => {
         await setSor({ archived_at: new Date().toISOString() })
-        expect(await chatKeys()).not.toContain(`COMMITTEE_TASK:${group.taskId}`)
+        expect(await chatKeys()).not.toContain(`GROUP_TASK:${group.taskId}`)
         await setSor({ archived_at: null })
-        expect(await chatKeys()).toContain(`COMMITTEE_TASK:${group.taskId}`)
+        expect(await chatKeys()).toContain(`GROUP_TASK:${group.taskId}`)
     })
 
     it("hides while the SOR is deleted, and comes back on restore", async () => {
         await setSor({ is_deleted: true })
-        expect(await chatKeys()).not.toContain(`COMMITTEE_TASK:${group.taskId}`)
+        expect(await chatKeys()).not.toContain(`GROUP_TASK:${group.taskId}`)
         await setSor({ is_deleted: false })
-        expect(await chatKeys()).toContain(`COMMITTEE_TASK:${group.taskId}`)
+        expect(await chatKeys()).toContain(`GROUP_TASK:${group.taskId}`)
     })
 })

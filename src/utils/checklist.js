@@ -1,3 +1,4 @@
+import { manilaDayOf } from "@/lib/manilaDate";
 /**
  * Checklist helpers for group task assignments and individual tasks.
  *
@@ -322,7 +323,8 @@ export function resolveAssignment(member) {
  */
 export function checklistDueDateError(checklist, taskDueDate) {
   if (!taskDueDate) return null;
-  const limit = String(taskDueDate).slice(0, 10);
+  const limit = manilaDayOf(taskDueDate);
+  if (!limit) return null;
   const late = parseChecklistGroups(checklist)
     .flatMap((g) => g.items)
     .find((i) => i.dueDate && i.dueDate > limit);

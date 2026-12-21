@@ -1,5 +1,5 @@
 import { supabase } from "../lib/supabase";
-import { fetchAllRows } from "../lib/fetchAllRows";
+import { fetchAllRows, fetchAllRowsIn } from "../lib/fetchAllRows";
 import { DEFAULT_CURRENCY } from "../constants/canvass";
 import { isExpired, phpFigure } from "../utils/canvassMath";
 
@@ -180,15 +180,17 @@ export const canvassService = {
     });
     if (moneyError) throw moneyError;
 
-    const [suppliersResult, quotesResult, noOtherResult] = await Promise.all([
+    // A Canvass is suppliers x lines quotes: a long request passes 1,000, so they are read page by page,
+    // and their prices by chunks of ids (hundreds of ids in one address were refused as too long).
+    const [suppliersResult, quoteData, noOtherResult] = await Promise.all([
       supabase.from("request_canvass_suppliers").select("*").eq("canvass_id", canvass.id),
-      supabase.from("request_canvass_quotes").select("*").eq("canvass_id", canvass.id),
+      fetchAllRows(() => supabase.from("request_canvass_quotes").select("*").eq("canvass_id", canvass.id).order("id")),
       supabase.from("request_canvass_no_other_supplier").select("*").eq("canvass_id", canvass.id).maybeSingle(),
     ]);
-    for (const result of [suppliersResult, quotesResult, noOtherResult]) if (result.error) throw result.error;
+    for (const result of [suppliersResult, noOtherResult]) if (result.error) throw result.error;
 
     const supplierRows = (suppliersResult.data || []).map((s) => without(s, MONEY_SUPPLIER_KEYS));
-    const quoteRows = (quotesResult.data || []).map((q) => without(q, canReadMoney ? MONEY_QUOTE_KEYS : [...MONEY_QUOTE_KEYS, ...FILE_QUOTE_KEYS]));
+    const quoteRows = quoteData.map((q) => without(q, canReadMoney ? MONEY_QUOTE_KEYS : [...MONEY_QUOTE_KEYS, ...FILE_QUOTE_KEYS]));
 
     const rates = new Map();
     const prices = new Map();
@@ -202,12 +204,10 @@ export const canvassService = {
         for (const row of data || []) rates.set(row.supplier_id, row.comparison_rate);
       }
       if (quoteRows.length > 0) {
-        const { data, error: priceError } = await supabase
-          .from("request_canvass_quote_prices")
-          .select("quote_id, unit_price")
-          .in("quote_id", quoteRows.map((q) => q.id));
-        if (priceError) throw priceError;
-        for (const row of data || []) prices.set(row.quote_id, row.unit_price);
+        const data = await fetchAllRowsIn(quoteRows.map((q) => q.id), (ids) =>
+          supabase.from("request_canvass_quote_prices").select("quote_id, unit_price").in("quote_id", ids).order("quote_id"),
+        );
+        for (const row of data) prices.set(row.quote_id, row.unit_price);
       }
     }
 
@@ -283,30 +283,33 @@ export const canvassService = {
     const ids = [...new Set((componentIds || []).filter(Boolean))];
     if (ids.length === 0) return [];
 
-    const { data: items, error: itemsError } = await supabase
-      .from("purchase_request_items")
-      .select("id, component_id")
-      .in("component_id", ids);
-    if (itemsError) throw itemsError;
-    const componentOf = new Map((items || []).map((i) => [i.id, i.component_id]));
+    // Chunks of ids, each read page by page: a Costing Matrix with hundreds of Components passed the
+    // address limit, and their quotes (suppliers x lines) passed the 1,000 rows a call returns.
+    const items = await fetchAllRowsIn(ids, (chunk) =>
+      supabase.from("purchase_request_items").select("id, component_id").in("component_id", chunk).order("id"),
+    );
+    const componentOf = new Map(items.map((i) => [i.id, i.component_id]));
     if (componentOf.size === 0) return [];
     const itemIds = [...componentOf.keys()];
 
-    const { data: quotes, error: quotesError } = await supabase
-      .from("request_canvass_quotes")
-      .select("canvass_id, supplier_id, item_id, brand")
-      .in("item_id", itemIds);
-    if (quotesError) throw quotesError;
-    if (!quotes || quotes.length === 0) return [];
+    const quotes = await fetchAllRowsIn(itemIds, (chunk) =>
+      supabase.from("request_canvass_quotes").select("id, canvass_id, supplier_id, item_id, brand").in("item_id", chunk).order("id"),
+    );
+    if (quotes.length === 0) return [];
 
-    const [canvassResult, supplierResult, winnerResult] = await Promise.all([
-      supabase.from("request_canvasses").select("id, number").in("id", [...new Set(quotes.map((q) => q.canvass_id))]),
-      supabase.from("request_canvass_suppliers").select("id, supplier_name").in("id", [...new Set(quotes.map((q) => q.supplier_id))]),
-      supabase.from("request_canvass_winners").select("item_id, supplier_id, chosen_at").in("item_id", itemIds),
+    const [canvassRows, supplierRows, winnerRows] = await Promise.all([
+      fetchAllRowsIn([...new Set(quotes.map((q) => q.canvass_id))], (chunk) =>
+        supabase.from("request_canvasses").select("id, number").in("id", chunk).order("id"),
+      ),
+      fetchAllRowsIn([...new Set(quotes.map((q) => q.supplier_id))], (chunk) =>
+        supabase.from("request_canvass_suppliers").select("id, supplier_name").in("id", chunk).order("id"),
+      ),
+      fetchAllRowsIn(itemIds, (chunk) =>
+        supabase.from("request_canvass_winners").select("item_id, supplier_id, chosen_at").in("item_id", chunk).order("item_id"),
+      ),
     ]);
-    for (const result of [canvassResult, supplierResult, winnerResult]) if (result.error) throw result.error;
-    const canvassById = new Map((canvassResult.data || []).map((c) => [c.id, c]));
-    const supplierById = new Map((supplierResult.data || []).map((s) => [s.id, s]));
+    const canvassById = new Map(canvassRows.map((c) => [c.id, c]));
+    const supplierById = new Map(supplierRows.map((s) => [s.id, s]));
 
     const byComponent = new Map();
     for (const quote of quotes) {
@@ -317,7 +320,7 @@ export const canvassService = {
       row.suppliers.add(quote.supplier_id);
       byComponent.set(componentId, row);
     }
-    for (const win of winnerResult.data || []) {
+    for (const win of winnerRows) {
       const row = byComponent.get(componentOf.get(win.item_id));
       if (!row || String(win.chosen_at ?? "") < row.winnerAt) continue;
       const quote = quotes.find((q) => q.supplier_id === win.supplier_id && q.item_id === win.item_id);

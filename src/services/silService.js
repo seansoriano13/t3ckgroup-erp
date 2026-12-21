@@ -1,5 +1,5 @@
 import { supabase } from '../lib/supabase';
-import { fetchAllRows } from '../lib/fetchAllRows';
+import { fetchAllRows, withWholeLeaveGroups } from '../lib/fetchAllRows';
 import { decideLeaveThroughEngine, undoLeaveThroughEngine } from './leaveApprovalEngine';
 import { mealBreakService } from './mealBreakService';
 import { notificationService } from './notificationService';
@@ -146,7 +146,9 @@ export const silService = {
    * of day-rows was chosen over an end-date column. `days` is
    * `[{ date, hours }]`; the apply form defaults each day to 8 hours.
    */
-  async applySilLeaveRange({ employeeId, days, reason, categoryId, employeeName, attachments = [] }) {
+  async applySilLeaveRange({ employeeId, days, reason, categoryId, employeeName, attachments = [], headId }) {
+    // HR's meal windows decide each day's net hours, as on a single day.
+    await mealBreakService.refresh();
     if (!Array.isArray(days) || days.length === 0) {
       throw new Error('Please select at least one day.');
     }
@@ -205,6 +207,8 @@ export const silService = {
         application_hash: applicationHash,
         employee_signature_version: employeeSignatureVersion,
         employee_signature_timestamp: employeeSignatureTimestamp,
+        head_id: headId || null,
+        head_status: headId ? 'PENDING' : 'APPROVED',
         company_id: companyId,
       })))
       .select();
@@ -230,22 +234,28 @@ export const silService = {
    * Get employee's own SIL applications
    */
   async getMySilLeaves(employeeId, startDate = null, endDate = null) {
-    let query = supabase
-      .from('sil_leaves')
-      .select(`
-        *,
-        category:hr_leave_categories(label),
-        head:employees!sil_leaves_head_id_fkey(id, name)
-      `)
-      .eq('employee_id', employeeId)
-      .order('created_at', { ascending: false });
-
-    if (startDate) query = query.gte('date', startDate);
-    if (endDate) query = query.lt('date', endDate);
-
-    const { data, error } = await query;
-    if (error) throw new Error(error.message);
-    return data || [];
+    const base = () =>
+      supabase
+        .from('sil_leaves')
+        .select(`
+          *,
+          category:hr_leave_categories(label),
+          head:employees!sil_leaves_head_id_fkey(id, name)
+        `)
+        .eq('employee_id', employeeId);
+    // Every page, and a range that crosses the month's edge keeps all of its days (the HR page
+    // already did this): a leave from the 30th to the 2nd showed only its in-month days.
+    try {
+      const rows = await fetchAllRows(() => {
+        let query = base().order('created_at', { ascending: false }).order('id', { ascending: true });
+        if (startDate) query = query.gte('date', startDate);
+        if (endDate) query = query.lt('date', endDate);
+        return query;
+      });
+      return startDate || endDate ? await withWholeLeaveGroups(rows, base) : rows;
+    } catch (error) {
+      throw new Error(error.message);
+    }
   },
 
   /**
@@ -272,47 +282,53 @@ export const silService = {
    * Also used by all employees to view the calendar (RLS allows viewing APPROVED leaves)
    */
   async getAllSilLeaves(startDate = null, endDate = null) {
-    // Read in pages: the server stops a list at 1,000 rows without an error,
-    // so a quarter or a year of requests came back cut short.
-    return fetchAllRows(() => {
-      let query = supabase
-        .from('sil_leaves')
-        .select(`
+    const base = () => supabase.from('sil_leaves').select(`
           *,
           employee:employees!sil_leaves_employee_id_fkey(id, name, role, department, sub_department, employment_status, avatar_path, sil_hours_balance, signature_path),
           hr:employees!sil_leaves_hr_processed_by_fkey(id, name, signature_path),
           head:employees!sil_leaves_head_id_fkey(id, name, signature_path),
           category:hr_leave_categories(label),
           company:companies(id, name)
-        `)
-        .order('created_at', { ascending: false })
-        .order('id', { ascending: true });
+        `);
+    // Read in pages: the server stops a list at 1,000 rows without an error,
+    // so a quarter or a year of requests came back cut short.
+    try {
+      const rows = await fetchAllRows(() => {
+        let query = base()
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: true });
 
-      if (startDate) query = query.gte('date', startDate);
-      if (endDate) query = query.lt('date', endDate);
-      return query;
-    }).catch((error) => {
+        if (startDate) query = query.gte('date', startDate);
+        if (endDate) query = query.lt('date', endDate);
+        return query;
+      });
+      // A range that crosses the period's edge keeps all of its days.
+      return startDate || endDate ? await withWholeLeaveGroups(rows, base) : rows;
+    } catch (error) {
       throw new Error(error.message);
-    });
+    }
   },
 
   /**
    * Fetch all pending SILs across all time (HR)
    */
   async getAllPendingSilLeaves() {
-    const { data, error } = await supabase
-      .from('sil_leaves')
-      .select(`
-        *,
-        employee:employees!sil_leaves_employee_id_fkey(id, name, role, department, sub_department, employment_status, avatar_path, sil_hours_balance),
-        company:companies(id, name)
-      `)
-      .eq('status', 'PENDING')
-      .or('head_status.eq.APPROVED,hr_override.eq.true')
-      .order('date', { ascending: true });
-
-    if (error) throw new Error(error.message);
-    return data || [];
+    // Every page: a range leave is one row a day, so HR's pending list passes 1,000 rows.
+    return fetchAllRows(() =>
+      supabase
+        .from('sil_leaves')
+        .select(`
+          *,
+          employee:employees!sil_leaves_employee_id_fkey(id, name, role, department, sub_department, employment_status, avatar_path, sil_hours_balance),
+          company:companies(id, name)
+        `)
+        .eq('status', 'PENDING')
+        .or('head_status.eq.APPROVED,hr_override.eq.true')
+        .order('date', { ascending: true })
+        .order('id', { ascending: true }),
+    ).catch((error) => {
+      throw new Error(error.message);
+    });
   },
 
   /**

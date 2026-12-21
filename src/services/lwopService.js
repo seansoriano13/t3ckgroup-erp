@@ -1,5 +1,5 @@
 import { supabase } from '../lib/supabase';
-import { fetchAllRows } from '../lib/fetchAllRows';
+import { fetchAllRows, withWholeLeaveGroups } from '../lib/fetchAllRows';
 import { decideLeaveThroughEngine, undoLeaveThroughEngine } from './leaveApprovalEngine';
 import { notificationService } from './notificationService';
 import { systemAuditLogService } from './systemAuditLogService';
@@ -103,6 +103,8 @@ export const lwopService = {
    * `[{ date, hours }]`; the apply form defaults each day to 8 hours.
    */
   async applyLwopLeaveRange({ employeeId, days, reason, categoryId, employeeName, attachments = [], headId }) {
+    // HR's meal windows decide each day's net hours, as on a single day.
+    await mealBreakService.refresh();
     if (!Array.isArray(days) || days.length === 0) {
       throw new Error('Please select at least one day.');
     }
@@ -181,22 +183,28 @@ export const lwopService = {
 
   /** The employee's own LWOP applications. */
   async getMyLwopLeaves(employeeId, startDate = null, endDate = null) {
-    let query = supabase
-      .from('lwop_leaves')
-      .select(`
-        *,
-        category:hr_leave_categories(label),
-        head:employees!lwop_leaves_head_id_fkey(id, name)
-      `)
-      .eq('employee_id', employeeId)
-      .order('created_at', { ascending: false });
-
-    if (startDate) query = query.gte('date', startDate);
-    if (endDate) query = query.lt('date', endDate);
-
-    const { data, error } = await query;
-    if (error) throw new Error(error.message);
-    return data || [];
+    const base = () =>
+      supabase
+        .from('lwop_leaves')
+        .select(`
+          *,
+          category:hr_leave_categories(label),
+          head:employees!lwop_leaves_head_id_fkey(id, name)
+        `)
+        .eq('employee_id', employeeId);
+    // Every page, and a range that crosses the month's edge keeps all of its days (the HR page
+    // already did this): a leave from the 30th to the 2nd showed only its in-month days.
+    try {
+      const rows = await fetchAllRows(() => {
+        let query = base().order('created_at', { ascending: false }).order('id', { ascending: true });
+        if (startDate) query = query.gte('date', startDate);
+        if (endDate) query = query.lt('date', endDate);
+        return query;
+      });
+      return startDate || endDate ? await withWholeLeaveGroups(rows, base) : rows;
+    } catch (error) {
+      throw new Error(error.message);
+    }
   },
 
   /** The employee's own pending LWOP applications (dateless). */
@@ -218,45 +226,51 @@ export const lwopService = {
 
   /** Every LWOP application (HR). */
   async getAllLwopLeaves(startDate = null, endDate = null) {
-    // Read in pages: the server stops a list at 1,000 rows without an error,
-    // so a quarter or a year of requests came back cut short.
-    return fetchAllRows(() => {
-      let query = supabase
-        .from('lwop_leaves')
-        .select(`
+    const base = () => supabase.from('lwop_leaves').select(`
           *,
           employee:employees!lwop_leaves_employee_id_fkey(id, name, role, department, sub_department, employment_status, avatar_path, signature_path),
           hr:employees!lwop_leaves_hr_processed_by_fkey(id, name, signature_path),
           head:employees!lwop_leaves_head_id_fkey(id, name, signature_path),
           category:hr_leave_categories(label),
           company:companies(id, name)
-        `)
-        .order('created_at', { ascending: false })
-        .order('id', { ascending: true });
+        `);
+    // Read in pages: the server stops a list at 1,000 rows without an error,
+    // so a quarter or a year of requests came back cut short.
+    try {
+      const rows = await fetchAllRows(() => {
+        let query = base()
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: true });
 
-      if (startDate) query = query.gte('date', startDate);
-      if (endDate) query = query.lt('date', endDate);
-      return query;
-    }).catch((error) => {
+        if (startDate) query = query.gte('date', startDate);
+        if (endDate) query = query.lt('date', endDate);
+        return query;
+      });
+      // A range that crosses the period's edge keeps all of its days.
+      return startDate || endDate ? await withWholeLeaveGroups(rows, base) : rows;
+    } catch (error) {
       throw new Error(error.message);
-    });
+    }
   },
 
   /** Every pending LWOP the head stage has cleared, across all time (HR). */
   async getAllPendingLwopLeaves() {
-    const { data, error } = await supabase
-      .from('lwop_leaves')
-      .select(`
-        *,
-        employee:employees!lwop_leaves_employee_id_fkey(id, name, role, department, sub_department, employment_status, avatar_path),
-        company:companies(id, name)
-      `)
-      .eq('status', 'PENDING')
-      .or('head_status.eq.APPROVED,hr_override.eq.true')
-      .order('date', { ascending: true });
-
-    if (error) throw new Error(error.message);
-    return data || [];
+    // Every page: a range leave is one row a day, so HR's pending list passes 1,000 rows.
+    return fetchAllRows(() =>
+      supabase
+        .from('lwop_leaves')
+        .select(`
+          *,
+          employee:employees!lwop_leaves_employee_id_fkey(id, name, role, department, sub_department, employment_status, avatar_path),
+          company:companies(id, name)
+        `)
+        .eq('status', 'PENDING')
+        .or('head_status.eq.APPROVED,hr_override.eq.true')
+        .order('date', { ascending: true })
+        .order('id', { ascending: true }),
+    ).catch((error) => {
+      throw new Error(error.message);
+    });
   },
 
   /**
@@ -315,17 +329,21 @@ export const lwopService = {
     const [y, m] = today.split('-').map(Number);
     const monthEnd = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`;
 
-    const { data, error } = await supabase
-      .from('lwop_leaves')
-      .select('employee_id, hours')
-      .eq('status', 'APPROVED')
-      .gte('date', monthStart)
-      .lt('date', monthEnd);
-
-    if (error) throw new Error(error.message);
+    // Every page: a range leave is one row a day, so a busy month passes 1,000 rows.
+    const data = await fetchAllRows(() =>
+      supabase
+        .from('lwop_leaves')
+        .select('id, employee_id, hours')
+        .eq('status', 'APPROVED')
+        .gte('date', monthStart)
+        .lt('date', monthEnd)
+        .order('id'),
+    ).catch((error) => {
+      throw new Error(error.message);
+    });
 
     const totals = {};
-    for (const row of data || []) {
+    for (const row of data) {
       totals[row.employee_id] = (totals[row.employee_id] || 0) + parseFloat(row.hours || 0);
     }
     return totals;

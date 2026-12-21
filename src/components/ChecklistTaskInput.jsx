@@ -1,6 +1,7 @@
 import React, { useState, useRef } from "react";
 import { Plus, X, GripVertical, FolderPlus, Trash2 } from "lucide-react";
 import { parseChecklistGroups } from "../utils/checklist";
+import { manilaDayOf } from "@/lib/manilaDate";
 import { Button } from "./ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -413,7 +414,7 @@ export default function ChecklistTaskInput({
                   aria-label="Item due date"
                   title="Due date (optional)"
                   value={item.dueDate || ""}
-                  max={maxDueDate ? String(maxDueDate).slice(0, 10) : undefined}
+                  max={manilaDayOf(maxDueDate) || undefined}
                   onChange={(e) =>
                     handleItemFieldChange(gIdx, iIdx, "dueDate", e.target.value)
                   }

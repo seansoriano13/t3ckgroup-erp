@@ -1,5 +1,277 @@
 [
     {
+        "date": "2026-12-21",
+        "time": "05:23",
+        "title": "Emoji no longer stop notices from saving",
+        "version": "1.76.0",
+        "modules": [
+            "tasks",
+            "group-tasks",
+            "sors",
+            "profile"
+        ],
+        "changes": [
+            "A mention or comment with an emoji near its start no longer loses the notice that tells people about it.",
+            "History lines for task edits, approval notices, SOR mention notices and the announcement log line are no longer lost when an emoji sits where the preview is cut.",
+            "A profile quote with an emoji at its last allowed character now saves."
+        ]
+    },
+    {
+        "date": "2026-12-21",
+        "time": "05:05",
+        "title": "Load older tasks keeps every task",
+        "version": "1.75.0",
+        "modules": [
+            "tasks"
+        ],
+        "changes": [
+            "On the Tasks page, Load older tasks no longer shows a task twice or skips the oldest one when someone logs a new task in the meantime."
+        ]
+    },
+    {
+        "date": "2026-12-21",
+        "time": "04:46",
+        "title": "Awarded badges on long purchasing lists",
+        "version": "1.74.0",
+        "modules": [
+            "purchasing"
+        ],
+        "changes": [
+            "The Purchase Requests list and the Purchasing Dashboard now show the Awarded badge on every SOR that has a Date of Award, even past the first 1,000."
+        ]
+    },
+    {
+        "date": "2026-12-21",
+        "time": "04:36",
+        "title": "Task table keeps showing tasks after a search",
+        "version": "1.73.0",
+        "modules": [
+            "tasks"
+        ],
+        "changes": [
+            "The Tasks table no longer shows an empty page when a search or filter makes the list shorter.",
+            "On the Tasks grid, a status group whose last page empties now shows its last page that still has tasks."
+        ]
+    },
+    {
+        "date": "2026-12-20",
+        "time": "12:26",
+        "title": "Time off lists show every request",
+        "version": "1.72.0",
+        "modules": [
+            "hr",
+            "time-off"
+        ],
+        "changes": [
+            "HR's pending time-off lists now show every waiting request.",
+            "An employee's own Time Off page now shows the whole leave when it crosses into the next month."
+        ]
+    },
+    {
+        "date": "2026-12-19",
+        "time": "15:12",
+        "title": "Follow-up reminders for Employee Group Teams",
+        "version": "1.71.0",
+        "modules": [
+            "sales"
+        ],
+        "changes": [
+            "Follow-up reminders now reach everyone in an Employee Group, including the people in its Teams, and skip deactivated people.",
+            "A Team in a follow-up reminder now matches people whatever the spelling case or spacing."
+        ]
+    },
+    {
+        "date": "2026-12-19",
+        "time": "14:46",
+        "title": "Big lists in Purchasing, HR and Sales fixes",
+        "version": "1.70.0",
+        "modules": [
+            "purchasing",
+            "hr",
+            "sales",
+            "settings"
+        ],
+        "changes": [
+            "A Canvass with hundreds of quotes now opens with every price, and its printout works.",
+            "Purchase requests and Costing Matrices with hundreds of lines now show every Canvass and price.",
+            "The IPAS sign-off queue now opens even with hundreds of IPAS waiting.",
+            "This month's undertime and LWOP totals now count every approved request, using the Manila month.",
+            "My SOR work now shows the Stage you were called in at, even on hundreds of SORs.",
+            "An Employee Group that a Sales Flow still uses can no longer be deleted by mistake when the flows are large."
+        ]
+    },
+    {
+        "date": "2026-12-19",
+        "time": "14:02",
+        "title": "Chats, Sales flows, approvals and exports fixes",
+        "version": "1.69.0",
+        "modules": [
+            "tasks",
+            "sales",
+            "approvals",
+            "hr",
+            "calendar"
+        ],
+        "changes": [
+            "Unsending a chat message now also removes its words from the notifications it sent.",
+            "People in an Employee Group's Teams can now decide SOR actions and count for stage gates, like named members.",
+            "A stage gate that names a department now matches the member's department or sub-department, like the SOR page shows.",
+            "The HR Activity queue keeps every request's full history, even with many requests and edits.",
+            "The head approval queue now lists every pending day, and Available hours count all pending leave.",
+            "Names that start with -, +, = or @ now stay as plain text in the commission CSV."
+        ]
+    },
+    {
+        "date": "2026-12-19",
+        "time": "03:41",
+        "title": "Purchasing, Transmittals, chats and notifications fixes",
+        "version": "1.68.0",
+        "modules": [
+            "purchasing",
+            "transmittals",
+            "ipas",
+            "sales",
+            "tasks",
+            "notifications",
+            "memos",
+            "settings"
+        ],
+        "changes": [
+            "Changing the winning quote's price, description or brochure, or the supplier's currency or rate, now updates the request and Costing Matrix too.",
+            "Taking a request line as yours now also carries its IPAS and expected delivery date with it.",
+            "A supplier can't be removed from a Canvass when that would leave a picked winner with fewer than three quotes.",
+            "A very small quantity like 0.004 now shows a clear message instead of a database error.",
+            "The Purchasing Dashboard now counts how many days a request has waited by Manila calendar days.",
+            "The Purchasing Dashboard and Order Monitoring refresh after a request changes.",
+            "Answering in the Approval Center now refreshes the IPAS and Transmittal pages, and the other way around.",
+            "Reopening a draft Transmittal no longer says its own lines are already claimed.",
+            "If a new Transmittal saves but can't be submitted, trying again no longer makes a second slip.",
+            "The Transmittals list now shows each slip's P0 number even to people who can't open its IPAS.",
+            "A Transmittal that uses a list item that was later retired can still be saved.",
+            "The IPAS chat now offers to mention exactly the people who can read that IPAS.",
+            "Typing an S0 or P0 number now finds only that order, with or without leading zeroes.",
+            "Push notices now go only to the last person who turned them on in a browser, and stop after signing out.",
+            "Group task chats now remember what you've read in one place, using the server's clock.",
+            "If the FAQ fails to load, the editor now shows Try again and won't let you save over it.",
+            "The memo signing list updates right after the memo's audience changes.",
+            "Opening a chat notice now marks the whole chat as read, so the bell clears.",
+            "A Retail order fully covered by a voucher is no longer marked Suspect."
+        ]
+    },
+    {
+        "date": "2026-12-19",
+        "time": "02:48",
+        "title": "Sales, costing, commission and purchasing fixes",
+        "version": "1.67.0",
+        "modules": [
+            "sales",
+            "costing",
+            "commission",
+            "purchasing"
+        ],
+        "changes": [
+            "Moving an SOR back a stage no longer skips the checks it should run, and the stage order now follows the deal's own flow.",
+            "Mark as Lost works even when a stage's requirements are not met, and the closing salesperson can mark a deal Lost or reopen it.",
+            "Stage deadlines and their notices count Philippine calendar days, show the right label, and warn again when a new deadline comes up.",
+            "The Status column sorts SORs that follow a flow, and lead sources that were turned off still show on the deals that use them.",
+            "My SOR work and follow-up reminders leave out deleted and archived SORs.",
+            "Lines included at no charge count as zero on the Costing Matrix, so the Bid Decision is no longer refused when the card says it is ready.",
+            "Commission pages leave out deals dated before the first rate instead of failing, use Philippine dates, and refresh after an SOR changes.",
+            "Landed cost gives each part of a mixed line its own add-on, peso amounts are exact to the centavo, and no percent shows when the expected cost is zero.",
+            "A deleted Purchase Request no longer blocks S0 changes, stays out of the Purchasing Dashboard and the stage gate, and comes back up to date when restored."
+        ]
+    },
+    {
+        "date": "2026-12-18",
+        "time": "22:03",
+        "title": "Tasks and time off fixes",
+        "version": "1.66.0",
+        "modules": [
+            "tasks",
+            "hr",
+            "approvals"
+        ],
+        "changes": [
+            "Checklist dates now show the right day in Philippine time.",
+            "Task reviews now show the task's checklist.",
+            "A task whose named head has left can now be graded by the department's heads.",
+            "HR can now open group tasks.",
+            "The Rate button only shows on tasks that are waiting for a grade.",
+            "Checklist history now shows who made each change.",
+            "Task lists refresh right after a task is turned into a group task.",
+            "Removing an @mention before saving no longer notifies that person.",
+            "Overtime that runs past midnight is now checked against the next day's time off.",
+            "A leave that spans two months now shows in full on both months.",
+            "Undertime QR codes can now be verified.",
+            "Meal break settings are now applied when a leave covers several days."
+        ]
+    },
+    {
+        "date": "2026-12-18",
+        "time": "21:22",
+        "title": "Safer access and steadier time off",
+        "version": "1.65.0",
+        "modules": [
+            "hr",
+            "tasks",
+            "purchasing",
+            "access"
+        ],
+        "changes": [
+            "Only a Super Admin can turn on role testing, change a Super Admin's email, or set a Super Admin's password.",
+            "Purchase order checks from Odoo now need a signed-in employee.",
+            "A department head can only manage tasks for their own department or tasks sent to them.",
+            "Employees can no longer withdraw an approved unpaid leave after its first day has passed.",
+            "A multi-day leave now goes to the chosen head first, the same as a single day.",
+            "You can no longer file a time window on a day that already has a full-day leave.",
+            "Saving an employee's details no longer resets a leave balance that changed while the form was open.",
+            "The leave form now reads the latest balance instead of an old copy from sign-in.",
+            "Only HR can record an absence without filing; heads are not offered themselves as approver.",
+            "Time off history now sorts by when a request was decided, and Who is out now shows every leave type for today and the next days."
+        ]
+    },
+    {
+        "date": "2026-12-17",
+        "time": "21:30",
+        "title": "Big amounts show in full on SOR products",
+        "version": "1.64.0",
+        "modules": [
+            "sales"
+        ],
+        "changes": [
+            "On a phone, an SOR's Product Line Total no longer runs off the screen when it is in the tens of millions; it moves under its label instead.",
+            "In the SOR edit form on a tablet, each product's line total now shows in full instead of being cut short."
+        ]
+    },
+    {
+        "date": "2026-12-17",
+        "time": "20:40",
+        "title": "Older messages, notifications and busy Calendar months load in full",
+        "version": "1.63.0",
+        "modules": [
+            "tasks",
+            "calendar"
+        ],
+        "changes": [
+            "Loading older messages in a chat no longer skips messages that were sent at the same moment.",
+            "Loading older notifications no longer skips ones that arrived at the same moment.",
+            "The Calendar shows every entry in a busy month, even past 1,000 entries."
+        ]
+    },
+    {
+        "date": "2026-12-17",
+        "time": "18:58",
+        "title": "Long approval lists show everything",
+        "version": "1.62.0",
+        "changes": [
+            "All approvals and the menu counts list every approval waiting for you, past 1,000.",
+            "My work on SORs lists every SOR you are on the Deal Team of, past 1,000.",
+            "Settings, Activity Statuses shows every word people have typed, not only the 200 most used, so HR can hide any typo.",
+            "The dashboard loads the company's tasks once instead of twice for heads and HR, and the team pipeline updates when a task changes.",
+            "My Profile no longer shows a page warning while its numbers load."
+        ]
+    },
+    {
         "date": "2026-12-17",
         "time": "16:39",
         "title": "Activity Status, and quotations under the price",

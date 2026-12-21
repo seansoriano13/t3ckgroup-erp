@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import { fetchAllRows } from '../lib/fetchAllRows';
 
 /**
  * The Calendar's one read (ADR 0037): every entry that overlaps the Manila date
@@ -32,12 +33,13 @@ export const calendarService = {
   },
 
   async fetchEntries({ from, to, includePending = false }) {
-    const { data, error } = await supabase.rpc('calendar_entries', {
-      p_from: from,
-      p_to: to,
-      p_include_pending: includePending,
-    });
-    if (error) throw error;
-    return data ?? [];
+    // Read in pages: the server stops a list at 1,000 rows without an error,
+    // and a busy month of time off, overtime and Activities can pass that.
+    return fetchAllRows(() =>
+      supabase
+        .rpc('calendar_entries', { p_from: from, p_to: to, p_include_pending: includePending })
+        .order('kind')
+        .order('id'),
+    );
   },
 };

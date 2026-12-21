@@ -94,6 +94,15 @@ beforeEach(() => {
   stubTableRpc("sor_logs_for_sors", "sales_opportunity_logs", ({ p_opportunity_ids }) =>
     db.internal.rowsOf("sales_opportunity_logs").filter((l) => p_opportunity_ids.includes(l.opportunity_id)),
   )
+  // My SOR work leaves out archived and deleted SORs through this RPC (SA11): the asked SORs that are
+  // archived or deleted. The fake does not run the "has a link to it" rule.
+  stubRpc("sor_put_away_among", ({ p_opportunity_ids }) =>
+    db.internal
+      .rowsOf("sales_opportunities")
+      .filter((o) => p_opportunity_ids.includes(o.id) && (o.archived_at || o.is_deleted))
+      .map((o) => o.id)
+      .sort(),
+  )
 })
 
 afterAll(() => {

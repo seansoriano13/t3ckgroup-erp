@@ -3,6 +3,7 @@ import { notificationService } from "./notificationService"
 import { waitForNetworkIdle } from "@/test/network"
 import { makeEmployee, makeHead, makeHrEmployee, makeNotification, makeSuperAdmin } from "@/test/factories"
 import { stubEdgeFunction, stubRpc } from "@/test/msw/server"
+import { db } from "@/test/db/store"
 
 /**
  * Notifications decide who finds out that something needs their attention.
@@ -14,6 +15,26 @@ describe("notificationService", () => {
 
   beforeEach(() => {
     recipient = makeEmployee({ name: "Ana Reyes" })
+  })
+
+  describe("marking a chat read", () => {
+    it("marks every unread message of that one chat read, beyond the first page too", async () => {
+      const other = makeEmployee({ name: "Ben Cruz" })
+      const chat = "11111111-1111-4111-8111-111111111111"
+      const otherChat = "22222222-2222-4222-8222-222222222222"
+      for (let i = 0; i < 60; i++) {
+        makeNotification({ recipient_id: recipient.id, type: i % 2 ? "GROUP_TASK_COMMENT" : "COMMITTEE_TASK_COMMENT", reference_id: chat, is_read: false })
+      }
+      const elsewhere = makeNotification({ recipient_id: recipient.id, type: "GROUP_TASK_COMMENT", reference_id: otherChat, is_read: false })
+      const theirs = makeNotification({ recipient_id: other.id, type: "GROUP_TASK_COMMENT", reference_id: chat, is_read: false })
+
+      await notificationService.markChatAsRead(recipient.id, ["GROUP_TASK_COMMENT", "COMMITTEE_TASK_COMMENT"], chat)
+
+      const rows = db.rows("notifications")
+      expect(rows.filter((n) => n.reference_id === chat && n.recipient_id === recipient.id).every((n) => n.is_read)).toBe(true)
+      expect(rows.find((n) => n.id === elsewhere.id).is_read).toBe(false)
+      expect(rows.find((n) => n.id === theirs.id).is_read).toBe(false)
+    })
   })
 
   describe("reading", () => {
@@ -378,3 +399,23 @@ async function recipientsOf() {
   const { db } = await import("@/test/db/store")
   return db.rows("notifications").map((n) => n.recipient_id)
 }
+
+describe("notificationService.getOlderNotifications", () => {
+  // One action can notify a person many times in the same instant. When the
+  // newest page of 50 ended among them, "Load older" asked only for older
+  // times and the rest of that instant never showed.
+  it("keeps every notification when a page ends among ones sent at the same time", async () => {
+    const me = makeEmployee()
+    const at = (n) => new Date(Date.UTC(2026, 0, 1, 8, 0, n)).toISOString()
+    for (let n = 1; n <= 60; n += 1) {
+      // Notifications 5 to 15 arrived in the same instant.
+      makeNotification({ recipient_id: me.id, title: `N${n}`, created_at: at(n >= 5 && n <= 15 ? 5 : n) })
+    }
+
+    const newest = await notificationService.getMyNotifications(me.id)
+    expect(newest).toHaveLength(50)
+    const older = await notificationService.getOlderNotifications(me.id, newest[newest.length - 1])
+
+    expect(new Set([...newest, ...older].map((n) => n.title)).size).toBe(60)
+  })
+})

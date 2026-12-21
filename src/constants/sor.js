@@ -451,3 +451,20 @@ export function matchesSaleType(opportunity, filter) {
   if (filter === NO_SALE_TYPE) return !opportunity.sale_type_id;
   return opportunity.sale_type_id === filter;
 }
+
+/**
+ * The Lead Sources to offer in a picker or filter (SA10): the active ones by
+ * label, then any inactive one still in use, so an SOR whose source was
+ * switched off keeps its name and can still be found and kept as it is.
+ * `allSources` is every Lead Source, active or not; `inUse` the values to keep.
+ */
+export function leadSourceChoices(allSources = [], inUse = []) {
+  const keep = new Set((Array.isArray(inUse) ? inUse : [inUse]).filter(Boolean));
+  const active = allSources
+    .filter((s) => s.is_active !== false)
+    .sort((a, b) => String(a.label).localeCompare(String(b.label)));
+  const retired = allSources
+    .filter((s) => s.is_active === false && keep.has(s.value))
+    .map((s) => ({ ...s, label: `${s.label} (inactive)` }));
+  return [...active, ...retired];
+}

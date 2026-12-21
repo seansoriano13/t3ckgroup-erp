@@ -201,6 +201,21 @@ describe("ApprovalTable", () => {
 })
 
 describe("TaskReview", () => {
+    it("shows the checklist kept in its own column, with its progress", () => {
+        const checklist = [
+            { text: "Unbox the switch", checked: true },
+            { text: "Patch the cables", checked: false },
+        ]
+        // As the task list hands it over: the description is plain text once the checklist has its own column.
+        const task = seedPending({ task_description: "", checklist }, { taskDescription: "" })
+        renderReview(task)
+
+        expect(screen.getByText("Unbox the switch")).toBeInTheDocument()
+        expect(screen.getByText("Patch the cables")).toBeInTheDocument()
+        expect(screen.getAllByText(/1\/2/).length).toBeGreaterThan(0)
+        expect(screen.queryByText("No description provided.")).not.toBeInTheDocument()
+    })
+
     describe("a manager approving a task", () => {
         it("writes the grade and remarks onto the task", async () => {
             const user = setupUser()

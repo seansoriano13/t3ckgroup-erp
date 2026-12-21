@@ -136,6 +136,10 @@ describe("the rate of a payment, and the blend of several (#708)", () => {
   it("works pesos out as amount x rate, to the centavo", () => {
     expect(pesosFromRate(11038.3, 58.73)).toBe(648279.36)
     expect(pesosFromRate(100, null)).toBeNull()
+    // M6: halves round up exactly, as round(amount * rate, 2) does in the database.
+    expect(pesosFromRate(0.36, 56.125)).toBe(20.21)
+    expect(pesosFromRate(6.52, 58.875)).toBe(383.87)
+    expect(pesosFromRate(11, 49.995)).toBe(549.95)
   })
 })
 

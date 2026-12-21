@@ -5,10 +5,23 @@ import { STATUS_THEME } from '../../../../constants/statusTheme';
 import { ENTRY_KINDS } from '../../../../components/calendar/entryKinds';
 import { recordKey } from './useDocumentCenter';
 import { CAPTION_BASE } from "@/lib/captionStyle";
+import { manilaDate, manilaToday } from "@/lib/manilaDate";
 
 /** Formatting and small derived views shared by the Leaves Manager's views. */
 
 export { recordKey };
+
+/**
+ * When HR decided a record. SIL and LWOP rows have no updated_at, only the
+ * time HR processed them, so both are read.
+ */
+export const decidedAt = (r) => r?.updated_at || r?.hr_processed_at || null;
+
+/** The Manila day a record was decided, as `YYYY-MM-DD`, or '' when unknown. */
+export const decidedDay = (r) => {
+  const at = decidedAt(r);
+  return at ? manilaDate(at) : '';
+};
 
 /** The Leaves Manager's views, in sidebar order. */
 export const LEAVE_VIEWS = [
@@ -114,20 +127,37 @@ export function usePendingByEmployee(pendingLeaves) {
   }, [pendingLeaves]);
 }
 
+/**
+ * Today and tomorrow as Manila dates, and the day after as the end of the
+ * window (exclusive), for "Who is out". Manila keeps no daylight saving, so a
+ * day is always 24 hours.
+ */
+export function outWindow(now = new Date()) {
+  const DAY = 86_400_000;
+  return {
+    today: manilaToday(now),
+    tomorrow: manilaToday(new Date(now.getTime() + DAY)),
+    end: manilaToday(new Date(now.getTime() + 2 * DAY)),
+  };
+}
+
+const OUT_STATUSES = ['APPROVED', 'APPROVED_OFFSET', 'APPROVED_PAID'];
+const OUT_TYPES = ['OFFSET', 'SIL', 'LWOP'];
+
+/** The approved leave rows that count as someone being out. */
+export const isOutRow = (r) => OUT_STATUSES.includes(r.status) && OUT_TYPES.includes(r.type);
+
 /** Who is out today / tomorrow, from the per-day approved rows. */
-export function useWhoIsOut(approvedLeaves) {
+export function useWhoIsOut(approvedLeaves, now) {
   return useMemo(() => {
-    const t = todayIso();
-    const tm = new Date();
-    tm.setDate(tm.getDate() + 1);
-    const tmIso = `${tm.getFullYear()}-${String(tm.getMonth() + 1).padStart(2, '0')}-${String(tm.getDate()).padStart(2, '0')}`;
+    const { today, tomorrow } = outWindow(now);
     const pick = (day) => {
       const m = new Map();
-      approvedLeaves.filter((r) => (r.date || '').slice(0, 10) === day).forEach((r) => m.set(`${r.employee_id}_${r.type}`, r));
+      approvedLeaves.filter((r) => isOutRow(r) && (r.date || '').slice(0, 10) === day).forEach((r) => m.set(`${r.employee_id}_${r.type}`, r));
       return [...m.values()];
     };
-    return { today: pick(t), tomorrow: pick(tmIso) };
-  }, [approvedLeaves]);
+    return { today: pick(today), tomorrow: pick(tomorrow) };
+  }, [approvedLeaves, now]);
 }
 
 export const LABEL = `${CAPTION_BASE} tracking-wider text-muted-foreground`;

@@ -4112,6 +4112,13 @@ create policy "committee_task_logs_insert" on public."committee_task_logs"
   for insert
   to authenticated
   with check (((actor_id = get_employee_id()) AND committee_task_visible(committee_task_id)));
+create policy "committee_task_logs_read_hr_step" on public."committee_task_logs"
+  as permissive
+  for select
+  to authenticated
+  using ((( SELECT is_hr() AS is_hr) AND (EXISTS ( SELECT 1
+   FROM committee_tasks ct
+  WHERE ((ct.id = committee_task_logs.committee_task_id) AND (ct.status = ANY (ARRAY['HR_PENDING'::text, 'HR_VERIFIED'::text])))))));
 create policy "committee_task_members_delete" on public."committee_task_members"
   as permissive
   for delete
@@ -4178,6 +4185,11 @@ create policy "committee_tasks_read" on public."committee_tasks"
   for select
   to authenticated
   using ((( SELECT is_super_admin() AS is_super_admin) OR (evaluator_id = ( SELECT get_employee_id() AS get_employee_id)) OR (id IN ( SELECT my_committee_task_ids() AS my_committee_task_ids)) OR ((created_by = ( SELECT get_employee_id() AS get_employee_id)) AND ((opportunity_id IS NULL) OR ((stage_visit_id IS NOT NULL) AND (stage_visit_id IN ( SELECT sor_visible_visit_ids(committee_tasks.opportunity_id) AS sor_visible_visit_ids))) OR ((stage_visit_id IS NULL) AND (sor_access_level(opportunity_id) = ANY (ARRAY['full'::text, 'participant'::text])))))));
+create policy "committee_tasks_read_hr_step" on public."committee_tasks"
+  as permissive
+  for select
+  to authenticated
+  using ((( SELECT is_hr() AS is_hr) AND (status = ANY (ARRAY['HR_PENDING'::text, 'HR_VERIFIED'::text]))));
 create policy "committee_tasks_read_on_hold" on public."committee_tasks"
   as permissive
   for select
@@ -5222,6 +5234,12 @@ create policy "Users can delete own push subscriptions" on public."push_subscrip
   for delete
   to authenticated
   using ((employee_id = get_employee_id()));
+create policy "Users can update own push subscriptions" on public."push_subscriptions"
+  as permissive
+  for update
+  to authenticated
+  using ((employee_id = get_employee_id()))
+  with check ((employee_id = get_employee_id()));
 create policy "Users can view own push subscriptions" on public."push_subscriptions"
   as permissive
   for select
@@ -5777,12 +5795,12 @@ create policy "Users and Managers can insert tasks" on public."tasks"
   as permissive
   for insert
   to public
-  with check (((logged_by = get_employee_id()) OR is_head() OR is_hr() OR is_super_admin()));
+  with check (((logged_by = get_employee_id()) OR is_hr() OR is_super_admin() OR task_head_can_manage(logged_by, reported_to)));
 create policy "Users and Managers can update tasks" on public."tasks"
   as permissive
   for update
   to public
-  using (((logged_by = get_employee_id()) OR is_head() OR is_hr() OR is_super_admin()));
+  using (((logged_by = get_employee_id()) OR is_hr() OR is_super_admin() OR task_head_can_manage(logged_by, reported_to)));
 create policy "transmittal_cleared_signatures_read" on public."transmittal_cleared_signatures"
   as permissive
   for select
@@ -9673,15 +9691,19 @@ CREATE OR REPLACE FUNCTION public._approval_task_grade_people(p_record uuid)
  SET search_path TO 'public'
 AS $function$
   -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  -- r: the named head, only while they can still grade (active, and a head or a Super Admin).
   select e.id
     from public.tasks t
     join public.employees c on c.id = t.logged_by
+    left join public.employees r
+      on r.id = t.reported_to and not coalesce(r.is_deleted, false)
+     and (coalesce(r.is_head, false) or coalesce(r.is_super_admin, false))
     join public.employees e on not coalesce(e.is_deleted, false) and e.id is distinct from t.logged_by
    where t.id = p_record
      and t.status in ('INCOMPLETE', 'AWAITING APPROVAL')
      and (
-       (t.reported_to is not null and e.id = t.reported_to and (coalesce(e.is_head, false) or coalesce(e.is_super_admin, false)))
-       or (t.reported_to is null and coalesce(e.is_head, false)
+       (r.id is not null and e.id = r.id)
+       or (r.id is null and coalesce(e.is_head, false)
            and ((nullif(e.sub_department, '') is not null and coalesce(c.sub_department, '') = e.sub_department)
                 or (nullif(e.sub_department, '') is null and c.department = e.department))
            and (t.status = 'INCOMPLETE'
@@ -9712,9 +9734,9 @@ AS $function$
       when coalesce(e.is_super_admin, false) then true
       when p_step = 'verify' then coalesce(e.is_hr, false)
       else
-        (t.reported_to is not null and t.reported_to = e.id and coalesce(e.is_head, false))
+        (r.id is not null and r.id = e.id and coalesce(e.is_head, false))
         or (t.evaluated_by = e.id and coalesce(e.is_head, false))
-        or (t.reported_to is null and coalesce(e.is_head, false)
+        or (r.id is null and coalesce(e.is_head, false)
             and ((nullif(e.sub_department, '') is not null and coalesce(c.sub_department, '') = e.sub_department)
                  or (nullif(e.sub_department, '') is null and c.department = e.department))
             and (t.status <> 'AWAITING APPROVAL'
@@ -9722,6 +9744,9 @@ AS $function$
     end
       from public.tasks t
       join public.employees c on c.id = t.logged_by
+      left join public.employees r
+        on r.id = t.reported_to and not coalesce(r.is_deleted, false)
+       and (coalesce(r.is_head, false) or coalesce(r.is_super_admin, false))
       join public.employees e on e.id = p_actor and not coalesce(e.is_deleted, false)
      where t.id = p_record
   ), false);
@@ -10671,6 +10696,27 @@ AS $function$
      and i.sor_item_id is not null;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._canvass_refill_winners(p_supplier_id uuid, p_item_id uuid DEFAULT NULL::uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_item uuid;
+begin
+  for v_item in
+    select w.item_id
+      from public.request_canvass_winners w
+     where w.supplier_id = p_supplier_id
+       and (p_item_id is null or w.item_id = p_item_id)
+       and not public.canvass_item_is_locked(w.item_id)
+     order by w.item_id
+  loop
+    perform public.canvass_fill_from_winner(v_item, p_supplier_id);
+  end loop;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._costing_action_open_args(p_opp sales_opportunities, p_config jsonb, p_visit uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -10993,6 +11039,32 @@ AS $function$
   join public.purchase_requests r on r.id = pri.request_id and r.opportunity_id = p_opportunity_id
   join sole on sole.sor_item_id = pri.sor_item_id
   where pri.component_id is null
+$function$
+;
+CREATE OR REPLACE FUNCTION public._costing_line_prices_for_totals(p_matrix_id uuid)
+ RETURNS TABLE(tender_line_id uuid, quantity numeric, abc_unit numeric, final_offer_unit numeric)
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  select
+    x.id,
+    x.quantity,
+    case when x.included then coalesce(x.abc_unit, 0) else x.abc_unit end,
+    case when x.included then coalesce(x.final_offer_unit, 0) else x.final_offer_unit end
+  from (
+    select
+      l.id,
+      l.quantity,
+      p.abc_unit,
+      p.final_offer_unit,
+      l.source = 'sor_line'
+        and public.costing_quotation_price_unit(l.id) = 0
+        and row_number() over (order by l.position, l.created_at) > 1 as included
+    from public.costing_tender_lines l
+    left join public.costing_tender_line_prices p on p.tender_line_id = l.id
+    where l.matrix_id = p_matrix_id
+  ) x
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._costing_notify_compliance_officer()
@@ -14565,6 +14637,11 @@ AS $function$
 declare
   v_prefix text := initcap(left(coalesce(p_prefix, ''), 1)) || substr(coalesce(p_prefix, ''), 2);
 begin
+  -- Quantities keep two decimals: 0.004 would be stored as 0 and hit the
+  -- table's "more than zero" check as a raw database error.
+  if p_quantity is not null and p_quantity > 0 and round(p_quantity, 2) = 0 then
+    raise exception '%The quantity must be at least 0.01.', v_prefix using errcode = '22023';
+  end if;
   if p_quantity is not null and round(p_quantity, 2) > 9999999999.99 then
     raise exception '%The quantity is too big. It can be at most 9,999,999,999.99.', v_prefix using errcode = '22023';
   end if;
@@ -14696,6 +14773,13 @@ AS $function$
 declare
   v_request_id uuid := case when tg_op = 'DELETE' then old.request_id else new.request_id end;
 begin
+  -- A Product List line removed from the SOR only unlinks the item (the
+  -- foreign key's ON DELETE SET NULL); that is not an edit of the request.
+  if tg_op = 'UPDATE' and old.sor_item_id is not null and new.sor_item_id is null
+     and (to_jsonb(new) - 'sor_item_id') = (to_jsonb(old) - 'sor_item_id') then
+    return new;
+  end if;
+
   if public.get_employee_id() is not null and exists (
     select 1 from public.purchase_requests r
     where r.id = v_request_id and r.deleted_at is not null
@@ -15362,7 +15446,9 @@ begin
   end if;
 
   select * into v_req from public.purchase_requests where opportunity_id = p_line.opportunity_id;
-  if v_req.id is null then
+  -- A deleted request takes no S0 line changes (#1308 refuses them); its
+  -- lines catch up when it is restored.
+  if v_req.id is null or v_req.deleted_at is not null then
     return;
   end if;
 
@@ -17002,7 +17088,14 @@ declare
   v_sor_count integer;
   v_warnings jsonb := '[]'::jsonb;
 begin
-  perform public._transmittal_precheck(p_product_ids, p_reference_ids, p_lines);
+  perform public._transmittal_precheck(
+    array(select x from unnest(coalesce(p_product_ids, '{}'::uuid[])) x
+           where not exists (select 1 from public.transmittal_products p
+                              where p.transmittal_id = p_transmittal_id and p.option_id = x)),
+    array(select x from unnest(coalesce(p_reference_ids, '{}'::uuid[])) x
+           where not exists (select 1 from public.transmittal_references r
+                              where r.transmittal_id = p_transmittal_id and r.option_id = x)),
+    p_lines);
 
   select t.entity into v_entity from public.transmittals t where t.id = p_transmittal_id;
 
@@ -19422,6 +19515,22 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.chat_reads_one_name()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+begin
+  if new.entity_type = 'COMMITTEE_TASK' then
+    new.entity_type := 'GROUP_TASK';
+  end if;
+  if tg_table_name = 'chat_read_receipts' then
+    new.last_read_at := now();
+  end if;
+  return new;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.check_sales_reference(p_actor_email text, p_sales_reference text, p_odoo text DEFAULT 'unreachable'::text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -20185,17 +20294,16 @@ CREATE OR REPLACE FUNCTION public.costing_bid_totals(p_matrix_id uuid)
 AS $function$
   select
     public.costing_offer_total(m.id),
-    case when m.abc_mode = 'total_only' then (case when count(l.id) > 0 then m.abc_total end)
-         when count(l.id) > 0 and count(l.id) filter (where p.abc_unit is null) = 0
-         then sum(round(p.abc_unit * l.quantity, 2)) end,
-    count(l.id)::integer,
-    case when m.offer_mode = 'total_only' then (case when count(l.id) > 0 and m.offer_total is null then 1 else 0 end)
-         else (count(l.id) filter (where p.final_offer_unit is null))::integer end,
-    case when m.abc_mode = 'total_only' then (case when count(l.id) > 0 and m.abc_total is null then 1 else 0 end)
-         else (count(l.id) filter (where p.abc_unit is null))::integer end
+    case when m.abc_mode = 'total_only' then (case when count(l.tender_line_id) > 0 then m.abc_total end)
+         when count(l.tender_line_id) > 0 and count(l.tender_line_id) filter (where l.abc_unit is null) = 0
+         then sum(round(l.abc_unit * l.quantity, 2)) end,
+    count(l.tender_line_id)::integer,
+    case when m.offer_mode = 'total_only' then (case when count(l.tender_line_id) > 0 and m.offer_total is null then 1 else 0 end)
+         else (count(l.tender_line_id) filter (where l.final_offer_unit is null))::integer end,
+    case when m.abc_mode = 'total_only' then (case when count(l.tender_line_id) > 0 and m.abc_total is null then 1 else 0 end)
+         else (count(l.tender_line_id) filter (where l.abc_unit is null))::integer end
   from public.costing_matrices m
-  left join public.costing_tender_lines l on l.matrix_id = m.id
-  left join public.costing_tender_line_prices p on p.tender_line_id = l.id
+  left join lateral public._costing_line_prices_for_totals(m.id) l on true
   where m.id = p_matrix_id
   group by m.id, m.abc_mode, m.abc_total, m.offer_mode, m.offer_total
 $function$
@@ -22328,13 +22436,12 @@ CREATE OR REPLACE FUNCTION public.costing_offer_total(p_matrix_id uuid)
  SET search_path TO 'public'
 AS $function$
   select case
-    when m.offer_mode = 'total_only' then (case when count(l.id) > 0 then m.offer_total end)
-    when count(l.id) > 0 and count(l.id) filter (where p.final_offer_unit is null) = 0
-      then sum(round(p.final_offer_unit * l.quantity, 2))
+    when m.offer_mode = 'total_only' then (case when count(l.tender_line_id) > 0 then m.offer_total end)
+    when count(l.tender_line_id) > 0 and count(l.tender_line_id) filter (where l.final_offer_unit is null) = 0
+      then sum(round(l.final_offer_unit * l.quantity, 2))
   end
   from public.costing_matrices m
-  left join public.costing_tender_lines l on l.matrix_id = m.id
-  left join public.costing_tender_line_prices p on p.tender_line_id = l.id
+  left join lateral public._costing_line_prices_for_totals(m.id) l on true
   where m.id = p_matrix_id
   group by m.offer_mode, m.offer_total
 $function$
@@ -25374,6 +25481,77 @@ CREATE OR REPLACE FUNCTION public.float8_dist(double precision, double precision
  IMMUTABLE PARALLEL SAFE STRICT
 AS '$libdir/btree_gist', $function$float8_dist$function$
 ;
+CREATE OR REPLACE FUNCTION public.flow_move_is_backward(p_stages jsonb, p_edges jsonb, p_from uuid, p_to uuid)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_order uuid[];
+  v_on_path uuid[] := '{}';
+  v_done uuid[] := '{}';
+  v_stack uuid[];
+  v_next int[];
+  v_children uuid[];
+  v_node uuid;
+  v_child uuid;
+  v_n int;
+begin
+  if p_from is null or p_to is null or jsonb_typeof(p_stages) <> 'array' or jsonb_typeof(p_edges) <> 'array' then
+    return null;
+  end if;
+
+  select array_agg((s->>'id')::uuid order by coalesce((s->>'sort_order')::numeric, 0), s->>'name')
+    into v_order
+    from jsonb_array_elements(p_stages) s;
+  if v_order is null then
+    return null;
+  end if;
+
+  v_stack := array[v_order[1]];
+  v_next := array[0];
+  v_on_path := array[v_order[1]];
+
+  while coalesce(array_length(v_stack, 1), 0) > 0 loop
+    v_n := array_length(v_stack, 1);
+    v_node := v_stack[v_n];
+
+    select array_agg(t.id order by t.pos)
+      into v_children
+      from (
+        select distinct (e->>'to_stage_id')::uuid as id, array_position(v_order, (e->>'to_stage_id')::uuid) as pos
+          from jsonb_array_elements(p_edges) e
+         where (e->>'from_stage_id')::uuid = v_node
+           and array_position(v_order, (e->>'to_stage_id')::uuid) is not null
+      ) t;
+
+    if v_next[v_n] >= coalesce(array_length(v_children, 1), 0) then
+      v_on_path := array_remove(v_on_path, v_node);
+      v_done := v_done || v_node;
+      v_stack := v_stack[1:v_n - 1];
+      v_next := v_next[1:v_n - 1];
+      continue;
+    end if;
+
+    v_next[v_n] := v_next[v_n] + 1;
+    v_child := v_children[v_next[v_n]];
+
+    if v_node = p_from and v_child = p_to then
+      return v_child = any(v_on_path);
+    end if;
+
+    if not (v_child = any(v_on_path) or v_child = any(v_done)) then
+      v_on_path := v_on_path || v_child;
+      v_stack := v_stack || v_child;
+      v_next := v_next || 0;
+    end if;
+  end loop;
+
+  return null;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.flow_snapshot_next_version(p_flow_id uuid, p_snapshot_data jsonb)
  RETURNS TABLE(version_major integer, version_minor integer)
  LANGUAGE plpgsql
@@ -26562,7 +26740,7 @@ begin
     committee_chats as (
         select
             ct.id::text as entity_id,
-            'COMMITTEE_TASK'::text as entity_type,
+            'GROUP_TASK'::text as entity_type,
             ct.title as title,
             'Committee Task'::text as subtitle,
             ct.status as status,
@@ -31839,6 +32017,9 @@ begin
 
     -- The move itself: the visit trigger closes the open Stage Visit and opens
     -- one on the Lost Stage; the move guard re-checks the permission above.
+    -- Losing or reopening a deal is not a move forward through the flow, so
+    -- the move guard skips the gates of the Stage being left (SA2).
+    perform set_config('app.sor_lost_move', 'on', true);
     update public.sales_opportunities
       set flow_stage_id = v_to_id,
           lost_reason_code = v_code,
@@ -31846,6 +32027,7 @@ begin
           lost_from_flow_stage_id = v_opp.flow_stage_id
       where id = v_opp.id
       returning * into v_opp;
+    perform set_config('app.sor_lost_move', 'off', true);
 
     v_from_text := v_from->>'id';
     v_to_text := v_to_id::text;
@@ -33224,6 +33406,7 @@ BEGIN
   IF NEW.is_super_admin IS NOT TRUE
      AND NEW.can_manage_leaves IS NOT TRUE
      AND NEW.can_edit_sales_flows IS NOT TRUE
+     AND NEW.is_role_simulator IS NOT TRUE
   THEN
     RETURN NEW;
   END IF;
@@ -33240,7 +33423,18 @@ BEGIN
   FROM   public.employees
   WHERE  id = v_caller_id;
 
-  IF v_caller_is_role_simulator IS TRUE OR v_caller_is_super_admin IS TRUE THEN
+  IF v_caller_is_super_admin IS TRUE THEN
+    RETURN NEW;
+  END IF;
+
+  -- Role simulator access skips the update checks, so only a Super Admin may create it.
+  IF NEW.is_role_simulator IS TRUE THEN
+    RAISE EXCEPTION
+      'Insufficient privileges: only a super-admin can give role simulator access.'
+      USING ERRCODE = '42501';
+  END IF;
+
+  IF v_caller_is_role_simulator IS TRUE THEN
     RETURN NEW;
   END IF;
 
@@ -33308,6 +33502,31 @@ BEGIN
   THEN
     RAISE EXCEPTION 'The banner must be a web address that starts with https://.'
       USING ERRCODE = '23514';
+  END IF;
+
+  -- Only a Super Admin hands out role simulator access: a role simulator skips every check below,
+  -- so HR granting it to themselves was a path to Super Admin. A caller with no employee row is the
+  -- service role or a migration, and is trusted.
+  IF v_caller_id IS NOT NULL
+     AND NOT (v_caller_is_super_admin IS TRUE)
+     AND NEW.is_role_simulator IS DISTINCT FROM OLD.is_role_simulator
+  THEN
+    RAISE EXCEPTION
+      'Insufficient privileges: only a super-admin can change role simulator access.'
+      USING ERRCODE = '42501';
+  END IF;
+
+  -- The sign-in email of a Super Admin or role simulator is theirs and a Super Admin's to change:
+  -- HR moving it to an address they control, then issuing a password for it, signed HR in as them.
+  IF v_caller_id IS NOT NULL
+     AND NOT (v_caller_is_super_admin IS TRUE)
+     AND OLD.id IS DISTINCT FROM v_caller_id
+     AND (OLD.is_super_admin IS TRUE OR OLD.is_role_simulator IS TRUE)
+     AND NEW.email IS DISTINCT FROM OLD.email
+  THEN
+    RAISE EXCEPTION
+      'Insufficient privileges: only a super-admin can change a super-admin''s email.'
+      USING ERRCODE = '42501';
   END IF;
 
   IF v_caller_is_role_simulator IS TRUE THEN
@@ -33736,6 +33955,12 @@ begin
          bought_as = null,
          bought_product_id = null,
          odoo_po_line_ids = '{}',
+         po_eta = null,
+         po_synced_at = null,
+         odoo_received_qty = null,
+         ipas_pending = false,
+         ipas_number = null,
+         ordered_early_reason = null,
          closed_note = format('Closed · %s and its delivery moved onto %s', v_po, v_s0.name)
    where id = v_other.id;
 
@@ -33751,6 +33976,12 @@ begin
          bought_as = v_other.bought_as,
          bought_product_id = v_other.bought_product_id,
          odoo_po_line_ids = v_other.odoo_po_line_ids,
+         po_eta = v_other.po_eta,
+         po_synced_at = v_other.po_synced_at,
+         odoo_received_qty = v_other.odoo_received_qty,
+         ipas_pending = v_other.ipas_pending,
+         ipas_number = v_other.ipas_number,
+         ordered_early_reason = coalesce(v_s0.ordered_early_reason, v_other.ordered_early_reason),
          new_on_s0 = false,
          yours_item_id = null
    where id = v_s0.id
@@ -34999,6 +35230,10 @@ begin
      set deleted_at = null, deleted_by = null, delete_reason = null, updated_at = now()
    where id = p_request_id;
 
+  -- Bring the S0 lines up to date with Product List edits made while it
+  -- was deleted.
+  perform public._purchase_request_sync_sor_items(p_request_id);
+
   perform public._purchase_request_post_event(
     p_request_id, v_actor, 'Restored this request.', jsonb_build_object('event', 'restored')
   );
@@ -35538,6 +35773,7 @@ AS $function$
       left join public.costing_tender_lines ct on ct.id = c.tender_line_id
       left join public.costing_matrices cm on cm.id = ct.matrix_id
      where gate.ok
+       and r.deleted_at is null
        and (r.opportunity_id is null or r.opportunity_id in (select id from sors))
   ),
   matrices as (
@@ -35642,6 +35878,22 @@ AS $function$
     from r left join sors s on s.id = r.opportunity_id
    -- A matrix row with no count is kept on purpose: it is the pending Bid Decision, shown as its own move.
    where r.item_count > 0 or r.target_kind = 'costing_matrix'
+$function$
+;
+CREATE OR REPLACE FUNCTION public.push_subscriptions_one_owner()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  -- Runs as the row's writer, for their own row (the insert policy holds): only rows for the
+  -- same browser endpoint under someone else are removed.
+  delete from public.push_subscriptions s
+   where s.endpoint = new.endpoint
+     and s.employee_id <> new.employee_id;
+  return null;
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.recheck_sales_reference(p_actor_email text, p_opportunity_id uuid, p_odoo text)
@@ -36114,6 +36366,9 @@ begin
     v_from_text := v_opp.flow_stage_id::text;
     v_to_text := v_opp.lost_from_flow_stage_id::text;
 
+    -- Losing or reopening a deal is not a move forward through the flow, so
+    -- the move guard skips the gates of the Stage being left (SA2).
+    perform set_config('app.sor_lost_move', 'on', true);
     update public.sales_opportunities
       set flow_stage_id = lost_from_flow_stage_id,
           lost_reason_code = null,
@@ -36122,6 +36377,7 @@ begin
           lost_from_status = null
       where id = v_opp.id
       returning * into v_opp;
+    perform set_config('app.sor_lost_move', 'off', true);
   else
     select * into v_status from public.crm_pipeline_stages where code = v_opp.status;
     if v_status.code is null or not v_status.is_lost then
@@ -36327,6 +36583,26 @@ begin
 end
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.request_canvass_quote_prices_refill_winner()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_quote public.request_canvass_quotes;
+begin
+  if tg_op = 'UPDATE' and new.unit_price is not distinct from old.unit_price then
+    return null;
+  end if;
+  select * into v_quote from public.request_canvass_quotes q where q.id = new.quote_id;
+  if v_quote.id is not null then
+    perform public._canvass_refill_winners(v_quote.supplier_id, v_quote.item_id);
+  end if;
+  return null;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.request_canvass_quotes_check_line()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -36379,6 +36655,20 @@ begin
 end
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.request_canvass_quotes_refill_winner()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if new.description is distinct from old.description or new.brochure is distinct from old.brochure then
+    perform public._canvass_refill_winners(new.supplier_id, new.item_id);
+  end if;
+  return null;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.request_canvass_supplier_prices_check_rate()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -36395,6 +36685,21 @@ begin
   end if;
   return new;
 end
+$function$
+;
+CREATE OR REPLACE FUNCTION public.request_canvass_supplier_prices_refill_winner()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if tg_op = 'UPDATE' and new.comparison_rate is not distinct from old.comparison_rate then
+    return null;
+  end if;
+  perform public._canvass_refill_winners(new.supplier_id);
+  return null;
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.request_canvass_suppliers_check_currency()
@@ -36423,6 +36728,59 @@ begin
   new.created_by := old.created_by;
   return new;
 end
+$function$
+;
+CREATE OR REPLACE FUNCTION public.request_canvass_suppliers_keep_winners_covered()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_left integer;
+begin
+  -- The Canvass is going (a cascade): nothing left to protect.
+  if not exists (select 1 from public.request_canvasses where id = old.canvass_id) then
+    return old;
+  end if;
+
+  select count(*)::integer - 1 into v_left
+    from public.request_canvass_suppliers
+   where canvass_id = old.canvass_id;
+
+  if v_left >= 3 or v_left = 0 then
+    return old;
+  end if;
+  if exists (select 1 from public.request_canvass_no_other_supplier m where m.canvass_id = old.canvass_id) then
+    return old;
+  end if;
+
+  if exists (
+    select 1
+      from public.request_canvass_winners w
+      join public.request_canvass_quotes q on q.item_id = w.item_id and q.supplier_id = w.supplier_id
+     where q.canvass_id = old.canvass_id
+       and w.supplier_id <> old.id
+  ) then
+    raise exception 'A winner needs three suppliers. Take the winners off first, add another supplier, or add a No other supplier note.'
+      using errcode = '22023';
+  end if;
+  return old;
+end
+$function$
+;
+CREATE OR REPLACE FUNCTION public.request_canvass_suppliers_refill_winner()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if new.currency is distinct from old.currency then
+    perform public._canvass_refill_winners(new.id);
+  end if;
+  return null;
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.request_canvass_touch()
@@ -38669,9 +39027,8 @@ begin
         v_allowed := true;
       elsif v_selector->>'type' = 'group'
         and exists (
-          select 1 from public.employee_group_members egm
-          where egm.group_id = (v_selector->>'id')::uuid
-            and egm.employee_id = v_actor
+          select 1 from public.employee_group_member_ids((v_selector->>'id')::uuid) gm
+          where gm = v_actor
         ) then
         v_allowed := true;
       elsif v_selector->>'type' = 'team'
@@ -38809,6 +39166,9 @@ AS $function$
     from public.sor_stage_visits v
     join public.sales_opportunities so on so.id = v.opportunity_id
     where v.left_at is null
+      -- SA12: a deleted or archived SOR is put away; nobody should be reminded about it.
+      and not coalesce(so.is_deleted, false)
+      and so.archived_at is null
   ),
   cadences as (
     select
@@ -38953,6 +39313,8 @@ CREATE OR REPLACE FUNCTION public.sor_guard_non_editor_update()
  SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
+declare
+  v_skip text[] := array['flow_stage_id', 'contract_date', 'date_of_award', 'updated_at', 'sor_code'];
 begin
   if auth.role() = 'service_role' or auth.uid() is null then
     return NEW;
@@ -38962,8 +39324,12 @@ begin
     return NEW;
   end if;
 
-  if (to_jsonb(NEW) - 'flow_stage_id' - 'contract_date' - 'date_of_award' - 'updated_at' - 'sor_code')
-     is distinct from (to_jsonb(OLD) - 'flow_stage_id' - 'contract_date' - 'date_of_award' - 'updated_at' - 'sor_code') then
+  -- Mark as Lost and Reopen write the reason and the Stage it came from (SA3).
+  if coalesce(current_setting('app.sor_lost_move', true), '') = 'on' then
+    v_skip := v_skip || array['lost_reason_code', 'lost_reason', 'lost_from_flow_stage_id', 'lost_from_status'];
+  end if;
+
+  if (to_jsonb(NEW) - v_skip) is distinct from (to_jsonb(OLD) - v_skip) then
     raise exception 'You can move this SOR, but not edit it.' using errcode = '42501';
   end if;
 
@@ -39038,6 +39404,7 @@ declare
   v_snapshot_data jsonb;
   v_from_sort_order integer;
   v_to_sort_order integer;
+  v_backward boolean;
   v_current_visit_id uuid;
   v_missing_fields text[] := '{}';
   v_missing_conditions text[] := '{}';
@@ -39076,6 +39443,11 @@ begin
     return NEW;
   end if;
 
+  -- Mark as Lost and Reopen check their own rights and skip the gates (SA2).
+  if coalesce(current_setting('app.sor_lost_move', true), '') = 'on' then
+    return NEW;
+  end if;
+
   -- Resolve sort orders of the from-stage and to-stage
   if OLD.flow_snapshot_id is not null then
     select snapshot_data into v_snapshot_data
@@ -39107,7 +39479,32 @@ begin
 
   -- A move skips gates only when going backward (#390, #831, #832).
   -- A forward move to a visited stage still checks gates.
-  if v_from_sort_order is not null and v_to_sort_order is not null and v_to_sort_order < v_from_sort_order then
+  -- Direction comes from the edges, not from canvas order: a Stage added out
+  -- of order sorts before the Stage that leads to it, and a forward move onto
+  -- it skipped the gates. Canvas order decides only a move the walk never
+  -- reaches (src/constants/salesFlow.js, movesBackward).
+  if v_snapshot_data is not null
+     and jsonb_typeof(v_snapshot_data->'stages') = 'array'
+     and jsonb_typeof(v_snapshot_data->'edges') = 'array' then
+    v_backward := public.flow_move_is_backward(
+      v_snapshot_data->'stages', v_snapshot_data->'edges', OLD.flow_stage_id, NEW.flow_stage_id);
+  else
+    select public.flow_move_is_backward(
+             (select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name, 'sort_order', s.sort_order)), '[]'::jsonb)
+                from public.flow_stages s where s.flow_id = fs.flow_id),
+             (select coalesce(jsonb_agg(jsonb_build_object('from_stage_id', e.from_stage_id, 'to_stage_id', e.to_stage_id)), '[]'::jsonb)
+                from public.flow_edges e where e.flow_id = fs.flow_id),
+             OLD.flow_stage_id, NEW.flow_stage_id)
+      into v_backward
+      from public.flow_stages fs
+     where fs.id = OLD.flow_stage_id;
+  end if;
+
+  if v_backward is null then
+    v_backward := v_from_sort_order is not null and v_to_sort_order is not null and v_to_sort_order < v_from_sort_order;
+  end if;
+
+  if v_backward then
     return NEW;
   end if;
 
@@ -39252,7 +39649,7 @@ begin
           );
 
         when v_cond.kind = 'purchasing_settled' then
-          if not exists (select 1 from public.purchase_requests where opportunity_id = OLD.id) then
+          if not exists (select 1 from public.purchase_requests where opportunity_id = OLD.id and deleted_at is null) then
             v_cond_met := true;
           else
             v_cond_met := not exists (
@@ -39260,6 +39657,7 @@ begin
                 from public.purchase_request_items pri
                 join public.purchase_requests pr on pr.id = pri.request_id
                where pr.opportunity_id = OLD.id
+                 and pr.deleted_at is null
                  and pri.status not in ('available', 'received', 'cannot_source', 'cancelled')
             );
           end if;
@@ -39346,18 +39744,17 @@ begin
                and (
                  case
                    when nullif(btrim(v_cond.config->>'department'), '') is not null then
-                     e.department = v_cond.config->>'department'
+                     v_cond.config->>'department' in (e.department, e.sub_department)
                    when v_cond.config ? 'who' and jsonb_array_length(coalesce(v_cond.config->'who', '[]'::jsonb)) > 0 then
                      exists (
                        select 1
                          from jsonb_array_elements(v_cond.config->'who') sel
                         where (
                           (sel->>'type' = 'employee' and (sel->>'id')::uuid = som.employee_id)
-                          or (sel->>'type' = 'group' and exists (
-                            select 1 from public.employee_group_members egm
-                             where egm.group_id = (sel->>'id')::uuid and egm.employee_id = som.employee_id
-                          ))
-                          or (sel->>'type' = 'team' and (e.sub_department = sel->>'team' or e.sub_department = sel->>'id'))
+                          or (sel->>'type' = 'group'
+                              and som.employee_id in (select public.employee_group_member_ids((sel->>'id')::uuid)))
+                          or (sel->>'type' = 'team'
+                              and upper(btrim(e.sub_department)) in (upper(btrim(sel->>'team')), upper(btrim(sel->>'id'))))
                         )
                      )
                    else false
@@ -39467,7 +39864,7 @@ begin
           );
 
         when v_cond.kind = 'purchasing_settled' then
-          if not exists (select 1 from public.purchase_requests where opportunity_id = OLD.id) then
+          if not exists (select 1 from public.purchase_requests where opportunity_id = OLD.id and deleted_at is null) then
             v_cond_met := true;
           else
             v_cond_met := not exists (
@@ -39475,6 +39872,7 @@ begin
                 from public.purchase_request_items pri
                 join public.purchase_requests pr on pr.id = pri.request_id
                where pr.opportunity_id = OLD.id
+                 and pr.deleted_at is null
                  and pri.status not in ('available', 'received', 'cannot_source', 'cancelled')
             );
           end if;
@@ -39561,18 +39959,17 @@ begin
                and (
                  case
                    when nullif(btrim(v_cond.config->>'department'), '') is not null then
-                     e.department = v_cond.config->>'department'
+                     v_cond.config->>'department' in (e.department, e.sub_department)
                    when v_cond.config ? 'who' and jsonb_array_length(coalesce(v_cond.config->'who', '[]'::jsonb)) > 0 then
                      exists (
                        select 1
                          from jsonb_array_elements(v_cond.config->'who') sel
                         where (
                           (sel->>'type' = 'employee' and (sel->>'id')::uuid = som.employee_id)
-                          or (sel->>'type' = 'group' and exists (
-                            select 1 from public.employee_group_members egm
-                             where egm.group_id = (sel->>'id')::uuid and egm.employee_id = som.employee_id
-                          ))
-                          or (sel->>'type' = 'team' and (e.sub_department = sel->>'team' or e.sub_department = sel->>'id'))
+                          or (sel->>'type' = 'group'
+                              and som.employee_id in (select public.employee_group_member_ids((sel->>'id')::uuid)))
+                          or (sel->>'type' = 'team'
+                              and upper(btrim(e.sub_department)) in (upper(btrim(sel->>'team')), upper(btrim(sel->>'id'))))
                         )
                      )
                    else false
@@ -40029,6 +40426,7 @@ AS $function$
   where not o.is_deleted and not o.is_scratch
     and me.id in (o.registered_by, o.deal_owner_id, o.closing_sales_id,
                   o.support_sales_1_id, o.support_sales_2_id, o.sales_director_id)
+  order by o.id
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.sor_my_sors_facets(p_opportunity_ids uuid[])
@@ -40527,7 +40925,8 @@ begin
 
   select r.id into v_request_id
     from public.purchase_requests r
-   where r.opportunity_id = p_opportunity_id;
+   where r.opportunity_id = p_opportunity_id
+     and r.deleted_at is null;
   if v_request_id is null then
     return null;
   end if;
@@ -40636,6 +41035,34 @@ begin
     'committee_tasks_unlinked', v_committee_task_count
   );
 end $function$
+;
+CREATE OR REPLACE FUNCTION public.sor_put_away_among(p_opportunity_ids uuid[])
+ RETURNS SETOF uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  with me as materialized (
+    select public.get_employee_id() as employee_id, public.is_super_admin() as is_super_admin
+  )
+  select o.id
+  from me
+  cross join public.sales_opportunities o
+  where o.id = any (p_opportunity_ids)
+    and (o.archived_at is not null or coalesce(o.is_deleted, false))
+    and (
+      me.is_super_admin
+      or public._sor_access_level_as(o.id, me.employee_id, me.is_super_admin) <> 'none'
+      or exists (select 1 from public.tasks t where t.opportunity_id = o.id and t.logged_by = me.employee_id)
+      or exists (
+        select 1 from public.committee_task_members m
+        join public.committee_tasks c on c.id = m.committee_task_id
+        where c.opportunity_id = o.id and m.employee_id = me.employee_id
+      )
+      or exists (select 1 from public.purchase_requests r where r.opportunity_id = o.id and r.buyer_id = me.employee_id)
+    )
+  order by o.id
+$function$
 ;
 CREATE OR REPLACE FUNCTION public.sor_readable_log_sor_ids()
  RETURNS SETOF uuid
@@ -42147,6 +42574,26 @@ AS $function$
   )
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.task_head_can_manage(p_owner uuid, p_reported_to uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select coalesce(
+    public.is_head() and (
+      p_reported_to = public.get_employee_id()
+      or exists (
+        select 1
+        from public.employees me
+        join public.employees owner on owner.id = p_owner
+        where me.id = public.get_employee_id()
+          and not (me.department is distinct from owner.department)
+      )
+    ),
+    false)
+$function$
+;
 CREATE OR REPLACE FUNCTION public.tasks_broadcast_change()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -42385,6 +42832,41 @@ begin
 
   return new;
 end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.time_off_taken_cancel_guard()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_me uuid := public.get_employee_id();
+  v_first date;
+begin
+  if not (old.status = 'APPROVED' and new.status = 'CANCELLED') then
+    return new;
+  end if;
+  -- Only the employee cancelling their own leave is held to the rule; HR, leave managers and
+  -- Super Admins (and the service role, with no employee row) keep their own paths.
+  if v_me is null or old.employee_id is distinct from v_me then
+    return new;
+  end if;
+  if exists (select 1 from public.employees e
+             where e.id = v_me and (e.is_hr or e.is_super_admin or e.can_manage_leaves)) then
+    return new;
+  end if;
+  if old.leave_group_id is null then
+    v_first := old.date;
+  else
+    execute format('select min(date) from public.%I where leave_group_id = $1', tg_table_name)
+      into v_first using old.leave_group_id;
+  end if;
+  if v_first < public.manila_today() then
+    raise exception 'This leave started on % and has already been taken, so it cannot be withdrawn. Ask HR to undo the approval if the leave was not actually taken.', v_first
+      using errcode = '42501';
+  end if;
+  return new;
+end
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.toggle_chat_reaction(p_table text, p_message_id uuid, p_user_id uuid, p_emoji text)
@@ -43190,6 +43672,31 @@ begin
     perform public._transmittal_sync_links(old.transmittal_id);
   end if;
   return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.transmittal_list_po_numbers(p_ids uuid[])
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if auth.uid() is null then
+    raise exception 'transmittal_list_po_numbers: not signed in' using errcode = '42501';
+  end if;
+  return coalesce((
+    select jsonb_object_agg(x.transmittal_id, x.po_numbers)
+      from (
+        select l.transmittal_id, jsonb_agg(distinct i.po_number) as po_numbers
+          from public.transmittal_lines l
+          join public.ipas i on i.id = l.ipas_id
+         where l.transmittal_id = any(coalesce(p_ids, '{}'))
+           and i.po_number is not null
+           and public.transmittal_can_read(l.transmittal_id)
+         group by l.transmittal_id
+      ) x
+  ), '{}'::jsonb);
 end;
 $function$
 ;
@@ -44348,6 +44855,11 @@ AS $function$
 declare
   v_author uuid;
   v_created timestamptz;
+  v_record uuid;
+  v_content text;
+  v_snippet text;
+  v_quote text;
+  v_types text[];
   v_removed jsonb;
 begin
   if auth.uid() is null then
@@ -44357,8 +44869,8 @@ begin
     raise exception 'Invalid table %', p_table;
   end if;
 
-  execute format('select author_id, created_at from public.%I where id = $1 and type = ''COMMENT''', p_table)
-    into v_author, v_created using p_message_id;
+  execute format('select author_id, created_at, task_id, content from public.%I where id = $1 and type = ''COMMENT''', p_table)
+    into v_author, v_created, v_record, v_content using p_message_id;
 
   if v_created is null then
     raise exception 'Message not found';
@@ -44380,6 +44892,24 @@ begin
       (metadata->'replyTo') || '{"content":"Message removed","removed":true}'::jsonb)
     where metadata->'replyTo'->>'id' = $1::text$q$, p_table)
     using p_message_id;
+
+  -- The quote the app puts in the notification: the first 50 characters, then "...".
+  if coalesce(btrim(v_content), '') <> '' and v_content <> 'Message removed' then
+    v_snippet := case when length(v_content) > 50 then left(v_content, 50) || '...' else v_content end;
+    v_quote := '"' || v_snippet || '"';
+    v_types := case when p_table = 'task_activity'
+                    then array['TASK_COMMENT', 'TASK_MENTION']
+                    else array['GROUP_TASK_COMMENT', 'GROUP_TASK_MENTION', 'COMMITTEE_TASK_COMMENT'] end;
+
+    update public.notifications n
+       set message = left(n.message, length(n.message) - length(v_quote)) || '"Message removed"'
+     where n.sender_id = v_author
+       and n.reference_id = v_record::text
+       and n.type = any (v_types)
+       and n.created_at >= v_created - interval '1 minute'
+       and n.created_at <= v_created + interval '16 minutes'
+       and right(n.message, length(v_quote)) = v_quote;
+  end if;
 
   return v_removed;
 end;
@@ -44892,6 +45422,51 @@ BEGIN
     RETURN result_json;
   END IF;
 
+  -- Try Undertime Requests. The printed undertime form carries a QR code like
+  -- every other form, so its token must resolve here. Undertime moves no
+  -- balance, so the approval hash commits to an empty credit, as
+  -- decide_undertime_request writes it.
+  SELECT ut.*, e.name AS employee_name, c.label AS category_label,
+         hr.name AS hr_name
+  INTO rec
+  FROM public.undertime_requests ut
+  JOIN public.employees e ON ut.employee_id = e.id
+  LEFT JOIN public.hr_leave_categories c ON ut.category_id = c.id
+  LEFT JOIN public.employees hr ON ut.hr_processed_by = hr.id
+  WHERE ut.verification_token = lookup_token;
+
+  IF FOUND THEN
+    canon_hours := COALESCE(trim_scale(round(rec.hours, 2))::text, '');
+    computed_app_hash := encode(digest(
+      format('%s|%s|%s|%s|%s', rec.employee_id, COALESCE(rec.category_id::text, ''), rec.date::TEXT, canon_hours, COALESCE(rec.reason, '')),
+      'sha256'), 'hex');
+    app_valid := (rec.application_hash IS NOT NULL) AND (computed_app_hash = rec.application_hash);
+
+    appr_valid := NULL;
+    IF rec.approval_hash IS NOT NULL AND (rec.status LIKE 'APPROVED%' OR rec.status = 'REJECTED') THEN
+      computed_appr_hash := encode(digest(
+        format('%s|%s|%s|%s', rec.application_hash, rec.status, COALESCE(rec.hr_processed_by::text, ''), ''),
+        'sha256'), 'hex');
+      appr_valid := (computed_appr_hash = rec.approval_hash);
+    END IF;
+
+    result_json := jsonb_build_object(
+      'form_type', 'Undertime',
+      'employee_name', rec.employee_name,
+      'category', rec.category_label,
+      'inclusive_dates', to_char(rec.date, 'Mon DD, YYYY'),
+      'total_hours', COALESCE(rec.approved_hours, rec.hours),
+      'status', rec.status,
+      'approver_name', rec.hr_name,
+      'approval_date', to_char(rec.hr_processed_at, 'Mon DD, YYYY'),
+      'application_valid', app_valid,
+      'approval_valid', appr_valid,
+      'employee_signature_timestamp', rec.employee_signature_timestamp,
+      'hr_signature_timestamp', rec.hr_signature_timestamp
+    );
+    RETURN result_json;
+  END IF;
+
   -- If not found
   RETURN NULL;
 END;
@@ -44904,7 +45479,9 @@ CREATE OR REPLACE FUNCTION public.visible_committee_task_ids()
  SET search_path TO 'public'
 AS $function$
   with me as (
-    select public.get_employee_id() as id, coalesce(public.is_super_admin(), false) as super_admin
+    select public.get_employee_id() as id,
+           coalesce(public.is_super_admin(), false) as super_admin,
+           coalesce(public.is_hr(), false) as hr
   )
   select ct.id
     from public.committee_tasks ct, me
@@ -44929,6 +45506,7 @@ AS $function$
              and h.department = c.department
         )
       )
+      or (me.hr and ct.status in ('HR_PENDING', 'HR_VERIFIED'))
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.withdraw_offset_leave(p_leave_id uuid, p_employee_id uuid)
@@ -45012,6 +45590,8 @@ CREATE TRIGGER activity_general_settings_touch BEFORE UPDATE ON public.activity_
 CREATE TRIGGER trg_activity_templates_touch BEFORE UPDATE ON public.activity_templates FOR EACH ROW EXECUTE FUNCTION activity_templates_touch();
 CREATE TRIGGER activity_type_settings_guard BEFORE UPDATE ON public.activity_type_settings FOR EACH ROW EXECUTE FUNCTION activity_type_settings_guard();
 CREATE TRIGGER approval_steps_guard BEFORE UPDATE ON public.approval_steps FOR EACH ROW EXECUTE FUNCTION _approval_step_guard();
+CREATE TRIGGER chat_read_receipts_one_name BEFORE INSERT OR UPDATE ON public.chat_read_receipts FOR EACH ROW EXECUTE FUNCTION chat_reads_one_name();
+CREATE TRIGGER chat_user_archives_one_name BEFORE INSERT OR UPDATE ON public.chat_user_archives FOR EACH ROW EXECUTE FUNCTION chat_reads_one_name();
 CREATE TRIGGER trg_committee_task_activity_update_guard BEFORE UPDATE ON public.committee_task_activity FOR EACH ROW EXECUTE FUNCTION chat_message_update_guard();
 CREATE TRIGGER committee_task_logs_approval_observe AFTER INSERT ON public.committee_task_logs FOR EACH ROW WHEN ((new.action = 'HR_REJECTED'::text)) EXECUTE FUNCTION _approval_observe_group_task_log();
 CREATE TRIGGER trg_committee_task_logs_stamp_actor BEFORE INSERT ON public.committee_task_logs FOR EACH ROW EXECUTE FUNCTION committee_task_logs_stamp_actor();
@@ -45191,6 +45771,7 @@ CREATE TRIGGER lwop_leaves_approval_ask AFTER INSERT ON public.lwop_leaves REFER
 CREATE TRIGGER lwop_leaves_approval_observe AFTER UPDATE ON public.lwop_leaves FOR EACH ROW WHEN (((old.status IS DISTINCT FROM new.status) OR (old.head_status IS DISTINCT FROM new.head_status) OR (old.hr_override IS DISTINCT FROM new.hr_override))) EXECUTE FUNCTION _approval_observe_leave('lwop_leave');
 CREATE TRIGGER lwop_leaves_guard_head_status BEFORE UPDATE ON public.lwop_leaves FOR EACH ROW EXECUTE FUNCTION guard_head_status_change();
 CREATE TRIGGER lwop_leaves_head_decision_pending BEFORE UPDATE ON public.lwop_leaves FOR EACH ROW EXECUTE FUNCTION time_off_head_decision_pending_guard();
+CREATE TRIGGER lwop_leaves_taken_cancel_guard BEFORE UPDATE OF status ON public.lwop_leaves FOR EACH ROW EXECUTE FUNCTION time_off_taken_cancel_guard();
 CREATE TRIGGER lwop_leaves_time_off_guard BEFORE INSERT OR UPDATE ON public.lwop_leaves FOR EACH ROW EXECUTE FUNCTION time_off_request_guard();
 CREATE TRIGGER time_off_signature_paths_guard BEFORE INSERT OR UPDATE ON public.lwop_leaves FOR EACH ROW EXECUTE FUNCTION time_off_signature_paths_guard();
 CREATE TRIGGER meeting_request_days_broadcast_change_trigger AFTER INSERT OR DELETE OR UPDATE ON public.meeting_request_days FOR EACH ROW EXECUTE FUNCTION meeting_request_days_broadcast_change();
@@ -45213,6 +45794,7 @@ CREATE TRIGGER offset_leaves_approval_ask AFTER INSERT ON public.offset_leaves R
 CREATE TRIGGER offset_leaves_approval_observe AFTER UPDATE ON public.offset_leaves FOR EACH ROW WHEN (((old.status IS DISTINCT FROM new.status) OR (old.head_status IS DISTINCT FROM new.head_status) OR (old.hr_override IS DISTINCT FROM new.hr_override))) EXECUTE FUNCTION _approval_observe_leave('offset_leave');
 CREATE TRIGGER offset_leaves_guard_head_status BEFORE UPDATE ON public.offset_leaves FOR EACH ROW EXECUTE FUNCTION guard_head_status_change();
 CREATE TRIGGER offset_leaves_head_decision_pending BEFORE UPDATE ON public.offset_leaves FOR EACH ROW EXECUTE FUNCTION time_off_head_decision_pending_guard();
+CREATE TRIGGER offset_leaves_taken_cancel_guard BEFORE UPDATE OF status ON public.offset_leaves FOR EACH ROW EXECUTE FUNCTION time_off_taken_cancel_guard();
 CREATE TRIGGER offset_leaves_time_off_guard BEFORE INSERT OR UPDATE ON public.offset_leaves FOR EACH ROW EXECUTE FUNCTION time_off_request_guard();
 CREATE TRIGGER time_off_signature_paths_guard BEFORE INSERT OR UPDATE ON public.offset_leaves FOR EACH ROW EXECUTE FUNCTION time_off_signature_paths_guard();
 CREATE TRIGGER order_ageing_rules_stamp BEFORE INSERT OR UPDATE ON public.order_ageing_rules FOR EACH ROW EXECUTE FUNCTION order_ageing_rules_stamp();
@@ -45245,17 +45827,23 @@ CREATE TRIGGER purchase_requests_updated_at BEFORE UPDATE ON public.purchase_req
 CREATE TRIGGER trg_purchase_requests_assign_number BEFORE INSERT ON public.purchase_requests FOR EACH ROW EXECUTE FUNCTION purchase_requests_assign_number();
 CREATE TRIGGER trg_purchase_requests_keep_number BEFORE UPDATE ON public.purchase_requests FOR EACH ROW EXECUTE FUNCTION purchase_requests_keep_number();
 CREATE TRIGGER trg_purchase_requests_sync_items AFTER INSERT ON public.purchase_requests FOR EACH ROW EXECUTE FUNCTION trg_purchase_request_sync_items();
+CREATE TRIGGER push_subscriptions_one_owner AFTER INSERT OR UPDATE OF endpoint, employee_id ON public.push_subscriptions FOR EACH ROW EXECUTE FUNCTION push_subscriptions_one_owner();
 CREATE TRIGGER trg_request_canvass_no_other_supplier_guard BEFORE INSERT OR DELETE OR UPDATE ON public.request_canvass_no_other_supplier FOR EACH ROW EXECUTE FUNCTION request_canvass_no_other_supplier_guard();
 CREATE TRIGGER trg_request_canvass_no_other_supplier_stamp BEFORE INSERT OR UPDATE ON public.request_canvass_no_other_supplier FOR EACH ROW EXECUTE FUNCTION request_canvass_no_other_supplier_stamp();
 CREATE TRIGGER trg_request_canvass_quote_prices_guard_locked BEFORE INSERT OR DELETE OR UPDATE ON public.request_canvass_quote_prices FOR EACH ROW EXECUTE FUNCTION request_canvass_quote_prices_guard_locked();
 CREATE TRIGGER trg_request_canvass_quote_prices_mark_canvassing AFTER INSERT OR UPDATE OF unit_price ON public.request_canvass_quote_prices FOR EACH ROW EXECUTE FUNCTION request_canvass_quote_prices_mark_canvassing();
+CREATE TRIGGER trg_request_canvass_quote_prices_refill_winner AFTER INSERT OR UPDATE OF unit_price ON public.request_canvass_quote_prices FOR EACH ROW EXECUTE FUNCTION request_canvass_quote_prices_refill_winner();
 CREATE TRIGGER trg_request_canvass_quote_prices_touch BEFORE UPDATE ON public.request_canvass_quote_prices FOR EACH ROW EXECUTE FUNCTION request_canvass_touch();
 CREATE TRIGGER trg_request_canvass_quotes_check_line BEFORE INSERT OR UPDATE OF item_id, canvass_id ON public.request_canvass_quotes FOR EACH ROW EXECUTE FUNCTION request_canvass_quotes_check_line();
 CREATE TRIGGER trg_request_canvass_quotes_guard_locked BEFORE INSERT OR DELETE OR UPDATE ON public.request_canvass_quotes FOR EACH ROW EXECUTE FUNCTION request_canvass_quotes_guard_locked();
+CREATE TRIGGER trg_request_canvass_quotes_refill_winner AFTER UPDATE OF description, brochure ON public.request_canvass_quotes FOR EACH ROW EXECUTE FUNCTION request_canvass_quotes_refill_winner();
 CREATE TRIGGER trg_request_canvass_quotes_touch BEFORE UPDATE ON public.request_canvass_quotes FOR EACH ROW EXECUTE FUNCTION request_canvass_touch();
 CREATE TRIGGER trg_request_canvass_supplier_prices_check_rate BEFORE INSERT OR UPDATE ON public.request_canvass_supplier_prices FOR EACH ROW EXECUTE FUNCTION request_canvass_supplier_prices_check_rate();
+CREATE TRIGGER trg_request_canvass_supplier_prices_refill_winner AFTER INSERT OR UPDATE OF comparison_rate ON public.request_canvass_supplier_prices FOR EACH ROW EXECUTE FUNCTION request_canvass_supplier_prices_refill_winner();
 CREATE TRIGGER trg_request_canvass_suppliers_check_currency BEFORE UPDATE OF currency ON public.request_canvass_suppliers FOR EACH ROW EXECUTE FUNCTION request_canvass_suppliers_check_currency();
 CREATE TRIGGER trg_request_canvass_suppliers_keep_created_by BEFORE UPDATE OF created_by ON public.request_canvass_suppliers FOR EACH ROW EXECUTE FUNCTION request_canvass_suppliers_keep_created_by();
+CREATE TRIGGER trg_request_canvass_suppliers_keep_winners_covered BEFORE DELETE ON public.request_canvass_suppliers FOR EACH ROW EXECUTE FUNCTION request_canvass_suppliers_keep_winners_covered();
+CREATE TRIGGER trg_request_canvass_suppliers_refill_winner AFTER UPDATE OF currency ON public.request_canvass_suppliers FOR EACH ROW EXECUTE FUNCTION request_canvass_suppliers_refill_winner();
 CREATE TRIGGER trg_request_canvass_suppliers_touch BEFORE UPDATE ON public.request_canvass_suppliers FOR EACH ROW EXECUTE FUNCTION request_canvass_touch();
 CREATE TRIGGER trg_request_canvass_winners_fill AFTER INSERT OR UPDATE ON public.request_canvass_winners FOR EACH ROW EXECUTE FUNCTION request_canvass_winners_fill();
 CREATE TRIGGER trg_request_canvass_winners_guard BEFORE INSERT OR DELETE OR UPDATE ON public.request_canvass_winners FOR EACH ROW EXECUTE FUNCTION request_canvass_winners_guard();
@@ -45289,6 +45877,7 @@ CREATE TRIGGER sil_leaves_approval_ask AFTER INSERT ON public.sil_leaves REFEREN
 CREATE TRIGGER sil_leaves_approval_observe AFTER UPDATE ON public.sil_leaves FOR EACH ROW WHEN (((old.status IS DISTINCT FROM new.status) OR (old.head_status IS DISTINCT FROM new.head_status) OR (old.hr_override IS DISTINCT FROM new.hr_override))) EXECUTE FUNCTION _approval_observe_leave('sil_leave');
 CREATE TRIGGER sil_leaves_guard_head_status BEFORE UPDATE ON public.sil_leaves FOR EACH ROW EXECUTE FUNCTION guard_head_status_change();
 CREATE TRIGGER sil_leaves_head_decision_pending BEFORE UPDATE ON public.sil_leaves FOR EACH ROW EXECUTE FUNCTION time_off_head_decision_pending_guard();
+CREATE TRIGGER sil_leaves_taken_cancel_guard BEFORE UPDATE OF status ON public.sil_leaves FOR EACH ROW EXECUTE FUNCTION time_off_taken_cancel_guard();
 CREATE TRIGGER sil_leaves_time_off_guard BEFORE INSERT OR UPDATE ON public.sil_leaves FOR EACH ROW EXECUTE FUNCTION time_off_request_guard();
 CREATE TRIGGER time_off_signature_paths_guard BEFORE INSERT OR UPDATE ON public.sil_leaves FOR EACH ROW EXECUTE FUNCTION time_off_signature_paths_guard();
 CREATE TRIGGER trg_sor_inclusions_touch BEFORE UPDATE ON public.sor_inclusions FOR EACH ROW EXECUTE FUNCTION sor_inclusions_touch();

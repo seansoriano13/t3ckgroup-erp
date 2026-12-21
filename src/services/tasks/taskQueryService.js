@@ -2,6 +2,7 @@ import { supabase } from "../../lib/supabase";
 import { HIDDEN_TASK_STATUS_FILTER, TASK_STATUS } from "../../constants/status";
 import { countChecklist } from "../../utils/checklist";
 import { fetchAllRowsIn } from "../../lib/fetchAllRows";
+import { quoteFilterValue } from "../../lib/activityLogSearch";
 
 /**
  * Backward-compatible field resolution for the checklist/description split.
@@ -72,9 +73,16 @@ const extractSubmittedByName = (activityLogs = [], fallbackName = null) => {
 };
 
 /** Narrows a tasks query to a created_at window and/or a row range. */
-function applyWindow(query, { from, to, createdFrom, createdTo }) {
+function applyWindow(query, { from, to, createdFrom, createdTo, before }) {
   if (createdFrom) query = query.gte("created_at", createdFrom);
   if (createdTo) query = query.lte("created_at", createdTo);
+  // "Load older" starts after the oldest task already shown, in the list's own
+  // order (newest first, then id). A row offset moved when someone logged a
+  // task in between: one task showed twice and the oldest one never loaded.
+  if (before?.at && before?.id) {
+    const at = quoteFilterValue(before.at);
+    query = query.or(`created_at.lt.${at},and(created_at.eq.${at},id.gt.${before.id})`);
+  }
   if (Number.isInteger(from) && Number.isInteger(to) && from >= 0 && to >= from) {
     query = query.range(from, to);
   }
@@ -124,7 +132,7 @@ const TASK_LIST_SELECT = `
         creator:employees!tasks_logged_by_fk(name, department, sub_department, email, is_super_admin, avatar_path),
         editor:employees!tasks_edited_by_fk(name, avatar_path),
         evaluator:employees!tasks_evaluated_by_fkey(name, avatar_path),
-        reportedToHead:employees!tasks_reported_to_fkey(name, avatar_path),
+        reportedToHead:employees!tasks_reported_to_fkey(name, avatar_path, is_head, is_super_admin, is_deleted),
         opportunity:sales_opportunities(client_name, sales_reference),
         categories(description)
 `;
@@ -135,6 +143,12 @@ const TASK_LIST_SELECT_BY_TEAM = TASK_LIST_SELECT.replace(
   "creator:employees!tasks_logged_by_fk(",
   "creator:employees!tasks_logged_by_fk!inner(",
 );
+
+/** Can the head a task names still grade it? Unknown (not loaded) counts as yes. */
+function reportedToCanGrade(head) {
+  if (!head || head.is_deleted === undefined) return true;
+  return !head.is_deleted && Boolean(head.is_head || head.is_super_admin);
+}
 
 function mapTaskRow(task) {
   return {
@@ -163,6 +177,8 @@ function mapTaskRow(task) {
     reportedTo: task.reported_to,
     reportedToName: task.reportedToHead?.name || null,
     reportedToAvatar: task.reportedToHead?.avatar_path || null,
+    // false when the named head has left or is no longer a head: the grade then falls to the department's heads.
+    reportedToCanGrade: reportedToCanGrade(task.reportedToHead),
     startAt: task.start_at,
     endAt: task.end_at,
     status: task.status,
@@ -191,6 +207,7 @@ export const taskQueryService = {
     loggedBy = null,
     department = null,
     subDepartment = null,
+    before = null,
   } = {}) {
     const byTeam = Boolean(department || subDepartment);
     const buildQuery = (opts) => {
@@ -204,7 +221,7 @@ export const taskQueryService = {
       return query.order("created_at", { ascending: false });
     };
 
-    const data = await fetchRows(buildQuery, { from, to, createdFrom, createdTo });
+    const data = await fetchRows(buildQuery, { from, to, createdFrom, createdTo, before });
 
     return data.map(mapTaskRow);
   },
@@ -226,7 +243,7 @@ export const taskQueryService = {
   },
 
   // 2. EMPLOYEE VIEW: Get only tasks logged by the current user
-  async getMyTasks(userId, { from = null, to = null, createdFrom = null, createdTo = null } = {}) {
+  async getMyTasks(userId, { from = null, to = null, createdFrom = null, createdTo = null, before = null } = {}) {
     const buildQuery = (opts) => supabase
       .from("tasks")
       .select(
@@ -245,7 +262,7 @@ export const taskQueryService = {
       .not("status", "in", HIDDEN_TASK_STATUS_FILTER)
       .order("created_at", { ascending: false });
 
-    const data = await fetchRows(buildQuery, { from, to, createdFrom, createdTo });
+    const data = await fetchRows(buildQuery, { from, to, createdFrom, createdTo, before });
 
     return data.map((task) => ({
       id: task.id,

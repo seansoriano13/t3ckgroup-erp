@@ -28,6 +28,7 @@ import { silService } from "./silService"
 import { offsetService } from "./offsetService"
 import { lwopService } from "./lwopService"
 import { groupTaskService } from "./groupTaskService"
+import { calendarService } from "./calendarService"
 import { groupTaskTemplateService } from "./groupTaskTemplateService"
 import { purchaseRequestService } from "./purchaseRequestService"
 import { canvassService } from "./canvassService"
@@ -171,6 +172,12 @@ describe("lists longer than one page", () => {
     const rows = times(MORE_THAN_A_PAGE, () => ({ id: crypto.randomUUID(), item_count: 1, open_count: 1 }))
     stubRpc("purchase_request_queue", () => rows)
     expect(await purchaseRequestService.listQueue()).toHaveLength(MORE_THAN_A_PAGE)
+  })
+
+  it("Calendar month with more than 1,000 entries", async () => {
+    const rows = times(MORE_THAN_A_PAGE, () => ({ kind: "OVERTIME", id: crypto.randomUUID(), manila_date: "2026-08-03" }))
+    stubRpc("calendar_entries", () => rows)
+    expect(await calendarService.fetchEntries({ from: "2026-07-26", to: "2026-09-05" })).toHaveLength(MORE_THAN_A_PAGE)
   })
 
   it("Canvasses list", async () => {
@@ -328,6 +335,22 @@ describe("lists longer than one page", () => {
     const preview = await opportunityService.previewVersionUpdate(ids, v2.id)
     expect(preview.lines).toEqual([])
   })
+  it("HR's pending lists for every kind of time off, past 1000 rows", async () => {
+    const filer = makeEmployee({ sil_hours_balance: 100000, offset_hours_balance: 100000 })
+    const pending = { status: "PENDING", head_status: "APPROVED", employee_id: filer.id }
+    times(MORE_THAN_A_PAGE, () => makeSilLeave(pending))
+    times(MORE_THAN_A_PAGE, () => makeLwopLeave(pending))
+    times(MORE_THAN_A_PAGE, () => makeOffsetLeave(pending))
+    times(MORE_THAN_A_PAGE, () => makeOvertimeRequest(pending))
+    times(MORE_THAN_A_PAGE, () => makeUndertimeRequest(pending))
+
+    expect(await silService.getAllPendingSilLeaves()).toHaveLength(MORE_THAN_A_PAGE)
+    expect(await lwopService.getAllPendingLwopLeaves()).toHaveLength(MORE_THAN_A_PAGE)
+    expect(await offsetService.getAllPendingOffsetLeaves()).toHaveLength(MORE_THAN_A_PAGE)
+    expect(await offsetService.getAllPendingOvertimeRequests()).toHaveLength(MORE_THAN_A_PAGE)
+    expect(await offsetService.getAllPendingUndertimeRequests()).toHaveLength(MORE_THAN_A_PAGE)
+  })
+
   it("My SORs for someone on hundreds of SORs", async () => {
     const me = makeEmployee()
     // The first one is archived, so it leaves the list.
@@ -344,6 +367,30 @@ describe("lists longer than one page", () => {
 
     const rows = await opportunityService.getMySors(me.id)
     expect(new Set(rows.map((row) => row.opportunityId))).toEqual(new Set(ids.slice(1)))
+  })
+
+  it("My SORs names the Stage of each call-in for someone called into hundreds of SORs", async () => {
+    const me = makeEmployee()
+    const owner = makeEmployee()
+    const saleType = makeSaleType()
+    const flow = makeSalesFlow({ sale_type_id: saleType.id })
+    const stage = makeFlowStage({ flow_id: flow.id, name: "Bidding" })
+    const ids = times(250, () => {
+      const sor = makeOpportunity({ registered_by: owner.id, flow_stage_id: stage.id })
+      const visit =
+        db.rows("sor_stage_visits").find((v) => v.opportunity_id === sor.id) ??
+        db.seed("sor_stage_visits", { opportunity_id: sor.id, flow_stage_id: stage.id, sequence: 1, entered_at: "2026-12-01T00:00:00Z" })
+      db.seed("sor_stage_participants", { opportunity_id: sor.id, employee_id: me.id, source: "assignment", opened_visit_id: visit.id, until_rule: "stage_left" })
+      return sor.id
+    })
+    stubRpc("sor_my_deal_team_sor_ids", () => [])
+    stubRpc("sor_my_sors_facets", () => [])
+    stubRpc("sor_locked_summaries", () => [])
+
+    const rows = await opportunityService.getMySors(me.id)
+    expect(rows).toHaveLength(ids.length)
+    const names = rows.flatMap((row) => row.windows.map((w) => w.calledInAtStageName))
+    expect(new Set(names)).toEqual(new Set(["Bidding"]))
   })
 
   it("blocked deals on a register of hundreds of moving SORs", async () => {

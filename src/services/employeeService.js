@@ -195,6 +195,22 @@ export function cleanCallSign(value) {
   return text === "" ? null : text;
 }
 
+/**
+ * The Edit Employee form holds the balances it loaded when it opened. A leave
+ * approved or withdrawn after that moves the real balance, so saving the
+ * loaded number again would undo it. A balance HR did not change is left out
+ * of the save; one HR changed is sent as typed.
+ */
+export function dropUnchangedBalances(payload, loaded) {
+  if (!loaded) return payload;
+  const next = { ...payload };
+  for (const key of ["sil_hours_balance", "offset_hours_balance"]) {
+    if (next[key] === undefined) continue;
+    if ((parseFloat(next[key]) || 0) === (parseFloat(loaded[key]) || 0)) delete next[key];
+  }
+  return next;
+}
+
 export const employeeService = {
   async getEmployeeByEmail(email) {
     const { data, error } = await supabase
@@ -532,6 +548,17 @@ export const employeeService = {
       { event: "EMPLOYEE_UPDATED", employeeId: id, hasBalanceOrStatusChange: diffs.length > 0 },
       actorId || employeeData.updatedBy || null,
     ).catch(console.error);
+    return data;
+  },
+
+  /** The employee's leave balances as stored right now, for forms that must not act on a cached copy. */
+  async getLeaveBalances(id) {
+    const { data, error } = await supabase
+      .from("employees")
+      .select("offset_hours_balance, sil_hours_balance")
+      .eq("id", id)
+      .single();
+    if (error) throw error;
     return data;
   },
 

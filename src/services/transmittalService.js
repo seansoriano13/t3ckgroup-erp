@@ -58,7 +58,7 @@ const TRANSMITTAL_LIST_SELECT =
   "id, number, prepared_on, prepared_by, origin, priority, entity, state, submitted_at, created_at," +
   " check_warehouse, check_technical, odoo_received_at, check_by_first_id, check_by_second_id," +
   " stages:transmittal_stages(stage, completed_at)," +
-  " preparer:employees!transmittals_prepared_by_fkey(id, name), lines:transmittal_lines(id, kind, wh_rating, tech_rating, ipas:ipas!transmittal_lines_ipas_id_fkey(po_number))";
+  " preparer:employees!transmittals_prepared_by_fkey(id, name), lines:transmittal_lines(id, kind, ipas_id, wh_rating, tech_rating, ipas:ipas!transmittal_lines_ipas_id_fkey(po_number))";
 
 /**
  * Fills each line's IPAS and SOR reference from `transmittal_line_refs`. The
@@ -256,6 +256,16 @@ export const transmittalService = {
       if (preparedBy) query = query.eq("prepared_by", preparedBy);
       return query;
     });
+    // A line's IPAS reads empty for someone who can't read that IPAS: the database names its P0.
+    const unnamed = rows
+      .filter((row) => (row.lines ?? []).some((line) => line.ipas_id && !line.ipas))
+      .map((row) => row.id);
+    const named = {};
+    for (let at = 0; at < unnamed.length; at += 200) {
+      const { data, error } = await supabase.rpc("transmittal_list_po_numbers", { p_ids: unnamed.slice(at, at + 200) });
+      if (error) throw error;
+      Object.assign(named, data ?? {});
+    }
     return rows.map((row) => ({
       id: row.id,
       number: row.number,
@@ -270,7 +280,7 @@ export const transmittalService = {
       lineCount: (row.lines ?? []).length,
       naCount: naLines(row).length,
       hasNa: naLines(row).length > 0,
-      poNumbers: [...new Set((row.lines ?? []).map((line) => line.ipas?.po_number).filter(Boolean))],
+      poNumbers: [...new Set([...(row.lines ?? []).map((line) => line.ipas?.po_number), ...(named[row.id] ?? [])].filter(Boolean))],
       submittedAt: row.submitted_at ?? null,
       createdAt: row.created_at,
       // Just enough of the slip for its steps (gatesOf) to be counted on the list, as the record counts them.

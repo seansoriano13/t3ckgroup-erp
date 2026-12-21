@@ -20,3 +20,22 @@ export function activeMentionQuery(text, caret) {
 
   return { at, token };
 }
+
+/**
+ * The picked mentions whose `@Name` is still in the text. A name picked from
+ * the list and then deleted before sending stays in the composer's list, and
+ * must not be notified.
+ */
+export function mentionsInText(mentions, text) {
+  const body = text || "";
+  return (mentions || []).filter((m) => m?.id && m.name && body.includes(`@${m.name}`));
+}
+
+/** `metadata` with its mentions narrowed to those still in `text`; no `mentions` key when none are left. */
+export function withMentionsInText(metadata, text) {
+  if (!metadata?.mentions) return metadata;
+  const { mentions, ...rest } = metadata;
+  const kept = mentionsInText(mentions, text);
+  if (kept.length > 0) return { ...rest, mentions: kept };
+  return Object.keys(rest).length > 0 ? rest : null;
+}

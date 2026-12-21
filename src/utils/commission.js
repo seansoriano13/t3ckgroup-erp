@@ -1,5 +1,5 @@
 import { sorCodeOf } from "./sorCode.js";
-import { manilaToday } from "@/lib/manilaDate.js";
+import { manilaDayOf, manilaToday } from "@/lib/manilaDate.js";
 import {
   isLostOpportunity,
   isRealizedOpportunity,
@@ -282,7 +282,7 @@ export function aggregateOpportunityCommissions({
     }
 
     if (dateFilter?.startDate || dateFilter?.endDate) {
-      const targetDate = opp[dateFilter.dateField || "contract_date"] || opp.created_at?.slice(0, 10);
+      const targetDate = opp[dateFilter.dateField || "contract_date"] || manilaDayOf(opp.created_at) || null;
       if (dateFilter.startDate && targetDate && targetDate < dateFilter.startDate) return false;
       if (dateFilter.endDate && targetDate && targetDate > dateFilter.endDate) return false;
     }
@@ -313,15 +313,31 @@ export function aggregateOpportunityCommissions({
   const salesEmployeesMap = new Map();
   const dealLedger = [];
 
+  // M2: a deal dated before the first Commission Rate (an older deal brought
+  // over from Odoo, say) has no rate to price it. It is left out of the totals
+  // and listed here, instead of throwing and blanking the whole dashboard.
+  const unratedDeals = [];
+
   for (const opp of filteredOpps) {
+    const asOfDate = opp.contract_date || currentDate;
+    let rates;
+    try {
+      rates = typeof ratesResolver === "function" ? ratesResolver(asOfDate) : ratesResolver;
+    } catch {
+      unratedDeals.push({
+        id: opp.id,
+        sorCode: sorCodeOf(opp) || null,
+        projectTitle: opp.project_title,
+        contractDate: opp.contract_date ?? null,
+      });
+      continue;
+    }
+
     const isWon = isRealizedCommissionOpportunity(opp, stages);
     if (isWon) wonDealsCount += 1;
 
     const contractValue = Number(opp.expected_value) || 0;
     totalContractValue += contractValue;
-
-    const asOfDate = opp.contract_date || currentDate;
-    const rates = typeof ratesResolver === "function" ? ratesResolver(asOfDate) : ratesResolver;
 
     const breakdown = calculateCommissionBreakdown({
       contractValue,
@@ -440,7 +456,7 @@ export function aggregateOpportunityCommissions({
   const otherDeptsTotal = totalCommissionPool - salesDeptTotal;
 
   return {
-    totalDealsCount: filteredOpps.length,
+    totalDealsCount: filteredOpps.length - unratedDeals.length,
     wonDealsCount,
     totalContractValue,
     totalCommissionableRevenue,
@@ -450,5 +466,6 @@ export function aggregateOpportunityCommissions({
     departmentTotals,
     salesEmployees,
     dealLedger,
+    unratedDeals,
   };
 }

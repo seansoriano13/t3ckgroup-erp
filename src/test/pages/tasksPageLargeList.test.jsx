@@ -88,4 +88,25 @@ describe("TasksPage — more tasks than one page", () => {
     }
     expect(screen.queryByText(/Sales call/)).not.toBeInTheDocument()
   })
+
+  it("loads the older tasks after the newest 100", async () => {
+    const me = makeEmployee({ name: "Ana Reyes", department: "IT" })
+    authUser = { id: me.id, department: "IT", is_head: false, is_hr: false, isSuperAdmin: false }
+    for (let i = 0; i < 150; i++) {
+      makeTask({
+        logged_by: me.id,
+        category_id: category.category_id,
+        task_description: `Routine check ${i}`,
+        created_at: minutesAgo(10 + i),
+      })
+    }
+    const user = setupUser()
+    renderPage()
+    expect(await screen.findByText("Page 1 of 4")).toBeInTheDocument()
+
+    await user.click(screen.getAllByRole("button", { name: "Load older tasks" })[0])
+
+    expect(await screen.findByText("Page 1 of 6")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Load older tasks" })).not.toBeInTheDocument()
+  })
 })

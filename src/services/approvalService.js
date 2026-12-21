@@ -1,15 +1,25 @@
 import { supabase } from "../lib/supabase";
+import { fetchAllRows } from "../lib/fetchAllRows";
 
 /**
  * The approval engine's reads and its one answer (#1513, spec #1508). Every Live Approval type goes
  * through these four calls; what is particular to a type lives in `approvalTypes.jsx`.
  */
 export const approvalService = {
-  /** Every Live Approval waiting for the signed-in person, newest first. `type` narrows to one type. */
+  /**
+   * Every Live Approval waiting for the signed-in person, newest first. `type` narrows to one type.
+   * Read page by page: the server returns at most 1,000 rows per call, so a long queue (an HR
+   * reviewer can have thousands of tasks waiting) would otherwise stop at 1,000 with no error.
+   */
   async waitingForMe(type = null) {
-    const { data, error } = await supabase.rpc("approval_waiting_for_me", { p_type: type });
-    if (error) throw error;
-    return data || [];
+    return fetchAllRows(() =>
+      supabase
+        .rpc("approval_waiting_for_me", { p_type: type })
+        .order("opened_at", { ascending: false })
+        .order("approval_id"),
+      // Every call works out the whole list, so read the pages after the first four at a time.
+      { concurrency: 4 },
+    );
   },
 
   /** One record's Approval: its steps, answers, and whether the caller may answer. Null when none. */

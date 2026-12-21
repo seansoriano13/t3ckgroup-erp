@@ -34,7 +34,7 @@
 //         Purchased line (verified / refused naming the PO / saved as not checked).
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.8";
-import { callerEmail } from "../_shared/caller.ts";
+import { callerEmail, requireEmployee } from "../_shared/caller.ts";
 import { readPo } from "../_shared/odooIpasCopy.ts";
 import { readP0s } from "../_shared/odooP0.ts";
 import { lacksRowForProduct, pickedLineIds } from "../_shared/p0Matching.ts";
@@ -472,12 +472,14 @@ Deno.serve(async (req) => {
     }
 
     const odoo = await askOdoo(ref);
+    // The P0 as Odoo names it: a number typed without its leading zeroes is saved as the real one.
+    const found = odoo.answer === "found" ? normalizePoNumber((odoo as { order?: { name?: unknown } }).order?.name) : null;
 
     const { data, error } = await admin.rpc("purchase_request_item_apply_po_check", {
       p_actor_email: email,
       p_item_id: itemId,
       p_action: action,
-      p_po_number: ref,
+      p_po_number: found ?? ref,
       p_odoo: odoo.answer,
     });
     if (error) {
@@ -489,6 +491,12 @@ Deno.serve(async (req) => {
       item: data,
       ...(odoo.answer === "unreachable" ? { message: odoo.message } : {}),
     });
+  }
+
+  // The plain lookup returns a P0's supplier, totals and lines, so only a signed-in employee may
+  // ask. The gateway's JWT check alone lets the public anon key through.
+  if (!(await requireEmployee(req))) {
+    return jsonResponse({ success: false, refused: true, message: "Sign in to look up a P0." }, 401);
   }
 
   if (!isConfigured()) {

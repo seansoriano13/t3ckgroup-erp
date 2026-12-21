@@ -1,8 +1,11 @@
 import { supabase } from "../lib/supabase";
+import { newestFirst, olderThan } from "../lib/chatCursor";
 import { notificationService } from "./notificationService";
 import { creatorIdsForDepartment } from "./activityLogCreatorFilter";
 import { plainLogError } from "../lib/activityLogSearch";
 import { activitySearchFilter } from "./activityLogSearchFilter";
+import { withMentionsInText } from "../utils/mentions";
+import { clipText } from "../utils/clipText";
 
 export const groupTaskActivityService = {
   async getActivityForTask(taskId) {
@@ -49,10 +52,9 @@ export const groupTaskActivityService = {
         author:employees!committee_task_activity_author_id_fkey(name, is_head, is_hr, is_super_admin, avatar_path)
       `)
       .eq("task_id", taskId)
-      .order("created_at", { ascending: false })
       .limit(limit);
     if (!includeEvents) query = query.eq("type", "COMMENT");
-    if (before) query = query.lt("created_at", before);
+    query = olderThan(newestFirst(query), before);
     const { data, error } = await query;
     if (error) throw error;
     return (data || []).reverse().map((entry) => ({
@@ -99,6 +101,8 @@ export const groupTaskActivityService = {
   },
 
   async addComment(taskId, authorId, content, metadata = null) {
+    // Only the people still named in the text are mentioned (a picked name may have been deleted).
+    metadata = withMentionsInText(metadata, content);
     if (!taskId || !authorId) return null;
     const hasContent = content?.trim();
     const hasAttachments = metadata?.attachments?.length > 0;
@@ -133,7 +137,7 @@ export const groupTaskActivityService = {
         .single();
 
       const snippet = hasContent
-        ? (content.length > 50 ? content.substring(0, 50) + "..." : content)
+        ? (content.length > 50 ? clipText(content, 50) + "..." : content)
         : "📷 Sent a photo";
 
       if (ct) {

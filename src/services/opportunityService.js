@@ -1,4 +1,5 @@
 import { supabase } from "../lib/supabase";
+import { newestFirst, olderThan } from "../lib/chatCursor";
 import { fetchAllRows, fetchAllRowsIn } from "../lib/fetchAllRows";
 import { functionErrorMessage } from "../lib/functionErrors";
 import { systemAuditLogService } from "./systemAuditLogService";
@@ -41,6 +42,7 @@ import { employeeGroupService } from "./employeeGroupService";
 import {
   entryStage,
   isLegalMove,
+  movesBackward,
   conditionsForSnapshotStage,
   actionsForSnapshotStage,
   runnableActionsForSnapshotStage,
@@ -61,6 +63,7 @@ import {
 } from "../constants/journey";
 import { AVAILABLE_RETURN_CHOICES, RETURN_CHOICE } from "../constants/returnChoice";
 import { REVERT_CHOICE } from "../constants/revertChoice";
+import { clipText } from "../utils/clipText";
 
 /**
  * Decides what `odoo_partner_id` should be after an update.
@@ -833,7 +836,7 @@ async function moveAlongFlow(existing, nextStageId, actorId, { returnChoice = nu
   const isReturn = (await opportunityService.getReturnStageIds(existing.id)).includes(to.id);
   if (isReturn) assertReturnChoice(to, returnChoice);
 
-  const isBackward = Boolean(from && to && to.sort_order < from.sort_order);
+  const isBackward = movesBackward(from, to, stages, edges);
 
   const currentVisit = await currentVisitFor(existing.id);
   let leavesThroughCostingSettled = false;
@@ -1796,6 +1799,12 @@ async function deadlineEvaluations(opportunities) {
 
   const logsByOpportunity = groupBy(logs, "opportunity_id");
 
+  // The notice names the Stage the deal is on (SA8); its status is the old
+  // pipeline's and says "Lead" on every Flow Canvas deal.
+  const { data: stageRows, error: stageError } = await supabase.from("flow_stages").select("id, name").in("id", stageIds);
+  if (stageError) throw stageError;
+  const stageNameById = new Map((stageRows || []).map((row) => [row.id, row.name]));
+
   const now = new Date().toISOString();
   const result = {};
   for (const opportunity of opportunities) {
@@ -1803,8 +1812,11 @@ async function deadlineEvaluations(opportunities) {
     if (!stageConditions || stageConditions.length === 0) continue;
 
     const enteredAt = stageEnteredAt(opportunity, logsByOpportunity[opportunity.id]);
+    const stageName = stageNameById.get(opportunity.flow_stage_id) || null;
     result[opportunity.id] = stageConditions.map((condition) => ({
       condition,
+      enteredAt,
+      stageName,
       ...deadlineStatus(condition, { enteredAt, asOf: now }),
     }));
   }
@@ -1952,11 +1964,13 @@ async function eligibleOpportunityIdsForVersionMove(targetSnapshotId) {
  * names in one round trip each instead of one per window.
  */
 async function shapeAccessWindows(windows) {
+  // Chunks of ids: someone called into a few hundred SORs sent too long an address, and the
+  // failed read left every "called in at" Stage blank. A failed read still leaves them blank.
   const visitIds = [...new Set(windows.map((w) => w.opened_visit_id).filter(Boolean))];
-  const { data: visits } = visitIds.length
-    ? await supabase.from("sor_stage_visits").select("id, flow_stage_id").in("id", visitIds)
-    : { data: [] };
-  const stageIdByVisit = Object.fromEntries((visits || []).map((v) => [v.id, v.flow_stage_id]));
+  const visits = await fetchAllRowsIn(visitIds, (ids) =>
+    supabase.from("sor_stage_visits").select("id, flow_stage_id").in("id", ids).order("id"),
+  ).catch(() => []);
+  const stageIdByVisit = Object.fromEntries(visits.map((v) => [v.id, v.flow_stage_id]));
 
   const stageIds = [
     ...new Set([
@@ -1964,10 +1978,10 @@ async function shapeAccessWindows(windows) {
       ...windows.map((w) => w.until_stage_id).filter(Boolean),
     ]),
   ];
-  const { data: stages } = stageIds.length
-    ? await supabase.from("flow_stages").select("id, name").in("id", stageIds)
-    : { data: [] };
-  const stageNameById = Object.fromEntries((stages || []).map((s) => [s.id, s.name]));
+  const stages = await fetchAllRowsIn(stageIds, (ids) =>
+    supabase.from("flow_stages").select("id, name").in("id", ids).order("id"),
+  ).catch(() => []);
+  const stageNameById = Object.fromEntries(stages.map((s) => [s.id, s.name]));
 
   return (w) => {
     // `accessWindowSummary` is the Flow Canvas Access tab's own wording, and
@@ -3318,9 +3332,8 @@ export const opportunityService = {
     let query = supabase
       .rpc("sor_logs_for_sors", { p_opportunity_ids: [opportunityId] })
       .select("*, author:employees!sales_opportunity_logs_author_id_fkey(id, name, avatar_path)")
-      .order("created_at", { ascending: false })
       .limit(limit);
-    if (before) query = query.lt("created_at", before);
+    query = olderThan(newestFirst(query), before);
     const { data, error } = await query;
     if (error) throw error;
     return (data || []).reverse();
@@ -3408,7 +3421,7 @@ export const opportunityService = {
 
       const label =
         opportunity?.sales_reference || opportunity?.client_name || "an opportunity";
-      const snippet = trimmed.length > 90 ? `${trimmed.slice(0, 90)}…` : trimmed;
+      const snippet = trimmed.length > 90 ? `${clipText(trimmed, 90)}…` : trimmed;
 
       // A mention is an invitation on any SOR: it records a read-only grant
       // (sor_grant_mention_view, a no-op for anyone who already has access)
@@ -4088,7 +4101,7 @@ export const opportunityService = {
     }
     const dealTeam = new Set(dealTeamIds);
 
-    // #1193: an archived SOR is put away from My work (it still opens from a link).
+    // #1193: an archived SOR is put away from My work (it still opens from a link); so is a deleted one (SA11).
     // #478: the SOR code, client, Sales Flow and last activity the filters need.
     // All three reads are keyed by SOR id, so they run together; an archived
     // SOR's facets are simply never looked up.
@@ -4208,10 +4221,10 @@ export const opportunityService = {
    * hide the person's own SORs.
    */
   async getMyDealTeamSorIds() {
-    const { data, error } = await supabase.rpc("sor_my_deal_team_sor_ids");
-    if (error) throw error;
-    // A `setof uuid` function comes back as a plain array of uuid strings.
-    return data || [];
+    // A `setof uuid` function comes back as a plain array of uuid strings. Paged: someone can be on
+    // more than the 1,000 Deal Teams one call returns; the function lists them by SOR id, so the
+    // pages line up.
+    return fetchAllRows(() => supabase.rpc("sor_my_deal_team_sor_ids"));
   },
 
   /** #478: `sor_my_sors_facets` keyed by SOR — the SOR code, client, Sales Flow and last activity. */
@@ -4351,11 +4364,18 @@ export const opportunityService = {
   /** #1193: which of these SORs are archived. Archived SORs leave My work, the List and the Board. */
   async getArchivedAmong(opportunityIds) {
     if (!opportunityIds?.length) return [];
-    // A chunk of ids at a time: someone on hundreds of SORs would pass the address length limit.
-    const rows = await fetchAllRowsIn(opportunityIds, (chunk) =>
-      supabase.from("sales_opportunities").select("id").in("id", chunk).not("archived_at", "is", null).order("id"),
-    );
-    return rows.map((r) => r.id);
+    // SA11: archived or deleted, read through `sor_put_away_among`. A plain read of
+    // sales_opportunities came back empty for anyone not on the Deal Team (the SOR read
+    // rule), so archived SORs stayed on a Stage Participant's list, and deleted SORs
+    // were never checked at all. A chunk of ids at a time: someone on hundreds of SORs
+    // would pass the request size limit.
+    const out = [];
+    for (let i = 0; i < opportunityIds.length; i += 200) {
+      const chunk = opportunityIds.slice(i, i + 200);
+      const rows = await fetchAllRows(() => supabase.rpc("sor_put_away_among", { p_opportunity_ids: chunk }));
+      out.push(...rows);
+    }
+    return out;
   },
 
   /** #1193: archives or un-archives an SOR. Super Admin only; the database refuses anyone else. */
@@ -5003,22 +5023,26 @@ export const opportunityService = {
       const opportunity = opportunityById.get(opportunityId);
       if (!opportunity?.deal_owner_id) continue; // nobody to tell
 
-      for (const { condition, daysRemaining, isBreached, isApproaching } of items) {
+      for (const { condition, daysRemaining, isBreached, isApproaching, enteredAt, stageName } of items) {
         const milestone = isBreached ? "BREACHED" : isApproaching ? "APPROACHING" : null;
         if (!milestone) continue;
 
+        // Once per visit to the Stage (SA8): a deal that leaves and comes back
+        // starts a new deadline, so only a notice written since it last
+        // entered counts.
         const event = `STAGE_DEADLINE_${milestone}`;
-        const { data: existing, error: existingError } = await supabase
+        let existingQuery = supabase
           .from("sales_opportunity_logs")
           .select("id")
           .eq("opportunity_id", opportunityId)
           .eq("metadata->>event", event)
-          .eq("metadata->>conditionId", condition.id)
-          .limit(1);
+          .eq("metadata->>conditionId", condition.id);
+        if (enteredAt) existingQuery = existingQuery.gte("created_at", enteredAt);
+        const { data: existing, error: existingError } = await existingQuery.limit(1);
         if (existingError) throw existingError;
         if (existing && existing.length > 0) continue;
 
-        const stageLabel = STAGE_LABELS[opportunity.status] || opportunity.status;
+        const stageLabel = stageName || STAGE_LABELS[opportunity.status] || opportunity.status;
         const { title, describe } = DEADLINE_MILESTONES[milestone];
         const content = describe(condition.label, stageLabel, daysRemaining);
 

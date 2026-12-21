@@ -259,18 +259,20 @@ export default function TasksPage() {
       scope.subDepartment ?? null,
       needsWholePeriod,
     ],
-    initialPageParam: 0,
+    // A page starts after the oldest task already loaded (its time and id), not at a row number,
+    // so a task logged meanwhile neither repeats a task nor pushes one out of reach.
+    initialPageParam: null,
     queryFn: ({ pageParam }) => {
       const page = needsWholePeriod
         ? { ...range, ...scope }
-        : { ...range, ...scope, from: pageParam, to: pageParam + TASKS_PAGE_SIZE - 1 };
+        : { ...range, ...scope, from: 0, to: TASKS_PAGE_SIZE - 1, before: pageParam };
       return fetchStrategy === "all"
         ? taskService.getAllTasks(page)
         : taskService.getMyTasks(user?.id, page);
     },
-    getNextPageParam: (lastPage, pages) =>
+    getNextPageParam: (lastPage) =>
       !needsWholePeriod && lastPage.length === TASKS_PAGE_SIZE
-        ? pages.length * TASKS_PAGE_SIZE
+        ? { at: lastPage[lastPage.length - 1].createdAt, id: lastPage[lastPage.length - 1].id }
         : undefined,
     enabled: !!user?.id,
     placeholderData: keepPreviousData,
@@ -506,10 +508,12 @@ export default function TasksPage() {
           });
           if (allGroupTasks.length === 0) return null;
 
-          const currentGroupPage = groupPages[statusKey] || 1;
           const totalGroupPages = Math.ceil(
             allGroupTasks.length / ITEMS_PER_GROUP,
           );
+          // A task finished or deleted on the group's last page can leave that
+          // page empty; show the last page that still has tasks.
+          const currentGroupPage = Math.min(groupPages[statusKey] || 1, totalGroupPages);
           const groupTasks = allGroupTasks.slice(
             (currentGroupPage - 1) * ITEMS_PER_GROUP,
             currentGroupPage * ITEMS_PER_GROUP,

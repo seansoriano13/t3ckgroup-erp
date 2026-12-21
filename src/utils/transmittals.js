@@ -273,6 +273,30 @@ export function overClaim(line, lines) {
   return Math.max(carrying - Math.max(Number(line.left), 0), 0);
 }
 
+/**
+ * The P0 quantities a slip being edited already holds, by P0 line. What the picker says is left
+ * counts the slip's own stored lines; while the slip is open those are on the form, so they are
+ * given back before a line is checked against what is left (as the database leaves the slip out).
+ * Lines rated N/A and a cancelled slip hold nothing, as in the database.
+ */
+export function storedClaims(slip) {
+  const held = new Map();
+  if (!slip || slip.state === "cancelled") return held;
+  for (const line of slip.lines ?? []) {
+    if (line.kind !== TRANSMITTAL_LINE_KIND.PO_LINE || line.whRating === TRANSMITTAL_RATING.NA || line.techRating === TRANSMITTAL_RATING.NA) continue;
+    const key = `${line.ipasId}:${line.odooPoLineId}`;
+    held.set(key, (held.get(key) ?? 0) + (Number(line.quantity) || 0));
+  }
+  return held;
+}
+
+/** A pick's "left", with the edited slip's own stored claims given back. */
+export function withOwnClaims(pick, held) {
+  if (pick.left == null || !held?.size) return pick;
+  const own = held.get(`${pick.ipasId}:${pick.odooPoLineId}`) ?? 0;
+  return own ? { ...pick, left: pick.left + own } : pick;
+}
+
 /** A line over what is left, with no remark yet: the form asks for one before Submit. */
 export const needsOverClaimRemark = (line, lines) => overClaim(line, lines) > 0 && !String(line.overClaimRemark ?? "").trim();
 

@@ -8,6 +8,16 @@ const CHAT_TYPE_RECORD = {
   TASK_MENTION: "TASK",
 };
 
+/**
+ * The notification types of one chat as the bell counts it (my_unread_notification_count):
+ * every type that groups with this notification's record, or null for a row that isn't a chat's.
+ */
+export const chatTypesOf = (notif) => {
+  const recordType = CHAT_TYPE_RECORD[notif?.type];
+  if (!recordType || !notif.reference_id) return null;
+  return Object.keys(CHAT_TYPE_RECORD).filter((type) => CHAT_TYPE_RECORD[type] === recordType);
+};
+
 export const getChatGroupKey = (notif) => {
   const recordType = CHAT_TYPE_RECORD[notif?.type];
   if (!recordType || !notif.reference_id) return null;

@@ -111,4 +111,24 @@ describe("TaskTableView", () => {
 
     expect(screen.getByText(/S2\s*·\s*1\/2/)).toBeInTheDocument();
   });
+
+  it("goes back to a page that has rows when a search makes the list shorter", async () => {
+    const user = setupUser();
+    mockUser.current = owner;
+    const many = Array.from({ length: 60 }, (_, i) =>
+      mockTask({ id: `t${i}`, projectTitle: `Task ${String(i).padStart(2, "0")}` }),
+    );
+    const { rerender } = renderWithProviders(
+      <TaskTableView tasks={many} searchTerm="" onView={vi.fn()} />,
+    );
+    await user.click(screen.getByRole("button", { name: "Next page" }));
+    await user.click(screen.getByRole("button", { name: "Next page" }));
+    expect(screen.getByText("Page 3 of 3")).toBeInTheDocument();
+
+    rerender(<TaskTableView tasks={many.slice(0, 5)} searchTerm="" onView={vi.fn()} />);
+
+    expect(screen.queryByText("Page 3 of 3")).not.toBeInTheDocument();
+    expect(screen.getByText("Task 00")).toBeInTheDocument();
+    expect(screen.getByText("Task 04")).toBeInTheDocument();
+  });
 });

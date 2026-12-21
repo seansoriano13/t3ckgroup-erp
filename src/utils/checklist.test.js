@@ -326,4 +326,15 @@ describe("checklist item due dates and remarks", () => {
     expect(checklistDueDateError(list, "2026-05-02")).toBeNull();
     expect(checklistDueDateError(list, null)).toBeNull();
   });
+
+  it("compares against the Manila day of a due time early in the morning", () => {
+    const list = [{ text: "A", dueDate: "2026-05-02" }];
+    // Due 7:00 AM Manila on May 2, stored in UTC as May 1.
+    expect(checklistDueDateError(list, "2026-05-01T23:00:00+00:00")).toBeNull();
+  });
+
+  it("checks against a due date picked as a Date, as the create form sends it", () => {
+    const list = [{ text: "A", dueDate: "2026-05-03" }];
+    expect(checklistDueDateError(list, new Date("2026-05-02T17:00:00+08:00"))).toMatch(/2026-05-02/);
+  });
 });

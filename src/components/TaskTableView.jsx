@@ -148,10 +148,13 @@ export default function TaskTableView({
   }, [tasks, sortField, sortOrder]);
 
   const totalPages = Math.ceil(sortedTasks.length / pageSize) || 1;
+  // A search or filter can shorten the list while a later page is open. Show
+  // the last page that still has rows rather than an empty one.
+  const shownPage = Math.min(currentPage, totalPages);
   const paginatedTasks = useMemo(() => {
-    const start = (currentPage - 1) * pageSize;
+    const start = (shownPage - 1) * pageSize;
     return sortedTasks.slice(start, start + pageSize);
-  }, [sortedTasks, currentPage, pageSize]);
+  }, [sortedTasks, shownPage, pageSize]);
 
   const isHr =
     user?.is_hr === true ||
@@ -465,7 +468,7 @@ export default function TaskTableView({
               two ways of seeing more sit in the same bar. */}
           <TablePager
             total={sortedTasks.length}
-            page={currentPage}
+            page={shownPage}
             pageSize={pageSize}
             totalPages={totalPages}
             setPage={setCurrentPage}

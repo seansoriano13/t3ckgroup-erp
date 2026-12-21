@@ -6,6 +6,9 @@ import { AuthProvider, PROFILE_REFRESH_MS, PROFILE_RETRY_MS, useAuth } from "./A
 import { supabase } from "@/lib/supabase"
 import { markRecoveryActive } from "@/lib/recoveryFlag"
 import { makeEmployee, makeHrEmployee } from "@/test/factories"
+import { disablePushNotifications } from "@/utils/pushNotifications"
+
+vi.mock("@/utils/pushNotifications", () => ({ disablePushNotifications: vi.fn(async () => {}) }))
 
 /**
  * Identity for the whole app. Every permission check downstream reads the user
@@ -358,6 +361,33 @@ describe("AuthContext", () => {
 
       await waitFor(() => expect(screen.getByTestId("name")).toHaveTextContent("anonymous"))
       expect(localStorage.getItem("t3ck_user_profile")).toBeNull()
+    })
+
+    it("turns push off for this browser before the session ends, so a shared computer shows no more of their notices", async () => {
+      const ana = makeEmployee({ name: "Ana Reyes", email: "ana@t3ckgroup.test" })
+      stubAuthState(sessionFor("ana@t3ckgroup.test"))
+      renderAuth()
+      await waitFor(() => expect(screen.getByTestId("name")).toHaveTextContent("Ana Reyes"))
+      const signOut = vi.spyOn(supabase.auth, "signOut")
+      disablePushNotifications.mockClear()
+
+      await setupUser().click(screen.getByRole("button", { name: "Log out" }))
+
+      await waitFor(() => expect(signOut).toHaveBeenCalled())
+      expect(disablePushNotifications).toHaveBeenCalledWith(ana.id)
+      expect(disablePushNotifications.mock.invocationCallOrder[0]).toBeLessThan(signOut.mock.invocationCallOrder[0])
+    })
+
+    it("still signs out when turning push off fails", async () => {
+      makeEmployee({ name: "Ana Reyes", email: "ana@t3ckgroup.test" })
+      stubAuthState(sessionFor("ana@t3ckgroup.test"))
+      renderAuth()
+      await waitFor(() => expect(screen.getByTestId("name")).toHaveTextContent("Ana Reyes"))
+      disablePushNotifications.mockRejectedValueOnce(new Error("offline"))
+
+      await setupUser().click(screen.getByRole("button", { name: "Log out" }))
+
+      await waitFor(() => expect(screen.getByTestId("name")).toHaveTextContent("anonymous"))
     })
 
     it("still clears the session locally when the sign-out call fails", async () => {

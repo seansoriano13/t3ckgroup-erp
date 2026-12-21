@@ -7,6 +7,7 @@ import { isRecoveryActive } from "../lib/recoveryFlag.js";
 import { isResetPasswordPath } from "../lib/recoveryLink.js";
 import { INACTIVE_NOTICE_KEY, NOT_ACTIVE_MESSAGE } from "../utils/inactiveAccount.js";
 import { setErrorTrackingUser } from "../lib/errorTracking.js";
+import { disablePushNotifications } from "../utils/pushNotifications.js";
 
 const AuthContext = createContext(null);
 const PROFILE_CACHE_KEY = "t3ck_user_profile";
@@ -19,6 +20,9 @@ const HTTP_URL_RE = /^https?:\/\//i;
  * burst that ran the database out of memory. A changed role or list still
  * shows within ten minutes, or at once on a page reload.
  */
+/** How long a sign-out waits for this browser's push subscription to be removed. */
+const PUSH_OFF_WAIT_MS = 3000;
+
 export const PROFILE_REFRESH_MS = 10 * 60 * 1000;
 /** After a failed read, wait this long before trying again, so a struggling database is not asked on every tab return. */
 export const PROFILE_RETRY_MS = 60 * 1000;
@@ -213,6 +217,15 @@ export const AuthProvider = ({ children }) => {
       if (silent) sessionStorage.setItem(INACTIVE_NOTICE_KEY, "1");
     } catch {
       /* storage blocked */
+    }
+    // A shared computer must not keep showing this person's notices after they leave: this
+    // browser's push subscription goes while the session can still delete its row. Best effort,
+    // and never holds the sign-out up for long.
+    if (user?.id) {
+      await Promise.race([
+        disablePushNotifications(user.id).catch(() => {}),
+        new Promise((resolve) => setTimeout(resolve, PUSH_OFF_WAIT_MS)),
+      ]);
     }
     try {
       const { error } = await supabase.auth.signOut();

@@ -231,20 +231,20 @@ describe("GroupTaskDetailModal read-only gating", () => {
 
 describe("GroupTaskDetailModal who can rate", () => {
   it("lets the creator rate a task that has no evaluator", () => {
-    renderModal({ task: task({ evaluator_id: null }) })
+    renderModal({ task: task({ status: "AWAITING_EVALUATION", evaluator_id: null }) })
 
     expect(screen.getByTitle("Rate")).toBeInTheDocument()
   })
 
   it("hands rating to the evaluator, not the creator, on a Stage Action task", () => {
-    renderModal({ task: task({ evaluator_id: "deal-owner-1" }) })
+    renderModal({ task: task({ status: "AWAITING_EVALUATION", evaluator_id: "deal-owner-1" }) })
 
     expect(screen.queryByTitle("Rate")).not.toBeInTheDocument()
   })
 
   it("shows the Rate button to the evaluator", () => {
     renderModal({
-      task: task({ evaluator_id: "deal-owner-1" }),
+      task: task({ status: "AWAITING_EVALUATION", evaluator_id: "deal-owner-1" }),
       currentUserId: "deal-owner-1",
     })
 
@@ -253,6 +253,19 @@ describe("GroupTaskDetailModal who can rate", () => {
 })
 
 describe("GroupTaskDetailModal awaiting evaluation", () => {
+  it("does not offer Rate while members are still working, since a rating is only taken once it waits for the evaluator", () => {
+    renderModal({ task: task({ status: "ACTIVE", evaluator_id: null }) })
+
+    expect(screen.queryByTitle("Rate")).not.toBeInTheDocument()
+    expect(screen.queryByTitle("Resubmit")).not.toBeInTheDocument()
+  })
+
+  it("does not offer Rate on a task HR sent back to its members", () => {
+    renderModal({ task: task({ status: "ACTIVE", hr_remarks: "Recount aisle B" }) })
+
+    expect(screen.queryByTitle("Resubmit")).not.toBeInTheDocument()
+  })
+
   it("lets the evaluator rate a task that is waiting for them", () => {
     renderModal({ task: task({ status: "AWAITING_EVALUATION" }) })
 
@@ -355,20 +368,20 @@ describe("GroupTaskDetailModal who evaluates", () => {
 
 describe("GroupTaskDetailModal who can rate", () => {
   it("lets the creator rate a task that has no evaluator", () => {
-    renderModal({ task: task({ evaluator_id: null }) })
+    renderModal({ task: task({ status: "AWAITING_EVALUATION", evaluator_id: null }) })
 
     expect(screen.getByTitle("Rate")).toBeInTheDocument()
   })
 
   it("hands rating to the evaluator, not the creator, on a Stage Action task", () => {
-    renderModal({ task: task({ evaluator_id: "deal-owner-1" }) })
+    renderModal({ task: task({ status: "AWAITING_EVALUATION", evaluator_id: "deal-owner-1" }) })
 
     expect(screen.queryByTitle("Rate")).not.toBeInTheDocument()
   })
 
   it("shows the Rate button to the evaluator", () => {
     renderModal({
-      task: task({ evaluator_id: "deal-owner-1" }),
+      task: task({ status: "AWAITING_EVALUATION", evaluator_id: "deal-owner-1" }),
       currentUserId: "deal-owner-1",
     })
 

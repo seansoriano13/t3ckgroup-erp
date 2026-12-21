@@ -77,6 +77,8 @@ export default function DeletedOpportunitiesView({ currentUserId, isSuperAdmin, 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ["deletedOpportunities"] });
     queryClient.invalidateQueries({ queryKey: ["opportunities"] });
+    // M3: a restored SOR counts in the Commission Dashboard again.
+    queryClient.invalidateQueries({ queryKey: ["commissionDashboard"] });
   };
 
   const restoreMutation = useMutation({

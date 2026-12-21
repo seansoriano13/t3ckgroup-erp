@@ -1,4 +1,5 @@
 import { supabase } from "../lib/supabase";
+import { fetchAllRows, fetchAllRowsIn } from "../lib/fetchAllRows";
 import { systemAuditLogService } from "./systemAuditLogService";
 import { normaliseTeam, resolveGroupMemberIds } from "../utils/resolvePeople";
 
@@ -102,39 +103,36 @@ async function saleTypesUsingGroup(groupId) {
   const needle = String(groupId);
   const mentions = (value) => JSON.stringify(value ?? null).includes(needle);
 
+  // Every page of each: past 1,000 conditions, actions or published versions, the rest went
+  // unchecked and a group still in use could be deleted.
   const [conditions, actions, snapshots, flows] = await Promise.all([
-    supabase.from("stage_conditions").select("stage_id, config"),
-    supabase.from("flow_stage_actions").select("stage_id, config"),
-    supabase.from("flow_snapshots").select("flow_id, snapshot_data"),
-    supabase.from("sales_flows").select("*"),
+    fetchAllRows(() => supabase.from("stage_conditions").select("id, stage_id, config").order("id")),
+    fetchAllRows(() => supabase.from("flow_stage_actions").select("id, stage_id, config").order("id")),
+    fetchAllRows(() => supabase.from("flow_snapshots").select("id, flow_id, snapshot_data").order("id")),
+    fetchAllRows(() => supabase.from("sales_flows").select("*").order("id")),
   ]);
-  for (const result of [conditions, actions, snapshots, flows]) {
-    if (result.error) throw result.error;
-  }
 
   const stageIds = new Set(
-    [...conditions.data, ...actions.data].filter((row) => mentions(row.config)).map((row) => row.stage_id),
+    [...conditions, ...actions].filter((row) => mentions(row.config)).map((row) => row.stage_id),
   );
-  const flowIds = new Set(snapshots.data.filter((s) => mentions(s.snapshot_data)).map((s) => s.flow_id));
+  const flowIds = new Set(snapshots.filter((s) => mentions(s.snapshot_data)).map((s) => s.flow_id));
   // Flow-level "who" settings (Always sees, Journey access…) live on the
   // flow row itself in later specs; the whole row is searched so they are
   // covered the day they land.
-  for (const flow of flows.data) {
+  for (const flow of flows) {
     if (mentions({ ...flow, id: null, sale_type_id: null })) flowIds.add(flow.id);
   }
 
   if (stageIds.size > 0) {
-    const { data: stages, error } = await supabase
-      .from("flow_stages")
-      .select("id, flow_id")
-      .in("id", [...stageIds]);
-    if (error) throw error;
-    for (const stage of stages || []) flowIds.add(stage.flow_id);
+    const stages = await fetchAllRowsIn([...stageIds], (ids) =>
+      supabase.from("flow_stages").select("id, flow_id").in("id", ids).order("id"),
+    );
+    for (const stage of stages) flowIds.add(stage.flow_id);
   }
   if (flowIds.size === 0) return [];
 
   const saleTypeIds = [
-    ...new Set(flows.data.filter((f) => flowIds.has(f.id)).map((f) => f.sale_type_id).filter(Boolean)),
+    ...new Set(flows.filter((f) => flowIds.has(f.id)).map((f) => f.sale_type_id).filter(Boolean)),
   ];
   if (saleTypeIds.length === 0) return [];
   const { data: saleTypes, error } = await supabase.from("sale_types").select("id, name").in("id", saleTypeIds);

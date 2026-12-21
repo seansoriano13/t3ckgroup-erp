@@ -1,4 +1,5 @@
 import { canvassHref } from "./canvassList";
+import { daysBetweenManila } from "./orderStanding";
 
 /**
  * The Purchasing Dashboard (#322): every project's buying grouped by what is
@@ -30,11 +31,13 @@ export const DASHBOARD_GROUP_HINTS = {
   [DASHBOARD_GROUP.PURCHASED]: "Confirmed on a P0 and not all here yet, with the delivery note, by IPAS where the P0 has one.",
 };
 
-const DAY = 86_400_000;
 
-/** Whole days from `since` to `today`, never negative. */
-export const ageDays = (since, today = new Date()) =>
-  since ? Math.max(0, Math.floor((today.getTime() - new Date(since).getTime()) / DAY)) : 0;
+/**
+ * Whole Asia/Manila calendar days from `since` to `today`, never negative:
+ * the same count Order Monitoring's ageing rules use, so a line is not a day
+ * younger here than there just because it came in late in the evening.
+ */
+export const ageDays = (since, today = new Date()) => (since ? daysBetweenManila(since, today) : 0);
 
 /** Ageing filter value: late by Order Monitoring's ageing rules (#262). */
 export const LATE_BY_RULES = "late";

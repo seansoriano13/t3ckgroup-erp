@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest"
-import { employeeService } from "./employeeService"
+import { dropUnchangedBalances, employeeService } from "./employeeService"
 import { db } from "@/test/db/store"
 import { waitForNetworkIdle } from "@/test/network"
 import { makeCategory, makeEmployee, makeSuperAdmin, makeTask } from "@/test/factories"
@@ -292,6 +292,26 @@ describe("employeeService", () => {
         name: "Ana Reyes-Cruz",
         department: "OPS",
       })
+    })
+
+    it("keeps a leave balance that moved while the form was open, when HR did not touch it", async () => {
+      const employee = makeEmployee({ name: "Ana Reyes", email: "ana@t3ckgroup.test", sil_hours_balance: 40, offset_hours_balance: 16 })
+      const loaded = { ...employee }
+      // A leave is approved after the form opened: the real balance drops.
+      db.internal.rowsOf("employees").find((e) => e.id === employee.id).sil_hours_balance = 32
+
+      await employeeService.updateEmployee(
+        employee.id,
+        dropUnchangedBalances(
+          { name: "Ana Reyes-Cruz", email: "ana@t3ckgroup.test", sil_hours_balance: 40, offset_hours_balance: 20 },
+          loaded,
+        ),
+        actor.id,
+      )
+
+      const saved = db.internal.rowsOf("employees").find((e) => e.id === employee.id)
+      expect(saved.sil_hours_balance).toBe(32)
+      expect(saved.offset_hours_balance).toBe(20)
     })
 
     it("lets an employee keep their own email address", async () => {

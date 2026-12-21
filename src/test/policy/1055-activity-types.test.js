@@ -252,6 +252,11 @@ const nearManilaMidnight = () => msToManilaMidnight() < 3 * QUARTER + 5_000
 
 describe.skipIf(nearManilaMidnight())("the 15-minute reminder", () => {
     const seedDue = async (over) => {
+        // In the last seconds before a quarter, the next start on the quarter grid that is
+        // still 5 seconds away is more than 15 minutes out, outside the reminder's lead.
+        // Wait for the quarter to pass instead.
+        const toQuarter = QUARTER - (Date.now() % QUARTER)
+        if (toQuarter < 10_000) await new Promise((resolve) => setTimeout(resolve, toQuarter + 1_000))
         const start = new Date(Math.ceil((Date.now() + 5_000) / QUARTER) * QUARTER)
         const { data, error } = await svc()
             .from("meeting_requests")

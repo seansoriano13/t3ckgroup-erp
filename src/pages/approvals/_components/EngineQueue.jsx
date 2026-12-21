@@ -6,9 +6,8 @@ import { useNavigate, useSearchParams } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { NoAccess } from "../../../components/ProtectedRoute";
-import { approvalRecordKey } from "../../../components/approval/approvalKeys";
+import { refreshAfterAnswer } from "../../../components/approval/afterAnswer";
 import { isAskedOfMe, useApprovalWaiting } from "../../../components/approval/useApprovalEngine";
-import { approvalQueueKey, purchaseRequestKeys } from "../../../components/purchase-request/queryKeys";
 import { refusal } from "../../../components/purchase-request/requestHooks";
 import { useRecordParam } from "../../../hooks/useRecordParam";
 import { approvalService } from "../../../services/approvalService";
@@ -131,12 +130,7 @@ export function EngineQueue({ typeKey = null, typeKeys = null }) {
     onSuccess: (_data, { item, step, answer: a }) =>
       toast.success(APPROVAL_TYPES[item.typeKey]?.stepDone?.[step]?.[a] ?? ANSWERED[a] ?? "Answered."),
     onError: (err) => toast.error(refusal(err)),
-    onSettled: (_data, _err, { item }) => {
-      queryClient.invalidateQueries({ queryKey: approvalQueueKey });
-      queryClient.invalidateQueries({ queryKey: approvalRecordKey(item.typeKey, item.recordId) });
-      queryClient.invalidateQueries({ queryKey: purchaseRequestKeys.all(item.recordId) });
-      queryClient.invalidateQueries({ queryKey: ["costing"] });
-    },
+    onSettled: (_data, _err, { item }) => refreshAfterAnswer(queryClient, item),
   });
 
   const onAnswer = (args) => {

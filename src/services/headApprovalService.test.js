@@ -11,6 +11,7 @@ import {
   makeSilLeave,
 } from "@/test/factories"
 import { stubOvertimeDecisionRpcs } from "@/test/stubs/overtimeRpc"
+import { insertRow } from "@/test/db/store"
 import { stubOffsetLeaveDecisionRpcs, stubSilLeaveDecisionRpcs } from "@/test/stubs/leaveDecisionRpc"
 
 beforeEach(() => {
@@ -76,6 +77,29 @@ describe("headApprovalService", () => {
 
       const rows = await getPendingForHead(admin.id, { all: true })
       expect(rows.map((r) => r.head_id).sort()).toEqual([headA.id, headB.id].sort())
+    })
+
+    it("lists every pending day and counts them all in the balance, past the 1000-row cap", async () => {
+      const head = makeHead({ name: "Head A" })
+      const filer = makeEmployee({ name: "Filer", sil_hours_balance: 10000 })
+      for (let i = 0; i < 1100; i++) {
+        insertRow("sil_leaves", {
+          employee_id: filer.id,
+          head_id: head.id,
+          head_status: "PENDING",
+          status: "PENDING",
+          date: `2027-${String((i % 12) + 1).padStart(2, "0")}-${String((i % 28) + 1).padStart(2, "0")}`,
+          start_time: "09:00",
+          end_time: "17:00",
+          hours: 8,
+          leave_group_id: `g-${i}`,
+          reason: "Range",
+        })
+      }
+
+      const rows = await getPendingForHead(head.id)
+      expect(rows).toHaveLength(1100)
+      expect(new Set(rows.map((r) => r.availableHours))).toEqual(new Set([10000 - 1100 * 8]))
     })
   })
 

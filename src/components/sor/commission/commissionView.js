@@ -1,4 +1,4 @@
-import { manilaDate } from "@/lib/manilaDate.js";
+import { manilaDate, manilaDayOf } from "@/lib/manilaDate.js";
 // Pure helpers for the Commission Dashboard screens: period presets, the
 // colour legend, the formula walked step by step, and the ledger CSV. No
 // React here, so every screen file only exports components.
@@ -134,7 +134,7 @@ export function walkFormula({ contractValue, vatPercent, withholdingPercent, poo
 export function monthlyPool(ledger = []) {
   const months = {};
   for (const deal of ledger) {
-    const key = (deal.contractDate || deal.createdAt || "").slice(0, 7);
+    const key = (deal.contractDate || manilaDayOf(deal.createdAt) || "").slice(0, 7);
     if (!key) continue;
     months[key] ??= {
       key,
@@ -162,8 +162,16 @@ export function formatContractDate(iso) {
   return new Date(`${iso.slice(0, 10)}T00:00:00`).toLocaleDateString("en-PH", { day: "numeric", month: "short", year: "numeric" });
 }
 
-/** Downloads the ledger as an audit-ready CSV. */
-export function downloadLedgerCsv(ledger = [], filename = "commission_ledger.csv") {
+// A cell that starts with = + - @ runs as a formula in a spreadsheet: a company named "-Acme"
+// opened as #NAME?. A leading apostrophe keeps it text (same rule as the memo signing list).
+const csvCell = (v) => {
+  let text = v === null || v === undefined ? "" : String(v);
+  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+  return `"${text.replace(/"/g, '""')}"`;
+};
+
+/** The Pool tab's ledger as CSV text, with a byte-order mark so Excel reads it as UTF-8. */
+export function ledgerCsv(ledger = []) {
   const headers = [
     "SOR Number", "Company", "Project Title", "Stage", "Project Type", "Contract Date", "Created Date",
     "Contract Value (PHP)", "VAT Percent", "Withholding Percent", "Commissionable Revenue (PHP)",
@@ -172,13 +180,13 @@ export function downloadLedgerCsv(ledger = [], filename = "commission_ledger.csv
     "Support Sales 1", "Support Sales 2", "Support Sales Total (PHP)",
     "Sales Director", "Sales Director Share (PHP)", "Unattributed Sales (PHP)",
   ];
-  const esc = (v) => (v === null || v === undefined ? '""' : `"${String(v).replace(/"/g, '""')}"`);
+  const esc = csvCell;
   const share = (deal, role) => deal.salesRoleShares.filter((s) => s.role === role).reduce((sum, s) => sum + s.amount, 0);
 
   const rows = ledger.map((deal) =>
     [
       esc(deal.opportunityNo), esc(deal.clientName), esc(deal.projectTitle), esc(deal.status), esc(deal.projectType),
-      esc(deal.contractDate || "—"), esc(deal.createdAt ? deal.createdAt.slice(0, 10) : "—"),
+      esc(deal.contractDate || "—"), esc(deal.createdAt ? manilaDayOf(deal.createdAt) : "—"),
       (deal.contractValue || 0).toFixed(2), deal.rates?.vatPercent ?? "", deal.rates?.withholdingPercent ?? "",
       (deal.commissionableRevenue || 0).toFixed(2), deal.rates?.poolPercent ?? "",
       (deal.commissionPool || 0).toFixed(2), (deal.salesShareAmount || 0).toFixed(2),
@@ -191,7 +199,12 @@ export function downloadLedgerCsv(ledger = [], filename = "commission_ledger.csv
     ].join(","),
   );
 
-  const blob = new Blob(["﻿" + [headers.join(","), ...rows].join("\r\n")], { type: "text/csv;charset=utf-8;" });
+  return "﻿" + [headers.join(","), ...rows].join("\r\n");
+}
+
+/** Downloads the ledger as an audit-ready CSV. */
+export function downloadLedgerCsv(ledger = [], filename = "commission_ledger.csv") {
+  const blob = new Blob([ledgerCsv(ledger)], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.setAttribute("href", url);

@@ -36,6 +36,16 @@ describe("NewPurchaseRequestDialog limits", () => {
     expect(send()).toBeEnabled()
   })
 
+  it("refuses a quantity that would be stored as zero and says why (P6)", () => {
+    const qty = setup()
+    fireEvent.change(qty, { target: { value: "0.004" } })
+    expect(screen.getByRole("alert")).toHaveTextContent("The quantity must be at least 0.01.")
+    expect(send()).toBeDisabled()
+    fireEvent.change(qty, { target: { value: "0.01" } })
+    expect(screen.queryByRole("alert")).toBeNull()
+    expect(send()).toBeEnabled()
+  })
+
   it("caps the product name and details", () => {
     setup()
     expect(screen.getByPlaceholderText("What do you need?")).toHaveAttribute("maxlength", String(NAME_MAX))

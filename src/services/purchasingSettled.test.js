@@ -87,4 +87,12 @@ describe("Purchasing settled", () => {
     const checklist = await opportunityService.getStageChecklist(deal.id)
     expect(checklist.map((row) => [row.condition.kind, row.status])).toEqual([["purchasing_settled", "unsatisfied"]])
   })
+
+  it("passes on an SOR whose Purchase Request was deleted (P2)", async () => {
+    const deal = dealOnLead()
+    openRequest(deal, ["Full Body Harness"])
+    db.internal.rowsOf("purchase_requests").find((r) => r.opportunity_id === deal.id).deleted_at = "2026-12-18T00:00:00Z"
+    const checklist = await opportunityService.getStageChecklist(deal.id)
+    expect(checklist.map((row) => [row.condition.kind, row.status])).toEqual([["purchasing_settled", "satisfied"]])
+  })
 })

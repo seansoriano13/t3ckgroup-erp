@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import { lwopService } from "./lwopService"
-import { db } from "@/test/db/store"
+import { db, insertRow } from "@/test/db/store"
 import { makeEmployee, makeHrEmployee, makeHead, makeLwopLeave, makeOffsetLeave } from "@/test/factories"
 import { stubLwopLeaveDecisionRpcs } from "@/test/stubs/leaveDecisionRpc"
 import { waitForNetworkIdle } from "@/test/network"
@@ -175,6 +175,15 @@ describe("lwopService", () => {
       const totals = await lwopService.getMonthlyLwopTotals()
       expect(totals[employee.id]).toBe(12)
     })
+
+    it("counts every approved day this month, past the 1000-row cap", async () => {
+      const today = manilaToday()
+      for (let i = 0; i < 1100; i++) {
+        insertRow("lwop_leaves", { employee_id: employee.id, date: today, status: "APPROVED", hours: 1, start_time: "09:00", end_time: "10:00", leave_group_id: `g-${i}`, reason: "Family matter" })
+      }
+      const totals = await lwopService.getMonthlyLwopTotals()
+      expect(totals[employee.id]).toBe(1100)
+    })
   })
 
   describe("deciding", () => {
@@ -273,5 +282,17 @@ describe("lwopService", () => {
       const other = makeEmployee({ name: "Other" })
       await expect(lwopService.cancelMyLwopLeave({ leaveId: leave.id, employeeId: other.id })).rejects.toThrow("Unauthorized")
     })
+  })
+})
+
+describe("the employee's own list for one month", () => {
+  it("keeps every day of a leave that crosses the month's edge", async () => {
+    const me = makeEmployee({ name: "Filer" })
+    const group = crypto.randomUUID()
+    for (const date of ["2026-03-30", "2026-03-31", "2026-04-01", "2026-04-02"]) {
+      makeLwopLeave({ employee_id: me.id, status: "APPROVED", date, leave_group_id: group })
+    }
+    const rows = await lwopService.getMyLwopLeaves(me.id, "2026-03-01", "2026-04-01")
+    expect(rows.map((r) => r.date).sort()).toEqual(["2026-03-30", "2026-03-31", "2026-04-01", "2026-04-02"])
   })
 })

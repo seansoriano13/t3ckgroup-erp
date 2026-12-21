@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import { chatCursor, newestFirst, olderThan } from '../lib/chatCursor';
 import { sameDepartment } from '../utils/compareDepartment.js';
 import { isPushNotificationType } from '../constants/pushNotificationTypes.js';
 import { NOTIFICATION_PAGE } from '../utils/notificationPaging.js';
@@ -61,6 +62,7 @@ export const notificationService = {
       `)
       .eq('recipient_id', userId)
       .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
       .limit(NOTIFICATION_PAGE); // newest page only, for performance
 
     if (error) throw new Error(error.message);
@@ -79,20 +81,22 @@ export const notificationService = {
 
   /**
    * The next page of older notifications, for the drawer's "Load older" button.
+   * `before` is the oldest one loaded so far: its time and id, so others sent
+   * in the same instant (one action can notify a person many times) still load.
    */
-  async getOlderNotifications(userId, beforeCreatedAt) {
-    if (!userId || !beforeCreatedAt) return [];
+  async getOlderNotifications(userId, before) {
+    if (!userId || !before) return [];
 
-    const { data, error } = await supabase
+    let query = supabase
       .from('notifications')
       .select(`
         *,
         sender:employees!notifications_sender_id_fkey(name, department, avatar_path)
       `)
       .eq('recipient_id', userId)
-      .lt('created_at', beforeCreatedAt)
-      .order('created_at', { ascending: false })
       .limit(NOTIFICATION_PAGE);
+    query = olderThan(newestFirst(query), chatCursor(before));
+    const { data, error } = await query;
 
     if (error) throw new Error(error.message);
     return data || [];
@@ -156,6 +160,23 @@ export const notificationService = {
       .from('notifications')
       .update({ is_read: true })
       .in('id', ids);
+
+    if (error) throw new Error(error.message);
+  },
+
+  /**
+   * Marks every unread notification of one chat read, older pages included: the drawer's grouped
+   * row only holds the loaded ones, and the bell counts the chat while any of them is unread.
+   */
+  async markChatAsRead(recipientId, types, referenceId) {
+    if (!recipientId || !types?.length || !referenceId) return;
+    const { error } = await supabase
+      .from('notifications')
+      .update({ is_read: true })
+      .eq('recipient_id', recipientId)
+      .eq('reference_id', String(referenceId))
+      .in('type', types)
+      .eq('is_read', false);
 
     if (error) throw new Error(error.message);
   },

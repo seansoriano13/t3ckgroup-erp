@@ -446,6 +446,26 @@ describe("deadlineStatus", () => {
     expect(isBreached).toBe(true)
   })
 
+  // SA7: days are Manila calendar days, not 24-hour blocks from the hour of entry.
+  it("is breached all through the day after the boundary, whatever hour the Stage was entered", () => {
+    const req = makeCondition({ kind: "deadline", config: { days: 10 } })
+    const { daysRemaining, isBreached } = deadlineStatus(req, {
+      enteredAt: "2026-06-01T08:00:00.000Z", // 4 PM, June 1, Manila
+      asOf: "2026-06-12T03:00:00.000Z", // 11 AM, June 12, Manila
+    })
+    expect(daysRemaining).toBe(-1)
+    expect(isBreached).toBe(true)
+  })
+
+  it("counts the boundary day as the last day for a Stage entered late in the evening", () => {
+    const req = makeCondition({ kind: "deadline", config: { days: 10 } })
+    const { daysRemaining } = deadlineStatus(req, {
+      enteredAt: "2026-06-01T15:30:00.000Z", // 11:30 PM, June 1, Manila
+      asOf: "2026-06-10T16:30:00.000Z", // 12:30 AM, June 11, Manila
+    })
+    expect(daysRemaining).toBe(0)
+  })
+
   it("returns nulls rather than throwing when it cannot compute", () => {
     const req = makeCondition({ kind: "deadline", config: {} })
     expect(deadlineStatus(req, { enteredAt: null, asOf: "2026-06-01T00:00:00.000Z" })).toEqual({

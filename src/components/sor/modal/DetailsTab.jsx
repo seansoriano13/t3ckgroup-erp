@@ -11,6 +11,7 @@ import OpportunityCommissionFooter from "../OpportunityCommissionFooter";
 import {
   PROJECT_TYPE_LABELS,
   formatLeadSource,
+  leadSourceChoices,
   itbGateSatisfiedBy,
   ITB_EXEMPT_LABEL,
 } from "../../../constants/sor";
@@ -446,7 +447,7 @@ export default function DetailsTab({ ctx }) {
                   >
                     {({ close }) => (
                       <FilterOptionList
-                        options={activeLeadSources.map((s) => ({ value: s.value, label: s.label }))}
+                        options={leadSourceChoices(activeLeadSources, opportunity.lead_source).map((s) => ({ value: s.value, label: s.label }))}
                         value={editForm.lead_source}
                         onChange={(val) => setEditForm((f) => ({ ...f, lead_source: val }))}
                         close={close}

@@ -202,6 +202,33 @@ describe("taskQueryService", () => {
     })
   })
 
+  describe("Load older on the Tasks page", () => {
+    it("starts the next page after the oldest task loaded, even when a new task came in between", async () => {
+      const minutesAgo = (m) => new Date(Date.now() - m * 60_000).toISOString()
+      for (let i = 0; i < 150; i++) {
+        makeTask({
+          logged_by: author.id,
+          category_id: category.category_id,
+          task_description: `Routine check ${i}`,
+          created_at: minutesAgo(10 + i),
+        })
+      }
+      const first = await taskQueryService.getMyTasks(author.id, { from: 0, to: 99 })
+      const oldest = first[first.length - 1]
+      makeTask({ logged_by: author.id, category_id: category.category_id, task_description: "Brand new", created_at: minutesAgo(1) })
+
+      const next = await taskQueryService.getMyTasks(author.id, {
+        from: 0,
+        to: 99,
+        before: { at: oldest.createdAt, id: oldest.id },
+      })
+
+      const all = [...first, ...next].map((t) => t.taskDescription)
+      expect(new Set(all).size).toBe(150)
+      expect(all).toContain("Routine check 149")
+    })
+  })
+
   describe("getMyTasks", () => {
     it("returns only the tasks the employee logged", async () => {
       const colleague = makeEmployee({ name: "Ben Cruz" })

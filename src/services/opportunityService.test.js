@@ -1974,6 +1974,22 @@ describe("opportunityService", () => {
       )
     }
 
+    // SA1: canvas order is not direction. A Stage added out of order sorts
+    // before the Stage that leads to it, and a forward move onto it skipped
+    // the gates of the Stage being left.
+    it("checks the gates of a forward move onto a Stage that sorts earlier", async () => {
+      const delivery = makeFlowStage({ flow_id: flow.id, name: "Delivery", sort_order: 1 })
+      makeFlowEdge(awarded, delivery)
+      makeStageCondition({ stage_id: awarded.id, kind: "tickbox", label: "Sign-off", config: {} })
+      const created = await register()
+      await opportunityService.updateStatus(created.id, qualified.id, registrar.id)
+      await opportunityService.updateStatus(created.id, awarded.id, registrar.id)
+
+      await expect(opportunityService.updateStatus(created.id, delivery.id, registrar.id)).rejects.toThrow(
+        /Cannot leave Awarded — missing: Sign-off/,
+      )
+    })
+
     it("lands a newly registered deal on the Stage its flow starts at", async () => {
       const created = await register()
 
@@ -5083,6 +5099,20 @@ describe("getMySors", () => {
     expect(await opportunityService.countMyOpenSors(me.id)).toBe(1)
   })
 
+  it("leaves out a deleted SOR, and does not count it on the badge (SA11)", async () => {
+    db.seed("tasks", {
+      opportunity_id: deal.id,
+      logged_by: me.id,
+      project_title: "Draft the BOQ",
+      status: "INCOMPLETE",
+      created_at: new Date().toISOString(),
+    })
+    db.internal.rowsOf("sales_opportunities").find((o) => o.id === deal.id).is_deleted = true
+
+    expect(await opportunityService.getMySors(me.id)).toEqual([])
+    expect(await opportunityService.countMyOpenSors(me.id)).toBe(0)
+  })
+
   it("names the later Stage a window reaches through", async () => {
     const visit = makeStageVisit({ opportunity_id: deal.id, flow_stage_id: stageA.id, sequence: 1 })
     makeStageParticipant({
@@ -5209,5 +5239,43 @@ describe("the deadline reads share one move-log read", () => {
     await opportunityService.getDeadlineStatuses(list)
     await opportunityService.checkDeadlineNotifications([{ ...list[0], flow_stage_id: other.id }])
     expect(calls.n).toBe(2)
+  })
+})
+
+describe("deadline notices on a Flow Canvas deal (SA8)", () => {
+  let stage, deal
+  const ago = (days) => new Date(Date.now() - days * 86400000).toISOString()
+
+  beforeEach(() => {
+    __resetSharedDeadlineReads()
+    const owner = makeEmployee()
+    const saleType = makeSaleType({ name: "Notice" })
+    const flow = makeSalesFlow({ sale_type_id: saleType.id })
+    const start = makeFlowStage({ flow_id: flow.id, name: "Lead", sort_order: 0 })
+    stage = makeFlowStage({ flow_id: flow.id, name: "Bidding", sort_order: 1 })
+    makeStageCondition({ stage_id: stage.id, kind: "deadline", label: "Submit bid", config: { days: 10 } })
+    deal = makeOpportunity({ sale_type_id: saleType.id, flow_stage_id: stage.id, status: "LEAD", deal_owner_id: owner.id, created_at: ago(40) })
+    insertRow("sales_opportunity_logs", { opportunity_id: deal.id, content: "Moved", created_at: ago(31), metadata: { event: "STAGE_CHANGED", from: start.id, to: stage.id } })
+  })
+
+  it("names the Stage the deal is on, not its old pipeline status", async () => {
+    const notified = await opportunityService.checkDeadlineNotifications([deal])
+    expect(notified).toHaveLength(1)
+    const notes = db.rows("sales_opportunity_logs").filter((l) => l.metadata?.event === "STAGE_DEADLINE_BREACHED")
+    expect(notes[0].content).toContain('"Submit bid" (Bidding)')
+  })
+
+  it("notifies again when the deal comes back to the Stage and misses the deadline again", async () => {
+    // The first notice went out 20 days ago, on the first visit.
+    db.setClock(ago(20))
+    expect(await opportunityService.checkDeadlineNotifications([deal])).toHaveLength(1)
+    db.setClock(new Date().toISOString())
+    // It left, then came back 12 days ago: a new visit, breached again.
+    insertRow("sales_opportunity_logs", { opportunity_id: deal.id, content: "Moved", created_at: ago(15), metadata: { event: "STAGE_CHANGED", from: stage.id, to: "elsewhere" } })
+    insertRow("sales_opportunity_logs", { opportunity_id: deal.id, content: "Moved", created_at: ago(12), metadata: { event: "STAGE_CHANGED", from: "elsewhere", to: stage.id } })
+    __resetSharedDeadlineReads()
+    expect(await opportunityService.checkDeadlineNotifications([deal])).toHaveLength(1)
+    __resetSharedDeadlineReads()
+    expect(await opportunityService.checkDeadlineNotifications([deal])).toHaveLength(0)
   })
 })

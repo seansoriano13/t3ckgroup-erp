@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Check, Plus, Search } from "lucide-react";
 
@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { transmittalService } from "@/services/transmittalService";
 import { TRANSMITTAL_LINE_KIND } from "@/constants/transmittals";
-import { leftLabel, pickedLineLabel } from "@/utils/transmittals";
+import { leftLabel, pickedLineLabel, withOwnClaims } from "@/utils/transmittals";
 
 const MAX_SHOWN = 80;
 
@@ -72,17 +72,19 @@ function PickRow({ pick, active, onSlip, onToggle, onHover }) {
  *
  * `lines` are the slip's lines, so a line already on it reads "On slip".
  */
-export default function PoLineBrowser({ lines, onToggle, onAddAll, onAddTyped }) {
+export default function PoLineBrowser({ lines, onToggle, onAddAll, onAddTyped, ownClaims }) {
   const [term, setTerm] = useState("");
   const [active, setActive] = useState(0);
   const inputRef = useRef(null);
   const debounced = useDebounced(term.trim());
 
-  const { data: picks = [], isFetching, isError } = useQuery({
+  const { data: read = [], isFetching, isError } = useQuery({
     queryKey: ["transmittals", "pickable", debounced],
     queryFn: () => transmittalService.pickablePoLines(debounced),
     placeholderData: (previous) => previous,
   });
+  // On a reopened slip, "left" gives back what the slip itself holds.
+  const picks = useMemo(() => read.map((pick) => withOwnClaims(pick, ownClaims)), [read, ownClaims]);
   const onSlip = onSlipKeys(lines);
 
   const needle = term.trim().toLowerCase();

@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import { fetchAllRows, fetchAllRowsIn } from '../lib/fetchAllRows';
 import { systemAuditLogService } from './systemAuditLogService';
 import { availableHoursForRequest, drawsOnBalance, pendingHoursByEmployee } from './leaveRules';
 
@@ -94,61 +95,33 @@ export async function getPendingForHead(headId, { all = false } = {}) {
   // Super admins review every head's queue; everyone else only their own.
   const routedTo = (query) => (all ? query : query.eq('head_id', headId));
 
+  // Every pending row, page by page: a range leave is one row a day, so the all-heads
+  // queue passes the 1000 rows the API returns per call.
+  const pending = (table, employeeSelect) =>
+    fetchAllRows(() =>
+      routedTo(supabase.from(table).select(`*, employee:employees!${table}_employee_id_fkey(${employeeSelect})`))
+        .eq('head_status', 'PENDING')
+        .eq('status', 'PENDING')
+        .order('date', { ascending: true })
+        .order('id', { ascending: true }),
+    );
+  const person = 'id, name, role, department, sub_department, avatar_path';
   const [sil, lwop, offset, overtime, undertime] = await Promise.all([
-    routedTo(
-      supabase
-        .from('sil_leaves')
-        .select('*, employee:employees!sil_leaves_employee_id_fkey(id, name, role, department, sub_department, avatar_path, sil_hours_balance)')
-      )
-      .eq('head_status', 'PENDING')
-      .eq('status', 'PENDING')
-      .order('date', { ascending: true }),
-    routedTo(
-      supabase
-        .from('lwop_leaves')
-        .select('*, employee:employees!lwop_leaves_employee_id_fkey(id, name, role, department, sub_department, avatar_path)')
-      )
-      .eq('head_status', 'PENDING')
-      .eq('status', 'PENDING')
-      .order('date', { ascending: true }),
-    routedTo(
-      supabase
-        .from('offset_leaves')
-        .select('*, employee:employees!offset_leaves_employee_id_fkey(id, name, role, department, sub_department, avatar_path, offset_hours_balance)')
-      )
-      .eq('head_status', 'PENDING')
-      .eq('status', 'PENDING')
-      .order('date', { ascending: true }),
-    routedTo(
-      supabase
-        .from('overtime_requests')
-        .select('*, employee:employees!overtime_requests_employee_id_fkey(id, name, role, department, sub_department, avatar_path)')
-      )
-      .eq('head_status', 'PENDING')
-      .eq('status', 'PENDING')
-      .order('date', { ascending: true }),
-    routedTo(
-      supabase
-        .from('undertime_requests')
-        .select('*, employee:employees!undertime_requests_employee_id_fkey(id, name, role, department, sub_department, avatar_path)')
-      )
-      .eq('head_status', 'PENDING')
-      .eq('status', 'PENDING')
-      .order('date', { ascending: true }),
-  ]);
-
-  if (sil.error) throw new Error(sil.error.message);
-  if (lwop.error) throw new Error(lwop.error.message);
-  if (offset.error) throw new Error(offset.error.message);
-  if (overtime.error) throw new Error(overtime.error.message);
-  if (undertime.error) throw new Error(undertime.error.message);
+    pending('sil_leaves', `${person}, sil_hours_balance`),
+    pending('lwop_leaves', person),
+    pending('offset_leaves', `${person}, offset_hours_balance`),
+    pending('overtime_requests', person),
+    pending('undertime_requests', person),
+  ]).catch((error) => {
+    throw new Error(error.message);
+  });
 
   const rows = [
-    ...(sil.data || []).map((r) => ({ ...r, requestType: 'SIL', table: 'sil_leaves', matchColumn: 'leave_group_id', matchValue: r.leave_group_id })),
-    ...(lwop.data || []).map((r) => ({ ...r, requestType: 'LWOP', table: 'lwop_leaves', matchColumn: 'leave_group_id', matchValue: r.leave_group_id })),
-    ...(offset.data || []).map((r) => ({ ...r, requestType: 'OFFSET', table: 'offset_leaves', matchColumn: 'leave_group_id', matchValue: r.leave_group_id })),
-    ...(overtime.data || []).map((r) => ({ ...r, requestType: 'OVERTIME', table: 'overtime_requests', matchColumn: 'id', matchValue: r.id })),
-    ...(undertime.data || []).map((r) => ({ ...r, requestType: 'UNDERTIME', table: 'undertime_requests', matchColumn: 'id', matchValue: r.id })),
+    ...sil.map((r) => ({ ...r, requestType: 'SIL', table: 'sil_leaves', matchColumn: 'leave_group_id', matchValue: r.leave_group_id })),
+    ...lwop.map((r) => ({ ...r, requestType: 'LWOP', table: 'lwop_leaves', matchColumn: 'leave_group_id', matchValue: r.leave_group_id })),
+    ...offset.map((r) => ({ ...r, requestType: 'OFFSET', table: 'offset_leaves', matchColumn: 'leave_group_id', matchValue: r.leave_group_id })),
+    ...overtime.map((r) => ({ ...r, requestType: 'OVERTIME', table: 'overtime_requests', matchColumn: 'id', matchValue: r.id })),
+    ...undertime.map((r) => ({ ...r, requestType: 'UNDERTIME', table: 'undertime_requests', matchColumn: 'id', matchValue: r.id })),
   ];
   return withBalanceFigures(rows);
 }
@@ -166,9 +139,14 @@ async function withBalanceFigures(rows) {
   const ids = [...new Set(balanceRows.map((r) => r.employee_id))];
   const pendingOf = async (table, type) => {
     if (!balanceRows.some((r) => r.requestType === type)) return [];
-    const { data, error } = await supabase.from(table).select('employee_id, hours').in('employee_id', ids).eq('status', 'PENDING');
-    if (error) throw new Error(error.message);
-    return (data || []).map((r) => ({ ...r, type }));
+    // Chunks of ids, each read page by page: hundreds of filers pass the address limit,
+    // and their pending days pass the 1000-row cap, which left hours out of "Available".
+    const data = await fetchAllRowsIn(ids, (chunk) =>
+      supabase.from(table).select('id, employee_id, hours').in('employee_id', chunk).eq('status', 'PENDING').order('id'),
+    ).catch((error) => {
+      throw new Error(error.message);
+    });
+    return data.map((r) => ({ ...r, type }));
   };
   const [silPending, offsetPending] = await Promise.all([pendingOf('sil_leaves', 'SIL'), pendingOf('offset_leaves', 'OFFSET')]);
   const totals = pendingHoursByEmployee([...silPending, ...offsetPending]);

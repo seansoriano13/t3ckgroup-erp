@@ -5,7 +5,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest"
 import { fireEvent, screen, waitFor } from "@testing-library/react"
 
-import { renderWithProviders } from "../../../test/support"
+import { renderWithProviders, setupUser } from "../../../test/support"
 import { makeEmployee, makeOpportunity, makeOpportunityItem } from "../../../test/factories"
 import OpportunityDetailsModal from "../OpportunityDetailsModal"
 import { opportunityService } from "../../../services/opportunityService"
@@ -125,5 +125,26 @@ describe("SorModal — notes", () => {
     expect(screen.queryByText("Activity & Log Notes")).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: /^Notes/ }))
     expect(await screen.findByText("Activity & Log Notes")).toBeInTheDocument()
+  })
+})
+
+describe("SorModal — delete (SA6)", () => {
+  it("refreshes the Deleted list too, so the SOR shows there straight away", async () => {
+    const deal = makeOpportunity({ status: "QUALIFIED", sales_reference: "S01235" })
+    const owner = makeEmployee()
+    authUser = { id: owner.id, isSuperAdmin: true }
+    vi.spyOn(opportunityService, "deleteOpportunity").mockResolvedValue({ id: deal.id })
+    vi.spyOn(opportunityService, "canEdit").mockResolvedValue(true)
+    const { client } = renderWithProviders(<OpportunityDetailsModal isOpen onClose={() => {}} opportunity={deal} />)
+    const invalidate = vi.spyOn(client, "invalidateQueries")
+    await ready()
+
+    const user = setupUser()
+    await user.click(screen.getByRole("button", { name: "More actions" }))
+    await user.click(await screen.findByRole("menuitem", { name: /delete sor/i }))
+    await user.click(await screen.findByRole("button", { name: /confirm deletion/i }))
+
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["deletedOpportunities"] }))
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["commissionDashboard"] })
   })
 })

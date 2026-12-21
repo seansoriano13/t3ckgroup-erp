@@ -5,6 +5,8 @@ import {
   firstStageOf,
   leftLabel,
   overClaim,
+  storedClaims,
+  withOwnClaims,
   matchCompany,
   pickedLineLabel,
   shapeTransmittal,
@@ -334,5 +336,36 @@ describe("quantity and what is left (#1126)", () => {
     const over = { ...po, quantity: "3", left: 0 };
     expect(slipGaps({ header, lines: [over] }).map((g) => g.key)).toEqual(["remark"]);
     expect(slipGaps({ header, lines: [{ ...over, overClaimRemark: "Replaces the NA unit" }] })).toEqual([]);
+  });
+});
+
+describe("a reopened slip's own claims (I3)", () => {
+  const slip = {
+    state: "draft",
+    lines: [
+      { kind: "po_line", ipasId: "i1", odooPoLineId: 1, quantity: 3 },
+      { kind: "po_line", ipasId: "i1", odooPoLineId: 1, quantity: 1 },
+      { kind: "po_line", ipasId: "i1", odooPoLineId: 2, quantity: 5, whRating: "na" },
+      { kind: "typed", quantity: 9 },
+    ],
+  };
+
+  it("gives the slip's own stored lines back to what the picker says is left", () => {
+    const held = storedClaims(slip);
+    expect(withOwnClaims({ ipasId: "i1", odooPoLineId: 1, left: 0 }, held).left).toBe(4);
+    // N/A lines hold nothing, nor do other P0 lines or an unknown left.
+    expect(withOwnClaims({ ipasId: "i1", odooPoLineId: 2, left: 2 }, held).left).toBe(2);
+    expect(withOwnClaims({ ipasId: "i1", odooPoLineId: 1, left: null }, held).left).toBeNull();
+  });
+
+  it("takes a line off and back on without a false over-claim", () => {
+    const pick = withOwnClaims({ ipasId: "i1", odooPoLineId: 1, left: 0 }, storedClaims(slip));
+    const line = { kind: "po_line", ipasId: "i1", odooPoLineId: 1, quantity: "4", left: pick.left };
+    expect(overClaim(line, [line])).toBe(0);
+  });
+
+  it("gives nothing back for a new or a cancelled slip", () => {
+    expect(storedClaims(null).size).toBe(0);
+    expect(storedClaims({ ...slip, state: "cancelled" }).size).toBe(0);
   });
 });

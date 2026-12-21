@@ -106,3 +106,32 @@ describe("FlowStageControl colors (#1600)", () => {
     await vi.waitFor(async () => expect((await tile("Won")).className).toContain("bg-jade-4"))
   })
 })
+
+describe("FlowStageControl follows the deal's flow version (SA4)", () => {
+  // The deal runs version 1: Lead -> Qualified. The live flow was changed
+  // since: Qualified now comes only after a new Site Visit Stage.
+  const snapStages = [
+    { id: "s1", name: "Lead", sort_order: 1 },
+    { id: "s2", name: "Qualified", sort_order: 2 },
+  ]
+  const snapEdges = [{ id: "e1", from_stage_id: "s1", to_stage_id: "s2" }]
+  const liveStages = [...snapStages, { id: "s4", name: "Site Visit", sort_order: 3 }]
+  const liveEdges = [
+    { id: "e3", from_stage_id: "s1", to_stage_id: "s4" },
+    { id: "e4", from_stage_id: "s4", to_stage_id: "s2" },
+  ]
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    salesFlowService.getFlow.mockResolvedValue({ flow: { won_stage_id: null }, stages: liveStages, edges: liveEdges })
+    salesFlowService.getSnapshot = vi.fn().mockResolvedValue({ snapshot_data: { stages: snapStages, edges: snapEdges, wonStageId: null } })
+  })
+
+  it("offers the moves of the deal's own version and leaves out Stages it does not have", async () => {
+    const onMove = vi.fn()
+    wrap(<FlowStageControl opportunity={{ id: "o", sale_type_id: "t", flow_stage_id: "s1", flow_snapshot_id: "snap" }} onMove={onMove} />)
+    await vi.waitFor(() => expect(screen.queryByText("Site Visit")).toBeNull())
+    await userEvent.click((await screen.findByText("Qualified")).closest("li"))
+    expect(onMove).toHaveBeenCalledWith("s2")
+  })
+})

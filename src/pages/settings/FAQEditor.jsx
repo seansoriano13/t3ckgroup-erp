@@ -405,8 +405,11 @@ export default function FAQEditorPage() {
   const [saving, setSaving] = useState(false);
   // JSON of the last loaded / saved categories; edits are "unsaved" when they differ.
   const [baseline, setBaseline] = useState(null);
+  // A failed read shows no editor: an empty one saved would wipe the whole FAQ.
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
 
-  // Load FAQ data from Supabase on mount
+  // Load FAQ data from Supabase on mount, and again on Try again
   useEffect(() => {
     let cancelled = false;
     loadFAQFromDB()
@@ -415,15 +418,24 @@ export default function FAQEditorPage() {
         setCategories(fresh);
         setBaseline(JSON.stringify(fresh));
         setActiveCatId(fresh[0]?.id ?? null);
+        setLoadFailed(false);
       })
-      .catch((err) => console.error("[FAQEditor] load error:", err))
+      .catch((err) => {
+        console.error("[FAQEditor] load error:", err);
+        if (!cancelled) setLoadFailed(true);
+      })
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [loadAttempt]);
+
+  const retryLoad = () => {
+    setLoading(true);
+    setLoadAttempt((n) => n + 1);
+  };
 
   const activeCat = categories.find((c) => c.id === activeCatId);
 
@@ -544,6 +556,7 @@ export default function FAQEditorPage() {
           <Button
             variant="outline"
             onClick={handleReset}
+            disabled={loading || loadFailed}
             className="h-auto gap-1.5 rounded-lg border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             <RotateCcw size={12} />
@@ -553,7 +566,7 @@ export default function FAQEditorPage() {
           {/* Save */}
           <Button
             onClick={handleSave}
-            disabled={saving}
+            disabled={saving || loading || loadFailed}
             className={`h-auto gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-60 ${
               saved
                 ? "bg-green-100 text-green-700 border border-green-300 hover:bg-green-100"
@@ -577,6 +590,13 @@ export default function FAQEditorPage() {
         <div className="flex flex-col items-center justify-center py-24 text-muted-foreground">
           <div className="w-7 h-7 border-2 border-border border-t-primary rounded-full animate-spin mb-3" />
           <p className="text-sm">Loading FAQ content…</p>
+        </div>
+      ) : loadFailed ? (
+        <div role="alert" className="flex flex-col items-center justify-center gap-3 py-24 text-center text-muted-foreground">
+          <p className="text-sm">The FAQ couldn&apos;t be loaded, so it can&apos;t be edited right now.</p>
+          <Button variant="outline" onClick={retryLoad} className="h-auto rounded-lg px-3 py-1.5 text-xs font-medium">
+            Try again
+          </Button>
         </div>
       ) : (
         /* Editor body */

@@ -1,12 +1,13 @@
 import { supabase } from '../lib/supabase';
-import { fetchAllRows } from '../lib/fetchAllRows';
+import { fetchAllRows, withWholeLeaveGroups } from '../lib/fetchAllRows';
 import { decideLeaveThroughEngine, undoLeaveThroughEngine } from './leaveApprovalEngine';
 import { decideTimeOffRowThroughEngine, undoTimeOffRowThroughEngine } from './timeOffRowApprovalEngine';
 import { notificationService } from './notificationService';
 import { systemAuditLogService } from './systemAuditLogService';
-import { deriveHours, describeLeaveRange, formatWindow, windowsOverlap } from '../utils/time';
+import { deriveHours, describeLeaveRange, formatWindow, shiftDay, windowOnTimeline } from '../utils/time';
 import { generateApplicationHash } from '../utils/formHashes';
 import { mealBreakService } from './mealBreakService';
+import { manilaToday } from '../lib/manilaDate';
 import { netHoursAfterMealBreak } from '../utils/mealBreak';
 import { assertNotWeekend, applyLunchDeduction, deriveLeaveHours, deriveUndertimeHours, assertWithinAvailableBalance } from './leaveRules';
 
@@ -46,16 +47,28 @@ export async function stampApplication({ employeeId, categoryId, dates, totalHou
 
 // A department head decline sets head_status only; status stays PENDING until HR acts,
 // so a head-declined request must not hold its window or date.
-export async function checkOverlap(employeeId, date, startTime, endTime) {
+//
+// A day filed as part of a multi-day range has no window, so it holds the whole
+// date: a leave or undertime window that lands on it is refused. Overtime passes
+// `fullDayBlocks: false`, because it is worked outside the leave's hours.
+//
+// An overnight window (e.g. 22:00-02:00) runs into the next day, so the day
+// before and the day after are read too and every window is placed on one
+// timeline before comparing.
+export async function checkOverlap(employeeId, date, startTime, endTime, { fullDayBlocks = true } = {}) {
+  const prevDay = shiftDay(date, -1);
+  const nextDay = shiftDay(date, 1);
+  const days = [prevDay, date, nextDay];
+  const active = (q) => q.eq('employee_id', employeeId).in('date', days).not('status', 'in', '("REJECTED","CANCELLED")').or('head_status.neq.REJECTED,hr_override.eq.true');
   const [ot, offset, sil, lwop, undertime] = await Promise.all([
-    supabase.from('overtime_requests').select('start_time, end_time').eq('employee_id', employeeId).eq('date', date).not('status', 'in', '("REJECTED","CANCELLED")').or('head_status.neq.REJECTED,hr_override.eq.true'),
-    supabase.from('offset_leaves').select('start_time, end_time').eq('employee_id', employeeId).eq('date', date).not('status', 'in', '("REJECTED","CANCELLED")').or('head_status.neq.REJECTED,hr_override.eq.true'),
-    supabase.from('sil_leaves').select('start_time, end_time').eq('employee_id', employeeId).eq('date', date).not('status', 'in', '("REJECTED","CANCELLED")').or('head_status.neq.REJECTED,hr_override.eq.true'),
-    supabase.from('lwop_leaves').select('start_time, end_time').eq('employee_id', employeeId).eq('date', date).not('status', 'in', '("REJECTED","CANCELLED")').or('head_status.neq.REJECTED,hr_override.eq.true'),
+    active(supabase.from('overtime_requests').select('date, start_time, end_time')),
+    active(supabase.from('offset_leaves').select('date, start_time, end_time')),
+    active(supabase.from('sil_leaves').select('date, start_time, end_time')),
+    active(supabase.from('lwop_leaves').select('date, start_time, end_time')),
     // Undertime carries no single start/end pair — the window that actually
     // occupied the employee's day is the actual (worked) window, not the
     // original schedule, so that's what's compared here.
-    supabase.from('undertime_requests').select('actual_start_time, actual_end_time').eq('employee_id', employeeId).eq('date', date).not('status', 'in', '("REJECTED","CANCELLED")').or('head_status.neq.REJECTED,hr_override.eq.true').or('head_status.neq.REJECTED,hr_override.eq.true'),
+    active(supabase.from('undertime_requests').select('date, actual_start_time, actual_end_time')),
   ]);
 
   const allExisting = [
@@ -63,10 +76,24 @@ export async function checkOverlap(employeeId, date, startTime, endTime) {
     ...(offset.data || []),
     ...(sil.data || []),
     ...(lwop.data || []),
-    ...(undertime.data || []).map((r) => ({ start_time: r.actual_start_time, end_time: r.actual_end_time })),
-  ].filter(r => r.start_time && r.end_time);
+    ...(undertime.data || []).map((r) => ({ date: r.date, start_time: r.actual_start_time, end_time: r.actual_end_time })),
+  ];
 
-  if (allExisting.some(r => windowsOverlap({start: startTime, end: endTime}, {start: r.start_time, end: r.end_time}))) {
+  if (fullDayBlocks && allExisting.some((r) => r.date === date && (!r.start_time || !r.end_time))) {
+    throw new Error(`A full-day application already exists on ${date}.`);
+  }
+
+  const offsetOf = { [prevDay]: -1, [date]: 0, [nextDay]: 1 };
+  const mine = windowOnTimeline(startTime, endTime, 0);
+  if (!mine) return;
+
+  const clashes = allExisting.some((r) => {
+    if (!r.start_time || !r.end_time || !(r.date in offsetOf)) return false;
+    const theirs = windowOnTimeline(r.start_time, r.end_time, offsetOf[r.date]);
+    return theirs && Math.max(mine.start, theirs.start) < Math.min(mine.end, theirs.end);
+  });
+
+  if (clashes) {
     throw new Error('This time window overlaps with an existing application on this date.');
   }
 }
@@ -125,7 +152,7 @@ export const offsetService = {
       throw new Error('Please provide a reason for the overtime request.');
     }
 
-    await checkOverlap(employeeId, date, startTime, endTime);
+    await checkOverlap(employeeId, date, startTime, endTime, { fullDayBlocks: false });
 
     const { applicationHash, employeeSignatureVersion, employeeSignatureTimestamp, companyId } = await stampApplication({
       employeeId,
@@ -259,6 +286,8 @@ export const offsetService = {
    * half-day inside the range.
    */
   async applyOffsetLeaveRange({ employeeId, days, reason, categoryId, employeeName, attachments = [], headId }) {
+    // HR's meal windows decide each day's net hours, as on a single day.
+    await mealBreakService.refresh();
     if (!Array.isArray(days) || days.length === 0) {
       throw new Error('Please select at least one day.');
     }
@@ -392,22 +421,28 @@ export const offsetService = {
    * Get employee's own offset leave applications
    */
   async getMyOffsetLeaves(employeeId, startDate = null, endDate = null) {
-    let query = supabase
-      .from('offset_leaves')
-      .select(`
-        *,
-        category:hr_leave_categories(label),
-        head:employees!offset_leaves_head_id_fkey(id, name)
-      `)
-      .eq('employee_id', employeeId)
-      .order('created_at', { ascending: false });
-
-    if (startDate) query = query.gte('date', startDate);
-    if (endDate) query = query.lt('date', endDate);
-
-    const { data, error } = await query;
-    if (error) throw new Error(error.message);
-    return data || [];
+    const base = () =>
+      supabase
+        .from('offset_leaves')
+        .select(`
+          *,
+          category:hr_leave_categories(label),
+          head:employees!offset_leaves_head_id_fkey(id, name)
+        `)
+        .eq('employee_id', employeeId);
+    // Every page, and a range that crosses the month's edge keeps all of its days (the HR page
+    // already did this): a leave from the 30th to the 2nd showed only its in-month days.
+    try {
+      const rows = await fetchAllRows(() => {
+        let query = base().order('created_at', { ascending: false }).order('id', { ascending: true });
+        if (startDate) query = query.gte('date', startDate);
+        if (endDate) query = query.lt('date', endDate);
+        return query;
+      });
+      return startDate || endDate ? await withWholeLeaveGroups(rows, base) : rows;
+    } catch (error) {
+      throw new Error(error.message);
+    }
   },
 
   /**
@@ -461,20 +496,23 @@ export const offsetService = {
    * Fetch all pending overtime requests across all time (HR)
    */
   async getAllPendingOvertimeRequests() {
-    const { data, error } = await supabase
-      .from('overtime_requests')
-      .select(`
-        *,
-        employee:employees!overtime_requests_employee_id_fkey(id, name, role, department, sub_department, employment_status, avatar_path, offset_hours_balance),
-        category:hr_leave_categories(label),
-        company:companies(id, name)
-      `)
-      .eq('status', 'PENDING')
-      .or('head_status.eq.APPROVED,hr_override.eq.true')
-      .order('date', { ascending: true });
-
-    if (error) throw new Error(error.message);
-    return data || [];
+    // Every page: a range leave is one row a day, so HR's pending list passes 1,000 rows.
+    return fetchAllRows(() =>
+      supabase
+        .from('overtime_requests')
+        .select(`
+          *,
+          employee:employees!overtime_requests_employee_id_fkey(id, name, role, department, sub_department, employment_status, avatar_path, offset_hours_balance),
+          category:hr_leave_categories(label),
+          company:companies(id, name)
+        `)
+        .eq('status', 'PENDING')
+        .or('head_status.eq.APPROVED,hr_override.eq.true')
+        .order('date', { ascending: true })
+        .order('id', { ascending: true }),
+    ).catch((error) => {
+      throw new Error(error.message);
+    });
   },
 
   /**
@@ -482,48 +520,54 @@ export const offsetService = {
    * Also used by all employees to view the calendar (RLS allows viewing APPROVED leaves)
    */
   async getAllOffsetLeaves(startDate = null, endDate = null) {
-    // Read in pages: the server stops a list at 1,000 rows without an error,
-    // so a quarter or a year of requests came back cut short.
-    return fetchAllRows(() => {
-      let query = supabase
-        .from('offset_leaves')
-        .select(`
+    const base = () => supabase.from('offset_leaves').select(`
           *,
           employee:employees!offset_leaves_employee_id_fkey(id, name, role, department, sub_department, employment_status, avatar_path, offset_hours_balance, signature_path),
           hr:employees!offset_leaves_hr_processed_by_fkey(id, name, signature_path),
           head:employees!offset_leaves_head_id_fkey(id, name, signature_path),
           category:hr_leave_categories(label),
           company:companies(id, name)
-        `)
-        .order('created_at', { ascending: false })
-        .order('id', { ascending: true });
+        `);
+    // Read in pages: the server stops a list at 1,000 rows without an error,
+    // so a quarter or a year of requests came back cut short.
+    try {
+      const rows = await fetchAllRows(() => {
+        let query = base()
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: true });
 
-      if (startDate) query = query.gte('date', startDate);
-      if (endDate) query = query.lt('date', endDate);
-      return query;
-    }).catch((error) => {
+        if (startDate) query = query.gte('date', startDate);
+        if (endDate) query = query.lt('date', endDate);
+        return query;
+      });
+      // A range that crosses the period's edge keeps all of its days.
+      return startDate || endDate ? await withWholeLeaveGroups(rows, base) : rows;
+    } catch (error) {
       throw new Error(error.message);
-    });
+    }
   },
 
   /**
    * Fetch all pending offset leaves across all time (HR)
    */
   async getAllPendingOffsetLeaves() {
-    const { data, error } = await supabase
-      .from('offset_leaves')
-      .select(`
-        *,
-        employee:employees!offset_leaves_employee_id_fkey(id, name, role, department, sub_department, employment_status, avatar_path, offset_hours_balance),
-        category:hr_leave_categories(label),
-        company:companies(id, name)
-      `)
-      .eq('status', 'PENDING')
-      .or('head_status.eq.APPROVED,hr_override.eq.true')
-      .order('date', { ascending: true });
-
-    if (error) throw new Error(error.message);
-    return data || [];
+    // Every page: a range leave is one row a day, so HR's pending list passes 1,000 rows.
+    return fetchAllRows(() =>
+      supabase
+        .from('offset_leaves')
+        .select(`
+          *,
+          employee:employees!offset_leaves_employee_id_fkey(id, name, role, department, sub_department, employment_status, avatar_path, offset_hours_balance),
+          category:hr_leave_categories(label),
+          company:companies(id, name)
+        `)
+        .eq('status', 'PENDING')
+        .or('head_status.eq.APPROVED,hr_override.eq.true')
+        .order('date', { ascending: true })
+        .order('id', { ascending: true }),
+    ).catch((error) => {
+      throw new Error(error.message);
+    });
   },
 
   /**
@@ -754,6 +798,7 @@ export const offsetService = {
     attachments = [],
     headId,
   }) {
+    await mealBreakService.refresh();
     assertNotWeekend(date);
 
     const parsedHours = deriveUndertimeHours(
@@ -890,20 +935,23 @@ export const offsetService = {
    * Fetch all pending undertime requests across all time (HR)
    */
   async getAllPendingUndertimeRequests() {
-    const { data, error } = await supabase
-      .from('undertime_requests')
-      .select(`
-        *,
-        employee:employees!undertime_requests_employee_id_fkey(id, name, role, department, sub_department, employment_status, avatar_path),
-        category:hr_leave_categories(label),
-        company:companies(id, name)
-      `)
-      .eq('status', 'PENDING')
-      .or('head_status.eq.APPROVED,hr_override.eq.true')
-      .order('date', { ascending: true });
-
-    if (error) throw new Error(error.message);
-    return data || [];
+    // Every page: a range leave is one row a day, so HR's pending list passes 1,000 rows.
+    return fetchAllRows(() =>
+      supabase
+        .from('undertime_requests')
+        .select(`
+          *,
+          employee:employees!undertime_requests_employee_id_fkey(id, name, role, department, sub_department, employment_status, avatar_path),
+          category:hr_leave_categories(label),
+          company:companies(id, name)
+        `)
+        .eq('status', 'PENDING')
+        .or('head_status.eq.APPROVED,hr_override.eq.true')
+        .order('date', { ascending: true })
+        .order('id', { ascending: true }),
+    ).catch((error) => {
+      throw new Error(error.message);
+    });
   },
 
   /**
@@ -989,22 +1037,27 @@ export const offsetService = {
    * underlying rows the way a cached balance column could.
    */
   async getMonthlyUndertimeTotals() {
-    const now = new Date();
-    const monthStart = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
-    const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-    const monthEnd = `${nextMonth.getFullYear()}-${String(nextMonth.getMonth() + 1).padStart(2, '0')}-01`;
+    // The Manila month, as the LWOP figure uses: a device on another clock showed last month's totals.
+    const today = manilaToday();
+    const monthStart = `${today.slice(0, 7)}-01`;
+    const [y, m] = today.split('-').map(Number);
+    const monthEnd = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`;
 
-    const { data, error } = await supabase
-      .from('undertime_requests')
-      .select('employee_id, hours, approved_hours')
-      .eq('status', 'APPROVED')
-      .gte('date', monthStart)
-      .lt('date', monthEnd);
-
-    if (error) throw new Error(error.message);
+    // Every page: past 1,000 approved requests a month the rest were left out of the totals.
+    const data = await fetchAllRows(() =>
+      supabase
+        .from('undertime_requests')
+        .select('id, employee_id, hours, approved_hours')
+        .eq('status', 'APPROVED')
+        .gte('date', monthStart)
+        .lt('date', monthEnd)
+        .order('id'),
+    ).catch((error) => {
+      throw new Error(error.message);
+    });
 
     const totals = {};
-    for (const row of data || []) {
+    for (const row of data) {
       const hours = row.approved_hours != null ? parseFloat(row.approved_hours) : parseFloat(row.hours || 0);
       totals[row.employee_id] = (totals[row.employee_id] || 0) + hours;
     }

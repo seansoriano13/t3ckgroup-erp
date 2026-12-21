@@ -31,6 +31,7 @@ import { Input } from "@/components/ui/input";
 
 import { Textarea } from "@/components/ui/textarea";
 import { useIsPhone } from "@/hooks/useScreenBand";
+import { clipText } from "../../utils/clipText";
 const UNSPLASH_BANNER_POOL = [
   "https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=1600&q=80",
   "https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=1600&q=80",
@@ -188,7 +189,7 @@ export default function ProfilePage() {
 
       const dashboardQuote = removeQuote
         ? ""
-        : customQuote.trim().slice(0, 100);
+        : clipText(customQuote.trim(), 100);
 
       const updated = await employeeService.updateSelfPreferences(user.id, {
         avatarPath,
@@ -440,9 +441,9 @@ export default function ProfilePage() {
                   <Hash size={20} />
                 </div>
                 <div>
-                  <p className="text-2xl font-black text-foreground">
+                  <div className="text-2xl font-black text-foreground">
                     {isStatsLoading ? <Spinner size="sm" /> : isStatsError ? "—" : stats?.primary}
-                  </p>
+                  </div>
                   <p className="text-xs text-muted-foreground">
                     {stats?.primaryLabel || "Metrics"}
                   </p>
@@ -453,9 +454,9 @@ export default function ProfilePage() {
                   <ShieldCheck size={20} />
                 </div>
                 <div>
-                  <p className="text-2xl font-black text-green-10">
+                  <div className="text-2xl font-black text-green-10">
                     {isStatsLoading ? <Spinner size="sm" /> : isStatsError ? "—" : stats?.secondary}
-                  </p>
+                  </div>
                   <p className="text-xs text-muted-foreground">
                     {stats?.secondaryLabel || "Completed"}
                   </p>

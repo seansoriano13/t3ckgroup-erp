@@ -39,7 +39,7 @@ import Calendar from '@/components/calendar/Calendar';
 import { TIME_OFF_OVERTIME_LAYERS } from '@/components/calendar/entryKinds.jsx';
 import BalancesTable from './_components/BalancesTable';
 import DocumentCenterTab from './_components/DocumentCenterTab';
-import { LEAVE_TYPES, LEAVE_VIEWS, TYPE_META } from './_components/leaveDisplay';
+import { LEAVE_TYPES, LEAVE_VIEWS, TYPE_META, decidedAt, isOutRow, outWindow } from './_components/leaveDisplay';
 import { useLeaveSheet } from './_components/useLeaveSheet';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 
@@ -147,16 +147,13 @@ export default function HrLeavesManagerPage() {
       // Processed (from period-scoped) — grouped the same way as pending.
       const processed = groupLeaveRows(
         combined.filter(req => req.status !== 'PENDING' && req.status !== 'CANCELLED')
-      ).sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at));
+      ).sort((a, b) => new Date(decidedAt(b) || 0) - new Date(decidedAt(a) || 0));
 
-      // Approved feeds "Who is out" only; the Calendar reads its own projection.
-      const approved = combined.filter(req => ['APPROVED', 'APPROVED_OFFSET', 'APPROVED_PAID'].includes(req.status) && (req.type === 'OFFSET' || req.type === 'SIL'));
 
       return {
         employeeBalances: empData,
         pendingLeaves: pendingCombined,
         processedLeaves: processed,
-        approvedLeaves: approved,
       };
     }
   });
@@ -164,9 +161,27 @@ export default function HrLeavesManagerPage() {
   const {
     pendingLeaves = [],
     processedLeaves = [],
-    approvedLeaves = [],
     employeeBalances = [],
   } = data || {};
+
+  // "Who is out" is always today and tomorrow, whatever month the page shows.
+  // Under the hrLeaves key so a decision refreshes it too.
+  const outDays = outWindow();
+  const { data: approvedLeaves = [] } = useQuery({
+    queryKey: ['hrLeaves', 'whoIsOut', outDays.today],
+    queryFn: async () => {
+      const [offset, sil, lwop] = await Promise.all([
+        offsetService.getAllOffsetLeaves(outDays.today, outDays.end),
+        silService.getAllSilLeaves(outDays.today, outDays.end),
+        lwopService.getAllLwopLeaves(outDays.today, outDays.end),
+      ]);
+      return [
+        ...offset.map((l) => ({ ...l, type: 'OFFSET' })),
+        ...sil.map((l) => ({ ...l, type: 'SIL' })),
+        ...lwop.map((l) => ({ ...l, type: 'LWOP' })),
+      ].filter(isOutRow);
+    },
+  });
 
   const handleAction = useCallback((request, actionType) => {
     // actionType: 'approve', 'approve_paid' (for OT), 'reject'

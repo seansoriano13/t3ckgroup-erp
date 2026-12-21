@@ -2,6 +2,7 @@ import { supabase } from "../../lib/supabase";
 import { fetchAllRowsIn } from "../../lib/fetchAllRows";
 import { approvalService } from "../approvalService";
 import { notificationService } from "../notificationService";
+import { clipText } from "../../utils/clipText";
 
 /**
  * Tasks in the approval engine (#1521, #1529): the bridge the Tasks service uses for every grade, verify, return
@@ -12,7 +13,7 @@ import { notificationService } from "../notificationService";
  * is skipped for a bulk answer; the one batched notice per person is sent here, as the old path did.
  */
 
-const short = (task) => task.task_description?.substring(0, 30) || "a task";
+const short = (task) => (task.task_description && clipText(task.task_description, 30)) || "a task";
 
 /** Splits the database's per-task results into the ids that saved and the ones refused, with the reason. */
 function split(results) {

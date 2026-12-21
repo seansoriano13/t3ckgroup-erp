@@ -7,6 +7,10 @@ const rules = DEFAULT_ACTIVITY_SETTINGS.general;
 const now = new Date('2031-03-10T08:00:00+08:00');
 
 describe('groupTaskDays', () => {
+  it('ends on the Manila day of a stored Due Date early in the morning', () => {
+    // Due 7:00 AM Manila on Mar 25 is stored as Mar 24 in UTC.
+    expect(groupTaskDays({ startDate: '2031-03-20', dueDate: '2031-03-24T23:00:00+00:00' }, rules, now).dateTo).toBe('2031-03-25');
+  });
   it('runs from the Start Date to the Due Date', () => {
     expect(groupTaskDays({ startDate: '2031-03-20', dueDate: '2031-03-25' }, rules, now)).toEqual({ date: '2031-03-20', dateTo: '2031-03-25' });
   });

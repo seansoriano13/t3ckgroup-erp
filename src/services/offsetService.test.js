@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import { cleanAttachments, offsetService } from "./offsetService"
-import { db } from "@/test/db/store"
+import { db, insertRow } from "@/test/db/store"
+import { manilaToday } from "@/lib/manilaDate"
+import { setMealWindows } from "@/utils/mealBreak"
 import { stubOvertimeDecisionRpcs } from "@/test/stubs/overtimeRpc"
 import { stubUndertimeDecisionRpcs } from "@/test/stubs/undertimeRpc"
 import { stubOffsetLeaveDecisionRpcs } from "@/test/stubs/leaveDecisionRpc"
@@ -84,6 +86,47 @@ describe("offsetService", () => {
           }),
         ).rejects.toThrow("Please enter a valid time window.")
       }
+    })
+
+    it("refuses overtime that runs into a window filed for the next morning", async () => {
+      makeOvertimeRequest({ employee_id: employee.id, date: "2026-03-11", start_time: "01:00", end_time: "03:00" })
+
+      await expect(
+        offsetService.applyOvertime({
+          employeeId: employee.id,
+          date: "2026-03-10",
+          startTime: "22:00",
+          endTime: "02:00",
+          reason: "Cutover",
+        }),
+      ).rejects.toThrow("overlaps with an existing application")
+    })
+
+    it("refuses an early-morning window that falls inside last night's overtime", async () => {
+      makeOvertimeRequest({ employee_id: employee.id, date: "2026-03-09", start_time: "22:00", end_time: "02:00" })
+
+      await expect(
+        offsetService.applyOvertime({
+          employeeId: employee.id,
+          date: "2026-03-10",
+          startTime: "01:00",
+          endTime: "03:00",
+          reason: "Patch",
+        }),
+      ).rejects.toThrow("overlaps with an existing application")
+    })
+
+    it("still allows the next day's normal hours after overnight overtime ends", async () => {
+      makeOvertimeRequest({ employee_id: employee.id, date: "2026-03-09", start_time: "22:00", end_time: "02:00" })
+
+      const row = await offsetService.applyOvertime({
+        employeeId: employee.id,
+        date: "2026-03-10",
+        startTime: "18:00",
+        endTime: "21:00",
+        reason: "Report",
+      })
+      expect(row.status).toBe("PENDING")
     })
 
     it("reads a window that crosses midnight as overtime worked into the next day", async () => {
@@ -217,6 +260,40 @@ describe("offsetService", () => {
       })
 
       expect((await offsetService.getMyOffsetLeaves(employee.id))[0].hours).toBe(4)
+    })
+
+    it("refuses a window on a day already taken by a multi-day leave", async () => {
+      await offsetService.applyOffsetLeaveRange({
+        employeeId: employee.id,
+        days: [{ date: "2026-03-10", hours: 8 }],
+        reason: "Trip",
+      })
+
+      await expect(
+        offsetService.applyOffsetLeave({
+          employeeId: employee.id,
+          date: "2026-03-10",
+          startTime: "13:00", endTime: "17:00",
+          reason: "Half day",
+        }),
+      ).rejects.toThrow("A full-day application already exists on 2026-03-10.")
+    })
+
+    it("still lets overtime be filed on a day taken by a multi-day leave", async () => {
+      await offsetService.applyOffsetLeaveRange({
+        employeeId: employee.id,
+        days: [{ date: "2026-03-10", hours: 8 }],
+        reason: "Trip",
+      })
+
+      await expect(
+        offsetService.applyOvertime({
+          employeeId: employee.id,
+          date: "2026-03-10",
+          startTime: "18:00", endTime: "21:00",
+          reason: "Urgent deploy",
+        }),
+      ).resolves.toBeTruthy()
     })
 
     it("refuses a Saturday or Sunday", async () => {
@@ -1523,6 +1600,15 @@ describe("offsetService", () => {
       expect(row.status).toBe("CANCELLED")
     })
 
+    it("counts every approved undertime this month, past the 1000-row cap", async () => {
+      const today = manilaToday()
+      for (let i = 0; i < 1100; i++) {
+        insertRow("undertime_requests", { employee_id: employee.id, date: today, status: "APPROVED", hours: 1, approved_hours: 1 })
+      }
+      const totals = await offsetService.getMonthlyUndertimeTotals()
+      expect(totals[employee.id]).toBe(1100)
+    })
+
     it("sums only APPROVED hours into the current month's derived total", async () => {
       makeUndertimeRequest({ employee_id: employee.id, date: "2026-03-05", status: "APPROVED", approved_hours: 2, hours: 2 })
       makeUndertimeRequest({ employee_id: employee.id, date: "2026-03-12", status: "PENDING", hours: 3 })
@@ -1596,3 +1682,20 @@ async function setOffsetBalance(employeeId, hours) {
   const { supabase } = await import("@/lib/supabase")
   await supabase.from("employees").update({ offset_hours_balance: hours }).eq("id", employeeId)
 }
+
+describe("filing a range uses HR's meal break settings (H12)", () => {
+  it("takes no lunch hour off when HR switched lunch off", async () => {
+    const emp = makeEmployee({ offset_hours_balance: 40 })
+    insertRow("meal_break_settings", { key: "lunch", start_time: "12:00:00", end_time: "13:00:00", enabled: false })
+    try {
+      const rows = await offsetService.applyOffsetLeaveRange({
+        employeeId: emp.id,
+        days: [{ date: "2026-03-16", hours: 8 }],
+        reason: "Trip",
+      })
+      expect(Number(rows[0].hours)).toBe(8)
+    } finally {
+      setMealWindows(null)
+    }
+  })
+})

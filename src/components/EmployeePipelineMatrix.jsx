@@ -16,6 +16,7 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { useAuth } from "../context/AuthContext";
 import { taskService } from "../services/taskService.js";
+import { dashboardTasksKey } from "../pages/approvals/_components/useApprovalQueues";
 import { TASK_STATUS } from "../constants/status";
 import Avatar from "./Avatar";
 import { Button } from "./ui/button";
@@ -43,9 +44,10 @@ export default function EmployeePipelineMatrix({ selectedRange }) {
   const [showAll, setShowAll] = useState(false);
   const avatarMap = useEmployeeAvatarMap();
 
-  // Fetch ALL tasks (we will filter them down for Heads)
+  // Fetch ALL tasks (we will filter them down for Heads). The same cached list the dashboard's stats and task
+  // list read, so the company's tasks are read once per page open, and a task change seen live refreshes this too.
   const { data: rawTasks = [], isLoading } = useQuery({
-    queryKey: ["allTasks", "matrix"],
+    queryKey: dashboardTasksKey(user?.id),
     queryFn: () => taskService.getAllTasks(),
     enabled: !!user?.id,
   });

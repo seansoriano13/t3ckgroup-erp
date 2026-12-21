@@ -142,6 +142,32 @@ export function compareByStartTime(a, b) {
 }
 
 /**
+ * Shifts a 'YYYY-MM-DD' day by whole days and returns the new day.
+ */
+export function shiftDay(ymd, days) {
+  const d = new Date(`${ymd}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(d.getUTCDate()).padStart(2, '0');
+  return `${d.getUTCFullYear()}-${mm}-${dd}`;
+}
+
+/**
+ * Places a window on one timeline measured in minutes from the start of a
+ * reference day. An overnight window (end before start) runs into the next
+ * day, and `dayOffset` moves the whole window by whole days, so a window filed
+ * on the day before can be compared with one filed on the reference day.
+ */
+export function windowOnTimeline(start, end, dayOffset = 0) {
+  let s = parseTime(start);
+  let e = parseTime(end);
+  if (s === null || e === null) return null;
+  if (e < s) e += 24 * 60;
+  const shift = dayOffset * 24 * 60;
+  return { start: s + shift, end: e + shift };
+}
+
+/**
  * Checks if two time windows overlap.
  * Time windows are objects {start: 'HH:mm', end: 'HH:mm'}
  */

@@ -286,6 +286,9 @@ export async function teardownCast() {
     // dependency order, children before parents.
     const OWNED_BY = [
         ["notifications", "sender_id"],
+        ["approval_answers", "answered_by"],
+        ["meeting_requests", "applicant_id"],
+        ["activity_series", "filed_by"],
         ["notifications", "recipient_id"],
         ["system_audit_logs", "author_id"],
         ["committee_task_members", "employee_id"],
@@ -305,6 +308,35 @@ export async function teardownCast() {
         ["sales_opportunities", "registered_by"],
         ["sales_opportunities", "deal_owner_id"],
     ]
+    // Approvals are opened in an employee's name and outlive the record they
+    // were opened for, so they (and their answers) go before anything else.
+    await sql().query(
+        `delete from public.approval_answers
+          where approval_id in (select a.id from public.approvals a
+                                  join public.employees e on e.id = a.opened_by
+                                 where e.email like $1)`,
+        [`%@${FIXTURE_DOMAIN}`],
+    )
+    await sql().query(
+        `delete from public.approvals
+          where opened_by in (select id from public.employees where email like $1)`,
+        [`%@${FIXTURE_DOMAIN}`],
+    )
+    // Activity and logs hang off a task rather than an employee, so they go
+    // with the fixture's tasks and Group Tasks.
+    const CHILDREN_OF = [
+        ["task_activity", "task_id", "tasks", "logged_by"],
+        ["committee_task_activity", "task_id", "committee_tasks", "created_by"],
+        ["committee_task_logs", "committee_task_id", "committee_tasks", "created_by"],
+    ]
+    for (const [table, column, parent, owner] of CHILDREN_OF) {
+        await sql().query(
+            `delete from public.${table}
+              where ${column} in (select id from public.${parent}
+                                   where ${owner} in (select id from public.employees where email like $1))`,
+            [`%@${FIXTURE_DOMAIN}`],
+        )
+    }
     for (const [table, column] of OWNED_BY) {
         await sql().query(
             `delete from public.${table}

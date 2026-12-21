@@ -1,4 +1,5 @@
 import { supabase } from "../lib/supabase";
+import { newestFirst, olderThan } from "../lib/chatCursor";
 
 const MESSAGE_SELECT = "*, author:employees!ipas_messages_author_id_fkey(id, name, avatar_path)";
 const PERSON_SELECT = "id, name, avatar_path";
@@ -7,6 +8,9 @@ const PERSON_SELECT = "id, name, avatar_path";
  * The IPAS's own Chat (20261217100000_ipas_chat). Anyone who can read IPAS reads
  * and posts; who is notified is the database's call (a trigger on every message).
  */
+/** Sign-off lists whose members can't open an IPAS by being on them (see `ipas_can_read`). */
+const LISTS_THAT_DONT_OPEN_AN_IPAS = new Set(["payers", "request_approvers"]);
+
 export const ipasChatService = {
   /** One page of the thread, oldest first: the `limit` newest before `before`. */
   async listMessagesPage(ipasId, { before = null, limit = 30 } = {}) {
@@ -15,24 +19,25 @@ export const ipasChatService = {
       .from("ipas_messages")
       .select(MESSAGE_SELECT)
       .eq("ipas_id", ipasId)
-      .order("created_at", { ascending: false })
       .limit(limit);
-    if (before) query = query.lt("created_at", before);
+    query = olderThan(newestFirst(query), before);
     const { data, error } = await query;
     if (error) throw error;
     return (data || []).reverse();
   },
 
   /**
-   * Who can be mentioned: everyone who can open an IPAS (Purchasing, Finance, a
-   * Super Admin, or anyone on an IPAS sign-off list), by name.
+   * Who can be mentioned: everyone who can open an IPAS (Purchasing, Finance, Logistics, a
+   * Super Admin, or anyone on an IPAS sign-off list), by name. The same people the database
+   * notifies of a mention (`_ipas_employee_can_read`): the Payers and Request approvers lists
+   * and the Transmittal lists don't open an IPAS, so a mention of them would reach nobody.
    */
   async listPeople() {
     const [flags, lists] = await Promise.all([
       supabase
         .from("employees")
         .select(PERSON_SELECT)
-        .or("has_purchasing_flow.eq.true,has_finance_flow.eq.true,is_super_admin.eq.true")
+        .or("has_purchasing_flow.eq.true,has_finance_flow.eq.true,has_logistics_flow.eq.true,is_super_admin.eq.true")
         .not("is_deleted", "is", true),
       supabase.from("ipas_signer_lists").select(`list_key, employee:employees(${PERSON_SELECT}, is_deleted)`),
     ]);
@@ -41,7 +46,8 @@ export const ipasChatService = {
     const byId = new Map((flags.data || []).map((p) => [p.id, p]));
     for (const row of lists.data || []) {
       const e = row.employee;
-      if (!e || e.is_deleted || String(row.list_key || "").startsWith("transmittal_")) continue;
+      const key = String(row.list_key || "");
+      if (!e || e.is_deleted || key.startsWith("transmittal_") || LISTS_THAT_DONT_OPEN_AN_IPAS.has(key)) continue;
       if (!byId.has(e.id)) byId.set(e.id, { id: e.id, name: e.name, avatar_path: e.avatar_path });
     }
     return [...byId.values()].sort((a, b) => (a.name || "").localeCompare(b.name || ""));

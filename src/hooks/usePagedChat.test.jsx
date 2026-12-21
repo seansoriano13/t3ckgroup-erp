@@ -6,9 +6,12 @@ import { usePagedChat } from "./usePagedChat";
 const msg = (n) => ({ id: `m${n}`, created_at: `2026-01-01T00:00:${String(n).padStart(2, "0")}Z` });
 const all = Array.from({ length: 5 }, (_, i) => msg(i + 1));
 
-// Same contract as the services: newest `limit` older than `before`, oldest first.
+// Same contract as the services: newest `limit` before the `{ at, id }`
+// cursor, oldest first.
+const isBefore = (at, id, before) =>
+  !before || at < before.at || (at === before.at && id < before.id);
 const fetchPage = vi.fn(async ({ before, limit }) =>
-  all.filter((m) => !before || m.created_at < before).slice(-limit),
+  all.filter((m) => isBefore(m.created_at, m.id, before)).slice(-limit),
 );
 
 const wrapper = ({ children }) => (
@@ -39,7 +42,7 @@ describe("usePagedChat", () => {
   it("pages a Chat whose Messages carry createdAt instead of created_at", async () => {
     const camel = all.map(({ id, created_at }) => ({ id, createdAt: created_at }));
     const fetchCamel = vi.fn(async ({ before, limit }) =>
-      camel.filter((m) => !before || m.createdAt < before).slice(-limit),
+      camel.filter((m) => isBefore(m.createdAt, m.id, before)).slice(-limit),
     );
     const { result } = renderHook(
       () => usePagedChat({ queryKey: ["camel"], fetchPage: fetchCamel, pageSize: 2 }),
@@ -50,6 +53,9 @@ describe("usePagedChat", () => {
 
     await act(() => result.current.loadMore());
     await waitFor(() => expect(result.current.messages.map((m) => m.id)).toEqual(["m2", "m3", "m4", "m5"]));
-    expect(fetchCamel).toHaveBeenLastCalledWith({ before: camel[3].createdAt, limit: 2 });
+    expect(fetchCamel).toHaveBeenLastCalledWith({
+      before: { at: camel[3].createdAt, id: camel[3].id },
+      limit: 2,
+    });
   });
 });

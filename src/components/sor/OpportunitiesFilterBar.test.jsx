@@ -61,6 +61,9 @@ vi.mock("../../services/leadSourceService", () => ({
     getActiveLeadSources: vi.fn(async () => [
       { value: "LGU", label: "LGU" },
       { value: "DIRECT", label: "Direct" },
+    ]), getAllLeadSources: vi.fn(async () => [
+      { value: "LGU", label: "LGU" },
+      { value: "DIRECT", label: "Direct" },
     ]),
   },
 }));
