@@ -186,12 +186,13 @@ describe("IPAS signing with the evidence in view", () => {
       expect(within(section).queryByRole("button", { name: /^Submit|^Approve|^Send back|^Undo|^Edit section/ })).not.toBeInTheDocument();
     });
 
-    it("shows the money read-only until Edit section, with no add or edit control", async () => {
+    it("shows the queue with its own buttons, and the bank details read-only until Edit section (ADR 0063)", async () => {
       const row = ipas();
       renderDetail(row.id, "payments");
 
       const section = await screen.findByRole("region", { name: "2 · Payments" });
-      expect(within(section).queryByRole("button", { name: "Add payment" })).not.toBeInTheDocument();
+      expect(within(section).getByRole("button", { name: "Add payment" })).toBeInTheDocument();
+      expect(within(section).queryByRole("textbox")).not.toBeInTheDocument();
       expect(within(section).getByRole("button", { name: "Edit section" })).toBeInTheDocument();
     });
 
@@ -211,14 +212,15 @@ describe("IPAS signing with the evidence in view", () => {
       const section = await screen.findByRole("region", { name: "2 · Payments" });
       await user.click(within(section).getByRole("button", { name: "Edit section" }));
 
-      expect(await screen.findByRole("button", { name: "Add payment" })).toBeInTheDocument();
+      expect(await screen.findByRole("button", { name: "Done" })).toBeInTheDocument();
+      expect(await screen.findByRole("textbox", { name: /^Account Name/i })).toBeInTheDocument();
       // No dialog and no separate page: the rail stays.
       expect(queryOtherDialog()).not.toBeInTheDocument();
       expect(screen.getByRole("region", { name: "Your move" })).toBeInTheDocument();
 
       await user.click(screen.getByRole("button", { name: "Done" }));
       expect(await screen.findByRole("button", { name: /^2 · Payments/ })).toHaveAttribute("aria-expanded", "true");
-      expect(screen.queryByRole("button", { name: "Add payment" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Done" })).not.toBeInTheDocument();
     });
 
     it("Edit section, then Back, lands on the overview with the section's header focused", async () => {

@@ -194,7 +194,7 @@ const dateText = (iso) => {
   return Number.isNaN(date.getTime()) ? String(iso) : date.toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" });
 };
 
-/** The payments with no proof of payment attached: the one rule behind the rail, the edit bar and the 2 · Payments row. */
+/** The payments with no proof of payment attached: the one rule behind the rail, the edit bar and the paid rows of 3 · Costs. */
 export function paymentsLackingProof(payments = []) {
   return payments.filter((payment) => !paymentHasProof(payment));
 }

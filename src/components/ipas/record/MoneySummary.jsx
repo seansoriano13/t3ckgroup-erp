@@ -146,7 +146,7 @@ export default function MoneySummary({ digest, onOpen }) {
           label="Paid"
           value={money.paymentCount > 0 ? formatAmount(figures.paid, currency) : "—"}
           sub={figures.paymentScheme || "No payments yet"}
-          onOpen={() => onOpen("purchasing")}
+          onOpen={() => onOpen("costs")}
         />
         <Stat
           label="Remaining balance"
@@ -160,13 +160,13 @@ export default function MoneySummary({ digest, onOpen }) {
                 ? "Settled"
                 : `${paidLeftText(figures) ? `${paidLeftText(figures)} · ` : ""}of ${formatAmount(figures.amount, currency)} (${SOURCE_WORDS[figures.amountSource]}${figures.amountBeforeTax ? ", before tax" : ""})`
           }
-          onOpen={() => onOpen("purchasing")}
+          onOpen={() => onOpen("payments")}
         />
         <Stat
           label="Landed Cost"
           value={money.landedText}
           sub={money.forex ? `Forex rate ${money.forex.text}` : null}
-          onOpen={() => onOpen("costing")}
+          onOpen={() => onOpen("costs")}
         />
       </ul>
     </div>
