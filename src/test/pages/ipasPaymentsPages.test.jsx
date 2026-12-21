@@ -631,6 +631,12 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
         expect(note).toHaveTextContent(/Already in the queue: Brokerage Fee.*Is this the same one\?/);
         await user.click(within(note).getByRole("button", { name: "Yes, same one" }));
         expect(within(charge).getByRole("textbox", { name: /^Amount \(PHP\)/ })).toHaveValue("4000");
+        // Another kind lets go of the request; it has to be picked again.
+        await pick(user, charge, /^Kind/, "Delivery Fee");
+        expect(within(charge).queryByTestId("already-in-queue")).not.toBeInTheDocument();
+        await pick(user, charge, /^Kind/, "Brokerage Fee");
+        expect(within(charge).getByTestId("already-in-queue")).toHaveTextContent(/Is this the same one\?/);
+        await user.click(within(charge).getByRole("button", { name: "Yes, same one" }));
         await saveAll(user);
         await waitFor(() => expect(db.rows("ipas_charges")[0]).toMatchObject({ amount_php: 4000, ask_id: open.id }));
         view.unmount();

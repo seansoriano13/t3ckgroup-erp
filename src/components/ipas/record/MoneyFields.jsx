@@ -488,10 +488,11 @@ function ChargeRow({ ipas, form, row, index, saved, fresh, picked, disabled, onP
       {asking && <ChargeAskFields id={id} row={row} kinds={kinds} disabled={disabled} onPatch={onPatch} />}
       {paid && (
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
-        <PickField id={id("kindId")} label="Kind" required placeholder="Pick a kind" options={kinds} value={row.kindId} disabled={disabled || Boolean(saved)} onChange={(v) => onPatch({ kindId: v })} />
+        {/* A request is matched by its kind, so another kind of charge no longer pays the one picked. */}
+        <PickField id={id("kindId")} label="Kind" required placeholder="Pick a kind" options={kinds} value={row.kindId} disabled={disabled || Boolean(saved)} onChange={(v) => onPatch({ kindId: v, askId: "" })} />
         <Field id={id("chargedOn")} label="Date" kind="date" required={!saved} min={IPAS_DATE_MIN} max={ipasDateMax()} error={ipasDateIssue(row.chargedOn, "The charge date") ?? undefined} value={row.chargedOn} disabled={disabled} onChange={(v) => onPatch({ chargedOn: v })} />
         <ChargeMoneyBoxes id={id} row={row} saved={Boolean(saved)} disabled={disabled} onPatch={onPatch} />
-        <AttachFile label="File" url={row.attachmentUrl} disabled={disabled} missingIn="costs" onChange={(v) => onPatch({ attachmentUrl: v })} />
+        <AttachFile label="File" url={row.attachmentUrl} disabled={disabled} missingIn={saved ? "costs" : undefined} onChange={(v) => onPatch({ attachmentUrl: v })} />
         {saved && !disabled && (
           <p className="text-xs text-muted-foreground sm:col-span-4" data-testid="charge-kind-fixed">
             To change the kind, remove this charge and add it again.
