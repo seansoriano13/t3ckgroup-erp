@@ -84,6 +84,34 @@ describe("Calendar page", () => {
     return <output data-testid="path">{pathname + search}</output>;
   };
 
+  it("lists an SOR date in the day panel", async () => {
+    const user = userEvent.setup();
+    mocks.entries = [sorDateEntry()];
+    renderPage();
+    const rail = await openDayPanel(user);
+    const section = await within(rail).findByRole("region", { name: "SOR dates" });
+    const button = within(section).getByRole("button", { name: /Acme Rescue Depot/ });
+    expect(within(button).getByText("Acme Rescue Depot")).toBeInTheDocument();
+    expect(within(button).getByText("Date of Delivery · S00123")).toBeInTheDocument();
+  });
+
+  it("shows no SOR dates section on a day without one", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const rail = await openDayPanel(user);
+    await within(rail).findByRole("region", { name: "Out of office" });
+    expect(within(rail).queryByRole("region", { name: "SOR dates" })).toBeNull();
+  });
+
+  it("puts no clock time in front of an all-day SOR date in the month", async () => {
+    mocks.entries = [sorDateEntry()];
+    renderPage();
+    const cell = await screen.findByTestId(`day-${day}`);
+    const line = (await within(cell.parentElement).findByText("Acme Rescue Depot · Date of Delivery")).closest("button");
+    expect(line).not.toHaveTextContent("12a");
+    expect(line.title).toBe("Acme Rescue Depot · Date of Delivery · All day");
+  });
+
   it("shows an SOR date, all day, named after the SOR and the date, and clicking it opens the SOR", async () => {
     mocks.entries = [sorDateEntry()];
     const user = userEvent.setup();

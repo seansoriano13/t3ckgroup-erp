@@ -127,7 +127,7 @@ function Week({ fill, week, entries, selectedYmd, todayYmd, onSelectDay, onOpenD
                   variant="ghost"
                   tabIndex={-1}
                   onClick={() => onOpenEntry(e)}
-                  title={`${e.title || styleOf(e).label} · ${e.employee?.name} · ${formatEntryTime(e)}`}
+                  title={[e.title || styleOf(e).label, e.employee?.name, formatEntryTime(e)].filter(Boolean).join(' · ')}
                   data-testid="month-line"
                   data-pending={e.status === 'PENDING' || undefined}
                   // The title wins the room: the line is clipped to its own day, the time shows only on a weekday
@@ -139,7 +139,7 @@ function Week({ fill, week, entries, selectedYmd, todayYmd, onSelectDay, onOpenD
                   )}
                 >
                   <KindDot kind={e.kind} entry={e} />
-                  {i < 5 && (
+                  {i < 5 && !e.all_day && (
                     <span data-testid="month-line-time" className="hidden text-xs tabular-nums text-muted-foreground lg:inline">
                       {time12(e.starts_at)}
                     </span>
