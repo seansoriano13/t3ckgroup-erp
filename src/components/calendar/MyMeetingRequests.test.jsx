@@ -56,6 +56,18 @@ describe('MyMeetingRequests rows (#1677)', () => {
     expect(head).not.toHaveClass('flex-wrap');
   });
 
+  it('keeps half the row for the title when a Status sits beside the badge', async () => {
+    vi.spyOn(meetingRequestService, 'listMine').mockResolvedValue([
+      { ...series, series: null, series_dates: null, activity_status: 'Waiting for the customer' },
+    ]);
+    render(<MyMeetingRequests />);
+    const pill = await screen.findByTestId('activity-status-pill');
+    // Never wider than half the row; the Status goes under the badge, so the badge stays top right.
+    expect(pill.parentElement).toHaveClass('max-w-1/2', 'flex-wrap-reverse', 'justify-end');
+    expect(pill.parentElement).toHaveTextContent('Approved');
+    expect(pill).toHaveClass('max-w-[min(12rem,100%)]');
+  });
+
   it('opens the dates with the shared reveal, keeping its words', async () => {
     vi.spyOn(meetingRequestService, 'listMine').mockResolvedValue([series]);
     render(<MyMeetingRequests />);
