@@ -248,7 +248,7 @@ export default function GroupTasksPage() {
   if (isLoading) {
     return (
       <PageShell title="Group Tasks" description={description}>
-        <PageLoading label="group tasks" className="min-h-[40vh]" />
+        <PageLoading label="group tasks" className="min-h-[40svh]" />
       </PageShell>
     );
   }

@@ -1091,7 +1091,7 @@ export default function ComprehensiveChatModal({
       <DialogContent
         showCloseButton={false}
         layer="dialog-over"
-        className="p-0 gap-0 bg-card border-border shadow-2xl w-[95vw] max-w-[95vw] sm:max-w-[90vw] md:max-w-5xl h-[90vh] md:h-[85vh] rounded-2xl overflow-hidden flex flex-row border-none ring-0 outline-none"
+        className="p-0 gap-0 bg-card border-border shadow-2xl w-[95vw] max-w-[95vw] sm:max-w-[90vw] md:max-w-5xl h-[90dvh] md:h-[85dvh] rounded-2xl overflow-hidden flex flex-row border-none ring-0 outline-none"
       >
         {/* SIDEBAR: Conversation List */}
         {/* Phones: the sheet is a flex column whose children never shrink, so each

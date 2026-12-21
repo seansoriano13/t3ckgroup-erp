@@ -142,7 +142,7 @@ export default function PoLineBrowser({ lines, onToggle, onAddAll, onAddTyped, o
         placeholder="Type a PO number or an item name"
         aria-label="Find a P0 line"
       />
-      <div className="max-h-[52vh] overflow-y-auto rounded-xl border border-border bg-card p-1">
+      <div className="max-h-[52dvh] overflow-y-auto rounded-xl border border-border bg-card p-1">
         {isError && <p className="p-4 text-center text-[13px] text-muted-foreground">The P0 lines could not be loaded.</p>}
         {!isError && items.length === 0 && (
           <p className="p-4 text-center text-[13px] text-muted-foreground">{isFetching ? "Searching…" : "No live P0 lines."}</p>

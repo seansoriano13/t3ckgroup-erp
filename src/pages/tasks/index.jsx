@@ -372,7 +372,7 @@ export default function TasksPage() {
   if (isLoading) {
     return (
       <PageShell title={title} description={description}>
-        <PageLoading label="tasks" className="min-h-[40vh]" />
+        <PageLoading label="tasks" className="min-h-[40svh]" />
       </PageShell>
     );
   }

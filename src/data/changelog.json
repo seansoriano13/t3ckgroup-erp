@@ -1,6 +1,20 @@
 [
     {
         "date": "2026-12-21",
+        "time": "19:05",
+        "title": "Feels more like an app on phones",
+        "version": "1.82.0",
+        "changes": [
+            "Tapping a button on a phone no longer flashes a grey box, and taps respond straight away instead of after a short pause.",
+            "Buttons and menu items no longer stay highlighted after you tap them on a phone.",
+            "Tapping into a text box on an iPhone no longer zooms the page in. You can still pinch to zoom.",
+            "Pop-up windows and menus now fit the part of the screen you can see, so their bottom buttons are not hidden behind the browser bar.",
+            "Dragging down at the top of a list no longer pulls the whole page or reloads it.",
+            "The phone's status bar now matches the app's top bar in light and dark mode."
+        ]
+    },
+    {
+        "date": "2026-12-21",
         "time": "18:27",
         "title": "Checklist ticks stay put",
         "version": "1.81.0",

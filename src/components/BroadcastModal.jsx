@@ -198,7 +198,7 @@ export default function BroadcastModal({ isOpen, onClose }) {
       <DialogContent
         showCloseButton={false}
         layer="record"
-        className="p-0 gap-0 shadow-[0_10px_40px_-10px_rgba(79,70,229,0.15)] flex flex-col w-[620px] sm:max-w-none max-w-[95vw] max-h-[90vh] rounded-2xl overflow-hidden"
+        className="p-0 gap-0 shadow-[0_10px_40px_-10px_rgba(79,70,229,0.15)] flex flex-col w-[620px] sm:max-w-none max-w-[95vw] max-h-[90dvh] rounded-2xl overflow-hidden"
       >
         {/* ── Header ──────────────────────────────────────── */}
         <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-border/60 shrink-0">

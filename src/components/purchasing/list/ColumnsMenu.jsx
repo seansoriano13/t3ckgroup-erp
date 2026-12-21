@@ -36,7 +36,7 @@ export default function ColumnsMenu({ columns, hidden, onToggle, className }) {
       )}
     >
       {() => (
-        <div className="flex max-h-[min(60vh,24rem)] w-56 flex-col gap-1 overflow-y-auto overscroll-contain p-2" role="group" aria-label="Columns shown">
+        <div className="flex max-h-[min(60dvh,24rem)] w-56 flex-col gap-1 overflow-y-auto overscroll-contain p-2" role="group" aria-label="Columns shown">
           {columns.map((column) => (
             <FieldBox inline key={column.key} className="rounded-md px-1.5 py-1 text-[13px] hover:bg-muted">
               <Checkbox

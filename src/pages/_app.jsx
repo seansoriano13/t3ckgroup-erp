@@ -56,7 +56,7 @@ export default function AppLayout() {
 
   if (isAuthLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-mauve-2">
+      <div className="flex min-h-svh items-center justify-center bg-mauve-2">
         <PageLoading label="portal" className="py-0" />
       </div>
     );

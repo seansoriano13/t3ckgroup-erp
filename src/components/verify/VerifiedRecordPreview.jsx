@@ -130,7 +130,7 @@ export default function VerifiedRecordPreview({ token, standalone = false }) {
 
   if (isAuthLoading || loading) {
     return (
-      <div className={`flex items-center justify-center p-8 ${standalone ? 'min-h-screen bg-mauve-2' : 'min-h-[400px]'}`}>
+      <div className={`flex items-center justify-center p-8 ${standalone ? 'min-h-svh bg-mauve-2' : 'min-h-[400px]'}`}>
         <PageLoading label="record" className="py-0 text-mauve-12" />
       </div>
     );
@@ -138,7 +138,7 @@ export default function VerifiedRecordPreview({ token, standalone = false }) {
 
   if (error === "rate_limited") {
     return (
-      <div className={`flex items-center justify-center p-4 ${standalone ? 'min-h-screen bg-mauve-2' : ''}`}>
+      <div className={`flex items-center justify-center p-4 ${standalone ? 'min-h-svh bg-mauve-2' : ''}`}>
         <div role="alert" className="max-w-md w-full border border-mauve-6 bg-card rounded-md p-8 text-center text-mauve-12 shadow-sm">
           <Clock className="h-8 w-8 text-mauve-10 mx-auto mb-4" />
           <h2 className="text-xl font-bold mb-2">Too many checks</h2>
@@ -152,7 +152,7 @@ export default function VerifiedRecordPreview({ token, standalone = false }) {
 
   if (error === "not_found") {
     return (
-      <div className={`flex items-center justify-center p-4 ${standalone ? 'min-h-screen bg-mauve-2' : ''}`}>
+      <div className={`flex items-center justify-center p-4 ${standalone ? 'min-h-svh bg-mauve-2' : ''}`}>
         <div role="alert" className="max-w-md w-full border border-mauve-6 bg-card rounded-md p-8 text-center text-mauve-12 shadow-sm">
           <SearchX className="h-8 w-8 text-mauve-10 mx-auto mb-4" />
           <h2 className="text-xl font-bold mb-2">Record Not Found</h2>
@@ -232,8 +232,8 @@ export default function VerifiedRecordPreview({ token, standalone = false }) {
   );
 
   const containerClass = standalone
-    ? "min-h-screen flex items-center justify-center bg-mauve-2 p-4 md:p-8 font-sans"
-    : "w-full h-full font-sans max-h-[80vh] overflow-y-auto";
+    ? "min-h-svh flex items-center justify-center bg-mauve-2 p-4 md:p-8 font-sans"
+    : "w-full h-full font-sans max-h-[80dvh] overflow-y-auto";
 
   const cardClass = standalone
     ? "max-w-2xl w-full bg-card border border-mauve-6 rounded-md shadow-sm overflow-hidden"
