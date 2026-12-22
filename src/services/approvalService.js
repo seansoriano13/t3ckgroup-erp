@@ -93,4 +93,15 @@ export const approvalService = {
     if (error) throw error;
     return { description: data?.description ?? null, members: data?.members ?? [] };
   },
+
+  /**
+   * A time off request as its approver needs it (SIL, LWOP, Offset, Overtime, Undertime): the reason, each day's
+   * date and times, the hours, the category, the files, and for SIL and Offset the balance before and after. Answers
+   * whoever may read the request: the person who filed it, the routed head and the people who run Time off.
+   */
+  async timeOffDetail(typeKey, recordId) {
+    const { data, error } = await supabase.rpc("approval_time_off_detail", { p_type: typeKey, p_record: recordId });
+    if (error) throw error;
+    return data;
+  },
 };
