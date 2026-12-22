@@ -4,6 +4,9 @@ import { renderWithProviders } from "../test/support";
 import { MemoryRouter, useLocation } from "react-router"
 import toast from "react-hot-toast";
 import GlobalDetailManager from "./GlobalDetailManager";
+import { opportunityService } from "../services/opportunityService";
+import { taskService } from "../services/taskService";
+import { groupTaskService } from "../services/groupTaskService";
 
 vi.mock("react-hot-toast", () => ({ default: { error: vi.fn(), success: vi.fn() } }));
 
@@ -96,6 +99,50 @@ describe("GlobalDetailManager", () => {
       expect(screen.getByText("Acme CCTV Rollout")).toBeInTheDocument();
       expect(screen.getByText("Acme Corp")).toBeInTheDocument();
     });
+  });
+
+  it.each([
+    ["an SOR", "sor", "Loading SOR", opportunityService, "getOpportunityForModal"],
+    ["a Task", "task", "Loading Task", taskService, "getTaskById"],
+    ["a Group Task", "group-task", "Loading Group Task", groupTaskService, "getGroupTaskById"],
+  ])("opens %s window at once, still loading, and Close shuts it", async (_name, key, label, service, method) => {
+    service[method].mockImplementationOnce(() => new Promise(() => {}));
+    renderWithProviders(
+      <MemoryRouter initialEntries={[`/?open=${key}:22222222-2222-4222-8222-222222222222`]}>
+        <GlobalDetailManager />
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByRole("status", { name: label })).toBeInTheDocument();
+    act(() => screen.getByRole("button", { name: "Close window" }).click());
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("keeps one window from loading to loaded, so its entrance plays once", async () => {
+    let land;
+    opportunityService.getOpportunityForModal.mockImplementationOnce(() => new Promise((resolve) => { land = resolve; }));
+    renderWithProviders(
+      <MemoryRouter initialEntries={["/?open=sor:22222222-2222-4222-8222-222222222222"]}>
+        <GlobalDetailManager />
+      </MemoryRouter>
+    );
+
+    const loading = await screen.findByRole("dialog");
+    await act(async () => land({ accessLevel: "full", opportunity: MOCK_OPP }));
+    expect(await screen.findByText("Acme CCTV Rollout")).toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toBe(loading);
+  });
+
+  it("says so and closes when an SOR cannot be read", async () => {
+    opportunityService.getOpportunityForModal.mockRejectedValueOnce(new Error("Failed to fetch"));
+    renderWithProviders(
+      <MemoryRouter initialEntries={["/?open=sor:22222222-2222-4222-8222-222222222222"]}>
+        <GlobalDetailManager />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("Couldn't open this SOR"), expect.anything()));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
   it("opens the SOR named in a copied link", async () => {

@@ -471,6 +471,25 @@
 }
 
 /* --- ANIMATIONS --- */
+/* The top loading bar (RouteProgress): quick at first, then slower and slower, never reaching the end by itself. */
+@keyframes route-progress {
+  from {
+    scale: 0 1;
+  }
+
+  50% {
+    scale: 0.75 1;
+  }
+
+  to {
+    scale: 0.95 1;
+  }
+}
+
+.route-progress {
+  animation: route-progress 12s var(--ease-out-expo) forwards;
+}
+
 /* --- POPOVER / EXPAND ANIMATIONS --- */
 @keyframes popover-in {
   from {
@@ -809,6 +828,12 @@
   [data-slot="drawer-content"]:is([data-starting-style], [data-ending-style]) {
     translate: none !important;
     opacity: 0 !important;
+  }
+
+  /* The top loading bar stands still at part width and breathes instead of creeping along. */
+  .route-progress {
+    scale: 0.6 1;
+    animation: calm-pulse 2s ease-in-out infinite !important;
   }
 
   /* A loading spinner still has to show that something is happening: it fades. */

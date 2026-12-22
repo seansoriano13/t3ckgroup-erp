@@ -82,6 +82,19 @@ describe("ModalShell first focus (#1353)", () => {
   });
 });
 
+describe("ModalShell exitFirst", () => {
+  it("shuts the window first, then tells the caller", async () => {
+    const onOpenChange = vi.fn();
+    render(shell({ exitFirst: true, onOpenChange }));
+
+    await userEvent.click(screen.getByRole("button", { name: "Close window" }));
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    expect(onOpenChange).toHaveBeenCalledTimes(1);
+    // `open` never changed, so it was the shell itself that shut the window.
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+});
+
 describe("ModalShell badge", () => {
   const badge = () => document.querySelector("[data-modal-shell-badge]");
 

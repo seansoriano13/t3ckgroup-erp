@@ -29,7 +29,7 @@ import {
 import { leadSourceService } from "../../../services/leadSourceService";
 import { useOpenedTabs } from "./useSorModalData";
 import SorModalHeader from "./SorModalHeader";
-import SorWindowSkeleton from "./SorWindowSkeleton";
+import { recordWindowSkeleton } from "@/components/record/RecordWindowSkeleton";
 import LockedSorSlideOver from "../LockedSorSlideOver";
 import NoAccessSorSlideOver from "../NoAccessSorSlideOver";
 import { hiddenVisits } from "../../../utils/sorHiddenVisits";
@@ -64,6 +64,7 @@ function estimatedValueSizeClass(displayText) {
  */
 export default function SorModal({
   isOpen,
+  isLoading = false,
   onClose,
   opportunity: rawOpportunity,
   opportunityId,
@@ -75,7 +76,9 @@ export default function SorModal({
   onViewChange = null,
 }) {
   const { user } = useAuth();
-  const id = rawOpportunity?.id || opportunityId;
+  // `isLoading`: the caller is still reading the record and this viewer's access to it. With no id every
+  // query below stays off, and the window shows its loading frame.
+  const id = isLoading ? null : rawOpportunity?.id || opportunityId;
 
   // The parent's row can go stale after a save; this refetch shares the ["opportunity", id] key, so an
   // invalidate from anywhere (e.g. SorVersionUpdate) refreshes it. Read the SOR through activeOpportunity.
@@ -832,6 +835,8 @@ export default function SorModal({
   // visits, nothing else — no tabs, no chat, no edit. Returned here, after
   // every hook above has run unconditionally, so the branch never changes
   // this component's hook order.
+  const loadingWindow = () => recordWindowSkeleton({ label: "SOR", isOpen, onClose });
+  if (isLoading) return loadingWindow();
   if (!id) return null;
   if (accessLevel === "none") {
     return <NoAccessSorSlideOver isOpen={isOpen} onClose={onClose} contact={accessContact} />;
@@ -841,7 +846,7 @@ export default function SorModal({
   }
 
   // The record is still on the way: show the window's frame at once, not a blank panel (#904).
-  if (!opportunity) return <SorWindowSkeleton isOpen={isOpen} onClose={onClose} />;
+  if (!opportunity) return loadingWindow();
 
   // ADR 0021 / #297: only a full-access caller may move the Stage — a
   // Participant never could (`sor_guard_stage_move` requires 'full'), and a
@@ -1066,6 +1071,7 @@ export default function SorModal({
 
   return (
     <Dialog
+      key="window"
       open={isOpen}
       onOpenChange={(open, details) => {
         if (open) return;

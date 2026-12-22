@@ -23,7 +23,7 @@ function TechnicalWindow() {
   const sorNumber = rows?.find((row) => row.opportunityId === id)?.sorNumber ?? "SOR";
 
   return (
-    <ModalShell open onOpenChange={(next) => !next && navigate("/technical")} size="record" crumbs={["Technical", sorNumber]}>
+    <ModalShell open exitFirst onOpenChange={(next) => !next && navigate("/technical")} size="record" crumbs={["Technical", sorNumber]}>
       <TechnicalSheet opportunityId={id} onBack={() => navigate("/technical")} />
     </ModalShell>
   );

@@ -886,7 +886,7 @@ function IpasPage({ onClose }) {
 
   if (isLoading || isError || !ipas) {
     return (
-      <ModalShell open onOpenChange={(next) => !next && onClose()} size="record" crumbs={["IPAS"]}>
+      <ModalShell open exitFirst onOpenChange={(next) => !next && onClose()} size="record" crumbs={["IPAS"]}>
         {isLoading ? (
           <PageLoading label="IPAS" />
         ) : isError ? (
@@ -1141,6 +1141,7 @@ function IpasPage({ onClose }) {
     <>
       <ModalShell
         open
+        exitFirst
         onOpenChange={(next) => !next && onClose()}
         size="record"
         crumbs={["IPAS", ipas.number]}

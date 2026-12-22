@@ -26,7 +26,7 @@ import ReopenButton from "../ReopenButton";
 import { isLostCode, isWonCode } from "../../../constants/sor";
 import { lostStagesOfFlow } from "../../../constants/salesFlow";
 import FlowStageControl from "../FlowStageControl";
-import { stagePickerClass } from "../../../constants/stageColors";
+import { stageColorDot, stagePickerClass } from "../../../constants/stageColors";
 import FlowVersionBadge from "../FlowVersionBadge";
 import SorVersionUpdate from "../SorVersionUpdate";
 import StageRibbonScroller from "../StageRibbonScroller";
@@ -185,7 +185,7 @@ export default function SorModalHeader({
                   "relative h-full focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-current flex-none rounded-none px-6 text-xs font-bold tracking-wider uppercase",
                   moveDisabled ? "cursor-default" : "cursor-pointer",
                   isCompleted && classes.completed,
-                  isCurrent && cn(classes.current, "shadow-inner"),
+                  isCurrent && classes.current,
                   isUpcoming && classes.upcoming,
                   stageMutation.isPending && "pointer-events-none opacity-50",
                 )}
@@ -205,7 +205,7 @@ export default function SorModalHeader({
                     index === lastIndex && "pl-3",
                   )}
                 >
-                  {isCurrent && <div className="size-1.5 shrink-0 rounded-full bg-white" />}
+                  <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", isCurrent ? "bg-current" : stageColorDot(tone))} />
                   {s.label}
                 </span>
               </Button>

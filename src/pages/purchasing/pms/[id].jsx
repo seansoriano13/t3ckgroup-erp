@@ -63,6 +63,7 @@ function PmsWindow() {
   return (
     <ModalShell
       open
+      exitFirst
       onOpenChange={(next) => !next && close()}
       size="record"
       crumbs={["PMS", headerLabel(opportunity)]}

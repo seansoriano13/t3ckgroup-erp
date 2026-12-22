@@ -3,6 +3,7 @@ import { Navigate, Outlet, useLocation } from "react-router";
 import { routeTitle } from "../lib/routeTitle";
 import { useUsageTracker } from "../hooks/useUsageTracker";
 import SideNav from "../components/SideNav";
+import RouteProgress from "../components/RouteProgress";
 import { useAuth } from "../context/AuthContext";
 import { isResetPasswordPath } from "../lib/recoveryLink";
 import ChangelogModal from "../components/ChangelogModal";
@@ -78,6 +79,7 @@ export default function AppLayout() {
 
   return (
     <div className="flex h-dvh flex-col md:flex-row bg-mauve-2 font-sans overflow-hidden">
+      <RouteProgress />
       {!calendarFullScreen && <SideNav />}
       <ChangelogModal />
 

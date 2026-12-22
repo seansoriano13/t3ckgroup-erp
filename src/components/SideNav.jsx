@@ -555,10 +555,11 @@ export default function SideNav() {
                           end={!!navLink.exactMatch}
                           onClick={() => setIsMobileOpen(false)}
                           title={navLink.label}
-                          className={({ isActive }) =>
+                          className={({ isActive, isPending }) =>
                             `flex gap-3 laptop:gap-2 items-center px-3 laptop:px-2 py-2 laptop:py-1.5 rounded-md transition-colors ${collapsed ? "md:justify-center md:px-2" : ""} ${isActive
                               ? "bg-sidebar-accent text-sidebar-primary shadow-sm"
-                              : "hover:text-sidebar-foreground hover:bg-sidebar-accent/50 text-sidebar-foreground/80"
+                              // Clicked, still on the way: marked at once, so the click is seen to land.
+                              : isPending ? "bg-sidebar-accent text-sidebar-foreground" : "hover:text-sidebar-foreground hover:bg-sidebar-accent/50 text-sidebar-foreground/80"
                             }`
                           }
                         >

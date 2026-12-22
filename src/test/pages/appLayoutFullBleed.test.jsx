@@ -9,6 +9,8 @@ import { leaveCalendarFullScreen, toggleCalendarFullScreen, useCalendarFullScree
 import * as AuthContext from "../../context/AuthContext";
 
 // The release popup would otherwise open over the page and hide it from the queries.
+// The loading bar reads the data router, which these tests do not mount.
+vi.mock("../../components/RouteProgress", () => ({ default: () => null }));
 vi.mock("../../components/ChangelogModal", () => ({ default: () => null }));
 
 // Issue #206 — the register joins the full-bleed routes (a board/list you pan
