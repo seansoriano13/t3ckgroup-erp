@@ -36,7 +36,7 @@ export default function LogTaskAssignmentBar({
 
   return (
     <div
-      className="flex flex-col gap-4 py-4 border-t border-mauve-3/40 animate-content-in stagger-4 relative z-10"
+      className="flex flex-col gap-4 py-4 border-t border-mauve-3/40 relative z-10"
       ref={assignmentRef}
     >
       {/* ORGANIZATION SECTION (HR only) */}

@@ -1,3 +1,4 @@
+import { FILL_CLASS, fillStyleFromPercent } from "@/utils/progressFill";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
@@ -98,7 +99,7 @@ export function Meter({ value, max = 100, color = "var(--mauve-12)" }) {
   const width = max > 0 ? Math.min(100, (value / max) * 100) : 0;
   return (
     <span className="block h-1.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden>
-      <span className="block h-full rounded-full transition-[width] duration-500 ease-out" style={{ width: `${Math.max(width, value > 0 ? 1.5 : 0)}%`, background: color }} />
+      <span className={`block ${FILL_CLASS}`} style={{ ...fillStyleFromPercent(Math.max(width, value > 0 ? 1.5 : 0)), background: color }} />
     </span>
   );
 }
@@ -107,7 +108,7 @@ export function Meter({ value, max = 100, color = "var(--mauve-12)" }) {
 export function SplitBar({ parts, className }) {
   return (
     <span className={cn("flex h-1.5 w-full gap-0.5 overflow-hidden rounded-full bg-muted", className)} aria-hidden>
-      {parts.map((p) => <span key={p.key} className="h-full transition-[width] duration-300" style={{ width: `${p.percent}%`, background: p.color }} />)}
+      {parts.map((p) => <span key={p.key} className="h-full" style={{ width: `${p.percent}%`, background: p.color }} />)}
     </span>
   );
 }

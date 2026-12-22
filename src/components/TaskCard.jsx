@@ -1,4 +1,6 @@
 import { scrollIntoViewGently } from "@/utils/scroll";
+import { FILL_CLASS, fillStyle } from "@/utils/progressFill";
+import Reveal from "@/components/record/Reveal";
 import { useState, memo, useEffect, useRef } from "react"
 import {
   Clock,
@@ -238,7 +240,7 @@ const TaskCard = memo(({ task: serverTask, onView, onSilentUpdate, searchTerm })
     <div
       ref={cardRef}
       onClick={onView}
-      className={`bg-card p-5 rounded-2xl border hover:shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:-translate-y-1 transition-all group flex flex-col h-full cursor-pointer relative ${
+      className={`bg-card p-5 rounded-2xl border hover:shadow-[0_8px_30px_rgb(0,0,0,0.04)] transition-[box-shadow,border-color,background-color] group flex flex-col h-full cursor-pointer relative ${
         isOwnerOverdue
           ? "border-amber-500/40 ring-1 ring-amber-500/20"
           : "border-border"
@@ -329,7 +331,7 @@ const TaskCard = memo(({ task: serverTask, onView, onSilentUpdate, searchTerm })
                 <div
                   key={i}
                   onClick={(e) => handleItemClick(e, i)}
-                  className={`flex items-center gap-2.5 py-1.5 px-3 rounded-xl transition-all duration-300 border text-[12px] ${
+                  className={`flex items-center gap-2.5 py-1.5 px-3 rounded-xl transition-[opacity,background-color,border-color] duration-150 border text-[12px] ${
                     isDisabled
                       ? "cursor-not-allowed"
                       : "cursor-pointer hover:opacity-80"
@@ -364,22 +366,13 @@ const TaskCard = memo(({ task: serverTask, onView, onSilentUpdate, searchTerm })
 
             {/* Expandable remaining items */}
             {hiddenItems.length > 0 && (
-              <div
-                className="overflow-hidden transition-all duration-300 ease-in-out"
-                style={{
-                  maxHeight: isExpanded
-                    ? `${hiddenItems.length * 44}px`
-                    : "0px",
-                  opacity: isExpanded ? 1 : 0,
-                  marginTop: isExpanded ? "6px" : "0px",
-                }}
-              >
+              <Reveal open={isExpanded} className="pt-1.5">
                 <div className="space-y-1.5">
                   {hiddenItems.map((item, i) => (
                     <div
                       key={i + previewItems.length}
                       onClick={(e) => handleItemClick(e, i + previewItems.length)}
-                      className={`flex items-center gap-2.5 py-1.5 px-3 rounded-xl transition-all duration-300 border text-[12px] ${
+                      className={`flex items-center gap-2.5 py-1.5 px-3 rounded-xl transition-[opacity,background-color,border-color] duration-150 border text-[12px] ${
                         isDisabled
                           ? "cursor-not-allowed"
                           : "cursor-pointer hover:opacity-80"
@@ -411,7 +404,7 @@ const TaskCard = memo(({ task: serverTask, onView, onSilentUpdate, searchTerm })
                     </div>
                   ))}
                 </div>
-              </div>
+              </Reveal>
             )}
 
             {/* See more / See less button & Minimal Progress Indicator */}
@@ -444,13 +437,8 @@ const TaskCard = memo(({ task: serverTask, onView, onSilentUpdate, searchTerm })
               <div className="flex items-center gap-2 max-w-[170px]">
                 <div className="w-16 h-1.5 rounded-full bg-mauve-3 overflow-hidden shrink-0">
                   <div
-                    className="h-full rounded-full bg-green-8 transition-all duration-500"
-                    style={{
-                      width:
-                        totalItems > 0
-                          ? `${(checkedItems / totalItems) * 100}%`
-                          : "0%",
-                    }}
+                    className={`${FILL_CLASS} bg-green-8`}
+                    style={fillStyle(totalItems > 0 ? checkedItems / totalItems : 0)}
                   />
                 </div>
                 <span className="text-[10px] font-bold text-muted-foreground shrink-0 tabular-nums">

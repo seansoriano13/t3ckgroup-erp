@@ -1,3 +1,4 @@
+import { FILL_CLASS, fillStyle } from "@/utils/progressFill";
 import { useState, useCallback, useEffect, useMemo, useContext, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import * as dagre from "@dagrejs/dagre";
@@ -2154,10 +2155,8 @@ function FlowCanvasInner() {
               className="h-2 w-full overflow-hidden rounded-full bg-muted"
             >
               <div
-                className="h-full rounded-full bg-foreground transition-[width] duration-300"
-                style={{
-                  width: `${moveProgress?.total ? (moveProgress.done / moveProgress.total) * 100 : 0}%`,
-                }}
+                className={`${FILL_CLASS} bg-foreground`}
+                style={fillStyle(moveProgress?.total ? moveProgress.done / moveProgress.total : 0)}
               />
             </div>
             <p className="text-sm text-muted-foreground">

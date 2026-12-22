@@ -158,7 +158,7 @@ const TaskFooter = ({ actions, permissions, state }) => {
                   <div className="text-label uppercase tracking-widest font-bold text-blue-10 flex items-center gap-1.5 px-2 max-sm:hidden">
                     <Clock size={16} />
                     {state.isDelayed ? (
-                      <span className="text-destructive animate-pulse">
+                      <span className="text-destructive">
                         DELAYED
                       </span>
                     ) : (

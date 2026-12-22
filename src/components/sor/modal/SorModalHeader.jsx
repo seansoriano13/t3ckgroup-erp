@@ -205,7 +205,7 @@ export default function SorModalHeader({
                     index === lastIndex && "pl-3",
                   )}
                 >
-                  {isCurrent && <div className="size-1.5 shrink-0 animate-pulse rounded-full bg-white" />}
+                  {isCurrent && <div className="size-1.5 shrink-0 rounded-full bg-white" />}
                   {s.label}
                 </span>
               </Button>

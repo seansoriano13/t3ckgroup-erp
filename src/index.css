@@ -572,23 +572,7 @@
 }
 
 .animate-content-in {
-  animation: content-in 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.stagger-1 {
-  animation-delay: 0.1s;
-}
-
-.stagger-2 {
-  animation-delay: 0.15s;
-}
-
-.stagger-3 {
-  animation-delay: 0.2s;
-}
-
-.stagger-4 {
-  animation-delay: 0.25s;
+  animation: content-in 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 /* --- SCROLLBAR UTILITIES --- */

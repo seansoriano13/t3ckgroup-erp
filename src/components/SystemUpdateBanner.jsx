@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import { Button } from "./ui/button";
+import Reveal from "@/components/record/Reveal";
 import { cn } from "@/lib/utils";
 
 const TYPE_OPTIONS = [
@@ -101,11 +102,7 @@ function BannerItem({ update }) {
         </div>
 
         {/* Collapsible content */}
-        <div
-          className={`overflow-hidden transition-all duration-300 ease-in-out text-xs text-foreground/80 leading-relaxed ${
-            isMinimized ? "max-h-0 opacity-0" : "max-h-[500px] opacity-100"
-          }`}
-        >
+        <Reveal open={!isMinimized} className="text-xs text-foreground/80 leading-relaxed">
           <ReactMarkdown
             components={{
               p: ({ ...props }) => <p className="mb-2 last:mb-0" {...props} />,
@@ -120,7 +117,7 @@ function BannerItem({ update }) {
           >
             {update.content}
           </ReactMarkdown>
-        </div>
+        </Reveal>
       </div>
     </div>
   );
