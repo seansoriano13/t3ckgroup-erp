@@ -219,7 +219,7 @@
 
   /* PROPERTY PILL */
   .property-pill {
-    @apply flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border border-border bg-card text-muted-foreground text-[12px] font-medium transition-all hover:bg-muted hover:text-foreground cursor-pointer;
+    @apply flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border border-border bg-card text-muted-foreground text-[12px] font-medium transition-[color,background-color,border-color,box-shadow] hover:bg-muted hover:text-foreground cursor-pointer;
   }
 
   .property-pill.active {
@@ -294,7 +294,7 @@
   line-height: 2rem !important;
   margin: 0.2rem !important;
   border-radius: 8px !important;
-  transition: all 0.2s ease;
+  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -329,7 +329,22 @@
 
 .react-datepicker-popper {
   z-index: var(--z-index-popover) !important;
-  animation: popover-in 0.15s ease-out;
+  animation: popover-in 0.15s var(--ease-out-expo);
+  transform-origin: top left;
+}
+
+/* The popper opens above or to the right-hand side of its input: grow from that corner (#1772). */
+.react-datepicker-popper[data-placement^="top"] {
+  animation-name: popover-in-up;
+  transform-origin: bottom left;
+}
+
+.react-datepicker-popper[data-placement$="end"] {
+  transform-origin: top right;
+}
+
+.react-datepicker-popper[data-placement^="top"][data-placement$="end"] {
+  transform-origin: bottom right;
 }
 
 .react-datepicker__triangle {
@@ -410,7 +425,7 @@
   line-height: 34px !important;
   font-size: 0.75rem !important;
   color: var(--mauve-11) !important;
-  transition: all 0.2s ease !important;
+  transition: color 0.2s ease, background-color 0.2s ease !important;
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -499,8 +514,29 @@
   }
 }
 
+/* Upward menus (opened above their trigger) rise out of it instead of dropping toward it (#1773). */
+@keyframes popover-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.97);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Menus grow from the corner nearest their trigger. A Base UI popup supplies --transform-origin; the shared
+   Dropdown and the other hand-placed menus set --popover-origin from their side and alignment (#1772). */
 .popover-enter {
-  animation: popover-in 0.15s ease-out;
+  animation: popover-in 0.15s var(--ease-out-expo);
+  transform-origin: var(--transform-origin, var(--popover-origin, top left));
+}
+
+.popover-enter-up {
+  animation-name: popover-in-up;
+  transform-origin: var(--transform-origin, var(--popover-origin, bottom left));
 }
 
 @keyframes slide-down-in {

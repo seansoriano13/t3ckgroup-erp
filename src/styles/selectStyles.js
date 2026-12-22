@@ -103,7 +103,7 @@ export const sidebarSelectStyles = {
     padding: "0px 8px",
   }),
   indicatorSeparator: () => ({ display: "none" }),
-  menu: (base) => ({
+  menu: (base, state) => ({
     ...base,
     backgroundColor: "var(--sidebar)",
     border: "1px solid var(--sidebar-border)",
@@ -112,8 +112,9 @@ export const sidebarSelectStyles = {
     overflow: "hidden",
     zIndex: layerZ("popover"),
     marginTop: "4px",
-    animation: "popover-in 0.15s ease-out forwards",
-    transformOrigin: "top",
+    // A menu that flips above its field grows from its bottom edge and rises (#1795).
+    animation: `${state.placement === "top" ? "popover-in-up" : "popover-in"} 0.15s var(--ease-out-expo) forwards`,
+    transformOrigin: state.placement === "top" ? "bottom" : "top",
   }),
   option: (base, state) => ({
     ...base,
@@ -201,9 +202,9 @@ export const inlineSelectStyles = (isFilled) => ({
 // Tailwind-based classNames for react-select (Secondary/Administrative style)
 export const secondarySelectClassNames = {
   control: (state) =>
-    `min-h-[36px] w-full bg-mauve-1 border ${state.isFocused ? "border-mauve-6 ring-1 ring-mauve-6" : "border-mauve-4"} hover:border-mauve-5 rounded-lg px-2 shadow-sm transition-all cursor-pointer`,
-  menu: () =>
-    `mt-1 bg-mauve-1 border border-mauve-4 rounded-lg shadow-xl overflow-hidden popover-enter`,
+    `min-h-[36px] w-full bg-mauve-1 border ${state.isFocused ? "border-mauve-6 ring-1 ring-mauve-6" : "border-mauve-4"} hover:border-mauve-5 rounded-lg px-2 shadow-sm transition-[border-color,box-shadow] cursor-pointer`,
+  menu: (state) =>
+    `mt-1 bg-mauve-1 border border-mauve-4 rounded-lg shadow-xl overflow-hidden popover-enter ${state.placement === "top" ? "popover-enter-up [--popover-origin:bottom]" : "[--popover-origin:top]"}`,
   menuList: () => `p-1`,
   option: (state) =>
     `px-3 py-1.5 cursor-pointer transition-colors rounded-md !text-[13px] ${state.isFocused
