@@ -18,7 +18,8 @@ const bytesFor = (file) => Buffer.from(file.path ? file.path.slice(0, 5).padEnd(
 const downloader = () => vi.fn(async (file) => ({ bytes: bytesFor(file), type: "text/plain" }))
 const run = (store, files, download = downloader(), extra = {}) =>
   runFileCopy({ store, passphrase: PASS, files, download, ...extra })
-const indexOf = (store) => JSON.parse(unlockBytes(store.objects.get(INDEX_KEY), PASS))
+const indexIn = (store, key) => JSON.parse(unlockBytes(store.objects.get(key), PASS))
+const indexOf = (store) => indexIn(store, INDEX_KEY)
 
 const sources = () => [
   ...supabaseFiles([stored("secret-name-one.pdf"), stored("secret-name-two.pdf")]),
@@ -228,5 +229,36 @@ describe("the mark a finished run leaves", { timeout: 60000 }, () => {
     await run(store, [])
     store.objects.delete(INDEX_KEY)
     await expect(run(store, sources())).resolves.toEqual({ copied: 3 })
+  })
+})
+
+describe("keeping the index", { timeout: 60000 }, () => {
+  const now = new Date("2027-01-31T18:17:00Z")
+  const DATED = "daily/20270131T181700Z.files-index.json.enc"
+
+  it("keeps a dated locked copy where the 30 day rule expires it, even when nothing changed", async () => {
+    const store = memoryStore()
+    await run(store, sources(), downloader(), { now })
+    expect(indexIn(store, DATED)).toEqual(indexOf(store))
+    await run(store, sources(), downloader(), { now: new Date("2027-02-01T18:17:00Z") })
+    expect(indexIn(store, "daily/20270201T181700Z.files-index.json.enc")).toEqual(indexOf(store))
+  })
+
+  it("fails when the saved index does not open back to what was saved", async () => {
+    const store = memoryStore()
+    const get = store.get
+    store.get = async (key) => (key === INDEX_KEY ? lockBytes(Buffer.from("{}"), PASS) : get(key))
+    await expect(run(store, sources(), downloader(), { now })).rejects.toThrow("index does not open back")
+    expect(store.objects.has(DATED)).toBe(false)
+  })
+
+  it.each([
+    ["is damaged", (store) => store.objects.set(INDEX_KEY, Buffer.from("junk"))],
+    ["is missing", (store) => store.objects.delete(INDEX_KEY)],
+  ])("says a dated copy can be used when the index %s", async (_, spoil) => {
+    const store = memoryStore()
+    await run(store, sources())
+    spoil(store)
+    await expect(run(store, sources())).rejects.toThrow("dated copy under daily/")
   })
 })

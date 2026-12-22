@@ -5,16 +5,19 @@
  */
 import { lockBytesAsync, sha256, unlockBytes, unlockBytesAsync } from "./backupLock.mjs"
 import { SafeError } from "./backupSettings.mjs"
+import { stampFor } from "./backupHealth.mjs"
 
 export const INDEX_KEY = "files/index.json.enc"
 /** When a run last finished successfully, so the noon check can tell. Outside files/: it is not a copy. */
 export const FINISHED_KEY = "status/files-last-run.json"
 const SAVE_EVERY = 100
 
+const USE_DATED = "A dated copy under daily/ can be used: put the newest one that opens back as files/index.json.enc."
+
 /** The index in storage. Never a fresh one while anything is already there: it could not be rebuilt. */
 export async function openIndex({ store, passphrase, stored }) {
   if (!stored.has(INDEX_KEY)) {
-    if (stored.size) throw new SafeError("Copied files are in storage but their index is missing. Nothing was changed.")
+    if (stored.size) throw new SafeError(`Copied files are in storage but their index is missing. Nothing was changed. ${USE_DATED}`)
     return { version: 1, files: {} }
   }
   const locked = await store.get(INDEX_KEY)
@@ -24,7 +27,7 @@ export async function openIndex({ store, passphrase, stored }) {
   } catch {
     // said below
   }
-  throw new SafeError("The file index in storage cannot be opened: wrong password or damaged. Nothing was changed.")
+  throw new SafeError(`The file index in storage cannot be opened: wrong password or damaged. Nothing was changed. ${USE_DATED}`)
 }
 
 export async function filesFinishedAt(store) {
@@ -158,7 +161,17 @@ export async function runFileCopy({ store, passphrase, files, download, concurre
   const reported = neverStored.filter((entry) => entry.lost).length
   const neverCopied = neverStored.filter((entry) => !entry.lost)
   for (const entry of neverCopied) entry.lost = today // said once, so the daily alarm keeps meaning something
-  if (changed || neverCopied.length) await save()
+  await save()
+  // Read back, then kept by date: a bad index could not be rebuilt, and daily/ expires the old ones.
+  const kept = await store.get(INDEX_KEY)
+  let opened
+  try {
+    opened = unlockBytes(kept, passphrase).toString()
+  } catch {
+    opened = null
+  }
+  if (opened !== JSON.stringify(index)) throw new SafeError(`The saved file index does not open back to what was saved. ${USE_DATED}`)
+  await store.put(`daily/${stampFor(now)}.files-index.json.enc`, kept)
   if (reported) log(`Never copied and no longer in the app, reported before: ${reported}.`)
 
   for (const [source, { files: n, bytes }] of Object.entries(copied)) log(`Copied from ${source}: ${n} files, ${bytes} bytes.`)

@@ -43,6 +43,11 @@ describe("storage health", () => {
     expect(health(objects, hoursAgo(34))).toEqual(["The files copy last finished successfully 34 hours ago."])
   })
 
+  it("does not take the dated file index for a database copy", () => {
+    const index = stored(`daily/${stampFor(hoursAgo(0))}.files-index.json.enc`, 1)
+    expect(health([...daily(25), ...daily(1), ...month(), index])).toEqual([])
+  })
+
   it("names the month as Manila sees it", () => {
     expect(manilaMonth(NOW)).toBe("2027-02")
   })
