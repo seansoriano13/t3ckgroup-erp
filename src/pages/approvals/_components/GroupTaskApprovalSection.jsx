@@ -16,6 +16,7 @@ import { isStaleSince, resolveApprovalShortcut } from "../../../utils/approvalQu
 import { ApprovalChain, DetailRow, DetailSection, NotePresets, PersonChip } from "@/components/ui/DetailParts";
 import { SlideOverBody, SlideOverFooter } from "@/components/ui/SlideOver";
 import { ApprovalTable } from "./ApprovalTable";
+import { useSheetOpenMode } from "./useSheetOpenMode";
 import { ApprovalSheet } from "./ApprovalSheet";
 import { NOTE_PRESETS } from "./approvalUi";
 import { APPROVE_CLASS } from "@/components/ui/approveClass";
@@ -188,6 +189,7 @@ export default function GroupTaskApprovalSection({ searchTerm = "", onClearSearc
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const { recordId, open: openRecord, step: stepRecord, close: closeRecord } = useRecordParam();
+  const { instant, openItem } = useSheetOpenMode(openRecord);
 
   const { data: groupTasks = [], isLoading, isError, refetch } = useQuery({
     queryKey: ["groupTasksForHR"],
@@ -230,13 +232,13 @@ export default function GroupTaskApprovalSection({ searchTerm = "", onClearSearc
         items={items}
         queueIcon={QUEUE.icon}
         personLabel="Created by"
-        onOpen={(item) => openRecord(item.id)}
+        onOpen={openItem}
         searchTerm={searchTerm}
         filtered={groupTasks.some((t) => t.status === "HR_PENDING")}
         onClearFilters={onClearSearch}
         keyboard={!open}
         renderRowAction={(item) => (
-          <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => openRecord(item.id)}>
+          <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => openItem(item)}>
             Verify
           </Button>
         )}
@@ -244,6 +246,7 @@ export default function GroupTaskApprovalSection({ searchTerm = "", onClearSearc
       />
 
       <ApprovalSheet
+        instant={instant}
         item={open}
         queueLabel={QUEUE.label}
         queueIcon={QUEUE.icon}

@@ -25,6 +25,7 @@ import { APPROVAL_QUEUES, useApprovalQueues } from "../_components/useApprovalQu
 import { ApprovalCenterError, ApprovalCenterLayout, ApprovalCenterLoading } from "../_components/ApprovalCenterLayout";
 import { ApprovalToolbar, PillFilter, SelectionBar } from "../_components/ApprovalToolbar";
 import { ApprovalTable } from "../_components/ApprovalTable";
+import { useSheetOpenMode } from "../_components/useSheetOpenMode";
 import { ApprovalSheet } from "../_components/ApprovalSheet";
 import { TaskReview } from "../_components/TaskReview";
 import { APPROVE_CLASS } from "@/components/ui/approveClass";
@@ -69,6 +70,7 @@ function TaskApprovalsQueue() {
 
   const [view, setView] = useState("ALL");
   const { recordId, open: openRecord, step: stepRecord, close: closeRecord } = useRecordParam();
+  const { instant, openItem } = useSheetOpenMode(openRecord);
   const [viewTask, setViewTask] = useState(null);
   const [selectedIds, setSelectedIds] = useState([]);
   const [bulkGrade, setBulkGrade] = useState(null);
@@ -471,7 +473,7 @@ function TaskApprovalsQueue() {
             <ApprovalTable
               items={items}
               queueIcon={QUEUE.icon}
-              onOpen={(item) => openRecord(item.id)}
+              onOpen={openItem}
               selectable
               selectedIds={selectedIds}
               onToggle={(id) => setSelectedIds((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]))}
@@ -503,7 +505,7 @@ function TaskApprovalsQueue() {
                       size="icon-sm"
                       aria-label={`Grade ${item.title}`}
                       className="rounded-lg bg-card text-muted-foreground max-md:size-10"
-                      onClick={() => openRecord(item.id)}
+                      onClick={() => openItem(item)}
                     >
                       <ArrowUpRight size={13} />
                     </Button>
@@ -555,6 +557,7 @@ function TaskApprovalsQueue() {
       </SelectionBar>
 
       <ApprovalSheet
+        instant={instant}
         item={open}
         queueLabel={queueOf(open?.queue).label}
         queueIcon={queueOf(open?.queue).icon}

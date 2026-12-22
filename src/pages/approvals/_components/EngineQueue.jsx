@@ -20,6 +20,7 @@ import { ApprovalCenterError, ApprovalCenterLoading } from "./ApprovalCenterLayo
 import { useQueueHeading } from "./useQueueHeading";
 import { ApprovalToolbar, PillFilter } from "./ApprovalToolbar";
 import { ApprovalTable } from "./ApprovalTable";
+import { useSheetOpenMode } from "./useSheetOpenMode";
 import { ApprovalSheet } from "./ApprovalSheet";
 import { EngineReview } from "./EngineReview";
 
@@ -46,6 +47,7 @@ export function EngineQueue({ typeKey = null, typeKeys = null }) {
   const [person, setPerson] = useState("ALL");
   const [type, setType] = useState("ALL");
   const { recordId, open: openRecord, step: stepRecord, close: closeRecord } = useRecordParam();
+  const { instant, openItem } = useSheetOpenMode(openRecord);
   const [, setParams] = useSearchParams();
   const navigate = useNavigate();
   // A record with a page of its own (#1514) opens by route; the rest open as a window over this page.
@@ -214,7 +216,7 @@ export function EngineQueue({ typeKey = null, typeKeys = null }) {
           }}
           queueIcon={narrowed?.icon ?? Inbox}
           personLabel={narrowed?.personLabel ?? "Asked by"}
-          onOpen={(item) => openRecord(item.id)}
+          onOpen={openItem}
           searchTerm={search}
           keyboard={!open}
           paginate
@@ -225,7 +227,7 @@ export function EngineQueue({ typeKey = null, typeKeys = null }) {
               <>
                 {(def?.labels?.declined || oneClick.includes("declined")) && (
                   <Tooltip content={def.labels?.declined ?? "Decline"}>
-                    <Button variant="outline" size="icon-sm" aria-label={`Decline ${item.title}`} disabled={answer.isPending} onClick={() => openRecord(item.id)}>
+                    <Button variant="outline" size="icon-sm" aria-label={`Decline ${item.title}`} disabled={answer.isPending} onClick={() => openItem(item)}>
                       <X size={14} />
                     </Button>
                   </Tooltip>
@@ -255,6 +257,7 @@ export function EngineQueue({ typeKey = null, typeKeys = null }) {
       </PageShell>
 
       <ApprovalSheet
+        instant={instant}
         item={open}
         queueLabel={openItemDef?.label ?? "Approvals"}
         queueIcon={openItemDef?.icon ?? Inbox}
