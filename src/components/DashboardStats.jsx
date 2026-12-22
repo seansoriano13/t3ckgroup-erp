@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "../context/AuthContext.jsx";
 import { taskService } from "../services/taskService.js";
 import { TASK_STATUS } from "../constants/status.js";
+import { selectTasksWaitingOn } from "../utils/approvalQueue.js";
 import { useNavigate } from "react-router";
 import ReportFigure from "./ui/ReportFigure.jsx";
 import TaskStatusBreakdown from "./TaskStatusBreakdown.jsx";
@@ -28,7 +29,21 @@ export default function DashboardStats({ selectedRange }) {
     enabled: !!user?.id,
   });
 
-  const isLoading = isTasksLoading;
+  // The headline counts every task waiting on this person, from any month, off
+  // the same list and rule as the sidebar badge and the Needs me today strip
+  // (same query key, so it is read once). It used to count only the picked
+  // month and only the head's own department, so it disagreed with the strip.
+  const { data: approvalCandidates = [], isLoading: isWaitingLoading } = useQuery({
+    queryKey: ["dashboardTasks", user?.id, "approvalCandidates"],
+    queryFn: () => taskService.getApprovalCandidates(),
+    enabled: !!user?.id && isManagement,
+  });
+  const waitingOnMe = useMemo(
+    () => selectTasksWaitingOn(approvalCandidates, user).length,
+    [approvalCandidates, user],
+  );
+
+  const isLoading = isTasksLoading || isWaitingLoading;
 
   const stats = useMemo(() => {
     // 1. Filter tasks for ONLY this date range, EXCLUDING Super Admin
@@ -219,9 +234,13 @@ export default function DashboardStats({ selectedRange }) {
   if (isHr) {
     return layout(
       <ReportFigure
-        label="Waiting on HR"
-        figure={stats.hrPendingVerification}
-        note="Completed tasks waiting for HR to verify"
+        label={isHead ? "Waiting on you" : "Waiting on HR"}
+        figure={waitingOnMe}
+        note={
+          isHead
+            ? "Tasks waiting for your grade or HR's check, from any month"
+            : "Graded tasks waiting for HR to verify, from any month"
+        }
       />,
       [
         { label: "Incomplete", value: stats.hrInProgress, sub: "Still being logged", className: "bg-mauve-a7", onClick: toTasks(TASK_STATUS.INCOMPLETE) },
@@ -238,8 +257,8 @@ export default function DashboardStats({ selectedRange }) {
     return layout(
       <ReportFigure
         label="Waiting on you"
-        figure={stats.teamAwaitingApproval}
-        note="Team tasks waiting for your review"
+        figure={waitingOnMe}
+        note="Tasks waiting for your grade, from any month"
       />,
       [
         { label: "Incomplete", value: stats.teamInProgress, sub: "Still being logged", className: "bg-mauve-a7", onClick: toTasks(TASK_STATUS.INCOMPLETE) },

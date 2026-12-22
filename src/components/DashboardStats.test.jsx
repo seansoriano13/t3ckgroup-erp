@@ -6,6 +6,7 @@ import { screen, within } from "@testing-library/react"
 import { MemoryRouter } from "react-router"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import DashboardStats from "./DashboardStats.jsx"
+import NeedsMeToday from "./NeedsMeToday.jsx"
 import { renderWithProviders } from "@/test/support"
 import { makeEmployee, makeTask } from "@/test/factories"
 
@@ -81,5 +82,59 @@ describe("DashboardStats", () => {
     expect(await screen.findByText(/tasks · Dec 2026/)).toHaveTextContent("8 tasks · Dec 2026")
     expect(await countOf("Pending HR")).toBe("1")
     expect(await countOf("HR verified")).toBe("2")
+  })
+})
+
+// The headline is what waits on this person now, from any month: the same
+// number as the Needs me today strip above it and the sidebar badge.
+describe("DashboardStats headline", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-22T10:00:00+08:00") })
+    return () => vi.useRealTimers()
+  })
+
+  const headline = async (label) => {
+    const p = await screen.findByText(label, { selector: "p" })
+    return p.nextElementSibling.textContent
+  }
+
+  it("Head: counts tasks from earlier months and from other departments that report to them", async () => {
+    const head = makeEmployee({ name: "Sales Head", department: "SALES", is_head: true })
+    const own = makeEmployee({ name: "Sales Rep", department: "SALES" })
+    const other = makeEmployee({ name: "Ops Staff", department: "OPERATIONS" })
+    mockUser.current = { ...head, isHead: true }
+    // Waiting since October, so outside the picked month.
+    makeTask({ logged_by: own.id, reported_to: head.id, status: "AWAITING APPROVAL", created_at: "2026-10-05T09:00:00+08:00" })
+    // This month, from someone in another department who reports to this head.
+    makeTask({ logged_by: other.id, reported_to: head.id, status: "AWAITING APPROVAL", created_at: at })
+    // Waiting on another head: not this head's.
+    const otherHead = makeEmployee({ name: "Ops Head", department: "OPERATIONS", is_head: true })
+    makeTask({ logged_by: other.id, reported_to: otherHead.id, status: "AWAITING APPROVAL", created_at: at })
+
+    renderWithProviders(
+      <MemoryRouter>
+        <NeedsMeToday />
+        <DashboardStats selectedRange={range} />
+      </MemoryRouter>,
+    )
+
+    expect(await headline("Waiting on you")).toBe("2")
+    // The strip above it shows the same number.
+    const strip = await screen.findByTestId("needs-me-taskApprovals")
+    expect(strip).toHaveTextContent(/^2/)
+  })
+
+  it("HR: counts graded tasks waiting to be verified from earlier months", async () => {
+    const hr = makeEmployee({ name: "Hana HR", department: "ADMIN", sub_department: "HR", is_hr: true })
+    const head = makeEmployee({ name: "Hugo Head", department: "ADMIN", is_head: true })
+    const staff = makeEmployee({ name: "Staff One", department: "ADMIN" })
+    mockUser.current = { ...hr, isHr: true }
+    makeTask({ logged_by: staff.id, reported_to: head.id, status: "COMPLETED", hr_verified: false, evaluated_by: head.id, created_at: "2026-09-10T09:00:00+08:00" })
+    makeTask({ logged_by: staff.id, reported_to: head.id, status: "COMPLETED", hr_verified: false, evaluated_by: head.id, created_at: at })
+    makeTask({ logged_by: staff.id, reported_to: head.id, status: "COMPLETED", hr_verified: true, evaluated_by: head.id, created_at: at })
+
+    renderStats()
+
+    expect(await headline("Waiting on HR")).toBe("2")
   })
 })
