@@ -61,4 +61,22 @@ describe("callOdoo", () => {
       vi.useRealTimers();
     }
   });
+
+  it("refuses a write on the local stack, before Odoo is asked, and still reads", async () => {
+    env.SUPABASE_URL = "http://kong:8000";
+    reply = () => new Response("[]");
+
+    await expect(odoo.callOdoo("sale.order", "write", { ids: [1], vals: {} })).rejects.toThrow("refused on the local stack");
+    expect(sent).toHaveLength(0);
+
+    await odoo.readTree("sale.order", { domain: [], specification: {} }).catch(() => {});
+    expect(sent).toHaveLength(1);
+  });
+
+  it("lets a write through on staging and prod", async () => {
+    env.SUPABASE_URL = "https://example.supabase.co";
+    reply = () => new Response("true");
+    await odoo.callOdoo("sale.order", "write", { ids: [1], vals: { note: "x" } });
+    expect(sent[0].body).toEqual({ ids: [1], vals: { note: "x" } });
+  });
 });
