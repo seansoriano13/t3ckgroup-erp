@@ -1,12 +1,24 @@
 [
     {
         "date": "2026-12-22",
-        "time": "16:19",
+        "time": "16:41",
         "title": "Saves go out once",
-        "version": "1.88.0",
+        "version": "1.90.0",
         "changes": [
             "When the server is slow, a save is no longer sent a second or third time. Before, a slow save could make a duplicate leave request, sign-off or log.",
             "If a save takes too long, the message now says it may still have gone through, so you can refresh and check before trying again."
+        ]
+    },
+    {
+        "date": "2026-12-22",
+        "time": "16:29",
+        "title": "Needs me today, and a clearer task summary",
+        "version": "1.89.0",
+        "changes": [
+            "The Dashboard now opens with \"Needs me today\": what waits on you (tasks to grade, time off to approve, IPAS to sign or pay, memos to sign and more), each one tap from its page.",
+            "The Accomplishment Report summary is one bar and one row of counts that add up to the total. Before, the bar left some tasks out, so its total did not match All tasks.",
+            "Heads: HR verified now counts only tasks HR has verified. Before, it also counted tasks still waiting on HR.",
+            "HR: unsubmitted tasks with an end time still ahead now count as Incomplete. Before, they were counted nowhere."
         ]
     },
     {
@@ -18,6 +30,15 @@
             "Stock \"By warehouse\" on an SOR's Products tab now shows each warehouse's own stock. Before, every warehouse showed the total of all warehouses.",
             "Fetching an S0, attaching a P0, opening an IPAS's P0 details, the brochure list and the OPEX Report wait less for Odoo.",
             "The Retail update every 5 minutes asks Odoo far less, so it no longer slows down other screens. New and edited Income Notes still show within about 5 minutes."
+        ]
+    },
+    {
+        "date": "2026-12-22",
+        "time": "16:09",
+        "title": "Faster SORs and chats",
+        "version": "1.86.2",
+        "changes": [
+            "The SOR list, the chat list and Group Tasks load faster."
         ]
     },
     {

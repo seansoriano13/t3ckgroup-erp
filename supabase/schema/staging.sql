@@ -5532,7 +5532,7 @@ create policy "sor_read" on public."sales_opportunities"
   as permissive
   for select
   to authenticated
-  using ((is_super_admin() OR sor_is_deal_team(sales_opportunities.*, get_employee_id()) OR sor_always_sees(sales_opportunities.*, get_employee_id())));
+  using ((( SELECT is_super_admin() AS is_super_admin) OR ((((((( SELECT get_employee_id() AS get_employee_id) = registered_by) OR (( SELECT get_employee_id() AS get_employee_id) = deal_owner_id)) OR (( SELECT get_employee_id() AS get_employee_id) = closing_sales_id)) OR (( SELECT get_employee_id() AS get_employee_id) = support_sales_1_id)) OR (( SELECT get_employee_id() AS get_employee_id) = support_sales_2_id)) OR (( SELECT get_employee_id() AS get_employee_id) = sales_director_id)) OR (sale_type_id IN ( SELECT my_always_seen_sale_type_ids() AS my_always_seen_sale_type_ids))));
 create policy "sor_update" on public."sales_opportunities"
   as permissive
   for update
@@ -5552,9 +5552,9 @@ create policy "sor_items_read" on public."sales_opportunity_items"
   as permissive
   for select
   to authenticated
-  using ((is_super_admin() OR (EXISTS ( SELECT 1
+  using ((( SELECT is_super_admin() AS is_super_admin) OR ( SELECT is_hr() AS is_hr) OR (EXISTS ( SELECT 1
    FROM sales_opportunities o
-  WHERE ((o.id = sales_opportunity_items.opportunity_id) AND (sor_is_deal_team(o.*, get_employee_id()) OR sor_always_sees(o.*, get_employee_id()))))) OR is_hr()));
+  WHERE (o.id = sales_opportunity_items.opportunity_id)))));
 create policy "sor_items_update" on public."sales_opportunity_items"
   as permissive
   for update
@@ -5826,7 +5826,7 @@ create policy "Allow public read of tasks" on public."tasks"
   as permissive
   for select
   to authenticated
-  using (((opportunity_id IS NULL) OR is_super_admin() OR (logged_by = get_employee_id()) OR (reported_to = get_employee_id()) OR is_hr() OR ((stage_visit_id IS NOT NULL) AND (stage_visit_id IN ( SELECT sor_visible_visit_ids(tasks.opportunity_id) AS sor_visible_visit_ids))) OR ((stage_visit_id IS NULL) AND (sor_access_level(opportunity_id) = ANY (ARRAY['full'::text, 'participant'::text])))));
+  using (((opportunity_id IS NULL) OR ( SELECT is_super_admin() AS is_super_admin) OR (logged_by = ( SELECT get_employee_id() AS get_employee_id)) OR (reported_to = ( SELECT get_employee_id() AS get_employee_id)) OR ( SELECT is_hr() AS is_hr) OR ((stage_visit_id IS NOT NULL) AND (stage_visit_id IN ( SELECT sor_visible_visit_ids(tasks.opportunity_id) AS sor_visible_visit_ids))) OR ((stage_visit_id IS NULL) AND (sor_access_level(opportunity_id) = ANY (ARRAY['full'::text, 'participant'::text])))));
 create policy "Users and Managers can insert tasks" on public."tasks"
   as permissive
   for insert
@@ -32583,6 +32583,23 @@ AS $function$
    order by d.starts_at, d.ends_at, r.id;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.my_always_seen_sale_type_ids()
+ RETURNS SETOF uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  with me as materialized (select public.get_employee_id() as id)
+  select distinct f.sale_type_id
+  from me
+  cross join public.sales_flows f
+  join public.flow_access_settings fas on fas.flow_id = f.id
+  cross join lateral jsonb_array_elements(coalesce(fas.always_sees, '[]'::jsonb)) as selector
+  where f.sale_type_id is not null
+    -- No SOR in hand: every selector but `role` ignores it, and `role` is covered by the deal team.
+    and public.sor_selector_covers(selector, null::public.sales_opportunities, me.id)
+$function$
+;
 CREATE OR REPLACE FUNCTION public.my_committee_task_ids()
  RETURNS SETOF uuid
  LANGUAGE sql
@@ -45666,7 +45683,7 @@ CREATE OR REPLACE FUNCTION public.visible_committee_task_ids()
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  with me as (
+  with me as materialized (
     select public.get_employee_id() as id,
            coalesce(public.is_super_admin(), false) as super_admin,
            coalesce(public.is_hr(), false) as hr
