@@ -83,7 +83,8 @@ export function planRestore(entries, target) {
       return true
     }
     if (type === "EVENT TRIGGER") return !target.eventTriggers.has(words[0])
-    if (type === "PUBLICATION") return !target.publications.has(words[0])
+    // The realtime service makes the second one itself; the app's tables are in "supabase_realtime".
+    if (type === "PUBLICATION") return !target.publications.has(words[0]) && words[0] !== "supabase_realtime_messages_publication"
     if (type === "DEFAULT ACL") return owner === target.role && !platform(schema)
     if (schema === "-" && (words[0] === "EXTENSION" || (type === "COMMENT" && words[0] === "SCHEMA"))) return false
     if (schema === "-" && words[0] === "SCHEMA") return words[1] === "public" || (!target.schemas.has(words[1]) && !ALWAYS_PLATFORM.has(words[1]))

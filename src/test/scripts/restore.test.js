@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { PLATFORM_ERRORS, unexpectedErrors } from "../../../scripts/lib/restoreCheck.mjs"
 import { assertSafeTarget, intoSideTable, parseToc, planRestore, PROD_REF, withoutEmptyTables } from "../../../scripts/lib/restorePlan.mjs"
 import { copiesFor, findFiles, signatureMatches } from "../../../scripts/lib/fileRestore.mjs"
 import { supabaseKey } from "../../../scripts/lib/fileSources.mjs"
@@ -58,6 +59,26 @@ describe("planRestore", () => {
         expect(plan.data.map((line) => Number(line.split(";")[0]))).toEqual([7])
         expect(plan.ownSchemas).toEqual(["public", "archive_quota"])
         expect([...plan.leftOut.keys()]).toEqual(["auth.schema_migrations", "vault.secrets", "cron.job", "auth.newer_thing"])
+    })
+})
+
+describe("PLATFORM_ERRORS", () => {
+    const hidden = (command) => unexpectedErrors([{ entry: "x", message: "m", command }], PLATFORM_ERRORS).length === 0
+
+    it("passes over Supabase's own parts only", () => {
+        expect(hidden("ALTER TYPE realtime.action OWNER TO supabase_realtime_admin;")).toBe(true)
+        expect(hidden("GRANT USAGE ON SCHEMA realtime TO postgres WITH GRANT OPTION;")).toBe(true)
+        expect(hidden("REVOKE ALL ON FUNCTION net.http_get(url text) FROM PUBLIC;")).toBe(true)
+        expect(hidden("ALTER PUBLICATION supabase_realtime_messages_publication OWNER TO supabase_admin;")).toBe(true)
+    })
+
+    it("keeps every error on the app's objects", () => {
+        expect(hidden("ALTER TABLE public.employees OWNER TO supabase_realtime_admin;")).toBe(false)
+        expect(hidden("ALTER FUNCTION public.f(a realtime.action) OWNER TO postgres;")).toBe(false)
+        expect(hidden("GRANT ALL ON TABLE public.employees TO supabase_functions_admin;")).toBe(false)
+        expect(hidden("ALTER PUBLICATION supabase_realtime OWNER TO postgres;")).toBe(false)
+        expect(hidden("CREATE EVENT TRIGGER ensure_rls ON ddl_command_end")).toBe(false)
+        expect(hidden(undefined)).toBe(false)
     })
 })
 

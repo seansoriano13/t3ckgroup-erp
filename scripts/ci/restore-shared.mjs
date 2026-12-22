@@ -8,7 +8,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { psql } from "../lib/restore.mjs"
-import { restoreCheck } from "../lib/restoreCheck.mjs"
+import { PLATFORM_ERRORS, restoreCheck } from "../lib/restoreCheck.mjs"
 
 export const TARGET_DB_URL = "postgresql://postgres:postgres@127.0.0.1:54322/postgres"
 const SKIPPED_SERVICES = "studio,imgproxy,edge-runtime,logflare,vector,supavisor,postgres-meta,mailpit"
@@ -48,6 +48,9 @@ function fingerprintSql(schemas) {
     from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace
     join pg_proc p on p.oid = t.tgfoid join pg_namespace f on f.oid = p.pronamespace
     where not t.tgisinternal and f.nspname in (${list})
+  union all select 'event trigger', e.evtname::text, concat_ws(' ', e.evtevent, e.evtenabled::text, p.oid::regprocedure::text)
+    from pg_event_trigger e join pg_proc p on p.oid = e.evtfoid join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname in (${list}) and ${mine("pg_proc", "p.oid")}
   union all select 'realtime', format('%I.%I', schemaname, tablename), pubname from pg_publication_tables
     where schemaname in (${list})`
 }
@@ -59,17 +62,6 @@ const asMap = (lines) =>
   }))
 
 /**
- * With owners and permissions kept, the bare database image refuses the grants and owner changes of the
- * platform's own parts, which it does not have. Nothing of the app's is in them.
- */
-const PLATFORM_GRANTS = {
-  entry: /./,
-  message: /./,
-  command: /^(GRANT|REVOKE|ALTER)\b.*(SCHEMA (cron|net|supabase_functions)\b|\b(cron|net|supabase_functions)\.|\bsupabase_functions_admin\b)/,
-  why: "platform objects the bare image lacks",
-}
-
-/**
  * Restores the dump a second time, as the superuser into an empty database, where nothing but the dump
  * decides owners and permissions. Checks every table's rows against the manifest on the way, and tries to
  * read the Vault secrets with this database's key.
@@ -78,7 +70,7 @@ export async function referenceRestore(dumpFile, tables, schemas) {
   const found = { fingerprint: null, vault: null }
   const { problems } = await restoreCheck(dumpFile, tables, {
     owners: true,
-    allowed: [PLATFORM_GRANTS],
+    allowed: PLATFORM_ERRORS,
     async inspect(query) {
       const print = await query(fingerprintSql(schemas), ["-F", "\t", "-v", "ON_ERROR_STOP=1"])
       if (print.code === 0) found.fingerprint = asMap(print.stdout.split(/\r?\n/))

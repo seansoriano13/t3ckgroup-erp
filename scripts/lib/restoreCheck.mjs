@@ -13,13 +13,27 @@ const DATABASE = "restore_check"
 /** Errors understood to be harmless: `{ entry: RegExp, message: RegExp, command?: RegExp, why }`. */
 export const ALLOWED_ERRORS = []
 
+const PLATFORM = "(?:cron|net|realtime|supabase_functions)"
+
+/**
+ * For a restore that keeps owners and permissions into the bare database image: it lacks the roles and parts a
+ * project's own services make. Only statements whose target is one of those; nothing of the app's matches.
+ */
+export const PLATFORM_ERRORS = [
+  new RegExp(`^ALTER (?:TYPE|FUNCTION|TABLE|SEQUENCE|SCHEMA) ${PLATFORM}[. ]`),
+  new RegExp(`^(?:GRANT|REVOKE) [A-Z, ]+ ON (?:SCHEMA ${PLATFORM} |(?:TABLE|SEQUENCE|FUNCTION|TYPE) ${PLATFORM}\\.)`),
+  /^ALTER PUBLICATION supabase_realtime_messages_publication OWNER TO /,
+].map((command) => ({ entry: /./, message: /./, command, why: "Supabase's own parts, which the bare image lacks" }))
+
 /** Grants and owner changes are object and role names. Any other statement could quote text, so only its verb. */
 const namesOnly = (command) =>
-  /^(GRANT|REVOKE|ALTER DEFAULT PRIVILEGES) |^ALTER [A-Z ]+ [^']* OWNER TO [^']*;$/.test(command)
+  /^(GRANT|REVOKE|ALTER DEFAULT PRIVILEGES|CREATE EVENT TRIGGER) |^ALTER [A-Z ]+ [^']* OWNER TO [^']*;$/.test(command)
     ? command
     : command.split(" ").slice(0, 2).join(" ")
 
-export const describeError = (e) => `pg_restore error at ${e.entry}${e.command ? `: ${e.command}` : ""}`
+/** An event trigger holds no data, so the server's reason is safe to print too. */
+export const describeError = (e) =>
+  `pg_restore error at ${e.entry}${e.command ? `: ${e.command}` : ""}${/EVENT TRIGGER/.test(e.command ?? "") ? ` (${e.message})` : ""}`
 
 /**
  * pg_restore's stderr as `{ entry, message, command? }`. `entry` is the object's type and name, and `command`

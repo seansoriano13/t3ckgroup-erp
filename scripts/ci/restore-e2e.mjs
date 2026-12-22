@@ -39,6 +39,8 @@ assert.ok((await fetch(await signer.sign(`${env.R2_ENDPOINT}/${env.R2_BUCKET}`, 
 
 step("a copy of the source as it is now")
 await psql(TARGET_DB_URL, `revoke all on public.recovery_canary from anon;
+  create function public.recovery_on_ddl() returns event_trigger language plpgsql as 'begin end';
+  create event trigger recovery_on_ddl on ddl_command_end execute function public.recovery_on_ddl();
   update storage.objects set owner_id = 'made-up-owner' where bucket_id = 'recovery-ci'`)
 assert.equal(run("scripts/db-copy.mjs", ["run"]).code, 0)
 const { dumpFile, manifest } = await openCopy({ store: storeFromEnv(env), passphrase: env.BACKUP_PASSPHRASE, which: "latest", folder: join(work, "opened") })
@@ -73,6 +75,8 @@ console.log(`${permissions.compared} compared.`, permissions.differences)
 assert.deepEqual(permissions.differences, [])
 assert.ok(permissions.compared > 500)
 console.log(`Vault secrets readable where another key is used: ${reference.vault.opened} of ${reference.vault.secrets}.`)
+
+assert.deepEqual(await psql(TARGET_DB_URL, "select count(*) from pg_event_trigger where evtname = 'recovery_on_ddl'"), ["1"])
 
 step("a used database is refused")
 assert.match(run("scripts/restore.mjs", ["database", dumpFile], { RESTORE_DB_URL: TARGET_DB_URL }).output, /already has tables/)
