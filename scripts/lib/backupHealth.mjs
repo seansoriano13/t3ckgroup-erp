@@ -1,6 +1,6 @@
 /**
  * Where the database copies live and whether what is in storage is healthy. Pure.
- * Expiry itself is the bucket's lifecycle rule (daily/ 30 days, monthly/ 366 days); the check here
+ * Expiry itself is the bucket's lifecycle rule (daily/ 30 days, monthly/ 365 days); the check here
  * only notices when that rule is missing.
  */
 const LIMITS = {
@@ -8,7 +8,7 @@ const LIMITS = {
   minSizeRatio: 0.7,
   sizeWindowDays: 7,
   dailyKeepDays: 30 + 2,
-  monthlyKeepDays: 366 + 3,
+  monthlyKeepDays: 365 + 3,
 }
 
 const HOUR = 3600 * 1000

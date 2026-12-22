@@ -9,7 +9,7 @@ name: Daily recovery copy
 # PROD_SUPABASE_SERVICE_ROLE_KEY (the project's address is worked out from PROD_DB_URL).
 # Any S3-compatible store works (path-style). Where the region is not "auto" (R2), set the repository
 # variable R2_REGION to it.
-# Expiry is the bucket's own lifecycle rules: daily/ after 30 days, monthly/ after 366 days.
+# Expiry is the bucket's own lifecycle rules: daily/ after 30 days, monthly/ after 365 days.
 # files/ must have no expiry rule: each file is copied only once.
 #
 # Scheduled workflows run only from main.

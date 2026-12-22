@@ -72,6 +72,13 @@ describe("storage health", () => {
     expect(healthProblems(daily(20), { filesFinished: fine, now: early })).toEqual([])
   })
 
+  it("expects monthly copies to go after 365 days, the bucket's rule, with a little grace", () => {
+    const monthly = (days) => stored("monthly/y", 1, hoursAgo(days * 24))
+    const objects = (days) => [...daily(1), ...month(), monthly(days)]
+    expect(health(objects(368))).toEqual([])
+    expect(health(objects(369))).toEqual(["1 object(s) under monthly/ are older than 368 days: check the bucket's lifecycle rules."])
+  })
+
   it("names the month as Manila sees it", () => {
     expect(manilaMonth(NOW)).toBe("2027-02")
   })
