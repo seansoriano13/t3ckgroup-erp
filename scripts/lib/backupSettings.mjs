@@ -19,8 +19,10 @@ export function requireSettings(env, names) {
   }
 }
 
+/** An error's code (Postgres or Node), safe to print; "" when it has none. */
+export const codeOf = (error) => (/^[A-Z0-9_]{2,40}$/.test(error?.code ?? "") ? ` (${error.code})` : "")
+
 export function safeMessage(error) {
   if (error instanceof SafeError) return error.message
-  const code = /^[A-Z0-9_]{2,40}$/.test(error?.code ?? "") ? ` (${error.code})` : ""
-  return `Unexpected ${error?.name || "error"}${code}. Details are withheld from the public log.`
+  return `Unexpected ${error?.name || "error"}${codeOf(error)}. Details are withheld from the public log.`
 }

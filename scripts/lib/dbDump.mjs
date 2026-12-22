@@ -3,9 +3,9 @@
  * can be compared exactly. Read only. Needs a session that stays on one server connection (a direct
  * connection or the Supabase session pooler, port 5432); it fails, with no fallback, otherwise.
  */
-import pg from "pg"
 import { rmSync } from "node:fs"
-import { SafeError } from "./backupSettings.mjs"
+import { SafeError, codeOf } from "./backupSettings.mjs"
+import { dbClient, isLocal } from "./dbClient.mjs"
 import { docker } from "./dbDocker.mjs"
 
 /**
@@ -26,12 +26,9 @@ export const TABLES_SQL = `
 
 export const countSql = ({ name, condition }) => `select count(*) as rows from only ${name} ${condition}`
 
-const isLocal = (dbUrl) => /^(127\.0\.0\.1|localhost)$/.test(new URL(dbUrl).hostname)
-
 /** Holds one READ ONLY transaction open around `work(snapshotId)` and returns the counts it saw. */
 export async function withSnapshot(dbUrl, work) {
-  const client = new pg.Client({ connectionString: dbUrl, ssl: isLocal(dbUrl) ? false : { rejectUnauthorized: false } })
-  client.on("error", () => {}) // a dropped connection surfaces on the next query
+  const client = dbClient(dbUrl)
   try {
     await client.connect()
     await client.query("begin isolation level repeatable read read only")
@@ -48,19 +45,18 @@ export async function withSnapshot(dbUrl, work) {
     return { tables }
   } catch (error) {
     if (error instanceof SafeError) throw error
-    const code = /^[A-Z0-9_]{2,40}$/.test(error.code ?? "") ? ` (${error.code})` : ""
-    throw new SafeError(`Reading the database failed${code}.`)
+    throw new SafeError(`Reading the database failed${codeOf(error)}.`)
   } finally {
     await client.end().catch(() => {})
   }
 }
 
-export function dumpDatabase({ dbUrl, image = "postgres:17" }) {
+export function dumpDatabase({ dbUrl }) {
   return (file) =>
     withSnapshot(dbUrl, async (snapshot) => {
       const script = 'exec pg_dump "$PGURL" --format=custom --lock-wait-timeout=60000 --snapshot="$SNAPSHOT"'
       const { code } = await docker(
-        ["run", "--rm", "--network", "host", "-e", "PGURL", "-e", "SNAPSHOT", "-e", "PGSSLMODE", image, "sh", "-c", script],
+        ["run", "--rm", "--network", "host", "-e", "PGURL", "-e", "SNAPSHOT", "-e", "PGSSLMODE", "postgres:17", "sh", "-c", script],
         { env: { PGURL: dbUrl, SNAPSHOT: snapshot, PGSSLMODE: isLocal(dbUrl) ? "disable" : "require" }, stdoutFile: file },
       )
       if (code !== 0) {

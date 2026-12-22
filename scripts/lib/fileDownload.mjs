@@ -3,6 +3,7 @@
  * source states. The errors carry a short reason, never the link or the name.
  */
 import { SafeError } from "./backupSettings.mjs"
+import { withRetries } from "./retry.mjs"
 
 export class DownloadError extends SafeError {
   constructor(reason) {
@@ -20,7 +21,7 @@ export function projectUrl(env) {
   return `https://${ref}.supabase.co`
 }
 
-export function createDownloader({ supabaseUrl, serviceKey, fetchImpl = fetch, retryDelayMs = 1000, timeoutMs = 10 * 60 * 1000 }) {
+export function createDownloader({ supabaseUrl, serviceKey, fetchImpl = fetch, retryDelayMs = 1000 }) {
   return async function download(file) {
     const supabase = file.source === "supabase"
     const url = supabase
@@ -29,28 +30,19 @@ export function createDownloader({ supabaseUrl, serviceKey, fetchImpl = fetch, r
     // The key goes to Supabase only.
     const headers = { "accept-encoding": "identity", ...(supabase && { apikey: serviceKey, authorization: `Bearer ${serviceKey}` }) }
 
-    let reason = "no answer"
-    for (let attempt = 1; attempt <= 3; attempt++) {
-      try {
-        const response = await fetchImpl(url, { headers, signal: AbortSignal.timeout(timeoutMs) })
-        if (response.status === 200) {
-          const bytes = Buffer.from(await response.arrayBuffer())
-          const length = response.headers.get("content-encoding") ? null : response.headers.get("content-length")
-          const expected = file.size ?? (length === null ? null : Number(length))
-          if (expected === null || bytes.length === expected) {
-            return { bytes, type: file.type ?? response.headers.get("content-type") }
-          }
-          reason = "wrong size"
-        } else {
-          await response.body?.cancel()
-          reason = `HTTP ${response.status}`
-          if (response.status < 500 && response.status !== 429) break
-        }
-      } catch {
-        reason = "no answer"
+    const { value, reason } = await withRetries(3, retryDelayMs, async () => {
+      const response = await fetchImpl(url, { headers, signal: AbortSignal.timeout(10 * 60 * 1000) })
+      if (response.status !== 200) {
+        await response.body?.cancel()
+        return { reason: `HTTP ${response.status}`, final: response.status < 500 && response.status !== 429 }
       }
-      if (attempt < 3) await new Promise((done) => setTimeout(done, retryDelayMs * attempt))
-    }
-    throw new DownloadError(reason)
+      const bytes = Buffer.from(await response.arrayBuffer())
+      const length = response.headers.get("content-encoding") ? null : response.headers.get("content-length")
+      const expected = file.size ?? (length === null ? null : Number(length))
+      if (expected !== null && bytes.length !== expected) return { reason: "wrong size" }
+      return { value: { bytes, type: file.type ?? response.headers.get("content-type") } }
+    })
+    if (!value) throw new DownloadError(reason)
+    return value
   }
 }

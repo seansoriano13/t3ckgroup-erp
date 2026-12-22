@@ -23,6 +23,7 @@ on:
       - "scripts/lib/db*.mjs"
       - "scripts/lib/restoreCheck.mjs"
       - "scripts/lib/s3Store.mjs"
+      - "scripts/lib/retry.mjs"
       - ".github/workflows/backup-test.yml"
       - ".github/workflows/daily-backup.yml"
   workflow_dispatch:
