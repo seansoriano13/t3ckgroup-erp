@@ -30,10 +30,13 @@ function tool(url, script, { folder, stdin, replica = false } = {}) {
 }
 
 export async function psql(url, sql, { flags = "" } = {}) {
-  const result = await tool(url, `exec psql "$PGURL" -X -q -At -F '\t' -v ON_ERROR_STOP=1 ${flags}`, { stdin: sql })
+  const result = await tool(url, `exec psql "$PGURL" -X -q -At -F '\t' -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate ${flags}`, { stdin: sql })
   if (result.code !== 0) {
     const code = /ERROR:\s+([0-9A-Z]{5})/.exec(result.stderr)?.[1]
-    throw new SafeError(`A database statement failed${code ? ` (${code})` : ""}.`)
+    // psql's full message can quote a row: kept off the message, which is all the public log prints.
+    const error = new SafeError(`A database statement failed${code ? ` (${code})` : ""}.`)
+    error.detail = result.stderr
+    throw error
   }
   return result.stdout.split(/\r?\n/).filter(Boolean)
 }
