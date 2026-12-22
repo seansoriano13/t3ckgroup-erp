@@ -98,9 +98,9 @@ const first = cli()
 assert.equal(first.code, 0)
 assert.equal(await checkCopies(), 5)
 const afterFirst = (await store.list("files/")).length
-const [, twice] = placedAt(await openIndex(), (p) => p.link?.includes(`${CANARY}-b`))[0] ?? []
-assert.equal(twice, undefined)
-assert.equal(placedAt(await openIndex(), (p) => p.link?.includes(`${CANARY}-b`))[0][1].places.length, 2)
+const twiceLinked = placedAt(await openIndex(), (p) => p.link?.includes(`${CANARY}-b`))
+assert.equal(twiceLinked.length, 1, "a transformed link is the same original")
+assert.equal(twiceLinked[0][1].places.length, 2)
 
 step("nothing new: nothing is downloaded")
 const again = cli()
