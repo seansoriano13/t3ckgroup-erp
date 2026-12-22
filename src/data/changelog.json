@@ -1,12 +1,23 @@
 [
     {
         "date": "2026-12-22",
-        "time": "21:49",
+        "time": "22:11",
         "title": "Full leave details for approvers, and fewer approval notices",
         "version": "1.94.0",
         "changes": [
             "Department heads and HR now see the whole request before approving leave, Offset, overtime or undertime: each day and its times, the reason, the attached files, and for SIL and Offset the balance before and after.",
             "Each approver now gets one notice per time off request. Before, everyone in HR's Time off team was told when the request was filed and again when the head answered. The head is told at their step, and HR when it reaches HR."
+        ]
+    },
+    {
+        "date": "2026-12-22",
+        "time": "21:41",
+        "title": "A slow server no longer signs you out",
+        "version": "1.93.0",
+        "changes": [
+            "When the server is slow or out of reach, you stay signed in. Before, the portal could sign active staff out and say their account was not active.",
+            "If the portal can't load your profile yet, it says it can't reach the server, keeps trying by itself, and has a Try again button.",
+            "Signing in while the server is slow now says to check your connection and try again, instead of \"not active\"."
         ]
     },
     {
