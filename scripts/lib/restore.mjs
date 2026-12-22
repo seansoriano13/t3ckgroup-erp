@@ -10,7 +10,7 @@ import { SafeError } from "./backupSettings.mjs"
 import { countSql } from "./dbDump.mjs"
 import { docker } from "./dbDocker.mjs"
 import { intoSideTable, notLoaded, parseToc, planRestore, withoutEmptyTables } from "./restorePlan.mjs"
-import { countMismatches, parseRestoreErrors, unexpectedErrors } from "./restoreCheck.mjs"
+import { countMismatches, describeError, parseRestoreErrors, unexpectedErrors } from "./restoreCheck.mjs"
 
 const IMAGE = "postgres:17"
 
@@ -137,7 +137,7 @@ export async function restoreDatabase(dumpFile, url, { allowed = ALLOWED_RESTORE
     const result = await tool(url, 'exec pg_restore -d "$PGURL" --use-list=/recovery/restore.list /recovery/database.dump', { folder })
     debug(result.stderr) // quotes rows: for made-up data only
     const errors = parseRestoreErrors(result.stderr)
-    const problems = unexpectedErrors(errors, allowed).map((e) => `pg_restore error at ${e.entry}`)
+    const problems = unexpectedErrors(errors, allowed).map(describeError)
     if (result.code !== 0 && !errors.length) problems.push(`pg_restore failed (exit ${result.code}).`)
     const cronJobs = await restoreCronJobs(url, folder)
     return { problems, errors, leftOut: plan.leftOut, ownSchemas: plan.ownSchemas, cronJobs }

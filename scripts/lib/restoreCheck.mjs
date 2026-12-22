@@ -13,7 +13,18 @@ const DATABASE = "restore_check"
 /** Errors understood to be harmless: `{ entry: RegExp, message: RegExp, why }`. */
 export const ALLOWED_ERRORS = []
 
-/** pg_restore's stderr as `{ entry, message }`. `entry` is the object's type and name, safe to print. */
+/** Grants and owner changes are object and role names. Any other statement could quote text, so only its verb. */
+const namesOnly = (command) =>
+  /^(GRANT|REVOKE|ALTER DEFAULT PRIVILEGES) |^ALTER [A-Z ]+ [^']* OWNER TO [^']*;$/.test(command)
+    ? command
+    : command.split(" ").slice(0, 2).join(" ")
+
+export const describeError = (e) => `pg_restore error at ${e.entry}${e.command ? `: ${e.command}` : ""}`
+
+/**
+ * pg_restore's stderr as `{ entry, message, command? }`. `entry` is the object's type and name, and `command`
+ * the part of the failed statement that names only objects, both safe to print.
+ */
 export function parseRestoreErrors(stderr) {
   const errors = []
   let entry = "(no object)"
@@ -21,6 +32,7 @@ export function parseRestoreErrors(stderr) {
     const from = /^pg_restore: from TOC entry \d+; \d+ \d+ (.+?) *$/.exec(line)
     if (from) entry = from[1].replace(/ \S+$/, "") // the last word is the owner
     else if (line.startsWith("pg_restore: error:")) errors.push({ entry, message: line.slice("pg_restore: error:".length).trim() })
+    else if (line.startsWith("Command was: ") && errors.length) errors.at(-1).command = namesOnly(line.slice("Command was: ".length))
   }
   return errors
 }
@@ -82,7 +94,7 @@ export async function restoreCheck(dumpFile, tables, { image = RESTORE_IMAGE, al
     )
     const errors = parseRestoreErrors(restore.stderr)
     const unexpected = unexpectedErrors(errors, allowed)
-    const problems = unexpected.map((e) => `pg_restore error at ${e.entry}`)
+    const problems = unexpected.map(describeError)
     if (restore.code !== 0 && !errors.length) problems.push(`pg_restore failed (exit ${restore.code}).`)
 
     // One statement each, so a missing table loses only its own line.
