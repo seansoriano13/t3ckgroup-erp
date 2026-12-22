@@ -3,7 +3,7 @@ import { toast } from "react-hot-toast";
 import Avatar from "../components/Avatar";
 import NotificationTypeIcon from "../components/NotificationTypeIcon";
 import { handleNotificationRoute } from "./notificationRouter";
-import { TOAST_MOTION_BASE, toastMotionState } from "../components/ui/toastMotion";
+import { TOAST_MOTION_BASE, toastMotionState } from "@/utils/toastMotion";
 
 // `onOpen` marks the notice read: opening it from the popup counts as reading it.
 export const showNotificationPopup = (notif, navigate, user, avatarUrl, onOpen) => {

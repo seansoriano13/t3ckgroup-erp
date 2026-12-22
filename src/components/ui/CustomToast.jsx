@@ -1,7 +1,7 @@
 import { CheckCircle2, AlertCircle, Info, AlertTriangle, X } from "lucide-react";
 import { toast, resolveValue } from "react-hot-toast";
 import Spinner from "@/components/ui/Spinner";
-import { TOAST_MOTION_BASE, toastMotionState } from "@/components/ui/toastMotion";
+import { TOAST_MOTION_BASE, toastMotionState } from "@/utils/toastMotion";
 
 export function CustomToast({ 
   t, 

@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react"
 import { toast } from "react-hot-toast"
 import { RefreshCw, Sparkles } from "lucide-react"
 import { Button } from "./ui/button"
-import { TOAST_MOTION_BASE, toastMotionState } from "./ui/toastMotion"
+import { TOAST_MOTION_BASE, toastMotionState } from "@/utils/toastMotion"
 
 const CHECK_INTERVAL_MS = 2 * 60 * 1000 // 2 minutes
 const TOAST_ID = "app-version-update"
