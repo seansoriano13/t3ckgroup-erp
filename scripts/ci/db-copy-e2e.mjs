@@ -40,7 +40,10 @@ function cli(args, overrides = {}) {
 
 async function makeBucket(name) {
   const signer = new AwsClient({ accessKeyId: env.R2_ACCESS_KEY_ID, secretAccessKey: env.R2_SECRET_ACCESS_KEY, service: "s3", region: "auto" })
-  const response = await fetch(await signer.sign(`${env.R2_ENDPOINT}/${name}`, { method: "PUT" }))
+  const response = await fetch(await signer.sign(`${env.R2_ENDPOINT}/${name}`, {
+    method: "PUT",
+    body: "<CreateBucketConfiguration><LocationConstraint>auto</LocationConstraint></CreateBucketConfiguration>",
+  }))
   assert.ok(response.ok, `could not create bucket ${name}: ${response.status} ${response.ok ? "" : await response.text()}`)
 }
 
