@@ -85,6 +85,7 @@ step("one table, beside the live one")
 await psql(TARGET_DB_URL, "delete from public.recovery_canary where id <= 10")
 assert.equal(await restoreTable(dumpFile, "public.recovery_canary", TARGET_DB_URL), 500)
 assert.deepEqual(await psql(TARGET_DB_URL, "select count(*) from public.recovery_canary"), ["490"])
+await assert.rejects(restoreTable(dumpFile, "public.recovery_canary", TARGET_DB_URL), /still there from an earlier restore/)
 
 step("files put back, then again")
 const target = {

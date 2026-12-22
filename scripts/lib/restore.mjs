@@ -31,16 +31,20 @@ function tool(url, script, { folder, stdin } = {}) {
 
 export async function psql(url, sql, { flags = "" } = {}) {
   const result = await tool(url, `exec psql "$PGURL" -X -q -At -F '\t' -v ON_ERROR_STOP=1 -v VERBOSITY=verbose ${flags}`, { stdin: sql })
-  if (result.code !== 0) {
-    const code = /ERROR:\s+([0-9A-Z]{5})/.exec(result.stderr)?.[1]
-    // psql's full message can quote a row: kept off the message, which is all the public log prints.
-    // These messages name only objects of the schema, which is safe to print and needed to act on them.
-    const refused = /(?:permission denied (?:for (?:table|sequence|schema|function) [\w.]+|to set parameter "[\w.]+")|(?:column "\w+" of )?relation "[\w.]+" does not exist)/.exec(result.stderr)?.[0]
-    const error = new SafeError(`A database statement failed${code ? ` (${code})` : ""}${refused ? `: ${refused}` : ""}.`)
-    error.detail = result.stderr
-    throw error
-  }
+  if (result.code !== 0) throw psqlFailure(result.stderr)
   return result.stdout.split(/\r?\n/).filter(Boolean)
+}
+
+/**
+ * psql's full message can quote a row: kept off the error's message, which is all the public log prints.
+ * These messages name only objects of the schema, which is safe to print and needed to act on them.
+ */
+export function psqlFailure(stderr) {
+  const code = /ERROR:\s+([0-9A-Z]{5})/.exec(stderr)?.[1]
+  const named = /(?:permission denied (?:for (?:table|sequence|schema|function) [\w.]+|to set parameter "[\w.]+")|(?:column "\w+" of )?relation "[\w.]+" (?:does not exist|already exists))/.exec(stderr)?.[0]
+  const error = new SafeError(`A database statement failed${code ? ` (${code})` : ""}${named ? `: ${named}` : ""}.`)
+  error.detail = stderr
+  return error
 }
 
 /** The dump alone in its own folder, which the containers mount. */
@@ -165,8 +169,12 @@ export async function restoreTable(dumpFile, name, url) {
   if (!/^[a-z_][a-z0-9_]*$/.test(schema ?? "") || !/^[a-z_][a-z0-9_]*$/.test(table ?? "")) {
     throw new SafeError("Name the table as schema.table, for example public.employees.")
   }
-  const [live] = await psql(url, `select count(*) from pg_tables where schemaname = '${schema}' and tablename = '${table}'`)
+  const [live, earlier] = await psql(url, `select count(*) filter (where schemaname = '${schema}'),
+    count(*) filter (where schemaname = 'recovery') from pg_tables where tablename = '${table}'`).then(([line]) => line.split("\t"))
   if (live !== "1") throw new SafeError("The target has no such table. Restore the whole copy into a local stack and take it from there.")
+  if (earlier !== "0") {
+    throw new SafeError(`recovery.${table} is still there from an earlier restore. Copy what you need from it, then drop it and run this again. Nothing was changed.`)
+  }
   return withDumpFolder(dumpFile, async (folder) => {
     const data = await read(folder, ["--data-only", `--schema=${schema}`, `--table=${table}`, "--file=-"])
     await psql(url, [

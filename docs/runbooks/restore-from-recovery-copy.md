@@ -102,7 +102,7 @@ read -rs RESTORE_SUPABASE_SERVICE_ROLE_KEY; export RESTORE_SUPABASE_SERVICE_ROLE
 node scripts/files-restore.mjs put-back            # add --into-project <ref> for a new project
 ```
 
-It uploads every file the restored database lists in Supabase storage. It can be run again.
+It uploads every file the restored database lists in Supabase storage. A server error is tried again a few times. If it still stops, run it again: it starts over and replaces what is there.
 
 **Cloudinary files are not put back by this.** The records keep their Cloudinary links, so nothing is needed while the Cloudinary account exists. If the account is lost:
 
@@ -130,7 +130,7 @@ select * from recovery.<table> r
 where not exists (select 1 from public.<table> t where t.id = r.id);
 ```
 
-Triggers run on that insert and may send notifications. Drop the side table when done: `drop table recovery.<table>;`. If the table itself was dropped, restore the whole copy into a local stack and take it from there.
+Triggers run on that insert and may send notifications. A column the database computes itself (a generated column) cannot be inserted: name the other columns instead of `select *`. Drop the side table when done: `drop table recovery.<table>;`. The command refuses to run again while it is still there. If the table itself was dropped, restore the whole copy into a local stack and take it from there.
 
 ## Get back one file
 
@@ -142,7 +142,7 @@ node scripts/files-restore.mjs get "<cloudinary link>" ~/recovery/one
 node scripts/files-restore.mjs get <table>.<column> <row id> ~/recovery/one
 ```
 
-Each file is checked against the index before it is saved. A file deleted in the app is still found. If it was replaced, the newest stored version is given.
+Each file is checked against the index before it is saved. A file deleted in the app is still found. By its place or link, a replaced file comes back as the newest stored version. By the row, every file the row has ever linked comes back, older versions too, so pick the one you need.
 
 ## If the file index is lost or damaged
 

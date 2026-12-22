@@ -60,7 +60,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Unit tests
-        run: pnpm exec vitest run src/test/scripts/backupHealth.test.js src/test/scripts/backupLock.test.js src/test/scripts/backupSettings.test.js src/test/scripts/dbCopy.test.js src/test/scripts/restoreCheck.test.js src/test/scripts/s3Store.test.js src/test/scripts/fileSources.test.js src/test/scripts/fileDownload.test.js src/test/scripts/fileCopy.test.js src/test/scripts/dailyBackupWorkflow.test.js src/test/scripts/restorePlan.test.js src/test/scripts/fileRestore.test.js
+        run: pnpm exec vitest run src/test/scripts/backupHealth.test.js src/test/scripts/backupLock.test.js src/test/scripts/backupSettings.test.js src/test/scripts/dbCopy.test.js src/test/scripts/restoreCheck.test.js src/test/scripts/s3Store.test.js src/test/scripts/fileSources.test.js src/test/scripts/fileDownload.test.js src/test/scripts/fileCopy.test.js src/test/scripts/dailyBackupWorkflow.test.js src/test/scripts/restorePlan.test.js src/test/scripts/fileRestore.test.js src/test/scripts/restore.test.js
 
       - uses: supabase/setup-cli@v1
         with:

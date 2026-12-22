@@ -19,12 +19,10 @@ import { dirname, join } from "node:path"
 import { parseArgs } from "node:util"
 import { STORAGE_SETTINGS, SafeError, requireSettings, safeMessage } from "./lib/backupSettings.mjs"
 import { assertSafeTarget } from "./lib/restorePlan.mjs"
+import { safeName, sampleCount } from "./lib/fileRestore.mjs"
 
 const SETTINGS = [...STORAGE_SETTINGS, "BACKUP_PASSPHRASE"]
 const TARGET = ["RESTORE_DB_URL", "RESTORE_SUPABASE_URL", "RESTORE_SUPABASE_SERVICE_ROLE_KEY"]
-
-/** A name safe to write on any computer, keeping the extension. */
-const safeName = (text) => decodeURIComponent(text.split(/[?#]/)[0].split("/").at(-1)).replace(/[^\w.() -]/g, "_").slice(-120)
 
 async function main(argv) {
   const env = process.env
@@ -38,6 +36,7 @@ async function main(argv) {
   if (!known[command]?.includes(args.length)) {
     throw new SafeError("Usage: node scripts/files-restore.mjs <get <place> <folder> | sample <n> <folder> | export-cloudinary <folder> | put-back>")
   }
+  if (command === "sample") sampleCount(args[0])
   requireSettings(env, command === "put-back" ? [...SETTINGS, ...TARGET] : SETTINGS)
   if (command === "put-back") {
     for (const url of [env.RESTORE_DB_URL, env.RESTORE_SUPABASE_URL]) {
@@ -75,7 +74,7 @@ async function main(argv) {
   if (command === "sample") {
     const [count, folder] = args
     for (const from of ["supabase", "cloudinary"]) {
-      const files = restore.sampleFiles(copies, from, Number(count))
+      const files = restore.sampleFiles(copies, from, sampleCount(count))
       let bytes = 0
       for (const [i, file] of files.entries()) bytes += await save(file, join(folder, from, `${i + 1}-${safeName(restore.nameOf(file))}`))
       console.log(`PASS: ${files.length} ${from} file(s) opened and saved, ${bytes} bytes.`)
@@ -98,14 +97,19 @@ async function main(argv) {
     create table if not exists recovery.object_owners as select id, owner, owner_id from storage.objects`)
   const objects = (await psql(env.RESTORE_DB_URL, `select json_build_object('bucket', bucket_id, 'path', name, 'size', metadata->>'size',
     'type', metadata->>'mimetype', 'etag', metadata->>'eTag', 'updated', updated_at::text) from storage.objects`)).map((line) => JSON.parse(line))
-  const done = await restore.putBack({
-    ...source,
-    copies,
-    objects,
-    upload: createUploader({ supabaseUrl: env.RESTORE_SUPABASE_URL, serviceKey: env.RESTORE_SUPABASE_SERVICE_ROLE_KEY }),
-  })
-  await psql(env.RESTORE_DB_URL, `update storage.objects o set owner = w.owner, owner_id = w.owner_id from recovery.object_owners w where w.id = o.id;
-    drop table recovery.object_owners`)
+  let done
+  try {
+    done = await restore.putBack({
+      ...source,
+      copies,
+      objects,
+      upload: createUploader({ supabaseUrl: env.RESTORE_SUPABASE_URL, serviceKey: env.RESTORE_SUPABASE_SERVICE_ROLE_KEY }),
+    })
+  } finally {
+    // Also after a failed upload, so files already put back are not left owned by nobody.
+    await psql(env.RESTORE_DB_URL, `update storage.objects o set owner = w.owner, owner_id = w.owner_id from recovery.object_owners w where w.id = o.id;
+      drop table recovery.object_owners`)
+  }
   console.log(`Uploaded ${done.files} of ${objects.length} files, ${done.bytes} bytes.`)
   if (done.missing) throw new SafeError(`${done.missing} file(s) the database lists have no stored copy.`)
   return console.log("PASS: the files are back.")

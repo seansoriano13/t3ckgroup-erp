@@ -6,6 +6,7 @@ import { INDEX_KEY, openIndex } from "./fileCopy.mjs"
 import { supabaseFiles, originalLink } from "./fileSources.mjs"
 import { sha256, unlockBytesAsync } from "./backupLock.mjs"
 import { SafeError } from "./backupSettings.mjs"
+import { withRetries } from "./retry.mjs"
 
 /** The index, and when each stored file was written. Reads only. */
 export async function loadCopies({ store, passphrase }) {
@@ -65,6 +66,24 @@ export function signatureMatches(bytes, type, name = "") {
 
 export const nameOf = (file) => file.places[0].path ?? file.places[0].link
 
+const decoded = (text) => {
+  try {
+    return decodeURIComponent(text)
+  } catch {
+    return text // a name with a stray "%" is not encoded
+  }
+}
+
+/** A name safe to write on any computer, keeping the extension. */
+export const safeName = (text) => decoded(text.split(/[?#]/)[0].split("/").at(-1)).replace(/[^\w.() -]/g, "_").slice(-120)
+
+/** The number a person typed for `sample`. */
+export function sampleCount(text) {
+  const count = Number(text)
+  if (!/^\d+$/.test(text) || count < 1) throw new SafeError("Give the sample size as a whole number above 0.")
+  return count
+}
+
 /** A random sample of one source's stored files. */
 export function sampleFiles({ index, stored }, source, count, random = Math.random) {
   const all = Object.entries(index.files).filter(([key, e]) => e.source === source && stored.has(key)).map(([key, e]) => ({ key, ...e }))
@@ -87,37 +106,52 @@ export function copiesFor(copies, objects) {
 }
 
 /** Uploads the files the restored database lists. Returns how many, their bytes, and how many have no copy. */
-export async function putBack({ store, passphrase, copies, objects, upload, concurrency = 4 }) {
+export async function putBack({ store, passphrase, copies, objects, upload, concurrency = 4, open = openFile }) {
   const wanted = copiesFor(copies, objects)
   const done = { files: 0, bytes: 0, missing: 0 }
   let next = 0
+  let failed = false
   const worker = async () => {
-    while (next < wanted.length) {
+    while (next < wanted.length && !failed) {
       const { bucket, path, type, file } = wanted[next++]
       if (!file) {
         done.missing++
         continue
       }
-      const { bytes } = await openFile({ store, passphrase }, file)
-      await upload({ bucket, path, type: type ?? file.type, bytes })
-      done.files++
-      done.bytes += bytes.length
+      try {
+        const { bytes } = await open({ store, passphrase }, file)
+        await upload({ bucket, path, type: type ?? file.type, bytes })
+        done.files++
+        done.bytes += bytes.length
+      } catch (error) {
+        failed = true // the other workers start nothing new, so the command ends with the error
+        throw error
+      }
     }
   }
   await Promise.all(Array.from({ length: concurrency }, worker))
   return done
 }
 
-/** Upload over the storage API of the target project, replacing whatever is there. */
-export function createUploader({ supabaseUrl, serviceKey, fetchImpl = fetch }) {
+const UPLOAD_TRIES = 4
+
+/**
+ * Upload over the storage API of the target project, replacing whatever is there. A server error or no answer
+ * is tried again, a few times, so one passing failure does not stop a put-back of thousands of files.
+ */
+export function createUploader({ supabaseUrl, serviceKey, fetchImpl = fetch, delayMs = 2000 }) {
   const base = `${supabaseUrl.replace(/\/+$/, "")}/storage/v1/object`
   return async ({ bucket, path, type, bytes }) => {
-    const response = await fetchImpl(`${base}/${[bucket, ...path.split("/")].map(encodeURIComponent).join("/")}`, {
-      method: "POST",
-      body: bytes,
-      headers: { apikey: serviceKey, authorization: `Bearer ${serviceKey}`, "content-type": type || "application/octet-stream", "x-upsert": "true" },
+    const result = await withRetries(UPLOAD_TRIES, delayMs, async () => {
+      const response = await fetchImpl(`${base}/${[bucket, ...path.split("/")].map(encodeURIComponent).join("/")}`, {
+        method: "POST",
+        body: bytes,
+        headers: { apikey: serviceKey, authorization: `Bearer ${serviceKey}`, "content-type": type || "application/octet-stream", "x-upsert": "true" },
+      })
+      await response.body?.cancel()
+      if (response.ok) return { value: true }
+      return { reason: `HTTP ${response.status}`, final: response.status < 500 && response.status !== 429 }
     })
-    if (!response.ok) throw new SafeError(`A file could not be uploaded (HTTP ${response.status}).`)
-    await response.body?.cancel()
+    if (!("value" in result)) throw new SafeError(`A file could not be uploaded (${result.reason}).`)
   }
 }
