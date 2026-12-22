@@ -34,8 +34,8 @@ export async function psql(url, sql, { flags = "" } = {}) {
   if (result.code !== 0) {
     const code = /ERROR:\s+([0-9A-Z]{5})/.exec(result.stderr)?.[1]
     // psql's full message can quote a row: kept off the message, which is all the public log prints.
-    // A refusal of permission names an object of the schema, which is safe and needed to act on it.
-    const refused = /permission denied (?:for (?:table|sequence|schema|function) [\w.]+|to set parameter "[\w.]+")/.exec(result.stderr)?.[0]
+    // These messages name only objects of the schema, which is safe to print and needed to act on them.
+    const refused = /(?:permission denied (?:for (?:table|sequence|schema|function) [\w.]+|to set parameter "[\w.]+")|(?:column "\w+" of )?relation "[\w.]+" does not exist)/.exec(result.stderr)?.[0]
     const error = new SafeError(`A database statement failed${code ? ` (${code})` : ""}${refused ? `: ${refused}` : ""}.`)
     error.detail = result.stderr
     throw error
