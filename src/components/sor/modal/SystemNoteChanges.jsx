@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ArrowRight, ChevronDown } from "lucide-react";
 import { Button } from "../../ui/button";
+import Reveal from "@/components/record/Reveal";
 import { CATEGORY_META, CATEGORY_ORDER, splitNoteChanges } from "./systemNoteChangeParser";
 
 function Chip({ children, theme = "mauve" }) {
@@ -69,8 +70,8 @@ function ProductCategoryLine({ cat }) {
           {cat.items.length} product{cat.items.length !== 1 ? "s" : ""}
         </span>
       </Button>
-      <div className="reveal pl-5" style={{ gridTemplateRows: open ? "1fr" : "0fr" }}>
-        <div className="overflow-hidden">
+      <div className="pl-5">
+        <Reveal open={open}>
           <div className="mt-1 flex flex-wrap gap-1 pb-0.5">
             {cat.items.map((item, i) => (
               <Chip key={i} theme={cat.theme}>
@@ -78,7 +79,7 @@ function ProductCategoryLine({ cat }) {
               </Chip>
             ))}
           </div>
-        </div>
+        </Reveal>
       </div>
     </div>
   );

@@ -231,7 +231,7 @@ export default function LogTaskDetailsSection({
                             type='button'
                             variant='ghost'
                             onClick={onToggleChecklist}
-                            className='h-auto mt-1 flex items-center gap-1.5 text-[11px] font-bold text-muted-foreground hover:text-foreground transition-all py-1.5 px-2.5 rounded-lg hover:bg-muted'
+                            className='h-auto mt-1 flex items-center gap-1.5 text-[11px] font-bold text-muted-foreground hover:text-foreground transition-[color,background-color] py-1.5 px-2.5 rounded-lg hover:bg-muted'
                         >
                             <span className='text-base leading-none'>+</span>{' '}
                             Add checklist
@@ -283,7 +283,7 @@ export default function LogTaskDetailsSection({
                 />
 
                 {/* Upload zone */}
-                <div className='border-2 border-dashed border-mauve-12/20 rounded-xl hover:border-mauve-12/40 hover:bg-mauve-3 transition-all'>
+                <div className='border-2 border-dashed border-mauve-12/20 rounded-xl hover:border-mauve-12/40 hover:bg-mauve-3 transition-[border-color,background-color]'>
                     {/* Thumbnail strip (inside zone) */}
                     {attachments.length > 0 && (
                         <div className='flex flex-wrap gap-2 px-3 pt-3'>

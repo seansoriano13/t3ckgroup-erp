@@ -135,7 +135,7 @@ export default function LogTaskPropertyBar({
                     close();
                   }}
                   style={{ backgroundColor: "var(--primary)" }}
-                  className="h-auto px-4 py-1.5 text-primary-foreground rounded-lg text-[11px] font-bold hover:opacity-90 transition-all shadow-sm"
+                  className="h-auto px-4 py-1.5 text-primary-foreground rounded-lg text-[11px] font-bold hover:opacity-90 transition-opacity shadow-sm"
                 >
                   Done
                 </Button>

@@ -1,3 +1,4 @@
+import { FILL_CLASS, fillStyleFromPercent } from "@/utils/progressFill";
 import { useState } from "react";
 import TaskCard from "./TaskCard";
 import Avatar from "./Avatar";
@@ -43,8 +44,8 @@ function InsightBar({ label, count, total, color }) {
       </div>
       <div className="w-full bg-muted/60 rounded-full h-2 overflow-hidden border border-border/5">
         <div
-          className={`h-full ${color} rounded-full transition-all duration-1000 shadow-[0_0_10px_rgba(0,0,0,0.05)]`}
-          style={{ width: `${percentage}%` }}
+          className={`${FILL_CLASS} ${color} shadow-[0_0_10px_rgba(0,0,0,0.05)]`}
+          style={fillStyleFromPercent(percentage)}
         />
       </div>
     </div>

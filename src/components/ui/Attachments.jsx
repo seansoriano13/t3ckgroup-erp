@@ -5,6 +5,7 @@
  * hooks/useFileAttachments.
  */
 
+import { fillStyleFromPercent } from "@/utils/progressFill";
 import { FileInput } from "./FileInput";
 import { Button } from "./button";
 import { cn } from "@/lib/utils";
@@ -81,7 +82,7 @@ export function UploadProgress({ attachments, className = "" }) {
         aria-valuemax={100}
         aria-valuenow={percent}
       >
-        <div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${percent}%` }} />
+        <div className="h-full w-full origin-left bg-primary transition-transform duration-100 ease-out" style={fillStyleFromPercent(percent)} />
       </div>
       <span className="w-9 text-right text-[10px] font-bold tabular-nums text-muted-foreground">{percent}%</span>
       <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-[11px]" onClick={attachments.cancelUpload}>
@@ -134,7 +135,7 @@ export function AttachmentField({
         type="button"
         disabled={disabled || isFull}
         onClick={() => inputRef.current?.open()}
-        className="w-full py-3 border-2 border-dashed border-border rounded-xl flex items-center justify-center gap-2 text-xs font-bold text-muted-foreground hover:border-primary hover:text-primary hover:bg-primary/5 transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+        className="w-full py-3 border-2 border-dashed border-border rounded-xl flex items-center justify-center gap-2 text-xs font-bold text-muted-foreground hover:border-primary hover:text-primary hover:bg-primary/5 transition-[color,background-color,border-color] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
       >
         <Paperclip size={14} />
         {isFull ? `Maximum ${max} files attached` : "Attach files"}

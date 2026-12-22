@@ -349,7 +349,7 @@ export default function EmployeeForm({
         <FieldBox
           label={<><span>SIL Hours Balance</span>
             {hasAutoGranted && (
-              <span className="text-green-500 font-bold ml-2 animate-pulse">+40 hrs auto-granted</span>
+              <span className="text-green-500 font-bold ml-2">+40 hrs auto-granted</span>
             )}</>}
           htmlFor="sil-balance"
           bare

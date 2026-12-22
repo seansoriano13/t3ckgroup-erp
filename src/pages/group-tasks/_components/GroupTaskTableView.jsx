@@ -1,3 +1,4 @@
+import { FILL_CLASS, fillStyleFromPercent } from "@/utils/progressFill";
 import { useState, useMemo } from "react";
 import {
   Table,
@@ -372,8 +373,8 @@ export default function GroupTaskTableView({
                         <div className="flex items-center gap-2 w-full max-w-[120px]">
                           <div className="flex-1 h-1.5 rounded-full bg-muted overflow-hidden">
                             <div
-                              className="h-full rounded-full bg-green-600 transition-all duration-300"
-                              style={{ width: `${progressPercent}%` }}
+                              className={`${FILL_CLASS} bg-green-600`}
+                              style={fillStyleFromPercent(progressPercent)}
                             />
                           </div>
                           <span className="text-label font-bold text-muted-foreground shrink-0 tabular-nums">
