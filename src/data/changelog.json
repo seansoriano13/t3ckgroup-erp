@@ -1,12 +1,22 @@
 [
     {
         "date": "2026-12-22",
-        "time": "21:36",
+        "time": "21:49",
         "title": "Full leave details for approvers, and fewer approval notices",
-        "version": "1.92.0",
+        "version": "1.94.0",
         "changes": [
             "Department heads and HR now see the whole request before approving leave, Offset, overtime or undertime: each day and its times, the reason, the attached files, and for SIL and Offset the balance before and after.",
             "Each approver now gets one notice per time off request. Before, everyone in HR's Time off team was told when the request was filed and again when the head answered. The head is told at their step, and HR when it reaches HR."
+        ]
+    },
+    {
+        "date": "2026-12-22",
+        "time": "21:45",
+        "title": "Waiting on you counts every waiting task",
+        "version": "1.92.0",
+        "changes": [
+            "Heads: \"Waiting on you\" on the Dashboard now counts every task waiting for your grade, from any month and from anyone who reports to you. Before, it counted only the picked month and your own department, so it could show 0 while Needs me today showed tasks to grade.",
+            "HR: \"Waiting on HR\" now counts every graded task waiting to be verified, from any month. Before, it counted only the picked month."
         ]
     },
     {
