@@ -1,0 +1,71 @@
+name: Daily recovery copy
+
+# A locked copy of the whole prod database, kept outside Supabase (spec #1829, #1832).
+# Read-only against prod. Never uploads a GitHub artifact: this repository is public, and so is this log.
+#
+# Repository secrets: R2_ENDPOINT, R2_BUCKET, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY,
+# BACKUP_PASSPHRASE, PROD_DB_URL (session pooler, port 5432).
+# Expiry is the bucket's own lifecycle rules: daily/ after 30 days, monthly/ after 366 days.
+#
+# Scheduled workflows run only from main.
+
+on:
+  schedule:
+    - cron: "17 18 * * *" # 02:17 Manila: make the copy, then check storage
+    - cron: "23 4 * * *" # 12:23 Manila: check storage only, so a run that never started is noticed
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-recovery-copy
+
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Require every setting before anything is read
+        if: github.event.schedule != '23 4 * * *'
+        env:
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          PROD_DB_URL: ${{ secrets.PROD_DB_URL }}
+        run: node scripts/db-copy.mjs require
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Copy the database
+        if: github.event.schedule != '23 4 * * *'
+        env:
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          PROD_DB_URL: ${{ secrets.PROD_DB_URL }}
+        run: node scripts/db-copy.mjs run
+
+      - name: Check what is in storage
+        if: ${{ !cancelled() }}
+        env:
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: node scripts/db-copy.mjs check

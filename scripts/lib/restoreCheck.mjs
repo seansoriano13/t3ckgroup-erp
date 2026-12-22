@@ -1,0 +1,96 @@
+/**
+ * Restores a dump into a throwaway Supabase Postgres and compares every table's row count with the
+ * manifest. Any pg_restore error fails the check unless it is named in ALLOWED_ERRORS.
+ */
+import { randomBytes } from "node:crypto"
+import { countSql } from "./dbDump.mjs"
+import { docker } from "./dbDocker.mjs"
+import { SafeError } from "./backupSettings.mjs"
+
+export const RESTORE_IMAGE = "supabase/postgres:17.6.1.063"
+const DATABASE = "restore_check"
+
+/** Errors understood to be harmless: `{ entry: RegExp, message: RegExp, why }`. */
+export const ALLOWED_ERRORS = []
+
+/** pg_restore's stderr as `{ entry, message }`. `entry` is the object's type and name, safe to print. */
+export function parseRestoreErrors(stderr) {
+  const errors = []
+  let entry = "(no object)"
+  for (const line of stderr.split(/\r?\n/)) {
+    const from = /^pg_restore: from TOC entry \d+; \d+ \d+ (.+?) *$/.exec(line)
+    if (from) entry = from[1].replace(/ \S+$/, "") // the last word is the owner
+    else if (line.startsWith("pg_restore: error:")) errors.push({ entry, message: line.slice("pg_restore: error:".length).trim() })
+  }
+  return errors
+}
+
+export const unexpectedErrors = (errors, allowed = ALLOWED_ERRORS) =>
+  errors.filter((e) => !allowed.some((a) => a.entry.test(e.entry) && a.message.test(e.message)))
+
+/** Both arguments: `name` -> rows. */
+export function countMismatches(expected, found) {
+  return expected.flatMap(({ name, rows }) => {
+    if (!found.has(name)) return [`${name}: missing from the restore`]
+    return found.get(name) === rows ? [] : [`${name}: row count differs (${rows} dumped, ${found.get(name)} restored)`]
+  })
+}
+
+async function startScratch(name, image) {
+  const run = async (args, options) => {
+    const result = await docker(args, options)
+    if (result.code !== 0) throw new SafeError(`The scratch database could not be prepared (docker ${args[0]}).`)
+    return result
+  }
+  // Over TCP: the server that runs while the image is still setting itself up only listens on a socket.
+  const ready = async () => {
+    for (let second = 0; second < 180; second++) {
+      if ((await docker(["exec", name, "pg_isready", "-h", "127.0.0.1", "-U", "postgres"])).code === 0) return
+      await new Promise((done) => setTimeout(done, 1000))
+    }
+    throw new SafeError("The scratch database did not start.")
+  }
+  const psql = (database, sql, flags = []) =>
+    docker(["exec", "-i", "-e", "PGPASSWORD=scratch", name, "psql", "-h", "127.0.0.1", "-U", "supabase_admin", "-d", database, "-At", ...flags], { stdin: sql })
+
+  await run(["run", "-d", "--name", name, "-e", "POSTGRES_PASSWORD=scratch", image])
+  await ready()
+  // pg_cron can only be created in the one database it is pointed at.
+  for (const sql of [`alter system set cron.database_name = '${DATABASE}'`, `create database ${DATABASE} template template0`]) {
+    if ((await psql("postgres", sql, ["-v", "ON_ERROR_STOP=1"])).code !== 0) throw new SafeError("The scratch database could not be prepared.")
+  }
+  await run(["restart", name])
+  await ready()
+  return { psql }
+}
+
+/** @returns {Promise<{ problems: string[], errors: {entry: string, message: string}[] }>} */
+export async function restoreCheck(dumpFile, tables, { image = RESTORE_IMAGE, allowed = ALLOWED_ERRORS } = {}) {
+  const name = `restore-check-${randomBytes(4).toString("hex")}`
+  try {
+    const { psql } = await startScratch(name, image)
+    const restore = await docker(
+      ["exec", "-i", "-e", "PGPASSWORD=scratch", name, "pg_restore", "-h", "127.0.0.1", "-U", "supabase_admin",
+        "-d", DATABASE, "--no-owner", "--no-privileges"],
+      { stdinFile: dumpFile },
+    )
+    const errors = parseRestoreErrors(restore.stderr)
+    const unexpected = unexpectedErrors(errors, allowed)
+    const problems = unexpected.map((e) => `pg_restore error at ${e.entry}`)
+    if (restore.code !== 0 && !errors.length) problems.push(`pg_restore failed (exit ${restore.code}).`)
+
+    // One statement each, so a missing table loses only its own line.
+    const sql = tables.map((t, i) => countSql(t).replace("select ", `select ${i} as i, `) + ";").join("\n")
+    const counted = await psql(DATABASE, `set row_security = off;\n${sql}`, ["-F", "\t"])
+    const found = new Map(
+      counted.stdout.split(/\r?\n/).filter((line) => line.includes("\t")).map((line) => {
+        const [i, rows] = line.split("\t")
+        return [tables[i].name, Number(rows)]
+      }),
+    )
+    problems.push(...countMismatches(tables, found))
+    return { problems, errors: unexpected }
+  } finally {
+    await docker(["rm", "-f", "-v", name]).catch(() => {})
+  }
+}

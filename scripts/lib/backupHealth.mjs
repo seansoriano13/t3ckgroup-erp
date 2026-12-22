@@ -1,0 +1,63 @@
+/**
+ * Where the database copies live and whether what is in storage is healthy. Pure.
+ * Expiry itself is the bucket's lifecycle rule (daily/ 30 days, monthly/ 366 days); the check here
+ * only notices when that rule is missing.
+ */
+export const LIMITS = {
+  maxAgeHours: 26, // a day, plus two hours for a late cron
+  minSizeRatio: 0.7,
+  dailyKeepDays: 30 + 2,
+  monthlyKeepDays: 366 + 3,
+}
+
+const HOUR = 3600 * 1000
+const DAY = 24 * HOUR
+
+/** `20261222T181700Z` */
+export const stampFor = (date) => date.toISOString().replace(/[-:]|\.\d{3}/g, "")
+
+export function parseStamp(stamp) {
+  const m = /^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z$/.exec(stamp)
+  return m ? new Date(Date.UTC(m[1], m[2] - 1, m[3], m[4], m[5], m[6])) : null
+}
+
+/** The calendar month in Manila (UTC+8, no daylight saving). */
+export const manilaMonth = (date) => new Date(date.getTime() + 8 * HOUR).toISOString().slice(0, 7)
+
+export const copyKeys = (folder, name) => ({ dump: `${folder}/${name}.dump.enc`, manifest: `${folder}/${name}.manifest.enc` })
+
+/** Daily copies with both halves in storage, oldest first. The manifest is uploaded last. */
+export function completeDailyCopies(objects) {
+  const byKey = new Map(objects.map((o) => [o.key, o]))
+  return objects
+    .flatMap((object) => {
+      const stamp = /^daily\/(\w+)\.dump\.enc$/.exec(object.key)?.[1]
+      const time = stamp && parseStamp(stamp)
+      return time && byKey.has(copyKeys("daily", stamp).manifest) ? [{ stamp, time, size: object.size }] : []
+    })
+    .sort((a, b) => a.time - b.time)
+}
+
+/** Sentences safe for a public log; an empty list means healthy. */
+export function healthProblems(objects, now = new Date(), limits = LIMITS) {
+  const problems = []
+  const copies = completeDailyCopies(objects)
+  const newest = copies.at(-1)
+  const previous = copies.at(-2)
+
+  if (!newest) {
+    problems.push("There is no complete daily copy in storage.")
+  } else {
+    const hours = Math.floor((now - newest.time) / HOUR)
+    if (now - newest.time > limits.maxAgeHours * HOUR) problems.push(`The newest daily copy is ${hours} hours old.`)
+    if (previous && newest.size < previous.size * limits.minSizeRatio) {
+      problems.push(`The newest daily copy is much smaller than the one before (${newest.size} against ${previous.size} bytes).`)
+    }
+  }
+
+  for (const [prefix, days] of [["daily/", limits.dailyKeepDays], ["monthly/", limits.monthlyKeepDays]]) {
+    const overdue = objects.filter((o) => o.key.startsWith(prefix) && now - o.lastModified > days * DAY).length
+    if (overdue) problems.push(`${overdue} object(s) under ${prefix} are older than ${days} days: check the bucket's lifecycle rules.`)
+  }
+  return problems
+}
