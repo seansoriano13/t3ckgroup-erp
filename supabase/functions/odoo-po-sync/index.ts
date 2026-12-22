@@ -14,7 +14,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.8";
 import { callerEmail } from "../_shared/caller.ts";
 import { readP0s } from "../_shared/odooP0.ts";
 import { p0Facts, p0UnitPrice } from "../_shared/p0Suggestions.ts";
-import { authenticate, corsHeaders, isConfigured, jsonResponse } from "../_shared/odoo.ts";
+import { corsHeaders, isConfigured, jsonResponse } from "../_shared/odoo.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
@@ -46,9 +46,8 @@ Deno.serve(async (req) => {
   if (!items?.length) return jsonResponse({ success: true, changed: 0 });
 
   try {
-    const uid = await authenticate();
     const numbers = [...new Set(items.map((i) => String(i.po_number)))];
-    const p0s = await readP0s(uid, [["name", "in", numbers]], numbers.length + 20);
+    const p0s = await readP0s([["name", "in", numbers]], numbers.length + 20);
     const byName = new Map(p0s.map((p0) => [p0.name.toUpperCase(), p0]));
 
     const facts = items.flatMap((item) => {

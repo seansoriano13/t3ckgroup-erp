@@ -13,7 +13,7 @@ function stubOdoo() {
 }
 
 const tooMany = () => new Response("<html>Rate limit exceeded</html>", { status: 429 });
-const answer = (result) => () => new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result }));
+const answer = (result) => () => new Response(JSON.stringify(result));
 
 beforeAll(async () => {
   stubOdoo();
@@ -28,7 +28,7 @@ describe("odooRetryStats", () => {
     const before = odoo.odooRetryStats();
     replies = [tooMany, answer([{ id: 1 }])];
 
-    expect(await odoo.odooCall("object", "execute_kw", [])).toEqual([{ id: 1 }]);
+    expect(await odoo.callOdoo("res.partner", "search_read", {})).toEqual([{ id: 1 }]);
 
     const after = odoo.odooRetryStats();
     expect(after.retries - before.retries).toBe(1);
@@ -39,7 +39,7 @@ describe("odooRetryStats", () => {
     const before = odoo.odooRetryStats();
     replies = [answer(7)];
 
-    await odoo.odooCall("common", "version", []);
+    await odoo.callOdoo("res.partner", "search_count", { domain: [] });
 
     expect(odoo.odooRetryStats()).toEqual(before);
   });

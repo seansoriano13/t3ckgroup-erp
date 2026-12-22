@@ -1,7 +1,7 @@
 // An S0's product lines in Odoo, and the local-stack sample used when Odoo is not configured.
 // Shared by odoo-sor-lookup (the browser's lookup) and sor-sales-reference (the S0 save, #816).
 
-import { executeKw } from "./odoo.ts";
+import { linkedId, linkedName, NAMED } from "./odoo.ts";
 
 // Local stack only, when Odoo is not configured: a made-up quotation so the
 // Sales Reference fetch can be tried without live Odoo. Never reached in
@@ -21,34 +21,37 @@ export function localSampleLookup(ref: string) {
   };
 }
 
-export async function fetchOrderItems(uid, orderId) {
-  const lines = await executeKw(
-    uid,
-    "sale.order.line",
-    "search_read",
-    [
-      [["order_id", "=", orderId]],
-      ["id", "product_id", "name", "product_uom_qty", "price_unit", "product_uom_id", "display_type"],
-    ],
-    { order: "sequence asc" },
-  );
+/** What itemsFrom needs of a sale.order's `order_line`. `product` adds fields to read of each product. */
+export const s0LinesSpec = (product: Record<string, unknown> = {}) => ({
+  order: "sequence asc, id asc",
+  fields: {
+    display_type: {},
+    name: {},
+    product_uom_qty: {},
+    price_unit: {},
+    product_uom_id: NAMED,
+    product_id: { fields: { display_name: {}, ...product } },
+  },
+});
 
+/** The product lines of a sale.order read with s0LinesSpec. */
+export function itemsFrom(lines) {
   return lines
     .filter((l) => !l.display_type) // section/note lines aren't products
     .map((l) => ({
       // The S0 line's own id (#677): the app keeps it so a line stays the same
       // line across reads, however its product, name or quantity change.
       odoo_line_id: Number.isInteger(l.id) ? l.id : null,
-      // product_id comes back as [id, display_name]; issue #202 needs the id
-      // kept so stock can be looked up without re-reading the quotation.
-      odoo_product_id: (l.product_id && l.product_id[0]) || null,
-      product_name: (l.product_id && l.product_id[1]) || l.name || "",
+      // Issue #202 needs the product's id kept so stock can be looked up
+      // without re-reading the quotation.
+      odoo_product_id: linkedId(l.product_id),
+      product_name: linkedName(l.product_id) || l.name || "",
       // Issue #44: a bundled order's Inclusions live as free text in the
       // line's own description, not in the product name — kept as its own
       // field rather than folded into product_name so the existing Product
       // List mapping (and everything downstream of it) is untouched.
       description: l.name || "",
-      unit: (l.product_uom_id && l.product_uom_id[1]) || "",
+      unit: linkedName(l.product_uom_id),
       quantity: l.product_uom_qty || 0,
       unit_price: l.price_unit || 0,
     }))

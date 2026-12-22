@@ -12,7 +12,7 @@
 // success:false means "could not check", never "no cost": the screen says the
 // costs could not be read and leaves them for typing.
 
-import { authenticate, corsHeaders, executeKw, isConfigured, jsonResponse } from "../_shared/odoo.ts";
+import { corsHeaders, callOdoo, isConfigured, jsonResponse } from "../_shared/odoo.ts";
 import { callerEmail } from "../_shared/caller.ts";
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.8";
@@ -58,8 +58,7 @@ Deno.serve(async (req) => {
   if (!productIds.length) return jsonResponse({ success: true, filled: 0, unpriced: 0 });
 
   try {
-    const uid = await authenticate();
-    const products = await executeKw(uid, "product.product", "read", [productIds, ["standard_price", "list_price"]]);
+    const products = await callOdoo("product.product", "read", { ids: productIds, fields: ["standard_price", "list_price"] });
     const costs: Record<string, number> = {};
     const srps: Record<string, number> = {};
     for (const p of products || []) {

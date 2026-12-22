@@ -1,6 +1,5 @@
 import {
-  authenticate,
-  executeKw,
+  callOdoo,
   isConfigured,
   jsonResponse
 } from "../_shared/odoo.ts";
@@ -8,7 +7,9 @@ import {
   changedColumns,
   foldNoteFacts,
   keepKnownValues,
+  notesMayHaveChanged,
   selectRereadOrders,
+  selectTouchedOrders,
   type ReadNoteFacts,
 } from "../_shared/noteReread.ts";
 import { isAuthorizedCaller } from "../_shared/cronAuth.ts";
@@ -45,10 +46,15 @@ const NOTE_BATCH_SIZE = 10;
 // were touched this recently: two nights, so one missed run is still caught.
 const FULL_RUN_NOTES_LOOKBACK_HOURS = 48;
 
-// Order ids per "which notes changed" query.
-const TOUCHED_ID_BATCH_SIZE = 500;
+// The 5-minute run asks which notes were written this recently. Six runs' worth,
+// so a few failed runs in a row lose nothing; the nightly run covers a longer gap.
+const PENDING_RUN_NOTES_LOOKBACK_MINUTES = 30;
 
-/** `pending`: window plus Missing/Suspect orders (every 5 minutes). `full`: that plus recently touched notes (nightly). */
+/**
+ * `pending` (every 5 minutes): reads notes only for orders that are new, changed,
+ * or had a note written just now. `full` (nightly): reads them for the whole
+ * window, every Missing/Suspect order, and every recently touched note.
+ */
 type SyncMode = "pending" | "full";
 
 const ROLLING_WINDOW_DAYS = 30;
@@ -124,7 +130,6 @@ type NoteFacts = ReadNoteFacts;
  * for the fee. It only enriches the report — an order with no note is still recorded.
  */
 async function fetchNoteFacts(
-  uid: number,
   orders: { id: number; amount_total?: number }[],
 ): Promise<Map<number, NoteFacts>> {
   const facts = new Map<number, NoteFacts>();
@@ -138,18 +143,18 @@ async function fetchNoteFacts(
   for (let i = 0; i < ids.length; i += NOTE_BATCH_SIZE) {
     const slice = ids.slice(i, i + NOTE_BATCH_SIZE);
     const [activities, messages] = await Promise.all([
-      executeKw(uid, "mail.activity", "search_read", [
-        [["res_model", "=", "sale.order"], ["res_id", "in", slice]],
-        ["res_id", "note"],
-      ]),
-      executeKw(uid, "mail.message", "search_read", [
-        [
+      callOdoo("mail.activity", "search_read", {
+        domain: [["res_model", "=", "sale.order"], ["res_id", "in", slice]],
+        fields: ["res_id", "note"],
+      }),
+      callOdoo("mail.message", "search_read", {
+        domain: [
           ["model", "=", "sale.order"],
           ["res_id", "in", slice],
           ["message_type", "in", ["comment", "notification"]],
         ],
-        ["res_id", "body"],
-      ]),
+        fields: ["res_id", "body"],
+      }),
     ]);
     for (const a of activities) remember(a.res_id, a.note);
     for (const m of messages) remember(m.res_id, m.body);
@@ -201,34 +206,28 @@ async function resolveWindow(since: string | null, until: string | null = null):
 }
 
 /**
- * The Odoo ids of orders with a To-Do or chatter message written since `since`.
- * Only ids come back (no note bodies), so this is cheap however large the notes
- * are: Odoo stamps every edit, so an edited or newly added note shows up here
- * even though the order's own change date never moves.
+ * The Odoo ids of orders with a To-Do or chatter message written since `since`:
+ * two calls, whatever the number of orders. Only ids come back (no note bodies),
+ * so this is cheap however large the notes are: Odoo stamps every edit, so an
+ * edited or newly added note shows up here even though the order's own change
+ * date never moves. Orders that are not retail are among them; the caller only
+ * looks up the ones it knows.
  */
-async function fetchOrdersWithTouchedNotes(uid: number, odooIds: number[], since: Date): Promise<Set<number>> {
-  const touched = new Set<number>();
+async function fetchOrdersWithTouchedNotes(since: Date): Promise<Set<number>> {
   const from = odooDate(since);
-  for (let i = 0; i < odooIds.length; i += TOUCHED_ID_BATCH_SIZE) {
-    const slice = odooIds.slice(i, i + TOUCHED_ID_BATCH_SIZE);
-    const [activities, messages] = await Promise.all([
-      executeKw(uid, "mail.activity", "search_read", [
-        [["res_model", "=", "sale.order"], ["res_id", "in", slice], ["write_date", ">=", from]],
-        ["res_id"],
-      ]),
-      executeKw(uid, "mail.message", "search_read", [
-        [
-          ["model", "=", "sale.order"],
-          ["res_id", "in", slice],
-          ["message_type", "in", ["comment", "notification"]],
-          ["write_date", ">=", from],
-        ],
-        ["res_id"],
-      ]),
-    ]);
-    for (const row of [...activities, ...messages]) touched.add(row.res_id);
-  }
-  return touched;
+  const activities = await callOdoo("mail.activity", "search_read", {
+    domain: [["res_model", "=", "sale.order"], ["write_date", ">=", from]],
+    fields: ["res_id"],
+  });
+  const messages = await callOdoo("mail.message", "search_read", {
+    domain: [
+      ["model", "=", "sale.order"],
+      ["message_type", "in", ["comment", "notification"]],
+      ["write_date", ">=", from],
+    ],
+    fields: ["res_id"],
+  });
+  return new Set([...activities, ...messages].map((row) => row.res_id));
 }
 
 /** A real Odoo order name looks like S01234. */
@@ -260,14 +259,17 @@ async function loadStoredOrders(): Promise<any[]> {
  * One sync run.
  *
  * 1. Orders in the window (rolling 30 days changed, or `?since=`) are read from
- *    Odoo with their notes.
- * 2. Stored orders outside that window get their notes re-read too: Adding an
+ *    Odoo.
+ * 2. Odoo is asked which orders had a To-Do or message written recently. Adding an
  *    Income Note (an Odoo To-Do) does not change the order's change date, so the
- *    window alone never sees a late note. Every run re-reads the orders still
- *    lacking a trustworthy income (Missing or Suspect). `full` mode, the nightly
- *    run, also re-reads every order whose notes Odoo reports touched in the last
- *    two days, so an edit to an old note is caught. It does not download every
- *    order's notes: the screenshots in them make that more than a run can hold.
+ *    window alone never sees a late note.
+ * 3. Notes are read. The 5-minute run reads them only for orders that are new,
+ *    changed, or had a note written just now: Odoo queues everyone's calls, so
+ *    re-reading notes that did not change slowed every other screen. The nightly
+ *    run (`full`) reads them for the whole window, for every order still Missing or
+ *    Suspect, and for every order with a note written in the last two days, which
+ *    catches anything the 5-minute runs missed. It does not download every order's
+ *    notes: the screenshots in them make that more than a run can hold.
  *
  * Only rows that actually differ are written. Both reads follow the keep-known
  * rule: a newly read value overwrites the stored one, a read that finds nothing
@@ -278,8 +280,6 @@ async function runSync(
   until: string | null = null,
   mode: SyncMode = "pending",
 ) {
-  const uid = await authenticate();
-
   // Issue #172: configurable storefront list, not a hardcoded lead source or
   // note-text pattern.
   const { data: appSettings } = await supabase
@@ -298,7 +298,9 @@ async function runSync(
   // nobody left a note on — fine for a review queue, wrong for a report.
   const orders: any[] = [];
   for (let offset = 0; ; offset += BATCH_SIZE) {
-    const page = await executeKw(uid, "sale.order", "search_read", [domain, ORDER_FIELDS], {
+    const page = await callOdoo("sale.order", "search_read", {
+      domain,
+      fields: ORDER_FIELDS,
       limit: BATCH_SIZE,
       offset,
       order: "id asc",
@@ -310,18 +312,19 @@ async function runSync(
   const stored = await loadStoredOrders();
   // Stored rows are matched on the Odoo id: one row per Odoo order.
   const knownById = new Map<number, any>(stored.filter((row) => row.odoo_so_id != null).map((row) => [row.odoo_so_id, row]));
-  const touched =
-    mode === "full"
-      ? await fetchOrdersWithTouchedNotes(
-          uid,
-          stored.map((row) => row.odoo_so_id).filter((id) => id != null),
-          new Date(Date.now() - FULL_RUN_NOTES_LOOKBACK_HOURS * 3600 * 1000),
-        )
-      : new Set<number>();
-  const rereads = selectRereadOrders(stored, touched, new Set(orders.map((o) => o.id)));
+  // A dated load (`?since=`) reads every note in its window, as the nightly run does.
+  const readsEveryNote = mode === "full" || since !== null;
+  const lookbackMs = mode === "full"
+    ? FULL_RUN_NOTES_LOOKBACK_HOURS * 3600 * 1000
+    : PENDING_RUN_NOTES_LOOKBACK_MINUTES * 60 * 1000;
+  const touched = await fetchOrdersWithTouchedNotes(new Date(Date.now() - lookbackMs));
+  const inWindow = new Set<number>(orders.map((o) => o.id));
+  const rereads = readsEveryNote
+    ? selectRereadOrders(stored, touched, inWindow)
+    : selectTouchedOrders(stored, touched, inWindow);
 
   if (orders.length === 0 && rereads.length === 0) {
-    return { mode, window: label, ordersRead: 0, notesRereadOutsideWindow: 0, notesTouchedRecently: touched.size, upserted: 0 };
+    return { mode, window: label, ordersRead: 0, notesRead: 0, notesRereadOutsideWindow: 0, notesTouchedRecently: touched.size, upserted: 0 };
   }
 
   // One entry per order whose notes get read: what to look up, and what to write
@@ -337,31 +340,33 @@ async function runSync(
   const reads: { odooId: number; amount: number; planWrite: (fact: NoteFacts | undefined) => Write | null }[] = [
     // An order whose name is not a real Odoo name (S01234) is never stored: a row
     // named "false" once doubled a total.
-    ...orders.filter((so) => isRealOrderName(so.name)).map((so) => {
+    ...orders.filter((so) => isRealOrderName(so.name)).flatMap((so) => {
       const amount = typeof so.amount_total === "number" ? so.amount_total : 0;
-      return {
+      const prior = knownById.get(so.id);
+      const partnerName: string = so.partner_id ? so.partner_id[1] : "";
+      const rowWith = (fact: NoteFacts | undefined) => ({
+        odoo_so_number: so.name,
+        odoo_so_id: so.id,
+        marketplace: storefrontFor(partnerName, storefronts) ?? partnerName,
+        partner_name: partnerName,
+        // buyer, Marketplace Order ID, fee, income: the read value, else the stored one.
+        ...keepKnownValues(prior, fact),
+        odoo_salesperson_name: so.user_id ? so.user_id[1] : null,
+        amount,
+        // The order date, not the record's creation date: the two can land on
+        // either side of a month boundary.
+        ordered_at: toTimestamptz(so.date_order) ?? toTimestamptz(so.create_date),
+        odoo_state: so.state ?? null,
+      });
+      if (!readsEveryNote && !notesMayHaveChanged(prior, rowWith(undefined), touched.has(so.id))) return [];
+      return [{
         odooId: so.id as number,
         amount,
         planWrite: (fact: NoteFacts | undefined): Write | null => {
-          const partnerName: string = so.partner_id ? so.partner_id[1] : "";
-          const prior = knownById.get(so.id);
-          const next = {
-            odoo_so_number: so.name,
-            odoo_so_id: so.id,
-            marketplace: storefrontFor(partnerName, storefronts) ?? partnerName,
-            partner_name: partnerName,
-            // buyer, Marketplace Order ID, fee, income: the read value, else the stored one.
-            ...keepKnownValues(prior, fact),
-            odoo_salesperson_name: so.user_id ? so.user_id[1] : null,
-            amount,
-            // The order date, not the record's creation date: the two can land on
-            // either side of a month boundary.
-            ordered_at: toTimestamptz(so.date_order) ?? toTimestamptz(so.create_date),
-            odoo_state: so.state ?? null,
-          };
+          const next = rowWith(fact);
           return changedColumns(prior, next) ? { upsert: next } : null;
         },
-      };
+      }];
     }),
     // Orders outside the window: nothing but their notes can have changed, so only
     // the note columns that differ are written, by update. Writing the whole
@@ -380,7 +385,6 @@ async function runSync(
   for (let i = 0; i < reads.length; i += NOTE_BATCH_SIZE) {
     const batch = reads.slice(i, i + NOTE_BATCH_SIZE);
     const facts = await fetchNoteFacts(
-      uid,
       batch.map((r) => ({ id: r.odooId, amount_total: r.amount })),
     );
     const writes = batch.map((r) => r.planWrite(facts.get(r.odooId))).filter((w) => w !== null);
@@ -412,6 +416,7 @@ async function runSync(
     mode,
     window: label,
     ordersRead: orders.length,
+    notesRead: reads.length,
     notesRereadOutsideWindow: rereads.length,
     notesTouchedRecently: touched.size,
     upserted,

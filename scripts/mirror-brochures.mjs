@@ -4,7 +4,7 @@
  *
  * Supabase is deliberately NOT in this path. The edge function proxy exists
  * only because a *browser* cannot reach Odoo directly (no CORS headers); Node
- * has no such restriction, so this talks to Odoo's JSON-RPC itself and pushes
+ * has no such restriction, so this talks to Odoo's JSON-2 API itself and pushes
  * straight to Cloudinary. Mirroring the whole catalogue therefore costs zero
  * Supabase egress, which is the entire point of doing it here rather than in
  * the app.
@@ -87,7 +87,6 @@ const env = loadEnv(".env.mirror");
 const REQUIRED = [
   "ODOO_URL",
   "ODOO_DB",
-  "ODOO_USERNAME",
   "ODOO_API_KEY",
   "CLOUDINARY_CLOUD_NAME",
   "CLOUDINARY_UPLOAD_PRESET",
@@ -175,12 +174,10 @@ async function compressPdf(bytes) {
   }
 }
 
-// ── Odoo JSON-RPC ───────────────────────────────────────────────────────────
-// Same shapes as supabase/functions/_shared/odoo.ts. Duplicated rather than
+// ── Odoo JSON-2 API ─────────────────────────────────────────────────────────
+// Same request as supabase/functions/_shared/odoo.ts. Duplicated rather than
 // imported because that file is Deno-flavoured and reads its config from
 // Deno.env.
-
-let rpcId = 0;
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
@@ -192,48 +189,34 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
  * Jittered, because four workers throttled at the same instant would otherwise
  * retry in lockstep and trip the limit again together.
  */
-async function odooCall(service, method, params, attempt = 0) {
-  const res = await fetch(`${env.ODOO_URL.replace(/\/+$/, "")}/jsonrpc`, {
+async function callOdoo(model, method, params, attempt = 0) {
+  const res = await fetch(`${env.ODOO_URL.replace(/\/+$/, "")}/json/2/${model}/${method}`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      jsonrpc: "2.0",
-      method: "call",
-      params: { service, method, args: params },
-      id: (rpcId += 1),
-    }),
+    headers: {
+      Authorization: `bearer ${env.ODOO_API_KEY}`,
+      "X-Odoo-Database": env.ODOO_DB,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(params),
   });
 
-  if ((res.status === 429 || res.status >= 500) && attempt < MAX_RPC_ATTEMPTS) {
+  // A 5xx with a JSON body is Odoo refusing the request itself, so only an
+  // HTML one (a busy server) is worth sending again.
+  const isJson = (res.headers.get("content-type") || "").includes("json");
+  if ((res.status === 429 || (res.status >= 500 && !isJson)) && attempt < MAX_RPC_ATTEMPTS) {
     const retryAfter = Number(res.headers.get("retry-after"));
     const backoff = Number.isFinite(retryAfter) && retryAfter > 0
       ? retryAfter * 1000
       : Math.min(2 ** attempt * 1000, 30000) + Math.random() * 1000;
     await sleep(backoff);
-    return odooCall(service, method, params, attempt + 1);
+    return callOdoo(model, method, params, attempt + 1);
   }
 
-  if (!res.ok) throw new Error(`Odoo HTTP ${res.status}`);
+  if (!isJson) throw new Error(`Odoo HTTP ${res.status}`);
   const json = await res.json();
-  if (json.error) {
-    throw new Error(json.error.data?.message || json.error.message || "Odoo API error");
-  }
-  return json.result;
+  if (!res.ok) throw new Error(json?.message || `Odoo HTTP ${res.status}`);
+  return json;
 }
-
-async function authenticate() {
-  const uid = await odooCall("common", "authenticate", [
-    env.ODOO_DB,
-    env.ODOO_USERNAME,
-    env.ODOO_API_KEY,
-    {},
-  ]);
-  if (!uid) throw new Error("Odoo authentication failed — check ODOO_USERNAME / ODOO_API_KEY.");
-  return uid;
-}
-
-const executeKw = (uid, model, method, params, kwargs = {}) =>
-  odooCall("object", "execute_kw", [env.ODOO_DB, uid, env.ODOO_API_KEY, model, method, params, kwargs]);
 
 // ── Cloudinary ──────────────────────────────────────────────────────────────
 
@@ -308,7 +291,7 @@ const escapeContext = (value) => String(value).replace(/([=|])/g, "\\$1");
 const BRAND_FIELD = env.ODOO_BRAND_FIELD || "";
 
 /** "Brand - Model - Document type", built from the product the document hangs off. */
-async function attachLabels(uid, documents) {
+async function attachLabels(documents) {
   const idsOf = (model) => [
     ...new Set(documents.filter((d) => d.res_model === model).map((d) => d.res_id)),
   ];
@@ -317,11 +300,11 @@ async function attachLabels(uid, documents) {
   const fields = ["name", ...(BRAND_FIELD ? [BRAND_FIELD] : [])];
 
   const variants = variantIds.length
-    ? await executeKw(uid, "product.product", "read", [variantIds, ["product_tmpl_id"]])
+    ? await callOdoo("product.product", "read", { ids: variantIds, fields: ["product_tmpl_id"] })
     : [];
   const parentIds = variants.map((v) => v.product_tmpl_id?.[0]).filter(Boolean);
   const allIds = [...new Set([...templateIds, ...parentIds])];
-  const templates = allIds.length ? await executeKw(uid, "product.template", "read", [allIds, fields]) : [];
+  const templates = allIds.length ? await callOdoo("product.template", "read", { ids: allIds, fields }) : [];
   const templateById = new Map(templates.map((t) => [t.id, t]));
   const variantParent = new Map(variants.map((v) => [v.id, templateById.get(v.product_tmpl_id?.[0])]));
 
@@ -371,20 +354,13 @@ const mb = (n) => `${(n / (1024 * 1024)).toFixed(1)} MB`;
 async function main() {
   console.log(DRY_RUN ? "DRY RUN — nothing will be uploaded\n" : "Mirroring brochures to Cloudinary\n");
 
-  const uid = await authenticate();
-
   // Metadata only. Pulling `datas` for the whole catalogue in one call would be
   // well over a gigabyte of base64 in a single JSON response.
-  const documents = await executeKw(
-    uid,
-    "product.document",
-    "search_read",
-    [
-      [["attached_on_sale", "in", MERGEABLE_VISIBILITY]],
-      ["id", "name", "checksum", "write_date", "attached_on_sale", "mimetype", "file_size", "res_model", "res_id"],
-    ],
-    { order: "id asc" },
-  );
+  const documents = await callOdoo("product.document", "search_read", {
+    domain: [["attached_on_sale", "in", MERGEABLE_VISIBILITY]],
+    fields: ["id", "name", "checksum", "write_date", "attached_on_sale", "mimetype", "file_size", "res_model", "res_id"],
+    order: "id asc",
+  });
 
   const sizeOf = (docs) => docs.reduce((sum, d) => sum + (d.file_size || 0), 0);
   const queue = documents.slice(0, LIMIT === Infinity ? undefined : LIMIT);
@@ -399,7 +375,7 @@ async function main() {
     console.log("");
   }
 
-  await attachLabels(uid, queue);
+  await attachLabels(queue);
 
   if (!DRY_RUN) await preflight();
 
@@ -432,7 +408,7 @@ async function main() {
         return;
       }
 
-      const [full] = await executeKw(uid, "product.document", "read", [[doc.id], ["datas"]]);
+      const [full] = await callOdoo("product.document", "read", { ids: [doc.id], fields: ["datas"] });
       if (!full?.datas) throw new Error("no file content in Odoo");
 
       const bytes = Buffer.from(full.datas, "base64");

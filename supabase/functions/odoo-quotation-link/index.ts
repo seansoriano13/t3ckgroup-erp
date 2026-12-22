@@ -17,7 +17,6 @@
 // mint a customer link.
 
 import {
-  authenticate,
   corsHeaders,
   ensureAccessToken,
   findOrder,
@@ -61,8 +60,7 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const uid = await authenticate();
-    const order = await findOrder(uid, ref, ORDER_TOKEN_FIELDS);
+    const order = await findOrder(ref, ORDER_TOKEN_FIELDS);
 
     if (!order) {
       return jsonResponse({
@@ -72,7 +70,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    const token = await ensureAccessToken(uid, order);
+    const token = await ensureAccessToken(order);
     if (!token) {
       return jsonResponse({
         success: false,

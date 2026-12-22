@@ -35,56 +35,32 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.8";
 import { callerEmail, requireEmployee } from "../_shared/caller.ts";
-import { readPo } from "../_shared/odooIpasCopy.ts";
-import { readP0s } from "../_shared/odooP0.ts";
+import { type Answer, fetchPo, ipasCopyFrom, readPo } from "../_shared/odooIpasCopy.ts";
+import { p0RowFrom } from "../_shared/odooP0.ts";
 import { lacksRowForProduct, pickedLineIds } from "../_shared/p0Matching.ts";
 import { buildAttachOffer, type AttachOffer, type OfferItem } from "../_shared/p0Offer.ts";
 import { type OdooP0, p0Facts, p0UnitPrice } from "../_shared/p0Suggestions.ts";
 import {
-  authenticate,
   corsHeaders,
-  executeKw,
-  findPurchaseOrder,
   isConfigured,
   jsonResponse,
+  linkedId,
+  linkedName,
   normalizePoNumber,
 } from "../_shared/odoo.ts";
 
 // A typed number is confirmed with a fuzzy fallback (references get typed
 // without their leading zeroes), and only the fields this function reports.
-const ORDER_FIELDS = [
-  "id",
-  "name",
-  "state",
-  "partner_id",
-  "date_order",
-  "date_planned",
-  "amount_total",
-];
-const findOrderByNumber = (uid: number, ref: string) =>
-  findPurchaseOrder(uid, ref, ORDER_FIELDS, { fuzzy: true });
-
-async function fetchOrderProducts(uid: number, orderId: number) {
-  const lines = await executeKw(
-    uid,
-    "purchase.order.line",
-    "search_read",
-    [
-      [["order_id", "=", orderId]],
-      ["product_id", "name", "product_qty", "product_uom_id", "price_unit", "date_planned"],
-    ],
-    { order: "sequence asc" },
-  );
-
+/** The products on a P0, for the plain lookup. */
+function productsFrom(lines) {
   return lines
-    .map((l: Record<string, unknown>) => ({
-      // product_id comes back as [id, display_name]; the display name is the
-      // canonical Odoo product name, which is exactly what sales needs to
-      // search for once the record exists.
-      id: Array.isArray(l.product_id) ? l.product_id[0] : null,
-      name: Array.isArray(l.product_id) ? l.product_id[1] : l.name || "",
+    .map((l) => ({
+      // The display name is the canonical Odoo product name, which is exactly
+      // what sales needs to search for once the record exists.
+      id: linkedId(l.product_id),
+      name: linkedName(l.product_id) || l.name || "",
       quantity: l.product_qty || 0,
-      unit: Array.isArray(l.product_uom_id) ? l.product_uom_id[1] : "",
+      unit: linkedName(l.product_uom_id),
       price_unit: Number(l.price_unit) || 0,
       date_planned: l.date_planned ? String(l.date_planned).slice(0, 10) : null,
     }))
@@ -102,10 +78,9 @@ const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "
 async function askOdoo(ref: string) {
   if (!isConfigured()) return { answer: "unreachable", message: "Odoo integration is not configured on the server." };
   try {
-    const uid = await authenticate();
-    const order = await findOrderByNumber(uid, ref);
+    const order = await fetchPo(ref, { fuzzy: true });
     if (!order) return { answer: "not_found", message: `No Odoo purchase order found matching "${ref}".` };
-    return { answer: "found", order, uid };
+    return { answer: "found", order };
   } catch (err) {
     console.error("odoo-po-verify error:", err);
     return { answer: "unreachable", message: err instanceof Error ? err.message : "Odoo lookup failed." };
@@ -120,16 +95,16 @@ async function askOdoo(ref: string) {
 const PO_ACTIONS = new Set(["attach", "correct", "ipas"]);
 
 /**
- * #730: raises the IPAS of an attached P0, or adds the line's SOR to the live one. The server reads the PO
- * from Odoo itself (the same read as odoo-po-ipas) and the database decides: raised, SOR added, filed (nothing
+ * #730: raises the IPAS of an attached P0, or adds the line's SOR to the live one. `answer` is the
+ * server's own read of the PO from Odoo (the same shape as odoo-po-ipas gives) and the database decides:
+ * raised, SOR added, filed (nothing
  * added), or Odoo silent (the line is flagged "IPAS to create" for a retry). Never throws: the P0 stays attached
  * whatever happens here.
  */
-async function autoIpas(admin: ReturnType<typeof createClient>, email: string, itemId: string, po: string) {
+async function autoIpas(admin: ReturnType<typeof createClient>, email: string, itemId: string, answer: Answer) {
   try {
-    // readPo never throws: Odoo not answering comes back as the verdict "unavailable", and the database
-    // then flags the line "IPAS to create" itself. Only that case is a pending retry.
-    const answer = await readPo(po);
+    // Odoo not answering is the verdict "unavailable", and the database then flags the line
+    // "IPAS to create" itself. Only that case is a pending retry.
     const { data, error } = await admin.rpc("purchase_request_item_auto_ipas", {
       p_actor_email: email,
       p_item_id: itemId,
@@ -164,7 +139,7 @@ const NO_ROW_WARNING = "This P0 has no line for this product. It may be the wron
  * bulk attach (#809) calls it once per item with the same P0 read. It reads the item and its sibling items
  * on the request, picks the P0 rows for the item's Odoo product (pickedLineIds: none when another open item
  * shares the product), sets the line from the P0's facts, stores the picked rows, records the product and the
- * Actual cost, and raises the IPAS (unless `raiseIpas` is false: the bulk attach raises it once
+ * Actual cost, and raises the IPAS (unless `ipasAnswer` is null: the bulk attach raises it once
  * after all its items). Never throws on a refusal; returns it as `ok: false`. On success it also
  * returns the request's items as they were before the attach, for the offer (#809).
  */
@@ -174,7 +149,7 @@ async function attachP0ToItem(
   itemId: string,
   p0: OdooP0,
   order: OrderEarly,
-  raiseIpas = true,
+  ipasAnswer: Answer | null,
 ): Promise<AttachResult> {
   const { data: target } = await admin
     .from("purchase_request_items")
@@ -236,7 +211,7 @@ async function attachP0ToItem(
   });
   if (priceError) console.error("odoo-po-verify actual cost error:", priceError.message);
   // #730: the IPAS follows the attach. A miss here never undoes it.
-  const ipas = raiseIpas ? await autoIpas(admin, email, itemId, p0.name) : null;
+  const ipas = ipasAnswer ? await autoIpas(admin, email, itemId, ipasAnswer) : null;
   return {
     ok: true,
     item: { ...data, bought_product_id: facts.bought_product_id },
@@ -264,7 +239,7 @@ async function attachManyToItems(
   const attached: string[] = [];
   for (const itemId of itemIds) {
     try {
-      const result = await attachP0ToItem(admin, email, itemId, p0, order, false);
+      const result = await attachP0ToItem(admin, email, itemId, p0, order, null);
       if (result.ok) {
         attached.push(itemId);
         results.push({ itemId, ok: true, status: String(result.item.status ?? ""), warning: result.warning });
@@ -287,12 +262,12 @@ async function attachManyToItems(
 async function raiseIpasAfterMany(
   admin: ReturnType<typeof createClient>,
   email: string,
-  poNumber: string,
+  ipasAnswer: Answer,
   results: Array<{ itemId: string; ipas?: string; ipasResult?: string; ipasId?: string | null; ipasNumber?: string | null }>,
   attached: string[],
 ) {
   if (!attached.length) return results;
-  const ipas = await autoIpas(admin, email, attached[0], poNumber);
+  const ipas = await autoIpas(admin, email, attached[0], ipasAnswer);
   if (!ipas.message || ipas.result === "not_project") return results;
   for (const row of results.filter((r) => attached.includes(r.itemId))) {
     row.ipas = ipas.message;
@@ -321,7 +296,7 @@ function readOrderEarly(body: Record<string, unknown>): { ok: true; order: Order
 }
 
 type AttachSetup =
-  | { ok: true; ref: string; email: string; admin: ReturnType<typeof createClient>; p0: OdooP0; order: OrderEarly }
+  | { ok: true; ref: string; email: string; admin: ReturnType<typeof createClient>; p0: OdooP0; ipasAnswer: Answer; order: OrderEarly }
   | { ok: false; response: Response };
 
 /**
@@ -349,13 +324,18 @@ async function setUpAttach(req: Request, body: Record<string, unknown>, ref: str
     return { ok: false, response: jsonResponse({ success: false, message: `${odoo.message} The P0 was not attached; try again.` }) };
   }
   try {
-    // Read the P0 as it stands now; its own number is the canonical one (a typed one may have lost zeroes).
-    const seen = odoo as unknown as { uid: number; order: { id: number } };
-    const [p0] = await readP0s(seen.uid, [["id", "=", seen.order.id]], 1);
-    if (!p0) {
-      return { ok: false, response: jsonResponse({ success: false, refused: true, message: `${ref} is not in Odoo, so it can't be attached.` }) };
-    }
-    return { ok: true, ref, email, admin: createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY), p0, order: order.order };
+    // One read serves the attach and the IPAS. The P0's own number is the canonical one (a typed one may
+    // have lost zeroes).
+    const seen = (odoo as { order: Parameters<typeof ipasCopyFrom>[0] }).order;
+    return {
+      ok: true,
+      ref,
+      email,
+      admin: createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY),
+      p0: p0RowFrom(seen),
+      ipasAnswer: { verdict: "found", copy: await ipasCopyFrom(seen) },
+      order: order.order,
+    };
   } catch (err) {
     console.error("odoo-po-verify attach error:", err);
     return { ok: false, response: jsonResponse({ success: false, message: err instanceof Error ? err.message : "Odoo lookup failed." }) };
@@ -411,7 +391,7 @@ Deno.serve(async (req) => {
     try {
       const { results, attached } = await attachManyToItems(setup.admin, setup.email, itemIds, setup.p0, setup.order);
       // #730: one IPAS step for the whole batch, after all the items.
-      await raiseIpasAfterMany(setup.admin, setup.email, setup.ref, results, attached);
+      await raiseIpasAfterMany(setup.admin, setup.email, setup.ipasAnswer, results, attached);
       return jsonResponse({ success: true, results });
     } catch (err) {
       console.error("odoo-po-verify attach many error:", err);
@@ -430,7 +410,7 @@ Deno.serve(async (req) => {
       const setup = await setUpAttach(req, body, ref);
       if (!setup.ok) return setup.response;
       try {
-        const result = await attachP0ToItem(setup.admin, setup.email, itemId as string, setup.p0, setup.order);
+        const result = await attachP0ToItem(setup.admin, setup.email, itemId as string, setup.p0, setup.order, setup.ipasAnswer);
         if (!result.ok) {
           return jsonResponse({ success: false, refused: result.refused, message: result.message, ...(result.code ? { code: result.code } : {}) });
         }
@@ -467,7 +447,7 @@ Deno.serve(async (req) => {
     if (action === "ipas") {
       const { data: line } = await admin.from("purchase_request_items").select("po_number").eq("id", itemId).maybeSingle();
       if (!line?.po_number) return jsonResponse({ success: false, refused: true, message: "Attach a P0 to this line first." });
-      const ipas = await autoIpas(admin, email, itemId as string, line.po_number);
+      const ipas = await autoIpas(admin, email, itemId as string, await readPo(line.po_number));
       return jsonResponse({ success: ipas.result !== "unavailable" && ipas.result !== "error", ipas, message: ipas.message });
     }
 
@@ -518,8 +498,7 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const uid = await authenticate();
-    const order = await findOrderByNumber(uid, ref);
+    const order = await fetchPo(ref, { fuzzy: true });
 
     if (!order) {
       return jsonResponse({
@@ -529,8 +508,6 @@ Deno.serve(async (req) => {
       });
     }
 
-    const products = await fetchOrderProducts(uid, order.id);
-
     return jsonResponse({
       success: true,
       found: true,
@@ -538,12 +515,12 @@ Deno.serve(async (req) => {
         id: order.id,
         name: order.name,
         state: order.state,
-        supplier: Array.isArray(order.partner_id) ? order.partner_id[1] : null,
+        supplier: linkedName(order.partner_id) || null,
         ordered_on: order.date_order || null,
         date_planned: order.date_planned ? String(order.date_planned).slice(0, 10) : null,
         amount_total: Number(order.amount_total) || 0,
       },
-      products,
+      products: productsFrom(order.order_line),
     });
   } catch (err) {
     console.error("odoo-po-verify error:", err);
