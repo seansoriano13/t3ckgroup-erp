@@ -30,11 +30,13 @@ function tool(url, script, { folder, stdin } = {}) {
 }
 
 export async function psql(url, sql, { flags = "" } = {}) {
-  const result = await tool(url, `exec psql "$PGURL" -X -q -At -F '\t' -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate ${flags}`, { stdin: sql })
+  const result = await tool(url, `exec psql "$PGURL" -X -q -At -F '\t' -v ON_ERROR_STOP=1 -v VERBOSITY=verbose ${flags}`, { stdin: sql })
   if (result.code !== 0) {
     const code = /ERROR:\s+([0-9A-Z]{5})/.exec(result.stderr)?.[1]
     // psql's full message can quote a row: kept off the message, which is all the public log prints.
-    const error = new SafeError(`A database statement failed${code ? ` (${code})` : ""}.`)
+    // A refusal of permission names an object of the schema, which is safe and needed to act on it.
+    const refused = /permission denied (?:for (?:table|sequence|schema|function) [\w.]+|to set parameter "[\w.]+")/.exec(result.stderr)?.[0]
+    const error = new SafeError(`A database statement failed${code ? ` (${code})` : ""}${refused ? `: ${refused}` : ""}.`)
     error.detail = result.stderr
     throw error
   }
