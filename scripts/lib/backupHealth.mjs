@@ -57,6 +57,14 @@ export function healthProblems(objects, { filesFinished, now = new Date() }) {
     }
   }
 
+  // A month is owed its copy from its first daily one.
+  const month = manilaMonth(now)
+  const held = new Set(objects.map((o) => o.key))
+  const owed = copies.some((copy) => manilaMonth(copy.time) === month)
+  if (owed && !Object.values(copyKeys("monthly", month)).every((key) => held.has(key))) {
+    problems.push(`This month (${month}) has no complete monthly copy.`)
+  }
+
   if (!filesFinished) {
     problems.push("No run of the files copy has finished successfully.")
   } else if (tooOld(filesFinished, now)) {

@@ -6,8 +6,8 @@
  *   node scripts/db-copy.mjs require [--storage]    stop if a setting is missing (names only)
  *   node scripts/db-copy.mjs run                    dump, restore-check, lock, upload
  *   node scripts/db-copy.mjs check                  fail on a stale, much smaller or overdue copy of either kind
- *   node scripts/db-copy.mjs open <latest|stamp> <folder>
- *                                                   download and unlock a daily copy (plain data: delete after)
+ *   node scripts/db-copy.mjs open <latest|stamp|monthly/YYYY-MM> <folder>
+ *                                                   download and unlock a copy (plain data: delete after)
  *
  * Settings come from the environment only, never the command line: R2_ENDPOINT, R2_BUCKET,
  * R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY (R2_REGION optional), BACKUP_PASSPHRASE, PROD_DB_URL.
@@ -68,7 +68,7 @@ async function main([command, ...args]) {
     const { dumpFile } = await openCopy({ store: storeFromEnv(env), passphrase: env.BACKUP_PASSPHRASE, which: args[0], folder: args[1] })
     return console.log(`PASS: opened to ${dumpFile}`)
   }
-  throw new SafeError("Usage: node scripts/db-copy.mjs <require [--storage] | run | check | open <latest|stamp> <folder>>")
+  throw new SafeError("Usage: node scripts/db-copy.mjs <require [--storage] | run | check | open <latest|stamp|monthly/YYYY-MM> <folder>>")
 }
 
 main(process.argv.slice(2)).catch((error) => {

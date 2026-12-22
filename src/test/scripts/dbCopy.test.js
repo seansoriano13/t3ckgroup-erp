@@ -49,6 +49,15 @@ describe("the copy", { timeout: 60000 }, () => {
       .rejects.toThrow("wrong password or damaged")
   })
 
+  it("opens a monthly copy by its month", async () => {
+    const store = memoryStore()
+    await copy(store)
+    const opened = await openCopy({ store, passphrase: PASS, which: "monthly/2027-02", folder: join(folder, "month") })
+    expect(opened.dumpFile).toBe(join(folder, "month", "2027-02.dump"))
+    expect(readFileSync(opened.dumpFile, "utf8")).toBe("made-up dump")
+    expect(readFileSync(join(folder, "month", "2027-02.manifest.json"), "utf8")).toContain("public.a")
+  })
+
   it("uploads nothing when the restore check fails", async () => {
     const store = memoryStore()
     const restoreCheck = async () => ({ problems: ["public.a: row count differs (2 dumped, 1 restored)"] })

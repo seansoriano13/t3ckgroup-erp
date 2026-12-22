@@ -48,6 +48,17 @@ describe("storage health", () => {
     expect(health([...daily(25), ...daily(1), ...month(), index])).toEqual([])
   })
 
+  it("fails when this month has a daily copy and no complete monthly one", () => {
+    const missing = ["This month (2027-02) has no complete monthly copy."]
+    expect(health([...daily(1)])).toEqual(missing)
+    expect(health([...daily(1), month()[0]])).toEqual(missing)
+  })
+
+  it("waits for the month's first daily copy before asking for its monthly one", () => {
+    const early = new Date("2027-01-31T17:00:00Z") // 1 February in Manila, the run not yet made
+    expect(healthProblems(daily(20), { filesFinished: fine, now: early })).toEqual([])
+  })
+
   it("names the month as Manila sees it", () => {
     expect(manilaMonth(NOW)).toBe("2027-02")
   })
