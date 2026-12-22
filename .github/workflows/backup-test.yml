@@ -15,15 +15,19 @@ on:
       - "src/test/scripts/backup*.js"
       - "src/test/scripts/dbCopy*.js"
       - "src/test/scripts/file*.js"
-      - "src/test/scripts/restoreCheck*.js"
       - "src/test/scripts/s3Store*.js"
       - "src/test/scripts/recoveryHelpers*.js"
       - "src/test/scripts/dailyBackupWorkflow*.js"
       - "scripts/lib/backup*.mjs"
       - "scripts/lib/db*.mjs"
-      - "scripts/lib/restoreCheck.mjs"
       - "scripts/lib/s3Store.mjs"
       - "scripts/lib/retry.mjs"
+      - "scripts/restore.mjs"
+      - "scripts/files-restore.mjs"
+      - "scripts/lib/restore*.mjs"
+      - "scripts/ci/restore-e2e.mjs"
+      - "scripts/ci/restore-shared.mjs"
+      - "src/test/scripts/restore*.js"
       - ".github/workflows/backup-test.yml"
       - ".github/workflows/daily-backup.yml"
   workflow_dispatch:
@@ -56,7 +60,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Unit tests
-        run: pnpm exec vitest run src/test/scripts/backupHealth.test.js src/test/scripts/backupLock.test.js src/test/scripts/backupSettings.test.js src/test/scripts/dbCopy.test.js src/test/scripts/restoreCheck.test.js src/test/scripts/s3Store.test.js src/test/scripts/fileSources.test.js src/test/scripts/fileDownload.test.js src/test/scripts/fileCopy.test.js src/test/scripts/dailyBackupWorkflow.test.js
+        run: pnpm exec vitest run src/test/scripts/backupHealth.test.js src/test/scripts/backupLock.test.js src/test/scripts/backupSettings.test.js src/test/scripts/dbCopy.test.js src/test/scripts/restoreCheck.test.js src/test/scripts/s3Store.test.js src/test/scripts/fileSources.test.js src/test/scripts/fileDownload.test.js src/test/scripts/fileCopy.test.js src/test/scripts/dailyBackupWorkflow.test.js src/test/scripts/restorePlan.test.js src/test/scripts/fileRestore.test.js src/test/scripts/restore.test.js
 
       - uses: supabase/setup-cli@v1
         with:
@@ -79,3 +83,7 @@ jobs:
 
       - name: Copy uploaded files and their failure cases
         run: node scripts/ci/file-copy-e2e.mjs
+
+      # Stops the source stack and restores into a new, empty one.
+      - name: Restore everything, one table and the files
+        run: node scripts/ci/restore-e2e.mjs
