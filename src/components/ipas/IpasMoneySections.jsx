@@ -1,15 +1,11 @@
-import { CircleAlert, Check, Paperclip, Pencil, Plus, Trash2 } from "lucide-react";
+import { CircleAlert, Check } from "lucide-react";
 
 import { Button } from "../ui/button";
-import DetailGrid from "@/components/record/DetailGrid";
-import { ExternalLink } from "../ui/external-link";
 import SectionHeader from "../ui/SectionHeader";
 import { SelectField } from "../ui/SelectField";
 import StatusBadge from "../StatusBadge";
 import { IpasSection } from "./IpasSections";
-import IpasChargesTable from "./IpasChargesTable";
 import IpasLandedCostTable from "./IpasLandedCostTable";
-import IpasPaymentsTable from "./IpasPaymentsTable";
 import { useEditable } from "@/components/record/sectionChrome";
 import {
   IPAS_COMPUTATION_STATUS,
@@ -19,190 +15,22 @@ import {
   IPAS_LANDED_COST_SPLITS,
   IPAS_LANDED_COST_SPLIT_LABELS,
   IPAS_LANDED_COST_STATUS,
-  IPAS_OPTION_LIST,
-  IPAS_PAYMENT_KIND_LABELS,
   ipasSectionLabel,
 } from "../../constants/ipas";
 import { formatAmount } from "../../utils/ipas";
-import { isBlankCharge } from "../../utils/ipasDocuments";
-import { payableAsks } from "../../utils/ipasPaymentAsk";
-import { formatDay, optionsForPicker } from "../../utils/ipasPayments";
-import { forexRate, isPhpCurrency, LANDED_COST_MARK_LABEL, landedCostWhy } from "../../utils/landedCost";
+import { notAskedYetNames } from "../../utils/ipasPaymentQueue";
+import { formatDay } from "../../utils/ipasPayments";
+import { forexRate, LANDED_COST_MARK_LABEL, landedCostWhy } from "../../utils/landedCost";
 
 const SPLIT_OPTIONS = IPAS_LANDED_COST_SPLITS.map((value) => ({
   value,
   label: IPAS_LANDED_COST_SPLIT_LABELS[value],
 }));
 
-const NONE = "__none__";
-
 const pesos = (value) => formatAmount(value, "PHP");
 
 /** An amount inside a sentence or a label, in the same monospace figures as the tables. */
 const Amt = ({ children }) => <span className="font-mono tabular-nums">{children}</span>;
-
-/**
- * Section 1's money: the header amounts (P.I/QT Amount typed; DP and FP read
- * off the payment rows; no balance anywhere), the one freight service, and the
- * payments list.
- *
- *   canChange   Purchasing on an open IPAS: types the amount, picks the freight
- *               service
- *   canRecord   Purchasing or Finance on an open IPAS: payments add, edit, remove
- */
-export function IpasPaymentsBlock({
-  ipas,
-  canChange: changeGranted = false,
-  canRecord: recordGranted = false,
-  onEditAmount,
-  onPickFreight,
-  onAddPayment,
-  onEditPayment,
-  onRemovePayment,
-  onRecordAsk,
-  onEditAsk,
-  onWithdrawAsk,
-}) {
-  const canChange = useEditable(changeGranted);
-  const canRecord = useEditable(recordGranted);
-  const { payments, paymentSummary: sum, currency, landedCost } = ipas;
-  const isPhp = isPhpCurrency(currency);
-  const freightOptions = [
-    { value: NONE, label: "None" },
-    ...optionsForPicker(ipas.options ?? [], IPAS_OPTION_LIST.FREIGHT_SERVICE, ipas.freight_service_id).map((o) => ({
-      value: o.id,
-      label: o.active ? o.label : `${o.label} (deactivated)`,
-    })),
-  ];
-
-  return (
-    <div className="mt-4 space-y-3">
-      <DetailGrid
-        items={[
-          {
-            label: "P.I/QT Amount",
-            value: (
-              <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
-                <Amt>{ipas.piQtAmount === null ? "—" : formatAmount(ipas.piQtAmount, currency)}</Amt>
-                {canChange && (
-                  <Button
-                    variant="ghost"
-                    size="xs"
-                    className="gap-1 text-muted-foreground"
-                    aria-label="Edit P.I/QT Amount"
-                    onClick={onEditAmount}
-                  >
-                    <Pencil size={12} />
-                    Edit
-                  </Button>
-                )}
-              </span>
-            ),
-          },
-          {
-            label: "Freight service",
-            value: canChange ? (
-              <SelectField
-                size="sm"
-                options={freightOptions}
-                value={ipas.freight_service_id ?? NONE}
-                onChange={(value) => onPickFreight(value === NONE ? null : value)}
-                aria-label="Freight service"
-              />
-            ) : (
-              ipas.freightService?.label
-            ),
-          },
-          { label: "DP", value: sum.downPayment > 0 ? <Amt>{formatAmount(sum.downPayment, currency)}</Amt> : null },
-          { label: "FP", value: sum.fullPayment > 0 ? <Amt>{formatAmount(sum.fullPayment, currency)}</Amt> : null },
-        ]}
-      />
-
-      <SectionHeader title={`Payments · ${payments.length}`} className="border-b-0 pb-2">
-        {canRecord && (
-          <Button size="sm" variant="outline" className="gap-1.5" onClick={onAddPayment}>
-            <Plus size={14} />
-            Add payment
-          </Button>
-        )}
-      </SectionHeader>
-
-      {payments.length === 0 && payableAsks(ipas).length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          No payments recorded yet.
-          {!isPhp && landedCost.status === IPAS_LANDED_COST_STATUS.UNAVAILABLE
-            ? " With nothing paid and no Reference Rate for the PO's currency, Landed Cost has no figure yet."
-            : ""}
-        </p>
-      ) : (
-        <IpasPaymentsTable
-          ipas={ipas}
-          canRecord={canRecord}
-          canAsk={recordGranted}
-          onEditPayment={onEditPayment}
-          onRemovePayment={onRemovePayment}
-          onRecordAsk={onRecordAsk}
-          onEditAsk={onEditAsk}
-          onWithdrawAsk={onWithdrawAsk}
-        />
-      )}
-    </div>
-  );
-}
-
-/**
- * Section 3's charges: a list of kind, date and PHP amount. The documents (#246)
- * and bank details (#245) arrive as `children`, below the charges.
- */
-export function IpasChargesSection({
-  ipas,
-  canRecord: recordGranted = false,
-  onAddCharge,
-  onEditCharge,
-  onRemoveCharge,
-  onRemoveBlankCharges,
-  onRecordAsk,
-  onEditAsk,
-  onWithdrawAsk,
-  children = null,
-}) {
-  const canRecord = useEditable(recordGranted);
-  const { charges } = ipas;
-  const blank = charges.filter(isBlankCharge);
-
-  return (
-    <IpasSection title={ipasSectionLabel("finance")}>
-      <SectionHeader title={`Freight and charges · ${charges.length}`} className="border-b-0 pb-2">
-        {canRecord && onRemoveBlankCharges && blank.length > 0 && (
-          <Button size="sm" variant="outline" className="gap-1.5" onClick={() => onRemoveBlankCharges(blank)}>
-            <Trash2 size={14} />
-            Remove blank charges ({blank.length})
-          </Button>
-        )}
-        {canRecord && (
-          <Button size="sm" variant="outline" className="gap-1.5" onClick={onAddCharge}>
-            <Plus size={14} />
-            Add charge
-          </Button>
-        )}
-      </SectionHeader>
-
-      <div className="mt-3">
-        <IpasChargesTable
-          ipas={ipas}
-          canRecord={canRecord}
-          canAsk={recordGranted}
-          onEditCharge={onEditCharge}
-          onRemoveCharge={onRemoveCharge}
-          onRecordAsk={onRecordAsk}
-          onEditAsk={onEditAsk}
-          onWithdrawAsk={onWithdrawAsk}
-        />
-      </div>
-      {children}
-    </IpasSection>
-  );
-}
 
 /**
  * The mark Landed Cost carries wherever it is read: Draft, Final or not available (ADR 0059).
@@ -231,7 +59,7 @@ export function IpasCostingSection({ ipas, canChange: granted = false, canSetSta
   const currentIndex = IPAS_COMPUTATION_STATUSES.indexOf(ipas.computationStatus);
   const unavailable = lc.status === IPAS_LANDED_COST_STATUS.UNAVAILABLE;
   const foreign = lc.isForeign;
-  const why = landedCostWhy(lc);
+  const why = landedCostWhy(lc, notAskedYetNames(ipas));
   const forex = forexRate(ipas.payments ?? [], ipas.currency);
   const mayStep = (status, index) =>
     index !== currentIndex && (canSetStatus ? canSetStatus(ipas.computationStatus, status) : granted);

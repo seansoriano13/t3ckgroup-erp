@@ -149,7 +149,7 @@ const rateDay = (value) => {
   return match ? `${MONTHS[Number(match[2]) - 1]} ${Number(match[3])}, ${match[1]}` : String(value ?? "");
 };
 
-/** The charges with no amount yet, by kind (ADR 0060): `{ count, names }`. They count as zero in a Draft. */
+/** The charges nobody asked for yet, by kind (ADR 0060): `{ count, names }`. They have no amount and count as zero in a Draft. */
 export function landedCostBlankCharges(landedCost) {
   const blank = landedCost?.reasons?.blankCharges;
   const items = blank?.items ?? [];
@@ -158,18 +158,22 @@ export function landedCostBlankCharges(landedCost) {
 
 /**
  * The one line under a Draft saying why it is still a Draft (#1643, ADR 0059, ADR 0060), or null when the figure is
- * Final or not available. Each reason that holds is said, in the same order everywhere, and every unpaid ask and
- * blank charge is named, so the team knows what to chase: asks not paid yet, asks left out for their currency,
- * supplier asks not paid yet, blank charges, nothing paid yet, payments without pesos, not marked final yet.
+ * Final or not available. Each reason that holds is said, in the same order everywhere, and every unpaid ask is named,
+ * so the team knows what to chase: asks not paid yet, asks left out for their currency, supplier asks not paid yet,
+ * charges not asked yet, nothing paid yet, payments without pesos, not marked final yet.
+ *
+ * `reminders` are the names of the charges not asked yet as the record lists them (`notAskedYetNames`): it leaves out
+ * a kind already asked for or paid. Without it, every blank charge the figure names is said. Up to three are named;
+ * more are counted, since 2 · Payments lists them (ADR 0063).
  */
-export function landedCostWhy(landedCost) {
+export function landedCostWhy(landedCost, reminders = null) {
   if (!landedCost || landedCost.status !== "provisional") return null;
   const reasons = landedCost.reasons ?? {};
   const items = reasons.openAsks?.items ?? [];
   const counted = items.filter((item) => item.counted).map((item) => item.kind);
   const leftOut = items.filter((item) => item.inPool !== false && !item.counted).map((item) => item.kind);
   const supplier = items.filter((item) => item.inPool === false).map((item) => item.kind);
-  const blank = landedCostBlankCharges(landedCost);
+  const blank = reminders ? { count: reminders.length, names: reminders } : landedCostBlankCharges(landedCost);
   const noPesos = reasons.paymentsWithoutPesos ?? landedCost.estimates?.length ?? 0;
   const notMarked = reasons.notMarkedFinal ?? true;
   const are = (list) => (list.length === 1 ? "is" : "are");
@@ -178,8 +182,8 @@ export function landedCostWhy(landedCost) {
   if (leftOut.length > 0) parts.push(`${namesList(leftOut)} ${are(leftOut)} left out because there is no rate for ${leftOut.length === 1 ? "its" : "their"} currency`);
   if (supplier.length > 0) parts.push(`the ${namesList(supplier)} ${supplier.length === 1 ? "ask is" : "asks are"} not paid yet`);
   if (blank.count > 0) {
-    const names = namesList(blank.names);
-    parts.push(`${names || `${blank.count} ${blank.count === 1 ? "charge" : "charges"}`} ${blank.count === 1 ? "is" : "are"} blank and counted as zero`);
+    const names = blank.count <= 3 ? namesList(blank.names) : "";
+    parts.push(`${names || `${blank.count} ${blank.count === 1 ? "charge" : "charges"}`} ${blank.count === 1 ? "is" : "are"} not asked yet and counted as zero`);
   }
   if (reasons.noPaymentsYet) {
     const rate = landedCost.rate;

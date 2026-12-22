@@ -58,6 +58,7 @@ export function useMySorWork({ enabled = true } = {}) {
     "my_sors",
     user?.id,
     DEFAULT_MY_SORS_FILTERS,
+    { period: { timeframe: "timeframe", value: "period" } },
   );
   const [filters, setFilters] = useState(() => migrateSavedMySorsFilters(initial));
   const setFilter = (key, value) => setFilters((prev) => ({ ...prev, [key]: value }));

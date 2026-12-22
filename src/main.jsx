@@ -48,7 +48,7 @@ const queryClient = new QueryClient({
 // eslint-disable-next-line react-refresh/only-export-components
 function GlobalErrorFallback({ error, resetErrorBoundary }) {
   return (
-    <div className="flex flex-col items-center justify-center h-screen bg-mauve-1 text-foreground p-6">
+    <div className="flex flex-col items-center justify-center h-dvh bg-mauve-1 text-foreground p-6">
       <div className="bg-mauve-2 border border-red-a5 p-8 rounded-2xl shadow-2xl max-w-lg text-center">
         <h2 className="text-2xl font-black text-red-9 mb-2">System Error</h2>
         <p className="text-mauve-10 mb-6">
@@ -93,7 +93,9 @@ createRoot(document.getElementById("root")).render(
                   position="top-center"
                   reverseOrder={false}
                   gutter={12}
-                  containerStyle={{ zIndex: layerZ("toast") }}
+                  // Clear of the notch and status bar when the app runs
+                  // full screen (viewport-fit=cover); 16px is the library default.
+                  containerStyle={{ zIndex: layerZ("toast"), top: "calc(16px + env(safe-area-inset-top, 0px))" }}
                   toastOptions={{ duration: 3000 }}
                 >
                   {(t) =>

@@ -53,7 +53,7 @@ function ApproveModal({ item, onConfirm, onClose, isPending }) {
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent showCloseButton={false} className="max-w-lg sm:max-w-lg max-h-[90vh] overflow-y-auto p-0 gap-0">
+      <DialogContent showCloseButton={false} className="max-w-lg sm:max-w-lg max-h-[90dvh] overflow-y-auto p-0 gap-0">
         {/* Header */}
         <div className="px-6 pt-6 pb-4 border-b border-border">
           <div className="flex items-start justify-between gap-3">

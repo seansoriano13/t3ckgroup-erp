@@ -1,15 +1,13 @@
-// The IPAS edit form's money, typed in place (#581): freight and payments in
-// section 1, charges, documents and bank details in section 3, and the status
-// and spread of section 4. They replace the payment, charge, document and bank
-// dialogs; the same service calls store them when the form saves.
+// The IPAS edit form's money, typed in place (#581). A new payment or charge is typed in 2 · Payments, a saved one is
+// corrected in 3 · Costs (ADR 0063); bank details, documents, the status and the spread each in their own section.
+// They replace the payment, charge, document and bank dialogs; the same service calls store them when the form saves.
 //
 // Rows (payments, charges, documents) are drafts held by the form. A new row
 // has no `id`: "Add" puts one in, scrolls it into view and eases it in; removing
 // it just drops it. Removing a saved row goes through `onRemoveSaved`, which
 // asks first, as before.
 
-import { useEffect, useRef, useState } from "react";
-import toast from "react-hot-toast";
+import { useEffect, useRef } from "react";
 import { ListPlus, Paperclip, Plus, Trash2, TriangleAlert, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -20,12 +18,8 @@ import { FileInput } from "@/components/ui/FileInput";
 import Spinner from "@/components/ui/Spinner";
 import StatusBadge from "@/components/StatusBadge";
 import { IpasCostingSection } from "@/components/ipas/IpasMoneySections";
-import { uploadDocumentFile } from "@/components/ipas/uploadDocumentFile";
 import { DocumentFiles } from "@/components/ipas/DocumentFiles";
-import { useReferenceRate } from "@/hooks/useReferenceRate";
-import { storageService } from "@/services/storageService";
 import { cn } from "@/lib/utils";
-import { getCurrentLocalDate } from "@/utils/formatDate.js";
 import {
   IPAS_COMPUTATION_STATUSES,
   IPAS_DOCUMENT_APPLIES_TO_LABELS,
@@ -38,38 +32,45 @@ import {
   IPAS_WITHHOLDING_LABELS,
   ipasSectionLabel,
 } from "@/constants/ipas";
-import { ALLOWED_EXTENSIONS_STRING, isAllowedAttachment, isOverLimit, sizeLimitMessage } from "@/utils/attachments";
 import { formatAmount } from "@/utils/ipas";
-import { ipasFigures, odooPoTotal } from "@/utils/ipasFigures";
+import { odooPoTotal } from "@/utils/ipasFigures";
 import { afterPercentEdit, formatPercent, parsePercentInput, paymentWarnings, percentApplies, percentBase, refillAmountsFromPercent } from "@/utils/ipasPaymentPercent";
 import { fileRulesOf, kindsToAdd, requiredKindsByPart } from "@/utils/ipasDocuments";
 import { IPAS_DATE_MIN, ipasDateIssue, ipasDateMax } from "@/utils/ipasDateLimits";
-import { formatDay, isIsoDate, isOthersMethod, optionsForPicker, parseAmountInput, pesosReplaceRate } from "@/utils/ipasPayments";
-import { isPhpCurrency, pesosFromRate } from "@/utils/landedCost";
-import { formatRateNumber, rateTypo } from "@/utils/referenceRate";
-import { askLine, askPurposeLocks, chargeAsks, firstOpenPurpose, paidKindForAsk, payableAsks } from "@/utils/ipasPaymentAsk";
+import { formatDay, isOthersMethod, optionsForPicker, parseAmountInput, pesosReplaceRate } from "@/utils/ipasPayments";
+import { pesosFromRate } from "@/utils/landedCost";
+import { formatRateNumber } from "@/utils/referenceRate";
+import { askLine, askPurposeLocks, chargeAsks, firstOpenPurpose, payableAsks } from "@/utils/ipasPaymentAsk";
 import { Field, GroupTitle, PickField, ReadValue, RequiredMark, Tick } from "./FormFields";
-import { AskDraftFields, AskLiners, ChargeAskFields, PaidOrAskChoice } from "./AskRows";
-import { scrollToSection } from "./useSectionsOpen";
-import { GRID, reducedMotion, scrollIntoViewGently } from "./formHelpers";
-import { BY_HAND, PAYMENT_MODE, chargeIsForeign, newChargeDraft, newDocumentDraft, newPaymentDraft } from "./editFormModel";
+import { AskDraftFields, ChargeAskFields, PaidOrAskChoice } from "./AskRows";
+import { AttachFile, ChargeMoneyBoxes, ProofField, RateTypoNote } from "./MoneyBoxes";
+import { GRID, PESOS_HINT, reducedMotion, scrollIntoViewGently, sentHint } from "./formHelpers";
+import { BY_HAND, PAYMENT_MODE, chargeFromAsk, newChargeDraft, newDocumentDraft, newPaymentDraft, paymentFromAsk } from "./editFormModel";
 
 export const SHOW_HAS_TICKS = false;
-
-/** The currencies a charge is usually in; a saved charge in another one still shows its own. */
-const CHARGE_CURRENCIES = ["PHP", "USD", "EUR", "JPY", "CNY", "HKD", "SGD", "GBP", "AUD", "KRW", "TWD", "THB"];
 
 const KIND_OPTIONS = IPAS_PAYMENT_KINDS_OFFERED.map((value) => ({ value, label: IPAS_PAYMENT_KIND_LABELS[value] }));
 
 const asOption = (option) => ({ value: option.id, label: option.active ? option.label : `${option.label} (deactivated)` });
 
-/** A row's card. A row just added scrolls into view, takes the cursor at `focusId` and eases in. */
-function DraftRow({ label, fresh, focusId, header, testId, children }) {
+/**
+ * A row's card. A row just added scrolls into view, takes the cursor at `focusId` and eases in. `picked` is the saved
+ * row whose pencil opened the form: the same, once its section has finished opening.
+ */
+function DraftRow({ label, fresh, picked = false, focusId, header, testId, children }) {
   const ref = useRef(null);
   useEffect(() => {
-    if (!fresh) return;
-    scrollIntoViewGently(ref.current);
-    document.getElementById(focusId)?.focus({ preventScroll: true });
+    if (!fresh && !picked) return undefined;
+    const show = () => {
+      scrollIntoViewGently(ref.current);
+      document.getElementById(focusId)?.focus({ preventScroll: true });
+    };
+    if (fresh) {
+      show();
+      return undefined;
+    }
+    const timer = setTimeout(show, 400);
+    return () => clearTimeout(timer);
     // Only when the row first appears.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -141,49 +142,6 @@ function AddButton({ onClick, children, icon: Icon = Plus }) {
 
 // ── Section 1: freight and payments ─────────────────────────────────────────
 
-/** A file attached to a freight or charge row: shows the link, or an Attach button (#709). */
-function AttachFile({ label, url, disabled, onChange, missingIn }) {
-  const [uploading, setUploading] = useState(false);
-  const attach = async ([file]) => {
-    setUploading(true);
-    try {
-      const link = await uploadDocumentFile(file);
-      if (link) onChange(link);
-    } finally {
-      setUploading(false);
-    }
-  };
-  return (
-    // data-missing-file: where the edit bar's Next empty scrolls to (#924).
-    <div className="min-w-0" data-missing-file={!url && !disabled ? missingIn : undefined}>
-      <FieldBox label={label} />
-      <div className="mt-1.5 flex flex-wrap items-center gap-2">
-        {url ? (
-          <>
-            <ExternalLink href={url} className="inline-flex items-center gap-1.5 text-[13px] font-medium text-foreground underline underline-offset-2">
-              <Paperclip size={13} aria-hidden="true" />
-              View file
-            </ExternalLink>
-            {!disabled && (
-              <Button type="button" variant="ghost" size="xs" className="gap-1 text-muted-foreground" onClick={() => onChange("")}>
-                <X size={12} />
-                Remove
-              </Button>
-            )}
-          </>
-        ) : disabled ? (
-          <span className="text-sm text-muted-foreground">—</span>
-        ) : (
-          <FileInput accept={ALLOWED_EXTENSIONS_STRING} disabled={uploading} onFiles={attach} size="sm" className="gap-1.5">
-            {uploading ? <Spinner size="sm" /> : <Paperclip size={13} aria-hidden="true" />}
-            {uploading ? "Uploading…" : "Attach file"}
-          </FileInput>
-        )}
-      </div>
-    </div>
-  );
-}
-
 /**
  * Freight (#709): the one freight service, its own amount and currency, the mark that the supplier
  * billed it (so it is not counted twice) and its file.
@@ -225,114 +183,37 @@ export function WithholdingField({ form, set, disabled }) {
   return <PickField id="f-withholding" label="Withholding (2307)" emptyLabel="Not set" options={options} value={form.withholding} disabled={disabled} onChange={(v) => set("withholding", v)} />;
 }
 
-/** The one-line help under "Pesos taken from the bank" (#1278). */
-const sentHint = (currency) => `Copy the ${currency} that reached the supplier from the bank's debit memo.`;
-const PESOS_HINT = "Copy it from the bank's debit memo. Optional: add it when the bank statement arrives.";
-
 /**
- * A typo check only: the rate worked out from the pesos and the amount is about ten times too big or too small.
- * It never blocks saving and never says what our own rate is.
+ * A new "Paid already" row that looks like something already in the queue says so, with one click to use it, so the
+ * same thing is not paid twice. `asks` are the open asks it could be; one another new row already pays is not offered.
+ * Left alone, the row is saved as its own payment and the ask stays in the queue.
  */
-function RateTypoNote({ currency, paidOn, workedRate }) {
-  const { data: referenceRate } = useReferenceRate(currency, paidOn, { enabled: workedRate !== null && isIsoDate(paidOn) });
-  if (workedRate === null || !rateTypo(workedRate, referenceRate)) return null;
-  return (
-    <p className="text-xs text-amber-700 dark:text-amber-400 sm:col-span-2 lg:col-span-3" role="status" data-testid="payment-rate-typo">
-      That's {formatRateNumber(workedRate)} pesos per {currency === "USD" ? "dollar" : currency}. Check the pesos and the {currency} for a missing or extra zero.
-    </p>
-  );
-}
-
-function ProofField({ row, disabled, required, onPatch }) {
-  const [uploading, setUploading] = useState(false);
-  const urls = row.proofUrls ?? [];
-  // Any number of files (#1211): the TT copy and the bank slip stay together on one payment.
-  const attach = async (picked) => {
-    setUploading(true);
-    try {
-      const added = [];
-      for (const file of picked) {
-        if (!isAllowedAttachment(file)) {
-          toast.error(`${file.name} is not a supported file type.`);
-          continue;
-        }
-        if (isOverLimit(file)) {
-          toast.error(`${file.name}: ${sizeLimitMessage(file)}.`);
-          continue;
-        }
-        try {
-          const uploaded = await storageService.uploadFileToCloudinary(file);
-          if (uploaded?.url && !urls.includes(uploaded.url) && !added.includes(uploaded.url)) added.push(uploaded.url);
-        } catch (error) {
-          toast.error(error?.message || "The proof of payment couldn't be uploaded.");
-        }
-      }
-      if (added.length > 0) onPatch({ proofUrls: [...urls, ...added] });
-    } finally {
-      setUploading(false);
-    }
-  };
-  return (
-    <div className="min-w-0" data-missing-file={urls.length === 0 && !disabled ? "payments" : undefined}>
-      <FieldBox label={<>Proof of payment{required && <RequiredMark />}</>} />
-      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5" data-testid="payment-proof-files">
-        {urls.map((url, i) => (
-          <span key={url} className="inline-flex items-center gap-1" data-testid="payment-proof-file">
-            <ExternalLink href={url} className="inline-flex items-center gap-1.5 text-[13px] font-medium text-foreground underline underline-offset-2">
-              <Paperclip size={13} aria-hidden="true" />
-              {urls.length > 1 ? `Proof of payment ${i + 1}` : "Proof of payment"}
-            </ExternalLink>
-            {!disabled && (
-              <Button type="button" variant="ghost" size="xs" className="gap-1 text-muted-foreground" onClick={() => onPatch({ proofUrls: urls.filter((u) => u !== url) })}>
-                <X size={12} />
-                Remove
-              </Button>
-            )}
-          </span>
-        ))}
-        {urls.length === 0 && disabled && <span className="text-sm text-muted-foreground">—</span>}
-        {!disabled && (
-          <FileInput accept={ALLOWED_EXTENSIONS_STRING} multiple disabled={uploading} onFiles={attach} size="sm" className="gap-1.5">
-            {uploading ? <Spinner size="sm" /> : <Paperclip size={13} aria-hidden="true" />}
-            {uploading ? "Uploading…" : urls.length > 0 ? "Add another" : "Attach proof"}
-          </FileInput>
-        )}
-      </div>
-      <p className="mt-1 text-xs text-muted-foreground">Finance needs at least one proof file on every payment before it signs off. With P.O.P shows on the IPAS while any payment has one.</p>
-    </div>
-  );
-}
-
-/**
- * "Does this pay the open item?" on a payment not saved yet: a tick for one open ask, a pick of them plus None for
- * several. A payment saved as paying none closes none. Asks another new payment row already picked are not offered twice.
- */
-function PaysAskField({ ipas, id, row, rows, disabled, onPatch, source = payableAsks, extra = null }) {
+function InQueueNote({ asks, currency, row, rows, disabled, onUse, onLeave }) {
   const taken = new Set(rows.filter((other) => other.key !== row.key && other.askId && other.mode !== PAYMENT_MODE.ASK).map((other) => other.askId));
-  const asks = source(ipas).filter((ask) => !taken.has(ask.id));
-  if (asks.length === 0) return null;
-  const label = "Does this pay the open item?";
-  if (asks.length === 1) {
-    const [ask] = asks;
-    return (
-      <div className="min-w-0 sm:col-span-2" data-testid="payment-pays-ask">
-        <Tick label={label} checked={row.askId === ask.id} disabled={disabled} onChange={(on) => onPatch({ askId: on ? ask.id : "" })} />
-        <p className="mt-1 pl-1 text-xs text-muted-foreground">{askLine(ask, ipas.currency)}. {extra ?? "Even a smaller payment closes it; ask again for the rest."}</p>
-      </div>
-    );
-  }
-  const options = asks.map((ask) => ({ value: ask.id, label: askLine(ask, ipas.currency) }));
+  const open = asks.filter((ask) => !taken.has(ask.id));
+  const picked = open.find((ask) => ask.id === row.askId);
+  const shown = picked ? [picked] : open;
+  if (shown.length === 0) return null;
   return (
-    <div className="min-w-0 sm:col-span-2" data-testid="payment-pays-ask">
-      <PickField id={id} label={label} emptyLabel="None" options={options} value={row.askId} disabled={disabled} onChange={(v) => onPatch({ askId: v })} />
-    </div>
+    <ul className="col-span-full space-y-2 rounded-lg border border-amber-a4 bg-amber-a2 px-3 py-2 text-xs text-amber-11" role="status" data-testid="already-in-queue">
+      {shown.map((ask) => (
+        <li key={ask.id} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="min-w-0 flex-1 basis-60">
+            {picked ? `This pays the request in the queue: ${askLine(ask, currency)}.` : `Already in the queue: ${askLine(ask, currency)}. Is this the same one?`}
+          </span>
+          <Button type="button" size="xs" variant="outline" disabled={disabled} onClick={() => (picked ? onLeave() : onUse(ask))}>
+            {picked ? "No, it's separate" : "Yes, same one"}
+          </Button>
+        </li>
+      ))}
+    </ul>
   );
 }
 
 /** What a payment can be asked for from here; Freight asks belong to Charges (#1227). */
 const ASK_PURPOSES_ON_PAYMENTS = ["down_payment", "balance", "full_payment"];
 
-function PaymentRow({ ipas, form, row, index, saved, fresh, disabled, base, onPatch, onRemove }) {
+function PaymentRow({ ipas, form, row, index, saved, fresh, picked, disabled, base, onPatch, onRemove }) {
   const { isPhp } = form;
   const currency = ipas.currency || "Odoo PO currency";
   const methods = optionsForPicker(ipas.options ?? [], IPAS_OPTION_LIST.PAYMENT_METHOD, saved?.method_id ?? null).map(asOption);
@@ -354,7 +235,7 @@ function PaymentRow({ ipas, form, row, index, saved, fresh, disabled, base, onPa
         : null;
   // An old payment with a stored rate and blank pesos shows its pesos as amount x rate; display only.
   const shownPesos = !isPhp && pesos.value === null && amount.ok && rate.ok && amount.value > 0 && rate.value > 0 ? pesosFromRate(amount.value, rate.value) : null;
-  const kindLabel = IPAS_PAYMENT_KIND_LABELS[saved?.kind] ?? "payment";
+  const kindLabel = IPAS_PAYMENT_KIND_LABELS[saved?.kind] ?? "Payment";
   const showPercent = percentApplies(row.kind);
   const percent = parsePercentInput(row.percentOfOrder);
   // A new row is Paid already or For payment (#1225); a stored payment is paid. Nothing shows until the pick is made.
@@ -367,10 +248,11 @@ function PaymentRow({ ipas, form, row, index, saved, fresh, disabled, base, onPa
       label={asking ? "For payment" : `Payment ${index + 1}`}
       testId={saved ? "ipas-payment-row" : undefined}
       fresh={fresh}
+      picked={picked}
       focusId={id(row.mode ? "amount" : "mode")}
       header={
         <RowHeader
-          title={saved ? `Payment ${index + 1}` : `${asking ? "For payment" : `Payment ${index + 1}`} (not saved yet)`}
+          title={saved ? `Payment ${index + 1} · ${kindLabel}` : `${asking ? "For payment" : `Payment ${index + 1}`} (not saved yet)`}
           badge={saved?.paid_before_approval ? <StatusBadge theme="amber" label="Paid before approval" /> : null}
           canRemove={!disabled}
           removeLabel={saved ? `Remove ${kindLabel} of ${formatDay(saved.paid_on)}` : `Remove payment ${index + 1}`}
@@ -488,49 +370,53 @@ function PaymentRow({ ipas, form, row, index, saved, fresh, disabled, base, onPa
           <Field id={id("methodOther")} label="What was the method?" required placeholder="Type the payment method" value={row.methodOther} disabled={disabled} onChange={(v) => onPatch({ methodOther: v })} />
         )}
         <Field id={id("checkNo")} label="Check No." placeholder="When paid by check" value={row.checkNo} disabled={disabled} onChange={(v) => onPatch({ checkNo: v })} />
-        {!saved && <PaysAskField ipas={ipas} id={id("askId")} row={row} rows={form.payments} disabled={disabled} onPatch={onPatch} />}
+        {!saved && <InQueueNote asks={payableAsks(ipas)} currency={ipas.currency} row={row} rows={form.payments} disabled={disabled} onUse={(ask) => onPatch(paymentFromAsk(ask, ipas))} onLeave={() => onPatch({ askId: "" })} />}
       </div>}
-      {paid && <ProofField row={row} disabled={disabled} required={fileRulesOf(ipas).proofOnEveryPayment} onPatch={onPatch} />}
+      {paid && <ProofField row={row} disabled={disabled} required={fileRulesOf(ipas).proofOnEveryPayment} missingIn={saved ? "costs" : undefined} onPatch={onPatch} />}
     </DraftRow>
   );
 }
 
 /**
- * "Record as paid" on a grey row of the read-only table opens the edit form on this section and leaves a request
- * (`{ section, ask }`). Once the form is up, the section takes it once: it fills a new row linked to that ask, the
- * same as its own "Record as paid" would, and tells the page it is handled.
+ * A button of the read view that needs the edit form ("Add payment", "Add charge", the pencil on a paid row) opens it
+ * and leaves a request: `{ add: "payments" | "charges" }`. Once the form is up, the list it names takes it once.
  */
-function useTakeRecordRequest(section, request, onHandled, record) {
+function useTakeRequest(list, request, onHandled, add) {
   const taken = useRef(null);
   useEffect(() => {
-    if (!request || request.section !== section || taken.current === request) return;
+    if (!request || request.add !== list || taken.current === request) return;
     taken.current = request;
-    record(request.ask);
+    add();
     onHandled?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per request
   }, [request]);
 }
 
-/** Section 1's payments: DP and FP read off the saved rows, then one inline form per payment. */
-export function PaymentsFields({ ipas, form, rows, fresh, canRecord, onRemoveSaved, onEditAsk, onWithdrawAsk, recordingAsk, onRecordingHandled }) {
-  const sum = ipas.paymentSummary;
+/** The rows one section types: the new ones in 2 · Payments, the saved ones in 3 · Costs (ADR 0063). */
+const rowsOf = (list, saved) => list.filter((row) => Boolean(row.id) === saved);
+
+/**
+ * Payments to the supplier, one inline form each: `saved` false is 2 · Payments, where a new one is added; true is
+ * 3 · Costs, where a paid one is corrected.
+ */
+export function PaymentsFields({ ipas, form, rows, fresh, canRecord, saved = false, onRemoveSaved, request, onRequestHandled }) {
   const currency = ipas.currency;
   const savedById = new Map((ipas.payments ?? []).map((payment) => [payment.id, payment]));
+  const mine = rowsOf(form.payments, saved);
   // The % is taken from the P.I/QT Amount as typed on the form, else the PO total (#958).
   const poTotal = odooPoTotal(ipas.odoo_copy)?.total ?? null;
   const base = percentBase({ piQtAmount: parseAmountInput(form.piQtAmount).value, poTotal });
   // A row picked as For payment is not paid: it counts toward nothing here.
   const warnings = paymentWarnings(form.payments.filter((row) => row.mode !== PAYMENT_MODE.ASK), base?.amount ?? null);
-  const asks = payableAsks(ipas);
-  // "Record as paid" opens a new payment row filled from the ask and linked to it (#1225); any box can still change.
-  const recordAsk = (ask) => {
-    const kind = paidKindForAsk(ask, ipasFigures(ipas).remainingBalance);
-    // A request in pesos is not in the PO's currency: its amount is not copied into the payment's PO-currency box.
-    const inPesosAsk = ask.currency === "PHP" && !form.isPhp;
-    const percent = percentApplies(kind) && ask.percent_of_order ? formatPercent(ask.percent_of_order) : "";
-    rows.add("payments", { ...newPaymentDraft(ask.id, PAYMENT_MODE.PAID), kind, amount: inPesosAsk ? "" : String(Number(ask.amount)), phpDebited: inPesosAsk ? String(Number(ask.amount)) : "", percentOfOrder: percent });
+  // Said once: where a new payment is being typed, else with the paid ones.
+  const typingNew = form.payments.some((row) => !row.id && row.mode === PAYMENT_MODE.PAID);
+  const warnHere = typingNew !== saved;
+  const add = () => {
+    // A new request starts on the first "What for" that is not greyed out.
+    const purpose = firstOpenPurpose(ASK_PURPOSES_ON_PAYMENTS, askPurposeLocks(ipas));
+    rows.add("payments", { ...newPaymentDraft(), ...(purpose ? { askPurpose: purpose } : {}) });
   };
-  useTakeRecordRequest("payments", recordingAsk, onRecordingHandled, recordAsk);
+  useTakeRequest("payments", saved ? null : request, onRequestHandled, add);
   // When the base changes while editing, a payment with a % follows it (#958): the label, amount and
   // printed % must agree. Not on first paint: opening a saved IPAS never edits it.
   const lastBase = useRef(base?.amount ?? null);
@@ -538,117 +424,47 @@ export function PaymentsFields({ ipas, form, rows, fresh, canRecord, onRemoveSav
     const before = lastBase.current;
     lastBase.current = base?.amount ?? null;
     if (!canRecord || before === null || before === lastBase.current) return;
-    for (const { key, amount } of refillAmountsFromPercent(form.payments, base)) rows.patch("payments", key, { amount });
+    for (const { key, amount } of refillAmountsFromPercent(mine, base)) rows.patch("payments", key, { amount });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the base amount changes
   }, [base?.amount]);
   return (
-    <Titled title="Payments" action={
-        canRecord && (
-          <AddButton
-            onClick={() => {
-              // "Does this pay the open item?" starts on the oldest open ask no other new row has picked.
-              const picked = new Set(form.payments.filter((row) => row.mode !== PAYMENT_MODE.ASK).map((row) => row.askId).filter(Boolean));
-              // A new request starts on the first "What for" that is not greyed out.
-              const purpose = firstOpenPurpose(ASK_PURPOSES_ON_PAYMENTS, askPurposeLocks(ipas));
-              rows.add("payments", { ...newPaymentDraft(payableAsks(ipas).find((ask) => !picked.has(ask.id))?.id ?? ""), ...(purpose ? { askPurpose: purpose } : {}) });
-            }}
-          >
-            Add payment
-          </AddButton>
-        )
-      }>
-      <p className="text-xs text-muted-foreground" data-testid="payment-duties-hint">
-        Paying duties, taxes or brokerage? Use{" "}
-        <Button type="button" variant="link" className="h-auto p-0 align-baseline text-xs font-medium text-foreground" aria-label="Go to 3 · Costs" onClick={() => scrollToSection("costs")}>
-          3 · Costs
-        </Button>
-        , which is in pesos.
-      </p>
-      <div className={GRID}>
-        <ReadValue label="DP">{sum.downPayment > 0 ? formatAmount(sum.downPayment, currency) : null}</ReadValue>
-        <ReadValue label="FP">{sum.fullPayment > 0 ? formatAmount(sum.fullPayment, currency) : null}</ReadValue>
-        <ReadValue label="Total debited">
-          {sum.count > 0 ? `${formatAmount(sum.totalDebitedPhp, "PHP")}${sum.missingPhp > 0 ? " (pesos missing)" : ""}` : null}
-        </ReadValue>
-      </div>
-      {warnings.percentOver && (
+    <Titled title={saved ? "Product, paid" : "For the product"} action={!saved && canRecord && <AddButton onClick={add}>Add payment</AddButton>}>
+      {warnHere && warnings.percentOver && (
         <AmberNote testId="payment-percent-warning">
           The percents add up to {formatPercent(warnings.percentOver.total)}%, more than the whole order. You can still save.
         </AmberNote>
       )}
-      {warnings.amountOver && (
+      {warnHere && warnings.amountOver && (
         <AmberNote testId="payment-amount-warning">
           The payments add up to {formatAmount(warnings.amountOver.paid, currency)}, which is {formatAmount(warnings.amountOver.over, currency)} more than the order amount of {formatAmount(warnings.amountOver.order, currency)}. You can still save.
         </AmberNote>
       )}
-      <AskLiners
-        asks={asks}
-        currency={ipas.currency}
-        canRecord={canRecord}
-        recording={form.payments.filter((row) => row.mode === PAYMENT_MODE.PAID).map((row) => row.askId).filter(Boolean)}
-        onRecord={recordAsk}
-        onEdit={onEditAsk}
-        onWithdraw={onWithdrawAsk}
-      />
-      {form.payments.length === 0 ? (
-        <EmptyNote>
-          No payments recorded yet.
-          {canRecord && " Add payment starts one here."}
-          {!form.isPhp && " Until one is, the Draft Landed Cost converts at the Reference Rate."}
-        </EmptyNote>
-      ) : (
-        form.payments.map((row, index) => (
-          <PaymentRow
-            key={row.key}
-            ipas={ipas}
-            form={form}
-            row={row}
-            index={index}
-            saved={savedById.get(row.id) ?? null}
-            fresh={fresh === row.key}
-            disabled={!canRecord}
-            base={base}
-            onPatch={(patch) => rows.patch("payments", row.key, patch)}
-            onRemove={() => (row.id ? onRemoveSaved("payment", savedById.get(row.id)) : rows.drop("payments", row.key))}
-          />
-        ))
-      )}
+      {saved && mine.length === 0 && <EmptyNote>Nothing paid to the supplier yet.</EmptyNote>}
+      {mine.map((row) => (
+        <PaymentRow
+          key={row.key}
+          ipas={ipas}
+          form={form}
+          row={row}
+          index={form.payments.indexOf(row)}
+          saved={savedById.get(row.id) ?? null}
+          fresh={fresh === row.key}
+          picked={saved && request?.show === row.key}
+          disabled={!canRecord}
+          base={base}
+          onPatch={(patch) => rows.patch("payments", row.key, patch)}
+          onRemove={() => (row.id ? onRemoveSaved("payment", savedById.get(row.id)) : rows.drop("payments", row.key))}
+        />
+      ))}
     </Titled>
   );
 }
 
 // ── Section 3: charges, documents, bank details ─────────────────────────────
 
-function ChargeRow({ ipas, form, row, index, saved, fresh, disabled, onPatch, onRemove }) {
+function ChargeRow({ ipas, form, row, index, saved, fresh, picked, disabled, onPatch, onRemove }) {
   const kinds = optionsForPicker(ipas.options ?? [], IPAS_OPTION_LIST.CHARGE_KIND, saved?.kind_id ?? null).map(asOption);
   const id = (name) => `chg-${row.key}-${name}`;
-  const amount = parseAmountInput(row.amountPhp);
-  // A charge can be typed in any currency: the amount and the rate Purchasing agreed are typed, the pesos worked out (the one figure Landed Cost adds up).
-  const foreign = chargeIsForeign(row);
-  const code = (row.currency ?? "").trim().toUpperCase();
-  const amountForeign = parseAmountInput(row.amountForeign);
-  const rate = parseAmountInput(row.rate);
-  // The day's BSP rate fills the rate box once when it is empty; "bspFilled" remembers it so the small note goes once it is edited.
-  const [bspFilled, setBspFilled] = useState(null);
-  const today = getCurrentLocalDate();
-  const { data: bsp } = useReferenceRate(code, today, { enabled: foreign && !disabled });
-  const bspRate = bsp?.php_per_unit ? String(Number(bsp.php_per_unit)) : null;
-  useEffect(() => {
-    if (!foreign || disabled || !bspRate || row.rate !== "" || bspFilled !== null) return;
-    setBspFilled(bspRate);
-    const pesos = pesosFromRate(parseAmountInput(row.amountForeign).value, Number(bspRate));
-    onPatch({ rate: bspRate, amountPhp: pesos === null ? "" : String(pesos) });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the rate arrives or the box is emptied
-  }, [bspRate, row.rate, foreign]);
-  const patchMoney = (next) => {
-    const merged = { ...row, ...next };
-    if (!chargeIsForeign(merged)) {
-      onPatch({ ...next, ...(chargeIsForeign(row) ? { amountForeign: "", rate: "" } : {}) });
-      return;
-    }
-    const pesos = pesosFromRate(parseAmountInput(merged.amountForeign).value, parseAmountInput(merged.rate).value);
-    onPatch({ ...next, amountPhp: pesos === null ? "" : String(pesos) });
-  };
   // A new row is Paid already or For payment (#1227); a stored charge is paid. Nothing shows until the pick is made.
   const asking = !saved && row.mode === PAYMENT_MODE.ASK;
   const paid = Boolean(saved) || row.mode === PAYMENT_MODE.PAID;
@@ -657,10 +473,11 @@ function ChargeRow({ ipas, form, row, index, saved, fresh, disabled, onPatch, on
       label={asking ? "For payment" : `Charge ${index + 1}`}
       testId={saved ? "ipas-charge-row" : undefined}
       fresh={fresh}
+      picked={picked}
       focusId={id(row.mode ? "amountPhp" : "mode")}
       header={
         <RowHeader
-          title={saved ? `Charge ${index + 1}` : `${asking ? "For payment" : `Charge ${index + 1}`} (not saved yet)`}
+          title={saved ? `Charge ${index + 1} · ${saved.kindLabel ?? "Charge"}` : `${asking ? "For payment" : `Charge ${index + 1}`} (not saved yet)`}
           canRemove={!disabled}
           removeLabel={saved ? `Remove ${saved.kindLabel ?? "charge"} of ${formatDay(saved.charged_on)}` : `Remove charge ${index + 1}`}
           onRemove={onRemove}
@@ -671,157 +488,57 @@ function ChargeRow({ ipas, form, row, index, saved, fresh, disabled, onPatch, on
       {asking && <ChargeAskFields id={id} row={row} kinds={kinds} disabled={disabled} onPatch={onPatch} />}
       {paid && (
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
-        <PickField id={id("kindId")} label="Kind" required placeholder="Pick a kind" options={kinds} value={row.kindId} disabled={disabled || Boolean(saved)} onChange={(v) => onPatch({ kindId: v })} />
+        {/* A request is matched by its kind, so another kind of charge no longer pays the one picked. */}
+        <PickField id={id("kindId")} label="Kind" required placeholder="Pick a kind" options={kinds} value={row.kindId} disabled={disabled || Boolean(saved)} onChange={(v) => onPatch({ kindId: v, askId: "" })} />
         <Field id={id("chargedOn")} label="Date" kind="date" required={!saved} min={IPAS_DATE_MIN} max={ipasDateMax()} error={ipasDateIssue(row.chargedOn, "The charge date") ?? undefined} value={row.chargedOn} disabled={disabled} onChange={(v) => onPatch({ chargedOn: v })} />
-        <PickField
-          id={id("currency")}
-          label="Currency"
-          options={(CHARGE_CURRENCIES.includes(code) || !code ? CHARGE_CURRENCIES : [...CHARGE_CURRENCIES, code]).map((value) => ({ value, label: value }))}
-          value={code || "PHP"}
-          disabled={disabled}
-          onChange={(v) => {
-            setBspFilled(null);
-            // A new currency starts its own rate: the old one was for another currency.
-            patchMoney({ currency: v, ...(v !== code && foreign ? { rate: "" } : {}) });
-          }}
-        />
-        {foreign ? (
-          <>
-            <Field
-              id={id("amountForeign")}
-              label={`Amount (${code || "currency"})`}
-              kind="amount"
-              prefix={code}
-              required={!saved}
-              value={row.amountForeign}
-              disabled={disabled}
-              error={row.amountForeign !== "" && !amountForeign.ok ? "Not a number" : undefined}
-              onChange={(v) => patchMoney({ amountForeign: v })}
-            />
-            <div className="min-w-0">
-              <Field
-                id={id("rate")}
-                label={`Rate (PHP per ${code || "unit"})`}
-                kind="amount"
-                prefix="PHP"
-                required={!saved}
-                value={row.rate}
-                disabled={disabled}
-                error={row.rate !== "" && !rate.ok ? "Not a number" : undefined}
-                onChange={(v) => patchMoney({ rate: v })}
-              />
-              {bspFilled !== null && row.rate === bspFilled && (
-                <p className="mt-1 pl-1 text-xs text-muted-foreground" data-testid="charge-rate-bsp">
-                  BSP rate today
-                </p>
-              )}
-            </div>
-            <ReadValue label="Amount (PHP)">{amount.ok && amount.value > 0 ? formatAmount(amount.value, "PHP") : null}</ReadValue>
-            {/^[A-Z]{3}$/.test(code) && <RateTypoNote currency={code} paidOn={row.chargedOn} workedRate={rate.ok && rate.value > 0 ? rate.value : null} />}
-          </>
-        ) : (
-          <Field
-            id={id("amountPhp")}
-            label="Amount (PHP)"
-            kind="amount"
-            prefix="PHP"
-            required={!saved}
-            value={row.amountPhp}
-            disabled={disabled}
-            error={row.amountPhp !== "" && !amount.ok ? "Not a number" : undefined}
-            onChange={(v) => onPatch({ amountPhp: v })}
-          />
-        )}
-        <AttachFile label="File" url={row.attachmentUrl} disabled={disabled} missingIn="costs" onChange={(v) => onPatch({ attachmentUrl: v })} />
+        <ChargeMoneyBoxes id={id} row={row} saved={Boolean(saved)} disabled={disabled} onPatch={onPatch} />
+        <AttachFile label="File" url={row.attachmentUrl} disabled={disabled} missingIn={saved ? "costs" : undefined} onChange={(v) => onPatch({ attachmentUrl: v })} />
         {saved && !disabled && (
           <p className="text-xs text-muted-foreground sm:col-span-4" data-testid="charge-kind-fixed">
             To change the kind, remove this charge and add it again.
           </p>
         )}
-        {row.askHint && (
-          <p className="text-xs text-muted-foreground sm:col-span-4" data-testid="charge-ask-hint">
-            Asked for {formatAmount(Number(row.askHint.amount), row.askHint.currency)}. Charges are recorded in pesos, so type the pesos paid.
-          </p>
-        )}
-        {!saved && <PaysAskField ipas={ipas} id={id("askId")} row={row} rows={form.charges} disabled={disabled} onPatch={onPatch} source={chargeAsks} extra="Even a smaller charge closes it; ask again for the rest." />}
+        {!saved && <InQueueNote asks={chargeAsks(ipas).filter((ask) => ask.charge_kind_id === row.kindId)} currency={ipas.currency} row={row} rows={form.charges} disabled={disabled} onUse={(ask) => onPatch(chargeFromAsk(ask))} onLeave={() => onPatch({ askId: "" })} />}
       </div>
       )}
     </DraftRow>
   );
 }
 
-/** Section 3's importation charges: typed in pesos or any currency, always kept in pesos for Landed Cost. */
-export function ChargesFields({ ipas, form, rows, fresh, canRecord, onRemoveSaved, onEditAsk, onWithdrawAsk, recordingAsk, onRecordingHandled }) {
+/**
+ * Charges, typed in pesos or any currency and always kept in pesos for Landed Cost: a new one in 2 · Payments, a paid
+ * one corrected in 3 · Costs (`saved`).
+ */
+export function ChargesFields({ ipas, form, rows, fresh, canRecord, saved = false, onRemoveSaved, request, onRequestHandled }) {
   const savedById = new Map((ipas.charges ?? []).map((charge) => [charge.id, charge]));
-  // One note for the lot, not one under every row: saved charges whose amount is still blank.
-  const noAmount = form.charges.filter((row) => row.id && row.amountPhp === "").length;
-  const asks = chargeAsks(ipas);
-  // "Record as paid" opens a new charge row filled from the ask and linked to it (#1227). The kind comes across;
-  // the amount only for a PHP ask, since charges are in pesos. A foreign-currency ask keeps its amount as a hint.
-  const recordAsk = (ask) => {
-    const inPesos = isPhpCurrency(ask.currency ?? "PHP");
-    rows.add("charges", {
-      ...newChargeDraft(ask.id, PAYMENT_MODE.PAID),
-      kindId: ask.charge_kind_id ?? "",
-      amountPhp: inPesos ? String(Number(ask.amount)) : "",
-      askHint: inPesos ? null : { amount: ask.amount, currency: ask.currency },
-    });
-  };
-  useTakeRecordRequest("costs", recordingAsk, onRecordingHandled, recordAsk);
+  const mine = rowsOf(form.charges, saved);
+  // One note for the lot, not one under every row: a paid charge whose amount was cleared goes back to the reminders.
+  const noAmount = mine.filter((row) => row.id && row.amountPhp === "").length;
+  const add = () => rows.add("charges", newChargeDraft());
+  useTakeRequest("charges", saved ? null : request, onRequestHandled, add);
   return (
-    <Titled
-      title="Importation charges"
-      action={
-        canRecord && (
-          <AddButton
-            onClick={() => {
-              // "Does this pay the open item?" starts on the oldest open Charge ask no other new row has picked.
-              const picked = new Set(form.charges.filter((row) => row.mode !== PAYMENT_MODE.ASK).map((row) => row.askId).filter(Boolean));
-              rows.add("charges", newChargeDraft(asks.find((ask) => !picked.has(ask.id))?.id ?? ""));
-            }}
-          >
-            Add charge
-          </AddButton>
-        )
-      }
-    >
-      <AskLiners
-        asks={asks}
-        currency={ipas.currency}
-        canRecord={canRecord}
-        recording={form.charges.filter((row) => row.mode === PAYMENT_MODE.PAID).map((row) => row.askId).filter(Boolean)}
-        onRecord={recordAsk}
-        onEdit={onEditAsk}
-        onWithdraw={onWithdrawAsk}
-      />
-      {form.charges.length === 0 ? (
-        <EmptyNote>No charges recorded yet. A charge covering several Odoo POs is recorded as this IPAS&apos;s own share.</EmptyNote>
-      ) : (
-        <>
-          {noAmount > 0 && (
-            <p role="status" className="pl-1 text-xs text-amber-11">
-              {noAmount === 1 ? "1 charge has" : `${noAmount} charges have`} no amount and {noAmount === 1 ? "counts" : "count"} as zero in the Draft Landed Cost. Fill {noAmount === 1 ? "it" : "them"} in or remove {noAmount === 1 ? "it" : "them"} before Landed Cost can be Final.
-            </p>
-          )}
-          {form.charges.map((row, index) => (
-            <ChargeRow
-              key={row.key}
-              ipas={ipas}
-              form={form}
-              row={row}
-              index={index}
-              saved={savedById.get(row.id) ?? null}
-              fresh={fresh === row.key}
-              disabled={!canRecord}
-              onPatch={(patch) => rows.patch("charges", row.key, patch)}
-              onRemove={() => (row.id ? onRemoveSaved("charge", savedById.get(row.id)) : rows.drop("charges", row.key))}
-            />
-          ))}
-          <p className="pl-1 text-xs text-muted-foreground">
-            Total charges saved: <span className="font-mono font-semibold tabular-nums">{formatAmount(ipas.paymentSummary.chargesPhp, "PHP")}</span>
-          </p>
-        </>
+    <Titled title={saved ? "Charges, paid" : "For charges"} action={!saved && canRecord && <AddButton onClick={add}>Add charge</AddButton>}>
+      {saved && mine.length === 0 && <EmptyNote>No charges paid yet.</EmptyNote>}
+      {noAmount > 0 && (
+        <p role="status" className="pl-1 text-xs text-amber-11">
+          {noAmount === 1 ? "1 charge has" : `${noAmount} charges have`} no amount. Saved like this, {noAmount === 1 ? "it goes" : "they go"} back to Not asked yet in 2 · Payments.
+        </p>
       )}
+      {mine.map((row) => (
+        <ChargeRow
+          key={row.key}
+          ipas={ipas}
+          form={form}
+          row={row}
+          index={form.charges.indexOf(row)}
+          saved={savedById.get(row.id) ?? null}
+          fresh={fresh === row.key}
+          picked={saved && request?.show === row.key}
+          disabled={!canRecord}
+          onPatch={(patch) => rows.patch("charges", row.key, patch)}
+          onRemove={() => (row.id ? onRemoveSaved("charge", savedById.get(row.id)) : rows.drop("charges", row.key))}
+        />
+      ))}
     </Titled>
   );
 }

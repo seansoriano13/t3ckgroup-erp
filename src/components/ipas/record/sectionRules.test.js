@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { orderProgress, paymentsProgress } from "./sectionRules";
 import { sectionState } from "./digest";
-import { missingDocumentsByPart } from "@/utils/ipasDocuments";
 
 describe("orderProgress", () => {
   it("is done with name, P.I # and amount", () => {
@@ -14,27 +13,21 @@ describe("orderProgress", () => {
   });
 });
 
-describe("paymentsProgress", () => {
-  const pay = (o) => ({ paid_on: "2026-01-02", proof_url: "x", rate: 56, ...o });
+describe("paymentsProgress (ADR 0063)", () => {
+  const paid = [{ paid_on: "2026-01-02", proof_url: "x", rate: 56 }];
+  const ask = { id: "a", purpose: "balance", amount: 5, closed_at: null };
   it("waits with no payments", () => {
     expect(paymentsProgress({ currency: "USD", payments: [] })).toMatchObject({ done: false, detail: "No payments yet" });
   });
-  it("counts proofs", () => {
-    const r = paymentsProgress({ currency: "PHP", payments: [pay({}), pay({ proof_url: null })] });
-    expect(r).toMatchObject({ done: false, detail: "1 of 2 with proof" });
+  it("waits while the queue holds an ask, and is done once it is empty", () => {
+    expect(paymentsProgress({ payments: paid, payment_asks: [ask, { ...ask, id: "b" }] })).toMatchObject({ done: false, toPay: 2, detail: "2 to pay" });
+    expect(paymentsProgress({ payments: paid, payment_asks: [{ ...ask, closed_at: "2026-01-03" }] })).toMatchObject({ done: true, detail: "Nothing to pay" });
   });
-  it("needs a rate on a foreign PO only", () => {
-    const rows = [pay({ rate: null })];
-    expect(paymentsProgress({ currency: "USD", payments: rows }).done).toBe(false);
-    expect(paymentsProgress({ currency: "PHP", payments: rows }).done).toBe(true);
-  });
-  it("agrees with the rail's proof rule", () => {
-    const payments = [pay({}), pay({ proof_url: null })];
-    const lacking = missingDocumentsByPart([], payments, "local").finance.length;
-    expect(paymentsProgress({ currency: "PHP", payments }).withProof).toBe(payments.length - lacking);
+  it("waits while a usual charge was never asked for", () => {
+    expect(paymentsProgress({ payments: paid, charges: [{ id: "c", kind_id: "k", amount_php: null }] })).toMatchObject({ done: false, notAsked: 1, detail: "1 not asked yet" });
   });
   it("feeds the section rows", () => {
-    const digest = { order: orderProgress({ contact: "A", piNumber: "1", piQtAmount: 1 }), paymentsProgress: paymentsProgress({ currency: "PHP", payments: [pay({})] }) };
+    const digest = { order: orderProgress({ contact: "A", piNumber: "1", piQtAmount: 1 }), paymentsProgress: paymentsProgress({ payments: paid }) };
     expect(sectionState("order", digest).state).toBe("done");
     expect(sectionState("payments", digest)).toEqual({ state: "done", detail: "Complete" });
   });

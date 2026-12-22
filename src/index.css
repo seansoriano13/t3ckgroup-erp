@@ -154,6 +154,19 @@
 /* ---break--- */
 @custom-variant dark (&:is(.dark *));
 
+/* Hover only where a mouse can hover. Tailwind's own `hover:` checks only
+   (hover: hover), which some Android touchscreens claim. On a phone the first
+   tap then sets :hover and it sticks until the next tap elsewhere. Adding
+   (pointer: fine) keeps hover styles to a real mouse or trackpad; touch gets
+   press feedback from :active instead. group-hover and peer-hover follow. */
+@custom-variant hover {
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      @slot;
+    }
+  }
+}
+
 /* Laptop band (ADR 0051, DESIGN.md "Layout"): 1024px and wider, and either under
    1536px wide or at most 820px tall. Covers 1280x600, 1366x650 and 1536x730.
    This query is written twice in this file (here and in the root font-size rule
@@ -187,7 +200,7 @@
   }
 
   .h-screen-nav {
-    @apply h-[calc(100vh-96px)];
+    @apply h-[calc(100dvh-96px)];
   }
 
   .absolute-center {
@@ -284,9 +297,11 @@
   transition: all 0.2s ease;
 }
 
-.react-datepicker__day:hover {
-  background-color: var(--mauve-3) !important;
-  color: var(--mauve-12) !important;
+@media (hover: hover) and (pointer: fine) {
+  .react-datepicker__day:hover {
+    background-color: var(--mauve-3) !important;
+    color: var(--mauve-12) !important;
+  }
 }
 
 .react-datepicker__day--today {
@@ -403,9 +418,11 @@
   border-radius: 6px !important;
 }
 
-.react-datepicker__time-list-item:hover {
-  background-color: var(--mauve-3) !important;
-  color: var(--mauve-12) !important;
+@media (hover: hover) and (pointer: fine) {
+  .react-datepicker__time-list-item:hover {
+    background-color: var(--mauve-3) !important;
+    color: var(--mauve-12) !important;
+  }
 }
 
 .react-datepicker__time-list-item--selected {
@@ -765,6 +782,40 @@
 
   html {
     @apply font-sans;
+    /* No grey or blue box painted over a tapped control on iOS and Android.
+       Every control keeps its own :active state for press feedback. */
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* The app shell is one fixed screen (h-dvh) with its own scroll areas, so a
+     drag past the top must not pull the whole page down or reload it. */
+  html,
+  body {
+    overscroll-behavior: none;
+  }
+
+  /* Taps fire at once: these never double-tap to zoom, so the browser does not
+     hold the tap back waiting for a second one. Pinch zoom still works. */
+  button,
+  a,
+  [role="button"],
+  [role="tab"],
+  [role="menuitem"],
+  [role="option"],
+  label,
+  summary {
+    touch-action: manipulation;
+  }
+
+  /* A long press on a control must not select its label or pop the
+     copy/share menu. Body text, tables and inputs stay selectable, and so do
+     table rows that open a record (role="button"), so a name can be copied. */
+  button,
+  [role="tab"],
+  [role="menuitem"] {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
   }
 
   /* One step down in the laptop band: every rem size shrinks about 6%. Media
@@ -804,9 +855,11 @@
   border-bottom: none;
 }
 
-.flow-canvas .react-flow__controls-button:hover {
-  background: var(--mauve-a3);
-  fill: var(--mauve-12);
+@media (hover: hover) and (pointer: fine) {
+  .flow-canvas .react-flow__controls-button:hover {
+    background: var(--mauve-a3);
+    fill: var(--mauve-12);
+  }
 }
 
 .flow-canvas .react-flow__minimap {
@@ -834,9 +887,11 @@
     stroke-width 0.15s ease-out;
 }
 
-.flow-canvas .react-flow__edge:hover .react-flow__edge-path {
-  stroke: var(--mauve-11);
-  stroke-width: 2.5;
+@media (hover: hover) and (pointer: fine) {
+  .flow-canvas .react-flow__edge:hover .react-flow__edge-path {
+    stroke: var(--mauve-11);
+    stroke-width: 2.5;
+  }
 }
 
 .flow-canvas .react-flow__edge.selected .react-flow__edge-path {
@@ -860,14 +915,18 @@
   transition: box-shadow 0.15s ease-out;
 }
 
-.flow-canvas .react-flow__node:hover .react-flow__handle-left,
-.flow-canvas .react-flow__node:hover .react-flow__handle-right {
-  box-shadow: 0 0 0 4px var(--mauve-a4);
+@media (hover: hover) and (pointer: fine) {
+  .flow-canvas .react-flow__node:hover .react-flow__handle-left,
+  .flow-canvas .react-flow__node:hover .react-flow__handle-right {
+    box-shadow: 0 0 0 4px var(--mauve-a4);
+  }
 }
 
-.flow-canvas .react-flow__handle-left:hover,
-.flow-canvas .react-flow__handle-right:hover {
-  box-shadow: 0 0 0 6px var(--red-a5);
+@media (hover: hover) and (pointer: fine) {
+  .flow-canvas .react-flow__handle-left:hover,
+  .flow-canvas .react-flow__handle-right:hover {
+    box-shadow: 0 0 0 6px var(--red-a5);
+  }
 }
 
 /* A hairline horizontal scrollbar: 3px thumb, no track or arrows. Chrome ignores the
@@ -908,8 +967,10 @@
   background-color: var(--primary-action);
   color: var(--primary-foreground);
 }
-[data-page-actions] > [data-slot="button"][data-variant="default"]:hover {
-  background-color: color-mix(in srgb, var(--primary-action) 90%, transparent);
+@media (hover: hover) and (pointer: fine) {
+  [data-page-actions] > [data-slot="button"][data-variant="default"]:hover {
+    background-color: color-mix(in srgb, var(--primary-action) 90%, transparent);
+  }
 }
 
 
@@ -927,4 +988,19 @@
 [data-chat-highlight] {
   border-radius: 0.75rem;
   animation: chat-jump-flash 1.6s ease-out;
+}
+
+/* iOS zooms the page into any field whose text is under 16px and does not zoom
+   back out. Most fields here are 13-14px, so on touch screens they all go to
+   16px. Unlayered and !important on purpose: it has to beat every text-sm and
+   text-[13px] utility and react-select's own styles. Pinch zoom stays on;
+   never fix this with maximum-scale or user-scalable=no. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]),
+  textarea,
+  select,
+  [contenteditable="true"],
+  [contenteditable=""] {
+    font-size: 16px !important;
+  }
 }

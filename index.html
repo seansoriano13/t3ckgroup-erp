@@ -6,7 +6,13 @@
   <meta name="robots" content="noindex, nofollow" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="manifest" href="/manifest.json" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <!-- interactive-widget: on Android the keyboard shrinks the layout, so the
+       h-dvh shell and fields pinned to the bottom (chat, sheets) stay above it. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+  <!-- Phone status bar and browser bar take the colour of the mobile top bar
+       (bg-sidebar). The theme is a class the user picks, not the OS setting, so
+       useTheme rewrites these on every change; this is only the first paint. -->
+  <meta name="theme-color" content="#faf9fb" />
   <title>T3CKGROUP ERP</title>
 </head>
 

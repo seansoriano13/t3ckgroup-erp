@@ -8,7 +8,7 @@ import { buttonVariants } from "@/components/ui/button";
 // the Dashboard with no message. The access rules themselves are unchanged.
 export function NoAccess({ needs, grantedBy }) {
   return (
-    <div role="alert" className="min-h-[60vh] flex items-center justify-center p-6">
+    <div role="alert" className="min-h-[60svh] flex items-center justify-center p-6">
       <EmptyState
         icon={Lock}
         title="You don't have access to this page"
@@ -37,7 +37,7 @@ export default function ProtectedRoute({
 
   if (isAuthLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-mauve-2 text-muted-foreground font-bold">
+      <div className="min-h-svh flex items-center justify-center bg-mauve-2 text-muted-foreground font-bold">
         Loading Portal...
       </div>
     );

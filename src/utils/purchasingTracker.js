@@ -301,7 +301,7 @@ export function buildTracker({ rows = [], orders = [], deadlines = new Map(), ne
       direct,
       noSor,
       short: direct ? "Direct request" : noSor ? "No SOR" : (sor.salesReference ?? "No S number"),
-      name: noSor ? "Orders with no SOR" : direct ? "Direct request" : `${sor.salesReference ?? "No S number"} — ${sor.projectTitle ?? ""}`,
+      name: noSor ? "Orders with no SOR" : direct ? (sor.projectTitle ?? "Direct request") : `${sor.salesReference ?? "No S number"} — ${sor.projectTitle ?? ""}`,
       openOrders: open,
       lateCount: open.filter((order) => order.late).length,
       ageDays: ageDays(sor.oldest, today),

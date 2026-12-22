@@ -10,7 +10,7 @@ export function MaintenanceGate({ children }) {
   if (!user || !isMaintenanceBlocked(import.meta.env, user.email)) return children
 
   return (
-    <div className="flex h-screen flex-col items-center justify-center gap-4 bg-mauve-1 p-6 text-center text-foreground">
+    <div className="flex h-dvh flex-col items-center justify-center gap-4 bg-mauve-1 p-6 text-center text-foreground">
       <Wrench className="size-10 text-mauve-10" />
       <h1 className="text-2xl font-black">Down for maintenance</h1>
       <p className="max-w-md text-mauve-10">

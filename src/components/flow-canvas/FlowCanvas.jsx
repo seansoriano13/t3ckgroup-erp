@@ -1409,7 +1409,7 @@ function FlowCanvasInner() {
                   }
                 >
                   {({ close }) => (
-                    <div className="flex max-h-[60vh] flex-col overflow-y-auto">
+                    <div className="flex max-h-[60dvh] flex-col overflow-y-auto">
                       {activeSaleTypes.map((saleType) => (
                         <Button
                           key={saleType.id}
@@ -1988,7 +1988,7 @@ function FlowCanvasInner() {
         confirmLabel="Publish"
         confirmDisabled={!versionPreview || versionPreview.hasChanges === false}
         onConfirm={() => publishFlow.mutate(publishNote.trim() || null)}
-        className="sm:max-w-3xl max-h-[85vh] flex flex-col p-6 gap-5"
+        className="sm:max-w-3xl max-h-[85dvh] flex flex-col p-6 gap-5"
         footerClassName="-mx-6 -mb-6 p-6 sm:px-6 sm:py-4 mt-auto shrink-0"
       >
         <div className="space-y-4 flex-1 min-h-0 flex flex-col">

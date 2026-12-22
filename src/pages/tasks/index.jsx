@@ -67,6 +67,9 @@ function createdWindow(timeframe, value) {
   };
 }
 
+// The Period filter's keys: a saved default on today's period follows the calendar.
+const TASK_PERIOD_KEYS = { timeframe: "timeframe", value: "selectedDateFilter" };
+
 /** Whose tasks a person sees when looking at only their own. */
 const ownScope = (user) => ({
   deptFilter: user?.department || "ALL",
@@ -144,7 +147,7 @@ export default function TasksPage() {
   // defaults, first render and "current filters" can never disagree.
   const filterDefaults = taskFilterDefaults(user, { isHr, isManagement });
   const { initial: saved, hasSavedDefault, saveDefault, clearDefault, isDirty } =
-    useSavedFilters("tasks", user?.id, filterDefaults);
+    useSavedFilters("tasks", user?.id, filterDefaults, { period: TASK_PERIOD_KEYS });
   const [filters, setFilters] = useState(() => {
     const deepLinkEmployee = searchParams.get("employee");
     return {
@@ -372,7 +375,7 @@ export default function TasksPage() {
   if (isLoading) {
     return (
       <PageShell title={title} description={description}>
-        <PageLoading label="tasks" className="min-h-[40vh]" />
+        <PageLoading label="tasks" className="min-h-[40svh]" />
       </PageShell>
     );
   }

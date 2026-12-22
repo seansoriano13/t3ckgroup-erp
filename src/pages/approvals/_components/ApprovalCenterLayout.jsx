@@ -29,7 +29,7 @@ export function ApprovalCenterLayout({ title, description, headerActions, toolba
 export function ApprovalCenterLoading({ label }) {
   return (
     <ApprovalCenterLayout>
-      <PageLoading label={label} className="min-h-[40vh]" />
+      <PageLoading label={label} className="min-h-[40svh]" />
     </ApprovalCenterLayout>
   );
 }

@@ -234,6 +234,31 @@ describe("Procurement Queue", () => {
     expect(project.querySelector("td")).not.toHaveClass("border-l-2")
   })
 
+  it("finds a Direct request by the type word its row shows", async () => {
+    const repairs = db.seed("purchase_request_types", { key: null, label: "Repairs", sort: 30, active: true })
+    db.seed("purchase_requests", { opportunity_id: null, title: "Gate hinge", type_id: repairs.id, created_by: salesperson.id, buyer_id: null })
+    db.seed("purchase_requests", { opportunity_id: null, title: "Printer paper", created_by: salesperson.id, buyer_id: null })
+    renderAt()
+    expect(await rowFor("Repairs")).toBeInTheDocument()
+
+    const user = setupUser()
+    await user.type(screen.getByPlaceholderText("Search requests"), "repairs")
+    await waitFor(() => expect(screen.queryByText("Printer paper")).not.toBeInTheDocument())
+    expect(screen.getByText("Gate hinge")).toBeInTheDocument()
+    expect(screen.queryByText("S01001")).not.toBeInTheDocument()
+  })
+
+  it("names a saved default's type on the Type chip after that type was switched off", async () => {
+    db.seed("purchase_request_types", { key: "direct", label: "Direct", sort: 20, active: true })
+    const repairs = db.seed("purchase_request_types", { key: null, label: "Repairs", sort: 30, active: false })
+    localStorage.setItem(
+      `erp_saved_filters_purchase_requests_${me.id}`,
+      JSON.stringify({ state: "open", kind: repairs.id, buyer: "all" }),
+    )
+    renderAt()
+    expect(await screen.findByRole("button", { name: /Repairs/ })).toBeInTheDocument()
+  })
+
   it("opens in the record window with no drawer toggles, and clears the old stored choice (#571)", async () => {
     localStorage.setItem("purchase_request_open_as:u1", "full")
     renderAt(`/purchasing?request=${unassigned.id}`)

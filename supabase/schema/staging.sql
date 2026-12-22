@@ -36057,9 +36057,13 @@ AS $function$
    group by i.opportunity_id, i.ipas_id, coalesce(i.ipas_id, i.request_id)
   )
   -- The SOR's name is filled once here rather than in each branch above.
-  select r.opportunity_id, s.sales_reference, coalesce(s.project_title, case when r.opportunity_id is null then 'Direct request' end), r.grp, r.target_kind, r.target_id, r.target_label,
+  -- A Direct request has no SOR: its own title names it, so each one can be told apart and searched.
+  select r.opportunity_id, s.sales_reference,
+         coalesce(s.project_title, case when r.opportunity_id is null then coalesce(nullif(btrim(pr.title), ''), 'Direct request') end),
+         r.grp, r.target_kind, r.target_id, r.target_label,
          r.item_count, r.no_canvass_count, r.buyer_id, r.canvasser_id, r.since, r.request_id, r.delivery_note
     from r left join sors s on s.id = r.opportunity_id
+    left join public.purchase_requests pr on r.opportunity_id is null and pr.id = r.request_id
    -- A matrix row with no count is kept on purpose: it is the pending Bid Decision, shown as its own move.
    where r.item_count > 0 or r.target_kind = 'costing_matrix'
 $function$

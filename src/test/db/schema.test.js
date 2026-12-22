@@ -53,6 +53,16 @@ describe("schema registry", () => {
     expect(schema.relationsByConstraint.purchase_requests_access_until_fkey).toBeUndefined()
   })
 
+  it("reads every clause of one ALTER TABLE that starts with ALTER COLUMN", () => {
+    // 20261106130000_709_ipas_freight_and_charges.sql:
+    // `alter column charged_on drop not null, alter column amount_php drop not null,
+    //  add column if not exists attachment_url text;`
+    const { columns } = getTable("ipas_charges")
+    expect(columns.charged_on.notNull).toBe(false)
+    expect(columns.amount_php.notNull).toBe(false)
+    expect(columns.attachment_url).toMatchObject({ type: "text", notNull: false })
+  })
+
   it("parses an inline REFERENCES even when followed by ON DELETE", () => {
     // 0003_sales_opportunity_items.sql:
     // `opportunity_id uuid not null references public.sales_opportunities(id) on delete cascade`

@@ -68,6 +68,14 @@ describe("journeyFor: Finance (#937)", () => {
     expect(journey.headline).toContain("Attach the files");
   });
 
+  it("lists the missing files and proofs one by one, and nothing once they are in", () => {
+    const missing = digest({ docs: { missingByPart: { purchasing: ["Proforma Invoice", "Packing List"], finance: ["Proof of payment of Oct 1, 2026", "Proof of payment of Oct 1, 2026"], costing: [], filing: ["BL or Waybill"] } } });
+    const journey = run({ dig: missing });
+    expect(item(journey, "files")).toMatchObject({ line: "Still missing:", list: ["Proforma Invoice", "Packing List", "BL or Waybill"] });
+    expect(item(journey, "proof")).toMatchObject({ line: "Still missing:", list: ["Proof of payment of Oct 1, 2026 (×2)"] });
+    expect(item(run(), "files")).toMatchObject({ line: "Every required file is attached.", list: [] });
+  });
+
   it("lets Purchasing attach the other files", () => {
     const journey = run({ dig: missingProof, can: { change: true, record: true } });
     expect(item(journey, "files").action).toMatchObject({ section: "documents" });
@@ -92,15 +100,34 @@ const build = (charges, can = { change: true, record: true }) =>
 const landed = (journey) => journey.ready.find((item) => item.key === "landed");
 
 describe("rail: Mark Landed Cost final", () => {
-  it("is replaced by a Fill in 3 · Costs link, with the reason, while a charge has no amount", () => {
-    const item = landed(build([{ amount_php: null }, { amount_php: 5, attachment_url: "x" }]));
+  it("is offered while a charge is not asked yet, and says it asks about them first (ADR 0063)", () => {
+    const item = landed(build([{ amount_php: null }, {}, { amount_php: 5, attachment_url: "x" }]));
 
-    expect(item.action).toEqual({ kind: "edit", section: "costs", label: "Fill in 3 · Costs" });
-    expect(item.line).toMatch(/no amount/);
+    expect(item.action).toMatchObject({ kind: "landed", status: IPAS_COMPUTATION_STATUS.LC_ODOO_DONE });
+    expect(item.line).toMatch(/You are asked about the 2 charges not asked yet before it is marked\.$/);
   });
 
-  it("treats undefined as blank too", () => {
-    expect(landed(build([{}])).action.label).toBe("Fill in 3 · Costs");
+  it("sends the charges not asked yet to 2 · Payments, then a paid one with no file to 3 · Costs", () => {
+    const charges = (rows) => build(rows).ready.find((entry) => entry.key === "charges");
+    const waiting = charges([{ amount_php: null }]);
+    expect(waiting.line).toBe("1 charge is not asked yet.");
+    expect(waiting.action).toEqual({ kind: "show", section: "payments", label: "Go to 2 · Payments" });
+    const ruled = journeyFor({
+      ipas: { charges: [{ amount_php: 5 }], slips: [], source: "local", fileRules: { file_on_every_charge: true } },
+      digest: baseDigest, lists: {}, userId: "u1", can: { record: true },
+    }).ready.find((entry) => entry.key === "charges");
+    expect(ruled.line).toBe("1 charge has no file.");
+    expect(ruled.action).toMatchObject({ kind: "edit", section: "costs" });
+  });
+
+  it("corrects what is already paid in 3 · Costs: its proof and its pesos", () => {
+    const journey = run({
+      ipas: ipasOf({ currency: "USD", payments: [{ forex_rate: null }] }),
+      dig: digest({ docs: { missingByPart: { purchasing: [], finance: ["Proof of payment of Oct 1, 2026"], costing: [], filing: [] } } }),
+      can: { record: true },
+    });
+    expect(item(journey, "proof").action).toMatchObject({ kind: "edit", section: "costs" });
+    expect(item(journey, "forex").action).toMatchObject({ kind: "edit", section: "costs" });
   });
 
   it("counts 0 as filled and offers the final button", () => {

@@ -353,7 +353,7 @@ const Dropdown = forwardRef(
               ref={setPopoverNode}
               className={`${popoverClassName} ${placementClass}`}
               style={{
-                maxHeight: "calc(100vh - 100px)",
+                maxHeight: "calc(100dvh - 100px)",
                 display: "flex",
                 flexDirection: "column",
                 overflow: "hidden",

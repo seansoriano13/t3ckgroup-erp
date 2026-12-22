@@ -202,12 +202,19 @@ function PersonRow({ row, days, cols, todayYmd, onOpenEntry }) {
             )}
             style={{ gridColumn: `${start + 1} / ${end + 2}`, gridRow: bar.lane + 1 }}
           >
-            {/* The title comes first so a one-day bar shows its start. On a one-day bar the repeat mark is left to a
-                screen reader; the hover title still names the Activity in full. */}
-            <span className="flex min-w-0 items-center gap-1 overflow-hidden">
-              <span className="min-w-0 truncate" data-testid="people-bar-label">{label}</span>
-              {activity && span > 1 && <StatusTag status={e.details?.activity_status} />}
-              <SeriesMark entry={e} className={cn('text-current', span === 1 && 'sr-only')} />
+            {/* The title wins the room. The day count and "pending" sit after it in a row one line tall that wraps out
+                of sight, so a short bar drops them whole and never the title: the bar's own length shows the days, and
+                its dashed outline and hover title say pending. On a one-day bar the repeat mark is left to a screen
+                reader. */}
+            <span
+              className={cn('flex h-4.5 min-w-0 flex-wrap items-center gap-1 overflow-hidden', timed && 'justify-center')}
+              data-testid="people-bar-text"
+            >
+              <span className="flex min-w-0 max-w-full items-center gap-1">
+                <span className="min-w-0 truncate" data-testid="people-bar-label">{label}</span>
+                {activity && span > 1 && <StatusTag status={e.details?.activity_status} className="max-w-[45%]" />}
+                <SeriesMark entry={e} className={cn('text-current', span === 1 && 'sr-only')} />
+              </span>
               {span > 1 && <span className="font-medium opacity-75"> · {span} days</span>}
               {bar.pending && <span className="font-medium opacity-75"> · pending</span>}
             </span>
@@ -311,7 +318,7 @@ export default function CalendarGantt({ days, entries, layers, venues, todayYmd,
     <div className="relative min-w-0">
       <div
         ref={chart}
-        className="max-h-[calc(100vh-16rem)] min-h-96 min-w-0 overflow-auto rounded-xl border border-mauve-6 bg-background"
+        className="max-h-[calc(100dvh-16rem)] min-h-96 min-w-0 overflow-auto rounded-xl border border-mauve-6 bg-background"
         data-testid="calendar-gantt"
       >
         <AnimatePresence mode="wait" initial={false} custom={dir}>

@@ -602,7 +602,7 @@ export default function FAQEditorPage() {
         /* Editor body */
         <div
           className="bg-card border border-border rounded-2xl shadow-sm overflow-hidden flex flex-col md:flex-row"
-          style={{ minHeight: "70vh" }}
+          style={{ minHeight: "70svh" }}
         >
           {/* Sidebar */}
           <div className="shrink-0 border-b border-border bg-muted/10 flex flex-col overflow-hidden md:w-56 md:border-b-0 md:border-r">

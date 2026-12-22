@@ -67,7 +67,7 @@ export default function DealCommissionModal({ deal, onClose, access }) {
               <DialogDescription className="truncate text-xs">{meta.join(" · ")}</DialogDescription>
             </DialogHeader>
 
-            <div className="min-h-0 space-y-6 overflow-y-auto px-6 pb-6 max-md:!flex-1 max-md:!shrink md:max-h-[62vh]">
+            <div className="min-h-0 space-y-6 overflow-y-auto px-6 pb-6 max-md:!flex-1 max-md:!shrink md:max-h-[62dvh]">
               <div className="grid grid-cols-3 divide-x divide-border rounded-xl border border-border">
                 <Figure label="Contract" value={compactPHP(contract)} />
                 <Figure label="Pool" tone="pool" value={canViewAllFinancials ? compactPHP(deal.commissionPool) : MASK} />

@@ -768,7 +768,26 @@ export const ipasService = {
     // A charge saved as paying an open Charge ask closes it (#1227).
     const { data, error } = await supabase.rpc("ipas_add_charge", { p_ipas_id: id, ...args, p_ask_id: charge?.askId || null });
     if (error) throw error;
-    return this._keepChargeCurrency(data, charge);
+    const filed = await this._keepChargeFile(data, charge);
+    const kept = await this._keepChargeCurrency(filed, charge);
+    return filed.fileNotSaved ? { ...kept, fileNotSaved: true } : kept;
+  },
+
+  /**
+   * `ipas_add_charge` takes no file, so a new charge's file is stored right after it, with nothing else changed. If
+   * that second step fails the charge is already saved: it comes back with `fileNotSaved` instead of an error, so
+   * nobody saves the same charge twice.
+   */
+  async _keepChargeFile(row, charge) {
+    const url = typeof charge?.attachmentUrl === "string" ? charge.attachmentUrl.trim() : "";
+    if (!url) return row;
+    const { data, error } = await supabase.rpc("ipas_fill_charge", {
+      p_charge_id: row.id,
+      p_charged_on: row.charged_on,
+      p_amount_php: row.amount_php,
+      p_attachment_url: url,
+    });
+    return error ? { ...row, fileNotSaved: true } : data;
   },
 
   /**
