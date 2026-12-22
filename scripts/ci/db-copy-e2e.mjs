@@ -1,6 +1,6 @@
 /**
  * CI only (.github/workflows/backup-test.yml): the real copy flow and its failure cases against the
- * local Supabase stack and MinIO. Everything here is made up, so error messages may be printed.
+ * local Supabase stack and a local S3 server. Everything here is made up, so error messages may be printed.
  */
 import assert from "node:assert/strict"
 import { execFileSync, spawnSync } from "node:child_process"

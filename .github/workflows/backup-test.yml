@@ -1,7 +1,7 @@
 name: Recovery copy tests
 
 # Runs the real copy flow against the local Supabase stack (the app's own migrations, made-up rows)
-# and MinIO as the outside storage. No secrets.
+# and a local S3 server as the outside storage. No secrets.
 
 on:
   pull_request:
@@ -54,11 +54,13 @@ jobs:
       - name: Start the source database
         run: supabase start
 
-      - name: Start MinIO
+      # Any S3 server that checks signatures will do. MinIO no longer publishes images.
+      - name: Start the stand-in storage
         run: |
-          docker run -d --name minio -p 9000:9000 -e MINIO_ROOT_USER=ci-access -e MINIO_ROOT_PASSWORD=ci-secret-not-real \
-            quay.io/minio/minio server /data
-          for i in $(seq 30); do curl -sf http://127.0.0.1:9000/minio/health/ready && exit 0; sleep 1; done
+          docker run -d --name storage -p 9000:7070 -e ROOT_ACCESS_KEY=ci-access -e ROOT_SECRET_KEY=ci-secret-not-real \
+            versity/versitygw:v1.12.0 posix /srv
+          for i in $(seq 30); do curl -s -o /dev/null http://127.0.0.1:9000/ && exit 0; sleep 1; done
+          docker logs storage
           exit 1
 
       - name: Run the flow and its failure cases

@@ -1,5 +1,5 @@
 /**
- * The outside storage over the plain S3 API, path-style: any S3-compatible provider (MinIO in CI), with
+ * The outside storage over the plain S3 API, path-style: any S3-compatible provider (versitygw in CI), with
  * a configurable endpoint and region and nothing provider-specific. Knows nothing about
  * what it stores. Errors name the action and the HTTP status only: keys and addresses stay out of logs.
  */
