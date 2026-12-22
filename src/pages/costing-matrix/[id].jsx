@@ -71,6 +71,7 @@ function CostingMatrixWindow() {
   return (
     <ModalShell
       open
+      exitFirst
       onOpenChange={(next) => !next && close()}
       size="record"
       crumbs={["S0 Evaluation", opportunity?.standalone ? `${opportunity.sales_reference ?? "S0"} · No SOR` : (opportunity?.sor_code ?? "SOR")]}

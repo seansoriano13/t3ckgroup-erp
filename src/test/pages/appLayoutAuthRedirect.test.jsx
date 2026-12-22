@@ -18,6 +18,8 @@ function OriginProbe() {
 // than in each page's own ProtectedRoute — pages that forget to wrap
 // themselves (tasks, group-tasks, profile, settings) used to render a blank
 // shell instead of bouncing to /login.
+// The loading bar reads the data router, which these tests do not mount.
+vi.mock("../../components/RouteProgress", () => ({ default: () => null }));
 describe("AppLayout auth redirect", () => {
   beforeEach(() => {
     vi.clearAllMocks();

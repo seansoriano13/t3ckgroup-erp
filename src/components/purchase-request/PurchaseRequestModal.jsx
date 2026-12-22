@@ -99,6 +99,7 @@ export default function PurchaseRequestModal({ requestId, focusChat = false, tab
   return (
     <ModalShell
       open
+      exitFirst
       onOpenChange={(open) => !open && onClose()}
       size="record"
       crumbs={["Purchase Request", request ? reference : null].filter(Boolean)}

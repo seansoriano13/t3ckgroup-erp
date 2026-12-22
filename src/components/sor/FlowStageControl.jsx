@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { cn } from "../../lib/utils";
 import { salesFlowService } from "../../services/salesFlowService";
 import { dealStageAndTone, isLostFlowStage, lostStagesOfFlow, outgoingStages, movesBackward, dealFlowOf } from "../../constants/salesFlow";
-import { stagePickerClass } from "../../constants/stageColors";
+import { stageColorDot, stagePickerClass } from "../../constants/stageColors";
 import { bracketRuns } from "../flow-canvas/flowCanvasLayout";
 import RevertStageButton from "./RevertStageButton";
 import MarkLostButton from "./MarkLostButton";
@@ -158,7 +158,8 @@ export default function FlowStageControl({ opportunity, onMove, isMoving, blocke
                     const isUpcoming = index > currentIndex;
 
                     // A Stage's own color wins; one with none keeps the by-role fallback.
-                    const classes = stagePickerClass(dealStageAndTone(s.id, flowSnapshot?.snapshot_data, canvas).tone);
+                    const tone = dealStageAndTone(s.id, flowSnapshot?.snapshot_data, canvas).tone;
+                    const classes = stagePickerClass(tone);
 
                     const isDestination = destinations.some((d) => d.id === s.id);
                     // A move skips gates only when going backward (#390, #831).
@@ -170,6 +171,7 @@ export default function FlowStageControl({ opportunity, onMove, isMoving, blocke
                       <li
                         key={s.id}
                         ref={isCurrent ? currentRef : undefined}
+                        aria-current={isCurrent ? "step" : undefined}
                         title={isBlockedDestination || (isDestination && disabled) ? blockedTitle : undefined}
                         onClick={() => {
                           if (!isMoving && isClickable) {
@@ -182,7 +184,7 @@ export default function FlowStageControl({ opportunity, onMove, isMoving, blocke
                           !isUpcoming && isBlockedDestination && "opacity-40 saturate-50",
                           !isUpcoming && isDestination && disabled && "opacity-40 saturate-50",
                           isCompleted && classes.completed,
-                          isCurrent && cn(classes.current, "shadow-inner"),
+                          isCurrent && classes.current,
                           isUpcoming && classes.upcoming,
                           isMoving && "pointer-events-none opacity-50",
                         )}
@@ -202,9 +204,7 @@ export default function FlowStageControl({ opportunity, onMove, isMoving, blocke
                             index === lastIndex && "pl-3",
                           )}
                         >
-                          {isCurrent && (
-                            <div className="size-1.5 shrink-0 rounded-full bg-white" />
-                          )}
+                          <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", isCurrent ? "bg-current" : stageColorDot(tone))} />
                           {s.name}
                         </span>
                       </li>

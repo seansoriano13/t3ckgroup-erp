@@ -5,6 +5,7 @@ import { Dialog } from "@/components/ui/dialog";
 import CopyLinkButton from "@/components/ui/CopyLinkButton";
 import { copyCurrentLink } from "@/lib/copyCurrentLink";
 import { RecordModalContent, RECORD_HEADER_BUTTON, RECORD_FOOTER_CLASS } from "@/components/ui/record-modal";
+import { recordWindowSkeleton } from "@/components/record/RecordWindowSkeleton";
 import RecordMoreMenu from "@/components/record/RecordMoreMenu";
 import TabGroup from "@/components/ui/TabGroup";
 import toast from "react-hot-toast";
@@ -732,7 +733,7 @@ export default function GroupTaskDetailModal({
     return selectedMemberId;
   }, [isOpen, orderedMembers, selectedMemberId, draft]);
 
-  if (!task) return null;
+  if (!task) return recordWindowSkeleton({ label: "Group Task", isOpen, onClose });
 
   // A cancelled (or, if ever written, held) group task is a frozen record:
   // it opens for reading — including chat — but no member can be ticked, no
@@ -819,7 +820,7 @@ export default function GroupTaskDetailModal({
         Also cancel its Calendar entry
       </div>
     </ConfirmDialog>
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+    <Dialog key="window" open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <RecordModalContent
         showCloseButton={false}
         layer="record"

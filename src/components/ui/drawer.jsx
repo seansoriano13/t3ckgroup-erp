@@ -7,16 +7,16 @@ import { cn } from "@/lib/utils";
 import { layerClass } from "@/lib/layers";
 
 // Side panel. Same focus trap, Escape and backdrop click as Dialog, pinned to
-// a viewport edge instead of centred.
+// a viewport edge instead of centred. `starting:` covers a drawer drawn already open (see dialog.jsx).
 const SIDES = {
   right:
-    "right-0 border-l data-starting-style:translate-x-full data-ending-style:translate-x-full",
-  left: "left-0 border-r data-starting-style:-translate-x-full data-ending-style:-translate-x-full",
+    "right-0 border-l starting:translate-x-full data-starting-style:translate-x-full data-ending-style:translate-x-full",
+  left: "left-0 border-r starting:-translate-x-full data-starting-style:-translate-x-full data-ending-style:-translate-x-full",
   // Bottom sheet: full width, rounded top corners, never taller than 90dvh.
   // Put the scrolling body in a `flex-1 overflow-y-auto` child and the pinned
   // footer in a `shrink-0` one; the safe-area padding sits on the popup.
   bottom:
-    "inset-x-0 bottom-0 top-auto h-auto max-h-[90dvh] w-full rounded-t-2xl border-t pb-[env(safe-area-inset-bottom)] data-starting-style:translate-y-full data-ending-style:translate-y-full",
+    "inset-x-0 bottom-0 top-auto h-auto max-h-[90dvh] w-full rounded-t-2xl border-t pb-[env(safe-area-inset-bottom)] starting:translate-y-full data-starting-style:translate-y-full data-ending-style:translate-y-full",
 };
 
 function Drawer({ ...props }) {
@@ -41,7 +41,7 @@ function DrawerContent({ side = "right", className, layer = "drawer", children, 
         data-slot="drawer-overlay"
         forceRender
         className={cn(
-          "fixed inset-0 isolate bg-black/40 backdrop-blur-sm transition-opacity duration-200 ease-out-expo data-starting-style:opacity-0 data-ending-style:opacity-0",
+          "fixed inset-0 isolate bg-black/40 backdrop-blur-sm transition-opacity duration-200 ease-out-expo starting:opacity-0 data-starting-style:opacity-0 data-ending-style:opacity-0",
           z,
         )}
       />

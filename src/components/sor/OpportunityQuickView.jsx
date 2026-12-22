@@ -8,6 +8,7 @@ import { cn } from "../../lib/utils";
 import SlideOver, { SlideOverBody } from "../ui/SlideOver";
 import { Button } from "../ui/button";
 import StatusBadge from "../StatusBadge";
+import PageLoading from "@/components/ui/PageLoading";
 import Spinner from "../ui/Spinner";
 
 /**
@@ -60,7 +61,10 @@ function TaskRow({ task, onOpen }) {
   );
 }
 
-const identity = (opportunity) => ({
+// Stands in for the record while it loads, so the panel slides in at the click.
+const LOADING_RECORD = { isLoading: true };
+
+const identity = (opportunity) => opportunity.isLoading ? { ref: "SOR", title: "Loading SOR…", monoRef: false } : ({
   ref: opportunity.sales_reference || opportunity.sor_code || "SOR",
   title: opportunity.project_title || opportunity.client_name || "This deal",
   subtitle: opportunity.project_title ? opportunity.client_name : null,
@@ -79,6 +83,7 @@ const identity = (opportunity) => ({
  */
 export default function OpportunityQuickView({
   isOpen,
+  isLoading = false,
   onClose,
   opportunity,
   opportunityId,
@@ -103,16 +108,16 @@ export default function OpportunityQuickView({
 
   return (
     <SlideOver
-      record={isOpen ? opportunity : null}
+      record={isOpen ? (isLoading ? LOADING_RECORD : opportunity) : null}
       icon={Briefcase}
       crumb="SORs"
       identity={identity}
       onClose={onClose}
-      onOpenFull={onViewFullDetails}
+      onOpenFull={isLoading ? undefined : onViewFullDetails}
       openFullLabel="View Full Details"
       openFullOnPhone
     >
-      {() => (
+      {(record) => record.isLoading ? <PageLoading label="SOR" /> : (
         <SlideOverBody>
           <section className="space-y-3">
             <h3 className="flex items-center gap-1.5 text-label font-bold tracking-widest text-muted-foreground uppercase">

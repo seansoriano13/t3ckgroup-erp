@@ -119,7 +119,7 @@ function TransmittalPage({ onClose }) {
 
   if (isLoading || isError || !transmittal) {
     return (
-      <ModalShell open onOpenChange={(next) => !next && onClose()} size="record" crumbs={["Transmittal"]}>
+      <ModalShell open exitFirst onOpenChange={(next) => !next && onClose()} size="record" crumbs={["Transmittal"]}>
         {isLoading ? (
           <PageLoading label="Transmittal" />
         ) : isError ? (
@@ -404,6 +404,7 @@ function TransmittalPage({ onClose }) {
   return (
     <ModalShell
       open
+      exitFirst
       onOpenChange={(next) => !next && onClose()}
       size="record"
       crumbs={["Transmittal", t.number]}

@@ -52,6 +52,7 @@ function NewTransmittal() {
   return (
     <ModalShell
       open
+      exitFirst
       onOpenChange={(next) => !next && close()}
       size="wide"
       expandable
