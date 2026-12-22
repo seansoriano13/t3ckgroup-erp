@@ -53,7 +53,7 @@ export function parseToc(text) {
 const ALWAYS_PLATFORM = new Set(["cron", "net", "vault"])
 /** Their rows belong to the new project, or cannot be used in it. */
 const NOT_LOADED = [
-  { table: /^(auth\.schema_migrations|storage\.migrations|realtime\..*)$/, why: "the new project keeps its own" },
+  { table: /^(auth\.schema_migrations|storage\.migrations|supabase_functions\.migrations|realtime\..*)$/, why: "the new project keeps its own" },
   { table: /^vault\.secrets$/, why: "Vault secrets must be set again" },
   { table: /^net\./, why: "queued web calls are not restored" },
   { table: /^cron\.job_run_details$/, why: "run history" },
