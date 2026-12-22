@@ -1,13 +1,16 @@
 name: Daily recovery copy
 
-# A locked copy of the whole prod database, kept outside Supabase (spec #1829, #1832).
+# Locked copies of the whole prod database (#1832) and of uploaded files (#1834), kept outside Supabase
+# (spec #1829). The two copy steps do not depend on each other; either one failing fails the job.
 # Read-only against prod. Never uploads a GitHub artifact: this repository is public, and so is this log.
 #
 # Repository secrets: R2_ENDPOINT, R2_BUCKET, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY,
-# BACKUP_PASSPHRASE, PROD_DB_URL (session pooler, port 5432).
+# BACKUP_PASSPHRASE, PROD_DB_URL (session pooler, port 5432), and for the files
+# PROD_SUPABASE_SERVICE_ROLE_KEY (the project's address is worked out from PROD_DB_URL).
 # Any S3-compatible store works (path-style). Where the region is not "auto" (R2), set the repository
 # variable R2_REGION to it.
 # Expiry is the bucket's own lifecycle rules: daily/ after 30 days, monthly/ after 366 days.
+# files/ must have no expiry rule: each file is copied only once.
 #
 # Scheduled workflows run only from main.
 
@@ -26,7 +29,8 @@ concurrency:
 jobs:
   copy:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # A long first run of the files fits; one cut off here or by a failure carries on the next time.
+    timeout-minutes: 345
     steps:
       - uses: actions/checkout@v4
 
@@ -55,6 +59,7 @@ jobs:
 
       - name: Copy the database
         if: github.event.schedule != '23 4 * * *'
+        timeout-minutes: 30
         env:
           R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
           R2_REGION: ${{ vars.R2_REGION }}
@@ -64,6 +69,20 @@ jobs:
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
           PROD_DB_URL: ${{ secrets.PROD_DB_URL }}
         run: node scripts/db-copy.mjs run
+
+      - name: Copy the uploaded files
+        if: ${{ !cancelled() && github.event.schedule != '23 4 * * *' }}
+        timeout-minutes: 300
+        env:
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_REGION: ${{ vars.R2_REGION }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          PROD_DB_URL: ${{ secrets.PROD_DB_URL }}
+          PROD_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.PROD_SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/files-copy.mjs run
 
       - name: Check what is in storage
         if: ${{ !cancelled() }}

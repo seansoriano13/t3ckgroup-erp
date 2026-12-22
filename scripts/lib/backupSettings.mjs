@@ -8,6 +8,7 @@ export class SafeError extends Error {
 
 export const STORAGE_SETTINGS = ["R2_ENDPOINT", "R2_BUCKET", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY"]
 export const COPY_SETTINGS = [...STORAGE_SETTINGS, "BACKUP_PASSPHRASE", "PROD_DB_URL"]
+export const FILE_SETTINGS = [...COPY_SETTINGS, "PROD_SUPABASE_SERVICE_ROLE_KEY"]
 
 /** Throws, naming every absent setting and never a value, before anything is read. */
 export function requireSettings(env, names) {

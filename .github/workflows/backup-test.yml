@@ -8,6 +8,11 @@ on:
     paths:
       - "scripts/db-copy.mjs"
       - "scripts/ci/db-copy-e2e.mjs"
+      - "scripts/files-copy.mjs"
+      - "scripts/ci/file-copy-e2e.mjs"
+      - "scripts/ci/fake-cloudinary.mjs"
+      - "scripts/lib/file{Copy,Download,Sources}.mjs"
+      - "src/test/scripts/fileCopy.test.js"
       - "scripts/lib/backup*.mjs"
       - "scripts/lib/db{Copy,Docker,Dump}.mjs"
       - "scripts/lib/restoreCheck.mjs"
@@ -45,7 +50,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Unit tests
-        run: pnpm exec vitest run src/test/scripts/dbCopy.test.js
+        run: pnpm exec vitest run src/test/scripts/dbCopy.test.js src/test/scripts/fileCopy.test.js
 
       - uses: supabase/setup-cli@v1
         with:
@@ -65,3 +70,6 @@ jobs:
 
       - name: Run the flow and its failure cases
         run: node scripts/ci/db-copy-e2e.mjs
+
+      - name: Copy uploaded files and their failure cases
+        run: node scripts/ci/file-copy-e2e.mjs
