@@ -49,7 +49,7 @@ The sync starts on every fifth minute (`20261002120000_retail_sync_cron_and_real
 
 So every warehouse shows the total of all warehouses. Checked on 5 products in 6 warehouses: today's figure equalled the total in 30 of 30, and the real warehouse figure in 0 of 30. With `warehouse_id`, 0 of 30 equalled the total.
 
-Only the "By warehouse" list under a product on the SOR's Items tab is wrong. The Available / Partial / Out of stock badge uses the total, which is right. This does not need to wait for the map: it is a one-word fix.
+Only the "By warehouse" list under a product on the SOR's Products tab is wrong. The Available / Partial / Out of stock badge uses the total, which is right. This does not need to wait for the map: it is a one-word fix.
 
 ### 3. Odoo now refuses some bursts
 
