@@ -92,7 +92,7 @@ export function planRestore(entries, target) {
     if (type === "TABLE DATA" || type === "SEQUENCE SET") {
       const table = `${schema}.${words[0]}`
       const why = notLoaded(table) ?? (ALWAYS_PLATFORM.has(schema) ? "restored separately" : null)
-        ?? (type === "TABLE DATA" && !target.tables.has(table) ? "the new project has no such table" : null)
+        ?? (target.tables.has(table) ? null : "the new project has no such table, or does not let it be written")
       if (why && type === "TABLE DATA") leftOut.set(table, why)
       return !why
     }

@@ -63,7 +63,10 @@ async function read(folder, args) {
 const INVENTORY_SQL = `
   select 'role', current_user
   union all select 'schemas', nspname from pg_namespace
-  union all select 'tables', schemaname || '.' || tablename from pg_tables
+  union all select 'tables', format('%s.%s', n.nspname, c.relname)
+    from pg_class c join pg_namespace n on n.oid = c.relnamespace
+    where case when c.relkind in ('r', 'p') then has_table_privilege(c.oid, 'INSERT')
+               when c.relkind = 'S' then has_sequence_privilege(c.oid, 'UPDATE') else false end
   union all select 'extensions', extname from pg_extension
   union all select 'triggers', format('%s.%s.%s', n.nspname, c.relname, t.tgname)
     from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace
