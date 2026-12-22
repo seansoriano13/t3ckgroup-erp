@@ -33,7 +33,7 @@ The password is `BACKUP_PASSPHRASE`. A GitHub secret cannot be read back, so it 
 
 ## What you need
 
-- A Linux computer (or WSL on Windows) with git, Node 22, pnpm, Docker and the Supabase CLI. The steps were tried on Linux only.
+- A Linux computer (or WSL on Windows) with git, Node 22, pnpm, Docker and the Supabase CLI 3.7.0 or newer (an older one makes sign-in tables that lack columns prod has). The steps were tried on Linux only.
 - This repository, then `pnpm install --frozen-lockfile`.
 - An R2 access key for the bucket (make a **read only** one in Cloudflare), the endpoint and the bucket name.
 - The password.
@@ -76,7 +76,7 @@ export RESTORE_DB_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres
 node scripts/restore.mjs database ~/recovery/<stamp>.dump
 ```
 
-**A new Supabase project.** Create it with Postgres 17. Copy its session pooler connection string (port 5432).
+**A new Supabase project.** This has not been tried on a hosted project, only on a new local stack. Create it with Postgres 17. Copy its session pooler connection string (port 5432).
 
 ```bash
 read -rs RESTORE_DB_URL; export RESTORE_DB_URL
@@ -85,7 +85,9 @@ node scripts/restore.mjs database ~/recovery/<stamp>.dump --into-project <new pr
 
 The command restores the app's own tables with their owners and permissions, the sign-in accounts, the storage buckets and file list, the policies and triggers, and the cron jobs (off). It lists what it left out, compares row counts with the manifest and ends with `PASS` or `FAIL`.
 
-Left out on purpose: the new project's own migration history for sign-in, storage and realtime; Vault secrets; cron run history; queued web calls.
+Left out on purpose: the new project's own migration history for sign-in, storage, realtime and database webhooks; realtime's own messages and publication (`supabase_realtime_messages_publication`); storage's vector tables, which the project's owner may not write; Vault secrets; cron run history; queued web calls.
+
+If it stops part way, throw the target away and start again with a new one.
 
 ## 3. Put the files back
 
@@ -143,7 +145,7 @@ Each file is checked against the index before it is saved. A file deleted in the
 
 The copy does not hold these:
 
-- **Vault secrets** `project_url` (the new project's address) and `cron_secret`, with `select vault.create_secret('<value>', '<name>');`. The stored ones are locked with the old project's key and do not open in another database.
+- **Vault secrets**, with `select vault.create_secret('<value>', '<name>');`. The app needs `project_url` (the new project's address) and `cron_secret`; see `select name from vault.secrets;` on the old project or in the dump for the others. **Tested:** the drill found that none of the 5 stored secrets open in another database, because they are locked with the old project's key.
 - **Edge functions**: deploy them (workflow "Deploy edge functions") and set their secrets: `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `CLOUDINARY_CLOUD_NAME`, `CRON_SECRET`, `ODOO_ADMIN_TOKEN`, `ODOO_API_KEY`, `ODOO_DB`, `ODOO_URL`, `ODOO_USERNAME`, `VAPID_PRIVATE_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_SUBJECT`.
 - **Sign-in settings** in the dashboard: site address and redirect addresses, the recovery email template, email sending (SMTP), the Google provider, and the "before user created" hook (`public.hook_before_user_created`).
 - **Keys**: the app's `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in Vercel (then redeploy), and the GitHub secrets `PROD_DB_URL` and `PROD_SUPABASE_SERVICE_ROLE_KEY`. Everyone has to sign in again; passwords stay the same.
@@ -160,4 +162,16 @@ Push a branch named `recovery-proof/<anything>`. The workflow "Recovery restore 
 
 ## How long it took
 
-DRILL_TIMES
+Measured by the drill on 2026-12-22, on a GitHub runner, with a 19 MB dump (234 tables, about 265,000 rows) and 707 Supabase files (252 MB):
+
+| Step | Time |
+|---|---|
+| Start a new, empty local stack | under 1 to about 1 minute |
+| Download and unlock the database copy | a few seconds |
+| Restore everything | about 15 seconds |
+| One table | about 2 seconds |
+| One file | about 10 seconds |
+| Put all Supabase files back | 2.5 to 4.5 minutes |
+| **The whole drill, with all its checks** | **6 to 9 minutes** |
+
+This is the time to get the data back, not the time to get the business back. Creating a hosted project, the settings in "Set again in a new project", deploying and checking come on top and have not been timed. `export-cloudinary` (about 7,500 files, 3 GB) was not timed; the first copy of all files took 52 minutes.
