@@ -26,7 +26,7 @@ export default function NotesDrawer({ p, open, onClose }) {
   return (
     <div
       onTransitionEnd={(e) => {
-        if (!open && e.target === e.currentTarget && e.propertyName === "transform") release();
+        if (!open && e.target === e.currentTarget && e.propertyName === "translate") release();
       }}
       className={cn(
         "absolute inset-y-0 right-0 z-30 flex w-full max-w-[400px] flex-col border-l border-border/60 bg-popover transition-transform duration-300 ease-out-expo",

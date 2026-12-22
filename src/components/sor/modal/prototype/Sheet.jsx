@@ -42,7 +42,7 @@ export default function Sheet({ p, view, onClose, onOpen }) {
         role="region"
         aria-label={held ? SHEET_TITLES[held] : undefined}
         onTransitionEnd={(e) => {
-          if (!open && e.target === e.currentTarget && e.propertyName === "transform") release();
+          if (!open && e.target === e.currentTarget && e.propertyName === "translate") release();
         }}
       >
         {held && (
