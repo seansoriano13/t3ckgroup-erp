@@ -497,3 +497,27 @@ export function selectHrVerified(tasks = [], userId) {
         .filter((t) => t.loggedById !== userId && t.status === TASK_STATUS.COMPLETE && t.hrVerified)
         .sort((a, b) => new Date(b.hrVerifiedAt || b.createdAt) - new Date(a.hrVerifiedAt || a.createdAt));
 }
+
+/**
+ * Every task waiting on this person, from any month: the head's grade queue
+ * (the Approval Center's My team view) and HR's check, each task once. The
+ * sidebar badge, the Needs me today strip and the Dashboard's "Waiting on you"
+ * figure all count this, so the three always show the same number.
+ */
+export function selectTasksWaitingOn(tasks = [], user) {
+    const isSuperAdmin = !!(user?.is_super_admin || user?.isSuperAdmin);
+    const isHead = !!(user?.is_head || user?.isHead);
+    const isHr = !!(user?.is_hr || user?.isHr);
+    const ctx = {
+        userId: user?.id,
+        userDept: user?.department,
+        userSubDept: user?.subDepartment || user?.sub_department,
+        isHead,
+        isSuperAdmin,
+        reportedToMeOnly: true,
+    };
+    const byId = new Map();
+    if (isHead || isSuperAdmin) for (const t of selectManagerPending(tasks, ctx)) byId.set(t.id, t);
+    if (isHr || isSuperAdmin) for (const t of selectHrPending(tasks, user?.id)) byId.set(t.id, t);
+    return [...byId.values()];
+}
