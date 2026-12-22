@@ -7,6 +7,7 @@ import SorModal from "./modal/SorModal";
  */
 export default function OpportunityDetailsModal({
   isOpen,
+  isLoading,
   onClose,
   opportunity,
   opportunityId,
@@ -20,6 +21,7 @@ export default function OpportunityDetailsModal({
   return (
     <SorModal
       isOpen={isOpen}
+      isLoading={isLoading}
       onClose={onClose}
       opportunity={opportunity}
       opportunityId={opportunityId}

@@ -18,6 +18,7 @@ import { canManageGroupTasks } from "../utils/permissions";
 import { isGroupTaskEvaluator } from "../utils/groupTaskEvaluator";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { useRecordParam } from "../hooks/useRecordParam";
+import { useHeldValue } from "../hooks/useHeldValue";
 import {
   RECORD_LINK_PARAM,
   RECORD_VIEW_PARAM,
@@ -57,6 +58,10 @@ export default function GlobalDetailManager() {
     const view = requestId ? null : searchParams.get(RECORD_VIEW_PARAM);
     return linked && view && linked.type === "OPPORTUNITY" ? { ...linked, view } : linked;
   }, [requestId, underKey, linkedItem, searchParams]);
+  // The record on screen: the open one, and for a moment after closing the one just closed, so its window
+  // can play its closing animation instead of vanishing with the address.
+  const shownItem = useHeldValue(activeItem).held;
+  const isShownOpen = Boolean(activeItem);
   // Writes go straight to setSearchParams, not through useRecordParam's "held" copy: the window is derived
   // from the address alone (no list or query in between), so there is no render that reads shut while a write lands.
   // Opening or closing in the app writes the address. A fresh open adds a
@@ -86,6 +91,8 @@ export default function GlobalDetailManager() {
   // it's a drill-down, not a replacement, so closing the Task returns to
   // Quick View rather than to nothing.
   const [stackedTaskId, setStackedTaskId] = useState(null);
+  const openStackedTaskId = activeItem ? stackedTaskId : null;
+  const shownStackedTaskId = useHeldValue(openStackedTaskId).held;
   // A Purchase Request (#309) always opens stacked: it never replaces an open
   // SOR/task (#310 opens it from the SOR), and closing it leaves the page, or
   // whatever was open underneath, exactly as it was.
@@ -144,7 +151,7 @@ export default function GlobalDetailManager() {
 
   // 1. Task Fetching
   const { data: taskData, isLoading: isLoadingTask } = useQuery({
-    queryKey: ["globalTask", activeItem?.id],
+    queryKey: ["globalTask", shownItem?.id],
     queryFn: () => taskService.getTaskById(activeItem.id),
     enabled: activeItem?.type === "TASK" && isRecordId(activeItem?.id),
     retry: retryUnlessGone,
@@ -153,7 +160,7 @@ export default function GlobalDetailManager() {
 
   // 2. Group Task Fetching
   const { data: groupTaskData, isLoading: isLoadingGroupTask } = useQuery({
-    queryKey: ["globalGroupTask", activeItem?.id],
+    queryKey: ["globalGroupTask", shownItem?.id],
     queryFn: () => groupTaskService.getGroupTaskById(activeItem.id),
     enabled: activeItem?.type === "GROUP_TASK" && isRecordId(activeItem?.id),
     retry: retryUnlessGone,
@@ -169,8 +176,8 @@ export default function GlobalDetailManager() {
   const isOpportunityType =
     activeItem?.type === "OPPORTUNITY" || activeItem?.type === "OPPORTUNITY_QUICK_VIEW";
 
-  const { data: opportunityData, isLoading: isLoadingOpportunity } = useQuery({
-    queryKey: ["globalOpportunity", activeItem?.id],
+  const { data: opportunityData, isLoading: isLoadingOpportunity, isError: opportunityFailed } = useQuery({
+    queryKey: ["globalOpportunity", shownItem?.id],
     queryFn: () => opportunityService.getOpportunityForModal(activeItem.id),
     enabled: isOpportunityType && isRecordId(activeItem?.id),
     staleTime: 0,
@@ -179,7 +186,7 @@ export default function GlobalDetailManager() {
   // The Task stacked on top of Quick View — a separate fetch from the
   // primary `activeItem`, since both can be open at once.
   const { data: stackedTaskData } = useQuery({
-    queryKey: ["globalTask", stackedTaskId],
+    queryKey: ["globalTask", shownStackedTaskId],
     queryFn: () => taskService.getTaskById(stackedTaskId),
     enabled: !!stackedTaskId,
     staleTime: 0,
@@ -207,6 +214,14 @@ export default function GlobalDetailManager() {
     toast.error(NO_ACCESS_MESSAGE, { id: "record-no-access" });
     setSearchParams((prev) => withRecord(prev, null), { replace: true });
   }, [noAccess, setSearchParams]);
+
+  // An SOR that could not be read at all says so and closes; its window is already open, still loading.
+  const sorFailed = isOpportunityType && opportunityFailed && !opportunityData;
+  useEffect(() => {
+    if (!sorFailed) return;
+    toast.error("Couldn't open this SOR. Check your connection and try again.", { id: "record-load-failed" });
+    setSearchParams((prev) => withRecord(prev, null), { replace: true });
+  }, [sorFailed, setSearchParams]);
 
   useEffect(() => {
     if (activeItem) {
@@ -427,7 +442,9 @@ export default function GlobalDetailManager() {
     });
   };
 
-  if (!activeItem && !requestId) return null;
+  if (!shownItem && !requestId) return null;
+
+  const lockedOut = opportunityData?.accessLevel === "locked" || opportunityData?.accessLevel === "none";
 
   return (
     <>
@@ -443,25 +460,25 @@ export default function GlobalDetailManager() {
       )}
 
       {/* TASK MODAL */}
-      {activeItem?.type === "TASK" && (
+      {shownItem?.type === "TASK" && (
         <TaskDetails
-          isOpen={true}
+          isOpen={isShownOpen}
           onClose={handleClose}
           task={taskData}
-          searchTerm={searchTermFor(activeItem.id)}
+          searchTerm={searchTermFor(shownItem.id)}
           onUpdateTask={(updated) => editTaskMutation.mutateAsync(updated)}
           onDeleteTask={(payload) => deleteTaskMutation.mutateAsync(payload)}
         />
       )}
 
       {/* GROUP TASK MODAL */}
-      {activeItem?.type === "GROUP_TASK" && (
+      {shownItem?.type === "GROUP_TASK" && (
         <>
           <GroupTaskDetailModal
-            isOpen={true}
+            isOpen={isShownOpen}
             onClose={handleClose}
             task={groupTaskData}
-            searchTerm={searchTermFor(activeItem.id)}
+            searchTerm={searchTermFor(shownItem.id)}
             currentUserId={user?.id}
             isSuperAdmin={isSuperAdmin}
             isHr={isHr}
@@ -472,13 +489,13 @@ export default function GlobalDetailManager() {
             onAddAttachment={(memberId, url) => addMemberAttachmentMutation.mutateAsync({ memberId, url })}
             isUploadingAttachment={addMemberAttachmentMutation.isPending}
             onOpenRateModal={() => setIsRateOpen(true)}
-            onDelete={(opts) => deleteGroupTaskMutation.mutate({ id: activeItem.id, cancelActivity: !!opts?.cancelActivity })}
+            onDelete={(opts) => deleteGroupTaskMutation.mutate({ id: shownItem.id, cancelActivity: !!opts?.cancelActivity })}
             onAddMember={(payload) => addMemberMutation.mutateAsync(payload)}
             onUpdateMember={(memberId, payload) => updateMemberMutation.mutateAsync({ memberId, payload })}
             onRemoveMember={(memberId) => removeMemberMutation.mutateAsync(memberId)}
             onInlineCheck={(memberId, checklist) => updateMemberChecklistMutation.mutateAsync({ memberId, checklist })}
-            onVerify={() => verifyMutation.mutate({ id: activeItem.id, remarks: "" })}
-            onReject={(remarks) => rejectMutation.mutate({ id: activeItem.id, remarks })}
+            onVerify={() => verifyMutation.mutate({ id: shownItem.id, remarks: "" })}
+            onReject={(remarks) => rejectMutation.mutate({ id: shownItem.id, remarks })}
             onUpdateTask={(payload) => updateGroupTaskMutation.mutateAsync(payload)}
             isUpdatingTask={updateGroupTaskMutation.isPending}
             isMarkingDone={markDoneMutation.isPending}
@@ -510,15 +527,16 @@ export default function GlobalDetailManager() {
       )}
 
       {/* OPPORTUNITY MODAL */}
-      {activeItem?.type === "OPPORTUNITY" && opportunityData && (
+      {shownItem?.type === "OPPORTUNITY" && isRecordId(shownItem.id) && (
         <OpportunityDetailsModal
-          isOpen={true}
+          isOpen={isShownOpen}
+          isLoading={!opportunityData}
           onClose={handleClose}
-          opportunity={opportunityData.opportunity}
-          opportunityId={activeItem?.id}
-          accessLevel={opportunityData.accessLevel}
-          lockedSummary={opportunityData.lockedSummary}
-          initialView={activeItem?.view}
+          opportunity={opportunityData?.opportunity}
+          opportunityId={shownItem?.id}
+          accessLevel={opportunityData?.accessLevel}
+          lockedSummary={opportunityData?.lockedSummary}
+          initialView={shownItem?.view}
           onViewChange={changeSorView}
         />
       )}
@@ -527,27 +545,28 @@ export default function GlobalDetailManager() {
           Locked access has no Tasks/Conditions of its own left to act
           on (its window is closed), so it keeps the existing trimmed summary
           dialog instead of a Quick View with nothing in it. */}
-      {activeItem?.type === "OPPORTUNITY_QUICK_VIEW" &&
-        opportunityData &&
+      {shownItem?.type === "OPPORTUNITY_QUICK_VIEW" &&
+        isRecordId(shownItem.id) &&
         // Locked and no-access both land on the modal's own preview: there is
         // no Quick View work to show either of them (#474).
-        (opportunityData.accessLevel === "locked" || opportunityData.accessLevel === "none" ? (
+        (lockedOut ? (
           <OpportunityDetailsModal
-            isOpen={true}
+            isOpen={isShownOpen}
             onClose={handleClose}
             opportunity={opportunityData.opportunity}
-            opportunityId={activeItem?.id}
+            opportunityId={shownItem?.id}
             accessLevel={opportunityData.accessLevel}
             lockedSummary={opportunityData.lockedSummary}
           />
         ) : (
           <OpportunityQuickView
-            isOpen={true}
+            isOpen={isShownOpen}
+            isLoading={!opportunityData}
             onClose={handleClose}
-            opportunity={opportunityData.opportunity}
-            opportunityId={activeItem?.id}
+            opportunity={opportunityData?.opportunity}
+            opportunityId={shownItem?.id}
             userId={user?.id}
-            onViewFullDetails={() => setActiveItem({ id: activeItem.id, type: "OPPORTUNITY" })}
+            onViewFullDetails={() => setActiveItem({ id: shownItem.id, type: "OPPORTUNITY" })}
             onOpenTask={(taskId) => setStackedTaskId(taskId)}
             onOpenGroupTask={(groupTaskId) => setActiveItem({ id: groupTaskId, type: "GROUP_TASK" })}
           />
@@ -555,9 +574,9 @@ export default function GlobalDetailManager() {
 
       {/* TASK STACKED ON QUICK VIEW — a drill-down, so it renders alongside
           Quick View rather than replacing it. */}
-      {stackedTaskId && activeItem && (
+      {shownStackedTaskId && (
         <TaskDetails
-          isOpen={true}
+          isOpen={Boolean(openStackedTaskId)}
           onClose={() => setStackedTaskId(null)}
           task={stackedTaskData}
           onUpdateTask={(updated) => editTaskMutation.mutateAsync(updated)}

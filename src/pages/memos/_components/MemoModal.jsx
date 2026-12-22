@@ -167,6 +167,7 @@ function OpenMemo({ memo, index, total, onStep, onClose, canEdit }) {
   return (
     <ModalShell
       open
+      exitFirst
       onOpenChange={(next) => !next && onClose()}
       size="wide"
       className="h-[calc(100dvh-2rem)] !max-h-none w-[980px] max-md:h-auto"

@@ -29,6 +29,7 @@ import { activeChatService } from "../services/tasks/activeChatService"
 import { taskQueryService } from "@/services/tasks/taskQueryService"
 import { Dialog } from "@/components/ui/dialog"
 import { RecordModalContent, RECORD_HEADER_BUTTON } from "@/components/ui/record-modal"
+import { recordWindowSkeleton } from "@/components/record/RecordWindowSkeleton"
 import RecordMoreMenu from "@/components/record/RecordMoreMenu"
 import { cn } from "@/lib/utils"
 import { Button } from "./ui/button"
@@ -218,7 +219,7 @@ export default function TaskDetails({
     }
   }, [isOpen])
 
-  if (!task) return null
+  if (!task) return recordWindowSkeleton({ label: "Task", isOpen, onClose })
 
   const isDelayed =
     task?.status === TASK_STATUS.AWAITING_APPROVAL &&
@@ -544,7 +545,7 @@ export default function TaskDetails({
         )
       }}
     />
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+    <Dialog key="window" open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <RecordModalContent
         showCloseButton={false}
         onKeyDown={handleKeyDown}

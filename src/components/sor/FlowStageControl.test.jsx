@@ -87,15 +87,16 @@ describe("FlowStageControl colors (#1600)", () => {
   })
 
   const tile = async (name) => (await screen.findByText(name)).closest("li")
+  const dot = (li) => li.querySelector("[aria-hidden=true]").className
 
-  it("shows past faded, current solid and upcoming as a light tint, each in its own color", async () => {
+  it("fills only the current Stage; past and upcoming are neutral with a dot in their own color", async () => {
     wrap(<FlowStageControl opportunity={{ id: "o", sale_type_id: "t", flow_stage_id: "s2", flow_snapshot_id: "snap" }} onMove={vi.fn()} />)
-    expect((await tile("Lead")).className).toContain("bg-sky-9/25")
+    expect((await tile("Lead")).className).toContain("bg-mauve-5")
+    expect(dot(await tile("Lead"))).toContain("bg-sky-9")
     expect((await tile("Costing")).className).toContain("bg-plum-9")
-    expect((await tile("Costing")).className).not.toContain("bg-plum-9/")
-    const ahead = (await tile("Won")).className
-    expect(ahead).toContain("bg-teal-4")
-    expect(ahead).not.toContain("mauve")
+    expect(await tile("Costing")).toHaveAttribute("aria-current", "step")
+    expect((await tile("Won")).className).toContain("bg-mauve-3")
+    expect(dot(await tile("Won"))).toContain("bg-teal-9")
   })
 
   it("takes colors from the saved flow version, not the live flow", async () => {
@@ -103,7 +104,7 @@ describe("FlowStageControl colors (#1600)", () => {
       snapshot_data: { stages: stages.map((s) => (s.id === "s3" ? { ...s, color: "jade" } : s)), edges, wonStageId: null },
     })
     wrap(<FlowStageControl opportunity={{ id: "o", sale_type_id: "t", flow_stage_id: "s1", flow_snapshot_id: "snap" }} onMove={vi.fn()} />)
-    await vi.waitFor(async () => expect((await tile("Won")).className).toContain("bg-jade-4"))
+    await vi.waitFor(async () => expect(dot(await tile("Won"))).toContain("bg-jade-9"))
   })
 })
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { STAGE_COLOR_FILL, stageColorFill, stageColorDot } from "./stageColors";
+import { STAGE_COLOR_FILL, stageColorFill, stageColorDot, stagePickerClass } from "./stageColors";
 import { dealStageAndTone } from "./salesFlow";
 import { getStatusTheme } from "./status";
 import { PIPELINE_STAGE_SEED } from "./sor";
@@ -37,6 +37,18 @@ describe("stageColorDot (#1195)", () => {
   it("draws an unknown color as mauve", () => {
     expect(stageColorDot("ultraviolet")).toBe("bg-mauve-9");
     expect(stageColorDot(undefined)).toBe("bg-mauve-9");
+  });
+});
+
+describe("stagePickerClass", () => {
+  it("fills only the current Stage; every other one is neutral whatever its color", () => {
+    for (const color of CANVAS_COLORS) {
+      const look = stagePickerClass(color);
+      expect(look.current, color).toMatch(new RegExp(`^bg-${color}-(9|12) `));
+      expect(look.completed, color).toMatch(/^bg-mauve-5 /);
+      expect(look.upcoming, color).toMatch(/^bg-mauve-3 /);
+    }
+    expect(stagePickerClass("ultraviolet").current).toBe(stagePickerClass("mauve").current);
   });
 });
 

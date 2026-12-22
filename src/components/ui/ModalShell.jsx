@@ -71,6 +71,10 @@ function writeExpanded(value) {
  * drawer (`record-drawer`) and the small dialogs opened from it (`dialog`) stack above it;
  * any other size sits on `dialog`. Pass `dialog-over` for one opened from a dialog.
  *
+ * `exitFirst` is for a window that exists only because of its address (`/purchasing/ipas/:id`): closing it
+ * leaves that address, which takes the whole window off the screen in one frame. With it, the window
+ * plays its closing animation first and `onOpenChange(false)` is called when that ends.
+ *
  * `dirty` (with `discardWhat`, e.g. "IPAS") makes every way of closing (Esc, the X, Cancel, a
  * click outside) ask "Discard this IPAS?" first while anything was set on a raise form.
  */
@@ -89,6 +93,7 @@ export default function ModalShell({
   footerStart,
   actionsRef,
   cancelLabel = "Cancel",
+  exitFirst = false,
   dirty = false,
   discardWhat = "",
   onSubmit,
@@ -99,6 +104,7 @@ export default function ModalShell({
 }) {
   const [expanded, setExpanded] = useState(readExpanded);
   const [discarding, setDiscarding] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const windowRef = useRef(null);
 
   const toggleExpanded = () => {
@@ -112,6 +118,7 @@ export default function ModalShell({
   // A closing request asks first while the form has something in it.
   const requestOpenChange = (next) => {
     if (!next && dirty) setDiscarding(true);
+    else if (!next && exitFirst) setLeaving(true);
     else onOpenChange?.(next);
   };
   const close = () => requestOpenChange(false);
@@ -121,7 +128,11 @@ export default function ModalShell({
 
   return (
     <>
-    <Dialog open={open} onOpenChange={requestOpenChange}>
+    <Dialog
+      open={open && !leaving}
+      onOpenChange={requestOpenChange}
+      onOpenChangeComplete={(isOpen) => !isOpen && leaving && onOpenChange?.(false)}
+    >
       <DialogContent
         ref={windowRef}
         // First focus goes to the window, not the first header control, so no
@@ -253,7 +264,8 @@ export default function ModalShell({
       tone="destructive"
       onConfirm={() => {
         setDiscarding(false);
-        onOpenChange?.(false);
+        if (exitFirst) setLeaving(true);
+        else onOpenChange?.(false);
       }}
     />
     </>

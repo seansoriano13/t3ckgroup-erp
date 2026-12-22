@@ -76,14 +76,14 @@ export default function OpexReportWindow({ s0, onClose }) {
   const crumbs = ["OPEX Report", s0];
   if (reportQuery.isPending) {
     return (
-      <ModalShell open onOpenChange={(next) => !next && onClose()} size="record" crumbs={crumbs}>
+      <ModalShell open exitFirst onOpenChange={(next) => !next && onClose()} size="record" crumbs={crumbs}>
         <PageLoading label="OPEX Report" />
       </ModalShell>
     );
   }
   if (reportQuery.isError || !report) {
     return (
-      <ModalShell open onOpenChange={(next) => !next && onClose()} size="record" crumbs={crumbs}>
+      <ModalShell open exitFirst onOpenChange={(next) => !next && onClose()} size="record" crumbs={crumbs}>
         <RecordNotFound recordType="OPEX Report" onBack={onClose} backLabel="Back to the list" />
       </ModalShell>
     );
@@ -311,6 +311,7 @@ export default function OpexReportWindow({ s0, onClose }) {
     <>
       <ModalShell
         open
+        exitFirst
         onOpenChange={(next) => !next && onClose()}
         size="record"
         crumbs={crumbs}

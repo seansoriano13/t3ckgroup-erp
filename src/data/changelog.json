@@ -1,6 +1,17 @@
 [
     {
         "date": "2026-12-22",
+        "time": "15:19",
+        "title": "See what is loading",
+        "version": "1.86.1",
+        "changes": [
+            "In an SOR's stage ribbon, only the current stage is coloured now, so you can tell at a glance where the deal is.",
+            "A thin bar runs along the top of the page while a page is loading.",
+            "Tasks, Group Tasks and SORs open their window right away and show that they are loading. Windows also open and close smoothly again."
+        ]
+    },
+    {
+        "date": "2026-12-22",
         "time": "10:42",
         "title": "Smoother, quicker screens",
         "version": "1.86.0",
