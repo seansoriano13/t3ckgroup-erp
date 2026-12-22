@@ -332,23 +332,24 @@
 }
 
 /* The popper is positioned with a transform, so the entrance runs on the calendar inside it.
-   It grows from the corner nearest its input (#1772). */
+   It grows from the edge or corner nearest its input (#1772). */
 .react-datepicker-popper .react-datepicker {
+  --popper-x: center;
   animation: popover-in 0.15s var(--ease-out-expo);
-  transform-origin: top left;
-}
-
-.react-datepicker-popper[data-placement$="end"] .react-datepicker {
-  transform-origin: top right;
+  transform-origin: top var(--popper-x);
 }
 
 .react-datepicker-popper[data-placement^="top"] .react-datepicker {
   animation-name: popover-in-up;
-  transform-origin: bottom left;
+  transform-origin: bottom var(--popper-x);
 }
 
-.react-datepicker-popper[data-placement^="top"][data-placement$="end"] .react-datepicker {
-  transform-origin: bottom right;
+.react-datepicker-popper[data-placement$="-start"] .react-datepicker {
+  --popper-x: left;
+}
+
+.react-datepicker-popper[data-placement$="-end"] .react-datepicker {
+  --popper-x: right;
 }
 
 .react-datepicker__triangle {
