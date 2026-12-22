@@ -15,10 +15,8 @@ export const showNotificationPopup = (notif, navigate, user, avatarUrl, onOpen) 
           handleNotificationRoute(notif, user, navigate, () => {});
         }}
         className={`${
-          t.visible
-            ? "animate-in fade-in slide-in-from-top-5 slide-in-from-right-5"
-            : "animate-out fade-out slide-out-to-top-5 slide-out-to-right-5 opacity-0"
-        } bg-card shadow-2xl rounded-2xl p-4 flex gap-4 items-start min-w-[320px] max-w-[420px] pointer-events-auto border border-border transition-all duration-300 cursor-pointer hover:bg-muted/50 hover:border-mauve-6 mt-4 mr-4`}
+          t.visible ? "translate-y-0 opacity-100" : "-translate-y-2 opacity-0"
+        } starting:-translate-y-2 starting:opacity-0 bg-card shadow-2xl rounded-2xl p-4 flex gap-4 items-start min-w-[320px] max-w-[420px] pointer-events-auto border border-border transition-[opacity,translate,background-color,border-color] duration-400 ease-[ease] cursor-pointer hover:bg-muted/50 hover:border-mauve-6 mt-4 mr-4`}
       >
         <div className="relative shrink-0 mt-0.5">
           {notif.sender_id || notif.sender?.id ? (

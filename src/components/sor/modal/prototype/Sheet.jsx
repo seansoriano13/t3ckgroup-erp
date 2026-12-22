@@ -7,6 +7,7 @@
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { useHeldValue } from "@/hooks/useHeldValue";
 import OpportunityCommissionFooter from "../../OpportunityCommissionFooter";
 import NowTab from "../NowTab";
 import ItemsTab from "../ItemsTab";
@@ -23,6 +24,8 @@ export const SHEET_TITLES = {
 
 export default function Sheet({ p, view, onClose, onOpen }) {
   const open = !!view;
+  // The last view stays up until the slide-out ends, so the panel does not empty first.
+  const { held, release } = useHeldValue(view);
   return (
     <>
       <div
@@ -37,34 +40,37 @@ export default function Sheet({ p, view, onClose, onOpen }) {
         )}
         inert={!open}
         role="region"
-        aria-label={open ? SHEET_TITLES[view] : undefined}
+        aria-label={held ? SHEET_TITLES[held] : undefined}
+        onTransitionEnd={(e) => {
+          if (!open && e.target === e.currentTarget && e.propertyName === "transform") release();
+        }}
       >
-        {open && (
+        {held && (
           <>
             <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border/60 px-6 py-3">
-              <h3 className="text-sm font-black text-foreground">{SHEET_TITLES[view]}</h3>
+              <h3 className="text-sm font-black text-foreground">{SHEET_TITLES[held]}</h3>
               <Button type="button" variant="ghost" size="icon-sm" onClick={onClose} aria-label="Close" className="text-muted-foreground">
                 <X size={15} />
               </Button>
             </div>
             <div className="min-h-0 flex-1 overflow-hidden">
-              {view === "now" && (
+              {held === "now" && (
                 <div className="h-full overflow-y-auto">
                   <NowTab ctx={p.ctx} />
                 </div>
               )}
-              {view === "items" && <ItemsTab ctx={p.ctx} hasOpened={p.hasOpened} />}
-              {view === "details" && (
+              {held === "items" && <ItemsTab ctx={p.ctx} hasOpened={p.hasOpened} />}
+              {held === "details" && (
                 <div className="h-full overflow-y-auto">
                   <DetailsTab ctx={p.ctx} />
                 </div>
               )}
-              {view === "journey" && (
+              {held === "journey" && (
                 <div className="h-full overflow-y-auto">
                   <JourneyTab opportunityId={p.id} missingFieldCount={(p.missingRequiredStageFields || []).length} hasOpened={p.hasOpened} onGoToNow={() => onOpen("now")} />
                 </div>
               )}
-              {view === "commission" && (
+              {held === "commission" && (
                 <div className="h-full overflow-y-auto p-6">
                   <OpportunityCommissionFooter opportunity={p.opportunity} onClose={p.onClose} />
                 </div>

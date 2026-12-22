@@ -38,10 +38,8 @@ export function VersionUpdateNotifier() {
             (t) => (
               <div
                 className={`${
-                  t.visible
-                    ? "animate-in fade-in slide-in-from-top-4"
-                    : "animate-out fade-out slide-out-to-top-4 opacity-0"
-                } bg-card text-card-foreground rounded-2xl p-4 flex flex-col gap-3 min-w-[340px] max-w-[440px] border border-border pointer-events-auto transition-all duration-300`}
+                  t.visible ? "translate-y-0 opacity-100" : "-translate-y-2 opacity-0"
+                } starting:-translate-y-2 starting:opacity-0 bg-card text-card-foreground rounded-2xl p-4 flex flex-col gap-3 min-w-[340px] max-w-[440px] border border-border pointer-events-auto transition-[opacity,translate] duration-400 ease-[ease]`}
               >
                 <div className="flex items-start gap-3.5">
                   <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-muted border border-border/50 text-foreground shrink-0">

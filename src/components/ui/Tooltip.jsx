@@ -2,8 +2,6 @@
 
 import * as React from "react";
 import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
-// eslint-disable-next-line no-unused-vars
-import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
 
 /**
@@ -43,28 +41,16 @@ export function Tooltip({
             className="z-tooltip"
           >
             <TooltipPrimitive.Popup
-              className="outline-none"
-              render={(popupProps, state) => (
-                <AnimatePresence mode="wait">
-                  {state.open && (
-                    <motion.div
-                      {...popupProps}
-                      initial={{ opacity: 0, scale: 0.9, y: side === 'top' ? 5 : -5 }}
-                      animate={{ opacity: 1, scale: 1, y: 0 }}
-                      exit={{ opacity: 0, scale: 0.9, y: side === 'top' ? 5 : -5 }}
-                      transition={{ duration: 0.15, ease: "easeOut" }}
-                      className={cn(
-                        "z-tooltip overflow-visible rounded-lg bg-slate-900 px-3 py-2 text-[11px] font-bold text-white shadow-2xl select-none max-w-[260px] break-words border border-slate-800",
-                        className
-                      )}
-                    >
-                      {content}
-                      <TooltipPrimitive.Arrow className="fill-slate-900" />
-                    </motion.div>
-                  )}
-                </AnimatePresence>
+              className={cn(
+                // Grows from the side nearest the trigger. Base UI marks a move
+                // between tooltips `data-instant`, which skips the motion.
+                "z-tooltip origin-(--transform-origin) overflow-visible rounded-lg bg-slate-900 px-3 py-2 text-[11px] font-bold text-white shadow-2xl select-none max-w-[260px] break-words border border-slate-800 outline-none transition-[opacity,scale] duration-[125ms] ease-out-expo data-starting-style:scale-97 data-starting-style:opacity-0 data-ending-style:scale-97 data-ending-style:opacity-0 data-instant:duration-0",
+                className
               )}
-            />
+            >
+              {content}
+              <TooltipPrimitive.Arrow className="fill-slate-900" />
+            </TooltipPrimitive.Popup>
           </TooltipPrimitive.Positioner>
         </TooltipPrimitive.Portal>
       )}

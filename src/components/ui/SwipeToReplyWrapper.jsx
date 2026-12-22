@@ -95,6 +95,9 @@ export default function SwipeToReplyWrapper({
             initial={{ opacity: 0, y: 6, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, scale: 0.95 }}
+            // Grows from the corner beside the bubble; ease-out-expo, 150ms.
+            style={{ transformOrigin: isMe ? "bottom right" : "bottom left" }}
+            transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
             className={cn(
               "absolute bottom-full mb-1 z-popover flex flex-col gap-1 min-w-[150px]",
               isMe ? "right-0 items-end" : "left-0 items-start",
