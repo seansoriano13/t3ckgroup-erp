@@ -1,19 +1,20 @@
 // Reads one OPEX Report from Odoo (#1244, spec #1241): the S0's Project tags,
 // its P0 lines and its expenses. Read-only. The rules live in opexReadMath.ts.
 //
-// Speed: Odoo answers each call in a few hundred milliseconds, so the calls that
-// do not need each other's answers go out together, in four rounds, instead of
-// one after another (about 18 calls). The answer is the same either way.
+// Speed: Odoo lets through about 5 calls a second and queues the rest (#1266), so
+// each call saved is about 0.2 s. A report is four calls: the S0's own price, its
+// Project tags, the P0 lines with their P0, tag names and bills, and the expenses.
 // Each call and each round is timed (stepTimer.ts) so the function logs show
-// which part is slow (#1266).
+// which part is slow.
 
-import { executeKw, normalizePoNumber } from "./odoo.ts";
+import { callOdoo, linkedName, NAMED, normalizePoNumber, readTree } from "./odoo.ts";
 import {
+  analyticIds,
   analyticLinePlanColumn,
   findProjectsPlanId,
   findProjectTags,
   mentionsS0,
-  sharesForLines,
+  sharesFromDistribution,
 } from "./odooProjectTags.ts";
 import { codeFromAccountLabel, costFromAnalyticAmount, EXPENSE_DOMAIN, expenseGroup, readP0Line } from "./opexReadMath.ts";
 import { createStepTimer, type StepTimer } from "./stepTimer.ts";
@@ -21,69 +22,52 @@ import { onceUntilFailure } from "./onceUntilFailure.ts";
 
 type Row = Record<string, unknown>;
 
-const idOf = (v: unknown): number | null => (Array.isArray(v) ? (v[0] as number) : typeof v === "number" ? v : null);
 const labelOf = (v: unknown): string => (Array.isArray(v) ? String(v[1] ?? "") : "");
-const chunks = <T>(list: T[], size = 200): T[][] => {
-  const out: T[][] = [];
-  for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size));
-  return out;
-};
-const numbers = (list: (number | null)[]): number[] => list.filter((v): v is number => v !== null);
 
-const PO_LINE_FIELDS = ["id", "order_id", "name", "product_id", "product_qty", "price_unit", "analytic_distribution"];
-
-// Odoo lets through about 5 calls a second and queues the rest (#1266), so each
-// call saved is about 0.2 s. The Projects plan and its analytic column do not
-// change while a function is warm: look them up once. Every read in one function
-// signs in as the same Odoo user (authenticateOnce), so the first caller's uid is used.
-let projectsPlan: (() => Promise<{ planId: number | null; column: string | null }>) | null = null;
-function projectsPlanOnce(uid: number) {
-  projectsPlan ??= onceUntilFailure(async () => {
-    const planId = await findProjectsPlanId(uid);
-    return { planId, column: planId === null ? null : await analyticLinePlanColumn(uid, planId) };
-  });
-  return projectsPlan();
-}
+// The Projects plan and its analytic column do not change while a function is
+// warm: look them up once.
+const projectsPlanOnce = onceUntilFailure(async () => {
+  const planId = await findProjectsPlanId();
+  return { planId, column: planId === null ? null : await analyticLinePlanColumn(planId) };
+});
 
 /** "S06637 DRR Life Saving ..." -> "DRR Life Saving ..." */
 export function projectNameFromTag(tag: string, s0: string): string {
   return tag.replace(new RegExp("^\\s*" + s0 + "\\s*[-:]?\\s*", "i"), "").trim() || tag;
 }
 
-async function readBilled(uid: number, lineIds: number[]) {
-  const billed = new Map<number, { qty: number; pesos: number }>();
-  for (const part of chunks(lineIds)) {
-    const rows: Row[] = await executeKw(uid, "account.move.line", "search_read", [
-      [
-        ["purchase_line_id", "in", part],
-        ["parent_state", "=", "posted"],
-        ["move_id.move_type", "in", ["in_invoice", "in_refund"]],
-      ],
-      // move_type is the bill's type, carried on its lines, so no second call is needed.
-      ["purchase_line_id", "quantity", "balance", "move_type"],
-    ]);
-    for (const r of rows) {
-      const lineId = idOf(r.purchase_line_id);
-      if (lineId === null) continue;
-      const sign = r.move_type === "in_refund" ? -1 : 1;
-      const cur = billed.get(lineId) ?? { qty: 0, pesos: 0 };
-      cur.qty += sign * Number(r.quantity || 0);
-      cur.pesos += Number(r.balance || 0);
-      billed.set(lineId, cur);
-    }
+const P0_LINE_SPEC = {
+  name: {},
+  product_qty: {},
+  price_unit: {},
+  analytic_distribution: {},
+  distribution_analytic_account_ids: { fields: { name: {} } },
+  product_id: NAMED,
+  order_id: { fields: { name: {}, state: {}, origin: {}, currency_rate: {}, partner_id: NAMED } },
+  invoice_lines: { fields: { quantity: {}, balance: {}, move_type: {}, parent_state: {} } },
+};
+
+/** What was billed on a P0 line: posted vendor bills less refunds. `balance` already carries a refund's sign. */
+function billedOn(billLines) {
+  let qty = 0;
+  let pesos = 0;
+  for (const b of billLines) {
+    if (b.parent_state !== "posted" || !["in_invoice", "in_refund"].includes(b.move_type)) continue;
+    qty += (b.move_type === "in_refund" ? -1 : 1) * Number(b.quantity || 0);
+    pesos += Number(b.balance || 0);
   }
-  return billed;
+  return { qty, pesos };
 }
 
 /** `column` is the analytic line's Projects column (x_plan5_id today), looked up by the caller. */
-async function readExpenses(uid: number, tagIds: number[], column: string | null) {
+async function readExpenses(tagIds: number[], column: string | null) {
   if (!column) throw new Error("Odoo has no analytic column for the Projects plan.");
   // One call (#1266): Odoo leaves out the lines that are not expenses (EXPENSE_DOMAIN),
   // and each account's code is the start of its label, so no further reads are needed.
-  const analytic: Row[] = await executeKw(uid, "account.analytic.line", "search_read", [
-    [[column, "in", tagIds], ...EXPENSE_DOMAIN],
-    ["id", "date", "name", "amount", "general_account_id"],
-  ]);
+  const analytic: Row[] = await callOdoo("account.analytic.line", "search_read", {
+    domain: [[column, "in", tagIds], ...EXPENSE_DOMAIN],
+    fields: ["id", "date", "name", "amount", "general_account_id"],
+  });
 
   return analytic
     .map((a) => {
@@ -102,106 +86,72 @@ async function readExpenses(uid: number, tagIds: number[], column: string | null
 }
 
 export async function readOpexReport(
-  uid: number,
   args: { s0: string; handP0s: string[]; vatDivisor: number; timer?: StepTimer },
 ) {
   const { s0 } = args;
   const timed = (args.timer ?? createStepTimer()).time;
   const handNames = [...new Set(numbersOrNull(args.handP0s))];
 
-  // Round 1: the Projects plan, the S0's own price, the P0s whose Source Document names it, the hand-added P0s.
-  const [{ planId, column }, sales, sourceOrders, handOrders] = await timed("round1", () =>
+  // Round 1: the S0's own price and its Project tags.
+  const [sales, { tags, column }] = await timed("round1", () =>
     Promise.all([
-      timed("r1.projectsPlan", () => projectsPlanOnce(uid)),
       timed("r1.saleOrder", () =>
-        executeKw(uid, "sale.order", "search_read", [[["name", "=", s0]], ["id", "name", "amount_untaxed"]], { limit: 1 }) as Promise<Row[]>,
+        callOdoo("sale.order", "search_read", { domain: [["name", "=", s0]], fields: ["amount_untaxed"], limit: 1 }) as Promise<Row[]>,
       ),
-      timed("r1.sourceP0s", () => executeKw(uid, "purchase.order", "search_read", [[["origin", "ilike", s0]], ["id", "origin"]]) as Promise<Row[]>),
-      handNames.length
-        ? timed("r1.handP0s", () => executeKw(uid, "purchase.order", "search_read", [[["name", "in", handNames]], ["id"]]) as Promise<Row[]>)
-        : Promise.resolve([] as Row[]),
+      timed("r1.projectTags", async () => {
+        const plan = await projectsPlanOnce();
+        return { tags: await findProjectTags(s0, plan.planId), column: plan.column };
+      }),
     ]),
   );
   const odooContractPrice = sales.length ? Math.round(Number(sales[0].amount_untaxed) * args.vatDivisor * 100) / 100 : null;
-
-  // Round 2: the S0's Project tags.
-  const tags = await timed("round2", () => findProjectTags(uid, s0, planId));
   const tagIds = tags.map((t) => t.id);
-  const onReportIds = new Set<number>([
-    ...sourceOrders.filter((o) => mentionsS0(o.origin, s0)).map((o) => o.id as number),
-    ...handOrders.map((o) => o.id as number),
-  ]);
 
-  // Round 3: P0 lines tagged to the S0, P0 lines on the P0s above, and the expenses.
-  // Tried and taken back (#1266): reading the expenses alongside round 4 sent more
-  // calls at once, Odoo started answering "try again in 1 second", and a 3 s read
-  // took 6–9 s. Keep the expenses here unless Odoo's rate limit is known to allow more.
-  const [taggedLines, reportOrderLines, expenses] = await timed("round3", () =>
+  // Round 2: P0 lines that are tagged to the S0, or on a P0 whose Source Document
+  // names it or that Finance added by hand; and the expenses.
+  const reasons: unknown[][] = [["order_id.origin", "ilike", s0]];
+  if (tagIds.length) reasons.push(["analytic_distribution", "in", tagIds]);
+  if (handNames.length) reasons.push(["order_id.name", "in", handNames]);
+  const [rows, expenses] = await timed("round2", () =>
     Promise.all([
-      tagIds.length
-        ? timed("r3.taggedLines", () =>
-            executeKw(uid, "purchase.order.line", "search_read", [
-              [["analytic_distribution", "in", tagIds], ["display_type", "=", false]],
-              PO_LINE_FIELDS,
-            ]) as Promise<Row[]>,
-          )
-        : Promise.resolve([] as Row[]),
-      onReportIds.size
-        ? timed("r3.reportLines", () =>
-            executeKw(uid, "purchase.order.line", "search_read", [
-              [["order_id", "in", [...onReportIds]], ["display_type", "=", false]],
-              PO_LINE_FIELDS,
-            ]) as Promise<Row[]>,
-          )
-        : Promise.resolve([] as Row[]),
-      tagIds.length ? timed("r3.expenses", () => readExpenses(uid, tagIds, column)) : Promise.resolve([]),
+      timed("r2.p0Lines", () =>
+        readTree("purchase.order.line", {
+          domain: [["display_type", "=", false], ...reasons.slice(1).map(() => "|"), ...reasons],
+          specification: P0_LINE_SPEC,
+        }),
+      ),
+      tagIds.length ? timed("r2.expenses", () => readExpenses(tagIds, column)) : Promise.resolve([]),
     ]),
   );
 
-  const byId = new Map<number, Row>();
-  for (const l of [...taggedLines, ...reportOrderLines]) byId.set(l.id as number, l);
-  const allLines = [...byId.values()];
-
-  // Round 4: each line's P0, its tag shares and what was billed on it.
-  const orderIds = [...new Set(numbers(allLines.map((l) => idOf(l.order_id))))];
-  const [poRows, shares, billed] = await timed("round4", () =>
-    Promise.all([
-      orderIds.length
-        ? timed("r4.p0s", () =>
-            executeKw(uid, "purchase.order", "read", [orderIds, ["name", "state", "partner_id", "currency_rate"]]) as Promise<Row[]>,
-          )
-        : Promise.resolve([] as Row[]),
-      timed("r4.shares", () => sharesForLines(uid, allLines as { id: number; analytic_distribution?: unknown }[])),
-      timed("r4.billed", () => readBilled(uid, allLines.map((l) => l.id as number))),
-    ]),
-  );
-  const poById = new Map(poRows.map((p) => [p.id as number, p]));
-
-  const lines = allLines
+  const lines = rows
     .map((l) => {
-      const orderId = idOf(l.order_id) ?? -1;
-      const po = poById.get(orderId) ?? {};
-      const lineShares = shares.get(l.id as number) ?? [];
-      const b = billed.get(l.id as number) ?? { qty: 0, pesos: 0 };
+      const po = l.order_id;
+      const onReport = mentionsS0(po.origin, s0) || handNames.includes(po.name);
+      const tagged = analyticIds(l.analytic_distribution).some((id) => tagIds.includes(id));
+      // The ilike is a wide net: "S0663" also finds a P0 made for S06637.
+      if (!onReport && !tagged) return null;
+      const names = new Map<number, string>(l.distribution_analytic_account_ids.map((a) => [a.id, String(a.name ?? "")]));
+      const billed = billedOn(l.invoice_lines);
       const read = readP0Line(
         {
           state: String(po.state ?? ""),
-          shares: lineShares,
-          onReport: onReportIds.has(orderId),
+          shares: sharesFromDistribution(l.analytic_distribution, names),
+          onReport,
           quantity: Number(l.product_qty || 0),
           priceUnit: Number(l.price_unit || 0),
-          billedQty: b.qty,
-          billedPesos: b.pesos,
+          billedQty: billed.qty,
+          billedPesos: billed.pesos,
           currencyRate: Number(po.currency_rate) || 1,
         },
         s0,
       );
       return {
         lineId: l.id as number,
-        p0: String(po.name ?? labelOf(l.order_id)),
-        supplier: labelOf(po.partner_id),
+        p0: String(po.name),
+        supplier: linkedName(po.partner_id),
         p0State: String(po.state ?? ""),
-        product: labelOf(l.product_id) || String(l.name ?? ""),
+        product: linkedName(l.product_id) || String(l.name || ""),
         quantity: Number(l.product_qty || 0),
         sharePercent: read.sharePercent,
         pesos: read.pesos,
@@ -209,6 +159,7 @@ export async function readOpexReport(
         marks: read.marks,
       };
     })
+    .filter((l) => l !== null)
     .sort((a, b) => a.p0.localeCompare(b.p0) || a.lineId - b.lineId);
 
   return {

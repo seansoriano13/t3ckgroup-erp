@@ -1,45 +1,55 @@
 // Reads Odoo purchase orders (P0s) with their lines, in the shape
-// ./p0Suggestions.ts ranks. One search for the orders, one for all their lines.
+// ./p0Suggestions.ts ranks. One Odoo call, however many P0s.
 
-import { executeKw } from "./odoo.ts";
+import { linkedId, linkedName, NAMED, readTree } from "./odoo.ts";
 import type { OdooP0 } from "./p0Suggestions.ts";
 
-const ORDER_FIELDS = ["id", "name", "state", "partner_id", "date_order", "date_planned", "origin", "currency_id"];
-const LINE_FIELDS = ["id", "order_id", "product_id", "name", "product_qty", "qty_received", "price_unit"];
+const P0_SPEC = {
+  name: {},
+  state: {},
+  origin: {},
+  date_order: {},
+  date_planned: {},
+  partner_id: NAMED,
+  currency_id: NAMED,
+  order_line: {
+    order: "sequence asc, id asc",
+    fields: { name: {}, product_qty: {}, qty_received: {}, price_unit: {}, product_id: NAMED },
+  },
+};
 
 export type OdooP0Row = OdooP0 & { id: number; supplier: string | null };
 
-export async function readP0s(uid: number, domain: unknown[], limit = 200): Promise<OdooP0Row[]> {
-  const orders = await executeKw(uid, "purchase.order", "search_read", [domain, ORDER_FIELDS], {
-    order: "date_order desc, id desc",
-    limit,
-  });
-  if (!orders.length) return [];
-
-  const lines = await executeKw(uid, "purchase.order.line", "search_read", [
-    [["order_id", "in", orders.map((o: Record<string, unknown>) => o.id)]],
-    LINE_FIELDS,
-  ]);
-
-  return orders.map((o: Record<string, unknown>) => ({
-    id: o.id as number,
+/** One purchase.order read with readTree, as the row the attach and sync rules use. */
+// deno-lint-ignore no-explicit-any
+export function p0RowFrom(o: any): OdooP0Row {
+  return {
+    id: o.id,
     name: String(o.name),
     state: String(o.state),
     origin: o.origin ? String(o.origin) : null,
     date_order: o.date_order ? String(o.date_order) : null,
     date_planned: o.date_planned ? String(o.date_planned).slice(0, 10) : null,
-    supplier: Array.isArray(o.partner_id) ? String(o.partner_id[1]) : null,
-    // currency_id comes back as [id, "USD"]; the name is the ISO code.
-    currency: Array.isArray(o.currency_id) ? String(o.currency_id[1]) : null,
-    lines: lines
-      .filter((l: Record<string, unknown>) => Array.isArray(l.order_id) && l.order_id[0] === o.id)
-      .map((l: Record<string, unknown>) => ({
-        id: l.id as number,
-        product_id: Array.isArray(l.product_id) ? (l.product_id[0] as number) : null,
-        product_name: Array.isArray(l.product_id) ? String(l.product_id[1]) : String(l.name ?? ""),
-        quantity: Number(l.product_qty) || 0,
-        received: Number(l.qty_received) || 0,
-        price_unit: l.price_unit == null ? null : Number(l.price_unit),
-      })),
-  }));
+    supplier: linkedName(o.partner_id) || null,
+    // A currency's display name is its ISO code.
+    currency: linkedName(o.currency_id) || null,
+    lines: o.order_line.map((l) => ({
+      id: l.id,
+      product_id: linkedId(l.product_id),
+      product_name: linkedName(l.product_id) || String(l.name || ""),
+      quantity: Number(l.product_qty) || 0,
+      received: Number(l.qty_received) || 0,
+      price_unit: l.price_unit == null ? null : Number(l.price_unit),
+    })),
+  };
+}
+
+export async function readP0s(domain: unknown[], limit = 200): Promise<OdooP0Row[]> {
+  const orders = await readTree("purchase.order", {
+    domain,
+    specification: P0_SPEC,
+    order: "date_order desc, id desc",
+    limit,
+  });
+  return orders.map(p0RowFrom);
 }

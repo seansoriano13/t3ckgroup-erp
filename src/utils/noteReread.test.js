@@ -4,7 +4,9 @@ import {
   foldNoteFacts,
   keepKnownValues,
   needsNoteReread,
+  notesMayHaveChanged,
   selectRereadOrders,
+  selectTouchedOrders,
 } from "../../supabase/functions/_shared/noteReread.ts";
 import { incomeStatus } from "./retailReport";
 
@@ -105,6 +107,33 @@ describe("selectRereadOrders", () => {
   it("leaves out a touched cancelled order too", () => {
     const rows = [order({ odoo_so_number: "C1", odoo_so_id: 11, odoo_state: "cancel" })];
     expect(selectRereadOrders(rows, new Set([11]))).toEqual([]);
+  });
+});
+
+// The 5-minute run: only what could have changed is read.
+describe("selectTouchedOrders", () => {
+  const stored = [
+    order({ odoo_so_number: "S1", odoo_so_id: 1 }),
+    order({ odoo_so_number: "S2", odoo_so_id: 2, order_income: null }),
+    order({ odoo_so_number: "S3", odoo_so_id: 3, odoo_state: "cancel" }),
+  ];
+
+  it("picks a touched order, and leaves a Missing one nobody touched to the nightly run", () => {
+    expect(selectTouchedOrders(stored, new Set([1])).map((o) => o.odoo_so_number)).toEqual(["S1"]);
+  });
+
+  it("leaves out cancelled orders and those the caller is already reading", () => {
+    expect(selectTouchedOrders(stored, new Set([1, 3]), new Set([1]))).toEqual([]);
+  });
+});
+
+describe("notesMayHaveChanged", () => {
+  it("is true for a new order, a changed order, and a touched note; false otherwise", () => {
+    const row = { amount: 1000, odoo_state: "sale" };
+    expect(notesMayHaveChanged(undefined, row, false)).toBe(true);
+    expect(notesMayHaveChanged(row, { ...row, amount: 900 }, false)).toBe(true);
+    expect(notesMayHaveChanged(row, { ...row }, true)).toBe(true);
+    expect(notesMayHaveChanged(row, { ...row }, false)).toBe(false);
   });
 });
 

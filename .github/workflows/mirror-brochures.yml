@@ -59,13 +59,12 @@ jobs:
         env:
           ODOO_URL: ${{ secrets.ODOO_URL }}
           ODOO_DB: ${{ secrets.ODOO_DB }}
-          ODOO_USERNAME: ${{ secrets.ODOO_USERNAME }}
           ODOO_API_KEY: ${{ secrets.ODOO_API_KEY }}
           CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
           CLOUDINARY_UPLOAD_PRESET: ${{ secrets.CLOUDINARY_UPLOAD_PRESET }}
           CLOUDINARY_FOLDER: ${{ secrets.CLOUDINARY_FOLDER }}
         run: |
-          for key in ODOO_URL ODOO_DB ODOO_USERNAME ODOO_API_KEY \
+          for key in ODOO_URL ODOO_DB ODOO_API_KEY \
                      CLOUDINARY_CLOUD_NAME CLOUDINARY_UPLOAD_PRESET; do
             if [ -z "${!key}" ]; then
               echo "::error::Missing repository secret $key"
@@ -75,7 +74,6 @@ jobs:
           {
             echo "ODOO_URL=$ODOO_URL"
             echo "ODOO_DB=$ODOO_DB"
-            echo "ODOO_USERNAME=$ODOO_USERNAME"
             echo "ODOO_API_KEY=$ODOO_API_KEY"
             echo "CLOUDINARY_CLOUD_NAME=$CLOUDINARY_CLOUD_NAME"
             echo "CLOUDINARY_UPLOAD_PRESET=$CLOUDINARY_UPLOAD_PRESET"

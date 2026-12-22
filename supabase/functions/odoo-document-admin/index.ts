@@ -31,9 +31,8 @@
 //   supabase secrets set ODOO_ADMIN_TOKEN=$(openssl rand -hex 24)
 
 import {
-  authenticate,
   corsHeaders,
-  executeKw,
+  callOdoo,
   findOrder,
   isConfigured,
   jsonResponse,
@@ -62,33 +61,29 @@ const DOC_FIELDS = ["id", "name", "attached_on_sale", "res_model", "res_id", "fi
 const asReply = ({ attached_on_sale, ...doc }) => ({ ...doc, attached_on: attached_on_sale });
 
 /** Counts every product.document by its attached_on_sale value. */
-async function auditAll(uid) {
-  const groups = await executeKw(
-    uid,
-    "product.document",
-    "read_group",
-    [[], ["id"], ["attached_on_sale"]],
-    { lazy: false },
-  );
+async function auditAll() {
+  const groups = await callOdoo("product.document", "formatted_read_group", {
+    domain: [],
+    groupby: ["attached_on_sale"],
+    aggregates: ["__count"],
+  });
 
   return groups.map((g) => ({
     attached_on: g.attached_on_sale || "(not set)",
-    count: g.__count ?? g.attached_on_sale_count ?? 0,
+    count: g.__count ?? 0,
   }));
 }
 
 /** The documents attached to the products on one quotation. */
-async function documentsForOrder(uid, ref) {
-  const order = await findOrder(uid, ref);
+async function documentsForOrder(ref) {
+  const order = await findOrder(ref);
   if (!order) return { error: `No Odoo quotation found matching "${ref}".` };
 
-  const lines = await executeKw(
-    uid,
-    "sale.order.line",
-    "search_read",
-    [[["order_id", "=", order.id]], ["product_id", "display_type"]],
-    { order: "sequence asc" },
-  );
+  const lines = await callOdoo("sale.order.line", "search_read", {
+    domain: [["order_id", "=", order.id]],
+    fields: ["product_id", "display_type"],
+    order: "sequence asc",
+  });
 
   const productIds = [
     ...new Set(
@@ -97,32 +92,22 @@ async function documentsForOrder(uid, ref) {
   ];
   if (!productIds.length) return { order, documents: [] };
 
-  const variants = await executeKw(
-    uid,
-    "product.product",
-    "read",
-    [productIds, ["product_tmpl_id"]],
-  );
+  const variants = await callOdoo("product.product", "read", { ids: productIds, fields: ["product_tmpl_id"] });
   const templateIds = variants.map((v) => v.product_tmpl_id?.[0]).filter(Boolean);
 
-  const documents = await executeKw(
-    uid,
-    "product.document",
-    "search_read",
-    [
-      [
-        "|",
-        "&",
-        ["res_model", "=", "product.product"],
-        ["res_id", "in", productIds],
-        "&",
-        ["res_model", "=", "product.template"],
-        ["res_id", "in", templateIds],
-      ],
-      DOC_FIELDS,
+  const documents = await callOdoo("product.document", "search_read", {
+    domain: [
+      "|",
+      "&",
+      ["res_model", "=", "product.product"],
+      ["res_id", "in", productIds],
+      "&",
+      ["res_model", "=", "product.template"],
+      ["res_id", "in", templateIds],
     ],
-    { order: "name asc" },
-  );
+    fields: DOC_FIELDS,
+    order: "name asc",
+  });
 
   return { order, documents: documents.map(asReply) };
 }
@@ -131,30 +116,17 @@ async function documentsForOrder(uid, ref) {
  * Sets attached_on_sale on the named documents, returning what each one was before
  * so the change can be undone precisely.
  */
-async function setVisibility(uid, documentIds, attachedOn) {
-  const before = (await executeKw(
-    uid,
-    "product.document",
-    "read",
-    [documentIds, ["id", "name", "attached_on_sale"]],
-  )).map(asReply);
+async function setVisibility(documentIds, attachedOn) {
+  const before = (await callOdoo("product.document", "read", { ids: documentIds, fields: ["id", "name", "attached_on_sale"] })).map(asReply);
 
   const missing = documentIds.filter((id) => !before.some((d) => d.id === id));
   if (missing.length) {
     return { error: `No product.document with id(s): ${missing.join(", ")}.` };
   }
 
-  await executeKw(uid, "product.document", "write", [
-    documentIds,
-    { attached_on_sale: attachedOn },
-  ]);
+  await callOdoo("product.document", "write", { ids: documentIds, vals: { attached_on_sale: attachedOn } });
 
-  const after = (await executeKw(
-    uid,
-    "product.document",
-    "read",
-    [documentIds, ["id", "name", "attached_on_sale"]],
-  )).map(asReply);
+  const after = (await callOdoo("product.document", "read", { ids: documentIds, fields: ["id", "name", "attached_on_sale"] })).map(asReply);
 
   return {
     // Feed this straight back into setVisibility to undo, one value per group.
@@ -188,17 +160,15 @@ Deno.serve(async (req) => {
   const { action, salesReference, documentIds, attachedOn } = body || {};
 
   try {
-    const uid = await authenticate();
-
     if (action === "audit") {
-      const summary = await auditAll(uid);
+      const summary = await auditAll();
 
       if (salesReference) {
         const ref = normalizeReference(salesReference);
         if (!ref) {
           return jsonResponse({ success: false, message: "Invalid Sales Reference." });
         }
-        const scoped = await documentsForOrder(uid, ref);
+        const scoped = await documentsForOrder(ref);
         if (scoped.error) return jsonResponse({ success: false, message: scoped.error });
         return jsonResponse({ success: true, summary, ...scoped });
       }
@@ -223,7 +193,7 @@ Deno.serve(async (req) => {
         });
       }
 
-      const outcome = await setVisibility(uid, documentIds, attachedOn);
+      const outcome = await setVisibility(documentIds, attachedOn);
       if (outcome.error) return jsonResponse({ success: false, message: outcome.error });
       return jsonResponse({ success: true, ...outcome });
     }

@@ -8,7 +8,7 @@
 //
 // Deploy with the default JWT verification ON.
 
-import { authenticate, corsHeaders, isConfigured, jsonResponse } from "../_shared/odoo.ts";
+import { corsHeaders, isConfigured, jsonResponse } from "../_shared/odoo.ts";
 import { readP0s } from "../_shared/odooP0.ts";
 import { rankP0Suggestions, referencesIn } from "../_shared/p0Suggestions.ts";
 import { requireEmployee } from "../_shared/caller.ts";
@@ -45,10 +45,9 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const uid = await authenticate();
     // `ilike` finds the text anywhere in the Source Document, several S0s included;
     // the ranking then keeps only P0s that name this reference exactly.
-    const p0s = await readP0s(uid, [["origin", "ilike", reference]]);
+    const p0s = await readP0s([["origin", "ilike", reference]]);
     const { suggested, others } = rankP0Suggestions({ reference, productId, p0s });
     return jsonResponse({ success: true, suggested: suggested.map(shape), others: others.map(shape) });
   } catch (err) {

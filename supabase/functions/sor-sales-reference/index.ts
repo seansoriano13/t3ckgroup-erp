@@ -17,14 +17,13 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.8";
 import { callerEmail } from "../_shared/caller.ts";
 import {
-  authenticate,
   corsHeaders,
-  findOrder,
+  findOrderTree,
   isConfigured,
   isLocalStack,
   jsonResponse,
 } from "../_shared/odoo.ts";
-import { fetchOrderItems, localSampleLookup } from "../_shared/odooS0Lines.ts";
+import { itemsFrom, localSampleLookup, s0LinesSpec } from "../_shared/odooS0Lines.ts";
 import { normalizeS0, outcomeFromAnswer, type S0Answer } from "../_shared/salesReference.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
@@ -41,10 +40,9 @@ async function askOdoo(ref: string): Promise<S0Answer> {
     return { kind: "found", name: sample.order.name, items: sample.items };
   }
   try {
-    const uid = await authenticate();
-    const order = await findOrder(uid, ref);
+    const order = await findOrderTree("sale.order", ref, { name: {}, order_line: s0LinesSpec() }, { fuzzy: true });
     if (!order) return { kind: "not_found" };
-    return { kind: "found", name: order.name, items: await fetchOrderItems(uid, order.id) };
+    return { kind: "found", name: order.name, items: itemsFrom(order.order_line) };
   } catch (err) {
     console.error("sor-sales-reference Odoo error:", err);
     return { kind: "unreachable" };

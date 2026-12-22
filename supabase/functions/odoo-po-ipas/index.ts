@@ -1,6 +1,6 @@
 // Reads one Odoo purchase order for an IPAS: the PO header, its item lines
 // (pre-tax price, taxes, analytic account names, Brand), the receipts and the
-// bills that are not cancelled. Read-only over the existing `execute_kw`.
+// bills that are not cancelled. Read-only.
 //
 // What the IPAS stores is this answer, so the shape below is the stored copy's
 // shape (`ipas.odoo_copy`): { po, supplier, lines, receipts, bills }. `po` carries
