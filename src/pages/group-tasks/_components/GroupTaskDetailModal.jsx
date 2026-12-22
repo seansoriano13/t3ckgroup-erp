@@ -1023,7 +1023,6 @@ export default function GroupTaskDetailModal({
                   held={task.status === TASK_STATUS.ON_HOLD}
                   heldAt={task.held_at}
                   cancelReason={task.cancel_reason}
-                  className="animate-content-in stagger-1"
                 />
               )}
 
@@ -1039,7 +1038,7 @@ export default function GroupTaskDetailModal({
               )}
 
               {/* Who rates it. Up here because it decides who the rating waits on. */}
-              <div className="animate-content-in stagger-1 flex flex-wrap items-center gap-x-3 gap-y-2">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <span className={`${CAPTION_BASE} tracking-wider text-muted-foreground`}>
                   Evaluated by
                 </span>
@@ -1077,7 +1076,7 @@ export default function GroupTaskDetailModal({
 
               {/* Description */}
               {!isEditingTask && task.description && (
-                <div className="animate-content-in stagger-1 mb-2">
+                <div className="mb-2">
                   <p className="max-w-[70ch] text-[15px] text-foreground leading-relaxed whitespace-pre-wrap break-words">
                     {task.description}
                   </p>
@@ -1088,7 +1087,7 @@ export default function GroupTaskDetailModal({
                   viewer's own, on open) leads; the member rail sits to its
                   left, and below it on narrow screens. */}
               {/* On a phone the Created by line below already draws the rule, so the box drops its bottom edge rather than show two lines. */}
-              <div className="animate-content-in stagger-2 flex flex-col xl:flex-row border border-border rounded-2xl overflow-hidden bg-card max-sm:rounded-none max-sm:border-x-0 max-sm:border-b-0 max-sm:bg-transparent">
+              <div className="flex flex-col xl:flex-row border border-border rounded-2xl overflow-hidden bg-card max-sm:rounded-none max-sm:border-x-0 max-sm:border-b-0 max-sm:bg-transparent">
                 <div className="flex-1 flex flex-col min-w-0 min-h-0">
                   {draft ? (
                     <>
@@ -1431,7 +1430,7 @@ export default function GroupTaskDetailModal({
 
               {/* HR Remarks */}
               {task.hr_remarks && (
-                <div className="bg-destructive/10 border border-red-500/20 p-5 rounded-2xl mt-6 shadow-sm animate-content-in stagger-3">
+                <div className="bg-destructive/10 border border-red-500/20 p-5 rounded-2xl mt-6 shadow-sm">
                   <h4 className="text-label font-bold text-destructive uppercase tracking-widest mb-2 flex items-center gap-1.5">
                     <FileText size={12} /> HR Remarks
                   </h4>

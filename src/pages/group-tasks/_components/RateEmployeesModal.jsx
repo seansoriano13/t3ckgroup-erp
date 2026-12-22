@@ -130,7 +130,7 @@ export default function RateEmployeesModal({
             {ratings.map((rating, index) => (
               <div
                 key={rating.memberId}
-                className={`p-5 border border-border rounded-xl shadow-sm hover:shadow-md transition-all duration-300 bg-card animate-content-in stagger-${(index % 5) + 1}`}
+                className={`p-5 border border-border rounded-xl shadow-sm hover:shadow-md transition-all duration-300 bg-card`}
               >
                 <div className="flex flex-col lg:flex-row gap-6">
                   {/* Info */}

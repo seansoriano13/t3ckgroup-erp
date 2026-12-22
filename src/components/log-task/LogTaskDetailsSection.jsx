@@ -106,7 +106,7 @@ export default function LogTaskDetailsSection({
     return (
         <>
             {/* 1. PROJECT / CAMPAIGN TITLE */}
-            <div className='animate-content-in stagger-1 relative'>
+            <div className='relative'>
                 <div className='flex items-start gap-1'>
                 <div className='min-w-0 flex-1'>
                 {mode === 'automation' ? (
@@ -179,7 +179,7 @@ export default function LogTaskDetailsSection({
             )}
 
             {/* 2. DESCRIPTION & CHECKLIST (both visible) */}
-            <div className='mb-4 animate-content-in stagger-2'>
+            <div className='mb-4'>
                 {/* Description textarea — always visible */}
                 {mode === 'automation' ? (
                     <HighlightedTemplateField
@@ -274,7 +274,7 @@ export default function LogTaskDetailsSection({
                 )}
             </div>
             {/* 3. IMAGE ATTACHMENTS */}
-            <div className='mb-3 animate-content-in stagger-3'>
+            <div className='mb-3'>
                 <FileInput
                     ref={fileInputRef}
                     onFiles={uploadFiles}

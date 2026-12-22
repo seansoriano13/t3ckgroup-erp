@@ -25,7 +25,7 @@ export default function LogTaskPropertyBar({
   mode = "normal",
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 py-2.5 border-t border-mauve-3/40 animate-content-in stagger-3 relative z-20">
+    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 py-2.5 border-t border-mauve-3/40 relative z-20">
       {/* Category Dropdown */}
       <div className="relative z-popover" ref={categoryRef}>
         <CategoryDropdown
