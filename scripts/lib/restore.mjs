@@ -9,7 +9,7 @@ import { join } from "node:path"
 import { SafeError } from "./backupSettings.mjs"
 import { countSql } from "./dbDump.mjs"
 import { docker } from "./dbDocker.mjs"
-import { intoSideTable, notLoaded, parseToc, planRestore } from "./restorePlan.mjs"
+import { intoSideTable, notLoaded, parseToc, planRestore, withoutEmptyTables } from "./restorePlan.mjs"
 import { countMismatches, parseRestoreErrors, unexpectedErrors } from "./restoreCheck.mjs"
 
 const IMAGE = "postgres:17"
@@ -115,7 +115,8 @@ async function restoreCronJobs(url, folder) {
 async function loadPlatformRows(url, folder, lines) {
   if (!lines.length) return
   writeFileSync(join(folder, "data.list"), lines.join("\n") + "\n")
-  const sql = await read(folder, ["--use-list=/recovery/data.list", "--file=-"])
+  // A table with no rows has nothing to load, and the project's copy of it may be shaped differently.
+  const sql = withoutEmptyTables(await read(folder, ["--use-list=/recovery/data.list", "--file=-"]))
   await psql(url, `set session_replication_role = replica;\n${sql}`, { flags: "--single-transaction" })
 }
 

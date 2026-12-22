@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { assertSafeTarget, intoSideTable, parseToc, planRestore, PROD_REF } from "../../../scripts/lib/restorePlan.mjs"
+import { assertSafeTarget, intoSideTable, parseToc, planRestore, PROD_REF, withoutEmptyTables } from "../../../scripts/lib/restorePlan.mjs"
 import { copiesFor, findFiles, signatureMatches } from "../../../scripts/lib/fileRestore.mjs"
 import { supabaseKey } from "../../../scripts/lib/fileSources.mjs"
 
@@ -58,6 +58,14 @@ describe("planRestore", () => {
         expect(plan.data.map((line) => Number(line.split(";")[0]))).toEqual([7])
         expect(plan.ownSchemas).toEqual(["public", "archive_quota"])
         expect([...plan.leftOut.keys()]).toEqual(["auth.schema_migrations", "vault.secrets", "cron.job", "auth.newer_thing"])
+    })
+})
+
+describe("withoutEmptyTables", () => {
+    it("drops only the COPY blocks with no rows", () => {
+        const empty = "COPY auth.a (x) FROM stdin;\n\\.\n"
+        const full = "COPY auth.b (x) FROM stdin;\n1\n\\.\n"
+        expect(withoutEmptyTables(empty + full).trim()).toBe(full.trim())
     })
 })
 

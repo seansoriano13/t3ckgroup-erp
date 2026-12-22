@@ -110,6 +110,9 @@ export function planRestore(entries, target) {
   return { keep, data, leftOut, ownSchemas: [...own] }
 }
 
+/** `pg_restore` output without the COPY blocks that carry no rows. */
+export const withoutEmptyTables = (sql) => sql.replace(/^COPY [^\n]* FROM stdin;\r?\n\\\.\r?$/gm, "")
+
 const quoted = (name) => (/^[a-z_][a-z0-9_$]*$/.test(name) ? name : `"${name.replaceAll('"', '""')}"`)
 const escaped = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 

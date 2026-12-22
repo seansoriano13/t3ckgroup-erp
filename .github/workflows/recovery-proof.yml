@@ -31,9 +31,10 @@ jobs:
           node-version: 22
           cache: pnpm
 
+      # The new stack's sign-in and storage tables must be at least as new as prod's.
       - uses: supabase/setup-cli@v1
         with:
-          version: 3.4.0
+          version: 3.7.0
 
       - name: Install dependencies and the browser
         run: |
