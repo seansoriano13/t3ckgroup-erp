@@ -35,6 +35,12 @@ describe("ledgerCsv", () => {
     expect(row).toContain(`"'@Owner"`)
   })
 
+  it("puts the SOR number first and the old S0 number beside it", () => {
+    const [header, row] = ledgerCsv([{ ...deal, sorCode: "SOR-40", opportunityNo: null }]).split("\r\n")
+    expect(header).toContain("SOR Number,Old S0 Number,Company")
+    expect(row).toMatch(/^"SOR-40","",/)
+  })
+
   it("still quotes commas and quote marks", () => {
     const row = ledgerCsv([{ ...deal, clientName: 'Acme, "North"' }]).split("\r\n")[1]
     expect(row).toContain('"Acme, ""North"""')

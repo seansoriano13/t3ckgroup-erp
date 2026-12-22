@@ -49,7 +49,7 @@ export default function DealCommissionModal({ deal, onClose, access }) {
   const money = (n) => (canViewAllFinancials ? formatPHP(n) : MASK);
   const shares = deal?.salesRoleShares || [];
   const fund = deal?.salesShareAmount || 0;
-  const meta = deal ? [deal.opportunityNo, projectTypeInfo(deal.projectType)?.long ?? deal.projectType, deal.projectTitle].filter(Boolean) : [];
+  const meta = deal ? [deal.sorCode || deal.opportunityNo, projectTypeInfo(deal.projectType)?.long ?? deal.projectType, deal.projectTitle].filter(Boolean) : [];
 
   const barParts = [
     ...shares.map((s, i) => ({ key: `${s.role}${i}`, percent: fund ? (s.amount / fund) * 100 : 0, color: TONE[s.role]?.solid })),
