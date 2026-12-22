@@ -1,12 +1,22 @@
 [
     {
         "date": "2026-12-22",
-        "time": "21:31",
+        "time": "21:36",
         "title": "Full leave details for approvers, and fewer approval notices",
-        "version": "1.91.0",
+        "version": "1.92.0",
         "changes": [
             "Department heads and HR now see the whole request before approving leave, Offset, overtime or undertime: each day and its times, the reason, the attached files, and for SIL and Offset the balance before and after.",
             "Each approver now gets one notice per time off request. Before, everyone in HR's Time off team was told when the request was filed and again when the head answered. The head is told at their step, and HR when it reaches HR."
+        ]
+    },
+    {
+        "date": "2026-12-22",
+        "time": "21:15",
+        "title": "SOR numbers on the Commission screens",
+        "version": "1.91.0",
+        "changes": [
+            "Every deal on the Commission Dashboard, the deal details window, the calculator's SOR picker and the CSV download now shows its SOR number. Before, most deals showed no number or an old S0 number.",
+            "The CSV download keeps the old S0 number in its own column, next to the SOR number."
         ]
     },
     {
