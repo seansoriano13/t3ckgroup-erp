@@ -121,7 +121,7 @@ components:
 
 The system is a calm, neutral work surface where office staff spend a whole business day clearing queues, moving SORs through their Stages, and approving leave. The desk is mauve-grey: warm enough not to feel clinical, quiet enough that eight hours of it doesn't tire anyone. Red is the one loud object on the desk and belongs only on the action with consequences: submit, approve, publish, delete. Everything else is expressed with neutral tone, weight, and position.
 
-Density is moderate to high. A screen carries a heavy page title, a filter row, and then rows of records built from small bold uppercase labels, rounded pills, and bordered cards. Hierarchy comes from extreme weight contrast (black 900 titles over medium 500 body) rather than size alone. Motion is short and confirming: panels open in 150–400ms on an expo-out curve, menus grow from their trigger, and under `prefers-reduced-motion` only short fades and colour changes remain.
+Density is moderate to high. A screen carries a heavy page title, a filter row, and then rows of records built from small bold uppercase labels, rounded pills, and bordered cards. Hierarchy comes from extreme weight contrast (black 900 titles over medium 500 body) rather than size alone. Motion is short and confirming: motion runs 120–300ms on an expo-out curve (toasts take 400ms; the exceptions are listed under Do's and Don'ts), menus grow from their trigger, and under `prefers-reduced-motion` only short fades and colour changes remain.
 
 Light and dark themes are both first-class. Radix's `.dark` scale swaps every step automatically, so the design is written in scale steps, never in hex, and holds in both.
 
@@ -197,7 +197,7 @@ Collapsible panels use the `.reveal` grid-rows technique (0fr → 1fr, 250ms) so
 
 ## Elevation & Depth
 
-The desk is flat-leaning. Depth comes first from tonal steps (desk → raised desk → muted desk) and a 1px mauve border. Shadows are small and mostly signal state. A card lifts on hover, a primary button carries `shadow-sm`, and popovers and menus float with `shadow-lg`. Modals sit over a 20% black backdrop blurred 8px.
+The desk is flat-leaning. Depth comes first from tonal steps (desk → raised desk → muted desk) and a 1px mauve border. Shadows are small and mostly signal state. A card does not move on hover (its shadow and border change), a primary button carries `shadow-sm`, and popovers and menus float with `shadow-lg`. Modals sit over a 20% black backdrop blurred 8px.
 
 ### Shadow Vocabulary
 - **Resting control** (`shadow-sm`): primary buttons, pill-tab active indicator, sidebar toggles.
@@ -222,7 +222,7 @@ The shapes are soft rounded rectangles on a 12px base radius (`--radius: 0.75rem
 ### Buttons
 Compact, confident, and quiet unless they are *the* action.
 - **Shape:** gently rounded (12px), 32px tall by default (24 / 28 / 36px for xs / sm / lg), 14px medium text, 16px icons. Every size keeps the 12px corner except `xs` (9.6px, so a 24px button does not turn into a pill).
-- **Primary:** Signal Red fill with Desk text and `shadow-sm`. It lifts 2px on hover and presses 1px down on active.
+- **Primary:** Signal Red fill with Desk text and `shadow-sm`. It darkens a little on hover and presses 1px down on active.
 - **Main action:** the default `Button` is primary red everywhere: a page's New / Register / Add, a dialog's Save / Make, a Send. No Button is black (ADR 0009, 2026-12-11). A screen, dialog or card has one; a button beside it, or one repeated on every row, is `outline`. The selected choice of a toggle is `secondary`. The fill is the `--primary-action` token: red-11 under white text in light mode, since red-9 gives only 3.8:1 (WCAG AA needs 4.5:1), and red-9 in dark mode.
 - **Outline:** Desk fill with a mauve border, shifting to Muted Desk on hover.
 - **Ghost:** transparent, shifting to Muted Desk on hover.
@@ -239,7 +239,7 @@ Compact, confident, and quiet unless they are *the* action.
 ### Cards / Containers
 - **Corner Style:** 16.8px (`xl`).
 - **Background:** Raised Desk with a Seam border.
-- **Shadow Strategy:** small at rest, lifting 4px with a larger shadow on hover (see Don'ts on its tint).
+- **Shadow Strategy:** small at rest, a larger shadow on hover with no lift (see Don'ts on its tint).
 - **Internal Padding:** 16px (12px for `sm`). Footers sit on a `muted/50` band with a top border.
 
 ### Inputs / Fields
@@ -279,7 +279,7 @@ Headings are stable anchors; a lint message links to the heading of the Primitiv
 `ui/SidePanel.jsx`, on Drawer. A side column that is not the page's main job. Inline right column at `inlineFrom` (default 1440px) wide and over 700px tall; otherwise a trigger opens the same content in a right Drawer (768px and up) or a bottom sheet (phones). Content renders in one place only, so its queries never run twice. Props: `label`, `icon`, `badge`, `inlineFrom`, `width` (default `22rem`), `open` / `onOpenChange` (controlled, optional), `trigger` (`"button"` placed by the host, or `"sticky"` for a bottom bar on phones with label and badge), `className`, `layer` (a layer name from `src/lib/layers.js` for the drawer and its backdrop when the panel sits inside a modal; RecordWithRail passes `record-drawer`, drawers over a record window), `children`.
 
 #### SlideOver
-`ui/SlideOver.jsx`, on Drawer. The record slide-over (DESIGN.md "Pages → Container rule"). Props: `record` (null = closed), `icon`, `crumb` (closes back to the list), `identity(record)` → `{ ref, title, badge, subtitle }` (`ref` is set in monospace; `monoRef: false` when it is a plain word rather than a record number), `index`, `total` (position count; arrows and count hidden when `total` is 1 or omitted), `onStep(±1)` (buttons and J / K), `onClose`, `onOpenFull(record)` (button shown only when given), `openFullLabel` (its aria-label, default "Open full"), `openFullOnPhone` (shows that button below 768px too; hidden there by default), `children(record)`. Parts: `SlideOverBody` (scrolls), `SlideOverFooter` (pinned decision). Pair with `hooks/useRecordParam` so the open record lives in `?record=`.
+`ui/SlideOver.jsx`, on Drawer. The record slide-over (DESIGN.md "Pages → Container rule"). Props: `record` (null = closed), `icon`, `crumb` (closes back to the list), `identity(record)` → `{ ref, title, badge, subtitle }` (`ref` is set in monospace; `monoRef: false` when it is a plain word rather than a record number), `index`, `total` (position count; arrows and count hidden when `total` is 1 or omitted), `onStep(±1)` (buttons and J / K), `onClose`, `onOpenFull(record)` (button shown only when given), `openFullLabel` (its aria-label, default "Open full"), `openFullOnPhone` (shows that button below 768px too; hidden there by default), `children(record)`. `instant` (a keyboard open skips the slide; closing still slides). Parts: `SlideOverBody` (scrolls), `SlideOverFooter` (pinned decision). Pair with `hooks/useRecordParam` so the open record lives in `?record=`.
 
 #### DetailParts
 `ui/DetailParts.jsx`. Record detail parts for slide-over bodies: `DetailSection` (`title`, `aside`), `DetailRow` (`label`), `NotePresets` (`presets`, `onPick`), `ApprovalChain` (`chain` of `{ label, who, note, at, state }`), `PersonChip` (`person`, `size`, `detail`).
@@ -570,7 +570,11 @@ Sentence-case title with an optional one-line description. Uppercase tracked lab
 - **Do** reserve Signal Red for the primary or destructive action on a surface and for the selected canvas edge (ADR 0009, `no-primary-decoration`).
 - **Do** use a Primitive from the catalog above, never raw HTML for a covered element. If none fits, stop and ask.
 - **Do** label record fields with the 11px bold uppercase tracked label, and set audited figures (amounts, record numbers, `vX.Y`) in monospace.
-- **Do** keep motion between 120 and 300ms (toasts 400ms) on `cubic-bezier(0.16, 1, 0.3, 1)` (the `ease-out-expo` utility), and keep the global reduced-motion guard intact.
+- **Do** keep motion between 120 and 300ms on `cubic-bezier(0.16, 1, 0.3, 1)` (the `ease-out-expo` utility), and keep the global reduced-motion guard intact. The exceptions, each on purpose:
+  - Drawers and phone sheets slide on `cubic-bezier(0.32, 0.72, 0, 1)` (300ms), so they settle like a native sheet.
+  - Toasts take 400ms on plain `ease`.
+  - The upload progress bar takes 100ms, so it follows the real progress.
+  - The peer cursors in Flow Canvas follow someone else's pointer, and the release-notes demo plays a scene (its cursor glides for 700ms). Neither is a response to a click, so they keep their own timing.
 
 ### Don't:
 - **Don't** use red for focus rings, hover tints, or decorative backgrounds. Focus is neutral grey (mauve-11).

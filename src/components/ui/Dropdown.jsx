@@ -9,6 +9,7 @@ import React, {
   forwardRef,
 } from "react";
 import { createPortal } from "react-dom";
+import { useRepositionOnScroll } from "@/hooks/useRepositionOnScroll";
 import { DropdownNestingContext } from "./dropdownNesting";
 import { layerZ } from "@/lib/layers";
 
@@ -49,7 +50,6 @@ const Dropdown = forwardRef(
     // re-render it; they write the position straight to the element (#1810).
     const [coords, setCoords] = useState(null);
     const coordsRef = useRef(null);
-    const frameRef = useRef(0);
     // Pixels a portal popover is nudged rightward (negative = left) so it
     // stays inside the viewport. The popover's width is only known once it
     // renders, so this is measured, not computed from the trigger.
@@ -208,32 +208,14 @@ const Dropdown = forwardRef(
       if (isOpen && usePortal) {
         // Also update coords when controlled isOpen changes from outside.
         const frameId = requestAnimationFrame(updateCoords);
-        // At most one position update per animation frame, however many
-        // scroll or resize events arrive.
-        const schedule = () => {
-          if (frameRef.current) return;
-          frameRef.current = requestAnimationFrame(() => {
-            frameRef.current = 0;
-            updateCoords();
-          });
-        };
-        const handleScroll = (e) => {
-          // If scrolling inside the popover, ignore it
-          if (e.target.closest?.(".popover-enter")) return;
-          schedule();
-        };
-        window.addEventListener("resize", schedule);
-        // use capture phase to catch scrolls on inner elements like overflow-x-auto
-        window.addEventListener("scroll", handleScroll, true);
-        return () => {
-          cancelAnimationFrame(frameId);
-          cancelAnimationFrame(frameRef.current);
-          frameRef.current = 0;
-          window.removeEventListener("resize", schedule);
-          window.removeEventListener("scroll", handleScroll, true);
-        };
+        return () => cancelAnimationFrame(frameId);
       }
     }, [isOpen, usePortal, updateCoords]);
+
+    // If scrolling inside the popover, ignore it.
+    useRepositionOnScroll(isOpen && usePortal, updateCoords, (e) =>
+      e.target.closest?.(".popover-enter"),
+    );
 
     // Position the popover before it paints: on first render and when it flips.
     useLayoutEffect(() => {

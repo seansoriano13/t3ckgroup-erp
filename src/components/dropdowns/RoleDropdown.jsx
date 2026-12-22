@@ -86,7 +86,7 @@ export default function RoleDropdown({
                     onChange("");
                     close();
                   }}
-                  className={`h-auto w-full justify-start text-left px-3 py-2 rounded-lg text-[13px] font-semibold transition-colors cursor-pointer flex items-center gap-2 ${!value
+                  className={`h-auto w-full justify-start text-left px-3 py-2 rounded-lg text-[13px] font-semibold cursor-pointer flex items-center gap-2 ${!value
                     ? "bg-muted/80 text-foreground font-bold hover:bg-muted/80"
                     : "text-muted-foreground hover:bg-muted hover:text-foreground"
                     }`}
@@ -113,7 +113,7 @@ export default function RoleDropdown({
                         onChange(r.role_name);
                         close();
                       }}
-                      className={`h-auto w-full justify-start text-left px-3 py-2 rounded-lg text-[13px] font-semibold transition-colors cursor-pointer flex items-center gap-2 ${value === r.role_name
+                      className={`h-auto w-full justify-start text-left px-3 py-2 rounded-lg text-[13px] font-semibold cursor-pointer flex items-center gap-2 ${value === r.role_name
                         ? "bg-muted/80 text-foreground font-bold hover:bg-muted/80"
                         : "text-muted-foreground hover:bg-muted hover:text-foreground"
                         }`}
@@ -142,7 +142,7 @@ export default function RoleDropdown({
                   close();
                   onManage();
                 }}
-                className="h-auto w-full justify-start flex items-center gap-2 px-3 py-2 rounded-lg text-[12px] font-bold uppercase tracking-wide text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
+                className="h-auto w-full justify-start flex items-center gap-2 px-3 py-2 rounded-lg text-[12px] font-bold uppercase tracking-wide text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
               >
                 <Settings2 size={13} className="shrink-0" />
                 Manage roles

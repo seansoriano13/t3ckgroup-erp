@@ -14,6 +14,7 @@ import { VersionUpdateNotifier } from "./components/VersionUpdateNotifier"
 import { StagingBanner } from "./components/StagingBanner"
 import { MaintenanceGate } from "./components/MaintenanceGate"
 import { Button } from "./components/ui/button"
+import { TooltipProvider } from "./components/ui/Tooltip"
 import { initErrorTracking, reportRenderError } from "./lib/errorTracking"
 import { layerZ } from "./lib/layers"
 
@@ -79,45 +80,47 @@ createRoot(document.getElementById("root")).render(
   <StrictMode>
     <ErrorBoundary FallbackComponent={GlobalErrorFallback} onError={reportRenderError}>
       <MotionConfig reducedMotion="user">
-      <QueryClientProvider client={queryClient}>
-        <GoogleOAuthProvider clientId={import.meta.env.VITE_GOOGLE_CLIENT_ID}>
-          <AuthProvider>
-            <ThemeApplier>
-              {/* aria-live marks this wrapper (and everything in it) as a live
-                  region, which is the one thing that keeps a modal dialog from
-                  marking it aria-hidden/inert when it opens — without it, a
-                  toast raised while a dialog is open is stuck non-interactive
-                  for the dialog's whole lifetime, since the app's single
-                  Toaster is mounted once at boot, long before any toast (or
-                  its own aria-live) exists for the dialog to notice (#175). */}
-              <div aria-live="polite" aria-atomic="false" className="contents">
-                <Toaster
-                  position="top-center"
-                  reverseOrder={false}
-                  gutter={12}
-                  // Clear of the notch and status bar when the app runs
-                  // full screen (viewport-fit=cover); 16px is the library default.
-                  containerStyle={{ zIndex: layerZ("toast"), top: "calc(16px + env(safe-area-inset-top, 0px))" }}
-                  toastOptions={{ duration: 3000 }}
-                >
-                  {(t) =>
-                    t.type === "custom" ? (
-                      resolveValue(t.message, t)
-                    ) : (
-                      <CustomToast t={t} />
-                    )
-                  }
-                </Toaster>
-              </div>
-              <VersionUpdateNotifier />
-              <StagingBanner />
-              <MaintenanceGate>
-                <Routes />
-              </MaintenanceGate>
-            </ThemeApplier>
-          </AuthProvider>
-        </GoogleOAuthProvider>
-      </QueryClientProvider>
+        <TooltipProvider>
+          <QueryClientProvider client={queryClient}>
+            <GoogleOAuthProvider clientId={import.meta.env.VITE_GOOGLE_CLIENT_ID}>
+              <AuthProvider>
+                <ThemeApplier>
+                  {/* aria-live marks this wrapper (and everything in it) as a live
+                      region, which is the one thing that keeps a modal dialog from
+                      marking it aria-hidden/inert when it opens — without it, a
+                      toast raised while a dialog is open is stuck non-interactive
+                      for the dialog's whole lifetime, since the app's single
+                      Toaster is mounted once at boot, long before any toast (or
+                      its own aria-live) exists for the dialog to notice (#175). */}
+                  <div aria-live="polite" aria-atomic="false" className="contents">
+                    <Toaster
+                      position="top-center"
+                      reverseOrder={false}
+                      gutter={12}
+                      // Clear of the notch and status bar when the app runs
+                      // full screen (viewport-fit=cover); 16px is the library default.
+                      containerStyle={{ zIndex: layerZ("toast"), top: "calc(16px + env(safe-area-inset-top, 0px))" }}
+                      toastOptions={{ duration: 3000 }}
+                    >
+                      {(t) =>
+                        t.type === "custom" ? (
+                          resolveValue(t.message, t)
+                        ) : (
+                          <CustomToast t={t} />
+                        )
+                      }
+                    </Toaster>
+                  </div>
+                  <VersionUpdateNotifier />
+                  <StagingBanner />
+                  <MaintenanceGate>
+                    <Routes />
+                  </MaintenanceGate>
+                </ThemeApplier>
+              </AuthProvider>
+            </GoogleOAuthProvider>
+          </QueryClientProvider>
+        </TooltipProvider>
       </MotionConfig>
     </ErrorBoundary>
   </StrictMode>,

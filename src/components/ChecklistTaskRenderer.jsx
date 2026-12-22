@@ -282,7 +282,7 @@ function ChecklistItemRow({ item, disabled, isOwner, searchTerm, onToggle }) {
           onToggle();
         }}
         disabled={disabled || !isOwner}
-        className="h-auto w-auto p-0 shrink-0 transition-transform duration-[120ms] active:scale-95 disabled:cursor-not-allowed hover:bg-transparent"
+        className="h-auto w-auto p-0 shrink-0 active:scale-95 disabled:cursor-not-allowed hover:bg-transparent"
       >
         {item.checked ? (
           <div className="w-5 h-5 rounded-full bg-green-600 flex items-center justify-center shadow-md">

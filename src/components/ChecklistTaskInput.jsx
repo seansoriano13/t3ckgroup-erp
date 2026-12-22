@@ -443,7 +443,7 @@ export default function ChecklistTaskInput({
                   variant="ghost"
                   size="icon-xs"
                   onClick={() => removeItem(gIdx, iIdx)}
-                  className="h-auto w-auto text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 transition-[color,background-color,border-color,box-shadow,opacity] shrink-0 p-1 rounded hover:bg-destructive/10"
+                  className="h-auto w-auto text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 shrink-0 p-1 rounded hover:bg-destructive/10"
                 >
                   <X size={14} />
                 </Button>
@@ -458,7 +458,7 @@ export default function ChecklistTaskInput({
                 type="button"
                 variant="ghost"
                 onClick={() => addItem(gIdx)}
-                className="h-auto flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground hover:text-foreground transition-[color,background-color,border-color,box-shadow,opacity] py-1 px-2 rounded-lg hover:bg-muted/60"
+                className="h-auto flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground hover:text-foreground py-1 px-2 rounded-lg hover:bg-muted/60"
               >
                 <Plus size={13} /> Add item to this section
               </Button>
@@ -474,7 +474,7 @@ export default function ChecklistTaskInput({
             type="button"
             variant="ghost"
             onClick={() => addItem(0)}
-            className="h-auto flex items-center gap-1.5 text-xs font-bold text-foreground transition-[color,background-color,border-color,box-shadow,opacity] py-1.5 px-3 rounded-lg hover:bg-muted"
+            className="h-auto flex items-center gap-1.5 text-xs font-bold text-foreground py-1.5 px-3 rounded-lg hover:bg-muted"
           >
             <Plus size={15} /> Add Item
           </Button>
@@ -486,7 +486,7 @@ export default function ChecklistTaskInput({
           type="button"
           variant="ghost"
           onClick={addSection}
-          className="h-auto flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-[color,background-color,border-color,box-shadow,opacity] py-1.5 px-3 rounded-lg hover:bg-muted"
+          className="h-auto flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground py-1.5 px-3 rounded-lg hover:bg-muted"
         >
           <FolderPlus size={14} />
           <span>{isMultiGroup ? "Add Another Section" : "Add Section / Steps"}</span>

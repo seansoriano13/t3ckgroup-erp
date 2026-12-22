@@ -1211,7 +1211,7 @@ export default function ComprehensiveChatModal({
                     variant="ghost"
                     onClick={() => handleChatSelect(chat)}
                     className={cn(
-                      "h-auto w-full text-left p-3 rounded-xl transition-[color,background-color,border-color,box-shadow,opacity] flex items-start gap-3 group relative border",
+                      "h-auto w-full text-left p-3 rounded-xl flex items-start gap-3 group relative border",
                       selectionMode
                         ? "hover:bg-muted"
                         : selectedChat?.entity_id === chat.entity_id &&

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useRepositionOnScroll } from "@/hooks/useRepositionOnScroll";
 import { Smile } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -59,7 +60,7 @@ export default function EmojiPicker({ onSelect, className, align = "start", disa
   // Only what the markup depends on. The position itself is written straight to
   // the element, so a scroll never re-renders the picker (#1810).
   const [pos, setPos] = useState(null); // { below }
-  const frameRef = useRef(0);
+  const placeRef = useRef(null);
   const [host, setHost] = useState(null);
 
   // Place the popup next to the button, inside the nearest dialog (or body),
@@ -95,26 +96,13 @@ export default function EmojiPicker({ onSelect, className, align = "start", disa
       const below = top > b.top;
       setPos((prev) => (prev && prev.below === below ? prev : { below }));
     };
+    placeRef.current = place;
     place();
     const raf = requestAnimationFrame(place);
-    // At most one position update per animation frame.
-    const schedule = () => {
-      if (frameRef.current) return;
-      frameRef.current = requestAnimationFrame(() => {
-        frameRef.current = 0;
-        place();
-      });
-    };
-    window.addEventListener("resize", schedule);
-    window.addEventListener("scroll", schedule, true);
-    return () => {
-      cancelAnimationFrame(raf);
-      cancelAnimationFrame(frameRef.current);
-      frameRef.current = 0;
-      window.removeEventListener("resize", schedule);
-      window.removeEventListener("scroll", schedule, true);
-    };
+    return () => cancelAnimationFrame(raf);
   }, [open, align]);
+
+  useRepositionOnScroll(open, () => placeRef.current?.());
 
   useEffect(() => {
     if (!open) return;

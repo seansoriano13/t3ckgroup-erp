@@ -212,7 +212,7 @@ export default function EmployeePipelineMatrix({ selectedRange }) {
               variant="ghost"
               size="icon-xs"
               onClick={() => setLayoutMode("list")}
-              className={`h-auto w-auto p-1 rounded transition-[color,background-color,border-color,box-shadow,opacity] ${layoutMode === "list" ? "bg-card shadow-sm text-red-9 hover:bg-card" : "text-muted-foreground hover:text-mauve-11 hover:bg-transparent"}`}
+              className={`h-auto w-auto p-1 rounded ${layoutMode === "list" ? "bg-card shadow-sm text-red-9 hover:bg-card" : "text-muted-foreground hover:text-mauve-11 hover:bg-transparent"}`}
               title="List View"
             >
               <List size={16} />
@@ -221,7 +221,7 @@ export default function EmployeePipelineMatrix({ selectedRange }) {
               variant="ghost"
               size="icon-xs"
               onClick={() => setLayoutMode("leaderboard")}
-              className={`h-auto w-auto p-1 rounded transition-[color,background-color,border-color,box-shadow,opacity] ${layoutMode === "leaderboard" ? "bg-card shadow-sm text-red-9 hover:bg-card" : "text-muted-foreground hover:text-mauve-11 hover:bg-transparent"}`}
+              className={`h-auto w-auto p-1 rounded ${layoutMode === "leaderboard" ? "bg-card shadow-sm text-red-9 hover:bg-card" : "text-muted-foreground hover:text-mauve-11 hover:bg-transparent"}`}
               title="Leaderboard View"
             >
               <Trophy size={16} />
@@ -230,7 +230,7 @@ export default function EmployeePipelineMatrix({ selectedRange }) {
               variant="ghost"
               size="icon-xs"
               onClick={() => setLayoutMode("grid")}
-              className={`h-auto w-auto p-1 rounded transition-[color,background-color,border-color,box-shadow,opacity] ${layoutMode === "grid" ? "bg-card shadow-sm text-red-9 hover:bg-card" : "text-muted-foreground hover:text-mauve-11 hover:bg-transparent"}`}
+              className={`h-auto w-auto p-1 rounded ${layoutMode === "grid" ? "bg-card shadow-sm text-red-9 hover:bg-card" : "text-muted-foreground hover:text-mauve-11 hover:bg-transparent"}`}
               title="Full Grid"
             >
               <LayoutGrid size={16} />

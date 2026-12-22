@@ -15,12 +15,28 @@ import { cn } from "@/lib/utils";
  *  className - optional extra classes for the content
  */
 
+// Base UI reads the open delay on the trigger (the Root ignores it). Inside the
+// app-wide provider a trigger's own `delay` still wins for the first hover, and
+// moving to a neighbour within TOOLTIP_GROUP_TIMEOUT_MS opens it at once, which
+// is also what flags the popup `data-instant` so it skips the grow motion.
+const FIRST_HOVER_DELAY_MS = 300;
+const TOOLTIP_GROUP_TIMEOUT_MS = 400;
+
+/** Mount once near the root so tooltips next to each other open instantly. */
+export function TooltipProvider({ children }) {
+  return (
+    <TooltipPrimitive.Provider delay={FIRST_HOVER_DELAY_MS} timeout={TOOLTIP_GROUP_TIMEOUT_MS}>
+      {children}
+    </TooltipPrimitive.Provider>
+  );
+}
+
 export function Tooltip({
   children,
   content,
   side = "top",
   align = "center",
-  delay = 300,
+  delay = FIRST_HOVER_DELAY_MS,
   className,
   ...props
 }) {
@@ -30,8 +46,8 @@ export function Tooltip({
   if (!content) return children;
 
   return (
-    <TooltipPrimitive.Root delay={delay} {...props}>
-      <TooltipPrimitive.Trigger render={children} />
+    <TooltipPrimitive.Root {...props}>
+      <TooltipPrimitive.Trigger delay={delay} render={children} />
       {mounted && (
         <TooltipPrimitive.Portal container={document.body}>
           <TooltipPrimitive.Positioner 

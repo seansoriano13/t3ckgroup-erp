@@ -21,7 +21,7 @@ export function NotesButton({ p, open, onToggle, className }) {
 
 export default function NotesDrawer({ p, open, onClose }) {
   // Content stays mounted until the slide-out ends, so the panel does not empty first.
-  const { held, release } = useHeldValue(open ? "open" : null);
+  const { held, release } = useHeldValue(open);
   const shown = !!held;
   return (
     <div

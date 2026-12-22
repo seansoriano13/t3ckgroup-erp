@@ -227,7 +227,7 @@ export function EngineQueue({ typeKey = null, typeKeys = null }) {
               <>
                 {(def?.labels?.declined || oneClick.includes("declined")) && (
                   <Tooltip content={def.labels?.declined ?? "Decline"}>
-                    <Button variant="outline" size="icon-sm" aria-label={`Decline ${item.title}`} disabled={answer.isPending} onClick={() => openItem(item)}>
+                    <Button variant="outline" size="icon-sm" aria-label={`Decline ${item.title}`} disabled={answer.isPending} onClick={(e) => openItem(item, { keyboard: e.detail === 0 })}>
                       <X size={14} />
                     </Button>
                   </Tooltip>

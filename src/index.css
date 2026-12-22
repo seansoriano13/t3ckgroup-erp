@@ -763,6 +763,24 @@
     --tw-exit-rotate: 0 !important;
   }
 
+  /*
+    Long Tailwind durations are cut to 150ms. Only a plain `duration-N` class is
+    matched (a variant such as md:duration-300 has a colon before it, and an
+    arbitrary duration-[...] is a deliberate value such as the 3s highlight
+    fade), and `duration-0` stays 0. The utility sets --tw-duration itself, so an
+    element that has no duration today never gets one.
+  */
+  [class^="duration-"]:not([class^="duration-0"]):not([class^="duration-["]),
+  [class*=" duration-"]:not([class*=" duration-0"]):not([class*=" duration-["]) {
+    transition-duration: min(var(--tw-duration, 150ms), 150ms) !important;
+  }
+
+  /* The same cap for tw-animate-css entrances and exits. */
+  .animate-in,
+  .animate-out {
+    animation-duration: min(var(--tw-animation-duration, var(--tw-duration, 0.15s)), 0.15s) !important;
+  }
+
   /* Still "transitions" so transitionend fires: the panels lift their clip on it. */
   .reveal {
     transition-property: grid-template-rows !important;
@@ -783,7 +801,8 @@
     transform: none !important;
   }
 
-  [data-slot="drawer-content"] {
+  [data-slot="drawer-content"],
+  [data-slot="dialog-content"] {
     transition-duration: 0.15s !important;
   }
 

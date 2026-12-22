@@ -238,7 +238,7 @@ export default function GroupTaskApprovalSection({ searchTerm = "", onClearSearc
         onClearFilters={onClearSearch}
         keyboard={!open}
         renderRowAction={(item) => (
-          <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => openItem(item)}>
+          <Button variant="outline" size="sm" className="h-7 text-xs" onClick={(e) => openItem(item, { keyboard: e.detail === 0 })}>
             Verify
           </Button>
         )}

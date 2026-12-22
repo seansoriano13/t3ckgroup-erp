@@ -505,7 +505,7 @@ function TaskApprovalsQueue() {
                       size="icon-sm"
                       aria-label={`Grade ${item.title}`}
                       className="rounded-lg bg-card text-muted-foreground max-md:size-10"
-                      onClick={() => openItem(item)}
+                      onClick={(e) => openItem(item, { keyboard: e.detail === 0 })}
                     >
                       <ArrowUpRight size={13} />
                     </Button>

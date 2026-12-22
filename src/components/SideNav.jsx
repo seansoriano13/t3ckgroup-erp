@@ -425,7 +425,7 @@ export default function SideNav() {
                   setIsMobileOpen(false);
                   setIsBroadcastOpen(true);
                 }}
-                className={`h-auto flex items-center justify-center p-2 laptop:p-1.5 rounded-lg border-sidebar-border bg-sidebar-accent text-sidebar-foreground/80 hover:text-sidebar-foreground hover:bg-sidebar-accent/50 hover:border-sidebar-accent transition-[color,background-color,border-color,box-shadow] ${collapsed ? "md:w-full" : ""}`}
+                className={`h-auto flex items-center justify-center p-2 laptop:p-1.5 rounded-lg border-sidebar-border bg-sidebar-accent text-sidebar-foreground/80 hover:text-sidebar-foreground hover:bg-sidebar-accent/50 hover:border-sidebar-accent ${collapsed ? "md:w-full" : ""}`}
                 title="Broadcast"
               >
                 <Megaphone size={15} strokeWidth={2.2} />
@@ -439,7 +439,7 @@ export default function SideNav() {
                 setIsNotifOpen(true);
                 setIsMobileOpen(false);
               }}
-              className={`h-auto relative flex-1 flex items-center justify-center p-2 laptop:p-1.5 rounded-lg transition-[color,background-color,border-color,box-shadow] ${collapsed ? "md:w-full md:flex-none" : ""} ${isNotifOpen ? "bg-sidebar-accent text-sidebar-primary border-sidebar-primary/30 shadow-sm" : "border-sidebar-border bg-sidebar-accent text-sidebar-foreground/80 hover:text-sidebar-foreground hover:bg-sidebar-accent/50 hover:border-sidebar-accent"}`}
+              className={`h-auto relative flex-1 flex items-center justify-center p-2 laptop:p-1.5 rounded-lg ${collapsed ? "md:w-full md:flex-none" : ""} ${isNotifOpen ? "bg-sidebar-accent text-sidebar-primary border-sidebar-primary/30 shadow-sm" : "border-sidebar-border bg-sidebar-accent text-sidebar-foreground/80 hover:text-sidebar-foreground hover:bg-sidebar-accent/50 hover:border-sidebar-accent"}`}
               title="Notifications"
             >
               <Bell size={15} strokeWidth={2.2} />
@@ -457,7 +457,7 @@ export default function SideNav() {
                 setIsChatsOpen(true);
                 setIsMobileOpen(false);
               }}
-              className={`h-auto relative flex-1 flex items-center justify-center p-2 laptop:p-1.5 rounded-lg transition-[color,background-color,border-color,box-shadow] ${collapsed ? "md:w-full md:flex-none" : ""} ${isChatsOpen ? "bg-sidebar-accent text-sidebar-primary border-sidebar-primary/30 shadow-sm" : "border-sidebar-border bg-sidebar-accent text-sidebar-foreground/80 hover:text-sidebar-foreground hover:bg-sidebar-accent/50 hover:border-sidebar-accent"}`}
+              className={`h-auto relative flex-1 flex items-center justify-center p-2 laptop:p-1.5 rounded-lg ${collapsed ? "md:w-full md:flex-none" : ""} ${isChatsOpen ? "bg-sidebar-accent text-sidebar-primary border-sidebar-primary/30 shadow-sm" : "border-sidebar-border bg-sidebar-accent text-sidebar-foreground/80 hover:text-sidebar-foreground hover:bg-sidebar-accent/50 hover:border-sidebar-accent"}`}
               title="Chats"
             >
               <MessageCircle size={15} strokeWidth={2.2} />
@@ -478,7 +478,7 @@ export default function SideNav() {
                   <Button
                     variant="outline"
                     // laptop:py-1.5 like the bell and chat buttons beside it, so all four are the same height.
-                    className={`h-auto w-full relative flex-1 flex items-center justify-center py-2 px-3 laptop:py-1.5 rounded-lg transition-[color,background-color,border-color,box-shadow] ${
+                    className={`h-auto w-full relative flex-1 flex items-center justify-center py-2 px-3 laptop:py-1.5 rounded-lg ${
                       isOpen
                         ? "bg-sidebar-accent text-sidebar-primary border-sidebar-primary/10 shadow-sm"
                         : "border-sidebar-border bg-sidebar-accent text-sidebar-foreground/80 hover:text-sidebar-foreground hover:bg-sidebar-accent/50 hover:border-sidebar-accent"

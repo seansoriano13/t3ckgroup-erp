@@ -231,7 +231,7 @@ export default function LogTaskDetailsSection({
                             type='button'
                             variant='ghost'
                             onClick={onToggleChecklist}
-                            className='h-auto mt-1 flex items-center gap-1.5 text-[11px] font-bold text-muted-foreground hover:text-foreground transition-[color,background-color] py-1.5 px-2.5 rounded-lg hover:bg-muted'
+                            className='h-auto mt-1 flex items-center gap-1.5 text-[11px] font-bold text-muted-foreground hover:text-foreground py-1.5 px-2.5 rounded-lg hover:bg-muted'
                         >
                             <span className='text-base leading-none'>+</span>{' '}
                             Add checklist

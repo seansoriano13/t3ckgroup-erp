@@ -266,7 +266,7 @@ export default function BroadcastModal({ isOpen, onClose }) {
                     type="button"
                     variant="outline"
                     onClick={() => setType(opt.value)}
-                    className={`h-auto flex flex-col items-start gap-1 p-3 rounded-xl text-left transition-[color,background-color,border-color,box-shadow] ${
+                    className={`h-auto flex flex-col items-start gap-1 p-3 rounded-xl text-left ${
                       isSelected
                         ? `${opt.bg}`
                         : "bg-muted/20 border-border hover:bg-muted/40"
@@ -460,7 +460,7 @@ export default function BroadcastModal({ isOpen, onClose }) {
                                       onClick={() =>
                                         setInlineEditType(opt.value)
                                       }
-                                      className={`h-auto flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold transition-[color,background-color,border-color] ${
+                                      className={`h-auto flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold ${
                                         inlineEditType === opt.value
                                           ? `${opt.bg} ${opt.color}`
                                           : "bg-muted/20 border-border text-muted-foreground hover:bg-muted/40"
@@ -482,7 +482,7 @@ export default function BroadcastModal({ isOpen, onClose }) {
                                   <Button
                                     variant="ghost"
                                     onClick={() => setInlineEditId(null)}
-                                    className="h-auto px-3 py-1 rounded-lg text-[10px] font-bold text-muted-foreground hover:bg-muted/80 transition-colors"
+                                    className="h-auto px-3 py-1 rounded-lg text-[10px] font-bold text-muted-foreground hover:bg-muted/80 "
                                   >
                                     Cancel
                                   </Button>
@@ -506,7 +506,7 @@ export default function BroadcastModal({ isOpen, onClose }) {
                                         },
                                       );
                                     }}
-                                    className="h-auto px-3 py-1.5 rounded-lg text-[10px] font-black bg-primary text-white hover:bg-primary/90 transition-colors flex items-center gap-1 disabled:opacity-50"
+                                    className="h-auto px-3 py-1.5 rounded-lg text-[10px] font-black bg-primary text-white hover:bg-primary/90 flex items-center gap-1 disabled:opacity-50"
                                   >
                                     {editMutation.isPending ? (
                                       <Spinner size="sm" />

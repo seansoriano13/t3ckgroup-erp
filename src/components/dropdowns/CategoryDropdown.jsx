@@ -105,7 +105,7 @@ export default function CategoryDropdown({
                     if (onResetOthers) onResetOthers();
                     close();
                   }}
-                  className={`h-auto w-full justify-start text-left px-3 py-2 rounded-lg text-[13px] font-semibold transition-colors cursor-pointer flex items-center gap-2 ${
+                  className={`h-auto w-full justify-start text-left px-3 py-2 rounded-lg text-[13px] font-semibold cursor-pointer flex items-center gap-2 ${
                     value === cat.category_id
                       ? "bg-muted/80 text-foreground font-bold hover:bg-muted/80"
                       : "text-muted-foreground hover:bg-muted hover:text-foreground"

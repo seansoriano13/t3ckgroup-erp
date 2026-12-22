@@ -1,5 +1,6 @@
 import { useState, useEffect, useLayoutEffect, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
+import { useRepositionOnScroll } from "@/hooks/useRepositionOnScroll";
 import { useAuth } from "../context/AuthContext";
 import { supabase } from "../lib/supabase";
 import { FlaskConical, ChevronUp } from "lucide-react";
@@ -41,7 +42,6 @@ export default function RoleSwitcher() {
 
   const triggerRef = useRef(null);
   const popoverRef = useRef(null);
-  const frameRef = useRef(0);
 
   // The popover sits above the trigger. Its position is written straight to the
   // element (no state), so a scroll never re-renders it (#1810). The outer
@@ -58,29 +58,9 @@ export default function RoleSwitcher() {
     if (isOpen) applyPosition();
   }, [isOpen, applyPosition]);
 
-  useEffect(() => {
-    if (!isOpen) return undefined;
-    // At most one position update per animation frame.
-    const schedule = () => {
-      if (frameRef.current) return;
-      frameRef.current = requestAnimationFrame(() => {
-        frameRef.current = 0;
-        applyPosition();
-      });
-    };
-    const handleScroll = (e) => {
-      if (e.target?.closest && e.target.closest(".role-switcher-popover")) return;
-      schedule();
-    };
-    window.addEventListener("resize", schedule);
-    window.addEventListener("scroll", handleScroll, true);
-    return () => {
-      window.removeEventListener("resize", schedule);
-      window.removeEventListener("scroll", handleScroll, true);
-      cancelAnimationFrame(frameRef.current);
-      frameRef.current = 0;
-    };
-  }, [isOpen, applyPosition]);
+  useRepositionOnScroll(isOpen, applyPosition, (e) =>
+    e.target?.closest?.(".role-switcher-popover"),
+  );
 
   useEffect(() => {
     const handleClickOutside = (event) => {

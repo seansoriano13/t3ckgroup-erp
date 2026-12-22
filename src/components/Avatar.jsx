@@ -53,7 +53,7 @@ export default function Avatar({
     <div
       onClick={onClick}
       title={title || name}
-      className={`relative shrink-0 flex items-center justify-center font-bold uppercase transition-all duration-300 border overflow-hidden ${sizeClasses[size] || sizeClasses.md} ${isSelectedClasses} ${defaultBg} ${cursorClass} ${className}`}
+      className={`relative shrink-0 flex items-center justify-center font-bold uppercase transition-[scale,box-shadow,border-color,background-color,color] duration-150 border overflow-hidden ${sizeClasses[size] || sizeClasses.md} ${isSelectedClasses} ${defaultBg} ${cursorClass} ${className}`}
       {...props}
     >
       {src && !isSelected && !imgError ? (
