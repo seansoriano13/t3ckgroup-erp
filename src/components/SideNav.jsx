@@ -38,6 +38,7 @@ import ComprehensiveChatModal from "./ComprehensiveChatModal";
 import GlobalDetailManager from "./GlobalDetailManager";
 import { useNavigate, useLocation, NavLink } from "react-router";
 import Avatar from "./Avatar";
+import Reveal from "./record/Reveal";
 import { useState, useEffect, useMemo, useRef } from "react";
 import LogTaskModal from "./LogTaskModal";
 import CreateGroupTaskModal from "../pages/group-tasks/_components/CreateGroupTaskModal";
@@ -345,7 +346,7 @@ export default function SideNav() {
               matchTriggerWidth={false}
               trigger={({ isOpen }) => (
                 <div
-                  className={`flex items-center gap-2.5 px-3 py-2 laptop:py-1 rounded-lg transition-all ${collapsed ? "md:justify-center md:px-0" : "justify-between"} ${isOpen ? "bg-sidebar-accent" : "hover:bg-sidebar-accent/50"
+                  className={`flex items-center gap-2.5 px-3 py-2 laptop:py-1 rounded-lg transition-colors ${collapsed ? "md:justify-center md:px-0" : "justify-between"} ${isOpen ? "bg-sidebar-accent" : "hover:bg-sidebar-accent/50"
                     }`}
                 >
                   <div className="flex items-center gap-2.5 overflow-hidden w-full group cursor-pointer transition-opacity">
@@ -424,7 +425,7 @@ export default function SideNav() {
                   setIsMobileOpen(false);
                   setIsBroadcastOpen(true);
                 }}
-                className={`h-auto flex items-center justify-center p-2 laptop:p-1.5 rounded-lg border-sidebar-border bg-sidebar-accent text-sidebar-foreground/80 hover:text-sidebar-foreground hover:bg-sidebar-accent/50 hover:border-sidebar-accent transition-all ${collapsed ? "md:w-full" : ""}`}
+                className={`h-auto flex items-center justify-center p-2 laptop:p-1.5 rounded-lg border-sidebar-border bg-sidebar-accent text-sidebar-foreground/80 hover:text-sidebar-foreground hover:bg-sidebar-accent/50 hover:border-sidebar-accent ${collapsed ? "md:w-full" : ""}`}
                 title="Broadcast"
               >
                 <Megaphone size={15} strokeWidth={2.2} />
@@ -438,7 +439,7 @@ export default function SideNav() {
                 setIsNotifOpen(true);
                 setIsMobileOpen(false);
               }}
-              className={`h-auto relative flex-1 flex items-center justify-center p-2 laptop:p-1.5 rounded-lg transition-all ${collapsed ? "md:w-full md:flex-none" : ""} ${isNotifOpen ? "bg-sidebar-accent text-sidebar-primary border-sidebar-primary/30 shadow-sm" : "border-sidebar-border bg-sidebar-accent text-sidebar-foreground/80 hover:text-sidebar-foreground hover:bg-sidebar-accent/50 hover:border-sidebar-accent"}`}
+              className={`h-auto relative flex-1 flex items-center justify-center p-2 laptop:p-1.5 rounded-lg ${collapsed ? "md:w-full md:flex-none" : ""} ${isNotifOpen ? "bg-sidebar-accent text-sidebar-primary border-sidebar-primary/30 shadow-sm" : "border-sidebar-border bg-sidebar-accent text-sidebar-foreground/80 hover:text-sidebar-foreground hover:bg-sidebar-accent/50 hover:border-sidebar-accent"}`}
               title="Notifications"
             >
               <Bell size={15} strokeWidth={2.2} />
@@ -456,7 +457,7 @@ export default function SideNav() {
                 setIsChatsOpen(true);
                 setIsMobileOpen(false);
               }}
-              className={`h-auto relative flex-1 flex items-center justify-center p-2 laptop:p-1.5 rounded-lg transition-all ${collapsed ? "md:w-full md:flex-none" : ""} ${isChatsOpen ? "bg-sidebar-accent text-sidebar-primary border-sidebar-primary/30 shadow-sm" : "border-sidebar-border bg-sidebar-accent text-sidebar-foreground/80 hover:text-sidebar-foreground hover:bg-sidebar-accent/50 hover:border-sidebar-accent"}`}
+              className={`h-auto relative flex-1 flex items-center justify-center p-2 laptop:p-1.5 rounded-lg ${collapsed ? "md:w-full md:flex-none" : ""} ${isChatsOpen ? "bg-sidebar-accent text-sidebar-primary border-sidebar-primary/30 shadow-sm" : "border-sidebar-border bg-sidebar-accent text-sidebar-foreground/80 hover:text-sidebar-foreground hover:bg-sidebar-accent/50 hover:border-sidebar-accent"}`}
               title="Chats"
             >
               <MessageCircle size={15} strokeWidth={2.2} />
@@ -477,7 +478,7 @@ export default function SideNav() {
                   <Button
                     variant="outline"
                     // laptop:py-1.5 like the bell and chat buttons beside it, so all four are the same height.
-                    className={`h-auto w-full relative flex-1 flex items-center justify-center py-2 px-3 laptop:py-1.5 rounded-lg transition-all ${
+                    className={`h-auto w-full relative flex-1 flex items-center justify-center py-2 px-3 laptop:py-1.5 rounded-lg ${
                       isOpen
                         ? "bg-sidebar-accent text-sidebar-primary border-sidebar-primary/10 shadow-sm"
                         : "border-sidebar-border bg-sidebar-accent text-sidebar-foreground/80 hover:text-sidebar-foreground hover:bg-sidebar-accent/50 hover:border-sidebar-accent"
@@ -540,10 +541,7 @@ export default function SideNav() {
                       />
                     </div>
                   </div>
-                  <div
-                    className={`flex flex-col gap-1 overflow-hidden transition-all duration-300 ${showLinks ? "max-h-[500px] opacity-100" : "max-h-0 opacity-0"
-                      }`}
-                  >
+                  <Reveal open={showLinks} className="flex flex-col gap-1">
                     {group.links.map((navLink) => {
                       const Icon = navLink.icon;
                       const linkBadge = navLink.badgeKey ? badges?.[navLink.badgeKey] || 0 : 0;
@@ -573,7 +571,7 @@ export default function SideNav() {
                                   }`}
                               />
                               <span
-                                className={`truncate text-[13.5px] laptop:text-[13px] mt-[0.5px] transition-all flex-1 ${collapsed ? "md:hidden" : ""} ${isActive ? "font-bold text-sidebar-primary" : "font-medium"
+                                className={`truncate text-[13.5px] laptop:text-[13px] mt-[0.5px] transition-colors flex-1 ${collapsed ? "md:hidden" : ""} ${isActive ? "font-bold text-sidebar-primary" : "font-medium"
                                   }`}
                               >
                                 {navLink.label}
@@ -604,7 +602,7 @@ export default function SideNav() {
                         </NavLink>
                       );
                     })}
-                  </div>
+                  </Reveal>
                 </div>
               );
             })}
@@ -711,7 +709,6 @@ export default function SideNav() {
         className={`
           hidden md:flex sticky top-0 left-0 h-screen z-nav flex-col
           bg-sidebar   text-sm font-sans
-          transition-[width] duration-300 ease-in-out
           ${isCollapsed ? "w-[68px]" : "w-[240px] laptop:w-[216px]"} shrink-0 overflow-y-auto scrollbar-hide
         `}
       >

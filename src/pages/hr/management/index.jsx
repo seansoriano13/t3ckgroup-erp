@@ -352,7 +352,7 @@ export default function EmployeeManagement() {
         }
       >
         {activeTab === "employees" ? (
-          <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
+          <div>
             {/* Table brings its own sideways scroll box, so the frame holds no second one. */}
             <div className="overflow-hidden rounded-xl border border-border bg-card">
               <Table scrollCue stackOnPhone tableId="hr-employees" className="whitespace-nowrap">
@@ -575,11 +575,11 @@ export default function EmployeeManagement() {
             </div>
           </div>
         ) : activeTab === "categories" ? (
-          <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
+          <div>
             <HRCategoriesConfig addOpen={categoryAddOpen} onAddOpenChange={setCategoryAddOpen} searchTerm={categorySearch} />
           </div>
         ) : (
-          <div className="animate-in fade-in slide-in-from-bottom-2 duration-300 space-y-6">
+          <div className="space-y-6">
             <div className="rounded-2xl border border-border bg-card p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <h2 className="text-base font-semibold text-foreground">Leave categories</h2>

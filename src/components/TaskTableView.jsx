@@ -1,3 +1,4 @@
+import { FILL_CLASS, fillStyleFromPercent } from "@/utils/progressFill";
 import { useState, useMemo } from "react";
 import {
   ArrowUpDown,
@@ -423,8 +424,8 @@ export default function TaskTableView({
                         >
                           <div className="flex-1 h-1.5 rounded-full bg-muted overflow-hidden">
                             <div
-                              className="h-full rounded-full bg-green-600 transition-all duration-300"
-                              style={{ width: `${progress.percent}%` }}
+                              className={`${FILL_CLASS} bg-green-600`}
+                              style={fillStyleFromPercent(progress.percent)}
                             />
                           </div>
                           <span className="text-label font-bold text-muted-foreground shrink-0 tabular-nums">

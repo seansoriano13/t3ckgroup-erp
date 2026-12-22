@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useRepositionOnScroll } from "@/hooks/useRepositionOnScroll";
 import { Smile } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -56,7 +57,10 @@ export default function EmojiPicker({ onSelect, className, align = "start", disa
   });
   const containerRef = useRef(null);
   const popRef = useRef(null);
-  const [pos, setPos] = useState(null); // { host, left, top }
+  // Only what the markup depends on. The position itself is written straight to
+  // the element, so a scroll never re-renders the picker (#1810).
+  const [pos, setPos] = useState(null); // { below }
+  const placeRef = useRef(null);
   const [host, setHost] = useState(null);
 
   // Place the popup next to the button, inside the nearest dialog (or body),
@@ -86,18 +90,19 @@ export default function EmojiPicker({ onSelect, className, align = "start", disa
         const below = b.bottom + gap;
         top = below + ht <= h.bottom - pad ? below : Math.max(h.top + pad, h.bottom - ht - pad);
       }
-      setPos({ host, left: left + offX, top: top + offY });
+      if (pop) {
+        pop.style.transform = `translate(${Math.round(left + offX)}px, ${Math.round(top + offY)}px)`;
+      }
+      const below = top > b.top;
+      setPos((prev) => (prev && prev.below === below ? prev : { below }));
     };
+    placeRef.current = place;
     place();
     const raf = requestAnimationFrame(place);
-    window.addEventListener("resize", place);
-    window.addEventListener("scroll", place, true);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener("resize", place);
-      window.removeEventListener("scroll", place, true);
-    };
+    return () => cancelAnimationFrame(raf);
   }, [open, align]);
+
+  useRepositionOnScroll(open, () => placeRef.current?.());
 
   useEffect(() => {
     if (!open) return;
@@ -153,12 +158,20 @@ export default function EmojiPicker({ onSelect, className, align = "start", disa
             ref={popRef}
             style={{
               position: "absolute",
-              left: pos?.left ?? 0,
-              top: pos?.top ?? 0,
+              left: 0,
+              top: 0,
               visibility: pos ? "visible" : "hidden",
               pointerEvents: "auto",
             }}
-            className="popover-enter z-popover w-[264px] max-w-[calc(100vw-16px)] rounded-xl border border-border bg-popover shadow-2xl overflow-hidden"
+            className="z-popover w-[264px] max-w-[calc(100vw-16px)]"
+          >
+          {/* The positioning transform is on the element above; the entrance keyframe runs here. */}
+          <div
+            className={cn(
+              "popover-enter w-full rounded-xl border border-border bg-popover shadow-2xl overflow-hidden",
+              !pos?.below && "popover-enter-up",
+            )}
+            style={{ "--popover-origin": `${pos?.below ? "top" : "bottom"} ${align === "end" ? "right" : "left"}` }}
           >
           <div className="flex items-center gap-0.5 border-b border-border p-1.5 overflow-x-auto custom-scrollbar">
             {EMOJI_CATEGORIES.map((cat, i) => (
@@ -209,6 +222,7 @@ export default function EmojiPicker({ onSelect, className, align = "start", disa
                 </button>
               ))}
             </div>
+          </div>
           </div>
         </div>,
         host,

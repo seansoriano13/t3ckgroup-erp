@@ -9,6 +9,7 @@ import React, {
   forwardRef,
 } from "react";
 import { createPortal } from "react-dom";
+import { useRepositionOnScroll } from "@/hooks/useRepositionOnScroll";
 import { DropdownNestingContext } from "./dropdownNesting";
 import { layerZ } from "@/lib/layers";
 
@@ -44,12 +45,19 @@ const Dropdown = forwardRef(
     ref,
   ) => {
     const [internalIsOpen, setInternalIsOpen] = useState(false);
+    // Render state of a portal popover: the first measurement, and again only when
+    // the menu flips above or below its trigger. Scrolling and resizing never
+    // re-render it; they write the position straight to the element (#1810).
     const [coords, setCoords] = useState(null);
+    const coordsRef = useRef(null);
     // Pixels a portal popover is nudged rightward (negative = left) so it
     // stays inside the viewport. The popover's width is only known once it
     // renders, so this is measured, not computed from the trigger.
-    const [shiftX, setShiftX] = useState(0);
+    const shiftXRef = useRef(0);
     const dropdownRef = useRef(null);
+    // Outer element of a portal popover: it carries the positioning transform,
+    // while popoverRef (inside it) carries the entrance keyframe's transform.
+    const wrapperRef = useRef(null);
     const popoverRef = useRef(null);
 
     // Popover nodes of every Dropdown nested inside this one. Registration
@@ -117,6 +125,8 @@ const Dropdown = forwardRef(
 
       return {
         left: rect.left,
+        rectRight: rect.right,
+        alignEnd: placement.endsWith("end"),
         top: rect.bottom,
         rectTop: rect.top,
         width: rect.width,
@@ -128,26 +138,52 @@ const Dropdown = forwardRef(
       };
     }, [placement]);
 
+    // Writes the position, size and nudge straight to the portal popover.
+    const applyPosition = useCallback((c) => {
+      const wrapper = wrapperRef.current;
+      const popover = popoverRef.current;
+      if (!c || !wrapper || !popover) return;
+      const margin = 12;
+      const write = () => {
+        const x = c.alignEnd ? c.rectRight + shiftXRef.current : c.left + shiftXRef.current;
+        const xPart = c.alignEnd ? `calc(${Math.round(x)}px - 100%)` : `${Math.round(x)}px`;
+        const yPart = c.shouldFlipTop
+          ? `calc(${Math.round(c.rectTop - 6)}px - 100%)`
+          : `${Math.round(c.top + 6)}px`;
+        wrapper.style.transform = `translate(${xPart}, ${yPart})`;
+      };
+      popover.style.maxHeight = `${c.availableHeight}px`;
+      if (matchTriggerWidth) popover.style.minWidth = `${c.width}px`;
+      write();
+      // One measured correction per update, never re-triggered by its own nudge.
+      // The wrapper, not the popover: the entrance keyframe is still scaling that one.
+      const rect = wrapper.getBoundingClientRect();
+      if (rect.width === 0) return; // not laid out (hidden, or no layout engine)
+      const naturalLeft = rect.left - shiftXRef.current;
+      const naturalRight = rect.right - shiftXRef.current;
+      const next = Math.round(
+        naturalRight > c.windowWidth - margin
+          ? Math.min(0, c.windowWidth - margin - naturalRight)
+          : naturalLeft < margin
+            ? margin - naturalLeft
+            : 0,
+      );
+      if (next !== shiftXRef.current) {
+        shiftXRef.current = next;
+        write();
+      }
+    }, [matchTriggerWidth]);
+
     const updateCoords = useCallback(() => {
       const next = computeCoords();
       if (!next) return;
+      coordsRef.current = next;
       setCoords((prev) => {
-        if (
-          prev &&
-          prev.left === next.left &&
-          prev.top === next.top &&
-          prev.rectTop === next.rectTop &&
-          prev.width === next.width &&
-          prev.right === next.right &&
-          prev.windowHeight === next.windowHeight &&
-          prev.shouldFlipTop === next.shouldFlipTop &&
-          prev.availableHeight === next.availableHeight
-        ) {
-          return prev;
-        }
+        if (prev && prev.shouldFlipTop === next.shouldFlipTop) return prev;
         return next;
       });
-    }, [computeCoords]);
+      applyPosition(next);
+    }, [computeCoords, applyPosition]);
 
     const handleToggle = (e) => {
       if (disabled) return;
@@ -171,60 +207,25 @@ const Dropdown = forwardRef(
     useEffect(() => {
       if (isOpen && usePortal) {
         // Also update coords when controlled isOpen changes from outside.
-        // Using requestAnimationFrame avoids calling setState synchronously within the effect body
-        // and prevents cascading renders on mount/update.
         const frameId = requestAnimationFrame(updateCoords);
-        // Reposition on window resize
-        window.addEventListener("resize", updateCoords);
-        // Optional: hide or reposition on scroll
-        const handleScroll = (e) => {
-          // If clicking inside the popover causes scroll, ignore it
-          if (e.target.closest?.(".popover-enter")) return;
-          updateCoords();
-        };
-        // use capture phase to catch scrolls on inner elements like overflow-x-auto
-        window.addEventListener("scroll", handleScroll, true);
-        return () => {
-          cancelAnimationFrame(frameId);
-          window.removeEventListener("resize", updateCoords);
-          window.removeEventListener("scroll", handleScroll, true);
-        };
+        return () => cancelAnimationFrame(frameId);
       }
     }, [isOpen, usePortal, updateCoords]);
 
-    // One correction per open and per real change of coords (resize, scroll),
-    // never re-run by its own shiftX: if the browser lays the popover out so
-    // that the nudge does not move it the way we assume (its width follows the
-    // nudge, the layout viewport differs from window.innerWidth), a correction
-    // that re-triggered itself would loop forever (React error #185).
-    const shiftXRef = useRef(0);
-    useLayoutEffect(() => {
-      shiftXRef.current = shiftX;
-    }, [shiftX]);
+    // If scrolling inside the popover, ignore it.
+    useRepositionOnScroll(isOpen && usePortal, updateCoords, (e) =>
+      e.target.closest?.(".popover-enter"),
+    );
 
+    // Position the popover before it paints: on first render and when it flips.
     useLayoutEffect(() => {
-      if (!isOpen || !usePortal || !coords || !popoverRef.current) return;
-      const margin = 12;
-      const rect = popoverRef.current.getBoundingClientRect();
-      if (rect.width === 0) return; // not laid out (hidden, or no layout engine)
-      // The rect already includes the current shift; work from where the
-      // popover would sit unshifted.
-      const naturalLeft = rect.left - shiftXRef.current;
-      const naturalRight = rect.right - shiftXRef.current;
-      const next =
-        naturalRight > coords.windowWidth - margin
-          ? Math.min(0, coords.windowWidth - margin - naturalRight)
-          : naturalLeft < margin
-            ? margin - naturalLeft
-            : 0;
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- one measured correction, see above
-      setShiftX(Math.round(next));
-    }, [isOpen, usePortal, coords]);
+      if (!isOpen || !usePortal || !coords) return;
+      applyPosition(coordsRef.current ?? coords);
+    }, [isOpen, usePortal, coords, applyPosition]);
 
     // A popover that closes starts from no nudge the next time it opens.
     useEffect(() => {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      if (!isOpen) setShiftX(0);
+      if (!isOpen) shiftXRef.current = 0;
     }, [isOpen]);
 
     useEffect(() => {
@@ -293,6 +294,10 @@ const Dropdown = forwardRef(
       placementClass = "left-0";
     }
 
+    // The menu grows from the corner nearest its trigger (#1772, #1811).
+    const originFor = (above) =>
+      `${above ? "bottom" : "top"} ${placement.endsWith("end") ? "right" : "left"}`;
+
     return (
       <div
         className={`relative ${className}`}
@@ -317,42 +322,48 @@ const Dropdown = forwardRef(
             coords &&
             createPortal(
               <div
-                ref={setPopoverNode}
-                className={popoverClassName}
+                ref={wrapperRef}
                 style={{
                   position: "fixed",
+                  top: 0,
+                  left: 0,
                   zIndex: layerZ("popover"),
-                  top: coords.shouldFlipTop ? "auto" : coords.top + 6,
-                  bottom: coords.shouldFlipTop
-                    ? coords.windowHeight - coords.rectTop + 6
-                    : "auto",
-                  maxHeight: coords.availableHeight,
-                  display: "flex",
-                  flexDirection: "column",
-                  overflow: "hidden",
-                  maxWidth: "calc(100vw - 24px)",
-                  ...(placement.endsWith("end")
-                    ? { right: coords.right - shiftX, left: "auto" }
-                    : { left: coords.left + shiftX, right: "auto" }),
-                  ...(matchTriggerWidth ? { minWidth: coords.width } : {}),
                 }}
               >
-                <DropdownNestingContext.Provider value={nesting}>
-                  {typeof children === "function"
-                    ? children({
-                        close: () =>
-                          isControlled ? onClose?.() : setInternalIsOpen(false),
-                      })
-                    : children}
-                </DropdownNestingContext.Provider>
+                <div
+                  ref={setPopoverNode}
+                  className={`${popoverClassName}${coords.shouldFlipTop ? " popover-enter-up" : ""}`}
+                  style={{
+                    position: "relative",
+                    top: "auto",
+                    right: "auto",
+                    bottom: "auto",
+                    left: "auto",
+                    display: "flex",
+                    flexDirection: "column",
+                    overflow: "hidden",
+                    maxWidth: "calc(100vw - 24px)",
+                    "--popover-origin": originFor(coords.shouldFlipTop),
+                  }}
+                >
+                  <DropdownNestingContext.Provider value={nesting}>
+                    {typeof children === "function"
+                      ? children({
+                          close: () =>
+                            isControlled ? onClose?.() : setInternalIsOpen(false),
+                        })
+                      : children}
+                  </DropdownNestingContext.Provider>
+                </div>
               </div>,
               document.body,
             )
           ) : (
             <div
               ref={setPopoverNode}
-              className={`${popoverClassName} ${placementClass}`}
+              className={`${popoverClassName} ${placementClass}${placement.startsWith("top") ? " popover-enter-up" : ""}`}
               style={{
+                "--popover-origin": originFor(placement.startsWith("top")),
                 maxHeight: "calc(100dvh - 100px)",
                 display: "flex",
                 flexDirection: "column",

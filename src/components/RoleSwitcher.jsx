@@ -1,5 +1,6 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
+import { useRepositionOnScroll } from "@/hooks/useRepositionOnScroll";
 import { useAuth } from "../context/AuthContext";
 import { supabase } from "../lib/supabase";
 import { FlaskConical, ChevronUp } from "lucide-react";
@@ -39,35 +40,27 @@ export default function RoleSwitcher() {
   const [deptSubDeptPairs, setDeptSubDeptPairs] = useState([]);
   const [loadingData, setLoadingData] = useState(true);
 
-  const [coords, setCoords] = useState(null);
   const triggerRef = useRef(null);
   const popoverRef = useRef(null);
 
-  const updateCoords = useCallback(() => {
-    if (!triggerRef.current) return;
+  // The popover sits above the trigger. Its position is written straight to the
+  // element (no state), so a scroll never re-renders it (#1810). The outer
+  // element carries the positioning transform; the entrance keyframe runs on
+  // the inner one, so the two transforms never fight.
+  const applyPosition = useCallback(() => {
+    const node = popoverRef.current;
+    if (!triggerRef.current || !node) return;
     const rect = triggerRef.current.getBoundingClientRect();
-    setCoords({
-      left: rect.left,
-      bottom: window.innerHeight - rect.top + 12,
-      width: Math.max(rect.width, 260),
-    });
+    node.style.transform = `translate(${Math.round(rect.left)}px, calc(${Math.round(rect.top - 12)}px - 100%))`;
   }, []);
 
-  useEffect(() => {
-    if (isOpen) {
-      updateCoords();
-      window.addEventListener("resize", updateCoords);
-      const handleScroll = (e) => {
-        if (e.target?.closest && e.target.closest(".role-switcher-popover")) return;
-        updateCoords();
-      };
-      window.addEventListener("scroll", handleScroll, true);
-      return () => {
-        window.removeEventListener("resize", updateCoords);
-        window.removeEventListener("scroll", handleScroll, true);
-      };
-    }
-  }, [isOpen, updateCoords]);
+  useLayoutEffect(() => {
+    if (isOpen) applyPosition();
+  }, [isOpen, applyPosition]);
+
+  useRepositionOnScroll(isOpen, applyPosition, (e) =>
+    e.target?.closest?.(".role-switcher-popover"),
+  );
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -235,19 +228,19 @@ export default function RoleSwitcher() {
   return (
     <div className="w-full relative z-popover mt-auto">
       {isOpen &&
-        coords &&
         createPortal(
           <div
             ref={popoverRef}
             style={{
               position: "fixed",
-              left: `${coords.left}px`,
-              bottom: `${coords.bottom}px`,
+              top: 0,
+              left: 0,
               width: "260px",
               zIndex: layerZ("popover"),
             }}
-            className="role-switcher-popover bg-card border border-border rounded-xl shadow-2xl animate-in fade-in slide-in-from-bottom-2 duration-300 overflow-visible"
+            className="role-switcher-popover"
           >
+          <div className="popover-enter popover-enter-up bg-card border border-border rounded-xl shadow-2xl overflow-visible" style={{ "--popover-origin": "bottom left" }}>
             {/* Header */}
             <div className="flex items-center justify-between px-5 py-4 bg-card border-b border-mauve-3 rounded-t-xl">
               <div className="flex items-center gap-2">
@@ -378,6 +371,7 @@ export default function RoleSwitcher() {
                 )}
               </Button>
             </div>
+          </div>
           </div>,
           document.body
         )}
@@ -387,9 +381,6 @@ export default function RoleSwitcher() {
         ref={triggerRef}
         variant="outline"
         onClick={() => {
-          if (!isOpen) {
-            updateCoords();
-          }
           setIsOpen(!isOpen);
         }}
         disabled={switching}

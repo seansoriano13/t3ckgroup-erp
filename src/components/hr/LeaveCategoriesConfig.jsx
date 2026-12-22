@@ -205,7 +205,7 @@ export default function LeaveCategoriesConfig() {
                       <Button
                         variant="outline"
                         onClick={() => toggleActive(cat.id, cat.label, cat.is_active)}
-                        className={`h-auto px-2 py-1.5 text-xs font-bold rounded-lg sm:px-3 transition-all ${cat.is_active ? 'bg-destructive/10 text-destructive border-destructive/20 hover:bg-destructive/20' : 'bg-green-3 text-green-11 border-green-6 hover:bg-green-4'}`}
+                        className={`h-auto px-2 py-1.5 text-xs font-bold rounded-lg sm:px-3 ${cat.is_active ? 'bg-destructive/10 text-destructive border-destructive/20 hover:bg-destructive/20' : 'bg-green-3 text-green-11 border-green-6 hover:bg-green-4'}`}
                       >
                         {cat.is_active ? 'Deactivate' : 'Reactivate'}
                       </Button>

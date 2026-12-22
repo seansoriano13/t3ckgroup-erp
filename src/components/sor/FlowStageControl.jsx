@@ -177,7 +177,7 @@ export default function FlowStageControl({ opportunity, onMove, isMoving, blocke
                           }
                         }}
                         className={cn(
-                          "relative flex flex-none items-center justify-center px-6 text-xs font-bold tracking-wider uppercase transition-all duration-200",
+                          "relative flex flex-none items-center justify-center px-6 text-xs font-bold tracking-wider uppercase transition-[filter,opacity,background-color,color,box-shadow] duration-200",
                           isClickable ? "cursor-pointer hover:brightness-110" : "cursor-default",
                           !isUpcoming && isBlockedDestination && "opacity-40 saturate-50",
                           !isUpcoming && isDestination && disabled && "opacity-40 saturate-50",
@@ -203,7 +203,7 @@ export default function FlowStageControl({ opportunity, onMove, isMoving, blocke
                           )}
                         >
                           {isCurrent && (
-                            <div className="size-1.5 shrink-0 animate-pulse rounded-full bg-white" />
+                            <div className="size-1.5 shrink-0 rounded-full bg-white" />
                           )}
                           {s.name}
                         </span>

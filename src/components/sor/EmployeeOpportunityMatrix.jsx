@@ -384,7 +384,7 @@ export default function EmployeeOpportunityMatrix({
               <div
                 key={emp.id}
                 onClick={() => goToEmployee(emp.id)}
-                className="cursor-pointer flex items-center justify-between p-3.5 bg-card hover:bg-mauve-3 border border-border rounded-xl transition-all gap-4"
+                className="cursor-pointer flex items-center justify-between p-3.5 bg-card hover:bg-mauve-3 border border-border rounded-xl transition-[color,background-color,border-color,box-shadow,opacity] gap-4"
               >
                 {/* Left: Rank Badge + Avatar + Name & Subdept */}
                 <div className="flex items-center gap-3.5 min-w-0">

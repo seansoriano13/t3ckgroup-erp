@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Maximize2, X } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { Button } from "./button";
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "./drawer";
 
@@ -18,6 +19,7 @@ import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "./drawer"
  * on the panel itself rather than its first button, so a bare Enter reaches a
  * decision shortcut instead of clicking the crumb.
  *
+ * `instant` skips the slide on opening (a keyboard open); closing still slides.
  * `overModal` lifts it to the `record-drawer` layer, above the record window it is opened from.
  */
 export default function SlideOver({
@@ -34,6 +36,7 @@ export default function SlideOver({
   openFullOnPhone = false,
   headerActions,
   overModal = false,
+  instant = false,
   children,
 }) {
   // A lone record (no list to step through) shows no position count or arrows.
@@ -61,7 +64,7 @@ export default function SlideOver({
 
   return (
     <Drawer open={!!record} onOpenChange={(open) => !open && onClose()}>
-      <DrawerContent layer={overModal ? "record-drawer" : "drawer"} className="w-[560px] max-md:w-full" initialFocus={focusRef}>
+      <DrawerContent layer={overModal ? "record-drawer" : "drawer"} className={cn("w-[560px] max-md:w-full", instant && "duration-0 data-ending-style:duration-300")} initialFocus={focusRef}>
         {current && (
           <div ref={focusRef} tabIndex={-1} className="flex min-h-0 flex-1 flex-col outline-none">
             <div className="flex items-start gap-3 border-b border-border px-6 py-5 max-md:flex-wrap max-md:px-4 max-md:py-4">

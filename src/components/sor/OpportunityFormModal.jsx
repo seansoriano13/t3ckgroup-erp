@@ -1,3 +1,4 @@
+import { scrollIntoViewGently } from "@/utils/scroll";
 import { manilaToday } from "@/lib/manilaDate.js";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -437,7 +438,7 @@ export default function OpportunityFormModal({
       requestAnimationFrame(() => {
         const first = formRef.current?.querySelector("[data-field-error]");
         const box = first?.closest("[data-sor-field]") || first;
-        box?.scrollIntoView?.({ block: "center", behavior: "smooth" });
+        scrollIntoViewGently(box, "center");
       });
       return;
     }
@@ -483,7 +484,7 @@ export default function OpportunityFormModal({
       isPending={isPending}
       submitLabel={isEdit ? "Save changes" : "Register"}
     >
-      <form id={FORM_ID} ref={formRef} noValidate onSubmit={handleSubmit} className="space-y-5 laptop:space-y-3 transition-[padding] duration-300 ease-in-out [&:has([data-state=open])]:pb-64">
+      <form id={FORM_ID} ref={formRef} noValidate onSubmit={handleSubmit} className="space-y-5 laptop:space-y-3 [&:has([data-state=open])]:pb-64">
         {!isEdit && (
           <p className="text-[11px] text-muted-foreground leading-relaxed bg-muted/40 border border-border rounded-xl px-3 py-2.5">
             Register before bid, proposal, or quotation issuance. The

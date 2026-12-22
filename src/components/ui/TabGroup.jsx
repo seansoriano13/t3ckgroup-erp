@@ -71,6 +71,9 @@ export default function TabGroup({
 
   const scrollerRef = useRef(null);
   const [fade, setFade] = useState({ left: false, right: false });
+  // The tab the keyboard last moved to. While it is the active one, its indicator
+  // jumps instead of gliding. A click sets it back to null.
+  const [keyNavTo, setKeyNavTo] = useState(null);
 
   // Edge fade shows only on a side that has more tabs hidden behind it.
   const measure = useCallback(() => {
@@ -265,6 +268,7 @@ export default function TabGroup({
           const next =
             step === "first" ? 0 : step === "last" ? normalised.length - 1 : (i + step + normalised.length) % normalised.length;
           e.preventDefault();
+          setKeyNavTo(normalised[next].value);
           onChange(normalised[next].value);
           e.currentTarget.querySelectorAll('[role="tab"]')[next]?.focus();
         }}
@@ -298,6 +302,8 @@ export default function TabGroup({
                 tabIndex={isActive || (!hasActive && value === normalised[0]?.value) ? 0 : -1}
                 onClick={(e) => {
                   e.preventDefault();
+                  // detail 0 is Enter or Space on a focused tab, not a pointer.
+                  setKeyNavTo(e.detail === 0 ? value : null);
                   onChange(value);
                 }}
                 className={cn(
@@ -315,7 +321,7 @@ export default function TabGroup({
                       "absolute inset-0 z-0",
                       indicatorCls[currentVariant],
                     )}
-                    transition={{ type: "spring", bounce: 0.2, duration: 0.3 }}
+                    transition={keyNavTo === activeTab ? { duration: 0 } : { type: "spring", bounce: 0, duration: 0.2 }}
                   />
                 )}
                 <span className="relative z-10 flex items-center gap-1.5">

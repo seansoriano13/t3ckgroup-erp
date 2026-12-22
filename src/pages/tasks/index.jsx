@@ -1,3 +1,4 @@
+import { scrollIntoViewGently } from "@/utils/scroll";
 import { useState, useEffect, useMemo } from "react";
 import QueryError from "@/components/ui/QueryError";
 import { useSearchParams } from "react-router";
@@ -562,7 +563,7 @@ export default function TasksPage() {
 
               {/* Task Cards */}
               <div
-                className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 md:gap-5 items-stretch transition-all"
+                className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 md:gap-5 items-stretch"
                 style={{ minHeight: totalGroupPages > 1 ? "420px" : "auto" }}
               >
                 {groupTasks.map((task) => (
@@ -590,12 +591,7 @@ export default function TasksPage() {
                       disabled={currentGroupPage === 1}
                       onClick={(e) => {
                         setGroupPage(statusKey, currentGroupPage - 1);
-                        e.target
-                          .closest(".group-container")
-                          ?.scrollIntoView({
-                            behavior: "smooth",
-                            block: "nearest",
-                          });
+                        scrollIntoViewGently(e.target.closest(".group-container"), "nearest");
                       }}
                       aria-label="Previous page"
                       className="h-auto rounded bg-muted/50 px-3 py-1 text-xs font-bold disabled:opacity-30 active:scale-95"
@@ -649,12 +645,7 @@ export default function TasksPage() {
                           aria-current={p === currentGroupPage ? "page" : undefined}
                           onClick={(e) => {
                             setGroupPage(statusKey, p);
-                            e.target
-                              .closest(".group-container")
-                              ?.scrollIntoView({
-                                behavior: "smooth",
-                                block: "nearest",
-                              });
+                            scrollIntoViewGently(e.target.closest(".group-container"), "nearest");
                           }}
                           className={`h-7 w-7 text-xs font-bold ${p === currentGroupPage
                             ? "bg-primary text-primary-foreground border-primary hover:bg-primary"
@@ -671,12 +662,7 @@ export default function TasksPage() {
                       disabled={currentGroupPage === totalGroupPages}
                       onClick={(e) => {
                         setGroupPage(statusKey, currentGroupPage + 1);
-                        e.target
-                          .closest(".group-container")
-                          ?.scrollIntoView({
-                            behavior: "smooth",
-                            block: "nearest",
-                          });
+                        scrollIntoViewGently(e.target.closest(".group-container"), "nearest");
                       }}
                       aria-label="Next page"
                       className="h-auto rounded bg-muted/50 px-3 py-1 text-xs font-bold disabled:opacity-30 active:scale-95"

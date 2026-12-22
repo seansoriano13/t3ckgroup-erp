@@ -333,7 +333,7 @@ export default function ImageCropModal({ file, isOpen, onConfirm, onCancel }) {
             {/* Zoom slider */}
             <div className="flex-1 relative h-1.5 rounded-full bg-mauve-4 overflow-visible">
               <div
-                className="absolute left-0 top-0 h-full rounded-full bg-primary transition-all"
+                className="absolute left-0 top-0 h-full rounded-full bg-primary"
                 style={{ width: `${((zoom - MIN_ZOOM) / (MAX_ZOOM - MIN_ZOOM)) * 100}%` }}
               />
               <Input

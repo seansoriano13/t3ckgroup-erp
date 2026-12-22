@@ -159,7 +159,7 @@ export default function GroupTaskReferences({ task, canEdit = false }) {
   const taken = new Set(references.map((r) => `${r.kind}:${r.recordId}`));
 
   return (
-    <section aria-label="References" className="animate-content-in stagger-1 rounded-xl border border-border bg-card">
+    <section aria-label="References" className="rounded-xl border border-border bg-card">
       <div className="flex items-center justify-between gap-2 px-4 py-2">
         <h4 className="flex items-center gap-2 text-sm font-semibold text-foreground">
           <Link2 className="size-3.5" aria-hidden="true" />

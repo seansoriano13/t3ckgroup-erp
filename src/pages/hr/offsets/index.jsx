@@ -595,7 +595,7 @@ export default function HrLeavesManagerPage() {
         }
         toolbar={toolbar}
       >
-        <div key={activeTab} className="animate-in fade-in duration-200">
+        <div key={activeTab}>
           {view}
         </div>
       </PageShell>

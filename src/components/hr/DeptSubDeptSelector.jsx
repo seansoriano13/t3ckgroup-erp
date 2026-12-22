@@ -175,7 +175,7 @@ export default function DeptSubDeptSelector({
                 onChange={(e) =>
                   onDepartmentChange(e.target.value.toUpperCase())
                 }
-                containerClassName="w-full" className="h-auto bg-card border border-mauve-5 rounded-xl px-3 py-2 text-xs outline-none focus:border-mauve-8 transition-all font-bold"
+                containerClassName="w-full" className="h-auto bg-card border border-mauve-5 rounded-xl px-3 py-2 text-xs outline-none focus:border-mauve-8 transition-[color,background-color,border-color,box-shadow,opacity] font-bold"
               />
             </div>
           )}
@@ -191,7 +191,7 @@ export default function DeptSubDeptSelector({
                 onChange={(e) =>
                   onSubDepartmentChange(e.target.value.toUpperCase())
                 }
-                containerClassName="w-full" className="h-auto bg-card border border-mauve-5 rounded-xl px-3 py-2 text-xs outline-none focus:border-mauve-8 transition-all font-bold"
+                containerClassName="w-full" className="h-auto bg-card border border-mauve-5 rounded-xl px-3 py-2 text-xs outline-none focus:border-mauve-8 transition-[color,background-color,border-color,box-shadow,opacity] font-bold"
               />
             </div>
           )}

@@ -1,3 +1,4 @@
+import { scrollIntoViewGently } from "@/utils/scroll";
 import { useState } from "react";
 import { FilePlus2, Plus, RefreshCw, Trash2, TriangleAlert } from "lucide-react";
 
@@ -69,7 +70,7 @@ export default function OpexReportWindow({ s0, onClose }) {
     });
   const show = (key) => {
     setOpenKeys((prev) => new Set(prev).add(key));
-    requestAnimationFrame(() => document.getElementById(sectionDomId(key))?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    requestAnimationFrame(() => scrollIntoViewGently(document.getElementById(sectionDomId(key)), "start"));
   };
 
   const crumbs = ["OPEX Report", s0];

@@ -135,7 +135,7 @@ describe("ApprovalTable", () => {
 
         await user.click(screen.getByText("Patch the firewall"))
 
-        expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: tasks[1].id }))
+        expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: tasks[1].id }), { keyboard: false })
     })
 
     it("flags a task nobody has looked at for two days", () => {
@@ -159,7 +159,7 @@ describe("ApprovalTable", () => {
         await user.keyboard("j")
         await user.keyboard("{Enter}")
 
-        expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: tasks[1].id }))
+        expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: tasks[1].id }), { keyboard: true })
     })
 
     it("walks back on K and stays put at the top", async () => {
@@ -170,7 +170,7 @@ describe("ApprovalTable", () => {
         await user.keyboard("jkk")
         await user.keyboard("{Enter}")
 
-        expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: tasks[0].id }))
+        expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: tasks[0].id }), { keyboard: true })
     })
 
     it("leaves the keys alone while the review sheet has them", async () => {

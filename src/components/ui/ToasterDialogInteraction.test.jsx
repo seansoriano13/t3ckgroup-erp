@@ -79,7 +79,7 @@ describe("toasts raised while a modal Dialog is open (#175)", () => {
     // into its dismissed/invisible state — not that it vanished outright.
     const toastCard = message.closest(".pointer-events-auto");
     await waitFor(() => {
-      expect(toastCard.className).toMatch(/animate-out/);
+      expect(toastCard).toHaveClass("opacity-0");
     });
   });
 
@@ -102,7 +102,7 @@ describe("toasts raised while a modal Dialog is open (#175)", () => {
     expect(onConfirm).toHaveBeenCalledTimes(1);
     const toastCard = message.closest(".pointer-events-auto");
     await waitFor(() => {
-      expect(toastCard.className).toMatch(/animate-out/);
+      expect(toastCard).toHaveClass("opacity-0");
     });
   });
 
@@ -125,7 +125,7 @@ describe("toasts raised while a modal Dialog is open (#175)", () => {
     expect(onConfirm).not.toHaveBeenCalled();
     const toastCard = message.closest(".pointer-events-auto");
     await waitFor(() => {
-      expect(toastCard.className).toMatch(/animate-out/);
+      expect(toastCard).toHaveClass("opacity-0");
     });
   });
 

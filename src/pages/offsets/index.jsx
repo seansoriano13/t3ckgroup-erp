@@ -261,7 +261,7 @@ export default function EmployeeLeavesPage() {
         <div className="mb-3">{balances}</div>
 
         {activeTab === 'calendar' && (
-          <div className="animate-in fade-in duration-300">
+          <div>
             <Calendar presetLayers={TIME_OFF_OVERTIME_LAYERS} onWithdraw={handleWithdrawFromCalendar} />
           </div>
         )}

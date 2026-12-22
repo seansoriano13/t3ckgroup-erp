@@ -50,7 +50,7 @@ function FAQItem({ question, answer, isOpen, onToggle, hasRoleCustom, searchTerm
   const lines = answer.split("\n");
   return (
     <div
-      className={`border border-border rounded-xl overflow-hidden transition-all duration-200 ${
+      className={`border border-border rounded-xl overflow-hidden transition-[color,background-color,border-color,box-shadow,opacity] ${
         isOpen ? "bg-card shadow-sm" : "bg-card hover:bg-muted/40"
       }`}
     >

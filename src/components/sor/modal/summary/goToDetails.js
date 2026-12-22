@@ -1,3 +1,4 @@
+import { scrollIntoViewGently } from "@/utils/scroll";
 import toast from "react-hot-toast";
 
 export const TEAM_SECTION_ID = "sor-team-assignees";
@@ -17,6 +18,6 @@ export async function goToDetails(p, scroll = defaultScroll) {
 
 function defaultScroll() {
   requestAnimationFrame(() =>
-    document.getElementById(TEAM_SECTION_ID)?.scrollIntoView({ behavior: "smooth", block: "center" }),
+    scrollIntoViewGently(document.getElementById(TEAM_SECTION_ID), "center"),
   );
 }

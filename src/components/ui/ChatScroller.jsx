@@ -1,3 +1,4 @@
+import { scrollToGently } from "@/utils/scroll";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowDown } from "lucide-react";
 import toast from "react-hot-toast";
@@ -170,7 +171,7 @@ export default function ChatScroller({
 
   const jumpToNewest = () => {
     const el = scrollRef.current;
-    if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    if (el) scrollToGently(el, { top: el.scrollHeight });
   };
 
   return (

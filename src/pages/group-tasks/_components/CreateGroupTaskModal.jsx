@@ -368,7 +368,7 @@ export default function CreateGroupTaskModal({
         <DialogContent
           showCloseButton={false}
           layer="record"
-          className={`p-0 gap-0 flex flex-col transition-all duration-300 overflow-hidden ${
+          className={`p-0 gap-0 flex flex-col overflow-hidden ${
             isExpanded
               ? // Same override set the detail modal already uses — the bare
                 // utilities lose to DialogContent's own centering classes.

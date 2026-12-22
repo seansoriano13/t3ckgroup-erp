@@ -219,7 +219,7 @@
 
   /* PROPERTY PILL */
   .property-pill {
-    @apply flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border border-border bg-card text-muted-foreground text-[12px] font-medium transition-all hover:bg-muted hover:text-foreground cursor-pointer;
+    @apply flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border border-border bg-card text-muted-foreground text-[12px] font-medium transition-[color,background-color,border-color,box-shadow] hover:bg-muted hover:text-foreground cursor-pointer;
   }
 
   .property-pill.active {
@@ -294,7 +294,7 @@
   line-height: 2rem !important;
   margin: 0.2rem !important;
   border-radius: 8px !important;
-  transition: all 0.2s ease;
+  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -329,7 +329,27 @@
 
 .react-datepicker-popper {
   z-index: var(--z-index-popover) !important;
-  animation: popover-in 0.15s ease-out;
+}
+
+/* The popper is positioned with a transform, so the entrance runs on the calendar inside it.
+   It grows from the edge or corner nearest its input (#1772). */
+.react-datepicker-popper .react-datepicker {
+  --popper-x: center;
+  animation: popover-in 0.15s var(--ease-out-expo);
+  transform-origin: top var(--popper-x);
+}
+
+.react-datepicker-popper[data-placement^="top"] .react-datepicker {
+  animation-name: popover-in-up;
+  transform-origin: bottom var(--popper-x);
+}
+
+.react-datepicker-popper[data-placement$="-start"] .react-datepicker {
+  --popper-x: left;
+}
+
+.react-datepicker-popper[data-placement$="-end"] .react-datepicker {
+  --popper-x: right;
 }
 
 .react-datepicker__triangle {
@@ -410,7 +430,7 @@
   line-height: 34px !important;
   font-size: 0.75rem !important;
   color: var(--mauve-11) !important;
-  transition: all 0.2s ease !important;
+  transition: color 0.2s ease, background-color 0.2s ease !important;
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -451,41 +471,6 @@
 }
 
 /* --- ANIMATIONS --- */
-@keyframes success-pop {
-  0% {
-    transform: scale(0.4);
-    opacity: 0;
-  }
-
-  60% {
-    transform: scale(1.3);
-    opacity: 1;
-  }
-
-  100% {
-    transform: scale(1);
-    opacity: 1;
-  }
-}
-
-@keyframes check-flash {
-  0% {
-    background-color: var(--green-a4);
-  }
-
-  100% {
-    background-color: transparent;
-  }
-}
-
-.animate-success-pop {
-  animation: success-pop 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
-}
-
-.animate-check-flash {
-  animation: check-flash 0.6s ease-out forwards;
-}
-
 /* --- POPOVER / EXPAND ANIMATIONS --- */
 @keyframes popover-in {
   from {
@@ -499,8 +484,29 @@
   }
 }
 
+/* Upward menus (opened above their trigger) rise out of it instead of dropping toward it (#1773). */
+@keyframes popover-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.97);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Menus grow from the corner nearest their trigger. A Base UI popup supplies --transform-origin; the shared
+   Dropdown and the other hand-placed menus set --popover-origin from their side and alignment (#1772). */
 .popover-enter {
-  animation: popover-in 0.15s ease-out;
+  animation: popover-in 0.15s var(--ease-out-expo);
+  transform-origin: var(--transform-origin, var(--popover-origin, top left));
+}
+
+.popover-enter-up {
+  animation-name: popover-in-up;
+  transform-origin: var(--transform-origin, var(--popover-origin, bottom left));
 }
 
 @keyframes slide-down-in {
@@ -519,22 +525,6 @@
   animation: slide-down-in 0.2s ease-out;
 }
 
-@keyframes modal-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px) scale(0.96);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-.modal-enter {
-  animation: modal-in 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
 @keyframes content-in {
   from {
     opacity: 0;
@@ -548,23 +538,7 @@
 }
 
 .animate-content-in {
-  animation: content-in 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.stagger-1 {
-  animation-delay: 0.1s;
-}
-
-.stagger-2 {
-  animation-delay: 0.15s;
-}
-
-.stagger-3 {
-  animation-delay: 0.2s;
-}
-
-.stagger-4 {
-  animation-delay: 0.25s;
+  animation: content-in 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 /* --- SCROLLBAR UTILITIES --- */
@@ -700,7 +674,7 @@
      spills over whatever sits beside the panel. */
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 0fr;
-  transition: grid-template-rows 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: grid-template-rows 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .reveal[data-open="true"] {
@@ -754,20 +728,124 @@
   transition-delay: 0.06s;
 }
 
+/* Added to <html> for one frame while the theme class swaps, so the whole page
+   changes colour at once instead of fading element by element. */
+.no-transition,
+.no-transition *,
+.no-transition *::before,
+.no-transition *::after {
+  transition: none !important;
+}
+
 /*
-  Respect a system-level request for less motion. Applies to everything, not
-  just the reveal above — this app had no such guard, and the modal, popover
-  and stagger animations all ignored it.
+  A system-level request for less motion: keep short fades and colour changes,
+  drop everything that moves (#1780).
+
+  Transitions are limited to opacity and colours, so a changed translate, scale
+  or height applies at once. Entrance keyframes lose their offsets the same way.
+  framer-motion does its half through MotionConfig in main.jsx.
 */
 @media (prefers-reduced-motion: reduce) {
 
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-property: opacity, color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, box-shadow !important;
     scroll-behavior: auto !important;
+    /* tw-animate-css: animate-in / animate-out keep only their opacity. */
+    --tw-enter-translate-x: 0 !important;
+    --tw-enter-translate-y: 0 !important;
+    --tw-enter-scale: 1 !important;
+    --tw-enter-rotate: 0 !important;
+    --tw-exit-translate-x: 0 !important;
+    --tw-exit-translate-y: 0 !important;
+    --tw-exit-scale: 1 !important;
+    --tw-exit-rotate: 0 !important;
+  }
+
+  /*
+    Long Tailwind durations are cut to 150ms. Only a plain `duration-N` class is
+    matched (a variant such as md:duration-300 has a colon before it, and an
+    arbitrary duration-[...] is a deliberate value such as the 3s highlight
+    fade), and `duration-0` stays 0. The utility sets --tw-duration itself, so an
+    element that has no duration today never gets one.
+  */
+  [class^="duration-"]:not([class^="duration-0"]):not([class^="duration-["]),
+  [class*=" duration-"]:not([class*=" duration-0"]):not([class*=" duration-["]) {
+    transition-duration: min(var(--tw-duration, 150ms), 150ms) !important;
+  }
+
+  /* The same cap for tw-animate-css entrances and exits. */
+  .animate-in,
+  .animate-out {
+    animation-duration: min(var(--tw-animation-duration, var(--tw-duration, 0.15s)), 0.15s) !important;
+  }
+
+  /* Still "transitions" so transitionend fires: the panels lift their clip on it. */
+  .reveal {
+    transition-property: grid-template-rows !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .reveal-body {
+    transform: none;
+  }
+
+  /* Dialogs, drawers and tooltips fade in place instead of growing or sliding. */
+  [data-starting-style],
+  [data-ending-style] {
+    scale: none !important;
+  }
+
+  [data-slot="dialog-content"]:is([data-starting-style], [data-ending-style]) {
+    transform: none !important;
+  }
+
+  [data-slot="drawer-content"],
+  [data-slot="dialog-content"] {
+    transition-duration: 0.15s !important;
+  }
+
+  [data-slot="drawer-content"]:is([data-starting-style], [data-ending-style]) {
+    translate: none !important;
+    opacity: 0 !important;
+  }
+
+  /* A loading spinner still has to show that something is happening: it fades. */
+  .animate-spin,
+  .animate-ping,
+  .animate-bounce {
+    animation: calm-pulse 2s ease-in-out infinite !important;
+  }
+
+  @keyframes calm-pulse {
+    50% {
+      opacity: 0.4;
+    }
+  }
+
+  @keyframes popover-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes popover-in-up {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes slide-down-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes content-in {
+    from {
+      opacity: 0;
+    }
   }
 }
 
