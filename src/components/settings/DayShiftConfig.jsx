@@ -4,6 +4,7 @@ import toast from "react-hot-toast";
 import { dayShiftService } from "../../services/dayShiftService";
 import { useAuth } from "../../context/AuthContext";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import PageLoading from "@/components/ui/PageLoading";
 import SettingsCard from "./SettingsCard";
 
@@ -57,21 +58,13 @@ function DayShiftRow({ day, onSave, isPending }) {
           className="disabled:opacity-40"
         />
       </div>
-      <div
-        role="switch"
-        aria-checked={day.isWorkingDay}
+      <Switch
+        checked={!!day.isWorkingDay}
+        disabled={isPending}
+        onCheckedChange={(checked) => onSave(day.weekday, { isWorkingDay: checked })}
         aria-label={`${WEEKDAY_LABELS[day.weekday]} is a working day`}
-        onClick={() => !isPending && onSave(day.weekday, { isWorkingDay: !day.isWorkingDay })}
-        className={`w-11 h-6 rounded-full relative cursor-pointer transition-all duration-200 shrink-0 ${
-          day.isWorkingDay ? "bg-primary shadow-sm" : "bg-mauve-5"
-        } ${isPending ? "opacity-50 cursor-not-allowed" : ""}`}
-      >
-        <div
-          className={`absolute top-1 bg-mauve-1 w-4 h-4 rounded-full shadow transition-all duration-200 ${
-            day.isWorkingDay ? "right-1" : "left-1"
-          }`}
-        />
-      </div>
+        className="shrink-0"
+      />
     </div>
   );
 }

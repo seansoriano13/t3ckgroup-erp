@@ -1,3 +1,4 @@
+import { scrollToGently } from "@/utils/scroll";
 import { useEffect, useRef, useState } from "react";
 import {
   Archive,
@@ -104,9 +105,8 @@ export default function SorModalHeader({
         if (!chevron || !scroller) return;
         const c = chevron.getBoundingClientRect();
         const s = scroller.getBoundingClientRect();
-        scroller.scrollTo({
+        scrollToGently(scroller, {
           left: scroller.scrollLeft + (c.left - s.left) - (s.width - c.width) / 2,
-          behavior: "smooth",
         });
       });
     });

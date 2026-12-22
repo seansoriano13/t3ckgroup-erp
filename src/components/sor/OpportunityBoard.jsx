@@ -296,7 +296,7 @@ export default function OpportunityBoard({
         usePortal={true}
         trigger={({ isOpen }) => (
           <div
-            className={`flex h-9 min-w-[180px] cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 text-sm font-bold transition-all ${isOpen ? "border-mauve-7 bg-muted" : "border-border bg-card hover:border-border/80"
+            className={`flex h-9 min-w-[180px] cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 text-sm font-bold transition-[color,background-color,border-color,box-shadow,opacity] ${isOpen ? "border-mauve-7 bg-muted" : "border-border bg-card hover:border-border/80"
               }`}
           >
             <span className="truncate">
@@ -517,7 +517,7 @@ function BoardColumn({
           e.preventDefault();
           onDrop();
         }}
-        className={`flex h-full min-h-0 flex-1 flex-col rounded-2xl border bg-mauve-2 transition-all ${isDragTarget
+        className={`flex h-full min-h-0 flex-1 flex-col rounded-2xl border bg-mauve-2 transition-[color,background-color,border-color,box-shadow,opacity] ${isDragTarget
             ? "border-primary/60 ring-2 ring-primary/20"
             : "border-mauve-4"
           } ${dimmed ? "opacity-40" : ""}`}

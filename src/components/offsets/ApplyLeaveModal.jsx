@@ -1,3 +1,4 @@
+import { scrollIntoViewGently } from "@/utils/scroll";
 import React, { useState, useMemo, useEffect } from 'react';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import ModalShell from '@/components/ui/ModalShell';
@@ -64,7 +65,7 @@ const SUBMIT_LABEL = {
 
 function scrollToField(name) {
   const el = document.querySelector(`[data-field="${name}"]`);
-  el?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+  scrollIntoViewGently(el, 'center');
 }
 
 /**

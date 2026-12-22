@@ -25,7 +25,7 @@ function RemarksField({ remarks, setRemarks, timelineMessageRef, className }) {
           }
         }}
         placeholder="Leave feedback for the employee..."
-        className="w-full bg-card border border-border text-foreground rounded-xl p-3 outline-none transition-all h-20 resize-none text-[13px] shadow-sm"
+        className="w-full bg-card border border-border text-foreground rounded-xl p-3 outline-none transition-[color,background-color,border-color,box-shadow,opacity] h-20 resize-none text-[13px] shadow-sm"
       />
     </div>
   )

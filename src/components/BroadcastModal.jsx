@@ -6,6 +6,7 @@ import { employeeService } from "../services/employeeService";
 import MentionTextarea from "./ui/MentionTextarea";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import {
   Megaphone,
   Rocket,
@@ -239,7 +240,7 @@ export default function BroadcastModal({ isOpen, onClose }) {
 
             {/* Textarea */}
             <MentionTextarea
-              className="w-full bg-muted/30 border border-border rounded-xl p-3.5 text-sm text-foreground placeholder:text-muted-foreground/50 focus:border-mauve-7 focus:outline-none focus:ring-1 ring-mauve-7 min-h-[110px] resize-none transition-all custom-scrollbar"
+              className="w-full bg-muted/30 border border-border rounded-xl p-3.5 text-sm text-foreground placeholder:text-muted-foreground/50 focus:border-mauve-7 focus:outline-none focus:ring-1 ring-mauve-7 min-h-[110px] resize-none transition-[border-color,box-shadow] custom-scrollbar"
               placeholder="What's new? Announce a feature, fix, or important notice to the entire team…"
               value={content}
               onChange={setContent}
@@ -265,7 +266,7 @@ export default function BroadcastModal({ isOpen, onClose }) {
                     type="button"
                     variant="outline"
                     onClick={() => setType(opt.value)}
-                    className={`h-auto flex flex-col items-start gap-1 p-3 rounded-xl text-left transition-all ${
+                    className={`h-auto flex flex-col items-start gap-1 p-3 rounded-xl text-left transition-[color,background-color,border-color,box-shadow] ${
                       isSelected
                         ? `${opt.bg}`
                         : "bg-muted/20 border-border hover:bg-muted/40"
@@ -357,27 +358,19 @@ export default function BroadcastModal({ isOpen, onClose }) {
                         className="flex gap-3 bg-muted/20 border border-border/60 rounded-xl p-3 group/item hover:bg-muted/30 transition-colors"
                       >
                         {/* Toggle */}
-                        <Button
-                          variant="ghost"
-                          onClick={() =>
+                        <Switch
+                          size="sm"
+                          checked={!!update.is_active}
+                          onCheckedChange={(checked) =>
                             toggleMutation.mutate({
                               id: update.id,
-                              isActive: !update.is_active,
+                              isActive: checked,
                             })
                           }
-                          className={`h-5 w-9 p-0 mt-0.5 rounded-full shrink-0 relative transition-colors ${
-                            update.is_active
-                              ? "bg-green-9 hover:bg-green-9"
-                              : "bg-muted-foreground/30 hover:bg-muted-foreground/30"
-                          }`}
+                          aria-label="Active"
                           title={update.is_active ? "Deactivate" : "Activate"}
-                        >
-                          <div
-                            className={`w-3.5 h-3.5 bg-white rounded-full absolute top-[3px] transition-all shadow-sm ${
-                              update.is_active ? "left-[18px]" : "left-[3px]"
-                            }`}
-                          />
-                        </Button>
+                          className="mt-0.5 data-checked:bg-green-9"
+                        />
 
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center justify-between gap-2 mb-1.5">
@@ -467,7 +460,7 @@ export default function BroadcastModal({ isOpen, onClose }) {
                                       onClick={() =>
                                         setInlineEditType(opt.value)
                                       }
-                                      className={`h-auto flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold transition-all ${
+                                      className={`h-auto flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold transition-[color,background-color,border-color] ${
                                         inlineEditType === opt.value
                                           ? `${opt.bg} ${opt.color}`
                                           : "bg-muted/20 border-border text-muted-foreground hover:bg-muted/40"
@@ -489,7 +482,7 @@ export default function BroadcastModal({ isOpen, onClose }) {
                                   <Button
                                     variant="ghost"
                                     onClick={() => setInlineEditId(null)}
-                                    className="h-auto px-3 py-1 rounded-lg text-[10px] font-bold text-muted-foreground hover:bg-muted/80 transition-all"
+                                    className="h-auto px-3 py-1 rounded-lg text-[10px] font-bold text-muted-foreground hover:bg-muted/80 transition-colors"
                                   >
                                     Cancel
                                   </Button>
@@ -513,7 +506,7 @@ export default function BroadcastModal({ isOpen, onClose }) {
                                         },
                                       );
                                     }}
-                                    className="h-auto px-3 py-1.5 rounded-lg text-[10px] font-black bg-primary text-white hover:bg-primary/90 transition-all flex items-center gap-1 disabled:opacity-50"
+                                    className="h-auto px-3 py-1.5 rounded-lg text-[10px] font-black bg-primary text-white hover:bg-primary/90 transition-colors flex items-center gap-1 disabled:opacity-50"
                                   >
                                     {editMutation.isPending ? (
                                       <Spinner size="sm" />

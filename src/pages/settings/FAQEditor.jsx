@@ -84,7 +84,7 @@ function CategoryItem({ cat, isActive, onClick, onDelete, onLabelChange }) {
           onClick();
         }
       }}
-      className={`group flex items-center gap-2.5 px-3 py-2 rounded-lg cursor-pointer transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring/50 max-md:min-h-10 max-md:shrink-0 max-md:border max-md:border-border ${
+      className={`group flex items-center gap-2.5 px-3 py-2 rounded-lg cursor-pointer transition-[color,background-color,border-color,box-shadow,opacity] outline-none focus-visible:ring-2 focus-visible:ring-ring/50 max-md:min-h-10 max-md:shrink-0 max-md:border max-md:border-border ${
         isActive
           ? "bg-muted text-foreground"
           : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
@@ -176,7 +176,7 @@ function FAQItemEditor({ item, onUpdate, onDelete }) {
   const customCount = ROLES.filter((r) => !isShared(r.key)).length;
 
   return (
-    <div className="border border-border rounded-xl overflow-hidden bg-card group/item transition-all hover:shadow-sm">
+    <div className="border border-border rounded-xl overflow-hidden bg-card group/item transition-[color,background-color,border-color,box-shadow,opacity] hover:shadow-sm">
       {/* Question row */}
       <div className="flex items-start gap-2 px-4 py-3">
         <Button
