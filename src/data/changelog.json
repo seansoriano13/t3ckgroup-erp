@@ -1,6 +1,19 @@
 [
     {
         "date": "2026-12-22",
+        "time": "21:14",
+        "title": "Short deliveries keep what's still owed",
+        "version": "1.91.0",
+        "modules": [
+            "purchasing"
+        ],
+        "changes": [
+            "When the Warehouse records that fewer items arrived than the slip says, the PO line now shows the missing items as still to deliver. Before, it showed nothing left, and a slip for the missing items got an over-claim warning.",
+            "A line the Warehouse rated NA and Technical then passed as good now counts as delivered, the same as in Order Monitoring."
+        ]
+    },
+    {
+        "date": "2026-12-22",
         "time": "16:41",
         "title": "Saves go out once",
         "version": "1.90.0",
