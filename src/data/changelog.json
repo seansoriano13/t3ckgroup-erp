@@ -1,6 +1,16 @@
 [
     {
         "date": "2026-12-22",
+        "time": "16:19",
+        "title": "Saves go out once",
+        "version": "1.88.0",
+        "changes": [
+            "When the server is slow, a save is no longer sent a second or third time. Before, a slow save could make a duplicate leave request, sign-off or log.",
+            "If a save takes too long, the message now says it may still have gone through, so you can refresh and check before trying again."
+        ]
+    },
+    {
+        "date": "2026-12-22",
         "time": "15:30",
         "title": "Faster Odoo lookups and correct stock per warehouse",
         "version": "1.87.0",
