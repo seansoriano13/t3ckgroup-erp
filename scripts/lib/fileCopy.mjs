@@ -3,7 +3,7 @@
  * `files/index.json.enc` is the locked list of what each key is and where the app uses it. It only grows,
  * and it is saved before anything is copied, so a run that stops half way leaves no file nobody can place.
  */
-import { lockBytesAsync, sha256, unlockBytes } from "./backupLock.mjs"
+import { lockBytesAsync, sha256, unlockBytes, unlockBytesAsync } from "./backupLock.mjs"
 import { SafeError } from "./backupSettings.mjs"
 
 export const INDEX_KEY = "files/index.json.enc"
@@ -56,59 +56,101 @@ export async function runFileCopy({ store, passphrase, files, download, concurre
 
   let saving = Promise.resolve()
   const save = () => {
-    saving = saving.then(async () => store.put(INDEX_KEY, await lockBytesAsync(Buffer.from(JSON.stringify(index)), passphrase)))
+    saving = saving.catch(() => {}).then(async () => store.put(INDEX_KEY, await lockBytesAsync(Buffer.from(JSON.stringify(index)), passphrase)))
     return saving
   }
   const today = now.toISOString().slice(0, 10)
   if (addToIndex(index, files, today) || !stored.has(INDEX_KEY)) await save()
 
-  const missing = files.filter((file) => !stored.has(file.key))
-  const of = (list, source) => list.filter((f) => f.source === source).length
-  log(`Files at the sources: ${of(files, "supabase")} in Supabase, ${of(files, "cloudinary")} on Cloudinary.`)
-  log(`Already copied: ${files.length - missing.length}. To copy: ${missing.length}.`)
-
-  const copied = { supabase: { files: 0, bytes: 0 }, cloudinary: { files: 0, bytes: 0 } }
-  const failures = new Map()
-  let next = 0
-  let done = 0
-  let stop = null
-  const worker = async () => {
-    while (next < missing.length && !stop) {
-      const file = missing[next++]
-      try {
-        let got
+  let changed = 0
+  /** Saves now and then, so a run that is killed has little to read back. */
+  const noteChange = async () => {
+    if (++changed % SAVE_EVERY === 0) await save()
+  }
+  /** `concurrency` at a time. A throw is the storage itself failing: the rest would fail too. */
+  const inParallel = async (items, work) => {
+    let next = 0
+    let stop = null
+    const worker = async () => {
+      while (next < items.length && !stop) {
         try {
-          got = await download(file)
+          await work(items[next++])
         } catch (error) {
-          const reason = `${file.source}, ${error.reason ?? "no answer"}`
-          failures.set(reason, (failures.get(reason) ?? 0) + 1)
-          continue
+          stop ??= error
         }
-        await store.put(file.key, await lockBytesAsync(got.bytes, passphrase))
-        Object.assign(index.files[file.key], { size: got.bytes.length, type: got.type ?? null, sha256: sha256(got.bytes) })
-        delete index.files[file.key].lost
-        copied[file.source].files++
-        copied[file.source].bytes += got.bytes.length
-        if (++done % SAVE_EVERY === 0) {
-          await save()
-          log(`Copied ${done} of ${missing.length}.`)
-        }
-      } catch (error) {
-        stop ??= error // the storage itself failed: the rest would fail too
       }
     }
+    await Promise.all(Array.from({ length: concurrency }, worker))
+    if (stop) throw stop
   }
-  await Promise.all(Array.from({ length: concurrency }, worker))
-  if (stop) throw stop
+
+  const unreadable = new Set()
+  const copied = { supabase: { files: 0, bytes: 0 }, cloudinary: { files: 0, bytes: 0 } }
+  const failures = new Map()
+  let missing = []
+  let done = 0
+
+  /** A run that was cut off leaves stored copies the index has no checksum for: read them back. */
+  const fillIn = async ([key, entry]) => {
+    const locked = await store.get(key)
+    let plain
+    try {
+      plain = await unlockBytesAsync(locked, passphrase)
+    } catch {
+      plain = null
+    }
+    if (!plain || (entry.size !== null && plain.length !== entry.size)) return void unreadable.add(key)
+    Object.assign(entry, { size: plain.length, sha256: sha256(plain) })
+    await noteChange()
+  }
+
+  const copy = async (file) => {
+    let got
+    try {
+      got = await download(file)
+    } catch (error) {
+      const reason = `${file.source}, ${error.reason ?? "no answer"}`
+      failures.set(reason, (failures.get(reason) ?? 0) + 1)
+      return
+    }
+    await store.put(file.key, await lockBytesAsync(got.bytes, passphrase))
+    Object.assign(index.files[file.key], { size: got.bytes.length, type: got.type ?? null, sha256: sha256(got.bytes) })
+    delete index.files[file.key].lost
+    stored.add(file.key)
+    unreadable.delete(file.key)
+    copied[file.source].files++
+    copied[file.source].bytes += got.bytes.length
+    await noteChange()
+    if (++done % SAVE_EVERY === 0) log(`Copied ${done} of ${missing.length}.`)
+  }
+
+  try {
+    const unchecked = Object.entries(index.files).filter(([key, entry]) => stored.has(key) && !entry.sha256)
+    await inParallel(unchecked, fillIn)
+    if (unchecked.length) log(`Stored copies read back: ${unchecked.length}. Cannot be opened: ${unreadable.size}.`)
+    // A copy that cannot be opened is no copy.
+    for (const key of unreadable) stored.delete(key)
+
+    missing = files.filter((file) => !stored.has(file.key))
+    const of = (list, source) => list.filter((f) => f.source === source).length
+    log(`Files at the sources: ${of(files, "supabase")} in Supabase, ${of(files, "cloudinary")} on Cloudinary.`)
+    log(`Already copied: ${files.length - missing.length}. To copy: ${missing.length}.`)
+    await inParallel(missing, copy)
+  } catch (error) {
+    await save().catch(() => {}) // keep what was learnt; the first failure is the one to report
+    throw error
+  }
 
   // The index against storage, not only against today's sources: what left the app can still be missing.
   const current = new Set(files.map((file) => file.key))
-  const gone = Object.entries(index.files).filter(([key]) => !stored.has(key) && !current.has(key)).map(([, entry]) => entry)
-  const copiedThenGone = gone.filter((entry) => entry.sha256).length
-  const reported = gone.filter((entry) => !entry.sha256 && entry.lost).length
-  const neverCopied = gone.filter((entry) => !entry.sha256 && !entry.lost)
+  const gone = Object.entries(index.files).filter(([key]) => !stored.has(key) && !current.has(key))
+  const wasCopied = ([key, entry]) => entry.sha256 || unreadable.has(key)
+  const copiedThenGone = gone.filter(wasCopied).length
+  const neverStored = gone.filter((item) => !wasCopied(item)).map(([, entry]) => entry)
+  const reported = neverStored.filter((entry) => entry.lost).length
+  const neverCopied = neverStored.filter((entry) => !entry.lost)
   for (const entry of neverCopied) entry.lost = today // said once, so the daily alarm keeps meaning something
-  if (done || neverCopied.length) await save()
+  if (changed || neverCopied.length) await save()
   if (reported) log(`Never copied and no longer in the app, reported before: ${reported}.`)
 
   for (const [source, { files: n, bytes }] of Object.entries(copied)) log(`Copied from ${source}: ${n} files, ${bytes} bytes.`)

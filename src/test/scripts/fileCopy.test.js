@@ -137,3 +137,72 @@ describe("files left out", { timeout: 60000 }, () => {
     expect(log.mock.calls.join("\n")).toContain("Never copied and no longer in the app, reported before: 1.")
   })
 })
+
+describe("checksums after a stop", { timeout: 60000 }, () => {
+  const file = (name) => supabaseFiles([stored(name)])[0]
+  const one = { concurrency: 1 }
+  const cutOffAfter = (store, uploads, indexSaves = Infinity) => {
+    const put = store.put.getMockImplementation()
+    let files = 0
+    let saves = 0
+    store.put.mockImplementation(async (key, body) => {
+      if (key === INDEX_KEY && ++saves > indexSaves) throw new Error("save failed")
+      if (key.startsWith("files/") && key !== INDEX_KEY && ++files > uploads) throw new Error("cut off")
+      return put(key, body)
+    })
+  }
+  /** As a killed run leaves it: the copies are stored, the index never heard. */
+  const forget = (store) => {
+    const index = indexOf(store)
+    for (const entry of Object.values(index.files)) {
+      delete entry.sha256
+      entry.size = null
+    }
+    store.objects.set(INDEX_KEY, lockBytes(Buffer.from(JSON.stringify(index)), PASS))
+  }
+
+  it("saves what was copied when the storage fails", async () => {
+    const store = memoryStore()
+    cutOffAfter(store, 1)
+    await expect(run(store, [file("a.pdf"), file("b.pdf")], downloader(), one)).rejects.toThrow("cut off")
+    expect(indexOf(store).files[file("a.pdf").key].sha256).toHaveLength(64)
+  })
+
+  it("keeps the first error when saving fails too", async () => {
+    const store = memoryStore()
+    cutOffAfter(store, 1, 1)
+    await expect(run(store, [file("a.pdf"), file("b.pdf")], downloader(), one)).rejects.toThrow("cut off")
+  })
+
+  it("reads stored copies back to fill in what the index lacks, gone from the app or not", async () => {
+    const store = memoryStore()
+    await run(store, sources())
+    const before = indexOf(store).files
+    forget(store)
+    const download = downloader()
+    await run(store, sources().slice(1), download)
+    expect(download).not.toHaveBeenCalled()
+    for (const [key, entry] of Object.entries(indexOf(store).files)) {
+      expect(entry).toMatchObject({ sha256: before[key].sha256, size: before[key].size })
+    }
+  })
+
+  it("copies again a stored copy that cannot be opened", async () => {
+    const store = memoryStore()
+    await run(store, [file("a.pdf")])
+    forget(store)
+    store.objects.set(file("a.pdf").key, Buffer.from("cut off half way through the upload"))
+    await run(store, [file("a.pdf")])
+    expect(unlockBytes(store.objects.get(file("a.pdf").key), PASS).toString()).toBe("a.pdf")
+  })
+
+  it("counts a copy that cannot be opened as missing, every run", async () => {
+    const store = memoryStore()
+    await run(store, [file("a.pdf")])
+    forget(store)
+    store.objects.set(file("a.pdf").key, Buffer.from("cut off half way through the upload"))
+    for (let i = 0; i < 2; i++) {
+      await expect(run(store, [])).rejects.toThrow("1 copied file(s) are gone from storage and from the app")
+    }
+  })
+})

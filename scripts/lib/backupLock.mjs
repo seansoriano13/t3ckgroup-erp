@@ -10,9 +10,9 @@ import { SafeError } from "./backupSettings.mjs"
 const MAGIC = Buffer.from("Salted__")
 const CIPHER = "aes-256-cbc"
 
-const derive = [600000, 48, "sha256"]
+const KEY_DERIVATION = [600000, 48, "sha256"]
 const split = (bytes) => [bytes.subarray(0, 32), bytes.subarray(32)]
-const keyAndIv = (passphrase, salt) => split(pbkdf2Sync(passphrase, salt, ...derive))
+const keyAndIv = (passphrase, salt) => split(pbkdf2Sync(passphrase, salt, ...KEY_DERIVATION))
 
 export const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex")
 
@@ -29,17 +29,29 @@ export function lockBytes(plain, passphrase) {
 /** The same result, with the slow key derivation off the main thread: for copying many files at once. */
 export async function lockBytesAsync(plain, passphrase) {
   const salt = randomBytes(8)
-  return seal(plain, salt, split(await promisify(pbkdf2)(passphrase, salt, ...derive)))
+  return seal(plain, salt, split(await promisify(pbkdf2)(passphrase, salt, ...KEY_DERIVATION)))
 }
 
 /**
  * CBC carries no checksum: a wrong password usually fails here but can, rarely, give back garbage.
  * Callers that must be sure compare sha256 with the manifest.
  */
-export function unlockBytes(locked, passphrase) {
-  const refused = () => new SafeError("Could not open the copy: wrong password or damaged file.")
+const refused = () => new SafeError("Could not open the copy: wrong password or damaged file.")
+
+function saltOf(locked) {
   if (locked.length < 32 || !locked.subarray(0, 8).equals(MAGIC)) throw refused()
-  const decipher = createDecipheriv(CIPHER, ...keyAndIv(passphrase, locked.subarray(8, 16)))
+  return locked.subarray(8, 16)
+}
+
+export const unlockBytes = (locked, passphrase) => open(locked, keyAndIv(passphrase, saltOf(locked)))
+
+/** For opening many files at once. */
+export async function unlockBytesAsync(locked, passphrase) {
+  return open(locked, split(await promisify(pbkdf2)(passphrase, saltOf(locked), ...KEY_DERIVATION)))
+}
+
+function open(locked, keys) {
+  const decipher = createDecipheriv(CIPHER, ...keys)
   try {
     return Buffer.concat([decipher.update(locked.subarray(16)), decipher.final()])
   } catch {
