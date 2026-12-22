@@ -6,6 +6,7 @@
 const LIMITS = {
   maxAgeHours: 26, // a day, plus two hours for a late cron
   minSizeRatio: 0.7,
+  sizeWindowDays: 7,
   dailyKeepDays: 30 + 2,
   monthlyKeepDays: 366 + 3,
 }
@@ -41,19 +42,32 @@ export function completeDailyCopies(objects) {
     .sort((a, b) => a.time - b.time)
 }
 
+/**
+ * The size the newest copy falls much short of, else null: the largest of the week before it, or the one before.
+ * A week, so a second small copy still alarms; a wanted shrink stops alarming once the bigger copies age out.
+ */
+export function shrunkFrom(copies) {
+  const newest = copies.at(-1)
+  const previous = copies.at(-2)
+  if (!previous) return null
+  const week = copies.slice(0, -1).filter((copy) => newest.time - copy.time <= LIMITS.sizeWindowDays * DAY)
+  const largest = Math.max(previous.size, ...week.map((copy) => copy.size))
+  return newest.size < largest * LIMITS.minSizeRatio ? largest : null
+}
+
 /** Sentences safe for a public log; an empty list means healthy. */
 export function healthProblems(objects, { filesFinished, now = new Date() }) {
   const problems = []
   const copies = completeDailyCopies(objects)
   const newest = copies.at(-1)
-  const previous = copies.at(-2)
 
   if (!newest) {
     problems.push("There is no complete daily copy in storage.")
   } else {
     if (tooOld(newest.time, now)) problems.push(`The newest daily copy is ${hoursSince(newest.time, now)} hours old.`)
-    if (previous && newest.size < previous.size * LIMITS.minSizeRatio) {
-      problems.push(`The newest daily copy is much smaller than the one before (${newest.size} against ${previous.size} bytes).`)
+    const larger = shrunkFrom(copies)
+    if (larger) {
+      problems.push(`The newest daily copy is much smaller than one of the week before (${newest.size} against ${larger} bytes).`)
     }
   }
 

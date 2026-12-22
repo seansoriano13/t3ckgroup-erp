@@ -4,7 +4,7 @@
  */
 import { readFileSync, rmSync, writeFileSync, mkdirSync } from "node:fs"
 import { join } from "node:path"
-import { completeDailyCopies, copyKeys, manilaMonth, stampFor } from "./backupHealth.mjs"
+import { completeDailyCopies, copyKeys, manilaMonth, shrunkFrom, stampFor } from "./backupHealth.mjs"
 import { lockBytes, sha256, unlockBytes } from "./backupLock.mjs"
 import { SafeError } from "./backupSettings.mjs"
 
@@ -45,6 +45,9 @@ export async function runDbCopy({ store, passphrase, dump, restoreCheck, workDir
     const monthly = copyKeys("monthly", month)
     const held = new Set((await store.list(`monthly/${month}.`)).map((o) => o.key))
     if (held.has(monthly.dump) && held.has(monthly.manifest)) log("This month already has its monthly copy.")
+    else if (shrunkFrom(completeDailyCopies(await store.list("daily/")))) {
+      log("This copy is much smaller, so it is not kept as the month's copy.")
+    }
     else await upload("monthly", month)
   } finally {
     rmSync(file, { force: true })

@@ -29,6 +29,19 @@ describe("storage health", () => {
     expect(health([...daily(25, 1000), ...daily(1, 600), ...month()])[0]).toContain("much smaller")
   })
 
+  it("still fails a second small copy in a row", () => {
+    const problems = health([...daily(49, 1000), ...daily(25, 100), ...daily(1, 100), ...month()])
+    expect(problems).toEqual(["The newest daily copy is much smaller than one of the week before (100 against 1000 bytes)."])
+  })
+
+  it("accepts a smaller size once the bigger copies are over a week older", () => {
+    expect(health([...daily(1 + 8 * 24, 1000), ...daily(25, 100), ...daily(1, 100), ...month()])).toEqual([])
+  })
+
+  it("compares with the copy before when the week holds no other", () => {
+    expect(health([...daily(1 + 9 * 24, 1000), ...daily(1, 100), ...month()])[0]).toContain("much smaller")
+  })
+
   it("notices copies the lifecycle rule should have removed", () => {
     const old = (key, days) => stored(key, 1, hoursAgo(days * 24))
     const problems = health([...daily(1), ...month(), old("daily/x", 33), old("monthly/y", 360), old("monthly/z", 370)])

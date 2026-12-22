@@ -12,6 +12,10 @@
  * Settings come from the environment only, never the command line: R2_ENDPOINT, R2_BUCKET,
  * R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY (R2_REGION optional), BACKUP_PASSPHRASE, PROD_DB_URL.
  * The job log is public, so this prints sizes, counts and pass or fail.
+ *
+ * "Much smaller" means under 70% of the largest copy of the week before. Such a copy is not kept as the
+ * month's copy. If the shrink is real and wanted, do nothing: the check passes, and the month's copy is made,
+ * once the bigger copies are over a week older than the newest (about 8 days).
  */
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"

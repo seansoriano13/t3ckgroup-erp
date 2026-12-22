@@ -2,7 +2,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { afterAll, describe, expect, it } from "vitest"
+import { afterAll, describe, expect, it, vi } from "vitest"
 import { lockBytes } from "../../../scripts/lib/backupLock.mjs"
 import { openCopy, runDbCopy } from "../../../scripts/lib/dbCopy.mjs"
 import { memoryStore } from "./recoveryHelpers.js"
@@ -56,6 +56,22 @@ describe("the copy", { timeout: 60000 }, () => {
     expect(opened.dumpFile).toBe(join(folder, "month", "2027-02.dump"))
     expect(readFileSync(opened.dumpFile, "utf8")).toBe("made-up dump")
     expect(readFileSync(join(folder, "month", "2027-02.manifest.json"), "utf8")).toContain("public.a")
+  })
+
+  it("does not keep a much smaller copy as the month's copy", async () => {
+    const store = memoryStore()
+    await copy(store) // 31 January UTC is February in Manila
+    const big = { dump: async (file) => (writeFileSync(file, "made-up dump ".repeat(20)), { tables }) }
+    await copy(store, { ...big, now: new Date("2027-02-27T18:17:00Z") })
+    store.objects.delete("monthly/2027-02.dump.enc")
+    const march = new Date("2027-02-28T18:17:00Z") // the first of March in Manila
+    const log = vi.fn()
+    await copy(store, { now: march, log })
+    await copy(store, { now: new Date("2027-03-01T18:17:00Z"), log })
+    expect([...store.objects.keys()].filter((key) => key.startsWith("monthly/2027-03"))).toEqual([])
+    expect(log.mock.calls.join("\n")).toContain("much smaller, so it is not kept as the month's copy")
+    await copy(store, { ...big, now: new Date("2027-03-02T18:17:00Z") })
+    expect(store.objects.has("monthly/2027-03.dump.enc")).toBe(true)
   })
 
   it("uploads nothing when the restore check fails", async () => {
