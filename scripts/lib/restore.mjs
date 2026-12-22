@@ -106,7 +106,7 @@ async function restoreCronJobs(url, folder) {
  * Into a project that has none of the app's tables yet.
  * @returns {Promise<{ problems: string[], leftOut: Map<string,string>, ownSchemas: string[], cronJobs: number }>}
  */
-export async function restoreDatabase(dumpFile, url, { allowed = ALLOWED_RESTORE_ERRORS, log = () => {} } = {}) {
+export async function restoreDatabase(dumpFile, url, { allowed = ALLOWED_RESTORE_ERRORS, log = () => {}, debug = () => {} } = {}) {
   const [used] = await psql(url, "select count(*) from pg_tables where schemaname = 'public'")
   if (used !== "0") throw new SafeError("Refused: the target already has tables in public. Restore into a new, empty project. Nothing was changed.")
 
@@ -117,6 +117,7 @@ export async function restoreDatabase(dumpFile, url, { allowed = ALLOWED_RESTORE
     log(`Restoring ${plan.keep.length} entries.`)
     // As a replica, the new project's triggers and foreign keys stay quiet while rows are loaded.
     const result = await tool(url, 'exec pg_restore -d "$PGURL" --use-list=/recovery/restore.list /recovery/database.dump', { folder, replica: true })
+    debug(result.stderr) // quotes rows: for made-up data only
     const errors = parseRestoreErrors(result.stderr)
     const problems = unexpectedErrors(errors, allowed).map((e) => `pg_restore error at ${e.entry}`)
     if (result.code !== 0 && !errors.length) problems.push(`pg_restore failed (exit ${result.code}).`)

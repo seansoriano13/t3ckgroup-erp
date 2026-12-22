@@ -56,7 +56,7 @@ const prod = run("scripts/restore.mjs", ["database", dumpFile, "--into-project",
 assert.match(prod.output, /the target is PROD/)
 
 step("restore everything")
-const result = await restoreDatabase(dumpFile, TARGET_DB_URL, { log: console.log })
+const result = await restoreDatabase(dumpFile, TARGET_DB_URL, { log: console.log, debug: (text) => console.log(text.slice(0, 6000)) })
 console.log(result.errors, [...result.leftOut], result.cronJobs)
 assert.deepEqual(result.problems, [])
 const counts = await compareCounts(TARGET_DB_URL, manifest.tables)
