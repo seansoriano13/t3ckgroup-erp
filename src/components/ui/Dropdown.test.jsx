@@ -126,7 +126,7 @@ describe("Dropdown", () => {
     function stubLayout(placePopover) {
       const original = HTMLElement.prototype.getBoundingClientRect;
       HTMLElement.prototype.getBoundingClientRect = function () {
-        if (this.style.position === "relative") return placePopover(this);
+        if (this.style.position === "fixed") return placePopover(this);
         return { left: 40, right: 100, top: 10, bottom: 40, width: 60, height: 30, x: 40, y: 10 };
       };
       restore = () => {
@@ -144,7 +144,7 @@ describe("Dropdown", () => {
       const user = setupUser();
       // Honest layout: a right-aligned popover's right edge is the x of its wrapper's translate.
       stubLayout((el) => {
-        const right = parseFloat(/calc\((-?[\d.]+)px/.exec(el.parentElement.style.transform)[1]);
+        const right = parseFloat(/calc\((-?[\d.]+)px/.exec(el.style.transform)[1]);
         return { left: right - POPOVER_WIDTH, right, top: 50, bottom: 90, width: POPOVER_WIDTH, height: 40 };
       });
       render(fixture());

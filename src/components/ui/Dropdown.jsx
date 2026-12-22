@@ -156,7 +156,8 @@ const Dropdown = forwardRef(
       if (matchTriggerWidth) popover.style.minWidth = `${c.width}px`;
       write();
       // One measured correction per update, never re-triggered by its own nudge.
-      const rect = popover.getBoundingClientRect();
+      // The wrapper, not the popover: the entrance keyframe is still scaling that one.
+      const rect = wrapper.getBoundingClientRect();
       if (rect.width === 0) return; // not laid out (hidden, or no layout engine)
       const naturalLeft = rect.left - shiftXRef.current;
       const naturalRight = rect.right - shiftXRef.current;

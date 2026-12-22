@@ -329,21 +329,25 @@
 
 .react-datepicker-popper {
   z-index: var(--z-index-popover) !important;
+}
+
+/* The popper is positioned with a transform, so the entrance runs on the calendar inside it.
+   It grows from the corner nearest its input (#1772). */
+.react-datepicker-popper .react-datepicker {
   animation: popover-in 0.15s var(--ease-out-expo);
   transform-origin: top left;
 }
 
-/* The popper opens above or to the right-hand side of its input: grow from that corner (#1772). */
-.react-datepicker-popper[data-placement^="top"] {
+.react-datepicker-popper[data-placement$="end"] .react-datepicker {
+  transform-origin: top right;
+}
+
+.react-datepicker-popper[data-placement^="top"] .react-datepicker {
   animation-name: popover-in-up;
   transform-origin: bottom left;
 }
 
-.react-datepicker-popper[data-placement$="end"] {
-  transform-origin: top right;
-}
-
-.react-datepicker-popper[data-placement^="top"][data-placement$="end"] {
+.react-datepicker-popper[data-placement^="top"][data-placement$="end"] .react-datepicker {
   transform-origin: bottom right;
 }
 
@@ -553,22 +557,6 @@
 
 .animate-slide-down {
   animation: slide-down-in 0.2s ease-out;
-}
-
-@keyframes modal-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px) scale(0.96);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-.modal-enter {
-  animation: modal-in 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @keyframes content-in {
