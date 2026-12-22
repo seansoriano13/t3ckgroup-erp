@@ -11,13 +11,17 @@ on:
       - "scripts/files-copy.mjs"
       - "scripts/ci/file-copy-e2e.mjs"
       - "scripts/ci/fake-cloudinary.mjs"
-      - "scripts/lib/file{Copy,Download,Sources}.mjs"
-      - "src/test/scripts/fileCopy.test.js"
+      - "scripts/lib/file*.mjs"
+      - "src/test/scripts/backup*.js"
+      - "src/test/scripts/dbCopy*.js"
+      - "src/test/scripts/file*.js"
+      - "src/test/scripts/restoreCheck*.js"
+      - "src/test/scripts/s3Store*.js"
+      - "src/test/scripts/recoveryHelpers*.js"
       - "scripts/lib/backup*.mjs"
-      - "scripts/lib/db{Copy,Docker,Dump}.mjs"
+      - "scripts/lib/db*.mjs"
       - "scripts/lib/restoreCheck.mjs"
       - "scripts/lib/s3Store.mjs"
-      - "src/test/scripts/dbCopy.test.js"
       - ".github/workflows/backup-test.yml"
       - ".github/workflows/daily-backup.yml"
   workflow_dispatch:
@@ -50,7 +54,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Unit tests
-        run: pnpm exec vitest run src/test/scripts/dbCopy.test.js src/test/scripts/fileCopy.test.js
+        run: pnpm exec vitest run src/test/scripts/backupHealth.test.js src/test/scripts/backupLock.test.js src/test/scripts/backupSettings.test.js src/test/scripts/dbCopy.test.js src/test/scripts/restoreCheck.test.js src/test/scripts/s3Store.test.js src/test/scripts/fileSources.test.js src/test/scripts/fileDownload.test.js src/test/scripts/fileCopy.test.js
 
       - uses: supabase/setup-cli@v1
         with:

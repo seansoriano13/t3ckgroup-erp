@@ -1,32 +1,18 @@
 // @vitest-environment node
-import { execFileSync } from "node:child_process"
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
-import { tmpdir } from "node:os"
-import { join } from "node:path"
-import { afterAll, describe, expect, it, vi } from "vitest"
-import { lockBytes, lockBytesAsync, unlockBytes } from "../../../scripts/lib/backupLock.mjs"
+import { describe, expect, it, vi } from "vitest"
+import { lockBytes, unlockBytes } from "../../../scripts/lib/backupLock.mjs"
 import { safeMessage } from "../../../scripts/lib/backupSettings.mjs"
 import { INDEX_KEY, runFileCopy } from "../../../scripts/lib/fileCopy.mjs"
-import { createDownloader, projectUrl } from "../../../scripts/lib/fileDownload.mjs"
-import { cloudinaryFiles, linkRowsSql, linksIn, originalLink, supabaseFiles } from "../../../scripts/lib/fileSources.mjs"
+import { createDownloader } from "../../../scripts/lib/fileDownload.mjs"
+import { cloudinaryFiles, supabaseFiles } from "../../../scripts/lib/fileSources.mjs"
+import { memoryStore } from "./recoveryHelpers.js"
 
 const PASS = "made-up passphrase for tests"
 const BASE = "https://res.cloudinary.com/made-up"
-const folder = mkdtempSync(join(tmpdir(), "file-copy-test-"))
-afterAll(() => rmSync(folder, { recursive: true, force: true }))
 
 const stored = (path, etag = "e1", size = 5) => ({ bucket: "hr-attachments", path, size: String(size), type: "text/plain", etag, updated: "x" })
 const linked = (value, id = 1) => ({ table: "notes", column: "body", row: { id }, value })
 
-function memoryStore() {
-  const objects = new Map()
-  return {
-    objects,
-    put: vi.fn(async (key, body) => void objects.set(key, Buffer.from(body))),
-    get: async (key) => objects.get(key),
-    list: async (prefix = "") => [...objects].filter(([k]) => k.startsWith(prefix)).map(([key, b]) => ({ key, size: b.length })),
-  }
-}
 const bytesFor = (file) => Buffer.from(file.path ? file.path.slice(0, 5).padEnd(5) : file.url)
 const downloader = () => vi.fn(async (file) => ({ bytes: bytesFor(file), type: "text/plain" }))
 const run = (store, files, download = downloader(), extra = {}) =>
@@ -37,42 +23,6 @@ const sources = () => [
   ...supabaseFiles([stored("secret-name-one.pdf"), stored("secret-name-two.pdf")]),
   ...cloudinaryFiles([linked(`${BASE}/raw/upload/v1/secret-name-three.pdf`)]),
 ]
-
-describe("finding Cloudinary links", () => {
-  it("reads bare links, links in prose or markdown, and joined lists", () => {
-    const a = `${BASE}/image/upload/v1/a.jpg`
-    const b = `${BASE}/image/upload/v2/b (2).jpg`.replace(" (2)", "_(2)")
-    expect(linksIn(`see ${a}. Then [pic](${b}), and ${a},${b}`)).toEqual([a, b, a, b])
-    expect(linksIn(`{"url":"${a}"}`)).toEqual([a])
-  })
-
-  it("strips delivery transformations only when certain", () => {
-    const original = `${BASE}/image/upload/v7/dir/a.jpg`
-    expect(originalLink(`${BASE}/image/upload/c_limit,w_400,q_auto,f_auto/v7/dir/a.jpg?_a=1`)).toBe(original)
-    for (const kept of [
-      `${BASE}/image/upload/pg_1,c_limit,w_240/v7/dir/a.jpg`, // a page of a PDF: not the original
-      `${BASE}/image/upload/w_240/my_folder/a.jpg`, // no version to say where the name starts
-      `${BASE}/image/authenticated/s--abc--/w_240/v7/a.jpg`,
-    ]) {
-      expect(originalLink(kept)).toBe(kept)
-    }
-    expect(originalLink("https://example.test/v1/a.jpg")).toBeNull()
-  })
-
-  it("keeps each original once and records every place that uses it", () => {
-    const original = `${BASE}/image/upload/v7/a.jpg`
-    const files = cloudinaryFiles([
-      linked({ list: [{ url: original }] }, 1),
-      linked([`${BASE}/image/upload/w_200/v7/a.jpg`, "https://example.test/x"], 2),
-    ])
-    expect(files).toHaveLength(1)
-    expect(files[0].places.map((p) => p.row.id)).toEqual([1, 2])
-  })
-
-  it("quotes table and column names", () => {
-    expect(linkRowsSql({ table: "t", column: 'we"ird', key: ["id"] })).toContain('to_jsonb("we""ird")')
-  })
-})
 
 describe("copying", { timeout: 60000 }, () => {
   it("copies everything the first time, locked, under keys that say nothing", async () => {
@@ -151,43 +101,5 @@ describe("copying", { timeout: 60000 }, () => {
     store.put.mockClear()
     await expect(run(store, [...sources(), ...supabaseFiles([stored("new.pdf")])])).rejects.toThrow(/Nothing was changed/)
     expect(store.put).not.toHaveBeenCalled()
-  })
-})
-
-describe("downloading", () => {
-  const make = (fetchImpl) => createDownloader({ supabaseUrl: "https://x.example.test", serviceKey: "key", retryDelayMs: 0, fetchImpl })
-  const supabaseFile = supabaseFiles([stored("a b/c#.pdf")])[0]
-
-  it("uses GET with the key for Supabase only", async () => {
-    const fetchImpl = vi.fn(async () => new Response("12345"))
-    await make(fetchImpl)(supabaseFile)
-    await make(fetchImpl)({ source: "cloudinary", url: `${BASE}/raw/upload/v1/a` })
-    const [[url, init], [, other]] = fetchImpl.mock.calls
-    expect(url).toBe("https://x.example.test/storage/v1/object/authenticated/hr-attachments/a%20b/c%23.pdf")
-    expect(init.method).toBeUndefined()
-    expect(init.headers.authorization).toBe("Bearer key")
-    expect(JSON.stringify(other.headers)).not.toContain("key")
-  })
-
-  it("refuses a cut-off file or an error page", async () => {
-    await expect(make(async () => new Response("123"))(supabaseFile)).rejects.toThrow("wrong size")
-    await expect(
-      make(async () => new Response("123", { headers: { "content-length": "9" } }))({ source: "cloudinary", url: BASE }),
-    ).rejects.toThrow("wrong size")
-  })
-
-  it("works out the project address", () => {
-    expect(projectUrl({ PROD_DB_URL: "postgresql://postgres.abc:pw@pooler.example.test:5432/postgres" })).toBe("https://abc.supabase.co")
-    expect(projectUrl({ PROD_DB_URL: "postgresql://postgres:pw@db.abc.supabase.co:5432/postgres" })).toBe("https://abc.supabase.co")
-    expect(() => projectUrl({ PROD_DB_URL: "postgresql://postgres:pw@127.0.0.1:5432/postgres" })).toThrow("PROD_SUPABASE_URL")
-  })
-})
-
-describe("locking many files", { timeout: 30000 }, () => {
-  it("is the same format as openssl reads", async () => {
-    const file = join(folder, "locked")
-    writeFileSync(file, await lockBytesAsync(Buffer.from("made-up"), PASS))
-    const opened = execFileSync("openssl", ["enc", "-d", "-aes-256-cbc", "-pbkdf2", "-iter", "600000", "-pass", `pass:${PASS}`, "-in", file], { stdio: ["ignore", "pipe", "pipe"] })
-    expect(opened.toString()).toBe("made-up")
   })
 })
