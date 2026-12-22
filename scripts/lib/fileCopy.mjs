@@ -59,7 +59,8 @@ export async function runFileCopy({ store, passphrase, files, download, concurre
     saving = saving.then(async () => store.put(INDEX_KEY, await lockBytesAsync(Buffer.from(JSON.stringify(index)), passphrase)))
     return saving
   }
-  if (addToIndex(index, files, now.toISOString().slice(0, 10)) || !stored.has(INDEX_KEY)) await save()
+  const today = now.toISOString().slice(0, 10)
+  if (addToIndex(index, files, today) || !stored.has(INDEX_KEY)) await save()
 
   const missing = files.filter((file) => !stored.has(file.key))
   const of = (list, source) => list.filter((f) => f.source === source).length
@@ -85,6 +86,7 @@ export async function runFileCopy({ store, passphrase, files, download, concurre
         }
         await store.put(file.key, await lockBytesAsync(got.bytes, passphrase))
         Object.assign(index.files[file.key], { size: got.bytes.length, type: got.type ?? null, sha256: sha256(got.bytes) })
+        delete index.files[file.key].lost
         copied[file.source].files++
         copied[file.source].bytes += got.bytes.length
         if (++done % SAVE_EVERY === 0) {
@@ -98,13 +100,30 @@ export async function runFileCopy({ store, passphrase, files, download, concurre
   }
   await Promise.all(Array.from({ length: concurrency }, worker))
   if (stop) throw stop
-  if (done) await save()
+
+  // The index against storage, not only against today's sources: what left the app can still be missing.
+  const current = new Set(files.map((file) => file.key))
+  const gone = Object.entries(index.files).filter(([key]) => !stored.has(key) && !current.has(key)).map(([, entry]) => entry)
+  const copiedThenGone = gone.filter((entry) => entry.sha256).length
+  const reported = gone.filter((entry) => !entry.sha256 && entry.lost).length
+  const neverCopied = gone.filter((entry) => !entry.sha256 && !entry.lost)
+  for (const entry of neverCopied) entry.lost = today // said once, so the daily alarm keeps meaning something
+  if (done || neverCopied.length) await save()
+  if (reported) log(`Never copied and no longer in the app, reported before: ${reported}.`)
 
   for (const [source, { files: n, bytes }] of Object.entries(copied)) log(`Copied from ${source}: ${n} files, ${bytes} bytes.`)
+  const problems = []
   const failed = missing.length - done
   if (failed) {
     const reasons = [...failures].map(([reason, n]) => `  ${n} from ${reason}`).join("\n")
-    throw new SafeError(`${failed} file(s) could not be copied and are missing from storage.\n${reasons}`)
+    problems.push(`${failed} file(s) could not be copied and are missing from storage.\n${reasons}`)
   }
+  if (copiedThenGone) {
+    problems.push(`${copiedThenGone} copied file(s) are gone from storage and from the app: they cannot be copied again.`)
+  }
+  if (neverCopied.length) {
+    problems.push(`${neverCopied.length} file(s) left the app before they were copied and cannot be recovered. Reported only once.`)
+  }
+  if (problems.length) throw new SafeError(problems.join("\n"))
   return { copied: done }
 }

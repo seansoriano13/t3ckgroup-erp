@@ -103,3 +103,37 @@ describe("copying", { timeout: 60000 }, () => {
     expect(store.put).not.toHaveBeenCalled()
   })
 })
+
+describe("files left out", { timeout: 60000 }, () => {
+  const file = (name) => supabaseFiles([stored(name)])[0]
+  const dead = async () => {
+    throw Object.assign(new Error("gone"), { reason: "HTTP 404" })
+  }
+
+  it("fails every run for a copied file that storage and the app have both lost", async () => {
+    const store = memoryStore()
+    await run(store, [file("a.pdf"), file("b.pdf")])
+    store.objects.delete(file("a.pdf").key)
+    for (let i = 0; i < 2; i++) {
+      await expect(run(store, [file("b.pdf")])).rejects.toThrow("1 copied file(s) are gone from storage and from the app")
+    }
+  })
+
+  it("copies a lost copy again while the app still has the file", async () => {
+    const store = memoryStore()
+    await run(store, [file("a.pdf")])
+    store.objects.delete(file("a.pdf").key)
+    await run(store, [file("a.pdf")])
+    expect(store.objects.has(file("a.pdf").key)).toBe(true)
+  })
+
+  it("fails once for a file that left the app before it was copied, then only counts it", async () => {
+    const store = memoryStore()
+    await expect(run(store, [file("a.pdf")], dead)).rejects.toThrow("could not be copied")
+    await expect(run(store, [])).rejects.toThrow("1 file(s) left the app before they were copied")
+    expect(indexOf(store).files[file("a.pdf").key].lost).toMatch(/^\d{4}-\d\d-\d\d$/)
+    const log = vi.fn()
+    await run(store, [], downloader(), { log })
+    expect(log.mock.calls.join("\n")).toContain("Never copied and no longer in the app, reported before: 1.")
+  })
+})
