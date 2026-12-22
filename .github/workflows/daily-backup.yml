@@ -19,6 +19,8 @@ on:
     - cron: "17 18 * * *" # 02:17 Manila: make the copy, then check storage
     - cron: "23 4 * * *" # 12:23 Manila: check storage only, so a run that never started is noticed
   workflow_dispatch:
+  push:
+    branches: ["recovery-run/**"]
 
 permissions:
   contents: read
@@ -33,7 +35,7 @@ jobs:
     timeout-minutes: 345
     env:
       # Which runs copy, decided here only: the night run and a run by hand. Every other run only checks.
-      FULL_COPY: ${{ github.event_name == 'workflow_dispatch' || github.event.schedule == '17 18 * * *' }}
+      FULL_COPY: ${{ github.event_name != 'schedule' || github.event.schedule == '17 18 * * *' }}
     steps:
       - uses: actions/checkout@v4
 
