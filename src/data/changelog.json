@@ -1,6 +1,17 @@
 [
     {
         "date": "2026-12-22",
+        "time": "21:41",
+        "title": "A slow server no longer signs you out",
+        "version": "1.93.0",
+        "changes": [
+            "When the server is slow or out of reach, you stay signed in. Before, the portal could sign active staff out and say their account was not active.",
+            "If the portal can't load your profile yet, it says it can't reach the server, keeps trying by itself, and has a Try again button.",
+            "Signing in while the server is slow now says to check your connection and try again, instead of \"not active\"."
+        ]
+    },
+    {
+        "date": "2026-12-22",
         "time": "21:45",
         "title": "Waiting on you counts every waiting task",
         "version": "1.92.0",
