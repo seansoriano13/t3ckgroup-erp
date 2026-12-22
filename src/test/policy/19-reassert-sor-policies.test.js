@@ -17,9 +17,9 @@ const MIGRATION = readFileSync(
 
 // sor_log_read is not compared: 20261211100000 (#1042) re-creates it on a
 // faster predicate after this migration, so re-running this one reverts it.
+// sor_read is not compared for the same reason (20270117090000).
 const TOUCHED = `
-  (tablename = 'sales_opportunities' and policyname = 'sor_read')
-  or (tablename = 'sales_opportunity_members' and policyname = 'sales_opportunity_members_read')
+  (tablename = 'sales_opportunity_members' and policyname = 'sales_opportunity_members_read')
 `
 // hr_read_system_audit_logs is no longer prod-only: 20261001100000 re-creates it
 // (scoped to HR entity types) after this migration drops the old one.

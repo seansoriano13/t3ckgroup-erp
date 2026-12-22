@@ -12,9 +12,8 @@
 // transport or configuration failure is `{ success: false }`, which the caller reads as "no suggestions".
 
 import {
-  authenticate,
   corsHeaders,
-  executeKw,
+  callOdoo,
   isConfigured,
   jsonResponse,
 } from "../_shared/odoo.ts";
@@ -53,20 +52,15 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const uid = await authenticate();
-    const rows = await executeKw(
-      uid,
-      "product.product",
-      "search_read",
-      [
-        [
-          // `=ilike` with an escaped pattern, so a % or _ the person typed matches itself.
-          ["name", "=ilike", containsPattern(name)],
-        ],
-        ["id", "name", "default_code"],
+    const rows = await callOdoo("product.product", "search_read", {
+      domain: [
+        // `=ilike` with an escaped pattern, so a % or _ the person typed matches itself.
+        ["name", "=ilike", containsPattern(name)],
       ],
-      { limit: RESULT_LIMIT, order: "name asc" },
-    );
+      fields: ["id", "name", "default_code"],
+      limit: RESULT_LIMIT,
+      order: "name asc",
+    });
 
     return jsonResponse({
       success: true,

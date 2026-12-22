@@ -1,6 +1,26 @@
 [
     {
         "date": "2026-12-22",
+        "time": "15:30",
+        "title": "Faster Odoo lookups and correct stock per warehouse",
+        "version": "1.87.0",
+        "changes": [
+            "Stock \"By warehouse\" on an SOR's Products tab now shows each warehouse's own stock. Before, every warehouse showed the total of all warehouses.",
+            "Fetching an S0, attaching a P0, opening an IPAS's P0 details, the brochure list and the OPEX Report wait less for Odoo.",
+            "The Retail update every 5 minutes asks Odoo far less, so it no longer slows down other screens. New and edited Income Notes still show within about 5 minutes."
+        ]
+    },
+    {
+        "date": "2026-12-22",
+        "time": "16:09",
+        "title": "Faster SORs and chats",
+        "version": "1.86.2",
+        "changes": [
+            "The SOR list, the chat list and Group Tasks load faster."
+        ]
+    },
+    {
+        "date": "2026-12-22",
         "time": "15:19",
         "title": "See what is loading",
         "version": "1.86.1",

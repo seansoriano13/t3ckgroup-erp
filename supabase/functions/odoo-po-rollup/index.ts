@@ -22,9 +22,8 @@
 // because the first is a real answer and the second must not read as one.
 
 import {
-  authenticate,
   corsHeaders,
-  executeKw,
+  callOdoo,
   isConfigured,
   jsonResponse,
   normalizePoNumber,
@@ -99,24 +98,18 @@ Deno.serve(async (req) => {
   );
 
   try {
-    const uid = await authenticate();
-
-    const byOrigin = await executeKw(
-      uid,
-      "purchase.order",
-      "search_read",
-      [[["origin", "=", ref]], FIELDS],
-      { order: "date_order asc" },
-    );
+    const byOrigin = await callOdoo("purchase.order", "search_read", {
+      domain: [["origin", "=", ref]],
+      fields: FIELDS,
+      order: "date_order asc",
+    });
 
     let byNumber: Record<string, unknown>[] = [];
     if (extraNumbers.length) {
-      byNumber = await executeKw(
-        uid,
-        "purchase.order",
-        "search_read",
-        [[["name", "in", extraNumbers]], FIELDS],
-      );
+      byNumber = await callOdoo("purchase.order", "search_read", {
+        domain: [["name", "in", extraNumbers]],
+        fields: FIELDS,
+      });
     }
 
     const originIds = new Set(byOrigin.map((o: Record<string, unknown>) => o.id));

@@ -10,18 +10,26 @@
 // unauthenticated calls before this code runs.
 
 import {
-  authenticate,
   corsHeaders,
-  fetchCustomer,
-  fetchProductStock,
-  findOrder,
+  CUSTOMER_SPEC,
+  customerFrom,
+  findOrderTree,
   isConfigured,
   isLocalStack,
   jsonResponse,
   normalizeReference,
+  STOCK_FIELDS,
+  stockFor,
 } from "../_shared/odoo.ts";
-import { fetchOrderItems, localSampleLookup } from "../_shared/odooS0Lines.ts";
+import { itemsFrom, localSampleLookup, s0LinesSpec } from "../_shared/odooS0Lines.ts";
 import { requireEmployee } from "../_shared/caller.ts";
+
+const ORDER_SPEC = {
+  name: {},
+  state: {},
+  partner_id: CUSTOMER_SPEC,
+  order_line: s0LinesSpec(Object.fromEntries(STOCK_FIELDS.map((field) => [field, {}]))),
+};
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -56,8 +64,8 @@ Deno.serve(async (req) => {
   if (!isConfigured()) return jsonResponse(localSampleLookup(ref));
 
   try {
-    const uid = await authenticate();
-    const order = await findOrder(uid, ref);
+    // The quotation, its lines, its customer and each product's stock totals: one call.
+    const order = await findOrderTree("sale.order", ref, ORDER_SPEC, { fuzzy: true });
 
     if (!order) {
       return jsonResponse({
@@ -67,10 +75,8 @@ Deno.serve(async (req) => {
       });
     }
 
-    const [items, customer] = await Promise.all([
-      fetchOrderItems(uid, order.id),
-      fetchCustomer(uid, order),
-    ]);
+    const items = itemsFrom(order.order_line);
+    const customer = customerFrom(order.partner_id);
 
     // Stock rides along with every fetch (issue #202) so the Product List and
     // its availability badges are always as fresh as each other. A stock
@@ -78,12 +84,9 @@ Deno.serve(async (req) => {
     // are still good — so it's swallowed here and comes back as null (never an
     // empty snapshot, which would overwrite good figures); the caller keeps
     // whatever snapshot it already had.
-    const productIds = items
-      .map((it) => it.odoo_product_id)
-      .filter((id) => Number.isInteger(id));
     let stock = null;
     try {
-      stock = await fetchProductStock(uid, productIds);
+      stock = await stockFor(order.order_line.filter((l) => !l.display_type && l.product_id).map((l) => l.product_id));
     } catch (err) {
       console.error("odoo-sor-lookup stock read error:", err);
     }
