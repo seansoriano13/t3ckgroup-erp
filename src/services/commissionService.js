@@ -379,7 +379,7 @@ async function getCommissionDashboardData({
     fetchAllRows(() => supabase
       .from("sales_opportunities")
       .select(
-        `id, opportunity_no, project_title, client_name, expected_value, status, project_type, contract_date, created_at, sale_type_id, flow_stage_id,
+        `id, opportunity_no, sor_code, serial_no, project_title, client_name, expected_value, status, project_type, contract_date, created_at, sale_type_id, flow_stage_id,
          deal_owner:employees!sales_opportunities_deal_owner_id_fkey(id, name, avatar_path),
          closing_sales:employees!sales_opportunities_closing_sales_id_fkey(id, name, avatar_path),
          support_1:employees!sales_opportunities_support_sales_1_id_fkey(id, name, avatar_path),
