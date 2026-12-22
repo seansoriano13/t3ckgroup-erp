@@ -89,6 +89,13 @@ read-only pull, `scripts/db-ledger-check.mjs`'s ledger diff, and
 either database any other way, including an ad hoc query to "just check
 something," is not part of the local workflow.
 
+The daily recovery copy (spec #1829, `.github/workflows/daily-backup.yml`) also reads prod, and only
+reads it, because a copy kept outside Supabase has to be made from the real data:
+
+- `scripts/db-copy.mjs run` dumps the whole database and counts its rows in one read-only transaction.
+- `scripts/files-copy.mjs run` lists uploaded files in a read-only transaction and downloads each new
+  one. It needs the service role key for the private buckets, and only ever sends GET with it.
+
 When Sean asks to check live data, use `pnpm db:query <prod|staging> -e "<sql>"`
 (`--describe <table>` lists columns). It runs read-only and prints short tables;
 write no one-off `pg` script for this.
