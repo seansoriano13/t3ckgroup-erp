@@ -5,13 +5,17 @@
  *
  *   node scripts/db-copy.mjs require [--storage]    stop if a setting is missing (names only)
  *   node scripts/db-copy.mjs run                    dump, restore-check, lock, upload
- *   node scripts/db-copy.mjs check                  fail on a stale, much smaller or overdue copy
- *   node scripts/db-copy.mjs open <latest|stamp> <folder>
- *                                                   download and unlock a daily copy (plain data: delete after)
+ *   node scripts/db-copy.mjs check                  fail on a stale, much smaller or overdue copy of either kind
+ *   node scripts/db-copy.mjs open <latest|stamp|monthly/YYYY-MM> <folder>
+ *                                                   download and unlock a copy (plain data: delete after)
  *
  * Settings come from the environment only, never the command line: R2_ENDPOINT, R2_BUCKET,
  * R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY (R2_REGION optional), BACKUP_PASSPHRASE, PROD_DB_URL.
  * The job log is public, so this prints sizes, counts and pass or fail.
+ *
+ * "Much smaller" means under 70% of the largest copy of the week before. Such a copy is not kept as the
+ * month's copy. If the shrink is real and wanted, do nothing: the check passes, and the month's copy is made,
+ * once the bigger copies are over a week older than the newest (about 8 days).
  */
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -50,11 +54,14 @@ async function main([command, ...args]) {
     requireSettings(env, STORAGE_SETTINGS)
     const { storeFromEnv } = await import("./lib/s3Store.mjs")
     const { completeDailyCopies, healthProblems } = await import("./lib/backupHealth.mjs")
+    const { filesFinishedAt } = await import("./lib/fileCopy.mjs")
     const store = storeFromEnv(env)
     const objects = [...(await store.list("daily/")), ...(await store.list("monthly/"))]
     const copies = completeDailyCopies(objects)
     console.log(`Daily copies: ${copies.length}. Newest: ${copies.at(-1)?.size ?? 0} bytes.`)
-    const problems = healthProblems(objects)
+    const filesFinished = await filesFinishedAt(store)
+    console.log(`Files copy last finished: ${filesFinished?.toISOString() ?? "never"}.`)
+    const problems = healthProblems(objects, { filesFinished })
     if (problems.length) throw new SafeError(problems.join("\n"))
     return console.log("PASS: the stored copies are healthy.")
   }
@@ -65,7 +72,7 @@ async function main([command, ...args]) {
     const { dumpFile } = await openCopy({ store: storeFromEnv(env), passphrase: env.BACKUP_PASSPHRASE, which: args[0], folder: args[1] })
     return console.log(`PASS: opened to ${dumpFile}`)
   }
-  throw new SafeError("Usage: node scripts/db-copy.mjs <require [--storage] | run | check | open <latest|stamp> <folder>>")
+  throw new SafeError("Usage: node scripts/db-copy.mjs <require [--storage] | run | check | open <latest|stamp|monthly/YYYY-MM> <folder>>")
 }
 
 main(process.argv.slice(2)).catch((error) => {

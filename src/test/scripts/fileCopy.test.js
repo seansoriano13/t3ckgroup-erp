@@ -1,85 +1,37 @@
 // @vitest-environment node
-import { execFileSync } from "node:child_process"
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
-import { tmpdir } from "node:os"
-import { join } from "node:path"
-import { afterAll, describe, expect, it, vi } from "vitest"
-import { lockBytes, lockBytesAsync, unlockBytes } from "../../../scripts/lib/backupLock.mjs"
+import { describe, expect, it, vi } from "vitest"
+import { lockBytes, unlockBytes } from "../../../scripts/lib/backupLock.mjs"
 import { safeMessage } from "../../../scripts/lib/backupSettings.mjs"
-import { INDEX_KEY, runFileCopy } from "../../../scripts/lib/fileCopy.mjs"
-import { createDownloader, projectUrl } from "../../../scripts/lib/fileDownload.mjs"
-import { cloudinaryFiles, linkRowsSql, linksIn, originalLink, supabaseFiles } from "../../../scripts/lib/fileSources.mjs"
+import { INDEX_KEY, filesFinishedAt, runFileCopy } from "../../../scripts/lib/fileCopy.mjs"
+import { createDownloader } from "../../../scripts/lib/fileDownload.mjs"
+import { cloudinaryFiles, supabaseFiles } from "../../../scripts/lib/fileSources.mjs"
+import { memoryStore } from "./recoveryHelpers.js"
 
 const PASS = "made-up passphrase for tests"
 const BASE = "https://res.cloudinary.com/made-up"
-const folder = mkdtempSync(join(tmpdir(), "file-copy-test-"))
-afterAll(() => rmSync(folder, { recursive: true, force: true }))
 
 const stored = (path, etag = "e1", size = 5) => ({ bucket: "hr-attachments", path, size: String(size), type: "text/plain", etag, updated: "x" })
 const linked = (value, id = 1) => ({ table: "notes", column: "body", row: { id }, value })
 
-function memoryStore() {
-  const objects = new Map()
-  return {
-    objects,
-    put: vi.fn(async (key, body) => void objects.set(key, Buffer.from(body))),
-    get: async (key) => objects.get(key),
-    list: async (prefix = "") => [...objects].filter(([k]) => k.startsWith(prefix)).map(([key, b]) => ({ key, size: b.length })),
-  }
-}
+const underFiles = (store) => [...store.objects.keys()].filter((key) => key.startsWith("files/"))
 const bytesFor = (file) => Buffer.from(file.path ? file.path.slice(0, 5).padEnd(5) : file.url)
 const downloader = () => vi.fn(async (file) => ({ bytes: bytesFor(file), type: "text/plain" }))
 const run = (store, files, download = downloader(), extra = {}) =>
   runFileCopy({ store, passphrase: PASS, files, download, ...extra })
-const indexOf = (store) => JSON.parse(unlockBytes(store.objects.get(INDEX_KEY), PASS))
+const indexIn = (store, key) => JSON.parse(unlockBytes(store.objects.get(key), PASS))
+const indexOf = (store) => indexIn(store, INDEX_KEY)
 
 const sources = () => [
   ...supabaseFiles([stored("secret-name-one.pdf"), stored("secret-name-two.pdf")]),
   ...cloudinaryFiles([linked(`${BASE}/raw/upload/v1/secret-name-three.pdf`)]),
 ]
 
-describe("finding Cloudinary links", () => {
-  it("reads bare links, links in prose or markdown, and joined lists", () => {
-    const a = `${BASE}/image/upload/v1/a.jpg`
-    const b = `${BASE}/image/upload/v2/b (2).jpg`.replace(" (2)", "_(2)")
-    expect(linksIn(`see ${a}. Then [pic](${b}), and ${a},${b}`)).toEqual([a, b, a, b])
-    expect(linksIn(`{"url":"${a}"}`)).toEqual([a])
-  })
-
-  it("strips delivery transformations only when certain", () => {
-    const original = `${BASE}/image/upload/v7/dir/a.jpg`
-    expect(originalLink(`${BASE}/image/upload/c_limit,w_400,q_auto,f_auto/v7/dir/a.jpg?_a=1`)).toBe(original)
-    for (const kept of [
-      `${BASE}/image/upload/pg_1,c_limit,w_240/v7/dir/a.jpg`, // a page of a PDF: not the original
-      `${BASE}/image/upload/w_240/my_folder/a.jpg`, // no version to say where the name starts
-      `${BASE}/image/authenticated/s--abc--/w_240/v7/a.jpg`,
-    ]) {
-      expect(originalLink(kept)).toBe(kept)
-    }
-    expect(originalLink("https://example.test/v1/a.jpg")).toBeNull()
-  })
-
-  it("keeps each original once and records every place that uses it", () => {
-    const original = `${BASE}/image/upload/v7/a.jpg`
-    const files = cloudinaryFiles([
-      linked({ list: [{ url: original }] }, 1),
-      linked([`${BASE}/image/upload/w_200/v7/a.jpg`, "https://example.test/x"], 2),
-    ])
-    expect(files).toHaveLength(1)
-    expect(files[0].places.map((p) => p.row.id)).toEqual([1, 2])
-  })
-
-  it("quotes table and column names", () => {
-    expect(linkRowsSql({ table: "t", column: 'we"ird', key: ["id"] })).toContain('to_jsonb("we""ird")')
-  })
-})
-
 describe("copying", { timeout: 60000 }, () => {
   it("copies everything the first time, locked, under keys that say nothing", async () => {
     const store = memoryStore()
     await run(store, sources())
-    expect(store.objects.size).toBe(4)
-    for (const key of store.objects.keys()) expect(key).not.toMatch(/secret|made-up/)
+    expect(underFiles(store)).toHaveLength(4)
+    for (const key of underFiles(store)) expect(key).not.toMatch(/secret|made-up/)
     const index = indexOf(store)
     for (const file of sources()) {
       expect(unlockBytes(store.objects.get(file.key), PASS)).toEqual(bytesFor(file))
@@ -103,7 +55,7 @@ describe("copying", { timeout: 60000 }, () => {
     const store = memoryStore()
     await run(store, supabaseFiles([stored("a.pdf", "e1")]))
     await run(store, supabaseFiles([stored("a.pdf", "e2")]))
-    expect([...store.objects.keys()].filter((k) => k !== INDEX_KEY)).toHaveLength(2)
+    expect(underFiles(store).filter((k) => k !== INDEX_KEY)).toHaveLength(2)
   })
 
   it("has the index in storage before the first file, and resumes after a stop", async () => {
@@ -122,7 +74,7 @@ describe("copying", { timeout: 60000 }, () => {
     const download = downloader()
     await run(store, sources(), download)
     expect(download).toHaveBeenCalledTimes(2)
-    expect(store.objects.size).toBe(4)
+    expect(underFiles(store)).toHaveLength(4)
   })
 
   it("copies the rest, then fails for a file it cannot download, without naming it", async () => {
@@ -137,7 +89,7 @@ describe("copying", { timeout: 60000 }, () => {
     const error = await run(store, sources(), download, { log }).catch((e) => e)
     expect(safeMessage(error)).toMatch(/1 file\(s\) could not be copied[\s\S]*1 from cloudinary, HTTP 404/)
     expect(`${safeMessage(error)}\n${log.mock.calls.join("\n")}`).not.toMatch(/secret-name|res\.cloudinary/)
-    expect(store.objects.size).toBe(3)
+    expect(underFiles(store)).toHaveLength(3)
   })
 
   it.each([
@@ -154,40 +106,159 @@ describe("copying", { timeout: 60000 }, () => {
   })
 })
 
-describe("downloading", () => {
-  const make = (fetchImpl) => createDownloader({ supabaseUrl: "https://x.example.test", serviceKey: "key", retryDelayMs: 0, fetchImpl })
-  const supabaseFile = supabaseFiles([stored("a b/c#.pdf")])[0]
+describe("files left out", { timeout: 60000 }, () => {
+  const file = (name) => supabaseFiles([stored(name)])[0]
+  const dead = async () => {
+    throw Object.assign(new Error("gone"), { reason: "HTTP 404" })
+  }
 
-  it("uses GET with the key for Supabase only", async () => {
-    const fetchImpl = vi.fn(async () => new Response("12345"))
-    await make(fetchImpl)(supabaseFile)
-    await make(fetchImpl)({ source: "cloudinary", url: `${BASE}/raw/upload/v1/a` })
-    const [[url, init], [, other]] = fetchImpl.mock.calls
-    expect(url).toBe("https://x.example.test/storage/v1/object/authenticated/hr-attachments/a%20b/c%23.pdf")
-    expect(init.method).toBeUndefined()
-    expect(init.headers.authorization).toBe("Bearer key")
-    expect(JSON.stringify(other.headers)).not.toContain("key")
+  it("fails every run for a copied file that storage and the app have both lost", async () => {
+    const store = memoryStore()
+    await run(store, [file("a.pdf"), file("b.pdf")])
+    store.objects.delete(file("a.pdf").key)
+    for (let i = 0; i < 2; i++) {
+      await expect(run(store, [file("b.pdf")])).rejects.toThrow("1 copied file(s) are gone from storage and from the app")
+    }
   })
 
-  it("refuses a cut-off file or an error page", async () => {
-    await expect(make(async () => new Response("123"))(supabaseFile)).rejects.toThrow("wrong size")
-    await expect(
-      make(async () => new Response("123", { headers: { "content-length": "9" } }))({ source: "cloudinary", url: BASE }),
-    ).rejects.toThrow("wrong size")
+  it("copies a lost copy again while the app still has the file", async () => {
+    const store = memoryStore()
+    await run(store, [file("a.pdf")])
+    store.objects.delete(file("a.pdf").key)
+    await run(store, [file("a.pdf")])
+    expect(store.objects.has(file("a.pdf").key)).toBe(true)
   })
 
-  it("works out the project address", () => {
-    expect(projectUrl({ PROD_DB_URL: "postgresql://postgres.abc:pw@pooler.example.test:5432/postgres" })).toBe("https://abc.supabase.co")
-    expect(projectUrl({ PROD_DB_URL: "postgresql://postgres:pw@db.abc.supabase.co:5432/postgres" })).toBe("https://abc.supabase.co")
-    expect(() => projectUrl({ PROD_DB_URL: "postgresql://postgres:pw@127.0.0.1:5432/postgres" })).toThrow("PROD_SUPABASE_URL")
+  it("fails once for a file that left the app before it was copied, then only counts it", async () => {
+    const store = memoryStore()
+    await expect(run(store, [file("a.pdf")], dead)).rejects.toThrow("could not be copied")
+    await expect(run(store, [])).rejects.toThrow("1 file(s) left the app before they were copied")
+    expect(indexOf(store).files[file("a.pdf").key].lost).toMatch(/^\d{4}-\d\d-\d\d$/)
+    const log = vi.fn()
+    await run(store, [], downloader(), { log })
+    expect(log.mock.calls.join("\n")).toContain("Never copied and no longer in the app, reported before: 1.")
   })
 })
 
-describe("locking many files", { timeout: 30000 }, () => {
-  it("is the same format as openssl reads", async () => {
-    const file = join(folder, "locked")
-    writeFileSync(file, await lockBytesAsync(Buffer.from("made-up"), PASS))
-    const opened = execFileSync("openssl", ["enc", "-d", "-aes-256-cbc", "-pbkdf2", "-iter", "600000", "-pass", `pass:${PASS}`, "-in", file], { stdio: ["ignore", "pipe", "pipe"] })
-    expect(opened.toString()).toBe("made-up")
+describe("checksums after a stop", { timeout: 60000 }, () => {
+  const file = (name) => supabaseFiles([stored(name)])[0]
+  const one = { concurrency: 1 }
+  const cutOffAfter = (store, uploads, indexSaves = Infinity) => {
+    const put = store.put.getMockImplementation()
+    let files = 0
+    let saves = 0
+    store.put.mockImplementation(async (key, body) => {
+      if (key === INDEX_KEY && ++saves > indexSaves) throw new Error("save failed")
+      if (key.startsWith("files/") && key !== INDEX_KEY && ++files > uploads) throw new Error("cut off")
+      return put(key, body)
+    })
+  }
+  /** As a killed run leaves it: the copies are stored, the index never heard. */
+  const forget = (store) => {
+    const index = indexOf(store)
+    for (const entry of Object.values(index.files)) {
+      delete entry.sha256
+      entry.size = null
+    }
+    store.objects.set(INDEX_KEY, lockBytes(Buffer.from(JSON.stringify(index)), PASS))
+  }
+
+  it("saves what was copied when the storage fails", async () => {
+    const store = memoryStore()
+    cutOffAfter(store, 1)
+    await expect(run(store, [file("a.pdf"), file("b.pdf")], downloader(), one)).rejects.toThrow("cut off")
+    expect(indexOf(store).files[file("a.pdf").key].sha256).toHaveLength(64)
+  })
+
+  it("keeps the first error when saving fails too", async () => {
+    const store = memoryStore()
+    cutOffAfter(store, 1, 1)
+    await expect(run(store, [file("a.pdf"), file("b.pdf")], downloader(), one)).rejects.toThrow("cut off")
+  })
+
+  it("reads stored copies back to fill in what the index lacks, gone from the app or not", async () => {
+    const store = memoryStore()
+    await run(store, sources())
+    const before = indexOf(store).files
+    forget(store)
+    const download = downloader()
+    await run(store, sources().slice(1), download)
+    expect(download).not.toHaveBeenCalled()
+    for (const [key, entry] of Object.entries(indexOf(store).files)) {
+      expect(entry).toMatchObject({ sha256: before[key].sha256, size: before[key].size })
+    }
+  })
+
+  it("copies again a stored copy that cannot be opened", async () => {
+    const store = memoryStore()
+    await run(store, [file("a.pdf")])
+    forget(store)
+    store.objects.set(file("a.pdf").key, Buffer.from("cut off half way through the upload"))
+    await run(store, [file("a.pdf")])
+    expect(unlockBytes(store.objects.get(file("a.pdf").key), PASS).toString()).toBe("a.pdf")
+  })
+
+  it("counts a copy that cannot be opened as missing, every run", async () => {
+    const store = memoryStore()
+    await run(store, [file("a.pdf")])
+    forget(store)
+    store.objects.set(file("a.pdf").key, Buffer.from("cut off half way through the upload"))
+    for (let i = 0; i < 2; i++) {
+      await expect(run(store, [])).rejects.toThrow("1 copied file(s) are gone from storage and from the app")
+    }
+  })
+})
+
+describe("the mark a finished run leaves", { timeout: 60000 }, () => {
+  const now = new Date("2027-01-31T18:17:00Z")
+
+  it("says when a run last finished successfully, and a failed one leaves it alone", async () => {
+    const store = memoryStore()
+    expect(await filesFinishedAt(store)).toBeNull()
+    await run(store, sources(), downloader(), { now, clock: () => new Date(now.getTime() + 3600000) })
+    expect(await filesFinishedAt(store)).toEqual(new Date("2027-01-31T19:17:00Z"))
+    const dead = async () => {
+      throw new Error("no answer")
+    }
+    await expect(run(store, supabaseFiles([stored("new.pdf")]), dead)).rejects.toThrow("could not be copied")
+    expect(await filesFinishedAt(store)).toEqual(new Date("2027-01-31T19:17:00Z"))
+  })
+
+  it("is outside files/, so it never looks like copies without an index", async () => {
+    const store = memoryStore()
+    await run(store, [])
+    store.objects.delete(INDEX_KEY)
+    await expect(run(store, sources())).resolves.toEqual({ copied: 3 })
+  })
+})
+
+describe("keeping the index", { timeout: 60000 }, () => {
+  const now = new Date("2027-01-31T18:17:00Z")
+  const DATED = "daily/20270131T181700Z.files-index.json.enc"
+
+  it("keeps a dated locked copy where the 30 day rule expires it, even when nothing changed", async () => {
+    const store = memoryStore()
+    await run(store, sources(), downloader(), { now })
+    expect(indexIn(store, DATED)).toEqual(indexOf(store))
+    await run(store, sources(), downloader(), { now: new Date("2027-02-01T18:17:00Z") })
+    expect(indexIn(store, "daily/20270201T181700Z.files-index.json.enc")).toEqual(indexOf(store))
+  })
+
+  it("fails when the saved index does not open back to what was saved", async () => {
+    const store = memoryStore()
+    const get = store.get
+    store.get = async (key) => (key === INDEX_KEY ? lockBytes(Buffer.from("{}"), PASS) : get(key))
+    await expect(run(store, sources(), downloader(), { now })).rejects.toThrow("index does not open back")
+    expect(store.objects.has(DATED)).toBe(false)
+  })
+
+  it.each([
+    ["is damaged", (store) => store.objects.set(INDEX_KEY, Buffer.from("junk"))],
+    ["is missing", (store) => store.objects.delete(INDEX_KEY)],
+  ])("says a dated copy can be used when the index %s", async (_, spoil) => {
+    const store = memoryStore()
+    await run(store, sources())
+    spoil(store)
+    await expect(run(store, sources())).rejects.toThrow("dated copy under daily/")
   })
 })

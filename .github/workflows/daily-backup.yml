@@ -9,7 +9,7 @@ name: Daily recovery copy
 # PROD_SUPABASE_SERVICE_ROLE_KEY (the project's address is worked out from PROD_DB_URL).
 # Any S3-compatible store works (path-style). Where the region is not "auto" (R2), set the repository
 # variable R2_REGION to it.
-# Expiry is the bucket's own lifecycle rules: daily/ after 30 days, monthly/ after 366 days.
+# Expiry is the bucket's own lifecycle rules: daily/ after 30 days, monthly/ after 365 days.
 # files/ must have no expiry rule: each file is copied only once.
 #
 # Scheduled workflows run only from main.
@@ -31,6 +31,9 @@ jobs:
     runs-on: ubuntu-latest
     # A long first run of the files fits; one cut off here or by a failure carries on the next time.
     timeout-minutes: 345
+    env:
+      # Which runs copy, decided here only: the night run and a run by hand. Every other run only checks.
+      FULL_COPY: ${{ github.event_name == 'workflow_dispatch' || github.event.schedule == '17 18 * * *' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -42,8 +45,8 @@ jobs:
         with:
           node-version: 22
 
-      - name: Require every setting before anything is read
-        if: github.event.schedule != '23 4 * * *'
+      - name: Require the database copy's settings
+        if: env.FULL_COPY == 'true'
         env:
           R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
           R2_REGION: ${{ vars.R2_REGION }}
@@ -54,11 +57,21 @@ jobs:
           PROD_DB_URL: ${{ secrets.PROD_DB_URL }}
         run: node scripts/db-copy.mjs require
 
+      # Said now, not hours later. The database copy does not need it; the files step fails without it.
+      - name: Report a missing files key early
+        if: env.FULL_COPY == 'true'
+        env:
+          HAS_FILES_KEY: ${{ secrets.PROD_SUPABASE_SERVICE_ROLE_KEY != '' }}
+        run: |
+          if [ "$HAS_FILES_KEY" != "true" ]; then
+            echo "::error::PROD_SUPABASE_SERVICE_ROLE_KEY is missing: the database copy goes on, the files copy will fail."
+          fi
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Copy the database
-        if: github.event.schedule != '23 4 * * *'
+        if: env.FULL_COPY == 'true'
         timeout-minutes: 30
         env:
           R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
@@ -71,7 +84,7 @@ jobs:
         run: node scripts/db-copy.mjs run
 
       - name: Copy the uploaded files
-        if: ${{ !cancelled() && github.event.schedule != '23 4 * * *' }}
+        if: ${{ !cancelled() && env.FULL_COPY == 'true' }}
         timeout-minutes: 300
         env:
           R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}

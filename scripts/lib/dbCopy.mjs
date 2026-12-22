@@ -4,7 +4,7 @@
  */
 import { readFileSync, rmSync, writeFileSync, mkdirSync } from "node:fs"
 import { join } from "node:path"
-import { completeDailyCopies, copyKeys, manilaMonth, stampFor } from "./backupHealth.mjs"
+import { completeDailyCopies, copyKeys, manilaMonth, shrunkFrom, stampFor } from "./backupHealth.mjs"
 import { lockBytes, sha256, unlockBytes } from "./backupLock.mjs"
 import { SafeError } from "./backupSettings.mjs"
 
@@ -45,17 +45,21 @@ export async function runDbCopy({ store, passphrase, dump, restoreCheck, workDir
     const monthly = copyKeys("monthly", month)
     const held = new Set((await store.list(`monthly/${month}.`)).map((o) => o.key))
     if (held.has(monthly.dump) && held.has(monthly.manifest)) log("This month already has its monthly copy.")
+    else if (shrunkFrom(completeDailyCopies(await store.list("daily/")))) {
+      log("This copy is much smaller, so it is not kept as the month's copy.")
+    }
     else await upload("monthly", month)
   } finally {
     rmSync(file, { force: true })
   }
 }
 
-/** Downloads and opens one daily copy (`latest` or a stamp) into a folder, checked against its manifest. */
+/** Downloads and opens one copy (`latest`, a daily stamp or `monthly/YYYY-MM`) into a folder, checked against its manifest. */
 export async function openCopy({ store, passphrase, which, folder }) {
-  const stamp = which === "latest" ? completeDailyCopies(await store.list("daily/")).at(-1)?.stamp : which
-  if (!stamp) throw new SafeError("There is no complete daily copy in storage.")
-  const keys = copyKeys("daily", stamp)
+  const month = /^monthly\/(\d{4}-\d\d)$/.exec(which)?.[1]
+  const name = month ?? (which === "latest" ? completeDailyCopies(await store.list("daily/")).at(-1)?.stamp : which)
+  if (!name) throw new SafeError("There is no complete daily copy in storage.")
+  const keys = copyKeys(month ? "monthly" : "daily", name)
   const manifestBytes = unlockBytes(await store.get(keys.manifest), passphrase)
   let manifest
   try {
@@ -66,8 +70,8 @@ export async function openCopy({ store, passphrase, which, folder }) {
   const plain = unlockBytes(await store.get(keys.dump), passphrase)
   if (sha256(plain) !== manifest.sha256) throw new SafeError("The opened dump does not match its manifest.")
   mkdirSync(folder, { recursive: true })
-  const dumpFile = join(folder, `${stamp}.dump`)
+  const dumpFile = join(folder, `${name}.dump`)
   writeFileSync(dumpFile, plain)
-  writeFileSync(join(folder, `${stamp}.manifest.json`), manifestBytes)
+  writeFileSync(join(folder, `${name}.manifest.json`), manifestBytes)
   return { dumpFile, manifest }
 }

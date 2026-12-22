@@ -9,10 +9,11 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { AwsClient } from "aws4fetch"
 import pg from "pg"
-import { copyKeys, stampFor } from "../lib/backupHealth.mjs"
+import { copyKeys, manilaMonth, stampFor } from "../lib/backupHealth.mjs"
 import { sha256 } from "../lib/backupLock.mjs"
 import { openCopy } from "../lib/dbCopy.mjs"
 import { dumpDatabase } from "../lib/dbDump.mjs"
+import { FINISHED_KEY } from "../lib/fileCopy.mjs"
 import { restoreCheck } from "../lib/restoreCheck.mjs"
 import { storeFromEnv } from "../lib/s3Store.mjs"
 
@@ -47,7 +48,7 @@ async function makeBucket(name) {
   assert.ok(response.ok, `could not create bucket ${name}: ${response.status} ${response.ok ? "" : await response.text()}`)
 }
 
-for (const bucket of ["recovery", "stale", "shrunk"]) await makeBucket(bucket)
+for (const bucket of ["recovery", "stale", "shrunk", "small"]) await makeBucket(bucket)
 
 step("made-up rows, including a sign-in account, a cron job and a Vault secret")
 const db = new pg.Client({ connectionString: env.PROD_DB_URL })
@@ -128,7 +129,22 @@ assert.equal(afterSecond.length, 6)
 const monthly = (list) => list.filter((o) => o.key.startsWith("monthly/")).map((o) => [o.key, o.lastModified.getTime()])
 assert.deepEqual(monthly(afterSecond), monthly(afterFirst))
 
+step("a monthly copy opens by its month")
+const month = manilaMonth(new Date())
+assert.equal(cli(["open", `monthly/${month}`, join(work, "month")]).code, 0)
+assert.equal(sha256(readFileSync(join(work, "month", `${month}.dump`))),
+  JSON.parse(readFileSync(join(work, "month", `${month}.manifest.json`))).sha256)
+
+step("the check also wants a finished files copy")
+const unfinished = cli(["check"])
+assert.equal(unfinished.code, 1)
+assert.match(unfinished.output, /No run of the files copy has finished/)
+const finished = (hours) => Buffer.from(JSON.stringify({ finishedAt: new Date(Date.now() - hours * 3600 * 1000).toISOString() }))
+await store.put(FINISHED_KEY, finished(40))
+assert.match(cli(["check"]).output, /last finished successfully 40 hours ago/)
+
 step("healthy storage passes")
+await store.put(FINISHED_KEY, finished(1))
 assert.equal(cli(["check"]).code, 0)
 
 async function fakeCopy(bucket, date, size) {
@@ -143,11 +159,21 @@ const stale = cli(["check"], { R2_BUCKET: "stale" })
 assert.equal(stale.code, 1)
 assert.match(stale.output, /hours old/)
 
-step("much smaller copy")
-await fakeCopy("shrunk", new Date(Date.now() - 24 * 3600 * 1000), 1000)
+step("a second much smaller copy in a row still fails, and so does a month without its copy")
+await fakeCopy("shrunk", new Date(Date.now() - 48 * 3600 * 1000), 1000)
+await fakeCopy("shrunk", new Date(Date.now() - 24 * 3600 * 1000), 100)
 await fakeCopy("shrunk", new Date(), 100)
 const shrunk = cli(["check"], { R2_BUCKET: "shrunk" })
 assert.equal(shrunk.code, 1)
 assert.match(shrunk.output, /much smaller/)
+assert.match(shrunk.output, /no complete monthly copy/)
+
+step("a much smaller copy does not become the month's copy")
+const whole = (await store.get(dumpKey)).length
+await fakeCopy("small", new Date(Date.now() - 24 * 3600 * 1000), whole * 3)
+const small = cli(["run"], { R2_BUCKET: "small" })
+assert.equal(small.code, 0)
+assert.match(small.output, /not kept as the month's copy/)
+assert.deepEqual(await inBucket("small").list("monthly/"), [])
 
 console.log("\nAll recovery copy cases passed.")

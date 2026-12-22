@@ -5,6 +5,7 @@
  */
 import { AwsClient } from "aws4fetch"
 import { SafeError } from "./backupSettings.mjs"
+import { withRetries } from "./retry.mjs"
 
 const unescapeXml = (text) =>
   text.replace(/&(lt|gt|quot|apos|#39|#34|amp);/g, (_, name) =>
@@ -15,14 +16,13 @@ const tag = (xml, name) => {
   return match ? unescapeXml(match[1]) : null
 }
 
-export function storeFromEnv(env, options) {
+export function storeFromEnv(env) {
   return createS3Store({
     endpoint: env.R2_ENDPOINT,
     bucket: env.R2_BUCKET,
     accessKeyId: env.R2_ACCESS_KEY_ID,
     secretAccessKey: env.R2_SECRET_ACCESS_KEY,
     region: env.R2_REGION,
-    ...options,
   })
 }
 
@@ -33,19 +33,13 @@ export function createS3Store({ endpoint, bucket, accessKeyId, secretAccessKey, 
 
   /** Retries network errors, 429 and 5xx. `read` runs inside the retry so a cut-off download is retried too. */
   async function send(action, url, init, read) {
-    let status = "no answer"
-    for (let attempt = 1; attempt <= 4; attempt++) {
-      try {
-        const response = await fetchImpl(await signer.sign(url, init))
-        if (response.ok) return await read(response)
-        status = `HTTP ${response.status}`
-        if (response.status < 500 && response.status !== 429) break
-      } catch {
-        status = "no answer"
-      }
-      if (attempt < 4) await new Promise((done) => setTimeout(done, retryDelayMs * attempt))
-    }
-    throw new SafeError(`Storage ${action} failed (${status}).`)
+    const result = await withRetries(4, retryDelayMs, async () => {
+      const response = await fetchImpl(await signer.sign(url, init))
+      if (response.ok) return { value: await read(response) }
+      return { reason: `HTTP ${response.status}`, final: response.status < 500 && response.status !== 429 }
+    })
+    if ("reason" in result) throw new SafeError(`Storage ${action} failed (${result.reason}).`)
+    return result.value
   }
 
   return {

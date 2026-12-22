@@ -4,8 +4,8 @@
  * covered without a change here. Read only. Returns one entry per file to keep, with every place that uses it.
  */
 import { createHash } from "node:crypto"
-import pg from "pg"
-import { SafeError } from "./backupSettings.mjs"
+import { SafeError, codeOf } from "./backupSettings.mjs"
+import { dbClient } from "./dbClient.mjs"
 
 const CLOUDINARY = "res.cloudinary.com"
 
@@ -121,9 +121,7 @@ export function linkRowsSql({ table, column, key }) {
 
 /** Both sources, read in one read-only snapshot. */
 export async function readSources(dbUrl) {
-  const local = /^(127\.0\.0\.1|localhost)$/.test(new URL(dbUrl).hostname)
-  const client = new pg.Client({ connectionString: dbUrl, ssl: local ? false : { rejectUnauthorized: false } })
-  client.on("error", () => {})
+  const client = dbClient(dbUrl)
   try {
     await client.connect()
     await client.query("begin isolation level repeatable read read only")
@@ -139,8 +137,7 @@ export async function readSources(dbUrl) {
     await client.query("commit")
     return [...stored, ...cloudinaryFiles(links)]
   } catch (error) {
-    const code = /^[A-Z0-9_]{2,40}$/.test(error.code ?? "") ? ` (${error.code})` : ""
-    throw new SafeError(`Reading the list of files failed${code}.`)
+    throw new SafeError(`Reading the list of files failed${codeOf(error)}.`)
   } finally {
     await client.end().catch(() => {})
   }

@@ -54,9 +54,12 @@ read -rs BACKUP_PASSPHRASE; export BACKUP_PASSPHRASE
 node scripts/db-copy.mjs open latest ~/recovery
 ```
 
-This saves `<stamp>.dump` and `<stamp>.manifest.json` (the row counts taken with the dump). For an older day, give its stamp instead of `latest`. These are plain real data: delete the folder when done.
+This saves `<stamp>.dump` and `<stamp>.manifest.json` (the row counts taken with the dump). These are plain real data: delete the folder when done.
 
-A monthly copy, or any copy without this code, opens with openssl:
+- An older day: give its stamp instead of `latest` (daily copies are kept 30 days).
+- A month's first copy (kept 365 days): `node scripts/db-copy.mjs open monthly/YYYY-MM ~/recovery`. It saves `YYYY-MM.dump`; use that name in the commands below.
+
+Without this code, a copy opens with openssl:
 
 ```bash
 openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in copy.dump.enc -out copy.dump
@@ -141,6 +144,23 @@ node scripts/files-restore.mjs get <table>.<column> <row id> ~/recovery/one
 
 Each file is checked against the index before it is saved. A file deleted in the app is still found. If it was replaced, the newest stored version is given.
 
+## If the file index is lost or damaged
+
+`files/index.json.enc` says which stored file is which. Without it the files cannot be told apart, so every run that finishes also keeps a dated copy as `daily/<stamp>.files-index.json.enc` (for 30 days). The daily job and the file commands stop with a message about the index when it is missing or cannot be opened.
+
+1. In the Cloudflare dashboard, download the newest dated copy from `daily/`.
+2. Check that it opens, and delete the opened file afterwards:
+
+   ```bash
+   openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in <stamp>.files-index.json.enc -out index.json && echo opens; rm -f index.json
+   ```
+
+   It asks for the password. If it does not open, try the one before.
+3. Upload that locked file (not the opened one) into `files/`, named exactly `index.json.enc`.
+4. Run the workflow "Daily recovery copy" by hand. Files added after that dated copy are listed and copied again as needed.
+
+This has not been tried on the real storage.
+
 ## Set again in a new project
 
 The copy does not hold these:
@@ -155,6 +175,27 @@ The copy does not hold these:
 ## Keeping the daily copy running
 
 GitHub switches off scheduled workflows in a public repository after 60 days without activity, and sends no failure email because nothing runs. After a quiet period open **Actions, Daily recovery copy** and switch it back on. Scheduled workflows run only from `main`.
+
+## When the daily check fails
+
+GitHub emails when the job "Daily recovery copy" fails. The last step, "Check what is in storage", says why:
+
+| Message | What it means | What to do |
+|---|---|---|
+| There is no complete daily copy in storage | Nothing usable is there: no run has succeeded, the copies were removed, or the job looks at the wrong bucket | Check the R2 bucket and run the job by hand |
+| The newest daily copy is N hours old | Over 26 hours: the night run failed or never started | Open that night's run. If there is none, see above about schedules being switched off |
+| The newest daily copy is much smaller than one of the week before | Under 70% of it: data may have been deleted or the dump is incomplete | Find out why before the older copies expire. Do not use this copy to restore |
+| This month has no complete monthly copy | The month has daily copies but no monthly one, often after a shrink | It is made by the next good run. If not, read the database copy step |
+| No run of the files copy has finished successfully, or it last finished N hours ago | Some files are not in the copy | Read the files step of the last run |
+| N object(s) under daily/ or monthly/ are older than | The bucket's expiry rule is missing or wrong | Set the lifecycle rules: `daily/` 30 days, `monthly/` 365 days, none on `files/` |
+
+**A real, wanted shrink** (for example old records removed on purpose) keeps the check failing for **about 8 days**, until the bigger copies are more than a week older than the newest. Do nothing: it then passes by itself, and the month's copy is made. Until then no monthly copy is made from the smaller data.
+
+The files step can also fail with:
+
+- **file(s) could not be copied**: they are tried again on the next run. If it repeats, look at the reason counts (for example HTTP 404: the app links to a file that no longer exists).
+- **copied file(s) are gone from storage and from the app**: a stored copy was removed from R2 and cannot be made again. Find out who or what removed it.
+- **left the app before they were copied**: deleted before the first copy. Reported once; nothing to do.
 
 ## The drill
 
