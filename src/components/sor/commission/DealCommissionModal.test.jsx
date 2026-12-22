@@ -40,3 +40,10 @@ describe('DealCommissionModal stage', () => {
     expect(screen.getByText(/PROPOSAL SUBMITTED/i)).toBeTruthy();
   });
 });
+
+describe('DealCommissionModal SOR number', () => {
+  it('shows the SOR number for a deal with no old S0 number', () => {
+    show({ ...baseDeal, sorCode: 'SOR-40', opportunityNo: null, status: 'PO_RECEIVED' });
+    expect(screen.getByText(/SOR-40/)).toBeTruthy();
+  });
+});

@@ -1,12 +1,22 @@
 [
     {
         "date": "2026-12-22",
-        "time": "21:20",
+        "time": "21:45",
         "title": "Waiting on you counts every waiting task",
-        "version": "1.91.0",
+        "version": "1.92.0",
         "changes": [
             "Heads: \"Waiting on you\" on the Dashboard now counts every task waiting for your grade, from any month and from anyone who reports to you. Before, it counted only the picked month and your own department, so it could show 0 while Needs me today showed tasks to grade.",
             "HR: \"Waiting on HR\" now counts every graded task waiting to be verified, from any month. Before, it counted only the picked month."
+        ]
+    },
+    {
+        "date": "2026-12-22",
+        "time": "21:15",
+        "title": "SOR numbers on the Commission screens",
+        "version": "1.91.0",
+        "changes": [
+            "Every deal on the Commission Dashboard, the deal details window, the calculator's SOR picker and the CSV download now shows its SOR number. Before, most deals showed no number or an old S0 number.",
+            "The CSV download keeps the old S0 number in its own column, next to the SOR number."
         ]
     },
     {
