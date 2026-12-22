@@ -33,15 +33,12 @@ import { notificationService } from "../services/notificationService";
 import { activeChatService } from "../services/tasks/activeChatService";
 import NotificationDrawer from "./NotificationDrawer";
 import { usePushNotificationClick } from "../hooks/usePushNotificationClick";
-import ComprehensiveChatModal from "./ComprehensiveChatModal";
 
 import GlobalDetailManager from "./GlobalDetailManager";
 import { useNavigate, useLocation, NavLink } from "react-router";
 import Avatar from "./Avatar";
 import Reveal from "./record/Reveal";
 import { useState, useEffect, useMemo, useRef } from "react";
-import LogTaskModal from "./LogTaskModal";
-import CreateGroupTaskModal from "../pages/group-tasks/_components/CreateGroupTaskModal";
 import Dropdown from "./ui/Dropdown";
 import { Button } from "./ui/button";
 import { Drawer, DrawerClose, DrawerContent, DrawerTitle } from "./ui/drawer";
@@ -49,13 +46,7 @@ import { groupTaskService } from "../services/groupTaskService";
 import { employeeService } from "../services/employeeService";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
-import BroadcastModal from "./BroadcastModal";
-import RoleSwitcher from "./RoleSwitcher";
 import { Clock } from "lucide-react";
-import ApplyLeaveModal from "./offsets/ApplyLeaveModal";
-import MeetingRequestDialog from "./calendar/MeetingRequestDialog";
-import OpportunityFormModal from "./sor/OpportunityFormModal";
-import NewPurchaseRequestDialog from "./purchase-request/NewPurchaseRequestDialog";
 import { opportunityService } from "../services/opportunityService";
 import {
   applyBeta,
@@ -71,11 +62,81 @@ import { activeGroupKey } from "@/lib/navSection";
 import { routeLabel } from "@/lib/routeTitle";
 import { getPermissionContext } from "../utils/permissions";
 import { isStaging, isLocal } from "@/lib/appEnv";
+import { lazyWindow } from "@/lib/lazyWindow";
+
+// The menu's windows load their code on first open, not with the app's first
+// download. Each is mounted closed and then opened, so its opening animation plays.
+const sideNavWindow = (load, name, openProp) => lazyWindow(load, { name, openProp, mountClosedFirst: true });
+const ComprehensiveChatModal = sideNavWindow(() => import("./ComprehensiveChatModal"), "ComprehensiveChatModal");
+const BroadcastModal = sideNavWindow(() => import("./BroadcastModal"), "BroadcastModal");
+const LogTaskModal = sideNavWindow(() => import("./LogTaskModal"), "LogTaskModal");
+const CreateGroupTaskModal = sideNavWindow(
+  () => import("../pages/group-tasks/_components/CreateGroupTaskModal"),
+  "CreateGroupTaskModal",
+);
+const ApplyLeaveModal = sideNavWindow(() => import("./offsets/ApplyLeaveModal"), "ApplyLeaveModal");
+const MeetingRequestDialog = sideNavWindow(() => import("./calendar/MeetingRequestDialog"), "MeetingRequestDialog", "open");
+const OpportunityFormModal = sideNavWindow(() => import("./sor/OpportunityFormModal"), "OpportunityFormModal");
+const NewPurchaseRequestDialog = sideNavWindow(
+  () => import("./purchase-request/NewPurchaseRequestDialog"),
+  "NewPurchaseRequestDialog",
+  "open",
+);
+// Only role simulators see the Role Switcher, and only they download it (it reads categories and employees).
+const RoleSwitcher = lazyWindow(() => import("./RoleSwitcher"), { name: "RoleSwitcher", openProp: null, prefetch: false, quiet: true });
+
+const CHAT_PARAM = "chat";
+const OPEN_CHAT_EVENT = "OPEN_CHAT_MODAL";
+
+/**
+ * The chat window, loaded on first open. It also loads when the address names a
+ * chat (`?chat=`, a link or a refresh) or when something asks to open a chat
+ * (OPEN_CHAT_MODAL). Until its code is here this listens on its behalf, then
+ * passes that first request on once the window is listening itself.
+ */
+function ChatWindow({ isOpen, onClose }) {
+  const { search } = useLocation();
+  const hasChatParam = new URLSearchParams(search).has(CHAT_PARAM);
+  const isLoaded = ComprehensiveChatModal.useIsLoaded();
+  const [pendingRequest, setPendingRequest] = useState(null);
+  // Once asked for, the window stays mounted (the lazy window keeps it), and listens itself once loaded.
+  const [isAsked, setIsAsked] = useState(false);
+  if (!isAsked && (isOpen || hasChatParam || pendingRequest)) setIsAsked(true);
+  const isListening = isAsked && isLoaded;
+
+  useEffect(() => {
+    if (isListening) return undefined;
+    const onRequest = (event) => setPendingRequest({ detail: event.detail });
+    window.addEventListener(OPEN_CHAT_EVENT, onRequest);
+    return () => window.removeEventListener(OPEN_CHAT_EVENT, onRequest);
+  }, [isListening]);
+
+  useEffect(() => {
+    if (!isListening || !pendingRequest) return undefined;
+    // The window mounted in this same commit and its listener is attached. Passing
+    // the request on a moment later lets it show closed first, so it opens with its animation.
+    const timer = window.setTimeout(() => {
+      setPendingRequest(null);
+      window.dispatchEvent(new CustomEvent(OPEN_CHAT_EVENT, { detail: pendingRequest.detail }));
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [isListening, pendingRequest]);
+
+  return (
+    <ComprehensiveChatModal
+      isOpen={isOpen}
+      onClose={onClose}
+      load={hasChatParam || Boolean(pendingRequest)}
+      onLoadFailed={() => setPendingRequest(null)}
+    />
+  );
+}
 
 export default function SideNav() {
   const { user, logout } = useAuth();
   const bugPerms = getPermissionContext(user);
   const bugReportReader = bugPerms.isSuperAdmin || bugPerms.hasBugReportAccess;
+  const { isRoleSimulator } = bugPerms;
   // Reads the Activity settings (#1064) so the New button's label and the type names follow them.
   useActivitySettings();
   const navigate = useNavigate();
@@ -609,9 +670,11 @@ export default function SideNav() {
             })}
           </nav>
 
-          <div className={collapsed ? "md:hidden" : ""}>
-            <RoleSwitcher />
-          </div>
+          {isRoleSimulator && (
+            <div className={collapsed ? "md:hidden" : ""}>
+              <RoleSwitcher />
+            </div>
+          )}
 
           {/* Footer: the bug report lives here (it used to float over the last
               table column). Pinned to the bottom of the menu's scroll, so a
@@ -721,7 +784,7 @@ export default function SideNav() {
         isOpen={isNotifOpen}
         onClose={() => setIsNotifOpen(false)}
       />
-      <ComprehensiveChatModal
+      <ChatWindow
         isOpen={isChatsOpen}
         onClose={() => setIsChatsOpen(false)}
       />

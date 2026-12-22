@@ -3,17 +3,10 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { taskService } from "../services/taskService";
 import { groupTaskService } from "../services/groupTaskService";
 import { employeeService } from "../services/employeeService";
-import TaskDetails from "./TaskDetails";
-import GroupTaskDetailModal from "../pages/group-tasks/_components/GroupTaskDetailModal";
-import RateEmployeesModal from "../pages/group-tasks/_components/RateEmployeesModal";
-import OpportunityDetailsModal from "./sor/OpportunityDetailsModal";
-import OpportunityQuickView from "./sor/OpportunityQuickView";
 import { opportunityService } from "../services/opportunityService";
 import { useAuth } from "../context/AuthContext";
-import PurchaseRequestModal from "./purchase-request/PurchaseRequestModal";
 import toast from "react-hot-toast";
 import { meetingRequestService } from "@/services/meetingRequestService";
-import NoAccessSorSlideOver from "./sor/NoAccessSorSlideOver";
 import { canManageGroupTasks } from "../utils/permissions";
 import { isGroupTaskEvaluator } from "../utils/groupTaskEvaluator";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
@@ -28,6 +21,26 @@ import {
   recordKeyToItem,
   isRecordId,
 } from "../utils/recordLink";
+import { lazyWindow } from "@/lib/lazyWindow";
+
+// The record windows load their code the first time one is opened, not with the
+// app's first download. This manager itself stays in the first download: it
+// reads the address and listens for open requests while every window is shut.
+const TaskDetails = lazyWindow(() => import("./TaskDetails"), { name: "TaskDetails" });
+const GroupTaskDetailModal = lazyWindow(() => import("../pages/group-tasks/_components/GroupTaskDetailModal"), {
+  name: "GroupTaskDetailModal",
+});
+const RateEmployeesModal = lazyWindow(() => import("../pages/group-tasks/_components/RateEmployeesModal"), {
+  name: "RateEmployeesModal",
+});
+const OpportunityDetailsModal = lazyWindow(() => import("./sor/OpportunityDetailsModal"), { name: "OpportunityDetailsModal" });
+const OpportunityQuickView = lazyWindow(() => import("./sor/OpportunityQuickView"), { name: "OpportunityQuickView" });
+// Open whenever it is rendered: it has no open prop of its own.
+const PurchaseRequestModal = lazyWindow(() => import("./purchase-request/PurchaseRequestModal"), {
+  name: "PurchaseRequestModal",
+  openProp: null,
+});
+const NoAccessSorSlideOver = lazyWindow(() => import("./sor/NoAccessSorSlideOver"), { name: "NoAccessSorSlideOver" });
 
 // A "not found" is answered at once; only a failed read is worth trying again (#1027).
 const isGone = (error) => error?.code === "PGRST116" || /not found/i.test(error?.message || "");

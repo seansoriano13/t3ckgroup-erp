@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Navigate, Outlet, useLocation } from "react-router";
 import { routeTitle } from "../lib/routeTitle";
 import { useUsageTracker } from "../hooks/useUsageTracker";
@@ -6,7 +6,6 @@ import SideNav from "../components/SideNav";
 import RouteProgress from "../components/RouteProgress";
 import { useAuth } from "../context/AuthContext";
 import { isResetPasswordPath } from "../lib/recoveryLink";
-import ChangelogModal from "../components/ChangelogModal";
 import IssuedPasswordBanner from "../components/IssuedPasswordBanner";
 import MemoBanner from "../components/memos/MemoBanner";
 import ActivityBanner from "../components/activity-banner/ActivityBanner";
@@ -14,11 +13,46 @@ import ActivityBanner from "../components/activity-banner/ActivityBanner";
 import { useCalendarFullScreenOn } from "../lib/calendarFullScreen";
 import PageLoading from "@/components/ui/PageLoading";
 import ConnectionProblem from "../components/ConnectionProblem";
+import { lazyWindow, prefetchWindowsWhenIdle } from "@/lib/lazyWindow";
+import { compareVersions, newerVersion } from "@/utils/changelogAccess";
+
+// What's New and the release list it reads (changelog.json) load only when this
+// build's release is newer than the one the person last saw.
+const ChangelogModal = lazyWindow(() => import("../components/ChangelogModal"), {
+  name: "ChangelogModal",
+  openProp: null,
+  prefetch: false,
+  quiet: true,
+});
+
+// The newer of what the account and this browser last saw (ChangelogModal reads the same two).
+function lastSeenRelease(user) {
+  let local = null;
+  try {
+    local = localStorage.getItem(`changelog_dismissed_${user.id}`);
+  } catch {
+    // Storage is not available: the account's record is enough.
+  }
+  return newerVersion(user.lastSeenChangelogVersion, local);
+}
+
+function isChangelogDue(user) {
+  if (!user) return false;
+  const seen = lastSeenRelease(user);
+  return !seen || compareVersions(__APP_SEMVER__, seen) > 0;
+}
 
 export default function AppLayout() {
   const { user, isAuthLoading, connectionProblem } = useAuth();
   const location = useLocation();
   const calendarFullScreen = useCalendarFullScreenOn();
+  // Once due, What's New stays mounted, so it can close itself after it marks the release seen.
+  const [isChangelogShown, setIsChangelogShown] = useState(false);
+  if (!isChangelogShown && isChangelogDue(user)) setIsChangelogShown(true);
+
+  // After sign-in, the windows' code is fetched quietly while the browser is idle.
+  const isSignedIn = Boolean(user);
+  useEffect(() => (isSignedIn ? prefetchWindowsWhenIdle() : undefined), [isSignedIn]);
 
   useEffect(() => {
     document.title = routeTitle(location.pathname);
@@ -86,7 +120,7 @@ export default function AppLayout() {
     <div className="flex h-dvh flex-col md:flex-row bg-mauve-2 font-sans overflow-hidden">
       <RouteProgress />
       {!calendarFullScreen && <SideNav />}
-      <ChangelogModal />
+      {isChangelogShown && <ChangelogModal />}
 
       <main className="flex-1 flex flex-col min-w-0 bg-background md:my-2 md:mr-2 md:ml-2 md:rounded-2xl border-l md:border border-border shadow-sm overflow-hidden relative z-10 transition-transform">
         {/* The Activity banner (#1594) sits above the page frame, so full-screen pages show it too. */}
