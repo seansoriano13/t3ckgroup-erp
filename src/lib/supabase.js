@@ -18,6 +18,14 @@ const DEFAULT_TIMEOUT_MS = 20000;
  * Custom fetch wrapper with retry logic and timeout handling.
  * Addresses "supabase not responding" by retrying transient network errors.
  *
+ * Only reads are ever sent again. A save (POST, PATCH, PUT, DELETE, and every
+ * rpc and edge-function call, which go out as POST) that timed out or got a
+ * 5xx may well have been written already: the server can finish the work after
+ * the client has stopped waiting, or after the gateway gave up on the answer.
+ * Sending it again is how one slow "File leave" became two leave requests, or
+ * one sign-off became two. So a failed save is handed back to the person once,
+ * with a message that says it may have gone through.
+ *
  * A caller that brings its own AbortSignal is taken to be managing its own
  * deadline, and is left to it: no default timeout on top, and no retry once it
  * aborts. That exists for the quotation download. Odoo can legitimately spend
@@ -26,7 +34,14 @@ const DEFAULT_TIMEOUT_MS = 20000;
  * a *second* render while the first was still running, which is how one slow
  * request became three. See quotationService.
  */
-const customFetch = async (url, options, retries = 2) => {
+const SAFE_TO_REPEAT = new Set(["GET", "HEAD", "OPTIONS"]);
+
+export const isRepeatableRequest = (options) =>
+  SAFE_TO_REPEAT.has(String(options?.method || "GET").toUpperCase());
+
+export const customFetch = async (url, options, retries = 2) => {
+  const repeatable = isRepeatableRequest(options);
+  if (!repeatable) retries = 0;
   const callerSignal = options?.signal;
   const callerOwnsDeadline = !!callerSignal;
 
@@ -93,10 +108,15 @@ const customFetch = async (url, options, retries = 2) => {
 
     if (aborted) {
       console.error(`[Supabase] Timeout (${duration}ms) → ${url}`);
+      if (callerOwnsDeadline) {
+        throw new Error(
+          `The server took longer than ${Math.round(duration / 1000)}s to answer and the request was given up on. Please try again.`
+        );
+      }
       throw new Error(
-        callerOwnsDeadline
-          ? `The server took longer than ${Math.round(duration / 1000)}s to answer and the request was given up on. Please try again.`
-          : "Request timeout. The connection may be unstable. Please try again."
+        repeatable
+          ? "Request timeout. The connection may be unstable. Please try again."
+          : "The server took too long to answer. Your change may still have been saved, so please refresh and check before trying again."
       );
     }
 
