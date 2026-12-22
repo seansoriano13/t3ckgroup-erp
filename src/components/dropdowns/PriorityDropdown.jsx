@@ -65,7 +65,7 @@ export default function PriorityDropdown({
                 if (onChange) onChange("ALL");
                 close();
               }}
-              className={`h-auto w-full justify-start flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-semibold transition-all active:scale-95 cursor-pointer ${
+              className={`h-auto w-full justify-start flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-semibold transition-colors cursor-pointer ${
                 value === "ALL" || !value
                   ? "bg-muted/80 text-foreground font-bold hover:bg-muted/80"
                   : "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -85,7 +85,7 @@ export default function PriorityDropdown({
                 if (onChange) onChange(opt.value);
                 close();
               }}
-              className={`h-auto w-full justify-start flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-semibold transition-all active:scale-95 cursor-pointer ${
+              className={`h-auto w-full justify-start flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-semibold transition-colors cursor-pointer ${
                 value === opt.value
                   ? "bg-muted/80 text-foreground font-bold hover:bg-muted/80"
                   : "text-muted-foreground hover:bg-muted hover:text-foreground"

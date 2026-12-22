@@ -68,7 +68,7 @@ export default function CategoryDropdown({
       {({ close }) => (
         <>
           <div className="px-2 pt-2 pb-1 border-b border-border">
-            <div className="flex items-center gap-2 px-2.5 py-1.5 bg-muted/50 rounded-md border border-border focus-within:border-mauve-4 focus-within:ring-1 focus-within:ring-mauve-4 transition-all">
+            <div className="flex items-center gap-2 px-2.5 py-1.5 bg-muted/50 rounded-md border border-border focus-within:border-mauve-4 focus-within:ring-1 focus-within:ring-mauve-4 transition-[border-color,box-shadow]">
               <Search
                 size={14}
                 className="text-muted-foreground shrink-0"
@@ -105,7 +105,7 @@ export default function CategoryDropdown({
                     if (onResetOthers) onResetOthers();
                     close();
                   }}
-                  className={`h-auto w-full justify-start text-left px-3 py-2 rounded-lg text-[13px] font-semibold transition-all active:scale-95 cursor-pointer flex items-center gap-2 ${
+                  className={`h-auto w-full justify-start text-left px-3 py-2 rounded-lg text-[13px] font-semibold transition-colors cursor-pointer flex items-center gap-2 ${
                     value === cat.category_id
                       ? "bg-muted/80 text-foreground font-bold hover:bg-muted/80"
                       : "text-muted-foreground hover:bg-muted hover:text-foreground"

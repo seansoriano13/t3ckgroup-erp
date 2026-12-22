@@ -308,15 +308,20 @@ export default function FloatingMonthPicker({ selectedRange, onChange, inline = 
           {/* EXPANDED PANEL — Absolutely positioned relative to the button */}
           {open && (
             <div
-              className={`absolute pointer-events-auto modal-enter ${
+              className={`absolute pointer-events-auto popover-enter ${
+                !inline && dropUp ? "popover-enter-up" : ""
+              } ${
                 inline
-                  ? "right-0 top-full z-popover mt-2 origin-top-right"
+                  ? "right-0 top-full z-popover mt-2"
                   : `left-1/2 -translate-x-1/2 ${
                       dropUp
-                        ? "bottom-full mb-3 origin-bottom"
-                        : "top-full mt-3 origin-top"
+                        ? "bottom-full mb-3"
+                        : "top-full mt-3"
                     }`
               } bg-popover/95 backdrop-blur-md border border-border rounded-2xl shadow-2xl p-4 w-[340px] flex flex-col gap-4`}
+              style={{
+                "--popover-origin": inline ? "top right" : dropUp ? "bottom center" : "top center",
+              }}
             >
               {/* Header */}
               <div className="flex items-center justify-between border-b border-border/50 pb-3">

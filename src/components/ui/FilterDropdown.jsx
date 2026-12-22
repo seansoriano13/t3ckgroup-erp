@@ -31,7 +31,7 @@ export function FilterTrigger({
       title={typeof label === "string" ? label : undefined}
       aria-label={labelClassName && typeof label === "string" ? label : undefined}
       className={cn(
-        "flex h-[46px] w-full cursor-pointer items-center justify-between rounded-lg border px-3 transition-all",
+        "flex h-[46px] w-full cursor-pointer items-center justify-between rounded-lg border px-3 transition-[color,background-color,border-color,box-shadow]",
         disabled && "pointer-events-none opacity-50",
         isOpen || isActive
           ? "bg-muted font-medium ring-1 ring-mauve-4"
@@ -114,7 +114,7 @@ export function FilterOptionList({ options, value, onChange, close }) {
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search..."
             onClick={(e) => e.stopPropagation()}
-            className="w-full bg-muted/50 border border-border rounded-md px-2.5 py-1.5 text-[13px] font-medium text-foreground placeholder:text-muted-foreground outline-none focus:border-mauve-4 focus:ring-1 focus:ring-mauve-4 transition-all"
+            className="w-full bg-muted/50 border border-border rounded-md px-2.5 py-1.5 text-[13px] font-medium text-foreground placeholder:text-muted-foreground outline-none focus:border-mauve-4 focus:ring-1 focus:ring-mauve-4 transition-[border-color,box-shadow]"
           />
         </div>
       )}
@@ -133,7 +133,7 @@ export function FilterOptionList({ options, value, onChange, close }) {
                 onChange(opt.value);
                 if (close) close();
               }}
-              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-semibold transition-all active:scale-95 cursor-pointer ${value === opt.value
+              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-semibold transition-colors cursor-pointer ${value === opt.value
                 ? "bg-muted/80 text-foreground font-bold"
                 : "text-muted-foreground hover:bg-muted hover:text-foreground"
                 }`}
@@ -175,7 +175,7 @@ export function MultiFilterOptionList({ options, values = [], onChange }) {
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search..."
             onClick={(e) => e.stopPropagation()}
-            className="w-full bg-muted/50 border border-border rounded-md px-2.5 py-1.5 text-[13px] font-medium text-foreground placeholder:text-muted-foreground outline-none focus:border-mauve-4 focus:ring-1 focus:ring-mauve-4 transition-all"
+            className="w-full bg-muted/50 border border-border rounded-md px-2.5 py-1.5 text-[13px] font-medium text-foreground placeholder:text-muted-foreground outline-none focus:border-mauve-4 focus:ring-1 focus:ring-mauve-4 transition-[border-color,box-shadow]"
           />
         </div>
       )}
@@ -195,7 +195,7 @@ export function MultiFilterOptionList({ options, values = [], onChange }) {
                   e.stopPropagation();
                   toggle(opt.value);
                 }}
-                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-semibold transition-all active:scale-95 cursor-pointer ${checked
+                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-semibold transition-colors cursor-pointer ${checked
                   ? "bg-muted/80 text-foreground font-bold"
                   : "text-muted-foreground hover:bg-muted hover:text-foreground"
                   }`}
