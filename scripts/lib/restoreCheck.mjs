@@ -55,8 +55,10 @@ async function startScratch(name, image) {
 
   await run(["run", "-d", "--name", name, "-e", "POSTGRES_PASSWORD=scratch", image])
   await ready()
-  // pg_cron can only be created in the one database it is pointed at.
-  for (const sql of [`alter system set cron.database_name = '${DATABASE}'`, `create database ${DATABASE} template template0`]) {
+  // pg_cron can only be created in the one database it is pointed at. There it would also run the restored
+  // jobs, which can call out, so launching is off.
+  for (const sql of [`alter system set cron.database_name = '${DATABASE}'`, "alter system set cron.launch_active_jobs = off",
+    `create database ${DATABASE} template template0`]) {
     if ((await psql("postgres", sql, ["-v", "ON_ERROR_STOP=1"])).code !== 0) throw new SafeError("The scratch database could not be prepared.")
   }
   await run(["restart", name])
