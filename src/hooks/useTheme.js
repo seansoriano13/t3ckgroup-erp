@@ -32,6 +32,8 @@ export function useTheme() {
 
   useEffect(() => {
     const root = document.documentElement;
+    // Freeze transitions while the class swaps so the page changes in one frame.
+    root.classList.add("no-transition");
     // Apply class and data attribute
     root.classList.remove("light", "dark");
     root.classList.add(theme);
@@ -40,6 +42,15 @@ export function useTheme() {
 
     // Save choice
     localStorage.setItem("theme", theme);
+
+    // Force a reflow so the new colours paint without transitions, then
+    // restore them on the next frame.
+    void root.offsetHeight;
+    const frame = requestAnimationFrame(() => root.classList.remove("no-transition"));
+    return () => {
+      cancelAnimationFrame(frame);
+      root.classList.remove("no-transition");
+    };
   }, [theme]);
 
   const toggleTheme = () => {

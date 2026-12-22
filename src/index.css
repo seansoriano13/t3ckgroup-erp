@@ -470,41 +470,6 @@
 }
 
 /* --- ANIMATIONS --- */
-@keyframes success-pop {
-  0% {
-    transform: scale(0.4);
-    opacity: 0;
-  }
-
-  60% {
-    transform: scale(1.3);
-    opacity: 1;
-  }
-
-  100% {
-    transform: scale(1);
-    opacity: 1;
-  }
-}
-
-@keyframes check-flash {
-  0% {
-    background-color: var(--green-a4);
-  }
-
-  100% {
-    background-color: transparent;
-  }
-}
-
-.animate-success-pop {
-  animation: success-pop 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
-}
-
-.animate-check-flash {
-  animation: check-flash 0.6s ease-out forwards;
-}
-
 /* --- POPOVER / EXPAND ANIMATIONS --- */
 @keyframes popover-in {
   from {
@@ -701,6 +666,15 @@
   from 0fr to 1fr gets the same result declaratively, and keeps working when
   the content changes mid-transition.
 */
+/* Added to <html> for one frame while the theme class swaps, so the whole page
+   changes colour at once instead of fading element by element. */
+.no-transition,
+.no-transition *,
+.no-transition *::before,
+.no-transition *::after {
+  transition: none !important;
+}
+
 .reveal {
   display: grid;
   /* One column that never grows past the panel: an auto column takes its
@@ -708,7 +682,7 @@
      spills over whatever sits beside the panel. */
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 0fr;
-  transition: grid-template-rows 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: grid-template-rows 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .reveal[data-open="true"] {

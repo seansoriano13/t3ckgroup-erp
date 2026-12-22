@@ -241,10 +241,15 @@ export function MockField({ label, value, placeholder, required = false, error, 
 
 /** A pointer that glides to `x`/`y` (percent of the scene) and shows a ring when it clicks. */
 export function Cursor({ x, y, clicking = false, hidden = false }) {
+  // The layer is as big as the scene, so translate percentages (which refer to
+  // the element itself) land the cursor at the same x/y percent of the scene.
   return (
     <span
-      className={cn("pointer-events-none absolute z-20 transition-all duration-700 ease-out-expo", hidden && "opacity-0")}
-      style={{ left: `${x}%`, top: `${y}%` }}
+      className={cn(
+        "pointer-events-none absolute inset-0 z-20 transition-[transform,opacity] duration-700 ease-out-expo",
+        hidden && "opacity-0",
+      )}
+      style={{ transform: `translate(${x}%, ${y}%)` }}
     >
       {clicking && <span className="absolute -top-2 -left-2 size-5 animate-ping rounded-full bg-mauve-a7" />}
       <MousePointer2 size={18} className="fill-foreground text-background drop-shadow" />

@@ -321,14 +321,13 @@ export default function CalendarGantt({ days, entries, layers, venues, todayYmd,
         className="max-h-[calc(100dvh-16rem)] min-h-96 min-w-0 overflow-auto rounded-xl border border-mauve-6 bg-background"
         data-testid="calendar-gantt"
       >
-        <AnimatePresence mode="wait" initial={false} custom={dir}>
+        <AnimatePresence initial={false} custom={dir}>
           <motion.div
             key={`${startYmd}-${days.length}`}
             custom={dir}
-            initial={{ x: reduce ? 0 : dir * 48, opacity: 0 }}
+            initial={{ x: reduce ? 0 : dir * 16, opacity: 0 }}
             animate={{ x: 0, opacity: 1 }}
-            exit={{ x: reduce ? 0 : dir * -48, opacity: 0 }}
-            transition={{ duration: reduce ? 0 : 0.26, ease: EASE }}
+            transition={{ duration: reduce ? 0 : 0.2, ease: EASE }}
             onAnimationComplete={settle}
             className="w-full"
             style={{ minWidth }}
