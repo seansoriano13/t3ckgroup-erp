@@ -200,7 +200,7 @@ export default function SignatureCaptureModal({ isOpen, onClose, employeeId, onS
           />
 
           {activeTab === "draw" && (
-            <div className="flex flex-col gap-3 animate-in fade-in duration-300 max-md:flex-1">
+            <div className="flex flex-col gap-3 max-md:flex-1">
               <div className="flex items-center justify-between">
                 <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
                   <PenLine size={13} /> Draw with your mouse or finger
@@ -234,7 +234,7 @@ export default function SignatureCaptureModal({ isOpen, onClose, employeeId, onS
           )}
 
           {activeTab === "upload" && (
-            <div className="space-y-3 animate-in fade-in duration-300">
+            <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
                   A photo of your written signature

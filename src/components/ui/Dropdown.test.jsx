@@ -122,7 +122,7 @@ describe("Dropdown", () => {
     afterEach(() => restore?.());
 
     // jsdom has no layout. `place(rect)` lets a test decide where the popover
-    // measures, given the `right` it was styled with.
+    // measures, given the positioning transform on its wrapper.
     function stubLayout(placePopover) {
       const original = HTMLElement.prototype.getBoundingClientRect;
       HTMLElement.prototype.getBoundingClientRect = function () {
@@ -142,16 +142,16 @@ describe("Dropdown", () => {
 
     it("nudges a popover that hangs off the left edge back inside it", async () => {
       const user = setupUser();
-      // Honest layout: right edge sits `right` px from the window's right edge.
+      // Honest layout: a right-aligned popover's right edge is the x of its wrapper's translate.
       stubLayout((el) => {
-        const right = window.innerWidth - parseFloat(el.style.right);
+        const right = parseFloat(/calc\((-?[\d.]+)px/.exec(el.style.transform)[1]);
         return { left: right - POPOVER_WIDTH, right, top: 50, bottom: 90, width: POPOVER_WIDTH, height: 40 };
       });
       render(fixture());
       await user.click(screen.getByRole("button", { name: "Plus" }));
 
-      const popover = screen.getByText("Menu").parentElement;
-      const left = window.innerWidth - parseFloat(popover.style.right) - POPOVER_WIDTH;
+      const wrapper = screen.getByText("Menu").parentElement.parentElement;
+      const left = parseFloat(/calc\((-?[\d.]+)px/.exec(wrapper.style.transform)[1]) - POPOVER_WIDTH;
       expect(left).toBeGreaterThanOrEqual(12);
     });
 
@@ -175,6 +175,36 @@ describe("Dropdown", () => {
       }
       expect(errors).toEqual([]);
       expect(screen.getByText("Menu")).toBeInTheDocument();
+    });
+
+    it("enters upward when it flips above a trigger near the bottom of the window", async () => {
+      const user = setupUser();
+      const original = HTMLElement.prototype.getBoundingClientRect;
+      const low = window.innerHeight - 40;
+      HTMLElement.prototype.getBoundingClientRect = () => ({
+        left: 40, right: 100, top: low, bottom: low + 30, width: 60, height: 30, x: 40, y: low,
+      });
+      restore = () => {
+        HTMLElement.prototype.getBoundingClientRect = original;
+      };
+      render(
+        <Dropdown usePortal trigger={<button>Plus</button>}>
+          <div>Menu</div>
+        </Dropdown>,
+      );
+      await user.click(screen.getByRole("button", { name: "Plus" }));
+      expect(screen.getByText("Menu").parentElement).toHaveClass("popover-enter-up");
+    });
+
+    it("keeps the downward entrance when there is room below", async () => {
+      const user = setupUser();
+      render(
+        <Dropdown usePortal trigger={<button>Plus</button>}>
+          <div>Menu</div>
+        </Dropdown>,
+      );
+      await user.click(screen.getByRole("button", { name: "Plus" }));
+      expect(screen.getByText("Menu").parentElement).not.toHaveClass("popover-enter-up");
     });
   });
 });

@@ -102,7 +102,7 @@ const StandardDetailsSection = ({
               usePortal
               customTrigger={({ isOpen, currentPriority }) => (
                 <div
-                  className={`h-[40px] md:h-[46px] w-full flex items-center justify-between px-3 rounded-lg border transition-all cursor-pointer ${
+                  className={`h-[40px] md:h-[46px] w-full flex items-center justify-between px-3 rounded-lg border transition-[color,background-color,border-color,box-shadow,opacity] cursor-pointer ${
                     isOpen
                       ? "ring-1 ring-mauve-4 bg-muted font-medium"
                       : "bg-card border-border hover:border-border/80"

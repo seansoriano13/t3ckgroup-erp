@@ -86,7 +86,7 @@ export default function RateEmployeesModal({
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         showCloseButton={false}
-        className="p-0 gap-0 flex flex-col transition-all duration-300 sm:max-w-4xl max-h-[90dvh] overflow-hidden"
+        className="p-0 gap-0 flex flex-col sm:max-w-4xl max-h-[90dvh] overflow-hidden"
       >
         {/* HEADER */}
         <div className="flex items-start justify-between px-6 pt-5 pb-4 border-b border-mauve-3/40 shrink-0 relative overflow-hidden bg-card">
@@ -127,10 +127,10 @@ export default function RateEmployeesModal({
           </p>
 
           <div className="space-y-4">
-            {ratings.map((rating, index) => (
+            {ratings.map((rating) => (
               <div
                 key={rating.memberId}
-                className={`p-5 border border-border rounded-xl shadow-sm hover:shadow-md transition-all duration-300 bg-card animate-content-in stagger-${(index % 5) + 1}`}
+                className="p-5 border border-border rounded-xl shadow-sm hover:shadow-md transition-shadow duration-300 bg-card"
               >
                 <div className="flex flex-col lg:flex-row gap-6">
                   {/* Info */}

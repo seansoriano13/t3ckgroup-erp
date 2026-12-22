@@ -10,7 +10,7 @@ const identity = (item) => ({
 });
 
 /** The Approval Center's slide-over: a queue item's identity on the shared SlideOver. */
-export function ApprovalSheet({ item, queueLabel, queueIcon, index, total, onStep, onClose, onOpenDetails, children }) {
+export function ApprovalSheet({ item, queueLabel, queueIcon, index, total, onStep, onClose, onOpenDetails, instant, children }) {
   return (
     <SlideOver
       record={item}
@@ -22,6 +22,7 @@ export function ApprovalSheet({ item, queueLabel, queueIcon, index, total, onSte
       onStep={onStep}
       onClose={onClose}
       onOpenFull={onOpenDetails}
+      instant={instant}
     >
       {children}
     </SlideOver>

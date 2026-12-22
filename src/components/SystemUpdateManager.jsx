@@ -24,6 +24,7 @@ import ReactMarkdown from "react-markdown";
 import { confirmDeleteToast } from "./ui/CustomToast.jsx";
 import TabGroup from "./ui/TabGroup";
 import { Button } from "./ui/button";
+import { Switch } from "@/components/ui/switch";
 
 import { Textarea } from "@/components/ui/textarea";
 import PageLoading from "./ui/PageLoading";
@@ -378,27 +379,19 @@ export default function SystemUpdateManager() {
                       className="flex gap-3 bg-muted/20 border border-border/60 rounded-xl p-3 group/item hover:bg-muted/30 transition-colors"
                     >
                       {/* Toggle */}
-                      <Button
-                        variant="ghost"
-                        onClick={() =>
+                      <Switch
+                        size="sm"
+                        checked={!!update.is_active}
+                        onCheckedChange={(checked) =>
                           toggleMutation.mutate({
                             id: update.id,
-                            isActive: !update.is_active,
+                            isActive: checked,
                           })
                         }
-                        className={`h-5 w-9 p-0 mt-0.5 rounded-full shrink-0 relative transition-colors ${
-                          update.is_active
-                            ? "bg-green-9 hover:bg-green-9"
-                            : "bg-muted-foreground/30 hover:bg-muted-foreground/30"
-                        }`}
+                        aria-label="Active"
                         title={update.is_active ? "Deactivate" : "Activate"}
-                      >
-                        <div
-                          className={`w-3.5 h-3.5 bg-white rounded-full absolute top-[3px] transition-all shadow-sm ${
-                            update.is_active ? "left-[18px]" : "left-[3px]"
-                          }`}
-                        />
-                      </Button>
+                        className="mt-0.5 data-checked:bg-green-9"
+                      />
 
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-2 mb-1.5">

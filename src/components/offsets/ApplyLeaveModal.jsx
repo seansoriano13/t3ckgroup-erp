@@ -1,3 +1,4 @@
+import { scrollIntoViewGently } from "@/utils/scroll";
 import React, { useState, useMemo, useEffect } from 'react';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import ModalShell from '@/components/ui/ModalShell';
@@ -64,7 +65,7 @@ const SUBMIT_LABEL = {
 
 function scrollToField(name) {
   const el = document.querySelector(`[data-field="${name}"]`);
-  el?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+  scrollIntoViewGently(el, 'center');
 }
 
 /**
@@ -837,7 +838,7 @@ export default function ApplyLeaveModal({ isOpen, onClose, onSuccess, showEmploy
       )}
 
       {activeTab === 'overtime' && (
-        <div className="space-y-4 animate-in fade-in duration-300">
+        <div className="space-y-4">
           {/* On a phone the date box fills the width, like the Leave date; wider screens keep it above Start Time. */}
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {dateField('otDate', 'Date Worked', otDate, setOtDate)}
@@ -877,7 +878,7 @@ export default function ApplyLeaveModal({ isOpen, onClose, onSuccess, showEmploy
       )}
 
       {activeTab === 'offset' && (
-        <div className="space-y-4 animate-in fade-in duration-300">
+        <div className="space-y-4">
           <div className="flex justify-end">{modeSwitch(offsetApplyMode, setOffsetApplyMode)}</div>
           {employeeId && balanceLine(availableOffsetHours, pendingOffsetHours)}
           {offsetApplyMode === 'range' ? (
@@ -919,7 +920,7 @@ export default function ApplyLeaveModal({ isOpen, onClose, onSuccess, showEmploy
       )}
 
       {activeTab === 'sil' && (
-        <div className="space-y-4 animate-in fade-in duration-300">
+        <div className="space-y-4">
           <div className="flex justify-end">{modeSwitch(silApplyMode, setSilApplyMode)}</div>
           <div>
             <FieldBox label="Pay" className="block mb-1.5" />
@@ -996,7 +997,7 @@ export default function ApplyLeaveModal({ isOpen, onClose, onSuccess, showEmploy
       )}
 
       {activeTab === 'undertime' && (
-        <div className="space-y-4 animate-in fade-in duration-300">
+        <div className="space-y-4">
           {dateField('date', 'Date', utDate, setUtDate)}
           <div>
             <p className="text-[11px] font-bold text-muted-foreground mb-1.5 uppercase tracking-wider">

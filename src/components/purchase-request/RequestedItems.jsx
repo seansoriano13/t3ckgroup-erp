@@ -1,3 +1,4 @@
+import { scrollIntoViewGently } from "@/utils/scroll";
 import { useEffect, useId, useRef, useState } from "react";
 import { useInRouterContext, useSearchParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -334,7 +335,7 @@ export default function RequestedItems({ request, renderActions }) {
   const open = items.filter((i) => !isClosedStatus(i.status)).length;
   const jump = (key) => {
     setOpenSections((prev) => ({ ...prev, [key]: true }));
-    sectionRefs[key].current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+    scrollIntoViewGently(sectionRefs[key].current, "start");
   };
   // #852: only a member who may change a line's status sees its tick box.
   const canTick = !renderActions && !!actor?.side;

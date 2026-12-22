@@ -171,7 +171,7 @@ function ActivityEntry({ entry, currentUserId, avatarMap, onReply, onReact, onUn
             onUnsend={canUnsend(entry, currentUserId) ? () => onUnsend?.(entry) : undefined}
           >
             <div
-              className={`px-4 py-3 rounded-2xl text-sm leading-relaxed shadow-sm transition-all duration-300 whitespace-pre-wrap break-words min-w-0 ${isMe
+              className={`px-4 py-3 rounded-2xl text-sm leading-relaxed shadow-sm transition-[color,background-color,border-color,box-shadow,opacity] whitespace-pre-wrap break-words min-w-0 ${isMe
                 ? "bg-primary text-primary-foreground rounded-tr-none"
                 : "bg-card text-foreground rounded-tl-none border border-border"
                 }`}

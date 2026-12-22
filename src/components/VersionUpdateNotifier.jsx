@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react"
 import { toast } from "react-hot-toast"
 import { RefreshCw, Sparkles } from "lucide-react"
 import { Button } from "./ui/button"
+import { TOAST_MOTION_BASE, toastMotionState } from "@/utils/toastMotion"
 
 const CHECK_INTERVAL_MS = 2 * 60 * 1000 // 2 minutes
 const TOAST_ID = "app-version-update"
@@ -37,11 +38,7 @@ export function VersionUpdateNotifier() {
           toast.custom(
             (t) => (
               <div
-                className={`${
-                  t.visible
-                    ? "animate-in fade-in slide-in-from-top-4"
-                    : "animate-out fade-out slide-out-to-top-4 opacity-0"
-                } bg-card text-card-foreground rounded-2xl p-4 flex flex-col gap-3 min-w-[340px] max-w-[440px] border border-border pointer-events-auto transition-all duration-300`}
+                className={`${toastMotionState(t.visible)} ${TOAST_MOTION_BASE} bg-card text-card-foreground rounded-2xl p-4 flex flex-col gap-3 min-w-[340px] max-w-[440px] border border-border pointer-events-auto transition-[opacity,translate]`}
               >
                 <div className="flex items-start gap-3.5">
                   <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-muted border border-border/50 text-foreground shrink-0">

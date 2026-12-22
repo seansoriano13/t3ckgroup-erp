@@ -1,3 +1,4 @@
+import { FILL_CLASS, fillStyleFromPercent } from "@/utils/progressFill";
 import React, { useState, useMemo } from "react";
 import { CheckCircle2, ChevronDown, ChevronRight, Check } from "lucide-react";
 import HighlightText from "./HighlightText";
@@ -159,8 +160,8 @@ export default function ChecklistTaskRenderer({
         </div>
         <div className="w-full bg-muted/60 h-1.5 rounded-full overflow-hidden">
           <div
-            className="h-full bg-green-600 dark:bg-green-500 transition-all duration-500 rounded-full"
-            style={{ width: `${percentComplete}%` }}
+            className={`${FILL_CLASS} bg-green-600 dark:bg-green-500`}
+            style={fillStyleFromPercent(percentComplete)}
           />
         </div>
       </div>
@@ -181,7 +182,7 @@ export default function ChecklistTaskRenderer({
           return (
             <div
               key={group.id || gIdx}
-              className={`rounded-xl border transition-all duration-200 overflow-hidden ${
+              className={`rounded-xl border transition-[background-color,border-color,box-shadow] duration-200 overflow-hidden ${
                 isActive
                   ? "bg-card border-border shadow-sm"
                   : isCompleted
@@ -267,7 +268,7 @@ export default function ChecklistTaskRenderer({
 function ChecklistItemRow({ item, disabled, isOwner, searchTerm, onToggle }) {
   return (
     <div
-      className={`flex items-center gap-3 py-2 px-3.5 rounded-xl transition-all duration-300 border ${
+      className={`flex items-center gap-3 py-2 px-3.5 rounded-xl transition-[opacity,background-color,border-color] duration-150 border ${
         item.checked
           ? "bg-muted/20 opacity-60 border-transparent"
           : "bg-card shadow-sm border-border/40 hover:border-border"
@@ -281,14 +282,14 @@ function ChecklistItemRow({ item, disabled, isOwner, searchTerm, onToggle }) {
           onToggle();
         }}
         disabled={disabled || !isOwner}
-        className="h-auto w-auto p-0 shrink-0 transition-all duration-300 active:scale-75 disabled:cursor-not-allowed hover:bg-transparent"
+        className="h-auto w-auto p-0 shrink-0 active:scale-95 disabled:cursor-not-allowed hover:bg-transparent"
       >
         {item.checked ? (
           <div className="w-5 h-5 rounded-full bg-green-600 flex items-center justify-center shadow-md">
             <CheckCircle2 size={12} className="text-white" />
           </div>
         ) : (
-          <div className="w-5 h-5 rounded-full border-2 border-mauve-5 bg-card hover:border-mauve-8 hover:scale-110 transition-all" />
+          <div className="w-5 h-5 rounded-full border-2 border-mauve-5 bg-card hover:border-mauve-8 hover:scale-110 transition-[border-color,scale]" />
         )}
       </Button>
       <span

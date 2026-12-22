@@ -7,7 +7,8 @@ import { useState } from "react";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { focusField, scrollIntoViewGently } from "./formHelpers";
+import { scrollIntoViewGently } from "@/utils/scroll";
+import { focusField } from "./formHelpers";
 
 export default function EditBar({ editor, canSave, saving, onDone, reveal, show, missingFiles = [], notice, failure }) {
   const { changed, missing, done, total, saved, planError, save, clear } = editor;

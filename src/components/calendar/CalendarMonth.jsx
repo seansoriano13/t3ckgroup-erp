@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 // eslint-disable-next-line no-unused-vars
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { addDays, format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -184,10 +184,11 @@ function Week({ fill, week, entries, selectedYmd, todayYmd, onSelectDay, onOpenD
 
 const STEP = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
 const EASE = [0.16, 1, 0.3, 1];
+// The old month goes at once and the new one slides in, so a click shows the
+// new month within 200ms and quick clicks never queue.
 const SLIDE = {
-  enter: (dir) => ({ x: dir * 56, opacity: 0 }),
+  enter: (dir) => ({ x: dir * 16, opacity: 0 }),
   center: { x: 0, opacity: 1 },
-  exit: (dir) => ({ x: dir * -56, opacity: 0 }),
 };
 
 /**
@@ -209,10 +210,12 @@ export default function CalendarMonth({ anchor, entries, onOpenEntry, todayYmd, 
   const reduce = useReducedMotion();
   const grid = useRef(null);
   const keyed = useRef(false);
-  const lastMonth = useRef(month);
+  // True from an arrow key until the month it caused has rendered, so a key
+  // change shows at once but the next mouse change still slides.
+  const [byKey, setByKey] = useState(false);
 
-  // Which way the month moved, kept until the next move so the exiting month slides the same way.
-  const [moved, setMoved] = useState({ month, dir: 1 });
+  // Which way the month moved; 0 until the first move, so the first month does not slide in.
+  const [moved, setMoved] = useState({ month, dir: 0 });
   if (moved.month !== month) setMoved({ month, dir: month > moved.month ? 1 : -1 });
   const dir = moved.month === month ? moved.dir : month > moved.month ? 1 : -1;
 
@@ -225,14 +228,13 @@ export default function CalendarMonth({ anchor, entries, onOpenEntry, todayYmd, 
     }
   };
 
-  // Inside one month nothing slides, so an arrow key's focus move happens here.
+  // An arrow key never slides, so its focus move happens here once the day has rendered.
   useEffect(() => {
-    const changed = lastMonth.current !== month;
-    lastMonth.current = month;
-    if (!changed && keyed.current) {
+    if (keyed.current) {
       keyed.current = false;
       dayEl()?.focus();
     }
+    setByKey(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedYmd]);
 
@@ -242,6 +244,7 @@ export default function CalendarMonth({ anchor, entries, onOpenEntry, todayYmd, 
     e.preventDefault();
     e.stopPropagation();
     keyed.current = true;
+    setByKey(true);
     onSelectDay(manilaDate(addDays(parseManilaDate(e.target.dataset.day), by)));
   };
 
@@ -249,6 +252,8 @@ export default function CalendarMonth({ anchor, entries, onOpenEntry, todayYmd, 
     <div
       ref={grid}
       onKeyDown={onKeyDown}
+      onKeyUp={() => setByKey(false)}
+      onPointerDown={() => setByKey(false)}
       className={cn(
         'flex flex-col overflow-hidden rounded-xl border border-mauve-5 bg-background',
         fill ? 'min-h-0 flex-1' : 'laptop:h-[max(22rem,calc(100dvh-16rem))]',
@@ -264,16 +269,14 @@ export default function CalendarMonth({ anchor, entries, onOpenEntry, todayYmd, 
           </div>
         ))}
       </div>
-      <AnimatePresence mode="wait" initial={false} custom={dir}>
         <motion.div
           className={cn('min-h-0 flex-1 overflow-y-auto laptop:flex laptop:flex-col', fill && 'flex flex-col')}
           key={month}
           custom={dir}
           variants={SLIDE}
-          initial="enter"
+          initial={byKey || !dir ? false : 'enter'}
           animate="center"
-          exit="exit"
-          transition={{ duration: reduce ? 0 : 0.26, ease: EASE }}
+          transition={{ duration: reduce ? 0 : 0.2, ease: EASE }}
           onAnimationComplete={(def) => def === 'center' && settle()}
         >
           {loading ??
@@ -291,7 +294,6 @@ export default function CalendarMonth({ anchor, entries, onOpenEntry, todayYmd, 
               />
             ))}
         </motion.div>
-      </AnimatePresence>
     </div>
   );
 }

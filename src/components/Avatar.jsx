@@ -53,7 +53,7 @@ export default function Avatar({
     <div
       onClick={onClick}
       title={title || name}
-      className={`relative shrink-0 flex items-center justify-center font-bold uppercase transition-all duration-300 border overflow-hidden ${sizeClasses[size] || sizeClasses.md} ${isSelectedClasses} ${defaultBg} ${cursorClass} ${className}`}
+      className={`relative shrink-0 flex items-center justify-center font-bold uppercase transition-[scale,box-shadow,border-color,background-color,color] duration-150 border overflow-hidden ${sizeClasses[size] || sizeClasses.md} ${isSelectedClasses} ${defaultBg} ${cursorClass} ${className}`}
       {...props}
     >
       {src && !isSelected && !imgError ? (
@@ -69,10 +69,10 @@ export default function Avatar({
         <>
           {showCheckOnSelect && (
             <div
-              className={`absolute inset-0 flex items-center justify-center transition-all duration-300 ${
+              className={`absolute inset-0 flex items-center justify-center transition-[opacity,scale] duration-150 ${
                 isSelected
-                  ? "scale-100 opacity-100 rotate-0"
-                  : "scale-50 opacity-0 -rotate-90"
+                  ? "scale-100 opacity-100"
+                  : "scale-90 opacity-0"
               }`}
             >
               <CheckCircle2
@@ -88,10 +88,10 @@ export default function Avatar({
             </div>
           )}
           <div
-            className={`absolute inset-0 flex items-center justify-center transition-all duration-300 ${
+            className={`absolute inset-0 flex items-center justify-center transition-[opacity,scale] duration-150 ${
               isSelected && showCheckOnSelect
-                ? "scale-50 opacity-0 rotate-90"
-                : "scale-100 opacity-100 rotate-0"
+                ? "scale-90 opacity-0"
+                : "scale-100 opacity-100"
             }`}
           >
             {initials}

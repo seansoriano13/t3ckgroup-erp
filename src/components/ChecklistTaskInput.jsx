@@ -348,13 +348,13 @@ export default function ChecklistTaskInput({
                 onDragStart={(e) => handleDragStart(e, gIdx, iIdx)}
                 onDragOver={handleDragOver}
                 onDrop={(e) => handleDrop(e, gIdx, iIdx)}
-                className={`flex items-center gap-2.5 group transition-all rounded-xl p-2 bg-card/60 border border-border/40 hover:border-border hover:bg-card ${
+                className={`flex items-center gap-2.5 group transition-[color,background-color,border-color,box-shadow,opacity] rounded-xl p-2 bg-card/60 border border-border/40 hover:border-border hover:bg-card ${
                   draggedItem?.gIdx === gIdx && draggedItem?.iIdx === iIdx
                     ? "opacity-40"
                     : ""
                 }`}
               >
-                <span className="text-muted-foreground cursor-grab active:cursor-grabbing opacity-40 group-hover:opacity-100 shrink-0 p-0.5 hover:bg-muted rounded transition-all">
+                <span className="text-muted-foreground cursor-grab active:cursor-grabbing opacity-40 group-hover:opacity-100 shrink-0 p-0.5 hover:bg-muted rounded transition-[color,background-color,border-color,box-shadow,opacity]">
                   <GripVertical size={14} />
                 </span>
 
@@ -411,7 +411,7 @@ export default function ChecklistTaskInput({
                     }
                   }}
                   placeholder="List detailed condition..."
-                  containerClassName="flex-1 min-w-0" className="border-0 bg-transparent rounded-none px-0 py-0 shadow-none focus-visible:ring-0 h-auto bg-transparent border-none outline-none text-foreground font-medium text-xs py-1 placeholder:text-muted-foreground transition-all"
+                  containerClassName="flex-1 min-w-0" className="border-0 bg-transparent rounded-none px-0 py-0 shadow-none focus-visible:ring-0 h-auto bg-transparent border-none outline-none text-foreground font-medium text-xs py-1 placeholder:text-muted-foreground transition-[color,background-color,border-color,box-shadow,opacity]"
                 />
 
                 <Input
@@ -443,7 +443,7 @@ export default function ChecklistTaskInput({
                   variant="ghost"
                   size="icon-xs"
                   onClick={() => removeItem(gIdx, iIdx)}
-                  className="h-auto w-auto text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 transition-all shrink-0 p-1 rounded hover:bg-destructive/10"
+                  className="h-auto w-auto text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 shrink-0 p-1 rounded hover:bg-destructive/10"
                 >
                   <X size={14} />
                 </Button>
@@ -458,7 +458,7 @@ export default function ChecklistTaskInput({
                 type="button"
                 variant="ghost"
                 onClick={() => addItem(gIdx)}
-                className="h-auto flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground hover:text-foreground transition-all py-1 px-2 rounded-lg hover:bg-muted/60"
+                className="h-auto flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground hover:text-foreground py-1 px-2 rounded-lg hover:bg-muted/60"
               >
                 <Plus size={13} /> Add item to this section
               </Button>
@@ -474,7 +474,7 @@ export default function ChecklistTaskInput({
             type="button"
             variant="ghost"
             onClick={() => addItem(0)}
-            className="h-auto flex items-center gap-1.5 text-xs font-bold text-foreground transition-all py-1.5 px-3 rounded-lg hover:bg-muted"
+            className="h-auto flex items-center gap-1.5 text-xs font-bold text-foreground py-1.5 px-3 rounded-lg hover:bg-muted"
           >
             <Plus size={15} /> Add Item
           </Button>
@@ -486,7 +486,7 @@ export default function ChecklistTaskInput({
           type="button"
           variant="ghost"
           onClick={addSection}
-          className="h-auto flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-all py-1.5 px-3 rounded-lg hover:bg-muted"
+          className="h-auto flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground py-1.5 px-3 rounded-lg hover:bg-muted"
         >
           <FolderPlus size={14} />
           <span>{isMultiGroup ? "Add Another Section" : "Add Section / Steps"}</span>

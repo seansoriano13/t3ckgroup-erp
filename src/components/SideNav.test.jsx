@@ -319,10 +319,13 @@ describe("SideNav Component", () => {
     );
 
     const hrLink = screen.getAllByRole("link", { name: /Employee Directory/ })[0];
-    expect(hrLink.parentElement.className).toContain("max-h-[500px]");
+    expect(hrLink.closest(".reveal")).toHaveAttribute("data-open", "true");
+    expect(hrLink.closest("[inert]")).toBeNull();
     // Another group stays as saved.
-    const otherLink = screen.getAllByRole("link", { name: /Task Approvals/ })[0];
-    expect(otherLink.parentElement.className).toContain("max-h-0");
+    const otherLink = screen.getAllByRole("link", { name: /Task Approvals/, hidden: true })[0];
+    expect(otherLink.closest(".reveal")).toHaveAttribute("data-open", "false");
+    // Collapsed links are out of the tab order.
+    expect(otherLink.closest("[inert]")).not.toBeNull();
     // The saved choice itself is untouched.
     expect(JSON.parse(localStorage.getItem("erp_sidebar_groups_grp-user")).human_resources).toBe(false);
     // Full label available as a tooltip.

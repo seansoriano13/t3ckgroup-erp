@@ -1,5 +1,18 @@
 [
     {
+        "date": "2026-12-22",
+        "time": "10:42",
+        "title": "Smoother, quicker screens",
+        "version": "1.86.0",
+        "changes": [
+            "Windows, menus, side panels and messages open quicker, and menus now grow out of the button you pressed.",
+            "Switching tabs, ticking checklist items and searching show the result at once, without a fade.",
+            "Pop-up windows on a phone slide up from the bottom.",
+            "Switching between light and dark mode changes the whole page at once.",
+            "If your device is set to reduce motion, the app now keeps only short fades and nothing slides or spins."
+        ]
+    },
+    {
         "date": "2026-12-21",
         "time": "19:35",
         "title": "Direct requests named on the Purchasing Dashboard",

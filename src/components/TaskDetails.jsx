@@ -549,7 +549,7 @@ export default function TaskDetails({
         showCloseButton={false}
         onKeyDown={handleKeyDown}
         layer="record"
-        className="flex flex-col transition-all duration-300"
+        className="flex flex-col"
       >
         {/* CONTENT WRAPPER */}
         <div

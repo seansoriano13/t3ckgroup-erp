@@ -34,7 +34,7 @@ export function AttachmentEvidence({ attachments, className = "" }) {
             type="button"
             onClick={() => setOpenAt(i)}
             title={f.name}
-            className="group relative size-11 shrink-0 overflow-hidden rounded-lg border border-border bg-muted/40 transition-transform hover:-translate-y-0.5 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-mauve-8"
+            className="group relative size-11 shrink-0 overflow-hidden rounded-lg border border-border bg-muted/40 transition-shadow hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-mauve-8"
           >
             <img
               src={cloudinaryThumb(f.url, { width: 96, height: 96 })}
@@ -42,7 +42,7 @@ export function AttachmentEvidence({ attachments, className = "" }) {
               loading="lazy"
               className="size-full object-cover"
             />
-            <span className="absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition-all group-hover:bg-black/35 group-hover:opacity-100">
+            <span className="absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition-[opacity,background-color] group-hover:bg-black/35 group-hover:opacity-100">
               <ZoomIn size={13} className="text-white" />
             </span>
           </button>
@@ -145,7 +145,8 @@ function EvidenceViewer({ images, index, onClose, onNavigate }) {
         <img
           src={current.url}
           alt={current.name}
-          className="max-h-[85dvh] max-w-[90vw] rounded-lg object-contain shadow-2xl"
+          className="max-h-[85dvh] max-w-[90vw] rounded-lg object-contain shadow-2xl animate-in fade-in zoom-in-95 duration-200"
+          style={{ animationTimingFunction: "var(--ease-out-expo)" }}
         />
         <figcaption className="flex items-center gap-2 text-xs font-medium text-white/70">
           <span className="max-w-[60vw] truncate">{current.name}</span>

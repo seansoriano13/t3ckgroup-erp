@@ -186,7 +186,7 @@ export default function ImageAttachment({
              variant="outline"
              onClick={() => fileInputRef.current?.open()}
              disabled={isUploading || taskId === "NEW"}
-             className="h-auto w-full py-4 border-2 border-dashed border-mauve-4 rounded-xl flex items-center justify-center gap-2 text-sm font-bold text-muted-foreground hover:border-foreground hover:text-foreground hover:bg-muted transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+             className="h-auto w-full py-4 border-2 border-dashed border-mauve-4 rounded-xl flex items-center justify-center gap-2 text-sm font-bold text-muted-foreground hover:border-foreground hover:text-foreground hover:bg-muted disabled:opacity-50 disabled:cursor-not-allowed"
            >
              {isUploading ? (
                 <>

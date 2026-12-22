@@ -308,7 +308,7 @@ function MessageBubble({ entry, currentUserId, onReply, onReact, onUnsend }) {
           >
             <div
               className={cn(
-                "px-4 py-2.5 rounded-2xl text-sm shadow-sm transition-all whitespace-pre-wrap break-words min-w-0",
+                "px-4 py-2.5 rounded-2xl text-sm shadow-sm transition-[color,background-color,border-color,box-shadow,opacity] whitespace-pre-wrap break-words min-w-0",
                 isMe
                   ? "bg-primary text-primary-foreground rounded-tr-none"
                   : "bg-card border border-border rounded-tl-none",
@@ -1099,7 +1099,7 @@ export default function ComprehensiveChatModal({
             the height of every row and the list can't scroll. */}
         <div
           className={cn(
-            "w-full md:w-[320px] max-md:flex-1 min-h-0 bg-muted/30 border-r border-border flex flex-col transition-all",
+            "w-full md:w-[320px] max-md:flex-1 min-h-0 bg-muted/30 border-r border-border flex flex-col",
             !isMobileListVisible && "hidden md:flex",
           )}
         >
@@ -1211,7 +1211,7 @@ export default function ComprehensiveChatModal({
                     variant="ghost"
                     onClick={() => handleChatSelect(chat)}
                     className={cn(
-                      "h-auto w-full text-left p-3 rounded-xl transition-all flex items-start gap-3 group relative border",
+                      "h-auto w-full text-left p-3 rounded-xl flex items-start gap-3 group relative border",
                       selectionMode
                         ? "hover:bg-muted"
                         : selectedChat?.entity_id === chat.entity_id &&

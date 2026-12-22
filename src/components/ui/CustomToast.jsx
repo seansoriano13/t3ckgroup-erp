@@ -1,6 +1,7 @@
 import { CheckCircle2, AlertCircle, Info, AlertTriangle, X } from "lucide-react";
 import { toast, resolveValue } from "react-hot-toast";
 import Spinner from "@/components/ui/Spinner";
+import { TOAST_MOTION_BASE, toastMotionState } from "@/utils/toastMotion";
 
 export function CustomToast({ 
   t, 
@@ -85,9 +86,7 @@ export function CustomToast({
     <div
       role={resolvedVariant === "confirm" ? "alertdialog" : undefined}
       aria-label={resolvedVariant === "confirm" ? displayTitle || "Confirm" : undefined}
-      className={`${
-        t.visible ? "animate-in fade-in slide-in-from-bottom-5" : "animate-out fade-out slide-out-to-bottom-5 opacity-0"
-      } bg-card shadow-2xl rounded-2xl p-4 flex flex-col gap-4 min-w-[320px] max-w-[420px] pointer-events-auto border border-border transition-all duration-300`}
+      className={`${toastMotionState(t.visible)} ${TOAST_MOTION_BASE} bg-card shadow-2xl rounded-2xl p-4 flex flex-col gap-4 min-w-[320px] max-w-[420px] pointer-events-auto border border-border transition-[opacity,translate]`}
     >
       <div className="flex items-start gap-4 relative">
         <div className={`${config.bg} p-2.5 rounded-xl border ${config.border} shrink-0`}>

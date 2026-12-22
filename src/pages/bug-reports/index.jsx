@@ -1,3 +1,4 @@
+import { scrollIntoViewGently } from "@/utils/scroll";
 import PageLoading from "@/components/ui/PageLoading";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePaging } from "@/hooks/usePaging";
@@ -305,7 +306,7 @@ function ThreadComposer({ report, isReader, onSent }) {
 function ReportSheet({ report, index, total, onStep, onClose, isReader, meId }) {
   const endRef = useRef(null);
   // After a send, bring the newest entry into view once the refetch lands.
-  const scrollToEnd = () => requestAnimationFrame(() => endRef.current?.scrollIntoView({ block: "end", behavior: "smooth" }));
+  const scrollToEnd = () => requestAnimationFrame(() => scrollIntoViewGently(endRef.current, "end"));
 
   return (
     <SlideOver

@@ -82,7 +82,7 @@ export function ApprovalTable({
       }
       if (e.key === "Enter" && !e.metaKey && !e.ctrlKey && !e.altKey && rows[index]) {
         e.preventDefault();
-        onOpen(rows[index]);
+        onOpen(rows[index], { keyboard: true });
       }
     };
     window.addEventListener("keydown", onKey);
@@ -144,15 +144,16 @@ export function ApprovalTable({
                 data-approval-row={item.id}
                 data-state={checked ? "selected" : undefined}
                 tabIndex={0}
-                onClick={() => {
+                onClick={(e) => {
                   setCursorId(item.id);
-                  onOpen(item);
+                  // detail 0: a click made by the keyboard, not a pointer.
+                  onOpen(item, { keyboard: e.detail === 0 });
                 }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && e.target === e.currentTarget) {
                     e.preventDefault();
                     e.stopPropagation();
-                    onOpen(item);
+                    onOpen(item, { keyboard: true });
                   }
                 }}
                 className={`group h-14 cursor-pointer laptop:h-12 max-md:h-auto outline-none focus-visible:bg-muted ${cursor === item.id && keyboard ? "bg-muted/60" : ""}`}
