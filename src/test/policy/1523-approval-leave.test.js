@@ -378,7 +378,7 @@ describe("Time off through the engine", () => {
         })
     })
 
-    // 20270117100000_time_off_review_details_one_notice.sql
+    // 20270118110000_time_off_review_details_one_notice.sql
     describe("one notice per approver, and the full request on the review", () => {
         const needed = async (id) =>
             ((await svc().from("notifications").select("recipient_id").eq("reference_id", id).like("type", "%_NEEDED")).data ?? [])

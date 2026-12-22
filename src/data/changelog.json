@@ -1,12 +1,25 @@
 [
     {
         "date": "2026-12-22",
-        "time": "22:11",
+        "time": "22:26",
         "title": "Full leave details for approvers, and fewer approval notices",
-        "version": "1.94.0",
+        "version": "1.96.0",
         "changes": [
             "Department heads and HR now see the whole request before approving leave, Offset, overtime or undertime: each day and its times, the reason, the attached files, and for SIL and Offset the balance before and after.",
             "Each approver now gets one notice per time off request. Before, everyone in HR's Time off team was told when the request was filed and again when the head answered. The head is told at their step, and HR when it reaches HR."
+        ]
+    },
+    {
+        "date": "2026-12-22",
+        "time": "21:14",
+        "title": "Short deliveries keep what's still owed",
+        "version": "1.95.0",
+        "modules": [
+            "purchasing"
+        ],
+        "changes": [
+            "When the Warehouse records that fewer items arrived than the slip says, the PO line now shows the missing items as still to deliver. Before, it showed nothing left, and a slip for the missing items got an over-claim warning.",
+            "A line the Warehouse rated NA and Technical then passed as good now counts as delivered, the same as in Order Monitoring."
         ]
     },
     {

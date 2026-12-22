@@ -16761,15 +16761,14 @@ CREATE OR REPLACE FUNCTION public._transmittal_po_line_left(p_ipas_id uuid, p_li
  SET search_path TO 'public'
 AS $function$
   select nullif(l->>'quantity', '')::numeric - coalesce((
-    select sum(tl.quantity)
+    select sum(coalesce(tl.quantity_received, tl.quantity))
       from public.transmittal_lines tl
       join public.transmittals t on t.id = tl.transmittal_id
      where tl.ipas_id = i.id
        and tl.odoo_po_line_id = p_line_id
        and t.state <> 'cancelled'
        and (p_exclude is null or t.id <> p_exclude)
-       and tl.wh_rating is distinct from 'na'
-       and tl.tech_rating is distinct from 'na'
+       and coalesce(tl.tech_rating, tl.wh_rating) is distinct from 'na'
   ), 0)
   from public.ipas i
   cross join lateral jsonb_array_elements(coalesce(i.odoo_copy -> 'lines', '[]'::jsonb)) as l
