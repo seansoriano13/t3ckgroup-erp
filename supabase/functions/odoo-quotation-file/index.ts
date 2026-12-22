@@ -29,7 +29,6 @@
 // documents and pricing.
 
 import {
-  authenticate,
   corsHeaders,
   ensureAccessToken,
   findOrder,
@@ -60,11 +59,11 @@ function pdfResponse(bytes, filename) {
  * Fetches the quotation PDF via the Odoo customer portal route — the only way
  * to get quotation bytes out of Odoo Online with an API key.
  *
- * There is no RPC alternative. `ir.actions.report` exposes no public render
+ * There is no API alternative. `ir.actions.report` exposes no public render
  * method in 17.0 (only retrieve_attachment, get_wkhtmltopdf_state,
  * get_paperformat, associated_view, create_action, unlink_action, barcode,
  * get_available_barcode_masks, report_action), and `_render_qweb_pdf` is
- * private, which execute_kw refuses. The report HTTP route is auth='user' and
+ * private, which the API refuses. The report HTTP route is auth='user' and
  * API keys cannot open a web session, so the portal token route is it.
  *
  * IMPORTANT: this render merges every `attached_on = 'inside'` product
@@ -82,13 +81,13 @@ function pdfResponse(bytes, filename) {
  * fetches the same brochures individually to reorder them. Flipping the
  * documents removes both costs at once.
  */
-async function fetchQuotation(uid, ref) {
-  const order = await findOrder(uid, ref, ORDER_TOKEN_FIELDS);
+async function fetchQuotation(ref) {
+  const order = await findOrder(ref, ORDER_TOKEN_FIELDS);
   if (!order) {
     return { error: `No Odoo quotation found matching "${ref}".`, found: false };
   }
 
-  const token = await ensureAccessToken(uid, order);
+  const token = await ensureAccessToken(order);
   if (!token) return { error: `${order.name} ${NO_TOKEN_MESSAGE}`, found: true };
 
   const base = (ODOO_URL || "").replace(/\/+$/, "");
@@ -153,8 +152,6 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const uid = await authenticate();
-
     const ref = normalizeReference(salesReference);
     if (!ref) {
       return jsonResponse({
@@ -163,7 +160,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    const result = await fetchQuotation(uid, ref);
+    const result = await fetchQuotation(ref);
     if (result.error) {
       return jsonResponse({ success: false, found: result.found, message: result.error }, 404);
     }

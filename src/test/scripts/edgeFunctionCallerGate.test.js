@@ -57,11 +57,9 @@ describe("edge functions check the caller", () => {
     expect(gate, `edge function "${name}" is missing requireEmployee(req)`).toBeGreaterThan(-1);
     const body = source.indexOf("await req.json()");
     if (body !== -1) expect(gate, `"${name}" reads the body before the check`).toBeLessThan(body);
-    const auth = source.indexOf("authenticate(");
-    if (auth !== -1) {
-      // The first match can be the import list; compare against the first call.
-      const call = source.indexOf("await authenticate(");
-      if (call !== -1) expect(gate, `"${name}" calls Odoo before the check`).toBeLessThan(call);
-    }
+    // Helpers are declared above the handler, so only calls made inside it count.
+    const handler = source.indexOf("Deno.serve(");
+    const odoo = source.slice(handler).search(/await (callOdoo|readTree|readP0s|find\w+|fetch\w+)\(/);
+    if (odoo !== -1) expect(gate, `"${name}" calls Odoo before the check`).toBeLessThan(handler + odoo);
   });
 });

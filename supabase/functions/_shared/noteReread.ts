@@ -58,6 +58,31 @@ export function selectRereadOrders<T extends StoredOrder>(
   );
 }
 
+/**
+ * The stored orders outside the window whose notes Odoo says were just written:
+ * what the 5-minute run reads. Cancelled and draft orders are left out here too.
+ */
+export function selectTouchedOrders<T extends StoredOrder>(
+  stored: T[],
+  touchedOdooIds: ReadonlySet<number>,
+  skipOdooIds: ReadonlySet<number> = new Set(),
+): T[] {
+  return selectRereadOrders(stored, touchedOdooIds, skipOdooIds).filter((o) => touchedOdooIds.has(o.odoo_so_id as number));
+}
+
+/**
+ * Whether the 5-minute run must read an in-window order's notes: it is not stored
+ * yet, a note on it was just written, or the order itself changed (a new amount
+ * changes how its note is judged). `next` is the row built without reading notes.
+ */
+export function notesMayHaveChanged<T extends Record<string, unknown>>(
+  prior: T | null | undefined,
+  next: T,
+  touched: boolean,
+): boolean {
+  return touched || changedColumns(prior, next) !== null;
+}
+
 /** The columns an Income Note and its sibling notes fill in. */
 export interface NoteValues {
   buyer_name: string | null;

@@ -19,10 +19,8 @@
 // purely about stopping Odoo's merge rather than a hard cutover.
 
 import {
-  authenticate,
   corsHeaders,
-  executeKw,
-  findOrder,
+  findOrderTree,
   isConfigured,
   jsonResponse,
   normalizeReference,
@@ -31,112 +29,67 @@ import { requireEmployee } from "../_shared/caller.ts";
 
 const MERGEABLE_VISIBILITY = ["inside", "quotation"];
 
-const DOCUMENT_FIELDS = [
-  "id",
-  "name",
-  "mimetype",
-  "attached_on_sale",
-  "res_model",
-  "res_id",
-  "file_size",
-  "checksum",
-  "write_date",
-];
+const DOCUMENT_SPEC = {
+  fields: {
+    name: {},
+    mimetype: {},
+    attached_on_sale: {},
+    res_model: {},
+    res_id: {},
+    file_size: {},
+    checksum: {},
+    write_date: {},
+  },
+};
 
-async function fetchProductIds(uid, orderId) {
-  const lines = await executeKw(
-    uid,
-    "sale.order.line",
-    "search_read",
-    [[["order_id", "=", orderId]], ["product_id", "display_type"]],
-    { order: "sequence asc" },
-  );
+/** The quotation, its lines, and every document of each product: one Odoo call. */
+const ORDER_SPEC = {
+  name: {},
+  state: {},
+  order_line: {
+    order: "sequence asc, id asc",
+    fields: {
+      display_type: {},
+      product_id: {
+        fields: {
+          product_document_ids: DOCUMENT_SPEC,
+          product_tmpl_id: { fields: { product_document_ids: DOCUMENT_SPEC } },
+        },
+      },
+    },
+  },
+};
 
-  // Section and note lines carry no product. Order is preserved and duplicates
-  // dropped so a product listed twice contributes its brochure once.
-  const seen = new Set();
-  const productIds = [];
-  for (const line of lines) {
-    if (line.display_type) continue;
-    const id = line.product_id && line.product_id[0];
-    if (!id || seen.has(id)) continue;
-    seen.add(id);
-    productIds.push(id);
+/** The products on the quotation, each once, in the order they first appear. */
+function productsOf(order) {
+  // Section and note lines carry no product.
+  const byId = new Map();
+  for (const line of order.order_line) {
+    if (line.display_type || !line.product_id || byId.has(line.product_id.id)) continue;
+    byId.set(line.product_id.id, line.product_id);
   }
-  return productIds;
+  return [...byId.values()];
 }
 
-async function fetchDocuments(uid, productIds) {
-  if (!productIds.length) return [];
-
-  const variants = await executeKw(
-    uid,
-    "product.product",
-    "read",
-    [productIds, ["product_tmpl_id"]],
-  );
-
-  const templateIds = [];
-  const templateOf = new Map();
-  for (const v of variants) {
-    const tmplId = v.product_tmpl_id && v.product_tmpl_id[0];
-    if (!tmplId) continue;
-    templateIds.push(tmplId);
-    templateOf.set(v.id, tmplId);
-  }
-
-  const documents = await executeKw(
-    uid,
-    "product.document",
-    "search_read",
-    [
-      [
-        ["attached_on_sale", "in", MERGEABLE_VISIBILITY],
-        "|",
-        "&",
-        ["res_model", "=", "product.product"],
-        ["res_id", "in", productIds],
-        "&",
-        ["res_model", "=", "product.template"],
-        ["res_id", "in", templateIds],
-      ],
-      DOCUMENT_FIELDS,
-    ],
-    { order: "name asc" },
-  );
-
-  // Rank each document by where its product first appears on the quotation, so
-  // the brochure pack follows the order the customer reads.
-  const rankOfProduct = new Map(productIds.map((id, i) => [id, i]));
-  const rankOfTemplate = new Map();
-  for (const [productId, tmplId] of templateOf) {
-    const rank = rankOfProduct.get(productId);
-    if (rank !== undefined && !rankOfTemplate.has(tmplId)) {
-      rankOfTemplate.set(tmplId, rank);
+/**
+ * The mergeable documents of those products, so the brochure pack follows the
+ * order the customer reads; by name within one product. Odoo can hold the same
+ * document against both a variant and its template; the merged PDF shows it once.
+ */
+function documentsOf(products) {
+  const seen = new Set();
+  const documents = [];
+  for (const product of products) {
+    const own = [...product.product_document_ids, ...(product.product_tmpl_id?.product_document_ids ?? [])]
+      .filter((doc) => MERGEABLE_VISIBILITY.includes(doc.attached_on_sale))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    for (const { attached_on_sale, ...doc } of own) {
+      if (seen.has(doc.id)) continue;
+      seen.add(doc.id);
+      documents.push({ ...doc, attached_on: attached_on_sale });
     }
   }
-
-  const ranked = documents.map(({ attached_on_sale, ...doc }) => ({
-    ...doc,
-    attached_on: attached_on_sale,
-    rank:
-      doc.res_model === "product.product"
-        ? rankOfProduct.get(doc.res_id) ?? Number.MAX_SAFE_INTEGER
-        : rankOfTemplate.get(doc.res_id) ?? Number.MAX_SAFE_INTEGER,
-  }));
-
-  ranked.sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name));
-
-  // Odoo can hold the same document against both a variant and its template;
-  // the merged PDF should show it once.
-  const seenDocs = new Set();
-  const unique = [];
-  for (const { rank: _rank, ...doc } of ranked) {
-    if (seenDocs.has(doc.id)) continue;
-    seenDocs.add(doc.id);
-    unique.push(doc);
-  }
-  return unique;
+  return documents;
 }
 
 Deno.serve(async (req) => {
@@ -170,8 +123,7 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const uid = await authenticate();
-    const order = await findOrder(uid, ref);
+    const order = await findOrderTree("sale.order", ref, ORDER_SPEC, { fuzzy: true });
 
     if (!order) {
       return jsonResponse({
@@ -181,15 +133,14 @@ Deno.serve(async (req) => {
       });
     }
 
-    const productIds = await fetchProductIds(uid, order.id);
-    const documents = await fetchDocuments(uid, productIds);
+    const products = productsOf(order);
 
     return jsonResponse({
       success: true,
       found: true,
       order: { id: order.id, name: order.name, state: order.state },
-      products: productIds.length,
-      documents,
+      products: products.length,
+      documents: documentsOf(products),
     });
   } catch (err) {
     console.error("odoo-quotation-manifest error:", err);

@@ -7,14 +7,18 @@
 // `unavailable` and never `not_found`.
 
 import {
-  authenticate,
-  executeKw,
-  fetchCustomer,
-  findPurchaseOrder,
+  callOdoo,
+  CUSTOMER_SPEC,
+  customerFrom,
+  findOrderTree,
   isConfigured,
+  linkedId,
+  linkedName,
+  NAMED,
   normalizePoNumber,
 } from "./odoo.ts";
-import { analyticIds, analyticNames } from "./odooProjectTags.ts";
+import { onceUntilFailure } from "./onceUntilFailure.ts";
+import { analyticIds } from "./projectTagMath.ts";
 
 // The product's Brand. A Studio selection field on product.template, readable
 // through product.product (related, not stored). Read from the live instance
@@ -24,125 +28,98 @@ import { analyticIds, analyticNames } from "./odooProjectTags.ts";
 const BRAND_FIELD = "x_studio_brand";
 
 type Row = Record<string, unknown>;
+// deno-lint-ignore no-explicit-any
+type PoTree = any;
 
-const pairId = (value: unknown) => (Array.isArray(value) ? (value[0] as number) : null);
-const pairName = (value: unknown) => (Array.isArray(value) ? String(value[1] ?? "") : "");
 const text = (value: unknown) => (typeof value === "string" ? value : "");
 
-// Exact name only: an IPAS must never be raised against a different PO than the one typed.
-const ORDER_FIELDS = [
-  "id",
-  "name",
-  "state",
-  "company_id",
-  "currency_id",
-  "origin",
-  "partner_ref",
-  "partner_id",
-  "receipt_status",
-  "picking_ids",
-  "invoice_ids",
+/** One purchase.order with everything an IPAS stores and everything an attach needs, in one read. */
+const poSpec = (withBrand: boolean) => ({
+  name: {},
+  state: {},
+  origin: {},
+  partner_ref: {},
+  date_order: {},
+  date_planned: {},
+  receipt_status: {},
   // The PO's own money (#596): before tax, the tax, and the total Odoo states.
-  "amount_untaxed",
-  "amount_tax",
-  "amount_total",
-];
+  amount_untaxed: {},
+  amount_tax: {},
+  amount_total: {},
+  company_id: NAMED,
+  currency_id: NAMED,
+  partner_id: { fields: { display_name: {}, ...CUSTOMER_SPEC.fields } },
+  picking_ids: { fields: { state: {}, picking_type_code: {} } },
+  invoice_ids: { fields: { state: {}, move_type: {} } },
+  order_line: {
+    order: "sequence asc, id asc",
+    fields: {
+      display_type: {},
+      name: {},
+      product_qty: {},
+      qty_received: {},
+      price_unit: {},
+      price_subtotal: {},
+      date_planned: {},
+      analytic_distribution: {},
+      product_id: { fields: { display_name: {}, ...(withBrand ? { [BRAND_FIELD]: {} } : {}) } },
+      product_uom_id: NAMED,
+      tax_ids: { fields: { name: {} } },
+      distribution_analytic_account_ids: { fields: { name: {} } },
+    },
+  },
+});
 
-/** Odoo tax ids -> display names, read once for every line. */
-async function taxNames(uid: number, ids: number[]) {
-  const names = new Map<number, string>();
-  if (!ids.length) return names;
-  const taxes = await executeKw(uid, "account.tax", "read", [ids, ["name"]]);
-  for (const t of taxes) names.set(t.id, String(t.name ?? ""));
-  return names;
-}
-
-/** product.product id -> Brand label, or an empty map when Brand can't be read. */
-async function brandsByProduct(uid: number, productIds: number[]) {
-  const brands = new Map<number, string>();
-  if (!productIds.length) return brands;
+/** Reads one P0 by number, or null when Odoo has none. Throws when Odoo does not answer. */
+export async function fetchPo(ref: string, { fuzzy = false } = {}): Promise<PoTree | null> {
   try {
-    const products = await executeKw(uid, "product.product", "read", [productIds, [BRAND_FIELD]]);
-    // A selection comes back as its key; show the label Odoo shows.
-    const meta = await executeKw(uid, "product.template", "fields_get", [[BRAND_FIELD]], {
-      attributes: ["selection"],
-    });
-    const labels = new Map<string, string>(
-      ((meta?.[BRAND_FIELD]?.selection as [string, string][]) || []).map(([k, v]) => [k, v]),
-    );
-    for (const p of products) {
-      const key = p[BRAND_FIELD];
-      if (typeof key === "string" && key) brands.set(p.id, labels.get(key) || key);
-    }
+    return await findOrderTree("purchase.order", ref, poSpec(true), { fuzzy });
   } catch (err) {
+    // Brand is a field we added in Studio. If it is ever renamed, the P0 still reads, without it.
+    if (!(err instanceof Error) || !err.message.includes(BRAND_FIELD)) throw err;
     console.error("odoo-po-ipas: Brand could not be read:", err);
+    return await findOrderTree("purchase.order", ref, poSpec(false), { fuzzy });
   }
-  return brands;
 }
 
-async function fetchLines(uid: number, orderId: number) {
-  const rows: Row[] = await executeKw(
-    uid,
-    "purchase.order.line",
-    "search_read",
-    [
-      [["order_id", "=", orderId]],
-      [
-        "id",
-        "display_type",
-        "product_id",
-        "name",
-        "product_qty",
-        "qty_received",
-        "product_uom_id",
-        "price_unit",
-        "price_subtotal",
-        "tax_ids",
-        "analytic_distribution",
-      ],
-    ],
-    { order: "sequence asc, id asc" },
-  );
+/** Brand key -> the label Odoo shows. Asked once per warm function. */
+const brandLabels = onceUntilFailure(async () => {
+  const meta = await callOdoo("product.template", "fields_get", {
+    allfields: [BRAND_FIELD],
+    attributes: ["selection"],
+  });
+  return new Map<string, string>((meta?.[BRAND_FIELD]?.selection as [string, string][]) || []);
+});
 
+function linesFrom(order: PoTree, brands: Map<string, string>) {
   // Section and note rows are layout, not items.
-  const items = rows.filter((l) => !l.display_type);
-
-  const [taxes, analytics, brands] = await Promise.all([
-    taxNames(uid, [...new Set(items.flatMap((l) => (l.tax_ids as number[]) || []))]),
-    analyticNames(uid, [...new Set(items.flatMap((l) => analyticIds(l.analytic_distribution)))]),
-    brandsByProduct(uid, [...new Set(items.map((l) => pairId(l.product_id)).filter((id): id is number => id !== null))]),
-  ]);
-
-  return items.map((l) => {
-    const productId = pairId(l.product_id);
+  return order.order_line.filter((l) => !l.display_type).map((l) => {
+    const analytics = new Map(l.distribution_analytic_account_ids.map((a) => [a.id, a.name]));
+    const brand = l.product_id && l.product_id[BRAND_FIELD];
     return {
       // purchase.order.line id — what a Requested Item picks (#312).
       line_id: l.id as number,
-      product_id: productId,
-      name: text(l.name) || pairName(l.product_id),
+      product_id: linkedId(l.product_id),
+      name: text(l.name) || linkedName(l.product_id),
       quantity: Number(l.product_qty) || 0,
       // What Odoo's receipts have brought in so far (#726): read on every refresh.
       received: Number(l.qty_received) || 0,
-      unit: pairName(l.product_uom_id),
+      unit: linkedName(l.product_uom_id),
       // Before VAT and withholding: the figure Landed Cost starts from.
       price_unit: Number(l.price_unit) || 0,
       price_subtotal: Number(l.price_subtotal) || 0,
-      taxes: ((l.tax_ids as number[]) || []).map((id) => taxes.get(id)).filter(Boolean),
+      taxes: l.tax_ids.map((t) => t.name).filter(Boolean),
       analytic: analyticIds(l.analytic_distribution)
         .map((id) => analytics.get(id))
         .filter(Boolean),
-      brand: productId !== null ? brands.get(productId) || null : null,
+      brand: brand ? brands.get(brand) || brand : null,
     };
   });
 }
 
 /** Done and total receipts: the PO's incoming pickings that aren't cancelled. */
-async function fetchReceipts(uid: number, order: Row) {
-  const ids = (order.picking_ids as number[]) || [];
-  const pickings: Row[] = ids.length
-    ? await executeKw(uid, "stock.picking", "read", [ids, ["state", "picking_type_code"]])
-    : [];
-  const receipts = pickings.filter((p) => p.picking_type_code === "incoming" && p.state !== "cancel");
+function receiptsFrom(order: PoTree) {
+  const receipts = order.picking_ids.filter((p) => p.picking_type_code === "incoming" && p.state !== "cancel");
   return {
     // pending | partial | full, or null for a PO with no receipts (services).
     status: typeof order.receipt_status === "string" ? order.receipt_status : null,
@@ -153,17 +130,49 @@ async function fetchReceipts(uid: number, order: Row) {
 
 /**
  * Vendor bills that aren't cancelled, drafts included. `invoice_ids` also holds
- * credit notes and cancelled moves, so each is read for its type and state.
+ * credit notes and cancelled moves, so each is judged by its type and state.
  */
-async function fetchBills(uid: number, order: Row) {
-  const ids = (order.invoice_ids as number[]) || [];
-  const moves: Row[] = ids.length
-    ? await executeKw(uid, "account.move", "read", [ids, ["state", "move_type"]])
-    : [];
-  const bills = moves.filter((m) => m.move_type === "in_invoice" && m.state !== "cancel");
+function billsFrom(order: PoTree) {
+  const bills = order.invoice_ids.filter((m) => m.move_type === "in_invoice" && m.state !== "cancel");
+  return { count: bills.length, draft: bills.filter((m) => m.state === "draft").length };
+}
+
+/** The copy an IPAS stores (`ipas.odoo_copy`), from a P0 read with fetchPo. */
+export async function ipasCopyFrom(order: PoTree): Promise<Row> {
+  let brands = new Map<string, string>();
+  if (order.order_line.some((l) => l.product_id && l.product_id[BRAND_FIELD])) {
+    try {
+      brands = await brandLabels();
+    } catch (err) {
+      console.error("odoo-po-ipas: Brand labels could not be read:", err);
+    }
+  }
+  const supplier = customerFrom(order.partner_id);
   return {
-    count: bills.length,
-    draft: bills.filter((m) => m.state === "draft").length,
+    po: {
+      id: order.id,
+      name: order.name,
+      state: order.state,
+      company: linkedName(order.company_id),
+      company_id: linkedId(order.company_id),
+      currency: linkedName(order.currency_id),
+      origin: text(order.origin) || null,
+      partner_ref: text(order.partner_ref) || null,
+      // Stored on the copy so the IPAS can compare it with the P.I/QT Amount
+      // (#596). Copies stored before this have none and fall back to the
+      // sum of their line subtotals, marked as before tax.
+      amount_untaxed: Number(order.amount_untaxed) || 0,
+      amount_tax: Number(order.amount_tax) || 0,
+      amount_total: Number(order.amount_total) || 0,
+    },
+    supplier: {
+      id: supplier.company_id,
+      name: supplier.company || linkedName(order.partner_id),
+      contact: supplier.contact || null,
+    },
+    lines: linesFrom(order, brands),
+    receipts: receiptsFrom(order),
+    bills: billsFrom(order),
   };
 }
 
@@ -189,49 +198,12 @@ export async function readPo(poNumber: unknown): Promise<Answer> {
   }
 
   try {
-    const uid = await authenticate();
-    const order = (await findPurchaseOrder(uid, ref, ORDER_FIELDS)) as Row | null;
-
+    // Exact name only: an IPAS must never be raised against a different PO than the one typed.
+    const order = await fetchPo(ref);
     if (!order) {
       return { verdict: "not_found", message: `Odoo has no purchase order named "${ref}".` };
     }
-
-    const [lines, receipts, bills, supplier] = await Promise.all([
-      fetchLines(uid, order.id as number),
-      fetchReceipts(uid, order),
-      fetchBills(uid, order),
-      fetchCustomer(uid, order),
-    ]);
-
-    return {
-      verdict: "found",
-      copy: {
-        po: {
-          id: order.id,
-          name: order.name,
-          state: order.state,
-          company: pairName(order.company_id),
-          company_id: pairId(order.company_id),
-          currency: pairName(order.currency_id),
-          origin: text(order.origin) || null,
-          partner_ref: text(order.partner_ref) || null,
-          // Stored on the copy so the IPAS can compare it with the P.I/QT Amount
-          // (#596). Copies stored before this have none and fall back to the
-          // sum of their line subtotals, marked as before tax.
-          amount_untaxed: Number(order.amount_untaxed) || 0,
-          amount_tax: Number(order.amount_tax) || 0,
-          amount_total: Number(order.amount_total) || 0,
-        },
-        supplier: {
-          id: supplier.company_id,
-          name: supplier.company || pairName(order.partner_id),
-          contact: supplier.contact || null,
-        },
-        lines,
-        receipts,
-        bills,
-      },
-    };
+    return { verdict: "found", copy: await ipasCopyFrom(order) };
   } catch (err) {
     console.error("odoo-po-ipas error:", err);
     // "Could not check" must never collapse into "not found": the IPAS shows

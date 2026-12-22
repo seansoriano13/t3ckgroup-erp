@@ -100,7 +100,7 @@ a different name.
 
 ### A. `scripts/mirror-brochures.mjs` — new, runs locally, never deployed
 
-Reads Odoo over JSON-RPC directly (Node has no CORS restriction, which is the
+Reads Odoo over its JSON-2 API directly (Node has no CORS restriction, which is the
 *only* reason the edge function proxy exists) and pushes to Cloudinary.
 **Supabase is not in this path.**
 
@@ -116,13 +116,13 @@ Idempotent by construction, so first run is ~1003 uploads and every run after is
 a seconds-long no-op. That is what makes decision 10 safe.
 
 Credentials from a git-ignored `.env.mirror`: `ODOO_URL`, `ODOO_DB`,
-`ODOO_USERNAME`, `ODOO_API_KEY` (copy from the Supabase function secrets, where
+`ODOO_API_KEY` (copy from the Supabase function secrets, where
 they currently live only), plus the Cloudinary cloud name and the new preset.
 **Add `.env.mirror` to `.gitignore` in the same commit that adds the script.**
 
-Reuse the existing RPC shapes from
+Reuse the existing API call from
 [supabase/functions/_shared/odoo.ts](../supabase/functions/_shared/odoo.ts) —
-`authenticate`, `executeKw` — rather than reinventing them.
+`callOdoo` — rather than reinventing them.
 
 ### B. `quotationService` reads brochures from Cloudinary
 

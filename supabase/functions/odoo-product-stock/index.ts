@@ -13,7 +13,6 @@
 // figures rather than being read as a real zero.
 
 import {
-  authenticate,
   corsHeaders,
   fetchProductStock,
   isConfigured,
@@ -54,8 +53,7 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const uid = await authenticate();
-    const stock = await fetchProductStock(uid, ids);
+    const stock = await fetchProductStock(ids);
     return jsonResponse({ success: true, stock });
   } catch (err) {
     console.error("odoo-product-stock error:", err);

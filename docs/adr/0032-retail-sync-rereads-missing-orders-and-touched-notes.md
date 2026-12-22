@@ -17,3 +17,9 @@ A Retail Order's Income Note is added after the order, often weeks later, and Od
 - Cancelled and draft orders (Odoo `state` `cancel`/`draft`) are never re-read, in either mode: the report counts only `sale` and `done`, and confirming a quotation moves its change date, so the rolling window picks it up again (#457).
 - The sync is called by pg_cron with `Bearer CRON_SECRET` read from Vault (`project_url`, `cron_secret`), or by an operator with the service-role key. The function is deployed with `verify_jwt = false` and checks the caller itself (`_shared/cronAuth.ts`); the public anon key cannot trigger it, and an unset `CRON_SECRET` fails closed (#457).
 - Migration `20261002120000_retail_sync_cron_and_realtime.sql` is superseded by `20261005120000_cron_jobs_authenticate_with_cron_secret.sql` (#457). Its header (anon key in Vault, `CRON_SECRET` left unset) no longer holds; applied migrations are immutable, so this note is the correction.
+
+## Amendment, 2026-12-22 (#1817, #1828)
+
+The 5-minute run no longer re-reads every Missing or Suspect order, nor every order in the 30-day window. It asks Odoo which orders had a To-Do or message written in the last 30 minutes (two calls, ids only) and reads notes only for those, for orders not stored yet, and for orders whose own facts changed. Odoo queues all our calls together at about five a second, so the old run's hundred or so note reads slowed every other screen that was asking Odoo something at the time.
+
+The nightly run (`?mode=full`) and a dated `?since=` run still read as described above, and are the safety net: a note missed because the 5-minute runs were failing for more than half an hour is picked up that night.
