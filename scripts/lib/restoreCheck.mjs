@@ -10,7 +10,7 @@ import { SafeError } from "./backupSettings.mjs"
 export const RESTORE_IMAGE = "supabase/postgres:17.6.1.063"
 const DATABASE = "restore_check"
 
-/** Errors understood to be harmless: `{ entry: RegExp, message: RegExp, why }`. */
+/** Errors understood to be harmless: `{ entry: RegExp, message: RegExp, command?: RegExp, why }`. */
 export const ALLOWED_ERRORS = []
 
 /** Grants and owner changes are object and role names. Any other statement could quote text, so only its verb. */
@@ -38,7 +38,8 @@ export function parseRestoreErrors(stderr) {
 }
 
 export const unexpectedErrors = (errors, allowed = ALLOWED_ERRORS) =>
-  errors.filter((e) => !allowed.some((a) => a.entry.test(e.entry) && a.message.test(e.message)))
+  errors.filter((e) => !allowed.some((a) =>
+    a.entry.test(e.entry) && a.message.test(e.message) && (!a.command || a.command.test(e.command ?? ""))))
 
 /** Both arguments: `name` -> rows. */
 export function countMismatches(expected, found) {

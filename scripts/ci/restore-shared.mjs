@@ -59,6 +59,17 @@ const asMap = (lines) =>
   }))
 
 /**
+ * With owners and permissions kept, the bare database image refuses the grants and owner changes of the
+ * platform's own parts, which it does not have. Nothing of the app's is in them.
+ */
+const PLATFORM_GRANTS = {
+  entry: /./,
+  message: /./,
+  command: /^(GRANT|REVOKE|ALTER)\b.*(SCHEMA (cron|net|supabase_functions)\b|\b(cron|net|supabase_functions)\.|\bsupabase_functions_admin\b)/,
+  why: "platform objects the bare image lacks",
+}
+
+/**
  * Restores the dump a second time, as the superuser into an empty database, where nothing but the dump
  * decides owners and permissions. Checks every table's rows against the manifest on the way, and tries to
  * read the Vault secrets with this database's key.
@@ -67,6 +78,7 @@ export async function referenceRestore(dumpFile, tables, schemas) {
   const found = { fingerprint: null, vault: null }
   const { problems } = await restoreCheck(dumpFile, tables, {
     owners: true,
+    allowed: [PLATFORM_GRANTS],
     async inspect(query) {
       const print = await query(fingerprintSql(schemas), ["-F", "\t", "-v", "ON_ERROR_STOP=1"])
       if (print.code === 0) found.fingerprint = asMap(print.stdout.split(/\r?\n/))
