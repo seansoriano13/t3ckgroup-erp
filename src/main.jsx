@@ -1,4 +1,5 @@
 import { StrictMode } from "react"
+import { MotionConfig } from "framer-motion"
 import { createRoot } from "react-dom/client"
 import "./index.css"
 import { Routes } from "@generouted/react-router/lazy"
@@ -77,6 +78,7 @@ function ThemeApplier({ children }) {
 createRoot(document.getElementById("root")).render(
   <StrictMode>
     <ErrorBoundary FallbackComponent={GlobalErrorFallback} onError={reportRenderError}>
+      <MotionConfig reducedMotion="user">
       <QueryClientProvider client={queryClient}>
         <GoogleOAuthProvider clientId={import.meta.env.VITE_GOOGLE_CLIENT_ID}>
           <AuthProvider>
@@ -116,6 +118,7 @@ createRoot(document.getElementById("root")).render(
           </AuthProvider>
         </GoogleOAuthProvider>
       </QueryClientProvider>
+      </MotionConfig>
     </ErrorBoundary>
   </StrictMode>,
 )

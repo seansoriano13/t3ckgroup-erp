@@ -41,7 +41,7 @@ export default function RequestsTable({ rows: unsortedRows, onWithdraw, openKey 
     if (openKey) document.getElementById(`request-${openKey}`)?.scrollIntoView?.({ block: 'center' });
   }, [openKey]);
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-card animate-in fade-in duration-300">
+    <div className="overflow-hidden rounded-xl border border-border bg-card">
       <Table tableId="my-offset-requests" className="whitespace-nowrap" stackOnPhone>
         <TableHeader>
           <TableRow>
