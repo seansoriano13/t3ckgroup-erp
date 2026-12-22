@@ -145,7 +145,7 @@ function EvidenceViewer({ images, index, onClose, onNavigate }) {
         <img
           src={current.url}
           alt={current.name}
-          className="max-h-[85dvh] max-w-[90vw] rounded-lg object-contain shadow-2xl animate-in fade-in zoom-in-95 motion-reduce:zoom-in-100 duration-200"
+          className="max-h-[85dvh] max-w-[90vw] rounded-lg object-contain shadow-2xl animate-in fade-in zoom-in-95 duration-200"
           style={{ animationTimingFunction: "var(--ease-out-expo)" }}
         />
         <figcaption className="flex items-center gap-2 text-xs font-medium text-white/70">

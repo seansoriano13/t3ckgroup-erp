@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 // eslint-disable-next-line no-unused-vars
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { addDays, format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -214,8 +214,8 @@ export default function CalendarMonth({ anchor, entries, onOpenEntry, todayYmd, 
   // change shows at once but the next mouse change still slides.
   const [byKey, setByKey] = useState(false);
 
-  // Which way the month moved, kept until the next move so the exiting month slides the same way.
-  const [moved, setMoved] = useState({ month, dir: 1 });
+  // Which way the month moved; 0 until the first move, so the first month does not slide in.
+  const [moved, setMoved] = useState({ month, dir: 0 });
   if (moved.month !== month) setMoved({ month, dir: month > moved.month ? 1 : -1 });
   const dir = moved.month === month ? moved.dir : month > moved.month ? 1 : -1;
 
@@ -269,13 +269,12 @@ export default function CalendarMonth({ anchor, entries, onOpenEntry, todayYmd, 
           </div>
         ))}
       </div>
-      <AnimatePresence initial={false} custom={dir}>
         <motion.div
           className={cn('min-h-0 flex-1 overflow-y-auto laptop:flex laptop:flex-col', fill && 'flex flex-col')}
           key={month}
           custom={dir}
           variants={SLIDE}
-          initial={byKey ? false : 'enter'}
+          initial={byKey || !dir ? false : 'enter'}
           animate="center"
           transition={{ duration: reduce ? 0 : 0.2, ease: EASE }}
           onAnimationComplete={(def) => def === 'center' && settle()}
@@ -295,7 +294,6 @@ export default function CalendarMonth({ anchor, entries, onOpenEntry, todayYmd, 
               />
             ))}
         </motion.div>
-      </AnimatePresence>
     </div>
   );
 }

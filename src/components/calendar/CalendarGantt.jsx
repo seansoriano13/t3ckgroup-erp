@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 // eslint-disable-next-line no-unused-vars
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { format } from 'date-fns';
 import { ChevronDown, ChevronRight, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -288,7 +288,7 @@ export default function CalendarGantt({ days, entries, layers, venues, todayYmd,
   const startYmd = days[0].ymd;
 
   // Which way the range moved, kept so the exiting range slides the same way.
-  const [moved, setMoved] = useState({ from: startYmd, dir: 1 });
+  const [moved, setMoved] = useState({ from: startYmd, dir: 0 });
   if (moved.from !== startYmd) setMoved({ from: startYmd, dir: startYmd > moved.from ? 1 : -1 });
   const dir = moved.from === startYmd ? moved.dir : startYmd > moved.from ? 1 : -1;
   // Bring the selected day's column into view after the range moves.
@@ -321,11 +321,9 @@ export default function CalendarGantt({ days, entries, layers, venues, todayYmd,
         className="max-h-[calc(100dvh-16rem)] min-h-96 min-w-0 overflow-auto rounded-xl border border-mauve-6 bg-background"
         data-testid="calendar-gantt"
       >
-        <AnimatePresence initial={false} custom={dir}>
           <motion.div
             key={`${startYmd}-${days.length}`}
-            custom={dir}
-            initial={{ x: reduce ? 0 : dir * 16, opacity: 0 }}
+            initial={dir ? { x: reduce ? 0 : dir * 16, opacity: 0 } : false}
             animate={{ x: 0, opacity: 1 }}
             transition={{ duration: reduce ? 0 : 0.2, ease: EASE }}
             onAnimationComplete={settle}
@@ -391,7 +389,6 @@ export default function CalendarGantt({ days, entries, layers, venues, todayYmd,
               </div>
             ))}
           </motion.div>
-        </AnimatePresence>
       </div>
       {/* Same edge fade as Table's scrollCue. The left one starts after the pinned names. */}
       {cue.left && (

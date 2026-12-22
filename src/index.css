@@ -666,15 +666,6 @@
   from 0fr to 1fr gets the same result declaratively, and keeps working when
   the content changes mid-transition.
 */
-/* Added to <html> for one frame while the theme class swaps, so the whole page
-   changes colour at once instead of fading element by element. */
-.no-transition,
-.no-transition *,
-.no-transition *::before,
-.no-transition *::after {
-  transition: none !important;
-}
-
 .reveal {
   display: grid;
   /* One column that never grows past the panel: an auto column takes its
@@ -736,20 +727,105 @@
   transition-delay: 0.06s;
 }
 
+/* Added to <html> for one frame while the theme class swaps, so the whole page
+   changes colour at once instead of fading element by element. */
+.no-transition,
+.no-transition *,
+.no-transition *::before,
+.no-transition *::after {
+  transition: none !important;
+}
+
 /*
-  Respect a system-level request for less motion. Applies to everything, not
-  just the reveal above — this app had no such guard, and the modal, popover
-  and stagger animations all ignored it.
+  A system-level request for less motion: keep short fades and colour changes,
+  drop everything that moves (#1780).
+
+  Transitions are limited to opacity and colours, so a changed translate, scale
+  or height applies at once. Entrance keyframes lose their offsets the same way.
+  framer-motion does its half through MotionConfig in main.jsx.
 */
 @media (prefers-reduced-motion: reduce) {
 
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-property: opacity, color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, box-shadow !important;
     scroll-behavior: auto !important;
+    /* tw-animate-css: animate-in / animate-out keep only their opacity. */
+    --tw-enter-translate-x: 0 !important;
+    --tw-enter-translate-y: 0 !important;
+    --tw-enter-scale: 1 !important;
+    --tw-enter-rotate: 0 !important;
+    --tw-exit-translate-x: 0 !important;
+    --tw-exit-translate-y: 0 !important;
+    --tw-exit-scale: 1 !important;
+    --tw-exit-rotate: 0 !important;
+  }
+
+  /* Still "transitions" so transitionend fires: the panels lift their clip on it. */
+  .reveal {
+    transition-property: grid-template-rows !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .reveal-body {
+    transform: none;
+  }
+
+  /* Dialogs, drawers and tooltips fade in place instead of growing or sliding. */
+  [data-starting-style],
+  [data-ending-style] {
+    scale: none !important;
+  }
+
+  [data-slot="dialog-content"]:is([data-starting-style], [data-ending-style]) {
+    transform: none !important;
+  }
+
+  [data-slot="drawer-content"] {
+    transition-duration: 0.15s !important;
+  }
+
+  [data-slot="drawer-content"]:is([data-starting-style], [data-ending-style]) {
+    translate: none !important;
+    opacity: 0 !important;
+  }
+
+  /* A loading spinner still has to show that something is happening: it fades. */
+  .animate-spin,
+  .animate-ping,
+  .animate-bounce {
+    animation: calm-pulse 2s ease-in-out infinite !important;
+  }
+
+  @keyframes calm-pulse {
+    50% {
+      opacity: 0.4;
+    }
+  }
+
+  @keyframes popover-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes popover-in-up {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes slide-down-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes content-in {
+    from {
+      opacity: 0;
+    }
   }
 }
 

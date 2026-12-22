@@ -15,7 +15,7 @@ export const showNotificationPopup = (notif, navigate, user, avatarUrl, onOpen) 
           handleNotificationRoute(notif, user, navigate, () => {});
         }}
         className={`${
-          t.visible ? "translate-y-0 opacity-100" : "-translate-y-2 opacity-0"
+          t.visible ? "translate-y-0 opacity-100" : "-translate-y-2 opacity-0 motion-reduce:translate-y-0"
         } starting:-translate-y-2 starting:opacity-0 bg-card shadow-2xl rounded-2xl p-4 flex gap-4 items-start min-w-[320px] max-w-[420px] pointer-events-auto border border-border transition-[opacity,translate,background-color,border-color] duration-400 ease-[ease] cursor-pointer hover:bg-muted/50 hover:border-mauve-6 mt-4 mr-4`}
       >
         <div className="relative shrink-0 mt-0.5">
