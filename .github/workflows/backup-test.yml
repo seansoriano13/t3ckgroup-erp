@@ -18,6 +18,10 @@ on:
       - "scripts/lib/restoreCheck.mjs"
       - "scripts/lib/s3Store.mjs"
       - "src/test/scripts/dbCopy.test.js"
+      - "scripts/{restore,files-restore}.mjs"
+      - "scripts/lib/{restore,restorePlan,fileRestore}.mjs"
+      - "scripts/ci/restore-{e2e,shared}.mjs"
+      - "src/test/scripts/restore.test.js"
       - ".github/workflows/backup-test.yml"
       - ".github/workflows/daily-backup.yml"
   workflow_dispatch:
@@ -50,7 +54,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Unit tests
-        run: pnpm exec vitest run src/test/scripts/dbCopy.test.js src/test/scripts/fileCopy.test.js
+        run: pnpm exec vitest run src/test/scripts/dbCopy.test.js src/test/scripts/fileCopy.test.js src/test/scripts/restore.test.js
 
       - uses: supabase/setup-cli@v1
         with:
@@ -73,3 +77,7 @@ jobs:
 
       - name: Copy uploaded files and their failure cases
         run: node scripts/ci/file-copy-e2e.mjs
+
+      # Stops the source stack and restores into a new, empty one.
+      - name: Restore everything, one table and the files
+        run: node scripts/ci/restore-e2e.mjs

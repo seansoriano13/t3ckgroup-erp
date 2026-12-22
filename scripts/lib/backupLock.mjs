@@ -36,10 +36,22 @@ export async function lockBytesAsync(plain, passphrase) {
  * CBC carries no checksum: a wrong password usually fails here but can, rarely, give back garbage.
  * Callers that must be sure compare sha256 with the manifest.
  */
-export function unlockBytes(locked, passphrase) {
-  const refused = () => new SafeError("Could not open the copy: wrong password or damaged file.")
+const refused = () => new SafeError("Could not open the copy: wrong password or damaged file.")
+
+function saltOf(locked) {
   if (locked.length < 32 || !locked.subarray(0, 8).equals(MAGIC)) throw refused()
-  const decipher = createDecipheriv(CIPHER, ...keyAndIv(passphrase, locked.subarray(8, 16)))
+  return locked.subarray(8, 16)
+}
+
+export const unlockBytes = (locked, passphrase) => open(locked, keyAndIv(passphrase, saltOf(locked)))
+
+/** For opening many files at once. */
+export async function unlockBytesAsync(locked, passphrase) {
+  return open(locked, split(await promisify(pbkdf2)(passphrase, saltOf(locked), ...derive)))
+}
+
+function open(locked, keys) {
+  const decipher = createDecipheriv(CIPHER, ...keys)
   try {
     return Buffer.concat([decipher.update(locked.subarray(16)), decipher.final()])
   } catch {

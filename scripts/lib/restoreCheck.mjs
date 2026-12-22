@@ -64,14 +64,18 @@ async function startScratch(name, image) {
   return { psql }
 }
 
-/** @returns {Promise<{ problems: string[], errors: {entry: string, message: string}[] }>} */
-export async function restoreCheck(dumpFile, tables, { image = RESTORE_IMAGE, allowed = ALLOWED_ERRORS } = {}) {
+/**
+ * `owners` keeps the dump's owners and permissions; `inspect(psql)` looks at the restored database before it
+ * is thrown away (#1835).
+ * @returns {Promise<{ problems: string[], errors: {entry: string, message: string}[] }>}
+ */
+export async function restoreCheck(dumpFile, tables, { image = RESTORE_IMAGE, allowed = ALLOWED_ERRORS, owners = false, inspect } = {}) {
   const name = `restore-check-${randomBytes(4).toString("hex")}`
   try {
     const { psql } = await startScratch(name, image)
     const restore = await docker(
       ["exec", "-i", "-e", "PGPASSWORD=scratch", name, "pg_restore", "-h", "127.0.0.1", "-U", "supabase_admin",
-        "-d", DATABASE, "--no-owner", "--no-privileges"],
+        "-d", DATABASE, ...(owners ? [] : ["--no-owner", "--no-privileges"])],
       { stdinFile: dumpFile },
     )
     const errors = parseRestoreErrors(restore.stderr)
@@ -89,6 +93,7 @@ export async function restoreCheck(dumpFile, tables, { image = RESTORE_IMAGE, al
       }),
     )
     problems.push(...countMismatches(tables, found))
+    if (inspect) await inspect((sql, flags) => psql(DATABASE, sql, flags))
     return { problems, errors: unexpected }
   } finally {
     await docker(["rm", "-f", "-v", name]).catch(() => {})
