@@ -1,13 +1,8 @@
 // Plain helpers shared by the IPAS edit form's typed fields (#581).
+import { scrollIntoViewGently } from "@/utils/scroll";
 
 export const NONE = "__none__";
 export const blank = (value) => value === "" || value === null || value === undefined || String(value).trim() === "";
-export const reducedMotion = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-
-/** Scroll an element into view, smoothly unless the viewer asked for less motion. */
-export function scrollIntoViewGently(el, block = "center") {
-  el?.scrollIntoView?.({ block, behavior: reducedMotion() ? "auto" : "smooth" });
-}
 
 /** Scroll a control into view and put the cursor in it. */
 export function focusField(id) {

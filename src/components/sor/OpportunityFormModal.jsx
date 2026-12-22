@@ -1,3 +1,4 @@
+import { scrollIntoViewGently } from "@/utils/scroll";
 import { manilaToday } from "@/lib/manilaDate.js";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -437,7 +438,7 @@ export default function OpportunityFormModal({
       requestAnimationFrame(() => {
         const first = formRef.current?.querySelector("[data-field-error]");
         const box = first?.closest("[data-sor-field]") || first;
-        box?.scrollIntoView?.({ block: "center", behavior: "smooth" });
+        scrollIntoViewGently(box, "center");
       });
       return;
     }

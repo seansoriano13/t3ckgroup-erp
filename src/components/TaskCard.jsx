@@ -1,3 +1,4 @@
+import { scrollIntoViewGently } from "@/utils/scroll";
 import { useState, memo, useEffect, useRef } from "react"
 import {
   Clock,
@@ -94,7 +95,7 @@ const TaskCard = memo(({ task: serverTask, onView, onSilentUpdate, searchTerm })
       if (e.detail.id === task.id) {
         setIsHighlighted(true)
         if (cardRef.current) {
-          cardRef.current.scrollIntoView({ behavior: "smooth", block: "center" })
+          scrollIntoViewGently(cardRef.current, "center")
         }
         setTimeout(() => setIsHighlighted(false), 3000)
       }

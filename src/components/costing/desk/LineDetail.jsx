@@ -1,3 +1,4 @@
+import { scrollIntoViewGently } from "@/utils/scroll";
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, PackageOpen, Plus, Trash2 } from "lucide-react";
 
@@ -81,7 +82,7 @@ export default function LineDetail({ line, index, count, matrix, ctx }) {
     if (addedPartId.current == null) return;
     const element = document.getElementById(partDomId(addedPartId.current));
     if (!element) return;
-    element.scrollIntoView({ behavior: "smooth", block: "center" });
+    scrollIntoViewGently(element, "center");
     addedPartId.current = null;
   }, [parts]);
 

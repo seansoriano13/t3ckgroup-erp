@@ -44,7 +44,8 @@ import { askLine, askPurposeLocks, chargeAsks, firstOpenPurpose, payableAsks } f
 import { Field, GroupTitle, PickField, ReadValue, RequiredMark, Tick } from "./FormFields";
 import { AskDraftFields, ChargeAskFields, PaidOrAskChoice } from "./AskRows";
 import { AttachFile, ChargeMoneyBoxes, ProofField, RateTypoNote } from "./MoneyBoxes";
-import { GRID, PESOS_HINT, reducedMotion, scrollIntoViewGently, sentHint } from "./formHelpers";
+import { reducedMotion, scrollIntoViewGently } from "@/utils/scroll";
+import { GRID, PESOS_HINT, sentHint } from "./formHelpers";
 import { BY_HAND, PAYMENT_MODE, chargeFromAsk, newChargeDraft, newDocumentDraft, newPaymentDraft, paymentFromAsk } from "./editFormModel";
 
 export const SHOW_HAS_TICKS = false;

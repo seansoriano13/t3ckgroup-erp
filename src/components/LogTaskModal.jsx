@@ -1,3 +1,4 @@
+import { scrollIntoViewGently } from "@/utils/scroll";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 
@@ -102,15 +103,9 @@ export default function LogTaskModal({ isOpen, onClose, mode = "normal", onSubmi
         const popover = document.querySelector(".popover-enter");
 
         if (popover) {
-          popover.scrollIntoView({
-            behavior: "smooth",
-            block: "center",
-          });
+          scrollIntoViewGently(popover, "center");
         } else {
-          el.scrollIntoView({
-            behavior: "smooth",
-            block: isSelect ? "center" : "nearest",
-          });
+          scrollIntoViewGently(el, isSelect ? "center" : "nearest");
         }
       }, 150);
     }
