@@ -55,7 +55,7 @@ export default function Login() {
   // If the user is already authenticated (e.g. swiped back to /login, or
   // the session was restored on reload), redirect immediately.
   // Show nothing while auth is still resolving to prevent a flash of the form.
-  if (isAuthLoading) return <PageLoading className="min-h-screen" />;
+  if (isAuthLoading) return <PageLoading className="min-h-svh" />;
   if (user) {
     return <Navigate to={redirectTo} replace />;
   }
@@ -156,7 +156,7 @@ export default function Login() {
   };
 
   return (
-    <div className="bg-card grid grid-cols-1 lg:grid-cols-2 min-h-screen font-sans">
+    <div className="bg-card grid grid-cols-1 lg:grid-cols-2 min-h-svh font-sans">
       {/* LEFT: Form Panel */}
       <div className="flex flex-col justify-center px-4 sm:px-16 lg:px-24 xl:px-32 py-12 relative z-10">
         <div className="max-w-md w-full mx-auto space-y-8">

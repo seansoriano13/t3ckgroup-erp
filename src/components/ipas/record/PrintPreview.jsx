@@ -101,7 +101,7 @@ export function PrintPreviewButton({ ctx, open: openProp, onOpenChange, showButt
         onOpenChange={setOpen}
         size="wide"
         expandable
-        className="h-[90vh]"
+        className="h-[90dvh]"
         bodyClassName="gap-0 p-0"
         crumbs={["IPAS", ipas.number, "Print preview"]}
         headerActions={

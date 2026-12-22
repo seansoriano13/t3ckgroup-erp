@@ -18,7 +18,7 @@ const SIZE_CLASS = {
 };
 
 const EXPANDED_CLASS =
-  "!top-4 !-translate-y-0 h-[calc(100vh-2rem)] max-h-none !w-[calc(100vw-2rem)] !max-w-none sm:!max-w-none";
+  "!top-4 !-translate-y-0 h-[calc(100dvh-2rem)] max-h-none !w-[calc(100vw-2rem)] !max-w-none sm:!max-w-none";
 
 const STORAGE_KEY = "modal-shell:expanded";
 

@@ -1,5 +1,15 @@
 import { layerZ } from "@/lib/layers";
 
+// Hover styles only for a real mouse or trackpad. On a phone the first tap sets
+// :hover and it sticks until the next tap, so `rest` repeats the resting value
+// (it replaces react-select's own ungated hover) and the hover value sits
+// behind the same capability query the Tailwind `hover:` variant uses.
+const HOVER_QUERY = "@media (hover: hover) and (pointer: fine)";
+const mouseHover = (rest, hover) => ({
+  "&:hover": rest,
+  [HOVER_QUERY]: { "&:hover": hover },
+});
+
 /**
  * Shared react-select styles to ensure UI consistency across the application.
  * All colors use Radix UI CSS variables — no hardcoded hex values.
@@ -14,9 +24,10 @@ export const defaultSelectStyles = {
     borderColor: state.isFocused ? "var(--mauve-8)" : "var(--mauve-6)",
     borderRadius: "8px",
     boxShadow: state.isFocused ? "0 0 0 1px var(--mauve-8)" : "none",
-    "&:hover": {
-      borderColor: "var(--mauve-7)",
-    },
+    ...mouseHover(
+      { borderColor: state.isFocused ? "var(--mauve-8)" : "var(--mauve-6)" },
+      { borderColor: "var(--mauve-7)" },
+    ),
     cursor: "pointer",
   }),
   menu: (base) => ({
@@ -64,7 +75,7 @@ export const defaultSelectStyles = {
   dropdownIndicator: (base) => ({
     ...base,
     color: "var(--mauve-9)",
-    "&:hover": { color: "var(--mauve-11)" },
+    ...mouseHover({ color: "var(--mauve-9)" }, { color: "var(--mauve-11)" }),
     padding: "4px",
   }),
 };
@@ -82,9 +93,10 @@ export const sidebarSelectStyles = {
     minHeight: "auto",
     padding: "4px",
     borderRadius: "6px",
-    "&:hover": {
-      backgroundColor: "var(--sidebar-accent)",
-    },
+    ...mouseHover(
+      { backgroundColor: state.isFocused ? "var(--sidebar-accent)" : "transparent" },
+      { backgroundColor: "var(--sidebar-accent)" },
+    ),
   }),
   valueContainer: (base) => ({
     ...base,

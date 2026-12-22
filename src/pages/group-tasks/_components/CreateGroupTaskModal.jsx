@@ -372,8 +372,8 @@ export default function CreateGroupTaskModal({
             isExpanded
               ? // Same override set the detail modal already uses — the bare
                 // utilities lose to DialogContent's own centering classes.
-                "!w-screen !h-screen !max-w-none !max-h-none !rounded-none !top-0 !left-0 !right-0 !bottom-0 !translate-x-0 !translate-y-0 !border-0 m-0"
-              : "sm:max-w-5xl max-h-[90vh]"
+                "!w-screen !h-dvh !max-w-none !max-h-none !rounded-none !top-0 !left-0 !right-0 !bottom-0 !translate-x-0 !translate-y-0 !border-0 m-0"
+              : "sm:max-w-5xl max-h-[90dvh]"
           }`}
         >
           {/* HEADER */}

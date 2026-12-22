@@ -208,7 +208,7 @@ export default function FAQModal({ isOpen, onClose }) {
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent showCloseButton={false} className="h-[82vh] max-w-4xl gap-0 p-0 flex flex-col overflow-hidden sm:max-w-4xl">
+      <DialogContent showCloseButton={false} className="h-[82dvh] max-w-4xl gap-0 p-0 flex flex-col overflow-hidden sm:max-w-4xl">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-border bg-card shrink-0">
           <div className="flex items-center gap-2.5">

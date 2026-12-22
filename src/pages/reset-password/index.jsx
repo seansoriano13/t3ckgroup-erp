@@ -264,7 +264,7 @@ export default function ResetPassword() {
 
   if (phase === "verifying") {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-mauve-2 px-4">
+      <div className="min-h-svh flex items-center justify-center bg-mauve-2 px-4">
         <PageLoading label="your reset link" className="py-0" />
       </div>
     );
@@ -273,7 +273,7 @@ export default function ResetPassword() {
   if (phase === "invalid") {
     const showProfileHint = signedIn && invalidReason === NO_TOKEN_COPY;
     return (
-      <div className="min-h-screen flex items-center justify-center bg-mauve-2 px-4">
+      <div className="min-h-svh flex items-center justify-center bg-mauve-2 px-4">
         <div className="bg-card max-w-md w-full rounded-xl border border-mauve-6 shadow-sm p-4 space-y-4 text-center">
           <h1 className="text-2xl font-black text-mauve-12">
             Can&rsquo;t reset your password
@@ -299,7 +299,7 @@ export default function ResetPassword() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-mauve-2 px-4">
+    <div className="min-h-svh flex items-center justify-center bg-mauve-2 px-4">
       <form
         onSubmit={handleSubmit}
         className="bg-card max-w-md w-full rounded-xl border border-mauve-6 shadow-sm p-4 space-y-5"

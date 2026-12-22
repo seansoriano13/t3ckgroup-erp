@@ -474,7 +474,7 @@ export function FlowVersionStatusChip({ flow, saleTypeName, versionPreview, sale
               <X size={14} />
             </Button>
           </div>
-          <div className="max-h-[60vh] overflow-y-auto scrollbar-thin">
+          <div className="max-h-[60dvh] overflow-y-auto scrollbar-thin">
             <DiffSummary
               result={versionPreview.diff}
               stageName={stageNameFor}

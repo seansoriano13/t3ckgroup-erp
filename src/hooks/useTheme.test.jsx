@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { useTheme } from "./useTheme"
+import { THEME_COLOR, useTheme } from "./useTheme"
 
 /**
  * Theme selection, persisted per browser. The hook writes onto the document
@@ -66,5 +66,16 @@ describe("useTheme", () => {
     act(() => result.current.toggleTheme())
 
     expect(localStorage.getItem("theme")).toBe("dark")
+  })
+
+  it("paints the phone's status bar to match the theme", () => {
+    document.head.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.remove())
+    const { result } = renderHook(() => useTheme())
+    const color = () => document.head.querySelector('meta[name="theme-color"]').getAttribute("content")
+
+    expect(color()).toBe(THEME_COLOR.light)
+
+    act(() => result.current.toggleTheme())
+    expect(color()).toBe(THEME_COLOR.dark)
   })
 })

@@ -145,7 +145,7 @@ function EvidenceViewer({ images, index, onClose, onNavigate }) {
         <img
           src={current.url}
           alt={current.name}
-          className="max-h-[85vh] max-w-[90vw] rounded-lg object-contain shadow-2xl"
+          className="max-h-[85dvh] max-w-[90vw] rounded-lg object-contain shadow-2xl"
         />
         <figcaption className="flex items-center gap-2 text-xs font-medium text-white/70">
           <span className="max-w-[60vw] truncate">{current.name}</span>

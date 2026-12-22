@@ -379,7 +379,7 @@ export default function LogTaskDetailsSection({
                             <Image
                                 src={fullscreenImage}
                                 alt='Fullscreen Attachment'
-                                className='max-w-full max-h-[90vh] object-contain rounded-lg shadow-2xl'
+                                className='max-w-full max-h-[90dvh] object-contain rounded-lg shadow-2xl'
                                 onClick={(e) => e.stopPropagation()}
                             />
                         </DialogContent>

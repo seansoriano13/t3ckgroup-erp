@@ -4,7 +4,7 @@
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",
-  "theme_color": "#ffffff",
+  "theme_color": "#faf9fb",
   "icons": [
     {
       "src": "/tg-logo.svg",
