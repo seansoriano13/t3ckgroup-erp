@@ -173,7 +173,7 @@ const csvCell = (v) => {
 /** The Pool tab's ledger as CSV text, with a byte-order mark so Excel reads it as UTF-8. */
 export function ledgerCsv(ledger = []) {
   const headers = [
-    "SOR Number", "Company", "Project Title", "Stage", "Project Type", "Contract Date", "Created Date",
+    "SOR Number", "Old S0 Number", "Company", "Project Title", "Stage", "Project Type", "Contract Date", "Created Date",
     "Contract Value (PHP)", "VAT Percent", "Withholding Percent", "Commissionable Revenue (PHP)",
     "Pool Percent", "Commission Pool (PHP)", "Sales Share (PHP)",
     "Deal Owner", "Deal Owner Share (PHP)", "Closing Salesperson", "Closing Salesperson Share (PHP)",
@@ -185,7 +185,7 @@ export function ledgerCsv(ledger = []) {
 
   const rows = ledger.map((deal) =>
     [
-      esc(deal.opportunityNo), esc(deal.clientName), esc(deal.projectTitle), esc(deal.status), esc(deal.projectType),
+      esc(deal.sorCode || ""), esc(deal.opportunityNo || ""), esc(deal.clientName), esc(deal.projectTitle), esc(deal.status), esc(deal.projectType),
       esc(deal.contractDate || "—"), esc(deal.createdAt ? manilaDayOf(deal.createdAt) : "—"),
       (deal.contractValue || 0).toFixed(2), deal.rates?.vatPercent ?? "", deal.rates?.withholdingPercent ?? "",
       (deal.commissionableRevenue || 0).toFixed(2), deal.rates?.poolPercent ?? "",
