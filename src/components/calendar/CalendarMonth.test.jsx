@@ -35,6 +35,15 @@ describe('CalendarMonth entry lines (#1673)', () => {
     expect(within(weekend).getByText('TEST month line sat')).toBeInTheDocument();
   });
 
+  it('drops the time first when a line also carries a Status, so the title keeps its room', () => {
+    renderMonth([entry('fri', '2027-02-19', { details: { activity_type: 'ADMIN_TASK', activity_status: 'Delivered' } })]);
+    const line = lineFor('TEST month line fri');
+    expect(within(line).getByTestId('activity-status-tag')).toBeInTheDocument();
+    const time = within(line).getByTestId('month-line-time');
+    expect(time).toHaveClass('hidden', 'lg:@min-[13rem]:inline');
+    expect(time).not.toHaveClass('lg:inline');
+  });
+
   it('clips each line to its own day', () => {
     renderMonth([entry('fri', '2027-02-19')]);
     expect(lineFor('TEST month line fri')).toHaveClass('overflow-hidden', 'min-w-0');

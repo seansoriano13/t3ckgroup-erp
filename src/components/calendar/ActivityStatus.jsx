@@ -27,7 +27,7 @@ import {
  * everyone, most used first, so nobody types "Delivered" twice.
  */
 
-const PILL = 'h-5 max-w-[12rem] rounded-full px-2 text-[11px]';
+const PILL = 'h-5 max-w-[min(12rem,100%)] rounded-full px-2 text-[11px]';
 
 /** The pill: the Status, or "+ Status" for someone who may set it. A reader who may not set it sees it plain. */
 export function StatusPill({ status, note, editable, open = false, onToggle, label }) {

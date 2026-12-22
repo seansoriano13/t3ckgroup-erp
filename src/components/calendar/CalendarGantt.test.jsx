@@ -73,4 +73,46 @@ describe('CalendarGantt one-day bars (#1674)', () => {
     expect(mark.getAttribute('class')).toContain('sr-only');
     expect(bar).toHaveAttribute('title', expect.stringContaining('TEST bar one'));
   });
+
+  const barOf = (entry) => {
+    render(
+      <CalendarGantt
+        days={week}
+        entries={[entry].flat()}
+        layers={{ meetings: true }}
+        venues={[]}
+        todayYmd="2027-02-01"
+        selectedYmd="2027-02-01"
+        onOpenEntry={() => {}}
+      />,
+    );
+    return screen.getAllByTestId('people-bar')[0];
+  };
+
+  // Layout is not measured here: the words beside the title sit in a row that wraps out of sight, so a short bar
+  // drops them whole and never the title (#1672).
+  it('gives a pending bar its title first: the word "pending" wraps out of sight when there is no room', () => {
+    const bar = barOf({ ...meeting('one', '2027-02-01', '2027-02-01'), status: 'PENDING' });
+    const text = bar.querySelector('[data-testid="people-bar-text"]');
+    const title = bar.querySelector('[data-testid="people-bar-label"]').parentElement;
+    expect(text).toHaveClass('flex-wrap', 'overflow-hidden');
+    expect(title).toHaveClass('min-w-0', 'max-w-full');
+    expect(title).not.toHaveTextContent('pending');
+    expect(text).toHaveTextContent('pending');
+    expect(bar).toHaveClass('border-dashed');
+    expect(bar).toHaveAttribute('title', expect.stringContaining('(pending)'));
+  });
+
+  it('never lets a long Status take more than half of a two-day bar', () => {
+    const status = { activity_status: 'Waiting for the customer', days_total: 2 };
+    const bar = barOf([
+      { ...meeting('two', '2027-02-01', '2027-02-01', status), id: 'two-1', group_id: 'two' },
+      { ...meeting('two', '2027-02-02', '2027-02-02', status), id: 'two-2', group_id: 'two' },
+    ]);
+    const tag = bar.querySelector('[data-testid="activity-status-tag"]');
+    expect(tag).toHaveClass('max-w-[45%]');
+    const title = bar.querySelector('[data-testid="people-bar-label"]').parentElement;
+    expect(title).toContainElement(tag);
+    expect(title).not.toHaveTextContent('2 days');
+  });
 });

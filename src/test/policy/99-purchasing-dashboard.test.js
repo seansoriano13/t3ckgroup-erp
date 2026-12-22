@@ -241,7 +241,8 @@ describe("the known gaps (#322 follow-up)", () => {
         await asSvc(svc().from("purchase_request_items").insert({ request_id: directRequestId, name: "Toner", source: "new", requested_by: ids.dealOwner }), "direct item")
         const { data } = await dashboard("outsider")
         const direct = data.find((row) => row.target_id === directRequestId)
-        expect(direct).toMatchObject({ opportunity_id: null, project_title: "Direct request", grp: "not_checked", item_count: 1 })
+        // Named by its own title, so many Direct requests can be told apart and searched.
+        expect(direct).toMatchObject({ opportunity_id: null, project_title: `${MARKER} Direct`, grp: "not_checked", item_count: 1 })
         expect(mine((await dashboard("ordinary")).data)).toEqual([])
         expect((await dashboard("ordinary")).data.some((row) => row.target_id === directRequestId)).toBe(false)
     })

@@ -1,6 +1,15 @@
 [
     {
         "date": "2026-12-21",
+        "time": "19:35",
+        "title": "Direct requests named on the Purchasing Dashboard",
+        "version": "1.85.0",
+        "changes": [
+            "The Purchasing Dashboard names each Direct request by its own title instead of calling every one \"Direct request\", so you can tell them apart and find one with the search box. The Excel export shows the title too."
+        ]
+    },
+    {
+        "date": "2026-12-21",
         "time": "19:05",
         "title": "Feels more like an app on phones",
         "version": "1.84.0",
@@ -41,6 +50,20 @@
             "When you mark Landed Cost final, the app asks about any charges not asked yet and clears them in one click.",
             "The missing files in Your move are now a list with one file per line, instead of one long sentence.",
             "A file attached to a new charge is now saved with it. Before, it was lost and had to be attached again."
+        ]
+    },
+    {
+        "date": "2026-12-21",
+        "time": "18:57",
+        "title": "Activity titles keep their room on the Calendar",
+        "version": "1.81.1",
+        "modules": [
+            "calendar"
+        ],
+        "changes": [
+            "On the Calendar's Gantt, a pending Activity on one day now shows its title. Before, the bar only said pending. The dashed outline still marks it as pending.",
+            "A long Status no longer hides the title of an Activity on the Gantt, and in the month the time steps aside so the title stays readable.",
+            "In My Activities, a Status that does not fit beside the approval badge now goes under it, so a long title is no longer squeezed into a narrow column."
         ]
     },
     {
