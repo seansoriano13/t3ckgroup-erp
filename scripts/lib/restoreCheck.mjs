@@ -63,7 +63,7 @@ export function countMismatches(expected, found) {
   })
 }
 
-async function startScratch(name, image) {
+async function startScratch(name, image, owners) {
   const run = async (args, options) => {
     const result = await docker(args, options)
     if (result.code !== 0) throw new SafeError(`The scratch database could not be prepared (docker ${args[0]}).`)
@@ -85,7 +85,9 @@ async function startScratch(name, image) {
   // pg_cron can only be created in the one database it is pointed at. There it would also run the restored
   // jobs, which can call out, so launching is off.
   for (const sql of [`alter system set cron.database_name = '${DATABASE}'`, "alter system set cron.launch_active_jobs = off",
-    `create database ${DATABASE} template template0`]) {
+    `create database ${DATABASE} template template0`,
+    // A project lets "postgres" own event triggers; the bare image only lets a superuser.
+    ...(owners ? ["alter role postgres superuser"] : [])]) {
     if ((await psql("postgres", sql, ["-v", "ON_ERROR_STOP=1"])).code !== 0) throw new SafeError("The scratch database could not be prepared.")
   }
   await run(["restart", name])
@@ -101,7 +103,7 @@ async function startScratch(name, image) {
 export async function restoreCheck(dumpFile, tables, { image = RESTORE_IMAGE, allowed = ALLOWED_ERRORS, owners = false, inspect } = {}) {
   const name = `restore-check-${randomBytes(4).toString("hex")}`
   try {
-    const { psql } = await startScratch(name, image)
+    const { psql } = await startScratch(name, image, owners)
     const restore = await docker(
       ["exec", "-i", "-e", "PGPASSWORD=scratch", name, "pg_restore", "-h", "127.0.0.1", "-U", "supabase_admin",
         "-d", DATABASE, ...(owners ? [] : ["--no-owner", "--no-privileges"])],
