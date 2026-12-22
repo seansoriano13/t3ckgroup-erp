@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from "vitest"
 import { lockBytes, unlockBytes } from "../../../scripts/lib/backupLock.mjs"
 import { safeMessage } from "../../../scripts/lib/backupSettings.mjs"
-import { INDEX_KEY, runFileCopy } from "../../../scripts/lib/fileCopy.mjs"
+import { INDEX_KEY, filesFinishedAt, runFileCopy } from "../../../scripts/lib/fileCopy.mjs"
 import { createDownloader } from "../../../scripts/lib/fileDownload.mjs"
 import { cloudinaryFiles, supabaseFiles } from "../../../scripts/lib/fileSources.mjs"
 import { memoryStore } from "./recoveryHelpers.js"
@@ -13,6 +13,7 @@ const BASE = "https://res.cloudinary.com/made-up"
 const stored = (path, etag = "e1", size = 5) => ({ bucket: "hr-attachments", path, size: String(size), type: "text/plain", etag, updated: "x" })
 const linked = (value, id = 1) => ({ table: "notes", column: "body", row: { id }, value })
 
+const underFiles = (store) => [...store.objects.keys()].filter((key) => key.startsWith("files/"))
 const bytesFor = (file) => Buffer.from(file.path ? file.path.slice(0, 5).padEnd(5) : file.url)
 const downloader = () => vi.fn(async (file) => ({ bytes: bytesFor(file), type: "text/plain" }))
 const run = (store, files, download = downloader(), extra = {}) =>
@@ -28,8 +29,8 @@ describe("copying", { timeout: 60000 }, () => {
   it("copies everything the first time, locked, under keys that say nothing", async () => {
     const store = memoryStore()
     await run(store, sources())
-    expect(store.objects.size).toBe(4)
-    for (const key of store.objects.keys()) expect(key).not.toMatch(/secret|made-up/)
+    expect(underFiles(store)).toHaveLength(4)
+    for (const key of underFiles(store)) expect(key).not.toMatch(/secret|made-up/)
     const index = indexOf(store)
     for (const file of sources()) {
       expect(unlockBytes(store.objects.get(file.key), PASS)).toEqual(bytesFor(file))
@@ -53,7 +54,7 @@ describe("copying", { timeout: 60000 }, () => {
     const store = memoryStore()
     await run(store, supabaseFiles([stored("a.pdf", "e1")]))
     await run(store, supabaseFiles([stored("a.pdf", "e2")]))
-    expect([...store.objects.keys()].filter((k) => k !== INDEX_KEY)).toHaveLength(2)
+    expect(underFiles(store).filter((k) => k !== INDEX_KEY)).toHaveLength(2)
   })
 
   it("has the index in storage before the first file, and resumes after a stop", async () => {
@@ -72,7 +73,7 @@ describe("copying", { timeout: 60000 }, () => {
     const download = downloader()
     await run(store, sources(), download)
     expect(download).toHaveBeenCalledTimes(2)
-    expect(store.objects.size).toBe(4)
+    expect(underFiles(store)).toHaveLength(4)
   })
 
   it("copies the rest, then fails for a file it cannot download, without naming it", async () => {
@@ -87,7 +88,7 @@ describe("copying", { timeout: 60000 }, () => {
     const error = await run(store, sources(), download, { log }).catch((e) => e)
     expect(safeMessage(error)).toMatch(/1 file\(s\) could not be copied[\s\S]*1 from cloudinary, HTTP 404/)
     expect(`${safeMessage(error)}\n${log.mock.calls.join("\n")}`).not.toMatch(/secret-name|res\.cloudinary/)
-    expect(store.objects.size).toBe(3)
+    expect(underFiles(store)).toHaveLength(3)
   })
 
   it.each([
@@ -204,5 +205,28 @@ describe("checksums after a stop", { timeout: 60000 }, () => {
     for (let i = 0; i < 2; i++) {
       await expect(run(store, [])).rejects.toThrow("1 copied file(s) are gone from storage and from the app")
     }
+  })
+})
+
+describe("the mark a finished run leaves", { timeout: 60000 }, () => {
+  const now = new Date("2027-01-31T18:17:00Z")
+
+  it("says when a run last finished successfully, and a failed one leaves it alone", async () => {
+    const store = memoryStore()
+    expect(await filesFinishedAt(store)).toBeNull()
+    await run(store, sources(), downloader(), { now, clock: () => new Date(now.getTime() + 3600000) })
+    expect(await filesFinishedAt(store)).toEqual(new Date("2027-01-31T19:17:00Z"))
+    const dead = async () => {
+      throw new Error("no answer")
+    }
+    await expect(run(store, supabaseFiles([stored("new.pdf")]), dead)).rejects.toThrow("could not be copied")
+    expect(await filesFinishedAt(store)).toEqual(new Date("2027-01-31T19:17:00Z"))
+  })
+
+  it("is outside files/, so it never looks like copies without an index", async () => {
+    const store = memoryStore()
+    await run(store, [])
+    store.objects.delete(INDEX_KEY)
+    await expect(run(store, sources())).resolves.toEqual({ copied: 3 })
   })
 })

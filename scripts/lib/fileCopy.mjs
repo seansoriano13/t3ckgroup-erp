@@ -7,6 +7,8 @@ import { lockBytesAsync, sha256, unlockBytes, unlockBytesAsync } from "./backupL
 import { SafeError } from "./backupSettings.mjs"
 
 export const INDEX_KEY = "files/index.json.enc"
+/** When a run last finished successfully, so the noon check can tell. Outside files/: it is not a copy. */
+export const FINISHED_KEY = "status/files-last-run.json"
 const SAVE_EVERY = 100
 
 /** The index in storage. Never a fresh one while anything is already there: it could not be rebuilt. */
@@ -23,6 +25,12 @@ export async function openIndex({ store, passphrase, stored }) {
     // said below
   }
   throw new SafeError("The file index in storage cannot be opened: wrong password or damaged. Nothing was changed.")
+}
+
+export async function filesFinishedAt(store) {
+  if (!(await store.list(FINISHED_KEY)).some((o) => o.key === FINISHED_KEY)) return null
+  const time = new Date(JSON.parse(await store.get(FINISHED_KEY)).finishedAt)
+  return Number.isNaN(time.getTime()) ? null : time
 }
 
 /** Adds this run's files and places to the index; returns whether anything is new. */
@@ -50,7 +58,7 @@ export function addToIndex(index, files, today) {
  * @param files    what the sources hold now: `{ key, source, size?, type?, places }`
  * @param download (file) => Promise<{ bytes, type }>
  */
-export async function runFileCopy({ store, passphrase, files, download, concurrency = 4, now = new Date(), log = () => {} }) {
+export async function runFileCopy({ store, passphrase, files, download, concurrency = 4, now = new Date(), clock = () => new Date(), log = () => {} }) {
   const stored = new Set((await store.list("files/")).map((o) => o.key))
   const index = await openIndex({ store, passphrase, stored })
 
@@ -167,5 +175,6 @@ export async function runFileCopy({ store, passphrase, files, download, concurre
     problems.push(`${neverCopied.length} file(s) left the app before they were copied and cannot be recovered. Reported only once.`)
   }
   if (problems.length) throw new SafeError(problems.join("\n"))
+  await store.put(FINISHED_KEY, Buffer.from(JSON.stringify({ finishedAt: clock().toISOString() })))
   return { copied: done }
 }

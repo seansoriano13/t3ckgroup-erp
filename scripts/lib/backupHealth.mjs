@@ -3,7 +3,7 @@
  * Expiry itself is the bucket's lifecycle rule (daily/ 30 days, monthly/ 366 days); the check here
  * only notices when that rule is missing.
  */
-export const LIMITS = {
+const LIMITS = {
   maxAgeHours: 26, // a day, plus two hours for a late cron
   minSizeRatio: 0.7,
   dailyKeepDays: 30 + 2,
@@ -12,6 +12,9 @@ export const LIMITS = {
 
 const HOUR = 3600 * 1000
 const DAY = 24 * HOUR
+
+const hoursSince = (time, now) => Math.floor((now - time) / HOUR)
+const tooOld = (time, now) => now - time > LIMITS.maxAgeHours * HOUR
 
 /** `20261222T181700Z` */
 export const stampFor = (date) => date.toISOString().replace(/[-:]|\.\d{3}/g, "")
@@ -39,7 +42,7 @@ export function completeDailyCopies(objects) {
 }
 
 /** Sentences safe for a public log; an empty list means healthy. */
-export function healthProblems(objects, now = new Date(), limits = LIMITS) {
+export function healthProblems(objects, { filesFinished, now = new Date() }) {
   const problems = []
   const copies = completeDailyCopies(objects)
   const newest = copies.at(-1)
@@ -48,14 +51,19 @@ export function healthProblems(objects, now = new Date(), limits = LIMITS) {
   if (!newest) {
     problems.push("There is no complete daily copy in storage.")
   } else {
-    const hours = Math.floor((now - newest.time) / HOUR)
-    if (now - newest.time > limits.maxAgeHours * HOUR) problems.push(`The newest daily copy is ${hours} hours old.`)
-    if (previous && newest.size < previous.size * limits.minSizeRatio) {
+    if (tooOld(newest.time, now)) problems.push(`The newest daily copy is ${hoursSince(newest.time, now)} hours old.`)
+    if (previous && newest.size < previous.size * LIMITS.minSizeRatio) {
       problems.push(`The newest daily copy is much smaller than the one before (${newest.size} against ${previous.size} bytes).`)
     }
   }
 
-  for (const [prefix, days] of [["daily/", limits.dailyKeepDays], ["monthly/", limits.monthlyKeepDays]]) {
+  if (!filesFinished) {
+    problems.push("No run of the files copy has finished successfully.")
+  } else if (tooOld(filesFinished, now)) {
+    problems.push(`The files copy last finished successfully ${hoursSince(filesFinished, now)} hours ago.`)
+  }
+
+  for (const [prefix, days] of [["daily/", LIMITS.dailyKeepDays], ["monthly/", LIMITS.monthlyKeepDays]]) {
     const overdue = objects.filter((o) => o.key.startsWith(prefix) && now - o.lastModified > days * DAY).length
     if (overdue) problems.push(`${overdue} object(s) under ${prefix} are older than ${days} days: check the bucket's lifecycle rules.`)
   }

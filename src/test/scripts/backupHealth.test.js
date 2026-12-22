@@ -10,27 +10,37 @@ const daily = (hours, size = 1000) => {
   return [stored(keys.dump, size, hoursAgo(hours)), stored(keys.manifest, 100, hoursAgo(hours))]
 }
 
+const fine = hoursAgo(10) // the files run finished
+const health = (objects, filesFinished = fine) => healthProblems(objects, { filesFinished, now: NOW })
+const month = () => Object.values(copyKeys("monthly", "2027-02")).map((key) => stored(key))
+
 describe("storage health", () => {
   it("passes a fresh copy of about the same size", () => {
-    expect(healthProblems([...daily(25), ...daily(1, 900)], NOW)).toEqual([])
+    expect(health([...daily(25), ...daily(1, 900), ...month()])).toEqual([])
   })
 
   it("fails a stale newest copy, ignoring one that never finished", () => {
     const unfinished = stored(copyKeys("daily", stampFor(hoursAgo(1))).dump)
-    expect(healthProblems([...daily(34), unfinished], NOW)).toEqual(["The newest daily copy is 34 hours old."])
-    expect(healthProblems([], NOW)).toEqual(["There is no complete daily copy in storage."])
+    expect(health([...daily(34), unfinished, ...month()])).toEqual(["The newest daily copy is 34 hours old."])
+    expect(health([])).toEqual(["There is no complete daily copy in storage."])
   })
 
   it("fails a much smaller newest copy", () => {
-    expect(healthProblems([...daily(25, 1000), ...daily(1, 600)], NOW)[0]).toContain("much smaller")
+    expect(health([...daily(25, 1000), ...daily(1, 600), ...month()])[0]).toContain("much smaller")
   })
 
   it("notices copies the lifecycle rule should have removed", () => {
     const old = (key, days) => stored(key, 1, hoursAgo(days * 24))
-    const problems = healthProblems([...daily(1), old("daily/x", 33), old("monthly/y", 360), old("monthly/z", 370)], NOW)
+    const problems = health([...daily(1), ...month(), old("daily/x", 33), old("monthly/y", 360), old("monthly/z", 370)])
     expect(problems).toHaveLength(2)
     expect(problems[0]).toContain("1 object(s) under daily/")
     expect(problems[1]).toContain("1 object(s) under monthly/")
+  })
+
+  it("fails when the files copy has not finished in over a day, or ever", () => {
+    const objects = [...daily(1), ...month()]
+    expect(health(objects, null)).toEqual(["No run of the files copy has finished successfully."])
+    expect(health(objects, hoursAgo(34))).toEqual(["The files copy last finished successfully 34 hours ago."])
   })
 
   it("names the month as Manila sees it", () => {

@@ -5,7 +5,7 @@
  *
  *   node scripts/db-copy.mjs require [--storage]    stop if a setting is missing (names only)
  *   node scripts/db-copy.mjs run                    dump, restore-check, lock, upload
- *   node scripts/db-copy.mjs check                  fail on a stale, much smaller or overdue copy
+ *   node scripts/db-copy.mjs check                  fail on a stale, much smaller or overdue copy of either kind
  *   node scripts/db-copy.mjs open <latest|stamp> <folder>
  *                                                   download and unlock a daily copy (plain data: delete after)
  *
@@ -50,11 +50,14 @@ async function main([command, ...args]) {
     requireSettings(env, STORAGE_SETTINGS)
     const { storeFromEnv } = await import("./lib/s3Store.mjs")
     const { completeDailyCopies, healthProblems } = await import("./lib/backupHealth.mjs")
+    const { filesFinishedAt } = await import("./lib/fileCopy.mjs")
     const store = storeFromEnv(env)
     const objects = [...(await store.list("daily/")), ...(await store.list("monthly/"))]
     const copies = completeDailyCopies(objects)
     console.log(`Daily copies: ${copies.length}. Newest: ${copies.at(-1)?.size ?? 0} bytes.`)
-    const problems = healthProblems(objects)
+    const filesFinished = await filesFinishedAt(store)
+    console.log(`Files copy last finished: ${filesFinished?.toISOString() ?? "never"}.`)
+    const problems = healthProblems(objects, { filesFinished })
     if (problems.length) throw new SafeError(problems.join("\n"))
     return console.log("PASS: the stored copies are healthy.")
   }
