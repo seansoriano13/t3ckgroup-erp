@@ -287,7 +287,7 @@ export default function CalendarGantt({ days, entries, layers, venues, todayYmd,
   const [cue, updateCue] = useScrollCue(chart);
   const startYmd = days[0].ymd;
 
-  // Which way the range moved, kept so the exiting range slides the same way.
+  // Which way the range moved, 0 until the first move, so the first range does not slide in.
   const [moved, setMoved] = useState({ from: startYmd, dir: 0 });
   if (moved.from !== startYmd) setMoved({ from: startYmd, dir: startYmd > moved.from ? 1 : -1 });
   const dir = moved.from === startYmd ? moved.dir : startYmd > moved.from ? 1 : -1;

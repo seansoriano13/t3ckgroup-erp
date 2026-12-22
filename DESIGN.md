@@ -121,7 +121,7 @@ components:
 
 The system is a calm, neutral work surface where office staff spend a whole business day clearing queues, moving SORs through their Stages, and approving leave. The desk is mauve-grey: warm enough not to feel clinical, quiet enough that eight hours of it doesn't tire anyone. Red is the one loud object on the desk and belongs only on the action with consequences: submit, approve, publish, delete. Everything else is expressed with neutral tone, weight, and position.
 
-Density is moderate to high. A screen carries a heavy page title, a filter row, and then rows of records built from small bold uppercase labels, rounded pills, and bordered cards. Hierarchy comes from extreme weight contrast (black 900 titles over medium 500 body) rather than size alone. Motion is short and confirming: panels open in 150–400ms on an expo-out curve, a success check pops, and every animation drops to near zero under `prefers-reduced-motion`.
+Density is moderate to high. A screen carries a heavy page title, a filter row, and then rows of records built from small bold uppercase labels, rounded pills, and bordered cards. Hierarchy comes from extreme weight contrast (black 900 titles over medium 500 body) rather than size alone. Motion is short and confirming: panels open in 150–400ms on an expo-out curve, menus grow from their trigger, and under `prefers-reduced-motion` only short fades and colour changes remain.
 
 Light and dark themes are both first-class. Radix's `.dark` scale swaps every step automatically, so the design is written in scale steps, never in hex, and holds in both.
 
@@ -193,7 +193,7 @@ Pages sit in a centered `wrapper` (max 80rem). The wrapper owns the one side gut
 
 Rhythm runs on Tailwind's 4px grid. 24px separates page sections, 16px pads cards (12px for the `sm` size), and 6–10px sits between pills and chips. Desktop is the primary scene (see PRODUCT.md). Mobile is supported but never leads.
 
-Collapsible panels use the `.reveal` grid-rows technique (0fr → 1fr, 320ms) so the content stays mounted and animates to its natural height.
+Collapsible panels use the `.reveal` grid-rows technique (0fr → 1fr, 250ms) so the content stays mounted and animates to its natural height.
 
 ## Elevation & Depth
 
@@ -570,7 +570,7 @@ Sentence-case title with an optional one-line description. Uppercase tracked lab
 - **Do** reserve Signal Red for the primary or destructive action on a surface and for the selected canvas edge (ADR 0009, `no-primary-decoration`).
 - **Do** use a Primitive from the catalog above, never raw HTML for a covered element. If none fits, stop and ask.
 - **Do** label record fields with the 11px bold uppercase tracked label, and set audited figures (amounts, record numbers, `vX.Y`) in monospace.
-- **Do** keep motion between 150 and 400ms on `cubic-bezier(0.16, 1, 0.3, 1)` (the `ease-out-expo` utility), and keep the global reduced-motion guard intact.
+- **Do** keep motion between 120 and 300ms (toasts 400ms) on `cubic-bezier(0.16, 1, 0.3, 1)` (the `ease-out-expo` utility), and keep the global reduced-motion guard intact.
 
 ### Don't:
 - **Don't** use red for focus rings, hover tints, or decorative backgrounds. Focus is neutral grey (mauve-11).
