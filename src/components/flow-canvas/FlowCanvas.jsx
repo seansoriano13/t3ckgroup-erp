@@ -1254,10 +1254,9 @@ function FlowCanvasInner() {
           return (
             <div
               key={peer.userId}
-              className="pointer-events-none fixed z-cover flex items-center gap-1 transition-all duration-75 ease-linear"
+              className="pointer-events-none fixed top-0 left-0 z-cover flex items-center gap-1 transition-transform duration-75 ease-linear"
               style={{
-                left: screenPos.x,
-                top: screenPos.y,
+                transform: `translate3d(${screenPos.x}px, ${screenPos.y}px, 0)`,
               }}
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill={peer.color} stroke="white" strokeWidth="2" xmlns="http://www.w3.org/2000/svg">
