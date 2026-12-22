@@ -64,11 +64,13 @@ export const notLoaded = (table) => NOT_LOADED.find((rule) => rule.table.test(ta
 /**
  * @param target `{ role, schemas, tables, extensions, triggers, policies, eventTriggers, publications }`, the
  *               last seven being Sets of names (`schema.table`, `schema.table.name`)
- * @returns the lines to restore, the tables whose rows are left out with the reason, and the app's own schemas
+ * @returns `data`, the rows for the platform's own tables; `keep`, everything else; the tables whose rows are
+ *          left out with the reason; and the app's own schemas
  */
 export function planRestore(entries, target) {
   const platform = (schema) => ALWAYS_PLATFORM.has(schema) || (schema !== "-" && schema !== "public" && target.schemas.has(schema))
   const keep = []
+  const data = []
   const leftOut = new Map()
   const own = new Set(["public"])
 
@@ -100,8 +102,12 @@ export function planRestore(entries, target) {
     return false
   }
 
-  for (const entry of entries) if (wanted(entry)) keep.push(entry.line)
-  return { keep, leftOut, ownSchemas: [...own] }
+  for (const entry of entries) {
+    if (!wanted(entry)) continue
+    const rows = (entry.type === "TABLE DATA" || entry.type === "SEQUENCE SET") && platform(entry.schema)
+    ;(rows ? data : keep).push(entry.line)
+  }
+  return { keep, data, leftOut, ownSchemas: [...own] }
 }
 
 const quoted = (name) => (/^[a-z_][a-z0-9_$]*$/.test(name) ? name : `"${name.replaceAll('"', '""')}"`)

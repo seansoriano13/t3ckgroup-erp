@@ -53,7 +53,8 @@ describe("planRestore", () => {
 
     it("takes the app's objects whole, and only rows and additions from the platform's schemas", () => {
         const plan = planRestore(parseToc(lines.join("\n")), target)
-        expect(plan.keep.map((line) => Number(line.split(";")[0]))).toEqual([1, 2, 4, 5, 7, 11, 13, 15, 17])
+        expect(plan.keep.map((line) => Number(line.split(";")[0]))).toEqual([1, 2, 4, 5, 11, 13, 15, 17])
+        expect(plan.data.map((line) => Number(line.split(";")[0]))).toEqual([7])
         expect(plan.ownSchemas).toEqual(["public", "archive_quota"])
         expect([...plan.leftOut.keys()]).toEqual(["auth.schema_migrations", "vault.secrets", "cron.job", "auth.newer_thing"])
     })

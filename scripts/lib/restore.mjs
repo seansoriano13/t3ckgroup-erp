@@ -20,11 +20,11 @@ export const ALLOWED_RESTORE_ERRORS = []
 const sslMode = (url) => (/^(127\.0\.0\.1|localhost)$/.test(new URL(url).hostname) ? "disable" : "require")
 
 /** Runs one program of the postgres image. The connection string travels in the environment only. */
-function tool(url, script, { folder, stdin, replica = false } = {}) {
-  const env = { PGURL: url, PGSSLMODE: sslMode(url), PGOPTIONS: replica ? "-c session_replication_role=replica" : "" }
+function tool(url, script, { folder, stdin } = {}) {
+  const env = { PGURL: url, PGSSLMODE: sslMode(url) }
   const mount = folder ? ["-v", `${folder}:/recovery`] : []
   return docker(
-    ["run", "--rm", "-i", "--network", "host", ...mount, "-e", "PGURL", "-e", "PGSSLMODE", "-e", "PGOPTIONS", IMAGE, "sh", "-c", script],
+    ["run", "--rm", "-i", "--network", "host", ...mount, "-e", "PGURL", "-e", "PGSSLMODE", IMAGE, "sh", "-c", script],
     { env, stdin },
   )
 }
@@ -103,6 +103,18 @@ async function restoreCronJobs(url, folder) {
 }
 
 /**
+ * The sign-in accounts and storage rows go first, into tables the project already has, all or nothing. As a
+ * replica, its triggers and foreign keys stay quiet, so the order does not matter. A statement can set
+ * that role in a Supabase project; a connection setting is refused.
+ */
+async function loadPlatformRows(url, folder, lines) {
+  if (!lines.length) return
+  writeFileSync(join(folder, "data.list"), lines.join("\n") + "\n")
+  const sql = await read(folder, ["--use-list=/recovery/data.list", "--file=-"])
+  await psql(url, `set session_replication_role = replica;\n${sql}`, { flags: "--single-transaction" })
+}
+
+/**
  * Into a project that has none of the app's tables yet.
  * @returns {Promise<{ problems: string[], leftOut: Map<string,string>, ownSchemas: string[], cronJobs: number }>}
  */
@@ -114,9 +126,9 @@ export async function restoreDatabase(dumpFile, url, { allowed = ALLOWED_RESTORE
     const plan = planRestore(parseToc(await read(folder, ["--list"])), await inventory(url))
     writeFileSync(join(folder, "restore.list"), plan.keep.join("\n") + "\n")
     await psql(url, NO_DEFAULT_GRANTS)
-    log(`Restoring ${plan.keep.length} entries.`)
-    // As a replica, the new project's triggers and foreign keys stay quiet while rows are loaded.
-    const result = await tool(url, 'exec pg_restore -d "$PGURL" --use-list=/recovery/restore.list /recovery/database.dump', { folder, replica: true })
+    log(`Restoring ${plan.data.length + plan.keep.length} entries.`)
+    await loadPlatformRows(url, folder, plan.data)
+    const result = await tool(url, 'exec pg_restore -d "$PGURL" --use-list=/recovery/restore.list /recovery/database.dump', { folder })
     debug(result.stderr) // quotes rows: for made-up data only
     const errors = parseRestoreErrors(result.stderr)
     const problems = unexpectedErrors(errors, allowed).map((e) => `pg_restore error at ${e.entry}`)
