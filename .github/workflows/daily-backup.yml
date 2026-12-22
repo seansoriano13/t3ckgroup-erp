@@ -5,6 +5,8 @@ name: Daily recovery copy
 #
 # Repository secrets: R2_ENDPOINT, R2_BUCKET, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY,
 # BACKUP_PASSPHRASE, PROD_DB_URL (session pooler, port 5432).
+# Any S3-compatible store works (path-style). Where the region is not "auto" (R2), set the repository
+# variable R2_REGION to it.
 # Expiry is the bucket's own lifecycle rules: daily/ after 30 days, monthly/ after 366 days.
 #
 # Scheduled workflows run only from main.
@@ -40,6 +42,7 @@ jobs:
         if: github.event.schedule != '23 4 * * *'
         env:
           R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_REGION: ${{ vars.R2_REGION }}
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
@@ -54,6 +57,7 @@ jobs:
         if: github.event.schedule != '23 4 * * *'
         env:
           R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_REGION: ${{ vars.R2_REGION }}
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
@@ -65,6 +69,7 @@ jobs:
         if: ${{ !cancelled() }}
         env:
           R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_REGION: ${{ vars.R2_REGION }}
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}

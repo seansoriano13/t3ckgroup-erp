@@ -1,5 +1,6 @@
 /**
- * The outside storage (Cloudflare R2; MinIO in CI) over its S3 API, path-style. Knows nothing about
+ * The outside storage over the plain S3 API, path-style: any S3-compatible provider (MinIO in CI), with
+ * a configurable endpoint and region and nothing provider-specific. Knows nothing about
  * what it stores. Errors name the action and the HTTP status only: keys and addresses stay out of logs.
  */
 import { AwsClient } from "aws4fetch"
