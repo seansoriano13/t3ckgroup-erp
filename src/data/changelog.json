@@ -1,6 +1,18 @@
 [
     {
         "date": "2026-12-22",
+        "time": "16:29",
+        "title": "Needs me today, and a clearer task summary",
+        "version": "1.89.0",
+        "changes": [
+            "The Dashboard now opens with \"Needs me today\": what waits on you (tasks to grade, time off to approve, IPAS to sign or pay, memos to sign and more), each one tap from its page.",
+            "The Accomplishment Report summary is one bar and one row of counts that add up to the total. Before, the bar left some tasks out, so its total did not match All tasks.",
+            "Heads: HR verified now counts only tasks HR has verified. Before, it also counted tasks still waiting on HR.",
+            "HR: unsubmitted tasks with an end time still ahead now count as Incomplete. Before, they were counted nowhere."
+        ]
+    },
+    {
+        "date": "2026-12-22",
         "time": "15:30",
         "title": "Faster Odoo lookups and correct stock per warehouse",
         "version": "1.87.0",
