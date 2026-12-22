@@ -89,7 +89,7 @@ export default function GroupTasksList({ selectedRange }) {
               variant="ghost"
               size="icon-xs"
               onClick={() => setLayoutMode("row")}
-              className={`h-auto w-auto p-1 rounded transition-all ${layoutMode === "row" ? "bg-card shadow-sm text-red-9 hover:bg-card" : "text-muted-foreground hover:text-mauve-11 hover:bg-transparent"}`}
+              className={`h-auto w-auto p-1 rounded transition-[color,background-color,border-color,box-shadow,opacity] ${layoutMode === "row" ? "bg-card shadow-sm text-red-9 hover:bg-card" : "text-muted-foreground hover:text-mauve-11 hover:bg-transparent"}`}
               title="Single Row"
             >
               <List size={16} />
@@ -98,7 +98,7 @@ export default function GroupTasksList({ selectedRange }) {
               variant="ghost"
               size="icon-xs"
               onClick={() => setLayoutMode("stack")}
-              className={`h-auto w-auto p-1 rounded transition-all ${layoutMode === "stack" ? "bg-card shadow-sm text-red-9 hover:bg-card" : "text-muted-foreground hover:text-mauve-11 hover:bg-transparent"}`}
+              className={`h-auto w-auto p-1 rounded transition-[color,background-color,border-color,box-shadow,opacity] ${layoutMode === "stack" ? "bg-card shadow-sm text-red-9 hover:bg-card" : "text-muted-foreground hover:text-mauve-11 hover:bg-transparent"}`}
               title="3-Row Stack"
             >
               <Rows3 size={16} />
@@ -107,7 +107,7 @@ export default function GroupTasksList({ selectedRange }) {
               variant="ghost"
               size="icon-xs"
               onClick={() => setLayoutMode("grid")}
-              className={`h-auto w-auto p-1 rounded transition-all ${layoutMode === "grid" ? "bg-card shadow-sm text-red-9 hover:bg-card" : "text-muted-foreground hover:text-mauve-11 hover:bg-transparent"}`}
+              className={`h-auto w-auto p-1 rounded transition-[color,background-color,border-color,box-shadow,opacity] ${layoutMode === "grid" ? "bg-card shadow-sm text-red-9 hover:bg-card" : "text-muted-foreground hover:text-mauve-11 hover:bg-transparent"}`}
               title="Full Grid"
             >
               <LayoutGrid size={16} />

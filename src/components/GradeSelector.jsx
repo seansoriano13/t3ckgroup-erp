@@ -43,7 +43,7 @@ export default function GradeSelector({
           return (
             <div
               key={num}
-              className={`flex items-center justify-center font-bold transition-all rounded-full ${
+              className={`flex items-center justify-center font-bold transition-[color,background-color,border-color,box-shadow,opacity] rounded-full ${
                 compact ? "w-6 h-7 text-[10px]" : "flex-1 py-2 text-sm"
               } ${
                 isSelected
@@ -63,7 +63,7 @@ export default function GradeSelector({
             variant="ghost"
             disabled={!canEvaluate}
             onClick={() => onSelect?.(Number(grade) === num ? null : num)}
-            className={`h-auto flex items-center justify-center font-bold transition-all rounded-full ${
+            className={`h-auto flex items-center justify-center font-bold transition-[color,background-color,border-color,box-shadow,opacity,scale] rounded-full ${
               compact ? "w-6 h-7 text-[10px]" : "flex-1 py-2 text-sm"
             } ${!canEvaluate ? "opacity-50 cursor-not-allowed" : ""} ${
               isSelected

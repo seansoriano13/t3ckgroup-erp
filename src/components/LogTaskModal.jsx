@@ -262,7 +262,7 @@ export default function LogTaskModal({ isOpen, onClose, mode = "normal", onSubmi
           id="log-task-form"
           ref={scrollContainerRef}
           onSubmit={(e) => handleSubmit(e, { isCommittee, isOthersGlobal })}
-          className={`flex-1 overflow-y-auto px-5 py-3 flex flex-col min-h-0 transition-all duration-300 ${openPopover ? "pb-[300px]" : "pb-6"}`}
+          className={`flex-1 overflow-y-auto px-5 py-3 flex flex-col min-h-0 ${openPopover ? "pb-[300px]" : "pb-6"}`}
         >
           <LogTaskDetailsSection
             formData={formData}
@@ -338,7 +338,7 @@ export default function LogTaskModal({ isOpen, onClose, mode = "normal", onSubmi
                             e.preventDefault();
                             setCommitteeRole(role);
                           }}
-                          className={`h-auto px-4 py-2 rounded-full text-[11px] font-bold tracking-wider transition-all duration-200 ${
+                          className={`h-auto px-4 py-2 rounded-full text-[11px] font-bold tracking-wider transition-[color,background-color,border-color,box-shadow] duration-200 ${
                             committeeRole === role
                               ? "bg-primary text-primary-foreground border-primary hover:bg-primary dark:bg-primary dark:text-primary-foreground dark:border-primary shadow-md"
                               : "bg-card text-mauve-11 border-mauve-5 hover:border-mauve-5 hover:bg-mauve-2   dark:text-muted-foreground dark:hover:bg-muted shadow-sm"

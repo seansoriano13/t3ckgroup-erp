@@ -25,7 +25,7 @@ import { formatSorDate } from "../../../utils/sorDate";
 function Detail({ label, children, isEditing, control, required = false, wrapperClass = "w-full" }) {
   if (isEditing) {
     return (
-      <div className={`bg-muted/30 border border-border rounded-xl p-3 flex flex-col group focus-within:border-mauve-7 focus-within:ring-1 ring-mauve-7 transition-all ${wrapperClass}`}>
+      <div className={`bg-muted/30 border border-border rounded-xl p-3 flex flex-col group focus-within:border-mauve-7 focus-within:ring-1 ring-mauve-7 transition-[color,background-color,border-color,box-shadow,opacity] ${wrapperClass}`}>
         <FieldBox label={label} required={required} className="mb-1 block" />
         {control}
       </div>

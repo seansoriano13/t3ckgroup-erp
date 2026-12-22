@@ -380,7 +380,7 @@ function HistoryItem({ log, type = "TASK" }) {
           </div>
         </div>
 
-        <div className="bg-card border border-border rounded-xl p-4 shadow-sm hover:shadow-md transition-all">
+        <div className="bg-card border border-border rounded-xl p-4 shadow-sm hover:shadow-md transition-[color,background-color,border-color,box-shadow,opacity]">
           <div className="flex items-center gap-2 mb-3">
             <Avatar name={actorName} src={actorAvatar} size="xs" />
             <span className="text-xs font-bold text-foreground">

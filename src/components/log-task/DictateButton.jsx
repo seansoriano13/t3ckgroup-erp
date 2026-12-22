@@ -86,7 +86,7 @@ export default function DictateButton({ employeeId, text, phrases, onCommit }) {
         variant="ghost"
         onClick={listening ? stop : start}
         aria-label={listening ? "Stop dictating" : "Dictate description"}
-        className={`h-auto mt-1 flex items-center gap-1.5 text-[11px] font-bold transition-all py-1.5 px-2.5 rounded-lg hover:bg-muted shrink-0 ${
+        className={`h-auto mt-1 flex items-center gap-1.5 text-[11px] font-bold transition-[color,background-color,border-color,box-shadow,opacity] py-1.5 px-2.5 rounded-lg hover:bg-muted shrink-0 ${
           listening ? "text-foreground bg-muted" : "text-muted-foreground hover:text-foreground"
         }`}
       >

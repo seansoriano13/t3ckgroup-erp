@@ -563,7 +563,7 @@ export default function TasksPage() {
 
               {/* Task Cards */}
               <div
-                className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 md:gap-5 items-stretch transition-all"
+                className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 md:gap-5 items-stretch"
                 style={{ minHeight: totalGroupPages > 1 ? "420px" : "auto" }}
               >
                 {groupTasks.map((task) => (
