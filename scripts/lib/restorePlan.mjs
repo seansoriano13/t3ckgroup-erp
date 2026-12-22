@@ -86,7 +86,7 @@ export function planRestore(entries, target) {
     if (type === "PUBLICATION") return !target.publications.has(words[0])
     if (type === "DEFAULT ACL") return owner === target.role && !platform(schema)
     if (schema === "-" && (words[0] === "EXTENSION" || (type === "COMMENT" && words[0] === "SCHEMA"))) return false
-    if (schema === "-" && words[0] === "SCHEMA") return words[1] === "public" || !target.schemas.has(words[1])
+    if (schema === "-" && words[0] === "SCHEMA") return words[1] === "public" || (!target.schemas.has(words[1]) && !ALWAYS_PLATFORM.has(words[1]))
     if (!platform(schema)) return true
 
     if (type === "TABLE DATA" || type === "SEQUENCE SET") {

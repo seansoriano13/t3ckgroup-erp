@@ -39,6 +39,7 @@ describe("planRestore", () => {
         "16; 0 0 ACL storage TABLE objects supabase_storage_admin",
         "17; 0 0 ACL public TABLE employees postgres",
         "18; 0 11 TABLE DATA auth newer_thing supabase_auth_admin",
+        "19; 0 0 ACL - SCHEMA cron supabase_admin",
     ]
     const target = {
         role: "postgres",
