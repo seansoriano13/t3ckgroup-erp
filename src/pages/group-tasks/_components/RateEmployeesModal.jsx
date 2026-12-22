@@ -127,7 +127,7 @@ export default function RateEmployeesModal({
           </p>
 
           <div className="space-y-4">
-            {ratings.map((rating, index) => (
+            {ratings.map((rating) => (
               <div
                 key={rating.memberId}
                 className="p-5 border border-border rounded-xl shadow-sm hover:shadow-md transition-shadow duration-300 bg-card"
