@@ -57,7 +57,7 @@ jobs:
       # Any S3 server that checks signatures will do. MinIO no longer publishes images.
       - name: Start the stand-in storage
         run: |
-          docker run -d --name storage -p 9000:7070 -e ROOT_ACCESS_KEY=ci-access -e ROOT_SECRET_KEY=ci-secret-not-real \
+          docker run -d --name storage -p 9000:7070 -e ROOT_ACCESS_KEY=ci-access -e ROOT_SECRET_KEY=ci-secret-not-real -e VGW_REGION=auto \
             versity/versitygw:v1.12.0 posix /srv
           for i in $(seq 30); do curl -s -o /dev/null http://127.0.0.1:9000/ && exit 0; sleep 1; done
           docker logs storage
