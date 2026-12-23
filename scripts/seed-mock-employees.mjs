@@ -28,7 +28,7 @@ export const LOCAL_MOCK_DOMAIN = "local"
 const OLD_DOMAIN = { staging: "mock.t3ck.test", local: "local" }
 
 export const MOCK = {
-  "super-admin": { name: "Mock Super Admin", department: "SUPER ADMIN", role: "SYSTEM ADMINISTRATOR", is_super_admin: true },
+  "super-admin": { name: "Mock Super Admin", department: "EXECUTIVE", role: "SYSTEM ADMINISTRATOR", is_super_admin: true },
   "sales-head": { name: "Mock Sales Head", department: "SALES", role: "SALES DIRECTOR", is_head: true, has_sales_flow: true, has_retail_access: true },
   "sales-subhead": { name: "Mock Sales Sub Head", department: "SALES", sub_department: "NGO", role: "NGO TEAM LEAD", is_head: true, has_sales_flow: true, has_retail_access: true },
   "sales-exec": { name: "Mock Sales Executive", department: "SALES", sub_department: "NGO", role: "SALES EXECUTIVE", has_sales_flow: true, has_retail_access: true },
