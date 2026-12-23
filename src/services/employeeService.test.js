@@ -5,6 +5,7 @@ import { waitForNetworkIdle } from "@/test/network"
 import { makeCategory, makeEmployee, makeSuperAdmin, makeTask } from "@/test/factories"
 import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
+import { stubAccessRpc } from "@/test/stubs/accessRpc"
 
 const BASE_URL = import.meta.env.VITE_SUPABASE_URL
 
@@ -19,6 +20,7 @@ describe("employeeService", () => {
 
   beforeEach(() => {
     actor = makeSuperAdmin({ name: "Boss" })
+    stubAccessRpc()
   })
 
   describe("reading the directory", () => {
@@ -469,6 +471,26 @@ describe("employeeService", () => {
       )
 
       expect(db.rows("employees").find((e) => e.id === employee.id).can_manage_leaves).toBe(true)
+    })
+
+    it("sends a changed switch through the access engine and leaves the others alone", async () => {
+      const employee = makeEmployee({ name: "Ria", has_retail_access: true, has_finance_flow: false })
+      const sent = []
+      server.use(
+        http.all(`${BASE_URL}/rest/v1/*`, ({ request }) => {
+          sent.push(`${request.method} ${new URL(request.url).pathname.split("/v1/")[1]}`)
+        }),
+      )
+
+      await employeeService.updateEmployee(
+        employee.id,
+        { name: "Ria", email: null, has_retail_access: true, has_finance_flow: false },
+        actor.id,
+      )
+      expect(sent).not.toContain("POST rpc/access_set_person_groups")
+
+      await employeeService.updateEmployee(employee.id, { name: "Ria", email: null, has_finance_flow: true }, actor.id)
+      expect(sent).toContain("POST rpc/access_set_person_groups")
     })
   })
 

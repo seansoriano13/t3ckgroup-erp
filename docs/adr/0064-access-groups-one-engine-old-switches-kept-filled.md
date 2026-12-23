@@ -1,0 +1,44 @@
+# ADR 0064: Access Groups, one engine, old switches kept filled
+
+## Status
+Accepted (2026-12-23). Spec #1830, first built in #1831. Follows the shape of ADR 0057.
+
+## Context
+
+Access was given by switches on the employee record. A switch is all or nothing, the checks that read
+them are spread over database rules, functions and screens, and nobody can see in one place what a
+person can open.
+
+## Decision
+
+1. **Groups, the way Odoo does it, not one role per person.** A right comes from code. An Access Group
+   is a named set of rights, each at View only or Full access. A person can be in several, and has
+   what all of them give. What no group gives is refused. A deleted employee has nothing.
+2. **One definition in the database.** Every check asks the engine's tables on each call. Nothing is
+   kept in the sign-in token, so taking someone out of a group works at once. `has_access(right,
+   level)` is the question for new checks; the helpers that already answered for one kind of access
+   keep their names and mean Full access.
+3. **The old switches stay and are kept filled** from the groups, in the same transaction, so a check
+   that has not moved yet gives the same answer. A switch is on when the person has that right at Full
+   access, so View only never opens a write.
+4. **Only the engine writes a switch.** A signed-in person's direct change is refused with an error.
+   Writes with nobody signed in (migrations, the service role, seed scripts), a new employee's switches
+   and the staging role simulator on their own row are copied into the starting groups instead.
+5. **HR and Super Admins change who is in a group.** Only a Super Admin gives or takes Super Admin,
+   leave management or Flow editor. HR cannot change their own Purchasing, Finance or Logistics.
+6. **Each change leaves a history line** (ADR 0061) in `access_log`, and in the Activity Log when a
+   person made it.
+
+## Considered options
+
+- **One role per person.** Rejected: most people need a mix, and every mix would become a new role.
+- **Rights in the sign-in token.** Rejected: a removed right would last until the next sign-in.
+- **Replace the switches at once.** Rejected: dozens of rules and screens read them; they move in
+  batches and the switches are retired last (#1853).
+
+## Consequences
+
+- For a while access is held twice, in the groups and in the switches.
+- The starting groups are found by their `key`, which never changes; their names can.
+- The helpers run once per row in policies, so each asks its question in one query over the
+  `_access_held` view: a function calling a function is planned again on every call.
