@@ -4942,7 +4942,7 @@ create policy "ipas_messages_insert" on public."ipas_messages"
   as permissive
   for insert
   to authenticated
-  with check (((author_id = get_employee_id()) AND (NOT (metadata ? 'event'::text)) AND ipas_can_read()));
+  with check (((author_id = get_employee_id()) AND (NOT (metadata ? 'event'::text)) AND ipas_can_post()));
 create policy "ipas_messages_read" on public."ipas_messages"
   as permissive
   for select
@@ -5183,42 +5183,132 @@ create policy "offset_leaves_withdraw" on public."offset_leaves"
   to authenticated
   using (((employee_id = get_employee_id()) AND (status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text]))))
   with check (((employee_id = get_employee_id()) AND (status = 'CANCELLED'::text)));
-create policy "opex_left_out_expenses_finance" on public."opex_left_out_expenses"
+create policy "opex_left_out_expenses_delete" on public."opex_left_out_expenses"
   as permissive
-  for all
+  for delete
   to authenticated
-  using ((has_finance_access() OR COALESCE(is_super_admin(), false)))
-  with check ((has_finance_access() OR COALESCE(is_super_admin(), false)));
-create policy "opex_line_prices_finance" on public."opex_line_prices"
+  using ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_left_out_expenses_insert" on public."opex_left_out_expenses"
   as permissive
-  for all
+  for insert
   to authenticated
-  using ((has_finance_access() OR COALESCE(is_super_admin(), false)))
-  with check ((has_finance_access() OR COALESCE(is_super_admin(), false)));
-create policy "opex_report_p0s_finance" on public."opex_report_p0s"
+  with check ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_left_out_expenses_read" on public."opex_left_out_expenses"
   as permissive
-  for all
+  for select
   to authenticated
-  using ((has_finance_access() OR COALESCE(is_super_admin(), false)))
-  with check ((has_finance_access() OR COALESCE(is_super_admin(), false)));
-create policy "opex_report_snapshots_finance" on public."opex_report_snapshots"
+  using ((( SELECT can_view_finance() AS can_view_finance) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_left_out_expenses_update" on public."opex_left_out_expenses"
   as permissive
-  for all
+  for update
   to authenticated
-  using ((has_finance_access() OR COALESCE(is_super_admin(), false)))
-  with check ((has_finance_access() OR COALESCE(is_super_admin(), false)));
-create policy "opex_reports_finance" on public."opex_reports"
+  using ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")))
+  with check ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_line_prices_delete" on public."opex_line_prices"
   as permissive
-  for all
+  for delete
   to authenticated
-  using ((has_finance_access() OR COALESCE(is_super_admin(), false)))
-  with check ((has_finance_access() OR COALESCE(is_super_admin(), false)));
-create policy "opex_typed_costs_finance" on public."opex_typed_costs"
+  using ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_line_prices_insert" on public."opex_line_prices"
   as permissive
-  for all
+  for insert
   to authenticated
-  using ((has_finance_access() OR COALESCE(is_super_admin(), false)))
-  with check ((has_finance_access() OR COALESCE(is_super_admin(), false)));
+  with check ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_line_prices_read" on public."opex_line_prices"
+  as permissive
+  for select
+  to authenticated
+  using ((( SELECT can_view_finance() AS can_view_finance) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_line_prices_update" on public."opex_line_prices"
+  as permissive
+  for update
+  to authenticated
+  using ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")))
+  with check ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_report_p0s_delete" on public."opex_report_p0s"
+  as permissive
+  for delete
+  to authenticated
+  using ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_report_p0s_insert" on public."opex_report_p0s"
+  as permissive
+  for insert
+  to authenticated
+  with check ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_report_p0s_read" on public."opex_report_p0s"
+  as permissive
+  for select
+  to authenticated
+  using ((( SELECT can_view_finance() AS can_view_finance) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_report_p0s_update" on public."opex_report_p0s"
+  as permissive
+  for update
+  to authenticated
+  using ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")))
+  with check ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_report_snapshots_delete" on public."opex_report_snapshots"
+  as permissive
+  for delete
+  to authenticated
+  using ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_report_snapshots_insert" on public."opex_report_snapshots"
+  as permissive
+  for insert
+  to authenticated
+  with check ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_report_snapshots_read" on public."opex_report_snapshots"
+  as permissive
+  for select
+  to authenticated
+  using ((( SELECT can_view_finance() AS can_view_finance) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_report_snapshots_update" on public."opex_report_snapshots"
+  as permissive
+  for update
+  to authenticated
+  using ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")))
+  with check ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_reports_delete" on public."opex_reports"
+  as permissive
+  for delete
+  to authenticated
+  using ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_reports_insert" on public."opex_reports"
+  as permissive
+  for insert
+  to authenticated
+  with check ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_reports_read" on public."opex_reports"
+  as permissive
+  for select
+  to authenticated
+  using ((( SELECT can_view_finance() AS can_view_finance) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_reports_update" on public."opex_reports"
+  as permissive
+  for update
+  to authenticated
+  using ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")))
+  with check ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_typed_costs_delete" on public."opex_typed_costs"
+  as permissive
+  for delete
+  to authenticated
+  using ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_typed_costs_insert" on public."opex_typed_costs"
+  as permissive
+  for insert
+  to authenticated
+  with check ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_typed_costs_read" on public."opex_typed_costs"
+  as permissive
+  for select
+  to authenticated
+  using ((( SELECT can_view_finance() AS can_view_finance) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_typed_costs_update" on public."opex_typed_costs"
+  as permissive
+  for update
+  to authenticated
+  using ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")))
+  with check ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
 create policy "order_ageing_rules_insert" on public."order_ageing_rules"
   as permissive
   for insert
@@ -5959,7 +6049,7 @@ create policy "transmittal_messages_insert" on public."transmittal_messages"
   as permissive
   for insert
   to authenticated
-  with check (((author_id = get_employee_id()) AND (NOT (metadata ? 'event'::text)) AND transmittal_can_read(transmittal_id)));
+  with check (((author_id = get_employee_id()) AND (NOT (metadata ? 'event'::text)) AND transmittal_can_post(transmittal_id)));
 create policy "transmittal_messages_read" on public."transmittal_messages"
   as permissive
   for select
@@ -19441,6 +19531,12 @@ begin
             where r.id = p_request_id and r.buyer_id is null
           )
         )
+        or (
+          not coalesce(has_purchasing_access(), false)
+          and exists (select 1 from public._access_held h
+                       where h.employee_id = public.get_employee_id()
+                         and h.right_key = 'purchasing')
+        )
       )
   );
 end;
@@ -19456,6 +19552,32 @@ begin
   return (select exists (select 1 from public._access_held h
                     where h.employee_id = public.get_employee_id() and h.level = 'full'
                       and h.right_key in ('sales', 'purchasing', 'hr', 'super_admin')));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.can_view_finance()
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  return (select exists (select 1 from public._access_held h
+                    where h.employee_id = public.get_employee_id()
+                      and h.right_key = 'finance'));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.can_view_purchasing()
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  return (select exists (select 1 from public._access_held h
+                    where h.employee_id = public.get_employee_id()
+                      and h.right_key = 'purchasing'));
 end;
 $function$
 ;
@@ -28990,6 +29112,33 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.ipas_can_post()
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  return (select exists (
+      select 1 from employees e
+      where e.id = get_employee_id()
+        and not coalesce(e.is_deleted, false)
+        and (
+          exists (select 1 from _access_held h
+                   where h.employee_id = e.id
+                     and h.level = 'full'
+                     and h.right_key in ('purchasing', 'finance', 'logistics', 'super_admin'))
+          or exists (
+            select 1 from ipas_signer_lists l
+             where l.employee_id = e.id
+               and l.list_key not in ('payers', 'request_approvers')
+               and l.list_key not like 'transmittal\_%' escape '\'
+          )
+        )
+    ));
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.ipas_can_read()
  RETURNS boolean
  LANGUAGE plpgsql
@@ -29003,8 +29152,9 @@ begin
         and not coalesce(e.is_deleted, false)
         and (
           exists (select 1 from _access_held h
-                   where h.employee_id = e.id and h.level = 'full'
-                     and h.right_key in ('purchasing', 'finance', 'logistics', 'super_admin'))
+                   where h.employee_id = e.id
+                     and (h.right_key in ('purchasing', 'finance')
+                          or (h.level = 'full' and h.right_key in ('logistics', 'super_admin'))))
           or exists (
             select 1 from ipas_signer_lists l
              where l.employee_id = e.id
@@ -30243,7 +30393,7 @@ begin
   if v_actor is null then
     raise exception 'ipas_record_odoo_copy: not signed in' using errcode = '42501';
   end if;
-  if not public.ipas_can_read() then
+  if not public.ipas_can_post() then
     raise exception 'ipas_record_odoo_copy: you can''t read IPAS' using errcode = '42501';
   end if;
 
@@ -37370,8 +37520,8 @@ CREATE OR REPLACE FUNCTION public.purchasing_dashboard_rows()
 AS $function$
   with gate as (
     select (
-      coalesce(public.has_purchasing_access(), false)
-      or coalesce(public.has_finance_access(), false)
+      coalesce(public.can_view_purchasing(), false)
+      or coalesce(public.can_view_finance(), false)
       or coalesce(public.is_super_admin(), false)
     ) as ok
   ),
@@ -40315,7 +40465,7 @@ AS $function$
     from public.sales_opportunities o
    where o.id = any(p_opportunity_ids)
      and o.date_of_award is not null
-     and (coalesce(public.has_purchasing_access(), false) or coalesce(public.is_super_admin(), false));
+     and (coalesce(public.can_view_purchasing(), false) or coalesce(public.is_super_admin(), false));
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.sor_award_notice_recipients(p_opportunity_id uuid)
@@ -40756,8 +40906,8 @@ AS $function$
        and o.id = any (coalesce(p_opportunity_ids, '{}'::uuid[]))
        and not o.is_deleted
        and (
-         coalesce(public.has_purchasing_access(), false)
-         or coalesce(public.has_finance_access(), false)
+         coalesce(public.can_view_purchasing(), false)
+         or coalesce(public.can_view_finance(), false)
          or coalesce(public.is_super_admin(), false)
          or coalesce(public.sor_access_level(o.id), 'none') <> 'none'
        )
@@ -44705,6 +44855,24 @@ begin
 
   return jsonb_build_object('id', v_id, 'transmittal_id', p_transmittal_id);
 end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.transmittal_can_post(p_transmittal_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select public.ipas_can_post()
+    or public.transmittal_on_list('transmittal_warehouse')
+    or public.transmittal_on_list('transmittal_technical')
+    or public.transmittal_on_list('transmittal_logistics')
+    or public.transmittal_on_list('transmittal_check_by')
+    or exists (
+      select 1 from public.transmittals t
+       where t.id = p_transmittal_id
+         and t.prepared_by = public.get_employee_id()
+    );
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.transmittal_can_prepare()

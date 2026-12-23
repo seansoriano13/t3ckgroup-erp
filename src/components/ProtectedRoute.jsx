@@ -80,7 +80,7 @@ export default function ProtectedRoute({
   // Purchasing (issue #39). Deliberately not satisfied by Head or HR: the
   // Module is granted per employee, and being somebody's manager is not the
   // same as doing the sourcing.
-  if (requirePurchasing && !ctx.hasPurchasingFlow && !isSA) {
+  if (requirePurchasing && !ctx.canViewPurchasing && !isSA) {
     return <NoAccess needs="the Purchasing module" grantedBy="HR or a Super Admin" />;
   }
 

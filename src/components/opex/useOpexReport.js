@@ -2,6 +2,9 @@ import { useCallback, useEffect, useMemo } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 
+import { useAuth } from "@/context/AuthContext";
+import { getPermissionContext } from "@/utils/permissions";
+
 import { opexReportService } from "@/services/opexReportService";
 import { costingMatrixService } from "@/services/costingMatrixService";
 import { normalizePoNumber } from "@/constants/procurement";
@@ -17,7 +20,7 @@ import { NO_EDITS, applyEdits, reportSummary, snapshotFrom } from "@/utils/opexR
  *   (Read again always does);
  * - hovering a row on the list starts both reads before the click.
  *
- * Every read and every edit saves the snapshot the list shows.
+ * Every read and every edit by someone who may change OPEX saves the snapshot the list shows.
  */
 
 export const opexKeys = {
@@ -47,6 +50,13 @@ const readOptions = (s0, hand) => ({
   refetchOnWindowFocus: false,
 });
 
+/** Whether the person may change OPEX: View only on Finance reads it and no more (#1849). */
+export function useCanEditOpex() {
+  const { user } = useAuth();
+  const { isSuperAdmin, hasFinanceFlow } = getPermissionContext(user);
+  return isSuperAdmin || hasFinanceFlow;
+}
+
 export function useOpexSettings() {
   return useQuery({ queryKey: opexKeys.settings, queryFn: () => costingMatrixService.getSettings(), staleTime: READ_FRESH_MS });
 }
@@ -71,6 +81,7 @@ const num = (v) => (v === null || v === undefined ? null : Number(v));
 
 export function useOpexReport(s0) {
   const queryClient = useQueryClient();
+  const canEdit = useCanEditOpex();
   const reportQuery = useQuery(reportOptions(s0));
   const report = reportQuery.data?.report ?? null;
   const saved = reportQuery.data?.snapshot ?? null;
@@ -90,7 +101,7 @@ export function useOpexReport(s0) {
   const snapshotKey = summary && read ? JSON.stringify(snapshotFrom(read, summary)) : null;
   const reportId = report?.id ?? null;
   useEffect(() => {
-    if (!snapshotKey || !reportId) return;
+    if (!canEdit || !snapshotKey || !reportId) return;
     const savedKey = opexKeys.savedSnapshot(reportId);
     if (queryClient.getQueryData(savedKey) === snapshotKey) return;
     queryClient.setQueryData(savedKey, snapshotKey);
@@ -101,7 +112,7 @@ export function useOpexReport(s0) {
         queryClient.removeQueries({ queryKey: savedKey });
         toast.error("The OPEX list could not be updated.");
       });
-  }, [snapshotKey, reportId, queryClient]);
+  }, [canEdit, snapshotKey, reportId, queryClient]);
 
   // The figures to show now: worked from Odoo once read, the saved snapshot before that.
   const quick = summary
@@ -180,5 +191,5 @@ export function useOpexReport(s0) {
     },
   };
 
-  return { report, saved, edits, reportQuery, readQuery, read, view, summary, quick, settings, actions };
+  return { canEdit, report, saved, edits, reportQuery, readQuery, read, view, summary, quick, settings, actions };
 }

@@ -91,7 +91,7 @@ export default function TransmittalDesk({ ctx }) {
           <SectionTitle title={t.packingFiles.length ? `Packing List · ${t.packingFiles.length}` : "Packing List"} />
           <PackingListSection transmittal={t} canChange={ctx.rights.canChangePackingFiles} onChanged={ctx.refresh} />
         </section>
-        <TransmittalChat transmittalId={t.id} focusOnMount={chatFocus} />
+        <TransmittalChat transmittalId={t.id} preparedById={t.preparedById} focusOnMount={chatFocus} />
       </RecordWithRail>
       {dialog}
     </div>

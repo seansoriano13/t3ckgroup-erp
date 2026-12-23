@@ -236,7 +236,7 @@ describe("View only", () => {
 
     it("leaves the old switch off and the old helpers saying no", async () => {
         expect(await switches("watcher")).toEqual([])
-        for (const helper of ["has_finance_access", "has_purchasing_access", "ipas_can_read", "ipas_can_read_bank_details"]) {
+        for (const helper of ["has_finance_access", "has_purchasing_access", "ipas_can_read_bank_details"]) {
             expect([helper, (await rpc("watcher", helper)).data]).toEqual([helper, false])
         }
     })

@@ -53,7 +53,7 @@ export default function PurchasingDashboardPage() {
   const { user, isAuthLoading } = useAuth();
   if (isAuthLoading) return <PageLoading label="Purchasing Dashboard" />;
   const ctx = getPermissionContext(user);
-  if (!user || !(ctx.isSuperAdmin || ctx.hasPurchasingFlow || ctx.hasFinanceFlow)) {
+  if (!user || !(ctx.isSuperAdmin || ctx.canViewPurchasing || ctx.canViewFinance)) {
     return <Navigate to="/" replace />;
   }
   return <PurchasingDashboard />;

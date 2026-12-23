@@ -171,11 +171,26 @@ export function isNavEntryVisible(ctx, entry) {
  * `ipas_can_read`): Purchasing, Finance or Logistics access, a Super Admin, or
  * anyone on a sign-off list (`isIpasSigner` is the list members with no other
  * access, `isIpasApprover` any list member). The SOR's IPAS summary opens the
- * full IPAS only for these; everyone else it only informs. A screen's
- * convenience: the database refuses a non-reader whatever this says.
+ * full IPAS only for these; everyone else it only informs. View only on
+ * Purchasing or Finance reads too (#1849). A screen's convenience: the
+ * database refuses a non-reader whatever this says.
  */
 export function canReadIpas(ctx) {
+  return canActOnIpas(ctx) || !!(ctx?.canViewPurchasing || ctx?.canViewFinance);
+}
+
+/**
+ * Whether the person may also write on an IPAS or a Transmittal they read, as
+ * in its chat (the database's `ipas_can_post`): the same reasons as reading,
+ * with Purchasing and Finance at Full.
+ */
+export function canActOnIpas(ctx) {
   return !!(ctx?.isSuperAdmin || ctx?.hasPurchasingFlow || ctx?.hasFinanceFlow || ctx?.hasLogisticsFlow || ctx?.isIpasSigner || ctx?.isIpasApprover);
+}
+
+/** Reads IPAS and Transmittals through View only and nothing else (#1849): they follow the work, they do none of it. */
+export function isViewOnlyIpas(ctx) {
+  return canReadIpas(ctx) && !canActOnIpas(ctx);
 }
 
 /**
