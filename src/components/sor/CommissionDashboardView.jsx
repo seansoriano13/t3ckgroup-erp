@@ -1,5 +1,7 @@
-import { useMemo } from "react";
-import { useSearchParams } from "react-router";
+import { useMemo, useState } from "react";
+import { Link, Navigate, useSearchParams } from "react-router";
+import { useAuth } from "../../context/AuthContext";
+import { Button } from "../ui/button";
 import PageShell from "../ui/PageShell";
 import TabGroup from "../ui/TabGroup";
 import { AlertCircle } from "lucide-react";
@@ -24,8 +26,20 @@ const TABS = [
  * `?tab=releases` the Release Conditions of the SORs (for those who see or tick them);
  * a SOR link arrives with `?record=<sor id>` and opens that SOR's
  * receipt on the Pool tab.
+ *
+ * The bare menu link takes a viewer with nothing to do here but read their own
+ * amounts to their own commission page (#1618).
  */
 export default function CommissionDashboardView() {
+  const { user } = useAuth();
+  const [params] = useSearchParams();
+  // Decided on arrival: a link to a tab or a SOR stays, and so does moving around afterwards.
+  const [linked] = useState(() => params.has("tab") || params.has("record"));
+  if (!linked && !getPermissionContext(user).canSeeCommissionReleases) return <Navigate to="/sors/commission/mine" replace />;
+  return <Dashboard />;
+}
+
+function Dashboard() {
   const [params, setParams] = useSearchParams();
   const access = useCommissionDashboard();
   const departments = useMemo(() => colourDepartments(access.dashboard?.departmentTotals), [access.dashboard]);
@@ -60,7 +74,11 @@ export default function CommissionDashboardView() {
       title="Commission Dashboard"
       description="How a signed contract becomes commission, and who it reaches. Always an estimate."
       action={
-        tab === "releases" ? null : (
+        <>
+          <Button asChild variant="outline" size="sm">
+            <Link to="/sors/commission/mine">My commission</Link>
+          </Button>
+          {tab !== "releases" && (
         <>
           <Segmented
             label="Scope"
@@ -73,7 +91,8 @@ export default function CommissionDashboardView() {
           />
           <PeriodField value={access.datePreset} onChange={access.setDatePreset} />
         </>
-        )
+          )}
+        </>
       }
       tabs={<TabGroup variant="underline" tabs={tabs} activeTab={tab} onChange={setTab} />}
     >

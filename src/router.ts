@@ -60,6 +60,7 @@ export type Path =
   | `/sors`
   | `/sors/commission`
   | `/sors/commission-formula`
+  | `/sors/commission/:employeeId`
   | `/sors/commission/mine`
   | `/super-admin`
   | `/super-admin/activity-log`
@@ -79,6 +80,7 @@ export type Params = {
   '/purchasing/packing-lists/:id': { id: string }
   '/purchasing/pms/:id': { id: string }
   '/purchasing/transmittals/:id': { id: string }
+  '/sors/commission/:employeeId': { employeeId: string }
   '/technical/:id': { id: string }
   '/verify/:token': { token: string }
 }

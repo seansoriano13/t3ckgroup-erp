@@ -16,6 +16,7 @@ import ReportFigure from "../../ui/ReportFigure";
 import TabGroup from "../../ui/TabGroup";
 import EmptyState from "../../ui/EmptyState";
 import DealCommissionModal from "./DealCommissionModal";
+import PersonPicker from "./PersonPicker";
 
 const PAGE_SIZE = 10;
 
@@ -154,6 +155,7 @@ export default function PoolTab({ access, departments }) {
             }}
           />
           <div className="flex w-full items-center gap-2 sm:w-auto">
+            {canViewAllFinancials && <PersonPicker />}
             <div className="relative flex-1 sm:w-80">
               <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden />
               <Input
@@ -246,9 +248,10 @@ export default function PoolTab({ access, departments }) {
               ) : (
                 pageRows.map((e) => {
                   const isMe = e.employeeId === user?.id;
-                  const share = dashboard.salesDeptTotal ? (e.totalCommissionShare / dashboard.salesDeptTotal) * 100 : 0;
+                  // The Sales fund is shared by Sales roles only, not by what someone holds through a Position.
+                  const share = dashboard.salesDeptTotal ? ((e.salesCommissionShare ?? e.totalCommissionShare) / dashboard.salesDeptTotal) * 100 : 0;
                   return (
-                    <TableRow key={e.employeeId} onClick={() => navigate(sorsHref({ employee: e.employeeId }))} className="cursor-pointer">
+                    <TableRow key={e.employeeId} onClick={() => navigate(canViewAllFinancials ? `/sors/commission/${e.employeeId}` : sorsHref({ employee: e.employeeId }))} className="cursor-pointer">
                       <TableCell>
                         <span className="flex items-center gap-2.5">
                           <Avatar name={e.name} src={e.avatarPath} size="sm" />

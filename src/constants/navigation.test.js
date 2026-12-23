@@ -53,6 +53,7 @@ describe("navigation registry", () => {
       //   are exactly the ones who may hold no sales flow. Gating it on
       //   `hasSalesFlow` would hide the only screen that lists the deals they
       //   already have enforced access to. The page shows an empty state.
+      // - Commission Dashboard (#1618) — everyone has a commission page.
       // - Purchase Requests (#179) — anyone asks Purchasing to buy something
       //   and follows their own requests; the database limits what they read.
       expect(groups).toHaveLength(3);
@@ -68,7 +69,7 @@ describe("navigation registry", () => {
         "Release Notes",
       ]);
       expect(groups[1].key).toBe("sales");
-      expect(groups[1].links.map((l) => l.label)).toEqual(["SORS"]);
+      expect(groups[1].links.map((l) => l.label)).toEqual(["SORS", "Commission Dashboard"]);
       expect(groups[2].key).toBe("purchasing");
       expect(groups[2].links.map((l) => l.label)).toEqual(["Purchase Requests"]);
       expect(groups.find((g) => g.key === "administration")).toBeUndefined();
@@ -238,10 +239,10 @@ describe("navigation registry", () => {
       const taskUser = { id: "task-1", has_task_flow: true };
 
       const groups = getFilteredNavigationGroups(taskUser);
-      // The Sales group survives for this user, but only for SORS (its My
-      // work view) — Retail must still be absent from it.
+      // The Sales group survives for this user with only what everyone has —
+      // Retail must still be absent from it.
       const salesGroup = groups.find((g) => g.key === "sales");
-      expect(salesGroup.links.map((l) => l.label)).toEqual(["SORS"]);
+      expect(salesGroup.links.map((l) => l.label)).toEqual(["SORS", "Commission Dashboard"]);
 
       // Asserted against the entry itself as well: checking only the group's
       // contents would not catch Retail's own gate being loosened.
@@ -428,13 +429,13 @@ describe("navigation registry", () => {
       expect(groups.map((g) => g.key)).toContain("purchasing");
     });
 
-    // #1614: whoever ticks or reads Release Conditions reaches the Commission Dashboard.
+    // #1618: everyone has a commission page, reached from the Commission Dashboard entry.
     it.each([
       [{ has_finance_flow: true }, true],
       [{ isCommissionManagement: true }, true],
       [{ isOperationsHolder: true }, true],
       [{ isHr: true }, true],
-      [{}, false],
+      [{}, true],
     ])("shows the Commission Dashboard to %j: %s", (flags, shown) => {
       const links = getFilteredNavigationGroups({ id: "u", ...flags }).flatMap((g) => g.links.map((l) => l.label));
       expect(links.includes("Commission Dashboard")).toBe(shown);

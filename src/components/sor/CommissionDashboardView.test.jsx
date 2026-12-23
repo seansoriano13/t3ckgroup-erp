@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, Route, Routes } from "react-router";
 import CommissionDashboardView from "./CommissionDashboardView";
 import { commissionService } from "../../services/commissionService";
 import * as AuthContext from "../../context/AuthContext";
@@ -30,12 +30,15 @@ vi.mock("../../services/commissionService", () => ({
   },
 }));
 
-function renderView({ path = "/sors/commission", state } = {}) {
+function renderView({ path = "/sors/commission?tab=pool", state } = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[{ pathname: path.split("?")[0], search: path.includes("?") ? `?${path.split("?")[1]}` : "", state }]}>
-        <CommissionDashboardView />
+        <Routes>
+          <Route path="/sors/commission" element={<CommissionDashboardView />} />
+          <Route path="/sors/commission/mine" element={<p>Own commission page</p>} />
+        </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -329,8 +332,9 @@ describe("CommissionDashboardView", () => {
       expect(within(dialog).getByText("Alpha Corp")).toBeInTheDocument();
     });
 
-    it("sends a person's row to the SOR Register filtered to them", async () => {
-      asUser(superAdmin);
+    it("sends a person's row to the SOR Register filtered to them, without the full view", async () => {
+      asUser(aliceUser);
+      commissionService.getCommissionDashboardData.mockResolvedValue({ ...dashboardData(), fullView: false });
       renderView();
 
       await screen.findByText("SOR-001");
@@ -569,5 +573,39 @@ describe("CommissionDashboardView Releases tab", () => {
     renderView({ path: "/sors/commission?tab=releases" });
     expect(await screen.findByText("Waiting for your Project Completion tick")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Ready" })).not.toBeInTheDocument();
+  });
+});
+
+describe("where the Commission Dashboard lands each viewer (#1618)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    commissionService.getCommissionDashboardData.mockResolvedValue(dashboardData());
+    commissionService.listRateHistory.mockResolvedValue([]);
+  });
+
+  it("sends a normal employee from the menu entry to their own page", async () => {
+    asUser(aliceUser);
+    renderView({ path: "/sors/commission" });
+    expect(await screen.findByText("Own commission page")).toBeInTheDocument();
+    expect(commissionService.getCommissionDashboardData).not.toHaveBeenCalled();
+  });
+
+  it("keeps the full view, HR and Operations holders on the dashboard, with a way to their own page", async () => {
+    for (const user of [superAdmin, { ...aliceUser, is_hr: true }, { ...aliceUser, isOperationsHolder: true }]) {
+      asUser(user);
+      const { unmount } = renderView({ path: "/sors/commission" });
+      expect(await screen.findByRole("tab", { name: "Releases" })).toBeInTheDocument();
+      expect(screen.getByText("My commission")).toHaveAttribute("href", "/sors/commission/mine");
+      unmount();
+    }
+  });
+
+  it("opens a person's page from the People list for the full view", async () => {
+    asUser(superAdmin);
+    renderView();
+    await screen.findByText("SOR-001");
+    fireEvent.click(screen.getByRole("tab", { name: /People/ }));
+    fireEvent.click(screen.getByText("Bob Rep").closest("tr"));
+    expect(mockNavigate).toHaveBeenCalledWith("/sors/commission/user-bob");
   });
 });

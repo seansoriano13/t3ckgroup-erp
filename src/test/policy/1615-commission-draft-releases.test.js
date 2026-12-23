@@ -244,10 +244,10 @@ describe("Commission Adjustment", () => {
         const owner = personOf(after, ids.dealOwner)
         expect(owner.adjustment).toMatchObject({ percent: 40, reason: "Missed quota", by: { id: ids.checkByTwo } })
         expect(owner.adjustment.at).toBeTruthy()
-        expect(owner.releaseAmount).toBeCloseTo(owner.amount * 0.6, 6)
+        expect(owner.releaseAmount).toBeCloseTo(owner.amount * 0.6, 2) // to the centavo (#1618)
         expect(personOf(after, ids.head).releaseAmount).toBeCloseTo(102.68, 2)
-        expect(after.keptByCompany).toBeCloseTo(owner.amount * 0.4, 6)
-        expect(after.releaseAmount).toBeCloseTo(before.releaseAmount - owner.amount * 0.4, 6)
+        expect(after.keptByCompany).toBeCloseTo(owner.amount * 0.4, 2)
+        expect(after.releaseAmount).toBeCloseTo(before.releaseAmount - owner.amount * 0.4, 2)
         expect(after.unassignedAmount).toBeCloseTo(before.unassignedAmount, 6)
     })
 

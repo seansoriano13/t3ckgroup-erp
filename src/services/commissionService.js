@@ -473,6 +473,23 @@ async function markReleased(releaseId, { reference, releasedOn, proofUrl = null 
 }
 
 /** One person's lines and total on a Released release: the caller's own unless they have the full view. */
+/** One person's commission page (#1618): their shares and Released releases. Their own unless named. */
+async function getPerson(employeeId = null) {
+  const { data, error } = await supabase.rpc("commission_person", employeeId ? { p_employee_id: employeeId } : {});
+  if (error) throw error;
+  return data;
+}
+
+/** The task summary beside it; with no `period` (`{ start, end }`) the database picks the current one. */
+async function getTaskSummary(employeeId = null, period = null) {
+  const { data, error } = await supabase.rpc("commission_task_summary", {
+    ...(employeeId && { p_employee_id: employeeId }),
+    ...(period && { p_start: period.start || null, p_end: period.end }),
+  });
+  if (error) throw error;
+  return data;
+}
+
 async function getReleaseCard(releaseId, employeeId = null) {
   const { data, error } = await supabase.rpc("commission_release_card", {
     p_release_id: releaseId,
@@ -550,6 +567,8 @@ export const commissionService = {
   setReleaseAdjustment,
   setReleaseLineAside,
   markReleased,
+  getPerson,
+  getTaskSummary,
   getReleaseCard,
   confirmReceipt,
   answerDispute,
