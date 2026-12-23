@@ -11,6 +11,7 @@ export const PDF = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31])
 const svc = () => serviceClient()
 const made = []
 const stored = []
+const odooIds = []
 
 /** The purchaser of these tests: a cast member given Purchasing access for the run. */
 export const PURCHASER = "stageParticipant"
@@ -35,6 +36,9 @@ export async function invite({ kind = "supplier", company = "[policy-tier] Harbo
     made.push(data.invite_id)
     return data
 }
+
+/** For invites a test makes in a batch, so teardown finds them by supplier. */
+export const trackInvitesForOdoo = (odooId) => odooIds.push(odooId)
 
 export async function openAsSupplier(token) {
     const { data, error } = await anonymousClient().rpc("accreditation_supplier_open", { p_token: token })
@@ -85,5 +89,6 @@ export async function sendPaper(token, paperId, { name = "paper.pdf", expiry = n
 export async function purgeAccreditations() {
     if (stored.length) await svc().storage.from(BUCKET).remove(stored.splice(0))
     if (made.length) await svc().from("accreditation_invites").delete().in("id", made.splice(0))
+    if (odooIds.length) await svc().from("accreditation_invites").delete().in("odoo_supplier_id", odooIds.splice(0))
     await resetAccreditationLimiter()
 }

@@ -70,6 +70,18 @@ export const accreditationService = {
 
   inviteToken: (inviteId) => read(supabase.rpc("accreditation_invite_token", { p_invite_id: inviteId })),
 
+  /** `{ ok, reason }`: the link stops working at once. */
+  cancelInvite: (inviteId) => read(supabase.rpc("accreditation_invite_cancel", { p_invite_id: inviteId })),
+
+  /** `{ ok, reason }`: the invite email again, with the same link. */
+  resendInvite: (inviteId) => read(supabase.rpc("accreditation_invite_resend", { p_invite_id: inviteId })),
+
+  /** Suppliers on IPAS records with no live invite: `[{ odoo_supplier_id, name }]`. */
+  batchCandidates: () => read(supabase.rpc("accreditation_invite_batch_candidates")),
+
+  /** `invites` is `[{ odoo_supplier_id, email, kind }]`; answers `{ invited, skipped: [name] }`. */
+  inviteBatch: (invites) => read(supabase.rpc("accreditation_invite_batch", { p_invites: invites })),
+
   /** A short-lived link to a stored paper; the storage rule checks the group. */
   async openUrl(path) {
     const { data, error } = await supabase.storage.from(ACCREDITATION_BUCKET).createSignedUrl(path, 600);

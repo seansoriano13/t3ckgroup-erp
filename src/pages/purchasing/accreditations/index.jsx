@@ -5,6 +5,7 @@ import { BadgeCheck, CircleDot, Layers, Plus } from "lucide-react";
 
 import ProtectedRoute from "@/components/ProtectedRoute";
 import AccreditationRow from "@/components/accreditation/AccreditationRow";
+import BatchInviteDialog from "@/components/accreditation/BatchInviteDialog";
 import NewInviteDialog from "@/components/accreditation/NewInviteDialog";
 import { accreditationKeys } from "@/components/accreditation/accreditationKeys";
 import ExportButton from "@/components/purchasing/list/ExportButton";
@@ -37,7 +38,7 @@ const CHIP = "h-9 w-auto gap-2 px-2.5";
 const CHIP_WRAPPER = "w-auto shrink-0";
 const ALL = "__all__";
 
-const isClosed = (row) => ACCREDITATION_CLOSED_STATUSES.includes(row.status);
+const isClosed = (row) => Boolean(row.invite?.cancelled_at) || ACCREDITATION_CLOSED_STATUSES.includes(row.status);
 const inTab = (row, tab) => tab === "all" || (tab === "closed") === isClosed(row);
 
 const SORT = {
@@ -45,6 +46,7 @@ const SORT = {
   email: (r) => r.invite?.email,
   "invited-by": (r) => r.invite?.creator?.name,
   submitted: (r) => (r.submitted_at ? new Date(r.submitted_at).getTime() : null),
+  opened: (r) => (r.invite?.first_opened_at ? new Date(r.invite.first_opened_at).getTime() : null),
   state: (r) => ACCREDITATION_STATUSES.indexOf(r.status),
 };
 const HEADINGS = [
@@ -52,6 +54,7 @@ const HEADINGS = [
   { key: "email", label: "Email", phone: "hide", className: "hidden lg:table-cell" },
   { key: "invited-by", label: "Invited by", phone: "hide", className: "hidden lg:table-cell" },
   { key: "submitted", label: "Submitted", phone: "meta" },
+  { key: "opened", label: "First opened", phone: "meta" },
   { key: "state", label: "State", phone: "badge" },
 ];
 
@@ -63,7 +66,7 @@ const KIND_OPTIONS = [
   { value: ALL, label: "Any kind" },
   ...APPLICANT_KINDS.map((value) => ({ value, label: APPLICANT_KIND_LABELS[value] })),
 ];
-const EXPORT_HEADER = ["Company", "Kind", "Email", "Invited by", "Submitted", "Status"];
+const EXPORT_HEADER = ["Company", "Kind", "Email", "Invited by", "Submitted", "First opened", "Status"];
 
 /**
  * Purchasing > Accreditations (#1548, spec #1547): every application, by state, status and kind. Read by
@@ -79,6 +82,7 @@ function AccreditationList() {
   const [kind, setKind] = useState(null);
   const [search, setSearch] = useState("");
   const [inviting, setInviting] = useState(false);
+  const [batching, setBatching] = useState(false);
 
   const { data: access } = useQuery({ queryKey: accreditationKeys.access, queryFn: accreditationService.myAccess });
   const { data: rows = [], isPending, isError, refetch } = useQuery({
@@ -106,7 +110,8 @@ function AccreditationList() {
         r.invite?.email,
         r.invite?.creator?.name ?? "",
         r.submitted_at ? listDate(r.submitted_at) : "",
-        ACCREDITATION_STATUS_LABELS[r.status],
+        r.invite?.first_opened_at ? listDate(r.invite.first_opened_at) : "Never opened",
+        r.invite?.cancelled_at ? "Cancelled" : ACCREDITATION_STATUS_LABELS[r.status],
       ]),
     [sorted],
   );
@@ -169,10 +174,15 @@ function AccreditationList() {
         description="Suppliers who were invited to send their papers, and where each one stands."
         action={
           access?.invite && (
-            <Button onClick={() => setInviting(true)} className="gap-1.5">
-              <Plus size={14} />
-              Invite supplier
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onClick={() => setBatching(true)}>
+                Batch invite
+              </Button>
+              <Button onClick={() => setInviting(true)} className="gap-1.5">
+                <Plus size={14} />
+                Invite supplier
+              </Button>
+            </div>
           )
         }
         toolbar={toolbar}
@@ -215,6 +225,7 @@ function AccreditationList() {
         )}
       </PageShell>
       <NewInviteDialog open={inviting} onOpenChange={setInviting} />
+      <BatchInviteDialog open={batching} onOpenChange={setBatching} />
     </>
   );
 }
