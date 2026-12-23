@@ -24,6 +24,7 @@ import {
   LayoutDashboard,
   Calculator,
   ClipboardCheck,
+  BadgeCheck,
   Banknote,
   Inbox,
   Megaphone,
@@ -249,6 +250,15 @@ export const NAV_MODULES = {
         icon: ReceiptText,
         isPermitted: (ctx) =>
           ctx.isSuperAdmin || ctx.canViewPurchasing || ctx.canViewFinance || ctx.hasLogisticsFlow || ctx.isIpasSigner,
+      },
+      // Supplier Accreditation (#1548): the invited suppliers and their papers. Purchasing,
+      // Finance and Super Admins; the database returns nothing to anyone else.
+      {
+        key: "purchasing.accreditations",
+        label: "Accreditations",
+        link: "/purchasing/accreditations",
+        icon: BadgeCheck,
+        isPermitted: (ctx) => ctx.isSuperAdmin || ctx.hasPurchasingFlow || ctx.hasFinanceFlow,
       },
       // Transmittals (#252): the TG03 slips. Read by the IPAS readers and the
       // four Transmittal staff lists; the database refuses everyone else.

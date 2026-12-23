@@ -24,6 +24,7 @@ import IpasJourney from "../../../components/ipas/record/IpasJourney";
 import IpasChat from "../../../components/ipas/IpasChat";
 import { journeyFor } from "../../../components/ipas/record/journey";
 import RecordHeader from "../../../components/record/RecordHeader";
+import { useIpasAccreditationPill } from "../../../components/ipas/record/useIpasAccreditationPill";
 import PropertyPills from "../../../components/record/PropertyPills";
 import RecordWithRail from "../../../components/record/RecordWithRail";
 import { ipasBadge, ipasLine, ipasPills } from "../../../components/ipas/record/recordFacts";
@@ -247,6 +248,7 @@ function IpasPage({ onClose }) {
     queryFn: () => ipasService.get(id, { refresh: false }),
     enabled: isRecordId(id),
   });
+  const accreditationPill = useIpasAccreditationPill(ipas);
 
   // Edit-form guard (#581): the newest event the form loaded, checked on Save all; and the
   // notice when somebody else changes this IPAS while the form is open.
@@ -1219,7 +1221,7 @@ function IpasPage({ onClose }) {
                       }
                     : {}),
                   after: ipas.status ? <IpasStatusGuideButton open={statusGuide} onOpenChange={setStatusGuide} /> : null,
-                }, `${location.pathname}${location.search}`)}
+                }, `${location.pathname}${location.search}`).concat(accreditationPill ?? [])}
               />
               {/* The Payment status (ADR 0055), beside the IPAS Status and separate from it. */}
               {digest.figures.paymentStatus && digest.figures.paymentStatus !== "not_due_yet" && (

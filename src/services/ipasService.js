@@ -49,6 +49,7 @@ import {
   IPAS_STATUS,
   IPAS_STATUSES,
 } from "../constants/ipas";
+import { ACCREDITATION_APPROVERS_LIST } from "../constants/accreditation";
 import { PO_NUMBER_HINT, isValidPoNumber, normalizePoNumber } from "../constants/procurement";
 import {
   ipasCurrency,
@@ -104,6 +105,16 @@ const LIST_SELECT =
 const EVENT_SELECT = "*, actor:employees!ipas_events_actor_id_fkey(id, name, avatar_path)";
 const PAYMENT_SELECT = "*, creator:employees!ipas_payments_created_by_fkey(id, name), ipas_payment_files(id, url, file_name, created_at, creator:employees!ipas_payment_files_created_by_fkey(id, name))";
 const CHARGE_SELECT = "*, creator:employees!ipas_charges_created_by_fkey(id, name)";
+/** Every list kept in ipas_signer_lists: the sign-off, payer, approver and Transmittal staff lists. */
+const SIGNER_LIST_KEYS = [
+  ...IPAS_SIGNER_LISTS,
+  IPAS_PAYERS_LIST,
+  REQUEST_APPROVERS_LIST,
+  COMMISSION_MANAGEMENT_LIST,
+  ACCREDITATION_APPROVERS_LIST,
+  ...TRANSMITTAL_STAFF_LISTS,
+];
+
 const SIGNOFF_SELECT =
   "*, signer:employees!ipas_signoffs_signed_by_fkey(id, name, avatar_path, call_sign)," +
   " clearer:employees!ipas_signoffs_cleared_by_fkey(id, name)";
@@ -1786,7 +1797,7 @@ export const ipasService = {
     if (error) throw error;
 
     // The Transmittal staff lists (#252) live in the same table.
-    const lists = Object.fromEntries([...IPAS_SIGNER_LISTS, IPAS_PAYERS_LIST, REQUEST_APPROVERS_LIST, COMMISSION_MANAGEMENT_LIST, ...TRANSMITTAL_STAFF_LISTS].map((key) => [key, []]));
+    const lists = Object.fromEntries(SIGNER_LIST_KEYS.map((key) => [key, []]));
     for (const row of data || []) {
       if (!lists[row.list_key]) continue;
       lists[row.list_key].push({
@@ -1807,7 +1818,7 @@ export const ipasService = {
    * Nobody's past sign-offs change. Returns the list as `getSignerLists` gives it.
    */
   async setSignerList(listKey, employeeIds = []) {
-    requireOneOf(listKey, [...IPAS_SIGNER_LISTS, IPAS_PAYERS_LIST, REQUEST_APPROVERS_LIST, COMMISSION_MANAGEMENT_LIST, ...TRANSMITTAL_STAFF_LISTS], "That isn't a sign-off list.");
+    requireOneOf(listKey, SIGNER_LIST_KEYS, "That isn't a sign-off list.");
     const wanted = [...new Set((employeeIds || []).filter(Boolean))];
 
     const { error } = await supabase.rpc("ipas_set_signer_list", {

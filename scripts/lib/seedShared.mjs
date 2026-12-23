@@ -229,6 +229,32 @@ export const SEED_EXCLUDED_TABLES = {
     "Access engine (#1831): the history of real changes by real people. A local stack makes its own.",
   access_stamps:
     "Access engine (#1836): only a signal that someone's access just changed. Nothing to copy.",
+  accreditations:
+    "Supplier Accreditation (#1547): applications belong to real suppliers, and their papers sit in private storage the seed does not copy. A local stack makes its own.",
+  accreditation_invites:
+    "Supplier Accreditation (#1547): invites carry real suppliers' names and emails. A local stack makes its own.",
+  accreditation_invite_tokens:
+    "Supplier Accreditation (#1547): the private links themselves. A copy would open a real supplier's application.",
+  accreditation_bank_details:
+    "Supplier Accreditation (#1547): real bank accounts. Never copied.",
+  accreditation_papers:
+    "Supplier Accreditation (#1547): belongs to accreditations, which the seed leaves out.",
+  accreditation_paper_files:
+    "Supplier Accreditation (#1547): belongs to accreditations. The files sit in private storage the seed does not copy.",
+  accreditation_events:
+    "Supplier Accreditation (#1547): the history of accreditations, which the seed leaves out.",
+  accreditation_emails:
+    "Supplier Accreditation (#1547): emails queued to real suppliers. A copy could be sent again.",
+  accreditation_upload_tickets:
+    "Supplier Accreditation (#1547): short-lived upload links. Nothing to copy.",
+  accreditation_rate_limits:
+    "Supplier Accreditation (#1547): visitors' addresses, kept only to slow down misuse. Nothing to copy.",
+  accreditation_certificate_counters:
+    "Supplier Accreditation (#1547): the certificate numbers follow the accreditations, which the seed leaves out.",
+  accreditation_document_types:
+    "Supplier Accreditation (#1547): the starting papers are inserted by the migration itself, so a seed would only replace them with whatever the remote held.",
+  accreditation_group_access:
+    "Supplier Accreditation (#1547): the starting access is inserted by the migration itself, so a seed would only replace it with whatever the remote held.",
   yearly_record_runs:
     "Yearly records made on the source database (#1847). Their files are in that database's private storage, which a local stack does not have.",
   yearly_record_files: "The files of yearly_record_runs, excluded with it.",

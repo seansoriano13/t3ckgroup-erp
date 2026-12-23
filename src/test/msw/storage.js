@@ -23,6 +23,8 @@ const BUCKETS = {
   // Blank company forms (#1841): private, any type, 100 MB.
   "company-forms": { maxBytes: 104857600, allowedMimeTypes: null },
   "pms-evidence": { maxBytes: 52428800, allowedMimeTypes: null },
+  // Accreditation papers (#1548): private, PDF/JPG/PNG, 10 MB.
+  "accreditation-papers": { maxBytes: 10485760, allowedMimeTypes: ["application/pdf", "image/jpeg", "image/png"] },
 }
 
 export const storageObjects = new Map() // `${bucket}/${path}` -> { bytes: ArrayBuffer, contentType }
@@ -64,6 +66,20 @@ export const storageHandlers = [
     const { prefixes = [] } = await request.json()
     const removed = prefixes.filter((path) => storageObjects.delete(`${bucket}/${path}`))
     return HttpResponse.json(removed.map((name) => ({ name, bucket_id: bucket })))
+  }),
+
+  // Upload to a signed upload URL (`uploadToSignedUrl`), a PUT with the same multipart body.
+  http.put(`${BASE_URL}/storage/v1/object/upload/sign/:bucket/*`, async ({ request, params }) => {
+    const { bucket } = params
+    const path = pathAfter(request, `/storage/v1/object/upload/sign/${bucket}/`)
+    const config = BUCKETS[bucket]
+    if (!config) return storageError(`Bucket "${bucket}" not found`, 404)
+    const file = (await request.formData()).get("")
+    if (!file) return storageError("No file in upload request", 400)
+    const bytes = await file.arrayBuffer()
+    if (bytes.byteLength > config.maxBytes) return storageError("The object exceeds the maximum allowed size", 413)
+    storageObjects.set(`${bucket}/${path}`, { bytes, contentType: file.type || "application/octet-stream" })
+    return HttpResponse.json({ Key: `${bucket}/${path}` })
   }),
 
   // The `/sign/...` routes are registered FIRST and must stay that way: MSW

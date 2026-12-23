@@ -1,6 +1,20 @@
 [
     {
         "date": "2026-12-23",
+        "time": "15:45",
+        "title": "Supplier Accreditation",
+        "version": "1.105.0",
+        "changes": [
+            "Purchasing can invite a supplier, one at a time or in a batch from IPAS records, with a private link. The supplier needs no account to fill in its details and send its papers.",
+            "Purchasing and Finance check each paper for the groups they handle, approve it or decline it with remarks, send an application back, or reject it with a reason.",
+            "Approvers set in Settings > Approvers approve or reject a fully checked application. Approving makes a numbered Certificate of Accreditation that can be printed.",
+            "An IPAS now shows whether its supplier is Accredited, Expired or Not accredited. It is a warning only: nothing is blocked.",
+            "An accreditation turns Expired when a required paper or the certificate runs out, and the supplier renews it through the same link.",
+            "Supplier emails (invites, status changes and reminders) start only once the email service is set up. Until then, copy the supplier link and send it yourself. It stays on the application, and the Accreditations list has a Copy link button."
+        ]
+    },
+    {
+        "date": "2026-12-23",
         "time": "15:00",
         "title": "Commission: work one out by hand, save it and print it",
         "version": "1.104.0",

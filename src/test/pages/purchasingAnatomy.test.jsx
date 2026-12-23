@@ -36,6 +36,7 @@ import TransmittalsPage from "@/pages/purchasing/transmittals/index.jsx"
 import IpasListPage from "@/pages/purchasing/ipas/index.jsx"
 import { stubIpasRpcs } from "@/test/stubs/ipasRpc"
 import PurchasingDashboardPage from "@/pages/purchasing/dashboard/index.jsx"
+import AccreditationsPage from "@/pages/purchasing/accreditations/index.jsx"
 import { stubRpc } from "@/test/msw/server"
 import { renderWithProviders } from "@/test/support"
 import { db } from "@/test/db/store"
@@ -155,6 +156,21 @@ const LISTS = [
       })
       stubIpasRpcs({ actorId: buyer.id })
       return { employee: buyer, reference: "TGIPAS_049", name: "Scorpe Technologies" }
+    },
+  },
+  {
+    name: "Accreditations",
+    Page: AccreditationsPage,
+    route: "/purchasing/accreditations",
+    pills: ["Open", "Closed", "All"],
+    counts: { Open: 1, All: 1 },
+    noun: "applications",
+    seed() {
+      const buyer = makeEmployee({ name: "Pia Buyer", department: "OPERATIONS", has_purchasing_flow: true })
+      const invite = db.seed("accreditation_invites", { company_name: "Harbor Trading", email: "hello@harbor.test", created_by: buyer.id })
+      db.seed("accreditations", { invite_id: invite.id, kind: "supplier", status: "submitted" })
+      stubRpc("accreditation_my_access", () => ({ invite: true, open: [1, 3], review: [1, 3] }))
+      return { employee: buyer, reference: "Supplier", word: "Supplier", name: "Harbor Trading", state: "Submitted" }
     },
   },
   {

@@ -68,11 +68,13 @@ function SelectContent({
   align = "center",
   alignOffset = 0,
   alignItemWithTrigger = true,
+  anchor,
   ...props
 }) {
   return (
     <SelectPrimitive.Portal>
       <SelectPrimitive.Positioner
+        anchor={anchor}
         side={side}
         sideOffset={sideOffset}
         align={align}

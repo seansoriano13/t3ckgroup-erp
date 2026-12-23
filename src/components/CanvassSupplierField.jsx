@@ -12,12 +12,15 @@ export const canvassFieldClass =
  * The Offer's supplier (#277): free text that suggests matching Odoo suppliers as it is typed.
  * Picking one records its Odoo id beside the name; typing again afterwards drops the id, since the
  * name no longer says which Odoo supplier it was. A supplier Odoo doesn't know is simply typed.
+ * `card` draws it as a labelled card, to sit in a form with labelled Inputs.
  */
 export default function CanvassSupplierField({
   value,
   onTyped,
   onPicked,
   label = "Supplier",
+  card = false,
+  placeholder = "Supplier",
   autoFocus = true,
   onKeyDown,
 }) {
@@ -40,6 +43,7 @@ export default function CanvassSupplierField({
     <div className="relative min-w-0">
       <Input
         autoFocus={autoFocus}
+        label={card ? label : undefined}
         aria-label={label}
         role="combobox"
         aria-expanded={open && suggestions.length > 0}
@@ -59,9 +63,9 @@ export default function CanvassSupplierField({
           }
           onKeyDown?.(e);
         }}
-        placeholder="Supplier"
+        placeholder={placeholder}
         containerClassName="min-w-0"
-        className={`${canvassFieldClass} font-semibold`}
+        className={card ? undefined : `${canvassFieldClass} font-semibold`}
       />
       {open && suggestions.length > 0 && (
         <ul

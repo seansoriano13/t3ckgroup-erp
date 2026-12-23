@@ -993,17 +993,19 @@ planned online store. Not a supplier.
 _Avoid_: Reseller, Partner, Customer (alone)
 
 **Accreditation Status**:
-Where an Accreditation stands: Submitted, Under Review, Returned (the applicant
-must fix and send again), For Approval, Approved, Rejected, or Expired (a required
-document passed its expiry date).
+Where an Accreditation stands: Draft (invited, not yet submitted), Submitted, Under
+Review, Returned (the applicant must fix and send again), For Approval, Approved,
+Rejected, or Expired (a required document passed its expiry date). One whose invite
+was cancelled reads Cancelled.
 _Avoid_: In Progress, For Review, Pending
 
 **Accreditation Document**:
 One paper an applicant sends, in one of three groups: Legal & Business
 Registration, Tax & Financial Documents, or Company Profile, Capabilities &
 Compliance. Each is required or optional per applicant kind, may carry an expiry
-date, and comes from a list the business edits. Distinct from a Compliance
-Requirement, a government clearance an order needs.
+date, and comes from a list the business edits. A reviewer Approves each one, or Declines
+it with Remarks the applicant reads. Distinct from a Compliance Requirement, a
+government clearance an order needs.
 _Avoid_: Requirement (alone), Attachment
 
 **Certificate of Accreditation**:
