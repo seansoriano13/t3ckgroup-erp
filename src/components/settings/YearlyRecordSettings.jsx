@@ -78,7 +78,8 @@ function failureText(run) {
     if (run.stage !== "pdfs") return "Stopped part way. Make it again.";
     return run.waiting ? "The PDFs did not start. Make it again." : "Making the PDFs stopped part way. Make it again.";
   }
-  if (run.stage === "pdfs") return "The PDFs could not be made.";
+  // The database's own words when it kept the last record over a less complete one.
+  if (run.stage === "pdfs") return run.error?.startsWith("Some PDFs could not be made") ? run.error : "The PDFs could not be made.";
   return run.failed_file ? `The ${run.failed_file} file failed.` : "It could not be finished.";
 }
 
@@ -118,7 +119,14 @@ function Missing({ form }) {
   );
 }
 
+/** The forms of a run with a record that has no PDF. */
+const shortForms = (run) => run?.forms?.filter((form) => form.failed.length) ?? [];
+
 function YearCard({ year, current, attempt, onDownload, busy }) {
+  const missing = shortForms(current);
+  const listed = new Set(missing.map((form) => `${form.form}:${form.failed.join()}`));
+  // A failed try's numbers too, but not a list the record already shows.
+  const tried = attempt?.status === "failed" ? shortForms(attempt).filter((form) => !listed.has(`${form.form}:${form.failed.join()}`)) : [];
   return (
     <SettingsCard
       title={`${year}`}
@@ -134,6 +142,7 @@ function YearCard({ year, current, attempt, onDownload, busy }) {
       className="overflow-hidden"
     >
       {attempt && <Attempt run={attempt} />}
+      {tried.map((form) => <Missing key={form.form} form={form} />)}
       {current && (
         <ul className="divide-y divide-border border-t border-border first:border-t-0">
           {current.files.map((file) => (
@@ -154,7 +163,7 @@ function YearCard({ year, current, attempt, onDownload, busy }) {
           ))}
         </ul>
       )}
-      {current?.forms?.filter((form) => form.failed.length).map((form) => <Missing key={form.form} form={form} />)}
+      {missing.map((form) => <Missing key={form.form} form={form} />)}
     </SettingsCard>
   );
 }

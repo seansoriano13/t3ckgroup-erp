@@ -152,6 +152,28 @@ describe("Settings > Yearly record", () => {
     expect(await screen.findByText("The PDFs could not be made.")).toBeInTheDocument()
   })
 
+  const ipasShort = (failed, made = 0) => ({ form: "ipas", name: "IPAS", expected: made + failed.length, made, failed })
+
+  it("lists the numbers of a try in which every PDF failed", async () => {
+    show([run({ id: "r2", status: "failed", stage: "pdfs", failed_file: "PDFs", error: "No PDF could be made.", forms: [ipasShort(["TGIPAS_007", "TGIPAS_009"])] })])
+    open()
+
+    expect(await screen.findByText("The PDFs could not be made.")).toBeInTheDocument()
+    expect(screen.getByRole("list", { name: "IPAS records without a PDF", hidden: true })).toHaveTextContent("TGIPAS_007TGIPAS_009")
+  })
+
+  it("says the last record was kept, and does not show the same list twice", async () => {
+    const kept = "Some PDFs could not be made, so the last record was kept."
+    show([
+      run({ id: "r2", status: "failed", stage: "pdfs", failed_file: "PDFs", error: kept, forms: [ipasShort(["TGIPAS_007"], 1)] }),
+      run({ forms: [ipasShort(["TGIPAS_007"], 1)] }),
+    ])
+    open()
+
+    expect(await screen.findByText(kept)).toBeInTheDocument()
+    expect(screen.getAllByRole("list", { name: "IPAS records without a PDF", hidden: true })).toHaveLength(1)
+  })
+
   it("counts the PDFs of a record and lists the ones that could not be made, by number", async () => {
     show([
       run({
