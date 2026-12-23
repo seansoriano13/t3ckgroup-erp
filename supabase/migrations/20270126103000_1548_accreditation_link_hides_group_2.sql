@@ -4,8 +4,8 @@
 -- The supplier link never opens a Tax & Financial (group 2) file, in any status
 -- (#1548): Purchasing may copy the link but may not open group 2.
 --   accreditation_supplier_open         says which files can be opened; returns the
---                                       applicant's own saved bank details, which the
---                                       page shows locked (maintainer, 2026-12-23)
+--                                       applicant's own saved bank details, the account
+--                                       number as its last four only (maintainer, 2026-12-23)
 --   accreditation_supplier_save         unchanged in effect
 --   accreditation_supplier_file_ticket  no 'open' of a group 2 file
 -- Sending and replacing group 2 papers is unchanged. Same signatures, so the
@@ -40,13 +40,21 @@ begin
       'submitted_at', a.submitted_at,
       'can_edit', public._accreditation_details_editable(a.id),
       'details', a.details,
-      -- The applicant's own saved bank details; the page shows them locked.
+      -- The applicant's own saved bank details, without the account number.
       'bank', coalesce((
         select jsonb_object_agg(v.key, v.value)
           from accreditation_bank_details b
          cross join lateral jsonb_each_text(b.details) v
-         where b.accreditation_id = a.id and v.value <> ''
+         where b.accreditation_id = a.id and v.value <> '' and v.key <> 'account_number'
       ), '{}'::jsonb),
+      -- Only its end ever leaves through the link. Same rule as maskAccountNumber() on the
+      -- IPAS print: a number of four characters or fewer is masked whole.
+      'account_number_masked', (
+        select case when length(n.compact) > 4 then '•••• ' || right(n.compact, 4) else '••••' end
+          from accreditation_bank_details b
+         cross join lateral (select regexp_replace(b.details ->> 'account_number', '[[:space:]-]', '', 'g') as compact) n
+         where b.accreditation_id = a.id and n.compact <> ''
+      ),
       'papers', coalesce((
         select jsonb_agg(jsonb_build_object(
           'id', p.id, 'label', p.label, 'group_no', p.group_no, 'required', p.required, 'expires', p.expires,

@@ -37,6 +37,7 @@ beforeEach(() => {
     can_edit: true,
     details: { address: "1 Pier Road" },
     bank: {},
+    account_number_masked: null,
     papers: [
       paper(1, "DTI or SEC registration", 1),
       paper(2, "Mayor's Permit", 1, { expires: true }),
@@ -120,32 +121,53 @@ describe("the supplier page", () => {
     expect(calls[0][1].p_details).toMatchObject({ registered_name: "Harbor Inc", address: "1 Pier Road" })
   })
 
-  it("shows saved bank details locked, and sends them back unchanged when saving", async () => {
-    view.bank = { bank_name: "Fixture Bank", account_name: "Harbor Trading", account_number: "0012-3456" }
+  const savedBank = (end) => {
+    view.bank = { bank_name: "Fixture Bank", account_name: "Harbor Trading" }
+    view.account_number_masked = `•••• ${end}`
+  }
+
+  it("shows saved bank details locked, and never sends the masked account number back", async () => {
+    savedBank("3456")
     const user = setupUser()
     await open()
-    expect(screen.getByText("0012-3456")).toBeInTheDocument()
+    expect(screen.getByText("•••• 3456")).toBeInTheDocument()
     expect(screen.queryByLabelText("Account number")).not.toBeInTheDocument()
-    expect(fireEvent.copy(screen.getByText("0012-3456"))).toBe(false)
+    expect(fireEvent.copy(screen.getByText("•••• 3456"))).toBe(false)
     await user.click(screen.getByRole("button", { name: "Save details" }))
     await waitFor(() => expect(calls[0]?.[0]).toBe("save"))
-    expect(calls[0][1].p_details).toMatchObject({ bank_name: "Fixture Bank", account_number: "0012-3456" })
+    expect(calls[0][1].p_details).toMatchObject({ bank_name: "Fixture Bank" })
+    expect(calls[0][1].p_details).not.toHaveProperty("account_number")
   })
 
-  it("opens the bank details on Change and locks them again once saved", async () => {
-    view.bank = { bank_name: "Fixture Bank", account_name: "Harbor Trading", account_number: "0012-3456" }
+  it("opens the bank details on Change, keeps an account number left blank, and locks again once saved", async () => {
+    savedBank("3456")
     const user = setupUser()
     await open()
     await user.click(screen.getByRole("button", { name: "Change" }))
-    const field = screen.getByLabelText("Account number")
-    expect(field).toHaveValue("0012-3456")
-    await user.clear(field)
-    await user.type(field, "000-1111")
-    view.bank = { ...view.bank, account_number: "000-1111" }
+    expect(screen.getByLabelText("Account number")).toHaveValue("")
+    expect(screen.getByLabelText("Account number")).toHaveAttribute("placeholder", expect.stringContaining("•••• 3456"))
+    await user.type(screen.getByLabelText("Bank name"), " Two")
     await user.click(screen.getByRole("button", { name: "Save details" }))
     await waitFor(() => expect(screen.queryByLabelText("Account number")).not.toBeInTheDocument())
+    expect(calls[0][1].p_details.bank_name).toBe("Fixture Bank Two")
+    expect(calls[0][1].p_details).not.toHaveProperty("account_number")
+  })
+
+  it("drops the typed account number once it is saved, also when submitting is refused", async () => {
+    stubRpc("accreditation_supplier_save", (args) => {
+      calls.push(["save", args])
+      savedBank("1111")
+      return { ok: true }
+    })
+    stubRpc("accreditation_supplier_submit", () => ({ ok: false, reason: "missing", missing: ["Bank certificate"] }))
+    const user = setupUser()
+    await open()
+    await user.type(screen.getByLabelText("Account number"), "000-1111")
+    await user.click(screen.getByRole("button", { name: "Submit application" }))
+    expect(await screen.findByText("•••• 1111")).toBeInTheDocument()
     expect(calls[0][1].p_details.account_number).toBe("000-1111")
-    expect(screen.getByText("000-1111")).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Change" }))
+    expect(screen.getByLabelText("Account number")).toHaveValue("")
   })
 
   it("tags a paper once its file is in, and counts the required ones", async () => {

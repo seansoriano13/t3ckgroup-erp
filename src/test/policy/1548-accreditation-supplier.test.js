@@ -102,32 +102,48 @@ describe("saving and sending papers", () => {
         expect(events[0].note).toContain('Address: "" to "1 Pier Road"')
         expect(events[0].note).toContain("Account number changed")
         expect(events[0].note).not.toContain("000-111-222")
+        // The whole number is kept for the people who pay; only the link hides it.
+        const { data: kept } = await svc().from("accreditation_bank_details").select("details").eq("accreditation_id", id).single()
+        expect(kept.details.account_number).toBe("000-111-222")
     })
 
-    it("shows the applicant its own saved bank details in every status, and no other link's", async () => {
+    it("shows the applicant its own bank details, the account number as its last four, in every status", async () => {
         const { token, accreditation_id: id } = await invite()
         const other = await invite()
-        const details = { bank_name: "Fixture Bank", account_name: "Harbor Trading", account_number: "0012-3456-7890" }
-        await anon().rpc("accreditation_supplier_save", { p_token: token, p_details: details })
-        expect((await openAsSupplier(token)).bank).toEqual(details)
-        expect((await openAsSupplier(other.token)).bank).toEqual({})
+        const bank = { bank_name: "Fixture Bank", account_name: "Harbor Trading" }
+        await anon().rpc("accreditation_supplier_save", { p_token: token, p_details: { ...bank, account_number: "0012-3456-7890" } })
+        const check = async (status) => {
+            const view = await openAsSupplier(token)
+            expect(view, status).toMatchObject({ bank, account_number_masked: "•••• 7890" })
+            expect(view.bank, status).toEqual(bank)
+            expect(JSON.stringify(view), status).not.toMatch(/0012|3456/)
+        }
+        await check("draft")
+        expect(await openAsSupplier(other.token)).toMatchObject({ bank: {}, account_number_masked: null })
 
         for (const status of ["submitted", "under_review", "returned", "submitted", "under_review", "for_approval", "approved", "expired"]) {
             const { error } = await svc().rpc("_accreditation_move", { p_id: id, p_to: status, p_actor: ids.superAdmin })
             expect(error, status).toBeNull()
-            expect((await openAsSupplier(token)).bank, status).toEqual(details)
+            await check(status)
         }
     })
 
     it("changes one bank detail and leaves the ones not sent, while Draft only", async () => {
         const { token, accreditation_id: id } = await invite()
         const save = async (details) => (await anon().rpc("accreditation_supplier_save", { p_token: token, p_details: details })).data
+        const number = async () =>
+            (await svc().from("accreditation_bank_details").select("details").eq("accreditation_id", id).single()).data.details.account_number
         await save({ bank_name: "Fixture Bank", account_number: "4321" })
-        expect(await save({ account_number: "8765" })).toEqual({ ok: true })
-        expect((await openAsSupplier(token)).bank).toEqual({ bank_name: "Fixture Bank", account_number: "8765" })
+        // Too short to have a last four of its own, so it is masked whole.
+        expect((await openAsSupplier(token)).account_number_masked).toBe("••••")
+        expect(await save({ account_number: "000 8765" })).toEqual({ ok: true })
+        expect(await openAsSupplier(token)).toMatchObject({ bank: { bank_name: "Fixture Bank" }, account_number_masked: "•••• 8765" })
+        // The page leaves an untyped account number out of what it saves.
+        await save({ bank_name: "Other Bank" })
+        expect(await number()).toBe("000 8765")
         await svc().rpc("_accreditation_move", { p_id: id, p_to: "submitted", p_actor: ids.superAdmin })
         expect(await save({ account_number: "1111" })).toEqual({ ok: false, reason: "not_editable" })
-        expect((await openAsSupplier(token)).bank.account_number).toBe("8765")
+        expect(await number()).toBe("000 8765")
     })
 
     it("lets a group 2 paper be sent and replaced, but never opened by the token", async () => {

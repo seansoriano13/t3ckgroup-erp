@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 
 const COMPANY_FIELDS = ACCREDITATION_DETAIL_FIELDS.filter((f) => !f.bank);
 const BANK_FIELDS = ACCREDITATION_DETAIL_FIELDS.filter((f) => f.bank);
+const ACCOUNT_NUMBER = "account_number";
 
 const block = (e) => e.preventDefault();
 /** Keeps bank details from being copied off the page. It stops a slip, not someone reading the screen. */
@@ -34,7 +35,7 @@ function Facts({ fields, values, locked = false }) {
   );
 }
 
-function Fields({ fields, values, onEdit, focusFirst = false }) {
+function Fields({ fields, values, placeholders = {}, onEdit, focusFirst = false }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       {fields.map((field, i) => (
@@ -44,6 +45,8 @@ function Fields({ fields, values, onEdit, focusFirst = false }) {
           label={field.label}
           maxLength={500}
           containerClassName="rounded-none bg-background sm:last:odd:col-span-2"
+          className="placeholder:text-muted-foreground"
+          placeholder={placeholders[field.key]}
           value={values[field.key]}
           onChange={(e) => onEdit(field.key, e.target.value)}
         />
@@ -54,11 +57,12 @@ function Fields({ fields, values, onEdit, focusFirst = false }) {
 
 /**
  * The company and bank details. Saved bank details stay on screen, locked, until Change is pressed.
- * `onSave` resolves once the details are saved.
+ * A saved account number is only ever `maskedAccount`, its last four: changing it means typing it again,
+ * and leaving it blank keeps it. `onSave` resolves once the details are saved.
  */
-export default function SupplierDetails({ canEdit, values, savedBank, onEdit, onSave, saving, saved }) {
+export default function SupplierDetails({ canEdit, values, bankSaved, maskedAccount, onEdit, onSave, saving, saved }) {
   const [changingBank, setChangingBank] = useState(false);
-  const bankLocked = !canEdit || (Object.keys(savedBank).length > 0 && !changingBank);
+  const bankLocked = !canEdit || (bankSaved && !changingBank);
 
   return (
     <form
@@ -85,10 +89,16 @@ export default function SupplierDetails({ canEdit, values, savedBank, onEdit, on
         }
       >
         {bankLocked ? (
-          <Facts locked fields={BANK_FIELDS} values={values} />
+          <Facts locked fields={BANK_FIELDS} values={{ ...values, [ACCOUNT_NUMBER]: maskedAccount }} />
         ) : (
           <div {...NO_COPY}>
-            <Fields fields={BANK_FIELDS} values={values} onEdit={onEdit} focusFirst={changingBank} />
+            <Fields
+              fields={BANK_FIELDS}
+              values={values}
+              placeholders={{ [ACCOUNT_NUMBER]: maskedAccount && `${maskedAccount} (type a new one to replace it)` }}
+              onEdit={onEdit}
+              focusFirst={changingBank}
+            />
           </div>
         )}
         {canEdit && (

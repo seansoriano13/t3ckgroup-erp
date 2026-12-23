@@ -79,20 +79,25 @@ export default function SupplierApplication({ token }) {
     setMissing([]);
     setSaved(false);
   };
+  // The link never gives the saved account number back, so it is sent only when typed: a blank one
+  // would erase it. Once saved, the typed one is dropped and the page shows its last four like any reopen.
+  const saveDetails = async () => {
+    const { account_number: typed, ...rest } = values();
+    await service.save(token, typed.trim() ? { ...rest, account_number: typed } : rest);
+    await reload();
+    setEdits((prev) => (prev.account_number === typed ? { ...prev, account_number: undefined } : prev));
+  };
   const save = useMutation({
-    mutationFn: () => service.save(token, values()),
+    mutationFn: saveDetails,
     onMutate: reset,
-    onSuccess: async () => {
-      setSaved(true);
-      await reload();
-    },
+    onSuccess: () => setSaved(true),
     onError: (e) => setProblem(e.message),
   });
   const submit = useMutation({
     // Submitting saves the typed details first, so nothing on screen is left behind.
     // A Returned application takes papers only.
     mutationFn: async () => {
-      if (data.can_edit) await service.save(token, values());
+      if (data.can_edit) await saveDetails();
       return service.submit(token);
     },
     onMutate: reset,
@@ -166,7 +171,8 @@ export default function SupplierApplication({ token }) {
             <SupplierDetails
               canEdit={data.can_edit}
               values={values()}
-              savedBank={data.bank ?? {}}
+              bankSaved={Object.keys(data.bank ?? {}).length > 0 || Boolean(data.account_number_masked)}
+              maskedAccount={data.account_number_masked}
               onEdit={(key, value) => {
                 setSaved(false);
                 setEdits((prev) => ({ ...prev, [key]: value }));
