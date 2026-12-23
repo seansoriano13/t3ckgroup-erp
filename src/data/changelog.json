@@ -100,6 +100,16 @@
     },
     {
         "date": "2026-12-23",
+        "time": "09:45",
+        "title": "Print a Memo with its signatures",
+        "version": "1.88.2",
+        "changes": [
+            "HR can print a Memo or save it as a PDF: open the Memo and press Print. The Memo's file and pictures come first, then who signed and who has not, with the date, time and signature.",
+            "It has the same header, footer and layout as the other company forms."
+        ]
+    },
+    {
+        "date": "2026-12-23",
         "time": "09:07",
         "title": "Crop and rotate Memo pictures",
         "version": "1.88.1",
