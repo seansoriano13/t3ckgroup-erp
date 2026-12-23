@@ -512,7 +512,7 @@ describe("who reads an IPAS", () => {
         expect((await client.rpc("ipas_can_read")).data).toBe(true)
     })
 
-    it.each(NON_READERS)("refuses %s: no IPAS, no SORs, no history, no sign-off lists", async (who) => {
+    it.each(NON_READERS)("refuses %s: no IPAS, no SORs, no history, and no sign-off lists but to HR", async (who) => {
         const client = await clientFor(who)
         expect(await canRead(client, "ipas", ipas.id), `${who} read an IPAS`).toBe(false)
         const all = await client.from("ipas").select("id")
@@ -521,8 +521,10 @@ describe("who reads an IPAS", () => {
         expect(sors.data).toEqual([])
         const events = await client.from("ipas_events").select("id")
         expect(events.data).toEqual([])
+        // HR sees who is on the lists, for the Access page (#1836), and nothing else.
         const lists = await client.from("ipas_signer_lists").select("id")
-        expect(lists.data).toEqual([])
+        if (who === "hr") expect(lists.data.length).toBeGreaterThan(0)
+        else expect(lists.data).toEqual([])
         expect((await client.rpc("ipas_can_read")).data).toBe(false)
     })
 

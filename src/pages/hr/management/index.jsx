@@ -26,6 +26,8 @@ import { useEmployeeAvatarMap } from "../../../hooks/useEmployeeAvatarMap";
 import { Button } from "@/components/ui/button";
 import HRFormModal from "../../../components/hr/HRFormModal";
 import EmployeeForm from "../../../components/hr/EmployeeForm";
+import { useAccessOverview, useGroupRefusals } from "@/components/access/useAccess";
+import { accessKeys } from "@/components/access/accessKeys";
 import EmployeeFilterBar from "../../../components/hr/EmployeeFilterBar";
 import FilterBar from "../../../components/ui/FilterBar";
 import { confirmActionToast, confirmDeleteToast } from "../../../components/ui/CustomToast";
@@ -622,6 +624,13 @@ function EmployeeFormModal({ isOpen, employee, onClose }) {
     queryFn: () => companyService.getCompanies(),
   });
 
+  const access = useAccessOverview();
+  const refusals = useGroupRefusals(employee?.id ?? null);
+  const initialGroupIds = useMemo(
+    () => (access.data?.members ?? []).filter((m) => m.employeeId === employee?.id).map((m) => m.groupId),
+    [access.data, employee?.id],
+  );
+
   const mutation = useMutation({
     mutationFn: (data) => {
       const payload = { ...data };
@@ -634,6 +643,7 @@ function EmployeeFormModal({ isOpen, employee, onClose }) {
     },
     onSuccess: async (data) => {
       queryClient.invalidateQueries({ queryKey: ["allEmployees"] });
+      queryClient.invalidateQueries({ queryKey: accessKeys.all });
       toast.success(isEditing ? "Employee updated." : "Employee added.");
       onClose();
 
@@ -729,16 +739,24 @@ function EmployeeFormModal({ isOpen, employee, onClose }) {
       isPending={mutation.isPending}
       submitLabel={isEditing ? "Update Employee" : "Add Employee"}
     >
-      <EmployeeForm
-        key={employee ? employee.id : "new-employee"}
-        initialData={employee}
-        onSubmit={handleSubmit}
-        rawCategories={rawCategories}
-        rawEmployees={employees}
-        rawCompanies={companies}
-        canGrantLeaveManagement={!!user?.isSuperAdmin}
-        canGrantFlowEditor={!!user?.isSuperAdmin}
-      />
+      {/* The form starts from the groups they are in, so it waits for them. */}
+      {access.isLoading || refusals.isLoading ? (
+        <PageLoading label="access" />
+      ) : access.isError || refusals.isError ? (
+        <QueryError title="Access Groups could not be loaded." onRetry={() => { access.refetch(); refusals.refetch(); }} />
+      ) : (
+        <EmployeeForm
+          key={employee ? employee.id : "new-employee"}
+          initialData={employee}
+          onSubmit={handleSubmit}
+          rawCategories={rawCategories}
+          rawEmployees={employees}
+          rawCompanies={companies}
+          accessGroups={access.data.groups}
+          initialGroupIds={initialGroupIds}
+          groupRefusals={refusals.data}
+        />
+      )}
     </HRFormModal>
   );
 }

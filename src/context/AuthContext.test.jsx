@@ -8,6 +8,7 @@ import { markRecoveryActive } from "@/lib/recoveryFlag"
 import { makeEmployee, makeHrEmployee } from "@/test/factories"
 import { disablePushNotifications } from "@/utils/pushNotifications"
 import { http, HttpResponse } from "msw"
+import { db, updateRow } from "@/test/db/store"
 import { server } from "@/test/msw/server"
 
 vi.mock("@/utils/pushNotifications", () => ({ disablePushNotifications: vi.fn(async () => {}) }))
@@ -405,6 +406,32 @@ describe("AuthContext", () => {
     afterEach(() => {
       delete document.visibilityState
       vi.useRealTimers()
+    })
+
+    it("reads it again at once when the person's access changes, and stops listening on sign-out (#1836)", async () => {
+      let announce
+      const channel = { on: vi.fn((type, filter, callback) => { announce = callback; return channel }), subscribe: vi.fn(() => channel) }
+      vi.spyOn(supabase, "channel").mockReturnValue(channel)
+      const remove = vi.spyOn(supabase, "removeChannel").mockResolvedValue("ok")
+      stubLocation()
+
+      const { lookup } = await signedIn()
+      const [person] = db.rows("employees").filter((e) => e.email === "ana@t3ckgroup.test")
+      expect(channel.on).toHaveBeenCalledWith(
+        "postgres_changes",
+        expect.objectContaining({ table: "access_stamps", filter: `employee_id=eq.${person.id}` }),
+        expect.any(Function),
+      )
+      expect(screen.getByTestId("is-hr")).toHaveTextContent("false")
+
+      updateRow("employees", db.internal.rowsOf("employees").find((e) => e.id === person.id), { is_hr: true })
+      await announce()
+
+      await waitFor(() => expect(screen.getByTestId("is-hr")).toHaveTextContent("true"))
+      expect(lookup).toHaveBeenCalledTimes(2)
+
+      await setupUser().click(screen.getByRole("button", { name: "Log out" }))
+      await waitFor(() => expect(remove).toHaveBeenCalledWith(channel))
     })
 
     it("does not read it again when the tab comes back within ten minutes", async () => {

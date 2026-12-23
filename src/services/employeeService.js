@@ -46,48 +46,17 @@ async function prepareEmailForSave(email, currentEmployeeId = null) {
 }
 
 /**
- * The old access switches the employee form holds: its field, the column the
- * database keeps, and the key of the starting Access Group that gives it (#1831).
+ * The form's changes of Access Groups on an existing employee (#1836): the ones it added and
+ * removed, applied to what they hold now. The database refuses who may not, with an error.
  */
-const ACCESS_SWITCHES = [
-  ["isHr", "is_hr", "hr"],
-  ["isSuperAdmin", "is_super_admin", "super_admin"],
-  ["canManageLeaves", "can_manage_leaves", "leave_management"],
-  ["canEditSalesFlows", "can_edit_sales_flows", "flow_editor"],
-  ["has_sales_flow", "has_sales_flow", "sales"],
-  ["has_task_flow", "has_task_flow", "task_flow"],
-  ["has_purchasing_flow", "has_purchasing_flow", "purchasing"],
-  ["has_finance_flow", "has_finance_flow", "finance"],
-  ["has_logistics_flow", "has_logistics_flow", "logistics"],
-  ["has_retail_access", "has_retail_access", "retail"],
-  ["has_bug_report_access", "has_bug_report_access", "bug_reports"],
-];
+async function saveGroupChanges(employeeId, { addGroupIds = [], removeGroupIds = [] }) {
+  if (addGroupIds.length === 0 && removeGroupIds.length === 0) return;
 
-/**
- * Switches are written by the access engine only: the ones the form changed
- * become a change of Access Groups. A field the caller left out is not touched.
- * The database refuses who may not (HR on their own Finance, say) with an error.
- */
-async function saveAccessChanges(employeeId, employeeData, before) {
-  const changed = ACCESS_SWITCHES.filter(
-    ([field, column]) => employeeData[field] !== undefined && !!employeeData[field] !== !!before[column],
-  );
-  if (changed.length === 0) return;
+  const { data, error: readError } = await supabase.from("access_group_members").select("group_id").eq("employee_id", employeeId);
+  if (readError) throw readError;
 
-  const [groups, memberships] = await Promise.all([
-    supabase.from("access_groups").select("id, key"),
-    supabase.from("access_group_members").select("group_id").eq("employee_id", employeeId),
-  ]);
-  if (groups.error) throw groups.error;
-  if (memberships.error) throw memberships.error;
-
-  const wanted = new Set(memberships.data.map((m) => m.group_id));
-  for (const [field, , key] of changed) {
-    const id = groups.data.find((g) => g.key === key)?.id;
-    if (!id) throw new Error("Only HR and Super Admins can change access.");
-    if (employeeData[field]) wanted.add(id);
-    else wanted.delete(id);
-  }
+  const wanted = new Set([...data.map((m) => m.group_id), ...addGroupIds]);
+  for (const id of removeGroupIds) wanted.delete(id);
 
   const { error } = await supabase.rpc("access_set_person_groups", {
     p_employee: employeeId,
@@ -495,47 +464,30 @@ export const employeeService = {
 
   async createEmployee(employeeData) {
     const cleanEmail = await prepareEmailForSave(employeeData.email);
-    const { data, error } = await supabase
-      .from("employees")
-      .insert([
-        {
-          email: cleanEmail,
-          name: employeeData.name,
-          department: employeeData.department,
-          sub_department: employeeData.subDepartment,
-          role: employeeData.role,
-          is_head: employeeData.isHead,
-          is_hr: employeeData.isHr,
-          is_super_admin: employeeData.isSuperAdmin,
-          can_manage_leaves: employeeData.canManageLeaves,
-          // Only a Super Admin may set this; the database refuses anyone else.
-          can_edit_sales_flows: !!employeeData.canEditSalesFlows,
-          has_sales_flow: employeeData.has_sales_flow,
-          has_task_flow: employeeData.has_task_flow,
-          has_purchasing_flow: employeeData.has_purchasing_flow,
-          has_finance_flow: employeeData.has_finance_flow ?? false,
-          has_logistics_flow: employeeData.has_logistics_flow ?? false,
-          call_sign: cleanCallSign(employeeData.call_sign),
-          // Open for Sales by default; an explicit choice from the form wins.
-          has_retail_access:
-            employeeData.has_retail_access ??
-            String(employeeData.department ?? "").trim().toUpperCase() === "SALES",
-          // Open for the IT Team by default; an explicit choice from the form wins.
-          has_bug_report_access:
-            employeeData.has_bug_report_access ??
-            String(employeeData.subDepartment ?? "").trim().toUpperCase() === "IT",
-          hidden_nav_keys: employeeData.hiddenNavKeys || [],
-          employment_status: employeeData.employment_status || null,
-          sil_hours_balance: employeeData.sil_hours_balance || 0,
-          offset_hours_balance: employeeData.offset_hours_balance || 0,
-          company_id: employeeData.companyId || null,
-          updated_at: new Date().toISOString(),
-          updated_by: employeeData?.updatedBy || null,
-        },
-      ])
-      .select()
-      .single();
+    // The employee and their Access Groups together, or neither (#1836). The old
+    // switches are filled from the groups by the database.
+    const { data: id, error: createError } = await supabase.rpc("access_create_employee", {
+      p_employee: {
+        email: cleanEmail,
+        name: employeeData.name,
+        department: employeeData.department,
+        sub_department: employeeData.subDepartment,
+        role: employeeData.role,
+        is_head: !!employeeData.isHead,
+        call_sign: cleanCallSign(employeeData.call_sign),
+        hidden_nav_keys: employeeData.hiddenNavKeys || [],
+        employment_status: employeeData.employment_status || null,
+        sil_hours_balance: employeeData.sil_hours_balance || 0,
+        offset_hours_balance: employeeData.offset_hours_balance || 0,
+        company_id: employeeData.companyId || null,
+        updated_at: new Date().toISOString(),
+        updated_by: employeeData?.updatedBy || null,
+      },
+      p_groups: employeeData.groupIds ?? [],
+    });
+    if (createError) throw createError;
 
+    const { data, error } = await supabase.from("employees").select("*").eq("id", id).single();
     if (error) throw error;
     systemAuditLogService.addSystemEvent(
       "EMPLOYEE",
@@ -552,13 +504,13 @@ export const employeeService = {
 
     const { data: before, error: beforeErr } = await supabase
       .from("employees")
-      .select(["employment_status", "sil_hours_balance", "offset_hours_balance", ...ACCESS_SWITCHES.map(([, column]) => column)].join(", "))
+      .select("employment_status, sil_hours_balance, offset_hours_balance")
       .eq("id", id)
       .single();
     if (beforeErr) throw beforeErr;
 
     // First, so a refused change of access saves nothing at all.
-    await saveAccessChanges(id, employeeData, before);
+    await saveGroupChanges(id, employeeData);
 
     const { data, error } = await supabase
       .from("employees")
