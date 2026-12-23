@@ -71,9 +71,9 @@ export const ACCREDITATION_STATUS_THEMES = {
 export const ACCREDITATION_CLOSED_STATUSES = ["approved", "rejected", "expired"];
 
 export const ACCREDITATION_GROUPS = [
-  { no: 1, label: "Legal & Business Registration" },
-  { no: 2, label: "Tax & Financial Documents" },
-  { no: 3, label: "Company Profile, Capabilities & Compliance" },
+  { no: 1, label: "Legal & Business Registration", short: "Legal & Business" },
+  { no: 2, label: "Tax & Financial Documents", short: "Tax & Financial" },
+  { no: 3, label: "Company Profile, Capabilities & Compliance", short: "Company Profile" },
 ];
 
 /**

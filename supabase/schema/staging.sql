@@ -3610,6 +3610,7 @@ alter table meeting_requests add constraint "meeting_requests_venue_clash" TRIGG
 -- Indexes (excluding those backing constraints)
 -- ============================================================
 
+CREATE UNIQUE INDEX accreditation_document_types_label_key ON public.accreditation_document_types USING btree (lower(btrim(label)));
 CREATE INDEX accreditation_emails_accreditation_idx ON public.accreditation_emails USING btree (accreditation_id);
 CREATE INDEX accreditation_emails_due_idx ON public.accreditation_emails USING btree (next_attempt_at) WHERE (status = ANY (ARRAY['queued'::text, 'sending'::text]));
 CREATE INDEX accreditation_events_accreditation_idx ON public.accreditation_events USING btree (accreditation_id, created_at);
@@ -4075,11 +4076,22 @@ create policy "accreditation_bank_details_read" on public."accreditation_bank_de
   for select
   to authenticated
   using (accreditation_can_open_group((2)::smallint));
+create policy "accreditation_document_types_insert" on public."accreditation_document_types"
+  as permissive
+  for insert
+  to authenticated
+  with check (((key IS NULL) AND (NOT staff_only) AND (NOT has_result) AND (has_purchasing_access() OR COALESCE(is_super_admin(), false))));
 create policy "accreditation_document_types_read" on public."accreditation_document_types"
   as permissive
   for select
   to authenticated
-  using (accreditation_can_read());
+  using ((accreditation_can_read() OR has_purchasing_access() OR COALESCE(is_super_admin(), false)));
+create policy "accreditation_document_types_update" on public."accreditation_document_types"
+  as permissive
+  for update
+  to authenticated
+  using ((has_purchasing_access() OR COALESCE(is_super_admin(), false)))
+  with check ((has_purchasing_access() OR COALESCE(is_super_admin(), false)));
 create policy "accreditation_events_read" on public."accreditation_events"
   as permissive
   for select
@@ -4090,6 +4102,12 @@ create policy "accreditation_group_access_read" on public."accreditation_group_a
   for select
   to authenticated
   using (accreditation_can_read());
+create policy "accreditation_group_access_update" on public."accreditation_group_access"
+  as permissive
+  for update
+  to authenticated
+  using (COALESCE(is_super_admin(), false))
+  with check (COALESCE(is_super_admin(), false));
 create policy "accreditation_invites_read" on public."accreditation_invites"
   as permissive
   for select
@@ -6229,6 +6247,60 @@ AS $function$
   select exists (select 1 from accreditations where id = p_id and status = 'draft');
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._accreditation_document_types_history()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := get_employee_id();
+  v_supplier text := public._accreditation_kind_mark('supplier', new.asked_of, new.required_for);
+  v_construction text := public._accreditation_kind_mark('construction_supplier', new.asked_of, new.required_for);
+  v_changes text[] := '{}';
+  v_text text;
+begin
+  -- Trigger only. A seed or a service write has nobody to name.
+  if v_actor is null then
+    return new;
+  end if;
+  if tg_op = 'INSERT' then
+    v_text := 'Added Accreditation Document "' || new.label || '" (group ' || new.group_no
+      || ', Supplier: ' || v_supplier || ', Construction Supplier: ' || v_construction || ')';
+  else
+    if old.label is distinct from new.label then
+      v_changes := v_changes || ('renamed from "' || old.label || '"');
+    end if;
+    if old.group_no <> new.group_no then
+      v_changes := v_changes || ('group ' || old.group_no || ' to ' || new.group_no);
+    elsif old.sort <> new.sort then
+      v_changes := v_changes || (case when new.sort < old.sort then 'moved up' else 'moved down' end);
+    end if;
+    if public._accreditation_kind_mark('supplier', old.asked_of, old.required_for) <> v_supplier then
+      v_changes := v_changes || ('Supplier: ' || public._accreditation_kind_mark('supplier', old.asked_of, old.required_for) || ' to ' || v_supplier);
+    end if;
+    if public._accreditation_kind_mark('construction_supplier', old.asked_of, old.required_for) <> v_construction then
+      v_changes := v_changes || ('Construction Supplier: ' || public._accreditation_kind_mark('construction_supplier', old.asked_of, old.required_for) || ' to ' || v_construction);
+    end if;
+    if old.expires <> new.expires then
+      v_changes := v_changes || (case when new.expires then 'now has an expiry date' else 'no longer has an expiry date' end);
+    end if;
+    if old.active <> new.active then
+      v_changes := v_changes || (case when new.active then 'offered again' else 'retired' end);
+    end if;
+    if cardinality(v_changes) = 0 then
+      return new;
+    end if;
+    v_text := 'Accreditation Document "' || new.label || '": ' || array_to_string(v_changes, ', ');
+  end if;
+
+  insert into system_audit_logs (author_id, entity_type, entity_id, content, type, metadata)
+  values (v_actor, 'SETTINGS', 'accreditation_document_types', v_text, 'SYSTEM',
+          jsonb_build_object('document_type_id', new.id));
+  return new;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._accreditation_email_fix_text(p_accreditation_id uuid, p_note text)
  RETURNS text
  LANGUAGE sql
@@ -6314,6 +6386,55 @@ begin
   end if;
   return jsonb_build_object('ok', true, 'accreditation_id', v_id, 'invite_id', v_invite);
 end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._accreditation_group_access_history()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := get_employee_id();
+  v_changes text[] := '{}';
+begin
+  -- Trigger only. A seed or a service write has nobody to name.
+  if v_actor is null then
+    return new;
+  end if;
+  if old.can_open <> new.can_open then
+    v_changes := v_changes || (case when new.can_open then 'can now open it' else 'can no longer open it' end);
+  end if;
+  if old.can_review <> new.can_review then
+    v_changes := v_changes || (case when new.can_review then 'now reviews it' else 'no longer reviews it' end);
+  end if;
+  if cardinality(v_changes) = 0 then
+    return new;
+  end if;
+
+  insert into system_audit_logs (author_id, entity_type, entity_id, content, type, metadata)
+  values (v_actor, 'SETTINGS', 'accreditation_group_access',
+          'Accreditation access, '
+            || case new.group_no when 1 then 'Legal & Business Registration'
+                                 when 2 then 'Tax & Financial Documents'
+                                 else 'Company Profile, Capabilities & Compliance' end
+            || ': ' || initcap(new.role) || ' ' || array_to_string(v_changes, ' and '),
+          'SYSTEM',
+          jsonb_build_object('group_no', new.group_no, 'role', new.role,
+                             'can_open', new.can_open, 'can_review', new.can_review));
+  return new;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._accreditation_kind_mark(p_kind text, p_asked text[], p_required text[])
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+  select case when p_kind = any (p_required) then 'Required'
+              when p_kind = any (p_asked) then 'Optional'
+              else 'Not asked' end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._accreditation_move(p_id uuid, p_to text, p_actor uuid, p_note text DEFAULT NULL::text, p_by text DEFAULT NULL::text)
@@ -6409,12 +6530,15 @@ begin
     return;
   end if;
 
-  insert into accreditation_papers (accreditation_id, doc_type_id, label, group_no, required, expires, staff_only, has_result, sort)
+  insert into accreditation_papers as p (accreditation_id, doc_type_id, label, group_no, required, expires, staff_only, has_result, sort)
   select p_id, t.id, t.label, t.group_no, v_kind = any (t.required_for), t.expires, t.staff_only, t.has_result, t.sort
     from accreditation_document_types t
    where t.active and v_kind = any (t.asked_of)
   on conflict (accreditation_id, doc_type_id) do update
-    set label = excluded.label, group_no = excluded.group_no, required = excluded.required,
+    set label = excluded.label,
+        group_no = case when exists (select 1 from accreditation_paper_files f where f.paper_id = p.id)
+                        then p.group_no else excluded.group_no end,
+        required = excluded.required,
         expires = excluded.expires, staff_only = excluded.staff_only, has_result = excluded.has_result,
         sort = excluded.sort;
 
@@ -47449,7 +47573,9 @@ $function$
 -- Triggers
 -- ============================================================
 
+CREATE TRIGGER accreditation_document_types_history AFTER INSERT OR UPDATE ON public.accreditation_document_types FOR EACH ROW EXECUTE FUNCTION _accreditation_document_types_history();
 CREATE TRIGGER accreditation_events_queue_email AFTER INSERT ON public.accreditation_events FOR EACH ROW EXECUTE FUNCTION _accreditation_email_on_event();
+CREATE TRIGGER accreditation_group_access_history AFTER UPDATE ON public.accreditation_group_access FOR EACH ROW EXECUTE FUNCTION _accreditation_group_access_history();
 CREATE TRIGGER activity_general_settings_touch BEFORE UPDATE ON public.activity_general_settings FOR EACH ROW EXECUTE FUNCTION activity_general_settings_touch();
 CREATE TRIGGER trg_activity_templates_touch BEFORE UPDATE ON public.activity_templates FOR EACH ROW EXECUTE FUNCTION activity_templates_touch();
 CREATE TRIGGER activity_type_settings_guard BEFORE UPDATE ON public.activity_type_settings FOR EACH ROW EXECUTE FUNCTION activity_type_settings_guard();

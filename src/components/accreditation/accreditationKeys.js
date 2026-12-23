@@ -3,6 +3,8 @@ export const accreditationKeys = {
   record: (id) => ["accreditations", id],
   summary: (id) => ["accreditations", id, "summary"],
   access: ["accreditation-access"],
+  documentTypes: ["accreditation-document-types"],
+  groupAccess: ["accreditation-group-access"],
   batchCandidates: ["accreditation-batch-candidates"],
   token: (inviteId) => ["accreditation-invite-token", inviteId],
 };
