@@ -211,6 +211,16 @@ export function dropUnchangedBalances(payload, loaded) {
   return next;
 }
 
+/** The employee read failed for a reason other than "no such employee". */
+export class EmployeeLookupError extends Error {
+  constructor(cause) {
+    super(cause?.message || "The employee record could not be read.");
+    this.name = "EmployeeLookupError";
+    this.code = cause?.code;
+    this.cause = cause;
+  }
+}
+
 export const employeeService = {
   async getEmployeeByEmail(email) {
     const { data, error } = await supabase
@@ -220,7 +230,14 @@ export const employeeService = {
       .neq("is_deleted", true)
       .single();
 
-    if (error) return null;
+    if (error) {
+      // PGRST116 is the database's answer "no such live employee": not on the
+      // list, or deactivated. Only that answer means "not active". Anything
+      // else (a statement timeout, a dropped connection, a 5xx) says nothing
+      // about the person, so it is thrown and the caller keeps them signed in.
+      if (error.code === "PGRST116") return null;
+      throw new EmployeeLookupError(error);
+    }
 
     const ipasLists = await ipasListMembership(data);
     const isFinalAcquire = await onFinalAcquireList(data);

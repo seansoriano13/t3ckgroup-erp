@@ -14,7 +14,9 @@ import FloatingMonthPicker from "../components/FloatingMonthPicker.jsx";
 import SystemUpdateBanner from "../components/SystemUpdateBanner.jsx";
 import PersonalizedHeroBanner from "../components/PersonalizedHeroBanner.jsx";
 import GroupTasksList from "../components/GroupTasksList.jsx";
+import NeedsMeToday from "../components/NeedsMeToday.jsx";
 import PageShell from "../components/ui/PageShell";
+import { dashboardHeading } from "../utils/dashboardHeading.js";
 import { useTableRealtime } from "../hooks/useTableRealtime.js";
 
 export default function Dashboard() {
@@ -47,7 +49,7 @@ export default function Dashboard() {
     }),
   });
 
-  const isHead = user?.is_head || user?.isHead;
+  const heading = dashboardHeading(user);
 
   return (
     <ProtectedRoute>
@@ -58,10 +60,8 @@ export default function Dashboard() {
             <PersonalizedHeroBanner />
           </div>
         }
-        title={isHead ? "Accomplishment Report" : "Private Workflow"}
-        description={
-          isHead ? "Executive performance governance" : "Personal execution roadmap"
-        }
+        title={heading.title}
+        description={heading.description}
         action={
           <FloatingMonthPicker
             inline
@@ -70,8 +70,9 @@ export default function Dashboard() {
           />
         }
       >
-        {/* One headline figure, then Team, Group tasks and My tasks, 24px apart; no section scrolls inside the page. */}
+        {/* What waits on this person first, then one headline figure, Team, Group tasks and My tasks, 24px apart; no section scrolls inside the page. */}
         <div className="grid gap-6">
+          <NeedsMeToday />
           {isPrivileged ? (
             <>
               <DashboardStats selectedRange={globalRange} />

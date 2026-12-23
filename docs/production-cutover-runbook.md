@@ -38,7 +38,7 @@ All must be true, or the window moves to the next evening:
 - [x] #337 sign-offs, #334 `hyper-action` decided.
 - [x] **Flows published:** Ops published the Government / Outright snapshots to ship on staging (Government v5, Outright v2, 2026-09-29). Step 6 ships whatever is newer than prod.
 - [x] **Vercel prod env:** `VITE_APP_ENV` unset. `VITE_MAINTENANCE=off` and `VITE_MAINTENANCE_ALLOW` (operator emails) exist in Production. **Agent check:** `vercel env pull` on the prod project shows exactly that.
-- [x] **Prototype bundle check:** `node scripts/check-no-prototypes.mjs` passes on the freeze commit (CI's "No prototypes in the prod bundle" runs it). Sunset: delete `src/components/sor/modal/prototype/` by 2026-12-31 or bump the date on purpose ([ADR 0028](adr/0028-layout-prototypes-live-on-main-build-gated.md)).
+- [x] **Prototype bundle check:** `node scripts/check-no-prototypes.mjs` passes on the freeze commit (CI's "No prototypes in the prod bundle" runs it). The prototype was deleted on 2026-12-23 and the check retired with it ([ADR 0028](adr/0028-layout-prototypes-live-on-main-build-gated.md)).
 - [x] **Release-notes entry:** the top entry of `src/data/changelog.json` is the curated prod entry (no `env`), per [release-notes-template.md](release-notes-template.md).
 - [ ] **You:** staff notice sent (see [Staff notice](#staff-notice)).
 

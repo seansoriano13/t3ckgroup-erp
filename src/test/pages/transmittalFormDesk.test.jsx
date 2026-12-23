@@ -5,7 +5,7 @@ import TransmittalForm from "@/components/transmittals/TransmittalForm";
 import { MemoryRouter } from "react-router";
 import { renderWithProviders, setupUser } from "@/test/support";
 
-const service = vi.hoisted(() => ({ pickablePoLines: vi.fn(), create: vi.fn(), submit: vi.fn() }));
+const service = vi.hoisted(() => ({ pickablePoLines: vi.fn(), poLinesOfIpas: vi.fn(), create: vi.fn(), submit: vi.fn() }));
 vi.mock("@/services/transmittalService", () => ({ transmittalService: service }));
 vi.mock("@/services/ipasService", () => ({ ipasService: { listOptions: vi.fn().mockResolvedValue([]) } }));
 vi.mock("@/services/companyService", () => ({
@@ -105,6 +105,45 @@ describe("Transmittal form, what is left of a P0 line", () => {
 
     await user.click(await screen.findByRole("button", { name: /Cutter/ }));
     expect(screen.getByText("On the slip · 1")).toBeInTheDocument();
+  });
+
+  it("fills in what is left, not what was ordered, so a short delivery's rest raises no warning", async () => {
+    const user = setupUser();
+    service.pickablePoLines.mockResolvedValue([{ ...pick(1, "Cutter"), quantity: 512, left: 511 }]);
+    renderWithProviders(<MemoryRouter><TransmittalForm /></MemoryRouter>);
+
+    await user.click(await screen.findByRole("button", { name: /Cutter/ }));
+
+    expect(screen.getByLabelText("Quantity")).toHaveValue(511);
+    expect(screen.queryByText(/more than this P0 line has left/)).toBeNull();
+  });
+
+  it("fills in what is left for Add all and for Fill from an IPAS too", async () => {
+    const user = setupUser();
+    const picks = [
+      { ...pick(1, "Cutter"), quantity: 5, left: 3 },
+      { ...pick(2, "Blade"), quantity: 5, left: 2 },
+    ];
+    service.pickablePoLines.mockResolvedValue(picks);
+    service.poLinesOfIpas.mockResolvedValue(picks);
+    const { unmount } = renderWithProviders(<MemoryRouter><TransmittalForm /></MemoryRouter>);
+    await user.type(await screen.findByLabelText("Find a P0 line"), "P02552");
+    await user.click(await screen.findByRole("button", { name: /Add all 2 lines of P02552/ }));
+    expect(screen.getAllByLabelText("Quantity").map((q) => q.value)).toEqual(["3", "2"]);
+    unmount();
+
+    renderWithProviders(<MemoryRouter><TransmittalForm /></MemoryRouter>);
+    await user.type(await screen.findByLabelText("IPAS number"), "TGIPAS_049");
+    await user.click(screen.getByRole("button", { name: /Fill lines/ }));
+    await waitFor(() => expect(screen.getAllByLabelText("Quantity").map((q) => q.value)).toEqual(["3", "2"]));
+  });
+
+  it("keeps what is left out of the part of the row that is cut off when the item name is long", async () => {
+    renderWithProviders(<MemoryRouter><TransmittalForm /></MemoryRouter>);
+
+    const [label] = await screen.findAllByTestId("pick-left");
+    expect(label.closest(".truncate")).toBeNull();
+    expect(label).toHaveClass("shrink-0");
   });
 
   it("asks for a remark on a line over what is left, and Submit waits for it", async () => {

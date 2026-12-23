@@ -378,6 +378,49 @@ describe("Time off through the engine", () => {
         })
     })
 
+    // 20270118110000_time_off_review_details_one_notice.sql
+    describe("one notice per approver, and the full request on the review", () => {
+        const needed = async (id) =>
+            ((await svc().from("notifications").select("recipient_id").eq("reference_id", id).like("type", "%_NEEDED")).data ?? [])
+                .map((n) => n.recipient_id)
+
+        it("tells only the routed head at the head step, and HR once when HR's step opens", async () => {
+            const id = await makeLeave("sil_leave", { headId: ids.head })
+            expect(await needed(id)).toEqual([ids.head])
+            // The people who run Time off still see it and may answer for the head.
+            expect(await waitingFor("sil_leave", "hr", id)).toBe(true)
+            const r = await answer("sil_leave", "head", id, "head", "approved")
+            expect(r.error).toBeNull()
+            const after = await needed(id)
+            expect(after.filter((x) => x === ids.head)).toHaveLength(1)
+            expect(after.filter((x) => x === ids.hr)).toHaveLength(1)
+            expect(new Set(after).size).toBe(after.length)
+        })
+
+        it("gives the head the reason, the days and times, the files and the balance", async () => {
+            await setBalance(ids.dealOwner, 20)
+            const id = await makeLeave("sil_leave", { headId: ids.head, dates: [FAR_DATE, NEXT_DATE], hours: 4 })
+            const file = { path: `${ids.dealOwner}/x-note.pdf`, bucket: "hr-attachments", name: "note.pdf", type: "application/pdf", bytes: 10 }
+            await svc().from("sil_leaves").update({ attachments: [file], start_time: "08:00", end_time: "12:00" }).eq("leave_group_id", id)
+            const { data, error } = await rpc("head", "approval_time_off_detail", { p_type: "sil_leave", p_record: id })
+            expect(error).toBeNull()
+            expect(data.reason).toBe("[policy-tier] Leave")
+            expect(data.hours).toBe(8)
+            expect(data.days.map((d) => [d.date, d.start_time, d.end_time])).toEqual([
+                [FAR_DATE, "08:00:00", "12:00:00"],
+                [NEXT_DATE, "08:00:00", "12:00:00"],
+            ])
+            expect(data.attachments).toEqual([file])
+            expect(data.balance).toEqual({ balance: 20, other_pending: 0, available: 20, after: 12 })
+        })
+
+        it("refuses the details to someone who may not read the request", async () => {
+            const id = await makeLeave("sil_leave", { headId: ids.head })
+            const { error } = await rpc("outsider", "approval_time_off_detail", { p_type: "sil_leave", p_record: id })
+            expect(error?.code).toBe("42501")
+        })
+    })
+
     describe("who may read", () => {
         it("the applicant, the routed head and HR read the Approval; others do not", async () => {
             const id = await makeLeave("sil_leave", { headId: ids.head })

@@ -2,11 +2,13 @@ import { render, screen, waitFor } from "@testing-library/react"
 import { setupUser } from "@/test/support"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import toast from "react-hot-toast"
-import { AuthProvider, PROFILE_REFRESH_MS, PROFILE_RETRY_MS, useAuth } from "./AuthContext"
+import { AuthProvider, PROFILE_FIRST_RETRY_MS, PROFILE_REFRESH_MS, PROFILE_RETRY_MS, useAuth } from "./AuthContext"
 import { supabase } from "@/lib/supabase"
 import { markRecoveryActive } from "@/lib/recoveryFlag"
 import { makeEmployee, makeHrEmployee } from "@/test/factories"
 import { disablePushNotifications } from "@/utils/pushNotifications"
+import { http, HttpResponse } from "msw"
+import { server } from "@/test/msw/server"
 
 vi.mock("@/utils/pushNotifications", () => ({ disablePushNotifications: vi.fn(async () => {}) }))
 
@@ -18,10 +20,13 @@ vi.mock("@/utils/pushNotifications", () => ({ disablePushNotifications: vi.fn(as
  * back to the cached profile instead of logging everyone out.
  */
 function Probe() {
-  const { user, isAuthLoading, logout, updateUserPreferences, handleLogin } = useAuth()
+  const { user, isAuthLoading, logout, updateUserPreferences, handleLogin, connectionProblem, retryProfile } =
+    useAuth()
   return (
     <div>
       <span data-testid="loading">{String(isAuthLoading)}</span>
+      <span data-testid="connection-problem">{String(connectionProblem)}</span>
+      <button onClick={() => retryProfile()}>Try again</button>
       <span data-testid="name">{user?.name ?? "anonymous"}</span>
       <span data-testid="is-hr">{String(user?.isHr ?? false)}</span>
       <span data-testid="picture">{user?.picture ?? ""}</span>
@@ -72,6 +77,7 @@ describe("AuthContext", () => {
 
   beforeEach(() => {
     localStorage.clear()
+    sessionStorage.clear()
     vi.spyOn(toast, "error").mockImplementation(() => "id")
     vi.spyOn(toast, "success").mockImplementation(() => "id")
     navigate = stubLocation()
@@ -232,6 +238,139 @@ describe("AuthContext", () => {
 
       await waitFor(() => expect(screen.getByTestId("loading")).toHaveTextContent("false"))
       expect(screen.getByTestId("name")).toHaveTextContent("anonymous")
+    })
+  })
+
+  /**
+   * A slow or unreachable database (statement timeouts on 2026-12-09) is not
+   * an answer about the person. Only "no such live employee" signs them out;
+   * a failed check keeps them signed in, from the saved profile when there is
+   * one, and otherwise behind a "can't reach the server" screen that retries.
+   */
+  describe("a slow or failing database", () => {
+    const BASE_URL = import.meta.env.VITE_SUPABASE_URL
+    let failing
+    beforeEach(() => {
+      failing = true
+      server.use(
+        http.get(`${BASE_URL}/rest/v1/employees`, () =>
+          failing
+            ? HttpResponse.json(
+                { code: "57014", message: "canceling statement due to statement timeout", details: null, hint: null },
+                { status: 500 },
+              )
+            : undefined,
+        ),
+      )
+    })
+    afterEach(() => vi.useRealTimers())
+
+    it("keeps an active employee signed in from the saved profile when the read times out", async () => {
+      makeEmployee({ name: "Ana Reyes", email: "ana@t3ckgroup.test" })
+      localStorage.setItem(
+        "t3ck_user_profile",
+        JSON.stringify({ email: "ana@t3ckgroup.test", name: "Ana Reyes (cached)" }),
+      )
+      const signOut = vi.spyOn(supabase.auth, "signOut")
+      stubAuthState(sessionFor("ana@t3ckgroup.test"))
+
+      renderAuth()
+
+      await waitFor(() => expect(screen.getByTestId("name")).toHaveTextContent("Ana Reyes (cached)"))
+      expect(signOut).not.toHaveBeenCalled()
+      expect(navigate).not.toHaveBeenCalled()
+      expect(sessionStorage.getItem("t3ck_inactive_notice")).toBeNull()
+      expect(screen.getByTestId("connection-problem")).toHaveTextContent("false")
+    })
+
+    it("with no saved profile, keeps the session and shows the connection problem instead", async () => {
+      makeEmployee({ name: "Ana Reyes", email: "ana@t3ckgroup.test" })
+      const signOut = vi.spyOn(supabase.auth, "signOut")
+      stubAuthState(sessionFor("ana@t3ckgroup.test"))
+
+      renderAuth()
+
+      await waitFor(() => expect(screen.getByTestId("connection-problem")).toHaveTextContent("true"))
+      expect(screen.getByTestId("name")).toHaveTextContent("anonymous")
+      expect(signOut).not.toHaveBeenCalled()
+      expect(navigate).not.toHaveBeenCalled()
+    })
+
+    it("signs the person in once Try again reaches the database", async () => {
+      makeEmployee({ name: "Ana Reyes", email: "ana@t3ckgroup.test" })
+      stubAuthState(sessionFor("ana@t3ckgroup.test"))
+      renderAuth()
+      await waitFor(() => expect(screen.getByTestId("connection-problem")).toHaveTextContent("true"))
+
+      failing = false
+      await setupUser().click(screen.getByRole("button", { name: "Try again" }))
+
+      await waitFor(() => expect(screen.getByTestId("name")).toHaveTextContent("Ana Reyes"))
+      expect(screen.getByTestId("connection-problem")).toHaveTextContent("false")
+    })
+
+    it("tries again by itself and signs the person in when the database recovers", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      makeEmployee({ name: "Ana Reyes", email: "ana@t3ckgroup.test" })
+      stubAuthState(sessionFor("ana@t3ckgroup.test"))
+      renderAuth()
+      await waitFor(() => expect(screen.getByTestId("connection-problem")).toHaveTextContent("true"))
+
+      failing = false
+      await vi.advanceTimersByTimeAsync(PROFILE_FIRST_RETRY_MS + 100)
+
+      await waitFor(() => expect(screen.getByTestId("name")).toHaveTextContent("Ana Reyes"))
+      expect(screen.getByTestId("connection-problem")).toHaveTextContent("false")
+    })
+
+    it("keeps an already signed-in person as they are when a later refresh fails", async () => {
+      makeEmployee({ name: "Ana Reyes", email: "ana@t3ckgroup.test" })
+      failing = false
+      const session = sessionFor("ana@t3ckgroup.test")
+      const auth = stubAuthState(session)
+      renderAuth()
+      await waitFor(() => expect(screen.getByTestId("name")).toHaveTextContent("Ana Reyes"))
+      const signOut = vi.spyOn(supabase.auth, "signOut")
+      localStorage.clear()
+
+      failing = true
+      vi.spyOn(Date, "now").mockReturnValue(Date.now() + PROFILE_REFRESH_MS + 1000)
+      auth.emit("TOKEN_REFRESHED", session)
+      await new Promise((r) => setTimeout(r, 50))
+
+      expect(screen.getByTestId("name")).toHaveTextContent("Ana Reyes")
+      expect(screen.getByTestId("connection-problem")).toHaveTextContent("false")
+      expect(signOut).not.toHaveBeenCalled()
+    })
+
+    it("still signs out a deactivated employee", async () => {
+      failing = false
+      makeEmployee({ name: "Former Staff", email: "gone@t3ckgroup.test", is_deleted: true })
+      const signOut = vi.spyOn(supabase.auth, "signOut")
+      stubAuthState(sessionFor("gone@t3ckgroup.test"))
+
+      renderAuth()
+
+      await waitFor(() => expect(signOut).toHaveBeenCalled())
+      expect(sessionStorage.getItem("t3ck_inactive_notice")).toBe("1")
+      expect(screen.getByTestId("connection-problem")).toHaveTextContent("false")
+    })
+
+    it("tells someone signing in about the connection, not that they are not active", async () => {
+      makeEmployee({ name: "Someone", email: "someone@t3ckgroup.test" })
+      stubAuthState(null)
+      renderAuth()
+      await waitFor(() => expect(screen.getByTestId("loading")).toHaveTextContent("false"))
+
+      await setupUser().click(screen.getByRole("button", { name: "Check login" }))
+
+      await waitFor(() => expect(toast.error).toHaveBeenCalled())
+      expect(toast.error).toHaveBeenCalledWith(
+        "We couldn't reach the server to check your account. Check your connection and try again.",
+      )
+      expect(toast.error).not.toHaveBeenCalledWith(
+        "This account is not active in the portal. Ask HR if this is wrong.",
+      )
     })
   })
 

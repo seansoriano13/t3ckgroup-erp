@@ -74,13 +74,6 @@ jobs:
         if: always()
         run: node scripts/schema-lint.mjs
 
-      # ADR 0028: the SOR layout prototype is build-gated. Builds prod and
-      # fails if the bundle has any prototype code; on staging it also fails
-      # once the prototype passes its 2026-12-31 sunset.
-      - name: No prototypes in the prod bundle
-        if: always()
-        run: node scripts/check-no-prototypes.mjs ${{ (github.ref == 'refs/heads/staging' || github.base_ref == 'staging') && '--staging' || '' }}
-
       # The suite talks to a fake Supabase, so no secrets are needed here —
       # .env.test supplies the placeholder values Vite expects.
       - name: Build

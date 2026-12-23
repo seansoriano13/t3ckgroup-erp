@@ -13,9 +13,10 @@ import ActivityBanner from "../components/activity-banner/ActivityBanner";
 
 import { useCalendarFullScreenOn } from "../lib/calendarFullScreen";
 import PageLoading from "@/components/ui/PageLoading";
+import ConnectionProblem from "../components/ConnectionProblem";
 
 export default function AppLayout() {
-  const { user, isAuthLoading } = useAuth();
+  const { user, isAuthLoading, connectionProblem } = useAuth();
   const location = useLocation();
   const calendarFullScreen = useCalendarFullScreenOn();
 
@@ -67,6 +68,10 @@ export default function AppLayout() {
   // Individual pages wrap themselves in ProtectedRoute for role checks, but
   // several never did, and those rendered a nav-less shell that stranded the
   // visitor until they hand-edited the URL back down to the root.
+  // Signed in, but the database could not be reached to read who this is:
+  // keep the session and say so, instead of sending them to the sign-in page.
+  if (!user && connectionProblem) return <ConnectionProblem />;
+
   if (!user) {
     return (
       <Navigate

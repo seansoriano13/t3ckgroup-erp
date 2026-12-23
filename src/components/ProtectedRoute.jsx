@@ -1,6 +1,7 @@
 ﻿import { Navigate, Link } from "react-router";
 import { Lock } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import ConnectionProblem from "./ConnectionProblem";
 import EmptyState from "@/components/ui/EmptyState";
 import { buttonVariants } from "@/components/ui/button";
 
@@ -33,7 +34,7 @@ export default function ProtectedRoute({
   excludeSuperAdmin = false,
   allowLeaveManagers = false,
 }) {
-  const { user, isAuthLoading } = useAuth();
+  const { user, isAuthLoading, connectionProblem } = useAuth();
 
   if (isAuthLoading) {
     return (
@@ -42,6 +43,8 @@ export default function ProtectedRoute({
       </div>
     );
   }
+
+  if (!user && connectionProblem) return <ConnectionProblem />;
 
   //   If not logged in
   if (!user) {
