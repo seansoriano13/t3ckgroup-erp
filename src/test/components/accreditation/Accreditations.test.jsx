@@ -235,3 +235,15 @@ describe("reviewing", () => {
     expect(calls[1][1].p_path.startsWith(`${app.id}/`)).toBe(true)
   })
 })
+
+describe("a file removed by the cleanup job (#1556)", () => {
+  it("shows the paper's file as removed, with nothing to open", async () => {
+    db.internal.rowsOf("accreditations")[0].status = "rejected"
+    db.internal.rowsOf("accreditation_paper_files")[0].removed_at = "2028-01-21T19:30:00.000Z"
+    open(`/purchasing/accreditations/${app.id}`)
+    const permit = await within(await screen.findByRole("dialog")).findByTestId("paper-Mayor's Permit")
+    expect(within(permit).getByText(/File removed/)).toBeInTheDocument()
+    expect(within(permit).queryByRole("button", { name: "Open" })).not.toBeInTheDocument()
+    expect(within(permit).queryByText("permit.pdf")).not.toBeInTheDocument()
+  })
+})
