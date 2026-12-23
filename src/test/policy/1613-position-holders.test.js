@@ -154,7 +154,8 @@ describe("company Position Holders", () => {
                 for (const hidden of ["contractValue", "commissionPool", "commissionableRevenue", "totalCommissionPool"]) {
                     expect(object).not.toHaveProperty(hidden)
                 }
-                if ("amount" in object) expect(object.employee.id).toBe(ids.technical)
+                // Their own share, and since #1903 their department's total.
+                if ("amount" in object) expect([ids.technical, "Operations"]).toContain(object.employee?.id ?? object.name)
             }
         }
         expect(positionOf(one, "Warehouse").holders.map((h) => h.percent)).toEqual([50, 50])
@@ -162,11 +163,12 @@ describe("company Position Holders", () => {
         expect((await dashboard("ordinary")).dealLedger).toEqual([])
     })
 
-    it("give a deleted employee nothing", async () => {
+    it("still show the share of a deleted employee as theirs, and give it to nobody else", async () => {
         await setHolders("superAdmin", "Warehouse", [holder("technical"), holder("logistics")])
         await ok(svc().from("employees").update({ is_deleted: true }).eq("id", ids.logistics), "delete")
         try {
-            expect(amounts(positionOf(await breakdown("superAdmin"), "Warehouse"))).toEqual([[ids.technical, 102.68]])
+            const shares = amounts(positionOf(await breakdown("superAdmin"), "Warehouse"))
+            expect(shares.sort()).toEqual([[ids.logistics, 51.34], [ids.technical, 51.34]].sort())
         } finally {
             await ok(svc().from("employees").update({ is_deleted: false }).eq("id", ids.logistics), "restore")
         }

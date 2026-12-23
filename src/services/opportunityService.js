@@ -2705,7 +2705,7 @@ export const opportunityService = {
     if (existing.sale_type_id) patch.flow_stage_id = await legacyFlowStageFor(existing.sale_type_id, nextStatus);
 
     // Contract Date anchors which dated Commission Rate applies to this
-    // opportunity (see commissionService.getCommissionBreakdownForOpportunity).
+    // opportunity (see commissionService.getSorCommission).
     // Set once, the first time an opportunity reaches Awarded — never
     // overwritten by a later transition, so a rate change afterward can't
     // move an already-priced opportunity's commission figure.

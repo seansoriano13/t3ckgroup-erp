@@ -2046,7 +2046,7 @@ export function stubIpasRpcs({
     if (!superAdmin) refuse("42501", "ipas_set_signer_list: only a Super Admin changes who is on a sign-off list")
     const listKey = args.p_list_key
     const keys = ["s1_approved", "s3_approved", "s6_approved", "s7_received", "s7_noted", "s7_checked", "s7_approved", "payers", "request_approvers"]
-    keys.push("transmittal_warehouse", "transmittal_technical", "transmittal_logistics", "transmittal_check_by")
+    keys.push("transmittal_warehouse", "transmittal_technical", "transmittal_logistics", "transmittal_check_by", "commission_final_approvers")
     if (!keys.includes(listKey)) {
       refuse("22023", `ipas_set_signer_list: ${listKey} isn't a sign-off list`)
     }
@@ -2062,6 +2062,10 @@ export function stubIpasRpcs({
     const rows = rowsOf("ipas_signer_lists")
     for (const id of removed) rows.splice(rows.findIndex((l) => l.list_key === listKey && l.employee_id === id), 1)
     for (const id of added) insertRow("ipas_signer_lists", { list_key: listKey, employee_id: id })
+    // Commission Final Approvers (#1901): each at the place their position in the list gives.
+    if (listKey === "commission_final_approvers") {
+      for (const row of rows.filter((l) => l.list_key === listKey)) row.place = args.p_employee_ids.indexOf(row.employee_id) + 1
+    }
     for (const id of removed) {
       insertRow("ipas_signer_list_log", { list_key: listKey, employee_id: id, action: "removed", actor_id: actorId })
     }

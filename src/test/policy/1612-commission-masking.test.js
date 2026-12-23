@@ -2,12 +2,13 @@
  * Privacy Masking is done by the database (#1612, ADR 0065).
  *
  * Full view: Super Admin, the Commission Management list, Finance access.
- * Everyone else gets their own amounts and the percentages; every other amount
- * is an absent key.
+ * Everyone else gets their own amounts, their department's total and the percentages; every other
+ * amount is an absent key.
  *
  * The cast on one CP SOR of 125,000:
  *   superAdmin, finance, checkByTwo (on the list)  -> full view
- *   dealOwner, support, head (director)            -> own share only
+ *   dealOwner, support                            -> own share and the Sales total
+ *   head (director)                               -> also each person in Sales
  *   ordinary (department "Finance & Accounting", no Finance access) -> normal
  *   outsider                                       -> no share
  */
@@ -135,7 +136,7 @@ describe("normal view", () => {
         ["head", 77.01, 15],
     ]
 
-    it.each(cases)("%s gets their own amount and the percentages only", async (key, amount, percent) => {
+    it.each(cases)("%s gets their own amount, their department's total and the percentages", async (key, amount, percent) => {
         const data = await dashboard(key)
         const { data: one, error } = await breakdown(key)
         expect(error).toBeNull()
@@ -144,8 +145,12 @@ describe("normal view", () => {
             expect(payload.fullView).toBe(false)
             const objects = objectsIn(payload)
             for (const object of objects) for (const hidden of HIDDEN_KEYS) expect(object).not.toHaveProperty(hidden)
-            // An amount sits only on the viewer's own share.
-            for (const object of objects.filter((o) => "amount" in o)) expect(object.employee.id).toBe(ids[key])
+            // An amount sits only on the viewer's own share and their department's total; the Sales
+            // Director (head) also sees each person in Sales (#1903, 1903-commission-view-levels.test.js).
+            for (const object of objects.filter((o) => "amount" in o)) {
+                if (object.employee) expect(key === "head" ? [ids.dealOwner, ids.support, ids.head] : [ids[key]]).toContain(object.employee.id)
+                else expect(object.name).toBe("Sales")
+            }
         }
 
         const mine = one.salesRoleShares.find((s) => s.employee.id === ids[key])
@@ -155,7 +160,7 @@ describe("normal view", () => {
 
         const deal = data.dealLedger.find((d) => d.id === sorId)
         expect(deal.salesRoleShares.find((s) => s.employee.id === ids[key]).percent).toBe(percent)
-        expect(data.salesEmployees.map((e) => e.employeeId)).toEqual([ids[key]])
+        expect(data.salesEmployees.map((e) => e.employeeId).sort()).toEqual((key === "head" ? [ids.dealOwner, ids.support, ids.head] : [ids[key]]).sort())
         expect(data.salesEmployees[0]).not.toHaveProperty("totalContractValue")
         for (const d of data.dealLedger) expect(d.salesRoleShares.some((s) => s.employee.id === ids[key])).toBe(true)
     })
@@ -169,11 +174,22 @@ describe("normal view", () => {
         expect(data).not.toHaveProperty("totalCommissionPool")
     })
 
-    it("refuses the breakdown of an SOR the person has no share in and cannot open", async () => {
+    it("gives the breakdown of a won SOR without a single amount to anyone with no share, and refuses one with no Contract Date", async () => {
+        // Every employee may see a won SOR's commission since #1905 (1905-won-projects.test.js).
         for (const key of ["ordinary", "outsider", "hr"]) {
             const { data, error } = await breakdown(key)
-            expect(data, key).toBeNull()
-            expect(error.code, key).toBe("42501")
+            expect(error, key).toBeNull()
+            for (const object of objectsIn(data)) for (const hidden of [...HIDDEN_KEYS, "amount"]) expect(object, key).not.toHaveProperty(hidden)
+        }
+        await ok(svc().from("sales_opportunities").update({ contract_date: null }).eq("id", sorId), "no Contract Date")
+        try {
+            for (const key of ["ordinary", "outsider", "hr"]) {
+                const { data, error } = await breakdown(key)
+                expect(data, key).toBeNull()
+                expect(error.code, key).toBe("42501")
+            }
+        } finally {
+            await ok(svc().from("sales_opportunities").update({ contract_date: "2026-02-10" }).eq("id", sorId), "back")
         }
     })
 
@@ -212,32 +228,58 @@ describe("reading directly", () => {
         expect(rows.filter((r) => r.anon).map((r) => r.proname)).toEqual([])
         expect(rows.filter((r) => r.signed_in).map((r) => r.proname).sort()).toEqual(
             [
+                "commission_agree_kpi_keep",
                 "commission_answer_dispute",
-                "commission_approve_release",
+                "commission_answer_kpi_question",
+                "commission_answer_negligence_case",
                 "commission_confirm_receipt",
                 "commission_create_release",
                 "commission_dashboard",
                 "commission_delete_computation",
+                "commission_draft_not_regular",
+                "commission_file_negligence_case",
                 "commission_follow_up_releases",
                 "commission_full_view",
+                "commission_kpi_access",
+                "commission_kpi_score",
+                "commission_kpi_scores",
                 "commission_line_release",
                 "commission_mark_released",
+                "commission_negligence_case",
+                "commission_negligence_cases",
+                "commission_negligence_file_readable",
                 "commission_person",
+                "commission_person_employment",
+                "commission_propose_kpi_keep",
+                "commission_question_kpi_score",
                 "commission_release",
                 "commission_release_card",
                 "commission_release_confirmations",
                 "commission_release_readiness",
                 "commission_releases",
+                "commission_sales_target",
                 "commission_save_computation",
                 "commission_set_adjustment",
+                "commission_set_cut_start",
+                "commission_set_grade_points",
+                "commission_set_kpi_bands",
+                "commission_set_kpi_score",
                 "commission_set_line_aside",
+                "commission_set_manager_position",
+                "commission_set_negligence_rates",
                 "commission_set_position_holders",
+                "commission_set_release_cutoff",
+                "commission_set_sales_target",
+                "commission_set_sales_target_bands",
                 "commission_set_sor_departments",
                 "commission_sor_breakdown",
                 "commission_sor_conditions",
+                "commission_sor_view",
                 "commission_task_summary",
                 "commission_tick_condition",
                 "commission_undo_condition",
+                "commission_withdraw_negligence_case",
+                "commission_won_projects",
             ],
         )
     })

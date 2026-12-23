@@ -1,11 +1,13 @@
 import { ArrowUpRight } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { cn } from "@/lib/utils";
 
 /**
  * The record's headline numbers, the only place they show on the page. A stat
- * is `{ key, label, value, sub?, tone?, onOpen? }`; one with `onOpen` is a
+ * is `{ key, label, value, sub?, tone?, help?, onOpen? }`; `help` is hover text
+ * on the value, one with `onOpen` is a
  * button that opens the section it comes from. `tone` "warning" paints the
  * value in the warning colour. Values may wrap at narrow widths but never
  * overflow their column. The divider under the strip separates it from what
@@ -18,8 +20,10 @@ export default function NumbersStrip({ stats }) {
       {stats.map((stat) => {
         const value = (
           <span
+            tabIndex={stat.help ? 0 : undefined}
             className={cn(
               "mt-0.5 block max-w-full min-w-0 font-mono text-lg font-semibold tracking-tight tabular-nums break-words",
+              stat.help && "rounded-sm underline decoration-dotted decoration-1 underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
               stat.tone === "warning" ? "text-amber-11" : "text-foreground",
             )}
           >
@@ -44,7 +48,7 @@ export default function NumbersStrip({ stats }) {
             ) : (
               <div className="flex flex-col items-start">
                 <span className="text-xs text-muted-foreground">{stat.label}</span>
-                {value}
+                {stat.help ? <Tooltip content={stat.help}>{value}</Tooltip> : value}
                 {stat.sub && <span className="block text-xs text-muted-foreground">{stat.sub}</span>}
               </div>
             )}

@@ -9,7 +9,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest"
 import { ids, clientFor, ensureCastLoaded } from "./support/cast.js"
 import { serviceClient, sql } from "./support/stack.js"
 import { makeSor, MARKER } from "./support/rows.js"
-import { ok, useCommissionSetup } from "./support/commission.js"
+import { approveWholeRelease, clearFinalApproval, ok, useCommissionSetup } from "./support/commission.js"
 import { purgeEngine } from "./support/approvalContract.js"
 
 const svc = () => serviceClient()
@@ -98,6 +98,7 @@ afterAll(async () => {
     await svc().from("ipas_signer_lists").delete().eq("list_key", LIST)
     await restore()
     await purgeEngine("commission_line")
+    await clearFinalApproval()
 })
 
 const mineOf = (data, scope, id) => data[scope].find((s) => s.id === id)
@@ -119,7 +120,7 @@ describe("the release window rounds as the person's card does", () => {
         expect(figures.unassignedAmount).toBe(410.72)
 
         await done(call("checkByTwo", "approval_answer", { p_type: "commission_line", p_record: line.id, p_step: "approve", p_answer: "approved" }))
-        await done(call("checkByTwo", "commission_approve_release", { p_release_id: releaseId }))
+        await approveWholeRelease(releaseId)
         await done(call("finance", "commission_mark_released", { p_release_id: releaseId, p_reference: "CHK-1", p_released_on: "2026-05-15" }))
         expect((await done(call("dealOwner", "commission_release_card", { p_release_id: releaseId }))).total).toBe(275.18)
     })

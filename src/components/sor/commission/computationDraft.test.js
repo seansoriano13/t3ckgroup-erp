@@ -25,6 +25,8 @@ const base = {
   holders: [
     { positionId: "p1", name: "Demo HR", percent: null },
     { positionId: "p1", name: "Demo Former", percent: null, removed: true },
+    { positionId: "p1", name: "Demo Past", percent: null, endsOn: "2020-01-01" },
+    { positionId: "p1", name: "Demo Upcoming", percent: null, startsOn: "2999-01-01" },
     { positionId: "p2", name: "Uneven One", percent: 70 },
     { positionId: "p2", name: "Uneven Two", percent: 30 },
   ],
@@ -32,7 +34,7 @@ const base = {
 const names = (draft, department, part) => draft.departments[department].parts[part].names;
 
 describe("a new computation", () => {
-  it("starts from the company's rates, shares and Position Holders", () => {
+  it("starts from the company's rates, shares and today's Position Holders", () => {
     const draft = blankDraft(base);
     expect(draft).toMatchObject({ contractValue: "", vatPercent: "12", withholdingPercent: "8", poolPercent: "1", projectType: "CP" });
     expect(draft.departments[0].parts.map((p) => [p.key, p.percent])).toEqual([["deal_owner", 60], ["supporting_salesperson", 20], ["sales_director", 20]]);

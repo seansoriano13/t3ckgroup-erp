@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check } from "lucide-react";
 import toast from "react-hot-toast";
+import { cn } from "@/lib/utils";
 import { commissionService } from "../../../services/commissionService";
 import { approvalService } from "../../../services/approvalService";
 import ApprovalYourMove from "../../approval/ApprovalYourMove";
@@ -10,7 +11,10 @@ import { formatPHP } from "../../../constants/sor";
 import { Button } from "../../ui/button";
 import ConfirmDialog from "../../ui/ConfirmDialog";
 import { Input } from "../../ui/input";
-import { formatContractDate, formatDay as day, formatPercent, partLabel } from "./commissionView";
+import { Tooltip } from "../../ui/Tooltip";
+import WarningLine from "../../ui/WarningLine";
+import { actorName, cutName, employmentLabel, formatContractDate, formatDay as day, formatPercent, partLabel, roundingNote } from "./commissionView";
+import { useNotRegular } from "./useNotRegular";
 
 const ASIDE = {
   held_back: { label: "Hold back", done: "Held back", says: "The line leaves this release and joins the next draft. It cannot be brought back to this one." },
@@ -87,17 +91,59 @@ function Ask({ ask, line, onClose }) {
   );
 }
 
-function Fact({ label, value }) {
+function Fact({ label, value, help }) {
+  const figure = <dd tabIndex={help ? 0 : undefined} className={cn("font-mono tabular-nums text-foreground", help && "w-fit rounded-sm underline decoration-dotted underline-offset-2 outline-none focus-visible:ring-2 focus-visible:ring-ring/50")}>{value}</dd>;
   return (
     <div>
       <dt className="text-muted-foreground">{label}</dt>
-      <dd className="font-mono tabular-nums text-foreground">{value}</dd>
+      {help ? <Tooltip content={help}>{figure}</Tooltip> : figure}
     </div>
   );
 }
 
-function Person({ person, canManage, onAsk }) {
-  const { employee, parts, amount, releaseAmount, adjustment } = person;
+/** Kept for their status on an Approved release; on a Draft, what happens if it stays as it is (#1902). */
+function StatusNote({ person, warning, regularOn }) {
+  if (person.parts.length === 0) return null;
+  if (person.notRegular) {
+    const { keptAmount } = person.notRegular;
+    return (
+      <div title={`Status that day: ${employmentLabel(person.notRegular)}`}>
+        <WarningLine>Kept by the company: not Regular on {formatContractDate(regularOn)} ({formatPHP(keptAmount)})</WarningLine>
+      </div>
+    );
+  }
+  if (!warning) return null;
+  return <WarningLine>{employmentLabel(warning)}. {warning.removed ? "The company keeps their share." : "Not paid unless they are Regular when the release is approved."}</WarningLine>;
+}
+
+/** What was taken off, in the order it applies, each from what the one before left (#1908). StatusNote says the last one, not Regular. */
+function Cuts({ person }) {
+  const cuts = (person.cuts ?? []).filter((cut) => cut.key !== "not_regular");
+  if (cuts.length === 0) return null;
+  const { adjustment, amount, parts } = person;
+  return (
+    <ul aria-label={`Cuts of ${person.employee.name}`} className="space-y-1 text-xs text-amber-11">
+      {parts.length > 1 && (
+        <li className="flex justify-between gap-2 text-muted-foreground">
+          <span>Before cuts</span>
+          <span className="font-mono tabular-nums">{formatPHP(amount)}</span>
+        </li>
+      )}
+      {cuts.map((cut, i) => (
+        <li key={i} className="flex justify-between gap-2">
+          <span className="min-w-0 break-words">
+            {cut.key === "adjustment" && adjustment ? `${formatPercent(cut.percent)} off · ${adjustment.by?.name}, ${day(adjustment.at)}: ${cut.reason}` : `${cutName(cut)} off · ${cut.reason}`}
+            {cut.detail?.review && ` Reason: ${cut.detail.review.reason}`}
+          </span>
+          <span className="shrink-0 font-mono tabular-nums">−{formatPHP(cut.amount)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Person({ person, warning, regularOn, canManage, onAsk }) {
+  const { employee, parts, releaseAmount, adjustment } = person;
   return (
     <li aria-label={employee.name} className="space-y-1 py-2.5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -111,11 +157,8 @@ function Person({ person, canManage, onAsk }) {
         </p>
       ))}
       {parts.length === 0 && <p className="text-xs text-muted-foreground">No share on this SOR any more.</p>}
-      {adjustment && (
-        <p className="text-xs text-amber-11">
-          {formatPercent(adjustment.percent)} off · {adjustment.by?.name}, {day(adjustment.at)}: {adjustment.reason} (was {formatPHP(amount)})
-        </p>
-      )}
+      <Cuts person={person} />
+      <StatusNote person={person} warning={warning} regularOn={regularOn} />
       {canManage && (
         <div className="flex flex-wrap justify-end gap-2">
           {adjustment && (
@@ -133,9 +176,10 @@ function Person({ person, canManage, onAsk }) {
 }
 
 /** One line of a release: its figures and every person's share, with the Draft's line actions. */
-export default function ReleaseLine({ line, canManage }) {
+export default function ReleaseLine({ line, canManage, isDraft }) {
   const queryClient = useQueryClient();
   const [ask, setAsk] = useState(null);
+  const notRegular = useNotRegular({ enabled: isDraft }).data;
   const approve = useMutation({
     // The fingerprint of the figures on screen: the database refuses if they have moved since.
     mutationFn: () =>
@@ -150,7 +194,7 @@ export default function ReleaseLine({ line, canManage }) {
     <div className="space-y-0.5 text-xs text-muted-foreground">
       {line.history.map((h) => (
         <p key={`${h.action}-${h.at}`}>
-          {day(h.at)} · {h.by?.name ?? "System"} · {HISTORY[h.action]?.(h.detail) ?? h.action}
+          {day(h.at)} · {actorName(h.by)} · {HISTORY[h.action]?.(h.detail) ?? h.action}
           {h.reason && `: ${h.reason}`}
         </p>
       ))}
@@ -177,7 +221,7 @@ export default function ReleaseLine({ line, canManage }) {
           <dl className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
             <Fact label="Contract value" value={formatPHP(line.contractValue)} />
             <Fact label="Commissionable Revenue" value={formatPHP(line.commissionableRevenue)} />
-            <Fact label="Commission Pool" value={formatPHP(line.commissionPool)} />
+            <Fact label="Commission Pool" value={formatPHP(line.commissionPool)} help={roundingNote(line.rounding, "pool")} />
             <Fact label="Fully collected" value={formatContractDate(line.collectedOn)} />
             <Fact label="Kept by company" value={formatPHP(line.keptByCompany)} />
             <Fact label="Not assigned" value={formatPHP(line.unassignedAmount)} />
@@ -187,7 +231,14 @@ export default function ReleaseLine({ line, canManage }) {
           )}
           <ul className="divide-y divide-border/60">
             {line.people.map((person) => (
-              <Person key={person.employee.id} person={person} canManage={canChange} onAsk={setAsk} />
+              <Person
+                key={person.employee.id}
+                person={person}
+                warning={isDraft ? notRegular?.people.find((p) => p.employee.id === person.employee.id) : undefined}
+                regularOn={line.regularOn}
+                canManage={canChange}
+                onAsk={setAsk}
+              />
             ))}
           </ul>
         </>
@@ -197,10 +248,10 @@ export default function ReleaseLine({ line, canManage }) {
         type={APPROVAL}
         recordId={line.id}
         busy={approve.isPending}
-        lines={LINES}
+        lines={isDraft ? { ...LINES, done: "Approved. Its shares are fixed. The cuts are fixed when the whole release is approved." } : LINES}
         answerWord={{ approved: "Approved" }}
         movesAt={(_step, move) => [
-          move("approve", Check, "Approve line", "approve", "Keeps a fixed copy of these figures.", () => approve.mutate(), line.unrated),
+          move("approve", Check, "Approve line", "approve", "Keeps a fixed copy of these shares and rates.", () => approve.mutate(), line.unrated),
         ]}
       />
       {canChange && (

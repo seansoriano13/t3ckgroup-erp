@@ -12,16 +12,23 @@ import ConfirmDialog from "../../ui/ConfirmDialog";
 import { Input } from "../../ui/input";
 import { TablePager } from "../../ui/TablePager";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ui/table";
-import { RELEASE_STATUS, releaseCoverage, releaseName } from "./commissionView";
+import { CUTOFF_HELP, CYCLE_HELP, RELEASE_STATUS, formatContractDate, releaseCycle, releaseName } from "./commissionView";
 import FollowUpReleases from "./FollowUpReleases";
 import { Segmented } from "./parts";
+import NotRegularList from "./NotRegularList";
 import ReleaseWindow from "./ReleaseWindow";
+import { refreshCommission } from "./refreshCommission";
 
 const KINDS = [
   { value: "may", label: "May" },
   { value: "november", label: "November" },
   { value: "catch_up", label: "2026 catch-up" },
 ];
+
+const joins = (kind) =>
+  kind === "catch_up"
+    ? "Every ready SOR collected by December 31, 2026 joins the draft, whatever its Contract Date."
+    : "Every ready SOR with a Contract Date in its cycle or earlier, collected by its cut-off, joins the draft. You can move the cut-off afterwards.";
 
 function NewRelease({ releases, open, onOpenChange, onMade }) {
   const queryClient = useQueryClient();
@@ -33,7 +40,7 @@ function NewRelease({ releases, open, onOpenChange, onMade }) {
     mutationFn: () => commissionService.createRelease(kind, kind === "catch_up" ? null : Number(year)),
     onSuccess: onMade,
     onError: (err) => toast.error(err.message),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ["commissionReleases"] }),
+    onSettled: () => refreshCommission(queryClient, "release"),
   });
 
   return (
@@ -41,7 +48,7 @@ function NewRelease({ releases, open, onOpenChange, onMade }) {
       open={open}
       onOpenChange={onOpenChange}
       title="New release"
-      description="Every ready SOR collected by the end of its coverage joins the draft."
+      description={joins(kind)}
       confirmLabel="Make draft"
       confirmDisabled={kind !== "catch_up" && !/^\d{4}$/.test(year)}
       onConfirm={() => make.mutate()}
@@ -92,7 +99,13 @@ export default function ReleaseList() {
 
   if (error) return <p className="text-sm text-muted-foreground">Couldn&apos;t load the releases.</p>;
   if (!data) return null;
-  if (!data.canSee) return <FollowUpReleases />;
+  if (!data.canSee)
+    return (
+      <>
+        <NotRegularList />
+        <FollowUpReleases />
+      </>
+    );
 
   return (
     <section aria-label="Releases" className="space-y-3">
@@ -113,7 +126,8 @@ export default function ReleaseList() {
             <TableHeader>
               <TableRow>
                 <TableHead phone="title">Release</TableHead>
-                <TableHead>Coverage</TableHead>
+                <TableHead title={CYCLE_HELP}>Cycle</TableHead>
+                <TableHead title={CUTOFF_HELP}>Cut-off</TableHead>
                 <TableHead>SORs</TableHead>
                 <TableHead>State</TableHead>
               </TableRow>
@@ -122,7 +136,8 @@ export default function ReleaseList() {
               {paging.rows.map((r) => (
                 <TableRow key={r.id} onClick={() => open(r.id)} className="cursor-pointer">
                   <TableCell className="font-medium text-foreground">{releaseName(r)}</TableCell>
-                  <TableCell className="text-muted-foreground">{releaseCoverage(r)}</TableCell>
+                  <TableCell className="text-muted-foreground">{releaseCycle(r)}</TableCell>
+                  <TableCell className="tabular-nums text-muted-foreground">{formatContractDate(r.collectionCutoff)}</TableCell>
                   <TableCell className="tabular-nums text-muted-foreground">{r.lineCount}</TableCell>
                   <TableCell>
                     <StatusBadge {...RELEASE_STATUS[r.status]} />

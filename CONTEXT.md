@@ -335,7 +335,7 @@ Standalone tables holding the names and allocation percentages the Commission Po
 _Avoid_: Department, Position, Role (when meaning the employee-record fields)
 
 **Position Holder**:
-An employee named as holding a Commission Position. Set once per person, with the days it started and ended, and used on every SOR whose Contract Date falls in them, unless one SOR names someone else for it. Several holders of one Position split its share evenly unless other percentages are typed.
+An employee named as holding a Commission Position. Set once per person, with the days it started and ended, and used on every SOR whose Contract Date falls in them, unless one SOR names someone else for it. Several holders of one Position split its share evenly unless other percentages are typed. The holder of a Commission Department's **manager position**, which a Super Admin marks on the Formula tab, is its head for commission; Sales has none, since its head is the Sales Director named on the SOR.
 _Avoid_: Assignee, Member
 
 **Commission Split**:
@@ -363,7 +363,7 @@ One commission worked out by hand on the Computation tab for a contract that may
 _Avoid_: Calculator, Voucher, Statement
 
 **My commission**:
-One person's own commission page: their Releases, their Commission Shares per SOR and their task summary, with only that person's amounts. A full viewer may open anyone's. Not the Commission page, which adds up commission across SORs.
+One person's own commission page: their Releases, their Commission Shares per SOR and their task summary, with only that person's amounts and their Commission Department's total. A full viewer may open anyone's. Not the Commission page, which adds up commission across SORs.
 _Avoid_: Commission Dashboard, Person Dashboard
 
 **Realized Commission Pool**:
@@ -375,10 +375,14 @@ The estimated future Commission Pool derived from pipeline opportunities before 
 _Avoid_: Forecasted Bonus, Unearned Pool
 
 **Privacy Masking**:
-What a standard employee may see of commission: their own peso amount per SOR and per Commission Release, and their Commission Department's total; never a contract value, a pool total, or a co-worker's amount. A head, meaning the holder of their Commission Department's manager position (the Sales Director for Sales), also sees each person in it. Percentages may show, since the policy publishes them. Super Admin, Management (the **Commission Management list**) and Finance & Accounting (Finance access, not a department name) see everything. The database leaves the other amounts out of the data (ADR 0065).
+What a standard employee may see of commission: their own peso amount per SOR and per Commission Release, and their Commission Department's total; never a contract value, a pool total, or a co-worker's amount. A head, meaning the holder of their Commission Department's manager position (the Sales Director for Sales), also sees each person in it. Percentages may show, since the policy publishes them. Super Admin, Management (the **Commission Management list**), the **Commission Final Approvers** and Finance & Accounting (Finance access, not a department name) see everything. The database leaves the other amounts out of the data (ADR 0065).
 
 **Commission Management list**:
 The approver list of who counts as Management for commission. A Super Admin edits it in Settings > Approvers. It gives no other right.
+
+**Commission Final Approvers**:
+The approver list of exactly two people who both approve a whole Commission Release, in any order. Each has a place: the first decides scores and Negligence Cases, the second joins where two are needed. A Super Admin edits it in Settings > Approvers, but nobody, not even a Super Admin, approves in their place. They see every commission figure; it gives no other right.
+_Avoid_: Signatories, Management approvers
 
 **Commission Cycle**:
 Half of the commission year, like a school semester: 1 April to 30 September, released in November, and 1 October to 31 March, released in May. An SOR belongs to the cycle its Contract Date falls in, whenever the client pays.
@@ -401,11 +405,11 @@ An employee's own confirmation that they got their amount from a Released Commis
 _Avoid_: Proof of Payment, Receipt
 
 **KPI Score**:
-One person's result for a Commission Cycle, out of 100: half from the grades on their tasks and Group Tasks, half from marking their part of a Group Task done by its Due Date (an ordinary task has no due date). The policy's table turns it into the part of their commission they get. A release uses one score per person, from the latest finished cycle. 201 gives a head's score, and anyone's with too few grades, with a reason. The person may question it for 7 days after the cycle ends, and 201 may change it with a reason the person can read.
+One person's result for a Commission Cycle, out of 100: half from the grades on their tasks and Group Tasks, half from marking their part of a Group Task done by its Due Date (an ordinary task has no due date). The policy's **KPI table**, typed on the Formula tab, turns it into the part of their commission they get; for a score in its lowest row 101 and 201 agree on a percentage, with a reason. A release uses one score per person, from the latest finished cycle. No score cuts anything before the cycle that starts on the day set there, 1 April 2027 at first. 201 gives a head's score, and anyone's with too few grades, with a reason. The person may question it for 7 days after the cycle ends, and 201 may change it with a reason the person can read.
 _Avoid_: Rating, Performance grade, Grade (that is one task's)
 
 **Negligence Case**:
-A recorded fault on one SOR that takes a part off the commission of the person at fault, on that SOR only, at the rate of their Commission Department for its level (Minor, Moderate, Major, Critical). It names the whole department only when 101 and 201 find that no one person is to blame. A head or HR files it with proof, the person has 5 days to answer, and 201 decides; a Critical one also needs 101. One found after the commission was paid is taken from that person's next release, never asked back in cash.
+A recorded fault on one SOR that takes a part off the commission of the person at fault, on that SOR only, at the rate of their Commission Department for its level (Minor, Moderate, Major, Critical), typed on the Formula tab. It names the whole department only when 101 and 201 find that no one person is to blame. A head or HR files it with proof, the person has 5 days to answer, and 201 decides; a Critical one also needs 101. One decided after the commission was paid is taken from that person's next release, down to zero, with the rest dropped, and never asked back in cash. Only a fault on or after the day cuts start counts.
 _Avoid_: Penalty (alone), Violation, Offense
 
 **Warranty Hold** (on paper, "Retention"):
@@ -413,14 +417,14 @@ The part of a contract the client keeps back until the warranty ends. An SOR cou
 _Avoid_: Retention (alone: it is also a Stage), Commission retention
 
 **Sales Target Deduction**:
-The part taken off every Sales share in the May release when the company misses its yearly sales target, counted once a year on 31 March by Contract Date. Retail sales count toward neither the target nor commission.
+The part taken off every Sales share in the May release when the company misses its yearly sales target, counted once a year from 1 April to 31 March by Contract Date. The result is the contract value sold as a percentage of the target, rounded down to a whole percent, and the policy's **deduction table** says what each result below 100% takes off. Both are typed on the Formula tab. Late sales count until that May release is approved. Retail sales count toward neither the target nor commission. Sales sees the percentage, and only the full view the amounts.
 _Avoid_: Quota penalty, Sales quota
 
 **Commission Adjustment**:
-A percentage and a reason Management types onto a draft Commission Release line, for KPI eligibility, a sales quota deduction or a negligence penalty.
+A percentage and a reason Management types onto a draft Commission Release line, for what no other cut covers. It is the last **cut**: KPI Score, Sales Target Deduction, Negligence Case, then this, each taken from what the one before left. What is cut stays with the company, and the cuts are fixed when the whole release is approved.
 _Avoid_: Deduction (alone), Penalty (alone)
 
-Out of scope for now: retention by project class, the yearly sales target, automatic KPI / quota / penalty rules, and any bank transfer.
+Out of scope for now: retention by project class, and any bank transfer.
 
 ### SORS Flow
 

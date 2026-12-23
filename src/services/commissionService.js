@@ -216,7 +216,7 @@ async function saveDepartmentAllocations(departments, actorId) {
 async function getPositions(departmentId) {
   const { data, error } = await supabase
     .from("commission_positions")
-    .select("id, name, allocation_percent")
+    .select("id, name, allocation_percent, is_manager")
     .eq("department_id", departmentId)
     .order("name", { ascending: true });
   if (error) throw error;
@@ -225,6 +225,7 @@ async function getPositions(departmentId) {
     id: position.id,
     name: position.name,
     allocationPercent: Number(position.allocation_percent),
+    isManager: position.is_manager === true,
   }));
 }
 
@@ -274,6 +275,15 @@ async function savePositionAllocations(departmentId, positions, actorId) {
 }
 
 /**
+ * Marks one Commission Position as its department's manager position, whose holder is the head (#1903), or
+ * none with `positionId` null. The database takes it from a Super Admin only and records the change.
+ */
+async function setManagerPosition(departmentId, positionId) {
+  const { error } = await supabase.rpc("commission_set_manager_position", { p_department_id: departmentId, p_position_id: positionId });
+  if (error) throw error;
+}
+
+/**
  * Replaces the Commission Split percentages for one Project Type. Validates
  * the percentages sum to 100 before writing anything. Restricted to a Sales
  * Director (see isSalesDirector) or Super Admin.
@@ -297,13 +307,27 @@ async function saveSplitsForProjectType(projectType, splits, actorId) {
 }
 
 /**
- * One SOR's commission, worked out by the database (ADR 0065): Commissionable
- * Revenue, the Pool, the Department split and the Sales role split, with only
- * the amounts the caller may see. `fullView` says which view came back; in the
- * normal view every other amount is an absent key.
+ * Everything about one SOR's commission (#1904), for whoever can open the SOR or has a share on it, and for
+ * every employee once it is won (#1905), with only the amounts the caller may see (ADR 0065): what names it (`sor`), the dates, the
+ * `schedule` (its cycle and release), the
+ * Release `conditions`, the caller's own amount (`mine`, null with no share) and the `split`: the rates,
+ * the departments and every share. `split.fullView` says which view came back; in the normal view every
+ * other amount is an absent key. A share the caller may see has its `amount`, what is `paid` and its `cuts`.
  */
-async function getCommissionBreakdownForOpportunity(opportunityId) {
-  const { data, error } = await supabase.rpc("commission_sor_breakdown", { p_opportunity_id: opportunityId });
+async function getSorCommission(opportunityId) {
+  const { data, error } = await supabase.rpc("commission_sor_view", { p_opportunity_id: opportunityId });
+  if (error) throw error;
+
+  return data;
+}
+
+/**
+ * The projects the company has won (#1905), for every employee, one page at a time and newest PO date first:
+ * `rows` with what names each, its dates, `schedule` and the caller's own amount (`mine`, null with no share),
+ * and the `total` that match. `contractValue` and `commissionPool` are there for the full view only.
+ */
+async function getWonProjects({ search = "", page = 1, pageSize = 25 } = {}) {
+  const { data, error } = await supabase.rpc("commission_won_projects", { p_search: search || null, p_page: page, p_page_size: pageSize });
   if (error) throw error;
 
   return data;
@@ -312,7 +336,8 @@ async function getCommissionBreakdownForOpportunity(opportunityId) {
 /**
  * The Commission Dashboard's figures, added up by the database for the caller
  * (ADR 0065). Without the full view the ledger holds only the SORs they have a
- * share on, and no total of anyone else's money.
+ * share on, and no money but their own, their department's total and, for a head,
+ * that of each person in it.
  */
 async function getCommissionDashboardData({
   scope = "REALIZED",
@@ -330,12 +355,14 @@ async function getCommissionDashboardData({
 
 /**
  * Position Holders (#1613): the company set, or one SOR's own set. `percent`
- * is null where the holders split the Position evenly.
+ * is null where the holders split the Position evenly. A company holder has the
+ * days they hold it (#1900), null for "from the beginning" and "still holding":
+ * the list has past and upcoming holders too.
  */
 async function getPositionHolders(opportunityId = null) {
   const query = supabase
     .from("commission_position_holders")
-    .select("position_id, employee_id, percent, employee:employees(name, is_deleted)");
+    .select("position_id, employee_id, percent, starts_on, ends_on, employee:employees(name, is_deleted)");
   const { data, error } = await (opportunityId
     ? query.eq("opportunity_id", opportunityId)
     : query.is("opportunity_id", null));
@@ -348,12 +375,15 @@ async function getPositionHolders(opportunityId = null) {
       name: row.employee?.name ?? "Former employee",
       removed: row.employee?.is_deleted === true,
       percent: row.percent == null ? null : Number(row.percent),
+      startsOn: row.starts_on ?? null,
+      endsOn: row.ends_on ?? null,
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /**
- * Replaces one Position's holders, for the company or for one SOR. An empty
+ * Replaces one Position's holders, for the company (each with `startsOn` and
+ * `endsOn`) or for one SOR (no days). An empty
  * list removes them. The database decides who may (Super Admin; for an SOR
  * also the Commission Management list) and records the change.
  */
@@ -402,7 +432,11 @@ async function undoReleaseCondition(opportunityId, condition, reason) {
   if (error) throw error;
 }
 
-/** Where the SORs with a Contract Date stand: `scope` "all", or "mine" for an Operations Position Holder. */
+/**
+ * Where the SORs with a Contract Date stand: `scope` "all", or "mine" for an Operations Position Holder.
+ * With "all", each row also has its `cycleStart`/`cycleEnd`, the `release` it is on or will join, and
+ * why it is `waiting` (conditions, cycle, collected_late, held_back; #1899).
+ */
 async function getReleaseReadiness() {
   const { data, error } = await supabase.rpc("commission_release_readiness");
   if (error) throw error;
@@ -431,17 +465,17 @@ async function getLineRelease(lineId) {
   return data;
 }
 
-/** Approves the whole release once no line is waiting; nothing on it changes afterwards. */
-async function approveRelease(releaseId) {
-  const { error } = await supabase.rpc("commission_approve_release", { p_release_id: releaseId });
-  if (error) throw error;
-}
-
 /** Makes a Draft: `kind` is may, november or catch_up (no year). Gives back its id. */
 async function createRelease(kind, year = null) {
   const { data, error } = await supabase.rpc("commission_create_release", { p_kind: kind, p_year: year });
   if (error) throw error;
   return data;
+}
+
+/** Moves a Draft's Collection Cut-off (#1899); its lines join and leave at once. */
+async function setReleaseCutoff(releaseId, cutoff) {
+  const { error } = await supabase.rpc("commission_set_release_cutoff", { p_release_id: releaseId, p_cutoff: cutoff });
+  if (error) throw error;
 }
 
 /** Sets or, with `percent` null, removes one person's Commission Adjustment on one line. */
@@ -489,7 +523,10 @@ async function getTaskSummary(employeeId = null, period = null) {
   return data;
 }
 
-/** One person's lines and total on a Released release: the caller's own unless they have the full view. */
+/**
+ * One person's lines and total on a Released release: the caller's own unless they have the full view.
+ * `departments` has their department's total there, and its `people` where they head it (#1903).
+ */
 async function getReleaseCard(releaseId, employeeId = null) {
   const { data, error } = await supabase.rpc("commission_release_card", {
     p_release_id: releaseId,
@@ -523,6 +560,23 @@ async function getFollowUpReleases() {
   return data;
 }
 
+/**
+ * Who has a share on the Draft and is not Regular today (#1902), by name and status only: the full view and HR.
+ * Null when there is no Draft, or for anyone else.
+ */
+async function getDraftNotRegular() {
+  const { data, error } = await supabase.rpc("commission_draft_not_regular");
+  if (error) throw error;
+  return data;
+}
+
+/** The employment status beside a person's estimate (`status`, `regular`): the caller's own unless named. */
+async function getPersonEmployment(employeeId = null) {
+  const { data, error } = await supabase.rpc("commission_person_employment", employeeId ? { p_employee_id: employeeId } : {});
+  if (error) throw error;
+  return data;
+}
+
 /** Changes to the company holders, or to one SOR's own set, newest first. Full view only. */
 async function listCommissionChanges(opportunityId = null) {
   const query = supabase
@@ -543,13 +597,15 @@ export const commissionService = {
   getEffectiveRetentionPercent,
   getDepartments,
   getSplitsForProjectType,
-  getCommissionBreakdownForOpportunity,
+  getSorCommission,
+  getWonProjects,
   getCommissionDashboardData,
   listRateHistory,
   createRate,
   saveDepartmentAllocations,
   getPositions,
   savePositionAllocations,
+  setManagerPosition,
   saveSplitsForProjectType,
   isSalesDirector,
   getPositionHolders,
@@ -563,8 +619,8 @@ export const commissionService = {
   getReleases,
   getRelease,
   getLineRelease,
-  approveRelease,
   createRelease,
+  setReleaseCutoff,
   setReleaseAdjustment,
   setReleaseLineAside,
   markReleased,
@@ -575,4 +631,6 @@ export const commissionService = {
   answerDispute,
   getReleaseConfirmations,
   getFollowUpReleases,
+  getDraftNotRegular,
+  getPersonEmployment,
 };

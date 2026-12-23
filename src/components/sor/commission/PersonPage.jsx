@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { AlertCircle, Coins } from "lucide-react";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { commissionService } from "../../../services/commissionService";
 import { useAuth } from "../../../context/AuthContext";
 import { getPermissionContext } from "../../../utils/permissions";
@@ -10,22 +10,43 @@ import { formatPHP } from "../../../constants/sor";
 import { cn } from "@/lib/utils";
 import { Button } from "../../ui/button";
 import EmptyState from "../../ui/EmptyState";
+import QueryError from "../../ui/QueryError";
 import PageLoading from "../../ui/PageLoading";
 import PageShell from "../../ui/PageShell";
+import { Tooltip } from "../../ui/Tooltip";
+import WarningLine from "../../ui/WarningLine";
 import PersonPicker from "./PersonPicker";
 import ReleaseCard from "./ReleaseCard";
+import ShareRow from "./ShareRow";
+import DepartmentTotals from "./DepartmentTotals";
+import KpiScore from "./KpiScore";
 import TaskSummary from "./TaskSummary";
 import { Pager, Segmented } from "./parts";
-import { formatContractDate, partLabel } from "./commissionView";
+import { paidIfRegular } from "./commissionView";
 
 const PAGE_SIZE = 10;
 
-/** The person's Commission Shares per SOR, Realized or Projected. Only their amounts come back. */
+const DEPARTMENT_HINT = "The department's whole share of the pool, on the SORs listed here. Not what any one person gets.";
+
+/** The total of each department the person has a share in, over these SORs. */
+const departmentTotals = (rows) => {
+  const totals = new Map();
+  for (const d of rows.flatMap((row) => row.departments ?? [])) totals.set(d.name, (totals.get(d.name) ?? 0) + d.amount);
+  return [...totals].map(([name, amount]) => ({ name, amount }));
+};
+
+/** The person's Commission Shares per SOR, Realized or Projected: their amounts and their department's total. */
 function Shares({ data }) {
   const [scope, setScope] = useState("realized");
   const [page, setPage] = useState(0);
+  const employeeId = data.isMine ? null : data.employee?.id;
+  const { data: employment } = useQuery({
+    queryKey: ["commissionPerson", employeeId, "employment"],
+    queryFn: () => commissionService.getPersonEmployment(employeeId),
+  });
   const rows = data[scope];
   const total = rows.reduce((sum, row) => sum + row.amount, 0);
+  const paid = rows.reduce((sum, row) => sum + (row.cut ? row.cut.paid : row.amount), 0);
   const safePage = Math.min(page, Math.max(0, Math.ceil(rows.length / PAGE_SIZE) - 1));
 
   return (
@@ -33,9 +54,16 @@ function Shares({ data }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold text-foreground">Commission Shares</h2>
-          <p className="text-xs text-muted-foreground" title="Live figures. A release fixes the amounts that are paid.">
-            An estimate · {formatPHP(total)} in all
-          </p>
+          <Tooltip content={`Live figures. A release fixes the amounts that are paid. ${paidIfRegular(data.isMine)}`}>
+            <p tabIndex={0} className="w-fit rounded-sm text-xs text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
+              An estimate · {formatPHP(total)} in all{rows.some((row) => row.cut) && `, ${formatPHP(paid)} after cuts`}
+            </p>
+          </Tooltip>
+          {employment && !employment.regular && (
+            <WarningLine>
+              {data.isMine ? "Your" : "Their"} employment status {employment.status ? `is ${employment.status}` : "is blank"}. {paidIfRegular(data.isMine)}
+            </WarningLine>
+          )}
         </div>
         <Segmented
           label="Scope"
@@ -50,6 +78,11 @@ function Shares({ data }) {
           }}
         />
       </div>
+      {data.charges?.map((charge) => (
+        <p key={charge.caseId} role="status" className="text-xs break-words text-amber-11">
+          {formatPHP(charge.amount)} will be taken from {data.isMine ? "your" : "their"} next release that has cuts, for a Negligence Case on {charge.sorNo}. {charge.reason}
+        </p>
+      ))}
       {data.unrated.length > 0 && (
         <p role="status" className="text-xs text-muted-foreground">
           Left out, with no Commission Rate on the Contract Date: {data.unrated.map((sor) => sor.sorCode).join(", ")}
@@ -70,22 +103,12 @@ function Shares({ data }) {
             </TableHeader>
             <TableBody>
               {rows.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE).map((row) => (
-                <TableRow key={row.id}>
-                  <TableCell>
-                    <p className="font-medium text-foreground">{row.clientName}</p>
-                    <p className="text-xs text-muted-foreground">
-                      <span className="font-mono font-semibold text-foreground">{row.sorCode}</span>
-                      {row.projectTitle ? ` · ${row.projectTitle}` : ""}
-                    </p>
-                  </TableCell>
-                  <TableCell className="text-xs text-muted-foreground">{row.parts.map(partLabel).join(", ")}</TableCell>
-                  <TableCell className="text-right tabular-nums text-muted-foreground">{row.contractDate ? formatContractDate(row.contractDate) : "—"}</TableCell>
-                  <TableCell className="text-right font-medium tabular-nums text-foreground">{formatPHP(row.amount)}</TableCell>
-                </TableRow>
+                <ShareRow key={row.id} row={row} employeeId={data.employee?.id} />
               ))}
             </TableBody>
           </Table>
           <Pager page={safePage} pageSize={PAGE_SIZE} total={rows.length} onPage={setPage} />
+          <DepartmentTotals departments={departmentTotals(rows)} title={data.isMine ? "Your department" : "Their department"} hint={DEPARTMENT_HINT} />
         </>
       )}
     </section>
@@ -112,7 +135,7 @@ function Release({ releaseId, employeeId, linked }) {
  */
 export default function PersonPage({ employeeId = null, releaseId = null }) {
   const { user } = useAuth();
-  const { data, error, isLoading } = useQuery({
+  const { data, error, isLoading, refetch } = useQuery({
     queryKey: ["commissionPerson", employeeId],
     queryFn: () => commissionService.getPerson(employeeId),
     refetchOnMount: "always",
@@ -121,13 +144,15 @@ export default function PersonPage({ employeeId = null, releaseId = null }) {
   const context = getPermissionContext(user);
   const name = data && !data.isMine ? data.employee?.name : null;
   const released = data?.releases.map((r) => r.id) ?? [];
+  // A head's people are on the Pool tab, so they get the way there.
+  const isHead = data?.isMine && [...data.realized, ...data.projected].some((row) => row.departments?.some((d) => d.isHead));
   // A linked release they have no amount on still opens, and says so.
   const cards = releaseId && !released.includes(releaseId) ? [releaseId, ...released] : released;
 
   return (
     <PageShell
       title={name ? `${name}'s commission` : "My commission"}
-      description="Releases, Commission Shares and tasks."
+      description="Releases, Commission Shares, KPI Score and tasks."
       action={
         <>
           {data?.fullView && <PersonPicker />}
@@ -136,18 +161,25 @@ export default function PersonPage({ employeeId = null, releaseId = null }) {
               <Link to="/sors/commission/mine">My commission</Link>
             </Button>
           )}
-          {(data?.fullView || context.canSeeCommissionReleases || context.hasSalesFlow) && (
-            <Button asChild variant="outline" size="sm">
+          <Button asChild variant="outline" size="sm">
+            {data?.fullView || isHead || context.canSeeCommissionReleases || context.hasSalesFlow ? (
               <Link to="/sors/commission?tab=pool">All commissions</Link>
-            </Button>
-          )}
+            ) : (
+              <Link to="/sors/commission?tab=projects">Won projects</Link>
+            )}
+          </Button>
         </>
       }
     >
       {isLoading ? (
         <PageLoading />
       ) : error ? (
-        <EmptyState icon={AlertCircle} title="Couldn't load this page" description={error.message} />
+        // The database's own words, only when it says this person may not see the page or is not there.
+        ["42501", "P0002"].includes(error.code) ? (
+          <EmptyState icon={AlertCircle} title="Couldn't load this page" description={error.message} />
+        ) : (
+          <QueryError title="Couldn't load this page" onRetry={refetch} />
+        )
       ) : data ? (
         <div className="space-y-8">
           <section aria-label="Releases" className="space-y-3">
@@ -159,6 +191,7 @@ export default function PersonPage({ employeeId = null, releaseId = null }) {
             )}
           </section>
           <Shares key={employeeId ?? "mine"} data={data} />
+          <KpiScore key={`kpi-${employeeId ?? "mine"}`} employeeId={data.isMine ? null : employeeId} listLink />
           <TaskSummary key={`tasks-${employeeId ?? "mine"}`} employeeId={data.isMine ? null : employeeId} name={name} />
         </div>
       ) : null}

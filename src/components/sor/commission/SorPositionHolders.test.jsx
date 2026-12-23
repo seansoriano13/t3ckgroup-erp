@@ -91,6 +91,32 @@ describe("Position holders on an SOR", () => {
     fireEvent.click(screen.getByRole("button", { name: "Use company allocation" }));
     await waitFor(() => expect(commissionService.setSorDepartments).toHaveBeenCalledWith("s1", []));
   });
+
+  it("names its own holders from the company's of its Contract Date, with no days", async () => {
+    commissionService.getPositionHolders.mockImplementation(async (id) =>
+      id ? [] : [
+        { positionId: "p1", employeeId: "e1", name: "Ana Cruz", percent: null, startsOn: null, endsOn: "2026-02-14" },
+        { positionId: "p1", employeeId: "e2", name: "Ben Dy", percent: null, startsOn: "2026-02-15", endsOn: null },
+      ],
+    );
+    wrap(<SorPositionHolders opportunityId="s1" breakdown={breakdown({ canOverride: true, rateAsOfDate: "2026-02-14" })} />);
+    fireEvent.click(screen.getByRole("button", { name: "Change Warehouse holders on this SOR" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Save holders" }));
+    expect(screen.queryByText("Start day")).toBeNull();
+    await waitFor(() => expect(commissionService.setPositionHolders).toHaveBeenCalledWith("p1", [{ employeeId: "e1", percent: null }], "s1"));
+  });
+
+  it("shows the old and new days in the history", async () => {
+    commissionService.listCommissionChanges.mockResolvedValue([
+      {
+        id: "c1", label: "Operations: Warehouse", created_at: "2026-02-15T01:00:00Z", actor: { name: "Demo Admin" },
+        old_value: [{ employeeId: "e1", name: "Ana Cruz", percent: null }],
+        new_value: [{ employeeId: "e1", name: "Ana Cruz", percent: 60, startsOn: null, endsOn: "2026-02-14" }],
+      },
+    ]);
+    wrap(<SorPositionHolders opportunityId="s1" breakdown={breakdown({ fullView: true })} />);
+    expect(await screen.findByText(/Ana Cruz → Ana Cruz 60% \(until Feb 14, 2026\)/)).toBeInTheDocument();
+  });
 });
 
 describe("holders editor", () => {

@@ -5,8 +5,9 @@ import { Button } from "../../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../../ui/dialog";
 import Avatar from "../../Avatar";
 import { formatPHP } from "../../../constants/sor";
-import { FULL_VIEW_WHO, MASK, OWN_AMOUNTS_ONLY, TONE, compactPHP, formatContractDate, formatPercent, projectTypeInfo, shareRoleLabel } from "./commissionView";
-import { DealStageBadge, Swatch, SplitBar } from "./parts";
+import { FULL_VIEW_WHO, MASK, OWN_AMOUNTS_ONLY, TONE, compactPHP, formatContractDate, formatPercent, projectTypeInfo, seenDepartments, shareRoleLabel } from "./commissionView";
+import { DealStageBadge, EstimatedAmount, Swatch, SplitBar } from "./parts";
+import DepartmentTotals from "./DepartmentTotals";
 import ReleaseConditions from "./ReleaseConditions";
 
 function Figure({ label, value, tone }) {
@@ -51,7 +52,12 @@ export default function DealCommissionModal({ deal, onClose, access }) {
   const positionShares = deal?.positionShares || [];
   // An SOR can carry its own Department Allocation, so its Sales percentage comes from the SOR itself.
   const dealSalesPercent = deal?.departmentShares?.find((d) => d.isSales)?.allocationPercent ?? salesPercent;
-  const fund = deal?.salesShareAmount || 0;
+  // Someone in Sales has its total without the full view.
+  const fund = deal?.salesShareAmount ?? deal?.departmentShares?.find((d) => d.isSales)?.amount;
+  // Sales people are listed below, with their amounts where the viewer may see them.
+  const ownDepartments = canViewAllFinancials
+    ? []
+    : seenDepartments(deal?.departmentShares).map((d) => ({ ...d, people: deal.teamShares?.filter((s) => s.department === d.name) }));
   const meta = deal ? [deal.sorCode || deal.opportunityNo, projectTypeInfo(deal.projectType)?.long ?? deal.projectType, deal.projectTitle].filter(Boolean) : [];
 
   const unattributed = deal?.unattributedSalesPercent || 0;
@@ -76,7 +82,7 @@ export default function DealCommissionModal({ deal, onClose, access }) {
               <div className="grid grid-cols-3 divide-x divide-border rounded-xl border border-border">
                 <Figure label="Contract" value={canViewAllFinancials ? compactPHP(contract) : MASK} />
                 <Figure label="Pool" tone="pool" value={canViewAllFinancials ? compactPHP(deal.commissionPool) : MASK} />
-                <Figure label="Sales fund" tone="sales" value={canViewAllFinancials ? compactPHP(fund) : MASK} />
+                <Figure label="Sales fund" tone="sales" value={canViewAllFinancials || fund != null ? compactPHP(fund ?? 0) : MASK} />
               </div>
 
               {(deal.usesOwnDepartments || deal.usesOwnHolders) && (
@@ -94,12 +100,14 @@ export default function DealCommissionModal({ deal, onClose, access }) {
                         <span className="text-muted-foreground">
                           {s.position} · {s.department} · {formatPercent(s.percent)}
                         </span>
-                        <span className="font-medium tabular-nums text-foreground">{formatPHP(s.amount)}</span>
+                        <EstimatedAmount mine className="font-medium">{formatPHP(s.amount)}</EstimatedAmount>
                       </li>
                     ))}
                   </ul>
                 </section>
               )}
+
+              <DepartmentTotals departments={ownDepartments} headingLevel="h4" />
 
               <section>
                 <h4 className="mb-2 text-sm font-semibold text-foreground">How the pool is worked out</h4>
@@ -138,9 +146,11 @@ export default function DealCommissionModal({ deal, onClose, access }) {
                           </span>
                         </span>
                       </span>
-                      <span className="shrink-0 text-sm font-medium tabular-nums text-foreground">
-                        {s.amount != null ? formatPHP(s.amount) : MASK}
-                      </span>
+                      {s.amount != null ? (
+                        <EstimatedAmount mine={s.employee?.id === access.user?.id} className="shrink-0 text-sm font-medium">{formatPHP(s.amount)}</EstimatedAmount>
+                      ) : (
+                        <span className="shrink-0 text-sm font-medium text-foreground">{MASK}</span>
+                      )}
                     </li>
                   ))}
                 </ul>

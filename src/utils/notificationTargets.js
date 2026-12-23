@@ -155,11 +155,21 @@ const commissionLineApprovalTarget = ({ notif, navigate }) =>
   navigate(`/approvals/all?record=${encodeURIComponent(`commission_line~${notif.reference_id}`)}`);
 const commissionLineTarget = ({ notif, navigate }) =>
   navigate(`/sors/commission?tab=releases&line=${encodeURIComponent(notif.reference_id)}`);
-/** #1617: the person's own card on a Released release, and (to Finance and HR) the release itself. */
+/** #1617: the person's own card on a Released release, and (to Finance, HR and the Final Approvers) the release itself. */
 const commissionCardTarget = ({ notif, navigate }) =>
   navigate(`/sors/commission/mine?release=${encodeURIComponent(notif.reference_id)}`);
 const commissionReleaseTarget = ({ notif, navigate }) =>
   navigate(`/sors/commission?tab=releases&release=${encodeURIComponent(notif.reference_id)}`);
+const negligenceCaseTarget = ({ notif, navigate }) =>
+  navigate(`/sors/commission/cases/${encodeURIComponent(notif.reference_id)}`);
+
+/** #1907: a person's own KPI Score (reference: the cycle's first day), and the Scores list, on one person when it names one (`cycle~person`). */
+const kpiScoreTarget = ({ notif, navigate }) =>
+  navigate(`/sors/commission/mine?cycle=${encodeURIComponent(notif.reference_id)}`);
+const kpiScoresTarget = ({ notif, navigate }) => {
+  const [cycle, person] = notif.reference_id.split("~");
+  navigate(`/sors/commission?${new URLSearchParams({ tab: "scores", cycle, ...(person && { person }) })}`);
+};
 
 export const NOTIFICATION_TARGETS = {
   // ---- tasks ----
@@ -199,10 +209,26 @@ export const NOTIFICATION_TARGETS = {
   // #1616: Commission Release lines in the approval engine.
   COMMISSION_LINE_APPROVAL_NEEDED: { module: "sors", icon: "Briefcase", target: commissionLineApprovalTarget },
   COMMISSION_LINE_APPROVAL_ANSWERED: { module: "sors", icon: "Briefcase", target: commissionLineTarget },
+  // #1901: a whole Commission Release, asked of its Final Approvers; its approval, told to Finance.
+  COMMISSION_RELEASE_APPROVAL_NEEDED: { module: "sors", icon: "Briefcase", target: commissionReleaseTarget },
+  COMMISSION_RELEASE_APPROVAL_ANSWERED: { module: "sors", icon: "Briefcase", target: commissionReleaseTarget },
   // #1617: releasing and Received Confirmations.
   COMMISSION_RELEASED: { module: "sors", icon: "Briefcase", target: commissionCardTarget },
   COMMISSION_NOT_RECEIVED: { module: "sors", icon: "Briefcase", target: commissionReleaseTarget },
+  // #1909: a Negligence Case, told only to the people named, who filed it and who decides.
+  NEGLIGENCE_CASE_FILED: { module: "sors", icon: "Briefcase", target: negligenceCaseTarget },
+  NEGLIGENCE_CASE_REMINDER: { module: "sors", icon: "Clock", target: negligenceCaseTarget },
+  NEGLIGENCE_CASE_NEEDED: { module: "sors", icon: "Briefcase", target: negligenceCaseTarget },
+  NEGLIGENCE_CASE_DECIDED: { module: "sors", icon: "Briefcase", target: negligenceCaseTarget },
+  NEGLIGENCE_CASE_WITHDRAWN: { module: "sors", icon: "Briefcase", target: negligenceCaseTarget },
   COMMISSION_DISPUTE_ANSWERED: { module: "sors", icon: "Briefcase", target: commissionCardTarget },
+  // #1907: KPI Scores: told, and decided, to the person; to type, and a question, to the Final Approver who decides.
+  KPI_SCORE_READY: { module: "sors", icon: "Target", target: kpiScoreTarget },
+  KPI_SCORE_DECIDED: { module: "sors", icon: "Target", target: kpiScoreTarget },
+  KPI_SCORES_TO_TYPE: { module: "sors", icon: "Target", target: kpiScoresTarget },
+  KPI_SCORE_QUESTION: { module: "sors", icon: "Target", target: kpiScoresTarget },
+  // #1908: the other Final Approver agrees on what a score in the lowest row pays.
+  KPI_SCORE_KEEP_PROPOSED: { module: "sors", icon: "Target", target: kpiScoresTarget },
   OPPORTUNITY_STAGE_REVERTED: { module: "sors", icon: "TrendingUp", target: sorTarget },
   OPPORTUNITY_ACTION_DECISION_DUE: { module: "sors", icon: "Briefcase", target: sorTarget },
   OPPORTUNITY_COSTING_INCHARGE_NEEDED: { module: "sors", icon: "Briefcase", target: sorTarget },

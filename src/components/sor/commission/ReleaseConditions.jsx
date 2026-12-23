@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
+import { cn } from "@/lib/utils";
 import { commissionService } from "../../../services/commissionService";
 import StatusBadge from "../../StatusBadge";
 import { Button } from "../../ui/button";
 import { Input } from "../../ui/input";
-import { RELEASE_CONDITIONS, formatContractDate, formatDay as day, missingLabel } from "./commissionView";
+import { NEVER_RELEASED, RELEASE_CONDITIONS, formatContractDate, formatDay as day, missingLabel } from "./commissionView";
 import { refreshCommission } from "./refreshCommission";
 
 /** One Release Condition: where it stands, its tick or undo for those who may, and past undos. */
@@ -112,8 +113,26 @@ function Condition({ opportunityId, condition }) {
   );
 }
 
+/** The five Release Conditions as the database sent them, each with its tick for those who may. No amounts. */
+export function ReleaseConditionList({ opportunityId, data, className, children }) {
+  return (
+    <section aria-label="Release Conditions" className={cn("space-y-1", className)}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h4 className="text-sm font-semibold text-foreground">Release Conditions</h4>
+        {data.ready && <StatusBadge theme="green" label="Ready" title="The four ticks are done, with a Contract Date and a contract value" />}
+      </div>
+      {children}
+      <ul className="divide-y divide-border/60">
+        {data.conditions.map((c) => (
+          <Condition key={c.key} opportunityId={opportunityId} condition={c} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /**
- * The five Release Conditions of one SOR (#1614), for whoever can open it. No amounts. The database
+ * The five Release Conditions of one SOR (#1614) on their own, for whoever can open it. The database
  * says who may tick what; a reader it refuses sees nothing here.
  */
 export default function ReleaseConditions({ opportunityId }) {
@@ -131,20 +150,11 @@ export default function ReleaseConditions({ opportunityId }) {
   const other = data.missing.filter((key) => key === "contract_date" || key === "contract_value");
 
   return (
-    <section aria-label="Release Conditions" className="space-y-1 border-t border-border/60 pt-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-sm font-semibold text-foreground">Release Conditions</h4>
-        {data.ready && <StatusBadge theme="green" label="Ready" title="The four ticks are done, with a Contract Date and a contract value" />}
-      </div>
-      {!data.eligible && <p className="text-xs text-muted-foreground">Retail, scratch, deleted and lost SORs are never released.</p>}
+    <ReleaseConditionList opportunityId={opportunityId} data={data} className="border-t border-border/60 pt-3">
+      {!data.eligible && <p className="text-xs text-muted-foreground">{NEVER_RELEASED}</p>}
       {data.eligible && other.length > 0 && (
         <p className="text-xs text-amber-11">Also missing: {other.map(missingLabel).join(", ")}</p>
       )}
-      <ul className="divide-y divide-border/60">
-        {data.conditions.map((c) => (
-          <Condition key={c.key} opportunityId={opportunityId} condition={c} />
-        ))}
-      </ul>
-    </section>
+    </ReleaseConditionList>
   );
 }

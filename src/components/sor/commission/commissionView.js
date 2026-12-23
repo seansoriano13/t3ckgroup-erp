@@ -5,6 +5,7 @@ import { manilaDate, manilaDayOf } from "@/lib/manilaDate.js";
 
 import { calculateCommissionableRevenue, calculateCommissionPool } from "../../../utils/commission";
 import { getCurrentLocalDate } from "../../../utils/formatDate";
+import { formatPHP } from "../../../constants/sor";
 
 /** What Privacy Masking shows in place of an amount the viewer may not see. */
 export const MASK = "••••••";
@@ -12,10 +13,37 @@ export const MASK = "••••••";
 /** A percentage as screens show it: at most two decimals, no trailing zeros. */
 export const formatPercent = (value) => `${Number(Number(value).toFixed(2))}%`;
 
+/** The cuts of a share in the order they apply (#1908), by their key in the data. */
+const CUT_NAMES = {
+  kpi: "KPI Score",
+  sales_target: "Sales target",
+  negligence: "Negligence Case",
+  adjustment: "Adjustment",
+  not_regular: "Not Regular",
+};
+export const cutShortName = ({ key }) => CUT_NAMES[key] ?? "Cut";
+/** The same for a narrow box, longest first. */
+const SMALLER_CUT_NAMES = { kpi: ["KPI"], sales_target: ["Target"], negligence: ["Negligence", "Case"] };
+/** "KPI Score 15%"; whoever is not Regular loses all that is left, so that one has no percentage. */
+export const cutName = (cut) => `${cutShortName(cut)}${cut.percent == null ? "" : ` ${formatPercent(cut.percent)}`}`;
+
+/** Every name of a cut from long to short, for whatever fits. */
+export const cutNames = (cut) => [cutName(cut), cutShortName(cut), ...(SMALLER_CUT_NAMES[cut.key] ?? [])];
+
 /** Said to a viewer in the normal view, with the longer wording on hover. */
-export const OWN_AMOUNTS_ONLY = "You see your own amounts only.";
+export const OWN_AMOUNTS_ONLY = "You see your own amounts and your department's total.";
 export const FULL_VIEW_WHO =
-  "Contract values, pool and Department totals and other people's amounts show only to a Super Admin, the Commission Management list and Finance access.";
+  "Contract values, pool totals, other departments' totals and other people's amounts show only to a Super Admin, the Commission Management list, the Commission Final Approvers and Finance access. The head of a department also sees each person in it.";
+
+/** The Commission Departments whose total the database sent: the viewer's own, or all of them in the full view. */
+export const seenDepartments = (shares = []) => shares.filter((d) => d.amount != null);
+
+/** Said to a head on top of OWN_AMOUNTS_ONLY; nothing to anyone else. */
+export const headNote = (departments) => {
+  const names = departments.filter((d) => d.isHead).map((d) => d.name);
+  return names.length === 0 ? null : `You head ${names.join(" and ")}, so you also see each person there.`;
+};
+export const HEAD_WHO = "On the SORs you head: outside Sales, those won while you hold the manager position. In Sales, those that name you as Sales Director.";
 
 /** One person's total across the shares that carry their amount. */
 export const ownAmount = (shares = [], employeeId) =>
@@ -180,6 +208,13 @@ export function formatContractDate(iso) {
   return new Date(`${iso.slice(0, 10)}T00:00:00`).toLocaleDateString("en-PH", { day: "numeric", month: "short", year: "numeric" });
 }
 
+/** Why shares do not add up to the pool, or undefined where they do (#1898). `what`: "pool" or "pools". */
+export const roundingNote = (rounding, what) =>
+  rounding ? `Each share is rounded to the centavo, so together they come to ${formatPHP(Math.abs(rounding))} ${rounding < 0 ? "more" : "less"} than the ${what}.` : undefined;
+
+/** Who did a step in a history: their name, or the app itself. */
+export const actorName = (actor) => actor?.name ?? "The app";
+
 /** The Manila day of a timestamp, as screens show it. */
 export const formatDay = (at) => formatContractDate(manilaDayOf(at));
 
@@ -248,13 +283,38 @@ export const RELEASE_CONDITIONS = {
   management_approval: { label: "Management Approval", who: "Management" },
 };
 
+export const NEVER_RELEASED = "Retail, scratch, deleted and lost SORs are never released.";
+
 export const releaseName = ({ kind, year }) =>
   kind === "catch_up" ? `${year} catch-up` : `${kind === "may" ? "May" : "November"} ${year}`;
 
-export const releaseCoverage = ({ coverageStart, coverageEnd }) =>
-  coverageStart
-    ? `${formatContractDate(coverageStart)} to ${formatContractDate(coverageEnd)}`
-    : `Up to ${formatContractDate(coverageEnd)}`;
+/** The Contract Dates a release takes: its Commission Cycle. The 2026 catch-up looks at the collected date only. */
+export const releaseCycle = ({ coverageStart, coverageEnd }) =>
+  coverageStart ? `${formatContractDate(coverageStart)} to ${formatContractDate(coverageEnd)}` : "Any Contract Date";
+
+/** The hover text beside a release's two limits (ADR 0066). */
+export const CYCLE_HELP = "The Contract Dates this release is for. An older SOR that has not been on a release yet joins too.";
+export const CUTOFF_HELP = "The last day a client's payment counts for this release. An SOR collected later joins the next one.";
+
+/** Why an SOR waits for a later release (#1899), besides its missing Release Conditions. */
+export function waitingReasons({ waiting = [], lateFor, cycleEnd }) {
+  const reasons = {
+    cycle: () => `Waits for its cycle (up to ${formatContractDate(cycleEnd)})`,
+    collected_late: () => `Collected too late for ${releaseName(lateFor)} (cut-off ${formatContractDate(lateFor.collectionCutoff)})`,
+    release_closed: () => `The ${releaseName(lateFor)} release was already approved, so it joins the next one`,
+    held_back: () => "Held back from the draft",
+  };
+  return waiting.filter((key) => reasons[key]).map((key) => reasons[key]());
+}
+
+/** The one of those reasons that moved it past the release its dates fit, or undefined. */
+export const lateReason = (schedule) => waitingReasons({ ...schedule, waiting: (schedule?.waiting ?? []).filter((key) => key === "collected_late" || key === "release_closed") })[0];
+
+/** The hover text on every estimate (#1902). `mine` is the viewer's own amount. */
+export const paidIfRegular = (mine = true) => `Paid only if ${mine ? "you" : "they"} are Regular when the release is approved.`;
+
+/** An employment status as the lists show it: a deleted employee's no longer counts, and a blank one says so. */
+export const employmentLabel = ({ status, removed }) => (removed ? "Former employee" : status || "No status");
 
 /** One person's share on a release line, in words: their Sales role, or their Position. */
 export const partLabel = (part) =>

@@ -10,6 +10,7 @@ import { Input } from "../../ui/input";
 import { SelectField } from "../../ui/SelectField";
 import { TONE, rateTimeline } from "./commissionView";
 import { Meter, Swatch, UsageRow, UsageSection } from "./parts";
+import { refreshCommission } from "./refreshCommission";
 
 const STATUS_LABEL = { current: "In force", scheduled: "Scheduled" };
 
@@ -42,9 +43,7 @@ function AddRateForm({ actorId, onDone }) {
   const add = useMutation({
     mutationFn: () => commissionService.createRate({ rateType, percent: Number(percent), effectiveFrom }, actorId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["commissionRateHistory"] });
-      queryClient.invalidateQueries({ queryKey: ["commissionDashboard"] });
-      queryClient.invalidateQueries({ queryKey: ["commissionBreakdown"] });
+      refreshCommission(queryClient, "rates");
       toast.success("Commission Rate added.");
       onDone();
     },

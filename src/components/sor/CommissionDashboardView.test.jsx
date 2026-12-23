@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import CommissionDashboardView from "./CommissionDashboardView";
 import { commissionService } from "../../services/commissionService";
 import * as AuthContext from "../../context/AuthContext";
+import { stubCommissionRpc } from "@/test/stubs/commissionRpc";
 
 vi.mock("../../services/commissionComputationService", () => ({
   commissionComputationService: {
@@ -33,6 +34,7 @@ vi.mock("../../services/commissionService", () => ({
     getReleaseReadiness: vi.fn(),
     getSorReleaseConditions: vi.fn(),
     getReleases: vi.fn(),
+    getWonProjects: vi.fn(async () => ({ fullView: false, total: 0, rows: [] })),
   },
 }));
 
@@ -117,7 +119,8 @@ const dashboardData = (dealLedger = [alpha, beta]) => ({
 });
 
 /**
- * What the database serves Alice in the normal view (ADR 0065): her own amounts and the percentages.
+ * What the database serves Alice in the normal view (ADR 0065): her own amounts and the percentages
+ * (her department's total is added by the test that shows it).
  * Every other amount is an absent key.
  */
 const ownShare = (share) => (share.employee.id === alice.id ? share : { role: share.role, employee: share.employee, percent: share.percent });
@@ -207,7 +210,7 @@ describe("CommissionDashboardView", () => {
       renderView();
 
       await screen.findByText("SOR-001");
-      expect(screen.getByText("You see your own amounts only.")).toBeInTheDocument();
+      expect(screen.getByText("You see your own amounts and your department's total.")).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /Export CSV/i })).not.toBeInTheDocument();
       expect(screen.queryByRole("columnheader", { name: "Contract Value" })).not.toBeInTheDocument();
       expect(screen.getByRole("columnheader", { name: "Your commission" })).toBeInTheDocument();
@@ -248,6 +251,48 @@ describe("CommissionDashboardView", () => {
       expect(label.parentElement).toHaveTextContent("••••••");
     });
 
+    it("shows someone their department's total, and says nothing of heading it", async () => {
+      const data = aliceData();
+      const total = (d, amount) => ({ ...d, ...(d.isSales ? { amount } : {}) });
+      data.departmentTotals = data.departmentTotals.map((d) => total(d, 12321.43));
+      data.dealLedger = data.dealLedger.map((d) => ({ ...d, departmentShares: [total({ name: "Sales", allocationPercent: 50, isSales: true }, 6160.72), { name: "Operations", allocationPercent: 25, isSales: false }] }));
+      commissionService.getCommissionDashboardData.mockResolvedValue(data);
+      asUser(aliceUser);
+      renderView();
+
+      expect((await screen.findByText("Sales total")).parentElement).toHaveTextContent("₱12,321.43");
+      expect(screen.queryByText("Sales fund")).not.toBeInTheDocument();
+      expect(screen.getByRole("columnheader", { name: "Your department" })).toBeInTheDocument();
+      expect(screen.getAllByText("₱6,160.72")).toHaveLength(2);
+      expect(screen.queryByText(/You head/)).not.toBeInTheDocument();
+      fireEvent.click(screen.getByText("SOR-001"));
+      const dialog = await screen.findByRole("dialog");
+      expect(within(dialog).getByRole("region", { name: "Your department" })).toHaveTextContent("Sales total₱6,160.72");
+    });
+
+    it("shows a head each of their people", async () => {
+      const data = aliceData();
+      data.departmentTotals = data.departmentTotals.map((d) => (d.name === "Operations" ? { ...d, amount: 6160.71, isHead: true } : d));
+      data.salesEmployees = [...data.salesEmployees, { employeeId: "user-pat", name: "Pat Packer", avatarPath: null, wonDealsCount: 1, totalDealsCount: 1, totalCommissionShare: 432.1 }];
+      data.dealLedger = data.dealLedger.map((d) => ({
+        ...d,
+        departmentShares: [{ name: "Operations", allocationPercent: 25, isSales: false, amount: 3080.36, isHead: true }],
+        teamShares: [{ department: "Operations", position: "Packer", percent: 100, employee: { id: "user-pat", name: "Pat Packer" }, amount: 216.05 }],
+      }));
+      commissionService.getCommissionDashboardData.mockResolvedValue(data);
+      asUser(aliceUser);
+      renderView();
+
+      expect(await screen.findByText("You head Operations, so you also see each person there.")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("tab", { name: /People 2/ }));
+      expect(screen.getByText("₱432.10")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("tab", { name: /SORs/ }));
+      fireEvent.click(screen.getByText("SOR-001"));
+      const people = within(await screen.findByRole("list", { name: "People in Operations" }));
+      expect(people.getByText("Pat Packer")).toBeInTheDocument();
+      expect(people.getByText("₱216.05")).toBeInTheDocument();
+    });
+
     it("offers the Computation tab to the full view only; everyone else tries the formula instead", async () => {
       commissionService.getCommissionDashboardData.mockResolvedValue(aliceData());
       asUser(aliceUser);
@@ -257,7 +302,7 @@ describe("CommissionDashboardView", () => {
       unmount();
 
       commissionService.getCommissionDashboardData.mockResolvedValue(dashboardData());
-      for (const user of [superAdmin, { ...aliceUser, isCommissionManagement: true }, { ...aliceUser, accessRights: { finance: "full" } }]) {
+      for (const user of [superAdmin, { ...aliceUser, isCommissionManagement: true }, { ...aliceUser, isCommissionFinalApprover: true }, { ...aliceUser, accessRights: { finance: "full" } }]) {
         asUser(user);
         const view = renderView({ path: "/sors/commission?tab=formula" });
         await screen.findByText("Split rules");
@@ -364,7 +409,29 @@ describe("CommissionDashboardView", () => {
     });
   });
 
+  describe("Scores tab", () => {
+    it("is there for whoever the database lets list scores, and opens from its link", async () => {
+      asUser(aliceUser);
+      const cycles = [{ start: "2026-10-01", end: "2027-03-31" }];
+      stubCommissionRpc({ kpiAccess: "people", kpiScores: { cycleStart: "2026-10-01", cycleEnd: "2027-03-31", cycles, cutsFrom: "2027-04-01", level: "people", people: [] } });
+      const { unmount } = renderView();
+      expect(await screen.findByRole("tab", { name: /Scores/ })).toBeInTheDocument();
+      unmount();
+      renderView({ path: "/sors/commission?tab=scores" });
+      expect(await screen.findByRole("region", { name: "KPI Scores" })).toHaveTextContent("Your people. Shown only. Scores count for commission in cycles that start on or after Apr 1, 2027.");
+    });
+
+    it("is not there for anyone else", async () => {
+      asUser(aliceUser);
+      stubCommissionRpc({ kpiAccess: null });
+      renderView();
+      await screen.findByText("SOR-001");
+      expect(screen.queryByRole("tab", { name: /Scores/ })).not.toBeInTheDocument();
+    });
+  });
+
   describe("Formula tab", () => {
+    // The first Operations row is the one under Department Allocations; the Negligence rates (#1910) have one too.
     it("shows the rates, the departments and each Project Type's split", async () => {
       asUser(aliceUser);
       renderView({ path: "/sors/commission?tab=formula" });
@@ -427,7 +494,7 @@ describe("CommissionDashboardView", () => {
 
         expect(await screen.findByRole("button", { name: "Add rate" })).toBeInTheDocument();
         expect(await screen.findByRole("button", { name: "Edit allocations" })).toBeInTheDocument();
-        fireEvent.click(await screen.findByRole("button", { name: /Operations/ }));
+        fireEvent.click((await screen.findAllByRole("button", { name: /Operations/ }))[0]);
         expect(await screen.findByRole("button", { name: "Edit Operations positions" })).toBeInTheDocument();
         fireEvent.click(screen.getByRole("button", { name: /Single Salesperson Project/ }));
         expect(await screen.findByRole("button", { name: "Edit Single Salesperson Project split" })).toBeInTheDocument();
@@ -442,7 +509,7 @@ describe("CommissionDashboardView", () => {
         expect(await screen.findByRole("button", { name: "Edit Single Salesperson Project split" })).toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Add rate" })).not.toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Edit allocations" })).not.toBeInTheDocument();
-        fireEvent.click(await screen.findByRole("button", { name: /Operations/ }));
+        fireEvent.click((await screen.findAllByRole("button", { name: /Operations/ }))[0]);
         expect(await screen.findByText("Operations Manager")).toBeInTheDocument();
         expect(screen.queryByRole("button", { name: /positions$/ })).not.toBeInTheDocument();
       });
@@ -452,7 +519,7 @@ describe("CommissionDashboardView", () => {
         openFormula();
 
         expect((await screen.findAllByText("Pool rate")).length).toBeGreaterThan(0);
-        fireEvent.click(await screen.findByRole("button", { name: /Operations/ }));
+        fireEvent.click((await screen.findAllByRole("button", { name: /Operations/ }))[0]);
         expect((await screen.findByText("Operations Manager")).parentElement).toHaveTextContent("60%");
         fireEvent.click(screen.getByRole("button", { name: /Single Salesperson Project/ }));
         await screen.findByText("80%");
@@ -522,7 +589,7 @@ describe("CommissionDashboardView", () => {
         asUser(superAdmin);
         renderView({ path: "/sors/commission?tab=formula" });
 
-        fireEvent.click(await screen.findByRole("button", { name: /Operations/ }));
+        fireEvent.click((await screen.findAllByRole("button", { name: /Operations/ }))[0]);
         fireEvent.click(await screen.findByRole("button", { name: "Edit Operations positions" }));
         fireEvent.change(screen.getByLabelText("Position 1 percent"), { target: { value: "70" } });
         fireEvent.change(screen.getByLabelText("Position 2 percent"), { target: { value: "30" } });
@@ -588,6 +655,30 @@ describe("CommissionDashboardView Releases tab", () => {
     expect(await screen.findByRole("region", { name: "Release Conditions" })).toBeInTheDocument();
   });
 
+  it("says which release an SOR waits for, and why, even when no condition is missing", async () => {
+    const waitingRow = (over) => ({ contractDate: "2028-01-10", ready: true, missing: [], cycleStart: "2027-10-01", cycleEnd: "2028-03-31", onRelease: false, paidOutside: false, lateFor: null, ...over });
+    commissionService.getReleaseReadiness.mockResolvedValue({
+      scope: "all",
+      rows: [
+        waitingRow({ opportunityId: "late", sorNo: "SOR-1", clientName: "Late Client", release: { id: null, kind: "november", year: 2028, status: null }, waiting: ["collected_late"], lateFor: { kind: "may", year: 2028, collectionCutoff: "2028-04-30" } }),
+        waitingRow({ opportunityId: "early", sorNo: "SOR-2", clientName: "Early Client", cycleEnd: "2028-09-30", release: { id: null, kind: "november", year: 2028, status: null }, waiting: ["cycle"] }),
+        waitingRow({ opportunityId: "on", sorNo: "SOR-3", clientName: "On Client", release: { id: "r", kind: "may", year: 2028, status: "draft" }, onRelease: true, waiting: [] }),
+        waitingRow({ opportunityId: "out", sorNo: "SOR-4", clientName: "Outside Client", release: null, paidOutside: true, waiting: [] }),
+      ],
+    });
+    asUser({ id: "u-hr", accessRights: { hr: "full" } });
+    renderView({ path: "/sors/commission?tab=releases" });
+    const row = async (name) => within((await screen.findByText(name)).closest("tr"));
+    expect((await row("Late Client")).getByText("November 2028")).toBeInTheDocument();
+    expect((await row("Late Client")).getByText(/Collected too late for May 2028 \(cut-off .*Apr.*2028\)/)).toBeInTheDocument();
+    expect((await row("Early Client")).getByText(/Waits for its cycle \(up to .*Sep.*2028\)/)).toBeInTheDocument();
+    expect(screen.queryByText("On Client")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Ready" }));
+    expect((await row("On Client")).getByText("May 2028")).toBeInTheDocument();
+    expect((await row("Outside Client")).getByText("Paid outside the app")).toBeInTheDocument();
+    expect(screen.queryByText("Late Client")).not.toBeInTheDocument();
+  });
+
   it("gives an Operations holder their own waiting list only", async () => {
     commissionService.getReleaseReadiness.mockResolvedValue(readiness("mine"));
     asUser({ id: "u-ops", isOperationsHolder: true });
@@ -604,11 +695,26 @@ describe("where the Commission page lands each viewer (#1618)", () => {
     commissionService.listRateHistory.mockResolvedValue([]);
   });
 
-  it("sends a normal employee from the menu entry to their own page", async () => {
+  it("opens the won projects for a normal employee, with a way to their own page and no tab above their level (#1905)", async () => {
     asUser(aliceUser);
     renderView({ path: "/sors/commission" });
-    expect(await screen.findByText("Own commission page")).toBeInTheDocument();
-    expect(commissionService.getCommissionDashboardData).not.toHaveBeenCalled();
+    expect(await screen.findByRole("region", { name: "Won projects" })).toBeInTheDocument();
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Projects", "Pool", "Formula"]);
+    expect(screen.getByRole("tab", { name: "Projects" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("My commission")).toHaveAttribute("href", "/sors/commission/mine");
+    fireEvent.click(screen.getByRole("tab", { name: "Pool" }));
+    expect(await screen.findByText("SOR-001")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Projects" }));
+    expect(await screen.findByRole("region", { name: "Won projects" })).toBeInTheDocument();
+  });
+
+  it("keeps the Pool first for the full view, with the won projects beside it", async () => {
+    asUser(superAdmin);
+    renderView({ path: "/sors/commission" });
+    expect(await screen.findByText("SOR-001")).toBeInTheDocument();
+    expect(screen.getAllByRole("tab", { name: /^(Pool|Projects|Formula)$/ }).map((t) => t.textContent)).toEqual(["Pool", "Projects", "Formula"]);
+    fireEvent.click(screen.getByRole("tab", { name: "Projects" }));
+    expect(await screen.findByRole("region", { name: "Won projects" })).toBeInTheDocument();
   });
 
   it("keeps the full view, HR and Operations holders on the dashboard, with a way to their own page", async () => {
@@ -619,6 +725,17 @@ describe("where the Commission page lands each viewer (#1618)", () => {
       expect(screen.getByText("My commission")).toHaveAttribute("href", "/sors/commission/mine");
       unmount();
     }
+  });
+
+  it("has the sales target above the Pool and the projects, and not on the other tabs", async () => {
+    asUser(superAdmin);
+    stubCommissionRpc({ salesTarget: { fullView: true, targets: [], years: [{ yearStart: "2027-04-01", year: "Apr 2027 to Mar 2028", releaseYear: 2028, isOver: false, result: 62, take: 20, target: 200000, sold: 125000 }] } });
+    renderView({ path: "/sors/commission" });
+    expect(await screen.findByRole("region", { name: "Sales target" })).toHaveTextContent("62%");
+    fireEvent.click(screen.getByRole("tab", { name: "Projects" }));
+    expect(await screen.findByRole("region", { name: "Sales target" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Computation" }));
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Sales target" })).not.toBeInTheDocument());
   });
 
   it("opens a person's page from the People list for the full view", async () => {

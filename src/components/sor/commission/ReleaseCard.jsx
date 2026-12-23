@@ -12,8 +12,10 @@ import { Input } from "../../ui/input";
 import PageLoading from "../../ui/PageLoading";
 import { APPROVE_CLASS } from "../../ui/approveClass";
 import StatusBadge from "../../StatusBadge";
-import { CONFIRMATION_STATE, formatContractDate, formatPercent, partLabel, releaseName } from "./commissionView";
+import { CONFIRMATION_STATE, cutName, formatContractDate, partLabel, releaseCycle, releaseName } from "./commissionView";
 import ConfirmationHistory from "./ConfirmationHistory";
+import DepartmentTotals from "./DepartmentTotals";
+import ChargeWords from "./negligence/ChargeWords";
 import { refreshCommission } from "./refreshCommission";
 
 /** The person's answer: Received (final) or Not received with a note. */
@@ -64,9 +66,11 @@ function Confirm({ releaseId, total }) {
   );
 }
 
+const DEPARTMENT_HINT = "The department's whole share of the pool on this release, before any adjustment. Its head also sees what each person gets.";
+
 /**
- * One person's card on a Released Commission Release (#1617): their lines, their total and their
- * Received Confirmation. Their own unless `employeeId` names someone else, which the database allows
+ * One person's card on a Released Commission Release (#1617): their lines, their total, their
+ * department's total (with its people, for its head) and their Received Confirmation. Their own unless `employeeId` names someone else, which the database allows
  * to the full view only (the per-person page, #1618).
  */
 export default function ReleaseCard({ releaseId, employeeId = null }) {
@@ -90,6 +94,11 @@ export default function ReleaseCard({ releaseId, employeeId = null }) {
           <p className="text-xs text-muted-foreground">
             Released on {formatContractDate(data.releasedOn)} · Reference: {data.referenceNo}
           </p>
+          {data.collectionCutoff && (
+            <p className="text-xs text-muted-foreground">
+              Cycle: {releaseCycle(data)} · Cut-off: {formatContractDate(data.collectionCutoff)}
+            </p>
+          )}
           {!data.isMine && <p className="text-xs text-muted-foreground">{data.employee?.name}</p>}
         </div>
         {data.state && <StatusBadge {...CONFIRMATION_STATE[data.state]} />}
@@ -102,18 +111,35 @@ export default function ReleaseCard({ releaseId, employeeId = null }) {
               <p className="text-sm font-medium text-foreground">{line.clientName}</p>
               <p className="text-xs text-muted-foreground">{[line.sorNo, line.projectTitle].filter(Boolean).join(" · ")}</p>
               <p className="text-xs text-muted-foreground">{line.parts.map(partLabel).join(", ")}</p>
-              {line.adjustedPercent != null && (
-                <p className="text-xs text-amber-11" title="Commission Adjustment">{formatPercent(line.adjustedPercent)} off</p>
+              {line.cuts?.length > 0 && (
+                <>
+                  <p className="text-xs text-muted-foreground">Before cuts: {formatPHP(line.share)}</p>
+                  {line.cuts.map((cut, i) => (
+                    <p key={i} className="break-words text-xs text-amber-11">{cutName(cut)}: less {formatPHP(cut.amount)}. {cut.reason}</p>
+                  ))}
+                </>
               )}
             </div>
             <p className="font-mono text-sm tabular-nums text-foreground">{formatPHP(line.amount)}</p>
           </li>
         ))}
+        {data.charges?.map((charge) => (
+          <li key={charge.caseId} className="flex items-baseline justify-between gap-3 py-2.5">
+            <ChargeWords charge={charge} mine={data.isMine} />
+            <p className="shrink-0 font-mono text-sm tabular-nums text-amber-11">−{formatPHP(charge.taken)}</p>
+          </li>
+        ))}
       </ul>
-      <p className="flex items-baseline justify-between gap-3 border-t border-border pt-2 text-sm font-semibold text-foreground">
-        <span>Total</span>
-        <span className="font-mono tabular-nums">{formatPHP(data.total)}</span>
-      </p>
+      {data.lines.length === 0 ? (
+        // A head it pays nothing still sees their people below.
+        <p className="text-sm text-muted-foreground">{data.isMine ? "There is no amount for you" : "There is no amount for them"} on this release.</p>
+      ) : (
+        <p className="flex items-baseline justify-between gap-3 border-t border-border pt-2 text-sm font-semibold text-foreground">
+          <span>Total</span>
+          <span className="font-mono tabular-nums">{formatPHP(data.total)}</span>
+        </p>
+      )}
+      <DepartmentTotals departments={data.departments} title={data.isMine ? "Your department" : "Their department"} hint={DEPARTMENT_HINT} />
 
       {data.proofUrl && (
         <ExternalLink href={data.proofUrl} className="text-[13px] font-medium text-foreground underline underline-offset-2">

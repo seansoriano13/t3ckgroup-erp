@@ -1,6 +1,23 @@
 [
     {
         "date": "2026-12-23",
+        "time": "23:20",
+        "title": "Commission: the whole policy, and everyone sees their own part",
+        "version": "1.107.0",
+        "changes": [
+            "Everyone can open Commission and see the projects the company has won, with the release each one belongs to and their own share. Contract values and co-workers' amounts stay hidden.",
+            "Inside an SOR, the Commission view shows how your amount came about: from the contract, to the pool, to your department, to you. My commission shows the same picture.",
+            "The PO date now decides which release a sale belongs to. If the client pays after the cut-off, the sale moves to the next release.",
+            "A release is paid only after both Commission Final Approvers approve it, and only to employees who are Regular on that day.",
+            "Everyone gets a KPI Score for each half of the year, from task grades and Group Tasks done on time. You can see what it is based on and question it for 7 days after the half ends.",
+            "A head or HR can file a Negligence Case on an SOR with proof. The person named has 5 days to answer before it is decided.",
+            "KPI Scores and Negligence Cases lower commission only from the half that starts on April 1, 2027, and the yearly sales target from the May 2028 release. Every cut shows its reason.",
+            "Super Admins: set the two Commission Final Approvers in Settings > Approvers, and type the KPI table, negligence rates and sales target on the Formula tab."
+        ],
+        "link": "/sors/commission"
+    },
+    {
+        "date": "2026-12-23",
         "time": "19:30",
         "title": "Access Groups are now the only place access comes from",
         "version": "1.106.0",

@@ -28,6 +28,8 @@ One new migration, safe to run twice (`if not exists`, `on conflict do nothing`,
 1. **The type and its steps.** Insert into `approval_types` (`key`, `module`, `label`, `no_blocks`,
    `can_change`, `notify_base`) and one row per step into `approval_steps` (`key`, `position`, `word`,
    `who_kind`, `who_ref`, `answers`, `people_needed`, `enabled`, `locked`).
+   - `people_needed` 2: Apply runs only on the second yes. What must hold for the first one is checked before the
+     answer is taken, in the type's own branch of `_approval_answer_as` (see `commission_release`, #1901).
    - `who_kind` is `list` (an approver list, `who_ref` names it), `head`, `hr`, `record_person` or `access`.
    - `no_blocks`: `true` if a no stops the module, `false` if it only warns.
    - `can_change`: whether an answer can be changed or taken back later.

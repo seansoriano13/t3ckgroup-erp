@@ -6,6 +6,10 @@ import { commissionService } from "../../../services/commissionService";
 import { Button } from "../../ui/button";
 import { Input } from "../../ui/input";
 import { isPercentInRange } from "../../../utils/commission";
+import { holderDays, holderState } from "../../../utils/commissionHolders";
+import { manilaToday } from "../../../lib/manilaDate";
+import StatusBadge from "../../StatusBadge";
+import { SelectField } from "../../ui/SelectField";
 import { compactPHP, isFundPosition } from "./commissionView";
 import { refreshCommission } from "./refreshCommission";
 import { Meter, Swatch, UsageRow, UsageSection } from "./parts";
@@ -20,14 +24,44 @@ const isHundred = (total) => Math.abs(total - 100) <= 0.01;
 function Total({ total, className = "" }) {
   return (
     <span className={`text-xs tabular-nums ${isHundred(total) ? "text-muted-foreground" : "font-semibold text-destructive"} ${className}`}>
-      Total {total.toFixed(2)}%{!isHundred(total) && " — must be 100%"}
+      Total {total.toFixed(2)}%{!isHundred(total) && ", must be 100%"}
     </span>
   );
 }
 
+const HOLDER_STATES = {
+  current: { order: 0 },
+  upcoming: { order: 1, theme: "blue", label: "Upcoming", title: "Does not hold it yet" },
+  past: { order: 2, theme: "mauve", label: "Past", title: "No longer holds it. Still paid for sales won on those days." },
+};
+
+/** Who holds the Position now, then who will, then who did. The days show only where there are some. */
+function HolderList({ holders }) {
+  const today = manilaToday();
+  const rows = holders
+    .map((h) => ({ ...h, state: holderState(h, today), days: holderDays(h) }))
+    .sort((a, b) => HOLDER_STATES[a.state].order - HOLDER_STATES[b.state].order || (b.startsOn ?? "").localeCompare(a.startsOn ?? ""));
+
+  return (
+    <ul className="min-w-0 flex-1 space-y-0.5" title="Holders split the Position's share evenly unless percentages are typed">
+      {!rows.some((h) => h.state === "current") && <li>{rows.length === 0 ? "No holder: unattributed" : "No holder now: unattributed"}</li>}
+      {rows.map((h) => {
+        const badge = HOLDER_STATES[h.state];
+        return (
+          <li key={`${h.employeeId}-${h.startsOn ?? ""}`} className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+            <span className={h.state === "current" ? "text-foreground" : ""}>{`${h.name}${h.removed ? " (removed)" : ""}${h.percent == null ? "" : ` ${h.percent}%`}`}</span>
+            {h.days && <span className="tabular-nums">{h.days}</span>}
+            {badge.label && <StatusBadge theme={badge.theme} label={badge.label} title={badge.title} />}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 /**
- * The Position Holders of one Commission Position, company-wide. A Super Admin
- * changes them here. The Department Reserve Fund is a fund and takes none.
+ * The Position Holders of one Commission Position, company-wide, each with the
+ * days they hold it (#1900). A Super Admin changes them here. The Department Reserve Fund is a fund and takes none.
  */
 function PositionHolders({ position, holders, canEdit }) {
   const queryClient = useQueryClient();
@@ -46,21 +80,45 @@ function PositionHolders({ position, holders, canEdit }) {
     return <p className="text-xs text-muted-foreground">Fund, never paid to a person</p>;
   }
   if (editing) {
-    return <HoldersEditor positionName={position.name} saved={holders.filter((h) => !h.removed)} saving={save.isPending} onSave={(next) => save.mutate(next)} onCancel={() => setEditing(false)} />;
+    return <HoldersEditor positionName={position.name} saved={holders} withDays saving={save.isPending} onSave={(next) => save.mutate(next)} onCancel={() => setEditing(false)} />;
   }
 
   return (
-    <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
-      <span title="Holders split the Position's share evenly unless percentages are typed">
-        {holders.length === 0
-          ? "No holder: unattributed"
-          : holders.map((h) => `${h.name}${h.removed ? " (removed)" : ""}${h.percent == null ? "" : ` ${h.percent}%`}`).join(", ")}
-      </span>
+    <div className="flex items-start justify-between gap-3 text-xs text-muted-foreground">
+      <HolderList holders={holders} />
       {canEdit && (
         <Button type="button" variant="ghost" size="sm" aria-label={`Edit ${position.name} holders`} onClick={() => setEditing(true)}>
           Holders
         </Button>
       )}
+    </div>
+  );
+}
+
+const MANAGER_HINT = "Whoever holds this position is the department's head: they see each person's commission in it.";
+
+/** Picks the department's manager position (#1903). Saved on choosing, and logged by the database. */
+function ManagerPosition({ department, positions }) {
+  const queryClient = useQueryClient();
+  const current = positions.find((p) => p.isManager)?.id ?? "none";
+  const save = useMutation({
+    mutationFn: (id) => commissionService.setManagerPosition(department.id, id === "none" ? null : id),
+    onSuccess: () => toast.success(`${department.name} manager position updated.`),
+    onError: (err) => toast.error(err.message),
+    onSettled: () => refreshCommission(queryClient, "positions"),
+  });
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
+      <span className="text-muted-foreground" title={MANAGER_HINT}>Manager position</span>
+      <SelectField
+        aria-label={`${department.name} manager position`}
+        size="sm"
+        className="w-56 max-w-full"
+        disabled={save.isPending}
+        value={current}
+        onChange={(id) => id !== current && save.mutate(id)}
+        options={[{ value: "none", label: "None" }, ...positions.filter((p) => !isFundPosition(p.name)).map((p) => ({ value: p.id, label: p.name }))]}
+      />
     </div>
   );
 }
@@ -104,28 +162,38 @@ function PositionsDetail({ department, canEdit, actorId }) {
 
   if (!dirty) {
     return (
-      <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-3">
-        {positions.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No positions — the whole allocation stays with the department.</p>
-        ) : (
-          <div className="grid flex-1 gap-x-8 gap-y-2 sm:grid-cols-2">
-            {positions.map((p) => (
-              <div key={p.id} className="space-y-1">
-                <div className="flex items-center justify-between gap-3 text-sm">
-                  <span className="text-muted-foreground">{p.name}</span>
-                  <span className="font-medium tabular-nums text-foreground">{p.allocationPercent}%</span>
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-3">
+          {positions.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No positions: the whole allocation stays with the department.</p>
+          ) : (
+            <div className="grid flex-1 gap-x-8 gap-y-2 sm:grid-cols-2">
+              {positions.map((p) => (
+                <div key={p.id} className="space-y-1">
+                  <div className="flex items-center justify-between gap-3 text-sm">
+                    <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-muted-foreground">
+                      {p.name}
+                      {p.isManager && <StatusBadge theme="blue" label="Manager" title={MANAGER_HINT} />}
+                    </span>
+                    <span className="font-medium tabular-nums text-foreground">{p.allocationPercent}%</span>
+                  </div>
+                  {!department.isSales && holders && (
+                    <PositionHolders position={p} holders={holders.filter((h) => h.positionId === p.id)} canEdit={canEdit} />
+                  )}
                 </div>
-                {!department.isSales && holders && (
-                  <PositionHolders position={p} holders={holders.filter((h) => h.positionId === p.id)} canEdit={canEdit} />
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-        {canEdit && (
-          <Button type="button" variant="outline" size="sm" aria-label={`Edit ${department.name} positions`} onClick={() => setDraft(positions)}>
-            <Pencil /> Edit
-          </Button>
+              ))}
+            </div>
+          )}
+          {canEdit && (
+            <Button type="button" variant="outline" size="sm" aria-label={`Edit ${department.name} positions`} onClick={() => setDraft(positions)}>
+              <Pencil /> Edit
+            </Button>
+          )}
+        </div>
+        {department.isSales ? (
+          <p className="text-xs text-muted-foreground">The head of Sales is the Sales Director named on each SOR.</p>
+        ) : (
+          canEdit && positions.length > 0 && <ManagerPosition department={department} positions={positions} />
         )}
       </div>
     );
@@ -230,7 +298,7 @@ export default function DepartmentsSection({ departments, canViewAllFinancials, 
                 sub={d.isSales ? "Paid out by role on each SOR" : "Company reserve"}
                 meter={<Meter value={d.allocationPercent} color={d.color} />}
                 value={`${d.allocationPercent}%`}
-                valueSub={canViewAllFinancials ? compactPHP(d.amount) : "Restricted"}
+                valueSub={d.amount != null ? compactPHP(d.amount) : "Restricted"}
                 open={openName === d.name}
                 onToggle={() => setOpenName((n) => (n === d.name ? null : d.name))}
                 detail={id ? <PositionsDetail department={{ id, name: d.name, isSales: d.isSales }} canEdit={canEdit} actorId={actorId} /> : undefined}
