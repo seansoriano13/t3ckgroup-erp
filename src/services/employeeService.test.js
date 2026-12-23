@@ -8,6 +8,7 @@ import { server } from "@/test/msw/server"
 import { stubAccessRpc } from "@/test/stubs/accessRpc"
 import { stubRpc } from "@/test/msw/postgrest"
 import { getPermissionContext } from "@/utils/permissions"
+import { manilaDate, manilaToday } from "@/lib/manilaDate"
 
 const BASE_URL = import.meta.env.VITE_SUPABASE_URL
 
@@ -55,6 +56,22 @@ describe("employeeService", () => {
       stubRpc("my_access", { purchasing: "view" })
 
       expect((await employeeService.getEmployeeByEmail("view@t3ckgroup.test")).accessRights).toEqual({ purchasing: "view" })
+    })
+
+    it("counts only today's Operations Position Holders (#1900)", async () => {
+      const { id: departmentId } = db.seed("commission_departments", { key: "operations", name: "Operations", allocation_percent: 100 })
+      const { id: positionId } = db.seed("commission_positions", { department_id: departmentId, name: "Warehouse", allocation_percent: 100 })
+      const today = manilaToday()
+      const yesterday = manilaDate(Date.now() - 24 * 60 * 60 * 1000)
+      for (const [email, days, holds] of [
+        ["always@t3ckgroup.test", {}, true],
+        ["last-day@t3ckgroup.test", { ends_on: today }, true],
+        ["former@t3ckgroup.test", { ends_on: yesterday }, false],
+      ]) {
+        const { id } = makeEmployee({ email })
+        db.seed("commission_position_holders", { position_id: positionId, employee_id: id, ...days })
+        expect((await employeeService.getEmployeeByEmail(email)).isOperationsHolder, email).toBe(holds)
+      }
     })
 
     it("still reads the profile when my_access() fails, and leaves the switches to answer", async () => {

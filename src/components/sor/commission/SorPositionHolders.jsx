@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { commissionService } from "../../../services/commissionService";
 import { isPercentInRange } from "../../../utils/commission";
+import { holdsOn } from "../../../utils/commissionHolders";
 import { formatPHP } from "../../../constants/sor";
 import StatusBadge from "../../StatusBadge";
 import { Button } from "../../ui/button";
@@ -83,7 +84,7 @@ function AllocationEditor({ opportunityId, breakdown, onClose }) {
 }
 
 /** One Position on this SOR: its holders and what is left unattributed. */
-function Position({ position, opportunityId, canOverride }) {
+function Position({ position, opportunityId, canOverride, asOf }) {
   const [editing, setEditing] = useState(false);
   const { data: rows } = useQuery({
     queryKey: ["commissionHolders", opportunityId],
@@ -96,8 +97,8 @@ function Position({ position, opportunityId, canOverride }) {
     enabled: editing,
   });
   const save = useSave((holders) => commissionService.setPositionHolders(position.id, holders, opportunityId), () => setEditing(false));
-  // Editing starts from the SOR's own holders, or else the company's.
-  const saved = (position.ownSet ? rows : company)?.filter((h) => h.positionId === position.id && !h.removed);
+  // Editing starts from the SOR's own holders, or else the company's of its Contract Date.
+  const saved = (position.ownSet ? rows : company)?.filter((h) => h.positionId === position.id && !h.removed && holdsOn(h, asOf));
 
   return (
     <li className="space-y-1.5 py-2">
@@ -189,7 +190,7 @@ export default function SorPositionHolders({ opportunityId, breakdown }) {
           {d.positions?.length ? (
             <ul className="divide-y divide-border/60">
               {d.positions.map((p) => (
-                <Position key={p.id} position={p} opportunityId={opportunityId} canOverride={canOverride} />
+                <Position key={p.id} position={p} opportunityId={opportunityId} canOverride={canOverride} asOf={breakdown.rateAsOfDate} />
               ))}
             </ul>
           ) : (

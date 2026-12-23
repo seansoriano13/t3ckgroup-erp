@@ -1,10 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { commissionService } from "../../../services/commissionService";
 import { formatManilaDateTime } from "../../../lib/manilaDate";
+import { holderDays } from "../../../utils/commissionHolders";
 import { formatPercent } from "./commissionView";
 
-const describe = (values, empty) =>
-  values.length === 0 ? empty : values.map((v) => (v.percent == null ? v.name : `${v.name} ${formatPercent(v.percent)}`)).join(", ");
+/** "Ana Cruz 60% (until Jun 30, 2026)": the days only where the holder has some. */
+const describeOne = (v) => {
+  const days = holderDays(v);
+  return `${v.name}${v.percent == null ? "" : ` ${formatPercent(v.percent)}`}${days && ` (${days})`}`;
+};
+const describe = (values, empty) => (values.length === 0 ? empty : values.map(describeOne).join(", "));
 
 /**
  * Who changed Position Holders (and, on an SOR, its own Department Allocation),

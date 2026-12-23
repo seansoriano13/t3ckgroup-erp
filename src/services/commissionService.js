@@ -330,12 +330,14 @@ async function getCommissionDashboardData({
 
 /**
  * Position Holders (#1613): the company set, or one SOR's own set. `percent`
- * is null where the holders split the Position evenly.
+ * is null where the holders split the Position evenly. A company holder has the
+ * days they hold it (#1900), null for "from the beginning" and "still holding":
+ * the list has past and upcoming holders too.
  */
 async function getPositionHolders(opportunityId = null) {
   const query = supabase
     .from("commission_position_holders")
-    .select("position_id, employee_id, percent, employee:employees(name, is_deleted)");
+    .select("position_id, employee_id, percent, starts_on, ends_on, employee:employees(name, is_deleted)");
   const { data, error } = await (opportunityId
     ? query.eq("opportunity_id", opportunityId)
     : query.is("opportunity_id", null));
@@ -348,12 +350,15 @@ async function getPositionHolders(opportunityId = null) {
       name: row.employee?.name ?? "Former employee",
       removed: row.employee?.is_deleted === true,
       percent: row.percent == null ? null : Number(row.percent),
+      startsOn: row.starts_on ?? null,
+      endsOn: row.ends_on ?? null,
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /**
- * Replaces one Position's holders, for the company or for one SOR. An empty
+ * Replaces one Position's holders, for the company (each with `startsOn` and
+ * `endsOn`) or for one SOR (no days). An empty
  * list removes them. The database decides who may (Super Admin; for an SOR
  * also the Commission Management list) and records the change.
  */

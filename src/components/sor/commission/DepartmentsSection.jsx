@@ -6,6 +6,9 @@ import { commissionService } from "../../../services/commissionService";
 import { Button } from "../../ui/button";
 import { Input } from "../../ui/input";
 import { isPercentInRange } from "../../../utils/commission";
+import { holderDays, holderState } from "../../../utils/commissionHolders";
+import { manilaToday } from "../../../lib/manilaDate";
+import StatusBadge from "../../StatusBadge";
 import { compactPHP, isFundPosition } from "./commissionView";
 import { refreshCommission } from "./refreshCommission";
 import { Meter, Swatch, UsageRow, UsageSection } from "./parts";
@@ -25,9 +28,39 @@ function Total({ total, className = "" }) {
   );
 }
 
+const HOLDER_STATES = {
+  current: { order: 0 },
+  upcoming: { order: 1, theme: "blue", label: "Upcoming", title: "Does not hold it yet" },
+  past: { order: 2, theme: "mauve", label: "Past", title: "No longer holds it. Still paid for sales won on those days." },
+};
+
+/** Who holds the Position now, then who will, then who did. The days show only where there are some. */
+function HolderList({ holders }) {
+  const today = manilaToday();
+  const rows = holders
+    .map((h) => ({ ...h, state: holderState(h, today), days: holderDays(h) }))
+    .sort((a, b) => HOLDER_STATES[a.state].order - HOLDER_STATES[b.state].order || (b.startsOn ?? "").localeCompare(a.startsOn ?? ""));
+
+  return (
+    <ul className="min-w-0 flex-1 space-y-0.5" title="Holders split the Position's share evenly unless percentages are typed">
+      {!rows.some((h) => h.state === "current") && <li>{rows.length === 0 ? "No holder: unattributed" : "No holder now: unattributed"}</li>}
+      {rows.map((h) => {
+        const badge = HOLDER_STATES[h.state];
+        return (
+          <li key={`${h.employeeId}-${h.startsOn ?? ""}`} className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+            <span className={h.state === "current" ? "text-foreground" : ""}>{`${h.name}${h.removed ? " (removed)" : ""}${h.percent == null ? "" : ` ${h.percent}%`}`}</span>
+            {h.days && <span className="tabular-nums">{h.days}</span>}
+            {badge.label && <StatusBadge theme={badge.theme} label={badge.label} title={badge.title} />}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 /**
- * The Position Holders of one Commission Position, company-wide. A Super Admin
- * changes them here. The Department Reserve Fund is a fund and takes none.
+ * The Position Holders of one Commission Position, company-wide, each with the
+ * days they hold it (#1900). A Super Admin changes them here. The Department Reserve Fund is a fund and takes none.
  */
 function PositionHolders({ position, holders, canEdit }) {
   const queryClient = useQueryClient();
@@ -46,16 +79,12 @@ function PositionHolders({ position, holders, canEdit }) {
     return <p className="text-xs text-muted-foreground">Fund, never paid to a person</p>;
   }
   if (editing) {
-    return <HoldersEditor positionName={position.name} saved={holders.filter((h) => !h.removed)} saving={save.isPending} onSave={(next) => save.mutate(next)} onCancel={() => setEditing(false)} />;
+    return <HoldersEditor positionName={position.name} saved={holders} withDays saving={save.isPending} onSave={(next) => save.mutate(next)} onCancel={() => setEditing(false)} />;
   }
 
   return (
-    <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
-      <span title="Holders split the Position's share evenly unless percentages are typed">
-        {holders.length === 0
-          ? "No holder: unattributed"
-          : holders.map((h) => `${h.name}${h.removed ? " (removed)" : ""}${h.percent == null ? "" : ` ${h.percent}%`}`).join(", ")}
-      </span>
+    <div className="flex items-start justify-between gap-3 text-xs text-muted-foreground">
+      <HolderList holders={holders} />
       {canEdit && (
         <Button type="button" variant="ghost" size="sm" aria-label={`Edit ${position.name} holders`} onClick={() => setEditing(true)}>
           Holders
