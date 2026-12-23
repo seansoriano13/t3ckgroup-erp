@@ -250,7 +250,7 @@ _Avoid_: Absent, AWOL, Unpaid leave
 ### Memos
 
 **Memo**:
-A numbered notice HR posts to everyone or to chosen departments. The document HR uploads is the Memo itself, not an attachment to it. It stays pinned on every page for a set number of hours (24 unless HR picks another), then lives on the Memos page. Not a Broadcast, which is a short system message that expires.
+A numbered notice HR posts to everyone or to chosen departments. What HR uploads is the Memo itself, not an attachment to it: a Word or PDF document, pictures, or both. HR can add, replace, remove and reorder the pictures later, as a small fix or a new version. It stays pinned on every page for a set number of hours (24 unless HR picks another), then lives on the Memos page. Not a Broadcast, which is a short system message that expires.
 _Avoid_: Announcement, Broadcast, Notice
 
 **Memo Acknowledgement**:

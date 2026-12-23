@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { ChevronDown, ChevronUp, Download, Megaphone, PenLine, Pencil, Users } from "lucide-react";
 import MemoDocument from "@/components/memos/MemoDocument";
+import MemoPictures from "@/components/memos/MemoPictures";
 import SignatureCaptureModal from "@/components/profile/SignatureCaptureModal";
 import StatusBadge from "@/components/StatusBadge";
 import ModalShell from "@/components/ui/ModalShell";
@@ -127,6 +128,7 @@ function EditRecord({ memo }) {
             <span className="block break-words">
               Before: {e.old_subject}
               {e.old_pdf_name ? ` (${e.old_pdf_name})` : ""}
+              {e.old_pictures?.length > 0 && `, pictures: ${e.old_pictures.map((p) => p.name).join(", ")}`}
             </span>
             {e.old_body && <span className="block whitespace-pre-wrap break-words">{e.old_body}</span>}
           </li>
@@ -139,6 +141,7 @@ function EditRecord({ memo }) {
 function OpenMemo({ memo, index, total, onStep, onClose, canEdit }) {
   const version = memo.version;
   const hasFile = !!version?.pdf_path;
+  const pictures = version?.pictures ?? [];
   const file = useQuery({
     queryKey: ["memoDocument", version?.pdf_path],
     queryFn: () => memoService.documentBlob(version.pdf_path),
@@ -146,6 +149,7 @@ function OpenMemo({ memo, index, total, onStep, onClose, canEdit }) {
     staleTime: Infinity,
   });
   const [status, setStatus] = useState(hasFile ? "loading" : "ready");
+  const [picturesReady, setPicturesReady] = useState(pictures.length === 0);
   const [reachedEnd, setReachedEnd] = useState(false);
   const [markSeen] = useState(() => () => setReachedEnd(true));
   const [editing, setEditing] = useState(false);
@@ -248,7 +252,8 @@ function OpenMemo({ memo, index, total, onStep, onClose, canEdit }) {
           )}
           {file.data && <MemoDocument blob={file.data} name={version.pdf_name} onStatus={setStatus} />}
           {broken && <p className="text-center text-sm text-muted-foreground">Download the document to read it, then you can sign.</p>}
-          {status === "ready" && <EndOfDocument onSeen={markSeen} />}
+          {pictures.length > 0 && <MemoPictures pictures={pictures} onReady={() => setPicturesReady(true)} />}
+          {status === "ready" && picturesReady && <EndOfDocument onSeen={markSeen} />}
         </div>
       </div>
 
@@ -266,8 +271,11 @@ function OpenMemo({ memo, index, total, onStep, onClose, canEdit }) {
   );
 }
 
-/** One Memo: its document as pages, then everyone asked to sign and who has. Each Version is read afresh. */
+/** What there is to read in a Version: the same Version with another file or other pictures starts afresh. */
+const contentKey = (v) => [v?.id, v?.pdf_path, ...(v?.pictures ?? []).map((p) => p.path)].join(":");
+
+/** One Memo: its document as pages and its pictures, then everyone asked to sign and who has. Each Version is read afresh. */
 export default function MemoModal({ memo, ...props }) {
   if (!memo) return null;
-  return <OpenMemo key={`${memo.id}:${memo.version?.id}:${memo.version?.pdf_path}`} memo={memo} {...props} />;
+  return <OpenMemo key={`${memo.id}:${contentKey(memo.version)}`} memo={memo} {...props} />;
 }

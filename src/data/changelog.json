@@ -1,6 +1,18 @@
 [
     {
         "date": "2026-12-23",
+        "time": "08:53",
+        "title": "Slips fill in what's left, and a clearer HR Dashboard",
+        "version": "1.99.0",
+        "changes": [
+            "Raising a slip for a PO line now fills in what is still to deliver. Before, it filled in the full ordered quantity, so the rest of a short delivery (511 of 512) got an over-claim warning. Add all and Fill from an IPAS do the same. A line with nothing left still fills the ordered quantity and asks for a remark.",
+            "How much is left on a PO line is no longer cut off when the item name is long.",
+            "Editing a slip that was already checked now counts what arrived, not what was sent, when it works out what is left.",
+            "HR's Dashboard now says its figures are the whole company's. Before, it said \"Your own tasks and deals\" above company-wide counts."
+        ]
+    },
+    {
+        "date": "2026-12-23",
         "time": "08:46",
         "title": "The ERP opens faster",
         "version": "1.98.0",
@@ -94,6 +106,16 @@
             "The Accomplishment Report summary is one bar and one row of counts that add up to the total. Before, the bar left some tasks out, so its total did not match All tasks.",
             "Heads: HR verified now counts only tasks HR has verified. Before, it also counted tasks still waiting on HR.",
             "HR: unsubmitted tasks with an end time still ahead now count as Incomplete. Before, they were counted nowhere."
+        ]
+    },
+    {
+        "date": "2026-12-23",
+        "time": "08:35",
+        "title": "Pictures on Memos",
+        "version": "1.88.0",
+        "changes": [
+            "HR can add pictures to a Memo, beside the Word or PDF file or in place of it.",
+            "After posting, HR can add, replace, remove and reorder the pictures with Edit. Small fix keeps the signatures; New version asks everyone to sign again."
         ]
     },
     {

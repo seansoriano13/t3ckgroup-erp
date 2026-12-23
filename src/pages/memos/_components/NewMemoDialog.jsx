@@ -11,10 +11,12 @@ import { Input } from "@/components/ui/input";
 import { memoService, isWholeHours, MEMO_MAX_PINNED_HOURS, MEMO_MIN_PINNED_HOURS, MEMO_FALLBACK_PINNED_HOURS } from "@/services/memoService";
 import { useAuth } from "@/context/AuthContext";
 import MemoDocumentField from "./MemoDocumentField";
+import MemoPicturesField from "./MemoPicturesField";
+import { useMemoPictures } from "./useMemoPictures";
 
 /**
- * Post a Memo (#1581): the document (Word or PDF, shown as it will be read), subject, audience and
- * pinned hours, all required.
+ * Post a Memo (#1581): the document (Word or PDF, shown as it will be read), pictures or both, then the
+ * subject, audience and pinned hours, all required.
  * Pinned hours start at the default from the Memo settings record.
  */
 export default function NewMemoDialog({ open, onOpenChange, onPosted }) {
@@ -29,6 +31,7 @@ export default function NewMemoDialog({ open, onOpenChange, onPosted }) {
   const [hoursInput, setHoursInput] = useState(null);
   const [file, setFile] = useState(null);
   const [fileStatus, setFileStatus] = useState("loading");
+  const pictures = useMemoPictures();
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -36,6 +39,8 @@ export default function NewMemoDialog({ open, onOpenChange, onPosted }) {
   const hours = hoursInput ?? (defaultQuery.data != null ? String(defaultQuery.data) : defaultQuery.isError ? String(MEMO_FALLBACK_PINNED_HOURS) : "");
   const audienceOk = everyone || picked.length > 0;
   const hoursOk = isWholeHours(hours);
+  const hasPictures = pictures.items.length > 0;
+  const contentOk = file ? fileStatus === "ready" : hasPictures;
 
   const reset = () => {
     setSubject("");
@@ -43,13 +48,14 @@ export default function NewMemoDialog({ open, onOpenChange, onPosted }) {
     setPicked([]);
     setHoursInput(null);
     setFile(null);
+    pictures.reset();
     setTried(false);
   };
 
   const submit = async (e) => {
     e.preventDefault();
     setTried(true);
-    if (!file || fileStatus !== "ready" || !subject.trim() || !audienceOk || !hoursOk) return;
+    if (!contentOk || pictures.broken || !subject.trim() || !audienceOk || !hoursOk) return;
     setBusy(true);
     try {
       const id = await memoService.post({
@@ -59,6 +65,7 @@ export default function NewMemoDialog({ open, onOpenChange, onPosted }) {
         departments: picked,
         pinnedHours: Number(hours),
         file,
+        pictures: pictures.items,
         employeeId: user?.id,
       });
       await queryClient.invalidateQueries({ queryKey: ["memos"] });
@@ -83,7 +90,7 @@ export default function NewMemoDialog({ open, onOpenChange, onPosted }) {
       bodyClassName="gap-0 p-0 lg:flex-row lg:overflow-hidden"
       badge={<Megaphone size={11} />}
       badgeClassName="bg-muted text-muted-foreground"
-      dirty={!busy && (!!file || !!subject.trim())}
+      dirty={!busy && (!!file || hasPictures || !!subject.trim())}
       discardWhat="Memo"
       crumbs={["Memos", "New Memo"]}
       onSubmit={submit}
@@ -94,7 +101,17 @@ export default function NewMemoDialog({ open, onOpenChange, onPosted }) {
       }
     >
       <div className="flex min-h-72 min-w-0 shrink-0 flex-col bg-muted lg:min-h-0 lg:flex-1">
-        <MemoDocumentField file={file} onPick={setFile} onStatus={setFileStatus} invalid={tried && !file} disabled={busy} />
+        <MemoDocumentField
+          file={file}
+          onPick={setFile}
+          onRemove={() => setFile(null)}
+          onPictures={pictures.add}
+          onStatus={setFileStatus}
+          required={!hasPictures}
+          invalid={tried && !file && !hasPictures}
+          disabled={busy}
+        />
+        <MemoPicturesField pictures={pictures} disabled={busy} />
       </div>
       <div className="shrink-0 space-y-5 border-border bg-card p-5 max-lg:order-first max-lg:border-b lg:w-80 lg:overflow-y-auto lg:border-l">
         <FieldBox label="Subject" required bare htmlFor="memo-subject">

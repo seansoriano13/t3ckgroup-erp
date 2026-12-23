@@ -1287,7 +1287,8 @@ create table if not exists public."memo_version_edits" (
   "old_body" text not null,
   "old_pdf_path" text,
   "old_pdf_name" text,
-  "old_pinned_hours" integer not null
+  "old_pinned_hours" integer not null,
+  "old_pictures" jsonb not null default '[]'::jsonb
 );
 
 create table if not exists public."memo_versions" (
@@ -1299,7 +1300,8 @@ create table if not exists public."memo_versions" (
   "pdf_path" text,
   "pdf_name" text,
   "created_by" uuid not null,
-  "created_at" timestamp with time zone not null default now()
+  "created_at" timestamp with time zone not null default now(),
+  "pictures" jsonb not null default '[]'::jsonb
 );
 
 create table if not exists public."memos" (
@@ -2889,7 +2891,8 @@ CASE
 END);
 alter table memo_settings add constraint "memo_settings_default_pinned_hours_check" CHECK (((default_pinned_hours >= 1) AND (default_pinned_hours <= 720)));
 alter table memo_settings add constraint "memo_settings_id_check" CHECK ((id = 1));
-alter table memo_versions add constraint "memo_versions_body_check" CHECK (((btrim(body) <> ''::text) OR (pdf_path IS NOT NULL)));
+alter table memo_versions add constraint "memo_versions_body_check" CHECK (((btrim(body) <> ''::text) OR (pdf_path IS NOT NULL) OR (pictures <> '[]'::jsonb)));
+alter table memo_versions add constraint "memo_versions_pictures_check" CHECK ((jsonb_typeof(pictures) = 'array'::text));
 alter table memo_versions add constraint "memo_versions_subject_check" CHECK ((btrim(subject) <> ''::text));
 alter table memos add constraint "memos_audience_named" CHECK ((audience_all OR (cardinality(audience_departments) > 0)));
 alter table memos add constraint "memos_pinned_hours_check" CHECK (((pinned_hours >= 1) AND (pinned_hours <= 720)));
@@ -3561,6 +3564,7 @@ CREATE INDEX memo_acknowledgements_employee_idx ON public.memo_acknowledgements 
 CREATE INDEX memo_acknowledgements_memo_idx ON public.memo_acknowledgements USING btree (memo_id);
 CREATE INDEX memo_version_edits_memo_idx ON public.memo_version_edits USING btree (memo_id);
 CREATE INDEX memo_versions_pdf_path_idx ON public.memo_versions USING btree (pdf_path) WHERE (pdf_path IS NOT NULL);
+CREATE INDEX memo_versions_pictures_idx ON public.memo_versions USING gin (pictures jsonb_path_ops);
 CREATE INDEX memos_posted_at_idx ON public.memos USING btree (posted_at DESC);
 CREATE INDEX odoo_retail_queue_created_at_idx ON public.odoo_retail_queue USING btree (created_at DESC);
 CREATE INDEX odoo_retail_queue_status_idx ON public.odoo_retail_queue USING btree (status);
@@ -24989,7 +24993,7 @@ begin
 end;
 $function$
 ;
-CREATE OR REPLACE FUNCTION public.edit_memo_small(p_memo_id uuid, p_subject text, p_body text, p_pdf_path text DEFAULT NULL::text, p_pdf_name text DEFAULT NULL::text, p_pinned_hours integer DEFAULT NULL::integer)
+CREATE OR REPLACE FUNCTION public.edit_memo_small(p_memo_id uuid, p_subject text, p_body text, p_pdf_path text DEFAULT NULL::text, p_pdf_name text DEFAULT NULL::text, p_pinned_hours integer DEFAULT NULL::integer, p_pictures jsonb DEFAULT NULL::jsonb)
  RETURNS void
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -25000,6 +25004,7 @@ declare
   v_memo public.memos;
   v_version public.memo_versions;
   v_hours integer;
+  v_pictures jsonb;
 begin
   if v_actor is null or not public.memo_is_poster() then
     raise exception 'Only HR and Super Admin can edit a Memo.' using errcode = '42501';
@@ -25012,8 +25017,9 @@ begin
   if btrim(coalesce(p_subject, '')) = '' then
     raise exception 'A Memo needs a subject.' using errcode = '22023';
   end if;
-  if btrim(coalesce(p_body, '')) = '' and btrim(coalesce(p_pdf_path, '')) = '' then
-    raise exception 'A Memo needs its document.' using errcode = '22023';
+  v_pictures := case when p_pictures is null then v_version.pictures else public.memo_clean_pictures(p_pictures) end;
+  if btrim(coalesce(p_body, '')) = '' and btrim(coalesce(p_pdf_path, '')) = '' and jsonb_array_length(v_pictures) = 0 then
+    raise exception 'A Memo needs its document or a picture.' using errcode = '22023';
   end if;
   v_hours := coalesce(p_pinned_hours, v_memo.pinned_hours);
   if v_hours < 1 or v_hours > 720 then
@@ -25021,13 +25027,14 @@ begin
   end if;
 
   insert into public.memo_version_edits
-    (memo_id, version_id, edited_by, old_subject, old_body, old_pdf_path, old_pdf_name, old_pinned_hours)
+    (memo_id, version_id, edited_by, old_subject, old_body, old_pdf_path, old_pdf_name, old_pinned_hours, old_pictures)
   values
-    (p_memo_id, v_version.id, v_actor, v_version.subject, v_version.body, v_version.pdf_path, v_version.pdf_name, v_memo.pinned_hours);
+    (p_memo_id, v_version.id, v_actor, v_version.subject, v_version.body, v_version.pdf_path, v_version.pdf_name, v_memo.pinned_hours, v_version.pictures);
 
   update public.memo_versions
      set subject = btrim(p_subject), body = btrim(coalesce(p_body, '')),
-         pdf_path = nullif(btrim(coalesce(p_pdf_path, '')), ''), pdf_name = nullif(btrim(coalesce(p_pdf_name, '')), '')
+         pdf_path = nullif(btrim(coalesce(p_pdf_path, '')), ''), pdf_name = nullif(btrim(coalesce(p_pdf_name, '')), ''),
+         pictures = v_pictures
    where id = v_version.id;
 
   -- The pin runs from when this Version was posted; only changed hours move it.
@@ -32529,6 +32536,43 @@ AS $function$
   );
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.memo_clean_pictures(p_pictures jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ IMMUTABLE
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_clean jsonb;
+begin
+  if p_pictures is null then
+    return '[]'::jsonb;
+  end if;
+  if jsonb_typeof(p_pictures) <> 'array' then
+    raise exception 'The pictures must be a list.' using errcode = '22023';
+  end if;
+  if jsonb_array_length(p_pictures) > 20 then
+    raise exception 'A Memo can have at most 20 pictures.' using errcode = '22023';
+  end if;
+  if exists (
+    select 1 from jsonb_array_elements(p_pictures) as x(picture)
+     where jsonb_typeof(x.picture) <> 'object' or btrim(coalesce(x.picture ->> 'path', '')) = ''
+  ) then
+    raise exception 'A picture is missing its file.' using errcode = '22023';
+  end if;
+  select coalesce(
+           jsonb_agg(
+             jsonb_build_object(
+               'path', x.picture ->> 'path',
+               'name', coalesce(nullif(btrim(x.picture ->> 'name'), ''), 'Picture')
+             ) order by x.place
+           ), '[]'::jsonb)
+    into v_clean
+    from jsonb_array_elements(p_pictures) with ordinality as x(picture, place);
+  return v_clean;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.memo_is_poster()
  RETURNS boolean
  LANGUAGE sql
@@ -32545,7 +32589,11 @@ CREATE OR REPLACE FUNCTION public.memo_pdf_readable(p_name text)
  SET search_path TO 'public', 'storage'
 AS $function$
   select public.get_employee_id() is not null
-    and exists (select 1 from public.memo_versions v where v.pdf_path = p_name);
+    and exists (
+      select 1 from public.memo_versions v
+       where v.pdf_path = p_name
+          or v.pictures @> jsonb_build_array(jsonb_build_object('path', p_name))
+    );
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.memo_signing_list(p_memo_id uuid)
@@ -33369,7 +33417,7 @@ begin
 end;
 $function$
 ;
-CREATE OR REPLACE FUNCTION public.post_memo(p_subject text, p_body text, p_audience_all boolean, p_departments text[], p_pinned_hours integer DEFAULT NULL::integer, p_pdf_path text DEFAULT NULL::text, p_pdf_name text DEFAULT NULL::text)
+CREATE OR REPLACE FUNCTION public.post_memo(p_subject text, p_body text, p_audience_all boolean, p_departments text[], p_pinned_hours integer DEFAULT NULL::integer, p_pdf_path text DEFAULT NULL::text, p_pdf_name text DEFAULT NULL::text, p_pictures jsonb DEFAULT NULL::jsonb)
  RETURNS uuid
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -33385,6 +33433,7 @@ declare
   v_version_id uuid;
   v_number text;
   v_posted timestamptz := now();
+  v_pictures jsonb;
 begin
   if v_actor is null or not public.memo_is_poster() then
     raise exception 'Only HR and Super Admin can post a Memo.' using errcode = '42501';
@@ -33392,8 +33441,9 @@ begin
   if btrim(coalesce(p_subject, '')) = '' then
     raise exception 'A Memo needs a subject.' using errcode = '22023';
   end if;
-  if btrim(coalesce(p_body, '')) = '' and btrim(coalesce(p_pdf_path, '')) = '' then
-    raise exception 'A Memo needs its document.' using errcode = '22023';
+  v_pictures := public.memo_clean_pictures(p_pictures);
+  if btrim(coalesce(p_body, '')) = '' and btrim(coalesce(p_pdf_path, '')) = '' and jsonb_array_length(v_pictures) = 0 then
+    raise exception 'A Memo needs its document or a picture.' using errcode = '22023';
   end if;
 
   -- Department names, trimmed and without repeats (capitals ignored).
@@ -33427,8 +33477,8 @@ begin
           v_posted + make_interval(hours => v_hours), v_actor, v_posted)
   returning id into v_memo_id;
 
-  insert into public.memo_versions (memo_id, version, subject, body, pdf_path, pdf_name, created_by, created_at)
-  values (v_memo_id, 1, btrim(p_subject), btrim(coalesce(p_body, '')), nullif(btrim(p_pdf_path), ''), nullif(btrim(p_pdf_name), ''), v_actor, v_posted)
+  insert into public.memo_versions (memo_id, version, subject, body, pdf_path, pdf_name, pictures, created_by, created_at)
+  values (v_memo_id, 1, btrim(p_subject), btrim(coalesce(p_body, '')), nullif(btrim(p_pdf_path), ''), nullif(btrim(p_pdf_name), ''), v_pictures, v_actor, v_posted)
   returning id into v_version_id;
 
   -- Who must sign is fixed now: active employees in the audience, never the poster.
@@ -33451,7 +33501,7 @@ begin
 end;
 $function$
 ;
-CREATE OR REPLACE FUNCTION public.post_memo_version(p_memo_id uuid, p_subject text, p_body text, p_pdf_path text DEFAULT NULL::text, p_pdf_name text DEFAULT NULL::text, p_pinned_hours integer DEFAULT NULL::integer)
+CREATE OR REPLACE FUNCTION public.post_memo_version(p_memo_id uuid, p_subject text, p_body text, p_pdf_path text DEFAULT NULL::text, p_pdf_name text DEFAULT NULL::text, p_pinned_hours integer DEFAULT NULL::integer, p_pictures jsonb DEFAULT NULL::jsonb)
  RETURNS integer
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -33464,6 +33514,7 @@ declare
   v_next integer;
   v_version_id uuid;
   v_now timestamptz := now();
+  v_pictures jsonb;
 begin
   if v_actor is null or not public.memo_is_poster() then
     raise exception 'Only HR and Super Admin can edit a Memo.' using errcode = '42501';
@@ -33475,8 +33526,15 @@ begin
   if btrim(coalesce(p_subject, '')) = '' then
     raise exception 'A Memo needs a subject.' using errcode = '22023';
   end if;
-  if btrim(coalesce(p_body, '')) = '' and btrim(coalesce(p_pdf_path, '')) = '' then
-    raise exception 'A Memo needs its document.' using errcode = '22023';
+  if p_pictures is null then
+    select mv.pictures into v_pictures
+      from public.memo_versions mv where mv.memo_id = p_memo_id and mv.version = v_memo.current_version;
+    v_pictures := coalesce(v_pictures, '[]'::jsonb);
+  else
+    v_pictures := public.memo_clean_pictures(p_pictures);
+  end if;
+  if btrim(coalesce(p_body, '')) = '' and btrim(coalesce(p_pdf_path, '')) = '' and jsonb_array_length(v_pictures) = 0 then
+    raise exception 'A Memo needs its document or a picture.' using errcode = '22023';
   end if;
   v_hours := coalesce(p_pinned_hours, v_memo.pinned_hours);
   if v_hours < 1 or v_hours > 720 then
@@ -33484,9 +33542,9 @@ begin
   end if;
 
   v_next := v_memo.current_version + 1;
-  insert into public.memo_versions (memo_id, version, subject, body, pdf_path, pdf_name, created_by, created_at)
+  insert into public.memo_versions (memo_id, version, subject, body, pdf_path, pdf_name, pictures, created_by, created_at)
   values (p_memo_id, v_next, btrim(p_subject), btrim(coalesce(p_body, '')),
-          nullif(btrim(coalesce(p_pdf_path, '')), ''), nullif(btrim(coalesce(p_pdf_name, '')), ''), v_actor, v_now)
+          nullif(btrim(coalesce(p_pdf_path, '')), ''), nullif(btrim(coalesce(p_pdf_name, '')), ''), v_pictures, v_actor, v_now)
   returning id into v_version_id;
 
   update public.memos

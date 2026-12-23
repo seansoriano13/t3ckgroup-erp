@@ -16,6 +16,7 @@ import PersonalizedHeroBanner from "../components/PersonalizedHeroBanner.jsx";
 import GroupTasksList from "../components/GroupTasksList.jsx";
 import NeedsMeToday from "../components/NeedsMeToday.jsx";
 import PageShell from "../components/ui/PageShell";
+import { dashboardHeading } from "../utils/dashboardHeading.js";
 import { useTableRealtime } from "../hooks/useTableRealtime.js";
 
 export default function Dashboard() {
@@ -48,7 +49,7 @@ export default function Dashboard() {
     }),
   });
 
-  const isHead = user?.is_head || user?.isHead;
+  const heading = dashboardHeading(user);
 
   return (
     <ProtectedRoute>
@@ -59,10 +60,8 @@ export default function Dashboard() {
             <PersonalizedHeroBanner />
           </div>
         }
-        title={isHead ? "Accomplishment Report" : "Private Workflow"}
-        description={
-          isHead ? "How your team's tasks stand" : "Your own tasks and deals"
-        }
+        title={heading.title}
+        description={heading.description}
         action={
           <FloatingMonthPicker
             inline
