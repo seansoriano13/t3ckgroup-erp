@@ -206,8 +206,11 @@ describe("what each viewer gets", () => {
         expect(await done(call("stageParticipant", "sor_access_level", { p_opportunity_id: mine }))).toBe("participant")
     })
 
-    it("is refused to everyone else, a deleted employee and someone signed out", async () => {
-        for (const key of ["ordinary", "hr", "deleted"]) expect(await refused(key), key).toBe("42501")
+    it("is refused to a deleted employee, someone signed out, and to everyone else before the SOR is won", async () => {
+        // A won SOR's commission is open to every employee since #1905 (1905-won-projects.test.js).
+        const open = await sor({ contract_date: null })
+        for (const key of ["ordinary", "hr"]) expect(await refused(key, open), key).toBe("42501")
+        expect(await refused("deleted")).toBe("42501")
         await ok(svc().from("sales_opportunities").update({ closing_sales_id: ids.deleted }).eq("id", mine), "deleted on it")
         expect(await refused("deleted")).toBe("42501")
         await ok(svc().from("sales_opportunities").update({ closing_sales_id: null }).eq("id", mine), "off it")
@@ -359,9 +362,9 @@ describe("the dates", () => {
         await setHolders("Site Lead", [holder("logistics", null, null, WON), holder("ordinary", null, "2026-02-11")])
         const after = await sor({ contract_date: "2026-02-11" })
         expect((await view("logistics")).mine).toMatchObject({ amount: PAID.logistics })
-        expect(await refused("ordinary")).toBe("42501")
+        expect((await view("ordinary")).mine).toBeNull()
         expect((await view("ordinary", after)).mine).toMatchObject({ amount: PAID.logistics })
-        expect(await refused("logistics", after)).toBe("42501")
+        expect((await view("logistics", after)).mine).toBeNull()
     })
 
     it("say who can fill in a missing Contract Date", async () => {

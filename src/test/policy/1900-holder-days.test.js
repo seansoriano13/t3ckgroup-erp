@@ -134,8 +134,8 @@ describe("a change of holder", () => {
             expect(await onLine(releaseId, id), key).toEqual(expected)
             expect(await onMyCommission(key), key).toEqual({ [id]: WHOLE })
             expect(await onMyLedger(key), key).toEqual({ [id]: WHOLE })
-            // The other holder has no share on it, so no way in to its commission either.
-            expect((await call(other, "commission_sor_breakdown", { p_opportunity_id: id })).error?.code, other).toBe("42501")
+            // The other holder has no share on it: like any employee they see its percentages, and no amount (#1905).
+            expect(JSON.stringify(await done(call(other, "commission_sor_breakdown", { p_opportunity_id: id }))), other).not.toContain('"amount"')
         }
         expect(await onPool()).toEqual({
             [ids.technical]: { sors: [before], amount: WHOLE },

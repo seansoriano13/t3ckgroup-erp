@@ -1,7 +1,6 @@
-import { useMemo, useState } from "react";
-import { Link, Navigate, useSearchParams } from "react-router";
+import { useMemo } from "react";
+import { Link, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useAuth } from "../../context/AuthContext";
 import { Button } from "../ui/button";
 import PageShell from "../ui/PageShell";
 import TabGroup from "../ui/TabGroup";
@@ -16,43 +15,36 @@ import FormulaTab from "./commission/FormulaTab";
 import ComputationTab from "./commission/ComputationTab";
 import ReleasesTab from "./commission/ReleasesTab";
 import ScoresTab from "./commission/ScoresTab";
+import WonProjectsTab from "./commission/WonProjectsTab";
 import { getPermissionContext } from "../../utils/permissions";
 import { kpiScoreService } from "../../services/kpiScoreService";
 
-const TABS = [
-  { value: "pool", label: "Pool" },
-  { value: "formula", label: "Formula" },
-];
+const PROJECTS = { value: "projects", label: "Projects" };
+const POOL = { value: "pool", label: "Pool" };
+const FORMULA = { value: "formula", label: "Formula" };
 
 /**
  * The Commission page: the live Commission Pool (Pool tab) and the rules
- * that produce it (Formula tab) on one screen. `?tab=formula` opens the rules,
+ * that produce it (Formula tab) on one screen, open to every employee. `?tab=projects` lists the won
+ * projects (#1905), `?tab=formula` opens the rules,
  * `?tab=computation` works out one commission by hand (the full view only),
  * `?tab=releases` the Release Conditions of the SORs (for those who see or tick them),
  * `?tab=scores` the KPI Scores (the full view, HR and heads);
  * a SOR link arrives with `?record=<sor id>` and opens that SOR's
  * receipt on the Pool tab.
  *
- * The bare menu link takes a viewer with nothing to do here but read their own
- * amounts to their own commission page (#1618).
+ * The bare menu link opens the first tab: the Pool for those who run the releases, the won projects for
+ * everyone else, with My commission one press away.
  */
 export default function CommissionDashboardView() {
-  const { user } = useAuth();
-  const [params] = useSearchParams();
-  // Decided on arrival: a link to a tab or a SOR stays, and so does moving around afterwards.
-  const [linked] = useState(() => params.has("tab") || params.has("record"));
-  if (!linked && !getPermissionContext(user).canSeeCommissionReleases) return <Navigate to="/sors/commission/mine" replace />;
-  return <Dashboard />;
-}
-
-function Dashboard() {
   const [params, setParams] = useSearchParams();
   const access = useCommissionDashboard();
   const departments = useMemo(() => colourDepartments(access.dashboard?.departmentTotals), [access.dashboard]);
 
   const { canComputeCommission, canSeeCommissionReleases } = getPermissionContext(access.user);
   const tabs = [
-    ...TABS,
+    ...(canSeeCommissionReleases ? [POOL, PROJECTS] : [PROJECTS, POOL]),
+    FORMULA,
     ...(canComputeCommission ? [{ value: "computation", label: "Computation" }] : []),
     ...(canSeeCommissionReleases ? [{ value: "releases", label: "Releases" }] : []),
   ];
@@ -60,15 +52,18 @@ function Dashboard() {
   // The database knows who heads people. A link to the tab opens it at once, and it says so if they may not.
   const { data: scores } = useQuery({ queryKey: ["commissionKpiAccess"], queryFn: () => kpiScoreService.getAccess() });
   if (scores || asked === "scores") tabs.push({ value: "scores", label: "Scores" });
-  const tab = params.get("record") || !tabs.some((t) => t.value === asked) ? "pool" : asked;
+  const first = tabs[0].value;
+  const tab = params.get("record") ? "pool" : tabs.some((t) => t.value === asked) ? asked : first;
   const setTab = (value) => {
     const next = new URLSearchParams(params);
-    if (value === "pool") next.delete("tab");
+    if (value === first) next.delete("tab");
     else next.set("tab", value);
     setParams(next, { replace: true });
   };
 
-  const body = tab === "releases" ? (
+  const body = tab === "projects" ? (
+    <WonProjectsTab />
+  ) : tab === "releases" ? (
     <ReleasesTab />
   ) : tab === "scores" ? (
     <ScoresTab />

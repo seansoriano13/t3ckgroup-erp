@@ -307,14 +307,27 @@ async function saveSplitsForProjectType(projectType, splits, actorId) {
 }
 
 /**
- * Everything about one SOR's commission (#1904), for whoever can open the SOR or has a share on it, with
- * only the amounts the caller may see (ADR 0065): the dates, the `schedule` (its cycle and release), the
+ * Everything about one SOR's commission (#1904), for whoever can open the SOR or has a share on it, and for
+ * every employee once it is won (#1905), with only the amounts the caller may see (ADR 0065): what names it (`sor`), the dates, the
+ * `schedule` (its cycle and release), the
  * Release `conditions`, the caller's own amount (`mine`, null with no share) and the `split`: the rates,
  * the departments and every share. `split.fullView` says which view came back; in the normal view every
  * other amount is an absent key. A share the caller may see has its `amount`, what is `paid` and its `cuts`.
  */
 async function getSorCommission(opportunityId) {
   const { data, error } = await supabase.rpc("commission_sor_view", { p_opportunity_id: opportunityId });
+  if (error) throw error;
+
+  return data;
+}
+
+/**
+ * The projects the company has won (#1905), for every employee, one page at a time and newest PO date first:
+ * `rows` with what names each, its dates, `schedule` and the caller's own amount (`mine`, null with no share),
+ * and the `total` that match. `contractValue` and `commissionPool` are there for the full view only.
+ */
+async function getWonProjects({ search = "", page = 1, pageSize = 25 } = {}) {
+  const { data, error } = await supabase.rpc("commission_won_projects", { p_search: search || null, p_page: page, p_page_size: pageSize });
   if (error) throw error;
 
   return data;
@@ -585,6 +598,7 @@ export const commissionService = {
   getDepartments,
   getSplitsForProjectType,
   getSorCommission,
+  getWonProjects,
   getCommissionDashboardData,
   listRateHistory,
   createRate,

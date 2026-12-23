@@ -153,11 +153,13 @@ export default function PersonPage({ employeeId = null, releaseId = null }) {
               <Link to="/sors/commission/mine">My commission</Link>
             </Button>
           )}
-          {(data?.fullView || isHead || context.canSeeCommissionReleases || context.hasSalesFlow) && (
-            <Button asChild variant="outline" size="sm">
+          <Button asChild variant="outline" size="sm">
+            {data?.fullView || isHead || context.canSeeCommissionReleases || context.hasSalesFlow ? (
               <Link to="/sors/commission?tab=pool">All commissions</Link>
-            </Button>
-          )}
+            ) : (
+              <Link to="/sors/commission?tab=projects">Won projects</Link>
+            )}
+          </Button>
         </>
       }
     >
