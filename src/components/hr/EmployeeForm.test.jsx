@@ -33,23 +33,25 @@ async function renderForm(props = {}) {
 
 describe("EmployeeForm hidden-from-navigation editor", () => {
   it("only lists entries the current toggles permit", async () => {
-    await renderForm({ initialData: { has_sales_flow: false } })
+    await renderForm({ initialData: { has_retail_access: false } })
 
-    // Sales flow off: Sales entries aren't offered as things to hide.
-    expect(screen.queryByText("Commission Dashboard")).not.toBeInTheDocument()
+    // Retail off: "Retail" is only the switch's own label, not an entry to hide.
+    expect(screen.getAllByText("Retail", { selector: "p" })).toHaveLength(1)
     // Dashboard and My Leaves are permitted unconditionally.
     expect(screen.getByText("Dashboard")).toBeInTheDocument()
     expect(screen.getByText("My Requests")).toBeInTheDocument()
   })
 
   it("adds an entry to the offered list live when a toggle that permits it is turned on", async () => {
-    const { user } = await renderForm({ initialData: { has_sales_flow: false } })
+    const { user } = await renderForm({ initialData: { has_retail_access: false } })
 
-    expect(screen.queryByText("Commission Dashboard")).not.toBeInTheDocument()
+    const [retailSwitch, ...entries] = screen.getAllByText("Retail", { selector: "p" })
+    expect(entries).toHaveLength(0)
 
-    await user.click(screen.getByText("Sales Opportunities"))
+    await user.click(retailSwitch)
 
-    expect(screen.getByText("Commission Dashboard")).toBeInTheDocument()
+    // The switch's label, and now the entry that can be hidden.
+    expect(screen.getAllByText("Retail", { selector: "p" })).toHaveLength(2)
   })
 
   it("toggling an entry off includes its key in the saved hiddenNavKeys", async () => {
