@@ -1,6 +1,4 @@
 import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import toast from "react-hot-toast";
 import { manilaDayOf } from "@/lib/manilaDate.js";
 import { kpiScoreService } from "../../../services/kpiScoreService";
 import { Button } from "../../ui/button";
@@ -8,27 +6,13 @@ import { Input } from "../../ui/input";
 import { Textarea } from "../../ui/textarea";
 import { formatContractDate } from "./commissionView";
 import { deciderName, describeStep, isWholeScore } from "./kpiView";
-import { refreshCommission } from "./refreshCommission";
-
-/** Sends one step on a score, then reads the scores again: also after a refusal, which means they moved. */
-function useStep(send, message, onDone) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: send,
-    onSuccess: () => {
-      toast.success(message);
-      onDone?.();
-    },
-    onError: (err) => toast.error(err.message),
-    onSettled: () => refreshCommission(queryClient, "kpiScore"),
-  });
-}
+import { useKpiStep } from "./useKpiStep";
 
 /** The person's one question about their own score. */
 function AskForm({ data, onDone }) {
   const [note, setNote] = useState("");
   const { open, decider } = data.standing;
-  const ask = useStep(() => kpiScoreService.question(data.cycleStart, note.trim()), "Question sent.", onDone);
+  const ask = useKpiStep(() => kpiScoreService.question(data.cycleStart, note.trim()), "Question sent.", onDone);
   return (
     <form
       className="space-y-3"
@@ -60,7 +44,7 @@ function DecideForm({ data, onDone }) {
   const same = data.score != null && score !== "" && Number(score) === data.score;
   const keeps = answering && same;
   const ready = isWholeScore(score) && reason.trim() && (keeps || !same);
-  const save = useStep(
+  const save = useKpiStep(
     () =>
       keeps
         ? kpiScoreService.answer(data.employee.id, data.cycleStart, reason.trim())

@@ -44,6 +44,7 @@ export function stubCommissionRpc({ dashboard = null, sorView = null, wonProject
   answer("commission_question_kpi_score", null)
   answer("commission_set_kpi_score", null)
   answer("commission_answer_kpi_question", null)
+  for (const name of ["commission_set_kpi_bands", "commission_set_cut_start", "commission_propose_kpi_keep", "commission_agree_kpi_keep"]) answer(name, null)
   answer("commission_negligence_cases", negligenceCases)
   answer("commission_negligence_case", negligenceCase)
   answer("commission_file_negligence_case", "case-new")

@@ -13,7 +13,7 @@ import { cycleName } from "./kpiView";
 
 const cycles = [{ start: "2026-10-01", end: "2027-03-31" }, { start: "2026-04-01", end: "2026-09-30" }];
 const score = (overrides) => ({
-  employee: { id: "e-1", name: "Dina Owner" }, isMine: true, cycles, cycleStart: "2026-10-01", cycleEnd: "2027-03-31",
+  employee: { id: "e-1", name: "Dina Owner" }, isMine: true, cycles, cutsFrom: "2027-04-01", cycleStart: "2026-10-01", cycleEnd: "2027-03-31",
   score: 70, scoreExact: 70.333333, reason: null, gradesHalf: 74, onTimeHalf: 66.666667,
   grades: { count: 5, needed: 5, ungraded: 1 },
   groupTasks: { onTime: 2, dated: 3, needed: 3, used: true, notYet: 1, onHold: 0, noRecord: 2 },
@@ -46,12 +46,12 @@ const pick = async (name) => {
 beforeEach(() => vi.restoreAllMocks());
 
 describe("one person's score", () => {
-  it("shows the score, its two halves and what is behind them, and says it changes no amount", async () => {
+  it("shows the score, its two halves and what is behind them, and says from when it counts", async () => {
     const calls = stubCommissionRpc({ kpiScore: score() });
     show(<KpiScore />);
     const section = within(await screen.findByRole("region", { name: "KPI Score" }));
     expect(await section.findByText("70")).toBeInTheDocument();
-    expect(section.getByText("Shown only. It changes no amount yet.")).toBeInTheDocument();
+    expect(section.getByText("Shown only. Scores count for commission in cycles that start on or after Apr 1, 2027.")).toBeInTheDocument();
     expect(section.getByText("74")).toBeInTheDocument();
     expect(section.getByText("5 grades, 1 not graded yet")).toBeInTheDocument();
     expect(section.getByText("2 of 3")).toBeInTheDocument();

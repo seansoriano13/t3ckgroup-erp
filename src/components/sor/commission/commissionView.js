@@ -12,6 +12,18 @@ export const MASK = "••••••";
 /** A percentage as screens show it: at most two decimals, no trailing zeros. */
 export const formatPercent = (value) => `${Number(Number(value).toFixed(2))}%`;
 
+/** The cuts of a share in the order they apply (#1908), by their key in the data. */
+const CUT_NAMES = {
+  kpi: "KPI Score",
+  sales_target: "Sales target",
+  negligence: "Negligence Case",
+  adjustment: "Adjustment",
+  not_regular: "Not Regular",
+};
+export const cutShortName = ({ key }) => CUT_NAMES[key] ?? "Cut";
+/** "KPI Score 15%"; whoever is not Regular loses all that is left, so that one has no percentage. */
+export const cutName = (cut) => `${cutShortName(cut)}${cut.percent == null ? "" : ` ${formatPercent(cut.percent)}`}`;
+
 /** Said to a viewer in the normal view, with the longer wording on hover. */
 export const OWN_AMOUNTS_ONLY = "You see your own amounts and your department's total.";
 export const FULL_VIEW_WHO =

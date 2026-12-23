@@ -22,6 +22,9 @@ export const SEED_TABLES = [
   "commission_rates",
   // What each grade is worth in a KPI Score (#1906); points at nothing.
   "commission_grade_points",
+  // The KPI table and the day cuts start (#1908); they point at nothing.
+  "commission_kpi_bands",
+  "commission_cut_start",
   "commission_splits",
   "companies",
   "hr_leave_categories",
@@ -241,6 +244,8 @@ export const SEED_EXCLUDED_TABLES = {
     "Which cycles' KPI Scores are decided, and when people were told (#1907). The migration starts a local stack at its own running cycle.",
   commission_kpi_records:
     "KPI Scores people decided (#1907): real people's scores, questions, answers and reasons. Confidential.",
+  commission_kpi_reviews:
+    "What people with a KPI Score in the lowest row are paid (#1908): real people's percentages and reasons. Confidential.",
   commission_kpi_events:
     "The history of commission_kpi_records, which the seed leaves out. It repeats the same scores and notes.",
   access_log:

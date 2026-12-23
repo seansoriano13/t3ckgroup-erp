@@ -228,6 +228,7 @@ describe("reading directly", () => {
         expect(rows.filter((r) => r.anon).map((r) => r.proname)).toEqual([])
         expect(rows.filter((r) => r.signed_in).map((r) => r.proname).sort()).toEqual(
             [
+                "commission_agree_kpi_keep",
                 "commission_answer_dispute",
                 "commission_answer_kpi_question",
                 "commission_answer_negligence_case",
@@ -249,6 +250,7 @@ describe("reading directly", () => {
                 "commission_negligence_file_readable",
                 "commission_person",
                 "commission_person_employment",
+                "commission_propose_kpi_keep",
                 "commission_question_kpi_score",
                 "commission_release",
                 "commission_release_card",
@@ -257,7 +259,9 @@ describe("reading directly", () => {
                 "commission_releases",
                 "commission_save_computation",
                 "commission_set_adjustment",
+                "commission_set_cut_start",
                 "commission_set_grade_points",
+                "commission_set_kpi_bands",
                 "commission_set_kpi_score",
                 "commission_set_line_aside",
                 "commission_set_manager_position",

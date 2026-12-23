@@ -70,7 +70,7 @@ export default function GradePointsSection({ canEdit }) {
   return (
     <UsageSection
       title="What each grade is worth"
-      description="For the KPI Score, out of 100. It changes no amount yet."
+      description="For the KPI Score, out of 100. A score that is final stays as it is."
       action={canEdit && points && !editing && (
         <Button type="button" variant="outline" size="sm" aria-label="Edit what each grade is worth" onClick={() => setEditing(true)}>
           <Pencil /> Edit

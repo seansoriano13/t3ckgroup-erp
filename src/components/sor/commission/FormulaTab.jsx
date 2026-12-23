@@ -14,6 +14,7 @@ import TryFormula from "./TryFormula";
 import RatesSection from "./RatesSection";
 import DepartmentsSection from "./DepartmentsSection";
 import GradePointsSection from "./GradePointsSection";
+import KpiTableSection from "./KpiTableSection";
 
 /**
  * The expanded body of a Split rule. Read-only by default; a Sales Director or
@@ -151,6 +152,7 @@ export default function FormulaTab({ access, departments }) {
       </UsageSection>
 
       <GradePointsSection canEdit={isSuperAdmin} />
+      <KpiTableSection canEdit={isSuperAdmin} />
 
       {!canViewAllFinancials && <TryFormula access={access} splits={splits} />}
     </div>

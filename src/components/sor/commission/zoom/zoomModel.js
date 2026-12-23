@@ -3,7 +3,7 @@
 // then also what is `paid` and its `cuts`; the others have a percentage only, and nothing here fills in
 // what is missing. Pure: no React, no sizes in pixels.
 import { formatPHP } from "../../../../constants/sor";
-import { colourDepartments, formatPercent, paidIfRegular, shareRoleLabel } from "../commissionView";
+import { colourDepartments, cutName, cutShortName, formatPercent, paidIfRegular, shareRoleLabel } from "../commissionView";
 import { inkOn, shortNames } from "../dial/dialModel";
 
 export const PERSON_LEVEL = 3;
@@ -11,16 +11,6 @@ export const POOL_LEVEL = 1;
 
 const HIDDEN = "Amount hidden";
 const NO_VALUE = "No value yet";
-
-/** The cuts in the order they apply, by their key in the data. */
-const CUT_NAMES = {
-  kpi: "KPI Score",
-  sales_target: "Sales target",
-  negligence: "Negligence Case",
-  adjustment: "Adjustment",
-  not_regular: "Not Regular",
-};
-const cutName = ({ key, percent }) => `${CUT_NAMES[key] ?? "Cut"}${percent == null ? "" : ` ${formatPercent(percent)}`}`;
 
 const firstName = (name) => name.trim().split(/\s+/)[0];
 const total = (list, of) => list.reduce((sum, x) => sum + of(x), 0);
@@ -175,7 +165,7 @@ export function zoomLevels(model, id) {
   const last = whole
     ? endToEnd([
         { id: "paid", names: [kept], figures: [formatPHP(person.paid)], size: person.paid, tone: "bright", on: true },
-        ...person.cuts.map((cut) => ({ id: cut.key, names: [cutName(cut), CUT_NAMES[cut.key] ?? "Cut"], figures: [`−${formatPHP(cut.amount)}`], size: cut.amount, tone: "cut" })),
+        ...person.cuts.map((cut, i) => ({ id: `${cut.key}-${i}`, names: [cutName(cut), cutShortName(cut)], figures: [`−${formatPHP(cut.amount)}`], size: cut.amount, tone: "cut" })),
       ]).filter((p) => p.size > 0)
     : endToEnd([{ id: "share", names: [person.amount != null ? kept : person.seen ? NO_VALUE : HIDDEN, "Hidden"], figures: [], size: 1, tone: "bright", on: true }]);
 
@@ -217,7 +207,7 @@ export function personSentence(model, id) {
   }
   const cuts = p.cuts.map((c) => `${cutName(c)}: less ${formatPHP(c.amount)}. ${/[.!?]$/.test(c.reason) ? c.reason : `${c.reason}.`}`);
   // An estimate says nothing about cuts it may not show, only when it is paid.
-  const why = cuts.length ? cuts.join(" ") : model.settled ? "Nothing was cut." : `An estimate. ${paidIfRegular(p.mine)}`;
+  const why = cuts.length ? `${model.settled ? "" : "An estimate. "}${cuts.join(" ")}` : model.settled ? "Nothing was cut." : `An estimate. ${paidIfRegular(p.mine)}`;
   const shares = p.mine ? allPieces(model).filter((x) => x.mine).length : 1;
   const inAll = shares > 1 ? ` With your other share${shares > 2 ? "s" : ""} you ${model.settled ? "are paid" : "would get"} ${formatPHP(model.mine.paid)} on this SOR.` : "";
   return [`${p.name} ${model.settled ? (p.mine ? "are paid" : "is paid") : `would ${p.mine ? "get" : "get"}`} ${formatPHP(p.paid)}.`, `${p.label}. ${why}${inAll}`];

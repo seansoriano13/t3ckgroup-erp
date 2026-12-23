@@ -11,6 +11,9 @@ const WON_PROJECTS = "commissionWonProjects";
 // A holder moves the figures of every Draft line and person's page too: they are worked out live.
 const HOLDERS = ["commissionHolders", "commissionChanges", "commissionDashboard", "commissionSorView", WON_PROJECTS, "commissionRelease", "commissionPerson", "commissionReleaseCard", NOT_REGULAR];
 
+/** Everything that shows a cut (#1908): a Draft's cuts are live, and a change can clear a Final Approver's yes. */
+const CUTS = ["commissionRelease", "commissionSorView", WON_PROJECTS, "commissionPerson", RELEASE_APPROVAL];
+
 const MOVED_BY = {
   // A Release Condition, or a line's approval (which is its Management Approval).
   conditions: ["commissionConditions", "commissionSorView", WON_PROJECTS, "commissionReadiness", "commissionReleases", "commissionRelease", NOT_REGULAR, RELEASE_APPROVAL],
@@ -25,7 +28,9 @@ const MOVED_BY = {
   // A Negligence Case filed, answered, withdrawn or decided (#1909), and its Approval.
   negligence: ["negligenceCases", "negligenceCase", ["approval-engine", "negligence_case"]],
   // A score questioned, answered, typed or changed (#1907).
-  kpiScore: ["commissionKpi", "commissionKpiScores"],
+  kpiScore: ["commissionKpi", "commissionKpiScores", ...CUTS],
+  // The KPI table, or the day cuts start (#1908).
+  kpiTable: ["commissionKpiBands", "commissionCutStart", "commissionKpi", "commissionKpiScores", "commissionChanges", ...CUTS],
   departments: ["commissionDepartments", "commissionDashboard", "commissionSorView", WON_PROJECTS],
 };
 

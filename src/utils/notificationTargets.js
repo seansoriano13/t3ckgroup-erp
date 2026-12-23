@@ -227,6 +227,8 @@ export const NOTIFICATION_TARGETS = {
   KPI_SCORE_DECIDED: { module: "sors", icon: "Target", target: kpiScoreTarget },
   KPI_SCORES_TO_TYPE: { module: "sors", icon: "Target", target: kpiScoresTarget },
   KPI_SCORE_QUESTION: { module: "sors", icon: "Target", target: kpiScoresTarget },
+  // #1908: the other Final Approver agrees on what a score in the lowest row pays.
+  KPI_SCORE_KEEP_PROPOSED: { module: "sors", icon: "Target", target: kpiScoresTarget },
   OPPORTUNITY_STAGE_REVERTED: { module: "sors", icon: "TrendingUp", target: sorTarget },
   OPPORTUNITY_ACTION_DECISION_DUE: { module: "sors", icon: "Briefcase", target: sorTarget },
   OPPORTUNITY_COSTING_INCHARGE_NEEDED: { module: "sors", icon: "Briefcase", target: sorTarget },

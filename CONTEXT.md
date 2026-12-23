@@ -405,7 +405,7 @@ An employee's own confirmation that they got their amount from a Released Commis
 _Avoid_: Proof of Payment, Receipt
 
 **KPI Score**:
-One person's result for a Commission Cycle, out of 100: half from the grades on their tasks and Group Tasks, half from marking their part of a Group Task done by its Due Date (an ordinary task has no due date). The policy's table turns it into the part of their commission they get. A release uses one score per person, from the latest finished cycle. 201 gives a head's score, and anyone's with too few grades, with a reason. The person may question it for 7 days after the cycle ends, and 201 may change it with a reason the person can read.
+One person's result for a Commission Cycle, out of 100: half from the grades on their tasks and Group Tasks, half from marking their part of a Group Task done by its Due Date (an ordinary task has no due date). The policy's **KPI table**, typed on the Formula tab, turns it into the part of their commission they get; for a score in its lowest row 101 and 201 agree on a percentage, with a reason. A release uses one score per person, from the latest finished cycle. No score cuts anything before the cycle that starts on the day set there, 1 April 2027 at first. 201 gives a head's score, and anyone's with too few grades, with a reason. The person may question it for 7 days after the cycle ends, and 201 may change it with a reason the person can read.
 _Avoid_: Rating, Performance grade, Grade (that is one task's)
 
 **Negligence Case**:
@@ -421,10 +421,10 @@ The part taken off every Sales share in the May release when the company misses 
 _Avoid_: Quota penalty, Sales quota
 
 **Commission Adjustment**:
-A percentage and a reason Management types onto a draft Commission Release line, for KPI eligibility, a sales quota deduction or a negligence penalty.
+A percentage and a reason Management types onto a draft Commission Release line, for what no other cut covers. It is the last **cut**: KPI Score, Sales Target Deduction, Negligence Case, then this, each taken from what the one before left. What is cut stays with the company, and the cuts are fixed when the whole release is approved.
 _Avoid_: Deduction (alone), Penalty (alone)
 
-Out of scope for now: retention by project class, the yearly sales target, automatic KPI / quota / penalty rules, and any bank transfer.
+Out of scope for now: retention by project class, and any bank transfer.
 
 ### SORS Flow
 

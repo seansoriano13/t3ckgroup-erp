@@ -4,10 +4,19 @@ import { formatContractDate } from "./commissionView";
 
 export const GRADES = [5, 4, 3, 2, 1];
 
-export const SHOWN_ONLY = "Shown only. It changes no amount yet.";
+/** The release that uses the scores of the cycle starting on this day: "November 2027", "May 2028". */
+const releaseOf = (cycleStart) => {
+  const year = Number(cycleStart.slice(0, 4));
+  return cycleStart.slice(5, 7) === "04" ? `November ${year}` : `May ${year + 1}`;
+};
+/** Whether a cycle's scores lower commission (#1908), and on which release. */
+export const countsNote = ({ cycleStart, cutsFrom }) => {
+  if (cutsFrom && cycleStart >= cutsFrom) return `Counts for the ${releaseOf(cycleStart)} release.`;
+  return `Shown only.${cutsFrom ? ` Scores count for commission in cycles that start on or after ${formatContractDate(cutsFrom)}.` : ""}`;
+};
 /** The hover text beside a score. `mine` is the viewer's own. */
 export const scoreHelp = (mine = true) =>
-  `Half comes from the grades on ${mine ? "your" : "their"} tasks and Group Tasks. Half comes from marking ${mine ? "your" : "their"} own part of a Group Task done by its Due Date. The day a score starts to change an amount will be shown here.`;
+  `Half comes from the grades on ${mine ? "your" : "their"} tasks and Group Tasks. Half comes from marking ${mine ? "your" : "their"} own part of a Group Task done by its Due Date. Where it counts, the KPI table on the Formula tab says how much of a share is paid.`;
 
 const month = (day, options) => parseManilaDate(day).toLocaleDateString("en-PH", { month: "short", ...options });
 
@@ -68,13 +77,16 @@ export const describeMove = (move) =>
 export const isWholeScore = (text) => /^\d{1,3}$/.test(text.trim()) && Number(text) <= 100;
 
 /** One step of how a score became final, without who and when. */
-export function describeStep({ action, old, new: now, note }) {
+export function describeStep({ action, old, new: now, note, percent }) {
   const said = {
     typed: `typed ${now}`,
     changed: `changed ${old} to ${now}`,
     questioned: "asked a question",
     answered: old == null ? "answered" : `answered and kept ${old}`,
     fixed: `fixed at ${now}`,
+    keep_proposed: `proposed to pay ${percent}% of the share`,
+    keep_agreed: `agreed to pay ${percent}% of the share`,
+    keep_decided: `decided to pay ${percent}% of the share`,
   }[action];
   return note ? `${said}: ${note}` : said;
 }
@@ -85,15 +97,58 @@ export const OPEN = {
   to_type: { label: "To type", theme: "amber", title: "The app gives no score here: a Commission Final Approver types it." },
 };
 const FIXED = { label: "Fixed", theme: "gray", title: "Later grades and tasks don't move it." };
-export const standingBadge = ({ open, fixed }) => OPEN[open] ?? (fixed ? FIXED : null);
+/** A final score in the lowest row of the KPI table, until both Final Approvers agree on what is paid (#1908). */
+const REVIEW = {
+  to_decide: { label: "Lowest row", theme: "amber", title: "The lowest row of the KPI table. Both Commission Final Approvers have to agree on what is paid." },
+  to_agree: { label: "To agree", theme: "amber", title: "One Commission Final Approver proposed what is paid. The other has to agree." },
+};
+export const standingBadge = ({ open, review, fixed }) => OPEN[open] ?? REVIEW[review] ?? (fixed ? FIXED : null);
 
-/** "4 to type, 1 question", or "". */
-export const openNote = ({ toType, questions }) => [toType > 0 && `${toType} to type`, questions > 0 && count(questions, "question")].filter(Boolean).join(", ");
+/** "4 to type, 1 question, 2 in the lowest row", or "". */
+export const openNote = ({ toType, questions, reviews }) => [toType > 0 && `${toType} to type`, questions > 0 && count(questions, "question"), reviews > 0 && `${reviews} in the lowest row`].filter(Boolean).join(", ");
 
-export const countOpen = (people) => ({ toType: people.filter((p) => p.open === "to_type").length, questions: people.filter((p) => p.open === "question").length });
+export const countOpen = (people) => ({ toType: people.filter((p) => p.open === "to_type").length, questions: people.filter((p) => p.open === "question").length, reviews: people.filter((p) => p.review).length });
 
 /** What is open first: the viewer's own to do, then the rest, questions before scores to type. The order is kept otherwise. */
 export const openFirst = (people) => {
-  const rank = (p) => (OPEN[p.open] ? (p.canDecide ? 0 : 2) + (p.open === "question" ? 0 : 1) : 4);
+  const rank = (p) => {
+    if (OPEN[p.open]) return (p.canDecide ? 0 : 3) + (p.open === "question" ? 0 : 1);
+    return p.review ? (p.canReview ? 2 : 5) : 6;
+  };
   return [...people].sort((a, b) => rank(a) - rank(b));
 };
+
+/** What one score pays, by the KPI table (#1908): a sentence, or null where the cycle has no cuts or there is no score. */
+export function payLine({ score, pay, review }) {
+  if (!pay || score == null) return null;
+  const release = `${pay.release.kind === "may" ? "May" : "November"} ${pay.release.year}`;
+  if (pay.used && pay.keep == null) return `The ${release} release is approved, and this score paid nothing on it.`;
+  if (pay.used) return `The ${release} release paid ${pay.keep}% of each share for this score.`;
+  if (pay.from == null) return "The KPI table is not typed yet, so what a score pays is not known.";
+  const row = `A score from ${pay.from} to ${pay.to}`;
+  if (pay.from > 0) return `${row} pays ${pay.keep}% of each share on the ${release} release.`;
+  const who = review?.alone ? "The other Commission Final Approver decides" : "Both Commission Final Approvers agree on";
+  return pay.keep != null ? `${row} is in the lowest row. This one pays ${pay.keep}% of each share on the ${release} release.` : `${row} is in the lowest row. ${who} what it pays.`;
+}
+
+/** The KPI table as its form edits it: the first score of each row, highest first. The last one always starts at 0. */
+export const rowsFromBands = (bands) => {
+  const above = bands.filter((b) => b.from > 0).map((b) => ({ from: String(b.from), keep: String(b.keep) }));
+  return above.length ? above : [{ from: "", keep: "" }];
+};
+/** Where row `i` ends: just below the row above it. "" while that is not known. */
+export const rowEnd = (rows, i) => (i === 0 ? 100 : isWholeScore(rows[i - 1]?.from ?? "") ? Number(rows[i - 1].from) - 1 : "");
+
+/** The rows as the database takes them, or what is wrong. A row ends where the one above it starts, so there is no gap. */
+export function bandsFromRows(rows) {
+  let above = 101;
+  for (const { from, keep } of rows) {
+    if (!isWholeScore(from) || Number(from) === 0) return { problem: "Each row starts at a whole score from 1 to 100." };
+    if (Number(from) >= above) return { problem: `Each row starts below the one above it: ${from} is not below ${above}.` };
+    if (keep === "" || !(Number(keep) >= 0 && Number(keep) <= 100)) return { problem: "Type what each row pays, from 0 to 100 percent." };
+    above = Number(from);
+  }
+  return {
+    bands: [...rows.map((row, i) => ({ from: Number(row.from), to: rowEnd(rows, i), keep: Number(row.keep) })), { from: 0, to: rowEnd(rows, rows.length), keep: null }],
+  };
+}

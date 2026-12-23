@@ -21,8 +21,11 @@ const card = {
   canConfirm: true,
   history: [],
   lines: [
-    { lineId: "l-1", sorNo: "SOR-001", clientName: "Acme", projectTitle: "Ropes", parts: [{ role: "deal_owner", percent: 80 }], adjustedPercent: null, amount: 410.71 },
-    { lineId: "l-2", sorNo: "SOR-002", clientName: "Bravo", projectTitle: "Nets", parts: [{ department: "Operations", position: "Driver", percent: 100 }], adjustedPercent: 10, amount: 410.71 },
+    { lineId: "l-1", sorNo: "SOR-001", clientName: "Acme", projectTitle: "Ropes", parts: [{ role: "deal_owner", percent: 80 }], share: 410.71, cuts: [], amount: 410.71 },
+    { lineId: "l-2", sorNo: "SOR-002", clientName: "Bravo", projectTitle: "Nets", parts: [{ department: "Operations", position: "Driver", percent: 100 }], share: 608.46, amount: 410.71, cuts: [
+      { key: "kpi", percent: 25, amount: 152.11, reason: "A score of 65 for Oct 2025 to Mar 2026. The KPI table pays 75% of the share." },
+      { key: "adjustment", percent: 10, amount: 45.64, reason: "Lost the papers" },
+    ] },
   ],
 };
 
@@ -46,7 +49,9 @@ describe("a person's release card", () => {
     expect(screen.getByText(/^Cycle: .*2025 to .*2026 · Cut-off: .*Apr.*2026/)).toBeInTheDocument();
     expect(screen.getAllByText("₱410.71")).toHaveLength(2);
     expect(screen.getByText("₱821.42")).toBeInTheDocument();
-    expect(screen.getByText(/10% off/)).toBeInTheDocument();
+    expect(screen.getByText("Before cuts: ₱608.46")).toBeInTheDocument();
+    expect(screen.getByText("KPI Score 25%: less ₱152.11. A score of 65 for Oct 2025 to Mar 2026. The KPI table pays 75% of the share.")).toBeInTheDocument();
+    expect(screen.getByText("Adjustment 10%: less ₱45.64. Lost the papers")).toBeInTheDocument();
   });
 
   it("shows their department's total, and a head each of their people", async () => {
