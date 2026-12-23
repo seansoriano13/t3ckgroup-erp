@@ -1,0 +1,78 @@
+/* The Commission dial (CommissionDial.jsx): a brushed metal rim, a pale face, and light from above.
+   The colours the drawing itself uses are variables, because the printed sheet sets its own
+   (DIAL_PAPER_CSS in lib/pdf/commissionComputationColour.js). */
+:root {
+  --dial-face: #fbfafc;
+  --dial-face-light: #ffffff;
+  --dial-well: #f4f2f6;
+  --dial-well-light: #ffffff;
+  --dial-tick: #a9a5b3;
+  --dial-mark: #4a4753;
+  --dial-number: #6b6875;
+  --dial-waves: #b9b5c4;
+  --dial-shade: #ffffff;
+  --dial-on-light: #17151c;
+  --dial-empty: #dcd8e2;
+  --dial-ray: rgba(72, 56, 104, 0.03);
+  --dial-steel: conic-gradient(from 12deg, #f6f5f8, #bdbac6 34deg, #fdfdfe 78deg, #cfccd6 122deg, #f2f1f5 165deg, #aeabb8 208deg, #fbfbfd 252deg, #c4c1cd 300deg, #f6f5f8 360deg);
+  --dial-shadow: 0 30px 50px -22px rgba(40, 28, 66, 0.34), 0 8px 18px -8px rgba(40, 28, 66, 0.2);
+  --dial-stage: radial-gradient(70% 60% at 50% 40%, #ffffff 0%, #fbfafc 60%, #f6f4f8 100%);
+}
+.dark {
+  --dial-face: #131215;
+  --dial-face-light: #232127;
+  --dial-well: #0e0d10;
+  --dial-well-light: #1d1b21;
+  --dial-tick: #5d5a66;
+  --dial-mark: #d8d6de;
+  --dial-number: #a19eab;
+  --dial-waves: #4b4656;
+  --dial-shade: #e4dff2;
+  --dial-empty: #3a3740;
+  --dial-ray: rgba(214, 200, 255, 0.018);
+  --dial-steel: conic-gradient(from 12deg, #4a4751, #1d1c21 34deg, #6d6975 78deg, #26242a 122deg, #48454f 165deg, #17161a 208deg, #716d7a 252deg, #232127 300deg, #4a4751 360deg);
+  --dial-shadow: 0 36px 60px -24px rgba(0, 0, 0, 0.85), 0 10px 24px -10px rgba(0, 0, 0, 0.6);
+  --dial-stage: radial-gradient(70% 60% at 50% 40%, #211f25 0%, #19181b 58%, #151417 100%);
+}
+
+.dial { position: relative; flex: none; width: var(--d); height: var(--d); border-radius: 50%; touch-action: manipulation; }
+.dial > * { position: absolute; border-radius: 50%; }
+.dial > svg { inset: 0; width: 100%; height: 100%; overflow: visible; }
+.dial-lift { inset: 1.5%; box-shadow: var(--dial-shadow); }
+.dial-bezel { inset: 0; background: var(--dial-steel); }
+.dial-bezel::before { content: ""; position: absolute; inset: calc(var(--d) * 0.006); border-radius: 50%; background: var(--dial-steel); transform: rotate(180deg); }
+.dial-face { inset: calc(var(--d) * 0.027); background: radial-gradient(circle at 50% 32%, var(--dial-face-light), var(--dial-face) 72%); box-shadow: inset 0 2px 8px rgba(20, 10, 40, 0.22), 0 0 0 1px rgba(20, 10, 40, 0.1); }
+.dial-face::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: repeating-conic-gradient(from 0deg, var(--dial-ray) 0deg 0.5deg, transparent 0.9deg 2.4deg); }
+.dial-part { transition: opacity 0.22s, transform 0.35s cubic-bezier(0.16, 1, 0.3, 1); }
+.dial > svg.dial-hand { pointer-events: none; transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s; }
+
+/* One glint runs round the rim when the dial changes. */
+.dial-glint { inset: 0; pointer-events: none; opacity: 0; background: conic-gradient(from 0deg, transparent 0deg, rgba(255, 255, 255, 0.95) 14deg, transparent 46deg, transparent 360deg); mask: radial-gradient(farthest-side, transparent 94.4%, #000 94.8%); animation: dial-glint 1.1s cubic-bezier(0.3, 0.6, 0.2, 1); }
+@keyframes dial-glint {
+  0% { opacity: 0; transform: rotate(0); }
+  15% { opacity: 1; }
+  80% { opacity: 0.8; }
+  100% { opacity: 0; transform: rotate(360deg); }
+}
+
+.dial > .dial-centre { left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 2px; border-radius: 0; text-align: center; pointer-events: none; }
+.dial-centre-label { font-size: clamp(10.5px, calc(var(--d) * 0.023), 13px); font-weight: 700; line-height: 1.25; color: var(--muted-foreground); text-wrap: balance; }
+.dial-centre-figure { font-weight: 500; line-height: 1.16; letter-spacing: -0.035em; white-space: nowrap; color: var(--foreground); font-variant-numeric: tabular-nums; }
+.dial-centre-note { font-size: clamp(10px, calc(var(--d) * 0.021), 12px); font-weight: 600; line-height: 1.3; color: var(--muted-foreground); text-wrap: balance; }
+
+.dial-roll { display: flex; align-items: baseline; justify-content: center; height: 1.16em; line-height: 1.16em; }
+.dial-roll-small { font-size: 0.62em; font-weight: 400; color: var(--muted-foreground); }
+.dial-reel { display: inline-block; height: 1.16em; overflow: hidden; }
+.dial-reel > span { display: flex; flex-direction: column; transition: transform 0.7s cubic-bezier(0.16, 1, 0.3, 1); }
+.dial-reel > span > span { height: 1.16em; }
+
+/* Hairlines from the dial to the figures beside it (DialBoard). */
+.dial-leaders { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; animation: dial-leaders 0.5s 0.45s both; }
+.dial-leaders path { fill: none; stroke: var(--muted-foreground); stroke-width: 1; opacity: 0.4; stroke-linejoin: round; }
+.dial-leaders circle { fill: var(--dial-mark); }
+.dial-leaders .on { stroke: var(--foreground); stroke-width: 1.5; opacity: 1; }
+@keyframes dial-leaders { from { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .dial-glint, .dial-leaders { animation: none; }
+}

@@ -126,7 +126,7 @@ describe("OpportunityCommissionFooter", () => {
       expect(screen.getByText("₱5,000.00")).toBeInTheDocument();
     });
 
-    const btn = screen.getByRole("button", { name: /View in Commission Dashboard/i });
+    const btn = screen.getByRole("button", { name: /View in Commission/i });
     fireEvent.click(btn);
 
     expect(onClose).toHaveBeenCalled();

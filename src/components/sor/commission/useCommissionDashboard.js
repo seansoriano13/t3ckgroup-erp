@@ -52,6 +52,7 @@ export function useCommissionDashboard() {
     error: dashboardQuery.error,
     dashboard,
     rates,
+    ratesLoading: ratesQuery.isLoading,
     rateHistory: ratesQuery.data ?? [],
     salesPercent,
     /** The full view: every figure. Otherwise the data holds the viewer's own amounts only. */

@@ -1,6 +1,22 @@
 [
     {
         "date": "2026-12-23",
+        "time": "15:00",
+        "title": "Commission: work one out by hand, save it and print it",
+        "version": "1.104.0",
+        "modules": [
+            "sales.commissionDashboard"
+        ],
+        "changes": [
+            "Commission Dashboard in the menu is now called Commission.",
+            "Commission has a new Computation tab for Super Admins, the Commission Management list and Finance with full access. Type a contract value and the names, and see every department's and person's share to the centavo.",
+            "Save a computation, open it again, change it, duplicate it or delete it. It keeps the rates it was saved with, and a list of who changed what.",
+            "A dial shows how the Commission Pool splits, on the Computation and Pool tabs. Press a department to spread it over the full circle.",
+            "Print a computation as a Commission Computation Sheet on the TG form, formal or in colour with the dial, with lines for Prepared by, Checked by and Approved by."
+        ]
+    },
+    {
+        "date": "2026-12-23",
         "time": "14:06",
         "title": "Commission Releases, Position Holders and your own commission page",
         "version": "1.103.0",

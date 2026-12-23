@@ -169,7 +169,7 @@ export const NAV_MODULES = {
       },
       {
         key: "sales.commissionDashboard",
-        label: "Commission Dashboard",
+        label: "Commission",
         link: "/sors/commission",
         icon: Percent,
         // Everyone has a commission page (#1618); the screen sends a normal employee to theirs.

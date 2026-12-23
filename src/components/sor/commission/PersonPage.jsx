@@ -138,7 +138,7 @@ export default function PersonPage({ employeeId = null, releaseId = null }) {
           )}
           {(data?.fullView || context.canSeeCommissionReleases || context.hasSalesFlow) && (
             <Button asChild variant="outline" size="sm">
-              <Link to="/sors/commission?tab=pool">Commission Dashboard</Link>
+              <Link to="/sors/commission?tab=pool">All commissions</Link>
             </Button>
           )}
         </>

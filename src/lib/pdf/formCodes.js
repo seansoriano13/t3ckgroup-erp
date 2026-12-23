@@ -23,6 +23,7 @@ export const TG_FORMS = {
   overtime: { name: 'Overtime Request', code: 'TG-12', revision: '', department: 'Human resources' },
   undertime: { name: 'Undertime Request', code: 'TG-13', revision: '', department: 'Human resources' },
   memo: { name: 'Memo', code: '', revision: '', department: 'Human resources' },
+  commissionComputation: { name: 'Commission Computation Sheet', code: '', revision: '', department: 'Finance & Accounting' },
 };
 
 /**

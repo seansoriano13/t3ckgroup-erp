@@ -1,9 +1,10 @@
 import { sorsHref } from "@/utils/listLinks";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
+import { useQuery } from "@tanstack/react-query";
 import { useRecordParam } from "@/hooks/useRecordParam";
 import { ResponsiveContainer, BarChart, Bar, XAxis, Tooltip } from "recharts";
-import { Download, Search, TrendingUp } from "lucide-react";
+import { AlertCircle, Download, Search, TrendingUp } from "lucide-react";
 import { Button } from "../../ui/button";
 import { Input } from "../../ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -11,10 +12,14 @@ import Avatar from "../../Avatar";
 import HighlightText from "../../HighlightText";
 import { formatPHP } from "../../../constants/sor";
 import { FULL_VIEW_WHO, MASK, OWN_AMOUNTS_ONLY, TONE, compactPHP, downloadLedgerCsv, monthlyPool, ownAmount, projectTypeInfo } from "./commissionView";
-import { DealStageBadge, Pager, Swatch } from "./parts";
+import { DealStageBadge, Pager } from "./parts";
+import DialBoard from "./dial/DialBoard";
+import { poolDial } from "./dial/dialModel";
+import { commissionComputationService } from "../../../services/commissionComputationService";
 import ReportFigure from "../../ui/ReportFigure";
 import TabGroup from "../../ui/TabGroup";
 import EmptyState from "../../ui/EmptyState";
+import PageLoading from "../../ui/PageLoading";
 import DealCommissionModal from "./DealCommissionModal";
 import PersonPicker from "./PersonPicker";
 
@@ -34,8 +39,8 @@ function ChartTooltip({ active, payload, canSee }) {
 }
 
 /**
- * The pool at a glance — the figure, its trend, where it goes by Commission
- * Department — then every SOR and every salesperson behind it. A SOR row opens
+ * The pool at a glance — the figure, its trend, the dial of where it goes by Commission
+ * Department and Position — then every SOR and every salesperson behind it. A SOR row opens
  * its receipt. The open deal is `?record=<sor id>` (the SOR modal's
  * "view in Commission Dashboard" link).
  */
@@ -63,6 +68,11 @@ export default function PoolTab({ access, departments }) {
   const openDeal = ledger.find((d) => d.id === openDealId);
 
   const unrated = dashboard.unratedDeals || [];
+  const { data: setUp, error: setUpError } = useQuery({ queryKey: ["commissionComputationDepartments"], queryFn: () => commissionComputationService.getDepartments() });
+  const dial = useMemo(
+    () => poolDial({ totals: departments, total: dashboard.totalCommissionPool, ledger, setUp: setUp ?? [], fullView: canViewAllFinancials }),
+    [departments, dashboard, ledger, setUp, canViewAllFinancials],
+  );
 
   return (
     <div className="space-y-8">
@@ -112,31 +122,15 @@ export default function PoolTab({ access, departments }) {
       />
 
       <section>
-        <h3 className="text-sm font-semibold text-foreground">Where the pool goes</h3>
+        <h3 className="mb-3 text-sm font-semibold text-foreground">Where the pool goes</h3>
         {departments.length === 0 ? (
-          <p className="mt-1 text-sm text-muted-foreground">No Commission Departments share the pool yet. Add them on the Formula tab.</p>
+          <p className="text-sm text-muted-foreground">No Commission Departments share the pool yet. Add them on the Formula tab.</p>
+        ) : setUpError ? (
+          <EmptyState icon={AlertCircle} title="Couldn't load the Positions" description={setUpError.message} />
+        ) : !setUp ? (
+          <PageLoading />
         ) : (
-        <>
-        <div className="mt-3 flex h-2.5 w-full gap-0.5 overflow-hidden rounded-full">
-          {departments.map((d) => (
-            <span key={d.name} title={`${d.name} ${d.allocationPercent}%`} className="h-full" style={{ width: `${d.allocationPercent}%`, background: d.color }} />
-          ))}
-        </div>
-        <ul className="mt-4 grid gap-x-8 gap-y-2 sm:grid-cols-2 lg:grid-cols-4 laptop:grid-cols-3">
-          {departments.map((d) => (
-            <li key={d.name} className="flex items-baseline justify-between gap-3 text-sm">
-              <span className="flex min-w-0 items-center gap-2 text-muted-foreground">
-                <Swatch color={d.color} />
-                <span className="truncate">{d.name}</span>
-              </span>
-              <span className="shrink-0 tabular-nums text-foreground">
-                <span className="font-semibold">{d.allocationPercent}%</span>
-                {canViewAllFinancials && <span className="ml-2 text-muted-foreground">{compactPHP(d.amount)}</span>}
-              </span>
-            </li>
-          ))}
-        </ul>
-        </>
+          <DialBoard dial={dial} label="Commission Pool" note={canViewAllFinancials ? `${rates.pool}% of Commissionable Revenue` : "Percentages only"} />
         )}
       </section>
 

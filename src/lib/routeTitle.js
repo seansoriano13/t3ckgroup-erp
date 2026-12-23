@@ -38,7 +38,7 @@ const TITLES = [
   ["/retail", "Retail"],
   ["/settings", "Settings"],
   ["/sors/commission/mine", "My commission"],
-  ["/sors/commission", "Commission Dashboard"],
+  ["/sors/commission", "Commission"],
   ["/sors", "SORs"],
   ["/super-admin/activity-log", "Activity Log"],
   ["/super-admin/commission", "Commission"],

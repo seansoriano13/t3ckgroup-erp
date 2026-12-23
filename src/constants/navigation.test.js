@@ -69,7 +69,7 @@ describe("navigation registry", () => {
         "Release Notes",
       ]);
       expect(groups[1].key).toBe("sales");
-      expect(groups[1].links.map((l) => l.label)).toEqual(["SORS", "Commission Dashboard"]);
+      expect(groups[1].links.map((l) => l.label)).toEqual(["SORS", "Commission"]);
       expect(groups[2].key).toBe("purchasing");
       expect(groups[2].links.map((l) => l.label)).toEqual(["Purchase Requests"]);
       expect(groups.find((g) => g.key === "administration")).toBeUndefined();
@@ -228,7 +228,7 @@ describe("navigation registry", () => {
       expect(salesGroup).toBeDefined();
       expect(salesGroup.links.map((l) => l.label)).toEqual([
         "SORS",
-        "Commission Dashboard",
+        "Commission",
         // Retail moved out of the register's tab strip onto its own screen,
         // gated by the Retail access right (on by default for SALES).
         "Retail",
@@ -242,7 +242,7 @@ describe("navigation registry", () => {
       // The Sales group survives for this user with only what everyone has —
       // Retail must still be absent from it.
       const salesGroup = groups.find((g) => g.key === "sales");
-      expect(salesGroup.links.map((l) => l.label)).toEqual(["SORS", "Commission Dashboard"]);
+      expect(salesGroup.links.map((l) => l.label)).toEqual(["SORS", "Commission"]);
 
       // Asserted against the entry itself as well: checking only the group's
       // contents would not catch Retail's own gate being loosened.
@@ -438,7 +438,7 @@ describe("navigation registry", () => {
       [{}, true],
     ])("shows the Commission Dashboard to %j: %s", (flags, shown) => {
       const links = getFilteredNavigationGroups({ id: "u", ...flags }).flatMap((g) => g.links.map((l) => l.label));
-      expect(links.includes("Commission Dashboard")).toBe(shown);
+      expect(links.includes("Commission")).toBe(shown);
     });
 
     // Issue #133/#134 — the hidden_nav_keys override.
@@ -462,7 +462,7 @@ describe("navigation registry", () => {
         const salesGroup = groups.find((g) => g.key === "sales");
         expect(salesGroup.links.map((l) => l.label)).toEqual([
           "SORS",
-          "Commission Dashboard",
+          "Commission",
           "Retail",
         ]);
       });
@@ -485,7 +485,7 @@ describe("navigation registry", () => {
         const salesGroup = groups.find((g) => g.key === "sales");
         expect(salesGroup.links.map((l) => l.label)).toEqual([
           "SORS",
-          "Commission Dashboard",
+          "Commission",
           "Retail",
         ]);
       });
