@@ -42,6 +42,7 @@ import SorChatColumn from "./SorChatColumn";
 import { costingKeys } from "../../costing/costingKeys";
 import { pullOdooLines, saveOdooLines, toRow } from "./odooLines";
 import SummaryLayout from "./summary/SummaryLayout";
+import { getPermissionContext } from "../../../utils/permissions";
 
 function estimatedValueSizeClass(displayText) {
   const len = (displayText || "").length;
@@ -941,7 +942,7 @@ export default function SorModal({
     updateMutation,
     deleteMutation,
     archiveMutation,
-    canArchive: Boolean(user?.is_super_admin || user?.isSuperAdmin),
+    canArchive: getPermissionContext(user).isSuperAdmin,
     onClose,
     isFlowDeal,
     flowCanvas: dealFlow,

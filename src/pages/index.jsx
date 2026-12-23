@@ -18,14 +18,15 @@ import NeedsMeToday from "../components/NeedsMeToday.jsx";
 import PageShell from "../components/ui/PageShell";
 import { dashboardHeading } from "../utils/dashboardHeading.js";
 import { useTableRealtime } from "../hooks/useTableRealtime.js";
+import { getPermissionContext } from "../utils/permissions";
 
 export default function Dashboard() {
   const { user } = useAuth();
 
   useTableRealtime("tasks", { invalidateKeys: [["dashboardTasks"]] });
 
-  const isPrivileged =
-    user?.is_head || user?.isHead || user?.is_hr || user?.isHr || user?.isSuperAdmin;
+  const ctx = getPermissionContext(user);
+  const isPrivileged = ctx.isHead || ctx.isHr || ctx.isSuperAdmin;
 
   // Skip the fetch entirely for employees who'll never touch opportunities
   // (no SOR access, not management) — avoids an org-wide read on every
@@ -33,7 +34,7 @@ export default function Dashboard() {
   const { data: opportunities = [] } = useQuery({
     queryKey: ["opportunities"],
     queryFn: () => opportunityService.getOpportunities(),
-    enabled: !!(user?.has_sales_flow || isPrivileged),
+    enabled: ctx.hasSalesFlow || isPrivileged,
   });
 
   // --- GLOBAL RANGE SELECTION ---

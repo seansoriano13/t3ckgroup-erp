@@ -19,6 +19,7 @@ import HighlightText from "../../../components/HighlightText";
 import { canEditFAQ as canEditFAQPredicate } from "../../../utils/faqAccess";
 import { Input } from "@/components/ui/input";
 import { CAPTION_BASE } from "@/lib/captionStyle";
+import { getPermissionContext } from "../../../utils/permissions";
 
 // ─── Role helpers ──────────────────────────────────────────────────────────────
 const ROLE_LABELS = {
@@ -30,8 +31,9 @@ const ROLE_LABELS = {
 
 function getUserRole(user) {
   if (!user) return "employee";
-  if (user.isSuperAdmin || user.is_super_admin) return "super_admin";
-  if (user.isHr || user.is_hr) return "hr";
+  const { isSuperAdmin, isHr } = getPermissionContext(user);
+  if (isSuperAdmin) return "super_admin";
+  if (isHr) return "hr";
   if (user.isHead || user.is_head) return "head";
   return "employee";
 }

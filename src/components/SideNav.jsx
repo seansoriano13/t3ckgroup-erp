@@ -418,7 +418,7 @@ export default function SideNav() {
               where there isn't width for four icons side by side. */}
           <div className={`flex items-center gap-1.5 ${collapsed ? "md:flex-col" : ""}`}>
             {/* Broadcast — super admins only */}
-            {user?.isSuperAdmin && (
+            {getPermissionContext(user).isSuperAdmin && (
               <Button
                 variant="outline"
                 onClick={() => {

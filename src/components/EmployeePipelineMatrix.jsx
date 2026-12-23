@@ -23,13 +23,16 @@ import { Button } from "./ui/button";
 import { useEmployeeAvatarMap } from "../hooks/useEmployeeAvatarMap";
 import HighlightText from "./HighlightText";
 import { Input } from "@/components/ui/input";
+import { getPermissionContext } from "../utils/permissions";
+import { isHrRow, isSuperAdminRow } from "../utils/personAccess";
+import { inHeadsDepartment } from "../utils/departmentReach";
 
 const PREVIEW_COUNT = 8;
 
 export default function EmployeePipelineMatrix({ selectedRange }) {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const isHr = user?.is_hr === true || user?.isHr === true;
+  const { isHr, isSuperAdmin } = getPermissionContext(user);
 
   const handleDeepLink = (e, status, empId) => {
     e.stopPropagation();
@@ -74,16 +77,16 @@ export default function EmployeePipelineMatrix({ selectedRange }) {
 
       // If they are a Head (but NOT HR), strictly filter out tasks from other departments
       if (!isHr && isHead) {
-        if (task.creator?.department !== userDepartment) return;
+        if (!inHeadsDepartment(userDepartment, task.creator?.department)) return;
       }
 
       // If Super Admin, exclude tasks/stats belonging to other Heads or HR
-      if (user?.isSuperAdmin) {
-        if (task.creator?.is_head || task.creator?.is_hr) return;
+      if (isSuperAdmin) {
+        if (task.creator?.is_head || isHrRow(task.creator)) return;
       }
 
       // Exclude tasks logged BY any super admin (they don't need pipeline tracking)
-      if (task.status === TASK_STATUS.DELETED || task.creator?.is_super_admin)
+      if (task.status === TASK_STATUS.DELETED || isSuperAdminRow(task.creator))
         return;
 
       if (!empMap[task.loggedById]) {
@@ -149,7 +152,7 @@ export default function EmployeePipelineMatrix({ selectedRange }) {
     isHr,
     isHead,
     userDepartment,
-    user?.isSuperAdmin,
+    isSuperAdmin,
     selectedRange,
   ]);
 

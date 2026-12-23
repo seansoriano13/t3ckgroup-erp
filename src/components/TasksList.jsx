@@ -25,6 +25,8 @@ import LogTaskModal from "./LogTaskModal";
 import { Button } from "@/components/ui/button";
 import SectionHeader from "./ui/SectionHeader";
 import Dot from "./ui/Dot";
+import { getPermissionContext } from "../utils/permissions";
+import { inHeadsTeam } from "../utils/departmentReach";
 
 function InsightBar({ label, count, total, color }) {
   const percentage = total === 0 ? 0 : Math.round((count / total) * 100);
@@ -56,7 +58,7 @@ export default function TasksList({ selectedRange }) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
-  const isHr = user?.is_hr || user?.isHr;
+  const { isHr } = getPermissionContext(user);
   const isHead = user?.is_head || user?.isHead;
   const isManagement = isHr || isHead;
   const avatarMap = useEmployeeAvatarMap();
@@ -129,12 +131,10 @@ export default function TasksList({ selectedRange }) {
 
         const taskDept = t.creator?.department || t.employees?.department || "";
 
-        let inMyDept = false;
-        if (userSubDept) {
-          inMyDept = taskSubDept === userSubDept;
-        } else {
-          inMyDept = taskDept === userDept;
-        }
+        const inMyDept = inHeadsTeam(
+          { department: userDept, subDepartment: userSubDept },
+          { department: taskDept, subDepartment: taskSubDept },
+        );
 
         return isNotMe && inMyDept;
       });

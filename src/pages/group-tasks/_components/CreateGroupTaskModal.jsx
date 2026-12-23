@@ -50,6 +50,7 @@ import {
 import { Input } from "@/components/ui/input";
 
 import { Textarea } from "@/components/ui/textarea";
+import { isSuperAdminRow } from "../../../utils/personAccess";
 const makeMember = () => ({
   id: `m-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
   employeeId: null,
@@ -151,7 +152,7 @@ export default function CreateGroupTaskModal({
 
   const employeeOptions = useMemo(() => {
     return employees
-      .filter((e) => !e.is_super_admin)
+      .filter((e) => !isSuperAdminRow(e))
       .map((e) => ({ value: e.id, label: e.name, department: e.department }))
       .sort((a, b) => a.label.localeCompare(b.label));
   }, [employees]);

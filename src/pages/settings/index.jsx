@@ -278,17 +278,17 @@ const LAPTOP_UP_QUERY = "(min-width: 1024px)";
 /** Each tab and the one panel it mounts. General comes first and is the fallback. */
 const TAB_DEFS = [
   { value: "general", group: "Personal", label: "General", isPermitted: () => true, Panel: GeneralPanel },
-  { value: "hr", group: "People and schedule", label: "HR & Schedule", isPermitted: (c) => c.isSuperAdmin || c.isHr, Panel: HrPanel },
-  { value: "venues", group: "People and schedule", label: "Venues", isPermitted: (c) => c.isSuperAdmin || c.isHr, Panel: VenueManager },
-  { value: "activities", group: "People and schedule", label: "Activities", isPermitted: (c) => c.isSuperAdmin || c.isHr, Panel: ActivitySettings },
-  { value: "sales", group: "Sales and purchasing", label: "Sales Configuration", isPermitted: (c) => c.isSuperAdmin, Panel: SalesPanel },
-  { value: "purchasing", group: "Sales and purchasing", label: "Purchasing", isPermitted: (c) => canReadIpas(c), Panel: PurchasingPanel },
-  { value: "costing", group: "Sales and purchasing", label: "S0 Evaluation", isPermitted: (c) => c.isSuperAdmin || c.hasFinanceFlow || c.hasPurchasingFlow || c.managesCostingMarkup, Panel: CostingMatrixPanel },
-  { value: "approvers", group: "People and schedule", label: "Approvers", isPermitted: (c) => c.isSuperAdmin, Panel: ApproversSettings },
-  { value: "access", group: "People and schedule", label: "Access", isPermitted: (c) => c.isSuperAdmin || c.isHr, Panel: AccessSettings },
-  { value: "groups", group: "People and schedule", label: "Employee Groups", isPermitted: (c) => c.isSuperAdmin, Panel: EmployeeGroupManager },
-  { value: "beta", group: "System", label: "Beta tags", isPermitted: (c) => c.isSuperAdmin, Panel: BetaTagSettings },
-  { value: "announcements", group: "System", label: "System Announcements", isPermitted: (c) => c.isSuperAdmin, Panel: AnnouncementsPanel },
+  { value: "hr", group: "People and schedule", label: "HR & Schedule", isPermitted: (ctx) => ctx.isSuperAdmin || ctx.isHr, Panel: HrPanel },
+  { value: "venues", group: "People and schedule", label: "Venues", isPermitted: (ctx) => ctx.isSuperAdmin || ctx.isHr, Panel: VenueManager },
+  { value: "activities", group: "People and schedule", label: "Activities", isPermitted: (ctx) => ctx.isSuperAdmin || ctx.isHr, Panel: ActivitySettings },
+  { value: "sales", group: "Sales and purchasing", label: "Sales Configuration", isPermitted: (ctx) => ctx.isSuperAdmin, Panel: SalesPanel },
+  { value: "purchasing", group: "Sales and purchasing", label: "Purchasing", isPermitted: (ctx) => canReadIpas(ctx), Panel: PurchasingPanel },
+  { value: "costing", group: "Sales and purchasing", label: "S0 Evaluation", isPermitted: (ctx) => ctx.isSuperAdmin || ctx.hasFinanceFlow || ctx.hasPurchasingFlow || ctx.managesCostingMarkup, Panel: CostingMatrixPanel },
+  { value: "approvers", group: "People and schedule", label: "Approvers", isPermitted: (ctx) => ctx.isSuperAdmin, Panel: ApproversSettings },
+  { value: "access", group: "People and schedule", label: "Access", isPermitted: (ctx) => ctx.isSuperAdmin || ctx.isHr, Panel: AccessSettings },
+  { value: "groups", group: "People and schedule", label: "Employee Groups", isPermitted: (ctx) => ctx.isSuperAdmin, Panel: EmployeeGroupManager },
+  { value: "beta", group: "System", label: "Beta tags", isPermitted: (ctx) => ctx.isSuperAdmin, Panel: BetaTagSettings },
+  { value: "announcements", group: "System", label: "System Announcements", isPermitted: (ctx) => ctx.isSuperAdmin, Panel: AnnouncementsPanel },
 ];
 
 /** The grouped list of Settings sections beside the page, from a laptop up. */

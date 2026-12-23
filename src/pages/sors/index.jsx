@@ -222,8 +222,9 @@ export default function OpportunitiesPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
+  const access = getPermissionContext(user);
   const isPrivileged =
-    user?.is_head || user?.isHead || user?.is_hr || user?.isHr || user?.isSuperAdmin;
+    access.isHead || access.isHr || access.isSuperAdmin;
 
   const [search, setSearch] = useState("");
   // The Dashboard drill-downs link here as `/sors?employee=<id>&status=<stage>` (or `?scope=mine`), so the filter
@@ -355,7 +356,7 @@ export default function OpportunitiesPage() {
     queryFn: () => employeeService.getAllEmployees(),
   });
 
-  const isSuperAdmin = !!(user?.is_super_admin || user?.isSuperAdmin);
+  const { isSuperAdmin } = access;
 
   // Every Lead Source, active or not (SA10): a source switched off still
   // names the SORs that carry it, and still filters them.

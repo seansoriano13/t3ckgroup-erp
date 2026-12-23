@@ -18,12 +18,13 @@ import { useTableSort } from "@/hooks/useTableSort";
 import toast from "react-hot-toast";
 import { LayoutTemplate, Plus, Pencil, Archive, RotateCcw, Users, Trash2 } from "lucide-react";
 import TemplateEditorModal from "./_components/TemplateEditorModal";
+import { getPermissionContext } from "../../../utils/permissions";
 
 export default function GroupTaskTemplatesPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
-  const isSuperAdmin = user?.is_super_admin === true || user?.isSuperAdmin === true;
+  const { isSuperAdmin } = getPermissionContext(user);
   const isHead = user?.is_head === true || user?.isHead === true;
   const canManage = isHead || isSuperAdmin;
 
