@@ -28,6 +28,41 @@ create extension if not exists "uuid-ossp" with schema "extensions";
 -- ============================================================
 
 
+create table if not exists public."access_group_members" (
+  "group_id" uuid not null,
+  "employee_id" uuid not null,
+  "added_at" timestamp with time zone not null default now()
+);
+
+create table if not exists public."access_group_rights" (
+  "group_id" uuid not null,
+  "right_key" text not null,
+  "level" text not null default 'full'::text
+);
+
+create table if not exists public."access_groups" (
+  "id" uuid not null default gen_random_uuid(),
+  "key" text,
+  "name" text not null,
+  "created_at" timestamp with time zone not null default now()
+);
+
+create table if not exists public."access_log" (
+  "id" uuid not null default gen_random_uuid(),
+  "employee_id" uuid not null,
+  "group_id" uuid not null,
+  "group_name" text,
+  "action" text not null,
+  "actor_id" uuid,
+  "created_at" timestamp with time zone not null default now()
+);
+
+create table if not exists public."access_rights" (
+  "key" text not null,
+  "label" text not null,
+  "has_view" boolean not null default false
+);
+
 create table if not exists public."activity_general_settings" (
   "id" boolean not null default true,
   "meeting_onsite" boolean not null default true,
@@ -2418,6 +2453,11 @@ create table if not exists public."verification_rate_limits" (
 -- Constraints (primary key, unique, foreign key, check)
 -- ============================================================
 
+alter table access_group_members add constraint "access_group_members_pkey" PRIMARY KEY (group_id, employee_id);
+alter table access_group_rights add constraint "access_group_rights_pkey" PRIMARY KEY (group_id, right_key);
+alter table access_groups add constraint "access_groups_pkey" PRIMARY KEY (id);
+alter table access_log add constraint "access_log_pkey" PRIMARY KEY (id);
+alter table access_rights add constraint "access_rights_pkey" PRIMARY KEY (key);
 alter table activity_general_settings add constraint "activity_general_settings_pkey" PRIMARY KEY (id);
 alter table activity_series add constraint "activity_series_pkey" PRIMARY KEY (id);
 alter table activity_status_words add constraint "activity_status_words_pkey" PRIMARY KEY (id);
@@ -2596,6 +2636,7 @@ alter table transmittal_stages add constraint "transmittal_stages_pkey" PRIMARY 
 alter table transmittals add constraint "transmittals_pkey" PRIMARY KEY (id);
 alter table undertime_requests add constraint "undertime_requests_pkey" PRIMARY KEY (id);
 alter table verification_rate_limits add constraint "verification_rate_limits_pkey" PRIMARY KEY (ip_address);
+alter table access_groups add constraint "access_groups_key_key" UNIQUE (key);
 alter table approval_steps add constraint "approval_steps_type_key_position_key" UNIQUE (type_key, "position");
 alter table approvals add constraint "approvals_type_key_record_id_round_key" UNIQUE (type_key, record_id, round);
 alter table categories add constraint "categories_category_id_key" UNIQUE (category_id);
@@ -2658,6 +2699,8 @@ alter table transmittal_sors add constraint "transmittal_sors_key" UNIQUE (trans
 alter table transmittal_stages add constraint "transmittal_stages_key" UNIQUE (transmittal_id, stage);
 alter table transmittals add constraint "transmittals_number_key" UNIQUE (number);
 alter table undertime_requests add constraint "undertime_requests_verification_token_key" UNIQUE (verification_token);
+alter table access_group_rights add constraint "access_group_rights_level_check" CHECK ((level = ANY (ARRAY['view'::text, 'full'::text])));
+alter table access_log add constraint "access_log_action_check" CHECK ((action = ANY (ARRAY['added'::text, 'removed'::text])));
 alter table activity_general_settings add constraint "activity_general_default_chk" CHECK (((default_start < default_end) AND (default_start >= earliest_start) AND (default_end <= latest_end)));
 alter table activity_general_settings add constraint "activity_general_one_meeting_type_chk" CHECK ((meeting_onsite OR meeting_online OR meeting_hybrid));
 alter table activity_general_settings add constraint "activity_general_settings_id_check" CHECK (id);
@@ -3015,6 +3058,10 @@ alter table undertime_requests add constraint "undertime_requests_date_range_che
 alter table undertime_requests add constraint "undertime_requests_head_status_check" CHECK ((head_status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text])));
 alter table undertime_requests add constraint "undertime_requests_hours_range_check" CHECK (((hours > (0)::numeric) AND (hours <= (24)::numeric))) NOT VALID;
 alter table undertime_requests add constraint "undertime_requests_status_check" CHECK ((status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text, 'CANCELLED'::text])));
+alter table access_group_members add constraint "access_group_members_employee_id_fkey" FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE;
+alter table access_group_members add constraint "access_group_members_group_id_fkey" FOREIGN KEY (group_id) REFERENCES access_groups(id) ON DELETE CASCADE;
+alter table access_group_rights add constraint "access_group_rights_group_id_fkey" FOREIGN KEY (group_id) REFERENCES access_groups(id) ON DELETE CASCADE;
+alter table access_group_rights add constraint "access_group_rights_right_key_fkey" FOREIGN KEY (right_key) REFERENCES access_rights(key);
 alter table activity_series add constraint "activity_series_filed_by_fkey" FOREIGN KEY (filed_by) REFERENCES employees(id);
 alter table activity_status_words add constraint "activity_status_words_created_by_fkey" FOREIGN KEY (created_by) REFERENCES employees(id);
 alter table activity_status_words add constraint "activity_status_words_hidden_by_fkey" FOREIGN KEY (hidden_by) REFERENCES employees(id);
@@ -3437,6 +3484,8 @@ alter table meeting_requests add constraint "meeting_requests_venue_clash" TRIGG
 -- Indexes (excluding those backing constraints)
 -- ============================================================
 
+CREATE INDEX access_group_members_employee_idx ON public.access_group_members USING btree (employee_id);
+CREATE INDEX access_log_employee_idx ON public.access_log USING btree (employee_id, created_at DESC);
 CREATE UNIQUE INDEX activity_status_words_lower_word ON public.activity_status_words USING btree (lower(word));
 CREATE INDEX activity_templates_owner_idx ON public.activity_templates USING btree (owner_id);
 CREATE INDEX activity_templates_shared_idx ON public.activity_templates USING btree (name) WHERE shared;
@@ -3696,6 +3745,11 @@ CREATE INDEX undertime_requests_head_id_idx ON public.undertime_requests USING b
 -- Row Level Security (enable/force)
 -- ============================================================
 
+alter table public."access_group_members" enable row level security;
+alter table public."access_group_rights" enable row level security;
+alter table public."access_groups" enable row level security;
+alter table public."access_log" enable row level security;
+alter table public."access_rights" enable row level security;
 alter table public."activity_general_settings" enable row level security;
 alter table public."activity_series" enable row level security;
 alter table public."activity_status_words" enable row level security;
@@ -3879,6 +3933,31 @@ alter table public."verification_rate_limits" enable row level security;
 -- RLS Policies
 -- ============================================================
 
+create policy "access_group_members_read" on public."access_group_members"
+  as permissive
+  for select
+  to authenticated
+  using ((( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin)));
+create policy "access_group_rights_read" on public."access_group_rights"
+  as permissive
+  for select
+  to authenticated
+  using ((( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin)));
+create policy "access_groups_read" on public."access_groups"
+  as permissive
+  for select
+  to authenticated
+  using ((( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin)));
+create policy "access_log_read" on public."access_log"
+  as permissive
+  for select
+  to authenticated
+  using ((( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin)));
+create policy "access_rights_read" on public."access_rights"
+  as permissive
+  for select
+  to authenticated
+  using ((( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin)));
 create policy "activity_general_settings_read" on public."activity_general_settings"
   as permissive
   for select
@@ -5938,6 +6017,271 @@ create policy "undertime_requests_withdraw" on public."undertime_requests"
 -- Functions
 -- ============================================================
 
+CREATE OR REPLACE FUNCTION public._access_assert_may_change(p_actor uuid, p_employee uuid, p_rights text[])
+ RETURNS void
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  if public._employee_has_access(p_actor, 'super_admin') then
+    return;
+  end if;
+  if not public._employee_has_access(p_actor, 'hr') then
+    raise exception 'Only HR and Super Admins change who is in an Access Group.'
+      using errcode = '42501';
+  end if;
+  if p_rights && array['super_admin', 'leave_management', 'flow_editor'] then
+    raise exception 'Only a Super Admin gives or takes Super Admin, leave management or Flow editor access.'
+      using errcode = '42501';
+  end if;
+  if p_actor = p_employee and p_rights && array['purchasing', 'finance', 'logistics'] then
+    raise exception 'You cannot change your own Purchasing, Finance or Logistics access.'
+      using errcode = '42501';
+  end if;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._access_copy_switches()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid;
+  v_new jsonb;
+  v_old jsonb := '{}';
+  v_on text[];
+  v_off text[];
+  v_before text;
+begin
+  if coalesce(current_setting('access.engine', true), '') = 'on' then
+    return null;
+  end if;
+
+  v_new := public._access_switches(new);
+  if tg_op = 'UPDATE' then
+    v_old := public._access_switches(old);
+  end if;
+
+  select coalesce(array_agg(key) filter (where value = 'true'::jsonb
+                    and v_old -> key is distinct from value), '{}'),
+         coalesce(array_agg(key) filter (where value = 'false'::jsonb
+                    and v_old -> key = 'true'::jsonb), '{}')
+    into v_on, v_off
+    from jsonb_each(v_new);
+
+  if tg_op = 'INSERT' and v_on <> '{}' then
+    v_actor := public.get_employee_id();
+    if v_actor is not null and not exists (
+      select 1 from public.employees where id = v_actor and is_role_simulator
+    ) then
+      perform public._access_assert_may_change(v_actor, new.id, v_on);
+    end if;
+  end if;
+
+  v_before := coalesce(current_setting('access.copying', true), '');
+  perform set_config('access.copying', 'on', true);
+  insert into public.access_group_members (group_id, employee_id)
+  select g.id, new.id from public.access_groups g where g.key = any(v_on)
+  on conflict do nothing;
+  delete from public.access_group_members m
+   using public.access_groups g
+   where g.id = m.group_id and g.key = any(v_off) and m.employee_id = new.id;
+  perform set_config('access.copying', v_before, true);
+
+  perform public._access_sync(new.id);
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._access_fill_from_switches()
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+begin
+  perform set_config('access.copying', 'on', true);
+  insert into public.access_group_members (group_id, employee_id)
+  select g.id, e.id
+    from public.employees e
+    cross join lateral jsonb_each(public._access_switches(e)) s
+    join public.access_groups g on g.key = s.key
+   where s.value = 'true'::jsonb
+     and not exists (
+       select 1 from public.access_group_members m
+         join public.access_group_rights r on r.group_id = m.group_id
+        where m.employee_id = e.id and r.right_key = s.key and r.level = 'full')
+  on conflict do nothing;
+  perform set_config('access.copying', '', true);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._access_group_right_level()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  if new.level = 'view' and not coalesce(
+    (select has_view from public.access_rights where key = new.right_key), false)
+  then
+    raise exception 'The % right has one level: Full access.', new.right_key
+      using errcode = '23514';
+  end if;
+  return new;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._access_group_rights_changed()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_groups uuid[];
+begin
+  v_groups := case tg_op
+    when 'INSERT' then array[new.group_id]
+    when 'DELETE' then array[old.group_id]
+    else array[old.group_id, new.group_id] end;
+  perform public._access_sync(m.employee_id)
+     from (select distinct employee_id from public.access_group_members
+            where group_id = any(v_groups) order by employee_id) m;
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._access_member_changed()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_row public.access_group_members;
+  v_actor uuid := public.get_employee_id();
+  v_group text;
+  v_action text := case when tg_op = 'INSERT' then 'added' else 'removed' end;
+begin
+  if tg_op = 'INSERT' then v_row := new; else v_row := old; end if;
+  select name into v_group from public.access_groups where id = v_row.group_id;
+
+  insert into public.access_log (employee_id, group_id, group_name, action, actor_id)
+  values (v_row.employee_id, v_row.group_id, v_group, v_action, v_actor);
+
+  -- The Activity Log too, for what a person did (the employee may be going away).
+  if v_actor is not null then
+    insert into public.system_audit_logs (author_id, type, entity_type, entity_id, content, metadata)
+    select v_actor, 'SYSTEM', 'EMPLOYEE', e.id::text,
+           format('%s %s %s %s the %s Access Group.',
+                  coalesce((select a.name from public.employees a where a.id = v_actor), 'Someone'),
+                  v_action, e.name, case when tg_op = 'INSERT' then 'to' else 'from' end,
+                  coalesce(v_group, 'deleted')),
+           jsonb_build_object('event', 'ACCESS_GROUP_' || upper(v_action),
+                              'employeeId', e.id, 'groupId', v_row.group_id)
+      from public.employees e
+     where e.id = v_row.employee_id;
+  end if;
+
+  -- A caller making several changes syncs once, at the end.
+  if coalesce(current_setting('access.copying', true), '') <> 'on' then
+    perform public._access_sync(v_row.employee_id);
+  end if;
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._access_people(p_right text, p_level text DEFAULT 'full'::text)
+ RETURNS SETOF uuid
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+begin
+  -- Raises on an unknown right or level, even when nobody holds it.
+  perform public._employee_has_access(null, p_right, p_level);
+  return query
+    select distinct h.employee_id
+      from public._access_held h
+     where h.right_key = p_right
+       and (h.level = 'full' or p_level = 'view');
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._access_switches(e employees)
+ RETURNS jsonb
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select jsonb_build_object(
+    'sales', coalesce(e.has_sales_flow, false),
+    'retail', coalesce(e.has_retail_access, false),
+    'bug_reports', coalesce(e.has_bug_report_access, false),
+    'purchasing', coalesce(e.has_purchasing_flow, false),
+    'finance', coalesce(e.has_finance_flow, false),
+    'logistics', coalesce(e.has_logistics_flow, false),
+    'task_flow', coalesce(e.has_task_flow, false),
+    'leave_management', coalesce(e.can_manage_leaves, false),
+    'flow_editor', coalesce(e.can_edit_sales_flows, false),
+    'hr', coalesce(e.is_hr, false),
+    'super_admin', coalesce(e.is_super_admin, false));
+$function$
+;
+CREATE OR REPLACE FUNCTION public._access_sync(p_employee uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_full text[];
+  v_before text;
+begin
+  -- Two changes for one person wait here; the next statement then sees the other's.
+  perform 1 from public.employees where id = p_employee for no key update;
+  if not found then
+    return;
+  end if;
+
+  select coalesce(array_agg(distinct r.right_key), '{}')
+    into v_full
+    from public.access_group_members m
+    join public.access_group_rights r on r.group_id = m.group_id
+   where m.employee_id = p_employee and r.level = 'full';
+
+  v_before := coalesce(current_setting('access.engine', true), '');
+  perform set_config('access.engine', 'on', true);
+
+  -- A switch that is off keeps its null or false.
+  update public.employees e set
+    has_sales_flow = case when 'sales' = any(v_full) then true when e.has_sales_flow then false else e.has_sales_flow end,
+    has_retail_access = 'retail' = any(v_full),
+    has_bug_report_access = 'bug_reports' = any(v_full),
+    has_purchasing_flow = 'purchasing' = any(v_full),
+    has_finance_flow = 'finance' = any(v_full),
+    has_logistics_flow = 'logistics' = any(v_full),
+    has_task_flow = case when 'task_flow' = any(v_full) then true when e.has_task_flow then false else e.has_task_flow end,
+    can_manage_leaves = 'leave_management' = any(v_full),
+    can_edit_sales_flows = 'flow_editor' = any(v_full),
+    is_hr = case when 'hr' = any(v_full) then true when e.is_hr then false else e.is_hr end,
+    is_super_admin = case when 'super_admin' = any(v_full) then true when e.is_super_admin then false else e.is_super_admin end
+   where e.id = p_employee
+     and exists (
+       select 1 from jsonb_each(public._access_switches(e)) s
+        where (s.value = 'true'::jsonb) <> (s.key = any(v_full)));
+
+  perform set_config('access.engine', v_before, true);
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._activity_series_follow(p_anchor uuid, p_to text, p_action text, p_actor uuid, p_note text)
  RETURNS integer
  LANGUAGE plpgsql
@@ -6313,10 +6657,9 @@ CREATE OR REPLACE FUNCTION public._approval_activity_staff()
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
-  select e.id from public.employees e
-   where not coalesce(e.is_deleted, false)
-     and (coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false));
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated (caller = other definers).
+  select public._access_people('hr')
+  union select public._access_people('super_admin');
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._approval_activity_step_people(p_record uuid)
@@ -9874,10 +10217,10 @@ CREATE OR REPLACE FUNCTION public._approval_time_off_staff()
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
-  select e.id from public.employees e
-   where not coalesce(e.is_deleted, false)
-     and (coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false) or coalesce(e.can_manage_leaves, false));
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated (caller = other definers).
+  select public._access_people('hr')
+  union select public._access_people('super_admin')
+  union select public._access_people('leave_management');
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._approval_timeoff_row(p_table text, p_record uuid)
@@ -11423,18 +11766,42 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._employee_has_access(p_employee uuid, p_right text, p_level text DEFAULT 'full'::text)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+ SET plan_cache_mode TO 'force_generic_plan'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+begin
+  if exists (
+    select 1 from public._access_held h
+     where h.employee_id = p_employee
+       and h.right_key = p_right
+       and (h.level = 'full' or p_level = 'view')
+  ) and p_level in ('view', 'full') then
+    return true;
+  end if;
+  if coalesce(p_level, '') not in ('view', 'full') then
+    raise exception 'Unknown access level: %', p_level using errcode = '22023';
+  end if;
+  if not exists (select 1 from public.access_rights a where a.key = p_right) then
+    raise exception 'Unknown right: %', p_right using errcode = '22023';
+  end if;
+  return false;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._employee_has_purchasing_access(p_employee_id uuid)
  RETURNS boolean
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select exists (
-    select 1 from employees e
-    where e.id = p_employee_id
-      and e.has_purchasing_flow
-      and not coalesce(e.is_deleted, false)
-  );
+  select exists (select 1 from public._access_held h
+                  where h.employee_id = p_employee_id and h.level = 'full'
+                    and h.right_key = 'purchasing');
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._flag_short_available_items()
@@ -12152,15 +12519,15 @@ CREATE OR REPLACE FUNCTION public._ipas_employee_can_read(p_employee_id uuid)
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
   select exists (
     select 1 from employees e
     where e.id = p_employee_id
       and not coalesce(e.is_deleted, false)
       and (
-        coalesce(e.has_purchasing_flow, false)
-        or coalesce(e.has_finance_flow, false)
-        or coalesce(e.has_logistics_flow, false)
-        or coalesce(e.is_super_admin, false)
+        exists (select 1 from _access_held h
+                 where h.employee_id = e.id and h.level = 'full'
+                   and h.right_key in ('purchasing', 'finance', 'logistics', 'super_admin'))
         or exists (
           select 1 from ipas_signer_lists l
            where l.employee_id = e.id
@@ -17239,6 +17606,89 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.access_add_member(p_employee uuid, p_group uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- The caller is checked by access_set_person_groups.
+begin
+  -- The row lock keeps the list still until it is written back.
+  perform 1 from public.employees where id = p_employee for no key update;
+  perform public.access_set_person_groups(p_employee, array(
+    select group_id from public.access_group_members where employee_id = p_employee
+  ) || p_group);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.access_remove_member(p_employee uuid, p_group uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- The caller is checked by access_set_person_groups.
+begin
+  perform 1 from public.employees where id = p_employee for no key update;
+  perform public.access_set_person_groups(p_employee, array(
+    select group_id from public.access_group_members
+     where employee_id = p_employee and group_id is distinct from p_group
+  ));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.access_set_person_groups(p_employee uuid, p_groups uuid[])
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_wanted uuid[] := coalesce(p_groups, '{}');
+  v_add uuid[];
+  v_remove uuid[];
+  v_rights text[];
+begin
+  if v_actor is null then
+    raise exception 'Only HR and Super Admins change who is in an Access Group.'
+      using errcode = '42501';
+  end if;
+  perform 1 from public.employees where id = p_employee for no key update;
+  if not found then
+    raise exception 'That employee does not exist.' using errcode = 'P0002';
+  end if;
+  if exists (select 1 from unnest(v_wanted) w
+              where not exists (select 1 from public.access_groups g where g.id = w)) then
+    raise exception 'That Access Group does not exist.' using errcode = 'P0002';
+  end if;
+
+  select coalesce(array_agg(distinct w), '{}') into v_add
+    from unnest(v_wanted) w
+   where not exists (select 1 from public.access_group_members m
+                      where m.employee_id = p_employee and m.group_id = w);
+  select coalesce(array_agg(m.group_id), '{}') into v_remove
+    from public.access_group_members m
+   where m.employee_id = p_employee and m.group_id <> all(v_wanted);
+  select coalesce(array_agg(r.right_key), '{}') into v_rights
+    from public.access_group_rights r
+   where r.group_id = any(v_add || v_remove);
+
+  perform public._access_assert_may_change(v_actor, p_employee, v_rights);
+
+  perform set_config('access.copying', 'on', true);
+  insert into public.access_group_members (group_id, employee_id)
+  select w, p_employee from unnest(v_add) w
+  on conflict do nothing;
+  delete from public.access_group_members
+   where employee_id = p_employee and group_id = any(v_remove);
+  perform set_config('access.copying', '', true);
+
+  perform public._access_sync(p_employee);
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.activity_booked_dates(p_items jsonb, p_exclude_series uuid DEFAULT NULL::uuid)
  RETURNS TABLE(item_date date, venue_id uuid, holder_id uuid, purpose text, starts_at timestamp with time zone, ends_at timestamp with time zone, applicant_name text, venue_name text)
  LANGUAGE sql
@@ -18331,7 +18781,10 @@ CREATE OR REPLACE FUNCTION public.can_edit_sales_flows()
  STABLE SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
-  SELECT can_edit_sales_flows FROM public.employees WHERE email = auth.jwt() ->> 'email';
+  select exists (select 1 from public._access_held h
+                  where h.employee_id = e.id and h.level = 'full'
+                    and h.right_key = 'flow_editor')
+    from public.employees e where e.email = auth.jwt() ->> 'email';
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.can_handle_retail_queue()
@@ -18340,11 +18793,9 @@ CREATE OR REPLACE FUNCTION public.can_handle_retail_queue()
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select exists (
-    select 1 from employees e
-    where e.id = get_employee_id()
-      and (e.is_super_admin or e.has_retail_access)
-  );
+  select exists (select 1 from public._access_held h
+                  where h.employee_id = public.get_employee_id() and h.level = 'full'
+                    and h.right_key in ('super_admin', 'retail'));
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.can_manage_activity_settings()
@@ -18353,11 +18804,9 @@ CREATE OR REPLACE FUNCTION public.can_manage_activity_settings()
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-  select coalesce(
-    (select coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false)
-       from public.employees e where e.id = public.get_employee_id()),
-    false
-  );
+  select exists (select 1 from public._access_held h
+                  where h.employee_id = public.get_employee_id() and h.level = 'full'
+                    and h.right_key in ('hr', 'super_admin'));
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.can_manage_group_tasks()
@@ -18367,9 +18816,12 @@ CREATE OR REPLACE FUNCTION public.can_manage_group_tasks()
  SET search_path TO 'public'
 AS $function$
   select coalesce(
-    (select e.is_head or e.is_hr or e.is_super_admin
+    (select e.is_head
+         or exists (select 1 from public._access_held h
+                  where h.employee_id = e.id and h.level = 'full'
+                    and h.right_key in ('hr', 'super_admin'))
        from public.employees e
-      where e.id = public.get_employee_id()),
+      where e.id = public.get_employee_id() and e.is_deleted is not true),
     false
   )
 $function$
@@ -18380,7 +18832,10 @@ CREATE OR REPLACE FUNCTION public.can_manage_leaves()
  STABLE SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
-  SELECT can_manage_leaves FROM public.employees WHERE email = auth.jwt() ->> 'email';
+  select exists (select 1 from public._access_held h
+                  where h.employee_id = e.id and h.level = 'full'
+                    and h.right_key = 'leave_management')
+    from public.employees e where e.email = auth.jwt() ->> 'email';
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.can_manage_venues()
@@ -18389,12 +18844,9 @@ CREATE OR REPLACE FUNCTION public.can_manage_venues()
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select coalesce(
-    (select coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false)
-       from public.employees e
-      where e.id = public.get_employee_id()),
-    false
-  );
+  select exists (select 1 from public._access_held h
+                  where h.employee_id = public.get_employee_id() and h.level = 'full'
+                    and h.right_key in ('hr', 'super_admin'));
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.can_read_bug_reports()
@@ -18403,11 +18855,9 @@ CREATE OR REPLACE FUNCTION public.can_read_bug_reports()
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select exists (
-    select 1 from employees e
-    where e.id = get_employee_id()
-      and (e.is_super_admin or e.has_bug_report_access)
-  );
+  select exists (select 1 from public._access_held h
+                  where h.employee_id = public.get_employee_id() and h.level = 'full'
+                    and h.right_key in ('super_admin', 'bug_reports'));
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.can_read_purchase_request(p_request_id uuid)
@@ -25092,8 +25542,7 @@ BEGIN
     RETURN NEW;
   END IF;
 
-  -- OLD is the caller's own row, so its flags are the caller's.
-  v_privileged := (OLD.is_super_admin IS TRUE OR OLD.is_hr IS TRUE);
+  v_privileged := public.has_access('super_admin') OR public.has_access('hr');
   v_simulator  := (OLD.is_role_simulator IS TRUE);
 
   -- A leave function moving this person's balance (see below).
@@ -27289,18 +27738,24 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.has_access(p_right text, p_level text DEFAULT 'full'::text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select public._employee_has_access(public.get_employee_id(), p_right, p_level);
+$function$
+;
 CREATE OR REPLACE FUNCTION public.has_finance_access()
  RETURNS boolean
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select exists (
-    select 1 from employees e
-    where e.id = get_employee_id()
-      and e.has_finance_flow
-      and not coalesce(e.is_deleted, false)
-  );
+  select exists (select 1 from public._access_held h
+                  where h.employee_id = public.get_employee_id() and h.level = 'full'
+                    and h.right_key = 'finance');
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.has_logistics_access()
@@ -27309,12 +27764,9 @@ CREATE OR REPLACE FUNCTION public.has_logistics_access()
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select exists (
-    select 1 from employees e
-    where e.id = get_employee_id()
-      and e.has_logistics_flow
-      and not coalesce(e.is_deleted, false)
-  );
+  select exists (select 1 from public._access_held h
+                  where h.employee_id = public.get_employee_id() and h.level = 'full'
+                    and h.right_key = 'logistics');
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.has_purchasing_access()
@@ -27323,7 +27775,9 @@ CREATE OR REPLACE FUNCTION public.has_purchasing_access()
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select public._employee_has_purchasing_access(get_employee_id());
+  select exists (select 1 from public._access_held h
+                  where h.employee_id = public.get_employee_id() and h.level = 'full'
+                    and h.right_key = 'purchasing');
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.hook_before_user_created(event jsonb)
@@ -27865,10 +28319,9 @@ AS $function$
     where e.id = get_employee_id()
       and not coalesce(e.is_deleted, false)
       and (
-        coalesce(e.has_purchasing_flow, false)
-        or coalesce(e.has_finance_flow, false)
-        or coalesce(e.has_logistics_flow, false)
-        or coalesce(e.is_super_admin, false)
+        exists (select 1 from _access_held h
+                 where h.employee_id = e.id and h.level = 'full'
+                   and h.right_key in ('purchasing', 'finance', 'logistics', 'super_admin'))
         or exists (
           select 1 from ipas_signer_lists l
            where l.employee_id = e.id
@@ -27890,9 +28343,9 @@ AS $function$
     where e.id = get_employee_id()
       and not coalesce(e.is_deleted, false)
       and (
-        coalesce(e.has_purchasing_flow, false)
-        or coalesce(e.has_finance_flow, false)
-        or coalesce(e.is_super_admin, false)
+        exists (select 1 from _access_held h
+                 where h.employee_id = e.id and h.level = 'full'
+                   and h.right_key in ('purchasing', 'finance', 'super_admin'))
         or exists (
           select 1 from ipas_signer_lists l
           where l.employee_id = e.id
@@ -31930,7 +32383,10 @@ CREATE OR REPLACE FUNCTION public.is_hr()
  STABLE SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
-  SELECT is_hr FROM public.employees WHERE email = auth.jwt() ->> 'email';
+  select exists (select 1 from public._access_held h
+                  where h.employee_id = e.id and h.level = 'full'
+                    and h.right_key = 'hr')
+    from public.employees e where e.email = auth.jwt() ->> 'email';
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.is_purchase_request_member(p_request_id uuid)
@@ -31970,7 +32426,10 @@ CREATE OR REPLACE FUNCTION public.is_super_admin()
  STABLE SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
-  SELECT is_super_admin FROM public.employees WHERE email = auth.jwt() ->> 'email';
+  select exists (select 1 from public._access_held h
+                  where h.employee_id = e.id and h.level = 'full'
+                    and h.right_key = 'super_admin')
+    from public.employees e where e.email = auth.jwt() ->> 'email';
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.lock_sales_flow(p_flow_id uuid, p_actor_id uuid, p_snapshot_data jsonb, p_note text DEFAULT NULL::text)
@@ -32741,6 +33200,22 @@ begin
 
   return jsonb_build_object('moved', v_moved, 'failed', v_failed);
 end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.my_access()
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select coalesce(jsonb_object_agg(x.right_key, x.level), '{}'::jsonb)
+    from (
+      select h.right_key,
+             case when bool_or(h.level = 'full') then 'full' else 'view' end as level
+        from public._access_held h
+       where h.employee_id = public.get_employee_id()
+       group by h.right_key
+    ) x;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.my_activities_today()
@@ -33647,7 +34122,6 @@ CREATE OR REPLACE FUNCTION public.prevent_privileged_flags_on_insert()
 AS $function$
 DECLARE
   v_caller_id                UUID;
-  v_caller_is_super_admin    BOOLEAN;
   v_caller_is_role_simulator BOOLEAN;
 BEGIN
   IF NEW.is_super_admin IS NOT TRUE
@@ -33665,14 +34139,13 @@ BEGIN
     RETURN NEW;
   END IF;
 
-  SELECT is_super_admin, is_role_simulator
-  INTO   v_caller_is_super_admin, v_caller_is_role_simulator
-  FROM   public.employees
-  WHERE  id = v_caller_id;
-
-  IF v_caller_is_super_admin IS TRUE THEN
+  IF public._employee_has_access(v_caller_id, 'super_admin') THEN
     RETURN NEW;
   END IF;
+
+  SELECT is_role_simulator INTO v_caller_is_role_simulator
+  FROM   public.employees
+  WHERE  id = v_caller_id;
 
   -- Role simulator access skips the update checks, so only a Super Admin may create it.
   IF NEW.is_role_simulator IS TRUE THEN
@@ -33721,12 +34194,20 @@ DECLARE
   v_caller_is_role_simulator BOOLEAN;
   v_is_privileged            BOOLEAN;
 BEGIN
+  -- The engine filling the switches from the Access Groups (#1831).
+  IF current_setting('access.engine', true) = 'on' THEN
+    RETURN NEW;
+  END IF;
+
   v_caller_id := public.get_employee_id();
 
-  SELECT is_super_admin, is_hr, can_manage_leaves, is_role_simulator
-  INTO   v_caller_is_super_admin, v_caller_is_hr, v_caller_can_manage_leaves, v_caller_is_role_simulator
+  SELECT is_role_simulator INTO v_caller_is_role_simulator
   FROM   public.employees
   WHERE  id = v_caller_id;
+
+  v_caller_is_super_admin    := public._employee_has_access(v_caller_id, 'super_admin');
+  v_caller_is_hr             := public._employee_has_access(v_caller_id, 'hr');
+  v_caller_can_manage_leaves := public._employee_has_access(v_caller_id, 'leave_management');
 
   v_is_privileged := (v_caller_is_super_admin IS TRUE OR v_caller_is_hr IS TRUE);
 
@@ -33776,67 +34257,26 @@ BEGIN
       USING ERRCODE = '42501';
   END IF;
 
+  -- Access switches are written by the engine only (#1831). Unchanged values
+  -- pass: the employee form sends them all. The staging role simulator keeps
+  -- switching their own.
+  IF v_caller_id IS NOT NULL
+     AND NOT (v_caller_is_role_simulator IS TRUE AND OLD.id = v_caller_id)
+     AND public._access_switches(NEW) IS DISTINCT FROM public._access_switches(OLD)
+  THEN
+    RAISE EXCEPTION
+      'Insufficient privileges: access is changed through Access Groups, not on the employee.'
+      USING ERRCODE = '42501';
+  END IF;
+
   IF v_caller_is_role_simulator IS TRUE THEN
     RETURN NEW;
   END IF;
 
-  -- The self-update allowlist lives in employees_self_update_allowlist() below.
+  -- The self-update allowlist lives in employees_self_update_allowlist().
 
-  IF NOT v_is_privileged THEN
-    IF NEW.is_super_admin IS DISTINCT FROM OLD.is_super_admin THEN
-      NEW.is_super_admin := OLD.is_super_admin;
-    END IF;
-    IF NEW.is_hr IS DISTINCT FROM OLD.is_hr THEN
-      NEW.is_hr := OLD.is_hr;
-    END IF;
-    IF NEW.is_head IS DISTINCT FROM OLD.is_head THEN
-      NEW.is_head := OLD.is_head;
-    END IF;
-  END IF;
-
-  IF NEW.is_super_admin = TRUE
-     AND OLD.is_super_admin = FALSE
-     AND NOT (v_caller_is_super_admin IS TRUE)
-  THEN
-    RAISE EXCEPTION
-      'Insufficient privileges: only a super-admin can grant super-admin status.'
-      USING ERRCODE = '42501';
-  END IF;
-
-  IF NEW.can_manage_leaves IS DISTINCT FROM OLD.can_manage_leaves
-     AND NOT (v_caller_is_super_admin IS TRUE)
-  THEN
-    RAISE EXCEPTION
-      'Insufficient privileges: only a super-admin can change leave-management access.'
-      USING ERRCODE = '42501';
-  END IF;
-
-  IF NEW.can_edit_sales_flows IS DISTINCT FROM OLD.can_edit_sales_flows
-     AND NOT (v_caller_is_super_admin IS TRUE)
-  THEN
-    RAISE EXCEPTION
-      'Insufficient privileges: only a super-admin can change Flow editor access.'
-      USING ERRCODE = '42501';
-  END IF;
-
-  -- Purchasing and Finance access (#242). Only a Super Admin or HR grants
-  -- them, and HR cannot grant themselves (a Super Admin may). A caller with no
-  -- employee row is the service role or a migration, and is trusted.
-  IF v_caller_id IS NOT NULL
-     AND (
-       NOT v_is_privileged
-       OR (OLD.id = v_caller_id AND NOT (v_caller_is_super_admin IS TRUE))
-     )
-  THEN
-    IF NEW.has_purchasing_flow IS DISTINCT FROM OLD.has_purchasing_flow THEN
-      NEW.has_purchasing_flow := OLD.has_purchasing_flow;
-    END IF;
-    IF NEW.has_finance_flow IS DISTINCT FROM OLD.has_finance_flow THEN
-      NEW.has_finance_flow := OLD.has_finance_flow;
-    END IF;
-    IF NEW.has_logistics_flow IS DISTINCT FROM OLD.has_logistics_flow THEN
-      NEW.has_logistics_flow := OLD.has_logistics_flow;
-    END IF;
+  IF NOT v_is_privileged AND NEW.is_head IS DISTINCT FROM OLD.is_head THEN
+    NEW.is_head := OLD.is_head;
   END IF;
 
   -- Call sign (#247). Only HR and Super Admins set one, their own included.
@@ -45985,6 +46425,9 @@ $function$
 -- Triggers
 -- ============================================================
 
+CREATE TRIGGER access_group_members_changed AFTER INSERT OR DELETE ON public.access_group_members FOR EACH ROW EXECUTE FUNCTION _access_member_changed();
+CREATE TRIGGER access_group_right_level BEFORE INSERT OR UPDATE ON public.access_group_rights FOR EACH ROW EXECUTE FUNCTION _access_group_right_level();
+CREATE TRIGGER access_group_rights_changed AFTER INSERT OR DELETE OR UPDATE ON public.access_group_rights FOR EACH ROW EXECUTE FUNCTION _access_group_rights_changed();
 CREATE TRIGGER activity_general_settings_touch BEFORE UPDATE ON public.activity_general_settings FOR EACH ROW EXECUTE FUNCTION activity_general_settings_touch();
 CREATE TRIGGER trg_activity_templates_touch BEFORE UPDATE ON public.activity_templates FOR EACH ROW EXECUTE FUNCTION activity_templates_touch();
 CREATE TRIGGER activity_type_settings_guard BEFORE UPDATE ON public.activity_type_settings FOR EACH ROW EXECUTE FUNCTION activity_type_settings_guard();
@@ -46095,6 +46538,8 @@ CREATE TRIGGER costing_tender_line_product_guard BEFORE UPDATE OF odoo_product_i
 CREATE TRIGGER costing_tender_line_removal_guard BEFORE DELETE ON public.costing_tender_lines FOR EACH ROW EXECUTE FUNCTION costing_tender_line_removal_guard();
 CREATE TRIGGER costing_tender_lines_bid_approval_observe AFTER INSERT OR DELETE ON public.costing_tender_lines FOR EACH ROW EXECUTE FUNCTION _approval_bid_observe();
 CREATE TRIGGER costing_tender_lines_cleanup BEFORE DELETE ON public.costing_tender_lines FOR EACH ROW EXECUTE FUNCTION costing_tender_lines_cleanup();
+CREATE TRIGGER access_copy_switches_on_insert AFTER INSERT ON public.employees FOR EACH ROW EXECUTE FUNCTION _access_copy_switches();
+CREATE TRIGGER access_copy_switches_on_update AFTER UPDATE ON public.employees FOR EACH ROW WHEN ((((((((((((old.has_sales_flow IS DISTINCT FROM new.has_sales_flow) OR (old.has_retail_access IS DISTINCT FROM new.has_retail_access)) OR (old.has_bug_report_access IS DISTINCT FROM new.has_bug_report_access)) OR (old.has_purchasing_flow IS DISTINCT FROM new.has_purchasing_flow)) OR (old.has_finance_flow IS DISTINCT FROM new.has_finance_flow)) OR (old.has_logistics_flow IS DISTINCT FROM new.has_logistics_flow)) OR (old.has_task_flow IS DISTINCT FROM new.has_task_flow)) OR (old.can_manage_leaves IS DISTINCT FROM new.can_manage_leaves)) OR (old.can_edit_sales_flows IS DISTINCT FROM new.can_edit_sales_flows)) OR (old.is_hr IS DISTINCT FROM new.is_hr)) OR (old.is_super_admin IS DISTINCT FROM new.is_super_admin))) EXECUTE FUNCTION _access_copy_switches();
 CREATE TRIGGER employees_signature_path_guard BEFORE INSERT OR UPDATE OF signature_path ON public.employees FOR EACH ROW EXECUTE FUNCTION employees_signature_path_guard();
 CREATE TRIGGER purchase_request_access_changed AFTER UPDATE OF has_purchasing_flow, is_deleted ON public.employees FOR EACH ROW WHEN (((old.has_purchasing_flow IS DISTINCT FROM new.has_purchasing_flow) OR (old.is_deleted IS DISTINCT FROM new.is_deleted))) EXECUTE FUNCTION _purchase_request_purchasing_access_changed();
 CREATE TRIGGER purchase_request_access_granted_on_insert AFTER INSERT ON public.employees FOR EACH ROW EXECUTE FUNCTION _purchase_request_purchasing_access_changed();
@@ -46319,3 +46764,11 @@ CREATE TRIGGER undertime_requests_time_off_guard BEFORE INSERT OR UPDATE ON publ
 -- Views
 -- ============================================================
 
+create or replace view public."_access_held" as
+SELECT m.employee_id,
+    r.right_key,
+    r.level
+   FROM ((access_group_members m
+     JOIN access_group_rights r ON ((r.group_id = m.group_id)))
+     JOIN employees e ON ((e.id = m.employee_id)))
+  WHERE (e.is_deleted IS NOT TRUE);

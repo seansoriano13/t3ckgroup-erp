@@ -46,6 +46,57 @@ async function prepareEmailForSave(email, currentEmployeeId = null) {
 }
 
 /**
+ * The old access switches the employee form holds: its field, the column the
+ * database keeps, and the key of the starting Access Group that gives it (#1831).
+ */
+const ACCESS_SWITCHES = [
+  ["isHr", "is_hr", "hr"],
+  ["isSuperAdmin", "is_super_admin", "super_admin"],
+  ["canManageLeaves", "can_manage_leaves", "leave_management"],
+  ["canEditSalesFlows", "can_edit_sales_flows", "flow_editor"],
+  ["has_sales_flow", "has_sales_flow", "sales"],
+  ["has_task_flow", "has_task_flow", "task_flow"],
+  ["has_purchasing_flow", "has_purchasing_flow", "purchasing"],
+  ["has_finance_flow", "has_finance_flow", "finance"],
+  ["has_logistics_flow", "has_logistics_flow", "logistics"],
+  ["has_retail_access", "has_retail_access", "retail"],
+  ["has_bug_report_access", "has_bug_report_access", "bug_reports"],
+];
+
+/**
+ * Switches are written by the access engine only: the ones the form changed
+ * become a change of Access Groups. A field the caller left out is not touched.
+ * The database refuses who may not (HR on their own Finance, say) with an error.
+ */
+async function saveAccessChanges(employeeId, employeeData, before) {
+  const changed = ACCESS_SWITCHES.filter(
+    ([field, column]) => employeeData[field] !== undefined && !!employeeData[field] !== !!before[column],
+  );
+  if (changed.length === 0) return;
+
+  const [groups, memberships] = await Promise.all([
+    supabase.from("access_groups").select("id, key"),
+    supabase.from("access_group_members").select("group_id").eq("employee_id", employeeId),
+  ]);
+  if (groups.error) throw groups.error;
+  if (memberships.error) throw memberships.error;
+
+  const wanted = new Set(memberships.data.map((m) => m.group_id));
+  for (const [field, , key] of changed) {
+    const id = groups.data.find((g) => g.key === key)?.id;
+    if (!id) throw new Error("Only HR and Super Admins can change access.");
+    if (employeeData[field]) wanted.add(id);
+    else wanted.delete(id);
+  }
+
+  const { error } = await supabase.rpc("access_set_person_groups", {
+    p_employee: employeeId,
+    p_groups: [...wanted],
+  });
+  if (error) throw error;
+}
+
+/**
  * Where the employee stands on the IPAS sign-off lists (#242, #247):
  *   isIpasSigner    on any list and no other access reads the IPAS for them
  *                   (Purchasing access, Finance access or Super Admin already
@@ -501,10 +552,13 @@ export const employeeService = {
 
     const { data: before, error: beforeErr } = await supabase
       .from("employees")
-      .select("employment_status, sil_hours_balance, offset_hours_balance")
+      .select(["employment_status", "sil_hours_balance", "offset_hours_balance", ...ACCESS_SWITCHES.map(([, column]) => column)].join(", "))
       .eq("id", id)
       .single();
     if (beforeErr) throw beforeErr;
+
+    // First, so a refused change of access saves nothing at all.
+    await saveAccessChanges(id, employeeData, before);
 
     const { data, error } = await supabase
       .from("employees")
@@ -515,22 +569,9 @@ export const employeeService = {
         sub_department: employeeData.subDepartment,
         role: employeeData.role,
         is_head: employeeData.isHead,
-        is_hr: employeeData.isHr,
-        is_super_admin: employeeData.isSuperAdmin,
-        can_manage_leaves: employeeData.canManageLeaves,
-        // Only touched when the caller says so. The database refuses a change
-        // from anyone but a Super Admin.
-        can_edit_sales_flows: employeeData.canEditSalesFlows !== undefined ? !!employeeData.canEditSalesFlows : undefined,
-        has_sales_flow: employeeData.has_sales_flow,
-        has_task_flow: employeeData.has_task_flow,
-        has_purchasing_flow: employeeData.has_purchasing_flow,
-        has_finance_flow: employeeData.has_finance_flow,
-        has_logistics_flow: employeeData.has_logistics_flow,
         // Only touched when the caller says so: HR and Super Admins set it
         // (the database keeps it as it was for anyone else).
         call_sign: employeeData.call_sign !== undefined ? cleanCallSign(employeeData.call_sign) : undefined,
-        has_retail_access: employeeData.has_retail_access,
-        has_bug_report_access: employeeData.has_bug_report_access,
         hidden_nav_keys: employeeData.hiddenNavKeys !== undefined ? employeeData.hiddenNavKeys : undefined,
         employment_status: employeeData.employment_status || null,
         sil_hours_balance: employeeData.sil_hours_balance !== undefined ? employeeData.sil_hours_balance : undefined,

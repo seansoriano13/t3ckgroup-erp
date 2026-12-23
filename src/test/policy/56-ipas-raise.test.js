@@ -15,7 +15,7 @@ import { CAST_KEYS, FIXTURE_DOMAIN, ids, clientFor, anonymousClient, ensureCastL
 import { serviceClient, sql, rlsStatus } from "./support/stack.js"
 import { makeSor } from "./support/rows.js"
 import { purgeFixtureIpas, raiseAsPurchaser, raiseIpas } from "./support/ipas.js"
-import { canRead, tryInsert, tryUpdate, tryDelete, RLS_VIOLATION } from "./support/access.js"
+import { canRead, tryInsert, tryUpdate, tryDelete, RLS_VIOLATION, trySetAccess } from "./support/access.js"
 
 const svc = () => serviceClient()
 
@@ -729,28 +729,30 @@ describe("Purchasing and Finance access are granted by HR or a Super Admin", () 
 
     it("lets HR and a Super Admin grant them to someone else", async () => {
         try {
-            const byHr = await tryUpdate(await clientFor("hr"), "employees", ids.ordinary, { has_finance_flow: true })
+            const byHr = await trySetAccess(await clientFor("hr"), ids.ordinary, "finance", true)
             expect(byHr.ok, byHr.message).toBe(true)
             expect((await flagsOf(ids.ordinary)).has_finance_flow).toBe(true)
             expect((await (await clientFor("ordinary")).rpc("ipas_can_read")).data).toBe(true)
 
-            const bySuperAdmin = await tryUpdate(await clientFor("superAdmin"), "employees", ids.ordinary, {
-                has_finance_flow: false,
-                has_purchasing_flow: true,
-            })
-            expect(bySuperAdmin.ok, bySuperAdmin.message).toBe(true)
+            const off = await trySetAccess(await clientFor("superAdmin"), ids.ordinary, "finance", false)
+            expect(off.ok, off.message).toBe(true)
+            const on = await trySetAccess(await clientFor("superAdmin"), ids.ordinary, "purchasing", true)
+            expect(on.ok, on.message).toBe(true)
             expect(await flagsOf(ids.ordinary)).toEqual({ has_purchasing_flow: true, has_finance_flow: false })
         } finally {
             await reset(ids.ordinary)
         }
     })
 
-    it("reverts HR granting themselves either flag, but not a Super Admin", async () => {
+    it("refuses HR granting themselves either flag, but not a Super Admin", async () => {
         try {
+            for (const right of ["finance", "purchasing"]) {
+                expect((await trySetAccess(await clientFor("hr"), ids.hr, right, true)).code).toBe("42501")
+            }
             await tryUpdate(await clientFor("hr"), "employees", ids.hr, { has_finance_flow: true, has_purchasing_flow: true })
             expect(await flagsOf(ids.hr)).toEqual({ has_purchasing_flow: false, has_finance_flow: false })
 
-            await tryUpdate(await clientFor("superAdmin"), "employees", ids.superAdmin, { has_finance_flow: true })
+            await trySetAccess(await clientFor("superAdmin"), ids.superAdmin, "finance", true)
             expect((await flagsOf(ids.superAdmin)).has_finance_flow).toBe(true)
         } finally {
             await reset(ids.hr)

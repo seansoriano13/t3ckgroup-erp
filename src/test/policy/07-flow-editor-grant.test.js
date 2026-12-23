@@ -14,7 +14,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest"
 import { createClient } from "@supabase/supabase-js"
 import { API_URL, ANON_KEY, serviceClient } from "./support/stack.js"
 import { FIXTURE_DOMAIN, CAST_PASSWORD } from "./support/cast.js"
-import { tryInsert, tryUpdate, RLS_VIOLATION } from "./support/access.js"
+import { tryInsert, tryUpdate, trySetAccess, RLS_VIOLATION } from "./support/access.js"
 
 const HR_EMAIL = `flow-editor-hr@${FIXTURE_DOMAIN}`
 const SUPER_ADMIN_EMAIL = `flow-editor-super-admin@${FIXTURE_DOMAIN}`
@@ -116,12 +116,11 @@ describe("can_edit_sales_flows write path, existing employee", () => {
     })
 
     it("lets a Super Admin grant and then remove the Flow editor flag", async () => {
-        const grant = await tryUpdate(clients.superAdmin, "employees", ids.ordinary, { can_edit_sales_flows: true })
+        const grant = await trySetAccess(clients.superAdmin, ids.ordinary, "flow_editor", true)
         expect(grant.ok, grant.message).toBe(true)
-        expect(grant.affected).toBe(1)
         expect(await flowFlag(ids.ordinary)).toBe(true)
 
-        const revoke = await tryUpdate(clients.superAdmin, "employees", ids.ordinary, { can_edit_sales_flows: false })
+        const revoke = await trySetAccess(clients.superAdmin, ids.ordinary, "flow_editor", false)
         expect(revoke.ok, revoke.message).toBe(true)
         expect(await flowFlag(ids.ordinary)).toBe(false)
     })
