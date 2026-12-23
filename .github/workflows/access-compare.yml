@@ -1,0 +1,44 @@
+name: Compare access on staging
+
+# Proves nobody's access on staging changed with a merge (#1853). Push the branch
+# about to be merged as `access-compare/<name>` and wait for "Merge now": the job
+# has then taken a run of everyone's access. It waits until staging has run the
+# branch's migrations, takes a second run and compares the two.
+#
+# It only reads staging. The repo is public and so are its logs: counts, table
+# names and error codes only, and no artifacts.
+on:
+  push:
+    branches: ["access-compare/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: access-compare
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    name: Before and after
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Compare
+        env:
+          STAGING_DB_URL: ${{ secrets.STAGING_DB_URL }}
+        run: node scripts/ci/staging-access-compare.mjs

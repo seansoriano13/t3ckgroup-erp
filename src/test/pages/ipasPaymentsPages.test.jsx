@@ -128,8 +128,8 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
 
   beforeEach(() => {
     counter = 48;
-    purchaser = makeEmployee({ name: "Buyer", has_purchasing_flow: true });
-    finance = makeEmployee({ name: "Fe", has_finance_flow: true });
+    purchaser = makeEmployee({ name: "Buyer", accessRights: { purchasing: "full" } });
+    finance = makeEmployee({ name: "Fe", accessRights: { finance: "full" } });
     reader = makeEmployee({ name: "Signer" });
     options = seedIpasOptions((table, row) => db.seed(table, row));
     mockUser.current = purchaser;
@@ -1477,7 +1477,7 @@ describe("IPAS page: payments, charges and Landed Cost", () => {
     });
 
     it("gives a Super Admin with no other access payments and charges on an open IPAS, and nothing on a filed one (#1222)", async () => {
-      const boss = makeEmployee({ name: "Boss", is_super_admin: true });
+      const boss = makeEmployee({ name: "Boss", accessRights: { super_admin: "full" } });
       mockUser.current = boss;
       stubIpasRpcs({ actorId: boss.id, purchasing: false, superAdmin: true });
       const open = ipas({ po_number: "P02552" });
@@ -1711,8 +1711,8 @@ describe("IPAS settings", () => {
   let purchaser, superAdmin, employee, options;
 
   beforeEach(() => {
-    purchaser = makeEmployee({ name: "Buyer", has_purchasing_flow: true });
-    superAdmin = makeEmployee({ name: "Boss", is_super_admin: true });
+    purchaser = makeEmployee({ name: "Buyer", accessRights: { purchasing: "full" } });
+    superAdmin = makeEmployee({ name: "Boss", accessRights: { super_admin: "full" } });
     employee = makeEmployee({ name: "Someone" });
     options = seedIpasOptions((table, row) => db.seed(table, row));
     mockUser.current = purchaser;
@@ -1872,7 +1872,7 @@ describe("IPAS settings", () => {
     expect(screen.getByRole("tab", { name: "Purchasing" })).toHaveAttribute("aria-selected", "true");
     first.unmount();
 
-    mockUser.current = makeEmployee({ name: "Buyer", has_purchasing_flow: true });
+    mockUser.current = makeEmployee({ name: "Buyer", accessRights: { purchasing: "full" } });
     const second = renderSettings();
     expect(await screen.findByRole("tab", { name: "Payment methods" })).toBeInTheDocument();
     second.unmount();
@@ -1896,7 +1896,7 @@ describe("IPAS settings", () => {
         </MemoryRouter>,
       );
 
-    mockUser.current = makeEmployee({ name: "Buyer", has_purchasing_flow: true });
+    mockUser.current = makeEmployee({ name: "Buyer", accessRights: { purchasing: "full" } });
     const first = renderOld();
     expect(await screen.findByRole("tab", { name: "Payment methods" })).toBeInTheDocument();
     first.unmount();

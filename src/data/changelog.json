@@ -1,9 +1,9 @@
 [
     {
         "date": "2026-12-23",
-        "time": "22:53",
+        "time": "23:20",
         "title": "Commission: the whole policy, and everyone sees their own part",
-        "version": "1.106.0",
+        "version": "1.107.0",
         "changes": [
             "Everyone can open Commission and see the projects the company has won, with the release each one belongs to and their own share. Contract values and co-workers' amounts stay hidden.",
             "Inside an SOR, the Commission view shows how your amount came about: from the contract, to the pool, to your department, to you. My commission shows the same picture.",
@@ -15,6 +15,16 @@
             "Super Admins: set the two Commission Final Approvers in Settings > Approvers, and type the KPI table, negligence rates and sales target on the Formula tab."
         ],
         "link": "/sors/commission"
+    },
+    {
+        "date": "2026-12-23",
+        "time": "19:30",
+        "title": "Access Groups are now the only place access comes from",
+        "version": "1.106.0",
+        "changes": [
+            "What you can open and change stays the same. It now comes from your Access Groups alone; the old access switches behind each employee are gone.",
+            "If a screen you had open looks different from usual, reload the page once."
+        ]
     },
     {
         "date": "2026-12-23",

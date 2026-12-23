@@ -40,8 +40,8 @@ describe("ipasService: documents, Supplier Origin and the buyer track", () => {
   const asFinance = () => stubIpasRpcs({ actorId: finance.id, purchasing: false, money: true })
 
   beforeEach(() => {
-    buyer = makeEmployee({ name: "Buyer", department: "OPERATIONS", has_purchasing_flow: true })
-    finance = makeEmployee({ name: "Fe", department: "FINANCE", has_finance_flow: true })
+    buyer = makeEmployee({ name: "Buyer", department: "OPERATIONS", accessRights: { purchasing: "full" } })
+    finance = makeEmployee({ name: "Fe", department: "FINANCE", accessRights: { finance: "full" } })
     options = seedIpasOptions((table, row) => db.seed(table, row))
     asBuyer()
   })
@@ -534,9 +534,9 @@ describe("ipasService: documents, Supplier Origin and the buyer track", () => {
     it("lets a Logistics signer (the Warehouse) type it, and refuses someone on no list (#789)", async () => {
       const ipas = await raise("local", "P03061")
       const place = options.item_location["Marikina Warehouse"]
-      const warehouse = makeEmployee({ name: "Aldrin", department: "WAREHOUSE", has_purchasing_flow: false })
+      const warehouse = makeEmployee({ name: "Aldrin", department: "WAREHOUSE" })
       db.seed("ipas_signer_lists", { list_key: "logistics_signed", employee_id: warehouse.id })
-      const bystander = makeEmployee({ name: "Bystander", department: "WAREHOUSE", has_purchasing_flow: false })
+      const bystander = makeEmployee({ name: "Bystander", department: "WAREHOUSE" })
 
       stubIpasRpcs({ actorId: bystander.id, purchasing: false })
       await expect(ipasService.setItemLocation(ipas.id, place.id)).rejects.toThrow()

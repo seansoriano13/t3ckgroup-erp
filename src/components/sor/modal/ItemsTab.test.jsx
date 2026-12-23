@@ -25,7 +25,7 @@ const lookup = (items) => ({
 
 async function openItems(opportunity) {
   const owner = makeEmployee()
-  authUser = { id: owner.id, isSuperAdmin: true }
+  authUser = { id: owner.id, accessRights: { super_admin: "full" } }
   renderWithProviders(<OpportunityDetailsModal isOpen onClose={() => {}} opportunity={opportunity} />)
   fireEvent.click(await screen.findByRole("button", { name: /^Products/ }))
 }

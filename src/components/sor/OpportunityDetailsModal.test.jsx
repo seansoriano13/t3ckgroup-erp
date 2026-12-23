@@ -38,7 +38,7 @@ vi.mock("../../context/AuthContext", () => ({ useAuth: () => ({ user: authUser }
 
 function renderModal(opportunity) {
   const owner = makeEmployee()
-  authUser = { id: owner.id, isSuperAdmin: true }
+  authUser = { id: owner.id, accessRights: { super_admin: "full" } }
   renderWithProviders(
     <OpportunityDetailsModal isOpen onClose={() => {}} opportunity={opportunity} />,
   )
@@ -208,7 +208,7 @@ describe("OpportunityDetailsModal — Stage Checklist and moves (#199)", () => {
     stubEdgeFunction("odoo-sor-lookup", found([]))
     seedPipeline()
     owner = makeEmployee({ name: "Ben Cruz" })
-    authUser = { id: owner.id, isSuperAdmin: true }
+    authUser = { id: owner.id, accessRights: { super_admin: "full" } }
     saleType = makeSaleType({ name: "Flow" })
     const flow = makeSalesFlow({ sale_type_id: saleType.id })
     lead = makeFlowStage({ flow_id: flow.id, name: "Lead", sort_order: 0 })

@@ -27,7 +27,7 @@ describe("Open S0 Evaluation", () => {
     seedPipeline()
     stubActionRunRpcs()
     owner = makeEmployee({ name: "Ben Cruz", department: "SALES" })
-    buyer = makeEmployee({ name: "Rey Santos", department: "OPERATIONS", has_purchasing_flow: true })
+    buyer = makeEmployee({ name: "Rey Santos", department: "OPERATIONS", accessRights: { purchasing: "full" } })
     member = makeEmployee({ name: "Mia Lopez", department: "SALES" })
     assigner = makeEmployee({ name: "Raquel Dela Cruz", department: "OPERATIONS" })
     saleType = makeSaleType({ name: "Government" })

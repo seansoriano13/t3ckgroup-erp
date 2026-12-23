@@ -79,7 +79,7 @@ function stubApproval(calls, { approved = false } = {}) {
 
 const approvedLine = { ...release.lines[0], approved: { at: "2027-04-03T03:00:00Z", by: { name: "Mara" } } };
 
-const hrUser = { id: "u-hr", name: "Hana", is_hr: true };
+const hrUser = { id: "u-hr", name: "Hana", accessRights: { hr: "full" } };
 const notRegular = {
   id: "rel-1", kind: "may", year: 2027,
   people: [

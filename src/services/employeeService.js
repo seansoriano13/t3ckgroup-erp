@@ -5,6 +5,10 @@ import { ACCREDITATION_APPROVERS_LIST } from "../constants/accreditation";
 import { TRANSMITTAL_STAFF_LIST, TRANSMITTAL_STAFF_LISTS } from "../constants/transmittals";
 import { manilaToday } from "../lib/manilaDate";
 import { holdsOn } from "../utils/commissionHolders";
+import { ACCESS_COLUMN, readsIpasByAccess } from "../utils/personAccess";
+
+/** A person as the app holds them: the row, what they hold in full, and their company. */
+const EMPLOYEE_SELECT = `*, ${ACCESS_COLUMN}, company:companies(id, name)`;
 
 async function prepareEmailForSave(email, currentEmployeeId = null) {
   if (!email) return null;
@@ -100,9 +104,8 @@ async function ipasListMembership(employee) {
     // who read the application they approve, never the IPAS.
     const otherLists = [...TRANSMITTAL_STAFF_LISTS, IPAS_PAYERS_LIST, REQUEST_APPROVERS_LIST, COMMISSION_MANAGEMENT_LIST, COMMISSION_FINAL_APPROVERS_LIST, ACCREDITATION_APPROVERS_LIST];
     const ipasKeys = keys.filter((key) => !otherLists.includes(key));
-    const readsAnyway = employee.has_purchasing_flow || employee.has_finance_flow || employee.has_logistics_flow || employee.is_super_admin;
     return {
-      isIpasSigner: !readsAnyway && ipasKeys.length > 0,
+      isIpasSigner: !readsIpasByAccess(employee) && ipasKeys.length > 0,
       isIpasPayer: keys.includes(IPAS_PAYERS_LIST),
       isIpasApprover: ipasKeys.some((key) => IPAS_SIGNER_LISTS.includes(key)),
       isTransmittalStaff: keys.some((key) => TRANSMITTAL_STAFF_LISTS.includes(key)),
@@ -271,8 +274,8 @@ export class EmployeeLookupError extends Error {
 
 /**
  * The signed-in person's rights and levels, or null when they could not be
- * read: the permission helper then answers from the old switches, so a failed
- * call locks nobody out (ADR 0064).
+ * read: the caller then goes by what their own row says they hold in full, so
+ * a failed call takes away View only at most (ADR 0064).
  */
 async function myAccessRights() {
   try {
@@ -287,7 +290,7 @@ export const employeeService = {
   async getEmployeeByEmail(email) {
     const { data, error } = await supabase
       .from("employees")
-      .select("*, company:companies(id, name)")
+      .select(EMPLOYEE_SELECT)
       .eq("email", email)
       .neq("is_deleted", true)
       .single();
@@ -301,7 +304,7 @@ export const employeeService = {
       throw new EmployeeLookupError(error);
     }
 
-    const accessRights = await myAccessRights();
+    const accessRights = (await myAccessRights()) ?? data.accessRights;
     const ipasLists = await ipasListMembership(data);
     const isFinalAcquire = await onFinalAcquireList(data);
     const isCostingOpen = await costingOpenAnywhere();
@@ -319,8 +322,6 @@ export const employeeService = {
       role: data.role,
       accessRights,
       isHead: data.is_head,
-      isHr: data.is_hr,
-      isSuperAdmin: data.is_super_admin,
       isRoleSimulator: data.is_role_simulator,
       // On an IPAS sign-off list: reads every IPAS, so the nav shows the list.
       isIpasSigner: ipasLists.isIpasSigner,
@@ -356,22 +357,11 @@ export const employeeService = {
       lastSeenChangelogVersion: data.last_seen_changelog_version ?? null,
       isIssuedPassword: !!data.is_issued_password,
       hiddenNavKeys: data.hidden_nav_keys || [],
-      canManageLeaves: data.can_manage_leaves,
-      canEditSalesFlows: !!data.can_edit_sales_flows,
       signaturePath: data.signature_path || null,
       avatarPath: data.avatar_path || null,
       dashboardBannerPath: data.dashboard_banner_path || null,
       dashboardQuote: data.dashboard_quote || null,
-      has_sales_flow: data.has_sales_flow,
-      has_task_flow: data.has_task_flow,
-      // Coerced: a frontend running ahead of 0054 gets undefined from `select("*")`,
-      // and the flag grants nothing until a Super Admin turns it on anyway.
-      has_purchasing_flow: !!data.has_purchasing_flow,
-      has_finance_flow: !!data.has_finance_flow,
-      has_logistics_flow: !!data.has_logistics_flow,
       call_sign: data.call_sign ?? null,
-      has_retail_access: !!data.has_retail_access,
-      has_bug_report_access: !!data.has_bug_report_access,
       offset_hours_balance: data.offset_hours_balance || 0,
       employment_status: data.employment_status || null,
       sil_hours_balance: data.sil_hours_balance || 0,
@@ -383,7 +373,7 @@ export const employeeService = {
   async getAllEmployees() {
     const { data, error } = await supabase
       .from("employees")
-      .select("*, company:companies(id, name)")
+      .select(EMPLOYEE_SELECT)
       .neq("is_deleted", true);
     if (error) throw error;
 
@@ -394,26 +384,17 @@ export const employeeService = {
       department: employee.department,
       subDepartment: employee.sub_department,
       role: employee.role,
+      // What they hold in full (utils/personAccess.js). View only is not in it.
+      accessRights: employee.accessRights,
       isHead: employee.is_head,
-      isHr: employee.is_hr,
-      isSuperAdmin: employee.is_super_admin,
       isRoleSimulator: employee.is_role_simulator,
       isIssuedPassword: !!employee.is_issued_password,
       hiddenNavKeys: employee.hidden_nav_keys || [],
-      canManageLeaves: employee.can_manage_leaves,
-      canEditSalesFlows: !!employee.can_edit_sales_flows,
       signaturePath: employee.signature_path || null,
       avatarPath: employee.avatar_path || null,
       dashboardBannerPath: employee.dashboard_banner_path || null,
       dashboardQuote: employee.dashboard_quote || null,
-      has_sales_flow: employee.has_sales_flow,
-      has_task_flow: employee.has_task_flow,
-      has_purchasing_flow: !!employee.has_purchasing_flow,
-      has_finance_flow: !!employee.has_finance_flow,
-      has_logistics_flow: !!employee.has_logistics_flow,
       call_sign: employee.call_sign ?? null,
-      has_retail_access: !!employee.has_retail_access,
-      has_bug_report_access: !!employee.has_bug_report_access,
       offset_hours_balance: employee.offset_hours_balance || 0,
       employment_status: employee.employment_status || null,
       sil_hours_balance: employee.sil_hours_balance || 0,
@@ -514,8 +495,7 @@ export const employeeService = {
 
   async createEmployee(employeeData) {
     const cleanEmail = await prepareEmailForSave(employeeData.email);
-    // The employee and their Access Groups together, or neither (#1836). The old
-    // switches are filled from the groups by the database.
+    // The employee and their Access Groups together, or neither (#1836).
     const { data: id, error: createError } = await supabase.rpc("access_create_employee", {
       p_employee: {
         email: cleanEmail,

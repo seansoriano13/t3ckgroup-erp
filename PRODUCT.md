@@ -11,8 +11,8 @@ web
 Internal T3CK Group employees only — not sold or shown to outside customers. Three operating postures on the same accounts, gated by role/capability flags rather than separate apps:
 
 - **Every employee**, in Self-Service: applies for leave, Offset, and overtime; logs personal tasks; tracks their own schedule.
-- **Supervisors, department heads, and HR staff (including HR Assistants holding the dedicated `can_manage_leaves` capability, not just the HR head)**, in the Approval Center and HR Modules: review and act on pending queues, approve/reject leave and overtime, manage the Employee Directory, print HR forms.
-- **Super Admins**: full administrative access, including granting capabilities like `can_manage_leaves` to other employees.
+- **Supervisors, department heads, and HR staff (including HR Assistants in the dedicated Leave management Access Group, not just the HR head)**, in the Approval Center and HR Modules: review and act on pending queues, approve/reject leave and overtime, manage the Employee Directory, print HR forms.
+- **Super Admins**: full administrative access, including giving rights like Leave management to other employees.
 - **Sales Flow editors**: the Flow Canvas is open to every employee (per user, 2026-09-19). `CONTEXT.md` describes it as the developer and Operations building flows together on staging; treat the wider access as confirmed.
 - **Purchasing staff**, holding the Purchasing access flag (granted per employee, never inferred from `department`): work Purchase Requests, the Procurement Queue, and the Purchasing Dashboard.
 
@@ -44,7 +44,7 @@ Built exactly to this company's own workflows, terminology, and paper trail — 
 
 - **Stack**: React 19 + Vite + `@generouted/react-router` (file-based routing) + Tailwind CSS + Radix Colors/Radix UI primitives, backed by Supabase (Postgres, Auth, Storage, RLS). Printed forms are HTML printed by the browser; `pdf-lib` is used for client-side PDF work (no server-side rendering).
 - **Testing**: a pyramid (unit/integration/e2e) run against an in-memory fake of Supabase built from the repo's own SQL migrations — no live DB needed for tests, documented in `docs/testing.md`.
-- **Role/capability model**: coarse flags (`is_super_admin`, `is_hr`, `is_head`) plus narrower dedicated capabilities (e.g. `can_manage_leaves`) added deliberately rather than overloading a broad flag, gated by a role-escalation trigger in Postgres.
+- **Role/capability model**: Access Groups (ADR 0064): coarse rights (Super Admin, HR) plus narrower dedicated ones (e.g. Leave management), and Head as a fact on the employee, each added deliberately rather than overloading a broad flag, gated by a role-escalation trigger in Postgres.
 - **This repo has a documented history of the live database schema drifting from the migrations directory** in both directions — staging and production have each been found stopped at different migration versions, or running a live function body that matches neither migration file. Live schema state must be verified directly, not assumed from the migrations ledger.
 - **PDF constraint**: `pdf-lib` embeds TrueType, not the variable/woff2 fonts this project's font packages ship — printed-form typography requires static `.ttf` files fetched at render time, already in place under `public/fonts/`.
 
@@ -67,7 +67,7 @@ Built exactly to this company's own workflows, terminology, and paper trail — 
 
 1. **The system is the record; paper is a rendering of it.** Where a physical artifact (a signed leave slip, a printed authorization) is still required by an external process (payroll filing), it is generated from the live record and can be verified back against it — never a second, independently-maintained copy of the truth.
 2. **Terminology tracks how the business actually talks**, not generic software conventions — Offset, SOR, Approval Center, Self-Service are the project's own words, documented and defended in `CONTEXT.md`.
-3. **Capabilities are granted deliberately, not inherited as a side effect.** A broad flag (`is_hr`) is not reused to gate a narrower privilege; a dedicated capability is added and explicitly assigned.
+3. **Capabilities are granted deliberately, not inherited as a side effect.** A broad right (HR) is not reused to gate a narrower privilege; a dedicated capability is added and explicitly assigned.
 4. **Live database state is verified, not assumed**, given this repo's own documented history of schema/ledger drift between environments.
 5. **Tests run against a fake Supabase built from the repo's real SQL**, so schema and query-shape mistakes are caught without needing a live database for every run.
 

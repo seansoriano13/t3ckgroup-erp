@@ -12,7 +12,7 @@ import { serviceClient, sql } from "./support/stack.js"
 import { makeSor } from "./support/rows.js"
 import { ok, useCommissionSetup } from "./support/commission.js"
 
-const MIGRATION = "supabase/migrations/20270130100000_1899_commission_po_date_cutoff.sql"
+const MIGRATION = "supabase/migrations/20270131100000_1899_commission_po_date_cutoff.sql"
 const svc = () => serviceClient()
 const LIST = "commission_management"
 const TICKS = ["full_collection", "finance_validation", "project_completion", "hr_clearance"]

@@ -7,6 +7,8 @@ import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
 import { stubAccessRpc } from "@/test/stubs/accessRpc"
 import { stubRpc } from "@/test/msw/postgrest"
+import { fullAccess } from "@/test/db/access"
+import { canManageLeavesRow } from "@/utils/personAccess"
 import { getPermissionContext } from "@/utils/permissions"
 import { manilaDate, manilaToday } from "@/lib/manilaDate"
 
@@ -45,8 +47,7 @@ describe("employeeService", () => {
         department: "IT",
         subDepartment: "Infra",
         isHead: true,
-        isHr: false,
-        isSuperAdmin: false,
+        accessRights: {},
         sil_hours_balance: 24,
       })
     })
@@ -74,40 +75,24 @@ describe("employeeService", () => {
       }
     })
 
-    it("still reads the profile when my_access() fails, and leaves the switches to answer", async () => {
-      makeEmployee({ email: "fin@t3ckgroup.test", has_finance_flow: true })
+    it("goes by what their row says they hold in full when my_access() fails", async () => {
+      makeEmployee({ email: "fin@t3ckgroup.test", accessRights: { finance: "full" } })
       // No stub: the fake database answers the call with an error.
 
       const found = await employeeService.getEmployeeByEmail("fin@t3ckgroup.test")
 
-      expect(found.accessRights).toBeNull()
+      expect(found.accessRights).toEqual({ finance: "full" })
       expect(getPermissionContext(found).hasFinanceFlow).toBe(true)
     })
 
-    it("maps the leave-management capability alongside the other role flags", async () => {
-      makeEmployee({ email: "ysabelle@t3ckgroup.test", can_manage_leaves: true })
-
-      const found = await employeeService.getEmployeeByEmail("ysabelle@t3ckgroup.test")
-
-      expect(found.canManageLeaves).toBe(true)
-    })
-
-    it("maps the Bug Reports access right", async () => {
-      makeEmployee({ email: "it@t3ckgroup.test", has_bug_report_access: true })
-
-      const found = await employeeService.getEmployeeByEmail("it@t3ckgroup.test")
-
-      expect(found.has_bug_report_access).toBe(true)
-    })
-
-    it("maps Finance access, defaulting to off", async () => {
-      makeEmployee({ email: "fin@t3ckgroup.test", has_finance_flow: true })
+    it("says in the directory what each person holds in full, and nothing of View only", async () => {
+      makeEmployee({ email: "fin@t3ckgroup.test", accessRights: { finance: "full", sales: "view" } })
       makeEmployee({ email: "plain@t3ckgroup.test" })
 
-      expect((await employeeService.getEmployeeByEmail("fin@t3ckgroup.test")).has_finance_flow).toBe(true)
-      expect((await employeeService.getEmployeeByEmail("plain@t3ckgroup.test")).has_finance_flow).toBe(false)
       const all = await employeeService.getAllEmployees()
-      expect(all.find((e) => e.email === "fin@t3ckgroup.test").has_finance_flow).toBe(true)
+
+      expect(all.find((e) => e.email === "fin@t3ckgroup.test").accessRights).toEqual({ finance: "full" })
+      expect(all.find((e) => e.email === "plain@t3ckgroup.test").accessRights).toEqual({})
     })
 
     it("maps the call sign, null when none", async () => {
@@ -227,11 +212,11 @@ describe("employeeService", () => {
     })
 
     it("maps the leave-management capability in the full directory listing", async () => {
-      makeEmployee({ name: "Ysabelle", can_manage_leaves: true })
+      makeEmployee({ name: "Ysabelle", accessRights: { leave_management: "full" } })
 
       const found = await employeeService.getAllEmployees()
 
-      expect(found.find((e) => e.name === "Ysabelle").canManageLeaves).toBe(true)
+      expect(canManageLeavesRow(found.find((e) => e.name === "Ysabelle"))).toBe(true)
     })
 
     it("maps the signature path in both getEmployeeByEmail and getAllEmployees", async () => {
@@ -254,8 +239,6 @@ describe("employeeService", () => {
         subDepartment: "Infra",
         role: "EMPLOYEE",
         isHead: false,
-        isHr: false,
-        isSuperAdmin: false,
         updatedBy: actor.id,
       })
 
@@ -283,11 +266,7 @@ describe("employeeService", () => {
         groupIds: [groupId("retail")], updatedBy: actor.id,
       })
 
-      expect(db.rows("employees").find((e) => e.email === "ana@t3ckgroup.test")).toMatchObject({
-        has_retail_access: true,
-        has_task_flow: false,
-        has_bug_report_access: false,
-      })
+      expect(fullAccess(db.rows("employees").find((e) => e.email === "ana@t3ckgroup.test"))).toEqual({ retail: "full" })
     })
 
     it("refuses an email an active employee already uses", async () => {
@@ -473,7 +452,7 @@ describe("employeeService", () => {
       await employeeService.updateEmployee(employee.id, { name: "Fe", email: null, addGroupIds: [groupId("retail")], removeGroupIds: [groupId("sales")] }, actor.id)
 
       expect(held()).toEqual([groupId("finance"), groupId("retail")].sort())
-      expect(db.rows("employees").find((e) => e.id === employee.id).has_finance_flow).toBe(true)
+      expect(fullAccess(employee)).toEqual({ finance: "full", retail: "full" })
     })
 
     it("saves a call sign trimmed, turns blank into none, and leaves it alone when the caller says nothing", async () => {
@@ -493,8 +472,8 @@ describe("employeeService", () => {
       expect(callSign()).toBeNull()
     })
 
-    it("asks the access engine only when a group changed, and never writes a switch", async () => {
-      const employee = makeEmployee({ name: "Ria", has_retail_access: true })
+    it("asks the access engine only when a group changed, whatever rights the form carries", async () => {
+      const employee = makeEmployee({ name: "Ria", accessRights: { retail: "full" } })
       const sent = []
       server.use(
         http.all(`${BASE_URL}/rest/v1/*`, ({ request }) => {
@@ -504,11 +483,11 @@ describe("employeeService", () => {
 
       await employeeService.updateEmployee(
         employee.id,
-        { name: "Ria", email: null, has_retail_access: false, has_finance_flow: true, addGroupIds: [], removeGroupIds: [] },
+        { name: "Ria", email: null, accessRights: { finance: "full" }, addGroupIds: [], removeGroupIds: [] },
         actor.id,
       )
       expect(sent).not.toContain("POST rpc/access_change_person_groups")
-      expect(db.rows("employees").find((e) => e.id === employee.id)).toMatchObject({ has_retail_access: true, has_finance_flow: false })
+      expect(fullAccess(employee)).toEqual({ retail: "full" })
 
       await employeeService.updateEmployee(employee.id, { name: "Ria", email: null, addGroupIds: [groupId("finance")] }, actor.id)
       expect(sent).toContain("POST rpc/access_change_person_groups")

@@ -154,8 +154,8 @@ describe("selectTasksWaitingOn", () => {
     it("HR gets graded tasks to verify; a head who is also HR gets both, each task once", () => {
         const graded = task({ status: TASK_STATUS.COMPLETE, hrVerified: false, evaluatedById: "h2", reportedTo: HEAD })
         const toGrade = task({ reportedTo: HEAD })
-        expect(selectTasksWaitingOn([graded, toGrade], user({ is_hr: true })).map((t) => t.id)).toEqual([graded.id])
-        expect(selectTasksWaitingOn([graded, toGrade], user({ is_hr: true, is_head: true }))).toHaveLength(2)
+        expect(selectTasksWaitingOn([graded, toGrade], user({ accessRights: { hr: "full" } })).map((t) => t.id)).toEqual([graded.id])
+        expect(selectTasksWaitingOn([graded, toGrade], user({ accessRights: { hr: "full" }, is_head: true }))).toHaveLength(2)
     })
 
     it("someone who is neither a head nor HR has no tasks waiting on them", () => {

@@ -53,8 +53,8 @@ function renderView({ path = "/sors/commission?tab=pool", state } = {}) {
 }
 
 const asUser = (user) => vi.spyOn(AuthContext, "useAuth").mockReturnValue({ user });
-const superAdmin = { id: "user-admin", is_super_admin: true, name: "Admin Boss" };
-const aliceUser = { id: "user-alice", name: "Alice Rep", is_super_admin: false, is_head: false, department: "Sales" };
+const superAdmin = { id: "user-admin", accessRights: { super_admin: "full" }, name: "Admin Boss" };
+const aliceUser = { id: "user-alice", name: "Alice Rep", is_head: false, department: "Sales" };
 
 const alice = { id: "user-alice", name: "Alice Rep", avatarPath: null };
 const bob = { id: "user-bob", name: "Bob Rep", avatarPath: null };
@@ -646,7 +646,7 @@ describe("CommissionDashboardView Releases tab", () => {
   });
 
   it("lists what each SOR is missing, and opens its Release Conditions", async () => {
-    asUser({ id: "u-hr", isHr: true });
+    asUser({ id: "u-hr", accessRights: { hr: "full" } });
     renderView({ path: "/sors/commission?tab=releases" });
     expect(await screen.findByText("Project Completion, Contract value")).toBeInTheDocument();
     expect(screen.queryByText("Delta")).not.toBeInTheDocument();
@@ -666,7 +666,7 @@ describe("CommissionDashboardView Releases tab", () => {
         waitingRow({ opportunityId: "out", sorNo: "SOR-4", clientName: "Outside Client", release: null, paidOutside: true, waiting: [] }),
       ],
     });
-    asUser({ id: "u-hr", isHr: true });
+    asUser({ id: "u-hr", accessRights: { hr: "full" } });
     renderView({ path: "/sors/commission?tab=releases" });
     const row = async (name) => within((await screen.findByText(name)).closest("tr"));
     expect((await row("Late Client")).getByText("November 2028")).toBeInTheDocument();
@@ -718,7 +718,7 @@ describe("where the Commission page lands each viewer (#1618)", () => {
   });
 
   it("keeps the full view, HR and Operations holders on the dashboard, with a way to their own page", async () => {
-    for (const user of [superAdmin, { ...aliceUser, is_hr: true }, { ...aliceUser, isOperationsHolder: true }]) {
+    for (const user of [superAdmin, { ...aliceUser, accessRights: { hr: "full" } }, { ...aliceUser, isOperationsHolder: true }]) {
       asUser(user);
       const { unmount } = renderView({ path: "/sors/commission" });
       expect(await screen.findByRole("tab", { name: "Releases" })).toBeInTheDocument();

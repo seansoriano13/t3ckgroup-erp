@@ -279,7 +279,7 @@ describe("useLogTaskHandlers", () => {
       const boss = makeSuperAdmin({ name: "Boss" })
       const { result } = await mount({
         availableHeads: [
-          { id: boss.id, name: "Boss", department: "EXEC", sub_department: null, is_super_admin: true },
+          { id: boss.id, name: "Boss", department: "EXEC", sub_department: null, accessRights: { super_admin: "full" } },
         ],
       })
 

@@ -106,7 +106,7 @@ describe("IpasSorSection (#249)", () => {
     expect(screen.queryByRole("button", { name: "Open IPAS" })).not.toBeInTheDocument()
     plain.unmount()
 
-    for (const flags of [{ hasPurchasingFlow: true }, { hasFinanceFlow: true }, { isSuperAdmin: true }, { isIpasSigner: true }, { isIpasApprover: true }]) {
+    for (const flags of [{ accessRights: { purchasing: "full" } }, { accessRights: { finance: "full" } }, { accessRights: { super_admin: "full" } }, { isIpasSigner: true }, { isIpasApprover: true }]) {
       authUser = { id: "emp-2", ...flags }
       const view = renderWithProviders(<IpasSorSection opportunityId="sor-1" />)
       expect(await screen.findByRole("button", { name: "Open IPAS" })).toBeInTheDocument()
@@ -115,7 +115,7 @@ describe("IpasSorSection (#249)", () => {
   })
 
   it("opens the IPAS in its own tab", async () => {
-    authUser = { id: "emp-2", hasPurchasingFlow: true }
+    authUser = { id: "emp-2", accessRights: { purchasing: "full" } }
     stubRpc("ipas_summaries_for_sor", [summary()])
     const open = vi.spyOn(window, "open").mockImplementation(() => null)
     renderWithProviders(<IpasSorSection opportunityId="sor-1" />)

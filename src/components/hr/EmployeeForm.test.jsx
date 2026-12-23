@@ -58,7 +58,7 @@ describe("EmployeeForm hidden-from-navigation editor", () => {
   })
 
   it("reads the groups an employee is in, not the switches on their record", async () => {
-    await renderForm({ initialData: { id: "e1", has_retail_access: false }, initialGroupIds: [groupIdOf("retail")] })
+    await renderForm({ initialData: { id: "e1", accessRights: {} }, initialGroupIds: [groupIdOf("retail")] })
 
     expect(retailEntries()).toBe(1)
   })

@@ -3,6 +3,7 @@
 // The method is explained in the header of access-check.mjs.
 import pg from "pg"
 import { RIGHTS, callOnce, policyExpression, targetRefusal } from "./accessCheck.mjs"
+import { rightsOfOldRow } from "./accessGroups.mjs"
 import { literal } from "./dbQuery.mjs"
 
 /** Rows offered to each table's insert rule. Picked by primary key, so two runs pick alike. */
@@ -31,18 +32,17 @@ async function readPeople(client) {
        from public.employees e where e.is_deleted is not true order by e.id`,
   )
   const keys = [...new Set([...Object.keys(RIGHTS), ...extra])]
-  const people = rows.map((r) => ({
-    id: r.id,
-    name: r.name,
-    email: r.email,
-    sub: r.sub ?? r.id,
-    rights: Object.fromEntries(
-      keys.map((key) => {
-        const column = RIGHTS[key]?.[0]
-        return [key, { switch: column ? r.row[column] === true : null, engine: engine ? (r.held?.[key] ?? "none") : null }]
-      }),
-    ),
-  }))
+  const people = rows.map((r) => {
+    // A database without the engine yet (prod before 1.101.0) answers from the old switches.
+    const held = engine ? r.held : Object.fromEntries(rightsOfOldRow(r.row).map((key) => [key, "full"]))
+    return {
+      id: r.id,
+      name: r.name,
+      email: r.email,
+      sub: r.sub ?? r.id,
+      rights: Object.fromEntries(keys.map((key) => [key, held?.[key] ?? "none"])),
+    }
+  })
   return { engine, people }
 }
 

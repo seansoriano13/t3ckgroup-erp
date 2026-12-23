@@ -67,7 +67,7 @@ describe("transmittalService", () => {
   let notify
 
   beforeEach(() => {
-    buyer = makeEmployee({ name: "Buyer", has_purchasing_flow: true })
+    buyer = makeEmployee({ name: "Buyer", accessRights: { purchasing: "full" } })
     notify = vi.spyOn(notificationService, "createNotification").mockResolvedValue(undefined)
     stubTransmittalRpcs({ actorId: buyer.id, purchasing: true, superAdmin: true })
   })
@@ -232,7 +232,7 @@ describe("transmittalService", () => {
 
     await expect(transmittalService.cancel(id, "   ")).rejects.toBeInstanceOf(TransmittalError)
 
-    const purchaser = makeEmployee({ name: "Other Purchaser", has_purchasing_flow: true })
+    const purchaser = makeEmployee({ name: "Other Purchaser", accessRights: { purchasing: "full" } })
     stubTransmittalRpcs({ actorId: purchaser.id, purchasing: true })
     await transmittalService.cancel(id, "Raised by mistake")
 

@@ -60,7 +60,7 @@ describe("the SOR pill on the IPAS record", () => {
 
   beforeEach(() => {
     stubRoomyScreen();
-    purchaser = makeEmployee({ name: "Buyer", has_purchasing_flow: true });
+    purchaser = makeEmployee({ name: "Buyer", accessRights: { purchasing: "full" } });
     salesperson = makeEmployee({ name: "Sales Person" });
     mockUser.current = purchaser;
     stubIpasRpcs({ actorId: purchaser.id });

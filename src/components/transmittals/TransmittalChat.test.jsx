@@ -16,7 +16,7 @@ vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ user: authUser }) })
 let buyer, warehouse, slipId
 
 beforeEach(() => {
-  buyer = makeEmployee({ name: "Ben Cruz", has_purchasing_flow: true })
+  buyer = makeEmployee({ name: "Ben Cruz", accessRights: { purchasing: "full" } })
   warehouse = makeEmployee({ name: "Wes Tan" })
   makeEmployee({ name: "Sam Ong", department: "SALES" })
   db.seed("ipas_signer_lists", { list_key: "transmittal_warehouse", employee_id: warehouse.id })

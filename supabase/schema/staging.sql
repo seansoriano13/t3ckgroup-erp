@@ -48,6 +48,11 @@ create table if not exists public."access_groups" (
   "description" text
 );
 
+create table if not exists public."access_last_synced" (
+  "employee_id" uuid not null,
+  "full_rights" text[] not null default '{}'::text[]
+);
+
 create table if not exists public."access_log" (
   "id" uuid not null default gen_random_uuid(),
   "employee_id" uuid,
@@ -1208,31 +1213,20 @@ create table if not exists public."employees" (
   "sub_department" text,
   "role" character varying,
   "is_head" boolean default false,
-  "is_hr" boolean default false,
-  "is_super_admin" boolean default false,
   "is_deleted" boolean default false,
   "avatar_path" text,
   "dashboard_banner_path" text,
   "dashboard_quote" text,
-  "has_sales_flow" boolean default false,
-  "has_task_flow" boolean default true,
   "offset_hours_balance" numeric not null default 0,
   "employment_status" text,
   "sil_hours_balance" numeric default 0,
-  "has_purchasing_flow" boolean not null default false,
-  "can_manage_leaves" boolean not null default false,
   "signature_path" text,
   "last_seen_changelog_version" text,
   "is_role_simulator" boolean not null default false,
   "hidden_nav_keys" text[] not null default '{}'::text[],
   "company_id" uuid,
   "is_issued_password" boolean not null default false,
-  "can_edit_sales_flows" boolean not null default false,
-  "has_retail_access" boolean not null default false,
-  "has_bug_report_access" boolean not null default false,
-  "has_finance_flow" boolean not null default false,
-  "call_sign" text,
-  "has_logistics_flow" boolean not null default false
+  "call_sign" text
 );
 
 create table if not exists public."faq_data" (
@@ -2995,6 +2989,7 @@ create table if not exists public."yearly_record_runs" (
 alter table access_group_members add constraint "access_group_members_pkey" PRIMARY KEY (group_id, employee_id);
 alter table access_group_rights add constraint "access_group_rights_pkey" PRIMARY KEY (group_id, right_key);
 alter table access_groups add constraint "access_groups_pkey" PRIMARY KEY (id);
+alter table access_last_synced add constraint "access_last_synced_pkey" PRIMARY KEY (employee_id);
 alter table access_log add constraint "access_log_pkey" PRIMARY KEY (id);
 alter table access_rights add constraint "access_rights_pkey" PRIMARY KEY (key);
 alter table access_stamps add constraint "access_stamps_pkey" PRIMARY KEY (employee_id);
@@ -3744,6 +3739,7 @@ alter table access_group_members add constraint "access_group_members_employee_i
 alter table access_group_members add constraint "access_group_members_group_id_fkey" FOREIGN KEY (group_id) REFERENCES access_groups(id) ON DELETE CASCADE;
 alter table access_group_rights add constraint "access_group_rights_group_id_fkey" FOREIGN KEY (group_id) REFERENCES access_groups(id) ON DELETE CASCADE;
 alter table access_group_rights add constraint "access_group_rights_right_key_fkey" FOREIGN KEY (right_key) REFERENCES access_rights(key);
+alter table access_last_synced add constraint "access_last_synced_employee_id_fkey" FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE;
 alter table access_stamps add constraint "access_stamps_employee_id_fkey" FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE;
 alter table accreditation_bank_details add constraint "accreditation_bank_details_accreditation_id_fkey" FOREIGN KEY (accreditation_id) REFERENCES accreditations(id) ON DELETE CASCADE;
 alter table accreditation_emails add constraint "accreditation_emails_accreditation_id_fkey" FOREIGN KEY (accreditation_id) REFERENCES accreditations(id) ON DELETE CASCADE;
@@ -4558,6 +4554,7 @@ CREATE UNIQUE INDEX yearly_record_runs_one_running ON public.yearly_record_runs 
 alter table public."access_group_members" enable row level security;
 alter table public."access_group_rights" enable row level security;
 alter table public."access_groups" enable row level security;
+alter table public."access_last_synced" enable row level security;
 alter table public."access_log" enable row level security;
 alter table public."access_rights" enable row level security;
 alter table public."access_stamps" enable row level security;
@@ -7099,111 +7096,6 @@ begin
 end;
 $function$
 ;
-CREATE OR REPLACE FUNCTION public._access_copy_switches()
- RETURNS trigger
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'pg_temp'
-AS $function$
-declare
-  v_actor uuid;
-  v_new jsonb;
-  v_old jsonb := '{}';
-  v_on text[];
-  v_off text[];
-  v_missing text;
-  v_before text;
-begin
-  if coalesce(current_setting('access.engine', true), '') = 'on' then
-    return null;
-  end if;
-
-  v_new := public._access_switches(new);
-  if tg_op = 'UPDATE' then
-    v_old := public._access_switches(old);
-  end if;
-
-  select coalesce(array_agg(key) filter (where value = 'true'::jsonb
-                    and v_old -> key is distinct from value), '{}'),
-         coalesce(array_agg(key) filter (where value = 'false'::jsonb
-                    and v_old -> key = 'true'::jsonb), '{}')
-    into v_on, v_off
-    from jsonb_each(v_new);
-
-  -- has_task_flow is true by default, so a new row asks for it without anyone
-  -- choosing to: with no group to give it, it is just left off.
-  if tg_op = 'INSERT' and not exists (
-    select 1 from public.access_groups g
-      join public.access_group_rights r on r.group_id = g.id
-     where g.key = 'task_flow' and r.right_key = 'task_flow' and r.level = 'full'
-  ) then
-    v_on := array_remove(v_on, 'task_flow');
-  end if;
-
-  select a.label into v_missing
-    from unnest(v_on) k
-    join public.access_rights a on a.key = k
-   where not exists (
-     select 1 from public.access_groups g
-       join public.access_group_rights r on r.group_id = g.id
-      where g.key = k and r.right_key = k and r.level = 'full')
-   limit 1;
-  if v_missing is not null then
-    raise exception 'The starting % group was removed or no longer gives %. Put the person in an Access Group that does.',
-      v_missing, v_missing using errcode = '23514';
-  end if;
-
-  if tg_op = 'INSERT' and v_on <> '{}' then
-    v_actor := public.get_employee_id();
-    if v_actor is not null and not exists (
-      select 1 from public.employees where id = v_actor and is_role_simulator
-    ) then
-      perform public._access_assert_may_change(v_actor, new.id, v_on || array(
-        select r.right_key from public.access_groups g
-          join public.access_group_rights r on r.group_id = g.id
-         where g.key = any(v_on)));
-    end if;
-  end if;
-
-  v_before := coalesce(current_setting('access.copying', true), '');
-  perform set_config('access.copying', 'on', true);
-  insert into public.access_group_members (group_id, employee_id)
-  select g.id, new.id from public.access_groups g where g.key = any(v_on)
-  on conflict do nothing;
-  delete from public.access_group_members m
-   using public.access_groups g
-   where g.id = m.group_id and g.key = any(v_off) and m.employee_id = new.id;
-  perform set_config('access.copying', v_before, true);
-
-  perform public._access_sync(new.id);
-  return null;
-end;
-$function$
-;
-CREATE OR REPLACE FUNCTION public._access_fill_from_switches()
- RETURNS void
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'pg_temp'
-AS $function$
-  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
-begin
-  perform set_config('access.copying', 'on', true);
-  insert into public.access_group_members (group_id, employee_id)
-  select g.id, e.id
-    from public.employees e
-    cross join lateral jsonb_each(public._access_switches(e)) s
-    join public.access_groups g on g.key = s.key
-   where s.value = 'true'::jsonb
-     and not exists (
-       select 1 from public.access_group_members m
-         join public.access_group_rights r on r.group_id = m.group_id
-        where m.employee_id = e.id and r.right_key = s.key and r.level = 'full')
-  on conflict do nothing;
-  perform set_config('access.copying', '', true);
-end;
-$function$
-;
 CREATE OR REPLACE FUNCTION public._access_group_log(p_actor uuid, p_group uuid, p_name text, p_action text, p_detail text, p_sentence text)
  RETURNS void
  LANGUAGE sql
@@ -7447,35 +7339,16 @@ begin
 end;
 $function$
 ;
-CREATE OR REPLACE FUNCTION public._access_switches(e employees)
- RETURNS jsonb
- LANGUAGE sql
- IMMUTABLE
- SET search_path TO 'public', 'pg_temp'
-AS $function$
-  select jsonb_build_object(
-    'sales', coalesce(e.has_sales_flow, false),
-    'retail', coalesce(e.has_retail_access, false),
-    'bug_reports', coalesce(e.has_bug_report_access, false),
-    'purchasing', coalesce(e.has_purchasing_flow, false),
-    'finance', coalesce(e.has_finance_flow, false),
-    'logistics', coalesce(e.has_logistics_flow, false),
-    'task_flow', coalesce(e.has_task_flow, false),
-    'leave_management', coalesce(e.can_manage_leaves, false),
-    'flow_editor', coalesce(e.can_edit_sales_flows, false),
-    'hr', coalesce(e.is_hr, false),
-    'super_admin', coalesce(e.is_super_admin, false));
-$function$
-;
 CREATE OR REPLACE FUNCTION public._access_sync(p_employee uuid)
  RETURNS void
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the triggers).
 declare
   v_full text[];
-  v_before text;
+  v_was text[];
 begin
   -- Two changes for one person wait here; the next statement then sees the other's.
   perform 1 from public.employees where id = p_employee for no key update;
@@ -7483,34 +7356,23 @@ begin
     return;
   end if;
 
-  select coalesce(array_agg(distinct r.right_key), '{}')
+  select coalesce(array_agg(distinct r.right_key order by r.right_key), '{}')
     into v_full
     from public.access_group_members m
     join public.access_group_rights r on r.group_id = m.group_id
    where m.employee_id = p_employee and r.level = 'full';
 
-  v_before := coalesce(current_setting('access.engine', true), '');
-  perform set_config('access.engine', 'on', true);
+  select full_rights into v_was from public.access_last_synced where employee_id = p_employee;
+  v_was := coalesce(v_was, '{}');
+  if v_full = v_was then
+    return;
+  end if;
+  insert into public.access_last_synced (employee_id, full_rights) values (p_employee, v_full)
+  on conflict (employee_id) do update set full_rights = excluded.full_rights;
 
-  -- A switch that is off keeps its null or false.
-  update public.employees e set
-    has_sales_flow = case when 'sales' = any(v_full) then true when e.has_sales_flow then false else e.has_sales_flow end,
-    has_retail_access = 'retail' = any(v_full),
-    has_bug_report_access = 'bug_reports' = any(v_full),
-    has_purchasing_flow = 'purchasing' = any(v_full),
-    has_finance_flow = 'finance' = any(v_full),
-    has_logistics_flow = 'logistics' = any(v_full),
-    has_task_flow = case when 'task_flow' = any(v_full) then true when e.has_task_flow then false else e.has_task_flow end,
-    can_manage_leaves = 'leave_management' = any(v_full),
-    can_edit_sales_flows = 'flow_editor' = any(v_full),
-    is_hr = case when 'hr' = any(v_full) then true when e.is_hr then false else e.is_hr end,
-    is_super_admin = case when 'super_admin' = any(v_full) then true when e.is_super_admin then false else e.is_super_admin end
-   where e.id = p_employee
-     and exists (
-       select 1 from jsonb_each(public._access_switches(e)) s
-        where (s.value = 'true'::jsonb) <> (s.key = any(v_full)));
-
-  perform set_config('access.engine', v_before, true);
+  if ('purchasing' = any(v_full)) <> ('purchasing' = any(v_was)) then
+    perform public._purchase_request_purchasing_sync(p_employee);
+  end if;
 end;
 $function$
 ;
@@ -22032,38 +21894,56 @@ CREATE OR REPLACE FUNCTION public._purchase_request_purchasing_access_changed()
  RETURNS trigger
  LANGUAGE plpgsql
  SECURITY DEFINER
- SET search_path TO 'public'
+ SET search_path TO 'public', 'pg_temp'
 AS $function$
+begin
+  perform public._purchase_request_purchasing_sync(new.id);
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._purchase_request_purchasing_sync(p_employee uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the triggers).
 declare
   v_actor uuid := public.get_employee_id();
+  v_name text;
   v_req public.purchase_requests;
 begin
-  -- An AFTER trigger: the row as changed is what the rule reads.
-  if public._employee_has_purchasing_access(new.id) then
+  select name into v_name from public.employees where id = p_employee;
+  if not found then
+    return;
+  end if;
+
+  if public._employee_has_purchasing_access(p_employee) then
     for v_req in
       select r.* from public.purchase_requests r where public._purchase_request_is_live(r)
     loop
-      if not public._purchase_request_add_member(v_req.id, new.id, v_actor) then
+      if not public._purchase_request_add_member(v_req.id, p_employee, v_actor) then
         update public.purchase_request_members
         set side = 'purchasing'
-        where request_id = v_req.id and employee_id = new.id and side <> 'purchasing';
+        where request_id = v_req.id and employee_id = p_employee and side <> 'purchasing';
         if found then
-          perform public._purchase_request_open_window(v_req, new.id);
+          perform public._purchase_request_open_window(v_req, p_employee);
         end if;
       end if;
     end loop;
-  elsif tg_op = 'UPDATE' then
+  else
     -- A Buyer must hold Purchasing access (pr_set_buyer): their live requests go
     -- back to the queue, the way clearing the Buyer does, and Purchasing hears.
     for v_req in
       select r.* from public.purchase_requests r
-      where r.buyer_id = new.id and public._purchase_request_is_live(r)
+      where r.buyer_id = p_employee and public._purchase_request_is_live(r)
     loop
       update public.purchase_requests set buyer_id = null where id = v_req.id;
       perform public._purchase_request_post_event(
         v_req.id, v_actor,
-        format('%s no longer has Purchasing access; the request is back in the queue.', new.name),
-        jsonb_build_object('event', 'buyer_set', 'buyer_id', null, 'previous_buyer_id', new.id)
+        format('%s no longer has Purchasing access; the request is back in the queue.', v_name),
+        jsonb_build_object('event', 'buyer_set', 'buyer_id', null, 'previous_buyer_id', p_employee)
       );
       perform public._purchase_request_notify(
         v_req.id,
@@ -22081,21 +21961,20 @@ begin
     -- by hand or as an action's extra stay, on the side they'd otherwise have.
     delete from public.purchase_request_members m
     using public.purchase_requests r
-    where r.id = m.request_id and m.employee_id = new.id and m.side = 'purchasing'
-      and r.buyer_id is distinct from new.id
-      and public._purchase_request_side_on(r, new.id) = 'other'
-      and not public._purchase_request_member_was_chosen(r, new.id);
+    where r.id = m.request_id and m.employee_id = p_employee and m.side = 'purchasing'
+      and r.buyer_id is distinct from p_employee
+      and public._purchase_request_side_on(r, p_employee) = 'other'
+      and not public._purchase_request_member_was_chosen(r, p_employee);
 
     update public.purchase_request_members m
-    set side = public._purchase_request_side_on(r, new.id)
+    set side = public._purchase_request_side_on(r, p_employee)
     from public.purchase_requests r
-    where r.id = m.request_id and m.employee_id = new.id and m.side = 'purchasing';
+    where r.id = m.request_id and m.employee_id = p_employee and m.side = 'purchasing';
 
     update public.sor_stage_participants
     set closed_at = now(), closed_reason = 'access_revoked', removed_by = v_actor
-    where source = 'purchase_request' and employee_id = new.id and closed_at is null;
+    where source = 'purchase_request' and employee_id = p_employee and closed_at is null;
   end if;
-  return null;
 end;
 $function$
 ;
@@ -24160,16 +24039,10 @@ CREATE OR REPLACE FUNCTION public.access_create_employee(p_employee jsonb, p_gro
  SET search_path TO 'public', 'pg_temp'
 AS $function$
 declare
-  v_row jsonb;
+  v_row jsonb := coalesce(p_employee, '{}'::jsonb);
   v_columns text;
   v_id uuid;
 begin
-  v_row := coalesce(p_employee, '{}'::jsonb) || jsonb_build_object(
-    'has_sales_flow', false, 'has_retail_access', false, 'has_bug_report_access', false,
-    'has_purchasing_flow', false, 'has_finance_flow', false, 'has_logistics_flow', false,
-    'has_task_flow', false, 'can_manage_leaves', false, 'can_edit_sales_flows', false,
-    'is_hr', false, 'is_super_admin', false);
-
   -- Only the columns sent, so the rest keep their defaults.
   select string_agg(quote_ident(a.attname), ', ') into v_columns
     from pg_catalog.pg_attribute a
@@ -24329,6 +24202,33 @@ begin
       format('changed what the %s Access Group gives: %s → %s.', v_name, v_before, v_after));
   end if;
   return v_id;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.access_simulate(p_hr boolean, p_super_admin boolean)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_me uuid := public.get_employee_id();
+  v_on text[] := array_remove(array[case when p_hr then 'hr' end, case when p_super_admin then 'super_admin' end], null);
+begin
+  if not exists (select 1 from public.employees where id = v_me and is_role_simulator and is_deleted is not true) then
+    raise exception 'Only a role simulator can switch their own access.' using errcode = '42501';
+  end if;
+
+  perform set_config('access.copying', 'on', true);
+  insert into public.access_group_members (group_id, employee_id)
+  select g.id, v_me from public.access_groups g where g.key = any(v_on)
+  on conflict do nothing;
+  delete from public.access_group_members m
+   using public.access_groups g
+   where g.id = m.group_id and m.employee_id = v_me
+     and g.key in ('hr', 'super_admin') and g.key <> all(v_on);
+  perform set_config('access.copying', '', true);
+  perform public._access_sync(v_me);
 end;
 $function$
 ;
@@ -37339,6 +37239,22 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.full_access(e employees)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: every signed-in person could read the switches on every employee, and
+  -- this says no more than they did. View only is left out, and a deleted person holds nothing.
+  -- plpgsql keeps its plan between rows (20270125170000).
+begin
+  return (select coalesce(jsonb_object_agg(distinct h.right_key, 'full'), '{}'::jsonb)
+            from public._access_held h
+           where h.employee_id = e.id and h.level = 'full');
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.gbt_bit_compress(internal)
  RETURNS internal
  LANGUAGE c
@@ -45337,58 +45253,19 @@ CREATE OR REPLACE FUNCTION public.prevent_privileged_flags_on_insert()
  SET search_path TO 'public'
 AS $function$
 DECLARE
-  v_caller_id                UUID;
-  v_caller_is_role_simulator BOOLEAN;
+  v_caller_id UUID;
 BEGIN
-  IF NEW.is_super_admin IS NOT TRUE
-     AND NEW.can_manage_leaves IS NOT TRUE
-     AND NEW.can_edit_sales_flows IS NOT TRUE
-     AND NEW.is_role_simulator IS NOT TRUE
-  THEN
+  IF NEW.is_role_simulator IS NOT TRUE THEN
     RETURN NEW;
   END IF;
 
   v_caller_id := public.get_employee_id();
 
   -- No employee row: the service role or a migration. Trusted.
-  IF v_caller_id IS NULL THEN
-    RETURN NEW;
-  END IF;
-
-  IF public._employee_has_access(v_caller_id, 'super_admin') THEN
-    RETURN NEW;
-  END IF;
-
-  SELECT is_role_simulator INTO v_caller_is_role_simulator
-  FROM   public.employees
-  WHERE  id = v_caller_id;
-
   -- Role simulator access skips the update checks, so only a Super Admin may create it.
-  IF NEW.is_role_simulator IS TRUE THEN
+  IF v_caller_id IS NOT NULL AND NOT public._employee_has_access(v_caller_id, 'super_admin') THEN
     RAISE EXCEPTION
       'Insufficient privileges: only a super-admin can give role simulator access.'
-      USING ERRCODE = '42501';
-  END IF;
-
-  IF v_caller_is_role_simulator IS TRUE THEN
-    RETURN NEW;
-  END IF;
-
-  IF NEW.is_super_admin IS TRUE THEN
-    RAISE EXCEPTION
-      'Insufficient privileges: only a super-admin can create a super-admin.'
-      USING ERRCODE = '42501';
-  END IF;
-
-  IF NEW.can_manage_leaves IS TRUE THEN
-    RAISE EXCEPTION
-      'Insufficient privileges: only a super-admin can set leave-management access.'
-      USING ERRCODE = '42501';
-  END IF;
-
-  IF NEW.can_edit_sales_flows IS TRUE THEN
-    RAISE EXCEPTION
-      'Insufficient privileges: only a super-admin can give Flow editor access.'
       USING ERRCODE = '42501';
   END IF;
 
@@ -45410,11 +45287,6 @@ DECLARE
   v_caller_is_role_simulator BOOLEAN;
   v_is_privileged            BOOLEAN;
 BEGIN
-  -- The engine filling the switches from the Access Groups (#1831).
-  IF current_setting('access.engine', true) = 'on' THEN
-    RETURN NEW;
-  END IF;
-
   v_caller_id := public.get_employee_id();
 
   SELECT is_role_simulator INTO v_caller_is_role_simulator
@@ -45462,26 +45334,19 @@ BEGIN
 
   -- The sign-in email of a Super Admin or role simulator is theirs and a Super Admin's to change:
   -- HR moving it to an address they control, then issuing a password for it, signed HR in as them.
+  -- Asked of the groups, not of _employee_has_access: a deleted Super Admin holds nothing until they
+  -- are brought back, and then the new address would be the Super Admin's.
   IF v_caller_id IS NOT NULL
      AND NOT (v_caller_is_super_admin IS TRUE)
      AND OLD.id IS DISTINCT FROM v_caller_id
-     AND (OLD.is_super_admin IS TRUE OR OLD.is_role_simulator IS TRUE)
      AND NEW.email IS DISTINCT FROM OLD.email
+     AND (OLD.is_role_simulator IS TRUE OR EXISTS (
+           SELECT 1 FROM public.access_group_members m
+             JOIN public.access_group_rights r ON r.group_id = m.group_id
+            WHERE m.employee_id = OLD.id AND r.right_key = 'super_admin' AND r.level = 'full'))
   THEN
     RAISE EXCEPTION
       'Insufficient privileges: only a super-admin can change a super-admin''s email.'
-      USING ERRCODE = '42501';
-  END IF;
-
-  -- Access switches are written by the engine only (#1831). Unchanged values
-  -- pass: the employee form sends them all. The staging role simulator keeps
-  -- switching their own.
-  IF v_caller_id IS NOT NULL
-     AND NOT (v_caller_is_role_simulator IS TRUE AND OLD.id = v_caller_id)
-     AND public._access_switches(NEW) IS DISTINCT FROM public._access_switches(OLD)
-  THEN
-    RAISE EXCEPTION
-      'Insufficient privileges: access is changed through Access Groups, not on the employee.'
       USING ERRCODE = '42501';
   END IF;
 
@@ -58253,12 +58118,9 @@ CREATE TRIGGER costing_tender_line_product_guard BEFORE UPDATE OF odoo_product_i
 CREATE TRIGGER costing_tender_line_removal_guard BEFORE DELETE ON public.costing_tender_lines FOR EACH ROW EXECUTE FUNCTION costing_tender_line_removal_guard();
 CREATE TRIGGER costing_tender_lines_bid_approval_observe AFTER INSERT OR DELETE ON public.costing_tender_lines FOR EACH ROW EXECUTE FUNCTION _approval_bid_observe();
 CREATE TRIGGER costing_tender_lines_cleanup BEFORE DELETE ON public.costing_tender_lines FOR EACH ROW EXECUTE FUNCTION costing_tender_lines_cleanup();
-CREATE TRIGGER access_copy_switches_on_insert AFTER INSERT ON public.employees FOR EACH ROW EXECUTE FUNCTION _access_copy_switches();
-CREATE TRIGGER access_copy_switches_on_update AFTER UPDATE ON public.employees FOR EACH ROW WHEN ((((((((((((old.has_sales_flow IS DISTINCT FROM new.has_sales_flow) OR (old.has_retail_access IS DISTINCT FROM new.has_retail_access)) OR (old.has_bug_report_access IS DISTINCT FROM new.has_bug_report_access)) OR (old.has_purchasing_flow IS DISTINCT FROM new.has_purchasing_flow)) OR (old.has_finance_flow IS DISTINCT FROM new.has_finance_flow)) OR (old.has_logistics_flow IS DISTINCT FROM new.has_logistics_flow)) OR (old.has_task_flow IS DISTINCT FROM new.has_task_flow)) OR (old.can_manage_leaves IS DISTINCT FROM new.can_manage_leaves)) OR (old.can_edit_sales_flows IS DISTINCT FROM new.can_edit_sales_flows)) OR (old.is_hr IS DISTINCT FROM new.is_hr)) OR (old.is_super_admin IS DISTINCT FROM new.is_super_admin))) EXECUTE FUNCTION _access_copy_switches();
 CREATE TRIGGER access_employee_deleted_super_admin_left AFTER UPDATE ON public.employees FOR EACH ROW WHEN (((new.is_deleted IS TRUE) AND (old.is_deleted IS NOT TRUE))) EXECUTE FUNCTION _access_super_admin_guard();
 CREATE TRIGGER employees_signature_path_guard BEFORE INSERT OR UPDATE OF signature_path ON public.employees FOR EACH ROW EXECUTE FUNCTION employees_signature_path_guard();
-CREATE TRIGGER purchase_request_access_changed AFTER UPDATE OF has_purchasing_flow, is_deleted ON public.employees FOR EACH ROW WHEN (((old.has_purchasing_flow IS DISTINCT FROM new.has_purchasing_flow) OR (old.is_deleted IS DISTINCT FROM new.is_deleted))) EXECUTE FUNCTION _purchase_request_purchasing_access_changed();
-CREATE TRIGGER purchase_request_access_granted_on_insert AFTER INSERT ON public.employees FOR EACH ROW EXECUTE FUNCTION _purchase_request_purchasing_access_changed();
+CREATE TRIGGER purchase_request_access_changed AFTER UPDATE OF is_deleted ON public.employees FOR EACH ROW WHEN ((old.is_deleted IS DISTINCT FROM new.is_deleted)) EXECUTE FUNCTION _purchase_request_purchasing_access_changed();
 CREATE TRIGGER trg_employees_self_update_allowlist BEFORE UPDATE ON public.employees FOR EACH ROW EXECUTE FUNCTION employees_self_update_allowlist();
 CREATE TRIGGER trg_prevent_privileged_flags_on_insert BEFORE INSERT ON public.employees FOR EACH ROW EXECUTE FUNCTION prevent_privileged_flags_on_insert();
 CREATE TRIGGER trg_prevent_role_escalation BEFORE UPDATE ON public.employees FOR EACH ROW EXECUTE FUNCTION prevent_role_escalation();

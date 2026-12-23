@@ -1,6 +1,6 @@
 /**
  * The KPI Score lowers a release share, and the chain of cuts it is the first step of (#1908, ADR 0067).
- * 20270130205000_1908_commission_kpi_cut.sql
+ * 20270131205000_1908_commission_kpi_cut.sql
  *
  * It runs in one finished cycle, 1 April to 30 September 2026, with the day cuts start moved to its first day and
  * the day of the KPI rules set by replacing _commission_kpi_today(). Every percentage here is made up.

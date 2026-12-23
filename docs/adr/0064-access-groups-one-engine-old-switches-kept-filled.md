@@ -2,6 +2,8 @@
 
 ## Status
 Accepted (2026-12-23). Spec #1830, first built in #1831. Follows the shape of ADR 0057.
+Amended by #1853: the old switches are retired, so points 3 and 4, and the last sentences of point 8,
+describe how it was until then. See "The switches retired" below.
 
 ## Context
 
@@ -43,11 +45,36 @@ person can open.
 - **Replace the switches at once.** Rejected: dozens of rules and screens read them; they move in
   batches and the switches are retired last (#1853).
 
+## The switches retired (#1853)
+
+- **The Access Groups are the only record of access.** Nothing in the database, the app, the edge
+  functions or the scripts reads a switch. A signed-in person who writes one is refused.
+- **Two migrations, for two releases.** `20270130100000` stops filling the switches and adds
+  `full_access(employees)`; `20270130110000` drops the columns.
+- **The app reads access under one name, `accessRights`.** For the signed-in person it is what
+  `my_access()` answers, with levels. On anybody else's row it is the computed column `full_access`
+  (`select=name,accessRights:full_access`), which leaves View only out. `utils/permissions.js` answers
+  about the first, `utils/personAccess.js` about the second.
+- **The engine remembers what it last acted on** in `access_last_synced`, where it used to compare
+  with the switches.
+- **The staging role switcher** joins and leaves the HR and Super Admin groups with `access_simulate`.
+- **Policy tests may still describe a person by a switch.** `src/test/policy/support/switchFixtures.js`
+  adds the columns to the test database only and turns them into groups.
+- The old names live on in two places, on purpose: the lint rule that refuses them, and
+  `scripts/lib/accessGroups.mjs`, which reads a seed dump or a database from before the engine.
+
+### Releasing it to prod
+
+Release 1.101.0 brings the engine and was cut before these two migrations.
+
+1. The release after it brings the app of #1853 and `20270130100000`. **Leave `20270130110000` out of
+   that release**: a copy of the app opened before it still reads the columns. The app needs
+   `full_access`, so run the migrations before the new app goes live, not after.
+2. `20270130110000` goes in a later release, once everyone has reloaded. After it, the app cannot be put
+   back to a version from before #1853.
+
 ## Consequences
 
-- For a while access is held twice, in the groups and in the switches.
-- A deleted person's old switches stay as they were, as before the engine, while the engine answers
-  no, so whatever reads a switch must also check `is_deleted`.
 - The starting groups are found by their `key`, which never changes; their names can.
 - The helpers run once per row in policies, so each asks its question in one query over the
   `_access_held` view: a function calling a function is planned again on every call.

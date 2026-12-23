@@ -41,7 +41,7 @@ vi.mock("../services/employeeService", () => ({
 // a fixture with any of these flags set would pass against the bug.
 vi.mock("../context/AuthContext", () => ({
   useAuth: () => ({
-    user: { id: "user-9", name: "Ana Reyes", is_head: false, is_hr: false, isSuperAdmin: false },
+    user: { id: "user-9", name: "Ana Reyes", is_head: false },
   }),
 }));
 

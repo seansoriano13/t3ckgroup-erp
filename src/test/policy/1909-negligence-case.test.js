@@ -1,6 +1,6 @@
 /**
  * Filing, answering and withdrawing a Negligence Case, and who can read one (#1909, spec #1898).
- * Deciding is in 1909-approval-negligence-case.test.js. 20270130200000_1909_negligence_case.sql
+ * Deciding is in 1909-approval-negligence-case.test.js. 20270131200000_1909_negligence_case.sql
  */
 import { describe, it, expect, beforeAll, beforeEach, afterAll } from "vitest"
 import { CAST_KEYS, ids, clientFor, anonymousClient, ensureCastLoaded } from "./support/cast.js"

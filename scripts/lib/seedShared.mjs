@@ -258,6 +258,8 @@ export const SEED_EXCLUDED_TABLES = {
     "The history of commission_kpi_records, which the seed leaves out. It repeats the same scores and notes.",
   access_log:
     "Access engine (#1831): the history of real changes by real people. A local stack makes its own.",
+  access_last_synced:
+    "Access engine (#1853): the engine's own note of what it last acted on. It writes it again by itself.",
   access_stamps:
     "Access engine (#1836): only a signal that someone's access just changed. Nothing to copy.",
   accreditations:

@@ -70,7 +70,7 @@ describe("the accreditation pill on the IPAS record", () => {
   beforeEach(() => {
     stubRoomyScreen();
     asked = [];
-    mockUser.current = makeEmployee({ name: "Buyer", has_purchasing_flow: true });
+    mockUser.current = makeEmployee({ name: "Buyer", accessRights: { purchasing: "full" } });
     stubIpasRpcs({ actorId: mockUser.current.id });
   });
 

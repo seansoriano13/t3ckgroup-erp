@@ -5,7 +5,7 @@ import {
   assertPercentagesSumTo100,
 } from "../utils/commission";
 import { getCurrentLocalDate } from "../utils/formatDate";
-import { SUPER_ADMIN_COLUMN, isSuperAdminRow } from "../utils/personAccess";
+import { ACCESS_COLUMN, isSuperAdminRow } from "../utils/personAccess";
 
 /** Refuses a list of percentages that is out of range or does not sum to 100, before anything is written. */
 function assertValidPercentages(list, { label }) {
@@ -30,7 +30,7 @@ const CREATABLE_RATE_TYPES = [...RATE_TYPE_LIST, RATE_TYPES.RETENTION];
 async function requireSuperAdmin(actorId) {
   const { data, error } = await supabase
     .from("employees")
-    .select(SUPER_ADMIN_COLUMN)
+    .select(ACCESS_COLUMN)
     .eq("id", actorId)
     .single();
   if (error) throw error;
@@ -69,7 +69,7 @@ async function isSalesDirector(actorId) {
 async function requireSalesDirectorOrSuperAdmin(actorId) {
   const { data, error } = await supabase
     .from("employees")
-    .select(SUPER_ADMIN_COLUMN)
+    .select(ACCESS_COLUMN)
     .eq("id", actorId)
     .single();
   if (error) throw error;

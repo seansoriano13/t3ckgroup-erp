@@ -1,6 +1,6 @@
 /**
  * Only Regular employees are paid from a Commission Release (#1902, spec #1898).
- * 20270130130000_1902_commission_regular_only.sql
+ * 20270131130000_1902_commission_regular_only.sql
  *
  * dealOwner owns every SOR and head is its Sales Director, so both have a share on every line. ipasSigner and
  * warehouse are the two Commission Final Approvers; checkByTwo is on the Commission Management list.

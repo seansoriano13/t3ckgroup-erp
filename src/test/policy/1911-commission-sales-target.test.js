@@ -1,6 +1,6 @@
 /**
  * The yearly sales target and the Sales Target Deduction (#1911, spec #1898).
- * 20270130220000_1911_commission_sales_target.sql
+ * 20270131220000_1911_commission_sales_target.sql
  *
  * The target year is 1 April 2026 to 31 March 2027, with the day cuts start moved to its first day, so its May 2027
  * release is the first one with the deduction. The day is set by replacing _commission_kpi_today(). Every amount and

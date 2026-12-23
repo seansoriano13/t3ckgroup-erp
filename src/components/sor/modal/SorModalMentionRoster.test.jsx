@@ -22,7 +22,7 @@ window.matchMedia = (query) => ({ matches: true, media: query, addEventListener:
 
 function renderModal(opportunity) {
   const owner = makeEmployee()
-  authUser = { id: owner.id, isSuperAdmin: true }
+  authUser = { id: owner.id, accessRights: { super_admin: "full" } }
   renderWithProviders(
     <OpportunityDetailsModal isOpen onClose={() => {}} opportunity={opportunity} />,
   )

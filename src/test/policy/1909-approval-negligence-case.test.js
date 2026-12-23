@@ -1,7 +1,7 @@
 /**
  * Deciding a Negligence Case: the Approval type negligence_case (#1909, ADR 0057). The shared contract suite,
  * then its own rules: when it can be decided, who decides, when both Final Approvers are needed, and what
- * #1910 reads. 20270130200000_1909_negligence_case.sql
+ * #1910 reads. 20270131200000_1909_negligence_case.sql
  */
 import { describe, it, expect, beforeAll, beforeEach, afterAll } from "vitest"
 import { ids, clientFor, ensureCastLoaded } from "./support/cast.js"

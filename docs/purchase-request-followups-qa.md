@@ -222,7 +222,7 @@ cross join lateral (
   select array_agg(c.id) as ids from (
     select c.id from employees c
     where not coalesce(c.is_deleted, false) and c.email is not null
-      and not coalesce(c.is_super_admin, false)
+      and not public._employee_has_access(c.id, 'super_admin')
       and not public._employee_has_purchasing_access(c.id)
       and public.purchase_request_member_side(r.opportunity_id, c.id) = 'other'
       and not exists (select 1 from purchase_request_members pm where pm.request_id = r.id and pm.employee_id = c.id)
@@ -231,7 +231,7 @@ cross join lateral (
 ) x
 where r.opportunity_id is not null
   and m.employee_id <> r.buyer_id
-  and not coalesce(e.is_super_admin, false)
+  and not public._employee_has_access(e.id, 'super_admin')
   and not public._employee_has_purchasing_access(m.employee_id)
   and exists (
     select 1 from sales_opportunities o, public._sor_deal_team_roles(o) t
@@ -321,7 +321,7 @@ begin
   -- Act as any Super Admin.
   perform set_config('request.jwt.claims', json_build_object('role', 'authenticated', 'email', (
     select email from employees
-    where is_super_admin and not coalesce(is_deleted, false) and email is not null limit 1
+    where public._employee_has_access(id, 'super_admin') and email is not null limit 1
   ))::text, true);
 
   -- An open SOR with no request yet whose Deal Owner and at least one other

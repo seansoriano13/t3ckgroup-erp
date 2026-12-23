@@ -1,7 +1,7 @@
 /**
  * The KPI Score (#1906, ADR 0067): half what a person's grades are worth, half how often they marked their
  * own part of a Group Task done by its Due Date. Shown only: it moves no amount.
- * 20270130170000_1906_commission_kpi_score.sql
+ * 20270131170000_1906_commission_kpi_score.sql
  *
  * The grade values here are made up: 5 is worth 90, 4 is 70, 3 is 50, 2 is 30, 1 is 10.
  * Most of it runs in one finished cycle, 1 April to 30 September 2026.
@@ -503,7 +503,7 @@ describe("rows from before this", () => {
         const sentLate = await old({ awaiting_evaluation_at: at("2026-06-21") })
         const nothing = await old({})
         const { readFileSync } = await import("node:fs")
-        const file = readFileSync("supabase/migrations/20270130170000_1906_commission_kpi_score.sql", "utf8")
+        const file = readFileSync("supabase/migrations/20270131170000_1906_commission_kpi_score.sql", "utf8")
         const backfill = file.slice(file.indexOf("update public.committee_task_members m"), file.indexOf("-- Every move of a Due Date"))
         await sql().query(backfill)
         await sql().query(backfill)

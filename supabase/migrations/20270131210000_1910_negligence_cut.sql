@@ -1,4 +1,4 @@
--- 20270130210000_1910_negligence_cut.sql
+-- 20270131210000_1910_negligence_cut.sql
 -- #1910 (spec #1898): a decided Negligence Case lowers the commission of the person at fault, on that SOR only.
 --
 -- BEFORE THE SOR IS PAID the cut is a step of the chain of #1908, after the sales target and before a typed

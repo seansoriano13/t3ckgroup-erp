@@ -16,7 +16,7 @@ vi.mock("@/services/employeeService", () => ({
 
 vi.mock("@/context/AuthContext", () => ({
   useAuth: () => ({
-    user: { id: "user-9", name: "Ana Reyes", is_head: false, is_hr: false, isSuperAdmin: false },
+    user: { id: "user-9", name: "Ana Reyes", is_head: false },
   }),
 }));
 

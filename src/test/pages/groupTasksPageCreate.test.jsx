@@ -26,7 +26,7 @@ vi.mock("@/services/employeeService", () => ({
 // Ordinary employees do not get the action.
 vi.mock("@/context/AuthContext", () => ({
   useAuth: () => ({
-    user: { id: "user-9", name: "Ana Reyes", is_head: true, is_hr: false, isSuperAdmin: false },
+    user: { id: "user-9", name: "Ana Reyes", is_head: true },
   }),
 }))
 

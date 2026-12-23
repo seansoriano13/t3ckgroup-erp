@@ -39,7 +39,7 @@ describe("Settings > Approvers", () => {
   });
 
   it("offers the tab to a Super Admin only", async () => {
-    mockUser.current = makeEmployee({ name: "Rank And File", has_purchasing_flow: true });
+    mockUser.current = makeEmployee({ name: "Rank And File", accessRights: { purchasing: "full" } });
     renderApprovers();
     await screen.findByText("App preferences");
     expect(screen.queryByRole("tab", { name: "Approvers", hidden: true })).not.toBeInTheDocument();
@@ -141,7 +141,7 @@ describe("Settings > Approvers", () => {
 
   it("shows heads and HR with a link to each employee", async () => {
     const head = makeEmployee({ name: "Dept Head", is_head: true, department: "SALES" });
-    const hr = makeEmployee({ name: "HR Person", is_hr: true });
+    const hr = makeEmployee({ name: "HR Person", accessRights: { hr: "full" } });
     renderApprovers();
 
     const heads = await screen.findByTestId("approvers-heads");

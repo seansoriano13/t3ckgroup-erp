@@ -25,7 +25,7 @@ const renderPage = (path = "/files?tab=forms") =>
   );
 
 const asHr = () => {
-  auth.user = { id: EMPLOYEE, is_hr: true };
+  auth.user = { id: EMPLOYEE, accessRights: { hr: "full" } };
 };
 
 /** Records the calls a database function got. */

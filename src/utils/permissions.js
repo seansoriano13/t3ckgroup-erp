@@ -1,4 +1,3 @@
-import { ACCESS_SWITCHES } from "../constants/accessSwitches";
 import { TRANSMITTAL_STAFF_LIST } from "../constants/transmittals";
 
 /** The Transmittal staff list keys the person is on, for `standingLabel` (#588). */
@@ -16,18 +15,13 @@ export const userIsRequestApprover = (user) => !!(user?.is_request_approver ?? u
 /**
  * Whether `user` holds `right` at `level` ("view" is also met by Full access).
  *
- * `user.accessRights` is what the database's `my_access()` answered, loaded
- * with the profile. A profile without it (`my_access()` failed, a copy cached
- * by the previous version, or another person's row) is answered from the old
- * switches, which the engine keeps filled (ADR 0064), until #1853.
+ * `user.accessRights` is the access engine's answer (ADR 0064): `my_access()`
+ * for the signed-in person, `full_access` on anybody else's row, so View only
+ * is known for the signed-in person alone. Without it nothing is held.
  */
 function holds(user, right, level = "full") {
-  const rights = user?.accessRights;
-  if (!rights) {
-    const { column, field } = ACCESS_SWITCHES[right];
-    return !!(user?.[column] || user?.[field]);
-  }
-  return rights[right] === "full" || (level === "view" && rights[right] === "view");
+  const held = user?.accessRights?.[right];
+  return held === "full" || (level === "view" && held === "view");
 }
 
 /**
@@ -36,10 +30,9 @@ function holds(user, right, level = "full") {
  * The plain answers (hasPurchasingFlow, isHr, ...) mean Full access; the
  * canView* ones are also true for View only.
  *
- * The service layer camelCases every capability flag (`isSuperAdmin`), a
- * cached or hand-built profile may still carry the raw DB spelling
- * (`is_super_admin`). Every call site used to test both; this reconciles
- * them once so nothing downstream has to know two spellings exist.
+ * Access comes from `user.accessRights` alone. The other facts about a person
+ * (`isHead`, the sign-off lists) may be spelled as the service layer or as the
+ * database spells them (`is_head`); this reconciles the two once.
  */
 export function getPermissionContext(user) {
   const isSuperAdmin = holds(user, "super_admin");

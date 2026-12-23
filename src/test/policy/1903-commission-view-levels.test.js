@@ -1,7 +1,7 @@
 /**
  * Who sees what of commission (#1903, ADR 0065): everyone their own amounts and their department's
  * total, a head also each person in it, the full view everything.
- * 20270130140000_1903_commission_view_levels.sql
+ * 20270131140000_1903_commission_view_levels.sql
  *
  * SOR `mine` (CP, 125,000, pool 1,026.79): dealOwner owns it, support supports, head is its Sales
  * Director. SOR `other` is the same with closingSales as Sales Director and head as the support.

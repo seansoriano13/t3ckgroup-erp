@@ -349,7 +349,7 @@ describe("commissionService", () => {
     })
 
     it("rejects an ordinary salesperson who is not a Sales Director on any opportunity", async () => {
-      const salesperson = makeEmployee({ has_sales_flow: true })
+      const salesperson = makeEmployee({ accessRights: { sales: "full" } })
 
       await expect(
         commissionService.saveSplitsForProjectType("CP", [{ shareRole: "deal_owner", percent: 100 }], salesperson.id),

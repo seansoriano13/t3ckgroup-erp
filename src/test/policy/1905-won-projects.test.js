@@ -1,7 +1,7 @@
 /**
  * Every employee sees the won projects and the commission of each, and nothing else of the SOR (#1905,
  * ADR 0021 2026-12-23, ADR 0065).
- * 20270130160000_1905_won_projects.sql
+ * 20270131160000_1905_won_projects.sql
  *
  * The figures are those of 1904-commission-sor-view: a CP SOR of 125,000 with a pool of 1,026.79.
  * dealOwner owns it, support supports, head is its Sales Director. technical holds Operations' one position
@@ -344,9 +344,9 @@ describe("the SOR itself", () => {
                 for (const key of people) all[key] = await directReads(client, tables, key)
                 return all
             }
-            await client.query(migration("20270130150000_1904_commission_sor_view"))
+            await client.query(migration("20270131150000_1904_commission_sor_view"))
             const before = await readAll()
-            await client.query(migration("20270130160000_1905_won_projects"))
+            await client.query(migration("20270131160000_1905_won_projects"))
             const after = await readAll()
 
             for (const key of people) {

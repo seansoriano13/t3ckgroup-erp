@@ -44,7 +44,7 @@ describe("the S0 Evaluation print and sign-offs", () => {
     printer.open.mockReset().mockReturnValue({ close: vi.fn() });
     printer.print.mockReset().mockResolvedValue(undefined);
     sales = makeEmployee({ name: "Sales Incharge" });
-    buyer = makeEmployee({ name: "Purchasing Incharge", has_purchasing_flow: true });
+    buyer = makeEmployee({ name: "Purchasing Incharge", accessRights: { purchasing: "full" } });
     boss = makeEmployee({ name: "Final Acquire Boss" });
     deal = makeOpportunity({ registered_by: sales.id, deal_owner_id: sales.id });
     matrix = db.seed("costing_matrices", { opportunity_id: deal.id, sales_incharge_id: sales.id, purchasing_incharge_id: buyer.id });

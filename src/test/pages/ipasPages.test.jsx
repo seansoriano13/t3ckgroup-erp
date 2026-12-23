@@ -83,8 +83,8 @@ describe("IPAS pages", () => {
 
   beforeEach(() => {
     counter = 48;
-    purchaser = makeEmployee({ name: "Buyer", has_purchasing_flow: true });
-    finance = makeEmployee({ name: "Fe", has_finance_flow: true });
+    purchaser = makeEmployee({ name: "Buyer", accessRights: { purchasing: "full" } });
+    finance = makeEmployee({ name: "Fe", accessRights: { finance: "full" } });
     salesperson = makeEmployee({ name: "Sales Person" });
     mockUser.current = purchaser;
     stubIpasRpcs({ actorId: purchaser.id });
@@ -1066,7 +1066,7 @@ describe("IPAS pages", () => {
 
 describe("View only on an IPAS (#1849)", () => {
   it("opens the record with nothing to change it by, and asks Odoo for no new copy", async () => {
-    const purchaser = makeEmployee({ name: "Buyer", has_purchasing_flow: true });
+    const purchaser = makeEmployee({ name: "Buyer", accessRights: { purchasing: "full" } });
     const watcher = makeEmployee({ name: "Wil" });
     const row = ipas({ po_number: "P02552", purpose: "supplies", created_by: purchaser.id });
     mockUser.current = { ...watcher, accessRights: { purchasing: "view" } };

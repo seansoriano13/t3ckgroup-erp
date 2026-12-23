@@ -1,6 +1,6 @@
 /**
  * A KPI Score is typed, questioned, changed and then fixed (#1907, ADR 0067).
- * 20270130180000_1907_commission_kpi_decide.sql
+ * 20270131180000_1907_commission_kpi_decide.sql
  *
  * It runs in one finished cycle, 1 April to 30 September 2026, made the first whose scores are decided. The day
  * is set by replacing _commission_kpi_today(), the one place these rules read it. The grade values are made up.

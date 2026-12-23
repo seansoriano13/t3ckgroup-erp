@@ -8,7 +8,7 @@
  * MOCK_STAGING_PASSWORD in .env.local (the repo is public). They are staging-only test
  * accounts; this script runs only against STAGING_DB_URL or, with --local,
  * LOCAL_DB_URL / the default `supabase start` database.
- * Idempotent: re-running resets each password and flag to what's below.
+ * Idempotent: re-running resets each password and Access Group to what's below.
  *
  *   node scripts/seed-mock-employees.mjs [--local]
  */
@@ -17,6 +17,7 @@ import path from "path"
 import { fileURLToPath } from "url"
 import { DEFAULT_LOCAL_DB_URL, loadDotEnvLocal, stagingPassword } from "./lib/seedShared.mjs"
 import { MOCK } from "./lib/mockCast.mjs"
+import { setStartingGroups } from "./lib/accessGroups.mjs"
 
 const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..")
 
@@ -52,8 +53,6 @@ export const LOGINS = {
   "approver": "201",
 }
 const mockName = (login, where) => `${/^\d+$/.test(login) ? login : login[0].toUpperCase() + login.slice(1)} (${where})`
-
-const FLAGS = ["is_head", "is_hr", "is_super_admin", "can_manage_leaves", "can_edit_sales_flows", "has_sales_flow", "has_task_flow", "has_purchasing_flow", "has_finance_flow", "has_retail_access"]
 
 // Local stack only: put the cast on the Transmittal staff lists (#251) and give
 // the two Check by members the paper call signs. Staging's lists stay real config.
@@ -125,15 +124,15 @@ async function main() {
           [id, email],
         )
       }
-      const flags = FLAGS.map((f) => spec[f] ?? false)
       await c.query(
-        `insert into public.employees (id, email, name, department, sub_department, role, employment_status, is_deleted, is_issued_password, ${FLAGS.join(", ")})
-         values ($1, $2, $3, $4, $5, $6, 'Regular', false, false, ${FLAGS.map((_, i) => `$${i + 7}`).join(", ")})
+        `insert into public.employees (id, email, name, department, sub_department, role, employment_status, is_deleted, is_issued_password, is_head)
+         values ($1, $2, $3, $4, $5, $6, 'Regular', false, false, $7)
          on conflict (id) do update set email = excluded.email, name = excluded.name, department = excluded.department,
            sub_department = excluded.sub_department, role = excluded.role, is_deleted = false,
-           ${FLAGS.map((f) => `${f} = excluded.${f}`).join(", ")}`,
-        [id, email, name, spec.department, spec.sub_department ?? null, spec.role, ...flags],
+           is_head = excluded.is_head`,
+        [id, email, name, spec.department, spec.sub_department ?? null, spec.role, spec.is_head ?? false],
       )
+      await setStartingGroups(c, id, spec.rights)
       await c.query("commit")
       console.log(`ok  ${email}`)
     }

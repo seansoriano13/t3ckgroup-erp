@@ -1,5 +1,5 @@
 -- #1911 (spec #1898): the yearly sales target and the Sales Target Deduction, the second step of the chain of
--- cuts (20270130205000 explains the chain).
+-- cuts (20270131205000 explains the chain).
 --
 -- THE RESULT of a target year (1 April to 31 March) is the contract value of every SOR with a Contract Date in it,
 -- against the target a Super Admin typed for that year. Lost, deleted, practice and Retail SORs are left out by the

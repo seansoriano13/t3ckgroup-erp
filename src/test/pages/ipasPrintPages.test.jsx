@@ -66,7 +66,7 @@ describe("IPAS page: print", () => {
     printer.printIpas.mockReset();
     printer.hydrateIpasSignatures.mockReset();
     toastError.mockClear();
-    finance = makeEmployee({ name: "Fe Cruz", has_finance_flow: true });
+    finance = makeEmployee({ name: "Fe Cruz", accessRights: { finance: "full" } });
     seedIpasOptions((table, record) => db.seed(table, record));
     mockUser.current = finance;
     stubIpasRpcs({ actorId: finance.id });

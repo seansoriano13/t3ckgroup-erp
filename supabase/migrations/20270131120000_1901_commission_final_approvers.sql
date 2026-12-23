@@ -61,7 +61,7 @@ $$;
 -- ---------------------------------------------------------------------------
 -- The release's Approval: open while no line waits, and a yes that covers only what was seen
 -- ---------------------------------------------------------------------------
--- Every action of #1898, as in 20270130100000.
+-- Every action of #1898, as in 20270131100000.
 alter table public.commission_release_events drop constraint if exists commission_release_events_action_check;
 alter table public.commission_release_events add constraint commission_release_events_action_check
   check (action in ('created', 'joined', 'left', 'adjustment_set', 'adjustment_removed', 'adjustment_carried', 'held_back', 'paid_outside',

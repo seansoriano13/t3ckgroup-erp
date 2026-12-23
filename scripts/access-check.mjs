@@ -6,7 +6,7 @@
  *   pnpm access:run staging                      # or: local, prod
  *   pnpm access:compare before.json after.json
  *
- * Options: --names (print who, not only counts), --out <file> (where the run
+ * Options: --names (compare; print who, not only counts), --out <file> (where the run
  * goes), --connections N (run; at most 4 off local), --rights-only (run),
  * --url <127.0.0.1 address> (local only).
  *
@@ -14,7 +14,8 @@
  * compare exits 1 when there is any difference.
  *
  * A run records, for every active employee:
- *   - each right: the old switch, and the engine's answer if its tables exist;
+ *   - each right: Full access, View only or none (from the old switches where
+ *     the access engine is not there yet);
  *   - off prod, for every table with row level security in public and storage:
  *     the rows they can read, the rows they can change, the rows they can
  *     delete, and whether they can add a row.
@@ -48,7 +49,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { DEFAULT_LOCAL_DB_URL, loadDotEnvLocal } from "./lib/seedShared.mjs"
-import { compareRuns, mismatches, summarize, targetRefusal } from "./lib/accessCheck.mjs"
+import { compareRuns, summarize, targetRefusal } from "./lib/accessCheck.mjs"
 import { takeRun } from "./lib/accessRun.mjs"
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..")
@@ -111,9 +112,6 @@ if (command === "run") {
   console.log(`-- ${target}, read-only, ${run.seconds} s`)
   console.log(`${run.people.length} active people; engine ${run.engine ? "present" : "not there yet"}.`)
   console.log(run.tables ? `${Object.keys(run.tables).length} tables with access rules.` : "Rights only; tables not checked.")
-  const off = mismatches(run)
-  if (run.engine) console.log(`${off.length} answers where the old switch and the engine disagree.`)
-  for (const line of options.names ? off.map((d) => `  ${d.text}`) : summarize(off)) console.log(line)
   console.log(`Saved to ${file}`)
 } else if (command === "compare") {
   if (positional.length !== 2) fail(USAGE)

@@ -122,7 +122,7 @@ const QUEUE_ROW = {
 describe("Purchasing Dashboard page", () => {
   beforeEach(() => {
     seq = 0;
-    mockUser.current = makeEmployee({ name: "Buyer", has_purchasing_flow: true });
+    mockUser.current = makeEmployee({ name: "Buyer", accessRights: { purchasing: "full" } });
     stubRpc("purchasing_dashboard_rows", () => [PR_ROW]);
     stubRpc("ipas_sor_headers", () => []);
     stubRpc("sor_delivery_deadlines", () => []);
@@ -485,7 +485,7 @@ describe("Purchasing Dashboard page", () => {
     const entry = NAV_MODULES.purchasing.links.find((link) => link.key === "purchasing.dashboard");
     const visible = (user) => entry.isPermitted(getPermissionContext(user));
     expect(visible(makeEmployee({ name: "Plain" }))).toBe(false);
-    expect(visible(makeEmployee({ name: "Buyer", has_purchasing_flow: true }))).toBe(true);
-    expect(visible(makeEmployee({ name: "Finance", has_finance_flow: true }))).toBe(true);
+    expect(visible(makeEmployee({ name: "Buyer", accessRights: { purchasing: "full" } }))).toBe(true);
+    expect(visible(makeEmployee({ name: "Finance", accessRights: { finance: "full" } }))).toBe(true);
   });
 });

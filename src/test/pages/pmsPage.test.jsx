@@ -38,7 +38,7 @@ function open(id) {
 
 describe("the PMS page", () => {
   beforeEach(() => {
-    authUser = { id: makeEmployee().id, isSuperAdmin: true };
+    authUser = { id: makeEmployee().id, accessRights: { super_admin: "full" } };
   });
 
   it("shows the shared sections for a reader with full access, and Open SOR goes to the SOR on its PMS tab", async () => {

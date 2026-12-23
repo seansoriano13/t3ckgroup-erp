@@ -55,8 +55,8 @@ describe("DashboardStats", () => {
   })
 
   it("HR: every task is counted once, so the counts add up to the total", async () => {
-    const hr = makeEmployee({ name: "Hana HR", department: "ADMIN", sub_department: "HR", is_hr: true })
-    mockUser.current = { ...hr, isHr: true }
+    const hr = makeEmployee({ name: "Hana HR", department: "ADMIN", sub_department: "HR", accessRights: { hr: "full" } })
+    mockUser.current = { ...hr, accessRights: { hr: "full" } }
     seedTeam(hr)
 
     renderStats()
@@ -125,10 +125,10 @@ describe("DashboardStats headline", () => {
   })
 
   it("HR: counts graded tasks waiting to be verified from earlier months", async () => {
-    const hr = makeEmployee({ name: "Hana HR", department: "ADMIN", sub_department: "HR", is_hr: true })
+    const hr = makeEmployee({ name: "Hana HR", department: "ADMIN", sub_department: "HR", accessRights: { hr: "full" } })
     const head = makeEmployee({ name: "Hugo Head", department: "ADMIN", is_head: true })
     const staff = makeEmployee({ name: "Staff One", department: "ADMIN" })
-    mockUser.current = { ...hr, isHr: true }
+    mockUser.current = { ...hr, accessRights: { hr: "full" } }
     makeTask({ logged_by: staff.id, reported_to: head.id, status: "COMPLETED", hr_verified: false, evaluated_by: head.id, created_at: "2026-09-10T09:00:00+08:00" })
     makeTask({ logged_by: staff.id, reported_to: head.id, status: "COMPLETED", hr_verified: false, evaluated_by: head.id, created_at: at })
     makeTask({ logged_by: staff.id, reported_to: head.id, status: "COMPLETED", hr_verified: true, evaluated_by: head.id, created_at: at })
@@ -147,10 +147,10 @@ describe("DashboardStats and Super Admins", () => {
   })
 
   it("leaves out the tasks of a Super Admin in Executive", async () => {
-    const hr = makeEmployee({ name: "Hana HR", department: "ADMIN", sub_department: "HR", is_hr: true })
-    mockUser.current = { ...hr, isHr: true }
+    const hr = makeEmployee({ name: "Hana HR", department: "ADMIN", sub_department: "HR", accessRights: { hr: "full" } })
+    mockUser.current = { ...hr, accessRights: { hr: "full" } }
     seedTeam(hr)
-    const boss = makeEmployee({ name: "Boss", department: "EXECUTIVE", role: "PRESIDENT", is_super_admin: true })
+    const boss = makeEmployee({ name: "Boss", department: "EXECUTIVE", role: "PRESIDENT", accessRights: { super_admin: "full" } })
     makeTask({ logged_by: boss.id, created_at: at, reported_to: hr.id, status: "INCOMPLETE" })
 
     renderStats()

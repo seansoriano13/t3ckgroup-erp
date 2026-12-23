@@ -9,8 +9,8 @@ import { stubRpc } from "@/test/msw/server";
 import { pgrstError } from "@/test/db/schema";
 import { sorCommissionView } from "@/test/stubs/sorCommissionView";
 
-const dina = { id: "e-1", name: "Dina Owner", department: "Sales", has_sales_flow: true };
-const boss = { id: "e-9", name: "Admin Boss", is_super_admin: true };
+const dina = { id: "e-1", name: "Dina Owner", department: "Sales", accessRights: { sales: "full" } };
+const boss = { id: "e-9", name: "Admin Boss", accessRights: { super_admin: "full" } };
 
 const page = (overrides) => ({
   employee: { id: "e-1", name: "Dina Owner" },
@@ -109,7 +109,7 @@ describe("a normal employee's own page", () => {
     const row = page().realized[0];
     const departments = (isHead) => [{ name: "Sales", amount: 1000.5, ...(isHead ? { isHead } : {}) }];
     const rows = (isHead) => [{ ...row, departments: departments(isHead) }, { ...row, id: "o-3", sorCode: "SOR-003", departments: departments(isHead) }];
-    const plain = { ...dina, has_sales_flow: false };
+    const plain = { ...dina, accessRights: {} };
     const { unmount } = show({ user: plain, data: page({ realized: rows(false) }) }).view;
     expect(await screen.findByRole("region", { name: "Your department" })).toHaveTextContent("Sales total₱2,001.00");
     expect(screen.queryByText("All commissions")).not.toBeInTheDocument();

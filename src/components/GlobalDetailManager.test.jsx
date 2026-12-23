@@ -75,7 +75,7 @@ vi.mock("../services/leadSourceService", () => ({
 
 vi.mock("../context/AuthContext", () => ({
   useAuth: () => ({
-    user: { id: "user-1", name: "Alice", isSuperAdmin: true },
+    user: { id: "user-1", name: "Alice", accessRights: { super_admin: "full" } },
   }),
 }));
 

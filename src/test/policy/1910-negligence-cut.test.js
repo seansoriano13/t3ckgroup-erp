@@ -1,6 +1,6 @@
 /**
  * A decided Negligence Case lowers the share on that SOR, or the next release once it was paid (#1910, spec #1898).
- * 20270130210000_1910_negligence_cut.sql
+ * 20270131210000_1910_negligence_cut.sql
  *
  * Three releases, in the order they are approved: May 2026, November 2026 and May 2027. The day cuts start is the
  * first day of the first one's cycle, so all three have cuts. Everyone has a KPI Score that takes nothing off, the sales

@@ -63,7 +63,7 @@ const LISTS = [
     counts: { Open: 1, All: 1 },
     noun: "requests",
     seed() {
-      const buyer = makeEmployee({ name: "Pia Buyer", department: "OPERATIONS", has_purchasing_flow: true })
+      const buyer = makeEmployee({ name: "Pia Buyer", department: "OPERATIONS", accessRights: { purchasing: "full" } })
       const salesperson = makeEmployee({ name: "Ana Reyes", department: "SALES" })
       const sor = makeOpportunity({
         registered_by: salesperson.id,
@@ -92,7 +92,7 @@ const LISTS = [
     counts: { Open: 1, All: 1 },
     noun: "Transmittals",
     seed() {
-      const employee = makeEmployee({ name: "Pat Prep", department: "OPERATIONS", has_purchasing_flow: true })
+      const employee = makeEmployee({ name: "Pat Prep", department: "OPERATIONS", accessRights: { purchasing: "full" } })
       transmittalService.canPrepare.mockResolvedValue(true)
       transmittalService.myStaffLists.mockResolvedValue([])
       transmittalService.list.mockResolvedValue([
@@ -136,7 +136,7 @@ const LISTS = [
     // sits beside the PO number (a cancelled IPAS says Cancelled there).
     skip: ["state"],
     seed() {
-      const buyer = makeEmployee({ name: "Pia Buyer", department: "OPERATIONS", has_purchasing_flow: true })
+      const buyer = makeEmployee({ name: "Pia Buyer", department: "OPERATIONS", accessRights: { purchasing: "full" } })
       db.seed("ipas", {
         number: "TGIPAS_049",
         po_number: "P02552",
@@ -166,7 +166,7 @@ const LISTS = [
     counts: { Open: 1, All: 1 },
     noun: "applications",
     seed() {
-      const buyer = makeEmployee({ name: "Pia Buyer", department: "OPERATIONS", has_purchasing_flow: true })
+      const buyer = makeEmployee({ name: "Pia Buyer", department: "OPERATIONS", accessRights: { purchasing: "full" } })
       const invite = db.seed("accreditation_invites", { company_name: "Harbor Trading", email: "hello@harbor.test", created_by: buyer.id })
       db.seed("accreditations", { invite_id: invite.id, kind: "supplier", status: "submitted" })
       stubRpc("accreditation_my_access", () => ({ invite: true, open: [1, 3], review: [1, 3] }))
@@ -181,7 +181,7 @@ const LISTS = [
     skip: ["pills", "state"],
     noun: "SORs",
     seed() {
-      const buyer = makeEmployee({ name: "Pia Buyer", department: "OPERATIONS", has_purchasing_flow: true })
+      const buyer = makeEmployee({ name: "Pia Buyer", department: "OPERATIONS", accessRights: { purchasing: "full" } })
       stubRpc("purchasing_dashboard_rows", () => [
         {
           opportunity_id: "sor-1",

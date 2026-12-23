@@ -1,5 +1,6 @@
 import { stubRpc, stubEdgeFunction } from "@/test/msw/server"
 import { db, updateRow, insertRow, deleteRows } from "@/test/db/store"
+import { fullAccess } from "@/test/db/access"
 
 const findRow = (id) => db.internal.rowsOf("sales_opportunities").find((row) => row.id === id)
 
@@ -123,7 +124,7 @@ export function stubRestoreOpportunityRpc({ actorId } = {}) {
   stubRpc("restore_opportunity", (args) => {
     const row = findRow(args.p_opportunity_id)
     const actor = db.internal.rowsOf("employees").find((e) => e.id === actorId)
-    if (!actor?.is_super_admin && row.deal_owner_id !== actorId) {
+    if (!fullAccess(actor).super_admin && row.deal_owner_id !== actorId) {
       throw { pgrst: { code: "42501", message: "Only a Super Admin or this SOR's Deal Owner can restore it.", details: null, hint: "forbidden" } }
     }
     const taker = row.sales_reference

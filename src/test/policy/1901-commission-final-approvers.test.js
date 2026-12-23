@@ -1,6 +1,6 @@
 /**
  * Both Commission Final Approvers approve a Commission Release (#1901, spec #1898).
- * 20270130120000_1901_commission_final_approvers.sql
+ * 20270131120000_1901_commission_final_approvers.sql
  *
  * The shared Approval contract (support/approvalContract.js) is not run for this type: it expects one yes to
  * finish the record and several records waiting at once, while a release needs two people and only one Draft can

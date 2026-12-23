@@ -1,6 +1,6 @@
 /**
  * Position Holders with a start and an end day (#1900).
- * 20270130110000_1900_holder_start_and_end_days.sql
+ * 20270131110000_1900_holder_start_and_end_days.sql
  *
  * The change of holder is on 2026-02-15: technical holds Warehouse up to and including the 14th,
  * logistics from the 15th. `before` is won on the 14th and `after` on the 15th. dealOwner owns every

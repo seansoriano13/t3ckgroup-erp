@@ -1,7 +1,7 @@
 /**
  * Everything the SOR window's Commission view shows (#1904, ADR 0065), for each kind of viewer: the keys
  * they get, and the keys that are not there at all.
- * 20270130150000_1904_commission_sor_view.sql
+ * 20270131150000_1904_commission_sor_view.sql
  *
  * The figures are those of 1903-commission-view-levels: a CP SOR of 125,000 with a pool of 1,026.79.
  * dealOwner owns it, support supports, head is its Sales Director. Operations: Site Lead 35% (the manager
