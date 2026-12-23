@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import { BadgeCheck, CircleDot, Layers, Plus } from "lucide-react";
@@ -210,15 +210,18 @@ function AccreditationList() {
               <TableHeader>
                 <TableRow className="bg-muted/40 hover:bg-muted/40">
                   {HEADINGS.map((h) => (
-                    <SortHead key={h.key} phone={h.phone} sortKey={h.key} sort={sort} onSort={toggle} className={`${HEAD} ${h.className ?? ""}`}>
-                      {h.label}
-                    </SortHead>
+                    <Fragment key={h.key}>
+                      {/* State ends every Purchasing list, so the link sits before it. */}
+                      {h.key === "state" && access?.invite && (
+                        <TableHead phone="meta" className={HEAD}>
+                          Supplier link
+                        </TableHead>
+                      )}
+                      <SortHead phone={h.phone} sortKey={h.key} sort={sort} onSort={toggle} className={`${HEAD} ${h.className ?? ""}`}>
+                        {h.label}
+                      </SortHead>
+                    </Fragment>
                   ))}
-                  {access?.invite && (
-                    <TableHead phone="meta" className={HEAD}>
-                      Supplier link
-                    </TableHead>
-                  )}
                 </TableRow>
               </TableHeader>
               <TableBody>

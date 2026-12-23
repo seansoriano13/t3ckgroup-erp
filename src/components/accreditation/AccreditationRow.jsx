@@ -42,6 +42,7 @@ export default function AccreditationRow({ row, onOpen, search = "", reviewer = 
           {row.invite?.first_opened_at ? listDate(row.invite.first_opened_at) : "Never opened"}
         </span>
       </TableCell>
+      {inviter && <TableCell>{row.invite && !row.invite.cancelled_at ? <CopyLinkCell invite={row.invite} /> : <span className="text-xs text-muted-foreground">—</span>}</TableCell>}
       {/* Two badges beside the name would squeeze it on a phone, so the pair takes a line of its own there. */}
       <TableCell phone={flagged ? "meta" : undefined} label={flagged ? "" : undefined}>
         <span className="inline-flex flex-wrap items-center gap-1">
@@ -49,7 +50,6 @@ export default function AccreditationRow({ row, onOpen, search = "", reviewer = 
           {reviewer && <NoReplyFlag application={row} />}
         </span>
       </TableCell>
-      {inviter && <TableCell>{row.invite && !row.invite.cancelled_at ? <CopyLinkCell invite={row.invite} /> : <span className="text-xs text-muted-foreground">—</span>}</TableCell>}
     </TableRow>
   );
 }
