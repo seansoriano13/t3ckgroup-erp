@@ -51,6 +51,14 @@ export async function useCommissionSetup() {
     const before = {}
     for (const table of TABLES) before[table] = await ok(serviceClient().from(table).select("*"), `reading ${table}`)
     await clearAll()
+    // No migration seeds the stages; a lost SOR needs this one. Left in place, like seedReferenceData's LEAD.
+    await ok(
+        serviceClient().from("crm_pipeline_stages").upsert(
+            { code: "CLOSED_LOST", label: "Closed Lost", sort_order: 120 },
+            { onConflict: "code", ignoreDuplicates: true },
+        ),
+        "lost stage",
+    )
     await ok(serviceClient().from("commission_rates").insert(RATES), "rates")
     await ok(serviceClient().from("commission_departments").insert(DEPARTMENTS), "departments")
     await ok(serviceClient().from("commission_splits").insert(SPLITS), "splits")
