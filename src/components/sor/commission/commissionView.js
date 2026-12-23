@@ -5,6 +5,7 @@ import { manilaDate, manilaDayOf } from "@/lib/manilaDate.js";
 
 import { calculateCommissionableRevenue, calculateCommissionPool } from "../../../utils/commission";
 import { getCurrentLocalDate } from "../../../utils/formatDate";
+import { formatPHP } from "../../../constants/sor";
 
 /** What Privacy Masking shows in place of an amount the viewer may not see. */
 export const MASK = "••••••";
@@ -21,8 +22,13 @@ const CUT_NAMES = {
   not_regular: "Not Regular",
 };
 export const cutShortName = ({ key }) => CUT_NAMES[key] ?? "Cut";
+/** The same for a narrow box, longest first. */
+const SMALLER_CUT_NAMES = { kpi: ["KPI"], sales_target: ["Target"], negligence: ["Negligence", "Case"] };
 /** "KPI Score 15%"; whoever is not Regular loses all that is left, so that one has no percentage. */
 export const cutName = (cut) => `${cutShortName(cut)}${cut.percent == null ? "" : ` ${formatPercent(cut.percent)}`}`;
+
+/** Every name of a cut from long to short, for whatever fits. */
+export const cutNames = (cut) => [cutName(cut), cutShortName(cut), ...(SMALLER_CUT_NAMES[cut.key] ?? [])];
 
 /** Said to a viewer in the normal view, with the longer wording on hover. */
 export const OWN_AMOUNTS_ONLY = "You see your own amounts and your department's total.";
@@ -202,6 +208,13 @@ export function formatContractDate(iso) {
   return new Date(`${iso.slice(0, 10)}T00:00:00`).toLocaleDateString("en-PH", { day: "numeric", month: "short", year: "numeric" });
 }
 
+/** Why shares do not add up to the pool, or undefined where they do (#1898). `what`: "pool" or "pools". */
+export const roundingNote = (rounding, what) =>
+  rounding ? `Each share is rounded to the centavo, so together they come to ${formatPHP(Math.abs(rounding))} ${rounding < 0 ? "more" : "less"} than the ${what}.` : undefined;
+
+/** Who did a step in a history: their name, or the app itself. */
+export const actorName = (actor) => actor?.name ?? "The app";
+
 /** The Manila day of a timestamp, as screens show it. */
 export const formatDay = (at) => formatContractDate(manilaDayOf(at));
 
@@ -288,10 +301,14 @@ export function waitingReasons({ waiting = [], lateFor, cycleEnd }) {
   const reasons = {
     cycle: () => `Waits for its cycle (up to ${formatContractDate(cycleEnd)})`,
     collected_late: () => `Collected too late for ${releaseName(lateFor)} (cut-off ${formatContractDate(lateFor.collectionCutoff)})`,
+    release_closed: () => `The ${releaseName(lateFor)} release was already approved, so it joins the next one`,
     held_back: () => "Held back from the draft",
   };
   return waiting.filter((key) => reasons[key]).map((key) => reasons[key]());
 }
+
+/** The one of those reasons that moved it past the release its dates fit, or undefined. */
+export const lateReason = (schedule) => waitingReasons({ ...schedule, waiting: (schedule?.waiting ?? []).filter((key) => key === "collected_late" || key === "release_closed") })[0];
 
 /** The hover text on every estimate (#1902). `mine` is the viewer's own amount. */
 export const paidIfRegular = (mine = true) => `Paid only if ${mine ? "you" : "they"} are Regular when the release is approved.`;

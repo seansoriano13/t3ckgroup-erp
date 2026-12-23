@@ -13,7 +13,8 @@ import { Button } from "../../ui/button";
 import ConfirmDialog from "../../ui/ConfirmDialog";
 import { Input } from "../../ui/input";
 import { Tooltip } from "../../ui/Tooltip";
-import { employmentLabel, formatContractDate, formatDay, releaseName } from "./commissionView";
+import WarningLine from "../../ui/WarningLine";
+import { actorName, employmentLabel, formatContractDate, formatDay, releaseName } from "./commissionView";
 import Releasing from "./Releasing";
 import { useNotRegular } from "./useNotRegular";
 
@@ -43,13 +44,13 @@ function waitsFor(release, people) {
 /** Who is not paid if the release is approved now (#1902), read again when the question opens. */
 function NotPaid({ check }) {
   if (check.isFetching) return <p className="text-sm text-muted-foreground">Checking who is not Regular…</p>;
-  if (check.error) return <p className="text-sm text-amber-11">Couldn&apos;t check who is not Regular. Anyone who is not is still not paid.</p>;
+  if (check.error) return <WarningLine>Couldn&apos;t check who is not Regular. Anyone who is not is still not paid.</WarningLine>;
   const people = check.data?.people ?? [];
   if (people.length === 0) return null;
   return (
-    <p className="max-h-40 overflow-y-auto text-sm text-amber-11">
+    <WarningLine className="max-h-40 overflow-y-auto">
       Not Regular today, so the company keeps their share: {people.map((p) => `${p.employee.name} (${employmentLabel(p)})`).join(", ")}
-    </p>
+    </WarningLine>
   );
 }
 
@@ -79,7 +80,7 @@ function Waiting({ release }) {
   const queryClient = useQueryClient();
   const [asking, setAsking] = useState(null);
   const [reason, setReason] = useState("");
-  const { people, canAnswer, canTakeBack, history, fingerprint } = release.finalApproval;
+  const { people, canAnswer, canTakeBack, history, fingerprint, beforeCutoff } = release.finalApproval;
   const isLast = people.some((p) => p.approved);
   const notRegular = useNotRegular();
 
@@ -96,6 +97,8 @@ function Waiting({ release }) {
   });
 
   const nobodyPaid = release.approvedCount ? "" : "No line is approved, so nobody gets an amount. ";
+  // Never a reason to refuse: only what it costs to be early (#1898).
+  const early = beforeCutoff ? `The cut-off is ${formatContractDate(release.collectionCutoff)}. A project collected from now on goes to the next release.` : "";
   const says = isLast
     ? `${nobodyPaid}Yours is the second approval: its lines, cuts, adjustments and Release Conditions can no longer change. This cannot be undone.`
     : `${nobodyPaid}It stays a Draft until both of you have approved it. If a line or a cut changes before then, you are asked again.`;
@@ -105,6 +108,7 @@ function Waiting({ release }) {
       <div>
         <p className="text-sm font-semibold text-foreground">Final approval</p>
         <p className="text-xs text-muted-foreground">{waitsFor(release, people)}</p>
+        <WarningLine>{early}</WarningLine>
       </div>
       <ul className="divide-y divide-border/60" aria-label="Final approval">
         {people.map((person) => (
@@ -115,7 +119,7 @@ function Waiting({ release }) {
         <div className="space-y-0.5 text-xs text-muted-foreground">
           {history.map((h) => (
             <p key={`${h.action}-${h.at}`}>
-              {formatDay(h.at)} · {h.by?.name ?? "System"} · {HISTORY[h.action](h.detail, h.by)}
+              {formatDay(h.at)} · {actorName(h.by)} · {HISTORY[h.action](h.detail, h.by)}
               {h.reason && `: ${h.reason}`}
             </p>
           ))}
@@ -149,7 +153,12 @@ function Waiting({ release }) {
           tone={asking === "takeBack" ? "default" : "approve"}
           onConfirm={() => act.mutate(asking)}
         >
-          {asking === "approve" && <NotPaid check={notRegular} />}
+          {asking === "approve" && (
+            <div className="space-y-2">
+              <WarningLine>{early}</WarningLine>
+              <NotPaid check={notRegular} />
+            </div>
+          )}
           {asking === "takeBack" && <Input aria-label="Reason" placeholder="Why?" value={reason} onChange={(e) => setReason(e.target.value)} />}
         </ConfirmDialog>
       )}

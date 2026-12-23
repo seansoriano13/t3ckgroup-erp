@@ -3,7 +3,7 @@
 // then also what is `paid` and its `cuts`; the others have a percentage only, and nothing here fills in
 // what is missing. Pure: no React, no sizes in pixels.
 import { formatPHP } from "../../../../constants/sor";
-import { colourDepartments, cutName, cutShortName, formatPercent, paidIfRegular, shareRoleLabel } from "../commissionView";
+import { colourDepartments, cutName, cutNames, formatPercent, paidIfRegular, shareRoleLabel } from "../commissionView";
 import { inkOn, shortNames } from "../dial/dialModel";
 
 export const PERSON_LEVEL = 3;
@@ -165,7 +165,7 @@ export function zoomLevels(model, id) {
   const last = whole
     ? endToEnd([
         { id: "paid", names: [kept], figures: [formatPHP(person.paid)], size: person.paid, tone: "bright", on: true },
-        ...person.cuts.map((cut, i) => ({ id: `${cut.key}-${i}`, names: [cutName(cut), cutShortName(cut)], figures: [`−${formatPHP(cut.amount)}`], size: cut.amount, tone: "cut" })),
+        ...person.cuts.map((cut, i) => ({ id: `${cut.key}-${i}`, names: cutNames(cut), figures: [`−${formatPHP(cut.amount)}`, ...(cut.percent == null ? [] : [formatPercent(cut.percent)])], size: cut.amount, tone: "cut" })),
       ]).filter((p) => p.size > 0)
     : endToEnd([{ id: "share", names: [person.amount != null ? kept : person.seen ? NO_VALUE : HIDDEN, "Hidden"], figures: [], size: 1, tone: "bright", on: true }]);
 
@@ -187,7 +187,7 @@ export function zoomLevels(model, id) {
     ...level,
     color: department.color,
     ink: department.ink,
-    pieces: level.pieces.map((p) => ({ ...p, about: [p.kind === "unfilled" ? p.name : p.names[0], p.label, ...p.figures].filter(Boolean).join(", ") })),
+    pieces: level.pieces.map((p) => ({ ...p, about: [p.kind === "unfilled" ? p.name : p.names[0], p.label, ...(p.tone === "cut" ? p.figures.slice(0, 1) : p.figures)].filter(Boolean).join(", ") })),
   }));
 }
 

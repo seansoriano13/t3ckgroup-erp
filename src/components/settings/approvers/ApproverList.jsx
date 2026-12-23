@@ -3,6 +3,7 @@ import { ArrowUpDown, Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import PeoplePicker from "@/components/ui/PeoplePicker";
 import { Tooltip } from "@/components/ui/Tooltip";
+import WarningLine from "@/components/ui/WarningLine";
 import { APPROVER_LIST_LABELS, APPROVER_LIST_PLACES, APPROVER_LIST_WHO, idsByPlace } from "@/constants/approvers";
 import { SELECTOR_TYPES } from "@/utils/resolvePeople";
 
@@ -35,7 +36,7 @@ function Places({ listKey, members, onChange, disabled }) {
           <ArrowUpDown /> Swap places
         </Button>
       ) : (
-        <p className="text-xs text-amber-11">Both people are needed.</p>
+        <WarningLine>Both people are needed.</WarningLine>
       )}
     </div>
   );

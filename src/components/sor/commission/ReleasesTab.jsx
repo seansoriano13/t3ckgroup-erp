@@ -24,12 +24,12 @@ function NextRelease({ row }) {
   const says = row.paidOutside ? "Paid outside the app" : row.release ? releaseName(row.release) : "None yet";
   const how = row.paidOutside || !row.release ? undefined : row.onRelease ? "It is on this release." : "The release it joins if nothing changes.";
   return (
-    <>
+    <div className="min-w-0">
       <p className="text-foreground" title={how}>{says}</p>
       {waitingReasons(row).map((reason) => (
         <p key={reason} className="text-xs text-muted-foreground">{reason}</p>
       ))}
-    </>
+    </div>
   );
 }
 

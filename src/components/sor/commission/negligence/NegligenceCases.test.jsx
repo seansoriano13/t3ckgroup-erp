@@ -127,6 +127,15 @@ describe("one Negligence Case", () => {
     expect(await screen.findByText("Not found, or not yours to see")).toBeInTheDocument();
   });
 
+  it("offers a retry when it did not load", async () => {
+    vi.spyOn(AuthContext, "useAuth").mockReturnValue({ user: { id: "ana" } });
+    stubRpc("commission_negligence_case", () => { throw pgrstError("XX000", "cache lookup failed"); });
+    render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><NegligenceCase caseId="case-1" /></MemoryRouter></QueryClientProvider>);
+    expect(await screen.findByText("Couldn't load this case")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+    expect(screen.queryByText(/cache lookup/)).not.toBeInTheDocument();
+  });
+
   it("lets the person named answer once, after a question, and counts the days", async () => {
     const { calls } = await showCase("lena", { canAnswer: true });
     expect(screen.getByRole("heading", { name: "Case about you" })).toBeInTheDocument();

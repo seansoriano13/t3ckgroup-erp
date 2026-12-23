@@ -3,7 +3,7 @@ import { commissionService } from "../../../services/commissionService";
 import { formatManilaDateTime } from "../../../lib/manilaDate";
 import { holderDays } from "../../../utils/commissionHolders";
 import { formatPHP } from "../../../constants/sor";
-import { formatContractDate, formatPercent } from "./commissionView";
+import { actorName, formatContractDate, formatPercent } from "./commissionView";
 import { levelLabel } from "./negligence/negligenceView";
 
 /** "Ana Cruz 60% (until Jun 30, 2026)": the days only where the holder has some. */
@@ -42,7 +42,7 @@ export default function ChangeHistory({ opportunityId = null }) {
       <ul className="space-y-1">
         {changes.map((c) => (
           <li key={c.id} className="text-xs text-muted-foreground">
-            <span className="font-medium text-foreground">{c.actor?.name ?? "The system"}</span> · {formatManilaDateTime(c.created_at)} · {c.label}:{" "}
+            <span className="font-medium text-foreground">{actorName(c.actor)}</span> · {formatManilaDateTime(c.created_at)} · {c.label}:{" "}
             {describe(c.old_value, empty(c))} → {describe(c.new_value, empty(c))}
           </li>
         ))}

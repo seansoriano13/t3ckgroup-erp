@@ -9,6 +9,7 @@ import { Button } from "../../ui/button";
 import { Input } from "../../ui/input";
 import { SPLIT_PROJECT_TYPES, TONE, shareRoleLabel, splitRows } from "./commissionView";
 import { useCommissionSplits } from "./useCommissionDashboard";
+import { refreshCommission } from "./refreshCommission";
 import { SplitBar, Swatch, UsageRow, UsageSection } from "./parts";
 import TryFormula from "./TryFormula";
 import RatesSection from "./RatesSection";
@@ -41,9 +42,7 @@ function SplitDetail({ projectType, splits, canEdit, actorId }) {
   const save = useMutation({
     mutationFn: () => commissionService.saveSplitsForProjectType(projectType.value, roles.map((role) => ({ shareRole: role, percent: Number(values[role]) || 0 })), actorId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["commissionSplits", projectType.value] });
-      queryClient.invalidateQueries({ queryKey: ["commissionDashboard"] });
-      queryClient.invalidateQueries({ queryKey: ["commissionSorView"] });
+      refreshCommission(queryClient, "splits");
       toast.success(`${projectType.long} split updated.`);
       stopEditing();
     },

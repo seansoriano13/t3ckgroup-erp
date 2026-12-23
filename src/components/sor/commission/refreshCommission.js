@@ -8,11 +8,14 @@ const NOT_REGULAR = "commissionNotRegular";
 const WON_PROJECTS = "commissionWonProjects";
 
 /** The commission queries each kind of change can move: the one list, so no screen keeps its own. */
-// A holder moves the figures of every Draft line and person's page too: they are worked out live.
-const HOLDERS = ["commissionHolders", "commissionChanges", "commissionDashboard", "commissionSorView", WON_PROJECTS, "commissionRelease", "commissionPerson", "commissionReleaseCard", NOT_REGULAR];
+// A holder moves the figures of every Draft line and person's page too: they are worked out live. A head's place also says which scores they may open.
+const HOLDERS = ["commissionHolders", "commissionChanges", "commissionDashboard", "commissionSorView", WON_PROJECTS, "commissionRelease", "commissionPerson", "commissionReleaseCard", "commissionKpiAccess", NOT_REGULAR];
 
 /** Everything that shows a cut (#1908): a Draft's cuts are live, and a change can clear a Final Approver's yes. */
 const CUTS = ["commissionRelease", "commissionSorView", WON_PROJECTS, "commissionPerson", RELEASE_APPROVAL];
+
+/** Everything that shows a share worked out live. */
+const FIGURES = ["commissionDashboard", ...CUTS, NOT_REGULAR];
 
 const MOVED_BY = {
   // A Release Condition, or a line's approval (which is its Management Approval).
@@ -23,8 +26,11 @@ const MOVED_BY = {
   // Position Holders, or one SOR's own Department Allocation.
   holders: HOLDERS,
   positions: ["commissionPositions", ...HOLDERS],
-  // What each grade is worth moves every score that is not fixed.
-  gradePoints: ["commissionGradePoints", "commissionKpi", "commissionKpiScores", "commissionChanges"],
+  // A Commission Rate, or the split of one Project Type: every amount that is not fixed.
+  rates: ["commissionRateHistory", ...FIGURES],
+  splits: ["commissionSplits", ...FIGURES],
+  // What each grade is worth moves every score that is not fixed, and so the cuts.
+  gradePoints: ["commissionGradePoints", "commissionKpi", "commissionKpiScores", "commissionChanges", ...CUTS],
   // A Negligence Case filed, answered, withdrawn or decided (#1909), and its Approval. It holds up a release, and a decided one is a cut (#1910).
   negligence: ["negligenceCases", "negligenceCase", ["approval-engine", "negligence_case"], ...CUTS],
   negligenceRates: ["commissionNegligenceRates", "negligenceCase", "commissionChanges", ...CUTS],

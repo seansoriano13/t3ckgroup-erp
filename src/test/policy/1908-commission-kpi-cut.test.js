@@ -14,7 +14,8 @@ import { serviceClient, sql } from "./support/stack.js"
 import { MARKER, makeSor } from "./support/rows.js"
 import { approveWholeRelease, clearFinalApproval, finalYes, ok, setFinalApprovers, useCommissionSetup } from "./support/commission.js"
 import { purgeEngine } from "./support/approvalContract.js"
-import { bandsFromRows } from "../../components/sor/commission/kpiView.js"
+import { bandsFromRows } from "../../components/sor/commission/bandRows.js"
+import { KPI_TABLE } from "../../components/sor/commission/kpiView.js"
 
 const svc = () => serviceClient()
 const CYCLE = "2026-04-01"
@@ -185,7 +186,7 @@ describe("the KPI table", () => {
 
     it("takes what the form on the Formula tab sends, which leaves no gap", async () => {
         for (const rows of [[["100", "90"]], [["1", "90"]], [["90", "100"], ["89", "62.5"], ["7", "0"]]]) {
-            const { bands } = bandsFromRows(rows.map(([from, keep]) => ({ from, keep })))
+            const { bands } = bandsFromRows([...rows.map(([from, value]) => ({ from, value })), { from: "0", value: "" }], KPI_TABLE)
             await done(setBands(bands))
             expect(await run("select from_score as from, to_score as to, keep_percent::float as keep from public.commission_kpi_bands order by 1 desc")).toEqual(bands)
         }

@@ -16,10 +16,11 @@ import { Button } from "../../../ui/button";
 import ConfirmDialog from "../../../ui/ConfirmDialog";
 import { FieldBox } from "../../../ui/FieldBox";
 import PageLoading from "../../../ui/PageLoading";
+import QueryError from "../../../ui/QueryError";
 import RecordNotFound from "../../../ui/RecordNotFound";
 import { SelectField } from "../../../ui/SelectField";
 import { Textarea } from "../../../ui/textarea";
-import { formatContractDate, formatDay } from "../commissionView";
+import { actorName, formatContractDate, formatDay } from "../commissionView";
 import { refreshCommission } from "../refreshCommission";
 import { HISTORY, LEVELS, caseAbout, caseBadge, levelLabel, nextLine, outcomeLines } from "./negligenceView";
 
@@ -221,7 +222,7 @@ function Withdraw({ data }) {
  */
 export default function NegligenceCase({ caseId }) {
   const { user } = useAuth();
-  const { data, error } = useQuery({
+  const { data, error, refetch } = useQuery({
     queryKey: ["negligenceCase", caseId],
     queryFn: () => negligenceService.getCase(caseId),
     enabled: !!caseId,
@@ -229,7 +230,7 @@ export default function NegligenceCase({ caseId }) {
     refetchOnMount: "always",
     retry: false,
   });
-  if (error) return error.code === "P0002" || error.code === "22P02" ? <RecordNotFound recordType="case" /> : <Quiet>Couldn&apos;t load this case. Close it and try again.</Quiet>;
+  if (error) return error.code === "P0002" || error.code === "22P02" ? <RecordNotFound recordType="case" /> : <QueryError title="Couldn't load this case" onRetry={refetch} />;
   if (!data) return <PageLoading label="the case" />;
 
   const next = nextLine(data);
@@ -283,7 +284,7 @@ export default function NegligenceCase({ caseId }) {
         <ol className="space-y-1 text-xs text-muted-foreground">
           {data.history.map((h) => (
             <li key={`${h.action}-${h.at}`}>
-              {formatDay(h.at)} · {h.by?.name ?? "The app"} {HISTORY[h.action](h.detail)}
+              {formatDay(h.at)} · {actorName(h.by)} {HISTORY[h.action](h.detail)}
               {h.reason && `: ${h.reason}`}
             </li>
           ))}

@@ -131,24 +131,11 @@ export function payLine({ score, pay, review }) {
   return pay.keep != null ? `${row} is in the lowest row. This one pays ${pay.keep}% of each share on the ${release} release.` : `${row} is in the lowest row. ${who} what it pays.`;
 }
 
-/** The KPI table as its form edits it: the first score of each row, highest first. The last one always starts at 0. */
-export const rowsFromBands = (bands) => {
-  const above = bands.filter((b) => b.from > 0).map((b) => ({ from: String(b.from), keep: String(b.keep) }));
-  return above.length ? above : [{ from: "", keep: "" }];
+/** The KPI table for its form (bandRows, BandsEditor). The lowest row takes no percentage. */
+export const KPI_TABLE = {
+  top: 100,
+  field: "keep",
+  lowestTyped: false,
+  problems: { from: "Each row starts at a whole score from 1 to 100.", value: "Type what each row pays, from 0 to 100 percent." },
+  words: { from: "first score", value: "percent paid", verb: "pays", lowest: "both Commission Final Approvers agree on a percentage for each person." },
 };
-/** Where row `i` ends: just below the row above it. "" while that is not known. */
-export const rowEnd = (rows, i) => (i === 0 ? 100 : isWholeScore(rows[i - 1]?.from ?? "") ? Number(rows[i - 1].from) - 1 : "");
-
-/** The rows as the database takes them, or what is wrong. A row ends where the one above it starts, so there is no gap. */
-export function bandsFromRows(rows) {
-  let above = 101;
-  for (const { from, keep } of rows) {
-    if (!isWholeScore(from) || Number(from) === 0) return { problem: "Each row starts at a whole score from 1 to 100." };
-    if (Number(from) >= above) return { problem: `Each row starts below the one above it: ${from} is not below ${above}.` };
-    if (keep === "" || !(Number(keep) >= 0 && Number(keep) <= 100)) return { problem: "Type what each row pays, from 0 to 100 percent." };
-    above = Number(from);
-  }
-  return {
-    bands: [...rows.map((row, i) => ({ from: Number(row.from), to: rowEnd(rows, i), keep: Number(row.keep) })), { from: 0, to: rowEnd(rows, rows.length), keep: null }],
-  };
-}

@@ -14,7 +14,7 @@ import FinalApproval from "./FinalApproval";
 import NegligenceCharges from "./negligence/NegligenceCharges";
 import NotRegularList from "./NotRegularList";
 import OpenBeforeApproval from "./OpenBeforeApproval";
-import { RELEASE_STATUS, releaseName } from "./commissionView";
+import { RELEASE_STATUS, releaseName, roundingNote } from "./commissionView";
 import { Segmented } from "./parts";
 import ReleaseDates from "./ReleaseDates";
 import ReleaseLine from "./ReleaseLine";
@@ -64,7 +64,7 @@ function Lines({ release, focusLineId }) {
       </div>
       <NumbersStrip
         stats={[
-          { label: "To be released", value: formatPHP(release.totals.released) },
+          { label: "To be released", value: formatPHP(release.totals.released), help: roundingNote(release.totals.rounding, "pools") },
           { label: "Kept by company", value: formatPHP(release.totals.keptByCompany) },
           { label: "Not assigned", value: formatPHP(release.totals.notAssigned) },
           { label: "SORs", value: release.lineCount },

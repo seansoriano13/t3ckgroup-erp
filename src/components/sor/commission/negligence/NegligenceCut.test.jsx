@@ -78,6 +78,7 @@ describe("what a decided case did (#1910)", () => {
     ["without a rate", { state: "no_rate" }, "No amount yet: the Major rate of Operations is not typed. A Super Admin types it on the Formula tab."],
     ["at a rate of zero", { state: "lowered", percent: 0, release: MAY, people: [] }, "No amount: the Major rate of Operations is 0%."],
     ["on no release yet", { state: "not_on_release", percent: 40 }, "It takes 40% off your share on this SOR once the SOR is on a release."],
+    ["on a release from before cuts start", { state: "before_cycle", startsOn: "2027-04-01", earlierCycle: true, percent: 40, release: MAY, people: [] }, "Nothing is taken on the May 2027 release: its Commission Cycle started before Apr 1, 2027, the day cuts start. The cut comes from the next release with cuts that pays you. Without one, nothing is taken."],
     ["with no share there any more", { state: "lowered", percent: 40, release: MAY, people: [] }, "No amount: you have no share in Operations on this SOR."],
     ["after a release that paid them nothing", { state: "after_payment", percent: 40, release: MAY, people: [] }, "This SOR was already paid on the May 2027 release, which paid you nothing for it. Nothing is taken."],
   ])("%s", async (_what, outcome, text) => {

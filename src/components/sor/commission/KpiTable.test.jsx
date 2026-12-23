@@ -7,7 +7,8 @@ import { kpiScoreService } from "../../../services/kpiScoreService";
 import KpiScore from "./KpiScore";
 import KpiTableSection from "./KpiTableSection";
 import ScoresTab from "./ScoresTab";
-import { bandsFromRows, countsNote, payLine } from "./kpiView";
+import { bandsFromRows } from "./bandRows";
+import { KPI_TABLE, countsNote, payLine } from "./kpiView";
 
 // Every percentage here is made up.
 const BANDS = [{ from: 70, to: 100, keep: 90 }, { from: 30, to: 69, keep: 45 }, { from: 0, to: 29, keep: null }];
@@ -92,13 +93,14 @@ describe("the KPI table on the Formula tab", () => {
     await waitFor(() => expect(argsOf(calls, "commission_set_cut_start")).toEqual({ p_day: "2027-10-01" }));
   });
 
+  const LAST = { from: "0", value: "" };
   it.each([
-    [[{ from: "0", keep: "10" }], /from 1 to 100/],
-    [[{ from: "70.5", keep: "10" }], /from 1 to 100/],
-    [[{ from: "101", keep: "10" }], /from 1 to 100/],
-    [[{ from: "70", keep: "" }], /0 to 100 percent/],
-    [[{ from: "70", keep: "101" }], /0 to 100 percent/],
-  ])("does not take %j", (rows, says) => expect(bandsFromRows(rows).problem).toMatch(says));
+    [[{ from: "0", value: "10" }, LAST], /from 1 to 100/],
+    [[{ from: "70.5", value: "10" }, LAST], /from 1 to 100/],
+    [[{ from: "101", value: "10" }, LAST], /from 1 to 100/],
+    [[{ from: "70", value: "" }, LAST], /0 to 100 percent/],
+    [[{ from: "70", value: "101" }, LAST], /0 to 100 percent/],
+  ])("does not take %j", (rows, says) => expect(bandsFromRows(rows, KPI_TABLE).problem).toMatch(says));
 });
 
 describe("what a score pays", () => {

@@ -13,6 +13,7 @@ import ModalShell from "../../../ui/ModalShell";
 import { RequiredMark } from "../../../ui/RequiredMark";
 import { SelectField } from "../../../ui/SelectField";
 import { Textarea } from "../../../ui/textarea";
+import WarningLine from "../../../ui/WarningLine";
 import { refreshCommission } from "../refreshCommission";
 import { LEVELS } from "./negligenceView";
 
@@ -114,7 +115,7 @@ export default function FileCaseDialog({ opportunityId, departments, onClose }) 
           />
         </div>
         {form.about === EVERYONE && (
-          <p className="text-xs text-amber-11">Only when no one person is to blame. Everyone with a share there is told, and both Final Approvers have to agree.</p>
+          <WarningLine>Only when no one person is to blame. Everyone with a share there is told, and both Final Approvers have to agree.</WarningLine>
         )}
         <FieldBox label="What happened" required bare>
           <Textarea

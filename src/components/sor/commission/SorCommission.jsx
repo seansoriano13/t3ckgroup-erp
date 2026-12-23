@@ -4,11 +4,12 @@ import { ArrowRight, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "../../../context/AuthContext";
 import { Button } from "../../ui/button";
+import QueryError from "../../ui/QueryError";
 import Spinner from "../../ui/Spinner";
 import { Tooltip } from "../../ui/Tooltip";
 import { FULL_VIEW_WHO, OWN_AMOUNTS_ONLY, headNote } from "./commissionView";
 import { ReleaseConditionList } from "./ReleaseConditions";
-import { CycleFact, ReleaseDatesList, StillMissing } from "./ReleaseFacts";
+import { ReleaseDatesList, StillMissing } from "./ReleaseFacts";
 import SorPositionHolders from "./SorPositionHolders";
 import NegligenceCases from "./negligence/NegligenceCases";
 import { useSorCommission } from "./useSorCommission";
@@ -41,9 +42,10 @@ function SetUp({ opportunityId, view, viewerId }) {
 export default function SorCommission({ opportunityId, onClose }) {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const { data: view, error } = useSorCommission(opportunityId);
+  const { data: view, error, refetch } = useSorCommission(opportunityId);
 
-  if (error) return <p className="text-sm text-muted-foreground">{error.code === "42501" ? error.message : "Couldn't load the commission. Close this and try again."}</p>;
+  if (error?.code === "42501") return <p className="text-sm text-muted-foreground">You can&apos;t see the commission on this SOR.</p>;
+  if (error) return <QueryError title="Couldn't load the commission" onRetry={refetch} />;
   if (!view) return <div className="flex items-center gap-2 text-sm text-muted-foreground"><Spinner size="xs" /> Working out the commission…</div>;
 
   const { split, mine } = view;
@@ -58,9 +60,7 @@ export default function SorCommission({ opportunityId, onClose }) {
     <div className="space-y-5">
       <div className="space-y-2.5">
         <div className="flex items-start justify-between gap-4">
-          <ReleaseDatesList view={view} className="grid min-w-0 flex-1 grid-cols-2 gap-x-4 gap-y-2 sm:flex sm:flex-wrap sm:gap-x-8">
-            <CycleFact schedule={view.schedule} />
-          </ReleaseDatesList>
+          <ReleaseDatesList view={view} withCycle className="flex-1" />
           {/* The Commission page lists only SORs its reader has a share on, or all in the full view. */}
           {(split?.fullView || mine) && (
             <Button type="button" variant="outline" size="sm" onClick={openReceipt} className="shrink-0 max-sm:hidden">

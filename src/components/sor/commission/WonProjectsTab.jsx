@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { AlertCircle, Briefcase, Search } from "lucide-react";
+import { Briefcase, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { commissionService } from "../../../services/commissionService";
 import { formatPHP } from "../../../constants/sor";
@@ -8,10 +8,11 @@ import HighlightText from "../../HighlightText";
 import EmptyState from "../../ui/EmptyState";
 import { Input } from "../../ui/input";
 import PageLoading from "../../ui/PageLoading";
+import QueryError from "../../ui/QueryError";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ui/table";
 import { TablePager } from "../../ui/TablePager";
 import { Tooltip } from "../../ui/Tooltip";
-import { formatContractDate, paidIfRegular } from "./commissionView";
+import { formatContractDate, lateReason, paidIfRegular } from "./commissionView";
 import { openSorWindow } from "./openSorWindow";
 import { ReleaseName } from "./ReleaseFacts";
 
@@ -45,13 +46,13 @@ export default function WonProjectsTab() {
     return () => clearTimeout(timer);
   }, [typed]);
 
-  const { data, error, isPlaceholderData } = useQuery({
+  const { data, error, refetch, isPlaceholderData } = useQuery({
     queryKey: ["commissionWonProjects", asked],
     queryFn: () => commissionService.getWonProjects(asked),
     placeholderData: keepPreviousData,
   });
 
-  if (error) return <EmptyState icon={AlertCircle} title="Couldn't load the won projects" description={error.message} />;
+  if (error) return <QueryError title="Couldn't load the won projects" onRetry={refetch} />;
   if (!data) return <PageLoading />;
   const { rows, total, fullView } = data;
 
@@ -123,7 +124,10 @@ export default function WonProjectsTab() {
                   <TableCell className="whitespace-nowrap text-muted-foreground tabular-nums">{formatContractDate(row.contractDate)}</TableCell>
                   <TableCell className="whitespace-nowrap text-muted-foreground tabular-nums">{dateOr(row.collectedOn)}</TableCell>
                   <TableCell className="whitespace-normal text-foreground" title={row.schedule?.release && !row.schedule.onRelease ? "The release it joins if nothing changes." : undefined}>
-                    <ReleaseName schedule={row.schedule} expected />
+                    <div className="min-w-0">
+                      <ReleaseName schedule={row.schedule} expected />
+                      {lateReason(row.schedule) && <p className="text-xs font-normal text-muted-foreground">{lateReason(row.schedule)}</p>}
+                    </div>
                   </TableCell>
                   {fullView && (
                     <>

@@ -130,6 +130,14 @@ describe("the cuts", () => {
     expect(personSentence(both.model, both.start.id)[0]).toBe("You are paid ₱0.00.");
   });
 
+  it("have shorter names for a narrow box, and the percentage where the amount does not fit", () => {
+    const { model, start } = open("kiko", { settled: true, cuts: { kiko: [{ key: "negligence", percent: 20, amount: 299.25, reason: "Two crates fell" }, { key: "kpi", percent: 10, amount: 119.7, reason: "A score of 60" }] } });
+    const [, negligence, kpi] = zoomLevels(model, start.id)[3].pieces;
+    expect(negligence.names).toEqual(expect.arrayContaining(["Negligence", "Case"]));
+    expect(kpi.names).toContain("KPI");
+    expect(negligence.figures).toEqual(["−₱299.25", "20%"]);
+  });
+
   it("of a co-worker leave the picture and the words exactly as they were", () => {
     const without = open("olga", { settled: true });
     const withCuts = open("olga", { settled: true, cuts });

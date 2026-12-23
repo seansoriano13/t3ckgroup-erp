@@ -14,7 +14,8 @@ import { serviceClient, sql } from "./support/stack.js"
 import { makeSor } from "./support/rows.js"
 import { approveWholeRelease, clearFinalApproval, finalYes, ok, setFinalApprovers, useCommissionSetup } from "./support/commission.js"
 import { purgeEngine } from "./support/approvalContract.js"
-import { bandsFromRows } from "../../components/sor/commission/salesTargetView.js"
+import { bandsFromRows } from "../../components/sor/commission/bandRows.js"
+import { DEDUCTION_TABLE } from "../../components/sor/commission/salesTargetView.js"
 
 const svc = () => serviceClient()
 const YEAR = "2026-04-01"
@@ -211,8 +212,8 @@ describe("typing the deduction table", () => {
     })
 
     it("takes what the form on the Formula tab sends, which leaves no gap", async () => {
-        for (const rows of [[{ from: "0", take: "9" }], [{ from: "99", take: "0" }, { from: "0", take: "62.5" }], [{ from: "80", take: "3" }, { from: "7", take: "4" }, { from: "0", take: "100" }]]) {
-            const { bands } = bandsFromRows(rows)
+        for (const rows of [[{ from: "0", value: "9" }], [{ from: "99", value: "0" }, { from: "0", value: "62.5" }], [{ from: "80", value: "3" }, { from: "7", value: "4" }, { from: "0", value: "100" }]]) {
+            const { bands } = bandsFromRows(rows, DEDUCTION_TABLE)
             await done(setBands(bands))
             expect((await resultOf()).table).toEqual(bands)
         }

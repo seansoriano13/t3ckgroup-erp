@@ -9,7 +9,8 @@ import ChangeHistory from "./ChangeHistory";
 import OpenBeforeApproval from "./OpenBeforeApproval";
 import SalesTarget from "./SalesTarget";
 import SalesTargetSection from "./SalesTargetSection";
-import { bandsFromRows, deductionLine } from "./salesTargetView";
+import { bandsFromRows } from "./bandRows";
+import { DEDUCTION_TABLE, deductionLine } from "./salesTargetView";
 
 // Every amount and percentage here is made up.
 const BANDS = [{ from: 90, to: 99, take: 5 }, { from: 60, to: 89, take: 20 }, { from: 0, to: 59, take: 50 }];
@@ -135,13 +136,13 @@ describe("the deduction table on the Formula tab", () => {
   });
 
   it.each([
-    [[{ from: "100", take: "1" }, { from: "0", take: "1" }], /from 1 to 99/],
-    [[{ from: "0", take: "1" }, { from: "0", take: "1" }], /from 1 to 99/],
-    [[{ from: "9.5", take: "1" }, { from: "0", take: "1" }], /from 1 to 99/],
-    [[{ from: "50", take: "1" }, { from: "50", take: "1" }, { from: "0", take: "1" }], /50 is not below 50/],
-    [[{ from: "0", take: "" }], /0 to 100 percent/],
-    [[{ from: "0", take: "101" }], /0 to 100 percent/],
-  ])("does not take %j", (rows, says) => expect(bandsFromRows(rows).problem).toMatch(says));
+    [[{ from: "100", value: "1" }, { from: "0", value: "1" }], /from 1 to 99/],
+    [[{ from: "0", value: "1" }, { from: "0", value: "1" }], /from 1 to 99/],
+    [[{ from: "9.5", value: "1" }, { from: "0", value: "1" }], /from 1 to 99/],
+    [[{ from: "50", value: "1" }, { from: "50", value: "1" }, { from: "0", value: "1" }], /50 is not below 50/],
+    [[{ from: "0", value: "" }], /0 to 100 percent/],
+    [[{ from: "0", value: "101" }], /0 to 100 percent/],
+  ])("does not take %j", (rows, says) => expect(bandsFromRows(rows, DEDUCTION_TABLE).problem).toMatch(says));
 });
 
 describe("elsewhere", () => {
