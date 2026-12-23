@@ -6,16 +6,21 @@ import { buildXlsx, XLSX_MIME } from "../../supabase/functions/_shared/xlsx.js";
  */
 export { buildXlsx, XLSX_MIME };
 
+/** Hands a link to the browser as a download. */
+export function downloadLink(name, url) {
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+}
+
 /** Hands bytes to the browser as a download. */
 export function downloadBytes(filename, bytes, type) {
   const blob = new Blob([bytes], { type });
   const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
+  downloadLink(filename, url);
   URL.revokeObjectURL(url);
 }
 

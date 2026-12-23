@@ -5,9 +5,8 @@
  */
 import { randomUUID } from "node:crypto"
 import { zipStored } from "../../supabase/functions/_shared/xlsx.js"
+import { BUCKET, removeFiles, rpc } from "../../supabase/functions/_shared/yearlyRecordStore.js"
 import { SafeError, safeMessage } from "../lib/backupSettings.mjs"
-
-export const BUCKET = "yearly-records"
 
 /** The forms, in the order they are made. The names are the folders in the zips. */
 export const FORMS = [
@@ -22,19 +21,6 @@ export const FORMS = [
 
 /** A zip is cut before this size, well under the bucket's 100 MB cap and the 50 MB a project may set. */
 const PART_BYTES = 40 * 1024 * 1024
-
-async function rpc(db, fn, args) {
-  const { data, error } = await db.rpc(fn, args)
-  if (error) throw new Error(error.message)
-  return data
-}
-
-async function removeFiles(db, paths) {
-  if (!paths?.length) return
-  const { error } = await db.storage.from(BUCKET).remove(paths)
-  // Left for the next publish, which asks again.
-  if (!error) await rpc(db, "yearly_record_files_removed", { p_paths: paths })
-}
 
 /** The file a record's PDF gets: its number, and for time off (whose numbers can repeat) its id too. */
 function fileName(record, taken) {

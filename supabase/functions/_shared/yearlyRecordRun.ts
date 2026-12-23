@@ -8,8 +8,8 @@
 
 import { buildXlsx, XLSX_MIME } from "./xlsx.js";
 import { buildYearlyModule, yearlyModuleName } from "./yearlyRecord.ts";
+import { BUCKET, removeFiles, rpc } from "./yearlyRecordStore.js";
 
-export const BUCKET = "yearly-records";
 /** How long a download link works, in seconds. */
 export const LINK_SECONDS = 10 * 60;
 
@@ -26,26 +26,10 @@ export interface YearlyRecordDeps {
   next: (runId: string) => Promise<unknown>;
 }
 
-async function rpc(client: any, fn: string, args: Record<string, unknown>) {
-  const { data, error } = await client.rpc(fn, args);
-  if (error) throw new Error(error.message);
-  return data;
-}
-
-/** Removes files no record points at any more. A failure leaves them for the next publish. */
-async function removeFiles(admin: any, paths: string[] | null) {
-  if (!paths?.length) return;
-  const { error } = await admin.storage.from(BUCKET).remove(paths);
-  if (error) return console.error("yearly-record: could not remove old files", error.message);
-  await rpc(admin, "yearly_record_files_removed", { p_paths: paths });
-}
-
-/**
- * Every Excel file of the run is made. The run now waits for the PDF job (#1848,
- * scripts/yearly-record/), which needs a browser and publishes the record when done.
- */
-async function afterExcel(admin: any, runId: string) {
-  await rpc(admin, "yearly_record_excel_done", { p_run_id: runId });
+/** Removes a run's files; a refusal is only logged, the next publish asks again. */
+async function discard(admin: any, paths: string[] | null) {
+  const error = await removeFiles(admin, paths);
+  if (error) console.error("yearly-record: could not remove old files", error.message);
 }
 
 /** Makes the run's next file, then asks for the one after it. */
@@ -68,20 +52,22 @@ export async function makeNextFile(deps: Pick<YearlyRecordDeps, "admin" | "next"
       p_bytes: bytes.length,
     });
     // The run stopped while this file was being made: nothing will offer it.
-    if (more === null) await removeFiles(admin, [path]);
+    if (more === null) await discard(admin, [path]);
   } catch (error: any) {
     console.error(`yearly-record: the ${yearlyModuleName(claim.module)} file failed`, error);
     const paths = await rpc(admin, "yearly_record_fail", { p_run_id: runId, p_file_id: claim.file_id, p_error: String(error?.message ?? error) });
-    await removeFiles(admin, paths);
+    await discard(admin, paths);
     return;
   }
   if (more === true) await deps.next(runId);
   else if (more === false) {
     try {
-      await afterExcel(admin, runId);
+      // Every Excel file of the run is made. The run now waits for the PDF job (#1848,
+      // scripts/yearly-record/), which needs a browser and publishes the record when done.
+      await rpc(admin, "yearly_record_excel_done", { p_run_id: runId });
     } catch (error: any) {
       console.error("yearly-record: could not hand the run to the PDF job", error);
-      await removeFiles(admin, await rpc(admin, "yearly_record_fail", { p_run_id: runId, p_file_id: null, p_error: String(error?.message ?? error) }));
+      await discard(admin, await rpc(admin, "yearly_record_fail", { p_run_id: runId, p_file_id: null, p_error: String(error?.message ?? error) }));
     }
   }
 }

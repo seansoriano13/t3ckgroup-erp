@@ -10,7 +10,7 @@ import { SelectField } from "@/components/ui/SelectField";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { formatManilaDateTime, manilaToday } from "@/lib/manilaDate.js";
 import { yearlyRecordService } from "@/services/yearlyRecordService";
-import { downloadBytes } from "@/utils/xlsx";
+import { downloadBytes, downloadLink } from "@/utils/xlsx";
 import { zipStored } from "../../../supabase/functions/_shared/xlsx.js";
 import SettingsCard from "./SettingsCard";
 
@@ -32,16 +32,6 @@ function yearChoices() {
   const years = [];
   for (let y = thisYear; y >= FIRST_YEAR - 1; y -= 1) years.push(y);
   return { years, usual: Math.max(thisYear - 1, FIRST_YEAR) };
-}
-
-/** Hands an expiring link to the browser. The link itself names the file. */
-function openLink({ name, url }) {
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
 }
 
 /** Every file of a record in one zip, so the browser is asked once. */
@@ -194,7 +184,8 @@ export default function YearlyRecordSettings() {
   const download = useMutation({
     mutationFn: async ({ run, file }) => {
       const links = await yearlyRecordService.links(run.id, file?.id ?? null);
-      if (file) links.forEach(openLink);
+      // An expiring link names its file itself.
+      if (file) links.forEach(({ name, url }) => downloadLink(name, url));
       else await downloadZip(run.year, links);
     },
     onError: (error) => toast.error(error.message || "The download did not work."),
