@@ -11,6 +11,8 @@ import ReferenceRates from "./ReferenceRates";
 import LandedAddonDefaults from "./LandedAddonDefaults";
 import RequestUnitsSettings from "./RequestUnitsSettings";
 import RequestTypesSettings from "./RequestTypesSettings";
+import AccreditationDocumentsSettings from "./AccreditationDocumentsSettings";
+import AccreditationAccessSettings from "./AccreditationAccessSettings";
 import { IPAS_OPTION_LIST, IPAS_OPTION_LISTS, IPAS_OPTION_LIST_LABELS } from "../../constants/ipas";
 import { TRANSMITTAL_OPTION_LIST } from "../../constants/transmittals";
 import SettingsCard from "./SettingsCard";
@@ -65,6 +67,28 @@ export default function PurchasingSettings({ isSuperAdmin = false, readOnly = fa
           <IpasOptionListEditor key={list} list={list} isSuperAdmin={isSuperAdmin} />
         </div>
       </SettingsCard>
+
+      <SettingsCard
+        data-testid="accreditation-documents"
+        title="Accreditation Documents"
+        description="The papers a supplier is asked to send, by group, and what each kind of applicant must send."
+      >
+        <div className="p-4 sm:p-5">
+          <AccreditationDocumentsSettings />
+        </div>
+      </SettingsCard>
+
+      {isSuperAdmin && (
+        <SettingsCard
+          data-testid="accreditation-access"
+          title="Accreditation group access"
+          description="Who opens each group of papers, and who reviews it. Super Admins always can."
+        >
+          <div className="p-4 sm:p-5">
+            <AccreditationAccessSettings />
+          </div>
+        </SettingsCard>
+      )}
 
       <div className="grid gap-4 md:grid-cols-2">
         <NextIpasNumber isSuperAdmin={isSuperAdmin} />

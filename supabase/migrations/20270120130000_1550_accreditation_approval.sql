@@ -450,7 +450,7 @@ declare
   v_until date;
   v_dead record;
 begin
-  -- Internal: no client can call this; _accreditation_move calls it.
+  -- Internal: no client can call this; the caller function checks the actor.
   select * into v_app from accreditations where id = p_id;
 
   select p.label, f.expiry_date into v_dead
