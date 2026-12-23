@@ -180,7 +180,9 @@ as $$
   select exists (select 1 from commission_negligence_case_people where case_id = p_case_id and employee_id = p_employee_id);
 $$;
 
--- Whether a decision at this level (null = dismissed) needs both Final Approvers. With one of them named on the
+-- Whether a decision at this level (null = dismissed) needs both Final Approvers: the level that is decided counts,
+-- not the one it was filed at. So the first Final Approver alone may lower or dismiss a case filed as Critical, and
+-- the second joins only when Critical is what is decided, or for a whole department. With one of them named on the
 -- case the other decides alone, even a Critical one: only these two may decide, so there is nobody else to ask.
 create or replace function public._commission_negligence_needs_both(p_case public.commission_negligence_cases, p_level text)
 returns boolean
@@ -324,6 +326,8 @@ declare
   v_people uuid[];
   v_kept integer;
 begin
+  -- First, before the case has any lock: see the last line.
+  perform public._commission_lock_releases(false);
   select * into v_sor from sales_opportunities where id = p_opportunity_id;
   if v_actor is null or v_sor.id is null
      or not exists (select 1 from public._commission_negligence_files_for(v_sor, v_actor) f where f.department_id = p_department_id) then
@@ -365,7 +369,9 @@ begin
   values (v_case.id, 'filed', jsonb_build_object('level', p_level, 'files', v_kept, 'answerUntil', v_case.answer_until), v_actor);
   perform public._commission_negligence_tell(v_case, v_people, 'NEGLIGENCE_CASE_FILED', 'Your answer is needed',
     'A case was filed about work on ' || public._commission_negligence_sor_name(p_opportunity_id) || '. Read it and give your side by '
-      || to_char(v_case.answer_until, 'FMDD Mon YYYY') || '.', v_actor);
+      || to_char(v_case.answer_until, 'FMMon FMDD, YYYY') || '.', v_actor);
+  -- A Draft with this SOR waits for the case now (#1910), so the Final Approvers are told again once it is closed.
+  perform public._commission_release_ask();
   return v_case.id;
 end;
 $$;
@@ -427,7 +433,7 @@ begin
     raise exception 'This case was withdrawn, so there is nothing to answer.' using errcode = 'AP409';
   end if;
   if v_case.status <> 'answering' or (now() at time zone 'Asia/Manila')::date > v_case.answer_until then
-    raise exception 'The time to answer ended on %.', to_char(v_case.answer_until, 'FMDD Mon YYYY') using errcode = 'AP409';
+    raise exception 'The time to answer ended on %.', to_char(v_case.answer_until, 'FMMon FMDD, YYYY') using errcode = 'AP409';
   end if;
   if nullif(btrim(coalesce(p_answer, '')), '') is null then
     raise exception 'Write your side first.' using errcode = '22023';
@@ -452,6 +458,8 @@ declare
   v_actor uuid := public.get_employee_id();
   v_case commission_negligence_cases;
 begin
+  -- The releases before the case, the order a decision takes them.
+  perform public._commission_lock_releases(false);
   select * into v_case from commission_negligence_cases where id = p_case_id for update;
   if v_case.id is null or public._commission_negligence_reads(v_case, v_actor) is null then
     raise exception 'That case was not found.' using errcode = 'P0002';
@@ -475,6 +483,8 @@ begin
     array(select p.employee_id from commission_negligence_case_people p where p.case_id = p_case_id and p.employee_id <> v_actor),
     'NEGLIGENCE_CASE_WITHDRAWN', 'A case was withdrawn',
     'The case about work on ' || public._commission_negligence_sor_name(v_case.opportunity_id) || ' was withdrawn. You do not need to do anything.', v_actor);
+  -- It can be the last thing a Draft waits for (#1910).
+  perform public._commission_release_ask();
 end;
 $$;
 
@@ -609,24 +619,6 @@ begin
 end;
 $$;
 
--- For #1910: the decided cases that count for one person's share in one department on one SOR, oldest first.
--- A dismissed, withdrawn or undecided case is not here, and nor is a case on a whole department for someone it
--- did not name: they were never told or heard.
-create or replace function public._commission_negligence_decided(p_opportunity_id uuid, p_department_id uuid, p_employee_id uuid)
-returns table (case_id uuid, level text, happened_on date, reason text, decided_at timestamptz)
-language sql
-security definer
-stable
-set search_path = public
-as $$
-  -- No caller check by design: EXECUTE is revoked below (caller = other definers).
-  select c.id, c.first_level, c.happened_on, c.first_reason, coalesce(c.second_at, c.first_at)
-    from commission_negligence_cases c
-   where c.opportunity_id = p_opportunity_id and c.department_id = p_department_id and c.status = 'decided'
-     and public._commission_negligence_names(c.id, p_employee_id)
-   order by coalesce(c.second_at, c.first_at), c.id;
-$$;
-
 -- ---------------------------------------------------------------------------
 -- The approval type
 -- ---------------------------------------------------------------------------
@@ -711,7 +703,7 @@ begin
   end if;
   if v_case.status = 'answering' and not public._commission_negligence_open(p_record) then
     raise exception 'The person named can answer until %. The case can be decided after that, or once they have answered.',
-      to_char(v_case.answer_until, 'FMDD Mon YYYY') using errcode = '22023';
+      to_char(v_case.answer_until, 'FMMon FMDD, YYYY') using errcode = '22023';
   end if;
   if v_case.status = 'withdrawn' then
     raise exception 'This case was withdrawn.' using errcode = 'AP409';
@@ -855,7 +847,7 @@ begin
             array(select p.employee_id from commission_negligence_case_people p where p.case_id = v_case.id and p.answered_at is null),
             'NEGLIGENCE_CASE_REMINDER', 'Your answer is still needed',
             'The last day to give your side on the case about work on ' || public._commission_negligence_sor_name(v_case.opportunity_id) || ' is '
-              || case when v_case.answer_until = v_today then 'today' else 'tomorrow' end || ', ' || to_char(v_case.answer_until, 'FMDD Mon YYYY') || '.', null);
+              || case when v_case.answer_until = v_today then 'today' else 'tomorrow' end || ', ' || to_char(v_case.answer_until, 'FMMon FMDD, YYYY') || '.', null);
           insert into commission_negligence_case_events (case_id, action) values (v_case.id, 'reminded');
         end if;
       end if;
@@ -1367,8 +1359,8 @@ begin
       select e.name into v_name from public.employees e where e.id = g.employee_id;
       select t.label into v_label from public.approval_types t where t.key = p_type;
       v_range := case when g.dates[1] = g.dates[array_length(g.dates, 1)]
-                      then to_char(g.dates[1], 'FMDD Mon YYYY')
-                      else to_char(g.dates[1], 'FMDD Mon') || ' to ' || to_char(g.dates[array_length(g.dates, 1)], 'FMDD Mon YYYY') end;
+                      then to_char(g.dates[1], 'FMMon FMDD, YYYY')
+                      else to_char(g.dates[1], 'FMDD Mon') || ' to ' || to_char(g.dates[array_length(g.dates, 1)], 'FMMon FMDD, YYYY') end;
       return jsonb_build_object(
         'noun', v_label,
         'ref', v_range,
@@ -1738,7 +1730,6 @@ revoke execute on function
   public._commission_negligence_open(uuid),
   public._commission_negligence_person(uuid),
   public._commission_negligence_files(uuid, text, uuid),
-  public._commission_negligence_decided(uuid, uuid, uuid),
   public._approval_negligence_case_describe(uuid),
   public._approval_negligence_case_card(uuid),
   public._approval_negligence_case_before_answer(uuid, uuid, text),

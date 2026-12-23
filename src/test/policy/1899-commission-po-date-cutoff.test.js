@@ -182,7 +182,7 @@ describe("moving a Draft's cut-off", () => {
         expect(await state()).toEqual(["in_release", "removed", "removed", undefined, undefined])
         const left = await events(id, "left")
         expect(left.map((e) => e.opportunity_id).sort()).toEqual([last, next].sort())
-        for (const e of left) expect(e).toMatchObject({ reason: "The cut-off changed from May 1, 2028 to April 29, 2028.", actor_id: ids.superAdmin })
+        for (const e of left) expect(e).toMatchObject({ reason: "The cut-off changed from May 1, 2028 to Apr 29, 2028.", actor_id: ids.superAdmin })
 
         expect(await events(id, "cutoff_changed")).toMatchObject([
             { detail: { oldCutoff: "2028-04-30", newCutoff: "2028-05-01" }, actor_id: ids.checkByTwo },
@@ -308,9 +308,42 @@ describe("which release an SOR waits for", () => {
         await approve(await make("may", 2028))
         const sorId = await sor("2028-01-10")
         await done(tick("full_collection", sorId, "2028-04-20"))
-        expect(await waits(sorId)).toEqual({ release: ["november", 2028, null], waiting: ["conditions"], lateFor: null, onRelease: false })
+        expect(await waits(sorId)).toEqual({ release: ["november", 2028, null], waiting: ["conditions", "release_closed"], lateFor: ["may", 2028, "2028-04-30"], onRelease: false })
         await approve(await make("november", 2028))
         expect((await waits(sorId)).release).toEqual(["may", 2029, null])
+    })
+
+    it("says so when its own release was Approved before its cut-off, collected or not (#1898)", async () => {
+        const id = await make("november", 2028)
+        await approve(id)
+        const late = { release: ["may", 2029, null], lateFor: ["november", 2028, "2028-10-31"], onRelease: false }
+        expect(await waits(await readySor("2028-08-20", "2028-10-31"))).toEqual({ ...late, waiting: ["release_closed"] })
+        // Collected after the cut-off: that is the reason, not the approval.
+        expect(await waits(await readySor("2028-08-20", "2028-11-01"))).toEqual({ ...late, waiting: ["collected_late"] })
+        // Not collected yet, so as if it were collected today.
+        expect(await waits(await sor("2028-08-20"))).toEqual({ ...late, waiting: ["conditions", "release_closed"] })
+        // The next cycle has its own release.
+        expect((await waits(await readySor("2028-10-01", "2028-10-31"))).waiting).toEqual(["cycle"])
+        // Whoever reads the list of won projects or the SOR's commission reads it too.
+        const mine = await readySor("2028-09-01", "2028-10-20")
+        const { rows } = await done(call("ordinary", "commission_won_projects", {}))
+        expect(rows.find((r) => r.id === mine).schedule).toMatchObject({ waiting: ["release_closed"], lateFor: { kind: "november", year: 2028 } })
+    })
+
+    it("tells the Final Approvers while the cut-off has not passed", async () => {
+        const id = await make("november", 2028)
+        const { rows: [{ d }] } = await sql().query("select ((now() at time zone 'Asia/Manila')::date)::text as d")
+        // The table itself takes no cut-off before the cycle's end, so the whole cycle moves to the past.
+        const cutoffAt = async (days) => {
+            await sql().query("update public.commission_releases set coverage_start = $2::date - 200, coverage_end = $2::date - 30, collection_cutoff = $2::date + $3::integer where id = $1", [id, d, days])
+            return (await release(id)).finalApproval.beforeCutoff
+        }
+        expect(await cutoffAt(1)).toBe(true)
+        expect(await cutoffAt(0)).toBe(true)
+        expect(await cutoffAt(-1)).toBe(false)
+        await cutoffAt(5)
+        await approve(id)
+        expect((await release(id)).finalApproval.beforeCutoff).toBe(false)
     })
 
     it("sends a held-back SOR to the release after the Draft", async () => {

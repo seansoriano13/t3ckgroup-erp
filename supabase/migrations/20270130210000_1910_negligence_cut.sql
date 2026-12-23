@@ -14,10 +14,15 @@
 -- pays this person anything is approved. That one takes it off their total there, after every percentage and after
 -- the Regular rule, down to zero; the rest is dropped. Someone no later release pays is charged nothing. It is not
 -- a cut of a share, so it is not in the figures of a line: it sits beside the lines, per person and release.
---   Over a release: the pools = released + kept by the company + not assigned, and the charges are in "kept".
+--   Over a release: the pools = released + kept by the company + not assigned + rounding, and the charges are in "kept".
 --
--- THE START: only the day of the fault counts, not the cycle of the release. Before _commission_cuts_start() a
--- case lowers nothing, on any release.
+-- THE START: a case lowers something only where both the day of the fault and the start of the release's Commission
+-- Cycle are on or after _commission_cuts_start(), the same for the cut on its SOR and for the release that takes a
+-- charge. So a fault after that day on an SOR paid from a release of an earlier cycle cuts nothing there, whenever the
+-- case is decided: it leaves a charge, and the person's next release that has cuts takes it.
+--
+-- WHO DECIDES (#1909): the level that is decided says who has to agree, not the one it was filed at. The first Final
+-- Approver alone may lower or dismiss a case filed as Critical; the second joins when it is decided as Critical.
 --
 -- WHAT IS FIXED by _commission_release_finalise: the cases and rates used (cut_inputs.negligence), the cuts in the
 -- lines, and the charges it took with their percentage and amounts. A case or a rate that changes the cuts or the
@@ -68,20 +73,21 @@ comment on table public.commission_negligence_charges is
 alter table public.commission_negligence_charges enable row level security;
 revoke all on public.commission_negligence_charges from public, anon, authenticated;
 
--- sales_target and sales_target_bands are for #1911, which adds the same list.
+-- Every subject of #1898, in each file that sets this list: running one file again never takes a later one's away.
 alter table public.commission_change_log drop constraint if exists commission_change_log_subject_check;
 alter table public.commission_change_log add constraint commission_change_log_subject_check
   check (subject in ('position_holders', 'sor_departments', 'manager_position', 'grade_points', 'kpi_bands', 'cut_start',
                      'negligence_rates', 'sales_target', 'sales_target_bands'));
 
+-- And every action.
 alter table public.commission_release_events drop constraint if exists commission_release_events_action_check;
 alter table public.commission_release_events add constraint commission_release_events_action_check
   check (action in ('created', 'joined', 'left', 'adjustment_set', 'adjustment_removed', 'adjustment_carried', 'held_back', 'paid_outside',
                     'approved', 'approval_cleared', 'release_approved', 'released', 'cutoff_changed', 'final_approved', 'final_approval_cleared',
                     'negligence_taken'));
 
--- The rates of one Commission Department: [{ "level": "minor", "percent": 1 }, ...]. Super Admin only. A level
--- with no percentage, or left out, is not typed.
+-- The rates of one Commission Department: a list with a level and a percent each. Super Admin only. A level with no
+-- percentage, or left out, is not typed.
 create or replace function public.commission_set_negligence_rates(p_department_id uuid, p_rates jsonb)
 returns void
 language plpgsql
@@ -159,7 +165,7 @@ $$;
 
 -- { cases: [{ id, opportunityId, departmentId, department, wholeDepartment, employeeId, level, happenedOn, reason,
 --             decidedAt, percent }] }, in the order they were decided: those that count on the SORs of the release.
--- percent: the rate in use, null while it is not typed. null where there is none.
+-- percent: the rate in use, null while it is not typed. null where there is none, and on a release that has no cuts.
 create or replace function public._commission_inputs_negligence(p_release_id uuid, p_people uuid[])
 returns jsonb
 language sql
@@ -174,6 +180,7 @@ as $$
            'decidedAt', coalesce(k.second_at, k.first_at), 'percent', r.percent)
          order by coalesce(k.second_at, k.first_at), k.id)) end
     from commission_release_lines l
+    join commission_releases this on this.id = l.release_id and public._commission_cuts_apply(this)
     join commission_negligence_cases k on k.opportunity_id = l.opportunity_id and k.status = 'decided' and k.happened_on >= public._commission_cuts_start()
     join commission_departments d on d.id = k.department_id
     left join commission_negligence_rates r on r.department_id = k.department_id and r.level = k.first_level
@@ -274,7 +281,8 @@ as $$
               and ((c->>'wholeDepartment')::boolean or (c->>'employeeId')::uuid = any (p_people))
            union
            select c.level, c.department from public._commission_negligence_charges_of(p_people) c
-            where c.release_id is null and c.counts and c.percent is null) x
+            where c.release_id is null and c.counts and c.percent is null
+              and exists (select 1 from commission_releases r where r.id = p_release_id and public._commission_cuts_apply(r))) x
     order by x.department, x.level);
 $$;
 
@@ -291,7 +299,8 @@ as $$
 $$;
 
 -- The charges of one release: those it took, or for a Draft those it would take, where p_paid is what each person
--- gets on its lines (_commission_lines_paid). Someone it pays nothing keeps theirs for a later release.
+-- gets on its lines (_commission_lines_paid). Someone it pays nothing keeps theirs for a later release, and so does
+-- everyone on a release that has no cuts.
 create or replace function public._commission_release_charges(p_release_id uuid, p_paid jsonb default '{}')
 returns table (case_id uuid, employee_id uuid, opportunity_id uuid, paid_release_id uuid, percent numeric, reason text,
                decided_at timestamptz, amount numeric, taken numeric)
@@ -310,7 +319,7 @@ as $$
             from public._commission_negligence_charges_of(array(select k::uuid from jsonb_object_keys(p_paid) k)) w
            where w.release_id is null and w.amount is not null) c
    where (p_paid->>(c.employee_id::text))::numeric > 0
-     and exists (select 1 from commission_releases r where r.id = p_release_id and r.status = 'draft');
+     and exists (select 1 from commission_releases r where r.id = p_release_id and r.status = 'draft' and public._commission_cuts_apply(r));
 $$;
 
 -- As a release shows them. employee is left out of the person's own card.
@@ -331,9 +340,9 @@ as $$
    where c.amount > 0 and (p_employee_id is null or c.employee_id = p_employee_id);
 $$;
 
--- A case was decided. Where its SOR is on an Approved or Released release, each person it covers who was paid for
--- those shares gets a charge. Anywhere else the chain reads it, and a first yes on the Draft is asked again.
-create or replace function public._commission_negligence_took_effect(p_case public.commission_negligence_cases)
+-- Where the SOR of a decided case is on an Approved or Released release, each person it covers who was paid for those
+-- shares gets a charge.
+create or replace function public._commission_negligence_leave_charges(p_case public.commission_negligence_cases)
 returns void
 language plpgsql
 set search_path = public
@@ -353,14 +362,28 @@ begin
    group by e.id, l.release_id
   having round(sum((x->>'paid')::numeric), 2) > 0
   on conflict do nothing;
+end;
+$$;
+
+-- A case was decided. On an SOR that is paid it leaves charges. Anywhere else the chain reads it, and a first yes on
+-- the Draft is asked again.
+create or replace function public._commission_negligence_took_effect(p_case public.commission_negligence_cases)
+returns void
+language plpgsql
+set search_path = public
+as $$
+begin
+  perform public._commission_negligence_leave_charges(p_case);
   perform public._commission_release_cuts_moved('A Negligence Case on ' || public._commission_negligence_sor_name(p_case.opportunity_id) || ' was decided.');
 end;
 $$;
 
 -- What a decided case did, for one reader:
 --   { state, startsOn | release, percent?, people?: [{ employee, amount, taken?, release? }] }
--- state: before_start; paid_outside; not_on_release; no_rate; lowered (on the SOR's own release); after_payment
--- (that release was approved before the decision). people is there only for who may see amounts: the full view
+-- state: before_start; paid_outside; not_on_release; no_rate; lowered (on the SOR's own release); before_cycle (that
+-- release is a Draft of a cycle from before cuts start, so it takes nothing); after_payment (that release is approved
+-- and did not take it: it was decided later, or, with earlierCycle, the release has no cuts). startsOn comes with
+-- before_start, before_cycle and earlierCycle. people is there only for who may see amounts: the full view
 -- and the head of that department on that SOR see everyone, the person sees themselves. HR gets no people.
 create or replace function public._commission_negligence_outcome(p_case public.commission_negligence_cases, p_viewer uuid)
 returns jsonb
@@ -375,6 +398,7 @@ declare
   v_rate numeric := (select r.percent from commission_negligence_rates r where r.department_id = p_case.department_id and r.level = p_case.first_level);
   v_result jsonb;
   v_people jsonb;
+  v_earlier boolean;
   v_all boolean := public._commission_full_view(p_viewer) or exists (
     select 1 from sales_opportunities o cross join lateral public._commission_sor_levels(o, p_viewer) l
      where o.id = p_case.opportunity_id and l.department_id = p_case.department_id and l.is_head);
@@ -393,9 +417,11 @@ begin
   elsif v_line.status = 'paid_outside' then
     return jsonb_build_object('state', 'paid_outside');
   end if;
+  v_earlier := v_release.id is not null and not public._commission_cuts_apply(v_release);
   v_result := case when v_rate is null then '{}'::jsonb else jsonb_build_object('percent', v_rate) end
     || case when v_release.id is null then '{}'::jsonb
-            else jsonb_build_object('release', jsonb_build_object('kind', v_release.kind, 'year', v_release.year, 'status', v_release.status)) end;
+            else jsonb_build_object('release', jsonb_build_object('kind', v_release.kind, 'year', v_release.year, 'status', v_release.status)) end
+    || case when v_earlier then jsonb_build_object('earlierCycle', true, 'startsOn', public._commission_cuts_start()) else '{}'::jsonb end;
 
   if v_release.status <> 'draft' and v_used is null then
     select coalesce(jsonb_agg(jsonb_build_object('employee', jsonb_build_object('id', e.id, 'name', e.name), 'amount', c.amount)
@@ -409,6 +435,8 @@ begin
      where c.case_id = p_case.id and (v_all or c.employee_id = p_viewer);
     v_result := v_result || jsonb_build_object('state', case when v_rate is null and not exists (
       select 1 from commission_negligence_charges h where h.case_id = p_case.id and h.release_id is not null) then 'no_rate' else 'after_payment' end);
+  elsif v_earlier then
+    v_result := v_result || jsonb_build_object('state', 'before_cycle');
   elsif v_rate is null then
     v_result := v_result || jsonb_build_object('state', 'no_rate');
   elsif v_release.id is null then
@@ -427,9 +455,6 @@ begin
                           then jsonb_build_object('people', v_people) else '{}'::jsonb end;
 end;
 $$;
-
--- For #1910 until now, and nobody's any more: it left out who a case on a whole department did not name.
-drop function if exists public._commission_negligence_decided(uuid, uuid, uuid);
 
 -- What is there already, with the charges. ------------------------------------------------------------------
 -- Each starts from its current text; only the lines about a Negligence Case are new.
@@ -508,6 +533,13 @@ begin
     from taken t;
 
   update commission_releases set status = 'approved', approved_by = p_actor, approved_at = now(), cut_inputs = v_inputs where id = p_release_id;
+  -- A release that has no cuts pays the shares of a decided case in full: what it would have taken there waits for the
+  -- person's next release that has them.
+  perform public._commission_negligence_leave_charges(k)
+     from commission_negligence_cases k
+     join commission_release_lines l on l.opportunity_id = k.opportunity_id and l.release_id = p_release_id and l.status = 'in_release'
+     join commission_releases r on r.id = p_release_id and not public._commission_cuts_apply(r)
+    where k.status = 'decided';
   perform public._approval_commission_release_log_yes(p_release_id, p_actor);
   insert into commission_release_events (release_id, action, detail, actor_id)
   values (p_release_id, 'release_approved', jsonb_build_object('approvers', v_approvers, 'notRegular', v_not_regular), p_actor);
@@ -540,7 +572,6 @@ as $$
            'clientName', s.f->>'clientName',
            'parts', (select coalesce(jsonb_agg(part - 'amount' - 'positionId' - 'paid' - 'cuts'), '[]'::jsonb)
                        from jsonb_array_elements(s.p->'parts') as part),
-           'adjustedPercent', s.p->'adjustment'->'percent',
            'share', round((s.p->>'amount')::numeric, 2),
            'cuts', public._commission_cuts_shown(s.p->'cuts'),
            'amount', s.amount
@@ -572,7 +603,7 @@ begin
     raise exception 'That Commission Release was not found.' using errcode = 'P0002';
   end if;
 
-  if v_release.status = 'draft' and public._commission_kpi_cuts_apply(v_release) then
+  if v_release.status = 'draft' and public._commission_cuts_apply(v_release) then
     -- Fixes the scores that are due, as opening a score does (#1907). This is why it is volatile.
     perform public._commission_kpi_settle(v_release.coverage_start);
   end if;
@@ -635,10 +666,11 @@ begin
     'proofUrl', v_release.proof_url,
     'lines', v_lines,
     'charges', public._commission_charges_shown(p_release_id, v_paid, null),
-    -- Released + kept by the company + not assigned = the pools of its SORs.
-    'totals', (select jsonb_build_object('released', x.released - c.taken, 'keptByCompany', x.kept + c.taken, 'notAssigned', x.unassigned)
+    -- Released + kept by the company + not assigned + rounding = the pools of its SORs.
+    'totals', (select jsonb_build_object('released', x.released - c.taken, 'keptByCompany', x.kept + c.taken, 'notAssigned', x.unassigned, 'rounding', x.rounding)
                  from (select coalesce(sum((l->>'releaseAmount')::numeric), 0) as released, coalesce(sum((l->>'keptByCompany')::numeric), 0) as kept,
-                              coalesce(sum((l->>'unassignedAmount')::numeric), 0) as unassigned
+                              coalesce(sum((l->>'unassignedAmount')::numeric), 0) as unassigned,
+                              coalesce(sum((l->>'rounding')::numeric), 0) as rounding
                          from jsonb_array_elements(v_lines) l where l->>'status' = 'in_release') x
                 cross join (select coalesce(sum(k.taken), 0) as taken from public._commission_release_charges(p_release_id, v_paid) k) c));
 end;
@@ -820,7 +852,7 @@ begin
   end if;
   if v_case.status = 'answering' and not public._commission_negligence_open(p_record) then
     raise exception 'The person named can answer until %. The case can be decided after that, or once they have answered.',
-      to_char(v_case.answer_until, 'FMDD Mon YYYY') using errcode = '22023';
+      to_char(v_case.answer_until, 'FMMon FMDD, YYYY') using errcode = '22023';
   end if;
   if v_case.status = 'withdrawn' then
     raise exception 'This case was withdrawn.' using errcode = 'AP409';
@@ -905,6 +937,9 @@ begin
   end if;
   if v_case.status = 'decided' then
     perform public._commission_negligence_took_effect(v_case);
+  elsif v_case.status = 'dismissed' then
+    -- It can be the last thing a Draft waits for.
+    perform public._commission_release_ask();
   end if;
 end;
 $$;
@@ -986,7 +1021,7 @@ begin
      where p.pronamespace = 'public'::regnamespace
        and p.proname in ('_commission_negligence_rates_of', '_commission_negligence_reason', '_commission_inputs_negligence', '_commission_cut_negligence',
                          '_commission_blockers_negligence', '_commission_negligence_charges_of', '_commission_lines_paid', '_commission_release_charges',
-                         '_commission_charges_shown', '_commission_negligence_took_effect', '_commission_negligence_outcome',
+                         '_commission_charges_shown', '_commission_negligence_leave_charges', '_commission_negligence_took_effect', '_commission_negligence_outcome',
                          '_commission_release_cut_state', '_commission_release_finalise', '_commission_release_amounts',
                          '_approval_negligence_case_before_answer', '_approval_negligence_case_apply')
   loop

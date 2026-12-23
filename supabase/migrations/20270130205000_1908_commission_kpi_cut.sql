@@ -6,12 +6,12 @@
 -- sales_target, negligence, adjustment. Each takes its percentage off the exact amount the one before left, so
 -- cuts are never added up. A person's amount is rounded once, at the end. The amount shown for a cut is the
 -- difference of the rounded running total, so share - cuts = paid, and released + kept by the company + not
--- assigned = the pool, to the centavo. Whoever is not Regular loses the rest last (#1902).
+-- assigned + rounding = the pool, to the centavo. Whoever is not Regular loses the rest last (#1902).
 -- Each kind of cut has three small functions, and nothing else knows about it:
 --   _commission_inputs_<kind>(release, people)   what it is worked out from, once per release. Kept on Approval.
 --   _commission_cut_<kind>(release, sor, employee, department, is_sales, inputs)   the steps for one share.
 --   _commission_blockers_<kind>(release, people, inputs)   what has to be settled before the final approval.
--- Those of sales_target and negligence are empty here: #1911 and #1910 replace them. Whatever changes a cut takes
+-- Those of sales_target and negligence are empty until #1911 and #1910 replace them. Whatever changes a cut takes
 -- _commission_lock_releases(false) first and ends with _commission_release_cuts_moved(why).
 --
 -- WHEN IT IS FIXED. The cuts of a Draft are live, also on a line Management already approved: that copy keeps
@@ -86,8 +86,10 @@ alter table public.commission_kpi_events add constraint commission_kpi_events_ac
   check (action in ('typed', 'changed', 'questioned', 'answered', 'fixed', 'keep_proposed', 'keep_agreed', 'keep_decided'));
 
 alter table public.commission_change_log drop constraint if exists commission_change_log_subject_check;
+-- Every subject of #1898, in each file that sets this list: running one file again never takes a later one's away.
 alter table public.commission_change_log add constraint commission_change_log_subject_check
-  check (subject in ('position_holders', 'sor_departments', 'manager_position', 'grade_points', 'kpi_bands', 'cut_start'));
+  check (subject in ('position_holders', 'sor_departments', 'manager_position', 'grade_points', 'kpi_bands', 'cut_start',
+                     'negligence_rates', 'sales_target', 'sales_target_bands'));
 
 alter table public.commission_releases add column if not exists cut_inputs jsonb;
 comment on column public.commission_releases.cut_inputs is
@@ -100,8 +102,9 @@ stable
 set search_path = public
 as $$ select s.starts_on from commission_cut_start s $$;
 
--- Whether KPI cuts apply to this release. The catch-up has no cycle, so no score.
-create or replace function public._commission_kpi_cuts_apply(p_release public.commission_releases)
+-- Whether KPI cuts and Negligence Cases count on this release: its Commission Cycle starts on or after the day cuts
+-- start. The catch-up has no cycle.
+create or replace function public._commission_cuts_apply(p_release public.commission_releases)
 returns boolean
 language sql
 stable
@@ -109,6 +112,32 @@ set search_path = public
 as $$
   select coalesce(p_release.kind <> 'catch_up' and p_release.coverage_start >= public._commission_cuts_start(), false);
 $$;
+
+-- The three functions of the two kinds of cut that come later: empty, and made only while there are none, so that
+-- running this file again leaves #1910's and #1911's as they are.
+do $do$
+declare
+  v_kind text;
+begin
+  foreach v_kind in array array['sales_target', 'negligence'] loop
+    if to_regprocedure(format('public._commission_inputs_%s(uuid, uuid[])', v_kind)) is null then
+      execute format($f$create function public._commission_inputs_%s(p_release_id uuid, p_people uuid[])
+        returns jsonb language sql stable set search_path = public as $$ select null::jsonb $$$f$, v_kind);
+    end if;
+    if to_regprocedure(format('public._commission_cut_%s(uuid, uuid, uuid, uuid, boolean, jsonb)', v_kind)) is null then
+      execute format($f$create function public._commission_cut_%s(
+          p_release_id uuid, p_opportunity_id uuid, p_employee_id uuid, p_department_id uuid, p_is_sales boolean, p_inputs jsonb)
+        returns table (percent numeric, reason text, detail jsonb)
+        language sql stable set search_path = public as $$ select null::numeric, null::text, null::jsonb where false $$$f$, v_kind);
+    end if;
+    if to_regprocedure(format('public._commission_blockers_%s(uuid, uuid[], jsonb)', v_kind)) is null then
+      execute format($f$create function public._commission_blockers_%s(p_release_id uuid, p_people uuid[], p_inputs jsonb)
+        returns table (kind text, employee_id uuid, opportunity_id uuid, message text)
+        language sql stable set search_path = public as $$ select null::text, null::uuid, null::uuid, null::text where false $$$f$, v_kind);
+    end if;
+  end loop;
+end;
+$do$;
 
 -- KPI: what it is worked out from. --------------------------------------------------------------------------
 
@@ -152,25 +181,8 @@ as $$
                left join commission_kpi_bands b on s.score between b.from_score and b.to_score
                left join commission_kpi_reviews v on b.from_score = 0 and v.employee_id = s.employee_id and v.cycle_start = r.coverage_start and v.score = s.score), '{}'::jsonb))
     from commission_releases r
-   where r.id = p_release_id and public._commission_kpi_cuts_apply(r);
+   where r.id = p_release_id and public._commission_cuts_apply(r);
 $$;
-
--- For #1911: what the Sales Target Deduction of this release is worked out from (the target, the result, the row
--- of its table), or null where the release has none.
-create or replace function public._commission_inputs_sales_target(p_release_id uuid, p_people uuid[])
-returns jsonb
-language sql
-stable
-set search_path = public
-as $$ select null::jsonb $$;
-
--- For #1910: the decided Negligence Cases that count on this release and the rates in use, or null.
-create or replace function public._commission_inputs_negligence(p_release_id uuid, p_people uuid[])
-returns jsonb
-language sql
-stable
-set search_path = public
-as $$ select null::jsonb $$;
 
 -- Everything the cuts of a release are worked out from, for these people: one key per kind of cut. Read once per
 -- release, not per share. A kind with none has no key. The final approval keeps it in commission_releases.cut_inputs.
@@ -209,22 +221,6 @@ as $$
     from (select p_inputs->'people'->(p_employee_id::text) as person) k
    where k.person->>'keep' is not null;
 $$;
-
-create or replace function public._commission_cut_sales_target(
-  p_release_id uuid, p_opportunity_id uuid, p_employee_id uuid, p_department_id uuid, p_is_sales boolean, p_inputs jsonb)
-returns table (percent numeric, reason text, detail jsonb)
-language sql
-stable
-set search_path = public
-as $$ select null::numeric, null::text, null::jsonb where false $$;
-
-create or replace function public._commission_cut_negligence(
-  p_release_id uuid, p_opportunity_id uuid, p_employee_id uuid, p_department_id uuid, p_is_sales boolean, p_inputs jsonb)
-returns table (percent numeric, reason text, detail jsonb)
-language sql
-stable
-set search_path = public
-as $$ select null::numeric, null::text, null::jsonb where false $$;
 
 -- What Management typed on the line. It cannot change once the line is approved.
 create or replace function public._commission_cut_adjustment(
@@ -468,22 +464,6 @@ as $$
            where waits is not null and waits <> 'grade_points' order by person.name, person.id) p;
 $$;
 
--- For #1911: no target or no deduction table typed for a release that needs one.
-create or replace function public._commission_blockers_sales_target(p_release_id uuid, p_people uuid[], p_inputs jsonb)
-returns table (kind text, employee_id uuid, opportunity_id uuid, message text)
-language sql
-stable
-set search_path = public
-as $$ select null::text, null::uuid, null::uuid, null::text where false $$;
-
--- For #1910: a case that is still open on one of the release's SORs, or a rate that is not typed.
-create or replace function public._commission_blockers_negligence(p_release_id uuid, p_people uuid[], p_inputs jsonb)
-returns table (kind text, employee_id uuid, opportunity_id uuid, message text)
-language sql
-stable
-set search_path = public
-as $$ select null::text, null::uuid, null::uuid, null::text where false $$;
-
 -- The one list of what holds up the final approval of a release. p_people: everyone with a share on its lines.
 create or replace function public._commission_release_blockers(p_release_id uuid, p_people uuid[])
 returns table (kind text, employee_id uuid, opportunity_id uuid, message text)
@@ -513,6 +493,33 @@ as $$
   select array(select distinct (p->'employee'->>'id')::uuid
                  from commission_release_lines l cross join lateral jsonb_array_elements(l.approved_figures->'people') p
                 where l.release_id = p_release_id and l.status = 'in_release' and jsonb_array_length(p->'parts') > 0);
+$$;
+
+-- As in 1901, and nothing the cuts need is open either: only then are the Final Approvers told. Volatile: it fixes the
+-- scores that are due first, as whatever reads them does, so one nobody opened yet holds nothing up.
+create or replace function public._commission_release_is_ready(p_release_id uuid)
+returns boolean
+language plpgsql
+volatile security definer
+set search_path = public
+as $$
+-- No caller check by design: EXECUTE is revoked below (caller = other definers).
+declare
+  v_release commission_releases;
+  v_people uuid[];
+begin
+  -- What is open is worked out only once no line waits.
+  if public._commission_release_waiting(p_release_id) > 0
+     or not coalesce((public._approval_commission_release_card(p_release_id)->>'listable')::boolean, false) then
+    return false;
+  end if;
+  select * into v_release from commission_releases where id = p_release_id;
+  v_people := public._commission_release_people(p_release_id);
+  if public._commission_cuts_apply(v_release) then
+    perform public._commission_kpi_settle(v_release.coverage_start, v_people);
+  end if;
+  return not exists (select 1 from public._commission_release_blockers(p_release_id, v_people));
+end;
 $$;
 
 -- A yes covers the cuts it was given for. -------------------------------------------------------------------
@@ -549,7 +556,8 @@ as $$
 $$;
 
 -- To be called last by whatever changed something a cut is worked out from. A first yes on the Draft that was
--- given for other cuts is cleared, with the reason in the release's history, and both are asked again.
+-- given for other cuts is cleared, with the reason in the release's history, and both are asked again. It also tells
+-- them when the Draft waited for just this.
 create or replace function public._commission_release_cuts_moved(p_reason text)
 returns void
 language plpgsql
@@ -561,13 +569,15 @@ begin
   if v_draft is not null and cardinality(public._commission_release_stale_yeses(v_draft)) > 0 then
     perform public._approval_commission_release_changed(v_draft, p_reason);
   end if;
+  perform public._commission_release_ask();
 end;
 $$;
 
 -- Typing the settings. --------------------------------------------------------------------------------------
 
--- Sets the whole KPI table at once: [{ "from": 0, "to": 9, "keep": null }, ...]. Super Admin only. Each score
--- from 0 to 100 is in exactly one row. The row that holds 0 takes no percentage.
+-- Sets the whole KPI table at once: a list of rows, each with from and to (the first and last score it is for) and
+-- keep (the percentage a person keeps). Super Admin only. Each score from 0 to 100 is in exactly one row. The row that
+-- holds 0 takes no percentage: its keep is null.
 create or replace function public.commission_set_kpi_bands(p_bands jsonb)
 returns void
 language plpgsql
@@ -849,16 +859,18 @@ $$;
 -- What is there already, reading the chain. ------------------------------------------------------------------
 -- Each starts from its current text; only the lines about cuts are new.
 
--- #1902's, and now the centavo by which the rounded shares of a fully assigned pool differ from the pool is with
--- the company too: released + kept + not assigned is the pool, always.
+-- #1902's, and now with rounding: the centavo or so by which shares that are each rounded differ from the rounded
+-- pool, more or less. It is nobody's cut, so it is not in keptByCompany, which is never below zero:
+-- released + kept + not assigned + rounding is the pool, always.
 create or replace function public._commission_figures_added_up(p_figures jsonb)
 returns jsonb
 language sql
 immutable
 set search_path = public
 as $$
-  select p_figures || jsonb_build_object('releaseAmount', s.released, 'keptByCompany',
-           coalesce(round((p_figures->>'commissionPool')::numeric, 2) - (p_figures->>'unassignedAmount')::numeric, s.shares) - s.released)
+  select p_figures || jsonb_build_object('releaseAmount', s.released, 'keptByCompany', s.shares - s.released,
+           'unassignedAmount', greatest((p_figures->>'unassignedAmount')::numeric, 0),
+           'rounding', coalesce(round((p_figures->>'commissionPool')::numeric, 2) - greatest((p_figures->>'unassignedAmount')::numeric, 0) - s.shares, 0))
     from (select coalesce(sum((p->>'amount')::numeric), 0) as shares,
                  coalesce(sum((p->>'releaseAmount')::numeric), 0) as released
             from jsonb_array_elements(p_figures->'people') p) s;
@@ -922,7 +934,7 @@ stable
 set search_path = public
 as $$
   select to_jsonb(p_release) - array['status', 'created_by', 'created_at', 'approved_by', 'approved_at',
-                                     'released_by', 'released_at', 'released_on', 'reference_no', 'proof_url', 'cut_inputs'];
+                                     'released_by', 'released_at', 'released_on', 'reference_no', 'proof_url', 'asked_at', 'cut_inputs'];
 $$;
 
 -- With the cut figures, once every line is approved: before that nobody can approve the release.
@@ -988,7 +1000,7 @@ begin
     raise exception 'Lines still waiting: %. Approve, hold back or mark each one paid outside the app first.', v_waiting
       using errcode = '22023';
   end if;
-  if public._commission_kpi_cuts_apply(v_release) then
+  if public._commission_cuts_apply(v_release) then
     -- Scores that are due and were not fixed by the daily job yet.
     perform public._commission_kpi_settle(v_release.coverage_start);
   end if;
@@ -1092,7 +1104,6 @@ as $$
            'clientName', s.f->>'clientName',
            'parts', (select coalesce(jsonb_agg(part - 'amount' - 'positionId' - 'paid' - 'cuts'), '[]'::jsonb)
                        from jsonb_array_elements(s.p->'parts') as part),
-           'adjustedPercent', s.p->'adjustment'->'percent',
            'share', round((s.p->>'amount')::numeric, 2),
            'cuts', public._commission_cuts_shown(s.p->'cuts'),
            'amount', s.amount
@@ -1184,7 +1195,7 @@ begin
     raise exception 'That Commission Release was not found.' using errcode = 'P0002';
   end if;
 
-  if v_release.status = 'draft' and public._commission_kpi_cuts_apply(v_release) then
+  if v_release.status = 'draft' and public._commission_cuts_apply(v_release) then
     -- Fixes the scores that are due, as opening a score does (#1907). This is why it is volatile.
     perform public._commission_kpi_settle(v_release.coverage_start);
   end if;
@@ -1652,9 +1663,6 @@ begin
 end;
 $$;
 
--- Its work is done by the chain now.
-drop function if exists public._commission_share_cuts(jsonb, numeric, boolean);
-
 -- Who may call what. ----------------------------------------------------------------------------------------
 do $$
 declare
@@ -1663,13 +1671,13 @@ begin
   for f in
     select p.oid::regprocedure from pg_proc p
      where p.pronamespace = 'public'::regnamespace
-       and p.proname in ('_commission_cuts_start', '_commission_kpi_cuts_apply', '_commission_kpi_score_used', '_commission_cut_inputs',
+       and p.proname in ('_commission_cuts_start', '_commission_cuts_apply', '_commission_kpi_score_used', '_commission_cut_inputs',
                          '_commission_inputs_kpi', '_commission_inputs_sales_target', '_commission_inputs_negligence',
                          '_commission_cut_kpi', '_commission_cut_sales_target', '_commission_cut_negligence', '_commission_cut_adjustment',
                          '_commission_blockers_kpi', '_commission_blockers_sales_target', '_commission_blockers_negligence',
                          '_commission_share_steps', '_commission_cut_chain', '_commission_part_department', '_commission_cuts_shown',
                          '_commission_figures_cut', '_commission_release_cut_lines', '_commission_release_blockers', '_commission_release_people',
-                         '_commission_release_cut_state', '_commission_release_stale_yeses', '_commission_release_cuts_moved',
+                         '_commission_release_is_ready', '_commission_release_cut_state', '_commission_release_stale_yeses', '_commission_release_cuts_moved',
                          '_commission_kpi_review_state', '_commission_kpi_pay', '_commission_kpi_review_open',
                          '_commission_figures_added_up', '_commission_figures_regular_only', '_commission_releases_locked',
                          '_commission_release_terms', '_commission_release_fingerprint', '_commission_release_finalise',

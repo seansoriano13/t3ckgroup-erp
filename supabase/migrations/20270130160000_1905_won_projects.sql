@@ -116,8 +116,6 @@ declare
   v_sor public.sales_opportunities;
   v_line commission_release_lines;
   v_settled boolean;
-  v_figures jsonb;
-  v_typed boolean;
   v_split jsonb;
   v_mine numeric;
 begin
@@ -132,11 +130,6 @@ begin
   select l.* into v_line from commission_release_lines l
    where l.opportunity_id = v_sor.id and l.status = 'in_release';
   v_settled := coalesce((select r.status <> 'draft' from commission_releases r where r.id = v_line.release_id), false);
-  -- What Management typed on a Draft can still change: the full view only.
-  v_typed := v_settled or public._commission_full_view(v_viewer);
-  if v_line.id is not null then
-    v_figures := public._commission_release_line_copy(v_line);
-  end if;
 
   -- No Commission Rate for its day: there is no split to show.
   if public._commission_sor_pool(v_sor, coalesce(v_sor.contract_date, (now() at time zone 'Asia/Manila')::date)) is not null then
@@ -153,12 +146,10 @@ begin
        cross join lateral jsonb_array_elements(d.share->'positions') with ordinality as p(pos, n)
        cross join lateral jsonb_array_elements(p.pos->'holders') with ordinality as h(share, n)
     ), seen as (
-      -- An amount in the breakdown is a share this viewer may see.
+      -- An amount in the breakdown is a share this viewer may see. Nothing is taken off it here: #1908 lays the cuts over it.
       select share.d, share.p, share.n, share.share || case when share.share ? 'amount'
-               then public._commission_share_cuts(person.figures, (share.share->>'amount')::numeric, v_typed) else '{}'::jsonb end as share
+               then jsonb_build_object('paid', round((share.share->>'amount')::numeric, 2), 'cuts', '[]'::jsonb) else '{}'::jsonb end as share
         from share
-        left join lateral (select f as figures from jsonb_array_elements(v_figures->'people') f
-                            where f->'employee'->>'id' = share.share->'employee'->>'id') person on true
     )
     -- The duplicates of these shares are left out, so no amount is here twice.
     select (v_split - 'positionShares' - 'teamShares') || jsonb_build_object(
@@ -192,8 +183,7 @@ begin
       public._commission_sees_releases(v_viewer) or public.sor_access_level(v_sor.id) in ('full', 'participant')),
     'split', v_split,
     -- Everything they get on this SOR, over all their shares; null with none.
-    'mine', case when v_mine is not null then jsonb_build_object('amount', round(v_mine, 2)) || public._commission_share_cuts(
-      (select f from jsonb_array_elements(v_figures->'people') f where f->'employee'->>'id' = v_viewer::text), v_mine, v_typed) end)
+    'mine', case when v_mine is not null then jsonb_build_object('amount', round(v_mine, 2)) || jsonb_build_object('paid', round(v_mine, 2), 'cuts', '[]'::jsonb) end)
     -- The Deal Team types it in while it is blank (after that, a Super Admin only).
     || case when v_sor.contract_date is null then jsonb_build_object('contractDateBy', jsonb_build_object(
          'dealOwner', (select e.name from employees e where e.id = v_sor.deal_owner_id),

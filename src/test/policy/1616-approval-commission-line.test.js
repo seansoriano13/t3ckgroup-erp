@@ -166,7 +166,7 @@ describe("Approving a Commission Release", () => {
         expect((await lineRow(lineId)).approved_by).toBe(ids.superAdmin)
     })
 
-    it("keeps the approved figures when the rate, holders, override, adjustment or value change", async () => {
+    it("keeps the approved figures when the rate, holders, override or adjustment change", async () => {
         const { sorId, releaseId, lineId } = await open()
         await done(adjust(lineId, 10))
         const before = figuresOf(await shownLine(releaseId, lineId))
@@ -178,7 +178,6 @@ describe("Approving a Commission Release", () => {
             p_opportunity_id: sorId,
             p_allocations: (await ok(svc().from("commission_departments").select("id, key"), "departments")).map((d) => ({ departmentId: d.id, percent: d.key === "operations" ? 100 : 0 })),
         }))
-        await update(sorId, { expected_value: 999000 })
         expect((await adjust(lineId, 90)).error?.message).toMatch(/Take the approval back first/)
         expect((await aside(lineId, "held_back")).error?.message).toMatch(/Take the approval back first/)
         expect((await aside(lineId, "paid_outside")).error?.message).toMatch(/Take the approval back first/)
@@ -195,11 +194,72 @@ describe("Approving a Commission Release", () => {
         await done(takeBack("checkByTwo", lineId))
         const live = await shownLine(releaseId, lineId)
         expect(live.approved).toBeNull()
-        expect(live.contractValue).toBe(999000)
         expect(live.rates).not.toEqual(before.rates)
 
         await ok(svc().from("commission_rates").delete().eq("percent", 5), "rate back")
         await ok(svc().from("commission_position_holders").insert({ position_id: driverId, employee_id: ids.dealOwner }), "holder back")
+    })
+
+    // (#1898) A change on the SOR itself is not one of those: the wrong person or amount would be paid.
+    describe("when the SOR changes under an approved line", () => {
+        /** Saved by a person, as the SOR window does. */
+        const save = async (sorId, values) => ok((await clientFor("superAdmin")).from("sales_opportunities").update(values).eq("id", sorId), "save")
+        const cleared = async (releaseId) =>
+            ok(svc().from("commission_release_events").select("reason, actor_id, detail").eq("release_id", releaseId).eq("action", "approval_cleared"), "events")
+
+        it.each([
+            ["the contract value", { expected_value: 999000 }, (line) => expect(line.contractValue).toBe(999000)],
+            ["the project type", { project_type: "CP" }, (line) => expect(line.people.find((p) => p.employee.id === ids.dealOwner).parts.find((x) => x.role).percent).toBe(60)],
+            ["the Deal Owner", { deal_owner_id: ids.support }, (line) => expect(line.people.some((p) => p.employee.id === ids.support)).toBe(true)],
+            ["the Sales Director", { sales_director_id: null }, (line) => expect(line.people.some((p) => p.employee.id === ids.head)).toBe(false)],
+            ["a Supporting Sales", { project_type: "CP", support_sales_2_id: ids.support }, (line) => expect(line.people.some((p) => p.employee.id === ids.support)).toBe(true)],
+        ])("%s clears the approval with a history line, and Management is asked again", async (_what, values, shows) => {
+            const { sorId, releaseId, lineId } = await open()
+            await done(answer("checkByTwo", lineId))
+            await setFinalApprovers("ipasSigner", "warehouse")
+            await done(finalYes("ipasSigner", releaseId))
+            const asked = (await bells(lineId, "checkByTwo")).length
+
+            await save(sorId, values)
+            expect(await lineRow(lineId)).toMatchObject({ status: "in_release", approved_at: null, approved_by: null, approved_figures: null })
+            expect(await cleared(releaseId)).toEqual([{ reason: "The SOR was changed.", actor_id: ids.superAdmin, detail: expect.objectContaining({ approvedBy: ids.checkByTwo }) }])
+            expect(await approvalState(lineId)).toBe("waiting")
+            expect((await answersOf(lineId))[0]).toMatchObject({ cleared_reason: "The SOR was changed.", cleared_by: ids.superAdmin })
+            expect(await bells(lineId, "checkByTwo")).toHaveLength(asked + 1)
+            shows(await shownLine(releaseId, lineId))
+            // And a first final yes with it.
+            const { finalApproval } = await done(call("finance", "commission_release", { p_release_id: releaseId }))
+            expect(finalApproval.people.map((p) => p.approved)).toEqual([false, false])
+            await done(answer("checkByTwo", lineId))
+        })
+
+        it("a Contract Date that brings another rate clears it, and one that moves no share does not", async () => {
+            const { sorId, releaseId, lineId } = await open({ contract_date: "2026-02-10" })
+            await done(answer("checkByTwo", lineId))
+            await sql().query("alter table public.sales_opportunities disable trigger sor_lock_contract_date")
+            try {
+                await update(sorId, { contract_date: "2026-02-28" })
+                await save(sorId, { support_sales_1_id: ids.support }) // no share in an SSP
+                await save(sorId, { project_title: "Another name" })
+                expect(await cleared(releaseId)).toEqual([])
+                expect((await lineRow(lineId)).approved_by).toBe(ids.checkByTwo)
+                // The Pool Rate changes on 1 March.
+                await update(sorId, { contract_date: "2026-03-01" })
+                expect((await cleared(releaseId)).map((e) => e.reason)).toEqual(["The SOR was changed."])
+                expect((await lineRow(lineId)).approved_at).toBeNull()
+            } finally {
+                await sql().query("alter table public.sales_opportunities enable trigger sor_lock_contract_date")
+            }
+        })
+
+        it("an Approved release keeps its copy", async () => {
+            const { sorId, releaseId, lineId } = await open()
+            await done(answer("checkByTwo", lineId))
+            await approveWholeRelease(releaseId)
+            const before = await lineRow(lineId)
+            await save(sorId, { expected_value: 999000, deal_owner_id: ids.support })
+            expect(await lineRow(lineId)).toEqual(before)
+        })
     })
 
     it("records the Management Approval, and keeps it when the approval is taken back with a reason", async () => {

@@ -71,7 +71,7 @@ const markReleased = (releaseId) =>
     done(call("finance", "commission_mark_released", { p_release_id: releaseId, p_reference: "CHK-1", p_released_on: "2026-05-15" }))
 const cents = (n) => Math.round(n * 100)
 const expectAddsUp = (line) =>
-    expect(cents(line.releaseAmount) + cents(line.keptByCompany) + cents(line.unassignedAmount)).toBe(cents(line.commissionPool))
+    expect(cents(line.releaseAmount) + cents(line.keptByCompany) + cents(line.unassignedAmount) + cents(line.rounding)).toBe(cents(line.commissionPool))
 
 const clear = async () => {
     await sql().query("delete from public.commission_releases")
@@ -214,6 +214,38 @@ describe("a deleted employee", () => {
         expect(personOn(line, "ordinary")).toMatchObject({ amount: share, releaseAmount: 0, notRegular: { removed: true, keptAmount: share } })
         expect(line.keptByCompany).toBe(share)
         expectAddsUp(line)
+    })
+
+    it("still has their share as a Position Holder on a line that is not approved yet, and it is on the Draft's list (#1898)", async () => {
+        const department = await ok(svc().from("commission_departments").select("id").eq("key", "operations").single(), "department")
+        const position = await ok(svc().from("commission_positions").insert({ department_id: department.id, name: "Packer", allocation_percent: 100 }).select("id").single(), "position")
+        await ok(svc().from("commission_position_holders").insert(["ordinary", "logistics"].map((k) => ({ position_id: position.id, employee_id: ids[k] }))), "holders")
+        const sorId = await readySor()
+        const releaseId = await done(call("superAdmin", "commission_create_release", { p_kind: "may", p_year: 2026 }))
+        const [before] = (await shown(releaseId)).lines
+        await setPerson("ordinary", { is_deleted: true })
+
+        const [line] = (await shown(releaseId)).lines
+        const share = personOn(before, "logistics").amount
+        for (const key of ["ordinary", "logistics"]) expect(personOn(line, key).amount, key).toBe(share)
+        expect(line.unassignedAmount).toBe(before.unassignedAmount)
+        expect((await warned()).people).toMatchObject([{ employee: { id: ids.ordinary }, status: "Regular", removed: true }])
+        const holders = (await done(call("finance", "commission_sor_view", { p_opportunity_id: sorId }))).split.departmentShares.flatMap((d) => d.positions ?? []).find((p) => p.id === position.id)
+        expect(holders).toMatchObject({ unattributedPercent: 0, holders: expect.arrayContaining([expect.objectContaining({ percent: 50, employee: expect.objectContaining({ id: ids.ordinary }) })]) })
+
+        // They get no view and no right to tick from it.
+        for (const [fn, args] of [["commission_sor_view", { p_opportunity_id: sorId }], ["commission_person", {}], ["commission_dashboard", { p_scope: "ALL" }], ["commission_won_projects", {}],
+            ["commission_tick_condition", { p_opportunity_id: sorId, p_condition: "project_completion" }], ["commission_release_readiness", {}]]) {
+            expect((await call("ordinary", fn, args)).error?.code, fn).toBe("42501")
+        }
+
+        await approveLine((await ok(svc().from("commission_release_lines").select("id").eq("release_id", releaseId).single(), "line")).id)
+        await approveWholeRelease(releaseId)
+        const [paid] = (await shown(releaseId)).lines
+        expect(personOn(paid, "ordinary")).toMatchObject({ amount: share, releaseAmount: 0, notRegular: { removed: true, keptAmount: share } })
+        expect(personOn(paid, "logistics").releaseAmount).toBe(share)
+        expect(paid.keptByCompany).toBe(share)
+        expectAddsUp(paid)
     })
 })
 

@@ -144,10 +144,12 @@ drop policy if exists commission_grade_points_read on public.commission_grade_po
 create policy commission_grade_points_read on public.commission_grade_points for select to authenticated using (true);
 
 alter table public.commission_change_log drop constraint if exists commission_change_log_subject_check;
+-- Every subject of #1898, in each file that sets this list: running one file again never takes a later one's away.
 alter table public.commission_change_log add constraint commission_change_log_subject_check
-  check (subject in ('position_holders', 'sor_departments', 'manager_position', 'grade_points'));
+  check (subject in ('position_holders', 'sor_departments', 'manager_position', 'grade_points', 'kpi_bands', 'cut_start',
+                     'negligence_rates', 'sales_target', 'sales_target_bands'));
 
--- Sets what all five grades are worth at once: [{ "grade": 1, "points": 0 }, ...]. Super Admin only.
+-- Sets what all five grades are worth at once: a list of five, each with grade and points. Super Admin only.
 create or replace function public.commission_set_grade_points(p_points jsonb)
 returns void
 language plpgsql
@@ -174,6 +176,7 @@ begin
     raise exception 'A grade is worth 0 to 100.' using errcode = '22023';
   end if;
 
+  perform public._commission_lock_releases(false);
   -- One change at a time, so the history shows the true old values.
   lock table commission_grade_points in share row exclusive mode;
   select coalesce(jsonb_agg(jsonb_build_object('grade', grade, 'points', points) order by grade desc), '[]'::jsonb)
@@ -187,6 +190,8 @@ begin
   if v_new is distinct from v_old then
     insert into commission_change_log (subject, label, old_value, new_value, actor_id)
     values ('grade_points', 'What each grade is worth', v_old, v_new, v_actor);
+    -- It can be the last thing a Draft waits for (#1908).
+    perform public._commission_release_ask();
   end if;
 end;
 $$;

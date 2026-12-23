@@ -32,9 +32,11 @@ revoke all on function public._commission_holds_on(date, date, date) from public
 
 -- The holders in force on one SOR on one day, each with their percentage of the Position: the SOR's
 -- own holders of a Position where it has any, the company holders of that day otherwise. Without typed
--- percentages the people of that day split evenly. A deleted employee gets nothing; Sales Positions
--- and the fund have no holders. Not SECURITY DEFINER and granted to nobody: only the commission
--- functions call it.
+-- percentages the people of that day split evenly. Sales Positions and the fund have no holders.
+-- A deleted employee is still here with their percentage, as a deleted Deal Owner is: the share shows as
+-- theirs, stays with the company when the release is approved (#1902), and never goes to the other holders.
+-- So a caller that gives a holder a view or a right asks for a live employee itself.
+-- Not SECURITY DEFINER and granted to nobody: only the commission functions call it.
 create or replace function public._commission_sor_holders_on(p_opportunity_id uuid, p_day date)
 returns table (position_id uuid, employee_id uuid, percent numeric)
 language plpgsql
@@ -43,23 +45,19 @@ set search_path = public
 as $$
 #variable_conflict use_column
 begin
-  -- Someone who was deleted keeps their place in the split, and is then left out: their part stays with
-  -- the company and never goes to the other holders (#1902).
   return query
-  select s.position_id, s.employee_id, s.percent
-    from (select h.position_id, h.employee_id,
-                 coalesce(h.percent, 100.0 / count(*) over (partition by h.position_id)) as percent
-            from commission_position_holders h
-            join commission_positions p on p.id = h.position_id and not public._commission_is_fund(p.name)
-            join commission_departments d on d.id = p.department_id
-             and not coalesce(d.key = 'sales' or lower(d.name) = 'sales', false)
-           where case
-                   when exists (select 1 from commission_position_holders own
-                                 where own.opportunity_id = p_opportunity_id and own.position_id = h.position_id)
-                     then h.opportunity_id = p_opportunity_id
-                   else h.opportunity_id is null and public._commission_holds_on(h.starts_on, h.ends_on, p_day)
-                 end) s
-    join employees e on e.id = s.employee_id and not coalesce(e.is_deleted, false);
+  select h.position_id, h.employee_id,
+         coalesce(h.percent, 100.0 / count(*) over (partition by h.position_id))
+    from commission_position_holders h
+    join commission_positions p on p.id = h.position_id and not public._commission_is_fund(p.name)
+    join commission_departments d on d.id = p.department_id
+     and not coalesce(d.key = 'sales' or lower(d.name) = 'sales', false)
+   where case
+           when exists (select 1 from commission_position_holders own
+                         where own.opportunity_id = p_opportunity_id and own.position_id = h.position_id)
+             then h.opportunity_id = p_opportunity_id
+           else h.opportunity_id is null and public._commission_holds_on(h.starts_on, h.ends_on, p_day)
+         end;
 end;
 $$;
 revoke all on function public._commission_sor_holders_on(uuid, date) from public, anon, authenticated;
@@ -464,7 +462,7 @@ begin
      order by d.from_day
      limit 1;
     if found then
-      v_check := case when isfinite(v_from) then ' Check who holds it on ' || to_char(v_from, 'FMMonth FMDD, YYYY') || '.' else '' end;
+      v_check := case when isfinite(v_from) then ' Check who holds it on ' || to_char(v_from, 'FMMon FMDD, YYYY') || '.' else '' end;
       if v_typed <> v_count then
         raise exception 'Type a percentage for every holder, or for none.%', v_check using errcode = '22023';
       end if;

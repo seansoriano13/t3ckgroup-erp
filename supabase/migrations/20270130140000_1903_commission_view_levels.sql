@@ -5,9 +5,9 @@
 --   Full:     unchanged (_commission_full_view).
 -- A head is the holder of the department's manager position; in Sales it is the Sales Director named on
 -- the SOR. The Head switch on the employee (is_head) is never read. The one place that decides it is
--- _commission_sor_levels (one SOR) and _commission_headed_departments / _commission_heads_of (today,
--- not tied to an SOR). Nothing is cached: they are read on every call.
--- The four new _commission_ helpers are not SECURITY DEFINER and granted to nobody: only the commission
+-- _commission_sor_levels (one SOR) and _commission_headed_departments (today, not tied to an SOR).
+-- Nothing is cached: they are read on every call.
+-- The three new _commission_ helpers are not SECURITY DEFINER and granted to nobody: only the commission
 -- functions, which check the caller, call them.
 
 -- The manager position: at most one per Commission Department. ------------------------------------------
@@ -46,8 +46,10 @@ create trigger commission_manager_position_check before insert or update on publ
   for each row when (new.is_manager) execute function public._commission_manager_position_check();
 
 alter table public.commission_change_log drop constraint if exists commission_change_log_subject_check;
+-- Every subject of #1898, in each file that sets this list: running one file again never takes a later one's away.
 alter table public.commission_change_log add constraint commission_change_log_subject_check
-  check (subject in ('position_holders', 'sor_departments', 'manager_position'));
+  check (subject in ('position_holders', 'sor_departments', 'manager_position', 'grade_points', 'kpi_bands', 'cut_start',
+                     'negligence_rates', 'sales_target', 'sales_target_bands'));
 
 -- Removing the position that was the manager's leaves a line too.
 create or replace function public._commission_log_manager_removed()
@@ -189,36 +191,6 @@ as $$
          end;
 $$;
 revoke all on function public._commission_headed_departments(uuid) from public, anon, authenticated;
-
--- A person's heads today: the head of each Commission Department they hold a company position in today,
--- and the Sales Director of each such SOR they have a Sales share on. Never themselves, never a deleted employee.
-create or replace function public._commission_heads_of(p_employee_id uuid)
-returns table (employee_id uuid)
-language sql
-stable
-set search_path = public
-as $$
-  with today as (select (now() at time zone 'Asia/Manila')::date as day), head as (
-    select m.employee_id
-      from today
-      join commission_position_holders h on h.employee_id = p_employee_id and h.opportunity_id is null
-       and public._commission_holds_on(h.starts_on, h.ends_on, today.day)
-      join commission_positions p on p.id = h.position_id
-      join commission_positions manager on manager.department_id = p.department_id and manager.is_manager
-      join commission_position_holders m on m.position_id = manager.id and m.opportunity_id is null
-       and public._commission_holds_on(m.starts_on, m.ends_on, today.day)
-    union
-    select o.sales_director_id
-      from sales_opportunities o
-     where p_employee_id in (o.deal_owner_id, o.closing_sales_id, o.support_sales_1_id, o.support_sales_2_id)
-       and o.is_deleted is not true and o.is_scratch = false and o.is_retail = false and not public._commission_is_lost(o)
-       and exists (select 1 from public._commission_sor_shares(o) s where s.employee_id = p_employee_id)
-  )
-  select head.employee_id
-    from head join employees e on e.id = head.employee_id and not coalesce(e.is_deleted, false)
-   where head.employee_id <> p_employee_id;
-$$;
-revoke all on function public._commission_heads_of(uuid) from public, anon, authenticated;
 
 -- One person's Commission Departments on one release, from its fixed copy: the department total over the
 -- lines where they have a share in it (or head it), before any adjustment, so it tells nothing of a
@@ -508,8 +480,8 @@ declare
   v_pool numeric;
   v_sales numeric;
 begin
-  if v_viewer is null then
-    raise exception 'commission_dashboard: not signed in' using errcode = '42501';
+  if not exists (select 1 from employees where id = v_viewer and not coalesce(is_deleted, false)) then
+    raise exception 'Sign in to see the Commission page.' using errcode = '42501';
   end if;
   if p_scope is null or p_scope not in ('ALL', 'REALIZED', 'FORECAST') then
     raise exception 'commission_dashboard: % isn''t a scope', coalesce(p_scope, 'null') using errcode = '22023';
