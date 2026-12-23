@@ -119,6 +119,8 @@ const MAX_CELL_TEXT = 32767;
  * `{ sheetName, header, rows }`. Text is written inline, so the file has no
  * shared strings part, and a value starting with = + - @ stays text: only an
  * `<f>` element is a formula, and none is ever written.
+ *
+ * @param {{ sheetName?: string, header?: any[], rows?: any[][], sheets?: any[] }} workbook
  */
 export function buildXlsx({ sheetName = "Sheet1", header, rows, sheets }) {
   const pages = sheets ?? [{ sheetName, header, rows }];
