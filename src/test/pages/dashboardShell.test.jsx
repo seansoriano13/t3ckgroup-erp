@@ -56,6 +56,15 @@ describe("Dashboard on PageShell", () => {
     expect(container.ownerDocument.querySelector(".fixed")).toBeNull();
     noGradient(container);
   });
+
+  it("tells HR its figures are the whole company's, not their own tasks", async () => {
+    mockUser.current = makeEmployee({ name: "Dana Reyes", is_hr: true });
+    renderDashboard();
+
+    const header = headerOf(await screen.findByRole("heading", { name: /Accomplishment\s*Report/ }));
+    expect(within(header).getByText("How the whole company's tasks stand")).toBeInTheDocument();
+    expect(screen.queryByText("Your own tasks and deals")).toBeNull();
+  });
 });
 
 describe("Retail on PageShell", () => {

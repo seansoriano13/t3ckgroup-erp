@@ -1,6 +1,18 @@
 [
     {
         "date": "2026-12-23",
+        "time": "08:53",
+        "title": "Slips fill in what's left, and a clearer HR Dashboard",
+        "version": "1.99.0",
+        "changes": [
+            "Raising a slip for a PO line now fills in what is still to deliver. Before, it filled in the full ordered quantity, so the rest of a short delivery (511 of 512) got an over-claim warning. Add all and Fill from an IPAS do the same. A line with nothing left still fills the ordered quantity and asks for a remark.",
+            "How much is left on a PO line is no longer cut off when the item name is long.",
+            "Editing a slip that was already checked now counts what arrived, not what was sent, when it works out what is left.",
+            "HR's Dashboard now says its figures are the whole company's. Before, it said \"Your own tasks and deals\" above company-wide counts."
+        ]
+    },
+    {
+        "date": "2026-12-23",
         "time": "08:04",
         "title": "The SOR layout preview is gone (Staging)",
         "version": "1.97.0",
