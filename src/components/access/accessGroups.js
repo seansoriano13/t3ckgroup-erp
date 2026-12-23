@@ -1,6 +1,6 @@
 import { Briefcase, Bug, Clock, Landmark, ListCheck, Shield, ShoppingBag, ShoppingCart, Truck, Users, Workflow } from "lucide-react";
 
-/** How each starting group reads on a card. A group made on screen lists its rights instead. */
+/** How each starting group reads on a card. A group made on screen shows its description, else its rights. */
 export const STARTING_GROUPS = {
   hr: { icon: Users, description: "Access to employee & category management", tint: "bg-blue-3 text-blue-10" },
   super_admin: { icon: Shield, description: "Full global system control", tint: "bg-violet-3 text-violet-10" },
@@ -24,8 +24,19 @@ export const inCardOrder = (groups) => {
 
 export const levelLabel = (level) => (level === "view" ? "View only" : "Full access");
 
-export const rightsSummary = (group) =>
+const rightsSummary = (group) =>
   group.rights.map((r) => (r.level === "view" ? `${r.label} (View only)` : r.label)).join(", ") || "Gives nothing yet.";
+
+/** A group's line on its card. A starting group's own words hold only while it gives just its own right. */
+export function cardText(group) {
+  if (group.description) return group.description;
+  const [only, ...more] = group.rights;
+  const asStarted = more.length === 0 && only?.key === group.key && only?.level === "full";
+  return (asStarted && STARTING_GROUPS[group.key]?.description) || rightsSummary(group);
+}
+
+/** The groups nobody may remove, each always giving its own right: nobody can be locked out. */
+export const PROTECTED_GROUPS = ["super_admin", "hr"];
 
 /** right key -> the field(s) `getPermissionContext` reads it from. */
 const FIELDS = {
