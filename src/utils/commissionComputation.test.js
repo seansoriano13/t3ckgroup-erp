@@ -14,8 +14,8 @@ const DEPARTMENTS = [
     ],
   },
   { key: "operations", name: "Operations", percent: 25, parts: [] },
-  { key: "administration", name: "Administration", percent: 15, parts: [{ label: "Fund", percent: 5, fund: true }, { label: "Manager", percent: 95, names: [" "] }] },
-  { key: "human_resources", name: "Human Resources", percent: 5, parts: [{ label: "Fund", percent: 5, fund: true }] },
+  { key: "administration", name: "Administration", percent: 15, parts: [{ label: "Fund", percent: 10, fund: true }, { label: "Manager", percent: 90, names: [" "] }] },
+  { key: "human_resources", name: "Human Resources", percent: 5, parts: [{ label: "Fund", percent: 10, fund: true }] },
   { key: "finance_accounting", name: "Finance", percent: 5, parts: [{ label: "A", percent: 33.333 }, { label: "B", percent: 33.333 }, { label: "C", percent: 33.334 }] },
 ];
 const cents = (x) => Math.round(x * 100);

@@ -82,28 +82,25 @@ export const TONE = {
   sales_director: scale("orange"),
 };
 
-/** Sales keeps indigo; every other Commission Department gets its own hue, in allocation order. */
-const OTHER_DEPARTMENT_SCALES = ["teal", "pink", "gold", "sky", "brown", "lime", "plum"];
-
-export function colourDepartments(departmentTotals = []) {
-  const sorted = [...departmentTotals].sort(
-    (a, b) => Number(b.isSales) - Number(a.isSales) || b.allocationPercent - a.allocationPercent,
-  );
-  let i = 0;
-  return sorted.map((d) => ({
-    ...d,
-    color: d.isSales ? TONE.sales.solid : `var(--${OTHER_DEPARTMENT_SCALES[i++ % OTHER_DEPARTMENT_SCALES.length]}-9)`,
-  }));
-}
-
 /** One colour per Commission Department, told apart by colour-blind readers in light and dark. */
-export const DEPARTMENT_COLOR = {
+const DEPARTMENT_COLOR = {
   sales: "var(--indigo-9)",
   operations: "var(--cyan-9)",
   administration: "var(--tomato-9)",
   human_resources: "var(--plum-9)",
   finance_accounting: "var(--teal-9)",
 };
+const OTHER_DEPARTMENT_COLOR = "var(--gold-9)";
+const keyOfName = (name) => String(name).toLowerCase().replace(/[^a-z]+/g, "_");
+
+/** The colour of a department, the same on every screen. Known by its key, or by its name where only that is given. */
+export const departmentColor = ({ key, name }) => DEPARTMENT_COLOR[key] ?? DEPARTMENT_COLOR[keyOfName(name)] ?? OTHER_DEPARTMENT_COLOR;
+
+/** The dashboard's departments in the order the screens show them (Sales, then by share), each with its colour. */
+export const colourDepartments = (departmentTotals = []) =>
+  [...departmentTotals]
+    .sort((a, b) => Number(b.isSales) - Number(a.isSales) || b.allocationPercent - a.allocationPercent || a.name.localeCompare(b.name))
+    .map((d) => ({ ...d, color: departmentColor(d) }));
 
 export const SHARE_ROLES = [
   { key: "deal_owner", label: "Deal Owner" },

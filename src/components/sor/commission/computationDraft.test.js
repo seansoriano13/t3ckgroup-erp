@@ -17,8 +17,8 @@ const base = {
       percent: 50,
       positions: [
         { id: "p1", name: "HR Manager", percent: 60 },
-        { id: "p2", name: "Recruiter", percent: 35 },
-        { id: "p3", name: "Department Reserve Fund", percent: 5 },
+        { id: "p2", name: "Recruiter", percent: 30 },
+        { id: "p3", name: "Department Reserve Fund", percent: 10 },
       ],
     },
   ],

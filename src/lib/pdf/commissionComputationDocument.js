@@ -1,13 +1,15 @@
 /**
  * The printed Commission Computation Sheet (ADR 0014), on the paper set every A4 form uses: the TG
  * header and footer, the steps from the contract value to the Commission Pool, who gets what in every
- * department, and the three signature lines.
+ * department, and the three signature lines. Two styles of the same form: `formal` (tables) and
+ * `colour` (the Commission dial, with the figures under it).
  *
  * Pure: a saved computation in, a document string out. Everything typed goes through `escapeHtml`.
  */
 import { formatPHP } from '../../constants/sor';
 import { computationNumber, computeCommission } from '../../utils/commissionComputation';
 import { formatManilaDate } from '../manilaDate';
+import { DIAL_PAPER_CSS, dialHtml, listsHtml } from './commissionComputationColour';
 import { getTgForm } from './formCodes';
 import { PAPER_CSS } from './paperSet';
 import { escapeHtml as esc } from './sigBlock';
@@ -70,8 +72,26 @@ function sharesHtml(r) {
 
 const signature = (label, who = '') => `<div class="sig"><div class="k">${esc(label)}</div><div class="plate"></div><div class="who">${esc(who)}</div></div>`;
 
+const formalBody = (computation, result) => `
+  <section class="sec"><h3><span>Computation</span></h3>${stepsHtml(computation, result)}</section>
+  <section class="sec"><h3><span>Distribution</span></h3>${sharesHtml(result)}</section>`;
+
+/** The steps in one line, for the sheet that gives its room to the dial. */
+const stepsLine = (c, r) =>
+  `<div class="cc-line">${[
+    ['Contract value', formatPHP(r.contract)],
+    [`Less VAT ${percent(c.vatPercent)}`, formatPHP(r.vat)],
+    [`Less withholding ${percent(c.withholdingPercent)}`, formatPHP(r.withholding)],
+    ['Commissionable Revenue', formatPHP(r.commissionable)],
+    ['Pool rate', percent(c.poolPercent)],
+  ]
+    .map(([label, value]) => `<span>${esc(label)} <b>${esc(value)}</b></span>`)
+    .join('')}</div>`;
+
+const colourBody = (computation, result) => `${dialHtml(result)}${stepsLine(computation, result)}${listsHtml(result)}`;
+
 /** The full printable document of one saved computation (commissionComputationService). */
-export function buildCommissionComputationDocument(computation, { printedOn = null, printedBy = null, forms } = {}) {
+export function buildCommissionComputationDocument(computation, { style = 'formal', printedOn = null, printedBy = null, forms } = {}) {
   const result = computeCommission(computation);
   const number = computationNumber(computation.number);
   const printed = printedLine({ printedOn, printedBy });
@@ -84,11 +104,11 @@ export function buildCommissionComputationDocument(computation, { printedOn = nu
 <title>${esc(number)}${code ? ` · ${esc(code)}` : ''}</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Spectral:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap">
-<style>${PAPER_CSS}${EXTRA_CSS}${tgFormCss(FORM, { number, printed })}</style>
+<style>${PAPER_CSS}${EXTRA_CSS}${style === 'colour' ? DIAL_PAPER_CSS : ''}${tgFormCss(FORM, { number, printed })}</style>
 </head>
 <body>
 <div class="sheet dense">
-  ${tgHeaderHtml(FORM, { number, date: saved, forms })}
+  ${tgHeaderHtml(FORM, { number, date: saved, forms, blankCodes: false })}
   <div class="head">
     <div class="l"><div class="kind">Commission Computation Sheet</div><div class="who">${esc(computation.clientName)}</div>
       <div class="meta">${esc(computation.projectTitle)}</div></div>
@@ -99,8 +119,7 @@ export function buildCommissionComputationDocument(computation, { printedOn = nu
     ${fact('Date collected', day(computation.collectedOn))}
     ${fact('Date released', day(computation.releasedOn))}
   </div>
-  <section class="sec"><h3><span>Computation</span></h3>${stepsHtml(computation, result)}</section>
-  <section class="sec"><h3><span>Distribution</span></h3>${sharesHtml(result)}</section>
+  ${style === 'colour' ? colourBody(computation, result) : formalBody(computation, result)}
   ${computation.note ? `<section class="sec"><h3><span>Note</span></h3><div class="pre">${esc(computation.note)}</div></section>` : ''}
   <div class="band"><div class="sigs n3">
     ${signature('Prepared by', computation.madeBy ?? '')}${signature('Checked by')}${signature('Approved by')}

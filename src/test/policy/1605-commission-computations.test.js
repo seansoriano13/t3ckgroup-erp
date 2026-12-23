@@ -32,7 +32,7 @@ const values = (over = {}) => ({
                 { key: "sales_director", label: "Sales Director", percent: 40 },
             ],
         },
-        { key: "human_resources", name: "Human Resources", percent: 50, parts: [{ label: "Department Reserve Fund", percent: 5, fund: true, names: ["Nobody"] }] },
+        { key: "human_resources", name: "Human Resources", percent: 50, parts: [{ label: "Department Reserve Fund", percent: 10, fund: true, names: ["Nobody"] }] },
     ],
     ...over,
 })

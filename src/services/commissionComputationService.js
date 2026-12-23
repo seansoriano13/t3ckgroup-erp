@@ -67,7 +67,8 @@ async function getDepartments() {
   const { data, error } = await supabase
     .from("commission_departments")
     .select("id, key, name, allocation_percent, positions:commission_positions(id, name, allocation_percent)")
-    .order("allocation_percent", { ascending: false });
+    .order("allocation_percent", { ascending: false })
+    .order("name");
   if (error) throw error;
   return data.map((d) => ({
     key: d.key,

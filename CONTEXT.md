@@ -359,7 +359,7 @@ The page with the Pool, Formula, Computation and Releases tabs. Its Pool tab is 
 _Avoid_: Commission Dashboard, Commission Pool (that is an amount), Money Tab
 
 **Commission Computation**:
-One commission worked out by hand on the Computation tab for a contract that may not be in the app: its contract value, rates, and every department's and person's share. Saved with the rates and shares it used, so a later change on the Formula tab does not move it. Only the full view (ADR 0065) reads or makes one. Printed as the **Commission Computation Sheet**.
+One commission worked out by hand on the Computation tab for a contract that may not be in the app: its contract value, rates, and every department's and person's share. Saved with the rates and shares it used, so a later change on the Formula tab does not move it. Only the full view (ADR 0065) reads or makes one. Printed as the **Commission Computation Sheet**, formal or in colour, both on the TG form.
 _Avoid_: Calculator, Voucher, Statement
 
 **My commission**:

@@ -6,6 +6,12 @@ import CommissionDashboardView from "./CommissionDashboardView";
 import { commissionService } from "../../services/commissionService";
 import * as AuthContext from "../../context/AuthContext";
 
+vi.mock("../../services/commissionComputationService", () => ({
+  commissionComputationService: {
+    getDepartments: vi.fn(async () => [{ key: "operations", name: "Operations", percent: 25, positions: [{ id: "p-ops", name: "Warehouse Personnel", percent: 60 }] }]),
+  },
+}));
+
 const mockNavigate = vi.fn();
 vi.mock("react-router", async (importOriginal) => ({
   ...(await importOriginal()),

@@ -59,6 +59,21 @@ describe('the Commission Computation Sheet', () => {
     expect(page).toContain('Approved by');
   });
 
+  it('leaves out an empty form code, and shows one that was given', () => {
+    expect(build()).not.toContain('data-testid="tg-code-spot"');
+    expect(build({}, { forms: { commissionComputation: { code: 'TG-20', revision: '' } } })).toContain('TG-20');
+  });
+
+  it('draws the dial in the colour style, with the same amounts and signature lines', () => {
+    const html = build({}, { style: 'colour' });
+    const page = text(html);
+    expect(html).toContain('aria-label="How the Commission Pool splits"');
+    expect(html).toContain('--indigo-9: #3e63dd');
+    for (const part of ['Deal Owner₱2,464.29Agent One30%', 'Agent Two₱410.72', 'Agent Three₱410.71', 'No position set yet₱2,053.57', 'Kept as a fund', 'Less VAT 12% ₱107,142.86', 'Prepared byDemo Boss', 'Approved by'])
+      expect(page).toContain(part);
+    expect(build({ departments: [{ key: 'x', name: '<i>Odd</i>', percent: 100, parts: [{ label: '<b>P</b>', percent: 100, names: ['<u>N</u>'] }] }] }, { style: 'colour' })).not.toMatch(/<i>Odd|<b>P<|<u>N/);
+  });
+
   it('says when nothing was released yet, and the date once it was', () => {
     expect(text(build())).toContain('Date releasedNot yet');
     expect(text(build({ releasedOn: '2026-12-05' }))).toContain('Date releasedDec 5, 2026');

@@ -26,7 +26,7 @@ const SPLITS = {
 };
 const DEPARTMENTS = [
   { key: "sales", name: "Sales", percent: 50, positions: [] },
-  { key: "operations", name: "Operations", percent: 50, positions: [{ id: "p1", name: "Operations Manager", percent: 25 }] },
+  { key: "operations", name: "Operations", percent: 50, positions: [{ id: "p1", name: "Operations Manager", percent: 40 }] },
 ];
 const record = (over = {}) => ({
   id: "c1",
@@ -77,21 +77,23 @@ describe("working one out", () => {
     fireEvent.change(await screen.findByLabelText("Contract value"), { target: { value: "1000000" } });
     expect(screen.getByLabelText("Commission Pool")).toHaveTextContent("₱8,214.29");
     const sales = screen.getByRole("region", { name: "Sales" });
-    expect(sales).toHaveTextContent("₱2,464.29");
+    expect(sales).toHaveTextContent("Deal Owner₱2,464.29");
+    // Three in Sales, one Position, and the rest of Operations, which has no Position yet.
+    expect(screen.getByText("5 parts add up")).toBeInTheDocument();
 
     type("Supporting Sales, name", "Agent Two");
     fireEvent.click(screen.getByRole("button", { name: "Add another name to Supporting Sales" }));
     type("Supporting Sales, name 2", "Agent Three");
     expect(within(sales).getByText("₱410.72")).toBeInTheDocument();
     expect(within(sales).getByText("₱410.71")).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Operations" })).toHaveTextContent("No position set yet₱3,080.35");
+    expect(screen.getByRole("region", { name: "Operations" })).toHaveTextContent(/No position set yet₱2,464.28/);
   });
 
   it("changes the Sales split with the Project Type", async () => {
     renderTab();
     await screen.findByLabelText("Contract value");
     fireEvent.click(screen.getByRole("radio", { name: "Single" }));
-    expect(screen.getByRole("region", { name: "Sales" })).toHaveTextContent("Deal Owner 80%");
+    expect(screen.getByRole("region", { name: "Sales" })).toHaveTextContent(/Deal Owner.*40%.*Sales Director.*10%/);
     expect(screen.queryByLabelText("Supporting Sales, name")).not.toBeInTheDocument();
   });
 });
@@ -186,12 +188,14 @@ describe("printing", () => {
     renderTab("?tab=computation&computation=c1");
     await screen.findByRole("heading", { name: /CC-0003/ });
     press("Print");
-    await waitFor(() => expect(printComputation).toHaveBeenCalledWith("c1", { printWindow, printedBy: "Demo Boss" }));
+    press(/^Formal/);
+    await waitFor(() => expect(printComputation).toHaveBeenCalledWith("c1", { printWindow, style: "formal", printedBy: "Demo Boss" }));
     expect(commissionComputationService.save).not.toHaveBeenCalled();
 
     type("Note", "Changed");
     press("Save and print");
-    await waitFor(() => expect(printComputation).toHaveBeenCalledTimes(2));
+    press(/^Colour/);
+    await waitFor(() => expect(printComputation).toHaveBeenLastCalledWith("c1", expect.objectContaining({ style: "colour" })));
     expect(commissionComputationService.save).toHaveBeenCalledTimes(1);
   });
 
@@ -203,6 +207,7 @@ describe("printing", () => {
     await screen.findByRole("heading", { name: /CC-0003/ });
     type("Note", "Changed");
     press("Save and print");
+    press(/^Formal/);
     await waitFor(() => expect(printWindow.close).toHaveBeenCalled());
     expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("was deleted"));
     expect(printComputation).not.toHaveBeenCalled();

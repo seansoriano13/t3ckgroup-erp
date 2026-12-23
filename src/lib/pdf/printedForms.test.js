@@ -72,7 +72,10 @@ const PRINTS = {
 
 const HELD = { transmittal: 'TG03', leave: 'TG-11', overtime: 'TG-12', undertime: 'TG-13', 'leave, four to a sheet': 'TG-11' };
 
-const spot = (html, which) => html.match(new RegExp(`data-testid="tg-${which}-spot">([^<]*)<`))[1];
+// The Commission Computation Sheet leaves a blank code out instead of keeping a spot for it.
+const NO_BLANK_SPOT = new Set(['commissionComputation']);
+
+const spot = (html, which) => html.match(new RegExp(`data-testid="tg-${which}-spot">([^<]*)<`))?.[1];
 
 beforeEach(() => {
   list.mockReset();
@@ -88,18 +91,20 @@ describe.each(Object.entries(PRINTS))('the printed %s', (name, print) => {
     expect(spot(html, 'rev')).toBe('3');
   });
 
-  it('keeps an empty labelled spot for a blank code and revision', async () => {
+  const blank = NO_BLANK_SPOT.has(name) ? undefined : '';
+
+  it(blank === undefined ? 'leaves out a blank code and revision' : 'keeps an empty labelled spot for a blank code and revision', async () => {
     list.mockResolvedValue(rows(null, null));
     const html = print(await loadPrintedForms());
-    expect(spot(html, 'code')).toBe('');
-    expect(spot(html, 'rev')).toBe('');
+    expect(spot(html, 'code')).toBe(blank);
+    expect(spot(html, 'rev')).toBe(blank);
   });
 
   it('prints the code the app holds when the list cannot be read', async () => {
     list.mockRejectedValue(new Error('offline'));
     const html = print(await loadPrintedForms());
-    expect(spot(html, 'code')).toBe(HELD[name] ?? '');
-    expect(spot(html, 'rev')).toBe('');
+    expect(spot(html, 'code')).toBe(HELD[name] ?? blank);
+    expect(spot(html, 'rev')).toBe(blank);
   });
 });
 
