@@ -191,7 +191,7 @@ export async function sendQueued(
 ): Promise<{ sent: number; failed: number; skipped?: string }> {
   const config = readSenderConfig(env);
   // Nothing is claimed, so every row stays queued.
-  if (!config.ready) return { sent: 0, failed: 0, skipped: config.reason };
+  if (config.ready === false) return { sent: 0, failed: 0, skipped: config.reason };
 
   const result = { sent: 0, failed: 0 };
   const rows = await deps.claim(SEND_BATCH);
