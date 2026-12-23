@@ -10,7 +10,7 @@ const release = (picture) => picture.preview && URL.revokeObjectURL(picture.prev
  * order they will be read. Nothing is uploaded until the form is saved.
  */
 export function useMemoPictures(stored = []) {
-  const [start] = useState(() => stored.map((p) => ({ id: p.path, path: p.path, name: p.name, broken: false })));
+  const [start] = useState(() => stored.map((p) => ({ id: p.path, path: p.path, name: p.name, edit: p.edit ?? null, source: p.source ?? null, broken: false })));
   const [items, setItems] = useState(start);
 
   const latest = useRef(items);
@@ -43,6 +43,23 @@ export function useMemoPictures(stored = []) {
     setItems((cur) => cur.map((p) => (p.id === id ? next : p)));
   };
 
+  /**
+   * Takes what the editor made of a picture: its new file and the edit, or a null edit for the untouched original.
+   * The original is never lost: it is the picked file, or the one the Memo already keeps.
+   */
+  const change = (id, file, edit) => {
+    const now = items.find((p) => p.id === id);
+    if (!now || (!edit && !now.edit)) return;
+    const original = now.original ?? (now.edit ? null : (now.file ?? null));
+    const source = original ? null : (now.source ?? now.path);
+    release(now);
+    let next;
+    if (edit) next = { ...picked(file), name: now.name, edit, original, source };
+    else if (original) next = picked(original);
+    else next = { id: source, path: source, name: now.name, edit: null, source: null, broken: false };
+    setItems((cur) => cur.map((p) => (p.id === id ? next : p)));
+  };
+
   const remove = (id) => {
     release(items.find((p) => p.id === id) ?? {});
     setItems((cur) => cur.filter((p) => p.id !== id));
@@ -52,6 +69,7 @@ export function useMemoPictures(stored = []) {
     items,
     add,
     replace,
+    change,
     remove,
     reorder: setItems,
     markBroken: (id) => setItems((cur) => cur.map((p) => (p.id === id ? { ...p, broken: true } : p))),
