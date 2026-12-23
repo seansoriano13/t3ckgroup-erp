@@ -17,6 +17,8 @@ import { TablePager } from "../../ui/TablePager";
 import { RELEASE_STATUS, formatContractDate, releaseCoverage, releaseName } from "./commissionView";
 import { Segmented } from "./parts";
 import ReleaseLine from "./ReleaseLine";
+import ReleaseConfirmations from "./ReleaseConfirmations";
+import Releasing from "./Releasing";
 
 const VIEWS = [
   { value: "in_release", label: "On this release" },
@@ -60,9 +62,12 @@ function Approval({ release }) {
 
   if (release.status !== "draft") {
     return (
-      <p className="text-sm text-muted-foreground">
-        Approved by {release.approvedBy?.name} on {formatContractDate(manilaDayOf(release.approvedAt))}. Nothing on it changes.
-      </p>
+      <div className="space-y-3">
+        <p className="text-sm text-muted-foreground">
+          Approved by {release.approvedBy?.name} on {formatContractDate(manilaDayOf(release.approvedAt))}. Nothing on it changes.
+        </p>
+        <Releasing release={release} />
+      </div>
     );
   }
   if (!release.canManage) return null;
@@ -121,6 +126,7 @@ function Lines({ release, focusLineId }) {
         ]}
       />
       <Approval release={release} />
+      {release.status === "released" && <ReleaseConfirmations releaseId={release.id} />}
       <Segmented
         label="Lines"
         options={VIEWS.map((v) => ({ value: v.value, label: `${v.label} (${release.lines.filter((l) => l.status === v.value).length})` }))}

@@ -85,7 +85,8 @@ const openLine = async () => fireEvent.click(await screen.findByRole("button", {
 describe("Commission Releases", () => {
   it("shows nothing to someone without the full view", async () => {
     const calls = show({ releases: { canSee: false, canManage: false, releases: [] } });
-    await waitFor(() => expect(calls.length).toBe(1));
+    // The second read is the follow-up list, which the database leaves empty for them.
+    await waitFor(() => expect(calls.length).toBe(2));
     expect(screen.queryByText("Releases")).not.toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });

@@ -461,6 +461,51 @@ async function setReleaseLineAside(lineId, how, reason) {
   if (error) throw error;
 }
 
+/** Finance marks an Approved release Released (#1617); `proofUrl` is optional. */
+async function markReleased(releaseId, { reference, releasedOn, proofUrl = null }) {
+  const { error } = await supabase.rpc("commission_mark_released", {
+    p_release_id: releaseId,
+    p_reference: reference,
+    p_released_on: releasedOn,
+    p_proof_url: proofUrl,
+  });
+  if (error) throw error;
+}
+
+/** One person's lines and total on a Released release: the caller's own unless they have the full view. */
+async function getReleaseCard(releaseId, employeeId = null) {
+  const { data, error } = await supabase.rpc("commission_release_card", {
+    p_release_id: releaseId,
+    ...(employeeId && { p_employee_id: employeeId }),
+  });
+  if (error) throw error;
+  return data;
+}
+
+/** The caller's Received Confirmation on a release; Not received carries a note. */
+async function confirmReceipt(releaseId, received, note = null) {
+  const { error } = await supabase.rpc("commission_confirm_receipt", { p_release_id: releaseId, p_received: received, p_note: note });
+  if (error) throw error;
+}
+
+async function answerDispute(releaseId, employeeId, note) {
+  const { error } = await supabase.rpc("commission_answer_dispute", { p_release_id: releaseId, p_employee_id: employeeId, p_note: note });
+  if (error) throw error;
+}
+
+/** Who has confirmed, without amounts (the full view and HR). */
+async function getReleaseConfirmations(releaseId) {
+  const { data, error } = await supabase.rpc("commission_release_confirmations", { p_release_id: releaseId });
+  if (error) throw error;
+  return data;
+}
+
+async function getFollowUpReleases() {
+  const { data, error } = await supabase.rpc("commission_follow_up_releases");
+  if (error) throw error;
+  return data;
+}
+
 async function listCommissionChanges(opportunityId = null) {
   const query = supabase
     .from("commission_change_log")
@@ -504,4 +549,10 @@ export const commissionService = {
   createRelease,
   setReleaseAdjustment,
   setReleaseLineAside,
+  markReleased,
+  getReleaseCard,
+  confirmReceipt,
+  answerDispute,
+  getReleaseConfirmations,
+  getFollowUpReleases,
 };

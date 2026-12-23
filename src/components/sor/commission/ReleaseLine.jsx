@@ -11,14 +11,9 @@ import { manilaDayOf } from "@/lib/manilaDate.js";
 import { Button } from "../../ui/button";
 import ConfirmDialog from "../../ui/ConfirmDialog";
 import { Input } from "../../ui/input";
-import { formatContractDate, formatPercent, shareRoleLabel } from "./commissionView";
+import { formatContractDate, formatPercent, partLabel } from "./commissionView";
 
 const day = (at) => formatContractDate(manilaDayOf(at));
-
-const partLabel = (part) =>
-  part.role
-    ? `${shareRoleLabel(part.role)} ${formatPercent(part.percent)}`
-    : `${part.department}: ${part.position} ${formatPercent(part.percent)}`;
 
 const ASIDE = {
   held_back: { label: "Hold back", done: "Held back", says: "The line leaves this release and joins the next draft. It cannot be brought back to this one." },

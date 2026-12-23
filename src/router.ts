@@ -60,6 +60,7 @@ export type Path =
   | `/sors`
   | `/sors/commission`
   | `/sors/commission-formula`
+  | `/sors/commission/mine`
   | `/super-admin`
   | `/super-admin/activity-log`
   | `/super-admin/commission`

@@ -245,6 +245,25 @@ export const releaseCoverage = ({ coverageStart, coverageEnd }) =>
     ? `${formatContractDate(coverageStart)} to ${formatContractDate(coverageEnd)}`
     : `Up to ${formatContractDate(coverageEnd)}`;
 
+/** One person's share on a release line, in words: their Sales role, or their Position. */
+export const partLabel = (part) =>
+  part.role
+    ? `${shareRoleLabel(part.role)} ${formatPercent(part.percent)}`
+    : `${part.department}: ${part.position} ${formatPercent(part.percent)}`;
+
+/** Where a person's Received Confirmation stands (#1617). */
+export const CONFIRMATION_STATE = {
+  waiting: { label: "Not confirmed", theme: "amber" },
+  received: { label: "Received", theme: "green" },
+  disputed: { label: "In dispute", theme: "red" },
+};
+
+export const CONFIRMATION_STEP = {
+  received: "Confirmed Received",
+  not_received: "Said Not received",
+  answered: "Finance answered",
+};
+
 export const RELEASE_STATUS = {
   draft: { label: "Draft", theme: "amber" },
   approved: { label: "Approved", theme: "blue" },

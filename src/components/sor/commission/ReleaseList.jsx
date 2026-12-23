@@ -13,6 +13,7 @@ import { Input } from "../../ui/input";
 import { TablePager } from "../../ui/TablePager";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ui/table";
 import { RELEASE_STATUS, releaseCoverage, releaseName } from "./commissionView";
+import FollowUpReleases from "./FollowUpReleases";
 import { Segmented } from "./parts";
 import ReleaseWindow from "./ReleaseWindow";
 
@@ -90,7 +91,8 @@ export default function ReleaseList() {
   const drafting = releases.some((r) => r.status === "draft");
 
   if (error) return <p className="text-sm text-muted-foreground">Couldn&apos;t load the releases.</p>;
-  if (!data?.canSee) return null;
+  if (!data) return null;
+  if (!data.canSee) return <FollowUpReleases />;
 
   return (
     <section aria-label="Releases" className="space-y-3">

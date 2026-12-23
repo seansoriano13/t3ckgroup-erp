@@ -212,12 +212,18 @@ describe("reading directly", () => {
         expect(rows.filter((r) => r.anon).map((r) => r.proname)).toEqual([])
         expect(rows.filter((r) => r.signed_in).map((r) => r.proname).sort()).toEqual(
             [
+                "commission_answer_dispute",
                 "commission_approve_release",
+                "commission_confirm_receipt",
                 "commission_create_release",
                 "commission_dashboard",
+                "commission_follow_up_releases",
                 "commission_full_view",
                 "commission_line_release",
+                "commission_mark_released",
                 "commission_release",
+                "commission_release_card",
+                "commission_release_confirmations",
                 "commission_release_readiness",
                 "commission_releases",
                 "commission_set_adjustment",

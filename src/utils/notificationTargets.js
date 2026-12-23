@@ -152,6 +152,11 @@ const commissionLineApprovalTarget = ({ notif, navigate }) =>
   navigate(`/approvals/all?record=${encodeURIComponent(`commission_line~${notif.reference_id}`)}`);
 const commissionLineTarget = ({ notif, navigate }) =>
   navigate(`/sors/commission?tab=releases&line=${encodeURIComponent(notif.reference_id)}`);
+/** #1617: the person's own card on a Released release, and (to Finance and HR) the release itself. */
+const commissionCardTarget = ({ notif, navigate }) =>
+  navigate(`/sors/commission/mine?release=${encodeURIComponent(notif.reference_id)}`);
+const commissionReleaseTarget = ({ notif, navigate }) =>
+  navigate(`/sors/commission?tab=releases&release=${encodeURIComponent(notif.reference_id)}`);
 
 export const NOTIFICATION_TARGETS = {
   // ---- tasks ----
@@ -191,6 +196,10 @@ export const NOTIFICATION_TARGETS = {
   // #1616: Commission Release lines in the approval engine.
   COMMISSION_LINE_APPROVAL_NEEDED: { module: "sors", icon: "Briefcase", target: commissionLineApprovalTarget },
   COMMISSION_LINE_APPROVAL_ANSWERED: { module: "sors", icon: "Briefcase", target: commissionLineTarget },
+  // #1617: releasing and Received Confirmations.
+  COMMISSION_RELEASED: { module: "sors", icon: "Briefcase", target: commissionCardTarget },
+  COMMISSION_NOT_RECEIVED: { module: "sors", icon: "Briefcase", target: commissionReleaseTarget },
+  COMMISSION_DISPUTE_ANSWERED: { module: "sors", icon: "Briefcase", target: commissionCardTarget },
   OPPORTUNITY_STAGE_REVERTED: { module: "sors", icon: "TrendingUp", target: sorTarget },
   OPPORTUNITY_ACTION_DECISION_DUE: { module: "sors", icon: "Briefcase", target: sorTarget },
   OPPORTUNITY_COSTING_INCHARGE_NEEDED: { module: "sors", icon: "Briefcase", target: sorTarget },
