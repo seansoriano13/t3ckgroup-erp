@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import CommissionDashboardView from "./CommissionDashboardView";
 import { commissionService } from "../../services/commissionService";
 import * as AuthContext from "../../context/AuthContext";
+import { stubCommissionRpc } from "@/test/stubs/commissionRpc";
 
 vi.mock("../../services/commissionComputationService", () => ({
   commissionComputationService: {
@@ -404,6 +405,27 @@ describe("CommissionDashboardView", () => {
       fireEvent.click(screen.getByRole("tab", { name: /People/ }));
       fireEvent.click(screen.getByText("Alice Rep").closest("tr"));
       expect(mockNavigate).toHaveBeenCalledWith("/sors?employee=user-alice");
+    });
+  });
+
+  describe("Scores tab", () => {
+    it("is there for whoever the database lets list scores, and opens from its link", async () => {
+      asUser(aliceUser);
+      const cycles = [{ start: "2026-10-01", end: "2027-03-31" }];
+      stubCommissionRpc({ kpiAccess: "people", kpiScores: { cycleStart: "2026-10-01", cycleEnd: "2027-03-31", cycles, level: "people", people: [] } });
+      const { unmount } = renderView();
+      expect(await screen.findByRole("tab", { name: /Scores/ })).toBeInTheDocument();
+      unmount();
+      renderView({ path: "/sors/commission?tab=scores" });
+      expect(await screen.findByRole("region", { name: "KPI Scores" })).toHaveTextContent("Your people. Shown only. It changes no amount yet.");
+    });
+
+    it("is not there for anyone else", async () => {
+      asUser(aliceUser);
+      stubCommissionRpc({ kpiAccess: null });
+      renderView();
+      await screen.findByText("SOR-001");
+      expect(screen.queryByRole("tab", { name: /Scores/ })).not.toBeInTheDocument();
     });
   });
 
