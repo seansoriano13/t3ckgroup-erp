@@ -48,6 +48,23 @@ create table if not exists public."accreditation_document_types" (
   "created_at" timestamp with time zone not null default now()
 );
 
+create table if not exists public."accreditation_emails" (
+  "id" uuid not null default gen_random_uuid(),
+  "accreditation_id" uuid not null,
+  "kind" text not null,
+  "dedupe_key" text not null,
+  "to_email" text not null,
+  "detail" text,
+  "status" text not null default 'queued'::text,
+  "attempts" integer not null default 0,
+  "next_attempt_at" timestamp with time zone not null default now(),
+  "claimed_at" timestamp with time zone,
+  "sent_at" timestamp with time zone,
+  "sent_to" text,
+  "last_error" text,
+  "created_at" timestamp with time zone not null default clock_timestamp()
+);
+
 create table if not exists public."accreditation_events" (
   "id" uuid not null default gen_random_uuid(),
   "accreditation_id" uuid not null,
@@ -2520,6 +2537,7 @@ create table if not exists public."verification_rate_limits" (
 
 alter table accreditation_bank_details add constraint "accreditation_bank_details_pkey" PRIMARY KEY (accreditation_id);
 alter table accreditation_document_types add constraint "accreditation_document_types_pkey" PRIMARY KEY (id);
+alter table accreditation_emails add constraint "accreditation_emails_pkey" PRIMARY KEY (id);
 alter table accreditation_events add constraint "accreditation_events_pkey" PRIMARY KEY (id);
 alter table accreditation_group_access add constraint "accreditation_group_access_pkey" PRIMARY KEY (group_no, role);
 alter table accreditation_invite_tokens add constraint "accreditation_invite_tokens_pkey" PRIMARY KEY (invite_id);
@@ -2707,6 +2725,7 @@ alter table transmittals add constraint "transmittals_pkey" PRIMARY KEY (id);
 alter table undertime_requests add constraint "undertime_requests_pkey" PRIMARY KEY (id);
 alter table verification_rate_limits add constraint "verification_rate_limits_pkey" PRIMARY KEY (ip_address);
 alter table accreditation_document_types add constraint "accreditation_document_types_key_key" UNIQUE (key);
+alter table accreditation_emails add constraint "accreditation_emails_dedupe_key_key" UNIQUE (dedupe_key);
 alter table accreditation_invite_tokens add constraint "accreditation_invite_tokens_token_key" UNIQUE (token);
 alter table accreditation_paper_files add constraint "accreditation_paper_files_path_key" UNIQUE (path);
 alter table accreditation_papers add constraint "accreditation_papers_one_per_type" UNIQUE (accreditation_id, doc_type_id);
@@ -2777,6 +2796,8 @@ alter table accreditation_document_types add constraint "accreditation_document_
 alter table accreditation_document_types add constraint "accreditation_document_types_label_check" CHECK (((btrim(label) <> ''::text) AND (char_length(label) <= 200)));
 alter table accreditation_document_types add constraint "accreditation_document_types_required_chk" CHECK ((required_for <@ asked_of));
 alter table accreditation_document_types add constraint "accreditation_document_types_staff_chk" CHECK (((NOT staff_only) OR (required_for = '{}'::text[])));
+alter table accreditation_emails add constraint "accreditation_emails_kind_check" CHECK ((kind = ANY (ARRAY['invite'::text, 'submitted'::text, 'returned'::text, 'approved'::text, 'rejected'::text, 'expiry_reminder'::text])));
+alter table accreditation_emails add constraint "accreditation_emails_status_check" CHECK ((status = ANY (ARRAY['queued'::text, 'sending'::text, 'sent'::text, 'failed'::text, 'cancelled'::text])));
 alter table accreditation_events add constraint "accreditation_events_actor_kind_check" CHECK ((actor_kind = ANY (ARRAY['supplier'::text, 'staff'::text, 'system'::text])));
 alter table accreditation_group_access add constraint "accreditation_group_access_group_no_check" CHECK (((group_no >= 1) AND (group_no <= 3)));
 alter table accreditation_group_access add constraint "accreditation_group_access_review_chk" CHECK ((can_open OR (NOT can_review)));
@@ -3144,6 +3165,7 @@ alter table undertime_requests add constraint "undertime_requests_head_status_ch
 alter table undertime_requests add constraint "undertime_requests_hours_range_check" CHECK (((hours > (0)::numeric) AND (hours <= (24)::numeric))) NOT VALID;
 alter table undertime_requests add constraint "undertime_requests_status_check" CHECK ((status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text, 'CANCELLED'::text])));
 alter table accreditation_bank_details add constraint "accreditation_bank_details_accreditation_id_fkey" FOREIGN KEY (accreditation_id) REFERENCES accreditations(id) ON DELETE CASCADE;
+alter table accreditation_emails add constraint "accreditation_emails_accreditation_id_fkey" FOREIGN KEY (accreditation_id) REFERENCES accreditations(id) ON DELETE CASCADE;
 alter table accreditation_events add constraint "accreditation_events_accreditation_id_fkey" FOREIGN KEY (accreditation_id) REFERENCES accreditations(id) ON DELETE CASCADE;
 alter table accreditation_events add constraint "accreditation_events_actor_id_fkey" FOREIGN KEY (actor_id) REFERENCES employees(id) ON DELETE SET NULL;
 alter table accreditation_invite_tokens add constraint "accreditation_invite_tokens_invite_id_fkey" FOREIGN KEY (invite_id) REFERENCES accreditation_invites(id) ON DELETE CASCADE;
@@ -3575,6 +3597,8 @@ alter table meeting_requests add constraint "meeting_requests_venue_clash" TRIGG
 -- Indexes (excluding those backing constraints)
 -- ============================================================
 
+CREATE INDEX accreditation_emails_accreditation_idx ON public.accreditation_emails USING btree (accreditation_id);
+CREATE INDEX accreditation_emails_due_idx ON public.accreditation_emails USING btree (next_attempt_at) WHERE (status = ANY (ARRAY['queued'::text, 'sending'::text]));
 CREATE INDEX accreditation_events_accreditation_idx ON public.accreditation_events USING btree (accreditation_id, created_at);
 CREATE INDEX accreditation_invites_odoo_idx ON public.accreditation_invites USING btree (odoo_supplier_id);
 CREATE UNIQUE INDEX accreditation_paper_files_current_key ON public.accreditation_paper_files USING btree (paper_id) WHERE (replaced_at IS NULL);
@@ -3841,6 +3865,7 @@ CREATE INDEX undertime_requests_head_id_idx ON public.undertime_requests USING b
 
 alter table public."accreditation_bank_details" enable row level security;
 alter table public."accreditation_document_types" enable row level security;
+alter table public."accreditation_emails" enable row level security;
 alter table public."accreditation_events" enable row level security;
 alter table public."accreditation_group_access" enable row level security;
 alter table public."accreditation_invite_tokens" enable row level security;
@@ -6177,6 +6202,35 @@ AS $function$
   select exists (select 1 from accreditations where id = p_id and status = 'draft');
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._accreditation_email_fix_text(p_accreditation_id uuid, p_note text)
+ RETURNS text
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  select nullif(btrim(p_note), '');
+$function$
+;
+CREATE OR REPLACE FUNCTION public._accreditation_email_on_event()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if new.action = 'invited' then
+    perform public._accreditation_queue_email(new.accreditation_id, 'invite', 'event:' || new.id);
+  elsif new.action = 'status' and new.to_status in ('submitted', 'returned', 'approved', 'rejected') then
+    perform public._accreditation_queue_email(new.accreditation_id, new.to_status, 'event:' || new.id,
+      case new.to_status
+        when 'returned' then public._accreditation_email_fix_text(new.accreditation_id, new.note)
+        when 'rejected' then nullif(btrim(new.note), '')
+      end);
+  end if;
+  return null;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._accreditation_event(p_id uuid, p_action text, p_actor uuid, p_by text, p_note text DEFAULT NULL::text, p_from text DEFAULT NULL::text, p_to text DEFAULT NULL::text)
  RETURNS void
  LANGUAGE sql
@@ -6290,6 +6344,19 @@ AS $function$
     join accreditation_papers p on p.accreditation_id = a.id
     where a.id = p_id and p.id = p_paper_id and not p.staff_only and a.status = 'draft'
   );
+$function$
+;
+CREATE OR REPLACE FUNCTION public._accreditation_queue_email(p_accreditation_id uuid, p_kind text, p_dedupe_key text, p_detail text DEFAULT NULL::text)
+ RETURNS void
+ LANGUAGE sql
+ SET search_path TO 'public'
+AS $function$
+  insert into accreditation_emails (accreditation_id, kind, dedupe_key, to_email, detail)
+  select a.id, p_kind, p_dedupe_key, i.email, p_detail
+    from accreditations a
+    join accreditation_invites i on i.id = a.invite_id
+   where a.id = p_accreditation_id
+  on conflict (dedupe_key) do nothing;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._accreditation_sync_papers(p_id uuid)
@@ -17713,6 +17780,72 @@ AS $function$
         )
       )
   );
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_email_claim(p_limit integer)
+ RETURNS TABLE(id uuid, kind text, to_email text, company_name text, token text, detail text, attempts integer)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  -- The caller is the sender function (service role).
+  update accreditation_emails e set status = 'cancelled'
+    from accreditations a
+    join accreditation_invites i on i.id = a.invite_id
+   where a.id = e.accreditation_id and i.cancelled_at is not null
+     and (e.status = 'queued' or (e.status = 'sending' and e.claimed_at < now() - interval '15 minutes'));
+
+  update accreditation_emails e set status = 'failed', last_error = coalesce(e.last_error, 'Gave up: the last try was never answered')
+   where e.status = 'sending' and e.claimed_at < now() - interval '15 minutes'
+     and (e.attempts >= 5 or e.claimed_at < now() - interval '23 hours');
+
+  return query
+  with due as (
+    select e.id
+      from accreditation_emails e
+      join accreditations a on a.id = e.accreditation_id
+      join accreditation_invites i on i.id = a.invite_id and i.cancelled_at is null
+     where (e.status = 'queued' and e.next_attempt_at <= now())
+        or (e.status = 'sending' and e.claimed_at < now() - interval '15 minutes')
+     order by e.created_at
+     limit greatest(coalesce(p_limit, 0), 0)
+     for update of e skip locked
+  ), taken as (
+    update accreditation_emails e
+       set status = 'sending', claimed_at = now(), attempts = e.attempts + 1
+      from due
+     where e.id = due.id
+    returning e.*
+  )
+  select t.id, t.kind, t.to_email, i.company_name, k.token, t.detail, t.attempts
+    from taken t
+    join accreditations a on a.id = t.accreditation_id
+    join accreditation_invites i on i.id = a.invite_id
+    join accreditation_invite_tokens k on k.invite_id = i.id
+   order by t.created_at;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_email_done(p_id uuid, p_attempt integer, p_sent_to text, p_error text)
+ RETURNS void
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- The caller is the sender function (service role).
+  update accreditation_emails
+     set status = case when p_error is null then 'sent' when attempts >= 5 then 'failed' else 'queued' end,
+         sent_at = case when p_error is null then now() end,
+         sent_to = case when p_error is null then p_sent_to end,
+         last_error = left(p_error, 500),
+         next_attempt_at = now() + case attempts
+           when 1 then interval '5 minutes'
+           when 2 then interval '15 minutes'
+           when 3 then interval '1 hour'
+           else interval '4 hours'
+         end
+   where id = p_id and attempts = p_attempt and status = 'sending';
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.accreditation_invite_create(p_kind text, p_company_name text, p_email text, p_odoo_supplier_id bigint DEFAULT NULL::bigint)
@@ -46800,6 +46933,7 @@ $function$
 -- Triggers
 -- ============================================================
 
+CREATE TRIGGER accreditation_events_queue_email AFTER INSERT ON public.accreditation_events FOR EACH ROW EXECUTE FUNCTION _accreditation_email_on_event();
 CREATE TRIGGER activity_general_settings_touch BEFORE UPDATE ON public.activity_general_settings FOR EACH ROW EXECUTE FUNCTION activity_general_settings_touch();
 CREATE TRIGGER trg_activity_templates_touch BEFORE UPDATE ON public.activity_templates FOR EACH ROW EXECUTE FUNCTION activity_templates_touch();
 CREATE TRIGGER activity_type_settings_guard BEFORE UPDATE ON public.activity_type_settings FOR EACH ROW EXECUTE FUNCTION activity_type_settings_guard();

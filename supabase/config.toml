@@ -147,6 +147,10 @@ verify_jwt = false
 [functions.accreditation-files]
 verify_jwt = false
 
+# Sends the queued supplier emails (#1551). Cron-driven, authenticates itself.
+[functions.send-accreditation-email]
+verify_jwt = false
+
 [functions.odoo-costing-costs]
 [functions.odoo-document-admin]
 [functions.odoo-opex-report]
