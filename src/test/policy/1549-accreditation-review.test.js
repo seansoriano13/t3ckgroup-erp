@@ -112,7 +112,7 @@ describe("Returned and re-send", () => {
 
         await resetAccreditationLimiter()
         expect(await asSupplier("review", { p_token: app.token })).toEqual({
-            ok: true, flagged: [{ paper_id: bank.id, note: "Too blurry to read" }], rejected_reason: null,
+            ok: true, flagged: [{ paper_id: bank.id, note: "Too blurry to read", sent: false }], rejected_reason: null,
         })
         const view = await openAsSupplier(app.token)
         expect(view.papers.filter((p) => p.can_edit).map((p) => p.id)).toEqual([bank.id])
@@ -120,6 +120,7 @@ describe("Returned and re-send", () => {
         expect(await asSupplier("submit", { p_token: app.token })).toEqual({ ok: false, reason: "missing", missing: ["Bank certificate"] })
 
         await sendPaper(app.token, bank.id, { name: "clear.pdf" })
+        expect((await asSupplier("review", { p_token: app.token })).flagged[0].sent).toBe(true)
         expect(await asSupplier("submit", { p_token: app.token })).toEqual({ ok: true })
         expect(await status(app.id)).toBe("submitted")
         const { data: files } = await svc().from("accreditation_paper_files").select("verdict, replaced_at")
