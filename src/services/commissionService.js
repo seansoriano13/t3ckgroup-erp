@@ -375,6 +375,40 @@ async function setSorDepartments(opportunityId, allocations) {
 }
 
 /** Changes to the company holders, or to one SOR's own set, newest first. Full view only. */
+/** One SOR's five Release Conditions: done or not, by whom and when. No amounts. */
+async function getSorReleaseConditions(opportunityId) {
+  const { data, error } = await supabase.rpc("commission_sor_conditions", { p_opportunity_id: opportunityId });
+  if (error) throw error;
+  return data;
+}
+
+/** Ticks one Release Condition; the database says who may. Full Collection needs its date. */
+async function tickReleaseCondition(opportunityId, condition, collectedOn = null) {
+  const { error } = await supabase.rpc("commission_tick_condition", {
+    p_opportunity_id: opportunityId,
+    p_condition: condition,
+    p_collected_on: collectedOn,
+  });
+  if (error) throw error;
+}
+
+/** Undoes a tick. The reason and the undone tick stay on record. */
+async function undoReleaseCondition(opportunityId, condition, reason) {
+  const { error } = await supabase.rpc("commission_undo_condition", {
+    p_opportunity_id: opportunityId,
+    p_condition: condition,
+    p_reason: reason,
+  });
+  if (error) throw error;
+}
+
+/** Where the SORs with a Contract Date stand: `scope` "all", or "mine" for an Operations Position Holder. */
+async function getReleaseReadiness() {
+  const { data, error } = await supabase.rpc("commission_release_readiness");
+  if (error) throw error;
+  return data;
+}
+
 async function listCommissionChanges(opportunityId = null) {
   const query = supabase
     .from("commission_change_log")
@@ -407,4 +441,8 @@ export const commissionService = {
   setPositionHolders,
   setSorDepartments,
   listCommissionChanges,
+  getSorReleaseConditions,
+  tickReleaseCondition,
+  undoReleaseCondition,
+  getReleaseReadiness,
 };

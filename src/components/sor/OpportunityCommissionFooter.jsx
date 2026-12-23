@@ -8,6 +8,7 @@ import Spinner from "../ui/Spinner";
 import { Button } from "../ui/button";
 import { CAPTION_BASE } from "@/lib/captionStyle";
 import SorPositionHolders from "./commission/SorPositionHolders";
+import ReleaseConditions from "./commission/ReleaseConditions";
 import { FULL_VIEW_WHO, MASK, OWN_AMOUNTS_ONLY, formatPercent } from "./commission/commissionView";
 
 function useSafeNavigate() {
@@ -199,6 +200,8 @@ export default function OpportunityCommissionFooter({ opportunity, onClose }) {
       )}
 
       {!isLoading && !error && breakdown && <SorPositionHolders opportunityId={opportunity.id} breakdown={breakdown} />}
+
+      <ReleaseConditions opportunityId={opportunity.id} />
     </div>
   );
 }

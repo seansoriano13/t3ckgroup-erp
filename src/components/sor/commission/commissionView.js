@@ -226,3 +226,16 @@ export function downloadLedgerCsv(ledger = [], filename = "commission_ledger.csv
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
 }
+
+/** The five Release Conditions in the order they are shown, with who gives each. */
+export const RELEASE_CONDITIONS = {
+  full_collection: { label: "Full Collection", who: "Finance" },
+  finance_validation: { label: "Finance Validation", who: "Finance" },
+  project_completion: { label: "Project Completion", who: "Operations" },
+  hr_clearance: { label: "HR Clearance", who: "HR" },
+  management_approval: { label: "Management Approval", who: "Management" },
+};
+
+/** What an SOR still lacks, in words. */
+export const missingLabel = (key) =>
+  RELEASE_CONDITIONS[key]?.label ?? (key === "contract_date" ? "Contract Date" : "Contract value");

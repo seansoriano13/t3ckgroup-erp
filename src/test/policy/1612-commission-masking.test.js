@@ -214,9 +214,13 @@ describe("reading directly", () => {
             [
                 "commission_dashboard",
                 "commission_full_view",
+                "commission_release_readiness",
                 "commission_set_position_holders",
                 "commission_set_sor_departments",
                 "commission_sor_breakdown",
+                "commission_sor_conditions",
+                "commission_tick_condition",
+                "commission_undo_condition",
             ],
         )
     })

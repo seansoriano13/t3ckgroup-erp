@@ -30,6 +30,11 @@ export function getPermissionContext(user) {
   const hasPurchasingFlow = !!(user?.has_purchasing_flow ?? user?.hasPurchasingFlow);
   const hasFinanceFlow = !!(user?.has_finance_flow ?? user?.hasFinanceFlow);
   const hasLogisticsFlow = !!(user?.has_logistics_flow ?? user?.hasLogisticsFlow);
+  // Release Conditions (#1614): the Commission Management list and Operations Position Holders; derived by employeeService.
+  const isCommissionManagement = !!(user?.is_commission_management ?? user?.isCommissionManagement);
+  const isOperationsHolder = !!(user?.is_operations_holder ?? user?.isOperationsHolder);
+  // Has the Commission Dashboard's Releases tab; the database decides what it lists.
+  const canSeeCommissionReleases = isSuperAdmin || isHr || hasFinanceFlow || isCommissionManagement || isOperationsHolder;
   // On a sign-off list (ipas_signer_lists); derived by employeeService.
   const isIpasSigner = !!(user?.is_ipas_signer ?? user?.isIpasSigner);
   // On the Payers list (#1223): the For payment count; no other right.
@@ -84,6 +89,9 @@ export function getPermissionContext(user) {
     hasPurchasingFlow,
     hasFinanceFlow,
     hasLogisticsFlow,
+    isCommissionManagement,
+    isOperationsHolder,
+    canSeeCommissionReleases,
     isIpasSigner,
     isIpasPayer,
     isIpasApprover,

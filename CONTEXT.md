@@ -363,7 +363,7 @@ One of the company's two yearly releases of commission: May (covering October to
 _Avoid_: Payout, Disbursement, Payroll
 
 **Release Conditions**:
-The five things a project needs before it can join a Commission Release: Full Collection and Finance Validation (ticked by Finance), Project Completion (Operations), HR Clearance (HR), and Management Approval, which is given by approving the project's line in a Commission Release rather than by a tick. Each keeps who and when.
+The five things a project needs before it can join a Commission Release: Full Collection and Finance Validation (ticked by Finance), Project Completion (Operations), HR Clearance (HR), and Management Approval, which is given by approving the project's line in a Commission Release rather than by a tick. Each keeps who and when. A Super Admin may tick any of them, and whoever may tick one may undo it with a reason, which stays on record. A project is **ready** when the four ticks are done and it has a Contract Date and a contract value above zero.
 _Avoid_: Gates, Requirements
 
 **Received Confirmation**:

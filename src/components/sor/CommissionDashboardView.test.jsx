@@ -24,6 +24,8 @@ vi.mock("../../services/commissionService", () => ({
     createRate: vi.fn(),
     saveDepartmentAllocations: vi.fn(),
     savePositionAllocations: vi.fn(),
+    getReleaseReadiness: vi.fn(),
+    getSorReleaseConditions: vi.fn(),
   },
 }));
 
@@ -521,5 +523,49 @@ describe("CommissionDashboardView", () => {
       expect(await screen.findByText("₱920,000.00")).toBeInTheDocument();
       expect(screen.getByText("₱9,200.00")).toBeInTheDocument();
     });
+  });
+});
+
+describe("CommissionDashboardView Releases tab", () => {
+  const readiness = (scope = "all") => ({
+    scope,
+    rows: [
+      { opportunityId: "opp-9", sorNo: "SOR-009", projectTitle: "Gamma Ropes", clientName: "Gamma", contractDate: "2026-02-10", ready: false, missing: ["project_completion", "contract_value"] },
+      { opportunityId: "opp-8", sorNo: "SOR-008", projectTitle: "Delta Kit", clientName: "Delta", contractDate: "2026-02-11", ready: true, missing: [] },
+    ],
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    commissionService.listRateHistory.mockResolvedValue([]);
+    commissionService.getCommissionDashboardData.mockResolvedValue(aliceData());
+    commissionService.getReleaseReadiness.mockResolvedValue(readiness());
+    commissionService.getSorReleaseConditions.mockResolvedValue({ opportunityId: "opp-9", eligible: true, ready: false, missing: [], conditions: [] });
+  });
+
+  it("is not offered to someone who neither sees nor ticks the Release Conditions", async () => {
+    asUser(aliceUser);
+    renderView({ path: "/sors/commission?tab=releases" });
+    expect(await screen.findByRole("tab", { name: "Pool" })).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Releases" })).not.toBeInTheDocument();
+    expect(commissionService.getReleaseReadiness).not.toHaveBeenCalled();
+  });
+
+  it("lists what each SOR is missing, and opens its Release Conditions", async () => {
+    asUser({ id: "u-hr", isHr: true });
+    renderView({ path: "/sors/commission?tab=releases" });
+    expect(await screen.findByText("Project Completion, Contract value")).toBeInTheDocument();
+    expect(screen.queryByText("Delta")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText("Gamma"));
+    await waitFor(() => expect(commissionService.getSorReleaseConditions).toHaveBeenCalledWith("opp-9"));
+    expect(await screen.findByRole("region", { name: "Release Conditions" })).toBeInTheDocument();
+  });
+
+  it("gives an Operations holder their own waiting list only", async () => {
+    commissionService.getReleaseReadiness.mockResolvedValue(readiness("mine"));
+    asUser({ id: "u-ops", isOperationsHolder: true });
+    renderView({ path: "/sors/commission?tab=releases" });
+    expect(await screen.findByText("Waiting for your Project Completion tick")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Ready" })).not.toBeInTheDocument();
   });
 });

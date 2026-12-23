@@ -8,6 +8,7 @@ import StatusBadge from "../../StatusBadge";
 import Dropdown from "../../ui/Dropdown";
 import { FilterOptionList } from "../../ui/FilterDropdown";
 import OpportunityCommissionFooter from "../OpportunityCommissionFooter";
+import ReleaseConditions from "../commission/ReleaseConditions";
 import {
   PROJECT_TYPE_LABELS,
   formatLeadSource,
@@ -680,6 +681,8 @@ export default function DetailsTab({ ctx }) {
 
 
       {!isEditing && showMoney && <OpportunityCommissionFooter opportunity={opportunity} onClose={onClose} />}
+      {/* A Participant gets no commission footer, but whoever can open the SOR reads its Release Conditions (#1614). */}
+      {!isEditing && !showMoney && <ReleaseConditions opportunityId={opportunity.id} />}
     </div>
   );
 }

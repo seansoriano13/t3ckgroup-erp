@@ -67,6 +67,7 @@ async function ipasListMembership(employee) {
     isTransmittalCheckBy: false,
     isTransmittalTechnical: false,
     isRequestApprover: false,
+    isCommissionManagement: false,
   };
   try {
     const { data, error } = await supabase.from("ipas_signer_lists").select("list_key").eq("employee_id", employee.id);
@@ -91,6 +92,8 @@ async function ipasListMembership(employee) {
       isTransmittalTechnical: keys.includes(TRANSMITTAL_STAFF_LIST.TECHNICAL),
       // On the Request approver list (#1495): the Approval Center's Purchase Requests tab.
       isRequestApprover: keys.includes(REQUEST_APPROVERS_LIST),
+      // On the Commission Management list (#1612): the Commission Releases tab.
+      isCommissionManagement: keys.includes(COMMISSION_MANAGEMENT_LIST),
     };
   } catch {
     return none;
@@ -110,6 +113,22 @@ async function onFinalAcquireList(employee) {
       .eq("employee_id", employee.id)
       .eq("list_key", "final_acquire");
     return !error && (data || []).length > 0;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Does the employee hold an Operations Commission Position, company-wide or on some SOR (#1614)? They tick Project
+ * Completion, from the Commission Dashboard. A failure reads as "no": a convenience for the navigation, never the gate.
+ */
+async function holdsOperationsPosition(employee) {
+  try {
+    const { data, error } = await supabase
+      .from("commission_position_holders")
+      .select("position:commission_positions(department:commission_departments(key))")
+      .eq("employee_id", employee.id);
+    return !error && (data || []).some((row) => row.position?.department?.key === "operations");
   } catch {
     return false;
   }
@@ -248,6 +267,7 @@ export const employeeService = {
     const isTechnicalIncharge = await onTechnicalInchargeSomewhere(data);
     const isOnEvaluationList = await onEvaluationList(data);
     const isComplianceOfficer = await complianceOfficerSomewhere(data);
+    const isOperationsHolder = await holdsOperationsPosition(data);
     return {
       id: data.id,
       email: data.email,
@@ -272,6 +292,9 @@ export const employeeService = {
       isTransmittalCheckBy: ipasLists.isTransmittalCheckBy,
       isTransmittalTechnical: ipasLists.isTransmittalTechnical,
       isRequestApprover: ipasLists.isRequestApprover,
+      // The Commission Releases tab (#1614).
+      isCommissionManagement: ipasLists.isCommissionManagement,
+      isOperationsHolder,
       // On the Costing Matrix's Final Acquire list: decides Bid Decisions (#320).
       isFinalAcquire,
       // Sees the money side of at least one Costing Matrix: Bid Decisions and the Costing Matrix page.

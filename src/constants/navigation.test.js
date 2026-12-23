@@ -428,6 +428,18 @@ describe("navigation registry", () => {
       expect(groups.map((g) => g.key)).toContain("purchasing");
     });
 
+    // #1614: whoever ticks or reads Release Conditions reaches the Commission Dashboard.
+    it.each([
+      [{ has_finance_flow: true }, true],
+      [{ isCommissionManagement: true }, true],
+      [{ isOperationsHolder: true }, true],
+      [{ isHr: true }, true],
+      [{}, false],
+    ])("shows the Commission Dashboard to %j: %s", (flags, shown) => {
+      const links = getFilteredNavigationGroups({ id: "u", ...flags }).flatMap((g) => g.links.map((l) => l.label));
+      expect(links.includes("Commission Dashboard")).toBe(shown);
+    });
+
     // Issue #133/#134 — the hidden_nav_keys override.
     describe("hidden_nav_keys override", () => {
       it("hides an entry the flags permit when its key is in the override", () => {

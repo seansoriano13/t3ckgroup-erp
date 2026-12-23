@@ -7,6 +7,7 @@ import Avatar from "../../Avatar";
 import { formatPHP } from "../../../constants/sor";
 import { FULL_VIEW_WHO, MASK, OWN_AMOUNTS_ONLY, TONE, compactPHP, formatContractDate, formatPercent, projectTypeInfo, shareRoleLabel } from "./commissionView";
 import { DealStageBadge, Swatch, SplitBar } from "./parts";
+import ReleaseConditions from "./ReleaseConditions";
 
 function Figure({ label, value, tone }) {
   return (
@@ -149,6 +150,8 @@ export default function DealCommissionModal({ deal, onClose, access }) {
                   </p>
                 )}
               </section>
+
+              <ReleaseConditions opportunityId={deal.id} />
             </div>
 
             <div className="flex shrink-0 items-center justify-between gap-3 border-t border-border bg-muted/40 px-6 py-3.5">
