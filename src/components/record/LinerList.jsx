@@ -9,6 +9,8 @@ import Reveal from "./Reveal";
 function LinerRow({ row }) {
   const [open, setOpen] = useState(Boolean(row.defaultOpen));
   const panelId = useId();
+  const [opened, setOpened] = useState(open);
+  if (open && !opened) setOpened(true);
   const expandable = row.children != null;
   const badge = row.badge && <StatusBadge label={row.badge.label} theme={row.badge.theme} status={row.badge.status} />;
   const text = (
@@ -100,7 +102,7 @@ function LinerRow({ row }) {
       )}
       {expandable && (
         <Reveal open={open} id={panelId} className="border-t border-border px-4 py-4">
-          {row.children}
+          {(!row.lazy || opened) && row.children}
         </Reveal>
       )}
     </li>
@@ -113,7 +115,8 @@ function LinerRow({ row }) {
  * row with `children` opens in place (the `.reveal` pattern: its content stays
  * mounted) and several can be open at once.
  *
- * `rows`: `[{ key, main, sub?, quantity?, badge?: { label, theme? }, actions?, leading?, label?, testId?, domId?, children?, defaultOpen?, subWrap?, mainWrap?, metaBelow? }]`.
+ * `rows`: `[{ key, main, sub?, quantity?, badge?: { label, theme? }, actions?, leading?, label?, testId?, domId?, children?, defaultOpen?, lazy?, subWrap?, mainWrap?, metaBelow? }]`.
+ * `lazy` mounts a row's `children` only once it has been opened, for a body that reads from the server.
  * `domId` sets the row's element id, so a caller can scroll to it.
  * `subWrap` lets a long sub line wrap instead of cutting it short; `mainWrap` lets the main line run to two lines.
  * `actions` is a node (a status menu) shown in place of the badge; the row's toggle then holds only its text.

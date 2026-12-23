@@ -4,8 +4,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import ReleaseList from "./ReleaseList";
 import { stubCommissionRpc } from "@/test/stubs/commissionRpc";
+import { stubRpc } from "@/test/msw/server";
 
-const header = { id: "rel-1", kind: "may", year: 2027, status: "draft", coverageStart: "2026-10-01", coverageEnd: "2027-03-31", lineCount: 1 };
+const header = { id: "rel-1", kind: "may", year: 2027, status: "draft", coverageStart: "2026-10-01", coverageEnd: "2027-03-31", lineCount: 1, waitingCount: 1, approvedCount: 0 };
 const release = {
   ...header,
   canManage: true,
@@ -43,8 +44,32 @@ const release = {
   ],
 };
 
+const approval = (approved) => ({
+  approval_id: "ap-1",
+  type: "commission_line",
+  state: approved ? "approved" : "waiting",
+  current_step: 1,
+  steps: [{ key: "approve", word: "Approve", answers: ["approved"] }],
+  can_answer: true,
+  answers: [],
+});
+
+/** The engine's reads and answers for a line, on top of the commission functions. */
+function stubApproval(calls, { approved = false } = {}) {
+  stubRpc("approval_for_record", () => approval(approved));
+  for (const name of ["approval_answer", "approval_take_back"]) {
+    stubRpc(name, (args) => {
+      calls.push({ name, args });
+      return {};
+    });
+  }
+}
+
+const approvedLine = { ...release.lines[0], approved: { at: "2027-04-03T03:00:00Z", by: { name: "Mara" } } };
+
 function show({ releases = { canSee: true, canManage: true, releases: [header] }, detail = release, path = "/sors/commission?tab=releases" } = {}) {
   const calls = stubCommissionRpc({ releases, release: detail });
+  stubApproval(calls, { approved: !!detail.lines[0]?.approved });
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter initialEntries={[path]}>
@@ -130,6 +155,54 @@ describe("Commission Releases", () => {
     expect(screen.getByRole("button", { name: /Bravo/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Bravo/ }));
     expect(screen.getByText(/Held back by Mara.*Papers missing/)).toBeInTheDocument();
+  });
+
+  it("approves a line from its Your move card", async () => {
+    const calls = show({ path: "/sors/commission?release=rel-1" });
+    await openLine();
+    fireEvent.click(await screen.findByRole("button", { name: "Approve line" }));
+    await waitFor(() => expect(sent(calls, "approval_answer")).toMatchObject({ p_type: "commission_line", p_record: "line-1", p_answer: "approved" }));
+  });
+
+  it("opens the release at the line a link names", async () => {
+    const calls = show({ path: "/sors/commission?tab=releases&line=line-1" });
+    expect(await screen.findByRole("button", { name: "Approve line" })).toBeInTheDocument();
+    expect(sent(calls, "commission_line_release")).toEqual({ p_line_id: "line-1" });
+  });
+
+  it("changes an approved line only after its approval is taken back, with a reason", async () => {
+    const calls = show({ detail: { ...release, waitingCount: 0, approvedCount: 1, lines: [approvedLine] }, path: "/sors/commission?release=rel-1" });
+    await openLine();
+    expect(screen.queryByRole("button", { name: "Hold back" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Adjust Dina Owner" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Take approval back" }));
+    const dialog = screen.getByRole("dialog", { name: /Take approval back/ });
+    fireEvent.change(within(dialog).getByLabelText("Reason"), { target: { value: "Wrong" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Take approval back" }));
+    await waitFor(() => expect(sent(calls, "approval_take_back")).toEqual({ p_type: "commission_line", p_record: "line-1", p_step: "approve", p_reason: "Wrong" }));
+  });
+
+  it("approves the release only when no line is waiting", async () => {
+    show({ path: "/sors/commission?release=rel-1" });
+    expect(await screen.findByText("Lines waiting for approval: 1")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Approve release" })).toBeDisabled();
+  });
+
+  it("sends the release approval after a confirm", async () => {
+    const calls = show({ detail: { ...release, waitingCount: 0, approvedCount: 1, lines: [approvedLine] }, path: "/sors/commission?release=rel-1" });
+    fireEvent.click(await screen.findByRole("button", { name: "Approve release" }));
+    const dialog = screen.getByRole("dialog", { name: "Approve May 2027" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Approve release" }));
+    await waitFor(() => expect(sent(calls, "commission_approve_release")).toEqual({ p_release_id: "rel-1" }));
+  });
+
+  it("shows an Approved release as locked", async () => {
+    show({ detail: { ...release, status: "approved", approvedBy: { name: "Mara" }, approvedAt: "2027-04-05T03:00:00Z", lines: [approvedLine] }, path: "/sors/commission?release=rel-1" });
+    expect(await screen.findByText(/Approved by Mara.*Nothing on it changes/)).toBeInTheDocument();
+    await openLine();
+    for (const name of ["Approve release", "Take approval back", "Hold back"]) {
+      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+    }
   });
 
   it("gives a reader who cannot act no line actions", async () => {

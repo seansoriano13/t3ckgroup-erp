@@ -1,4 +1,4 @@
-import { CalendarClock, CalendarDays, ClipboardCheck, FileText, Gavel, ListChecks, PackageCheck, ShoppingCart, Truck, Users } from "lucide-react";
+import { CalendarClock, CalendarDays, ClipboardCheck, FileText, Gavel, HandCoins, ListChecks, PackageCheck, ShoppingCart, Truck, Users } from "lucide-react";
 import { itemToRecordKey, withRecord } from "../../../utils/recordLink";
 import { getPermissionContext, userIsRequestApprover } from "../../../utils/permissions";
 import { isStaleSince } from "../../../utils/approvalQueue.js";
@@ -338,6 +338,27 @@ APPROVAL_TYPES.bid_decision = {
   reasonPlaceholder: "Reason",
   why: () => "You are on the decider list, or a Super Admin. Open the Costing Matrix to decide Go, No-go or Revise, with a reason. A Go locks the sheet.",
   openPath: (id) => `/costing-matrix/${id}`,
+  openRecord: (params) => new URLSearchParams(params),
+};
+
+/**
+ * A Commission Release line (#1616): one step, the Commission Management list or a Super Admin. No amounts here: the
+ * figures and the Approve button are on the release line, which the panel opens.
+ */
+APPROVAL_TYPES.commission_line = {
+  key: "commission_line",
+  queue: "commissionLines",
+  path: "/approvals/all",
+  label: "Commission release lines",
+  singular: "Commission release line",
+  icon: HandCoins,
+  personLabel: "Deal Owner",
+  isApprover: (user) => !!(user?.isSuperAdmin || user?.is_super_admin || user?.isCommissionManagement || user?.is_commission_management),
+  oneClick: [],
+  answerElsewhere: ["approve"],
+  labels: { approved: "Approve" },
+  why: () => "You are on the Commission Management list, or a Super Admin. Open the release line to check its figures and approve it.",
+  openPath: (id) => `/sors/commission?tab=releases&line=${id}`,
   openRecord: (params) => new URLSearchParams(params),
 };
 

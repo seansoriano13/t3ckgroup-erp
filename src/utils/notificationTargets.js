@@ -147,6 +147,12 @@ const meetingApprovalTarget = ({ notif, navigate }) =>
 const calendarMeetingTarget = ({ notif, navigate }) =>
   navigate(`/calendar?entry=meeting:${encodeURIComponent(notif.reference_id)}`);
 
+/** #1616: a release line waiting for approval opens in the Approval Center; an answer, on its release. */
+const commissionLineApprovalTarget = ({ notif, navigate }) =>
+  navigate(`/approvals/all?record=${encodeURIComponent(`commission_line~${notif.reference_id}`)}`);
+const commissionLineTarget = ({ notif, navigate }) =>
+  navigate(`/sors/commission?tab=releases&line=${encodeURIComponent(notif.reference_id)}`);
+
 export const NOTIFICATION_TARGETS = {
   // ---- tasks ----
   // #1521: tasks in the approval engine.
@@ -182,6 +188,9 @@ export const NOTIFICATION_TARGETS = {
   GROUP_MEMBER_DONE: { module: "tasks", icon: "CheckCircle2", target: groupTaskTarget },
 
   // ---- sors ----
+  // #1616: Commission Release lines in the approval engine.
+  COMMISSION_LINE_APPROVAL_NEEDED: { module: "sors", icon: "Briefcase", target: commissionLineApprovalTarget },
+  COMMISSION_LINE_APPROVAL_ANSWERED: { module: "sors", icon: "Briefcase", target: commissionLineTarget },
   OPPORTUNITY_STAGE_REVERTED: { module: "sors", icon: "TrendingUp", target: sorTarget },
   OPPORTUNITY_ACTION_DECISION_DUE: { module: "sors", icon: "Briefcase", target: sorTarget },
   OPPORTUNITY_COSTING_INCHARGE_NEEDED: { module: "sors", icon: "Briefcase", target: sorTarget },

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "react-router";
 import toast from "react-hot-toast";
 import { commissionService } from "../../../services/commissionService";
 import { useRecordParam } from "../../../hooks/useRecordParam";
@@ -55,11 +56,30 @@ function NewRelease({ releases, open, onOpenChange, onMade }) {
 }
 
 /**
- * The Commission Releases (#1615), above the readiness list. A row opens its window (`?release=<id>`).
+ * The Commission Releases (#1615), above the readiness list. A row opens its window (`?release=<id>`);
+ * `?line=<id>` (the Approval Center, a notice) opens the release at that line.
  * The database serves them to the full view only; everyone else sees nothing here.
  */
 export default function ReleaseList() {
-  const { recordId, open, close } = useRecordParam("release");
+  const { recordId, open } = useRecordParam("release");
+  const [params, setParams] = useSearchParams();
+  const lineId = params.get("line");
+  const lineRelease = useQuery({
+    queryKey: ["commissionLineRelease", lineId],
+    queryFn: () => commissionService.getLineRelease(lineId),
+    enabled: !!lineId && !recordId,
+    retry: false,
+  });
+  const close = () =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete("release");
+        next.delete("line");
+        return next;
+      },
+      { replace: true },
+    );
   const [making, setMaking] = useState(false);
   const { data, error } = useQuery({
     queryKey: ["commissionReleases"],
@@ -114,7 +134,7 @@ export default function ReleaseList() {
       )}
 
       {making && <NewRelease releases={releases} open onOpenChange={setMaking} onMade={open} />}
-      <ReleaseWindow releaseId={recordId} onClose={close} />
+      <ReleaseWindow releaseId={recordId ?? (lineId ? lineRelease.data : null)} focusLineId={lineId} onClose={close} />
     </section>
   );
 }

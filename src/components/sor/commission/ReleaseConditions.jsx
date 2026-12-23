@@ -108,7 +108,7 @@ function Condition({ opportunityId, condition }) {
 
       {condition.history?.map((h) => (
         <p key={h.undoneAt} className="text-xs text-muted-foreground">
-          Ticked by {h.by?.name} on {day(h.at)}, undone by {h.undoneBy?.name} on {day(h.undoneAt)}: {h.reason}
+          {isApproval ? "Approved" : "Ticked"} by {h.by?.name} on {day(h.at)}, {isApproval ? "cleared" : "undone"} by {h.undoneBy?.name ?? "the system"} on {day(h.undoneAt)}: {h.reason}
         </p>
       ))}
     </li>

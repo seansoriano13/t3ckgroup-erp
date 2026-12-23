@@ -18,6 +18,11 @@ export function refreshAfterAnswer(queryClient, { typeKey, recordId }) {
     queryClient.invalidateQueries({ queryKey: ipasPendingPrefix });
     markIpasListStale(queryClient);
   }
+  if (typeKey === "commission_line") {
+    for (const key of ["commissionRelease", "commissionReleases", "commissionConditions", "commissionReadiness"]) {
+      queryClient.invalidateQueries({ queryKey: [key] });
+    }
+  }
   if (typeKey === "transmittal") {
     queryClient.invalidateQueries({ queryKey: transmittalKeys.all });
     queryClient.invalidateQueries({ queryKey: ["transmittalCheckByQueue"] });

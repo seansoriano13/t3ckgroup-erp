@@ -89,7 +89,7 @@ export const APPROVER_GROUPS = [
   {
     module: "commission",
     title: "Commission",
-    entries: [{ key: "commission_releases", label: "Commission Releases", lists: [COMMISSION_MANAGEMENT_LIST] }],
+    entries: [{ key: "commission_releases", label: "Commission Releases", typeKey: "commission_line", lists: [COMMISSION_MANAGEMENT_LIST] }],
   },
 ];
 

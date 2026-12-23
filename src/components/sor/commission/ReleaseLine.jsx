@@ -1,7 +1,11 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Check } from "lucide-react";
 import toast from "react-hot-toast";
 import { commissionService } from "../../../services/commissionService";
+import { approvalService } from "../../../services/approvalService";
+import ApprovalYourMove from "../../approval/ApprovalYourMove";
+import { refreshAfterAnswer } from "../../approval/afterAnswer";
 import { formatPHP } from "../../../constants/sor";
 import { manilaDayOf } from "@/lib/manilaDate.js";
 import { Button } from "../../ui/button";
@@ -21,7 +25,18 @@ const ASIDE = {
   paid_outside: { label: "Paid outside the app", done: "Marked paid outside the app", says: "The SOR never joins any release. This cannot be undone." },
 };
 
+const APPROVAL = "commission_line";
+
+const LINES = {
+  done: "Approved. Its figures are fixed.",
+  cancelled: "This line is not waiting for approval.",
+  asked: { default: "Check the figures, then approve this line." },
+  waiting: { default: "Waiting for the Commission Management list." },
+};
+
 const HISTORY = {
+  approved: () => "Approved",
+  approval_cleared: () => "Approval taken back",
   joined: () => "Joined the draft",
   left: () => "Left the draft",
   adjustment_set: (d) => `${d.name}: ${d.oldPercent == null ? "" : `${formatPercent(d.oldPercent)} changed to `}${formatPercent(d.newPercent)} off`,
@@ -42,16 +57,18 @@ function Ask({ ask, line, onClose }) {
 
   const act = useMutation({
     mutationFn: () =>
-      ASIDE[type]
+      type === "takeBack"
+        ? approvalService.takeBack({ type: APPROVAL, recordId: line.id, step: "approve", reason: reason.trim() })
+        : ASIDE[type]
         ? commissionService.setReleaseLineAside(line.id, type, reason.trim())
         : commissionService.setReleaseAdjustment(line.id, person.employee.id, type === "adjust" ? number : null, reason.trim()),
     onError: (err) => toast.error(err.message),
-    onSettled: () => {
-      for (const key of ["commissionRelease", "commissionReleases"]) queryClient.invalidateQueries({ queryKey: [key] });
-    },
+    onSettled: () => refreshAfterAnswer(queryClient, { typeKey: APPROVAL, recordId: line.id }),
   });
 
-  const text = ASIDE[type]
+  const text = type === "takeBack"
+    ? { title: `Take approval back: ${line.sorNo}`, says: "The line waits for approval again, with live figures.", confirm: "Take approval back" }
+    : ASIDE[type]
     ? { title: `${ASIDE[type].label}: ${line.sorNo}`, says: ASIDE[type].says, confirm: ASIDE[type].label }
     : type === "adjust"
       ? { title: `Commission Adjustment: ${name}`, says: "Takes a percentage off this person's amount on this SOR. The company keeps it.", confirm: "Save adjustment" }
@@ -124,7 +141,16 @@ function Person({ person, canManage, onAsk }) {
 
 /** One line of a release: its figures and every person's share, with the Draft's line actions. */
 export default function ReleaseLine({ line, canManage }) {
+  const queryClient = useQueryClient();
   const [ask, setAsk] = useState(null);
+  const approve = useMutation({
+    mutationFn: () => approvalService.answer({ type: APPROVAL, recordId: line.id, step: "approve", answer: "approved", seenState: "waiting" }),
+    onSuccess: () => toast.success("Line approved."),
+    onError: (err) => toast.error(err.message),
+    onSettled: () => refreshAfterAnswer(queryClient, { typeKey: APPROVAL, recordId: line.id }),
+  });
+  // An approved line is changed only after its approval is taken back.
+  const canChange = canManage && !line.approved;
   const history = line.history.length > 0 && (
     <div className="space-y-0.5 text-xs text-muted-foreground">
       {line.history.map((h) => (
@@ -166,19 +192,37 @@ export default function ReleaseLine({ line, canManage }) {
           )}
           <ul className="divide-y divide-border/60">
             {line.people.map((person) => (
-              <Person key={person.employee.id} person={person} canManage={canManage} onAsk={setAsk} />
+              <Person key={person.employee.id} person={person} canManage={canChange} onAsk={setAsk} />
             ))}
           </ul>
         </>
       )}
       {history}
-      {canManage && (
+      <ApprovalYourMove
+        type={APPROVAL}
+        recordId={line.id}
+        busy={approve.isPending}
+        lines={LINES}
+        answerWord={{ approved: "Approved" }}
+        movesAt={(_step, move) => [
+          move("approve", Check, "Approve line", "approve", "Keeps a fixed copy of these figures.", () => approve.mutate(), line.unrated),
+        ]}
+      />
+      {canChange && (
         <div className="flex flex-wrap justify-end gap-2 border-t border-border/60 pt-3">
           {Object.entries(ASIDE).map(([type, { label }]) => (
             <Button key={type} type="button" variant="outline" size="sm" onClick={() => setAsk({ type })}>
               {label}
             </Button>
           ))}
+        </div>
+      )}
+      {canManage && line.approved && (
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border/60 pt-3">
+          <p className="text-xs text-muted-foreground">Take the approval back to change this line.</p>
+          <Button type="button" variant="outline" size="sm" onClick={() => setAsk({ type: "takeBack" })}>
+            Take approval back
+          </Button>
         </div>
       )}
       {ask && <Ask ask={ask} line={line} onClose={() => setAsk(null)} />}

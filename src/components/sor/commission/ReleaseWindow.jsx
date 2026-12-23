@@ -1,8 +1,12 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import toast from "react-hot-toast";
 import { commissionService } from "../../../services/commissionService";
 import { usePaging } from "../../../hooks/usePaging";
 import { formatPHP } from "../../../constants/sor";
+import { manilaDayOf } from "@/lib/manilaDate.js";
+import { Button } from "../../ui/button";
+import ConfirmDialog from "../../ui/ConfirmDialog";
 import NumbersStrip from "../../record/NumbersStrip";
 import LinerList from "../../record/LinerList";
 import StatusBadge from "../../StatusBadge";
@@ -10,7 +14,7 @@ import ModalShell from "../../ui/ModalShell";
 import PageLoading from "../../ui/PageLoading";
 import RecordNotFound from "../../ui/RecordNotFound";
 import { TablePager } from "../../ui/TablePager";
-import { RELEASE_STATUS, releaseCoverage, releaseName } from "./commissionView";
+import { RELEASE_STATUS, formatContractDate, releaseCoverage, releaseName } from "./commissionView";
 import { Segmented } from "./parts";
 import ReleaseLine from "./ReleaseLine";
 
@@ -22,22 +26,79 @@ const VIEWS = [
 
 const sum = (lines, key) => lines.reduce((total, line) => total + (line[key] || 0), 0);
 
-const rowFor = (line, canManage) => ({
+const badgeFor = (line) => {
+  if (line.approved) return { label: "Approved", theme: "green" };
+  if (line.unrated) return { label: "No rate", theme: "amber" };
+  if (line.people?.some((p) => p.adjustment)) return { label: "Adjusted", theme: "amber" };
+  return undefined;
+};
+
+const rowFor = (line, canManage, focusLineId) => ({
   key: line.id,
+  defaultOpen: line.id === focusLineId,
+  // Each open line reads its Approval.
+  lazy: true,
   main: line.clientName,
   sub: [line.sorNo, line.projectTitle].filter(Boolean).join(" · "),
   quantity: line.status === "in_release" && !line.unrated ? formatPHP(line.releaseAmount) : undefined,
-  badge: line.unrated
-    ? { label: "No rate", theme: "amber" }
-    : line.people?.some((p) => p.adjustment)
-      ? { label: "Adjusted", theme: "amber" }
-      : undefined,
+  badge: badgeFor(line),
   children: <ReleaseLine line={line} canManage={canManage} />,
 });
 
-function Lines({ release }) {
-  const [view, setView] = useState("in_release");
-  const lines = release.lines.filter((l) => l.status === view);
+/** Approving the whole release: only when no line is waiting and at least one is approved. */
+function Approval({ release }) {
+  const queryClient = useQueryClient();
+  const [asking, setAsking] = useState(false);
+  const approve = useMutation({
+    mutationFn: () => commissionService.approveRelease(release.id),
+    onSuccess: () => toast.success("Release approved."),
+    onError: (err) => toast.error(err.message),
+    onSettled: () => {
+      for (const key of ["commissionRelease", "commissionReleases"]) queryClient.invalidateQueries({ queryKey: [key] });
+    },
+  });
+
+  if (release.status !== "draft") {
+    return (
+      <p className="text-sm text-muted-foreground">
+        Approved by {release.approvedBy?.name} on {formatContractDate(manilaDayOf(release.approvedAt))}. Nothing on it changes.
+      </p>
+    );
+  }
+  if (!release.canManage) return null;
+
+  const says = release.waitingCount > 0
+    ? `Lines waiting for approval: ${release.waitingCount}`
+    : release.approvedCount > 0
+      ? "No line is waiting."
+      : "Nothing to release: no line is approved.";
+
+  return (
+    <div className="flex flex-wrap items-center justify-end gap-3">
+      <p className="text-xs text-muted-foreground">{says}</p>
+      <Button type="button" size="sm" disabled={release.waitingCount > 0 || !release.approvedCount || approve.isPending} onClick={() => setAsking(true)}>
+        Approve release
+      </Button>
+      {asking && (
+        <ConfirmDialog
+          open
+          onOpenChange={setAsking}
+          title={`Approve ${releaseName(release)}`}
+          description="Its lines, adjustments and Release Conditions can no longer change. This cannot be undone."
+          confirmLabel="Approve release"
+          tone="approve"
+          onConfirm={() => approve.mutate()}
+        />
+      )}
+    </div>
+  );
+}
+
+function Lines({ release, focusLineId }) {
+  const focus = release.lines.find((l) => l.id === focusLineId);
+  const [view, setView] = useState(focus?.status ?? "in_release");
+  // The line a link names comes first, so it is on the first page.
+  const lines = release.lines.filter((l) => l.status === view).sort((a, b) => (b.id === focusLineId) - (a.id === focusLineId));
   const paging = usePaging(lines);
   const current = release.lines.filter((l) => l.status === "in_release");
   const canManage = release.canManage && release.status === "draft";
@@ -59,20 +120,21 @@ function Lines({ release }) {
           { label: "SORs", value: current.length },
         ]}
       />
+      <Approval release={release} />
       <Segmented
         label="Lines"
         options={VIEWS.map((v) => ({ value: v.value, label: `${v.label} (${release.lines.filter((l) => l.status === v.value).length})` }))}
         value={view}
         onChange={setView}
       />
-      <LinerList label="Release lines" rows={paging.rows.map((line) => rowFor(line, canManage))} />
+      <LinerList label="Release lines" rows={paging.rows.map((line) => rowFor(line, canManage, focusLineId))} />
       {lines.length > 0 && <TablePager {...paging} noun="SORs" />}
     </div>
   );
 }
 
 /** One Commission Release and its lines, in the record window. */
-export default function ReleaseWindow({ releaseId, onClose }) {
+export default function ReleaseWindow({ releaseId, focusLineId, onClose }) {
   const { data, error, isLoading } = useQuery({
     queryKey: ["commissionRelease", releaseId],
     queryFn: () => commissionService.getRelease(releaseId),
@@ -91,7 +153,7 @@ export default function ReleaseWindow({ releaseId, onClose }) {
       crumbs={["Releases", name]}
       bodyClassName="overflow-y-auto p-6"
     >
-      {isLoading ? <PageLoading /> : error ? <RecordNotFound recordType="release" /> : data && <Lines key={data.id} release={data} />}
+      {isLoading ? <PageLoading /> : error ? <RecordNotFound recordType="release" /> : data && <Lines key={`${data.id}${focusLineId ?? ""}`} release={data} focusLineId={focusLineId} />}
     </ModalShell>
   );
 }
