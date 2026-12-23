@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import MemosPage from "@/pages/memos/index";
-import { memoFileProblem, memoService } from "@/services/memoService";
+import { memoFileProblem, memoPictureProblem, memoService } from "@/services/memoService";
+import { privateFileService } from "@/services/privateFileService";
 import { renderWithProviders, setupUser } from "@/test/support";
 import { makeEmployee, makeHrEmployee } from "@/test/factories";
 import { db } from "@/test/db/store";
@@ -69,7 +70,7 @@ function renderPage(entry = "/memos") {
 }
 
 /** One Memo with its Version 1, and a "to sign" row for each person given. */
-function memo({ number, subject, body = "Please read.", poster, toSign = [], signed = [], audience_all = true, departments = [], extra = {}, file = null }) {
+function memo({ number, subject, body = "Please read.", poster, toSign = [], signed = [], audience_all = true, departments = [], extra = {}, file = null, pictures = [] }) {
   const m = db.seed("memos", {
     number,
     audience_all,
@@ -81,7 +82,7 @@ function memo({ number, subject, body = "Please read.", poster, toSign = [], sig
     posted_at: new Date().toISOString(),
     ...extra,
   });
-  const v = db.seed("memo_versions", { memo_id: m.id, version: 1, subject, body, pdf_path: file ? `hr/${file}` : null, pdf_name: file, created_by: poster.id });
+  const v = db.seed("memo_versions", { memo_id: m.id, version: 1, subject, body, pdf_path: file ? `hr/${file}` : null, pdf_name: file, pictures: pictures.map((name) => ({ path: `hr/${name}`, name })), created_by: poster.id });
   for (const who of toSign) db.seed("memo_acknowledgements", { memo_id: m.id, version_id: v.id, employee_id: who.id, signed_at: null });
   for (const who of signed)
     db.seed("memo_acknowledgements", { memo_id: m.id, version_id: v.id, employee_id: who.id, signed_at: "2026-12-10T02:30:00Z", signature_path: "ana/sig.png" });
@@ -292,6 +293,157 @@ describe("Memos page", () => {
       expect(memoFileProblem(new File(["x"], "memo.png"))).toBe("The file must be Word (.docx) or PDF.");
       expect(memoFileProblem(new File(["x"], "Memo.DOCX"))).toBeNull();
       expect(memoFileProblem(new File(["x"], "memo.pdf"))).toBeNull();
+    });
+  });
+
+  describe("pictures", () => {
+    const picture = (name, type = "image/png") => new File(["x"], name, { type });
+    const editForm = async () => (await screen.findAllByRole("dialog")).find((d) => within(d).queryByText("Save as"));
+    const rows = (form) => within(within(form).getByRole("region", { name: "Pictures" })).queryAllByRole("listitem");
+    const names = (form) => rows(form).map((r) => within(r).getByText(/\.(png|jpg|webp)$/).textContent);
+    const pickInto = (user, form, files) =>
+      user.upload(within(form).getByRole("region", { name: "Pictures" }).querySelector("input[multiple]"), files);
+
+    beforeEach(() => {
+      URL.createObjectURL = vi.fn(() => "blob:picture");
+      URL.revokeObjectURL = vi.fn();
+      vi.spyOn(privateFileService, "upload").mockImplementation(async (bucket, folder, f) => ({ path: `${folder}/new-${f.name}`, bucket, name: f.name }));
+      vi.spyOn(memoService, "pictureLinks").mockImplementation(async (list) => list.map((p) => ({ ...p, url: `https://files.test/${p.path}` })));
+    });
+
+    it("posts a Memo made of pictures only, in the order they were added", async () => {
+      mockUser.current = hr;
+      db.seed("memo_settings", { id: 1, default_pinned_hours: 24 });
+      const calls = [];
+      stubRpc("post_memo", (args) => (calls.push(args), "memo-new"));
+      const user = setupUser();
+      renderPage();
+      await user.click(await screen.findByRole("button", { name: /New Memo/ }));
+      const form = await screen.findByRole("dialog");
+      await user.type(within(form).getByLabelText("Subject", { exact: false }), "Party");
+      await user.click(within(form).getByRole("checkbox", { name: "Everyone" }));
+
+      // Nothing to read yet: it does not post.
+      await user.click(within(form).getByRole("button", { name: "Post Memo" }));
+      expect(within(form).getByText("Choose the Memo document or add a picture.")).toBeInTheDocument();
+      expect(calls).toHaveLength(0);
+
+      await pickInto(user, form, [picture("one.png"), picture("two.jpg", "image/jpeg")]);
+      await user.click(within(form).getByRole("button", { name: "Post Memo" }));
+      await waitFor(() => expect(calls).toHaveLength(1));
+      expect(calls[0]).toMatchObject({
+        p_pdf_path: null,
+        p_pictures: [
+          { path: `${hr.id}/new-one.png`, name: "one.png" },
+          { path: `${hr.id}/new-two.jpg`, name: "two.jpg" },
+        ],
+      });
+    });
+
+    it("lets HR add, replace, remove and reorder the pictures of a posted Memo", async () => {
+      mockUser.current = hr;
+      const m = memo({ number: "HR-2026-040", subject: "Party", body: "", file: "party.pdf", pictures: ["a.png", "b.png", "c.png"], poster: hr });
+      const small = [];
+      stubRpc("edit_memo_small", (args) => (small.push(args), null));
+      const user = setupUser();
+      renderPage(`/memos?record=${m.id}`);
+      await user.click(await screen.findByRole("button", { name: /^Edit$/ }));
+      const form = await editForm();
+      expect(names(form)).toEqual(["a.png", "b.png", "c.png"]);
+
+      await user.click(within(form).getByRole("button", { name: "Remove a.png" }));
+      await user.upload(rows(form)[1].querySelector('input[type="file"]'), picture("c2.webp", "image/webp"));
+      await pickInto(user, form, [picture("d.png")]);
+      expect(names(form)).toEqual(["b.png", "c2.webp", "d.png"]);
+
+      await user.click(within(form).getByRole("radio", { name: /Small fix/ }));
+      await user.click(within(form).getByRole("button", { name: "Save" }));
+      await waitFor(() => expect(small).toHaveLength(1));
+      expect(small[0]).toMatchObject({
+        p_pdf_path: "hr/party.pdf",
+        p_pictures: [
+          { path: "hr/b.png", name: "b.png" },
+          { path: `${hr.id}/new-c2.webp`, name: "c2.webp" },
+          { path: `${hr.id}/new-d.png`, name: "d.png" },
+        ],
+      });
+    });
+
+    it("can take the document away once there are pictures, but never leaves a Memo with nothing to read", async () => {
+      mockUser.current = hr;
+      const m = memo({ number: "HR-2026-041", subject: "Party", body: "", file: "party.pdf", pictures: ["a.png"], poster: hr });
+      const fresh = [];
+      stubRpc("post_memo_version", (args) => (fresh.push(args), 2));
+      const user = setupUser();
+      renderPage(`/memos?record=${m.id}`);
+      await user.click(await screen.findByRole("button", { name: /^Edit$/ }));
+      const form = await editForm();
+      await user.click(within(form).getByRole("radio", { name: /New version/ }));
+      await user.click(within(form).getByRole("button", { name: "Remove party.pdf" }));
+      await user.click(within(form).getByRole("button", { name: "Remove a.png" }));
+      await user.click(within(form).getByRole("button", { name: "Save" }));
+      expect(within(form).getByText("Choose the Memo document or add a picture.")).toBeInTheDocument();
+      expect(fresh).toHaveLength(0);
+
+      await pickInto(user, form, [picture("b.png")]);
+      await user.click(within(form).getByRole("button", { name: "Save" }));
+      await waitFor(() => expect(fresh).toHaveLength(1));
+      expect(fresh[0]).toMatchObject({ p_pdf_path: null, p_pictures: [{ path: `${hr.id}/new-b.png`, name: "b.png" }] });
+    });
+
+    it("stops a save while a picture cannot be opened", async () => {
+      mockUser.current = hr;
+      const m = memo({ number: "HR-2026-042", subject: "Party", body: "", pictures: ["a.png"], poster: hr });
+      const small = [];
+      stubRpc("edit_memo_small", (args) => (small.push(args), null));
+      const user = setupUser();
+      renderPage(`/memos?record=${m.id}`);
+      await user.click(await screen.findByRole("button", { name: /^Edit$/ }));
+      const form = await editForm();
+      await pickInto(user, form, [picture("bad.png")]);
+      fireEvent.error(rows(form)[1].querySelector("img"));
+      expect(within(form).getByText(/could not be opened. Replace or remove it/)).toBeInTheDocument();
+      await user.click(within(form).getByRole("radio", { name: /Small fix/ }));
+      await user.click(within(form).getByRole("button", { name: "Save" }));
+      expect(small).toHaveLength(0);
+      await user.click(within(form).getByRole("button", { name: "Remove bad.png" }));
+      await user.click(within(form).getByRole("button", { name: "Save" }));
+      await waitFor(() => expect(small[0]?.p_pictures).toEqual([{ path: "hr/a.png", name: "a.png" }]));
+    });
+
+    it("shows the pictures in order to a reader, who can sign only once every one has loaded", async () => {
+      ana.signaturePath = "ana/sig.png";
+      mockUser.current = ana;
+      const m = memo({ number: "HR-2026-043", subject: "Posters", body: "", pictures: ["a.png", "b.png"], poster: hr, toSign: [ana] });
+      renderPage(`/memos?record=${m.id}`);
+      const first = await screen.findByAltText("Picture 1 of 2: a.png");
+      const second = screen.getByAltText("Picture 2 of 2: b.png");
+      expect(first).toHaveAttribute("src", "https://files.test/hr/a.png");
+      expect(screen.queryByRole("button", { name: /^Edit$/ })).not.toBeInTheDocument();
+
+      fireEvent.load(first);
+      expect(screen.getByRole("button", { name: "Read to the end to sign" })).toBeDisabled();
+      fireEvent.load(second);
+      await waitFor(() => expect(screen.getByRole("button", { name: "Sign" })).toBeEnabled());
+    });
+
+    it("offers Retry when a picture does not load, and keeps Sign locked", async () => {
+      mockUser.current = ana;
+      const m = memo({ number: "HR-2026-044", subject: "Posters", body: "", pictures: ["a.png"], poster: hr, toSign: [ana] });
+      const user = setupUser();
+      renderPage(`/memos?record=${m.id}`);
+      fireEvent.error(await screen.findByAltText("Picture 1 of 1: a.png"));
+      expect(await screen.findByText("The pictures could not be loaded.")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Read to the end to sign" })).toBeDisabled();
+      await user.click(screen.getByRole("button", { name: "Retry" }));
+      fireEvent.load(await screen.findByAltText("Picture 1 of 1: a.png"));
+      await waitFor(() => expect(screen.getByRole("button", { name: "Sign" })).toBeEnabled());
+    });
+
+    it("says why a picture is refused", () => {
+      expect(memoPictureProblem(picture("a.heic", "image/heic"))).toBe("a.heic cannot be used. Pictures must be JPG, PNG or WebP.");
+      expect(memoPictureProblem(picture("a.PNG", ""))).toBeNull();
+      expect(memoPictureProblem(picture("a.webp", "image/webp"))).toBeNull();
     });
   });
 
