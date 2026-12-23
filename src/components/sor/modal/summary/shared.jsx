@@ -1,8 +1,7 @@
 /**
- * PROTOTYPE — throwaway. Pieces the SOR modal layout variants (B–E) share:
- * data shaping (detail rows, team, stage moves) and a few small controls
- * (identity, header actions, quotation buttons). Layout lives in each variant.
- * Delete this folder once a variant wins and is rebuilt properly.
+ * Pieces the SOR window's Summary layout shares: data shaping (detail rows,
+ * team, stage moves) and a few small controls (identity, header actions,
+ * quotation buttons).
  */
 import { useEffect } from "react";
 import { ChevronLeft, ChevronRight, ExternalLink, FileDown, Link2, MoreHorizontal, Pencil, Trash2, X } from "lucide-react";
@@ -11,7 +10,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import Dropdown from "../../../ui/Dropdown";
 import Spinner from "../../../ui/Spinner";
-import Avatar from "../../../Avatar";
 import StatusBadge from "../../../StatusBadge";
 import { confirmDeleteToast } from "../../../ui/CustomToast";
 import { sorCodeOf } from "../../../../utils/sorCode";
@@ -97,29 +95,6 @@ export function teamRows(o) {
   if (isStrategic && !o.closing_sales) missing.push("Closing Salesperson");
   if (!o.sales_director) missing.push("Sales Director");
   return { people: [...byId.values()], missing };
-}
-
-export function TeamList({ opportunity, compact = false }) {
-  const { people, missing } = teamRows(opportunity);
-  return (
-    <div className="space-y-2.5">
-      {missing.length > 0 && (
-        <p className="rounded-lg border border-amber-7 bg-amber-3 px-2.5 py-2 text-[11px] leading-snug text-amber-11">
-          <span className="font-bold">Unassigned: {missing.join(", ")}.</span> Their commission shares stay unattributed.
-        </p>
-      )}
-      {people.length === 0 && <p className="text-sm text-muted-foreground">No one assigned yet.</p>}
-      {people.map(({ person, roles }) => (
-        <div key={person.id} className="flex items-center gap-2.5">
-          <Avatar name={person.name} src={person.avatar_path} size={compact ? "xs" : "sm"} />
-          <div className="min-w-0">
-            <p className="truncate text-[13px] font-semibold text-foreground">{person.name}</p>
-            <p className="truncate text-[11px] text-muted-foreground">{roles.join(" · ")}</p>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
 }
 
 // One list for every "blocked" count (#791): unsatisfied required Conditions
@@ -316,11 +291,6 @@ export function HeaderActions({ p, extra = null }) {
 
 export function showMoney(p) {
   return p.ctx.accessLevel !== "participant";
-}
-
-export function ValueFigure({ p, className }) {
-  if (!showMoney(p)) return null;
-  return <p className={cn("font-black tracking-tight tabular-nums text-foreground", className)}>{p.ctx.estimatedValueDisplay}</p>;
 }
 
 /** Preview / copy link / full PDF, only where the baseline shows them. */

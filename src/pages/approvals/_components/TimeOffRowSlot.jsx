@@ -1,21 +1,15 @@
-import { DetailRow, DetailSection } from "@/components/ui/DetailParts";
 import { Input } from "@/components/ui/input";
 import TabGroup from "@/components/ui/TabGroup";
 import { CAPTION_BASE } from "@/lib/captionStyle";
+import { TimeOffDetail } from "./TimeOffDetail";
 
 /**
- * The part of the review panel that is particular to Overtime and Undertime (#1524): what was asked for. The steps,
- * who answered and why come from the shared panel, so a head's no and its reason show there beside HR's step.
+ * The part of the review panel that is particular to Overtime and Undertime (#1524): what was asked for, with its
+ * times, reason and files. The steps, who answered and why come from the shared panel, so a head's no and its reason
+ * show there beside HR's step.
  */
 export function TimeOffRowSlot({ item }) {
-  return (
-    <DetailSection title="Request">
-      <dl className="divide-y divide-border/70">
-        <DetailRow label="What">{item.title}</DetailRow>
-        <DetailRow label="When">{item.ref}</DetailRow>
-      </dl>
-    </DetailSection>
-  );
+  return <TimeOffDetail item={item} />;
 }
 
 const CREDITS = [

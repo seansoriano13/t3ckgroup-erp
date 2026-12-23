@@ -686,5 +686,26 @@ describe("commissionService", () => {
       expect(dashboard.totalDealsCount).toBe(1)
       expect(dashboard.totalContractValue).toBe(1_000_000)
     })
+
+    it("gives every deal its SOR number, also one with no S0 yet", async () => {
+      const owner = makeEmployee({ name: "Alice Rep" })
+      makeCommissionSplit({ project_type: "SSP", share_role: "deal_owner", percent: 100 })
+      makeOpportunity({
+        opportunity_no: null,
+        sor_code: "SOR-40",
+        sales_reference: "S09999",
+        serial_no: 40,
+        project_type: "SSP",
+        expected_value: 275_100,
+        status: "PO_RECEIVED",
+        contract_date: "2026-08-24",
+        deal_owner_id: owner.id,
+      })
+
+      const dashboard = await commissionService.getCommissionDashboardData({ scope: "REALIZED" })
+
+      expect(dashboard.dealLedger).toHaveLength(1)
+      expect(dashboard.dealLedger[0].sorCode).toBe("SOR-40")
+    })
   })
 })

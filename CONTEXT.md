@@ -43,6 +43,10 @@ _Avoid_: Workflow, approval flow (a Flow is the SOR's path of Stages)
 The named people who may answer one step of an Approval type. A step answered by a person's own department head or by HR has no list.
 _Avoid_: Signer list, decider list (one module's word for its own)
 
+**Access Group**:
+A named set of rights that people are put in, such as Sales, Purchasing or Finance. A person can be in several, and their access is everything their groups give; what no group gives is refused. The only way to get access: a department or sub-department never gives any, and nobody holds a right outside a group. Not an Employee Group, which only names people for a Sales Flow, and not an Approver list, which says who answers an Approval.
+_Avoid_: Role, Permission set, Access flag
+
 **Approval Center**:
 A centralized cross-cutting hub where supervisors, department heads, and HR officers review and act on pending submission queues across domains.
 _Avoid_: Approvals Tab, Verification Page

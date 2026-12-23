@@ -111,7 +111,7 @@ export default function CommissionCalculator({ access, splits }) {
               value={dealId}
               onChange={loadDeal}
               placeholder={ledger.length ? "Choose a SOR…" : "No SORs in this period"}
-              options={ledger.map((d) => ({ value: d.id, label: `${d.opportunityNo ?? "—"} · ${d.clientName}` }))}
+              options={ledger.map((d) => ({ value: d.id, label: `${d.sorCode || d.opportunityNo || "—"} · ${d.clientName}` }))}
               className="w-full"
             />
             {deal && <p className="mt-1.5 text-xs text-muted-foreground">Using the rates in force on {formatContractDate(deal.contractDate) ?? "today"}.</p>}

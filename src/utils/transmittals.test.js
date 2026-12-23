@@ -9,6 +9,7 @@ import {
   withOwnClaims,
   matchCompany,
   pickedLineLabel,
+  quantityToFill,
   shapeTransmittal,
   slipGaps,
   stagesOf,
@@ -358,6 +359,15 @@ describe("a reopened slip's own claims (I3)", () => {
     expect(withOwnClaims({ ipasId: "i1", odooPoLineId: 1, left: null }, held).left).toBeNull();
   });
 
+  it("holds what the database counts for a checked line: what arrived, and Technical's rating over the Warehouse's", () => {
+    const checked = (fields) => storedClaims({ ...slip, state: "closed", lines: [{ kind: "po_line", ipasId: "i1", odooPoLineId: 1, quantity: 512, ...fields }] }).get("i1:1");
+    expect(checked({ quantityReceived: 1, whRating: "gc" })).toBe(1);
+    expect(checked({ quantityReceived: null, whRating: "gc" })).toBe(512);
+    expect(checked({ whRating: "na", techRating: "gc" })).toBe(512);
+    expect(checked({ whRating: "gc", techRating: "na" })).toBeUndefined();
+    expect(checked({ whRating: "na" })).toBeUndefined();
+  });
+
   it("takes a line off and back on without a false over-claim", () => {
     const pick = withOwnClaims({ ipasId: "i1", odooPoLineId: 1, left: 0 }, storedClaims(slip));
     const line = { kind: "po_line", ipasId: "i1", odooPoLineId: 1, quantity: "4", left: pick.left };
@@ -367,5 +377,14 @@ describe("a reopened slip's own claims (I3)", () => {
   it("gives nothing back for a new or a cancelled slip", () => {
     expect(storedClaims(null).size).toBe(0);
     expect(storedClaims({ ...slip, state: "cancelled" }).size).toBe(0);
+  });
+});
+
+describe("the quantity a picked P0 line starts with", () => {
+  it("is what is left, or the PO's own when nothing is left or it is not known", () => {
+    expect(quantityToFill({ quantity: 512, left: 511 })).toBe("511");
+    expect(quantityToFill({ quantity: 5, left: 0 })).toBe("5");
+    expect(quantityToFill({ quantity: 5, left: null })).toBe("5");
+    expect(quantityToFill({ quantity: null, left: null })).toBe("");
   });
 });
