@@ -29,6 +29,7 @@ import BetaTagSettings from "../../components/settings/BetaTagSettings";
 import BetaTag from "@/components/ui/BetaTag";
 import PurchasingSettings from "../../components/settings/PurchasingSettings";
 import ApproversSettings from "../../components/settings/approvers/ApproversSettings";
+import AccessSettings from "../../components/settings/access/AccessSettings";
 import CostingMatrixSettings from "../../components/costing/settings/CostingMatrixSettings";
 import SystemUpdateBanner from "../../components/SystemUpdateBanner";
 import SystemUpdateManager from "../../components/SystemUpdateManager";
@@ -284,6 +285,7 @@ const TAB_DEFS = [
   { value: "purchasing", group: "Sales and purchasing", label: "Purchasing", isPermitted: (c) => canReadIpas(c), Panel: PurchasingPanel },
   { value: "costing", group: "Sales and purchasing", label: "S0 Evaluation", isPermitted: (c) => c.isSuperAdmin || c.hasFinanceFlow || c.hasPurchasingFlow || c.managesCostingMarkup, Panel: CostingMatrixPanel },
   { value: "approvers", group: "People and schedule", label: "Approvers", isPermitted: (c) => c.isSuperAdmin, Panel: ApproversSettings },
+  { value: "access", group: "People and schedule", label: "Access", isPermitted: (c) => c.isSuperAdmin || c.isHr, Panel: AccessSettings },
   { value: "groups", group: "People and schedule", label: "Employee Groups", isPermitted: (c) => c.isSuperAdmin, Panel: EmployeeGroupManager },
   { value: "beta", group: "System", label: "Beta tags", isPermitted: (c) => c.isSuperAdmin, Panel: BetaTagSettings },
   { value: "announcements", group: "System", label: "System Announcements", isPermitted: (c) => c.isSuperAdmin, Panel: AnnouncementsPanel },

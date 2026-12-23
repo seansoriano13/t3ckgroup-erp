@@ -17,10 +17,11 @@ const BASE_URL = import.meta.env.VITE_SUPABASE_URL
  */
 describe("employeeService", () => {
   let actor
+  let groupId
 
   beforeEach(() => {
     actor = makeSuperAdmin({ name: "Boss" })
-    stubAccessRpc()
+    ;({ groupId } = stubAccessRpc())
   })
 
   describe("reading the directory", () => {
@@ -231,18 +232,17 @@ describe("employeeService", () => {
       expect(sign("unset@t3ckgroup.test")).toBeNull()
     })
 
-    it("opens Bug Reports by default for the IT Team, and an explicit choice wins", async () => {
-      const base = { department: "OPERATIONS", role: "EMPLOYEE", updatedBy: actor.id }
-      await employeeService.createEmployee({ ...base, name: "IT", email: "it@t3ckgroup.test", subDepartment: " it " })
-      await employeeService.createEmployee({ ...base, name: "Log", email: "log@t3ckgroup.test", subDepartment: "LOGISTICS" })
+    it("creates them in the Access Groups picked, and no others", async () => {
       await employeeService.createEmployee({
-        ...base, name: "IT2", email: "it2@t3ckgroup.test", subDepartment: "IT", has_bug_report_access: false,
+        name: "Ana Reyes", email: "ana@t3ckgroup.test", department: "SALES", role: "EMPLOYEE",
+        groupIds: [groupId("retail")], updatedBy: actor.id,
       })
 
-      const flag = (email) => db.rows("employees").find((e) => e.email === email).has_bug_report_access
-      expect(flag("it@t3ckgroup.test")).toBe(true)
-      expect(flag("log@t3ckgroup.test")).toBe(false)
-      expect(flag("it2@t3ckgroup.test")).toBe(false)
+      expect(db.rows("employees").find((e) => e.email === "ana@t3ckgroup.test")).toMatchObject({
+        has_retail_access: true,
+        has_task_flow: false,
+        has_bug_report_access: false,
+      })
     })
 
     it("refuses an email an active employee already uses", async () => {
@@ -420,27 +420,14 @@ describe("employeeService", () => {
       expect(db.rows("employees").find((e) => e.id === employee.id).sil_hours_balance).toBe(40)
     })
 
-    it("saves a grant of the Bug Reports access right", async () => {
-      const employee = makeEmployee({ name: "Ian", has_bug_report_access: false })
+    it("adds and removes the Access Groups the form changed, keeping the rest", async () => {
+      const employee = makeEmployee({ name: "Fe" })
+      const held = () => db.rows("access_group_members").filter((m) => m.employee_id === employee.id).map((m) => m.group_id).sort()
 
-      await employeeService.updateEmployee(
-        employee.id,
-        { name: "Ian", email: null, has_bug_report_access: true },
-        actor.id,
-      )
+      await employeeService.updateEmployee(employee.id, { name: "Fe", email: null, addGroupIds: [groupId("finance"), groupId("sales")] }, actor.id)
+      await employeeService.updateEmployee(employee.id, { name: "Fe", email: null, addGroupIds: [groupId("retail")], removeGroupIds: [groupId("sales")] }, actor.id)
 
-      expect(db.rows("employees").find((e) => e.id === employee.id).has_bug_report_access).toBe(true)
-    })
-
-    it("saves a grant of Finance access", async () => {
-      const employee = makeEmployee({ name: "Fe", has_finance_flow: false })
-
-      await employeeService.updateEmployee(
-        employee.id,
-        { name: "Fe", email: null, has_finance_flow: true },
-        actor.id,
-      )
-
+      expect(held()).toEqual([groupId("finance"), groupId("retail")].sort())
       expect(db.rows("employees").find((e) => e.id === employee.id).has_finance_flow).toBe(true)
     })
 
@@ -461,20 +448,8 @@ describe("employeeService", () => {
       expect(callSign()).toBeNull()
     })
 
-    it("saves a grant of the leave-management capability", async () => {
-      const employee = makeEmployee({ name: "Ysabelle", can_manage_leaves: false })
-
-      await employeeService.updateEmployee(
-        employee.id,
-        { name: "Ysabelle", email: null, canManageLeaves: true },
-        actor.id,
-      )
-
-      expect(db.rows("employees").find((e) => e.id === employee.id).can_manage_leaves).toBe(true)
-    })
-
-    it("sends a changed switch through the access engine and leaves the others alone", async () => {
-      const employee = makeEmployee({ name: "Ria", has_retail_access: true, has_finance_flow: false })
+    it("asks the access engine only when a group changed, and never writes a switch", async () => {
+      const employee = makeEmployee({ name: "Ria", has_retail_access: true })
       const sent = []
       server.use(
         http.all(`${BASE_URL}/rest/v1/*`, ({ request }) => {
@@ -484,12 +459,13 @@ describe("employeeService", () => {
 
       await employeeService.updateEmployee(
         employee.id,
-        { name: "Ria", email: null, has_retail_access: true, has_finance_flow: false },
+        { name: "Ria", email: null, has_retail_access: false, has_finance_flow: true, addGroupIds: [], removeGroupIds: [] },
         actor.id,
       )
       expect(sent).not.toContain("POST rpc/access_set_person_groups")
+      expect(db.rows("employees").find((e) => e.id === employee.id)).toMatchObject({ has_retail_access: true, has_finance_flow: false })
 
-      await employeeService.updateEmployee(employee.id, { name: "Ria", email: null, has_finance_flow: true }, actor.id)
+      await employeeService.updateEmployee(employee.id, { name: "Ria", email: null, addGroupIds: [groupId("finance")] }, actor.id)
       expect(sent).toContain("POST rpc/access_set_person_groups")
     })
   })

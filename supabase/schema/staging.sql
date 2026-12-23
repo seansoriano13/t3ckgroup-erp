@@ -16,7 +16,7 @@
 -- ============================================================
 
 create extension if not exists "btree_gist" with schema "public";
-create extension if not exists "pg_cron" with schema "pg_catalog";
+create extension if not exists "pg_cron" with schema "extensions";
 create extension if not exists "pg_net" with schema "extensions";
 create extension if not exists "pg_stat_statements" with schema "extensions";
 create extension if not exists "pgcrypto" with schema "extensions";
@@ -61,6 +61,11 @@ create table if not exists public."access_rights" (
   "key" text not null,
   "label" text not null,
   "has_view" boolean not null default false
+);
+
+create table if not exists public."access_stamps" (
+  "employee_id" uuid not null,
+  "changed_at" timestamp with time zone not null default now()
 );
 
 create table if not exists public."activity_general_settings" (
@@ -2458,6 +2463,7 @@ alter table access_group_rights add constraint "access_group_rights_pkey" PRIMAR
 alter table access_groups add constraint "access_groups_pkey" PRIMARY KEY (id);
 alter table access_log add constraint "access_log_pkey" PRIMARY KEY (id);
 alter table access_rights add constraint "access_rights_pkey" PRIMARY KEY (key);
+alter table access_stamps add constraint "access_stamps_pkey" PRIMARY KEY (employee_id);
 alter table activity_general_settings add constraint "activity_general_settings_pkey" PRIMARY KEY (id);
 alter table activity_series add constraint "activity_series_pkey" PRIMARY KEY (id);
 alter table activity_status_words add constraint "activity_status_words_pkey" PRIMARY KEY (id);
@@ -3062,6 +3068,7 @@ alter table access_group_members add constraint "access_group_members_employee_i
 alter table access_group_members add constraint "access_group_members_group_id_fkey" FOREIGN KEY (group_id) REFERENCES access_groups(id) ON DELETE CASCADE;
 alter table access_group_rights add constraint "access_group_rights_group_id_fkey" FOREIGN KEY (group_id) REFERENCES access_groups(id) ON DELETE CASCADE;
 alter table access_group_rights add constraint "access_group_rights_right_key_fkey" FOREIGN KEY (right_key) REFERENCES access_rights(key);
+alter table access_stamps add constraint "access_stamps_employee_id_fkey" FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE;
 alter table activity_series add constraint "activity_series_filed_by_fkey" FOREIGN KEY (filed_by) REFERENCES employees(id);
 alter table activity_status_words add constraint "activity_status_words_created_by_fkey" FOREIGN KEY (created_by) REFERENCES employees(id);
 alter table activity_status_words add constraint "activity_status_words_hidden_by_fkey" FOREIGN KEY (hidden_by) REFERENCES employees(id);
@@ -3750,6 +3757,7 @@ alter table public."access_group_rights" enable row level security;
 alter table public."access_groups" enable row level security;
 alter table public."access_log" enable row level security;
 alter table public."access_rights" enable row level security;
+alter table public."access_stamps" enable row level security;
 alter table public."activity_general_settings" enable row level security;
 alter table public."activity_series" enable row level security;
 alter table public."activity_status_words" enable row level security;
@@ -3958,6 +3966,11 @@ create policy "access_rights_read" on public."access_rights"
   for select
   to authenticated
   using ((( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin)));
+create policy "access_stamps_own_read" on public."access_stamps"
+  as permissive
+  for select
+  to authenticated
+  using ((employee_id = ( SELECT get_employee_id() AS get_employee_id)));
 create policy "activity_general_settings_read" on public."activity_general_settings"
   as permissive
   for select
@@ -4937,6 +4950,11 @@ create policy "ipas_signer_list_log_read" on public."ipas_signer_list_log"
   for select
   to authenticated
   using (COALESCE(is_super_admin(), false));
+create policy "ipas_signer_lists_hr_read" on public."ipas_signer_lists"
+  as permissive
+  for select
+  to authenticated
+  using (( SELECT is_hr() AS is_hr));
 create policy "ipas_signer_lists_own_read" on public."ipas_signer_lists"
   as permissive
   for select
@@ -6023,21 +6041,12 @@ CREATE OR REPLACE FUNCTION public._access_assert_may_change(p_actor uuid, p_empl
  STABLE SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+declare
+  v_refusal text := public._access_refusal(p_actor, p_employee, p_rights);
 begin
-  if public._employee_has_access(p_actor, 'super_admin') then
-    return;
-  end if;
-  if not public._employee_has_access(p_actor, 'hr') then
-    raise exception 'Only HR and Super Admins change who is in an Access Group.'
-      using errcode = '42501';
-  end if;
-  if p_rights && array['super_admin', 'leave_management', 'flow_editor'] then
-    raise exception 'Only a Super Admin gives or takes Super Admin, leave management or Flow editor access.'
-      using errcode = '42501';
-  end if;
-  if p_actor = p_employee and p_rights && array['purchasing', 'finance', 'logistics'] then
-    raise exception 'You cannot change your own Purchasing, Finance or Logistics access.'
-      using errcode = '42501';
+  if v_refusal is not null then
+    raise exception '%', v_refusal using errcode = '42501';
   end if;
 end;
 $function$
@@ -6157,6 +6166,26 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._access_group_rights_stamp()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_groups uuid[];
+begin
+  v_groups := case tg_op
+    when 'INSERT' then array[new.group_id]
+    when 'DELETE' then array[old.group_id]
+    else array[old.group_id, new.group_id] end;
+  perform public._access_stamp(m.employee_id)
+     from (select distinct employee_id from public.access_group_members
+            where group_id = any(v_groups) order by employee_id) m;
+  return null;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._access_member_changed()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -6197,6 +6226,18 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._access_member_stamp()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  perform public._access_stamp(case when tg_op = 'DELETE' then old.employee_id else new.employee_id end);
+  return null;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._access_people(p_right text, p_level text DEFAULT 'full'::text)
  RETURNS SETOF uuid
  LANGUAGE plpgsql
@@ -6213,6 +6254,43 @@ begin
      where h.right_key = p_right
        and (h.level = 'full' or p_level = 'view');
 end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._access_refusal(p_actor uuid, p_employee uuid, p_rights text[])
+ RETURNS text
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+begin
+  if public._employee_has_access(p_actor, 'super_admin') then
+    return null;
+  end if;
+  if not public._employee_has_access(p_actor, 'hr') then
+    return 'Only HR and Super Admins change who is in an Access Group.';
+  end if;
+  if p_rights && array['super_admin', 'leave_management', 'flow_editor'] then
+    return 'Only a Super Admin gives or takes Super Admin, leave management or Flow editor access.';
+  end if;
+  if p_actor = p_employee and p_rights && array['purchasing', 'finance', 'logistics'] then
+    return 'You cannot change your own Purchasing, Finance or Logistics access.';
+  end if;
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._access_stamp(p_employee uuid)
+ RETURNS void
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the triggers).
+  -- Nothing for an employee on the way out: the select finds no row.
+  insert into public.access_stamps (employee_id, changed_at)
+  select e.id, clock_timestamp() from public.employees e where e.id = p_employee
+  on conflict (employee_id) do update set changed_at = excluded.changed_at;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._access_switches(e employees)
@@ -17619,6 +17697,61 @@ begin
   perform public.access_set_person_groups(p_employee, array(
     select group_id from public.access_group_members where employee_id = p_employee
   ) || p_group);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.access_create_employee(p_employee jsonb, p_groups uuid[])
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_row jsonb;
+  v_columns text;
+  v_id uuid;
+begin
+  v_row := coalesce(p_employee, '{}'::jsonb) || jsonb_build_object(
+    'has_sales_flow', false, 'has_retail_access', false, 'has_bug_report_access', false,
+    'has_purchasing_flow', false, 'has_finance_flow', false, 'has_logistics_flow', false,
+    'has_task_flow', false, 'can_manage_leaves', false, 'can_edit_sales_flows', false,
+    'is_hr', false, 'is_super_admin', false);
+
+  -- Only the columns sent, so the rest keep their defaults.
+  select string_agg(quote_ident(a.attname), ', ') into v_columns
+    from pg_catalog.pg_attribute a
+   where a.attrelid = 'public.employees'::regclass
+     and a.attnum > 0 and not a.attisdropped
+     and v_row ? a.attname::text;
+
+  execute format(
+    'insert into public.employees (%1$s)
+     select %1$s from jsonb_populate_record(null::public.employees, $1)
+     returning id', v_columns)
+    into v_id using v_row;
+
+  perform public.access_set_person_groups(v_id, p_groups);
+  return v_id;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.access_group_choices(p_employee uuid DEFAULT NULL::uuid)
+ RETURNS TABLE(group_id uuid, refusal text)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+begin
+  if not (public._employee_has_access(v_actor, 'hr') or public._employee_has_access(v_actor, 'super_admin')) then
+    raise exception 'Only HR and Super Admins change who is in an Access Group.'
+      using errcode = '42501';
+  end if;
+  return query
+    select g.id,
+           public._access_refusal(v_actor, p_employee, array(
+             select r.right_key from public.access_group_rights r where r.group_id = g.id))
+      from public.access_groups g;
 end;
 $function$
 ;
@@ -46426,8 +46559,10 @@ $function$
 -- ============================================================
 
 CREATE TRIGGER access_group_members_changed AFTER INSERT OR DELETE ON public.access_group_members FOR EACH ROW EXECUTE FUNCTION _access_member_changed();
+CREATE TRIGGER access_group_members_stamp AFTER INSERT OR DELETE ON public.access_group_members FOR EACH ROW EXECUTE FUNCTION _access_member_stamp();
 CREATE TRIGGER access_group_right_level BEFORE INSERT OR UPDATE ON public.access_group_rights FOR EACH ROW EXECUTE FUNCTION _access_group_right_level();
 CREATE TRIGGER access_group_rights_changed AFTER INSERT OR DELETE OR UPDATE ON public.access_group_rights FOR EACH ROW EXECUTE FUNCTION _access_group_rights_changed();
+CREATE TRIGGER access_group_rights_stamp AFTER INSERT OR DELETE OR UPDATE ON public.access_group_rights FOR EACH ROW EXECUTE FUNCTION _access_group_rights_stamp();
 CREATE TRIGGER activity_general_settings_touch BEFORE UPDATE ON public.activity_general_settings FOR EACH ROW EXECUTE FUNCTION activity_general_settings_touch();
 CREATE TRIGGER trg_activity_templates_touch BEFORE UPDATE ON public.activity_templates FOR EACH ROW EXECUTE FUNCTION activity_templates_touch();
 CREATE TRIGGER activity_type_settings_guard BEFORE UPDATE ON public.activity_type_settings FOR EACH ROW EXECUTE FUNCTION activity_type_settings_guard();

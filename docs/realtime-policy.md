@@ -68,6 +68,13 @@ stored values announces nothing). The Retail screen subscribes through
 [["retailOrders"]], debounceMs: 800 })` and also names the orders that arrived
 after the first load so the screen can highlight them.
 
+`access_stamps` (#1836, `20270125100000_1836_access_page.sql`) is one row per
+person, touched by the database when their Access Groups or those groups' rights
+change. It uses `postgres_changes` with own-row row-level security: there is
+nothing in it but a time. Its reason is push-urgency: access given or taken must
+reach a signed-in person without signing out. `AuthContext` reads the profile
+again through `useAccessStamp`.
+
 ## Consumers use the shared hook
 
 New consumers subscribe via `useTableRealtime` (`src/hooks/useTableRealtime.js`)

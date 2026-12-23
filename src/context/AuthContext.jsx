@@ -2,6 +2,7 @@ import { useEffect, useRef, createContext, useState, useContext } from "react";
 import { employeeService } from "../services/employeeService.js";
 import { storageService } from "../services/storageService.js";
 import toast from "react-hot-toast";
+import { useAccessStamp } from "../hooks/useAccessStamp.js";
 import { supabase } from "../lib/supabase.js";
 import { isRecoveryActive } from "../lib/recoveryFlag.js";
 import { isResetPasswordPath } from "../lib/recoveryLink.js";
@@ -264,6 +265,15 @@ export const AuthProvider = ({ children }) => {
 
 
 
+
+  // Access given or taken while signed in (#1836): read the profile again. A read already
+  // running may have started before the change, so wait for it first. Signing out drops
+  // the subscription with the user.
+  useAccessStamp(user?.id, async () => {
+    await inflightRef.current?.promise;
+    const sessionUser = sessionUserRef.current;
+    if (sessionUser) resolveEmployee(sessionUser, mountedRef.current, { force: true });
+  });
 
   const handleLogin = async (googleEmail) => {
     // handleLogin no longer manually updates state. 
