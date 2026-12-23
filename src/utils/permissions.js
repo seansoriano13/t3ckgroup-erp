@@ -56,11 +56,13 @@ export function getPermissionContext(user) {
   const canViewFinance = holds(user, "finance", "view");
   // Release Conditions (#1614): the Commission Management list and Operations Position Holders; derived by employeeService.
   const isCommissionManagement = !!(user?.is_commission_management ?? user?.isCommissionManagement);
+  // A Commission Final Approver (#1901): the full view, as the database gives them; no other commission right.
+  const isCommissionFinalApprover = !!(user?.is_commission_final_approver ?? user?.isCommissionFinalApprover);
   const isOperationsHolder = !!(user?.is_operations_holder ?? user?.isOperationsHolder);
   // Has the Commission Dashboard's Releases tab; the database decides what it lists.
-  const canSeeCommissionReleases = isSuperAdmin || isHr || hasFinanceFlow || isCommissionManagement || isOperationsHolder;
+  const canSeeCommissionReleases = isSuperAdmin || isHr || hasFinanceFlow || isCommissionManagement || isCommissionFinalApprover || isOperationsHolder;
   // Sees everyone's commission (the full view, ADR 0065): the Computation tab.
-  const canComputeCommission = isSuperAdmin || hasFinanceFlow || isCommissionManagement;
+  const canComputeCommission = isSuperAdmin || hasFinanceFlow || isCommissionManagement || isCommissionFinalApprover;
   // On a sign-off list (ipas_signer_lists); derived by employeeService.
   const isIpasSigner = !!(user?.is_ipas_signer ?? user?.isIpasSigner);
   // On the Payers list (#1223): the For payment count; no other right.
@@ -116,6 +118,7 @@ export function getPermissionContext(user) {
     hasFinanceFlow,
     hasLogisticsFlow,
     isCommissionManagement,
+    isCommissionFinalApprover,
     isOperationsHolder,
     canSeeCommissionReleases,
     canComputeCommission,

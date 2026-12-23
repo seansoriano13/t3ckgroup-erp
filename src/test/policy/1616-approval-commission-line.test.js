@@ -1,6 +1,7 @@
 /**
  * Approving a Commission Release (#1616): the shared Approval contract with the release line's fixture,
- * then the fixed copy, taking an approval back, approving the whole release and what is locked after.
+ * then the fixed copy, taking an approval back, and what is locked once the whole release is Approved
+ * (who approves the whole release: 1901-commission-final-approvers.test.js).
  * 20270128140000_1616_commission_release_approval.sql
  *
  * checkByTwo is on the Commission Management list and is asked; superAdmin may approve without being
@@ -10,7 +11,7 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest"
 import { ids, clientFor, ensureCastLoaded } from "./support/cast.js"
 import { serviceClient, sql } from "./support/stack.js"
 import { makeSor } from "./support/rows.js"
-import { ok, useCommissionSetup as commissionSetup } from "./support/commission.js"
+import { approveWholeRelease, clearFinalApproval, finalYes, ok, setFinalApprovers, useCommissionSetup as commissionSetup } from "./support/commission.js"
 import { purgeEngine, runApprovalContract } from "./support/approvalContract.js"
 
 const svc = () => serviceClient()
@@ -68,7 +69,6 @@ const answer = (key, lineId, extra = {}) =>
     call(key, "approval_answer", { p_type: TYPE, p_record: lineId, p_step: "approve", p_answer: "approved", ...extra })
 const takeBack = (key, lineId, reason = "Wrong figures") =>
     call(key, "approval_take_back", { p_type: TYPE, p_record: lineId, p_step: "approve", p_reason: reason })
-const approveRelease = (key, releaseId) => call(key, "commission_approve_release", { p_release_id: releaseId })
 const aside = (lineId, how) => call("checkByTwo", "commission_set_line_aside", { p_line_id: lineId, p_how: how, p_reason: "Papers" })
 const adjust = (lineId, percent = 50) =>
     call("checkByTwo", "commission_set_adjustment", { p_line_id: lineId, p_employee_id: ids.dealOwner, p_percent: percent, p_reason: "Quota" })
@@ -150,6 +150,7 @@ describe("Approving a Commission Release", () => {
     afterAll(async () => {
         await teardown()
         await purgeEngine(TYPE)
+        await clearFinalApproval()
     })
 
     it("lets only the Commission Management list or a Super Admin approve a line", async () => {
@@ -252,7 +253,7 @@ describe("Approving a Commission Release", () => {
         await done(answer("checkByTwo", lineId))
         await update(sorId, { is_deleted: true })
         expect(await lineRow(lineId)).toMatchObject({ status: "removed", approved_figures: null })
-        const events = await ok(svc().from("commission_release_events").select("*").eq("release_id", releaseId).eq("action", "approval_cleared"), "events")
+        const events = await ok(svc().from("commission_release_events").select("*").eq("release_id", releaseId).eq("action", "approval_cleared").order("created_at"), "events")
         expect(events.map((e) => e.reason)).toEqual(["Numbers were wrong", "The SOR was changed."])
     })
 
@@ -272,17 +273,15 @@ describe("Approving a Commission Release", () => {
     it("approves the release only when no line is waiting", async () => {
         const first = await open()
         const second = await open()
-        for (const key of ["finance", "dealOwner", "hr", "ordinary"]) {
-            expect((await approveRelease(key, first.releaseId)).error?.code, key).toBe("42501")
-        }
+        await setFinalApprovers("ipasSigner", "warehouse")
         await done(answer("checkByTwo", first.lineId))
-        const early = await approveRelease("checkByTwo", first.releaseId)
+        const early = await finalYes("ipasSigner", first.releaseId)
         expect(early.error?.message).toMatch(/still waiting: 1/)
 
         await done(takeBack("checkByTwo", first.lineId))
         await done(aside(first.lineId, "held_back"))
         await done(aside(second.lineId, "paid_outside"))
-        await done(approveRelease("checkByTwo", first.releaseId))
+        await approveWholeRelease(first.releaseId)
     })
 
     it("closes a release on which nobody gets an amount, so it can be marked Released and the next one made", async () => {
@@ -291,9 +290,9 @@ describe("Approving a Commission Release", () => {
             await sql().query("delete from public.commission_release_conditions")
             const releaseId = how ? (await open()).releaseId : await draft()
             if (how) await done(aside((await ok(svc().from("commission_release_lines").select("id").eq("release_id", releaseId).single(), "line")).id, how))
-            await done(approveRelease("checkByTwo", releaseId))
+            await approveWholeRelease(releaseId)
             await done(call("finance", "commission_mark_released", { p_release_id: releaseId, p_reference: "None", p_released_on: "2026-05-15" }))
-            expect(await ok(svc().from("notifications").select("id").eq("reference_id", releaseId), "notices")).toHaveLength(0)
+            expect(await ok(svc().from("notifications").select("id").eq("reference_id", releaseId).eq("type", "COMMISSION_RELEASED"), "notices")).toHaveLength(0)
             await done(call("superAdmin", "commission_create_release", { p_kind: "november", p_year: 2090 }))
         }
     })
@@ -340,13 +339,12 @@ describe("Approving a Commission Release", () => {
         await done(adjust(lineId, 10))
         await done(answer("checkByTwo", lineId))
         await done(aside(held.lineId, "held_back"))
-        await done(approveRelease("checkByTwo", releaseId))
+        await approveWholeRelease(releaseId)
 
         const header = await done(call("finance", "commission_release", { p_release_id: releaseId }))
-        expect(header).toMatchObject({ status: "approved", approvedBy: { id: ids.checkByTwo }, waitingCount: 0, approvedCount: 1 })
+        expect(header).toMatchObject({ status: "approved", approvedBy: { id: ids.warehouse }, waitingCount: 0, approvedCount: 1 })
         const before = figuresOf(await shownLine(releaseId, lineId))
 
-        expect((await approveRelease("superAdmin", releaseId)).error?.code).toBe("AP409")
         expect((await takeBack("superAdmin", lineId)).error?.message).toMatch(/Approved/)
         expect((await adjust(lineId)).error?.code).toBe("AP409")
         expect((await aside(lineId, "held_back")).error?.code).toBe("AP409")

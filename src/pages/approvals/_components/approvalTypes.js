@@ -367,6 +367,27 @@ APPROVAL_TYPES.commission_line = {
 };
 
 /**
+ * A whole Commission Release (#1901): both Commission Final Approvers, in any order, once no line waits. Nobody
+ * stands in for them, not even a Super Admin. The figures and the Approve button are on the release, which the panel opens.
+ */
+APPROVAL_TYPES.commission_release = {
+  key: "commission_release",
+  queue: "commissionReleases",
+  path: "/approvals/all",
+  label: "Commission Releases",
+  singular: "Commission Release",
+  icon: HandCoins,
+  personLabel: "Made by",
+  isApprover: (user) => getPermissionContext(user).isCommissionFinalApprover,
+  oneClick: [],
+  answerElsewhere: ["approve"],
+  labels: { approved: "Approve" },
+  why: () => "You are one of the two Commission Final Approvers. Both of you approve a release before it is final. Open it to check its lines and approve it.",
+  openPath: (id) => `/sors/commission?tab=releases&release=${id}`,
+  openRecord: (params) => new URLSearchParams(params),
+};
+
+/**
  * Supplier Accreditation (#1550): one step, asked of the Accreditation approver list, once every required paper is OK.
  * Approving issues the Certificate of Accreditation. No row answers in one click: the papers are looked at first.
  */

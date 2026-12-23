@@ -21,6 +21,7 @@ export function refreshAfterAnswer(queryClient, { typeKey, recordId }) {
     markIpasListStale(queryClient);
   }
   if (typeKey === "commission_line") refreshCommission(queryClient, "conditions");
+  if (typeKey === "commission_release") refreshCommission(queryClient, "release");
   if (typeKey === "accreditation") {
     queryClient.invalidateQueries({ queryKey: accreditationKeys.list });
   }

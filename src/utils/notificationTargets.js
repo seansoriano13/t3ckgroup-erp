@@ -155,7 +155,7 @@ const commissionLineApprovalTarget = ({ notif, navigate }) =>
   navigate(`/approvals/all?record=${encodeURIComponent(`commission_line~${notif.reference_id}`)}`);
 const commissionLineTarget = ({ notif, navigate }) =>
   navigate(`/sors/commission?tab=releases&line=${encodeURIComponent(notif.reference_id)}`);
-/** #1617: the person's own card on a Released release, and (to Finance and HR) the release itself. */
+/** #1617: the person's own card on a Released release, and (to Finance, HR and the Final Approvers) the release itself. */
 const commissionCardTarget = ({ notif, navigate }) =>
   navigate(`/sors/commission/mine?release=${encodeURIComponent(notif.reference_id)}`);
 const commissionReleaseTarget = ({ notif, navigate }) =>
@@ -199,6 +199,9 @@ export const NOTIFICATION_TARGETS = {
   // #1616: Commission Release lines in the approval engine.
   COMMISSION_LINE_APPROVAL_NEEDED: { module: "sors", icon: "Briefcase", target: commissionLineApprovalTarget },
   COMMISSION_LINE_APPROVAL_ANSWERED: { module: "sors", icon: "Briefcase", target: commissionLineTarget },
+  // #1901: a whole Commission Release, asked of its Final Approvers; its approval, told to Finance.
+  COMMISSION_RELEASE_APPROVAL_NEEDED: { module: "sors", icon: "Briefcase", target: commissionReleaseTarget },
+  COMMISSION_RELEASE_APPROVAL_ANSWERED: { module: "sors", icon: "Briefcase", target: commissionReleaseTarget },
   // #1617: releasing and Received Confirmations.
   COMMISSION_RELEASED: { module: "sors", icon: "Briefcase", target: commissionCardTarget },
   COMMISSION_NOT_RECEIVED: { module: "sors", icon: "Briefcase", target: commissionReleaseTarget },

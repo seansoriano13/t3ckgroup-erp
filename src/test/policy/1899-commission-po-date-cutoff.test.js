@@ -394,6 +394,8 @@ describe("the migration", () => {
             await db.query("insert into public.commission_release_lines (release_id, opportunity_id) values ($1, $2)", [november, wrong])
             await db.query("delete from public.commission_release_lines where opportunity_id = $1", [missing])
             await db.query("alter table public.commission_releases drop column collection_cutoff")
+            // The commit-time checks a later migration (#1901) adds would hold the table: run them now.
+            await db.query("set constraints all immediate")
             const migration = readFileSync(MIGRATION, "utf8")
             await db.query(migration)
             await db.query(migration)

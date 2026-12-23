@@ -7,9 +7,13 @@ import { stubCommissionRpc } from "@/test/stubs/commissionRpc";
 import { stubRpc } from "@/test/msw/server";
 
 const header = { id: "rel-1", kind: "may", year: 2027, status: "draft", coverageStart: "2026-10-01", coverageEnd: "2027-03-31", collectionCutoff: "2027-04-30", cutoffChanges: [], lineCount: 1, waitingCount: 1, approvedCount: 0 };
+const first = { place: 1, employee: { id: "f-1", name: "Fay" }, approved: false, at: null };
+const second = { place: 2, employee: { id: "f-2", name: "Gil" }, approved: false, at: null };
+const finalApproval = { people: [first, second], canAnswer: false, canTakeBack: false, history: [], fingerprint: "fp-1" };
 const release = {
   ...header,
   canManage: true,
+  finalApproval,
   lines: [
     {
       id: "line-1",
@@ -54,9 +58,10 @@ const approval = (approved) => ({
   answers: [],
 });
 
-/** The engine's reads and answers for a line, on top of the commission functions. */
+/** The engine's reads and answers for a line and for the whole release, on top of the commission functions. */
 function stubApproval(calls, { approved = false } = {}) {
-  stubRpc("approval_for_record", () => approval(approved));
+  // The whole release's own Approval waits; `approved` is the line's.
+  stubRpc("approval_for_record", ({ p_type }) => ({ ...approval(approved && p_type === "commission_line"), type: p_type }));
   for (const name of ["approval_answer", "approval_take_back"]) {
     stubRpc(name, (args) => {
       calls.push({ name, args });
@@ -80,6 +85,10 @@ function show({ releases = { canSee: true, canManage: true, releases: [header] }
   return calls;
 }
 const sent = (calls, name) => calls.find((c) => c.name === name)?.args;
+const openRelease = "/sors/commission?release=rel-1";
+/** The release with every line approved, seen by a Final Approver whose move it is. */
+const ready = (extra = {}) => ({ ...release, waitingCount: 0, approvedCount: 1, lines: [approvedLine], finalApproval: { ...finalApproval, canAnswer: true, ...extra } });
+const answered = { p_type: "commission_release", p_record: "rel-1", p_step: "approve", p_answer: "approved", p_detail: { fingerprint: "fp-1" } };
 const openLine = async () => fireEvent.click(await screen.findByRole("button", { name: /Acme/ }));
 
 describe("Commission Releases", () => {
@@ -226,12 +235,12 @@ describe("Commission Releases", () => {
   });
 
   it("says nobody gets an amount before approving a release with no approved line", async () => {
-    const calls = show({ detail: { ...release, waitingCount: 0, approvedCount: 0, lines: [release.lines[1]] }, path: "/sors/commission?release=rel-1" });
+    const calls = show({ detail: { ...ready(), approvedCount: 0, lines: [release.lines[1]] }, path: openRelease });
     fireEvent.click(await screen.findByRole("button", { name: "Approve release" }));
     const dialog = screen.getByRole("dialog", { name: "Approve May 2027" });
-    expect(within(dialog).getByText(/nobody gets an amount.*cannot be reopened/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/nobody gets an amount/)).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("button", { name: "Approve release" }));
-    await waitFor(() => expect(sent(calls, "commission_approve_release")).toEqual({ p_release_id: "rel-1" }));
+    await waitFor(() => expect(sent(calls, "approval_answer")).toMatchObject(answered));
   });
 
   it("says in a line's history that an adjustment was carried over", async () => {
@@ -262,20 +271,63 @@ describe("Commission Releases", () => {
   it("approves the release only when no line is waiting", async () => {
     show({ path: "/sors/commission?release=rel-1" });
     expect(await screen.findByText("Lines waiting for approval: 1")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Approve release" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Approve release" })).not.toBeInTheDocument();
   });
 
   it("sends the release approval after a confirm", async () => {
-    const calls = show({ detail: { ...release, waitingCount: 0, approvedCount: 1, lines: [approvedLine] }, path: "/sors/commission?release=rel-1" });
+    const calls = show({ detail: ready(), path: openRelease });
     fireEvent.click(await screen.findByRole("button", { name: "Approve release" }));
     const dialog = screen.getByRole("dialog", { name: "Approve May 2027" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Approve release" }));
-    await waitFor(() => expect(sent(calls, "commission_approve_release")).toEqual({ p_release_id: "rel-1" }));
+    await waitFor(() => expect(sent(calls, "approval_answer")).toMatchObject(answered));
+  });
+
+  it("shows who has approved the release, who has not, and what happened before", async () => {
+    const history = [
+      { action: "final_approved", at: "2027-04-04T03:00:00Z", by: { id: "f-2", name: "Gil" }, detail: {}, reason: null },
+      { action: "final_approval_cleared", at: "2027-04-05T03:00:00Z", by: { id: "x", name: "Mara" }, detail: { approvedBy: "f-2", name: "Gil" }, reason: "SOR-001 changed on this release." },
+    ];
+    show({ detail: ready({ canAnswer: false, people: [{ ...first, approved: true, at: "2027-04-06T03:00:00Z" }, second], history }), path: openRelease });
+    const people = within(await screen.findByRole("list", { name: "Final approval" })).getAllByRole("listitem");
+    expect(people[0]).toHaveTextContent(/Fay.*Decides first.*Approved/);
+    expect(people[1]).toHaveTextContent(/Gil.*Second.*Not approved yet/);
+    expect(screen.getByText("Waiting for Gil.")).toBeInTheDocument();
+    expect(screen.getByText(/Mara · Gil's approval no longer stands: SOR-001 changed/)).toBeInTheDocument();
+    // canManage is the Commission Management list or a Super Admin: neither approves the whole release.
+    expect(screen.queryByRole("button", { name: "Approve release" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Take my approval back" })).not.toBeInTheDocument();
+  });
+
+  it("says when the second approval makes it final", async () => {
+    show({ detail: ready({ people: [{ ...first, approved: true, at: "2027-04-06T03:00:00Z" }, second] }), path: openRelease });
+    fireEvent.click(await screen.findByRole("button", { name: "Approve release" }));
+    expect(screen.getByText(/Yours is the second approval.*cannot be undone/)).toBeInTheDocument();
+  });
+
+  it("says what to set when a Final Approver is missing", async () => {
+    show({ detail: ready({ canAnswer: false, people: [first, { ...second, employee: null }] }), path: openRelease });
+    expect(await screen.findByText(/Two Commission Final Approvers are needed.*Settings > Approvers/)).toBeInTheDocument();
+    expect(screen.getByText("Nobody yet")).toBeInTheDocument();
+  });
+
+  it("takes your own approval back with a reason", async () => {
+    const calls = show({ detail: ready({ canAnswer: false, canTakeBack: true, people: [{ ...first, approved: true, at: "2027-04-06T03:00:00Z" }, second] }), path: openRelease });
+    fireEvent.click(await screen.findByRole("button", { name: "Take my approval back" }));
+    const dialog = screen.getByRole("dialog", { name: "Take approval back: May 2027" });
+    expect(within(dialog).getByRole("button", { name: "Take my approval back" })).toBeDisabled();
+    fireEvent.change(within(dialog).getByLabelText("Reason"), { target: { value: " Wrong one " } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Take my approval back" }));
+    await waitFor(() => expect(sent(calls, "approval_take_back")).toEqual({ p_type: "commission_release", p_record: "rel-1", p_step: "approve", p_reason: "Wrong one" }));
+  });
+
+  it("names the one approver of a release approved before there were two", async () => {
+    show({ detail: { ...release, status: "approved", approvedBy: { name: "Mara" }, approvedAt: "2027-04-05T03:00:00Z", lines: [approvedLine], finalApproval: { ...finalApproval, people: [] } }, path: openRelease });
+    expect(await screen.findByText(/Approved by Mara on/)).toBeInTheDocument();
   });
 
   it("shows an Approved release as locked", async () => {
-    show({ detail: { ...release, status: "approved", approvedBy: { name: "Mara" }, approvedAt: "2027-04-05T03:00:00Z", lines: [approvedLine] }, path: "/sors/commission?release=rel-1" });
-    expect(await screen.findByText(/Approved by Mara.*Nothing on it changes/)).toBeInTheDocument();
+    show({ detail: { ...release, status: "approved", approvedBy: { name: "Gil" }, approvedAt: "2027-04-05T03:00:00Z", lines: [approvedLine] }, path: "/sors/commission?release=rel-1" });
+    expect(await screen.findByText(/Approved by Fay and Gil.*Nothing on it changes/)).toBeInTheDocument();
     await openLine();
     for (const name of ["Approve release", "Take approval back", "Hold back"]) {
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();

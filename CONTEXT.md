@@ -375,10 +375,14 @@ The estimated future Commission Pool derived from pipeline opportunities before 
 _Avoid_: Forecasted Bonus, Unearned Pool
 
 **Privacy Masking**:
-What a standard employee may see of commission: their own peso amount per SOR and per Commission Release, and their Commission Department's total; never a contract value, a pool total, or a co-worker's amount. A head, meaning the holder of their Commission Department's manager position (the Sales Director for Sales), also sees each person in it. Percentages may show, since the policy publishes them. Super Admin, Management (the **Commission Management list**) and Finance & Accounting (Finance access, not a department name) see everything. The database leaves the other amounts out of the data (ADR 0065).
+What a standard employee may see of commission: their own peso amount per SOR and per Commission Release, and their Commission Department's total; never a contract value, a pool total, or a co-worker's amount. A head, meaning the holder of their Commission Department's manager position (the Sales Director for Sales), also sees each person in it. Percentages may show, since the policy publishes them. Super Admin, Management (the **Commission Management list**), the **Commission Final Approvers** and Finance & Accounting (Finance access, not a department name) see everything. The database leaves the other amounts out of the data (ADR 0065).
 
 **Commission Management list**:
 The approver list of who counts as Management for commission. A Super Admin edits it in Settings > Approvers. It gives no other right.
+
+**Commission Final Approvers**:
+The approver list of exactly two people who both approve a whole Commission Release, in any order. Each has a place: the first decides scores and Negligence Cases, the second joins where two are needed. A Super Admin edits it in Settings > Approvers, but nobody, not even a Super Admin, approves in their place. They see every commission figure; it gives no other right.
+_Avoid_: Signatories, Management approvers
 
 **Commission Cycle**:
 Half of the commission year, like a school semester: 1 April to 30 September, released in November, and 1 October to 31 March, released in May. An SOR belongs to the cycle its Contract Date falls in, whenever the client pays.

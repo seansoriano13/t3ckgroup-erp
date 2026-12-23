@@ -16,8 +16,8 @@ employee.
 
 - Commission figures are worked out by database functions (`commission_dashboard`,
   `commission_sor_breakdown`), and each returns only what the caller may see.
-- Full view: Super Admin, the Commission Management list, or Finance access. Never a deleted
-  employee. The department name no longer counts.
+- Full view: Super Admin, the Commission Management list, Finance access, or (#1901) the Commission
+  Final Approvers, who read what they approve. Never a deleted employee. The department name no longer counts.
 - Everyone else gets their own amounts and the percentages. A contract value, Commissionable
   Revenue, a pool total, a Department total and another person's amount are left out of the
   data, not blanked. Their Commission Dashboard lists only the SORs they have a share on.

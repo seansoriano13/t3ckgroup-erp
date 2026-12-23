@@ -142,6 +142,15 @@ describe("employeeService", () => {
       expect((await employeeService.getEmployeeByEmail("nobody@t3ckgroup.test")).isIpasApprover).toBe(false)
     })
 
+    it("marks a Commission Final Approver, who is not an IPAS signer or on the Management list for that", async () => {
+      const person = makeEmployee({ email: "final@t3ckgroup.test" })
+      db.seed("ipas_signer_lists", { list_key: "commission_final_approvers", employee_id: person.id, place: 1 })
+
+      const found = await employeeService.getEmployeeByEmail("final@t3ckgroup.test")
+      expect(found).toMatchObject({ isCommissionFinalApprover: true, isCommissionManagement: false, isIpasSigner: false, isIpasApprover: false })
+      expect(getPermissionContext(found)).toMatchObject({ canSeeCommissionReleases: true, canComputeCommission: true })
+    })
+
     it("marks a Payer, who is not an IPAS signer or approver for that", async () => {
       const payer = makeEmployee({ email: "payer@t3ckgroup.test" })
       makeEmployee({ email: "bystander@t3ckgroup.test" })

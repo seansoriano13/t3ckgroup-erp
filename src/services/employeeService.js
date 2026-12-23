@@ -1,6 +1,6 @@
 import { supabase } from "../lib/supabase";
 import { systemAuditLogService } from "./systemAuditLogService";
-import { COMMISSION_MANAGEMENT_LIST, IPAS_PAYERS_LIST, IPAS_SIGNER_LISTS, REQUEST_APPROVERS_LIST } from "../constants/ipas";
+import { COMMISSION_FINAL_APPROVERS_LIST, COMMISSION_MANAGEMENT_LIST, IPAS_PAYERS_LIST, IPAS_SIGNER_LISTS, REQUEST_APPROVERS_LIST } from "../constants/ipas";
 import { ACCREDITATION_APPROVERS_LIST } from "../constants/accreditation";
 import { TRANSMITTAL_STAFF_LIST, TRANSMITTAL_STAFF_LISTS } from "../constants/transmittals";
 import { manilaToday } from "../lib/manilaDate";
@@ -86,6 +86,7 @@ async function ipasListMembership(employee) {
     isTransmittalTechnical: false,
     isRequestApprover: false,
     isCommissionManagement: false,
+    isCommissionFinalApprover: false,
     isAccreditationApprover: false,
   };
   try {
@@ -95,9 +96,9 @@ async function ipasListMembership(employee) {
     // member of only those is not an IPAS signer.
     const keys = (data || []).map((row) => row.list_key);
     // The Payers list (#1223) reads nothing and signs nothing: it is not an IPAS sign-off list. Nor are
-    // the Request approver list, the Commission Management list (#1612) or the Accreditation approvers (#1550),
+    // the Request approver list, the two Commission lists (#1612, #1901) or the Accreditation approvers (#1550),
     // who read the application they approve, never the IPAS.
-    const otherLists = [...TRANSMITTAL_STAFF_LISTS, IPAS_PAYERS_LIST, REQUEST_APPROVERS_LIST, COMMISSION_MANAGEMENT_LIST, ACCREDITATION_APPROVERS_LIST];
+    const otherLists = [...TRANSMITTAL_STAFF_LISTS, IPAS_PAYERS_LIST, REQUEST_APPROVERS_LIST, COMMISSION_MANAGEMENT_LIST, COMMISSION_FINAL_APPROVERS_LIST, ACCREDITATION_APPROVERS_LIST];
     const ipasKeys = keys.filter((key) => !otherLists.includes(key));
     const readsAnyway = employee.has_purchasing_flow || employee.has_finance_flow || employee.has_logistics_flow || employee.is_super_admin;
     return {
@@ -114,6 +115,8 @@ async function ipasListMembership(employee) {
       isRequestApprover: keys.includes(REQUEST_APPROVERS_LIST),
       // On the Commission Management list (#1612): the Commission Releases tab.
       isCommissionManagement: keys.includes(COMMISSION_MANAGEMENT_LIST),
+      // A Commission Final Approver (#1901): reads every commission figure, and is asked in the Approval Center.
+      isCommissionFinalApprover: keys.includes(COMMISSION_FINAL_APPROVERS_LIST),
       // On the Accreditation approver list (#1550): asked in the Approval Center.
       isAccreditationApprover: keys.includes(ACCREDITATION_APPROVERS_LIST),
     };
@@ -334,6 +337,7 @@ export const employeeService = {
       isRequestApprover: ipasLists.isRequestApprover,
       // The Commission Releases tab (#1614).
       isCommissionManagement: ipasLists.isCommissionManagement,
+      isCommissionFinalApprover: ipasLists.isCommissionFinalApprover,
       isOperationsHolder,
       isAccreditationApprover: ipasLists.isAccreditationApprover,
       // On the Costing Matrix's Final Acquire list: decides Bid Decisions (#320).
