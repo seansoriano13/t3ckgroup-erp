@@ -47991,11 +47991,11 @@ CREATE TRIGGER accreditation_document_types_group_2_guard BEFORE UPDATE ON publi
 CREATE TRIGGER accreditation_document_types_history AFTER INSERT OR UPDATE ON public.accreditation_document_types FOR EACH ROW EXECUTE FUNCTION _accreditation_document_types_history();
 CREATE TRIGGER accreditation_events_queue_email AFTER INSERT ON public.accreditation_events FOR EACH ROW EXECUTE FUNCTION _accreditation_email_on_event();
 CREATE TRIGGER accreditation_group_access_history AFTER UPDATE ON public.accreditation_group_access FOR EACH ROW EXECUTE FUNCTION _accreditation_group_access_history();
+CREATE TRIGGER approval_observe_accreditation_cancel AFTER UPDATE OF cancelled_at ON public.accreditation_invites FOR EACH ROW EXECUTE FUNCTION _approval_observe_accreditation_cancel();
 CREATE TRIGGER accreditation_paper_files_cancelled BEFORE INSERT OR UPDATE OF verdict, verdict_note, expiry_date ON public.accreditation_paper_files FOR EACH ROW EXECUTE FUNCTION _accreditation_refuse_cancelled();
 CREATE TRIGGER accreditation_papers_cancelled BEFORE UPDATE OF flagged, result, result_note ON public.accreditation_papers FOR EACH ROW EXECUTE FUNCTION _accreditation_refuse_cancelled();
-CREATE TRIGGER activity_general_settings_touch BEFORE UPDATE ON public.activity_general_settings FOR EACH ROW EXECUTE FUNCTION activity_general_settings_touch();
 CREATE TRIGGER approval_observe_accreditation AFTER UPDATE OF status ON public.accreditations FOR EACH ROW EXECUTE FUNCTION _approval_observe_accreditation();
-CREATE TRIGGER approval_observe_accreditation_cancel AFTER UPDATE OF cancelled_at ON public.accreditation_invites FOR EACH ROW EXECUTE FUNCTION _approval_observe_accreditation_cancel();
+CREATE TRIGGER activity_general_settings_touch BEFORE UPDATE ON public.activity_general_settings FOR EACH ROW EXECUTE FUNCTION activity_general_settings_touch();
 CREATE TRIGGER trg_activity_templates_touch BEFORE UPDATE ON public.activity_templates FOR EACH ROW EXECUTE FUNCTION activity_templates_touch();
 CREATE TRIGGER activity_type_settings_guard BEFORE UPDATE ON public.activity_type_settings FOR EACH ROW EXECUTE FUNCTION activity_type_settings_guard();
 CREATE TRIGGER approval_steps_guard BEFORE UPDATE ON public.approval_steps FOR EACH ROW EXECUTE FUNCTION _approval_step_guard();
