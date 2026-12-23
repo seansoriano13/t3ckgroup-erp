@@ -25,6 +25,8 @@ export function facilityEventText(event) {
         .map(([field, change]) => switched[field]?.(change))
         .filter(Boolean)
         .join(", ") || "changed the area";
+    case "map_saved":
+      return "saved the office map";
     case "area_retired":
       return "retired the area";
     case "area_restored":

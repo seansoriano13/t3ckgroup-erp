@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import { SprayCan } from "lucide-react";
 import toast from "react-hot-toast";
@@ -11,13 +11,16 @@ import AreaDetails from "@/components/facilities/AreaDetails";
 import AreaList from "@/components/facilities/AreaList";
 import DayNav from "@/components/facilities/DayNav";
 import FacilitiesLayout from "@/components/facilities/FacilitiesLayout";
-import { useAreaDay, useAreas, useTick, useToday } from "@/components/facilities/useFacilities";
+import OfficeMap from "@/components/facilities/OfficeMap";
+import { useAreaDay, useAreas, useMaps, useTick, useToday } from "@/components/facilities/useFacilities";
 import { useAuth } from "@/context/AuthContext";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { useIsPhone } from "@/hooks/useScreenBand";
 import { useRecordParam } from "@/hooks/useRecordParam";
 import { manilaDate, parseManilaDate } from "@/lib/manilaDate";
 import { getPermissionContext } from "@/utils/permissions";
 import { areaOnDay, facilityStatus, statusWord } from "@/utils/facilityStatus";
+import { supportsWebGL } from "@/utils/officeMap";
 
 /** The address's day; today when it has none, or one that is not a date or has not come. */
 function dayFromAddress(value, today) {
@@ -42,6 +45,9 @@ export default function FacilitiesPage() {
   const areas = useAreas();
   const day = useAreaDay(date);
   const tick = useTick(user);
+  const phone = useIsPhone();
+  const maps = useMaps();
+  const [canDraw, setCanDraw] = useState(supportsWebGL);
 
   const rows = new Map((day.data ?? []).map((r) => [r.area_id, r]));
   const entryOf = (area) => {
@@ -89,8 +95,17 @@ export default function FacilitiesPage() {
   ) : (
     <AreaList entries={entries} rowProps={(area) => ({ ...actions(area), selected: area === found, onOpen: open })} />
   );
-  // #1816 puts the office map here.
-  const map = null;
+  // No 3D, or no floor drawn: there is simply no map and the list takes its place.
+  const map = canDraw && !loading && !failed && maps.data?.length > 0 && (
+    <OfficeMap
+      maps={maps.data}
+      entries={entries}
+      past={past}
+      selected={found}
+      onPick={open}
+      onUnavailable={() => setCanDraw(false)}
+    />
+  );
 
   return (
     <PageShell
@@ -114,7 +129,7 @@ export default function FacilitiesPage() {
         </>
       }
     >
-      <FacilitiesLayout wide={wide} map={map} list={list} details={details} onBack={close} />
+      <FacilitiesLayout wide={wide} phone={phone} map={map || null} list={list} details={details} onBack={close} />
       <ModalShell
         open={!wide && !!details}
         onOpenChange={(next) => !next && close()}
