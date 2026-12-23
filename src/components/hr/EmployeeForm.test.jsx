@@ -186,3 +186,18 @@ describe("EmployeeForm Call Sign", () => {
     expect(submitted[0].call_sign ?? "").toBe("")
   })
 })
+
+describe("EmployeeForm defaults when a starting group changed (#1837)", () => {
+  it("leaves out a group that was removed or no longer gives its own right", async () => {
+    const changed = accessGroups
+      .filter((g) => g.key !== "task_flow")
+      .map((g) => (g.key === "retail" ? { ...g, rights: [] } : g))
+    const { submitted, user } = await renderForm({ accessGroups: changed })
+
+    await user.click(screen.getByText("Set Department"))
+    await user.click(await screen.findByRole("button", { name: "SALES" }))
+    await user.click(screen.getByRole("button", { name: "Save" }))
+
+    expect(picked(submitted[0])).toEqual([])
+  })
+})

@@ -6,11 +6,14 @@ import { fetchAllRows } from "../lib/fetchAllRows";
  * HR and Super Admins read them. Every change goes through the database, which refuses who may not.
  */
 export const accessService = {
-  /** `{ groups: [{ id, key, name, rights: [{ key, label, level }] }], members: [{ groupId, employeeId }] }` */
+  /**
+   * `{ rights: [{ key, label, hasView }], groups: [{ id, key, name, description, rights: [{ key, label, level }] }],
+   * members: [{ groupId, employeeId }] }`
+   */
   async getOverview() {
     const [rights, groups, groupRights, members] = await Promise.all([
-      supabase.from("access_rights").select("key, label"),
-      supabase.from("access_groups").select("id, key, name").order("name"),
+      supabase.from("access_rights").select("key, label, has_view"),
+      supabase.from("access_groups").select("id, key, name, description").order("name"),
       supabase.from("access_group_rights").select("group_id, right_key, level"),
       fetchAllRows(() => supabase.from("access_group_members").select("group_id, employee_id").order("group_id").order("employee_id")),
     ]);
@@ -18,6 +21,9 @@ export const accessService = {
 
     const labels = Object.fromEntries((rights.data ?? []).map((r) => [r.key, r.label]));
     return {
+      rights: (rights.data ?? [])
+        .map((r) => ({ key: r.key, label: r.label, hasView: r.has_view === true }))
+        .sort((a, b) => a.label.localeCompare(b.label)),
       groups: (groups.data ?? []).map((group) => ({
         ...group,
         rights: (groupRights.data ?? [])
@@ -49,11 +55,32 @@ export const accessService = {
     if (error) throw error;
   },
 
+  /**
+   * Makes a group (no `id`) or changes one, all or nothing. `rights` is `{ finance: "view" }`.
+   * Returns the group's id. Super Admins only.
+   */
+  async saveGroup({ id = null, name, description, rights }) {
+    const { data, error } = await supabase.rpc("access_save_group", {
+      p_group: id,
+      p_name: name,
+      p_description: description,
+      p_rights: rights,
+    });
+    if (error) throw error;
+    return data;
+  },
+
+  /** Takes everyone out of the group, then removes it. Super Admins only. */
+  async removeGroup(id) {
+    const { error } = await supabase.rpc("access_remove_group", { p_group: id });
+    if (error) throw error;
+  },
+
   /** Newest first. A change with nobody signed in (a migration, a seed) has no actor: "System". */
   async getLog({ employeeId = null, limit = 50 } = {}) {
     let query = supabase
       .from("access_log")
-      .select("id, employee_id, group_name, action, actor_id, created_at")
+      .select("id, employee_id, group_name, action, detail, actor_id, created_at")
       .order("created_at", { ascending: false })
       .limit(limit);
     if (employeeId) query = query.eq("employee_id", employeeId);
@@ -71,6 +98,7 @@ export const accessService = {
     return (data ?? []).map((r) => ({
       id: r.id,
       action: r.action,
+      detail: r.detail,
       groupName: r.group_name,
       employeeName: names[r.employee_id] ?? "someone",
       actorName: r.actor_id ? names[r.actor_id] ?? "Someone" : "System",
