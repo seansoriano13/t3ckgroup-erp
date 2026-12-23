@@ -359,6 +359,44 @@ create table if not exists public."companies" (
   "updated_at" timestamp with time zone not null default now()
 );
 
+create table if not exists public."company_form_events" (
+  "id" uuid not null default gen_random_uuid(),
+  "form_id" uuid not null,
+  "actor_id" uuid,
+  "action" text not null,
+  "line" text not null,
+  "changes" jsonb not null default '{}'::jsonb,
+  "created_at" timestamp with time zone not null default now()
+);
+
+create table if not exists public."company_form_revisions" (
+  "id" uuid not null default gen_random_uuid(),
+  "form_id" uuid not null,
+  "code" text,
+  "revision" text,
+  "file_path" text,
+  "file_name" text,
+  "used_from" timestamp with time zone,
+  "used_until" timestamp with time zone not null default now(),
+  "replaced_by" uuid
+);
+
+create table if not exists public."company_forms" (
+  "id" uuid not null default gen_random_uuid(),
+  "print_key" text,
+  "name" text not null,
+  "code" text,
+  "revision" text,
+  "department" text,
+  "file_path" text,
+  "file_name" text,
+  "revision_since" timestamp with time zone,
+  "created_at" timestamp with time zone not null default now(),
+  "created_by" uuid,
+  "retired_at" timestamp with time zone,
+  "retired_by" uuid
+);
+
 create table if not exists public."costing_bid_decisions" (
   "id" uuid not null default gen_random_uuid(),
   "matrix_id" uuid not null,
@@ -2447,6 +2485,9 @@ alter table committee_task_references add constraint "committee_task_references_
 alter table committee_task_tags add constraint "committee_task_tags_pkey" PRIMARY KEY (committee_task_id, tag_id);
 alter table committee_tasks add constraint "committee_tasks_pkey" PRIMARY KEY (id);
 alter table companies add constraint "companies_pkey" PRIMARY KEY (id);
+alter table company_form_events add constraint "company_form_events_pkey" PRIMARY KEY (id);
+alter table company_form_revisions add constraint "company_form_revisions_pkey" PRIMARY KEY (id);
+alter table company_forms add constraint "company_forms_pkey" PRIMARY KEY (id);
 alter table costing_bid_decisions add constraint "costing_bid_decisions_pkey" PRIMARY KEY (id);
 alter table costing_column_bands add constraint "costing_column_bands_pkey" PRIMARY KEY (table_name, column_name);
 alter table costing_column_tiers add constraint "costing_column_tiers_pkey" PRIMARY KEY (table_name, column_name);
@@ -2606,6 +2647,7 @@ alter table commission_rates add constraint "commission_rates_unique_type_date" 
 alter table commission_splits add constraint "commission_splits_unique_role" UNIQUE (project_type, share_role);
 alter table committee_roles add constraint "committee_roles_role_name_key" UNIQUE (role_name);
 alter table committee_task_references add constraint "committee_task_references_task_kind_record_key" UNIQUE (committee_task_id, kind, record_id);
+alter table company_forms add constraint "company_forms_print_key_key" UNIQUE (print_key);
 alter table costing_matrices add constraint "costing_matrices_opportunity_key" UNIQUE (opportunity_id);
 alter table costing_signer_lists add constraint "costing_signer_lists_unique" UNIQUE (list_key, employee_id);
 alter table currency_rates add constraint "currency_rates_currency_day_key" UNIQUE (currency, rate_date);
@@ -2695,6 +2737,8 @@ alter table commission_splits add constraint "commission_splits_percent_range" C
 alter table commission_splits add constraint "commission_splits_project_type_chk" CHECK ((project_type = ANY (ARRAY['SSP'::text, 'CP'::text, 'STRATEGIC'::text])));
 alter table commission_splits add constraint "commission_splits_share_role_chk" CHECK ((share_role = ANY (ARRAY['deal_owner'::text, 'supporting_salesperson'::text, 'closing_salesperson'::text, 'sales_director'::text])));
 alter table committee_task_references add constraint "committee_task_references_kind_check" CHECK ((kind = ANY (ARRAY['PURCHASE_REQUEST'::text, 'SOR'::text, 'IPAS'::text, 'CANVASS'::text])));
+alter table company_form_events add constraint "company_form_events_action_check" CHECK ((action = ANY (ARRAY['ADDED'::text, 'EDITED'::text, 'NEW_REVISION'::text, 'RETIRED'::text])));
+alter table company_forms add constraint "company_forms_name_check" CHECK ((btrim(name) <> ''::text));
 alter table costing_bid_decisions add constraint "costing_bid_decisions_cleared_chk" CHECK (((cleared_at IS NULL) = (cleared_reason IS NULL)));
 alter table costing_bid_decisions add constraint "costing_bid_decisions_reason_chk" CHECK ((length(btrim(reason)) > 0));
 alter table costing_bid_decisions add constraint "costing_bid_decisions_verdict_chk" CHECK ((verdict = ANY (ARRAY['go'::text, 'no_go'::text, 'revise'::text])));
@@ -3056,6 +3100,12 @@ alter table committee_tasks add constraint "committee_tasks_opportunity_id_fkey"
 alter table committee_tasks add constraint "committee_tasks_stage_action_id_fkey" FOREIGN KEY (stage_action_id) REFERENCES flow_stage_actions(id) ON DELETE SET NULL;
 alter table committee_tasks add constraint "committee_tasks_stage_visit_id_fkey" FOREIGN KEY (stage_visit_id) REFERENCES sor_stage_visits(id) ON DELETE SET NULL;
 alter table committee_tasks add constraint "committee_tasks_template_id_fkey" FOREIGN KEY (template_id) REFERENCES group_task_templates(id) ON DELETE SET NULL;
+alter table company_form_events add constraint "company_form_events_actor_id_fkey" FOREIGN KEY (actor_id) REFERENCES employees(id) ON DELETE SET NULL;
+alter table company_form_events add constraint "company_form_events_form_id_fkey" FOREIGN KEY (form_id) REFERENCES company_forms(id) ON DELETE CASCADE;
+alter table company_form_revisions add constraint "company_form_revisions_form_id_fkey" FOREIGN KEY (form_id) REFERENCES company_forms(id) ON DELETE CASCADE;
+alter table company_form_revisions add constraint "company_form_revisions_replaced_by_fkey" FOREIGN KEY (replaced_by) REFERENCES employees(id) ON DELETE SET NULL;
+alter table company_forms add constraint "company_forms_created_by_fkey" FOREIGN KEY (created_by) REFERENCES employees(id) ON DELETE SET NULL;
+alter table company_forms add constraint "company_forms_retired_by_fkey" FOREIGN KEY (retired_by) REFERENCES employees(id) ON DELETE SET NULL;
 alter table costing_bid_decisions add constraint "costing_bid_decisions_decided_by_fkey" FOREIGN KEY (decided_by) REFERENCES employees(id) ON DELETE SET NULL;
 alter table costing_bid_decisions add constraint "costing_bid_decisions_matrix_id_fkey" FOREIGN KEY (matrix_id) REFERENCES costing_matrices(id) ON DELETE CASCADE;
 alter table costing_bid_decisions add constraint "costing_bid_decisions_unlocked_by_fkey" FOREIGN KEY (unlocked_by) REFERENCES employees(id) ON DELETE SET NULL;
@@ -3455,6 +3505,9 @@ CREATE INDEX committee_tasks_opportunity_id_idx ON public.committee_tasks USING 
 CREATE INDEX committee_tasks_stage_visit_id_idx ON public.committee_tasks USING btree (stage_visit_id);
 CREATE INDEX committee_tasks_template_idx ON public.committee_tasks USING btree (template_id);
 CREATE UNIQUE INDEX companies_sort_order_key ON public.companies USING btree (sort_order);
+CREATE INDEX company_form_events_form_idx ON public.company_form_events USING btree (form_id, created_at DESC);
+CREATE INDEX company_form_revisions_form_idx ON public.company_form_revisions USING btree (form_id, used_until DESC);
+CREATE INDEX company_forms_file_path_idx ON public.company_forms USING btree (file_path) WHERE (file_path IS NOT NULL);
 CREATE UNIQUE INDEX costing_bid_decisions_live_key ON public.costing_bid_decisions USING btree (matrix_id) WHERE (cleared_at IS NULL);
 CREATE INDEX costing_bid_decisions_matrix_idx ON public.costing_bid_decisions USING btree (matrix_id, decided_at);
 CREATE INDEX costing_components_line_idx ON public.costing_components USING btree (tender_line_id, "position");
@@ -3725,6 +3778,9 @@ alter table public."committee_task_references" enable row level security;
 alter table public."committee_task_tags" enable row level security;
 alter table public."committee_tasks" enable row level security;
 alter table public."companies" enable row level security;
+alter table public."company_form_events" enable row level security;
+alter table public."company_form_revisions" enable row level security;
+alter table public."company_forms" enable row level security;
 alter table public."costing_bid_decisions" enable row level security;
 alter table public."costing_column_bands" enable row level security;
 alter table public."costing_column_tiers" enable row level security;
@@ -4243,6 +4299,21 @@ create policy "companies_write" on public."companies"
   with check ((EXISTS ( SELECT 1
    FROM employees e
   WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin)))));
+create policy "company_form_events_select" on public."company_form_events"
+  as permissive
+  for select
+  to authenticated
+  using (( SELECT company_form_is_keeper() AS company_form_is_keeper));
+create policy "company_form_revisions_select" on public."company_form_revisions"
+  as permissive
+  for select
+  to authenticated
+  using (( SELECT company_form_is_keeper() AS company_form_is_keeper));
+create policy "company_forms_select" on public."company_forms"
+  as permissive
+  for select
+  to authenticated
+  using ((((retired_at IS NULL) AND (( SELECT get_employee_id() AS get_employee_id) IS NOT NULL)) OR ( SELECT company_form_is_keeper() AS company_form_is_keeper)));
 create policy "costing_bid_decisions_read" on public."costing_bid_decisions"
   as permissive
   for select
@@ -17545,6 +17616,46 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.add_company_form(p_name text, p_code text DEFAULT NULL::text, p_revision text DEFAULT NULL::text, p_department text DEFAULT NULL::text, p_file_path text DEFAULT NULL::text, p_file_name text DEFAULT NULL::text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_name text := btrim(coalesce(p_name, ''));
+  v_code text := nullif(btrim(p_code), '');
+  v_revision text := nullif(btrim(p_revision), '');
+  v_department text := nullif(btrim(p_department), '');
+  v_path text := nullif(btrim(p_file_path), '');
+  v_file text := nullif(btrim(p_file_name), '');
+  v_id uuid;
+begin
+  if v_actor is null or not public.company_form_is_keeper() then
+    raise exception 'Only HR and Super Admin can change the forms list.' using errcode = '42501';
+  end if;
+  if v_name = '' then
+    raise exception 'A form needs a name.' using errcode = '22023';
+  end if;
+  if (v_path is null) <> (v_file is null) then
+    raise exception 'The file did not upload properly. Pick it again.' using errcode = '22023';
+  end if;
+
+  insert into public.company_forms (name, code, revision, department, file_path, file_name, revision_since, created_by)
+  values (v_name, v_code, v_revision, v_department, v_path, v_file, now(), v_actor)
+  returning id into v_id;
+
+  perform public.company_form_log(
+    v_id, 'ADDED',
+    format('added the form “%s” (code %s, revision %s, department %s, file %s).',
+           v_name, coalesce(v_code, 'Not set'), coalesce(v_revision, 'Not set'),
+           coalesce(v_department, 'Not set'), coalesce(v_file, 'Not set')),
+    jsonb_build_object('name', v_name, 'code', v_code, 'revision', v_revision, 'department', v_department, 'file', v_file));
+  return v_id;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.add_group_task_reference(p_task_id uuid, p_kind text, p_record_id uuid)
  RETURNS uuid
  LANGUAGE plpgsql
@@ -18072,6 +18183,55 @@ AS $function$
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.calendar_entries(p_from date, p_to date, p_include_pending boolean DEFAULT false)
+ RETURNS TABLE(kind text, id uuid, group_id uuid, starts_at timestamp with time zone, ends_at timestamp with time zone, all_day boolean, manila_date date, employee jsonb, status text, hours numeric, venue text, title text, details jsonb)
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  select q.* from (
+    select r.* from public.calendar_record_entries(p_from, p_to, p_include_pending) r
+
+    union all
+
+    -- ---- GROUP_TASK_DUE: the Due Date of a Group Task the caller can open (#1840) ----
+    -- One all-day row on the Due Date's Manila day. On hold and cancelled tasks give none; a finished one
+    -- stays. `mine` says the caller is a member, the creator or the Evaluator: the screen holds the others
+    -- back behind a switch. Not the GROUP_TASK Activity type, which is a `MEETING` row filed by hand.
+    select
+      'GROUP_TASK_DUE'::text,
+      ct.id,
+      ct.id,
+      ct.due_date,
+      ct.due_date,
+      true,
+      (ct.due_date at time zone 'Asia/Manila')::date,
+      null::jsonb,
+      'APPROVED'::text,
+      null::numeric,
+      null::text,
+      ct.title,
+      jsonb_build_object(
+        'task_status', ct.status,
+        'mine', coalesce(ct.created_by = me.id, false)
+                or coalesce(ct.evaluator_id = me.id, false)
+                or ct.id in (select public.my_committee_task_ids()),
+        'members', coalesce((
+          select jsonb_agg(jsonb_build_object('id', e.id, 'name', e.name, 'department', e.department) order by e.name, e.id)
+            from public.employees e
+           where e.id in (select m.employee_id from public.committee_task_members m where m.committee_task_id = ct.id)
+        ), '[]'::jsonb)
+      )
+    from public.committee_tasks ct
+    cross join (select public.get_employee_id() as id) me
+    where me.id is not null
+      and ct.due_date is not null
+      and ct.status not in ('ON_HOLD', 'CANCELLED')
+      and (ct.due_date at time zone 'Asia/Manila')::date between p_from and p_to
+  ) q
+  order by q.manila_date, q.starts_at, q.id;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.calendar_record_entries(p_from date, p_to date, p_include_pending boolean DEFAULT false)
  RETURNS TABLE(kind text, id uuid, group_id uuid, starts_at timestamp with time zone, ends_at timestamp with time zone, all_day boolean, manila_date date, employee jsonb, status text, hours numeric, venue text, title text, details jsonb)
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
@@ -20071,6 +20231,46 @@ begin
 
   return new;
 end $function$
+;
+CREATE OR REPLACE FUNCTION public.company_form_file_is_current(p_name text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public', 'storage'
+AS $function$
+  select exists (
+    select 1 from public.company_forms f
+     where f.file_path = p_name and f.retired_at is null
+  );
+$function$
+;
+CREATE OR REPLACE FUNCTION public.company_form_is_keeper()
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select coalesce(public.is_hr(), false) or coalesce(public.is_super_admin(), false);
+$function$
+;
+CREATE OR REPLACE FUNCTION public.company_form_log(p_form_id uuid, p_action text, p_line text, p_changes jsonb)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_name text := coalesce((select e.name from public.employees e where e.id = v_actor), 'Someone');
+begin
+  insert into public.company_form_events (form_id, actor_id, action, line, changes)
+  values (p_form_id, v_actor, p_action, p_line, p_changes);
+
+  insert into public.system_audit_logs (author_id, type, entity_type, entity_id, content, metadata)
+  values (v_actor, 'SYSTEM', 'COMPANY_FORM', p_form_id::text, v_name || ' ' || p_line,
+          jsonb_build_object('action', p_action, 'changes', p_changes));
+end;
+$function$
 ;
 CREATE OR REPLACE FUNCTION public.convert_task_to_group_task(p_task_id uuid, p_member_ids uuid[] DEFAULT '{}'::uuid[])
  RETURNS uuid
@@ -24706,6 +24906,63 @@ begin
        and r.opportunity_id is null
        and r.deleted_at is null
   ), '[]'::jsonb);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.edit_company_form(p_form_id uuid, p_name text, p_code text DEFAULT NULL::text, p_revision text DEFAULT NULL::text, p_department text DEFAULT NULL::text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_form public.company_forms;
+  v_name text := btrim(coalesce(p_name, ''));
+  v_code text := nullif(btrim(p_code), '');
+  v_revision text := nullif(btrim(p_revision), '');
+  v_department text := nullif(btrim(p_department), '');
+  v_parts text[] := '{}';
+  v_changes jsonb := '{}'::jsonb;
+  r record;
+begin
+  if public.get_employee_id() is null or not public.company_form_is_keeper() then
+    raise exception 'Only HR and Super Admin can change the forms list.' using errcode = '42501';
+  end if;
+  select * into v_form from public.company_forms where id = p_form_id for update;
+  if not found or v_form.retired_at is not null then
+    raise exception 'This form is no longer on the list.' using errcode = '22023';
+  end if;
+  if v_name = '' then
+    raise exception 'A form needs a name.' using errcode = '22023';
+  end if;
+
+  for r in
+    select * from (values
+      (1, 'name', v_form.name, v_name),
+      (2, 'code', v_form.code, v_code),
+      (3, 'revision', v_form.revision, v_revision),
+      (4, 'department', v_form.department, v_department)
+    ) as t(place, field, was, is_now)
+    order by t.place
+  loop
+    if r.was is distinct from r.is_now then
+      v_parts := v_parts || format('%s “%s” → “%s”', r.field, coalesce(r.was, 'Not set'), coalesce(r.is_now, 'Not set'));
+      v_changes := v_changes || jsonb_build_object(r.field, jsonb_build_object('from', r.was, 'to', r.is_now));
+    end if;
+  end loop;
+  -- Saved with nothing changed: nothing happened, so no history line.
+  if cardinality(v_parts) = 0 then
+    return;
+  end if;
+
+  update public.company_forms
+     set name = v_name, code = v_code, revision = v_revision, department = v_department
+   where id = p_form_id;
+
+  perform public.company_form_log(
+    p_form_id, 'EDITED',
+    format('changed the form “%s”: %s.', v_form.name, array_to_string(v_parts, '; ')),
+    v_changes);
 end;
 $function$
 ;
@@ -32862,6 +33119,54 @@ AS $function$
   )::integer;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.new_company_form_revision(p_form_id uuid, p_revision text DEFAULT NULL::text, p_file_path text DEFAULT NULL::text, p_file_name text DEFAULT NULL::text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_form public.company_forms;
+  v_revision text := nullif(btrim(p_revision), '');
+  v_path text := nullif(btrim(p_file_path), '');
+  v_file text := nullif(btrim(p_file_name), '');
+begin
+  if v_actor is null or not public.company_form_is_keeper() then
+    raise exception 'Only HR and Super Admin can change the forms list.' using errcode = '42501';
+  end if;
+  select * into v_form from public.company_forms where id = p_form_id for update;
+  if not found or v_form.retired_at is not null then
+    raise exception 'This form is no longer on the list.' using errcode = '22023';
+  end if;
+  if (v_path is null) <> (v_file is null) then
+    raise exception 'The file did not upload properly. Pick it again.' using errcode = '22023';
+  end if;
+  if v_path is null and v_revision is null then
+    raise exception 'A new revision needs its file or its revision number.' using errcode = '22023';
+  end if;
+
+  -- A form that had neither a file nor a revision has nothing to keep.
+  if v_form.file_path is not null or v_form.revision is not null then
+    insert into public.company_form_revisions (form_id, code, revision, file_path, file_name, used_from, used_until, replaced_by)
+    values (p_form_id, v_form.code, v_form.revision, v_form.file_path, v_form.file_name, v_form.revision_since, now(), v_actor);
+  end if;
+
+  update public.company_forms
+     set revision = v_revision, file_path = v_path, file_name = v_file, revision_since = now()
+   where id = p_form_id;
+
+  perform public.company_form_log(
+    p_form_id, 'NEW_REVISION',
+    format('put up a new revision of “%s”: revision “%s” → “%s”; file “%s” → “%s”.',
+           v_form.name, coalesce(v_form.revision, 'Not set'), coalesce(v_revision, 'Not set'),
+           coalesce(v_form.file_name, 'Not set'), coalesce(v_file, 'Not set')),
+    jsonb_build_object(
+      'revision', jsonb_build_object('from', v_form.revision, 'to', v_revision),
+      'file', jsonb_build_object('from', v_form.file_name, 'to', v_file)));
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.oid_dist(oid, oid)
  RETURNS oid
  LANGUAGE c
@@ -38099,6 +38404,36 @@ begin
     null;
   end;
   return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.retire_company_form(p_form_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_form public.company_forms;
+begin
+  if v_actor is null or not public.company_form_is_keeper() then
+    raise exception 'Only HR and Super Admin can change the forms list.' using errcode = '42501';
+  end if;
+  select * into v_form from public.company_forms where id = p_form_id for update;
+  if not found or v_form.retired_at is not null then
+    raise exception 'This form is no longer on the list.' using errcode = '22023';
+  end if;
+  if v_form.print_key is not null then
+    raise exception 'The app prints this form, so it cannot be retired.' using errcode = '22023';
+  end if;
+
+  update public.company_forms set retired_at = now(), retired_by = v_actor where id = p_form_id;
+
+  perform public.company_form_log(
+    p_form_id, 'RETIRED',
+    format('retired the form “%s”.', v_form.name),
+    jsonb_build_object('code', v_form.code, 'revision', v_form.revision));
 end;
 $function$
 ;
