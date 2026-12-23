@@ -45,21 +45,6 @@ function Badge({ view }) {
   );
 }
 
-/** A plain list of the nested views, for a Summary whose crumb shows only the path. */
-export function SectionLinks({ views, open, className }) {
-  return (
-    <nav className={cn("flex flex-wrap gap-2", className)} aria-label="Open a section">
-      {views.map((v) => (
-        <Button key={v.key} type="button" variant="outline" size="sm" onClick={() => open(v.key)} className="gap-1.5">
-          {v.label}
-          <Badge view={v} />
-          <ChevronRight size={13} className="text-muted-foreground" />
-        </Button>
-      ))}
-    </nav>
-  );
-}
-
 export default function NestedShell({ p, nav = "crumb", renderSummary }) {
   useWarmTabs(p, ["items", "details", "journey"]);
   const { ctx, opportunity } = p;

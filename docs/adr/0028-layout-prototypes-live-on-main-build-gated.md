@@ -4,6 +4,13 @@
 
 Accepted 2026-09-29, from the prod cutover grilling (#414). Review / sunset **2026-12-31**.
 
+**Retired 2026-12-23.** At the sunset the owner chose to delete the SOR modal
+layout prototype rather than bump the date. The folder, the switcher wiring in
+`SorModal.jsx`, `scripts/check-no-prototypes.mjs` and its CI step ("No
+prototypes in the prod bundle") are gone. Layout H (Summary · two columns) is
+the only SOR window layout everywhere. A future prototype on `main` follows the
+decision below again and brings back its own bundle check.
+
 ## Context
 
 The SOR modal layout prototype (a switcher over alternative layouts) was
