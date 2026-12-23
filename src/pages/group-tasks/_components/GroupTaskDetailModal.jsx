@@ -105,6 +105,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { FieldBox } from "@/components/ui/FieldBox";
 import { CAPTION_BASE } from "@/lib/captionStyle";
 import { isGroupTaskEvaluator } from "../../../utils/groupTaskEvaluator";
+import { isSuperAdminRow } from "../../../utils/personAccess";
 export default function GroupTaskDetailModal({
   isOpen,
   onClose,
@@ -349,7 +350,7 @@ export default function GroupTaskDetailModal({
 
   const employeeOptions = useMemo(() => {
     return employees
-      .filter((e) => !e.is_super_admin)
+      .filter((e) => !isSuperAdminRow(e))
       .map((e) => ({ value: e.id, label: e.name, department: e.department }))
       .sort((a, b) => a.label.localeCompare(b.label));
   }, [employees]);

@@ -10,6 +10,7 @@ import {
   aggregateOpportunityCommissions,
 } from "../utils/commission";
 import { getCurrentLocalDate } from "../utils/formatDate";
+import { SUPER_ADMIN_COLUMN, isSuperAdminRow } from "../utils/personAccess";
 
 /** Refuses a list of percentages that is out of range or does not sum to 100, before anything is written. */
 function assertValidPercentages(list, { label }) {
@@ -34,12 +35,12 @@ const CREATABLE_RATE_TYPES = [...RATE_TYPE_LIST, RATE_TYPES.RETENTION];
 async function requireSuperAdmin(actorId) {
   const { data, error } = await supabase
     .from("employees")
-    .select("is_super_admin")
+    .select(SUPER_ADMIN_COLUMN)
     .eq("id", actorId)
     .single();
   if (error) throw error;
 
-  if (!data?.is_super_admin) {
+  if (!isSuperAdminRow(data)) {
     throw new Error("Only a Super Admin can make this change.");
   }
 }
@@ -73,12 +74,12 @@ async function isSalesDirector(actorId) {
 async function requireSalesDirectorOrSuperAdmin(actorId) {
   const { data, error } = await supabase
     .from("employees")
-    .select("is_super_admin")
+    .select(SUPER_ADMIN_COLUMN)
     .eq("id", actorId)
     .single();
   if (error) throw error;
 
-  if (data?.is_super_admin) return;
+  if (isSuperAdminRow(data)) return;
   if (await isSalesDirector(actorId)) return;
 
   throw new Error("Only a Sales Director or Super Admin can edit the Commission Split.");

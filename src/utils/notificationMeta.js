@@ -24,8 +24,8 @@ export function tabsFor(ctx) {
   const all = ctx.isHr || ctx.isSuperAdmin;
   const shows = {
     TASKS: all || ctx.hasTaskFlow,
-    SORS: all || ctx.hasSalesFlow,
-    PURCHASING: all || ctx.hasPurchasingFlow || ctx.hasSalesFlow || ctx.hasFinanceFlow,
+    SORS: all || ctx.canViewSales,
+    PURCHASING: all || ctx.hasPurchasingFlow || ctx.canViewSales || ctx.hasFinanceFlow,
     HR: true,
   };
   return [

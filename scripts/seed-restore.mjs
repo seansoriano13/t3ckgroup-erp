@@ -68,6 +68,12 @@ async function main() {
   await resyncSequences(client, tableNames)
 
   await client.query("SET session_replication_role = 'origin';")
+
+  // A dump from before the access engine (#1831) has switches but no Access
+  // Group members, and triggers were off: put each person in their groups.
+  if (!tableNames.includes("access_group_members")) {
+    await client.query("select public._access_fill_from_switches()")
+  }
   await client.end()
   console.log("\nDone. Log in locally with any restored account's email and VITE_TEST_PASSWORD.")
 }

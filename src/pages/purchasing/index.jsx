@@ -274,8 +274,10 @@ function QueueRow({ row, selected, onOpen, canTake, stageTones, awardedOn, searc
 
 function PurchaseRequests() {
   const { user } = useAuth();
-  const { isSuperAdmin, hasPurchasingFlow } = getPermissionContext(user);
+  const { isSuperAdmin, hasPurchasingFlow, canViewPurchasing } = getPermissionContext(user);
   const purchaser = isSuperAdmin || hasPurchasingFlow;
+  // View only on Purchasing sees every request and works none (#1849).
+  const seesAll = isSuperAdmin || canViewPurchasing;
   const { recordId, open } = useRecordParam("request");
   useRequestInGlobalWindow(recordId);
 
@@ -288,7 +290,7 @@ function PurchaseRequests() {
   const [kind, setKind] = useState(initial.kind);
   const [buyerPick, setBuyer] = useState(initial.buyer);
   // Only Purchasing has Buyers to slice by; everyone else sees all of theirs.
-  const buyer = purchaser ? buyerPick : QUEUE_BUYER.ALL;
+  const buyer = seesAll ? buyerPick : QUEUE_BUYER.ALL;
   const [search, setSearch] = useState("");
   const [creating, setCreating] = useState(false);
   const [showDeleted, setShowDeleted] = useState(false);
@@ -337,7 +339,7 @@ function PurchaseRequests() {
 
   const filters = { state, kind, buyer: buyerPick };
   const hasActiveFilters =
-    search !== "" || state !== FILTER_DEFAULTS.state || kind !== FILTER_DEFAULTS.kind || (purchaser && buyerPick !== FILTER_DEFAULTS.buyer);
+    search !== "" || state !== FILTER_DEFAULTS.state || kind !== FILTER_DEFAULTS.kind || (seesAll && buyerPick !== FILTER_DEFAULTS.buyer);
 
   const toolbar = (
     <>
@@ -360,7 +362,7 @@ function PurchaseRequests() {
         search={{ value: search, onChange: setSearch, placeholder: "Search requests" }}
         chips={
           <>
-            {purchaser && (
+            {seesAll && (
               <FilterSelect
                 icon={UserRound}
                 label="Buyer"
@@ -411,7 +413,9 @@ function PurchaseRequests() {
         description={
           purchaser
             ? "Every Purchase Request: take one, work its items, talk it through."
-            : "Ask Purchasing to buy something, and follow your requests here."
+            : seesAll
+              ? "Every Purchase Request and where each one stands."
+              : "Ask Purchasing to buy something, and follow your requests here."
         }
         action={
           <>

@@ -4,6 +4,7 @@ import { MemoryRouter, useLocation } from "react-router";
 import EmployeeManagement from "@/pages/hr/management/index";
 import { renderWithProviders, setupUser } from "@/test/support";
 import { makeEmployee, makeHrEmployee, makeSuperAdmin } from "@/test/factories";
+import { stubAccessRpc } from "@/test/stubs/accessRpc";
 
 const mockUser = vi.hoisted(() => ({ current: null }));
 
@@ -22,6 +23,7 @@ function LocationProbe() {
 describe("EmployeeManagement", () => {
   beforeEach(() => {
     mockUser.current = makeHrEmployee({ name: "HR Admin" });
+    stubAccessRpc({ actorId: mockUser.current.id });
   });
 
   it("shows role flags as StatusBadge pills with the same words", async () => {

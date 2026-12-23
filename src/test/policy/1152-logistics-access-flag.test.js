@@ -10,6 +10,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest"
 import { createClient } from "@supabase/supabase-js"
 import { API_URL, ANON_KEY, serviceClient } from "./support/stack.js"
 import { FIXTURE_DOMAIN, CAST_PASSWORD } from "./support/cast.js"
+import { trySetAccess } from "./support/access.js"
 
 const email = (slug) => `logi-flag-${slug}@${FIXTURE_DOMAIN}`
 const SLUGS = ["hr", "super", "ordinary", "target", "holder"]
@@ -63,23 +64,24 @@ afterAll(async () => {
 
 describe("Logistics access is granted by HR or a Super Admin", () => {
     it("lets HR turn it on and off for another employee", async () => {
-        await setFlag(clients.hr, ids.target, true)
+        await trySetAccess(clients.hr, ids.target, "logistics", true)
         expect(await flagOf(ids.target)).toBe(true)
-        await setFlag(clients.hr, ids.target, false)
+        await trySetAccess(clients.hr, ids.target, "logistics", false)
         expect(await flagOf(ids.target)).toBe(false)
     })
 
     it("lets a Super Admin grant it to another employee and to themselves", async () => {
-        await setFlag(clients.super, ids.target, true)
+        await trySetAccess(clients.super, ids.target, "logistics", true)
         expect(await flagOf(ids.target)).toBe(true)
-        await setFlag(clients.super, ids.target, false)
-        await setFlag(clients.super, ids.super, true)
+        await trySetAccess(clients.super, ids.target, "logistics", false)
+        await trySetAccess(clients.super, ids.super, "logistics", true)
         expect(await flagOf(ids.super)).toBe(true)
         await serviceClient().from("employees").update({ has_logistics_flow: false }).eq("id", ids.super)
     })
 
     it("does not let HR grant it to themselves", async () => {
         await setFlag(clients.hr, ids.hr, true)
+        expect((await trySetAccess(clients.hr, ids.hr, "logistics", true)).code).toBe("42501")
         expect(await flagOf(ids.hr)).toBe(false)
     })
 

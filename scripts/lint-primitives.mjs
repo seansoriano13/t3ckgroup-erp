@@ -1,4 +1,5 @@
-// The Primitive gate (ADR 0025) and the PageShell gate (ADR 0029).
+// The Primitive gate (ADR 0025), the PageShell gate (ADR 0029), the z-index
+// ladder (ADR 0058) and the access switch ban (#1839).
 //
 //   node scripts/lint-primitives.mjs    fail on any raw covered HTML, or any
 //                                       Page that bypasses PageShell

@@ -128,3 +128,19 @@ describe("the IPAS chat", () => {
     expect(sales.id).toBeTruthy()
   })
 })
+
+describe("View only on the IPAS chat (#1849)", () => {
+  it("reads the thread and offers no way to post", async () => {
+    authUser = { id: sales.id, name: "Sam Ong", accessRights: { purchasing: "view" } }
+    renderWithProviders(<IpasChat ipasId={ipas.id} />)
+    expect(await screen.findByText("Is the bill in yet?")).toBeInTheDocument()
+    expect(screen.queryByPlaceholderText(/Message about this IPAS/)).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /send/i })).not.toBeInTheDocument()
+  })
+
+  it("lets a View only person on a sign-off list post", async () => {
+    authUser = { id: sales.id, name: "Sam Ong", accessRights: { finance: "view" }, isIpasApprover: true }
+    renderWithProviders(<IpasChat ipasId={ipas.id} />)
+    expect(await screen.findByPlaceholderText(/Message about this IPAS/)).toBeInTheDocument()
+  })
+})

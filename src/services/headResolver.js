@@ -1,3 +1,4 @@
+import { subDepartmentHeadsOf, departmentOnlyHeadsOf } from "../utils/departmentReach";
 /**
  * Shared department-head matching rule.
  *
@@ -9,9 +10,6 @@
  * themselves (pre-fill a field only on an exact single match, notify
  * every match, etc).
  */
-
-const norm = (s) => (s || "").trim().toLowerCase();
-const sameText = (a, b) => !!a && !!b && norm(a) === norm(b);
 
 /**
  * Finds every head who could own `target`, best match first.
@@ -29,10 +27,8 @@ function resolveHeads(target, heads) {
   if (!department && !subDepartment) return [];
   if (!heads?.length) return [];
 
-  const bySubDept = heads.filter((h) => sameText(h.sub_department, subDepartment));
-  const byDept = heads.filter(
-    (h) => sameText(h.department, department) && !h.sub_department
-  );
+  const bySubDept = subDepartmentHeadsOf(heads, subDepartment);
+  const byDept = departmentOnlyHeadsOf(heads, department);
 
   // De-dupe while preserving priority (sub-dept match ranks above dept match).
   const seen = new Set();
@@ -63,14 +59,12 @@ function resolveHead(target, heads) {
   if (!department && !subDepartment) return null;
   if (!heads?.length) return null;
 
-  const bySubDept = heads.filter((h) => sameText(h.sub_department, subDepartment));
+  const bySubDept = subDepartmentHeadsOf(heads, subDepartment);
   if (bySubDept.length > 0) {
     return bySubDept.length === 1 ? bySubDept[0] : null;
   }
 
-  const byDept = heads.filter(
-    (h) => sameText(h.department, department) && !h.sub_department
-  );
+  const byDept = departmentOnlyHeadsOf(heads, department);
   return byDept.length === 1 ? byDept[0] : null;
 }
 

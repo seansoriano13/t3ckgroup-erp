@@ -81,8 +81,8 @@ const leaveType = (key, label, singular = label) => ({
   icon: CalendarClock,
   personLabel: "Requested by",
   isApprover: (user) => {
-    const p = getPermissionContext(user);
-    return p.isHead || p.isHr || p.isSuperAdmin || p.canManageLeaves;
+    const ctx = getPermissionContext(user);
+    return ctx.isHead || ctx.isHr || ctx.isSuperAdmin || ctx.canManageLeaves;
   },
   oneClick: ["approved"],
   labels: { approved: "Approve", declined: "Decline" },
@@ -141,8 +141,8 @@ APPROVAL_TYPES.activity = {
   icon: CalendarDays,
   personLabel: "Requested by",
   isApprover: (user) => {
-    const p = getPermissionContext(user);
-    return p.isHr || p.isSuperAdmin;
+    const ctx = getPermissionContext(user);
+    return ctx.isHr || ctx.isSuperAdmin;
   },
   oneClick: ["approved"],
   labels: { approved: "Approve", declined: "Decline", returned: "Return" },
@@ -173,8 +173,8 @@ APPROVAL_TYPES.task = {
   icon: ListChecks,
   personLabel: "Logged by",
   isApprover: (user) => {
-    const p = getPermissionContext(user);
-    return p.isHead || p.isHr || p.isSuperAdmin;
+    const ctx = getPermissionContext(user);
+    return ctx.isHead || ctx.isHr || ctx.isSuperAdmin;
   },
   oneClick: [],
   labels: { returned: "Return" },
@@ -330,7 +330,7 @@ APPROVAL_TYPES.bid_decision = {
   singular: "Bid Decision",
   icon: Gavel,
   personLabel: "Deal Owner",
-  isApprover: (user) => !!(user?.isSuperAdmin || user?.is_super_admin || user?.isFinalAcquire || user?.is_final_acquire),
+  isApprover: (user) => getPermissionContext(user).canDecideBid,
   oneClick: [],
   answerElsewhere: ["decide"],
   labels: { approved: "Go", declined: "No-go", returned: "Revise" },
