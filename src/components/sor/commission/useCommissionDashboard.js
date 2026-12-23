@@ -4,6 +4,8 @@ import { commissionService } from "../../../services/commissionService";
 import { useAuth } from "../../../context/AuthContext";
 import { RATE_TYPES } from "../../../utils/commission";
 import { getPresetDateRange, rateTimeline, SPLIT_PROJECT_TYPES } from "./commissionView";
+import { getPermissionContext } from "../../../utils/permissions";
+import { isAccountsDepartment } from "../../../utils/departmentReach";
 
 /**
  * Everything the Commission Dashboard's two tabs read: the ledger for the
@@ -25,10 +27,8 @@ export function useCommissionDashboard() {
     queryFn: () => commissionService.listRateHistory(),
   });
 
-  const isSuperAdmin = !!(user?.is_super_admin || user?.isSuperAdmin);
-  const isHead = !!(user?.is_head || user?.isHead);
-  const department = user?.department?.toLowerCase() ?? "";
-  const canViewAllFinancials = isSuperAdmin || department.includes("accounting") || department.includes("finance");
+  const { isSuperAdmin, isHead } = getPermissionContext(user);
+  const canViewAllFinancials = isSuperAdmin || isAccountsDepartment(user?.department);
 
   // The rate in force today per type; a rate dated in the future is Scheduled, not live.
   const rates = useMemo(() => {

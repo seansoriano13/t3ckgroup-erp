@@ -25,6 +25,8 @@ import { Button } from "../ui/button";
 import { Input } from "@/components/ui/input";
 import { CAPTION_BASE } from "@/lib/captionStyle";
 import { useIsPhone } from "@/hooks/useScreenBand";
+import { getPermissionContext } from "../../utils/permissions";
+import { inHeadsDepartment } from "../../utils/departmentReach";
 
 const PREVIEW_COUNT = 8;
 
@@ -124,8 +126,7 @@ export default function EmployeeOpportunityMatrix({
     return [...legacy, ...flowSegments];
   }, [pipelineStages, opportunities, flowStagesIndex]);
   const { user } = useAuth();
-  const isHr = user?.is_hr === true || user?.isHr === true;
-  const isHead = user?.is_head === true || user?.isHead === true;
+  const { isHr, isHead } = getPermissionContext(user);
   const userDepartment = user?.department;
   const [searchTerm, setSearchTerm] = useState("");
   const [layoutMode, setLayoutMode] = useState("grid"); // "list" | "leaderboard" | "grid"
@@ -146,7 +147,7 @@ export default function EmployeeOpportunityMatrix({
       if (!owner) return;
 
       // Head (not HR, not Super Admin) only tracks their own department.
-      if (!isHr && isHead && owner.department !== userDepartment) return;
+      if (!isHr && isHead && !inHeadsDepartment(userDepartment, owner.department)) return;
 
       if (!empMap[owner.id]) {
         empMap[owner.id] = {

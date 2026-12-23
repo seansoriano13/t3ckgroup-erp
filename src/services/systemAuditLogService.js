@@ -1,4 +1,5 @@
 import { supabase } from "../lib/supabase";
+import { STAFF_BADGE_COLUMNS, isHrRow, isSuperAdminRow } from "../utils/personAccess";
 
 // Entity types considered part of the HR audit trail (employee/category config
 // changes, plus every OT/Offset/SIL apply, decision, undo, and withdrawal).
@@ -104,7 +105,7 @@ export const systemAuditLogService = {
     let query = supabase
       .from("system_audit_logs")
       .select(
-        `*, author:employees(name, is_head, is_hr, is_super_admin, avatar_path)`,
+        `*, author:employees(name, ${STAFF_BADGE_COLUMNS}, avatar_path)`,
       )
       .order("created_at", { ascending: false });
 
@@ -145,8 +146,8 @@ export const systemAuditLogService = {
       authorId: entry.author_id,
       authorName: entry.author?.name || null,
       authorIsHead: entry.author?.is_head || false,
-      authorIsHr: entry.author?.is_hr || false,
-      authorIsSuperAdmin: entry.author?.is_super_admin || false,
+      authorIsHr: isHrRow(entry.author),
+      authorIsSuperAdmin: isSuperAdminRow(entry.author),
       entityType: entry.entity_type,
       entityId: entry.entity_id,
       isSystemLog: true,
@@ -174,7 +175,7 @@ export const systemAuditLogService = {
     let query = supabase
       .from("system_audit_logs")
       .select(
-        `*, author:employees(name, is_head, is_hr, is_super_admin, avatar_path)`,
+        `*, author:employees(name, ${STAFF_BADGE_COLUMNS}, avatar_path)`,
       )
       .order("created_at", { ascending: false });
 
@@ -215,8 +216,8 @@ export const systemAuditLogService = {
       authorId: entry.author_id,
       authorName: entry.author?.name || null,
       authorIsHead: entry.author?.is_head || false,
-      authorIsHr: entry.author?.is_hr || false,
-      authorIsSuperAdmin: entry.author?.is_super_admin || false,
+      authorIsHr: isHrRow(entry.author),
+      authorIsSuperAdmin: isSuperAdminRow(entry.author),
       entityType: entry.entity_type,
       entityId: entry.entity_id,
     }));
@@ -234,7 +235,7 @@ export const systemAuditLogService = {
             const { data } = await supabase
               .from("system_audit_logs")
               .select(
-                `*, author:employees(name, is_head, is_hr, is_super_admin, avatar_path)`,
+                `*, author:employees(name, ${STAFF_BADGE_COLUMNS}, avatar_path)`,
               )
               .eq("id", payload.new.id)
               .single();

@@ -14,6 +14,8 @@
 
 import { TASK_STATUS } from "../constants/status.js";
 import { countChecklist, parseChecklist } from "./checklist.js";
+import { getPermissionContext } from "./permissions";
+import { inHeadsTeam, isMarketingWork } from "./departmentReach";
 
 /**
  * How old a pending task has to be before the queue calls it backlog.
@@ -460,13 +462,13 @@ export function selectManagerPending(tasks = [], ctx = {}) {
 
             const taskSubDept = t.sub_department || t.subDepartment || t.creator?.sub_department || t.employees?.sub_department || "";
             const taskDept = t.creator?.department || t.employees?.department || "";
-            const isMyDept = userSubDept ? taskSubDept === userSubDept : taskDept === userDept;
+            const work = { department: taskDept, subDepartment: taskSubDept };
+            const isMyDept = inHeadsTeam({ department: userDept, subDepartment: userSubDept }, work);
 
             if (t.status === TASK_STATUS.INCOMPLETE) return wide || isMyDept;
             if (t.status === TASK_STATUS.AWAITING_APPROVAL) {
                 if (wide) return true;
-                const isMarketing = taskSubDept === "MARKETING" || taskDept === "MARKETING";
-                return !isMarketing && isMyDept;
+                return !isMarketingWork(work) && isMyDept;
             }
             return false;
         })
@@ -505,9 +507,7 @@ export function selectHrVerified(tasks = [], userId) {
  * figure all count this, so the three always show the same number.
  */
 export function selectTasksWaitingOn(tasks = [], user) {
-    const isSuperAdmin = !!(user?.is_super_admin || user?.isSuperAdmin);
-    const isHead = !!(user?.is_head || user?.isHead);
-    const isHr = !!(user?.is_hr || user?.isHr);
+    const { isSuperAdmin, isHr, isHead } = getPermissionContext(user);
     const ctx = {
         userId: user?.id,
         userDept: user?.department,

@@ -1,11 +1,11 @@
 /**
  * Supplier Accreditation, approval and certificate (#1550): For Approval, the Approval type (shared
  * contract suite), certificate numbering and dates, the approver's narrow reading, and the freeze of
- * a cancelled invite. 20270120130000_1550_accreditation_approval.sql
+ * a cancelled invite. 20270126130000_1550_accreditation_approval.sql
  */
 import { describe, it, expect, beforeAll, beforeEach, afterAll } from "vitest"
 import { ids, clientFor, anonymousClient, ensureCastLoaded } from "./support/cast.js"
-import { serviceClient } from "./support/stack.js"
+import { serviceClient, sql } from "./support/stack.js"
 import { purgeEngine, runApprovalContract } from "./support/approvalContract.js"
 import {
     BUCKET, PURCHASER, setPurchaser, resetAccreditationLimiter, invite, openAsSupplier, sendPaper, purgeAccreditations,
@@ -273,6 +273,7 @@ describe("the approver's reading", () => {
         expect((await rpc(APPROVER, "accreditation_review_summary", { p_id: other.id })).data).toEqual([])
         // The list gives no IPAS right.
         expect((await rpc(APPROVER, "ipas_can_read", {})).data).toBe(false)
+        expect((await rpc(APPROVER, "ipas_can_post", {})).data).toBe(false)
         const { data: readsIpas } = await svc().rpc("_ipas_employee_can_read", { p_employee_id: ids[APPROVER] })
         expect(readsIpas).toBe(false)
 
@@ -288,6 +289,26 @@ describe("the approver's reading", () => {
         const set = await rpc("superAdmin", "ipas_set_signer_list", { p_list_key: "accreditation_approvers", p_employee_ids: [ids[APPROVER]] })
         expect(set.error).toBeNull()
         expect((await rpc(PURCHASER, "accreditation_has_approver", {})).data).toBe(true)
+    })
+})
+
+describe("View only on Purchasing (#1849)", () => {
+    const NAME = "1550 purchasing view"
+    const clear = () => sql().query("delete from public.access_groups where name = $1", [NAME])
+    afterAll(clear)
+
+    it("opens the IPAS but no supplier application, and cannot invite", async () => {
+        await clear()
+        const { rows: [group] } = await sql().query("insert into public.access_groups (name) values ($1) returning id", [NAME])
+        await sql().query("insert into public.access_group_rights (group_id, right_key, level) values ($1, 'purchasing', 'view')", [group.id])
+        await sql().query("insert into public.access_group_members (group_id, employee_id) values ($1, $2)", [group.id, ids.ordinary])
+        const { id } = await submitted()
+
+        expect((await rpc("ordinary", "ipas_can_read", {})).data).toBe(true)
+        expect((await rpc("ordinary", "accreditation_my_access", {})).data).toEqual({ invite: false, open: [], review: [] })
+        expect((await (await clientFor("ordinary")).from("accreditations").select("id").eq("id", id)).data).toEqual([])
+        // Full access, for contrast.
+        expect((await (await clientFor(PURCHASER)).from("accreditations").select("id").eq("id", id)).data).toHaveLength(1)
     })
 })
 

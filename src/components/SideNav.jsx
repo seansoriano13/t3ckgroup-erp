@@ -69,7 +69,7 @@ import { useNavBadges } from "../hooks/useNavBadges";
 import { CAPTION_BASE } from "@/lib/captionStyle";
 import { activeGroupKey } from "@/lib/navSection";
 import { routeLabel } from "@/lib/routeTitle";
-import { getPermissionContext } from "../utils/permissions";
+import { canRegisterSor, getPermissionContext } from "../utils/permissions";
 import { isStaging, isLocal } from "@/lib/appEnv";
 
 export default function SideNav() {
@@ -418,7 +418,7 @@ export default function SideNav() {
               where there isn't width for four icons side by side. */}
           <div className={`flex items-center gap-1.5 ${collapsed ? "md:flex-col" : ""}`}>
             {/* Broadcast — super admins only */}
-            {user?.isSuperAdmin && (
+            {getPermissionContext(user).isSuperAdmin && (
               <Button
                 variant="outline"
                 onClick={() => {
@@ -751,7 +751,7 @@ export default function SideNav() {
       />
       <MeetingRequestDialog open={isMeetingRequestOpen} onClose={() => setIsMeetingRequestOpen(false)} />
       <OpportunityFormModal
-        isOpen={isOpportunityOpen}
+        isOpen={isOpportunityOpen && canRegisterSor(getPermissionContext(user))}
         onClose={() => setIsOpportunityOpen(false)}
         onSubmit={(payload) => createOpportunityMutation.mutate(payload)}
         isPending={createOpportunityMutation.isPending}

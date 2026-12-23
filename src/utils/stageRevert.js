@@ -1,3 +1,4 @@
+import { getPermissionContext } from "./permissions";
 /**
  * Whether "Revert to last stage" is on offer — a client-side read of the
  * rules `sor_revert_stage` enforces (the function stays the real gate).
@@ -21,7 +22,7 @@ export function canRevertStage({ visits = [], opportunity, user }) {
   const hasEarlier = bySequence.some((v) => !v.undone_at && v.sequence < current.sequence);
   if (!hasEarlier) return false;
 
-  const isSuperAdmin = !!(user.is_super_admin || user.isSuperAdmin);
+  const { isSuperAdmin } = getPermissionContext(user);
   return (
     isSuperAdmin ||
     current.entered_by === user.id ||

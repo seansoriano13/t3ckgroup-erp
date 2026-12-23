@@ -1,5 +1,7 @@
 import { useState, useEffect } from "react";
 import { supabase } from "../lib/supabase";
+import { getPermissionContext } from "../utils/permissions";
+import { SUPER_ADMIN_COLUMN, HEADS_AND_SUPER_ADMINS_FILTER, nonSuperAdminsAndSelfFilter } from "../utils/personAccess";
 
 export function useLogTaskData(isOpen, user) {
   const [categories, setCategories] = useState([]);
@@ -7,9 +9,7 @@ export function useLogTaskData(isOpen, user) {
   const [availableHeads, setAvailableHeads] = useState([]);
   const [isLoadingData, setIsLoadingData] = useState(true);
 
-  const isHr = user?.is_hr === true || user?.isHr === true;
-  const isHead = user?.is_head === true || user?.isHead === true;
-  const isSuperAdmin = user?.is_super_admin === true || user?.isSuperAdmin === true;
+  const { isHr, isSuperAdmin, isHead } = getPermissionContext(user);
 
   useEffect(() => {
     if (!user || !isOpen) return;
@@ -27,12 +27,12 @@ export function useLogTaskData(isOpen, user) {
         const userSubDept = user.sub_department || user.subDepartment;
         let empQuery = supabase
           .from("employees")
-          .select("id, name, department, sub_department, is_super_admin")
+          .select(`id, name, department, sub_department, ${SUPER_ADMIN_COLUMN}`)
           .neq("is_deleted", true);
 
         if (isSuperAdmin) {
           empQuery = empQuery.or(
-            `is_super_admin.eq.false,is_super_admin.is.null,id.eq.${user.id}`,
+            nonSuperAdminsAndSelfFilter(user.id),
           );
         } else if (!isHr && isHead) {
           if (userSubDept)
@@ -49,9 +49,9 @@ export function useLogTaskData(isOpen, user) {
         const { data: headsData } = await supabase
           .from("employees")
           .select(
-            "id, name, department, sub_department, is_head, is_super_admin",
+            `id, name, department, sub_department, is_head, ${SUPER_ADMIN_COLUMN}`,
           )
-          .or("is_head.eq.true,is_super_admin.eq.true")
+          .or(HEADS_AND_SUPER_ADMINS_FILTER)
           .neq("is_deleted", true)
           .order("name");
 

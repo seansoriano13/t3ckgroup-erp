@@ -9,13 +9,14 @@ import { describe, expect, it } from "vitest"
 import { render, screen } from "@testing-library/react"
 import { setupUser } from "@/test/support"
 import EmployeeForm from "./EmployeeForm"
+import { accessGroups, groupIdOf } from "@/test/accessGroups"
 
 async function renderForm(props = {}) {
   const submitted = []
   const onSubmit = (data) => submitted.push(data)
   render(
     <>
-      <EmployeeForm formId="test-form" onSubmit={onSubmit} {...props} />
+      <EmployeeForm formId="test-form" onSubmit={onSubmit} accessGroups={accessGroups} {...props} />
       <button type="submit" form="test-form">
         Save
       </button>
@@ -42,12 +43,18 @@ describe("EmployeeForm hidden-from-navigation editor", () => {
     expect(screen.getByText("My Requests")).toBeInTheDocument()
   })
 
-  it("adds an entry to the offered list live when a toggle that permits it is turned on", async () => {
-    const { user } = await renderForm({ initialData: { has_sales_flow: false } })
+  it("adds an entry to the offered list live when a group that permits it is picked", async () => {
+    const { user } = await renderForm()
 
     expect(screen.queryByText("Commission Dashboard")).not.toBeInTheDocument()
 
-    await user.click(screen.getByText("Sales Opportunities"))
+    await user.click(screen.getByRole("switch", { name: "Sales" }))
+
+    expect(screen.getByText("Commission Dashboard")).toBeInTheDocument()
+  })
+
+  it("reads the groups an employee is in, not the switches on their record", async () => {
+    await renderForm({ initialData: { id: "e1", has_sales_flow: false }, initialGroupIds: [groupIdOf("sales")] })
 
     expect(screen.getByText("Commission Dashboard")).toBeInTheDocument()
   })
@@ -81,54 +88,75 @@ describe("EmployeeForm hidden-from-navigation editor", () => {
   })
 })
 
-describe("EmployeeForm Bug Reports access right", () => {
-  it("saves the Bug Reports switch", async () => {
-    const { submitted, user } = await renderForm({ initialData: { has_bug_report_access: false } })
+const picked = (data) => data.groupIds.slice().sort()
 
-    await user.click(screen.getByText("Bug Reports", { selector: "p" }))
+describe("EmployeeForm Access Groups", () => {
+  it("shows the group picker in place of the switches, keeping Department Head as a switch", async () => {
+    const { submitted, user } = await renderForm()
+
+    expect(screen.getByTestId("access-group-picker")).toBeInTheDocument()
+    await user.click(screen.getByText("Department Head"))
     await user.click(screen.getByRole("button", { name: "Save" }))
 
-    expect(submitted[0].has_bug_report_access).toBe(true)
-  })
-})
-
-describe("EmployeeForm Finance access right", () => {
-  it("saves the Finance switch beside Purchasing", async () => {
-    const { submitted, user } = await renderForm({ initialData: { has_finance_flow: false } })
-
-    await user.click(screen.getByText("Finance", { selector: "p" }))
-    await user.click(screen.getByRole("button", { name: "Save" }))
-
-    expect(submitted[0].has_finance_flow).toBe(true)
-    expect(submitted[0].has_purchasing_flow).toBe(false)
+    expect(submitted[0].isHead).toBe(true)
   })
 
-  it("starts a new employee without Finance access", async () => {
+  it("starts a new employee in Task Flow only", async () => {
     const { submitted, user } = await renderForm()
 
     await user.click(screen.getByRole("button", { name: "Save" }))
 
-    expect(submitted[0].has_finance_flow).toBe(false)
-  })
-})
-
-describe("EmployeeForm Logistics access right", () => {
-  it("saves the Logistics switch beside Finance", async () => {
-    const { submitted, user } = await renderForm({ initialData: { has_logistics_flow: false } })
-
-    await user.click(screen.getByText("Logistics", { selector: "p" }))
-    await user.click(screen.getByRole("button", { name: "Save" }))
-
-    expect(submitted[0].has_logistics_flow).toBe(true)
-    expect(submitted[0].has_finance_flow).toBe(false)
+    expect(picked(submitted[0])).toEqual([groupIdOf("task_flow")])
   })
 
-  it("starts a new employee without Logistics access", async () => {
-    const { submitted, user } = await renderForm()
+  it("picks Retail for SALES and Bug Reports for IT, and either can be turned off", async () => {
+    const rawCategories = [{ department: "OPERATIONS", subDepartment: "IT" }]
+    const { submitted, user } = await renderForm({ rawCategories })
+    const choose = async (current, option) => {
+      await user.click(screen.getByText(current))
+      await user.click(await screen.findByRole("button", { name: option }))
+    }
 
+    await choose("Set Department", "SALES")
+    expect(screen.getByRole("switch", { name: "Retail" })).toBeChecked()
+
+    await choose("SALES", "OPERATIONS")
+    await choose("Set Sub-Dept", "IT")
+    expect(screen.getByRole("switch", { name: "Bug Reports" })).toBeChecked()
+
+    await user.click(screen.getByRole("switch", { name: "Retail" }))
     await user.click(screen.getByRole("button", { name: "Save" }))
 
-    expect(submitted[0].has_logistics_flow).toBe(false)
+    expect(picked(submitted[0])).toEqual([groupIdOf("bug_reports"), groupIdOf("task_flow")].sort())
+  })
+
+  it("sends what was added and removed for an existing employee", async () => {
+    const { submitted, user } = await renderForm({ initialData: { id: "e1" }, initialGroupIds: [groupIdOf("sales")] })
+
+    await user.click(screen.getByRole("switch", { name: "Sales" }))
+    await user.click(screen.getByRole("switch", { name: "Finance" }))
+    await user.click(screen.getByRole("button", { name: "Save" }))
+
+    expect(submitted[0].addGroupIds).toEqual([groupIdOf("finance")])
+    expect(submitted[0].removeGroupIds).toEqual([groupIdOf("sales")])
+  })
+
+  it("shows a group that may not be given as locked, with the reason, and leaves it as it was", async () => {
+    const reason = "Only a Super Admin gives or takes Super Admin, leave management or Flow editor access."
+    const { submitted, user } = await renderForm({
+      initialData: { id: "e1" },
+      initialGroupIds: [groupIdOf("flow_editor")],
+      groupRefusals: { [groupIdOf("flow_editor")]: reason },
+    })
+
+    const locked = screen.getByRole("switch", { name: "Flow editor" })
+    expect(locked).toHaveAttribute("aria-disabled", "true")
+    expect(screen.getByRole("img", { name: `Locked: ${reason}` })).toHaveAttribute("tabindex", "0")
+    await user.click(screen.getByText("Flow editor"))
+    await user.click(screen.getByRole("button", { name: "Save" }))
+
+    expect(submitted[0].groupIds).toContain(groupIdOf("flow_editor"))
+    expect(submitted[0].removeGroupIds).toEqual([])
   })
 })
 
@@ -156,5 +184,20 @@ describe("EmployeeForm Call Sign", () => {
     await user.click(screen.getByRole("button", { name: "Save" }))
 
     expect(submitted[0].call_sign ?? "").toBe("")
+  })
+})
+
+describe("EmployeeForm defaults when a starting group changed (#1837)", () => {
+  it("leaves out a group that was removed or no longer gives its own right", async () => {
+    const changed = accessGroups
+      .filter((g) => g.key !== "task_flow")
+      .map((g) => (g.key === "retail" ? { ...g, rights: [] } : g))
+    const { submitted, user } = await renderForm({ accessGroups: changed })
+
+    await user.click(screen.getByText("Set Department"))
+    await user.click(await screen.findByRole("button", { name: "SALES" }))
+    await user.click(screen.getByRole("button", { name: "Save" }))
+
+    expect(picked(submitted[0])).toEqual([])
   })
 })

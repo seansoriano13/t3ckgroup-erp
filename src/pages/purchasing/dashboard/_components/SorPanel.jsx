@@ -9,7 +9,7 @@ import { DeadlineText, StageChecklist } from "./trackerParts";
  * One SOR in the slide-over: what is next first, who owes it and for how long,
  * then the whole purchase as a checklist. A record opens the place that owns it.
  */
-export default function SorPanel({ sor, labelOf, today, search, onOpenRow, onOpenOrder, onOpenSor }) {
+export default function SorPanel({ sor, labelOf, today, search, onOpenRow, onOpenOrder, onOpenSor, canOpenSor = true }) {
   const move = sor.next.move;
   return (
     <>
@@ -35,10 +35,10 @@ export default function SorPanel({ sor, labelOf, today, search, onOpenRow, onOpe
         </section>
         <section aria-label="Where it stands" className="flex flex-col gap-3">
           <h3 className="text-sm font-semibold">Where it stands</h3>
-          <StageChecklist sor={sor} labelOf={labelOf} today={today} search={search} onOpenRow={onOpenRow} onOpenOrder={onOpenOrder} />
+          <StageChecklist sor={sor} labelOf={labelOf} today={today} search={search} onOpenRow={onOpenRow} onOpenOrder={onOpenOrder} canOpenSor={canOpenSor} />
         </section>
       </SlideOverBody>
-      {!sor.noSor && (
+      {!sor.noSor && (sor.direct || canOpenSor) && (
         <SlideOverFooter>
           <Button variant="outline" className="w-full" onClick={() => onOpenSor(sor)}>
             {sor.direct ? "Open the request" : "Open SOR"}

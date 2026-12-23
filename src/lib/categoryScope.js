@@ -1,3 +1,4 @@
+import { currentDepartment } from "../utils/compareDepartment";
 const SHARED_WORDS = ["COMMITTEE", "OTHERS", "CHECKLIST"];
 
 /** Shared categories everyone gets: CHECKLIST, COMMITTEE TASK, OTHERS, and ALL. */
@@ -19,7 +20,7 @@ const norm = (v) => (v && v !== "N/A" ? v : "");
 export function categoryMatchesUnit(cat, department, subDepartment) {
   if (isSharedCategory(cat)) return true;
   return (
-    norm(cat.department) === norm(department) &&
+    currentDepartment(norm(cat.department)) === currentDepartment(norm(department)) &&
     norm(cat.sub_department) === norm(subDepartment)
   );
 }

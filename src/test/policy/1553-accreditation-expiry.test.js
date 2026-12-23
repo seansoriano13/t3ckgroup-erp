@@ -1,7 +1,7 @@
 /**
  * Supplier Accreditation, expiry, renewal and reminders (#1553): the daily job on Manila dates, the
  * renewal through the supplier's link, and when an application became Returned.
- * 20270120170000_1553_accreditation_expiry.sql
+ * 20270126170000_1553_accreditation_expiry.sql
  *
  * The job is called through the service role (no client may run it), with a date to stand on.
  */

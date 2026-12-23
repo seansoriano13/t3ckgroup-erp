@@ -1,7 +1,7 @@
 /**
  * Supplier Accreditation, deleting old files (#1556): which files the database says are due, that only
  * the cleanup job may ask or record, and what stays afterwards.
- * 20270120180000_1556_accreditation_file_cleanup.sql
+ * 20270126180000_1556_accreditation_file_cleanup.sql
  */
 import { describe, it, expect, beforeAll, afterAll, afterEach } from "vitest"
 import { clientFor, anonymousClient, ensureCastLoaded } from "./support/cast.js"

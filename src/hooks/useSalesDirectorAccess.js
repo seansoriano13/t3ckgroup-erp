@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { commissionService } from "../services/commissionService";
 import { useAuth } from "../context/AuthContext";
+import { getPermissionContext } from "../utils/permissions";
 
 /**
  * "Super Admin, or a Sales Director" — the eligibility two screens share.
@@ -18,7 +19,7 @@ import { useAuth } from "../context/AuthContext";
  */
 export function useSalesDirectorAccess() {
   const { user } = useAuth();
-  const isSuperAdmin = !!(user?.is_super_admin || user?.isSuperAdmin);
+  const { isSuperAdmin } = getPermissionContext(user);
 
   const { data: isSalesDirector = false, isLoading } = useQuery({
     queryKey: ["isSalesDirector", user?.id],

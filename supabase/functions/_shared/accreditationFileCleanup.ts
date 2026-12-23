@@ -2,7 +2,7 @@
 // runner. No Deno/Node/browser imports here.
 //
 // Deleting old accreditation files (spec #1547, ticket #1556). WHICH files are due is decided by the
-// database alone (migration 20270120180000); this only deletes those paths, one file at a time, so
+// database alone (migration 20270126180000); this only deletes those paths, one file at a time, so
 // that one refused delete leaves the others done and itself still due for the next run.
 
 /** Files handled in one run. The rest are picked up by the next one. */

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs"
 import { ACCREDITATION_DETAIL_FIELDS, ACCREDITATION_STATUSES } from "../../constants/accreditation"
 import { callerAddress, parseFileRequest } from "../../../supabase/functions/_shared/accreditationFiles.ts"
 
-const migration = readFileSync("supabase/migrations/20270120100000_1548_accreditation_invite_apply.sql", "utf8")
+const migration = readFileSync("supabase/migrations/20270126100000_1548_accreditation_invite_apply.sql", "utf8")
 
 describe("accreditation constants match the database", () => {
   it("has the same company-detail fields, with the same bank marks", () => {

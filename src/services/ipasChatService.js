@@ -1,5 +1,6 @@
 import { supabase } from "../lib/supabase";
 import { newestFirst, olderThan } from "../lib/chatCursor";
+import { IPAS_ACCESS_FILTER } from "../utils/personAccess";
 
 const MESSAGE_SELECT = "*, author:employees!ipas_messages_author_id_fkey(id, name, avatar_path)";
 const PERSON_SELECT = "id, name, avatar_path";
@@ -37,7 +38,7 @@ export const ipasChatService = {
       supabase
         .from("employees")
         .select(PERSON_SELECT)
-        .or("has_purchasing_flow.eq.true,has_finance_flow.eq.true,has_logistics_flow.eq.true,is_super_admin.eq.true")
+        .or(IPAS_ACCESS_FILTER)
         .not("is_deleted", "is", true),
       supabase.from("ipas_signer_lists").select(`list_key, employee:employees(${PERSON_SELECT}, is_deleted)`),
     ]);

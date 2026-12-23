@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { canManageGroupTasks, canReadIpas, getPermissionContext, isNavEntryVisible } from "./permissions";
+import { canManageGroupTasks, canReadIpas, getPermissionContext, isNavEntryVisible, isViewOnlyIpas } from "./permissions";
+import { NAV_MODULES } from "../constants/navigation";
 
 describe("getPermissionContext", () => {
   it("returns every flag false for a user with no capabilities", () => {
@@ -159,5 +160,32 @@ describe("canManageGroupTasks", () => {
     expect(canManageGroupTasks(getPermissionContext({ id: "u1", hasTaskFlow: true }))).toBe(false);
     expect(canManageGroupTasks(getPermissionContext(null))).toBe(false);
     expect(canManageGroupTasks(null)).toBe(false);
+  });
+});
+
+describe("View only on Purchasing and Finance (#1849)", () => {
+  const viewing = (right) => getPermissionContext({ id: "u1", accessRights: { [right]: "view" } });
+  const shown = (ctx) =>
+    [...NAV_MODULES.purchasing.links, ...NAV_MODULES.finance.links].filter((entry) => entry.isPermitted(ctx)).map((entry) => entry.key);
+
+  it("opens the Purchasing pages to View only on Purchasing", () => {
+    expect(shown(viewing("purchasing"))).toEqual(
+      expect.arrayContaining(["purchasing.dashboard", "purchasing.canvasses", "purchasing.ipas", "purchasing.transmittals"]),
+    );
+    expect(shown(viewing("purchasing"))).not.toContain("finance.opex");
+  });
+
+  it("opens IPAS and OPEX to View only on Finance", () => {
+    expect(shown(viewing("finance"))).toEqual(expect.arrayContaining(["purchasing.ipas", "finance.opex"]));
+    expect(shown(viewing("finance"))).not.toContain("purchasing.canvasses");
+  });
+
+  it("reads IPAS without being able to act on them", () => {
+    for (const right of ["purchasing", "finance"]) {
+      expect(canReadIpas(viewing(right))).toBe(true);
+      expect(isViewOnlyIpas(viewing(right))).toBe(true);
+    }
+    expect(isViewOnlyIpas(getPermissionContext({ id: "u1", accessRights: { finance: "full" } }))).toBe(false);
+    expect(isViewOnlyIpas(getPermissionContext({ id: "u1" }))).toBe(false);
   });
 });

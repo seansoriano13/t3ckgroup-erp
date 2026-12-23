@@ -25,6 +25,11 @@ export const SEED_TABLES = [
   "hr_leave_categories",
   "hr_day_shift_config",
   "employees",
+  // The access engine (#1831): who is in which Access Group. After employees.
+  "access_rights",
+  "access_groups",
+  "access_group_rights",
+  "access_group_members",
   "employee_groups",
   "employee_group_members",
   "employee_group_teams",
@@ -200,6 +205,10 @@ export const SEED_TABLES = [
 
 /** Tables the migrations build that the seed deliberately leaves out, each with why. */
 export const SEED_EXCLUDED_TABLES = {
+  access_log:
+    "Access engine (#1831): the history of real changes by real people. A local stack makes its own.",
+  access_stamps:
+    "Access engine (#1836): only a signal that someone's access just changed. Nothing to copy.",
   accreditations:
     "Supplier Accreditation (#1547): applications belong to real suppliers, and their papers sit in private storage the seed does not copy. A local stack makes its own.",
   accreditation_invites:

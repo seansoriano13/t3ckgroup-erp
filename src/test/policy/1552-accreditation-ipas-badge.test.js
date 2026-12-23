@@ -1,7 +1,7 @@
 /**
  * The accreditation badge on the IPAS header (#1552): who gets an answer, which application decides
  * it, and that the answer never hands an application to someone who cannot read it.
- * 20270120160000_1552_accreditation_ipas_badge.sql
+ * 20270126160000_1552_accreditation_ipas_badge.sql
  *
  * `finance` reads IPAS and accreditations; `ipasSigner`, put on an IPAS sign-off list, reads IPAS
  * only; `ordinary` reads neither.

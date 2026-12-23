@@ -221,7 +221,7 @@ export const NAV_MODULES = {
         label: "Purchasing Dashboard",
         link: "/purchasing/dashboard",
         icon: LayoutDashboard,
-        isPermitted: (ctx) => ctx.isSuperAdmin || ctx.hasPurchasingFlow || ctx.hasFinanceFlow,
+        isPermitted: (ctx) => ctx.isSuperAdmin || ctx.canViewPurchasing || ctx.canViewFinance,
         exactMatch: true,
       },
       // Canvasses (#566, ADR 0034): every Canvass, project ones included. For
@@ -231,7 +231,7 @@ export const NAV_MODULES = {
         label: "Canvasses",
         link: "/purchasing/canvasses",
         icon: Scale,
-        isPermitted: (ctx) => ctx.isSuperAdmin || ctx.hasPurchasingFlow,
+        isPermitted: (ctx) => ctx.isSuperAdmin || ctx.canViewPurchasing,
         exactMatch: true,
       },
       // The IPAS (#241): one per purchase order that needs one. Read by
@@ -248,7 +248,7 @@ export const NAV_MODULES = {
         badgeLink: "/purchasing/ipas?view=payment_forecast",
         icon: ReceiptText,
         isPermitted: (ctx) =>
-          ctx.isSuperAdmin || ctx.hasPurchasingFlow || ctx.hasFinanceFlow || ctx.hasLogisticsFlow || ctx.isIpasSigner,
+          ctx.isSuperAdmin || ctx.canViewPurchasing || ctx.canViewFinance || ctx.hasLogisticsFlow || ctx.isIpasSigner,
       },
       // Supplier Accreditation (#1548): the invited suppliers and their papers. Purchasing,
       // Finance and Super Admins; the database returns nothing to anyone else.
@@ -268,8 +268,8 @@ export const NAV_MODULES = {
         icon: ReceiptText,
         isPermitted: (ctx) =>
           ctx.isSuperAdmin ||
-          ctx.hasPurchasingFlow ||
-          ctx.hasFinanceFlow ||
+          ctx.canViewPurchasing ||
+          ctx.canViewFinance ||
           ctx.hasLogisticsFlow ||
           ctx.isIpasSigner ||
           ctx.isIpasApprover ||
@@ -278,7 +278,7 @@ export const NAV_MODULES = {
     ],
   },
   // Finance (#1244, spec #1241): the OPEX Reports, one per S0, read from Odoo. Finance
-  // access and Super Admins only; the database and the edge function refuse everyone else.
+  // access (View only included) and Super Admins only; the database and the edge function refuse everyone else.
   finance: {
     key: "finance",
     label: "Finance",
@@ -290,7 +290,7 @@ export const NAV_MODULES = {
         label: "OPEX",
         link: "/finance/opex",
         icon: Banknote,
-        isPermitted: (ctx) => ctx.isSuperAdmin || ctx.hasFinanceFlow,
+        isPermitted: (ctx) => ctx.isSuperAdmin || ctx.canViewFinance,
       },
     ],
   },

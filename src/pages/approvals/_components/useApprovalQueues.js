@@ -7,7 +7,7 @@ import { headApprovalService } from "../../../services/headApprovalService";
 import { transmittalService } from "../../../services/transmittalService";
 import { meetingRequestService } from "../../../services/meetingRequestService";
 import { useMeetingRealtime } from "../../../hooks/useMeetingRealtime";
-import { userIsRequestApprover } from "../../../utils/permissions";
+import { userIsRequestApprover, getPermissionContext } from "../../../utils/permissions";
 import { TRANSMITTAL_STAFF_LIST } from "../../../constants/transmittals";
 import {
   selectHrPending,
@@ -30,7 +30,7 @@ export const APPROVAL_QUEUES = [
     path: "/approvals/tasks",
     label: "Task Approvals",
     icon: ClipboardCheck,
-    can: (r) => r.isSuperAdmin || r.isHead,
+    can: (roles) => roles.isSuperAdmin || roles.isHead,
   },
   {
     // HR's step of a task, shown on Task Approvals; no page of its own.
@@ -38,14 +38,14 @@ export const APPROVAL_QUEUES = [
     path: "/approvals/tasks",
     label: "HR Verifications",
     icon: ShieldCheck,
-    can: (r) => r.isSuperAdmin || r.isHr,
+    can: (roles) => roles.isSuperAdmin || roles.isHr,
   },
   {
     key: "leaves",
     path: "/approvals/leaves",
     label: "Time Off & Overtime",
     icon: CalendarClock,
-    can: (r) => r.isSuperAdmin || r.isHead || r.isHr,
+    can: (roles) => roles.isSuperAdmin || roles.isHead || roles.isHr,
   },
   {
     // Activities (#624): a head approves the ones routed to them, HR gives the final say.
@@ -53,21 +53,21 @@ export const APPROVAL_QUEUES = [
     path: "/approvals/meetings",
     label: "Activities",
     icon: CalendarDays,
-    can: (r) => r.isSuperAdmin || r.isHead || r.isHr,
+    can: (roles) => roles.isSuperAdmin || roles.isHead || roles.isHr,
   },
   {
     key: "ipas",
     path: "/approvals/ipas",
     label: "IPAS Sign-offs",
     icon: ReceiptText,
-    can: (r) => r.isIpasApprover,
+    can: (roles) => roles.isIpasApprover,
   },
   {
     key: "transmittals",
     path: "/approvals/transmittals",
     label: "Transmittal Check by",
     icon: PackageCheck,
-    can: (r) => r.isTransmittalCheckBy,
+    can: (roles) => roles.isTransmittalCheckBy,
   },
   {
     // Request approval (#1495): Purchase Requests waiting for the Request approver list.
@@ -75,7 +75,7 @@ export const APPROVAL_QUEUES = [
     path: "/approvals/purchase-requests",
     label: "Purchase Requests",
     icon: ShoppingCart,
-    can: (r) => r.isRequestApprover,
+    can: (roles) => roles.isRequestApprover,
   },
   {
     // Costing Matrix Bid Decisions (#320): Super Admins and the Final Acquire list.
@@ -83,7 +83,7 @@ export const APPROVAL_QUEUES = [
     path: "/approvals/bid-decisions",
     label: "Bid Decisions",
     icon: Gavel,
-    can: (r) => r.isBidDecider,
+    can: (roles) => roles.isBidDecider,
   },
 ];
 
@@ -96,12 +96,13 @@ export function useApprovalRoles() {
     enabled: !!user?.id,
     staleTime: 5 * 60 * 1000,
   });
+  const ctx = getPermissionContext(user);
   return {
     user,
-    isSuperAdmin: user?.is_super_admin === true || user?.isSuperAdmin === true,
-    isHead: user?.is_head === true || user?.isHead === true,
+    isSuperAdmin: ctx.isSuperAdmin,
+    isHead: ctx.isHead,
     // DB-driven only: super admins do not inherit HR.
-    isHr: user?.is_hr === true || user?.isHr === true,
+    isHr: ctx.isHr,
     // On the section 1 or 3 approval list; a Super Admin only when on one.
     isIpasApprover: user?.is_ipas_approver === true || user?.isIpasApprover === true,
     // On the Transmittal Check by list (#254); only a list member sees the queue.
@@ -111,8 +112,7 @@ export function useApprovalRoles() {
     isTransmittalListsLoading: !!user?.id && listsQuery.isLoading,
     // A Super Admin or on the Final Acquire list (#320): decides Bid Decisions.
     // Spec #1031: only the decider list or a Super Admin decides; being open on a matrix is not enough.
-    isBidDecider:
-      user?.is_super_admin === true || user?.isSuperAdmin === true || user?.is_final_acquire === true || user?.isFinalAcquire === true,
+    isBidDecider: ctx.canDecideBid,
   };
 }
 
