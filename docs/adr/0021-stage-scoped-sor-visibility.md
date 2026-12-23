@@ -293,3 +293,13 @@ the tiers changes: the list still reads the matrix at the participant tier. No A
 
 Also: the evaluation task template setting is retired, so a group task grants no Technical status; the SOR's
 Technical in-charge, or Purchasing access, is Technical.
+
+### 2026-12-23 — a won SOR's commission shows to every employee, the SOR does not
+
+From the commission policy grilling. Every employee has a part in every project, so each may see the list of won
+SORs (those with a Contract Date) and open one. Without access they get the locked window with the Commission view
+in it, each to their own level (ADR 0065). "Commission stays Deal Team only" no longer holds.
+
+Access itself does not change: Stages, chat, files, products, costs and Expected Value stay refused by the database.
+Opening the SOR to everyone and hiding the rest on screen was rejected for the reason given above. Leads and open
+bids stay out of the list, so a bid does not leak.
