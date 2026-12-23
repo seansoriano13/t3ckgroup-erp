@@ -48,24 +48,25 @@ function stepsHtml(c, r) {
     .join('')}</tbody></table>`;
 }
 
-/** One part: a row for each of its names, or one row saying that nobody is named. */
-function partRows(part) {
-  const row = (label, name, share, amount) =>
-    `<tr class="part"><td>${esc(label)}</td><td>${name}</td><td class="num pct">${esc(share)}</td><td class="num amt">${esc(formatPHP(amount))}</td></tr>`;
-  if (part.fund) return row(part.label, '<span class="none">Fund, never paid to a person</span>', percent(part.percent), part.amount);
-  if (part.people.length === 0) return row(part.label, '<span class="none">No name yet</span>', percent(part.percent), part.amount);
-  return part.people.map((p, i) => row(i === 0 ? part.label : '', esc(p.name), i === 0 ? percent(part.percent) : '', p.amount)).join('');
+/** One part: a row for each of its names, or one row saying that nobody is named. Its share is of the whole pool, as on the dial. */
+function partRows(part, department) {
+  const share = percent((part.percent * department.percent) / 100);
+  const row = (label, name, shown, amount) =>
+    `<tr class="part"><td>${esc(label)}</td><td>${name}</td><td class="num pct">${esc(shown)}</td><td class="num amt">${esc(formatPHP(amount))}</td></tr>`;
+  if (part.fund) return row(part.label, '<span class="none">Fund, never paid to a person</span>', share, part.amount);
+  if (part.people.length === 0) return row(part.label, '<span class="none">No name yet</span>', share, part.amount);
+  return part.people.map((p, i) => row(i === 0 ? part.label : '', esc(p.name), i === 0 ? share : '', p.amount)).join('');
 }
 
 function sharesHtml(r) {
   const body = r.departments
     .map(
       (d) => `<tr class="dept"><td colspan="2">${esc(d.name)}</td><td class="num pct">${esc(percent(d.percent))}</td><td class="num amt">${esc(formatPHP(d.amount))}</td></tr>
-        ${d.parts.map(partRows).join('')}
+        ${d.parts.map((part) => partRows(part, d)).join('')}
         ${d.unassigned > 0 ? `<tr class="part"><td colspan="3"><span class="none">No position set yet</span></td><td class="num amt">${esc(formatPHP(d.unassigned))}</td></tr>` : ''}`,
     )
     .join('');
-  return `<table class="cc"><thead><tr><th>Department and position</th><th>Name</th><th class="num pct">Share</th><th class="num amt">Amount</th></tr></thead>
+  return `<table class="cc"><thead><tr><th>Department and position</th><th>Name</th><th class="num pct">% of pool</th><th class="num amt">Amount</th></tr></thead>
     <tbody>${body}</tbody>
     <tfoot><tr><td colspan="3">Total Commission Pool</td><td class="num amt">${esc(formatPHP(r.pool))}</td></tr></tfoot></table>`;
 }

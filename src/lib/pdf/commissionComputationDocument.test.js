@@ -43,10 +43,10 @@ describe('the Commission Computation Sheet', () => {
 
   it('lists every share with its name, and says what has none', () => {
     const page = text(build());
-    expect(page).toContain('Deal OwnerAgent One60%₱2,464.29');
-    expect(page).toContain('Agent Two20%₱410.72');
+    expect(page).toContain('Deal OwnerAgent One30%₱2,464.29');
+    expect(page).toContain('Agent Two10%₱410.72');
     expect(page).toContain('Agent Three₱410.71');
-    expect(page).toContain('Sales DirectorNo name yet20%');
+    expect(page).toContain('Sales DirectorNo name yet10%');
     expect(page).toContain('No position set yet₱2,053.57');
     expect(page).toContain('Fund, never paid to a person');
     expect(page).toContain('Total Commission Pool₱8,214.29');
