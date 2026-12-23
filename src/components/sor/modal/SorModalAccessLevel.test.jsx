@@ -6,12 +6,14 @@
  */
 import { describe, it, expect, vi } from "vitest"
 import { screen, waitFor } from "@testing-library/react"
+import { MemoryRouter } from "react-router"
 
 import { renderWithProviders } from "../../../test/support"
 import { makeEmployee, makeOpportunity, makeSaleType, makeFlowStage } from "../../../test/factories"
 import { db } from "../../../test/db/store"
 import OpportunityDetailsModal from "../OpportunityDetailsModal"
 import { stubRpc } from "../../../test/msw/server"
+import { pesosIn, sorCommissionView } from "../../../test/stubs/sorCommissionView"
 import { waitForNetworkIdle } from "../../../test/network"
 
 let authUser
@@ -104,6 +106,24 @@ describe("SorModal — access level", () => {
     const banner = await screen.findByText(/because/)
     expect(banner.closest("li").textContent).toContain("You're viewing Costing because Sean Sender mentioned you")
     expect(banner.closest("li").textContent).toContain("this ends when the Stage moves")
+  })
+
+  it("gives someone called into one Stage the Commission view, at their own level (#1904)", async () => {
+    const viewer = makeEmployee()
+    authUser = { id: viewer.id }
+    const deal = makeOpportunity({ status: "LEAD" })
+    stubRpc("commission_sor_view", () => sorCommissionView("noShare"))
+
+    renderWithProviders(
+      <MemoryRouter>
+        <OpportunityDetailsModal isOpen onClose={() => {}} opportunity={deal} opportunityId={deal.id} accessLevel="participant" initialView="commission" />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText(/You have no share on this SOR/)).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Commission" })).toHaveAttribute("aria-current", "page")
+    const view = screen.getByRole("region", { name: "How the commission is worked out" })
+    expect(pesosIn(view.textContent)).toEqual([])
   })
 
   it("says an SOR that does not exist cannot be found (#474)", async () => {

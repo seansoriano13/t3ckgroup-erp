@@ -6,6 +6,7 @@ import PersonPage from "./PersonPage";
 import * as AuthContext from "../../../context/AuthContext";
 import { stubCommissionRpc } from "@/test/stubs/commissionRpc";
 import { stubRpc } from "@/test/msw/server";
+import { sorCommissionView } from "@/test/stubs/sorCommissionView";
 
 const dina = { id: "e-1", name: "Dina Owner", department: "Sales", has_sales_flow: true };
 const boss = { id: "e-9", name: "Admin Boss", is_super_admin: true };
@@ -144,6 +145,36 @@ describe("a full viewer", () => {
     expect(await screen.findByText("Dina Owner's average member grade")).toBeInTheDocument();
     expect(calls.find((c) => c.name === "commission_person").args).toEqual({ p_employee_id: "e-1" });
     await waitFor(() => expect(calls.find((c) => c.name === "commission_release_card")?.args).toEqual({ p_release_id: "rel-1", p_employee_id: "e-1" }));
+  });
+});
+
+describe("how an amount came about (#1904)", () => {
+  const open = async (user, viewer, props, data) => {
+    const calls = show({ user, props, data });
+    stubRpc("commission_sor_view", (args) => {
+      calls.push({ name: "commission_sor_view", args });
+      return sorCommissionView(viewer);
+    });
+    const row = await screen.findByRole("button", { name: /Acme/ });
+    expect(row).toHaveAttribute("aria-expanded", "false");
+    expect(calls.some((c) => c.name === "commission_sor_view")).toBe(false);
+    fireEvent.click(row);
+    const zoom = await screen.findByRole("region", { name: "How the commission is worked out" });
+    expect(calls.filter((c) => c.name === "commission_sor_view").map((c) => c.args)).toEqual([{ p_opportunity_id: "o-1" }]);
+    return { zoom, row };
+  };
+
+  it("opens from the SOR's row, read only then, and starts on the viewer", async () => {
+    const { zoom, row } = await open({ ...dina, id: "olga" }, "olga", {}, page({ employee: { id: "olga", name: "Olga Cruz" } }));
+    expect(within(zoom).getByText("You would get ₱7,980.00.")).toBeInTheDocument();
+    expect(within(zoom).getByText("PO date").parentElement).toHaveTextContent("May 4, 2027");
+    fireEvent.click(row);
+    expect(zoom).not.toBeInTheDocument();
+  });
+
+  it("starts on the person whose page a full viewer opened", async () => {
+    const { zoom } = await open(boss, "full", { employeeId: "lena" }, page({ employee: { id: "lena", name: "Lena Torres" }, isMine: false, fullView: true }));
+    expect(within(zoom).getByText("Lena Torres would get ₱1,496.25.")).toBeInTheDocument();
   });
 });
 

@@ -39,7 +39,7 @@ function SplitDetail({ projectType, splits, canEdit, actorId }) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["commissionSplits", projectType.value] });
       queryClient.invalidateQueries({ queryKey: ["commissionDashboard"] });
-      queryClient.invalidateQueries({ queryKey: ["commissionBreakdown"] });
+      queryClient.invalidateQueries({ queryKey: ["commissionSorView"] });
       toast.success(`${projectType.long} split updated.`);
       stopEditing();
     },

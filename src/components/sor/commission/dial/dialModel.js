@@ -5,6 +5,8 @@ import { departmentColor, formatPercent, isFundPosition, shareRoleLabel, SHARE_R
 
 /** White reads on these colours; the others take dark words. */
 const WHITE_WORDS = new Set(["var(--indigo-9)", "var(--plum-9)"]);
+/** The colour of words written on a department's own colour. */
+export const inkOn = (color) => (WHITE_WORDS.has(color) ? "#fff" : "#17151c");
 
 const NOT_SET = "No position set yet";
 
@@ -14,7 +16,7 @@ function department({ key, name, percent, amount = null, parts, rest = {} }) {
   const restAmount = amount == null ? null : (rest.amount ?? 0);
   const all = left > 0.001 || restAmount > 0.004 ? [...parts, { key: "rest", label: rest.label ?? NOT_SET, percent: left, amount: restAmount, rest: true }] : parts;
   const color = departmentColor({ key, name });
-  const ink = WHITE_WORDS.has(color) ? "#fff" : "#17151c";
+  const ink = inkOn(color);
   return {
     key,
     name,

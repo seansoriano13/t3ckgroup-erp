@@ -258,6 +258,8 @@ export const RELEASE_CONDITIONS = {
   management_approval: { label: "Management Approval", who: "Management" },
 };
 
+export const NEVER_RELEASED = "Retail, scratch, deleted and lost SORs are never released.";
+
 export const releaseName = ({ kind, year }) =>
   kind === "catch_up" ? `${year} catch-up` : `${kind === "may" ? "May" : "November"} ${year}`;
 
