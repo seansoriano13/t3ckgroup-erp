@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { mixFrames } from "./dialGeometry";
 
-const stillPlease = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+/** Whether this person asked for less motion. */
+export const stillPlease = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 const holds = (frame, target) => ["parts", "departments"].every((k) => Object.keys(target[k]).every((id) => frame[k][id]));
 
 /** The dial on its way to `target`: turns there over `ms`, or is simply there for someone who asked for less motion. */

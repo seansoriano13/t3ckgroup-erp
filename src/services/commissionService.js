@@ -307,15 +307,14 @@ async function saveSplitsForProjectType(projectType, splits, actorId) {
 }
 
 /**
- * One SOR's commission, worked out by the database (ADR 0065): Commissionable
- * Revenue, the Pool, the Department split and the Sales role split, with only
- * the amounts the caller may see. `fullView` says which view came back; in the
- * normal view every other amount is an absent key: a department has its `amount`
- * only where the caller has a share in it, and `isHead` (with the `teamShares` of
- * its other Position Holders) where they head it (#1903).
+ * Everything about one SOR's commission (#1904), for whoever can open the SOR or has a share on it, with
+ * only the amounts the caller may see (ADR 0065): the dates, the `schedule` (its cycle and release), the
+ * Release `conditions`, the caller's own amount (`mine`, null with no share) and the `split`: the rates,
+ * the departments and every share. `split.fullView` says which view came back; in the normal view every
+ * other amount is an absent key. A share the caller may see has its `amount`, what is `paid` and its `cuts`.
  */
-async function getCommissionBreakdownForOpportunity(opportunityId) {
-  const { data, error } = await supabase.rpc("commission_sor_breakdown", { p_opportunity_id: opportunityId });
+async function getSorCommission(opportunityId) {
+  const { data, error } = await supabase.rpc("commission_sor_view", { p_opportunity_id: opportunityId });
   if (error) throw error;
 
   return data;
@@ -585,7 +584,7 @@ export const commissionService = {
   getEffectiveRetentionPercent,
   getDepartments,
   getSplitsForProjectType,
-  getCommissionBreakdownForOpportunity,
+  getSorCommission,
   getCommissionDashboardData,
   listRateHistory,
   createRate,

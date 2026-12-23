@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { AlertCircle, Coins } from "lucide-react";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { commissionService } from "../../../services/commissionService";
 import { useAuth } from "../../../context/AuthContext";
 import { getPermissionContext } from "../../../utils/permissions";
@@ -15,10 +15,11 @@ import PageShell from "../../ui/PageShell";
 import { Tooltip } from "../../ui/Tooltip";
 import PersonPicker from "./PersonPicker";
 import ReleaseCard from "./ReleaseCard";
+import ShareRow from "./ShareRow";
 import DepartmentTotals from "./DepartmentTotals";
 import TaskSummary from "./TaskSummary";
 import { Pager, Segmented } from "./parts";
-import { formatContractDate, paidIfRegular, partLabel } from "./commissionView";
+import { paidIfRegular } from "./commissionView";
 
 const PAGE_SIZE = 10;
 
@@ -93,18 +94,7 @@ function Shares({ data }) {
             </TableHeader>
             <TableBody>
               {rows.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE).map((row) => (
-                <TableRow key={row.id}>
-                  <TableCell>
-                    <p className="font-medium text-foreground">{row.clientName}</p>
-                    <p className="text-xs text-muted-foreground">
-                      <span className="font-mono font-semibold text-foreground">{row.sorCode}</span>
-                      {row.projectTitle ? ` · ${row.projectTitle}` : ""}
-                    </p>
-                  </TableCell>
-                  <TableCell className="text-xs text-muted-foreground">{row.parts.map(partLabel).join(", ")}</TableCell>
-                  <TableCell className="text-right tabular-nums text-muted-foreground">{row.contractDate ? formatContractDate(row.contractDate) : "—"}</TableCell>
-                  <TableCell className="text-right font-medium tabular-nums text-foreground">{formatPHP(row.amount)}</TableCell>
-                </TableRow>
+                <ShareRow key={row.id} row={row} employeeId={data.employee?.id} />
               ))}
             </TableBody>
           </Table>

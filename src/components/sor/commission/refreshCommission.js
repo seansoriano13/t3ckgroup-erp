@@ -6,18 +6,18 @@ const NOT_REGULAR = "commissionNotRegular";
 
 /** The commission queries each kind of change can move: the one list, so no screen keeps its own. */
 // A holder moves the figures of every Draft line and person's page too: they are worked out live.
-const HOLDERS = ["commissionHolders", "commissionChanges", "commissionDashboard", "commissionBreakdown", "commissionRelease", "commissionPerson", "commissionReleaseCard", NOT_REGULAR];
+const HOLDERS = ["commissionHolders", "commissionChanges", "commissionDashboard", "commissionSorView", "commissionRelease", "commissionPerson", "commissionReleaseCard", NOT_REGULAR];
 
 const MOVED_BY = {
   // A Release Condition, or a line's approval (which is its Management Approval).
-  conditions: ["commissionConditions", "commissionReadiness", "commissionReleases", "commissionRelease", NOT_REGULAR, RELEASE_APPROVAL],
+  conditions: ["commissionConditions", "commissionSorView", "commissionReadiness", "commissionReleases", "commissionRelease", NOT_REGULAR, RELEASE_APPROVAL],
   // A release made, approved or marked Released, or its cut-off moved. The SORs still waiting move with it.
-  release: ["commissionRelease", "commissionReleases", "commissionFollowUp", "commissionReadiness", "commissionConditions", NOT_REGULAR, RELEASE_APPROVAL],
+  release: ["commissionRelease", "commissionReleases", "commissionFollowUp", "commissionReadiness", "commissionConditions", "commissionSorView", NOT_REGULAR, RELEASE_APPROVAL],
   confirmation: ["commissionReleaseCard", "commissionConfirmations"],
   // Position Holders, or one SOR's own Department Allocation.
   holders: HOLDERS,
   positions: ["commissionPositions", ...HOLDERS],
-  departments: ["commissionDepartments", "commissionDashboard", "commissionBreakdown"],
+  departments: ["commissionDepartments", "commissionDashboard", "commissionSorView"],
 };
 
 export function refreshCommission(queryClient, change) {

@@ -403,7 +403,7 @@ export default function SorModal({
     queryClient.invalidateQueries({ queryKey: ["sorModalTab"] });
     queryClient.invalidateQueries({ queryKey: ["sorCanEdit"] });
     queryClient.invalidateQueries({ queryKey: ["superAdminActivityLog"] });
-    queryClient.invalidateQueries({ queryKey: ["commissionBreakdown", id] });
+    queryClient.invalidateQueries({ queryKey: ["commissionSorView", id] });
     // M3: the Commission Dashboard sums every SOR's value and Contract Date; a save can change either.
     queryClient.invalidateQueries({ queryKey: ["commissionDashboard"] });
     queryClient.invalidateQueries({ queryKey: ["opportunityAutomations", id] });

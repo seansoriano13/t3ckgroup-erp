@@ -44,7 +44,7 @@ function AddRateForm({ actorId, onDone }) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["commissionRateHistory"] });
       queryClient.invalidateQueries({ queryKey: ["commissionDashboard"] });
-      queryClient.invalidateQueries({ queryKey: ["commissionBreakdown"] });
+      queryClient.invalidateQueries({ queryKey: ["commissionSorView"] });
       toast.success("Commission Rate added.");
       onDone();
     },
