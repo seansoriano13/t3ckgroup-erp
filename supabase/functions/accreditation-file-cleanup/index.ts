@@ -1,6 +1,6 @@
 // Supplier Accreditation: delete old paper files (spec #1547, ticket #1556).
 //
-// Scheduled daily by pg_cron (migration 20270126180000_1556_accreditation_file_cleanup.sql) through
+// Scheduled daily by pg_cron (migration 20270129180000_1556_accreditation_file_cleanup.sql) through
 // invoke_cron_edge_function, authenticated by Bearer CRON_SECRET or the service-role key
 // (_shared/cronAuth.ts).
 //

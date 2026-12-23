@@ -327,7 +327,7 @@ The Pool Rate applied to an Opportunity's Commissionable Revenue — everything 
 _Avoid_: Payout, Bonus Pool
 
 **Department Allocation**:
-A Commission Department's fixed percentage of the Commission Pool (starting values: Sales 50, Operations 25, Administration 15, Human Resources 5, Finance & Accounting 5). Edited in place by a Super Admin on the Commission Dashboard's Formula tab (Commission Rates and position splits too; a Sales Director edits Commission Splits); the set must always sum to 100. One SOR may override the company set for itself; the company set stays the default.
+A Commission Department's fixed percentage of the Commission Pool (starting values: Sales 50, Operations 25, Administration 15, Human Resources 5, Finance & Accounting 5). Edited in place by a Super Admin on the Commission page's Formula tab (Commission Rates and position splits too; a Sales Director edits Commission Splits); the set must always sum to 100. One SOR may override the company set for itself; the company set stays the default.
 _Avoid_: Department Share
 
 **Commission Department** / **Commission Position**:
@@ -354,9 +354,17 @@ _Avoid_: Award Date (that is the Date of Award), Sign Date, Date of P.O.
 What one employee is attributed from one Opportunity — their role's (or position's) percentage of their Department's Allocation. Calculated live, never entered or stored.
 _Avoid_: Payout, Earnings
 
-**Commission Dashboard**:
-The centralized analytics interface and register aggregating live Commission Pool and Commissionable Revenue across SORs, providing date range filtering, stage scopes, sales rep attribution, department distribution, and role-based privacy masking.
-_Avoid_: Commission Page, Money Tab
+**Commission** (the page; once "Commission Dashboard"):
+The page with the Pool, Formula, Computation and Releases tabs. Its Pool tab is the centralized analytics interface and register aggregating live Commission Pool and Commissionable Revenue across SORs, providing date range filtering, stage scopes, sales rep attribution, department distribution, and role-based privacy masking.
+_Avoid_: Commission Dashboard, Commission Pool (that is an amount), Money Tab
+
+**Commission Computation**:
+One commission worked out by hand on the Computation tab for a contract that may not be in the app: its contract value, rates, and every department's and person's share. Saved with the rates and shares it used, so a later change on the Formula tab does not move it. Only the full view (ADR 0065) reads or makes one. Printed as the **Commission Computation Sheet**, formal or in colour, both on the TG form.
+_Avoid_: Calculator, Voucher, Statement
+
+**My commission**:
+One person's own commission page: their Releases, their Commission Shares per SOR and their task summary, with only that person's amounts. A full viewer may open anyone's. Not the Commission page, which adds up commission across SORs.
+_Avoid_: Commission Dashboard, Person Dashboard
 
 **Realized Commission Pool**:
 The accumulated Commission Pool derived strictly from deals that have a Contract Date (ADR 0006: Realized is a property of the deal, not of a stage), where each deal is priced using the Commission Rate effective on its Contract Date.
@@ -367,14 +375,17 @@ The estimated future Commission Pool derived from pipeline opportunities before 
 _Avoid_: Forecasted Bonus, Unearned Pool
 
 **Privacy Masking**:
-What a standard employee may see of commission: only their own peso amount per SOR and per Commission Release, never a contract value, a pool total, or anyone else's amount. Percentages may show, since the policy publishes them. Super Admin, Management, and Finance & Accounting see everything.
+What a standard employee may see of commission: only their own peso amount per SOR and per Commission Release, never a contract value, a pool total, or anyone else's amount. Percentages may show, since the policy publishes them. Super Admin, Management (the **Commission Management list**) and Finance & Accounting (Finance access, not a department name) see everything. The database leaves the other amounts out of the data (ADR 0065).
+
+**Commission Management list**:
+The approver list of who counts as Management for commission. A Super Admin edits it in Settings > Approvers. It gives no other right.
 
 **Commission Release**:
 One of the company's two yearly releases of commission: May (covering October to March) and November (covering April to September), plus a one-time 2026 catch-up. Holds one line per project whose Release Conditions are all met and whose Full Collection date falls in its coverage. Moves Draft → Approved → Released; approving keeps a fixed copy of each line's figures, so later rate changes never move them.
 _Avoid_: Payout, Disbursement, Payroll
 
 **Release Conditions**:
-The five things a project needs before it can join a Commission Release: Full Collection and Finance Validation (ticked by Finance), Project Completion (Operations), HR Clearance (HR), and Management Approval, which is given by approving the project's line in a Commission Release rather than by a tick. Each keeps who and when.
+The five things a project needs before it can join a Commission Release: Full Collection and Finance Validation (ticked by Finance), Project Completion (Operations), HR Clearance (HR), and Management Approval, which is given by approving the project's line in a Commission Release rather than by a tick. Each keeps who and when. A Super Admin may tick any of them, and whoever may tick one may undo it with a reason, which stays on record. A project is **ready** when the four ticks are done and it has a Contract Date and a contract value above zero.
 _Avoid_: Gates, Requirements
 
 **Received Confirmation**:

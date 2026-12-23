@@ -1,0 +1,34 @@
+import { useQuery } from "@tanstack/react-query";
+import { commissionService } from "../../../services/commissionService";
+import { formatManilaDateTime } from "../../../lib/manilaDate";
+import { formatPercent } from "./commissionView";
+
+const describe = (values, empty) =>
+  values.length === 0 ? empty : values.map((v) => (v.percent == null ? v.name : `${v.name} ${formatPercent(v.percent)}`)).join(", ");
+
+/**
+ * Who changed Position Holders (and, on an SOR, its own Department Allocation),
+ * when, from what to what. The database gives it to the full view only.
+ */
+export default function ChangeHistory({ opportunityId = null }) {
+  const { data: changes = [] } = useQuery({
+    queryKey: ["commissionChanges", opportunityId ?? "company"],
+    queryFn: () => commissionService.listCommissionChanges(opportunityId),
+  });
+  if (changes.length === 0) return null;
+  const empty = opportunityId ? "company set" : "no one";
+
+  return (
+    <div className="space-y-1">
+      <p className="text-xs font-semibold text-foreground">Changes</p>
+      <ul className="space-y-1">
+        {changes.map((c) => (
+          <li key={c.id} className="text-xs text-muted-foreground">
+            <span className="font-medium text-foreground">{c.actor?.name ?? "The system"}</span> · {formatManilaDateTime(c.created_at)} · {c.label}:{" "}
+            {describe(c.old_value, empty)} → {describe(c.new_value, empty)}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

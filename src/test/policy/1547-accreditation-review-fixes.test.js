@@ -1,8 +1,8 @@
 /**
  * Supplier Accreditation, review fixes (spec #1547): linking a supplier to Odoo later, the limits of
  * the supplier link, and the uploads nobody recorded.
- * 20270126190000_1547_accreditation_odoo_link_renewal_badge.sql and
- * 20270126191000_1547_accreditation_limits_upload_tickets.sql
+ * 20270129190000_1547_accreditation_odoo_link_renewal_badge.sql and
+ * 20270129191000_1547_accreditation_limits_upload_tickets.sql
  */
 import { describe, it, expect, beforeAll, beforeEach, afterAll } from "vitest"
 import { clientFor, anonymousClient, ensureCastLoaded } from "./support/cast.js"

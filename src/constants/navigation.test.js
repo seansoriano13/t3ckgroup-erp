@@ -53,6 +53,7 @@ describe("navigation registry", () => {
       //   are exactly the ones who may hold no sales flow. Gating it on
       //   `hasSalesFlow` would hide the only screen that lists the deals they
       //   already have enforced access to. The page shows an empty state.
+      // - Commission Dashboard (#1618) — everyone has a commission page.
       // - Purchase Requests (#179) — anyone asks Purchasing to buy something
       //   and follows their own requests; the database limits what they read.
       expect(groups).toHaveLength(3);
@@ -68,7 +69,7 @@ describe("navigation registry", () => {
         "Release Notes",
       ]);
       expect(groups[1].key).toBe("sales");
-      expect(groups[1].links.map((l) => l.label)).toEqual(["SORS"]);
+      expect(groups[1].links.map((l) => l.label)).toEqual(["SORS", "Commission"]);
       expect(groups[2].key).toBe("purchasing");
       expect(groups[2].links.map((l) => l.label)).toEqual(["Purchase Requests"]);
       expect(groups.find((g) => g.key === "administration")).toBeUndefined();
@@ -227,7 +228,7 @@ describe("navigation registry", () => {
       expect(salesGroup).toBeDefined();
       expect(salesGroup.links.map((l) => l.label)).toEqual([
         "SORS",
-        "Commission Dashboard",
+        "Commission",
         // Retail moved out of the register's tab strip onto its own screen,
         // gated by the Retail access right (on by default for SALES).
         "Retail",
@@ -238,10 +239,10 @@ describe("navigation registry", () => {
       const taskUser = { id: "task-1", has_task_flow: true };
 
       const groups = getFilteredNavigationGroups(taskUser);
-      // The Sales group survives for this user, but only for SORS (its My
-      // work view) — Retail must still be absent from it.
+      // The Sales group survives for this user with only what everyone has —
+      // Retail must still be absent from it.
       const salesGroup = groups.find((g) => g.key === "sales");
-      expect(salesGroup.links.map((l) => l.label)).toEqual(["SORS"]);
+      expect(salesGroup.links.map((l) => l.label)).toEqual(["SORS", "Commission"]);
 
       // Asserted against the entry itself as well: checking only the group's
       // contents would not catch Retail's own gate being loosened.
@@ -429,6 +430,18 @@ describe("navigation registry", () => {
       expect(groups.map((g) => g.key)).toContain("purchasing");
     });
 
+    // #1618: everyone has a commission page, reached from the Commission Dashboard entry.
+    it.each([
+      [{ has_finance_flow: true }, true],
+      [{ isCommissionManagement: true }, true],
+      [{ isOperationsHolder: true }, true],
+      [{ isHr: true }, true],
+      [{}, true],
+    ])("shows the Commission Dashboard to %j: %s", (flags, shown) => {
+      const links = getFilteredNavigationGroups({ id: "u", ...flags }).flatMap((g) => g.links.map((l) => l.label));
+      expect(links.includes("Commission")).toBe(shown);
+    });
+
     // Issue #133/#134 — the hidden_nav_keys override.
     describe("hidden_nav_keys override", () => {
       it("hides an entry the flags permit when its key is in the override", () => {
@@ -450,7 +463,7 @@ describe("navigation registry", () => {
         const salesGroup = groups.find((g) => g.key === "sales");
         expect(salesGroup.links.map((l) => l.label)).toEqual([
           "SORS",
-          "Commission Dashboard",
+          "Commission",
           "Retail",
         ]);
       });
@@ -473,7 +486,7 @@ describe("navigation registry", () => {
         const salesGroup = groups.find((g) => g.key === "sales");
         expect(salesGroup.links.map((l) => l.label)).toEqual([
           "SORS",
-          "Commission Dashboard",
+          "Commission",
           "Retail",
         ]);
       });

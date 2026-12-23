@@ -22,9 +22,10 @@ import { buildTsrDocument } from './tsrDocument';
 import { buildTsrViewModel } from './tsrViewModel';
 import { buildTsrHtml, printTsr } from './tsrPrinter';
 import { buildMemoDocument } from './memoDocument';
+import { buildCommissionComputationDocument } from './commissionComputationDocument';
 import { TG_FORMS } from './formCodes';
 
-const KEYS = ['ipas', 'canvass', 's0Evaluation', 'transmittal', 'tsr', 'leave', 'overtime', 'undertime', 'memo'];
+const KEYS = ['ipas', 'canvass', 's0Evaluation', 'transmittal', 'tsr', 'leave', 'overtime', 'undertime', 'memo', 'commissionComputation'];
 const rows = (code, revision) => KEYS.map((key) => ({ print_key: key, code, revision }));
 
 const hr = (builder, type) => ({
@@ -64,12 +65,17 @@ const PRINTS = {
   undertime: (forms) => buildPrintableDocument([hr(buildTG13ViewModel, 'UNDERTIME')], { forms }),
   memo: (forms) =>
     buildMemoDocument({ number: 'HR-1', subject: 'S', version: 1, postedOn: '', printed: '', body: '', facts: [], total: 0, signed: [], notSigned: [] }, [], { forms }),
+  commissionComputation: (forms) =>
+    buildCommissionComputationDocument({ number: 1, clientName: 'C', projectTitle: '', contractValue: 1, projectType: 'CP', vatPercent: 12, withholdingPercent: 8, poolPercent: 1, departments: [], createdAt: '2026-12-01T00:00:00Z' }, { forms }),
   'leave, four to a sheet': (forms) => buildQuadDocument([hr(buildTG11ViewModel, 'SIL')], { forms }),
 };
 
 const HELD = { transmittal: 'TG03', leave: 'TG-11', overtime: 'TG-12', undertime: 'TG-13', 'leave, four to a sheet': 'TG-11' };
 
-const spot = (html, which) => html.match(new RegExp(`data-testid="tg-${which}-spot">([^<]*)<`))[1];
+// The Commission Computation Sheet leaves a blank code out instead of keeping a spot for it.
+const NO_BLANK_SPOT = new Set(['commissionComputation']);
+
+const spot = (html, which) => html.match(new RegExp(`data-testid="tg-${which}-spot">([^<]*)<`))?.[1];
 
 beforeEach(() => {
   list.mockReset();
@@ -85,18 +91,20 @@ describe.each(Object.entries(PRINTS))('the printed %s', (name, print) => {
     expect(spot(html, 'rev')).toBe('3');
   });
 
-  it('keeps an empty labelled spot for a blank code and revision', async () => {
+  const blank = NO_BLANK_SPOT.has(name) ? undefined : '';
+
+  it(blank === undefined ? 'leaves out a blank code and revision' : 'keeps an empty labelled spot for a blank code and revision', async () => {
     list.mockResolvedValue(rows(null, null));
     const html = print(await loadPrintedForms());
-    expect(spot(html, 'code')).toBe('');
-    expect(spot(html, 'rev')).toBe('');
+    expect(spot(html, 'code')).toBe(blank);
+    expect(spot(html, 'rev')).toBe(blank);
   });
 
   it('prints the code the app holds when the list cannot be read', async () => {
     list.mockRejectedValue(new Error('offline'));
     const html = print(await loadPrintedForms());
-    expect(spot(html, 'code')).toBe(HELD[name] ?? '');
-    expect(spot(html, 'rev')).toBe('');
+    expect(spot(html, 'code')).toBe(HELD[name] ?? blank);
+    expect(spot(html, 'rev')).toBe(blank);
   });
 });
 

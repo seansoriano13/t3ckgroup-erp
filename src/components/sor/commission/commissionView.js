@@ -9,6 +9,18 @@ import { getCurrentLocalDate } from "../../../utils/formatDate";
 /** What Privacy Masking shows in place of an amount the viewer may not see. */
 export const MASK = "••••••";
 
+/** A percentage as screens show it: at most two decimals, no trailing zeros. */
+export const formatPercent = (value) => `${Number(Number(value).toFixed(2))}%`;
+
+/** Said to a viewer in the normal view, with the longer wording on hover. */
+export const OWN_AMOUNTS_ONLY = "You see your own amounts only.";
+export const FULL_VIEW_WHO =
+  "Contract values, pool and Department totals and other people's amounts show only to a Super Admin, the Commission Management list and Finance access.";
+
+/** One person's total across the shares that carry their amount. */
+export const ownAmount = (shares = [], employeeId) =>
+  shares.filter((s) => s.employee?.id === employeeId).reduce((sum, s) => sum + (s.amount || 0), 0);
+
 export const DATE_PRESETS = [
   { value: "ALL", label: "All time" },
   { value: "THIS_MONTH", label: "This month" },
@@ -70,19 +82,25 @@ export const TONE = {
   sales_director: scale("orange"),
 };
 
-/** Sales keeps indigo; every other Commission Department gets its own hue, in allocation order. */
-const OTHER_DEPARTMENT_SCALES = ["teal", "pink", "gold", "sky", "brown", "lime", "plum"];
+/** One colour per Commission Department, told apart by colour-blind readers in light and dark. */
+const DEPARTMENT_COLOR = {
+  sales: "var(--indigo-9)",
+  operations: "var(--cyan-9)",
+  administration: "var(--tomato-9)",
+  human_resources: "var(--plum-9)",
+  finance_accounting: "var(--teal-9)",
+};
+const OTHER_DEPARTMENT_COLOR = "var(--gold-9)";
+const keyOfName = (name) => String(name).toLowerCase().replace(/[^a-z]+/g, "_");
 
-export function colourDepartments(departmentTotals = []) {
-  const sorted = [...departmentTotals].sort(
-    (a, b) => Number(b.isSales) - Number(a.isSales) || b.allocationPercent - a.allocationPercent,
-  );
-  let i = 0;
-  return sorted.map((d) => ({
-    ...d,
-    color: d.isSales ? TONE.sales.solid : `var(--${OTHER_DEPARTMENT_SCALES[i++ % OTHER_DEPARTMENT_SCALES.length]}-9)`,
-  }));
-}
+/** The colour of a department, the same on every screen. Known by its key, or by its name where only that is given. */
+export const departmentColor = ({ key, name }) => DEPARTMENT_COLOR[key] ?? DEPARTMENT_COLOR[keyOfName(name)] ?? OTHER_DEPARTMENT_COLOR;
+
+/** The dashboard's departments in the order the screens show them (Sales, then by share), each with its colour. */
+export const colourDepartments = (departmentTotals = []) =>
+  [...departmentTotals]
+    .sort((a, b) => Number(b.isSales) - Number(a.isSales) || b.allocationPercent - a.allocationPercent || a.name.localeCompare(b.name))
+    .map((d) => ({ ...d, color: departmentColor(d) }));
 
 export const SHARE_ROLES = [
   { key: "deal_owner", label: "Deal Owner" },
@@ -162,6 +180,12 @@ export function formatContractDate(iso) {
   return new Date(`${iso.slice(0, 10)}T00:00:00`).toLocaleDateString("en-PH", { day: "numeric", month: "short", year: "numeric" });
 }
 
+/** The Manila day of a timestamp, as screens show it. */
+export const formatDay = (at) => formatContractDate(manilaDayOf(at));
+
+/** The fund is known by its name alone, as the database knows it (`_commission_is_fund`). */
+export const isFundPosition = (name) => name.trim().toLowerCase() === "department reserve fund";
+
 // A cell that starts with = + - @ runs as a formula in a spreadsheet: a company named "-Acme"
 // opened as #NAME?. A leading apostrophe keeps it text (same rule as the memo signing list).
 const csvCell = (v) => {
@@ -214,3 +238,53 @@ export function downloadLedgerCsv(ledger = [], filename = "commission_ledger.csv
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
 }
+
+/** The five Release Conditions in the order they are shown, with who gives each. */
+export const RELEASE_CONDITIONS = {
+  full_collection: { label: "Full Collection", who: "Finance" },
+  finance_validation: { label: "Finance Validation", who: "Finance" },
+  project_completion: { label: "Project Completion", who: "Operations" },
+  hr_clearance: { label: "HR Clearance", who: "HR" },
+  management_approval: { label: "Management Approval", who: "Management" },
+};
+
+export const releaseName = ({ kind, year }) =>
+  kind === "catch_up" ? `${year} catch-up` : `${kind === "may" ? "May" : "November"} ${year}`;
+
+export const releaseCoverage = ({ coverageStart, coverageEnd }) =>
+  coverageStart
+    ? `${formatContractDate(coverageStart)} to ${formatContractDate(coverageEnd)}`
+    : `Up to ${formatContractDate(coverageEnd)}`;
+
+/** One person's share on a release line, in words: their Sales role, or their Position. */
+export const partLabel = (part) =>
+  part.role
+    ? `${shareRoleLabel(part.role)} ${formatPercent(part.percent)}`
+    : `${part.department}: ${part.position} ${formatPercent(part.percent)}`;
+
+/** Where a person's Received Confirmation stands (#1617). */
+export const CONFIRMATION_STATE = {
+  waiting: { label: "Not confirmed", theme: "amber" },
+  received: { label: "Received", theme: "green" },
+  disputed: { label: "In dispute", theme: "red" },
+};
+
+export const CONFIRMATION_STEP = {
+  received: "Confirmed Received",
+  not_received: "Said Not received",
+  answered: "Finance answered",
+};
+
+export const RELEASE_STATUS = {
+  draft: { label: "Draft", theme: "amber" },
+  approved: { label: "Approved", theme: "blue" },
+  released: { label: "Released", theme: "green" },
+};
+
+/** Whether a saved Commission Computation was paid out, and when. */
+export const computationState = ({ releasedOn }) =>
+  releasedOn ? { label: `Released ${formatContractDate(releasedOn)}`, theme: "green" } : { label: "Not released", theme: "amber" };
+
+/** What an SOR still lacks, in words. */
+export const missingLabel = (key) =>
+  RELEASE_CONDITIONS[key]?.label ?? (key === "contract_date" ? "Contract Date" : "Contract value");

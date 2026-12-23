@@ -95,8 +95,11 @@ describe("View only on Sales (#1850)", () => {
     expect(canRegisterSor(getPermissionContext({ accessRights: { sales: "view", [right]: "full" } }))).toBe(true)
   })
 
-  it("has neither the Commission Dashboard nor the Register SOR quick action", () => {
-    expect(links(viewer)).not.toContain("/sors/commission")
+  // Everyone has the entry (#1618). Without the releases view it opens their own page, so other
+  // people's pay still needs Full access.
+  it("opens only their own commission page, and has no Register SOR quick action", () => {
+    expect(links(viewer)).toContain("/sors/commission")
+    expect(getPermissionContext(viewer).canSeeCommissionReleases).toBe(false)
     expect(quickActionIds(viewer)).not.toContain("sor")
     expect(quickActionIds(full)).toContain("sor")
   })

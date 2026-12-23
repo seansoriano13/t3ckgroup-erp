@@ -1,7 +1,7 @@
 /**
  * Supplier Accreditation, approval and certificate (#1550): For Approval, the Approval type (shared
  * contract suite), certificate numbering and dates, the approver's narrow reading, and the freeze of
- * a cancelled invite. 20270126130000_1550_accreditation_approval.sql
+ * a cancelled invite. 20270129130000_1550_accreditation_approval.sql
  */
 import { describe, it, expect, beforeAll, beforeEach, afterAll } from "vitest"
 import { ids, clientFor, anonymousClient, ensureCastLoaded } from "./support/cast.js"

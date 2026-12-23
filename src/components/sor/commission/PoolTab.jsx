@@ -1,21 +1,27 @@
 import { sorsHref } from "@/utils/listLinks";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
+import { useQuery } from "@tanstack/react-query";
 import { useRecordParam } from "@/hooks/useRecordParam";
 import { ResponsiveContainer, BarChart, Bar, XAxis, Tooltip } from "recharts";
-import { Download, Search, TrendingUp } from "lucide-react";
+import { AlertCircle, Download, Search, TrendingUp } from "lucide-react";
 import { Button } from "../../ui/button";
 import { Input } from "../../ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import Avatar from "../../Avatar";
 import HighlightText from "../../HighlightText";
 import { formatPHP } from "../../../constants/sor";
-import { MASK, TONE, compactPHP, downloadLedgerCsv, monthlyPool, projectTypeInfo } from "./commissionView";
-import { DealStageBadge, Pager, Swatch } from "./parts";
+import { FULL_VIEW_WHO, MASK, OWN_AMOUNTS_ONLY, TONE, compactPHP, downloadLedgerCsv, monthlyPool, ownAmount, projectTypeInfo } from "./commissionView";
+import { DealStageBadge, Pager } from "./parts";
+import DialBoard from "./dial/DialBoard";
+import { poolDial } from "./dial/dialModel";
+import { commissionComputationService } from "../../../services/commissionComputationService";
 import ReportFigure from "../../ui/ReportFigure";
 import TabGroup from "../../ui/TabGroup";
 import EmptyState from "../../ui/EmptyState";
+import PageLoading from "../../ui/PageLoading";
 import DealCommissionModal from "./DealCommissionModal";
+import PersonPicker from "./PersonPicker";
 
 const PAGE_SIZE = 10;
 
@@ -33,14 +39,14 @@ function ChartTooltip({ active, payload, canSee }) {
 }
 
 /**
- * The pool at a glance — the figure, its trend, where it goes by Commission
- * Department — then every SOR and every salesperson behind it. A SOR row opens
+ * The pool at a glance — the figure, its trend, the dial of where it goes by Commission
+ * Department and Position — then every SOR and every salesperson behind it. A SOR row opens
  * its receipt. The open deal is `?record=<sor id>` (the SOR modal's
  * "view in Commission Dashboard" link).
  */
 export default function PoolTab({ access, departments }) {
   const navigate = useNavigate();
-  const { dashboard, rates, user, canViewAllFinancials, canViewSalesAmounts } = access;
+  const { dashboard, rates, user, canViewAllFinancials } = access;
   const [list, setList] = useState("deals");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
@@ -62,6 +68,11 @@ export default function PoolTab({ access, departments }) {
   const openDeal = ledger.find((d) => d.id === openDealId);
 
   const unrated = dashboard.unratedDeals || [];
+  const { data: setUp, error: setUpError } = useQuery({ queryKey: ["commissionComputationDepartments"], queryFn: () => commissionComputationService.getDepartments() });
+  const dial = useMemo(
+    () => poolDial({ totals: departments, total: dashboard.totalCommissionPool, ledger, setUp: setUp ?? [], fullView: canViewAllFinancials }),
+    [departments, dashboard, ledger, setUp, canViewAllFinancials],
+  );
 
   return (
     <div className="space-y-8">
@@ -72,14 +83,15 @@ export default function PoolTab({ access, departments }) {
           {unrated.length === 1 ? "it" : "them"}.
         </p>
       )}
+      {!canViewAllFinancials && (
+        <p className="text-sm text-muted-foreground" title={FULL_VIEW_WHO}>{OWN_AMOUNTS_ONLY}</p>
+      )}
       <ReportFigure
         label="Commission Pool"
         figure={canViewAllFinancials ? formatPHP(dashboard.totalCommissionPool) : MASK}
         note={`An estimate · ${rates.pool}% of ${canViewAllFinancials ? compactPHP(dashboard.totalCommissionableRevenue) : "Commissionable Revenue"}`}
         stats={[
-          // #1110: one rule. The total comes back 0 when the amount is hidden from this viewer, so 0 is masked too
-          // (a real ₱0 fund reads as masked; the data has no way to tell the two apart).
-          { label: "Sales fund", value: canViewSalesAmounts && dashboard.salesDeptTotal > 0 ? formatPHP(dashboard.salesDeptTotal) : MASK },
+          { label: "Sales fund", value: canViewAllFinancials ? formatPHP(dashboard.salesDeptTotal) : MASK },
           {
             label: "With a Contract Date",
             value: (
@@ -110,31 +122,15 @@ export default function PoolTab({ access, departments }) {
       />
 
       <section>
-        <h3 className="text-sm font-semibold text-foreground">Where the pool goes</h3>
+        <h3 className="mb-3 text-sm font-semibold text-foreground">Where the pool goes</h3>
         {departments.length === 0 ? (
-          <p className="mt-1 text-sm text-muted-foreground">No Commission Departments share the pool yet. Add them on the Formula tab.</p>
+          <p className="text-sm text-muted-foreground">No Commission Departments share the pool yet. Add them on the Formula tab.</p>
+        ) : setUpError ? (
+          <EmptyState icon={AlertCircle} title="Couldn't load the Positions" description={setUpError.message} />
+        ) : !setUp ? (
+          <PageLoading />
         ) : (
-        <>
-        <div className="mt-3 flex h-2.5 w-full gap-0.5 overflow-hidden rounded-full">
-          {departments.map((d) => (
-            <span key={d.name} title={`${d.name} ${d.allocationPercent}%`} className="h-full" style={{ width: `${d.allocationPercent}%`, background: d.color }} />
-          ))}
-        </div>
-        <ul className="mt-4 grid gap-x-8 gap-y-2 sm:grid-cols-2 lg:grid-cols-4 laptop:grid-cols-3">
-          {departments.map((d) => (
-            <li key={d.name} className="flex items-baseline justify-between gap-3 text-sm">
-              <span className="flex min-w-0 items-center gap-2 text-muted-foreground">
-                <Swatch color={d.color} />
-                <span className="truncate">{d.name}</span>
-              </span>
-              <span className="shrink-0 tabular-nums text-foreground">
-                <span className="font-semibold">{d.allocationPercent}%</span>
-                {(canViewAllFinancials || (d.isSales && canViewSalesAmounts)) && <span className="ml-2 text-muted-foreground">{compactPHP(d.amount)}</span>}
-              </span>
-            </li>
-          ))}
-        </ul>
-        </>
+          <DialBoard dial={dial} label="Commission Pool" note={canViewAllFinancials ? `${rates.pool}% of Commissionable Revenue` : "Percentages only"} />
         )}
       </section>
 
@@ -153,6 +149,7 @@ export default function PoolTab({ access, departments }) {
             }}
           />
           <div className="flex w-full items-center gap-2 sm:w-auto">
+            {canViewAllFinancials && <PersonPicker />}
             <div className="relative flex-1 sm:w-80">
               <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden />
               <Input
@@ -185,15 +182,21 @@ export default function PoolTab({ access, departments }) {
                 <TableHead phone="title">SOR</TableHead>
                 <TableHead phone="badge">Stage</TableHead>
                 <TableHead className="md:max-lg:hidden">Deal Owner</TableHead>
-                <TableHead className="text-right">Contract Value</TableHead>
-                <TableHead className="text-right">Pool</TableHead>
+                {canViewAllFinancials ? (
+                  <>
+                    <TableHead className="text-right">Contract Value</TableHead>
+                    <TableHead className="text-right">Pool</TableHead>
+                  </>
+                ) : (
+                  <TableHead className="text-right">Your commission</TableHead>
+                )}
                 <TableHead className="text-right md:max-lg:hidden" phone="hide">Contract Date</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {pageRows.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="py-10 text-center text-muted-foreground">No SORs match.</TableCell>
+                  <TableCell colSpan={canViewAllFinancials ? 6 : 5} className="py-10 text-center text-muted-foreground">No SORs match.</TableCell>
                 </TableRow>
               ) : (
                 pageRows.map((d) => (
@@ -207,8 +210,14 @@ export default function PoolTab({ access, departments }) {
                     </TableCell>
                     <TableCell><DealStageBadge deal={d} /></TableCell>
                     <TableCell className="text-muted-foreground md:max-lg:hidden">{d.participants?.dealOwner?.name ?? "—"}</TableCell>
-                    <TableCell className="text-right tabular-nums text-foreground">{formatPHP(d.contractValue)}</TableCell>
-                    <TableCell className="text-right font-medium tabular-nums text-foreground">{canViewAllFinancials ? formatPHP(d.commissionPool) : MASK}</TableCell>
+                    {canViewAllFinancials ? (
+                      <>
+                        <TableCell className="text-right tabular-nums text-foreground">{formatPHP(d.contractValue)}</TableCell>
+                        <TableCell className="text-right font-medium tabular-nums text-foreground">{formatPHP(d.commissionPool)}</TableCell>
+                      </>
+                    ) : (
+                      <TableCell className="text-right font-medium tabular-nums text-foreground">{formatPHP(ownAmount([...d.salesRoleShares, ...(d.positionShares ?? [])], user?.id))}</TableCell>
+                    )}
                     <TableCell className="text-right tabular-nums text-muted-foreground md:max-lg:hidden">{d.contractDate ?? "—"}</TableCell>
                   </TableRow>
                 ))
@@ -221,21 +230,22 @@ export default function PoolTab({ access, departments }) {
               <TableRow>
                 <TableHead phone="title">Person</TableHead>
                 <TableHead className="text-right">Won</TableHead>
-                <TableHead>Share of the Sales fund</TableHead>
+                {canViewAllFinancials && <TableHead>Share of the Sales fund</TableHead>}
                 <TableHead className="text-right" phone="badge">Commission</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {pageRows.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={4} className="py-10 text-center text-muted-foreground">No one is credited in this period.</TableCell>
+                  <TableCell colSpan={canViewAllFinancials ? 4 : 3} className="py-10 text-center text-muted-foreground">No one is credited in this period.</TableCell>
                 </TableRow>
               ) : (
                 pageRows.map((e) => {
                   const isMe = e.employeeId === user?.id;
-                  const share = dashboard.salesDeptTotal ? (e.totalCommissionShare / dashboard.salesDeptTotal) * 100 : 0;
+                  // The Sales fund is shared by Sales roles only, not by what someone holds through a Position.
+                  const share = dashboard.salesDeptTotal ? ((e.salesCommissionShare ?? e.totalCommissionShare) / dashboard.salesDeptTotal) * 100 : 0;
                   return (
-                    <TableRow key={e.employeeId} onClick={() => navigate(sorsHref({ employee: e.employeeId }))} className="cursor-pointer">
+                    <TableRow key={e.employeeId} onClick={() => navigate(canViewAllFinancials ? `/sors/commission/${e.employeeId}` : sorsHref({ employee: e.employeeId }))} className="cursor-pointer">
                       <TableCell>
                         <span className="flex items-center gap-2.5">
                           <Avatar name={e.name} src={e.avatarPath} size="sm" />
@@ -244,16 +254,18 @@ export default function PoolTab({ access, departments }) {
                         </span>
                       </TableCell>
                       <TableCell className="text-right tabular-nums text-muted-foreground">{e.wonDealsCount}</TableCell>
-                      <TableCell>
-                        <span className="flex items-center gap-3">
-                          <span className="h-1.5 w-32 overflow-hidden rounded-full bg-muted">
-                            <span className="block h-full rounded-full" style={{ width: `${share}%`, background: TONE.sales.solid }} />
+                      {canViewAllFinancials && (
+                        <TableCell>
+                          <span className="flex items-center gap-3">
+                            <span className="h-1.5 w-32 overflow-hidden rounded-full bg-muted">
+                              <span className="block h-full rounded-full" style={{ width: `${share}%`, background: TONE.sales.solid }} />
+                            </span>
+                            <span className="text-xs tabular-nums text-muted-foreground">{share.toFixed(1)}%</span>
                           </span>
-                          <span className="text-xs tabular-nums text-muted-foreground">{share.toFixed(1)}%</span>
-                        </span>
-                      </TableCell>
+                        </TableCell>
+                      )}
                       <TableCell className="text-right font-medium tabular-nums text-foreground">
-                        {canViewSalesAmounts || isMe ? formatPHP(e.totalCommissionShare) : MASK}
+                        {formatPHP(e.totalCommissionShare)}
                       </TableCell>
                     </TableRow>
                   );

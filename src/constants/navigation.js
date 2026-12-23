@@ -170,10 +170,11 @@ export const NAV_MODULES = {
       },
       {
         key: "sales.commissionDashboard",
-        label: "Commission Dashboard",
+        label: "Commission",
         link: "/sors/commission",
         icon: Percent,
-        isPermitted: (ctx) => ctx.isSuperAdmin || ctx.isHr || ctx.hasSalesFlow,
+        // Everyone has a commission page (#1618); the screen sends a normal employee to theirs.
+        isPermitted: () => true,
         exactMatch: true,
       },
       // Issues #170-#174 put the Retail Queue and Retail totals in the

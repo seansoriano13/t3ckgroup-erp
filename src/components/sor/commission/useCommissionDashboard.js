@@ -4,13 +4,11 @@ import { commissionService } from "../../../services/commissionService";
 import { useAuth } from "../../../context/AuthContext";
 import { RATE_TYPES } from "../../../utils/commission";
 import { getPresetDateRange, rateTimeline, SPLIT_PROJECT_TYPES } from "./commissionView";
-import { getPermissionContext } from "../../../utils/permissions";
-import { isAccountsDepartment } from "../../../utils/departmentReach";
 
 /**
  * Everything the Commission Dashboard's two tabs read: the ledger for the
  * chosen scope and period, the live Commission Rates, and the Commission Split
- * for each Project Type — plus who may see which amounts (Privacy Masking).
+ * for each Project Type. The database decides which amounts come back (ADR 0065).
  */
 export function useCommissionDashboard() {
   const { user } = useAuth();
@@ -26,9 +24,6 @@ export function useCommissionDashboard() {
     queryKey: ["commissionRateHistory"],
     queryFn: () => commissionService.listRateHistory(),
   });
-
-  const { isSuperAdmin, isHead } = getPermissionContext(user);
-  const canViewAllFinancials = isSuperAdmin || isAccountsDepartment(user?.department);
 
   // The rate in force today per type; a rate dated in the future is Scheduled, not live.
   const rates = useMemo(() => {
@@ -57,13 +52,11 @@ export function useCommissionDashboard() {
     error: dashboardQuery.error,
     dashboard,
     rates,
+    ratesLoading: ratesQuery.isLoading,
     rateHistory: ratesQuery.data ?? [],
     salesPercent,
-    isHead,
-    /** Company-level amounts: the pool, revenue, the other departments. */
-    canViewAllFinancials,
-    /** Sales-side amounts: the Sales fund and every person's share. */
-    canViewSalesAmounts: canViewAllFinancials || isHead,
+    /** The full view: every figure. Otherwise the data holds the viewer's own amounts only. */
+    canViewAllFinancials: dashboard?.fullView === true,
   };
 }
 

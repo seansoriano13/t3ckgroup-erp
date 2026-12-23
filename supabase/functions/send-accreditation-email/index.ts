@@ -1,6 +1,6 @@
 // Supplier Accreditation: deliver the queued supplier emails (spec #1547, ticket #1551).
 //
-// Scheduled every 5 minutes by pg_cron (migration 20270126120000_1551_accreditation_emails.sql)
+// Scheduled every 5 minutes by pg_cron (migration 20270129120000_1551_accreditation_emails.sql)
 // through invoke_cron_edge_function, authenticated by Bearer CRON_SECRET or the
 // service-role key (_shared/cronAuth.ts).
 //

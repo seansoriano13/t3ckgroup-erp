@@ -68,6 +68,12 @@ export const SEED_TABLES = [
   "sales_opportunity_logs",
   "sales_opportunity_items",
   "sales_opportunity_members",
+  // Commission set-up per SOR and company (#1613) and the Release Conditions ticked (#1614):
+  // percentages, who and when, no amounts. After sales_opportunities, employees and commission_positions.
+  "commission_position_holders",
+  "commission_sor_departments",
+  "commission_change_log",
+  "commission_release_conditions",
   // Read-only grants from a note Mention (ADR 0021 amendment). After
   // sales_opportunities and employees, which it points at.
   "sor_mention_viewers",
@@ -205,6 +211,20 @@ export const SEED_TABLES = [
 
 /** Tables the migrations build that the seed deliberately leaves out, each with why. */
 export const SEED_EXCLUDED_TABLES = {
+  commission_releases:
+    "Commission Releases (#1615, #1617): what was paid to real people, with Finance's reference number and proof file. Confidential; a local stack makes its own.",
+  commission_release_lines:
+    "Release lines (#1615): their fixed copies hold contract values and each person's commission amounts, which are confidential.",
+  commission_release_adjustments:
+    "Commission Adjustments (#1615): penalties and deductions against named people. Confidential, and they follow commission_release_lines, which the seed leaves out.",
+  commission_release_events:
+    "The history of commission_releases, which the seed leaves out. It carries adjustment percentages, reasons and reference numbers.",
+  commission_release_confirmations:
+    "Received Confirmations and disputes (#1617): real people's notes about their own money. They follow commission_releases, which the seed leaves out.",
+  commission_computations:
+    "Commission Computations (#1605): clients, contract values and the names of the people paid. Confidential; a local stack makes its own.",
+  commission_computation_events:
+    "The history of commission_computations, which the seed leaves out. It repeats their amounts and names.",
   access_log:
     "Access engine (#1831): the history of real changes by real people. A local stack makes its own.",
   access_stamps:
