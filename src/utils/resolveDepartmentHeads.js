@@ -1,7 +1,7 @@
-import { sameDepartment } from "./compareDepartment";
+import { headCovers, headsEverySubDepartment } from "./departmentReach";
+import { isSuperAdminRow } from "./personAccess";
 
-/** A head's sub_department set to this sentinel covers every sub-department. */
-export const ORG_WIDE_SUB_DEPARTMENT = "ALL";
+export { ORG_WIDE_SUB_DEPARTMENT } from "./departmentReach";
 
 /**
  * Resolves which of `heads` an `employee` reports to.
@@ -15,18 +15,7 @@ export const ORG_WIDE_SUB_DEPARTMENT = "ALL";
 export function resolveDepartmentHeads(employee, heads) {
   if (!employee || !Array.isArray(heads)) return [];
 
-  const empSubDept = employee.sub_department;
-  const empDept = employee.department;
-
-  return heads.filter((head) => {
-    if (empSubDept && head.sub_department && head.sub_department.toUpperCase() !== ORG_WIDE_SUB_DEPARTMENT) {
-      return sameDepartment(head.sub_department, empSubDept);
-    }
-    if (empDept) {
-      return sameDepartment(head.department, empDept);
-    }
-    return false;
-  });
+  return heads.filter((head) => headCovers(head, employee));
 }
 
 /**
@@ -37,9 +26,5 @@ export function resolveDepartmentHeads(employee, heads) {
 export function resolveOrgWideHeads(heads) {
   if (!Array.isArray(heads)) return [];
 
-  return heads.filter(
-    (head) =>
-      head.is_super_admin ||
-      head.sub_department?.trim().toUpperCase() === ORG_WIDE_SUB_DEPARTMENT,
-  );
+  return heads.filter((head) => isSuperAdminRow(head) || headsEverySubDepartment(head));
 }

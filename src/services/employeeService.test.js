@@ -6,6 +6,8 @@ import { makeCategory, makeEmployee, makeSuperAdmin, makeTask } from "@/test/fac
 import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
 import { stubAccessRpc } from "@/test/stubs/accessRpc"
+import { stubRpc } from "@/test/msw/postgrest"
+import { getPermissionContext } from "@/utils/permissions"
 
 const BASE_URL = import.meta.env.VITE_SUPABASE_URL
 
@@ -46,6 +48,23 @@ describe("employeeService", () => {
         isSuperAdmin: false,
         sil_hours_balance: 24,
       })
+    })
+
+    it("loads the person's rights and levels with the profile (#1839)", async () => {
+      makeEmployee({ email: "view@t3ckgroup.test" })
+      stubRpc("my_access", { purchasing: "view" })
+
+      expect((await employeeService.getEmployeeByEmail("view@t3ckgroup.test")).accessRights).toEqual({ purchasing: "view" })
+    })
+
+    it("still reads the profile when my_access() fails, and leaves the switches to answer", async () => {
+      makeEmployee({ email: "fin@t3ckgroup.test", has_finance_flow: true })
+      // No stub: the fake database answers the call with an error.
+
+      const found = await employeeService.getEmployeeByEmail("fin@t3ckgroup.test")
+
+      expect(found.accessRights).toBeNull()
+      expect(getPermissionContext(found).hasFinanceFlow).toBe(true)
     })
 
     it("maps the leave-management capability alongside the other role flags", async () => {

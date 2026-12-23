@@ -12,8 +12,40 @@ export function transmittalListsOf(ctx) {
 /** On the Request approver list (#1495): either spelling of the flag, the one place it is read. */
 export const userIsRequestApprover = (user) => !!(user?.is_request_approver ?? user?.isRequestApprover);
 
+/** Right key -> the old switch that says the same, in either spelling. */
+const SWITCHES = {
+  sales: (u) => !!(u?.has_sales_flow ?? u?.hasSalesFlow),
+  retail: (u) => !!(u?.has_retail_access ?? u?.hasRetailAccess),
+  bug_reports: (u) => !!(u?.has_bug_report_access ?? u?.hasBugReportAccess),
+  purchasing: (u) => !!(u?.has_purchasing_flow ?? u?.hasPurchasingFlow),
+  finance: (u) => !!(u?.has_finance_flow ?? u?.hasFinanceFlow),
+  logistics: (u) => !!(u?.has_logistics_flow ?? u?.hasLogisticsFlow),
+  task_flow: (u) => !!(u?.has_task_flow ?? u?.hasTaskFlow),
+  leave_management: (u) => !!(u?.can_manage_leaves || u?.canManageLeaves),
+  flow_editor: (u) => !!(u?.can_edit_sales_flows || u?.canEditSalesFlows),
+  hr: (u) => !!(u?.is_hr || u?.isHr),
+  super_admin: (u) => !!(u?.is_super_admin || u?.isSuperAdmin),
+};
+
+/**
+ * Whether `user` holds `right` at `level` ("view" is also met by Full access).
+ *
+ * `user.accessRights` is what the database's `my_access()` answered, loaded
+ * with the profile. A profile without it (`my_access()` failed, a copy cached
+ * by the previous version, or another person's row) is answered from the old
+ * switches, which the engine keeps filled (ADR 0064), until #1853.
+ */
+function holds(user, right, level = "full") {
+  const rights = user?.accessRights;
+  if (!rights) return SWITCHES[right](user);
+  return rights[right] === "full" || (level === "view" && rights[right] === "view");
+}
+
 /**
  * The one place that answers what the current person may do.
+ *
+ * The plain answers (hasPurchasingFlow, isHr, ...) mean Full access; the
+ * canView* ones are also true for View only.
  *
  * The service layer camelCases every capability flag (`isSuperAdmin`), a
  * cached or hand-built profile may still carry the raw DB spelling
@@ -21,15 +53,18 @@ export const userIsRequestApprover = (user) => !!(user?.is_request_approver ?? u
  * them once so nothing downstream has to know two spellings exist.
  */
 export function getPermissionContext(user) {
-  const isSuperAdmin = !!(user?.is_super_admin || user?.isSuperAdmin);
+  const isSuperAdmin = holds(user, "super_admin");
   const isHead = !!(user?.is_head || user?.isHead);
-  const isHr = !!(user?.is_hr || user?.isHr);
-  const canManageLeaves = !!(user?.can_manage_leaves || user?.canManageLeaves);
-  const hasSalesFlow = !!(user?.has_sales_flow ?? user?.hasSalesFlow);
-  const hasTaskFlow = !!(user?.has_task_flow ?? user?.hasTaskFlow);
-  const hasPurchasingFlow = !!(user?.has_purchasing_flow ?? user?.hasPurchasingFlow);
-  const hasFinanceFlow = !!(user?.has_finance_flow ?? user?.hasFinanceFlow);
-  const hasLogisticsFlow = !!(user?.has_logistics_flow ?? user?.hasLogisticsFlow);
+  const isHr = holds(user, "hr");
+  const canManageLeaves = holds(user, "leave_management");
+  const hasSalesFlow = holds(user, "sales");
+  const hasTaskFlow = holds(user, "task_flow");
+  const hasPurchasingFlow = holds(user, "purchasing");
+  const hasFinanceFlow = holds(user, "finance");
+  const hasLogisticsFlow = holds(user, "logistics");
+  const canViewSales = holds(user, "sales", "view");
+  const canViewPurchasing = holds(user, "purchasing", "view");
+  const canViewFinance = holds(user, "finance", "view");
   // On a sign-off list (ipas_signer_lists); derived by employeeService.
   const isIpasSigner = !!(user?.is_ipas_signer ?? user?.isIpasSigner);
   // On the Payers list (#1223): the For payment count; no other right.
@@ -64,9 +99,9 @@ export function getPermissionContext(user) {
   // Named on, or started, a standalone S0 Evaluation (#966); derived by employeeService. Reaches the S0 Evaluation page for those.
   const isStandaloneReader = !!(user?.is_standalone_reader ?? user?.isStandaloneReader);
   const canOpenCostingPage = isBidDecider || isStandaloneReader;
-  const hasRetailAccess = !!(user?.has_retail_access ?? user?.hasRetailAccess);
-  const hasBugReportAccess = !!(user?.has_bug_report_access ?? user?.hasBugReportAccess);
-  const canEditSalesFlows = !!(user?.can_edit_sales_flows || user?.canEditSalesFlows);
+  const hasRetailAccess = holds(user, "retail");
+  const hasBugReportAccess = holds(user, "bug_reports");
+  const canEditSalesFlows = holds(user, "flow_editor");
   const isRoleSimulator = !!(user?.is_role_simulator || user?.isRoleSimulator);
   const subDepartment = user?.subDepartment || user?.sub_department || null;
   const canManage = isHead || isSuperAdmin;
@@ -84,6 +119,9 @@ export function getPermissionContext(user) {
     hasPurchasingFlow,
     hasFinanceFlow,
     hasLogisticsFlow,
+    canViewSales,
+    canViewPurchasing,
+    canViewFinance,
     isIpasSigner,
     isIpasPayer,
     isIpasApprover,

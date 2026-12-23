@@ -26,9 +26,8 @@ export const NAV_BADGE_STALE_MS = 5 * 60 * 1000;
  * Custom hook that fetches live pending badge counts for navigation links.
  */
 export function useNavBadges(user) {
-  const isSuperAdmin = !!(user?.is_super_admin || user?.isSuperAdmin);
+  const { isSuperAdmin, isHr } = getPermissionContext(user);
   const isHead = !!(user?.is_head || user?.isHead);
-  const isHr = !!(user?.is_hr || user?.isHr);
   const canSeeTaskApprovals = isSuperAdmin || isHead;
   const canSeeHr = isSuperAdmin || isHr;
 

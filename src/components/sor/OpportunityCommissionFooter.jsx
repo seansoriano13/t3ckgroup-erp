@@ -7,6 +7,8 @@ import { formatPHP } from "../../constants/sor";
 import Spinner from "../ui/Spinner";
 import { Button } from "../ui/button";
 import { CAPTION_BASE } from "@/lib/captionStyle";
+import { getPermissionContext } from "../../utils/permissions";
+import { isAccountsDepartment } from "../../utils/departmentReach";
 
 function useSafeNavigate() {
   try {
@@ -28,12 +30,9 @@ export default function OpportunityCommissionFooter({ opportunity, onClose }) {
   const { user } = useAuth();
   const navigate = useSafeNavigate();
 
-  const isSuperAdmin = !!(user?.is_super_admin || user?.isSuperAdmin);
+  const { isSuperAdmin } = getPermissionContext(user);
   const isHead = !!(user?.is_head || user?.isHead);
-  const isAccounting =
-    isSuperAdmin ||
-    user?.department?.toLowerCase().includes("accounting") ||
-    user?.department?.toLowerCase().includes("finance");
+  const isAccounting = isSuperAdmin || isAccountsDepartment(user?.department);
   const canViewAllFinancials = isSuperAdmin || isAccounting;
 
   const { data: breakdown, isLoading, error } = useQuery({

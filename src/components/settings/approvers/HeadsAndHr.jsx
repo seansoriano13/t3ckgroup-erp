@@ -2,6 +2,7 @@ import { Link } from "react-router";
 
 import { useEmployees } from "@/hooks/useEmployees";
 import SettingsCard from "../SettingsCard";
+import { isHrRow } from "../../../utils/personAccess";
 
 function Group({ title, people }) {
   return (
@@ -36,7 +37,7 @@ export default function HeadsAndHr() {
     <SettingsCard title="Heads and HR" description="Set on the employee, not here.">
       <div className="grid gap-4 p-5 md:grid-cols-2">
         <Group title="Heads" people={employees.filter((e) => e.isHead).sort(byName)} />
-        <Group title="HR" people={employees.filter((e) => e.isHr).sort(byName)} />
+        <Group title="HR" people={employees.filter(isHrRow).sort(byName)} />
       </div>
     </SettingsCard>
   );

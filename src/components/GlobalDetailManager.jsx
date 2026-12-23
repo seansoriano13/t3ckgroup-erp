@@ -14,7 +14,7 @@ import PurchaseRequestModal from "./purchase-request/PurchaseRequestModal";
 import toast from "react-hot-toast";
 import { meetingRequestService } from "@/services/meetingRequestService";
 import NoAccessSorSlideOver from "./sor/NoAccessSorSlideOver";
-import { canManageGroupTasks } from "../utils/permissions";
+import { canManageGroupTasks, getPermissionContext } from "../utils/permissions";
 import { isGroupTaskEvaluator } from "../utils/groupTaskEvaluator";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { useRecordParam } from "../hooks/useRecordParam";
@@ -101,9 +101,8 @@ export default function GlobalDetailManager() {
   // Counts every open, so a mention clicked while its request is already open still refreshes the Chat.
   const [purchaseRequestOpenCount, setPurchaseRequestOpenCount] = useState(0);
 
-  const isSuperAdmin = user?.is_super_admin === true || user?.isSuperAdmin === true;
+  const { isSuperAdmin, isHr } = getPermissionContext(user);
   const isHead = user?.is_head === true || user?.isHead === true;
-  const isHr = user?.is_hr === true || user?.isHr === true;
   const canManage = isHead || isSuperAdmin;
 
   useEffect(() => {

@@ -16,11 +16,11 @@ import GroupTaskCard from "../pages/group-tasks/_components/GroupTaskCard";
 import SectionHeader from "./ui/SectionHeader";
 import GroupTaskStats from "./GroupTaskStats";
 import { Input } from "@/components/ui/input";
+import { getPermissionContext } from "../utils/permissions";
 
 export default function GroupTasksList({ selectedRange }) {
   const { user } = useAuth();
-  const isSuperAdmin =
-    user?.is_super_admin === true || user?.isSuperAdmin === true;
+  const { isSuperAdmin } = getPermissionContext(user);
   const isHead = user?.is_head === true || user?.isHead === true;
 
   const [searchTerm, setSearchTerm] = useState("");

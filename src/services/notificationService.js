@@ -3,6 +3,7 @@ import { chatCursor, newestFirst, olderThan } from '../lib/chatCursor';
 import { sameDepartment } from '../utils/compareDepartment.js';
 import { isPushNotificationType } from '../constants/pushNotificationTypes.js';
 import { NOTIFICATION_PAGE } from '../utils/notificationPaging.js';
+import { isSuperAdminRow, isHrRow, STAFF_BADGE_COLUMNS } from "../utils/personAccess";
 
 /**
  * Writes one notification per recipient, routing each through the
@@ -280,18 +281,18 @@ export const notificationService = {
    */
   async broadcastToRole(rolesArray, { sender_id = null, type, title, message, reference_id = null, excludeSuperAdmin = false }) {
      try {
-       const { data: emps } = await supabase.from('employees').select('id, department, is_super_admin, is_hr, is_head').neq('is_deleted', true);
+       const { data: emps } = await supabase.from('employees').select(`id, department, ${STAFF_BADGE_COLUMNS}`).neq('is_deleted', true);
        if (!emps) return;
 
        const recipientIds = [];
        emps.forEach(emp => {
           let shouldInclude = false;
-          if (rolesArray.includes('SUPER_ADMIN') && emp.is_super_admin) shouldInclude = true;
-          if (rolesArray.includes('HR') && emp.is_hr) shouldInclude = true;
+          if (rolesArray.includes('SUPER_ADMIN') && isSuperAdminRow(emp)) shouldInclude = true;
+          if (rolesArray.includes('HR') && isHrRow(emp)) shouldInclude = true;
           if (rolesArray.includes('HEAD') && emp.is_head) shouldInclude = true;
 
           // Optionally exclude Super Admins (e.g. for HR-only signals they don't need)
-          if (excludeSuperAdmin && emp.is_super_admin) shouldInclude = false;
+          if (excludeSuperAdmin && isSuperAdminRow(emp)) shouldInclude = false;
 
           if (shouldInclude) recipientIds.push(emp.id);
        });

@@ -26,6 +26,7 @@ import {
   toggleChecklistAt,
 } from "../utils/checklist"
 import { useSyncedChecklist } from "../hooks/useSyncedChecklist"
+import { getPermissionContext } from "../utils/permissions";
 
 const getRelativeTime = (dateString) => {
   if (!dateString) return ""
@@ -106,11 +107,8 @@ const TaskCard = memo(({ task: serverTask, onView, onSilentUpdate, searchTerm })
     return () => window.removeEventListener("HIGHLIGHT_TASK", handleHighlight)
   }, [task.id])
 
-  const isHr =
-    user?.is_hr === true ||
-    user?.isHr === true ||
-    user?.is_super_admin === true ||
-    user?.isSuperAdmin === true
+  const access = getPermissionContext(user);
+  const isHr = access.isHr || access.isSuperAdmin;
   const isHead = user?.is_head === true || user?.isHead === true
   const isManagement = isHr || isHead
 

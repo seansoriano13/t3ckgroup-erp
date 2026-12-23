@@ -241,6 +241,20 @@ export class EmployeeLookupError extends Error {
   }
 }
 
+/**
+ * The signed-in person's rights and levels, or null when they could not be
+ * read: the permission helper then answers from the old switches, so a failed
+ * call locks nobody out (ADR 0064).
+ */
+async function myAccessRights() {
+  try {
+    const { data, error } = await supabase.rpc("my_access");
+    return error ? null : (data ?? null);
+  } catch {
+    return null;
+  }
+}
+
 export const employeeService = {
   async getEmployeeByEmail(email) {
     const { data, error } = await supabase
@@ -259,6 +273,7 @@ export const employeeService = {
       throw new EmployeeLookupError(error);
     }
 
+    const accessRights = await myAccessRights();
     const ipasLists = await ipasListMembership(data);
     const isFinalAcquire = await onFinalAcquireList(data);
     const isCostingOpen = await costingOpenAnywhere();
@@ -273,6 +288,7 @@ export const employeeService = {
       department: data.department,
       subDepartment: data.sub_department,
       role: data.role,
+      accessRights,
       isHead: data.is_head,
       isHr: data.is_hr,
       isSuperAdmin: data.is_super_admin,

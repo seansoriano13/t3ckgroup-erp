@@ -32,6 +32,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useIsPhone } from "@/hooks/useScreenBand";
 import { clipText } from "../../utils/clipText";
+import { getPermissionContext } from "../../utils/permissions";
 const UNSPLASH_BANNER_POOL = [
   "https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=1600&q=80",
   "https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=1600&q=80",
@@ -43,6 +44,7 @@ const UNSPLASH_BANNER_POOL = [
 
 export default function ProfilePage() {
   const { user, updateUserPreferences } = useAuth();
+  const access = getPermissionContext(user);
   const avatarInputRef = useRef(null);
   const bannerInputRef = useRef(null);
 
@@ -302,14 +304,14 @@ export default function ProfilePage() {
                 referrerPolicy="no-referrer"
               />
               {/* Role Badges floating on the avatar */}
-              {(user?.isHead || user?.isHr) && (
+              {(user?.isHead || access.isHr) && (
                 <div className="flex gap-2 mb-1">
                   {user?.isHead && (
                     <span className="bg-transparent text-amber-11 border border-amber-6 text-label font-black px-2.5 py-0.5 rounded-full uppercase tracking-widest">
                       Head
                     </span>
                   )}
-                  {user?.isHr && (
+                  {access.isHr && (
                     <span className="bg-transparent text-violet-11 border border-violet-6 text-label font-black px-2.5 py-0.5 rounded-full uppercase tracking-widest">
                       HR
                     </span>
@@ -375,7 +377,7 @@ export default function ProfilePage() {
                 </div>
               </div>
 
-              {user?.isSuperAdmin && (
+              {access.isSuperAdmin && (
               <div className="flex gap-4 items-start sm:col-span-2 border-t border-border pt-4 mt-2">
                 <div className="w-10 h-10 shrink-0 bg-muted/50 border border-border rounded-xl flex items-center justify-center text-foreground">
                   <ShieldCheck size={20} />
@@ -434,7 +436,7 @@ export default function ProfilePage() {
           </div>
 
           {/* Live Dynamic Stats */}
-          {!user?.isSuperAdmin && (
+          {!access.isSuperAdmin && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="bg-card border border-border rounded-xl p-4 shadow-sm flex items-center gap-4">
                 <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-violet-2 border border-mauve-3 text-violet-9">
