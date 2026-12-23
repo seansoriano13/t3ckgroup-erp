@@ -125,16 +125,20 @@ export const memoService = {
 
   /**
    * Stores the newly picked pictures and returns the whole list, in order, as the Version keeps it. An entry is
-   * either already stored ({path, name}) or picked ({file}).
+   * either already stored ({path, name}) or picked ({file}). One that was cropped, turned or flipped also has its
+   * `edit` and the untouched original: `source` when that is stored already, else `original`, kept at full size.
    */
   async uploadPictures(pictures, employeeId) {
+    const store = async (file, options) => {
+      const type = pictureType(file);
+      const typed = file.type === type ? file : new File([file], file.name, { type });
+      return privateFileService.upload(MEMO_PDF_BUCKET, employeeId, typed, options);
+    };
     return Promise.all(
-      (pictures ?? []).map(async ({ file, path, name }) => {
-        if (!file) return { path, name };
-        const type = pictureType(file);
-        const typed = file.type === type ? file : new File([file], file.name, { type });
-        const stored = await privateFileService.upload(MEMO_PDF_BUCKET, employeeId, typed);
-        return { path: stored.path, name: stored.name };
+      (pictures ?? []).map(async ({ file, path, name, edit, source, original }) => {
+        const shown = file ? await store(file) : { path };
+        if (!edit) return { path: shown.path, name };
+        return { path: shown.path, name, edit, source: source ?? (await store(original, { keepSize: true })).path };
       }),
     );
   },

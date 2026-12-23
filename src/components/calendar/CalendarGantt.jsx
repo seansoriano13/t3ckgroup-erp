@@ -13,6 +13,7 @@ import { entryUnderClick, groupByDepartment, outByDay } from './peopleRows.js';
 import { TIME_OFF_KINDS, time12 } from './entrySpan.js';
 import { Face, SeriesMark } from './calendarParts.jsx';
 import { StatusTag } from './ActivityStatus.jsx';
+import { dueLineText, isDueDate, isFinishedDue, isOverdue } from './dueDate.js';
 
 const NAME_W = '13rem';
 // Day and weekend column widths, by how many weeks the chart shows.
@@ -261,12 +262,46 @@ function SorDateRow({ id, entries, days, cols, todayYmd, onOpenEntry }) {
   );
 }
 
+/** One Group Task's Due Date: its own row, as it belongs to several people or none. */
+function DueDateRow({ entry, days, cols, todayYmd, onOpenEntry }) {
+  const members = (entry.details?.members ?? []).map((m) => m.name).join(', ');
+  return (
+    <Row
+      cols={cols}
+      testId={`due-row-${entry.id}`}
+      name={
+        <span className="flex min-w-0 flex-col py-2">
+          <span className="truncate text-sm font-semibold" title={entry.title}>{entry.title}</span>
+          <span className="truncate text-xs text-muted-foreground" title={members}>{members || 'No members'}</span>
+        </span>
+      }
+    >
+      {days.map((d) => (
+        <div key={d.ymd} className={cn('flex min-w-0 flex-col justify-center border-l border-mauve-5 p-1.5', dayTint(d, todayYmd))}>
+          {entry.manila_date === d.ymd && (
+            <Button
+              variant="ghost"
+              onClick={() => onOpenEntry(entry)}
+              title={`${dueLineText(entry)} · ${format(d.date, 'MMM d')}`}
+              aria-label={`${dueLineText(entry)}, ${format(d.date, 'MMMM d')}`}
+              data-finished={isFinishedDue(entry) || undefined}
+              className={cn('h-6 min-w-0 justify-start rounded-md border px-1 text-xs font-semibold', styleOf(entry).chip, isOverdue(entry) && 'text-red-11')}
+            >
+              <span className="truncate">{isOverdue(entry) ? 'Overdue' : 'Due'}</span>
+            </Button>
+          )}
+        </div>
+      ))}
+    </Row>
+  );
+}
+
 const EASE = [0.16, 1, 0.3, 1];
 
 /**
  * The Gantt: two or four weeks across. Rows are what people plan around: each
  * room (meeting start times, free days to book), then each SOR with a date in
- * range, then each person grouped by
+ * range, then each Group Task with its Due Date in range, then each person grouped by
  * department, with every request a bar across the days it covers. The header
  * counts how many people are out each day. Weekends are narrower.
  *
@@ -309,6 +344,7 @@ export default function CalendarGantt({ days, entries, layers, venues, todayYmd,
       .reduce((byId, e) => byId.set(e.group_id, [...(byId.get(e.group_id) ?? []), e]), new Map())
       .entries(),
   ];
+  const dueDates = entries.filter((e) => isDueDate(e) && days.some((d) => d.ymd === e.manila_date));
   const out = outByDay(entries);
   const needle = query.trim();
   const groups = groupByDepartment(entries, days.map((d) => d.ymd), needle);
@@ -358,6 +394,16 @@ export default function CalendarGantt({ days, entries, layers, venues, todayYmd,
                 {!closed.__sorDates &&
                   sorRows.map(([id, list]) => (
                     <SorDateRow key={id} id={id} entries={list} days={days} cols={cols} todayYmd={todayYmd} onOpenEntry={onOpenEntry} />
+                  ))}
+              </>
+            )}
+
+            {layers.dueDates && dueDates.length > 0 && (
+              <>
+                <GroupRow label="Due Dates" count={dueDates.length} open={!closed.__dueDates} onToggle={() => toggle('__dueDates')} />
+                {!closed.__dueDates &&
+                  dueDates.map((e) => (
+                    <DueDateRow key={e.id} entry={e} days={days} cols={cols} todayYmd={todayYmd} onOpenEntry={onOpenEntry} />
                   ))}
               </>
             )}

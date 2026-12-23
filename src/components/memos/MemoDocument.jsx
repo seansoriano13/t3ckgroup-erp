@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { FileWarning } from "lucide-react";
 import Spinner from "@/components/ui/Spinner";
 import { memoFileKind } from "@/services/memoService";
-import { cleanWordPages } from "./cleanWordPages";
+import { drawWordPages } from "./drawWordPages";
 
 /** The widest a page is drawn: US Letter at 96 dpi. */
 const PAGE_WIDTH = 816;
@@ -114,22 +114,8 @@ function WordPages({ blob, onStatus }) {
     let live = true;
     let resize = null;
     (async () => {
-      const { renderAsync } = await import("docx-preview");
-      const styles = document.createElement("div");
-      const pages = document.createElement("div");
-      pages.className = "memo-pages";
-      await renderAsync(blob, pages, styles, {
-        className: "memo-word",
-        inWrapper: false,
-        breakPages: true,
-        ignoreLastRenderedPageBreak: false,
-        useBase64URL: true,
-        renderAltChunks: false,
-        renderComments: false,
-        renderChanges: false,
-      });
+      const { styles, pages } = await drawWordPages(blob);
       if (!live) return;
-      cleanWordPages(pages);
       const own = document.createElement("style");
       own.textContent = WORD_CSS;
       root.replaceChildren(styles, own, pages);

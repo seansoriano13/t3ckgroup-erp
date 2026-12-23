@@ -27,6 +27,7 @@
 
 import { ipasSectionLabel } from '../../constants/ipas';
 import { tgFooterHtml, tgFormCss, tgHeaderHtml } from './tgForm';
+import { getTgForm } from './formCodes';
 import { PAPER_CSS } from './paperSet';
 import { escapeHtml as esc, sigBlock } from './sigBlock';
 
@@ -87,8 +88,9 @@ const docTicks = (docs = []) =>
 
 // ── Chrome ───────────────────────────────────────────────────────────────────
 
-function rail(vm) {
+function rail(vm, forms) {
   return tgHeaderHtml('ipas', {
+    forms,
     number: vm.number,
     date: vm.header.created === '—' ? '' : vm.header.created,
     numberHtml: vm.filingCopy ? '<span class="copy-mark">Filing copy</span>' : '',
@@ -259,16 +261,16 @@ function bankBox(vm) {
   return bank;
 }
 
-function logistics(vm) {
+function logistics(vm, forms) {
   return section(
     esc(ipasSectionLabel('logistics')),
     '',
-    `<div class="fields n2">${field('Item Location', esc(vm.section5.itemLocation ?? '—'))}</div>${tg03Rows(vm.section5.tg03)}${status(vm)}`,
+    `<div class="fields n2">${field('Item Location', esc(vm.section5.itemLocation ?? '—'))}</div>${tg03Rows(vm.section5.tg03, forms)}${status(vm)}`,
   );
 }
 
 /** Section 5's Transmittals (#256): number, date, priority, stage or state, NA count. */
-function tg03Rows(slips = []) {
+function tg03Rows(slips = [], forms) {
   if (slips.length === 0) return '';
   const rows = slips
     .map(
@@ -276,7 +278,7 @@ function tg03Rows(slips = []) {
         `<tr><td>${esc(slip.number ?? '')}</td><td>${esc(slip.date ?? '')}</td><td>${esc(slip.priority ?? '')}</td><td>${esc(slip.stateLabel ?? '')}</td><td>${slip.naCount ? `${slip.naCount} NA` : ''}</td></tr>`,
     )
     .join('');
-  return `<table class="transmittals"><thead><tr><th>TG03</th><th>Date</th><th>Priority</th><th>Stage / state</th><th>NA</th></tr></thead><tbody>${rows}</tbody></table>`;
+  return `<table class="transmittals"><thead><tr><th>${esc(getTgForm('transmittal', forms).code || 'Transmittal')}</th><th>Date</th><th>Priority</th><th>Stage / state</th><th>NA</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 const statusChip = (item) =>
@@ -336,7 +338,7 @@ function documentsPart(vm) {
  * 4 Delivery, 5 Documents, then 6 Sign-offs with every signature together, so
  * the signers sign the whole form, read top to bottom.
  */
-export function buildIpasPagesHtml(vm) {
+export function buildIpasPagesHtml(vm, { forms } = {}) {
   const s1 = vm.section1;
   const s7 = vm.section7.signoffs;
   const as = (box, role) => (box ? { ...box, role } : null);
@@ -351,12 +353,12 @@ export function buildIpasPagesHtml(vm) {
     orderPart(vm),
     paymentsPart(vm),
     costsPart(vm),
-    logistics(vm),
+    logistics(vm, forms),
     documentsPart(vm),
     section(esc(ipasSectionLabel('filing')), '', sigs(boxes)),
   ].join('');
   return `<div class="sheet dense">
-    ${rail(vm)}${head(vm)}
+    ${rail(vm, forms)}${head(vm)}
     <div class="flow">${parts}</div>
     ${footer(vm)}
   </div>`;
@@ -384,7 +386,7 @@ export function ipasFileName(vm) {
 }
 
 /** The full printable document: the same HTML the browser prints and "Save as PDF" converts. */
-export function buildIpasDocument(vm) {
+export function buildIpasDocument(vm, { forms } = {}) {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -395,7 +397,7 @@ export function buildIpasDocument(vm) {
 <style>${cssFor(vm)}</style>
 </head>
 <body>
-${buildIpasPagesHtml(vm)}
+${buildIpasPagesHtml(vm, { forms })}
 </body>
 </html>`;
 }

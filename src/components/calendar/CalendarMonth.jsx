@@ -5,12 +5,12 @@ import { addDays, format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { manilaDate, parseManilaDate } from '@/lib/manilaDate.js';
-import { styleOf } from './entryKinds.jsx';
-import { formatEntryTime } from './entryFormat.js';
+import { kindOf, styleOf } from './entryKinds.jsx';
 import { monthWeeks } from './monthWeeks.js';
 import { entriesToBars, entryUnderClick } from './peopleRows.js';
 import { TIME_OFF_KINDS, isMultiDayActivity, shortName, time12 } from './entrySpan.js';
 import { KindDot, SeriesMark } from './calendarParts.jsx';
+import { dueTextClass, isFinishedDue } from './dueDate.js';
 import { StatusTag } from './ActivityStatus.jsx';
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -21,8 +21,6 @@ const MAX_LINES = 3;
 const LANE = '1.5rem';
 
 const isBar = (e) => TIME_OFF_KINDS.has(e.kind) || isMultiDayActivity(e);
-const lineText = (e) =>
-  e.kind === 'MEETING' || e.kind === 'SOR_DATE' ? e.title : `${shortName(e.employee?.name)} ${e.kind === 'UNDERTIME' ? 'undertime' : 'overtime'}`;
 
 function Week({ fill, week, entries, selectedYmd, todayYmd, onSelectDay, onOpenDay, onOpenEntry }) {
   const ymds = week.map((d) => d.ymd);
@@ -127,7 +125,8 @@ function Week({ fill, week, entries, selectedYmd, todayYmd, onSelectDay, onOpenD
                   variant="ghost"
                   tabIndex={-1}
                   onClick={() => onOpenEntry(e)}
-                  title={[e.title || styleOf(e).label, e.employee?.name, formatEntryTime(e)].filter(Boolean).join(' · ')}
+                  title={kindOf(e.kind).hover(e)}
+                  data-finished={isFinishedDue(e) || undefined}
                   data-testid="month-line"
                   data-pending={e.status === 'PENDING' || undefined}
                   // The title wins the room: the line is clipped to its own day, the time shows only on a weekday
@@ -137,6 +136,7 @@ function Week({ fill, week, entries, selectedYmd, todayYmd, onSelectDay, onOpenD
                   className={cn(
                     '@container pointer-events-auto h-5 min-w-0 justify-start gap-1.5 overflow-hidden rounded-md px-1 text-xs font-medium',
                     e.status === 'PENDING' && 'border-dashed border-mauve-9 italic text-muted-foreground',
+                    dueTextClass(e),
                   )}
                 >
                   <KindDot kind={e.kind} entry={e} />
@@ -152,7 +152,7 @@ function Week({ fill, week, entries, selectedYmd, todayYmd, onSelectDay, onOpenD
                     </span>
                   )}
                   {e.kind === 'MEETING' && <StatusTag status={e.details?.activity_status} className="max-w-[45%] @max-[7.5rem]:hidden" />}
-                  <span className="min-w-0 truncate">{lineText(e)}</span>
+                  <span className="min-w-0 truncate">{kindOf(e.kind).lineText(e)}</span>
                   <SeriesMark entry={e} className="@max-[7.5rem]:sr-only" />
                 </Button>
               ))}
