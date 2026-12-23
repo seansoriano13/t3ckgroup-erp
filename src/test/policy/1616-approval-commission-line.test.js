@@ -75,7 +75,7 @@ const adjust = (lineId, percent = 50) =>
 const shownLine = async (releaseId, lineId) =>
     (await done(call("finance", "commission_release", { p_release_id: releaseId }))).lines.find((l) => l.id === lineId)
 /** A line's figures as served, without what changes as it is approved. */
-const figuresOf = ({ history: _history, approved: _approved, ...figures }) => figures
+const figuresOf = ({ history: _history, approved: _approved, fingerprint: _fingerprint, ...figures }) => figures
 const management = async (sorId, key = "dealOwner") =>
     (await done(call(key, "commission_sor_conditions", { p_opportunity_id: sorId }))).conditions.find((c) => c.key === "management_approval")
 const approvalState = async (lineId) =>
@@ -214,9 +214,15 @@ describe("Approving a Commission Release", () => {
         await done(takeBack("superAdmin", lineId, "Checked the wrong one"))
 
         expect((await lineRow(lineId)).approved_figures).toBeNull()
-        const cleared = await management(sorId)
+        const cleared = await management(sorId, "finance")
         expect(cleared.done).toBe(false)
         expect(cleared.history).toHaveLength(1)
+        // Anyone else who can open the SOR gets who and when, not what Management typed.
+        for (const key of ["dealOwner", "hr", "head"]) {
+            const seen = (await management(sorId, key)).history[0]
+            expect(seen, key).toMatchObject({ by: { id: ids.checkByTwo }, undoneBy: { id: ids.superAdmin }, reason: null })
+            expect(seen.undoneAt, key).toBeTruthy()
+        }
         expect(cleared.history[0]).toMatchObject({ reason: "Checked the wrong one", by: { id: ids.checkByTwo }, undoneBy: { id: ids.superAdmin } })
         expect((await answersOf(lineId))[0]).toMatchObject({ cleared_reason: "Checked the wrong one", cleared_by: ids.superAdmin })
         expect((await shownLine(releaseId, lineId)).history.map((h) => h.action)).toEqual(["joined", "approved", "approval_cleared"])
@@ -231,7 +237,11 @@ describe("Approving a Commission Release", () => {
         expect(await lineRow(lineId)).toMatchObject({ status: "removed", approved_at: null, approved_figures: null })
         expect(await approvalState(lineId)).toBe("cancelled")
         expect((await answersOf(lineId))[0].cleared_reason).toBe("Numbers were wrong")
-        expect((await management(sorId)).history[0].reason).toBe("Numbers were wrong")
+        expect((await management(sorId, "finance")).history[0].reason).toBe("Numbers were wrong")
+        const seen = await done(call("dealOwner", "commission_sor_conditions", { p_opportunity_id: sorId }))
+        expect(seen.conditions.find((c) => c.key === "management_approval").history[0].reason).toBeNull()
+        // The tick's own undo reason stays.
+        expect(seen.conditions.find((c) => c.key === "finance_validation").history[0].reason).toBe("Numbers were wrong")
         expect((await answer("checkByTwo", lineId)).error).not.toBeNull()
 
         const asked = (await bells(lineId, "checkByTwo")).length
@@ -259,7 +269,7 @@ describe("Approving a Commission Release", () => {
         for (const amount of ["125000", "125,000", "1026", "1,026", "102678", "₱"]) expect(served).not.toContain(amount)
     })
 
-    it("approves the release only when no line is waiting and there is something to release", async () => {
+    it("approves the release only when no line is waiting", async () => {
         const first = await open()
         const second = await open()
         for (const key of ["finance", "dealOwner", "hr", "ordinary"]) {
@@ -272,7 +282,55 @@ describe("Approving a Commission Release", () => {
         await done(takeBack("checkByTwo", first.lineId))
         await done(aside(first.lineId, "held_back"))
         await done(aside(second.lineId, "paid_outside"))
-        expect((await approveRelease("checkByTwo", first.releaseId)).error?.message).toMatch(/nothing to release/)
+        await done(approveRelease("checkByTwo", first.releaseId))
+    })
+
+    it("closes a release on which nobody gets an amount, so it can be marked Released and the next one made", async () => {
+        for (const how of ["held_back", "paid_outside", null]) {
+            await clearReleases()
+            await sql().query("delete from public.commission_release_conditions")
+            const releaseId = how ? (await open()).releaseId : await draft()
+            if (how) await done(aside((await ok(svc().from("commission_release_lines").select("id").eq("release_id", releaseId).single(), "line")).id, how))
+            await done(approveRelease("checkByTwo", releaseId))
+            await done(call("finance", "commission_mark_released", { p_release_id: releaseId, p_reference: "None", p_released_on: "2026-05-15" }))
+            expect(await ok(svc().from("notifications").select("id").eq("reference_id", releaseId), "notices")).toHaveLength(0)
+            await done(call("superAdmin", "commission_create_release", { p_kind: "november", p_year: 2090 }))
+        }
+    })
+
+    it("takes an approval back only from someone still on the list, or a Super Admin", async () => {
+        const { lineId } = await open()
+        await done(answer("checkByTwo", lineId))
+        await ok(svc().from("ipas_signer_lists").delete().eq("list_key", LIST).eq("employee_id", ids.checkByTwo), "off the list")
+        try {
+            expect((await takeBack("checkByTwo", lineId)).error?.code).toBe("42501")
+            expect((await lineRow(lineId)).approved_by).toBe(ids.checkByTwo)
+            await done(takeBack("superAdmin", lineId))
+        } finally {
+            await ok(svc().from("ipas_signer_lists").insert({ list_key: LIST, employee_id: ids.checkByTwo }), "back on the list")
+        }
+    })
+
+    it("approves only the figures the approver saw", async () => {
+        const { sorId, releaseId, lineId } = await open()
+        const seen = (await shownLine(releaseId, lineId)).fingerprint
+        expect(seen).toBeTruthy()
+        await update(sorId, { expected_value: 250000 })
+
+        const stale = await answer("checkByTwo", lineId, { p_detail: { fingerprint: seen } })
+        expect(stale.error?.code).toBe("AP409")
+        expect(stale.error?.message).toMatch(/figures changed/i)
+        expect((await lineRow(lineId)).approved_at).toBeNull()
+
+        const now = (await shownLine(releaseId, lineId)).fingerprint
+        expect(now).not.toBe(seen)
+        await done(answer("checkByTwo", lineId, { p_detail: { fingerprint: now } }))
+        expect((await lineRow(lineId)).approved_figures.contractValue).toBe(250000)
+        expect((await shownLine(releaseId, lineId)).fingerprint).toBeUndefined()
+
+        // An answer that carries none is taken as before.
+        await done(takeBack("checkByTwo", lineId))
+        await done(answer("checkByTwo", lineId))
     })
 
     it("locks an Approved release: lines, adjustments and Release Conditions", async () => {

@@ -11,6 +11,7 @@ import { ExternalLink } from "../../ui/external-link";
 import { FileInput } from "../../ui/FileInput";
 import { Input } from "../../ui/input";
 import { formatContractDate, releaseName } from "./commissionView";
+import { refreshCommission } from "./refreshCommission";
 
 const WHO = "Finance access or a Super Admin marks it Released. Released is final.";
 
@@ -26,9 +27,7 @@ function MarkReleased({ release, onClose }) {
     mutationFn: () => commissionService.markReleased(release.id, { reference: reference.trim(), releasedOn, proofUrl: proof?.url ?? null }),
     onSuccess: () => toast.success("Marked Released."),
     onError: (err) => toast.error(err.message),
-    onSettled: () => {
-      for (const key of ["commissionRelease", "commissionReleases", "commissionFollowUp"]) queryClient.invalidateQueries({ queryKey: [key] });
-    },
+    onSettled: () => refreshCommission(queryClient, "release"),
   });
 
   const attach = async ([file]) => {

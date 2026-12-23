@@ -14,6 +14,7 @@ import { APPROVE_CLASS } from "../../ui/approveClass";
 import StatusBadge from "../../StatusBadge";
 import { CONFIRMATION_STATE, formatContractDate, formatPercent, partLabel, releaseName } from "./commissionView";
 import ConfirmationHistory from "./ConfirmationHistory";
+import { refreshCommission } from "./refreshCommission";
 
 /** The person's answer: Received (final) or Not received with a note. */
 function Confirm({ releaseId, total }) {
@@ -24,9 +25,7 @@ function Confirm({ releaseId, total }) {
     mutationFn: (received) => commissionService.confirmReceipt(releaseId, received, received ? null : note.trim()),
     onSuccess: (_data, received) => toast.success(received ? "Marked Received." : "Finance and HR have been told."),
     onError: (err) => toast.error(err.message),
-    onSettled: () => {
-      for (const key of ["commissionReleaseCard", "commissionConfirmations"]) queryClient.invalidateQueries({ queryKey: [key] });
-    },
+    onSettled: () => refreshCommission(queryClient, "confirmation"),
   });
 
   return (
@@ -78,6 +77,8 @@ export default function ReleaseCard({ releaseId, employeeId = null }) {
   });
 
   if (isLoading) return <PageLoading />;
+  // No amount for them there, or not Released: the database says which, and that is all.
+  if (error?.code === "P0002") return <p className="text-sm text-muted-foreground">{error.message}</p>;
   if (error) return <EmptyState icon={AlertCircle} title="Couldn't load this release" description={error.message} />;
   if (!data) return null;
 
@@ -94,31 +95,25 @@ export default function ReleaseCard({ releaseId, employeeId = null }) {
         {data.state && <StatusBadge {...CONFIRMATION_STATE[data.state]} />}
       </div>
 
-      {data.lines.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No amount for {data.isMine ? "you" : "them"} on this release.</p>
-      ) : (
-        <>
-          <ul className="divide-y divide-border/60">
-            {data.lines.map((line) => (
-              <li key={line.lineId} className="flex items-baseline justify-between gap-3 py-2.5">
-                <div className="min-w-0">
-                  <p className="text-sm font-medium text-foreground">{line.clientName}</p>
-                  <p className="text-xs text-muted-foreground">{[line.sorNo, line.projectTitle].filter(Boolean).join(" · ")}</p>
-                  <p className="text-xs text-muted-foreground">{line.parts.map(partLabel).join(", ")}</p>
-                  {line.adjustedPercent != null && (
-                    <p className="text-xs text-amber-11" title="Commission Adjustment">{formatPercent(line.adjustedPercent)} off</p>
-                  )}
-                </div>
-                <p className="font-mono text-sm tabular-nums text-foreground">{formatPHP(line.amount)}</p>
-              </li>
-            ))}
-          </ul>
-          <p className="flex items-baseline justify-between gap-3 border-t border-border pt-2 text-sm font-semibold text-foreground">
-            <span>Total</span>
-            <span className="font-mono tabular-nums">{formatPHP(data.total)}</span>
-          </p>
-        </>
-      )}
+      <ul className="divide-y divide-border/60">
+        {data.lines.map((line) => (
+          <li key={line.lineId} className="flex items-baseline justify-between gap-3 py-2.5">
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-foreground">{line.clientName}</p>
+              <p className="text-xs text-muted-foreground">{[line.sorNo, line.projectTitle].filter(Boolean).join(" · ")}</p>
+              <p className="text-xs text-muted-foreground">{line.parts.map(partLabel).join(", ")}</p>
+              {line.adjustedPercent != null && (
+                <p className="text-xs text-amber-11" title="Commission Adjustment">{formatPercent(line.adjustedPercent)} off</p>
+              )}
+            </div>
+            <p className="font-mono text-sm tabular-nums text-foreground">{formatPHP(line.amount)}</p>
+          </li>
+        ))}
+      </ul>
+      <p className="flex items-baseline justify-between gap-3 border-t border-border pt-2 text-sm font-semibold text-foreground">
+        <span>Total</span>
+        <span className="font-mono tabular-nums">{formatPHP(data.total)}</span>
+      </p>
 
       {data.proofUrl && (
         <ExternalLink href={data.proofUrl} className="text-[13px] font-medium text-foreground underline underline-offset-2">

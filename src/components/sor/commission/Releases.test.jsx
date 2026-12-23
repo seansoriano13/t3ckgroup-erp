@@ -165,6 +165,41 @@ describe("Commission Releases", () => {
     await waitFor(() => expect(sent(calls, "approval_answer")).toMatchObject({ p_type: "commission_line", p_record: "line-1", p_answer: "approved" }));
   });
 
+  it("sends the fingerprint of the figures on screen with the approval", async () => {
+    const calls = show({ detail: { ...release, lines: [{ ...release.lines[0], fingerprint: "abc123" }] }, path: "/sors/commission?release=rel-1" });
+    await openLine();
+    fireEvent.click(await screen.findByRole("button", { name: "Approve line" }));
+    await waitFor(() => expect(sent(calls, "approval_answer")).toMatchObject({ p_detail: { fingerprint: "abc123" } }));
+  });
+
+  it("reads the figures again when the database says they changed", async () => {
+    const calls = show({ detail: { ...release, lines: [{ ...release.lines[0], fingerprint: "abc123" }] }, path: "/sors/commission?release=rel-1" });
+    stubRpc("approval_answer", () => {
+      throw Object.assign(new Error(), { pgrst: { code: "AP409", message: "The figures changed since you looked." } });
+    });
+    await openLine();
+    const reads = () => calls.filter((c) => c.name === "commission_release").length;
+    const before = reads();
+    fireEvent.click(await screen.findByRole("button", { name: "Approve line" }));
+    await waitFor(() => expect(reads()).toBeGreaterThan(before));
+  });
+
+  it("says nobody gets an amount before approving a release with no approved line", async () => {
+    const calls = show({ detail: { ...release, waitingCount: 0, approvedCount: 0, lines: [release.lines[1]] }, path: "/sors/commission?release=rel-1" });
+    fireEvent.click(await screen.findByRole("button", { name: "Approve release" }));
+    const dialog = screen.getByRole("dialog", { name: "Approve May 2027" });
+    expect(within(dialog).getByText(/nobody gets an amount.*cannot be reopened/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Approve release" }));
+    await waitFor(() => expect(sent(calls, "commission_approve_release")).toEqual({ p_release_id: "rel-1" }));
+  });
+
+  it("says in a line's history that an adjustment was carried over", async () => {
+    const carried = { action: "adjustment_carried", at: "2027-04-01T03:00:01Z", by: { name: "Mara" }, detail: { name: "Dina Owner", percent: 10, setByName: "Sam" }, reason: "Missed quota" };
+    show({ detail: { ...release, lines: [{ ...release.lines[0], history: [carried] }] }, path: "/sors/commission?release=rel-1" });
+    await openLine();
+    expect(screen.getByText(/Dina Owner: 10% off carried over from a held line, set by Sam: Missed quota/)).toBeInTheDocument();
+  });
+
   it("opens the release at the line a link names", async () => {
     const calls = show({ path: "/sors/commission?tab=releases&line=line-1" });
     expect(await screen.findByRole("button", { name: "Approve line" })).toBeInTheDocument();

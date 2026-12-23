@@ -174,6 +174,12 @@ export function formatContractDate(iso) {
   return new Date(`${iso.slice(0, 10)}T00:00:00`).toLocaleDateString("en-PH", { day: "numeric", month: "short", year: "numeric" });
 }
 
+/** The Manila day of a timestamp, as screens show it. */
+export const formatDay = (at) => formatContractDate(manilaDayOf(at));
+
+/** The fund is known by its name alone, as the database knows it (`_commission_is_fund`). */
+export const isFundPosition = (name) => name.trim().toLowerCase() === "department reserve fund";
+
 // A cell that starts with = + - @ runs as a formula in a spreadsheet: a company named "-Acme"
 // opened as #NAME?. A leading apostrophe keeps it text (same rule as the memo signing list).
 const csvCell = (v) => {
@@ -236,7 +242,6 @@ export const RELEASE_CONDITIONS = {
   management_approval: { label: "Management Approval", who: "Management" },
 };
 
-/** What an SOR still lacks, in words. */
 export const releaseName = ({ kind, year }) =>
   kind === "catch_up" ? `${year} catch-up` : `${kind === "may" ? "May" : "November"} ${year}`;
 
@@ -270,5 +275,6 @@ export const RELEASE_STATUS = {
   released: { label: "Released", theme: "green" },
 };
 
+/** What an SOR still lacks, in words. */
 export const missingLabel = (key) =>
   RELEASE_CONDITIONS[key]?.label ?? (key === "contract_date" ? "Contract Date" : "Contract value");

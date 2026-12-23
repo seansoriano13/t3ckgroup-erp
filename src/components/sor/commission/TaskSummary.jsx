@@ -46,8 +46,8 @@ export default function TaskSummary({ employeeId = null, name = null }) {
         </div>
         {data && (
           <div className="flex flex-wrap items-center gap-2">
-            <Input type="date" aria-label="From" className="h-8 w-auto" value={period?.start ?? data.start ?? ""} onChange={(e) => change({ start: e.target.value })} />
-            <Input type="date" aria-label="To" className="h-8 w-auto" value={period?.end ?? data.end ?? ""} onChange={(e) => change({ end: e.target.value })} />
+            <Input type="date" aria-label="From" containerClassName="w-40" className="h-8" value={period?.start ?? data.start ?? ""} onChange={(e) => change({ start: e.target.value })} />
+            <Input type="date" aria-label="To" containerClassName="w-40" className="h-8" value={period?.end ?? data.end ?? ""} onChange={(e) => change({ end: e.target.value })} />
             {period && (
               <Button type="button" variant="ghost" size="sm" onClick={() => setPeriod(null)}>
                 Current release

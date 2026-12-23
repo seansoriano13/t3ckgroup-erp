@@ -72,6 +72,22 @@ describe("ReleaseConditions", () => {
     );
   });
 
+  it("says who can read an undo reason", async () => {
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Undo Finance Validation" }));
+    expect(screen.getByText("Everyone who can open this SOR can read it.")).toBeInTheDocument();
+  });
+
+  it("shows a cleared approval without a reason the viewer is not given", async () => {
+    show({
+      ...conditions,
+      conditions: [condition("management_approval", {
+        history: [{ by: { name: "Mara" }, at: "2026-04-01T03:00:00Z", undoneBy: { name: "Sam" }, undoneAt: "2026-04-03T03:00:00Z", reason: null }],
+      })],
+    });
+    expect(await screen.findByText(/cleared by Sam on [^:]*$/)).toBeInTheDocument();
+  });
+
   it("undoes only with a reason", async () => {
     const calls = show();
     fireEvent.click(await screen.findByRole("button", { name: "Undo Finance Validation" }));

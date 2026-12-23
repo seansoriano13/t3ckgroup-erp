@@ -194,7 +194,16 @@ describe("a person's card", () => {
         }
         expect((await done(card("finance", releaseId, ids.dealOwner))).canConfirm).toBe(false)
         expect((await done(card("finance", releaseId, ids.dealOwner))).total).toBe(410.71)
-        expect(await done(card("ordinary", releaseId))).toMatchObject({ lines: [], total: 0, canConfirm: false, state: null })
+    })
+
+    it("gives someone with no amount there no card: no reference number and no date", async () => {
+        const { releaseId } = await released({ sors: 1 })
+        for (const [key, employeeId] of [["ordinary"], ["hr"], ["finance", ids.ordinary]]) {
+            const { data, error } = await card(key, releaseId, employeeId)
+            expect(data, key).toBeNull()
+            expect(error?.code, key).toBe("P0002")
+            expect(JSON.stringify(error), key).not.toMatch(/CHK-1001|2026-05-15/)
+        }
     })
 
     it("has nothing before the release is Released", async () => {
@@ -233,7 +242,7 @@ describe("Received Confirmation", () => {
             before: (lineId) => done(call("checkByTwo", "commission_set_adjustment", { p_line_id: lineId, p_employee_id: ids.head, p_percent: 100, p_reason: "Penalty" })),
         })
         expect((await confirm("head", releaseId)).error?.code).toBe("42501")
-        expect(await done(card("head", releaseId))).toMatchObject({ total: 0, canConfirm: false })
+        expect((await card("head", releaseId)).error?.code).toBe("P0002")
         expect(await person(releaseId, "head")).toBeUndefined()
     })
 

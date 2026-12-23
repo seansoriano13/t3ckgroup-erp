@@ -17,6 +17,7 @@ import { TablePager } from "../../ui/TablePager";
 import { RELEASE_STATUS, formatContractDate, releaseCoverage, releaseName } from "./commissionView";
 import { Segmented } from "./parts";
 import ReleaseLine from "./ReleaseLine";
+import { refreshCommission } from "./refreshCommission";
 import ReleaseConfirmations from "./ReleaseConfirmations";
 import Releasing from "./Releasing";
 
@@ -47,7 +48,7 @@ const rowFor = (line, canManage, focusLineId) => ({
   children: <ReleaseLine line={line} canManage={canManage} />,
 });
 
-/** Approving the whole release: only when no line is waiting and at least one is approved. */
+/** Approving the whole release: only when no line is waiting. */
 function Approval({ release }) {
   const queryClient = useQueryClient();
   const [asking, setAsking] = useState(false);
@@ -55,9 +56,7 @@ function Approval({ release }) {
     mutationFn: () => commissionService.approveRelease(release.id),
     onSuccess: () => toast.success("Release approved."),
     onError: (err) => toast.error(err.message),
-    onSettled: () => {
-      for (const key of ["commissionRelease", "commissionReleases"]) queryClient.invalidateQueries({ queryKey: [key] });
-    },
+    onSettled: () => refreshCommission(queryClient, "release"),
   });
 
   if (release.status !== "draft") {
@@ -76,12 +75,12 @@ function Approval({ release }) {
     ? `Lines waiting for approval: ${release.waitingCount}`
     : release.approvedCount > 0
       ? "No line is waiting."
-      : "Nothing to release: no line is approved.";
+      : "No line is approved: nobody gets an amount.";
 
   return (
     <div className="flex flex-wrap items-center justify-end gap-3">
       <p className="text-xs text-muted-foreground">{says}</p>
-      <Button type="button" size="sm" disabled={release.waitingCount > 0 || !release.approvedCount || approve.isPending} onClick={() => setAsking(true)}>
+      <Button type="button" size="sm" disabled={release.waitingCount > 0 || approve.isPending} onClick={() => setAsking(true)}>
         Approve release
       </Button>
       {asking && (
@@ -89,7 +88,11 @@ function Approval({ release }) {
           open
           onOpenChange={setAsking}
           title={`Approve ${releaseName(release)}`}
-          description="Its lines, adjustments and Release Conditions can no longer change. This cannot be undone."
+          description={
+            release.approvedCount
+              ? "Its lines, adjustments and Release Conditions can no longer change. This cannot be undone."
+              : "No line is approved, so nobody gets an amount. The release cannot be reopened."
+          }
           confirmLabel="Approve release"
           tone="approve"
           onConfirm={() => approve.mutate()}

@@ -358,6 +358,10 @@ _Avoid_: Payout, Earnings
 The centralized analytics interface and register aggregating live Commission Pool and Commissionable Revenue across SORs, providing date range filtering, stage scopes, sales rep attribution, department distribution, and role-based privacy masking.
 _Avoid_: Commission Page, Money Tab
 
+**My commission**:
+One person's own commission page: their Releases, their Commission Shares per SOR and their task summary, with only that person's amounts. A full viewer may open anyone's. Not the Commission Dashboard, which adds up commission across SORs.
+_Avoid_: Commission Dashboard, Person Dashboard
+
 **Realized Commission Pool**:
 The accumulated Commission Pool derived strictly from deals that have a Contract Date (ADR 0006: Realized is a property of the deal, not of a stage), where each deal is priced using the Commission Rate effective on its Contract Date.
 _Avoid_: Paid Commission, Settled Pool

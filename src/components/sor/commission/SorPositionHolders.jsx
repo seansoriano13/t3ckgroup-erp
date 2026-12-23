@@ -8,6 +8,7 @@ import StatusBadge from "../../StatusBadge";
 import { Button } from "../../ui/button";
 import { Input } from "../../ui/input";
 import { formatPercent } from "./commissionView";
+import { refreshCommission } from "./refreshCommission";
 import HoldersEditor from "./HoldersEditor";
 import ChangeHistory from "./ChangeHistory";
 
@@ -17,9 +18,7 @@ function useSave(mutationFn, done) {
   return useMutation({
     mutationFn,
     onSuccess: () => {
-      for (const key of ["commissionBreakdown", "commissionDashboard", "commissionHolders", "commissionChanges"]) {
-        queryClient.invalidateQueries({ queryKey: [key] });
-      }
+      refreshCommission(queryClient, "holders");
       done?.();
     },
     onError: (err) => toast.error(err.message),

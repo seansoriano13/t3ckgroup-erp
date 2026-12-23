@@ -234,6 +234,68 @@ describe("a line's figures", () => {
     })
 })
 
+describe("a line with every percentage assigned", () => {
+    it("shows nothing as Not assigned when the difference is only rounding", async () => {
+        const sorId = await readySor()
+        const departments = await ok(svc().from("commission_departments").select("id, key"), "departments")
+        expect((await call("superAdmin", "commission_set_sor_departments", {
+            p_opportunity_id: sorId,
+            p_allocations: departments.map((d) => ({ departmentId: d.id, percent: d.key === "sales" || d.key === "operations" ? 50 : 0 })),
+        })).error).toBeNull()
+        // Someone else as the Driver, so three people are each rounded.
+        expect((await call("superAdmin", "commission_set_position_holders", {
+            p_position_id: driverId, p_holders: [{ employeeId: ids.technical }], p_opportunity_id: sorId,
+        })).error).toBeNull()
+        const id = await made1("may", 2026)
+        // 410.71 + 102.68 + 513.39 = 1,026.78 of a 1,026.79 pool.
+        expect((await lineOf(id, sorId)).unassignedAmount).toBe(0)
+        // A share nobody is named for still shows.
+        await update(sorId, { sales_director_id: null })
+        expect((await lineOf(id, sorId)).unassignedAmount).toBeCloseTo(102.68, 1)
+    })
+})
+
+describe("holding a line back", () => {
+    it("carries its Commission Adjustments onto the next Draft, with history", async () => {
+        const sorId = await readySor()
+        const first = await made1("may", 2026)
+        const { id: lineId } = await lineOf(first, sorId)
+        expect((await adjust("checkByTwo", lineId, ids.dealOwner, 40)).error).toBeNull()
+        expect((await adjust("superAdmin", lineId, ids.head, 10, "Late papers")).error).toBeNull()
+        const before = await lineOf(first, sorId)
+        expect((await aside("checkByTwo", lineId, "held_back")).error).toBeNull()
+        await approve(first)
+
+        const next = await lineOf(await made1("november", 2026), sorId)
+        for (const key of [ids.dealOwner, ids.head]) {
+            expect(personOf(next, key).adjustment).toEqual(personOf(before, key).adjustment)
+            expect(personOf(next, key).releaseAmount).toBe(personOf(before, key).releaseAmount)
+        }
+        expect(next.history.map((h) => h.action)).toEqual(["joined", "adjustment_carried", "adjustment_carried"])
+        expect(next.history.find((h) => h.detail?.employeeId === ids.head)).toMatchObject({
+            reason: "Late papers", detail: { percent: 10, setBy: ids.superAdmin },
+        })
+    })
+
+    it("carries them when the SOR joins the next Draft later, and nothing from a line that was never held", async () => {
+        const held = await readySor()
+        const other = await readySor()
+        const first = await made1("may", 2026)
+        for (const sorId of [held, other]) {
+            expect((await adjust("checkByTwo", (await lineOf(first, sorId)).id, ids.head, 25)).error).toBeNull()
+        }
+        expect((await aside("checkByTwo", (await lineOf(first, held)).id, "held_back")).error).toBeNull()
+        await undo("hr_clearance", held)
+        await undo("hr_clearance", other)
+        await approve(first)
+        const second = await made1("november", 2026)
+        expect((await tick("hr_clearance", held)).error).toBeNull()
+        expect((await tick("hr_clearance", other)).error).toBeNull()
+        expect(personOf(await lineOf(second, held), ids.head).adjustment).toMatchObject({ percent: 25 })
+        expect(personOf(await lineOf(second, other), ids.head).adjustment).toBeNull()
+    })
+})
+
 describe("Commission Adjustment", () => {
     it("lowers only that person's amount; the company keeps the rest", async () => {
         const sorId = await readySor()

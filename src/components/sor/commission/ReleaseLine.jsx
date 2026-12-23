@@ -7,13 +7,10 @@ import { approvalService } from "../../../services/approvalService";
 import ApprovalYourMove from "../../approval/ApprovalYourMove";
 import { refreshAfterAnswer } from "../../approval/afterAnswer";
 import { formatPHP } from "../../../constants/sor";
-import { manilaDayOf } from "@/lib/manilaDate.js";
 import { Button } from "../../ui/button";
 import ConfirmDialog from "../../ui/ConfirmDialog";
 import { Input } from "../../ui/input";
-import { formatContractDate, formatPercent, partLabel } from "./commissionView";
-
-const day = (at) => formatContractDate(manilaDayOf(at));
+import { formatContractDate, formatDay as day, formatPercent, partLabel } from "./commissionView";
 
 const ASIDE = {
   held_back: { label: "Hold back", done: "Held back", says: "The line leaves this release and joins the next draft. It cannot be brought back to this one." },
@@ -36,6 +33,7 @@ const HISTORY = {
   left: () => "Left the draft",
   adjustment_set: (d) => `${d.name}: ${d.oldPercent == null ? "" : `${formatPercent(d.oldPercent)} changed to `}${formatPercent(d.newPercent)} off`,
   adjustment_removed: (d) => `${d.name}: ${formatPercent(d.oldPercent)} off removed`,
+  adjustment_carried: (d) => `${d.name}: ${formatPercent(d.percent)} off carried over from a held line, set by ${d.setByName}`,
   held_back: () => "Held back",
   paid_outside: () => "Marked paid outside the app",
 };
@@ -139,7 +137,9 @@ export default function ReleaseLine({ line, canManage }) {
   const queryClient = useQueryClient();
   const [ask, setAsk] = useState(null);
   const approve = useMutation({
-    mutationFn: () => approvalService.answer({ type: APPROVAL, recordId: line.id, step: "approve", answer: "approved", seenState: "waiting" }),
+    // The fingerprint of the figures on screen: the database refuses if they have moved since.
+    mutationFn: () =>
+      approvalService.answer({ type: APPROVAL, recordId: line.id, step: "approve", answer: "approved", seenState: "waiting", detail: { fingerprint: line.fingerprint } }),
     onSuccess: () => toast.success("Line approved."),
     onError: (err) => toast.error(err.message),
     onSettled: () => refreshAfterAnswer(queryClient, { typeKey: APPROVAL, recordId: line.id }),

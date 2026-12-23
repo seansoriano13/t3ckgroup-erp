@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor, within } from "@testing-library/rea
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import ReleaseCard from "./ReleaseCard";
 import { stubCommissionRpc } from "@/test/stubs/commissionRpc";
+import { stubRpc } from "@/test/msw/server";
 
 const card = {
   id: "rel-1",
@@ -68,7 +69,15 @@ describe("a person's release card", () => {
   });
 
   it("says so when there is no amount", async () => {
-    show({ ...card, lines: [], total: 0, state: null, canConfirm: false });
-    expect(await screen.findByText("No amount for you on this release.")).toBeInTheDocument();
+    stubRpc("commission_release_card", () => {
+      throw Object.assign(new Error(), { pgrst: { code: "P0002", message: "There is no amount for you on this Commission Release." } });
+    });
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <ReleaseCard releaseId="rel-1" />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText("There is no amount for you on this Commission Release.")).toBeInTheDocument();
+    expect(screen.queryByText(/Couldn't load/)).not.toBeInTheDocument();
   });
 });

@@ -6,7 +6,8 @@ import { commissionService } from "../../../services/commissionService";
 import { Button } from "../../ui/button";
 import { Input } from "../../ui/input";
 import { isPercentInRange } from "../../../utils/commission";
-import { compactPHP } from "./commissionView";
+import { compactPHP, isFundPosition } from "./commissionView";
+import { refreshCommission } from "./refreshCommission";
 import { Meter, Swatch, UsageRow, UsageSection } from "./parts";
 import HoldersEditor from "./HoldersEditor";
 import ChangeHistory from "./ChangeHistory";
@@ -34,16 +35,14 @@ function PositionHolders({ position, holders, canEdit }) {
   const save = useMutation({
     mutationFn: (next) => commissionService.setPositionHolders(position.id, next),
     onSuccess: () => {
-      for (const key of ["commissionHolders", "commissionChanges", "commissionDashboard", "commissionBreakdown"]) {
-        queryClient.invalidateQueries({ queryKey: [key] });
-      }
+      refreshCommission(queryClient, "holders");
       toast.success(`${position.name} holders updated.`);
       setEditing(false);
     },
     onError: (err) => toast.error(err.message),
   });
 
-  if (position.name.trim().toLowerCase() === "department reserve fund") {
+  if (isFundPosition(position.name)) {
     return <p className="text-xs text-muted-foreground">Fund, never paid to a person</p>;
   }
   if (editing) {
@@ -94,11 +93,7 @@ function PositionsDetail({ department, canEdit, actorId }) {
   const save = useMutation({
     mutationFn: () => commissionService.savePositionAllocations(department.id, rows.map((r) => ({ ...r, name: r.name.trim(), allocationPercent: Number(r.allocationPercent) || 0 })), actorId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["commissionPositions", department.id] });
-      queryClient.invalidateQueries({ queryKey: ["commissionDashboard"] });
-      queryClient.invalidateQueries({ queryKey: ["commissionBreakdown"] });
-      queryClient.invalidateQueries({ queryKey: ["commissionHolders"] });
-      queryClient.invalidateQueries({ queryKey: ["commissionChanges"] });
+      refreshCommission(queryClient, "positions");
       toast.success(`${department.name} positions updated.`);
       setDraft(null);
     },
@@ -187,9 +182,7 @@ export default function DepartmentsSection({ departments, canViewAllFinancials, 
   const save = useMutation({
     mutationFn: () => commissionService.saveDepartmentAllocations(records.map((r) => ({ ...r, allocationPercent: Number(values(r)) || 0 })), actorId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["commissionDepartments"] });
-      queryClient.invalidateQueries({ queryKey: ["commissionDashboard"] });
-      queryClient.invalidateQueries({ queryKey: ["commissionBreakdown"] });
+      refreshCommission(queryClient, "departments");
       toast.success("Department allocations updated.");
       setDraft(null);
     },

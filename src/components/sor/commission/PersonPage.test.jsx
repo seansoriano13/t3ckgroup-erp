@@ -77,8 +77,11 @@ describe("a normal employee's own page", () => {
   });
 
   it("still opens a linked release they have no amount on", async () => {
-    show({ props: { releaseId: "rel-1" }, data: page({ releases: [] }), shown: { ...card, lines: [], total: 0, state: null, canConfirm: false } });
-    expect(await screen.findByText("No amount for you on this release.")).toBeInTheDocument();
+    show({ props: { releaseId: "rel-1" }, data: page({ releases: [] }) });
+    stubRpc("commission_release_card", () => {
+      throw Object.assign(new Error(), { pgrst: { code: "P0002", message: "There is no amount for you on this Commission Release." } });
+    });
+    expect(await screen.findByText("There is no amount for you on this Commission Release.")).toBeInTheDocument();
   });
 
   it("summarises their tasks for the current release, and asks again for another period", async () => {
@@ -89,6 +92,8 @@ describe("a normal employee's own page", () => {
     expect(tasks.getByText(/1 with no due date/)).toBeInTheDocument();
     expect(tasks.getByText("Your average member grade")).toBeInTheDocument();
     expect(tasks.getByText(/May 2026/)).toBeInTheDocument();
+    // Each date keeps a set width, so the two sit side by side on desktop and wrap on a phone.
+    for (const label of ["From", "To"]) expect(tasks.getByLabelText(label).parentElement).toHaveClass("w-40");
     fireEvent.change(tasks.getByLabelText("From"), { target: { value: "2026-01-01" } });
     await waitFor(() =>
       expect(calls.filter((c) => c.name === "commission_task_summary").at(-1).args).toEqual({ p_start: "2026-01-01", p_end: "2026-03-31" }),

@@ -2850,7 +2850,7 @@ alter table commission_release_conditions add constraint "commission_release_con
 alter table commission_release_conditions add constraint "commission_release_conditions_check1" CHECK ((((undone_at IS NULL) = (undone_by IS NULL)) AND ((undone_at IS NULL) = (undo_reason IS NULL))));
 alter table commission_release_conditions add constraint "commission_release_conditions_condition_check" CHECK ((condition = ANY (ARRAY['full_collection'::text, 'finance_validation'::text, 'project_completion'::text, 'hr_clearance'::text])));
 alter table commission_release_confirmations add constraint "commission_release_confirmations_action_check" CHECK ((action = ANY (ARRAY['received'::text, 'not_received'::text, 'answered'::text])));
-alter table commission_release_events add constraint "commission_release_events_action_check" CHECK ((action = ANY (ARRAY['created'::text, 'joined'::text, 'left'::text, 'adjustment_set'::text, 'adjustment_removed'::text, 'held_back'::text, 'paid_outside'::text, 'approved'::text, 'approval_cleared'::text, 'release_approved'::text, 'released'::text])));
+alter table commission_release_events add constraint "commission_release_events_action_check" CHECK ((action = ANY (ARRAY['created'::text, 'joined'::text, 'left'::text, 'adjustment_set'::text, 'adjustment_removed'::text, 'held_back'::text, 'paid_outside'::text, 'approved'::text, 'approval_cleared'::text, 'release_approved'::text, 'released'::text, 'adjustment_carried'::text])));
 alter table commission_release_lines add constraint "commission_release_lines_copy_check" CHECK ((((approved_at IS NULL) = (approved_figures IS NULL)) AND ((approved_at IS NOT NULL) OR (approved_by IS NULL)) AND ((approved_at IS NULL) OR (status = 'in_release'::text))));
 alter table commission_release_lines add constraint "commission_release_lines_status_check" CHECK ((status = ANY (ARRAY['in_release'::text, 'removed'::text, 'held_back'::text, 'paid_outside'::text])));
 alter table commission_releases add constraint "commission_releases_check" CHECK (((kind <> 'catch_up'::text) OR (year = 2026)));
@@ -6663,6 +6663,8 @@ begin
   -- Lock the SOR, the releases and the line before the Approval, the order a tick and an SOR save take.
   if p_type = 'commission_line' then
     perform public._approval_commission_line_lock(p_record);
+    -- The fingerprint of the figures the approver saw, for Apply to compare with the copy it takes.
+    perform set_config('commission.seen_figures', coalesce(p_detail->>'fingerprint', ''), true);
   end if;
 
   v_id := public._approval_ensure(p_type, p_record);
@@ -7432,6 +7434,9 @@ begin
   v_figures := public._commission_release_line_figures(p_record);
   if coalesce((v_figures->>'unrated')::boolean, false) then
     raise exception 'No Commission Rate covers this Contract Date, so there are no figures to approve.' using errcode = '22023';
+  end if;
+  if coalesce(current_setting('commission.seen_figures', true), '') not in ('', md5(v_figures::text)) then
+    raise exception 'The figures changed since you looked. Check them and approve again.' using errcode = 'AP409';
   end if;
   update commission_release_lines
      set approved_by = p_actor, approved_at = now(), approved_figures = v_figures
@@ -9912,6 +9917,10 @@ begin
   -- >>> TYPE BRANCH: commission_line (#1616). Logic lives in _approval_commission_line_*.
   -- Lock the SOR, the releases and the line before the Approval, the order a tick and an SOR save take.
   if p_type = 'commission_line' then
+    -- Whoever answered must still be on the list: leaving it ends their say over earlier approvals.
+    if not public._commission_can_override(v_actor) then
+      raise exception 'approval_take_back: only the Commission Management list or a Super Admin takes this approval back' using errcode = '42501';
+    end if;
     perform public._approval_commission_line_lock(p_record);
   end if;
 
@@ -11690,6 +11699,47 @@ AS $function$
    limit 1;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._commission_release_adjustments_carry()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_from uuid;
+begin
+  if new.status <> 'in_release'
+     or not exists (select 1 from commission_release_lines
+                     where opportunity_id = new.opportunity_id and id <> new.id and status = 'held_back') then
+    return null;
+  end if;
+  select l.id into v_from
+    from commission_release_lines l
+    join commission_releases r on r.id = l.release_id
+   where l.opportunity_id = new.opportunity_id and l.id <> new.id
+   order by r.created_at desc, l.created_at desc
+   limit 1;
+
+  with carried as (
+    insert into commission_release_adjustments (line_id, employee_id, percent, reason, set_by, set_at)
+    select new.id, employee_id, percent, reason, set_by, set_at
+      from commission_release_adjustments
+     where line_id = v_from
+    returning employee_id, percent, reason, set_by, set_at
+  )
+  -- The clock, not the transaction's time: it reads after the line's "joined".
+  insert into commission_release_events (release_id, opportunity_id, action, detail, reason, actor_id, created_at)
+  select new.release_id, new.opportunity_id, 'adjustment_carried',
+         jsonb_build_object('employeeId', c.employee_id, 'name', e.name, 'percent', c.percent,
+                            'setBy', c.set_by, 'setByName', b.name, 'setAt', c.set_at),
+         c.reason, public.get_employee_id(), clock_timestamp()
+    from carried c
+    join employees e on e.id = c.employee_id
+    left join employees b on b.id = c.set_by;
+  return null;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._commission_release_adjustments_locked()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -11804,6 +11854,7 @@ declare
   v_people jsonb;
   v_pool numeric;
   v_total numeric;
+  v_exact numeric;
   v_release numeric;
 begin
   select * into v_line from commission_release_lines where id = p_line_id;
@@ -11868,8 +11919,9 @@ begin
              'parts', parts, 'amount', shown, 'adjustment', adjustment, 'releaseAmount', adjusted)
            order by name, employee_id), '[]'::jsonb),
          coalesce(sum(shown), 0),
-         coalesce(sum(adjusted), 0)
-    into v_people, v_total, v_release
+         coalesce(sum(adjusted), 0),
+         coalesce(sum(amount), 0)
+    into v_people, v_total, v_release, v_exact
     from figured;
 
   return v_identity || jsonb_build_object(
@@ -11887,7 +11939,8 @@ begin
     'keptByCompany', v_total - v_release,
     -- Unfilled Sales roles, Positions with no holder and the Department Reserve Fund. The remainder of
     -- the pool, so that released + kept + not assigned is the pool to the centavo.
-    'unassignedAmount', round(v_pool, 2) - v_total);
+    -- Nothing, when the whole pool is assigned and only the rounding of each person differs.
+    'unassignedAmount', case when abs(v_pool - v_exact) < 0.005 then 0 else round(v_pool, 2) - v_total end);
 end;
 $function$
 ;
@@ -21492,7 +21545,6 @@ declare
   v_actor uuid := public.get_employee_id();
   v_release commission_releases;
   v_waiting integer;
-  v_approved integer;
 begin
   if not public._commission_can_override(v_actor) then
     raise exception 'Only a Super Admin or the Commission Management list can approve a Commission Release.' using errcode = '42501';
@@ -21506,14 +21558,11 @@ begin
   if v_release.status <> 'draft' then
     raise exception 'This Commission Release is already Approved.' using errcode = 'AP409';
   end if;
-  select count(*) filter (where approved_at is null), count(approved_at) into v_waiting, v_approved
+  select count(*) filter (where approved_at is null) into v_waiting
     from commission_release_lines where release_id = p_release_id and status = 'in_release';
   if v_waiting > 0 then
     raise exception 'Lines still waiting: %. Approve, hold back or mark each one paid outside the app first.', v_waiting
       using errcode = '22023';
-  end if;
-  if v_approved = 0 then
-    raise exception 'There is nothing to release: no line on this release is approved.' using errcode = '22023';
   end if;
   update commission_releases set status = 'approved', approved_by = v_actor, approved_at = now() where id = p_release_id;
   insert into commission_release_events (release_id, action, actor_id) values (p_release_id, 'release_approved', v_actor);
@@ -22018,7 +22067,9 @@ begin
      where l.release_id = p_release_id and l.status <> 'removed'
   )
   select coalesce(jsonb_agg(
-           case when l.status = 'in_release' then public._commission_release_line_copy(l.row)
+           case when l.status = 'in_release' then f.figures
+                  || case when l.approved_at is null then jsonb_build_object('fingerprint', md5(f.figures::text))
+                          else '{}'::jsonb end
                   || jsonb_build_object('approved', case when l.approved_at is not null then jsonb_build_object(
                        'at', l.approved_at,
                        'by', (select jsonb_build_object('id', e.id, 'name', e.name) from employees e where e.id = l.approved_by)) end)
@@ -22036,7 +22087,10 @@ begin
                   where v.release_id = p_release_id and v.opportunity_id = l.opportunity_id), '[]'::jsonb))
            order by l.client_name, l.sor_no, l.id), '[]'::jsonb)
     into v_lines
-    from line l;
+    from line l
+    -- Worked out once per line (offset 0): shown, and fingerprinted.
+    cross join lateral (
+      select case when l.status = 'in_release' then public._commission_release_line_copy(l.row) end as figures offset 0) f;
 
   return public._commission_release_header(v_release) || jsonb_build_object(
     'canManage', public._commission_can_override(v_viewer),
@@ -22075,17 +22129,19 @@ begin
   select a.lines, a.total into v_lines, v_total
     from public._commission_release_amounts(p_release_id) a
    where a.employee_id = v_person and a.total > 0;
-  if found then
-    v_state := public._commission_confirmation_state(p_release_id, v_person);
+  if not found then
+    raise exception 'There is no amount for % on this Commission Release.',
+      case when v_person = v_viewer then 'you' else 'them' end using errcode = 'P0002';
   end if;
+  v_state := public._commission_confirmation_state(p_release_id, v_person);
 
   return jsonb_build_object(
     'id', v_release.id, 'kind', v_release.kind, 'year', v_release.year,
     'releasedOn', v_release.released_on, 'referenceNo', v_release.reference_no,
     'employee', (select jsonb_build_object('id', e.id, 'name', e.name) from employees e where e.id = v_person),
     'isMine', v_person = v_viewer,
-    'lines', coalesce(v_lines, '[]'::jsonb),
-    'total', coalesce(v_total, 0),
+    'lines', v_lines,
+    'total', v_total,
     'state', v_state,
     'canConfirm', coalesce(v_person = v_viewer and v_state = 'waiting', false),
     'history', public._commission_confirmation_history(p_release_id, v_person, true)
@@ -22458,6 +22514,7 @@ AS $function$
 declare
   v_viewer uuid := public.get_employee_id();
   v_sor sales_opportunities;
+  v_full boolean;
   v_eligible boolean;
   v_missing text[];
   v_conditions jsonb;
@@ -22472,6 +22529,7 @@ begin
   if not found then
     raise exception 'SOR not found.' using errcode = 'P0002';
   end if;
+  v_full := public._commission_full_view(v_viewer);
   v_eligible := public._commission_sor_eligible(v_sor);
   v_missing := public._commission_sor_missing(v_sor);
 
@@ -22512,7 +22570,9 @@ begin
              'history', coalesce(
                (select jsonb_agg(jsonb_build_object(
                          'by', h.by_json, 'at', h.ticked_at, 'collectedOn', h.collected_on,
-                         'undoneBy', h.undone_by_json, 'undoneAt', h.undone_at, 'reason', h.undo_reason)
+                         'undoneBy', h.undone_by_json, 'undoneAt', h.undone_at,
+                         -- What Management typed, or what cleared its approval: the full view only.
+                         'reason', case when h.condition <> 'management_approval' or v_full then h.undo_reason end)
                        order by h.undone_at)
                   from ticks h where h.condition = c.key and h.undone_at is not null),
                '[]'::jsonb))
@@ -49058,6 +49118,7 @@ CREATE TRIGGER chat_user_archives_one_name BEFORE INSERT OR UPDATE ON public.cha
 CREATE TRIGGER commission_position_removed BEFORE DELETE ON public.commission_positions FOR EACH ROW EXECUTE FUNCTION _commission_log_position_removed();
 CREATE TRIGGER commission_release_adjustments_locked BEFORE INSERT OR DELETE OR UPDATE ON public.commission_release_adjustments FOR EACH ROW EXECUTE FUNCTION _commission_release_adjustments_locked();
 CREATE TRIGGER commission_release_conditions_locked BEFORE DELETE OR UPDATE ON public.commission_release_conditions FOR EACH ROW EXECUTE FUNCTION _commission_release_conditions_locked();
+CREATE TRIGGER commission_release_adjustments_carry AFTER INSERT ON public.commission_release_lines FOR EACH ROW EXECUTE FUNCTION _commission_release_adjustments_carry();
 CREATE TRIGGER commission_release_line_approval AFTER INSERT OR UPDATE OF status, approved_at ON public.commission_release_lines FOR EACH ROW EXECUTE FUNCTION _approval_observe_commission_line();
 CREATE TRIGGER commission_release_line_leaving BEFORE UPDATE OF status ON public.commission_release_lines FOR EACH ROW EXECUTE FUNCTION _commission_release_line_leaving();
 CREATE TRIGGER commission_release_lines_locked BEFORE INSERT OR DELETE OR UPDATE ON public.commission_release_lines FOR EACH ROW EXECUTE FUNCTION _commission_release_lines_locked();

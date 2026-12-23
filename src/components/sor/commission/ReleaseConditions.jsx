@@ -2,13 +2,11 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { commissionService } from "../../../services/commissionService";
-import { manilaDayOf } from "@/lib/manilaDate.js";
 import StatusBadge from "../../StatusBadge";
 import { Button } from "../../ui/button";
 import { Input } from "../../ui/input";
-import { RELEASE_CONDITIONS, formatContractDate, missingLabel } from "./commissionView";
-
-const day = (at) => formatContractDate(manilaDayOf(at));
+import { RELEASE_CONDITIONS, formatContractDate, formatDay as day, missingLabel } from "./commissionView";
+import { refreshCommission } from "./refreshCommission";
 
 /** One Release Condition: where it stands, its tick or undo for those who may, and past undos. */
 function Condition({ opportunityId, condition }) {
@@ -28,9 +26,7 @@ function Condition({ opportunityId, condition }) {
       setCollectedOn("");
     },
     onError: (err) => toast.error(err.message),
-    onSettled: () => {
-      for (const key of ["commissionConditions", "commissionReadiness", "commissionReleases", "commissionRelease"]) queryClient.invalidateQueries({ queryKey: [key] });
-    },
+    onSettled: () => refreshCommission(queryClient, "conditions"),
   });
 
   return (
@@ -103,12 +99,13 @@ function Condition({ opportunityId, condition }) {
           >
             Undo tick
           </Button>
+          <p className="w-full text-right text-xs text-muted-foreground">Everyone who can open this SOR can read it.</p>
         </div>
       )}
 
       {condition.history?.map((h) => (
         <p key={h.undoneAt} className="text-xs text-muted-foreground">
-          {isApproval ? "Approved" : "Ticked"} by {h.by?.name} on {day(h.at)}, {isApproval ? "cleared" : "undone"} by {h.undoneBy?.name ?? "the system"} on {day(h.undoneAt)}: {h.reason}
+          {isApproval ? "Approved" : "Ticked"} by {h.by?.name} on {day(h.at)}, {isApproval ? "cleared" : "undone"} by {h.undoneBy?.name ?? "the system"} on {day(h.undoneAt)}{h.reason && `: ${h.reason}`}
         </p>
       ))}
     </li>
