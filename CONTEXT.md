@@ -1854,6 +1854,16 @@ _Avoid_: Transcription, Speech Result, Voice Text
 
 No audio is retained. A Dictation's audio exists only for the duration of the Dictation itself; there is no stored recording to play back, attach, review, or delete, and consequently no audio retention policy.
 
+### Yearly Record
+
+**Yearly record** (#1847, spec #1845):
+A copy of the records created in one year (Manila time), for filing away or handing
+over: one Excel file per module and a PDF of each approved or signed form
+(#1848), made by a Super Admin in Settings and kept in private storage. Making a year again replaces its files once the new set is
+complete. It removes nothing from the app and is not a backup: it cannot restore
+the app.
+_Avoid_: Backup, Archive, Export
+
 ### Bug Reports
 
 **Bug Report**:

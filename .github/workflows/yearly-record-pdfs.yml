@@ -1,0 +1,69 @@
+name: Yearly record PDFs
+
+# The PDF stage of a yearly record (#1848, spec #1845). A Super Admin presses Make yearly record; the
+# Excel files are made at once, and the record then waits for this job to print its signed forms in a
+# browser. Most hours nothing waits, and the job stops before installing anything.
+#
+# Repository secret: PROD_SUPABASE_SERVICE_ROLE_KEY. The key is only ever used to read, except for the
+# yearly record's own functions and bucket.
+# This repository is public, and so is this log: it prints totals only, and keeps no artifact, cache or
+# summary. By hand, or against another project: docs/runbooks/yearly-record-pdfs.md.
+#
+# Scheduled workflows run only from main.
+
+on:
+  schedule:
+    - cron: "23 * * * *" # hourly, off the busy first minutes
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: yearly-record-pdfs
+
+jobs:
+  pdfs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    env:
+      YEARLY_RECORD_SUPABASE_URL: https://epqmberwewztzbrkhhss.supabase.co
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: See whether a record is waiting
+        id: check
+        env:
+          YEARLY_RECORD_SERVICE_ROLE_KEY: ${{ secrets.PROD_SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/yearly-record/run.mjs check
+
+      - uses: pnpm/action-setup@v4
+        if: steps.check.outputs.waiting == 'true'
+        with:
+          version: 11
+
+      - name: Install dependencies
+        if: steps.check.outputs.waiting == 'true'
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Install the browser
+        if: steps.check.outputs.waiting == 'true'
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Make the PDFs
+        id: make
+        if: steps.check.outputs.waiting == 'true'
+        env:
+          YEARLY_RECORD_SERVICE_ROLE_KEY: ${{ secrets.PROD_SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/yearly-record/run.mjs run
+
+      # Said now, so the screen does not wait three hours for a job that could not be set up.
+      - name: Fail the waiting record when the job could not be set up
+        if: failure() && steps.check.outputs.waiting == 'true' && steps.make.conclusion == 'skipped'
+        env:
+          YEARLY_RECORD_SERVICE_ROLE_KEY: ${{ secrets.PROD_SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/yearly-record/run.mjs give-up

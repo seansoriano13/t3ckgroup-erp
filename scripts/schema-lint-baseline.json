@@ -97,6 +97,8 @@
     "_transmittal_precheck",
     "_transmittal_sync_links",
     "_transmittal_write_children",
+    "_yearly_record_failed",
+    "_yearly_record_job_run",
     "activity_can_file",
     "activity_needs_hr",
     "activity_settings_check",
@@ -200,6 +202,19 @@
     "transmittal_can_prepare",
     "transmittal_ipas_po_lines",
     "transmittal_pickable_po_lines",
-    "transmittal_stage_list_members"
+    "transmittal_stage_list_members",
+    "yearly_record_claim",
+    "yearly_record_excel_done",
+    "yearly_record_fail",
+    "yearly_record_file_done",
+    "yearly_record_files_removed",
+    "yearly_record_pdf_beat",
+    "yearly_record_pdf_claim",
+    "yearly_record_pdf_form",
+    "yearly_record_pdf_part",
+    "yearly_record_pdf_part_done",
+    "yearly_record_pdf_records",
+    "yearly_record_pdf_waiting",
+    "yearly_record_publish"
   ]
 }

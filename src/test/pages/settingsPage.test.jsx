@@ -107,6 +107,7 @@ describe("SettingsPage", () => {
       "Access",
       "Employee Groups",
       "Beta tags",
+      "Yearly record",
       "System Announcements",
     ]);
 
