@@ -83,8 +83,8 @@ describe("IPAS page: documents, the IPAS Status steps and the buyer facts", () =
 
   beforeEach(() => {
     counter = 48;
-    purchaser = makeEmployee({ name: "Buyer", has_purchasing_flow: true });
-    finance = makeEmployee({ name: "Fe", has_finance_flow: true });
+    purchaser = makeEmployee({ name: "Buyer", accessRights: { purchasing: "full" } });
+    finance = makeEmployee({ name: "Fe", accessRights: { finance: "full" } });
     options = seedIpasOptions((table, row) => db.seed(table, row));
     mockUser.current = purchaser;
     stubIpasRpcs({ actorId: purchaser.id });
@@ -524,7 +524,7 @@ describe("IPAS settings: document kinds and Item Locations", () => {
   let purchaser;
 
   beforeEach(() => {
-    purchaser = makeEmployee({ name: "Buyer", has_purchasing_flow: true });
+    purchaser = makeEmployee({ name: "Buyer", accessRights: { purchasing: "full" } });
     seedIpasOptions((table, row) => db.seed(table, row));
     mockUser.current = purchaser;
     stubIpasRpcs({ actorId: purchaser.id });

@@ -69,7 +69,7 @@ describe('template picker', () => {
   });
 
   it('lets HR remove a shared template and stop sharing their own', async () => {
-    mockUser = { id: 'hr', name: 'HR', is_hr: true };
+    mockUser = { id: 'hr', name: 'HR', accessRights: { hr: 'full' } };
     activityTemplateService.list.mockResolvedValue([tpl({ id: 't2', owner_id: 'hr', shared: true, name: 'All hands' })]);
     wrap(<ActivityTemplatePicker settings={DEFAULT_ACTIVITY_SETTINGS} meetingTypes={['ONSITE']} onApply={() => {}} />);
     await userEvent.click(await screen.findByRole('button', { name: /Use a template/ }));
@@ -105,7 +105,7 @@ describe('changing a template (story 35)', () => {
   });
 
   it('shows the rename button on a shared template to HR', async () => {
-    mockUser = { id: 'hr', name: 'HR', is_hr: true };
+    mockUser = { id: 'hr', name: 'HR', accessRights: { hr: 'full' } };
     activityTemplateService.list.mockResolvedValue([tpl({ id: 't2', owner_id: 'other', shared: true, name: 'All hands' })]);
     wrap(<ActivityTemplatePicker settings={DEFAULT_ACTIVITY_SETTINGS} meetingTypes={['ONSITE']} onApply={() => {}} />);
     await userEvent.click(await screen.findByRole('button', { name: /Use a template/ }));
@@ -167,7 +167,7 @@ describe('Save as template', () => {
   });
 
   it('offers sharing to HR only', async () => {
-    mockUser = { id: 'hr', is_hr: true };
+    mockUser = { id: 'hr', accessRights: { hr: 'full' } };
     wrap(<SaveAsTemplate draft={draft} />);
     await userEvent.click(screen.getByRole('button', { name: /Save as template/ }));
     expect(screen.getByText('Share with everyone')).toBeInTheDocument();

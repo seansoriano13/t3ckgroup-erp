@@ -6,8 +6,8 @@ describe("stageActionService", () => {
   let admin, regular, saleType, flow, stage;
 
   beforeEach(async () => {
-    admin = makeEmployee({ is_super_admin: true });
-    regular = makeEmployee({ is_super_admin: false });
+    admin = makeEmployee({ accessRights: { super_admin: "full" } });
+    regular = makeEmployee();
     saleType = makeSaleType();
     flow = makeSalesFlow({ sale_type_id: saleType.id, state: "draft" });
     stage = makeFlowStage({ flow_id: flow.id });

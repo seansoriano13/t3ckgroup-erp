@@ -4,60 +4,33 @@ import { getFilteredNavigationGroups, getFilteredQuickActions } from "@/constant
 import { canReadSorRegister, canRegisterSor, getPermissionContext } from "./permissions"
 import { tabsFor } from "./notificationMeta"
 
-/** Old switch column -> the right that gives it, as the engine copies them (#1831). */
-const RIGHT_OF = {
-  has_sales_flow: "sales",
-  has_retail_access: "retail",
-  has_bug_report_access: "bug_reports",
-  has_purchasing_flow: "purchasing",
-  has_finance_flow: "finance",
-  has_logistics_flow: "logistics",
-  has_task_flow: "task_flow",
-  can_manage_leaves: "leave_management",
-  can_edit_sales_flows: "flow_editor",
-  is_hr: "hr",
-  is_super_admin: "super_admin",
-}
-
 const person = (spec) => ({
   id: "p1",
   department: spec.department,
   subDepartment: spec.sub_department ?? null,
   isHead: !!spec.is_head,
+  accessRights: Object.fromEntries((spec.rights ?? []).map((right) => [right, "full"])),
 })
-const bySwitches = (spec) => ({
-  ...person(spec),
-  ...Object.fromEntries(Object.keys(RIGHT_OF).map((column) => [column, !!spec[column]])),
-})
-// No switch at all, so every answer has to come from the rights.
-const byRights = (spec) => ({
-  ...person(spec),
-  accessRights: Object.fromEntries(
-    Object.entries(RIGHT_OF)
-      .filter(([column]) => spec[column])
-      .map(([, right]) => [right, "full"]),
-  ),
-})
-
 const menus = (user) => ({
   navigation: getFilteredNavigationGroups(user).map((g) => [g.key, g.links.map((l) => l.link)]),
   quickActions: getFilteredQuickActions(user).map((g) => [g.category, g.items.map((i) => i.label)]),
 })
-const answers = (user) => {
-  const { user: _user, ...context } = getPermissionContext(user)
-  return context
-}
 
-describe("rights give what the old switches gave (#1839)", () => {
-  it.each(Object.entries(MOCK))("%s: same menus, quick actions and permissions", (_key, spec) => {
-    expect(menus(byRights(spec))).toEqual(menus(bySwitches(spec)))
-    expect(answers(byRights(spec))).toEqual(answers(bySwitches(spec)))
+describe("the rights alone decide (#1839, #1853)", () => {
+  // The switches left `employees`; a row or saved profile that still carries one gives nothing.
+  it.each(Object.entries(MOCK))("%s: an old switch adds nothing to their menus", (_key, spec) => {
+    const everySwitch = { is_super_admin: true, isSuperAdmin: true, is_hr: true, has_purchasing_flow: true, hasFinanceFlow: true }
+    expect(menus({ ...everySwitch, ...person(spec) })).toEqual(menus(person(spec)))
   })
 
-  it("the rights answer even where a switch says otherwise", () => {
-    const ctx = getPermissionContext({ accessRights: {}, has_purchasing_flow: true, isSuperAdmin: true })
-    expect(ctx.hasPurchasingFlow).toBe(false)
-    expect(ctx.isSuperAdmin).toBe(false)
+  it("gives the mock Super Admin, purchaser and plain employee different menus", () => {
+    const [boss, purchaser, plain] = ["super-admin", "purchaser", "plain"].map((key) => JSON.stringify(menus(person(MOCK[key]))))
+    expect(new Set([boss, purchaser, plain]).size).toBe(3)
+  })
+
+  it.each([undefined, null, {}])("a profile with rights %s holds nothing", (accessRights) => {
+    const ctx = getPermissionContext({ accessRights, hasSalesFlow: true, has_finance_flow: true, isHr: true })
+    expect(ctx).toMatchObject({ hasSalesFlow: false, canViewFinance: false, isHr: false, isSuperAdmin: false })
   })
 
   it.each([
@@ -70,12 +43,6 @@ describe("rights give what the old switches gave (#1839)", () => {
     expect(ctx[view]).toBe(true)
     expect(getPermissionContext({ accessRights: { [right]: "full" } })[view]).toBe(true)
     expect(getPermissionContext({ accessRights: {} })[view]).toBe(false)
-  })
-
-  // my_access() failed, or the profile was cached by the previous version.
-  it.each([undefined, null])("a profile with rights %s is answered from the switches", (accessRights) => {
-    const ctx = getPermissionContext({ accessRights, hasSalesFlow: true, has_finance_flow: true, isHr: true })
-    expect(ctx).toMatchObject({ hasSalesFlow: true, canViewFinance: true, isHr: true, isSuperAdmin: false })
   })
 })
 

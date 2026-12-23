@@ -28,7 +28,7 @@ describe("Tasks page on PageShell", () => {
     const me = makeEmployee({ name: "Ana Reyes", department: "IT" })
     const category = makeCategory({ category_id: "IT-01" })
     makeTask({ logged_by: me.id, category_id: category.category_id, task_description: "Replace the switch" })
-    authUser = { id: me.id, department: "IT", is_head: false, is_hr: false, isSuperAdmin: false }
+    authUser = { id: me.id, department: "IT", is_head: false }
   })
 
   it("opens as a table, with the card grid one toggle away", async () => {
@@ -61,7 +61,7 @@ describe("Tasks page HR landing", () => {
   beforeEach(() => {
     localStorage.clear()
     const hr = makeEmployee({ name: "Hana HR", department: "HR" })
-    authUser = { id: hr.id, department: "HR", is_head: false, is_hr: true, isSuperAdmin: false }
+    authUser = { id: hr.id, department: "HR", is_head: false, accessRights: { hr: "full" } }
   })
 
   it("opens HR on My Tasks, also when a saved default holds an empty employee scope", async () => {
@@ -75,7 +75,7 @@ describe("Tasks page HR landing", () => {
 describe("Group Tasks page on PageShell", () => {
   beforeEach(() => {
     localStorage.clear()
-    authUser = { id: "user-9", name: "Ana Reyes", is_head: true, is_hr: false, isSuperAdmin: false }
+    authUser = { id: "user-9", name: "Ana Reyes", is_head: true }
   })
 
   it("puts the main action in the header and keeps the one-line filter bar", async () => {

@@ -164,3 +164,13 @@ rate — anything the app requires to exist — belongs in an idempotent `insert
 inside a migration, so it reaches staging and production through the same
 reviewed path as a schema change. There is no longer a script that writes
 such rows straight to a live project with the anon key.
+
+## Migrations that wait for a later release
+
+A migration that takes something away from people with an older copy of the app open is on `staging`
+as soon as it is merged, but must not go to prod with the release that stops using that thing. Leave
+its file out of the release branch, and tick it off here once prod has it.
+
+- [ ] `20270130110000_1853_remove_switches.sql` drops the old access switches. It waits for a later
+  release than the one that carries the app of #1853 and `20270130100000`, so everyone has reloaded
+  first. That release also runs `20270130100000` before its app goes live. See ADR 0064.

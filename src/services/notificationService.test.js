@@ -310,7 +310,7 @@ describe("notificationService", () => {
     })
 
     it("sends one notification even to someone holding two of the roles", async () => {
-      const both = makeEmployee({ name: "HR Boss", is_hr: true, is_super_admin: true })
+      const both = makeEmployee({ name: "HR Boss", accessRights: { hr: "full", super_admin: "full" } })
 
       await notificationService.broadcastToRole(["HR", "SUPER_ADMIN"], {
         type: "NEW_TASK_SUBMITTED",

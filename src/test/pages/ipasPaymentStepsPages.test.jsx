@@ -61,7 +61,7 @@ describe("IPAS payment steps (spec #1205)", () => {
     counter = 48;
     localStorage.clear();
     stubRoomyScreen();
-    purchaser = makeEmployee({ name: "Buyer", call_sign: "1001", has_purchasing_flow: true });
+    purchaser = makeEmployee({ name: "Buyer", call_sign: "1001", accessRights: { purchasing: "full" } });
     mockUser.current = purchaser;
     stubIpasRpcs({ actorId: purchaser.id });
   });

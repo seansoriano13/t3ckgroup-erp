@@ -115,7 +115,7 @@ vi.mock("../../services/employeeService", () => ({
 
 vi.mock("../../context/AuthContext", () => ({
   useAuth: () => ({
-    user: { id: "user-1", name: "Alice", isSuperAdmin: true, is_super_admin: true, is_hr: true },
+    user: { id: "user-1", name: "Alice", accessRights: { super_admin: "full", hr: "full" } },
   }),
 }));
 

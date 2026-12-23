@@ -10,7 +10,7 @@ import SorModalHeader from "./SorModalHeader"
 import { opportunityService } from "../../../services/opportunityService"
 import { salesFlowService } from "../../../services/salesFlowService"
 
-let authUser = { id: "mover", isSuperAdmin: true }
+let authUser = { id: "mover", accessRights: { super_admin: "full" } }
 vi.mock("../../../context/AuthContext", () => ({ useAuth: () => ({ user: authUser }) }))
 
 const stages = [
@@ -91,7 +91,7 @@ describe("Delete SOR question", () => {
 
   it("←/→ do not step to another SOR while it is open, and it deletes the SOR it asked about", async () => {
     stubRpc("sor_can_edit_opportunity", () => true)
-    authUser = { id: makeEmployee().id, isSuperAdmin: true }
+    authUser = { id: makeEmployee().id, accessRights: { super_admin: "full" } }
     const deal = makeOpportunity({ status: "QUALIFIED", sales_reference: "S01234" })
     const onNavigate = vi.fn()
     const remove = vi.spyOn(opportunityService, "deleteOpportunity").mockResolvedValue({})

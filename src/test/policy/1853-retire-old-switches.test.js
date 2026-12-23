@@ -8,6 +8,8 @@ import { createClient } from "@supabase/supabase-js"
 import { API_URL, ANON_KEY, serviceClient, sql } from "./support/stack.js"
 import { FIXTURE_DOMAIN, CAST_PASSWORD, anonymousClient } from "./support/cast.js"
 import { tryUpdate, RLS_VIOLATION } from "./support/access.js"
+import { setStartingGroups } from "../../../scripts/lib/accessGroups.mjs"
+import { inSuperAdminGroup } from "../../../supabase/functions/_shared/superAdminGroup.ts"
 
 const PEOPLE = {
     admin: { is_super_admin: true },
@@ -143,6 +145,37 @@ describe("the role switcher", () => {
         }
         expect(await mine("plain")).toEqual({})
         expect((await anonymousClient().rpc("access_simulate", { p_hr: true, p_super_admin: true })).error?.code).toBe(RLS_VIOLATION)
+    })
+})
+
+describe("the scripts that make test people", () => {
+    const mine = async (who) => (await clients[who].rpc("my_access")).data
+
+    it("put a person in exactly the starting groups named", async () => {
+        await setStartingGroups(sql(), ids.plain, ["sales", "finance"])
+        expect(await mine("plain")).toEqual({ sales: "full", finance: "full" })
+        await setStartingGroups(sql(), ids.plain, ["sales"])
+        expect(await mine("plain")).toEqual({ sales: "full" })
+        await setStartingGroups(sql(), ids.plain)
+        expect(await mine("plain")).toEqual({})
+    })
+
+    it("refuse a right that has no starting group", async () => {
+        await expect(setStartingGroups(sql(), ids.plain, ["salse"])).rejects.toThrow("salse")
+    })
+})
+
+describe("issuing a password (manage-employee-password)", () => {
+    it("knows a Super Admin by their groups, deleted or not", async () => {
+        const isGuarded = (who) => inSuperAdminGroup(serviceClient(), ids[who])
+        expect([await isGuarded("boss"), await isGuarded("hr"), await isGuarded("plain")]).toEqual([true, false, false])
+        await serviceClient().from("employees").update({ is_deleted: true }).eq("id", ids.boss).throwOnError()
+        expect(await isGuarded("boss")).toBe(true)
+        await serviceClient().from("employees").update({ is_deleted: false }).eq("id", ids.boss).throwOnError()
+    })
+
+    it("fails rather than answering no when the groups cannot be read", async () => {
+        await expect(inSuperAdminGroup(anonymousClient(), ids.boss)).rejects.toThrow("could not be read")
     })
 })
 

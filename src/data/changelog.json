@@ -1,6 +1,16 @@
 [
     {
         "date": "2026-12-23",
+        "time": "19:30",
+        "title": "Access Groups are now the only place access comes from",
+        "version": "1.106.0",
+        "changes": [
+            "What you can open and change stays the same. It now comes from your Access Groups alone; the old access switches behind each employee are gone.",
+            "If a screen you had open looks different from usual, reload the page once."
+        ]
+    },
+    {
+        "date": "2026-12-23",
         "time": "15:45",
         "title": "Supplier Accreditation",
         "version": "1.105.0",

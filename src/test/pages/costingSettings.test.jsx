@@ -41,7 +41,7 @@ describe("S0 Evaluation settings", () => {
   });
 
   it("shows Finance access the Rates and nothing else", async () => {
-    mockUser.current = makeEmployee({ name: "Finance Person", has_finance_flow: true });
+    mockUser.current = makeEmployee({ name: "Finance Person", accessRights: { finance: "full" } });
     renderCosting();
 
     const rates = await screen.findByTestId("costing-rates");
@@ -60,7 +60,7 @@ describe("S0 Evaluation settings", () => {
   });
 
   it("saves a changed rate for Finance access", async () => {
-    mockUser.current = makeEmployee({ name: "Finance Person", has_finance_flow: true });
+    mockUser.current = makeEmployee({ name: "Finance Person", accessRights: { finance: "full" } });
     renderCosting();
     const user = setupUser();
 
@@ -75,7 +75,7 @@ describe("S0 Evaluation settings", () => {
   });
 
   it("does not save a rate that is not a percentage", async () => {
-    mockUser.current = makeEmployee({ name: "Finance Person", has_finance_flow: true });
+    mockUser.current = makeEmployee({ name: "Finance Person", accessRights: { finance: "full" } });
     renderCosting();
     const user = setupUser();
 

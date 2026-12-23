@@ -60,7 +60,7 @@ describe("Approval Center, All", () => {
   })
 
   it("opens on My team for a Super Admin; System-wide lists the rest", async () => {
-    auth.user = { ...grace, isRequestApprover: true, isSuperAdmin: true }
+    auth.user = { ...grace, isRequestApprover: true, accessRights: { super_admin: "full" } }
     stubApprovalEngineRpcs({ actorId: grace.id, asked: (r) => r.title === "Mine" })
     seedRequest({ title: "Mine" })
     seedRequest({ title: "Another head's" })
@@ -72,7 +72,7 @@ describe("Approval Center, All", () => {
   })
 
   it("opens a notification's record that is outside My team", async () => {
-    auth.user = { ...grace, isRequestApprover: true, isSuperAdmin: true }
+    auth.user = { ...grace, isRequestApprover: true, accessRights: { super_admin: "full" } }
     stubApprovalEngineRpcs({ actorId: grace.id, asked: () => false })
     const chairs = seedRequest({ title: "Chairs" })
     renderAll(`/approvals/all?record=${chairs.id}`)

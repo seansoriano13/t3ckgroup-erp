@@ -25,7 +25,7 @@ beforeEach(() => {
   localStorage.clear()
   calls = []
   access = { invite: true, open: [1, 3], review: [1, 3] }
-  const buyer = makeEmployee({ name: "Pia Buyer", department: "OPERATIONS", has_purchasing_flow: true })
+  const buyer = makeEmployee({ name: "Pia Buyer", department: "OPERATIONS", accessRights: { purchasing: "full" } })
   auth.user = buyer
   const invite = db.seed("accreditation_invites", {
     company_name: "Harbor Trading",

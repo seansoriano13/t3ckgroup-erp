@@ -45,7 +45,7 @@ const rulesOf = async () => {
 
 describe("Settings > Purchasing: Ageing rules", () => {
   beforeEach(() => {
-    mockUser.current = makeEmployee({ name: "Buyer", has_purchasing_flow: true });
+    mockUser.current = makeEmployee({ name: "Buyer", accessRights: { purchasing: "full" } });
   });
 
   it("shows every step with a blank days field, and the hint", async () => {

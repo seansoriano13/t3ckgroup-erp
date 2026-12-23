@@ -32,12 +32,12 @@ describe('Activity Status rules', () => {
     expect(canSetActivityStatus({ ...on, user: { id: 'filer' } })).toBe(true);
     expect(canSetActivityStatus({ ...on, user: { id: 'lead' } })).toBe(true);
     expect(canSetActivityStatus({ ...on, user: { id: 'p1' } })).toBe(true);
-    expect(canSetActivityStatus({ ...on, user: { id: 'hr', is_hr: true } })).toBe(true);
-    expect(canSetActivityStatus({ ...on, user: { id: 'boss', is_super_admin: true } })).toBe(true);
+    expect(canSetActivityStatus({ ...on, user: { id: 'hr', accessRights: { hr: 'full' } } })).toBe(true);
+    expect(canSetActivityStatus({ ...on, user: { id: 'boss', accessRights: { super_admin: 'full' } } })).toBe(true);
     expect(canSetActivityStatus({ ...on, user: { id: 'someone' } })).toBe(false);
     expect(canSetActivityStatus({ ...on, stage: 'PENDING_HR', user: { id: 'filer' } })).toBe(true);
     expect(canSetActivityStatus({ ...on, stage: 'CANCELLED', user: { id: 'filer' } })).toBe(false);
-    expect(canSetActivityStatus({ ...on, stage: 'DECLINED', user: { id: 'hr', is_hr: true } })).toBe(false);
+    expect(canSetActivityStatus({ ...on, stage: 'DECLINED', user: { id: 'hr', accessRights: { hr: 'full' } } })).toBe(false);
   });
 
   it('says how many people heard about it', () => {

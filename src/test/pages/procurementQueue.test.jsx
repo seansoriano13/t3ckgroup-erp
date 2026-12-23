@@ -66,10 +66,10 @@ async function pickBuyer(user, from, option) {
 }
 
 beforeEach(() => {
-  me = makeEmployee({ name: "Pia Buyer", department: "OPERATIONS", has_purchasing_flow: true })
-  colleague = makeEmployee({ name: "Ben Cruz", department: "OPERATIONS", has_purchasing_flow: true })
+  me = makeEmployee({ name: "Pia Buyer", department: "OPERATIONS", accessRights: { purchasing: "full" } })
+  colleague = makeEmployee({ name: "Ben Cruz", department: "OPERATIONS", accessRights: { purchasing: "full" } })
   salesperson = makeEmployee({ name: "Ana Reyes", department: "SALES" })
-  authUser = { id: me.id, name: me.name, has_purchasing_flow: true }
+  authUser = { id: me.id, name: me.name, accessRights: { purchasing: "full" } }
 
   unassigned = request({ ref: "S01001", title: "Harbour lights", items: [["Floodlight", "not_checked"]] })
   request({ ref: "S01002", title: "Bridge rails", buyer: colleague.id, items: [["Rail", "purchased"]] })

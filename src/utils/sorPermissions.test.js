@@ -11,7 +11,7 @@ describe('canRemoveParticipant', () => {
 
   it('allows the deal owner and super admins only', () => {
     expect(canRemoveParticipant({ id: 'user-owner' }, sor)).toBe(true);
-    expect(canRemoveParticipant({ id: 'x', isSuperAdmin: true }, sor)).toBe(true);
+    expect(canRemoveParticipant({ id: 'x', accessRights: { super_admin: 'full' } }, sor)).toBe(true);
     expect(canRemoveParticipant({ id: 'x', isHead: true }, sor)).toBe(false);
   });
 });

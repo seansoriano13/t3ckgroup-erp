@@ -1,28 +1,29 @@
-import { ACCESS_SWITCHES } from '../../constants/accessSwitches.js'
-
 /**
  * #1839 (spec #1830): the app asks the access engine, so no file reads an old
- * access switch. Ask `getPermissionContext` (utils/permissions.js) about the
+ * access switch. The columns left `employees` in #1853, so a name here would
+ * break a read or quietly answer no. Ask `getPermissionContext` (utils/permissions.js) about the
  * signed-in person and utils/personAccess.js about anyone else.
  *
  * Two shapes are refused: a switch column named anywhere (identifier, key or
  * string, so selects and filters too), and a camelCase switch read off anything
  * that is not a permission context (`user.isHr`, `const { isHr } = user`).
  */
-const COLUMNS = Object.values(ACCESS_SWITCHES).map((s) => s.column)
-const FIELDS = new Set(Object.values(ACCESS_SWITCHES).map((s) => s.field))
+const COLUMNS = [
+  'has_sales_flow', 'has_retail_access', 'has_bug_report_access', 'has_purchasing_flow', 'has_finance_flow',
+  'has_logistics_flow', 'has_task_flow', 'can_manage_leaves', 'can_edit_sales_flows', 'is_hr', 'is_super_admin',
+]
+const FIELDS = new Set([
+  'hasSalesFlow', 'hasRetailAccess', 'hasBugReportAccess', 'hasPurchasingFlow', 'hasFinanceFlow',
+  'hasLogisticsFlow', 'hasTaskFlow', 'canManageLeaves', 'canEditSalesFlows', 'isHr', 'isSuperAdmin',
+])
 // `has_retail_access` is a column; a longer word holding it (an RPC name) is not.
 const COLUMN = new RegExp(`(?<![A-Za-z0-9_])(${COLUMNS.join('|')})(?![A-Za-z0-9_])`)
 /** What a permission context (the helper's answer) is called. */
 const CONTEXT_NAME = /(ctx|context|perms|permissions|access|roles)$/i
 
-/** The files that are the engine's own side, each with why it names a switch. */
+/** The files that may name a switch, each with why. */
 export const EXCEPTIONS = {
   'src/lib/linting/no-access-switches.js': 'this rule names what it refuses',
-  'src/constants/accessSwitches.js': 'the one list of the switches, for the helper, the group preview and this rule',
-  'src/utils/personAccess.js': "the questions asked about other people's rows",
-  'src/services/employeeService.js': 'maps the employee row and writes it for the employee form',
-  'src/components/RoleSwitcher.jsx': "writes the role simulator's switches, which the database copies into groups",
 }
 
 export const DISABLE_MESSAGE =

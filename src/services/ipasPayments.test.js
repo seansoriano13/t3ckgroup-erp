@@ -49,8 +49,8 @@ describe("ipasService: payments, charges and Landed Cost", () => {
   let buyer, finance, options
 
   beforeEach(() => {
-    buyer = makeEmployee({ name: "Buyer", department: "OPERATIONS", has_purchasing_flow: true })
-    finance = makeEmployee({ name: "Fe", department: "FINANCE", has_finance_flow: true })
+    buyer = makeEmployee({ name: "Buyer", department: "OPERATIONS", accessRights: { purchasing: "full" } })
+    finance = makeEmployee({ name: "Fe", department: "FINANCE", accessRights: { finance: "full" } })
     options = seedIpasOptions((table, row) => db.seed(table, row))
     stubIpasRpcs({ actorId: buyer.id })
   })

@@ -25,7 +25,7 @@ vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ user: authUser }) })
 function seedTask() {
   const category = makeCategory({ category_id: "IT-01" })
   const owner = makeEmployee({ name: "Ana Reyes" })
-  authUser = { id: owner.id, is_head: false, is_hr: false, isSuperAdmin: false }
+  authUser = { id: owner.id, is_head: false }
   return makeTask({ logged_by: owner.id, category_id: category.category_id, task_description: "Replace the office switch" })
 }
 

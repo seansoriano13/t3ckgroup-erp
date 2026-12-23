@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { supabase } from "../lib/supabase";
 import { getPermissionContext } from "../utils/permissions";
-import { SUPER_ADMIN_COLUMN, HEADS_AND_SUPER_ADMINS_FILTER, nonSuperAdminsAndSelfFilter } from "../utils/personAccess";
+import { ACCESS_COLUMN, isHeadOrSuperAdminRow, isSuperAdminRow } from "../utils/personAccess";
 
 export function useLogTaskData(isOpen, user) {
   const [categories, setCategories] = useState([]);
@@ -27,36 +27,34 @@ export function useLogTaskData(isOpen, user) {
         const userSubDept = user.sub_department || user.subDepartment;
         let empQuery = supabase
           .from("employees")
-          .select(`id, name, department, sub_department, ${SUPER_ADMIN_COLUMN}`)
+          .select(`id, name, department, sub_department, ${ACCESS_COLUMN}`)
           .neq("is_deleted", true);
 
-        if (isSuperAdmin) {
-          empQuery = empQuery.or(
-            nonSuperAdminsAndSelfFilter(user.id),
-          );
-        } else if (!isHr && isHead) {
+        if (!isSuperAdmin && !isHr && isHead) {
           if (userSubDept)
             empQuery = empQuery.eq("sub_department", userSubDept);
           else empQuery = empQuery.eq("department", user.department);
-        } else if (!isHr && !isHead) {
+        } else if (!isSuperAdmin && !isHr) {
           empQuery = empQuery.eq("id", user.id);
         }
 
         const { data: empData, error: empError } = await empQuery.order("name");
         if (empError) console.error("Employee Fetch Error:", empError);
-        else if (empData) setEmployees(empData);
+        else if (empData) {
+          // A Super Admin logs for everyone but the other Super Admins.
+          setEmployees(isSuperAdmin ? empData.filter((e) => e.id === user.id || !isSuperAdminRow(e)) : empData);
+        }
 
         const { data: headsData } = await supabase
           .from("employees")
           .select(
-            `id, name, department, sub_department, is_head, ${SUPER_ADMIN_COLUMN}`,
+            `id, name, department, sub_department, is_head, ${ACCESS_COLUMN}`,
           )
-          .or(HEADS_AND_SUPER_ADMINS_FILTER)
           .neq("is_deleted", true)
           .order("name");
 
         if (headsData) {
-          setAvailableHeads(headsData);
+          setAvailableHeads(headsData.filter(isHeadOrSuperAdminRow));
         }
       } catch (err) {
         console.error("Unexpected error fetching dropdowns:", err);

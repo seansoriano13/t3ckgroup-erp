@@ -139,7 +139,7 @@ describe("ApplyLeaveModal", () => {
     })
 
     it("names the Employee on File for Employee", async () => {
-      mockUser.current = { id: makeEmployee({ name: "HR Manager", is_hr: true }).id, name: "HR Manager" }
+      mockUser.current = { id: makeEmployee({ name: "HR Manager", accessRights: { hr: "full" } }).id, name: "HR Manager" }
       open({ showEmployeeSelector: true })
       const user = setupUser()
 
@@ -597,14 +597,14 @@ describe("ApplyLeaveModal", () => {
     let targetHead
 
     beforeEach(() => {
-      hrOfficer = makeEmployee({ name: "HR Manager", is_hr: true })
+      hrOfficer = makeEmployee({ name: "HR Manager", accessRights: { hr: "full" } })
       targetEmployee = makeEmployee({ name: "Alice Worker" })
       // The Department Head field is required (issue #137); a head matching
       // the target employee's department lets the field be filled. Named
       // distinctly from the top-level describe's own seeded head, since both
       // beforeEach hooks stack and both heads land in the same employee pool.
       targetHead = makeHead({ name: "Alice's Dept Head", department: targetEmployee.department })
-      mockUser.current = { id: hrOfficer.id, name: hrOfficer.name, isHr: true }
+      mockUser.current = { id: hrOfficer.id, name: hrOfficer.name, accessRights: { hr: "full" } }
     })
 
     const openForHr = () => open({ showEmployeeSelector: true })
@@ -620,7 +620,7 @@ describe("ApplyLeaveModal", () => {
     })
 
     it("does not offer 'Record as absent' to a leave manager who is not HR", async () => {
-      mockUser.current = { id: hrOfficer.id, name: hrOfficer.name, isHr: false, canManageLeaves: true }
+      mockUser.current = { id: hrOfficer.id, name: hrOfficer.name, accessRights: { leave_management: "full" } }
       openForHr()
       const user = setupUser()
       await user.click(screen.getByRole("tab", { name: /^leave$/i }))

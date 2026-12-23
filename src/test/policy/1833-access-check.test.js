@@ -10,7 +10,7 @@ import pg from "pg"
 import { it, expect, beforeAll } from "vitest"
 import { DB_URL, serviceClient, sql } from "./support/stack.js"
 import { CAST, ensureCastLoaded } from "./support/cast.js"
-import { compareRuns, mismatches, RIGHTS } from "../../../scripts/lib/accessCheck.mjs"
+import { compareRuns, RIGHTS } from "../../../scripts/lib/accessCheck.mjs"
 import { takeRun } from "../../../scripts/lib/accessRun.mjs"
 
 const PEOPLE = ["ordinary", "finance", "hr", "superAdmin"]
@@ -44,8 +44,8 @@ it("covers every active person, every right and every table with access rules", 
       .map(([table, t]) => `${table} ${t.read}`),
   )
   expect([...new Set(failed)]).toEqual([])
-  expect(mismatches(before)).toEqual([])
-  expect(of(before, "finance").rights.finance).toEqual({ switch: true, engine: "full" })
+  expect(of(before, "finance").rights.finance).toBe("full")
+  expect(of(before, "ordinary").rights.finance).toBe("none")
 })
 
 it("says about update and delete what a real write does", async () => {

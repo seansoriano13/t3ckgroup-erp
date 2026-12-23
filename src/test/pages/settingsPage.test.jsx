@@ -81,7 +81,7 @@ describe("SettingsPage", () => {
   });
 
   it("shows Purchasing access General and Purchasing, with the option lists but no sign-off lists", async () => {
-    mockUser.current = makeEmployee({ name: "Buyer", has_purchasing_flow: true });
+    mockUser.current = makeEmployee({ name: "Buyer", accessRights: { purchasing: "full" } });
     renderAt("/settings?tab=purchasing");
 
     expect(await screen.findByRole("tab", { name: "Payment methods", hidden: true })).toBeInTheDocument();

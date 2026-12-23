@@ -407,8 +407,8 @@ async function seed({ apply }) {
     console.log(`2. Plan: ${planned.length} requests, ${planned.filter((p) => p.persona === "bought").length} of them built on real P0s.`)
 
     const { rows: purchasing } = await c.query(
-      `select id from employees where not coalesce(is_deleted,false) and has_purchasing_flow and sub_department = 'PURCHASING' and email not like '%mock%' order by (email = 'cjay@demo') desc, name`)
-    const { rows: sales } = await c.query("select id from employees where not coalesce(is_deleted,false) and has_sales_flow and not has_purchasing_flow and email not like '%mock%' limit 12")
+      `select id from employees where public._employee_has_access(id, 'purchasing') and sub_department = 'PURCHASING' and email not like '%mock%' order by (email = 'cjay@demo') desc, name`)
+    const { rows: sales } = await c.query("select id from employees where public._employee_has_access(id, 'sales') and not public._employee_has_access(id, 'purchasing') and email not like '%mock%' limit 12")
     if (!purchasing.length || !sales.length) throw new Error("No Purchasing or Sales staff found.")
     const staff = { purchasing: purchasing.map((e) => e.id), sales: sales.map((e) => e.id) }
 

@@ -18,7 +18,7 @@ function renderAt(user) {
 
 describe("HR Verification old link (#1321)", () => {
   it("sends HR on to Task Approvals", () => {
-    renderAt({ id: "hr", isHr: true });
+    renderAt({ id: "hr", accessRights: { hr: "full" } });
     expect(screen.getByText("Task Approvals")).toBeInTheDocument();
   });
 

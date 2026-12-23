@@ -57,7 +57,7 @@ vi.mock("react-hot-toast", () => ({
 }));
 
 // Mutable so one test can make the registrant someone off the employee list.
-const authUser = { id: OWNER_ID, isSuperAdmin: false };
+const authUser = { id: OWNER_ID };
 vi.mock("../../context/AuthContext", () => ({
   useAuth: () => ({ user: authUser }),
 }));

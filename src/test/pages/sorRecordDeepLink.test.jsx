@@ -109,7 +109,7 @@ function CloseRecordButton() {
 
 describe("SOR register addresses", () => {
   beforeEach(() => {
-    mockUser.current = makeEmployee({ name: "Link Opener", is_super_admin: true });
+    mockUser.current = makeEmployee({ name: "Link Opener", accessRights: { super_admin: "full" } });
     sessionStorage.clear();
     localStorage.clear();
     vi.clearAllMocks();

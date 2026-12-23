@@ -1,19 +1,19 @@
 // Pure helpers for scripts/access-check.mjs: where a run may point, how Postgres
 // combines a table's policies, and how two runs are compared (#1833).
 
-/** Right key -> [old switch column on employees, plain name]. */
+/** Right key -> plain name. */
 export const RIGHTS = {
-  sales: ["has_sales_flow", "Sales"],
-  retail: ["has_retail_access", "Retail"],
-  bug_reports: ["has_bug_report_access", "Bug Reports"],
-  purchasing: ["has_purchasing_flow", "Purchasing"],
-  finance: ["has_finance_flow", "Finance"],
-  logistics: ["has_logistics_flow", "Logistics"],
-  task_flow: ["has_task_flow", "Task Flow"],
-  leave_management: ["can_manage_leaves", "Leave management"],
-  flow_editor: ["can_edit_sales_flows", "Flow editor"],
-  hr: ["is_hr", "HR"],
-  super_admin: ["is_super_admin", "Super Admin"],
+  sales: "Sales",
+  retail: "Retail",
+  bug_reports: "Bug Reports",
+  purchasing: "Purchasing",
+  finance: "Finance",
+  logistics: "Logistics",
+  task_flow: "Task Flow",
+  leave_management: "Leave management",
+  flow_editor: "Flow editor",
+  hr: "HR",
+  super_admin: "Super Admin",
 }
 
 const LOOPBACK = /^(127\.0\.0\.1|localhost)$/
@@ -62,30 +62,8 @@ export function callOnce(expression, helpers) {
   )
 }
 
-/** "full", "view" or "none": the engine's answer where there is one, else the switch. */
-export function answer(right) {
-  return right?.engine ?? (right?.switch ? "full" : "none")
-}
-
 const LEVEL = { full: "Full access", view: "View only", none: "no access" }
-const rightName = (key) => RIGHTS[key]?.[1] ?? key
-
-/** Rights where one run's old switch and engine do not agree. */
-export function mismatches(run) {
-  const found = []
-  for (const person of run.people) {
-    for (const [key, right] of Object.entries(person.rights)) {
-      if (right.engine === null || right.switch === null) continue
-      if ((right.engine === "full") === right.switch) continue
-      found.push({
-        person: person.name,
-        subject: key,
-        text: `${person.name}, ${rightName(key)}: the old switch is ${right.switch ? "on" : "off"}, the engine says ${LEVEL[right.engine]}.`,
-      })
-    }
-  }
-  return found
-}
+const rightName = (key) => RIGHTS[key] ?? key
 
 const OPERATIONS = { read: "rows they can read", insert: "can add rows", update: "rows they can change", delete: "rows they can delete" }
 const shown = (value) => (value === true ? "yes" : value === false ? "no" : String(value))
@@ -118,13 +96,9 @@ export function compareRuns(before, after) {
     seen.add(old.id)
 
     for (const key of new Set([...Object.keys(old.rights), ...Object.keys(now.rights)])) {
-      const a = old.rights[key]
-      const b = now.rights[key]
-      if (answer(a) !== answer(b)) {
-        add(old.name, key, `${old.name}, ${rightName(key)}: was ${LEVEL[answer(a)]}, now ${LEVEL[answer(b)]}.`)
-      } else if (Boolean(a?.switch) !== Boolean(b?.switch)) {
-        add(old.name, key, `${old.name}, ${rightName(key)} (old switch): was ${a?.switch ? "on" : "off"}, now ${b?.switch ? "on" : "off"}.`)
-      }
+      const a = old.rights[key] ?? "none"
+      const b = now.rights[key] ?? "none"
+      if (a !== b) add(old.name, key, `${old.name}, ${rightName(key)}: was ${LEVEL[a]}, now ${LEVEL[b]}.`)
     }
 
     for (const table of tables) {

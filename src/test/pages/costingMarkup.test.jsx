@@ -21,7 +21,7 @@ vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ user: authUser }) })
 
 function openDesk(deal) {
   const owner = makeEmployee();
-  authUser = { id: owner.id, isSuperAdmin: true };
+  authUser = { id: owner.id, accessRights: { super_admin: "full" } };
   return renderCostingDesk(deal);
 }
 

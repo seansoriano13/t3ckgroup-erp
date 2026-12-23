@@ -28,13 +28,13 @@ describe("HrRedirect", () => {
   }
 
   it("redirects HR user to /hr/management", () => {
-    const user = { id: "hr1", isHr: true };
+    const user = { id: "hr1", accessRights: { hr: "full" } };
     renderRedirect(user);
     expect(screen.getByText("HR Employee Directory")).toBeInTheDocument();
   });
 
   it("redirects Super Admin to /hr/management", () => {
-    const user = { id: "sa1", isSuperAdmin: true };
+    const user = { id: "sa1", accessRights: { super_admin: "full" } };
     renderRedirect(user);
     expect(screen.getByText("HR Employee Directory")).toBeInTheDocument();
   });
@@ -43,13 +43,13 @@ describe("HrRedirect", () => {
   // the nav already sends these users to Offsets & Leaves, and the route
   // itself admits them, so landing here should not bounce them to "/".
   it("redirects a leave manager to /hr/offsets", () => {
-    const user = { id: "lm1", isHr: false, isSuperAdmin: false, canManageLeaves: true };
+    const user = { id: "lm1", accessRights: { leave_management: "full" } };
     renderRedirect(user);
     expect(screen.getByText("Offsets & Leaves")).toBeInTheDocument();
   });
 
   it("redirects unauthorized user to /", () => {
-    const user = { id: "u1", isHr: false, isSuperAdmin: false };
+    const user = { id: "u1" };
     renderRedirect(user);
     expect(screen.getByText("Dashboard Root")).toBeInTheDocument();
   });

@@ -17,10 +17,11 @@ new RuleTester({ languageOptions: { ecmaVersion: 'latest', sourceType: 'module' 
     'function Panel({ isSuperAdmin }) { return isSuperAdmin }',
     'const ok = entry.authorIsHr',
     'await supabase.rpc("has_retail_access_rule")',
-    { code: 'const ok = user.is_hr', filename: 'src/utils/personAccess.js' },
+    { code: 'const ok = user.is_hr', filename: 'src/lib/linting/no-access-switches.js' },
   ],
   invalid: [
     { code: 'const ok = user.is_hr', errors: [column] },
+    { code: 'const ok = user.is_hr', filename: 'src/utils/personAccess.js', errors: [column] },
     { code: 'const ok = user?.isSuperAdmin', errors: [field] },
     { code: 'const ok = e["hasFinanceFlow"]', errors: [field] },
     { code: 'const { isHr } = user', errors: [field] },

@@ -47,7 +47,7 @@ function retailOrder(overrides = {}) {
 // this checks the screen is wired to it.
 describe("Retail page filters", () => {
   beforeEach(() => {
-    mockUser.current = makeEmployee({ name: "Sean", is_super_admin: true });
+    mockUser.current = makeEmployee({ name: "Sean", accessRights: { super_admin: "full" } });
   });
 
   // The first render pays for loading the chart library, which is slow on a busy machine.

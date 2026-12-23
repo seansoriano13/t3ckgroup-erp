@@ -120,7 +120,7 @@ describe("Profile on PageShell", () => {
     expect(screen.queryByText(mockUser.current.id)).toBeNull();
     view.unmount();
 
-    mockUser.current = { ...mockUser.current, isSuperAdmin: true };
+    mockUser.current = { ...mockUser.current, accessRights: { super_admin: "full" } };
     renderProfile();
     expect(await screen.findByText("System ID")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Copy ID" })).toBeInTheDocument();

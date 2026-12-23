@@ -74,7 +74,7 @@ describe("the Technical list", () => {
       row({ opportunity_id: "bad", sor_code: "SOR-2", project_title: "All judged", rows_total: 2, rows_judged: 2, rows_deviates: 1, compliance: "deviates" }),
       row({ opportunity_id: "good", sor_code: "SOR-3", project_title: "Clean", rows_total: 2, rows_judged: 2, rows_deviates: 0, compliance: "complies" }),
     ]);
-    const user = mount({ id: "s1", is_super_admin: true });
+    const user = mount({ id: "s1", accessRights: { super_admin: "full" } });
     await user.click(await screen.findByRole("tab", { name: /^All/ }));
     const byTitle = (title) => shown().find((r) => within(r).queryByText(title));
 

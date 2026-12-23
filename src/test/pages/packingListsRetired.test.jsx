@@ -7,7 +7,7 @@ import PackingListRetiredRecordPage from "@/pages/purchasing/packing-lists/[id]"
 import { renderWithProviders } from "@/test/support";
 
 vi.mock("@/context/AuthContext", () => ({
-  useAuth: () => ({ user: { id: "u-me", name: "Pat", has_purchasing_flow: true }, isAuthLoading: false }),
+  useAuth: () => ({ user: { id: "u-me", name: "Pat", accessRights: { purchasing: "full" } }, isAuthLoading: false }),
 }));
 
 /**

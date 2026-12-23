@@ -160,7 +160,8 @@ export const AuthProvider = ({ children }) => {
       let cachedProfile = null;
       try {
         const parsed = JSON.parse(localStorage.getItem(PROFILE_CACHE_KEY) || "null");
-        if (parsed?.email === sessionUser.email) cachedProfile = parsed;
+        // A copy saved by a version before #1853 says nothing about access: no menu would show.
+        if (parsed?.email === sessionUser.email && parsed.accessRights) cachedProfile = parsed;
       } catch {
         /* storage blocked or a bad saved copy; treat as none */
       }

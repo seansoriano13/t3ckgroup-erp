@@ -110,14 +110,6 @@ describe("useLogTaskData", () => {
     expect(result.current.availableHeads.map((h) => h.name)).not.toContain("Former Head")
   })
 
-  it("reads the role flags in either naming convention", async () => {
-    const snakeCase = await load({ ...hr, is_hr: true })
-    const camelCase = await load({ ...hr, is_hr: false, isHr: true })
-
-    expect(snakeCase.current.roles.isHr).toBe(true)
-    expect(camelCase.current.roles.isHr).toBe(true)
-  })
-
   it("reports when it has finished loading", async () => {
     const result = await load(ana)
 

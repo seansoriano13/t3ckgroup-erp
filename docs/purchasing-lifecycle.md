@@ -49,7 +49,7 @@ How they connect:
 Three rules that explain many surprises:
 1. **Groups are derived, never stored.** There is no "current purchasing stage" for an SOR (ADR 0023).
 2. **Nobody writes to Odoo.** The ERP only reads it. IPAS keeps a copy of the PO.
-3. **Access is a flag per employee**, never the department text.
+3. **Access comes from Access Groups** (ADR 0064), never the department text.
 
 ---
 
@@ -57,9 +57,9 @@ Three rules that explain many surprises:
 
 | Who | How they get it | What it gives |
 |---|---|---|
-| Purchasing access | `has_purchasing_flow` flag | Takes and buys requests. Raises and edits IPAS. Edits option lists and ageing rules. Cost-tier view of the Costing Matrix. Reads the Dashboard and Order Monitoring. |
-| Finance access | `has_finance_flow` flag | Reads IPAS and the Dashboard. Records payments and charges. Sees bank details. Ticks "Finance has it". Edits costing rates and Marketing and OPEX. Starts on the section 3 approval list. |
-| Super Admin | flag | Almost everything. Sets sign-off lists. Reopens a filed IPAS. Sets the first Transmittal number. Overrides the Reference Rate of any currency. Closed Book view of costing. |
+| Purchasing access | an Access Group that gives Purchasing | Takes and buys requests. Raises and edits IPAS. Edits option lists and ageing rules. Cost-tier view of the Costing Matrix. Reads the Dashboard and Order Monitoring. |
+| Finance access | an Access Group that gives Finance | Reads IPAS and the Dashboard. Records payments and charges. Sees bank details. Ticks "Finance has it". Edits costing rates and Marketing and OPEX. Starts on the section 3 approval list. |
+| Super Admin | the Super Admin Access Group | Almost everything. Sets sign-off lists. Reopens a filed IPAS. Sets the first Transmittal number. Overrides the Reference Rate of any currency. Closed Book view of costing. |
 | IPAS sign-off lists | Super Admin fills `ipas_signer_lists` | Section 1 Approved, section 2 Approved, section 3 Approved, section 4 Received, Noted, Checked, Approved (screen numbers; see the IPAS part table in section 9). Being on any list also lets you read every IPAS. |
 | Transmittal staff lists | same table | Warehouse, Technical, Logistics, Check by. They read Transmittals, not IPAS (no prices). Check by no longer signs Canvasses (#728). |
 | Final Acquire list | `costing_signer_lists` | Closed Book view (sees all costing money). Sets Final Acquire and markup. Takes the Bid Decision. **Opens any SOR that has a Costing Matrix**, at any stage, with no mention needed. The access stays after the stage moves. It makes nobody a Deal Team member. |

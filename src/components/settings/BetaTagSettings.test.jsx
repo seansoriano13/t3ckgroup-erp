@@ -37,7 +37,7 @@ describe("Settings > Beta tags", () => {
 });
 
 describe("applyBeta", () => {
-  const groups = () => getFilteredNavigationGroups({ id: "a", isSuperAdmin: true });
+  const groups = () => getFilteredNavigationGroups({ id: "a", accessRights: { super_admin: "full" } });
   const link = (list, key) => list.flatMap((g) => g.links).find((l) => l.key === key);
 
   it("keeps the code's tags when nothing is saved", () => {

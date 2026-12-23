@@ -22,7 +22,7 @@ vi.mock("@/context/AuthContext", () => ({
 
 describe("SORS Overview drill-down", () => {
   beforeEach(() => {
-    mockUser.current = { ...makeEmployee({ name: "Drill Down" }), has_sales_flow: true };
+    mockUser.current = { ...makeEmployee({ name: "Drill Down" }), accessRights: { sales: "full" } };
     localStorage.clear();
   });
 

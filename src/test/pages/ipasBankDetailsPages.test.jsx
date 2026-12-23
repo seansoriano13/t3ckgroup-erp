@@ -67,8 +67,8 @@ describe("IPAS page: bank details", () => {
 
   beforeEach(() => {
     counter = 48;
-    purchaser = makeEmployee({ name: "Buyer", has_purchasing_flow: true });
-    finance = makeEmployee({ name: "Fe", has_finance_flow: true });
+    purchaser = makeEmployee({ name: "Buyer", accessRights: { purchasing: "full" } });
+    finance = makeEmployee({ name: "Fe", accessRights: { finance: "full" } });
     seedIpasOptions((table, row) => db.seed(table, row));
     mockUser.current = purchaser;
     stubIpasRpcs({ actorId: purchaser.id });

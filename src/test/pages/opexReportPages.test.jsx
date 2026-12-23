@@ -129,9 +129,9 @@ describe("Finance menu", () => {
     const entry = NAV_MODULES.finance.links.find((l) => l.key === "finance.opex");
     const visible = (user) => entry.isPermitted(getPermissionContext(user));
     expect(visible(makeEmployee({ name: "Plain" }))).toBe(false);
-    expect(visible(makeEmployee({ name: "Buyer", has_purchasing_flow: true }))).toBe(false);
-    expect(visible(makeEmployee({ name: "Finance", has_finance_flow: true }))).toBe(true);
-    expect(visible(makeEmployee({ name: "Boss", is_super_admin: true }))).toBe(true);
+    expect(visible(makeEmployee({ name: "Buyer", accessRights: { purchasing: "full" } }))).toBe(false);
+    expect(visible(makeEmployee({ name: "Finance", accessRights: { finance: "full" } }))).toBe(true);
+    expect(visible(makeEmployee({ name: "Boss", accessRights: { super_admin: "full" } }))).toBe(true);
   });
 });
 
@@ -151,7 +151,7 @@ describe("OPEX list", () => {
   });
 
   it("lists each report from its snapshot without calling Odoo, with its state and the totals", async () => {
-    mockUser.current = makeEmployee({ name: "Finance", has_finance_flow: true });
+    mockUser.current = makeEmployee({ name: "Finance", accessRights: { finance: "full" } });
     service.list.mockResolvedValue([LIST_ROW]);
     renderAt("/finance/opex");
     expect(await screen.findByText("Made-up Project")).toBeInTheDocument();
@@ -164,7 +164,7 @@ describe("OPEX list", () => {
 
   it("narrows by the state pills and the search", async () => {
     const user = setupUser();
-    mockUser.current = makeEmployee({ name: "Finance", has_finance_flow: true });
+    mockUser.current = makeEmployee({ name: "Finance", accessRights: { finance: "full" } });
     service.list.mockResolvedValue([
       LIST_ROW,
       { id: "r2", s0_number: "S00002", snapshot: { project_name: "Thin Bridge", contract_price: 1000, revenue: 50, revenue_percent: 5, read_at: "2026-11-26T08:00:00.000Z" } },
@@ -183,7 +183,7 @@ describe("OPEX list", () => {
 
   it("starts a report from an S0 number and opens it in its window", async () => {
     const user = setupUser();
-    mockUser.current = makeEmployee({ name: "Finance", has_finance_flow: true });
+    mockUser.current = makeEmployee({ name: "Finance", accessRights: { finance: "full" } });
     service.create.mockResolvedValue({ report: { id: "r1", s0_number: "S00001" }, existed: false });
     renderAt("/finance/opex");
     await user.click(await screen.findByRole("button", { name: /New OPEX Report/ }));
@@ -196,7 +196,7 @@ describe("OPEX list", () => {
 
   it("opens the existing report when the S0 already has one, and says so", async () => {
     const user = setupUser();
-    mockUser.current = makeEmployee({ name: "Finance", has_finance_flow: true });
+    mockUser.current = makeEmployee({ name: "Finance", accessRights: { finance: "full" } });
     service.create.mockResolvedValue({ report: { id: "r1", s0_number: "S00001" }, existed: true });
     renderAt("/finance/opex");
     await user.click(await screen.findByRole("button", { name: /New OPEX Report/ }));
@@ -209,7 +209,7 @@ describe("OPEX list", () => {
 
 describe("OPEX Report window", () => {
   beforeEach(() => {
-    mockUser.current = makeEmployee({ name: "Finance", has_finance_flow: true });
+    mockUser.current = makeEmployee({ name: "Finance", accessRights: { finance: "full" } });
   });
 
   it("reads Odoo on open, saves the snapshot and shows lines, expenses and summary", async () => {
@@ -304,7 +304,7 @@ describe("OPEX Report window", () => {
 
 describe("OPEX Report hand edits (#1245)", () => {
   beforeEach(() => {
-    mockUser.current = makeEmployee({ name: "Finance", has_finance_flow: true });
+    mockUser.current = makeEmployee({ name: "Finance", accessRights: { finance: "full" } });
   });
 
   it("adds a P0 by hand: stores it and reads Odoo with it", async () => {

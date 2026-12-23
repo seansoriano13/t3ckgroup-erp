@@ -18,7 +18,7 @@ vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ user: auth.user, isA
 let buyer
 
 beforeEach(() => {
-  buyer = makeEmployee({ name: "Pia Buyer", department: "OPERATIONS", has_purchasing_flow: true })
+  buyer = makeEmployee({ name: "Pia Buyer", department: "OPERATIONS", accessRights: { purchasing: "full" } })
   auth.user = buyer
   stubProcurementQueueRpcs({ actorId: buyer.id })
 })

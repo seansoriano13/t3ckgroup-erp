@@ -35,7 +35,7 @@ function retailOrder(overrides = {}) {
 // so the broadcast is stood in for by invalidating the query the hook would.
 describe("Retail page: a new order arriving", () => {
   beforeEach(() => {
-    mockUser.current = makeEmployee({ name: "Sean", is_super_admin: true });
+    mockUser.current = makeEmployee({ name: "Sean", accessRights: { super_admin: "full" } });
   });
 
   it("highlights the month it lands in, and not what was already on screen", async () => {
