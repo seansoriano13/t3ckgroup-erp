@@ -6392,8 +6392,9 @@ begin
   if tg_op = 'INSERT' then v_row := new; else v_row := old; end if;
   select name into v_group from public.access_groups where id = v_row.group_id;
 
-  insert into public.access_log (employee_id, group_id, group_name, action, actor_id)
-  values (v_row.employee_id, v_row.group_id, v_group, v_action, v_actor);
+  -- The clock, not the transaction's start: a change that waited on a lock is later.
+  insert into public.access_log (employee_id, group_id, group_name, action, actor_id, created_at)
+  values (v_row.employee_id, v_row.group_id, v_group, v_action, v_actor, clock_timestamp());
 
   -- The Activity Log too, for what a person did (the employee may be going away).
   if v_actor is not null then
@@ -17961,13 +17962,65 @@ CREATE OR REPLACE FUNCTION public.access_add_member(p_employee uuid, p_group uui
  SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
-  -- The caller is checked by access_set_person_groups.
+  -- The caller is checked by access_change_person_groups.
 begin
-  -- The row lock keeps the list still until it is written back.
+  perform public.access_change_person_groups(p_employee, array[p_group], '{}');
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.access_change_person_groups(p_employee uuid, p_add uuid[], p_remove uuid[])
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_add uuid[];
+  v_remove uuid[];
+  v_rights text[];
+begin
+  if v_actor is null then
+    raise exception 'Only HR and Super Admins change who is in an Access Group.'
+      using errcode = '42501';
+  end if;
   perform 1 from public.employees where id = p_employee for no key update;
-  perform public.access_set_person_groups(p_employee, array(
-    select group_id from public.access_group_members where employee_id = p_employee
-  ) || p_group);
+  if not found then
+    raise exception 'That employee does not exist.' using errcode = 'P0002';
+  end if;
+  perform 1 from public.access_groups g
+    where g.id = any(p_add || p_remove)
+       or g.id in (select m.group_id from public.access_group_members m where m.employee_id = p_employee)
+    order by g.id
+    for key share;
+  if exists (select 1 from unnest(p_add) w
+              where not exists (select 1 from public.access_groups g where g.id = w)) then
+    raise exception 'That Access Group does not exist.' using errcode = 'P0002';
+  end if;
+
+  select coalesce(array_agg(distinct w), '{}') into v_add
+    from unnest(p_add) w
+   where w <> all(coalesce(p_remove, '{}'))
+     and not exists (select 1 from public.access_group_members m
+                      where m.employee_id = p_employee and m.group_id = w);
+  select coalesce(array_agg(m.group_id), '{}') into v_remove
+    from public.access_group_members m
+   where m.employee_id = p_employee and m.group_id = any(p_remove);
+  select coalesce(array_agg(r.right_key), '{}') into v_rights
+    from public.access_group_rights r
+   where r.group_id = any(v_add || v_remove);
+
+  perform public._access_assert_may_change(v_actor, p_employee, v_rights);
+
+  perform set_config('access.copying', 'on', true);
+  insert into public.access_group_members (group_id, employee_id)
+  select w, p_employee from unnest(v_add) w
+  on conflict do nothing;
+  delete from public.access_group_members
+   where employee_id = p_employee and group_id = any(v_remove);
+  perform set_config('access.copying', '', true);
+
+  perform public._access_sync(p_employee);
 end;
 $function$
 ;
@@ -18000,7 +18053,7 @@ begin
      returning id', v_columns)
     into v_id using v_row;
 
-  perform public.access_set_person_groups(v_id, p_groups);
+  perform public.access_change_person_groups(v_id, p_groups, '{}');
   return v_id;
 end;
 $function$
@@ -18054,13 +18107,9 @@ CREATE OR REPLACE FUNCTION public.access_remove_member(p_employee uuid, p_group 
  SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
-  -- The caller is checked by access_set_person_groups.
+  -- The caller is checked by access_change_person_groups.
 begin
-  perform 1 from public.employees where id = p_employee for no key update;
-  perform public.access_set_person_groups(p_employee, array(
-    select group_id from public.access_group_members
-     where employee_id = p_employee and group_id is distinct from p_group
-  ));
+  perform public.access_change_person_groups(p_employee, '{}', array[p_group]);
 end;
 $function$
 ;
@@ -18150,62 +18199,6 @@ begin
       format('changed what the %s Access Group gives: %s → %s.', v_name, v_before, v_after));
   end if;
   return v_id;
-end;
-$function$
-;
-CREATE OR REPLACE FUNCTION public.access_set_person_groups(p_employee uuid, p_groups uuid[])
- RETURNS void
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'pg_temp'
-AS $function$
-declare
-  v_actor uuid := public.get_employee_id();
-  v_wanted uuid[] := coalesce(p_groups, '{}');
-  v_add uuid[];
-  v_remove uuid[];
-  v_rights text[];
-begin
-  if v_actor is null then
-    raise exception 'Only HR and Super Admins change who is in an Access Group.'
-      using errcode = '42501';
-  end if;
-  perform 1 from public.employees where id = p_employee for no key update;
-  if not found then
-    raise exception 'That employee does not exist.' using errcode = 'P0002';
-  end if;
-  perform 1 from public.access_groups g
-    where g.id = any(v_wanted)
-       or g.id in (select m.group_id from public.access_group_members m where m.employee_id = p_employee)
-    order by g.id
-    for key share;
-  if exists (select 1 from unnest(v_wanted) w
-              where not exists (select 1 from public.access_groups g where g.id = w)) then
-    raise exception 'That Access Group does not exist.' using errcode = 'P0002';
-  end if;
-
-  select coalesce(array_agg(distinct w), '{}') into v_add
-    from unnest(v_wanted) w
-   where not exists (select 1 from public.access_group_members m
-                      where m.employee_id = p_employee and m.group_id = w);
-  select coalesce(array_agg(m.group_id), '{}') into v_remove
-    from public.access_group_members m
-   where m.employee_id = p_employee and m.group_id <> all(v_wanted);
-  select coalesce(array_agg(r.right_key), '{}') into v_rights
-    from public.access_group_rights r
-   where r.group_id = any(v_add || v_remove);
-
-  perform public._access_assert_may_change(v_actor, p_employee, v_rights);
-
-  perform set_config('access.copying', 'on', true);
-  insert into public.access_group_members (group_id, employee_id)
-  select w, p_employee from unnest(v_add) w
-  on conflict do nothing;
-  delete from public.access_group_members
-   where employee_id = p_employee and group_id = any(v_remove);
-  perform set_config('access.copying', '', true);
-
-  perform public._access_sync(p_employee);
 end;
 $function$
 ;
@@ -19559,7 +19552,7 @@ CREATE OR REPLACE FUNCTION public.can_view_finance()
  RETURNS boolean
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
- SET search_path TO 'public'
+ SET search_path TO 'public', 'pg_temp'
 AS $function$
 begin
   return (select exists (select 1 from public._access_held h
@@ -19572,7 +19565,7 @@ CREATE OR REPLACE FUNCTION public.can_view_purchasing()
  RETURNS boolean
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
- SET search_path TO 'public'
+ SET search_path TO 'public', 'pg_temp'
 AS $function$
 begin
   return (select exists (select 1 from public._access_held h
@@ -29116,7 +29109,7 @@ CREATE OR REPLACE FUNCTION public.ipas_can_post()
  RETURNS boolean
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
- SET search_path TO 'public'
+ SET search_path TO 'public', 'pg_temp'
 AS $function$
 begin
   return (select exists (
@@ -44861,7 +44854,7 @@ CREATE OR REPLACE FUNCTION public.transmittal_can_post(p_transmittal_id uuid)
  RETURNS boolean
  LANGUAGE sql
  STABLE SECURITY DEFINER
- SET search_path TO 'public'
+ SET search_path TO 'public', 'pg_temp'
 AS $function$
   select public.ipas_can_post()
     or public.transmittal_on_list('transmittal_warehouse')

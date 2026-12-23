@@ -304,9 +304,9 @@ export default function ProfilePage() {
                 referrerPolicy="no-referrer"
               />
               {/* Role Badges floating on the avatar */}
-              {(user?.isHead || access.isHr) && (
+              {(access.isHead || access.isHr) && (
                 <div className="flex gap-2 mb-1">
-                  {user?.isHead && (
+                  {access.isHead && (
                     <span className="bg-transparent text-amber-11 border border-amber-6 text-label font-black px-2.5 py-0.5 rounded-full uppercase tracking-widest">
                       Head
                     </span>

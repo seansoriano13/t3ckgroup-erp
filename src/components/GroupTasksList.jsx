@@ -20,8 +20,7 @@ import { getPermissionContext } from "../utils/permissions";
 
 export default function GroupTasksList({ selectedRange }) {
   const { user } = useAuth();
-  const { isSuperAdmin } = getPermissionContext(user);
-  const isHead = user?.is_head === true || user?.isHead === true;
+  const { isSuperAdmin, isHead } = getPermissionContext(user);
 
   const [searchTerm, setSearchTerm] = useState("");
   const [layoutMode, setLayoutMode] = useState("row"); // "row" | "stack" | "grid"

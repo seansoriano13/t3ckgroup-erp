@@ -154,7 +154,7 @@ export default function TaskDetails({
   // Role Checks
   const access = getPermissionContext(user);
   const isHr = access.isHr || access.isSuperAdmin;
-  const isHead = user?.is_head === true || user?.isHead === true
+  const isHead = access.isHead
   const isManagement = isHr || isHead
   const isSuperAdmin = access.isSuperAdmin;
 

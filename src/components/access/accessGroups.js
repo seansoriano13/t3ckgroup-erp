@@ -1,5 +1,7 @@
 import { Briefcase, Bug, Clock, Landmark, ListCheck, Shield, ShoppingBag, ShoppingCart, Truck, Users, Workflow } from "lucide-react";
 
+import { ACCESS_SWITCHES } from "../../constants/accessSwitches";
+
 /** How each starting group reads on a card. A group made on screen shows its description, else its rights. */
 export const STARTING_GROUPS = {
   hr: { icon: Users, description: "Access to employee & category management", tint: "bg-blue-3 text-blue-10" },
@@ -38,25 +40,12 @@ export function cardText(group) {
 /** The groups nobody may remove, each always giving its own right: nobody can be locked out. */
 export const PROTECTED_GROUPS = ["super_admin", "hr"];
 
-/** right key -> the field(s) `getPermissionContext` reads it from. */
-const FIELDS = {
-  sales: ["has_sales_flow"],
-  retail: ["has_retail_access"],
-  bug_reports: ["has_bug_report_access"],
-  purchasing: ["has_purchasing_flow"],
-  finance: ["has_finance_flow"],
-  logistics: ["has_logistics_flow"],
-  task_flow: ["has_task_flow"],
-  leave_management: ["canManageLeaves", "can_manage_leaves"],
-  flow_editor: ["canEditSalesFlows", "can_edit_sales_flows"],
-  hr: ["isHr", "is_hr"],
-  super_admin: ["isSuperAdmin", "is_super_admin"],
-};
-
 /** The old switches these groups would fill (Full access only), for reading what they would open. */
 export function switchesFromGroups(groups) {
   const full = new Set(groups.flatMap((g) => g.rights.filter((r) => r.level === "full").map((r) => r.key)));
-  return Object.fromEntries(Object.entries(FIELDS).flatMap(([right, fields]) => fields.map((field) => [field, full.has(right)])));
+  return Object.fromEntries(
+    Object.entries(ACCESS_SWITCHES).flatMap(([right, { column, field }]) => [column, field].map((name) => [name, full.has(right)])),
+  );
 }
 
 /** What a person holds: each right once, at its highest level, with the groups that give it. */

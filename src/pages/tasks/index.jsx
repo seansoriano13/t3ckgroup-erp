@@ -116,7 +116,7 @@ export default function TasksPage() {
   const access = getPermissionContext(user);
   const isSA = access.isSuperAdmin;
   const isHr = access.isHr || isSA;
-  const isHead = user?.is_head === true || user?.isHead === true;
+  const isHead = access.isHead;
   const isManagement = isHr || isHead;
   const userSubDept = user?.sub_department || user?.subDepartment;
 

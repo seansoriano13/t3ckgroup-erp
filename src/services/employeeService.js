@@ -46,21 +46,16 @@ async function prepareEmailForSave(email, currentEmployeeId = null) {
 }
 
 /**
- * The form's changes of Access Groups on an existing employee (#1836): the ones it added and
- * removed, applied to what they hold now. The database refuses who may not, with an error.
+ * The form's changes of Access Groups on an existing employee (#1836): only the ones it added and
+ * removed, so a change somebody else made meanwhile stays. The database refuses who may not.
  */
 async function saveGroupChanges(employeeId, { addGroupIds = [], removeGroupIds = [] }) {
   if (addGroupIds.length === 0 && removeGroupIds.length === 0) return;
 
-  const { data, error: readError } = await supabase.from("access_group_members").select("group_id").eq("employee_id", employeeId);
-  if (readError) throw readError;
-
-  const wanted = new Set([...data.map((m) => m.group_id), ...addGroupIds]);
-  for (const id of removeGroupIds) wanted.delete(id);
-
-  const { error } = await supabase.rpc("access_set_person_groups", {
+  const { error } = await supabase.rpc("access_change_person_groups", {
     p_employee: employeeId,
-    p_groups: [...wanted],
+    p_add: addGroupIds,
+    p_remove: removeGroupIds,
   });
   if (error) throw error;
 }

@@ -1,9 +1,9 @@
-import { Lock, Shield } from "lucide-react";
+import { Shield } from "lucide-react";
 
 import { Switch } from "@/components/ui/switch";
-import { Tooltip } from "@/components/ui/Tooltip";
 import { cn } from "@/lib/utils";
 import { cardText, inCardOrder, STARTING_GROUPS } from "./accessGroups";
+import LockHint from "./LockHint";
 
 /**
  * The one Access Group picker (#1836), on the Access page and the employee form: every group as a
@@ -47,19 +47,7 @@ function GroupSwitch({ group, checked, refusal, disabled, onChange }) {
         <div className="min-w-0">
           <p className="flex items-center gap-1.5 text-sm font-bold text-foreground">
             {group.name}
-            {refusal && (
-              <Tooltip content={refusal}>
-                <span
-                  tabIndex={0}
-                  role="img"
-                  aria-label={`Locked: ${refusal}`}
-                  onClick={(e) => e.stopPropagation()}
-                  className="inline-flex shrink-0 rounded-sm text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-                >
-                  <Lock size={13} aria-hidden />
-                </span>
-              </Tooltip>
-            )}
+            {refusal && <LockHint reason={refusal} />}
           </p>
           <p className="text-xs text-muted-foreground">{cardText(group)}</p>
         </div>

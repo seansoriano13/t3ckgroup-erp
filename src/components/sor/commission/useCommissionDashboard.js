@@ -27,8 +27,7 @@ export function useCommissionDashboard() {
     queryFn: () => commissionService.listRateHistory(),
   });
 
-  const { isSuperAdmin } = getPermissionContext(user);
-  const isHead = !!(user?.is_head || user?.isHead);
+  const { isSuperAdmin, isHead } = getPermissionContext(user);
   const canViewAllFinancials = isSuperAdmin || isAccountsDepartment(user?.department);
 
   // The rate in force today per type; a rate dated in the future is Scheduled, not live.

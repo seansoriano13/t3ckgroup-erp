@@ -31,10 +31,10 @@ const ROLE_LABELS = {
 
 function getUserRole(user) {
   if (!user) return "employee";
-  const { isSuperAdmin, isHr } = getPermissionContext(user);
+  const { isSuperAdmin, isHr, isHead } = getPermissionContext(user);
   if (isSuperAdmin) return "super_admin";
   if (isHr) return "hr";
-  if (user.isHead || user.is_head) return "head";
+  if (isHead) return "head";
   return "employee";
 }
 

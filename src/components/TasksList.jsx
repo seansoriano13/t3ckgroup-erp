@@ -58,8 +58,7 @@ export default function TasksList({ selectedRange }) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
-  const { isHr } = getPermissionContext(user);
-  const isHead = user?.is_head || user?.isHead;
+  const { isHr, isHead } = getPermissionContext(user);
   const isManagement = isHr || isHead;
   const avatarMap = useEmployeeAvatarMap();
   const userSubDept = user?.sub_department || user?.subDepartment;

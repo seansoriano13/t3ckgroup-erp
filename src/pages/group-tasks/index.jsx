@@ -74,8 +74,7 @@ export default function GroupTasksPage() {
   //   };
   // }, []);
 
-  const { isSuperAdmin } = getPermissionContext(user);
-  const isHead = user?.is_head === true || user?.isHead === true;
+  const { isSuperAdmin, isHead } = getPermissionContext(user);
   const canManage = canManageGroupTasks(getPermissionContext(user));
 
   // --- Data Fetching ---

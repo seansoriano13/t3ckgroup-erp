@@ -1,3 +1,4 @@
+import { ACCESS_SWITCHES } from "../constants/accessSwitches";
 import { TRANSMITTAL_STAFF_LIST } from "../constants/transmittals";
 
 /** The Transmittal staff list keys the person is on, for `standingLabel` (#588). */
@@ -12,21 +13,6 @@ export function transmittalListsOf(ctx) {
 /** On the Request approver list (#1495): either spelling of the flag, the one place it is read. */
 export const userIsRequestApprover = (user) => !!(user?.is_request_approver ?? user?.isRequestApprover);
 
-/** Right key -> the old switch that says the same, in either spelling. */
-const SWITCHES = {
-  sales: (u) => !!(u?.has_sales_flow ?? u?.hasSalesFlow),
-  retail: (u) => !!(u?.has_retail_access ?? u?.hasRetailAccess),
-  bug_reports: (u) => !!(u?.has_bug_report_access ?? u?.hasBugReportAccess),
-  purchasing: (u) => !!(u?.has_purchasing_flow ?? u?.hasPurchasingFlow),
-  finance: (u) => !!(u?.has_finance_flow ?? u?.hasFinanceFlow),
-  logistics: (u) => !!(u?.has_logistics_flow ?? u?.hasLogisticsFlow),
-  task_flow: (u) => !!(u?.has_task_flow ?? u?.hasTaskFlow),
-  leave_management: (u) => !!(u?.can_manage_leaves || u?.canManageLeaves),
-  flow_editor: (u) => !!(u?.can_edit_sales_flows || u?.canEditSalesFlows),
-  hr: (u) => !!(u?.is_hr || u?.isHr),
-  super_admin: (u) => !!(u?.is_super_admin || u?.isSuperAdmin),
-};
-
 /**
  * Whether `user` holds `right` at `level` ("view" is also met by Full access).
  *
@@ -37,7 +23,10 @@ const SWITCHES = {
  */
 function holds(user, right, level = "full") {
   const rights = user?.accessRights;
-  if (!rights) return SWITCHES[right](user);
+  if (!rights) {
+    const { column, field } = ACCESS_SWITCHES[right];
+    return !!(user?.[column] || user?.[field]);
+  }
   return rights[right] === "full" || (level === "view" && rights[right] === "view");
 }
 

@@ -10,7 +10,7 @@ const count = async (build) => (await build(supabase.from("tasks").select("*", {
 
 /** The two numbers on the profile page, by role. Super Admin has none. */
 export function useProfileStats(user) {
-  const { isSuperAdmin, isHr } = getPermissionContext(user);
+  const { isSuperAdmin, isHr, isHead } = getPermissionContext(user);
   const isHrUser = !isSuperAdmin && isHr;
 
   // HR's two numbers use the Approval Center's own queue and the same cached query, so they cannot drift.
@@ -30,7 +30,7 @@ export function useProfileStats(user) {
     queryKey: ["profileStats", user?.id],
     queryFn: async () => {
       if (isSuperAdmin) return null;
-      if (user?.isHead || user?.is_head) {
+      if (isHead) {
         // The same list and selector as the Task Approvals badge, so the two numbers agree.
         const candidates = await taskService.getApprovalCandidates();
         return {

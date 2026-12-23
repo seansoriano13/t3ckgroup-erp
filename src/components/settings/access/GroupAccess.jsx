@@ -1,16 +1,16 @@
 import { useState } from "react";
-import { Lock, Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import PeoplePicker from "@/components/ui/PeoplePicker";
 import { SelectField } from "@/components/ui/SelectField";
-import { Tooltip } from "@/components/ui/Tooltip";
 import { useEmployees } from "@/hooks/useEmployees";
 import { useRecordParam } from "@/hooks/useRecordParam";
 import { SELECTOR_TYPES } from "@/utils/resolvePeople";
 import { useChangeMember, useGroupRefusals, useRemoveGroup } from "@/components/access/useAccess";
 import { inCardOrder, levelLabel, PROTECTED_GROUPS } from "@/components/access/accessGroups";
+import LockHint from "@/components/access/LockHint";
 import { useAuth } from "@/context/AuthContext";
 import { getPermissionContext } from "@/utils/permissions";
 import SettingsCard from "../SettingsCard";
@@ -97,13 +97,7 @@ function Group({ group, overview, canEdit, onRemoved }) {
         <div className="space-y-1.5 p-5">
           <p className="flex items-center gap-1.5 text-xs font-medium text-foreground">
             {members.length} {members.length === 1 ? "person" : "people"}
-            {refusal && (
-              <Tooltip content={refusal}>
-                <span tabIndex={0} role="img" aria-label={`Locked: ${refusal}`} className="inline-flex text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
-                  <Lock size={13} aria-hidden />
-                </span>
-              </Tooltip>
-            )}
+            {refusal && <LockHint reason={refusal} />}
           </p>
           <PeoplePicker
             types={[SELECTOR_TYPES.EMPLOYEE]}
@@ -142,11 +136,7 @@ function GroupActions({ group, onEdit, onRemove }) {
         <Pencil size={14} aria-hidden /> Edit
       </Button>
       {PROTECTED_GROUPS.includes(group.key) ? (
-        <Tooltip content={locked}>
-          <span tabIndex={0} role="img" aria-label={`Locked: ${locked}`} className="inline-flex text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
-            <Lock size={14} aria-hidden />
-          </span>
-        </Tooltip>
+        <LockHint reason={locked} size={14} />
       ) : (
         <Button type="button" variant="outline" size="sm" onClick={onRemove}>
           <Trash2 size={14} aria-hidden /> Remove

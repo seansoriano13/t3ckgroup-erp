@@ -30,8 +30,7 @@ export default function OpportunityCommissionFooter({ opportunity, onClose }) {
   const { user } = useAuth();
   const navigate = useSafeNavigate();
 
-  const { isSuperAdmin } = getPermissionContext(user);
-  const isHead = !!(user?.is_head || user?.isHead);
+  const { isSuperAdmin, isHead } = getPermissionContext(user);
   const isAccounting = isSuperAdmin || isAccountsDepartment(user?.department);
   const canViewAllFinancials = isSuperAdmin || isAccounting;
 

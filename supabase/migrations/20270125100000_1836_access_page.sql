@@ -182,7 +182,7 @@ grant execute on function public.access_group_choices(uuid) to authenticated;
 
 -- Runs as the caller, so who may create an employee (the policy and the insert
 -- guards) is as before. The switches start off and are filled from the groups,
--- which access_set_person_groups checks.
+-- which access_change_person_groups checks.
 create or replace function public.access_create_employee(p_employee jsonb, p_groups uuid[])
 returns uuid
 language plpgsql
@@ -213,7 +213,7 @@ begin
      returning id', v_columns)
     into v_id using v_row;
 
-  perform public.access_set_person_groups(v_id, p_groups);
+  perform public.access_change_person_groups(v_id, p_groups, '{}');
   return v_id;
 end;
 $function$;

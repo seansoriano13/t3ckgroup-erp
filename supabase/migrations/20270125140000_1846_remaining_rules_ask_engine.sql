@@ -14,22 +14,6 @@
 
 -- The revenue_activity_logs rules match the employee whose id is the sign-in id,
 -- not the one with the sign-in email, so they need their own questions.
--- auth_uid_is_hr() is also defined, the same way, by #1844.
-create or replace function public.auth_uid_is_hr()
-returns boolean
-language sql
-stable
-security definer
-set search_path = public, pg_temp
-as $function$
-  select exists (select 1 from public._access_held h
-                  where h.employee_id = auth.uid() and h.level = 'full'
-                    and h.right_key = 'hr');
-$function$;
-
-revoke all on function public.auth_uid_is_hr() from public;
-grant execute on function public.auth_uid_is_hr() to anon, authenticated, service_role;
-
 create or replace function public.auth_uid_is_super_admin()
 returns boolean
 language sql
