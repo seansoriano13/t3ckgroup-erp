@@ -11,7 +11,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { memoService, isWholeHours, MEMO_MAX_PINNED_HOURS, MEMO_MIN_PINNED_HOURS } from "@/services/memoService";
 import { useAuth } from "@/context/AuthContext";
 import MemoDocumentField from "./MemoDocumentField";
-
+import MemoPicturesField from "./MemoPicturesField";
+import { useMemoPictures } from "./useMemoPictures";
 
 const KINDS = [
   { value: "small", label: "Small fix", hint: "Same Version. Nobody signs again, and the change is kept in the edit record." },
@@ -28,25 +29,27 @@ function EditMemoForm({ memo, onOpenChange }) {
   const [hours, setHours] = useState(String(memo.pinned_hours));
   const [file, setFile] = useState(null);
   const [fileStatus, setFileStatus] = useState("ready");
+  const [dropped, setDropped] = useState(false); // the current document was removed
+  const pictures = useMemoPictures(version?.pictures ?? []);
   const [kind, setKind] = useState(null);
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const hoursOk = isWholeHours(hours);
 
-  const stored = version?.pdf_path ? { path: version.pdf_path, name: version.pdf_name } : null;
+  const stored = version?.pdf_path && !dropped ? { path: version.pdf_path, name: version.pdf_name } : null;
   // An older Memo was typed. Its text stays editable until a document replaces it.
   const typed = !!version?.body && !file;
-  const contentOk = file ? fileStatus === "ready" : typed ? !!body.trim() : !!stored;
-  const dirty = subject !== (version?.subject ?? "") || body !== (version?.body ?? "") || hours !== String(memo.pinned_hours) || !!file;
+  const contentOk = file ? fileStatus === "ready" : typed ? !!body.trim() : !!stored || pictures.items.length > 0;
+  const dirty = subject !== (version?.subject ?? "") || body !== (version?.body ?? "") || hours !== String(memo.pinned_hours) || !!file || dropped || pictures.changed;
 
   const submit = async (e) => {
     e.preventDefault();
     setTried(true);
-    if (!subject.trim() || !contentOk || !hoursOk || !kind) return;
+    if (!subject.trim() || !contentOk || pictures.broken || !hoursOk || !kind) return;
     setBusy(true);
     try {
-      await memoService.edit(memo.id, { kind, subject, body: typed ? body : "", pinnedHours: Number(hours), document: stored, file, employeeId: user?.id });
+      await memoService.edit(memo.id, { kind, subject, body: typed ? body : "", pinnedHours: Number(hours), document: stored, file, pictures: pictures.items, employeeId: user?.id });
       await queryClient.invalidateQueries({ queryKey: ["memos"] });
       await queryClient.invalidateQueries({ queryKey: ["memoEdits", memo.id] });
       toast.success(kind === "new" ? "New version posted." : "Small fix saved.");
@@ -92,13 +95,16 @@ function EditMemoForm({ memo, onOpenChange }) {
         )}
         <MemoDocumentField
           file={file}
-          stored={version}
+          stored={stored ? version : null}
           onPick={setFile}
+          onRemove={() => (file ? setFile(null) : setDropped(true))}
+          onPictures={pictures.add}
           onStatus={setFileStatus}
-          required={!typed}
+          required={!typed && pictures.items.length === 0}
           invalid={tried && !contentOk && !typed}
           disabled={busy}
         />
+        <MemoPicturesField pictures={pictures} disabled={busy} />
       </div>
       <div className="shrink-0 space-y-5 border-border bg-card p-5 max-lg:order-first max-lg:border-b lg:w-80 lg:overflow-y-auto lg:border-l">
         <FieldBox label="Subject" required bare htmlFor="memo-edit-subject">

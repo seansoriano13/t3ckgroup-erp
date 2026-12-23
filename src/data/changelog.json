@@ -99,6 +99,16 @@
         ]
     },
     {
+        "date": "2026-12-23",
+        "time": "08:35",
+        "title": "Pictures on Memos",
+        "version": "1.88.0",
+        "changes": [
+            "HR can add pictures to a Memo, beside the Word or PDF file or in place of it.",
+            "After posting, HR can add, replace, remove and reorder the pictures with Edit. Small fix keeps the signatures; New version asks everyone to sign again."
+        ]
+    },
+    {
         "date": "2026-12-22",
         "time": "15:30",
         "title": "Faster Odoo lookups and correct stock per warehouse",

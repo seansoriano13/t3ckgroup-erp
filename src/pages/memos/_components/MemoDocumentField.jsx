@@ -1,20 +1,22 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import toast from "react-hot-toast";
-import { FileText, Upload } from "lucide-react";
+import { FileText, Trash2, Upload } from "lucide-react";
 import MemoDocument from "@/components/memos/MemoDocument";
+import { Button } from "@/components/ui/button";
 import { FileInput } from "@/components/ui/FileInput";
 import { RequiredMark } from "@/components/ui/RequiredMark";
 import { cn } from "@/lib/utils";
-import { memoFileProblem, memoService } from "@/services/memoService";
+import { isPictureFile, memoFileProblem, memoService } from "@/services/memoService";
 
 const ACCEPT = ".docx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 /**
  * The document half of the Memo form: drop or choose a Word or PDF file, then see the pages as everyone
- * will. `file` is the picked one, `stored` the current Version when editing.
+ * will. `file` is the picked one, `stored` the current Version when editing. A picture dropped here goes to
+ * `onPictures`. `required` is false once the Memo has something else to read.
  */
-export default function MemoDocumentField({ file, stored, onPick, onStatus, invalid, disabled, required = true }) {
+export default function MemoDocumentField({ file, stored, onPick, onRemove, onPictures, onStatus, invalid, disabled, required = true }) {
   const [over, setOver] = useState(false);
   const storedPath = file ? null : stored?.pdf_path;
   const storedBlob = useQuery({
@@ -28,6 +30,10 @@ export default function MemoDocumentField({ file, stored, onPick, onStatus, inva
 
   const pick = (files) => {
     if (!files[0] || disabled) return;
+    if (files.every(isPictureFile)) {
+      onPictures(files);
+      return;
+    }
     const problem = memoFileProblem(files[0]);
     if (problem) {
       toast.error(problem);
@@ -65,13 +71,15 @@ export default function MemoDocumentField({ file, stored, onPick, onStatus, inva
             Memo document {required && <RequiredMark />}
           </p>
           <p className="max-w-xs text-sm text-muted-foreground">
-            Drop a Word (.docx) or PDF file here. You will see the pages before you post.
+            {required
+              ? "Drop a Word (.docx) or PDF file here, or add pictures below. A Memo needs at least one of them."
+              : "Optional. Drop a Word (.docx) or PDF file here."}
           </p>
         </div>
         <FileInput accept={ACCEPT} onFiles={pick} disabled={disabled}>
           <Upload size={14} /> Choose a file
         </FileInput>
-        {invalid && <p className="text-xs text-red-11">Choose the Memo document.</p>}
+        {invalid && <p className="text-xs text-red-11">Choose the Memo document or add a picture.</p>}
       </div>
     );
   }
@@ -84,6 +92,9 @@ export default function MemoDocumentField({ file, stored, onPick, onStatus, inva
         <FileInput accept={ACCEPT} onFiles={pick} disabled={disabled} size="sm">
           Replace
         </FileInput>
+        <Button type="button" variant="ghost" size="icon-sm" disabled={disabled} aria-label={`Remove ${name}`} title="Remove" onClick={onRemove}>
+          <Trash2 />
+        </Button>
       </div>
       <div className="min-h-0 flex-1 p-4 sm:p-6 lg:overflow-y-auto lg:overscroll-contain">
         {blob && (

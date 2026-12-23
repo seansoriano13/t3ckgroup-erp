@@ -30,6 +30,29 @@ export const memoFileProblem = (file) => {
   return null;
 };
 
+/** The most pictures one Memo takes (the database refuses more). */
+export const MEMO_MAX_PICTURES = 20;
+
+const PICTURE_TYPES = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp" };
+const PICTURE_TYPE_LIST = [...new Set(Object.values(PICTURE_TYPES))];
+
+/** What the picture chooser offers. */
+export const MEMO_PICTURE_ACCEPT = [...PICTURE_TYPE_LIST, ...Object.keys(PICTURE_TYPES).map((ext) => `.${ext}`)].join(",");
+
+/** The picture's type, from the file itself or else its name; null when a Memo cannot take it. */
+const pictureType = (file) =>
+  PICTURE_TYPE_LIST.includes(file.type) ? file.type : (PICTURE_TYPES[String(file.name ?? "").match(/\.([a-z0-9]+)$/i)?.[1].toLowerCase()] ?? null);
+
+/** True for a file that is meant as a picture, whether a Memo can take it or not. */
+export const isPictureFile = (file) => /^image\//.test(file.type) || /\.(jpe?g|png|webp|gif|bmp|heic|heif|avif|svg|tiff?)$/i.test(file.name);
+
+/** Why a picked file cannot be one of the Memo's pictures, or null when it can. */
+export const memoPictureProblem = (file) => {
+  if (!pictureType(file)) return `${file.name} cannot be used. Pictures must be JPG, PNG or WebP.`;
+  if (file.size > MEMO_MAX_FILE_BYTES) return `${file.name} is larger than 100 MB.`;
+  return null;
+};
+
 /** The key a department is matched by: spaces trimmed, capitals ignored. */
 export const departmentKey = (name) => String(name ?? "").trim().toLowerCase();
 
@@ -58,7 +81,7 @@ export const memoService = {
     const { data, error } = await supabase
       .from("memos")
       .select(
-        "*, poster:employees!memos_posted_by_fkey(name), reminder:employees!memos_last_reminded_by_fkey(name), versions:memo_versions(id, version, subject, body, pdf_path, pdf_name, created_at)",
+        "*, poster:employees!memos_posted_by_fkey(name), reminder:employees!memos_last_reminded_by_fkey(name), versions:memo_versions(id, version, subject, body, pdf_path, pdf_name, pictures, created_at)",
       )
       .order("posted_at", { ascending: false });
     if (error) throw new Error(error.message);
@@ -100,6 +123,27 @@ export const memoService = {
     return { path: stored.path, name: stored.name };
   },
 
+  /**
+   * Stores the newly picked pictures and returns the whole list, in order, as the Version keeps it. An entry is
+   * either already stored ({path, name}) or picked ({file}).
+   */
+  async uploadPictures(pictures, employeeId) {
+    return Promise.all(
+      (pictures ?? []).map(async ({ file, path, name }) => {
+        if (!file) return { path, name };
+        const type = pictureType(file);
+        const typed = file.type === type ? file : new File([file], file.name, { type });
+        const stored = await privateFileService.upload(MEMO_PDF_BUCKET, employeeId, typed);
+        return { path: stored.path, name: stored.name };
+      }),
+    );
+  },
+
+  /** The pictures with a short-lived `url` on each; null when the caller may not open it. */
+  async pictureLinks(pictures) {
+    return privateFileService.withUrls((pictures ?? []).map((p) => ({ ...p, bucket: MEMO_PDF_BUCKET })));
+  },
+
   /** A short-lived link to a Memo's document, or null when the caller may not read it. */
   async documentLink(path) {
     const [file] = await privateFileService.withUrls([{ path, bucket: MEMO_PDF_BUCKET }]);
@@ -115,9 +159,10 @@ export const memoService = {
     return res.blob();
   },
 
-  /** Posts a Memo and returns its id. The document is uploaded first. */
-  async post({ subject, body, audienceAll, departments, pinnedHours, file, employeeId }) {
+  /** Posts a Memo and returns its id. The document and the pictures are uploaded first. */
+  async post({ subject, body, audienceAll, departments, pinnedHours, file, pictures, employeeId }) {
     const stored = file ? await this.uploadDocument(file, employeeId) : null;
+    const kept = await this.uploadPictures(pictures, employeeId);
     const { data, error } = await supabase.rpc("post_memo", {
       p_subject: (subject || "").trim(),
       p_body: (body || "").trim(),
@@ -126,6 +171,7 @@ export const memoService = {
       p_pinned_hours: pinnedHours ?? null,
       p_pdf_path: stored?.path ?? null,
       p_pdf_name: stored?.name ?? null,
+      p_pictures: kept,
     });
     if (error) throw new Error(error.message);
     return data;
@@ -134,10 +180,11 @@ export const memoService = {
   /**
    * Saves an edit. `kind` is "small" (the current Version, in place; every acknowledgement stays) or "new"
    * (the next Version, everyone in the audience signs again). `document` is the one to keep ({path,name})
-   * or null; a picked `file` replaces it.
+   * or null; a picked `file` replaces it. `pictures` is the whole list to keep, in order.
    */
-  async edit(memoId, { kind, subject, body, pinnedHours, document, file, employeeId }) {
+  async edit(memoId, { kind, subject, body, pinnedHours, document, file, pictures, employeeId }) {
     const stored = file ? await this.uploadDocument(file, employeeId) : document ?? null;
+    const kept = await this.uploadPictures(pictures, employeeId);
     const args = {
       p_memo_id: memoId,
       p_subject: (subject || "").trim(),
@@ -145,6 +192,7 @@ export const memoService = {
       p_pdf_path: stored?.path ?? null,
       p_pdf_name: stored?.name ?? null,
       p_pinned_hours: pinnedHours ?? null,
+      p_pictures: kept,
     };
     const { data, error } = await supabase.rpc(kind === "new" ? "post_memo_version" : "edit_memo_small", args);
     if (error) throw new Error(error.message);
