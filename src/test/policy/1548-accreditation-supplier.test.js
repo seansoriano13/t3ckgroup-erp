@@ -104,33 +104,30 @@ describe("saving and sending papers", () => {
         expect(events[0].note).not.toContain("000-111-222")
     })
 
-    it("never gives a bank value back to the link, in any status, and keeps it on a blank save", async () => {
+    it("shows the applicant its own saved bank details in every status, and no other link's", async () => {
         const { token, accreditation_id: id } = await invite()
-        const save = async (details) => (await anon().rpc("accreditation_supplier_save", { p_token: token, p_details: details })).data
-        await save({ bank_name: "Fixture Bank", account_name: "Harbor Trading", account_number: "0012-3456-7890" })
-        const stored = async () => (await svc().from("accreditation_bank_details").select("details").eq("accreditation_id", id).single()).data.details
-        const before = await stored()
-        const check = async () => {
-            const view = await openAsSupplier(token)
-            expect(view.bank).toEqual({ bank_name: {}, account_name: {}, account_number: { last4: "7890" } })
-            for (const secret of ["Fixture Bank", "0012-3456", "001234567890"]) expect(JSON.stringify(view)).not.toContain(secret)
-        }
-        await check()
-
-        expect(await save({ bank_name: "", account_name: "  ", account_number: "", address: "2 Quay" })).toEqual({ ok: true })
-        expect(await stored()).toEqual(before)
+        const other = await invite()
+        const details = { bank_name: "Fixture Bank", account_name: "Harbor Trading", account_number: "0012-3456-7890" }
+        await anon().rpc("accreditation_supplier_save", { p_token: token, p_details: details })
+        expect((await openAsSupplier(token)).bank).toEqual(details)
+        expect((await openAsSupplier(other.token)).bank).toEqual({})
 
         for (const status of ["submitted", "under_review", "returned", "submitted", "under_review", "for_approval", "approved", "expired"]) {
             const { error } = await svc().rpc("_accreditation_move", { p_id: id, p_to: status, p_actor: ids.superAdmin })
             expect(error, status).toBeNull()
-            await check()
+            expect((await openAsSupplier(token)).bank, status).toEqual(details)
         }
     })
 
-    it("shows only the last four digits, and none of a number that short", async () => {
-        const { token } = await invite()
-        await anon().rpc("accreditation_supplier_save", { p_token: token, p_details: { account_number: "4321" } })
-        expect((await openAsSupplier(token)).bank).toEqual({ account_number: {} })
+    it("changes one bank detail and leaves the ones not sent, while Draft only", async () => {
+        const { token, accreditation_id: id } = await invite()
+        const save = async (details) => (await anon().rpc("accreditation_supplier_save", { p_token: token, p_details: details })).data
+        await save({ bank_name: "Fixture Bank", account_number: "4321" })
+        expect(await save({ account_number: "8765" })).toEqual({ ok: true })
+        expect((await openAsSupplier(token)).bank).toEqual({ bank_name: "Fixture Bank", account_number: "8765" })
+        await svc().rpc("_accreditation_move", { p_id: id, p_to: "submitted", p_actor: ids.superAdmin })
+        expect(await save({ account_number: "1111" })).toEqual({ ok: false, reason: "not_editable" })
+        expect((await openAsSupplier(token)).bank.account_number).toBe("8765")
     })
 
     it("lets a group 2 paper be sent and replaced, but never opened by the token", async () => {

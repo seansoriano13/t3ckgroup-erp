@@ -23,7 +23,7 @@ export default function AccreditationActions({ id, status, hasNeedsFix, onChange
     <div className="space-y-2">
       {status === "under_review" && (
         // The reason is on the wrapper: a disabled button shows no hover text of its own.
-        <Tooltip content={hasNeedsFix ? undefined : "Mark a paper Needs fix first."}>
+        <Tooltip content={hasNeedsFix ? undefined : "Decline a paper first."}>
           <span className="block">
             <Button type="button" className="w-full" disabled={!hasNeedsFix || run.isPending} onClick={() => setAsking("return")}>
               Send back to supplier
@@ -43,7 +43,7 @@ export default function AccreditationActions({ id, status, hasNeedsFix, onChange
         open={asking === "return"}
         onOpenChange={(open) => !open && setAsking(null)}
         title="Send back to the supplier?"
-        description="The supplier sees the papers marked Needs fix, with their notes, and re-sends only those."
+        description="The supplier sees the declined papers with your remarks, and sends only those again."
         confirmLabel="Send back"
         onConfirm={() => run.mutate(() => service.sendBack(id))}
       />

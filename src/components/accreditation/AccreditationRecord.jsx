@@ -121,7 +121,7 @@ export default function AccreditationRecord({ id, onClose }) {
                   {held && (
                     <WhyMark
                       label="Not sent yet"
-                      why="Not sent for approval yet: a paper is still marked Needs fix, or a required paper has expired."
+                      why="Not sent for approval yet: a paper is still declined, or a required paper has expired."
                     />
                   )}
                   {app.status === "for_approval" && !cancelled && hasApprover === false && (

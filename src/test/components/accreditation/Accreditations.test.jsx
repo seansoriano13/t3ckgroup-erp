@@ -196,33 +196,33 @@ describe("reviewing", () => {
   const permitFile = () => db.internal.rowsOf("accreditation_paper_files")[0]
   const setStatus = (status) => (db.internal.rowsOf("accreditations")[0].status = status)
 
-  it("offers OK and Needs fix only on a group this person reviews", async () => {
+  it("offers Approve and Decline only on a group this person reviews", async () => {
     access = { invite: false, open: [1, 2, 3], review: [2] }
     const dialog = await record()
     const permit = await within(dialog).findByTestId("paper-Mayor's Permit")
     expect(within(permit).getByText("Not checked")).toBeInTheDocument()
-    expect(within(permit).queryByRole("button", { name: "OK" })).not.toBeInTheDocument()
+    expect(within(permit).queryByRole("button", { name: "Approve" })).not.toBeInTheDocument()
   })
 
-  it("marks a paper OK, or Needs fix with a note", async () => {
+  it("approves a paper, or declines it with remarks written under it", async () => {
     const user = setupUser()
     const dialog = await record()
     const permit = await within(dialog).findByTestId("paper-Mayor's Permit")
-    await user.click(within(permit).getByRole("button", { name: "OK" }))
+    await user.click(within(permit).getByRole("button", { name: "Approve" }))
     await waitFor(() => expect(calls).toHaveLength(1))
     expect(calls[0]).toEqual(["set_verdict", { p_file_id: permitFile().id, p_verdict: "ok", p_note: null }])
 
-    await user.click(within(permit).getByRole("button", { name: "Needs fix" }))
-    const ask = await screen.findByRole("dialog", { name: "Needs fix" })
-    const confirm = within(ask).getByRole("button", { name: "Mark Needs fix" })
+    await user.click(within(permit).getByRole("button", { name: "Decline" }))
+    const ask = within(permit).getByRole("group", { name: "Decline Mayor's Permit" })
+    const confirm = within(ask).getByRole("button", { name: "Decline paper" })
     expect(confirm).toBeDisabled()
-    await user.type(within(ask).getByLabelText("What needs fixing"), "Expired copy")
+    await user.type(within(ask).getByLabelText("Remarks"), "Expired copy")
     await user.click(confirm)
     await waitFor(() => expect(calls).toHaveLength(2))
     expect(calls[1][1]).toEqual({ p_file_id: permitFile().id, p_verdict: "needs_fix", p_note: "Expired copy" })
   })
 
-  it("says who reads the note on a Tax & Financial paper", async () => {
+  it("says who reads the remarks on a Tax & Financial paper", async () => {
     access = { invite: false, open: [1, 2, 3], review: [1, 2, 3] }
     db.internal.rowsOf("accreditation_paper_files").push({
       ...permitFile(), id: "bank-file", paper_id: db.internal.rowsOf("accreditation_papers")[1].id, file_name: "bank.pdf",
@@ -230,9 +230,33 @@ describe("reviewing", () => {
     const user = setupUser()
     const dialog = await record()
     const bank = await within(dialog).findByTestId("paper-Bank certificate")
-    await user.click(await within(bank).findByRole("button", { name: "Needs fix" }))
-    const ask = await screen.findByRole("dialog", { name: "Needs fix" })
-    expect(within(ask).getByPlaceholderText("Purchasing and the supplier can read this note.")).toBeInTheDocument()
+    await user.click(await within(bank).findByRole("button", { name: "Decline" }))
+    expect(within(bank).getByText("Purchasing and the supplier can read these remarks.")).toBeInTheDocument()
+  })
+
+  it("closes the remarks on Escape, not the record window, and fills them from a preset", async () => {
+    const user = setupUser()
+    const dialog = await record()
+    const permit = await within(dialog).findByTestId("paper-Mayor's Permit")
+    await user.click(await within(permit).findByRole("button", { name: "Decline" }))
+    await user.click(within(permit).getByRole("button", { name: /The scan is blurry/ }))
+    expect(within(permit).getByLabelText("Remarks")).toHaveValue("The scan is blurry.")
+    await user.type(within(permit).getByLabelText("Remarks"), "{Escape}")
+    expect(within(permit).queryByLabelText("Remarks")).not.toBeInTheDocument()
+    expect(screen.getByRole("dialog")).toBeInTheDocument()
+    expect(calls).toEqual([])
+  })
+
+  it("lets an answered paper be answered again through Change", async () => {
+    Object.assign(permitFile(), { verdict: "ok", verdict_at: "2027-01-21T02:00:00.000Z" })
+    setStatus("under_review")
+    const user = setupUser()
+    const dialog = await record()
+    const permit = await within(dialog).findByTestId("paper-Mayor's Permit")
+    expect(await within(permit).findByText("Approved", { selector: "span.rounded-full" })).toBeInTheDocument()
+    expect(within(permit).queryByRole("button", { name: "Decline" })).not.toBeInTheDocument()
+    await user.click(within(permit).getByRole("button", { name: "Change" }))
+    expect(within(permit).getByRole("button", { name: "Decline" })).toBeInTheDocument()
   })
 
   it("shows the verdict, its note and who gave it", async () => {
@@ -241,7 +265,7 @@ describe("reviewing", () => {
     setStatus("under_review")
     const dialog = await record()
     const permit = await within(dialog).findByTestId("paper-Mayor's Permit")
-    expect(within(permit).getByText("Needs fix", { selector: "span.rounded-full" })).toBeInTheDocument()
+    expect(within(permit).getByText("Declined", { selector: "span.rounded-full" })).toBeInTheDocument()
     expect(within(permit).getByText(/Wrong year/)).toBeInTheDocument()
     expect(within(permit).getByText(/Fina Books/)).toBeInTheDocument()
   })

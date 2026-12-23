@@ -162,6 +162,8 @@ Green, amber, blue, violet, orange, and red Radix scales are imported for **Stat
 
 **The one colour exception.** The IPAS bill check keeps red text on the Odoo PO amount and green text on the P.I amount (text colour only, no fills), so finance still sees the difference at a glance. Every other amount and reference is mono in ink. This is the only written exception to amounts in text colour (spec #631, chosen 2026-10-22).
 
+**The public page exception.** The supplier's accreditation page (`/accreditation`, `SupplierFrame`) is read by outside companies, so its header and footer wear the company website's look: black in both themes, the site's hero photo, Russo One (`font-brand`) for headings and the one submit button, and square corners. The form between them keeps this system's colours, fields and badges. No signed-in screen uses `font-brand`.
+
 **The Scale-Step Rule.** Color is written as a Radix step (`mauve-6`, `red-9`) or a semantic token (`border`, `muted`) and never as a hex literal. That is what makes dark mode free.
 
 ## Typography

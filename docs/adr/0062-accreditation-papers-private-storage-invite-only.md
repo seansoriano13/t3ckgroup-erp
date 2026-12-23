@@ -31,6 +31,10 @@ Why:
 
 ## Consequences
 
+- The invite link shows the applicant its own saved bank details, locked and not
+  selectable, so it can check what it typed (maintainer, 2026-12-23). Locking stops an
+  accidental copy, not a reader: anyone holding the link can read them, including
+  Purchasing, who may copy the link. Tax & Financial **files** never open from the link.
 - Do not "tidy" accreditation uploads onto the shared Cloudinary upload helper.
 - Space is managed by deleting replaced papers (30 days after the new one is approved)
   and a rejected application's files (after one year); the record itself stays.

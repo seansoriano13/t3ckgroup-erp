@@ -69,8 +69,8 @@ describe("marking a paper", () => {
         const { data: lines } = await (await clientFor(PURCHASER)).from("accreditation_events")
             .select("actor_id, note").eq("accreditation_id", app.id).eq("action", "verdict").order("created_at")
         expect(lines).toEqual([
-            { actor_id: ids[PURCHASER], note: "Mayor's Permit: not checked to OK" },
-            { actor_id: ids.finance, note: "Bank certificate: not checked to Needs fix: Name differs from the registration" },
+            { actor_id: ids[PURCHASER], note: "Mayor's Permit: not checked to Approved" },
+            { actor_id: ids.finance, note: "Bank certificate: not checked to Declined: Name differs from the registration" },
         ])
 
         // Purchasing sees the answer on the group 2 paper, never its file.

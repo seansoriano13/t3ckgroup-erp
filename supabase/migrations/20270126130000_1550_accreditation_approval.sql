@@ -326,7 +326,7 @@ create policy accreditation_events_read on public.accreditation_events
 -- 4. For Approval --------------------------------------------------------------
 
 -- Under Review goes to For Approval when every required paper is OK. It stays
--- while any paper is still marked Needs fix (an optional one too: the reviewer
+-- while any paper is still Declined (an optional one too: the reviewer
 -- asked for it, so they send it back or answer it OK), or while a required paper
 -- is past its expiry date (no certificate could be issued).
 CREATE OR REPLACE FUNCTION public._accreditation_try_for_approval(p_id uuid, p_actor uuid)
@@ -381,10 +381,10 @@ begin
     raise exception 'accreditation: a newer file was sent for this paper; reload and check that one' using errcode = 'AC409';
   end if;
   if p_verdict is null or p_verdict not in ('ok', 'needs_fix') then
-    raise exception 'accreditation: pick OK or Needs fix' using errcode = '22023';
+    raise exception 'accreditation: pick Approve or Decline' using errcode = '22023';
   end if;
   if p_verdict = 'needs_fix' and v_note is null then
-    raise exception 'accreditation: say what needs fixing' using errcode = '22023';
+    raise exception 'accreditation: write your remarks' using errcode = '22023';
   end if;
   if p_verdict = 'ok' then
     v_note := null;
@@ -402,9 +402,9 @@ begin
   -- The note is written for the applicant; it never carries a file name.
   perform public._accreditation_event(v_id, 'verdict', v_actor, 'staff',
     v_paper.label || ': '
-    || case v_file.verdict when 'ok' then 'OK' when 'needs_fix' then 'Needs fix' else 'not checked' end
+    || case v_file.verdict when 'ok' then 'Approved' when 'needs_fix' then 'Declined' else 'not checked' end
     || ' to '
-    || case p_verdict when 'ok' then 'OK' else 'Needs fix: ' || v_note end);
+    || case p_verdict when 'ok' then 'Approved' else 'Declined: ' || v_note end);
   perform public._accreditation_try_for_approval(v_id, v_actor);
 end;
 $function$

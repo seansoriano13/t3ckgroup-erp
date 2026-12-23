@@ -1,11 +1,12 @@
 -- ==============================================================================
 -- 20270126103000_1548_accreditation_link_hides_group_2.sql
 --
--- The supplier link never shows Tax & Financial Documents (group 2) back, in any
--- status (#1548). Purchasing may copy the link but may not open group 2, so:
---   accreditation_supplier_open         bank values are not returned, only which
---                                       are saved (account number: last 4 digits)
---   accreditation_supplier_save         a blank bank field keeps the stored value
+-- The supplier link never opens a Tax & Financial (group 2) file, in any status
+-- (#1548): Purchasing may copy the link but may not open group 2.
+--   accreditation_supplier_open         says which files can be opened; returns the
+--                                       applicant's own saved bank details, which the
+--                                       page shows locked (maintainer, 2026-12-23)
+--   accreditation_supplier_save         unchanged in effect
 --   accreditation_supplier_file_ticket  no 'open' of a group 2 file
 -- Sending and replacing group 2 papers is unchanged. Same signatures, so the
 -- grants stay.
@@ -39,12 +40,9 @@ begin
       'submitted_at', a.submitted_at,
       'can_edit', public._accreditation_details_editable(a.id),
       'details', a.details,
-      -- Which bank fields are saved, never their values; of the account number, the last 4 digits.
+      -- The applicant's own saved bank details; the page shows them locked.
       'bank', coalesce((
-        select jsonb_object_agg(v.key,
-                 case when v.key = 'account_number' and length(regexp_replace(v.value, '[^0-9]', '', 'g')) > 4
-                      then jsonb_build_object('last4', right(regexp_replace(v.value, '[^0-9]', '', 'g'), 4))
-                      else '{}'::jsonb end)
+        select jsonb_object_agg(v.key, v.value)
           from accreditation_bank_details b
          cross join lateral jsonb_each_text(b.details) v
          where b.accreditation_id = a.id and v.value <> ''
@@ -105,8 +103,7 @@ begin
     continue when p_details is null or not p_details ? v_field.key;
     v_old := coalesce(case when v_field.bank then v_bank else v_plain end ->> v_field.key, '');
     v_new := left(btrim(coalesce(p_details ->> v_field.key, '')), 500);
-    -- The link never shows a saved bank value, so a blank one means "leave it".
-    continue when v_old = v_new or (v_field.bank and v_new = '');
+    continue when v_old = v_new;
     if v_field.bank then
       v_bank := v_bank || jsonb_build_object(v_field.key, v_new);
       -- Bank values stay out of the history: staff who cannot open group 2 read it.

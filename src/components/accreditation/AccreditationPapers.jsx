@@ -2,7 +2,6 @@ import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 
 import PaperRow from "@/components/accreditation/AccreditationPaperRow";
-import ReasonDialog from "@/components/accreditation/ReasonDialog";
 import { ACCREDITATION_GROUPS } from "@/constants/accreditation";
 import { accreditationService as service } from "@/services/accreditationService";
 
@@ -16,7 +15,6 @@ const OPEN_FOR_EXPIRY = ["submitted", "under_review", "returned"];
  */
 export default function AccreditationPapers({ applicationId, status, papers, summary, openGroups, reviewGroups, onChanged }) {
   const [error, setError] = useState(null);
-  const [flagging, setFlagging] = useState(null);
   const run = useMutation({
     mutationFn: (action) => action(),
     onMutate: () => setError(null),
@@ -46,9 +44,16 @@ export default function AccreditationPapers({ applicationId, status, papers, sum
         const inGroup = papers.filter((p) => p.group_no === group.no);
         if (inGroup.length === 0) return null;
         const mayReview = reviewGroups.includes(group.no);
+        const sent = inGroup.filter((p) => !p.staff_only && (p.file || summary.get(p.id)?.has_file));
+        const checked = sent.filter((p) => p.file?.verdict ?? summary.get(p.id)?.verdict).length;
         return (
-          <section key={group.no} className="space-y-1">
-            <h3 className="text-sm font-bold text-foreground">{group.label}</h3>
+          <section key={group.no} className="space-y-1.5">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+              <h3 className="text-sm font-bold text-foreground">{group.label}</h3>
+              {sent.length > 0 && status !== "draft" && (
+                <p className="text-xs tabular-nums text-muted-foreground">{`${checked} of ${sent.length} checked`}</p>
+              )}
+            </div>
             <ul className="divide-y divide-border rounded-xl border border-border">
               {inGroup.map((paper) => (
                 <PaperRow
@@ -61,8 +66,8 @@ export default function AccreditationPapers({ applicationId, status, papers, sum
                   mayStaff={mayReview && paper.staff_only && status !== "rejected"}
                   busy={run.isPending}
                   onOpen={openFile}
-                  onOk={() => run.mutate(() => service.setVerdict(paper.file.id, "ok"))}
-                  onNeedsFix={() => setFlagging(paper)}
+                  onApprove={() => run.mutate(() => service.setVerdict(paper.file.id, "ok"))}
+                  onDecline={(remarks, onSuccess) => run.mutate(() => service.setVerdict(paper.file.id, "needs_fix", remarks), { onSuccess })}
                   onExpiry={(date) => run.mutate(() => service.setExpiry(paper.file.id, date))}
                   onUpload={(file) => run.mutate(() => service.uploadStaffFile(applicationId, paper.id, file))}
                   onResult={(result) => run.mutate(() => service.setResult(paper.id, result))}
@@ -72,19 +77,6 @@ export default function AccreditationPapers({ applicationId, status, papers, sum
           </section>
         );
       })}
-      <ReasonDialog
-        open={Boolean(flagging)}
-        onOpenChange={(open) => !open && setFlagging(null)}
-        title="Needs fix"
-        description={flagging ? `The supplier reads this note on their link: ${flagging.label}.` : undefined}
-        label="What needs fixing"
-        placeholder={flagging?.group_no === 2 ? "Purchasing and the supplier can read this note." : undefined}
-        confirmLabel="Mark Needs fix"
-        onConfirm={(note) => {
-          const fileId = flagging.file.id;
-          run.mutate(() => service.setVerdict(fileId, "needs_fix", note));
-        }}
-      />
     </div>
   );
 }

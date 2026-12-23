@@ -19548,7 +19548,7 @@ begin
           update accreditation_paper_files
              set verdict = 'needs_fix', verdict_note = v_key, verdict_by = null, verdict_at = now()
            where id = v_file.file_id;
-          perform public._accreditation_event(v_id, 'verdict', null, 'system', v_file.label || ': Needs fix: ' || v_key);
+          perform public._accreditation_event(v_id, 'verdict', null, 'system', v_file.label || ': Declined: ' || v_key);
         end loop;
         -- Tell the people who review the groups of the papers that ran out.
         insert into notifications (recipient_id, sender_id, type, title, message, reference_id)
@@ -19982,7 +19982,7 @@ begin
   select string_agg(p.label, ', ' order by p.group_no, p.sort) into v_labels
     from accreditation_papers p where p.accreditation_id = p_id and p.flagged;
   if v_labels is null then
-    raise exception 'accreditation: mark a paper Needs fix first' using errcode = '22023';
+    raise exception 'accreditation: decline a paper first' using errcode = '22023';
   end if;
 
   perform public._accreditation_move(p_id, 'returned', v_actor, 'To re-send: ' || v_labels);
@@ -20135,10 +20135,10 @@ begin
     raise exception 'accreditation: a newer file was sent for this paper; reload and check that one' using errcode = 'AC409';
   end if;
   if p_verdict is null or p_verdict not in ('ok', 'needs_fix') then
-    raise exception 'accreditation: pick OK or Needs fix' using errcode = '22023';
+    raise exception 'accreditation: pick Approve or Decline' using errcode = '22023';
   end if;
   if p_verdict = 'needs_fix' and v_note is null then
-    raise exception 'accreditation: say what needs fixing' using errcode = '22023';
+    raise exception 'accreditation: write your remarks' using errcode = '22023';
   end if;
   if p_verdict = 'ok' then
     v_note := null;
@@ -20156,9 +20156,9 @@ begin
   -- The note is written for the applicant; it never carries a file name.
   perform public._accreditation_event(v_id, 'verdict', v_actor, 'staff',
     v_paper.label || ': '
-    || case v_file.verdict when 'ok' then 'OK' when 'needs_fix' then 'Needs fix' else 'not checked' end
+    || case v_file.verdict when 'ok' then 'Approved' when 'needs_fix' then 'Declined' else 'not checked' end
     || ' to '
-    || case p_verdict when 'ok' then 'OK' else 'Needs fix: ' || v_note end);
+    || case p_verdict when 'ok' then 'Approved' else 'Declined: ' || v_note end);
   perform public._accreditation_try_for_approval(v_id, v_actor);
 end;
 $function$
@@ -20370,12 +20370,9 @@ begin
       'submitted_at', a.submitted_at,
       'can_edit', public._accreditation_details_editable(a.id),
       'details', a.details,
-      -- Which bank fields are saved, never their values; of the account number, the last 4 digits.
+      -- The applicant's own saved bank details; the page shows them locked.
       'bank', coalesce((
-        select jsonb_object_agg(v.key,
-                 case when v.key = 'account_number' and length(regexp_replace(v.value, '[^0-9]', '', 'g')) > 4
-                      then jsonb_build_object('last4', right(regexp_replace(v.value, '[^0-9]', '', 'g'), 4))
-                      else '{}'::jsonb end)
+        select jsonb_object_agg(v.key, v.value)
           from accreditation_bank_details b
          cross join lateral jsonb_each_text(b.details) v
          where b.accreditation_id = a.id and v.value <> ''
@@ -20476,8 +20473,7 @@ begin
     continue when p_details is null or not p_details ? v_field.key;
     v_old := coalesce(case when v_field.bank then v_bank else v_plain end ->> v_field.key, '');
     v_new := left(btrim(coalesce(p_details ->> v_field.key, '')), 500);
-    -- The link never shows a saved bank value, so a blank one means "leave it".
-    continue when v_old = v_new or (v_field.bank and v_new = '');
+    continue when v_old = v_new;
     if v_field.bank then
       v_bank := v_bank || jsonb_build_object(v_field.key, v_new);
       -- Bank values stay out of the history: staff who cannot open group 2 read it.

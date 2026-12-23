@@ -161,7 +161,7 @@ describe("For Approval", () => {
         expect((await app(a.id)).status).toBe("for_approval")
     })
 
-    it("waits while an optional paper is still marked Needs fix, and goes on once it is answered OK", async () => {
+    it("waits while an optional paper is still declined, and goes on once it is approved", async () => {
         const a = await submitted({ optional: ["List of major clients"] })
         const optional = (await papersOf(a.id)).find((p) => p.label === "List of major clients")
         expect((await mark(optional, "needs_fix", "Add the addresses")).error).toBeNull()

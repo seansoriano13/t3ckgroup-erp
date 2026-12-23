@@ -66,12 +66,12 @@ const pick = (label, file) => fireEvent.change(row(label).querySelector('input[t
 const pdf = (name = "permit.pdf", size = 4) => new File([new Uint8Array(size)], name, { type: "application/pdf" })
 
 describe("the supplier page", () => {
-  it("lists the papers in three groups with required ones marked", async () => {
+  it("lists the papers in three groups with the optional ones marked", async () => {
     await open()
     expect(screen.getByRole("heading", { name: "Legal & Business Registration" })).toBeInTheDocument()
     expect(screen.getByRole("heading", { name: "Tax & Financial Documents" })).toBeInTheDocument()
     expect(screen.getByRole("heading", { name: "Company Profile, Capabilities & Compliance" })).toBeInTheDocument()
-    expect(within(row("Mayor's Permit")).getByText("Required")).toBeInTheDocument()
+    expect(within(row("Mayor's Permit")).queryByText("Optional")).not.toBeInTheDocument()
     expect(within(row("List of major clients")).getByText("Optional")).toBeInTheDocument()
   })
 
@@ -120,26 +120,41 @@ describe("the supplier page", () => {
     expect(calls[0][1].p_details).toMatchObject({ registered_name: "Harbor Inc", address: "1 Pier Road" })
   })
 
-  it("never shows saved bank details, and leaves them alone when saving", async () => {
-    view.bank = { bank_name: {}, account_number: { last4: "4321" } }
+  it("shows saved bank details locked, and sends them back unchanged when saving", async () => {
+    view.bank = { bank_name: "Fixture Bank", account_name: "Harbor Trading", account_number: "0012-3456" }
     const user = setupUser()
     await open()
-    expect(screen.getByLabelText("Bank name")).toHaveValue("")
-    expect(screen.getByLabelText("Bank name")).toHaveAttribute("placeholder", "Saved")
-    expect(screen.getByLabelText("Account number")).toHaveAttribute("placeholder", "Saved, ends in 4321")
-    expect(screen.getByLabelText("Account name")).not.toHaveAttribute("placeholder")
+    expect(screen.getByText("0012-3456")).toBeInTheDocument()
+    expect(screen.queryByLabelText("Account number")).not.toBeInTheDocument()
+    expect(fireEvent.copy(screen.getByText("0012-3456"))).toBe(false)
     await user.click(screen.getByRole("button", { name: "Save details" }))
     await waitFor(() => expect(calls[0]?.[0]).toBe("save"))
-    expect(calls[0][1].p_details).toMatchObject({ bank_name: "", account_number: "" })
+    expect(calls[0][1].p_details).toMatchObject({ bank_name: "Fixture Bank", account_number: "0012-3456" })
   })
 
-  it("clears a typed bank value once it is saved", async () => {
+  it("opens the bank details on Change and locks them again once saved", async () => {
+    view.bank = { bank_name: "Fixture Bank", account_name: "Harbor Trading", account_number: "0012-3456" }
     const user = setupUser()
     await open()
-    await user.type(screen.getByLabelText("Account number"), "000-1111")
+    await user.click(screen.getByRole("button", { name: "Change" }))
+    const field = screen.getByLabelText("Account number")
+    expect(field).toHaveValue("0012-3456")
+    await user.clear(field)
+    await user.type(field, "000-1111")
+    view.bank = { ...view.bank, account_number: "000-1111" }
     await user.click(screen.getByRole("button", { name: "Save details" }))
-    await waitFor(() => expect(screen.getByLabelText("Account number")).toHaveValue(""))
+    await waitFor(() => expect(screen.queryByLabelText("Account number")).not.toBeInTheDocument())
     expect(calls[0][1].p_details.account_number).toBe("000-1111")
+    expect(screen.getByText("000-1111")).toBeInTheDocument()
+  })
+
+  it("tags a paper once its file is in, and counts the required ones", async () => {
+    view.papers[1].file = { name: "permit.pdf", size: 4, uploaded_at: "2027-01-20T02:00:00Z", expiry_date: "2028-01-01" }
+    await open()
+    expect(within(row("Mayor's Permit")).getByText("File added")).toBeInTheDocument()
+    expect(within(row("DTI or SEC registration")).queryByText("File added")).not.toBeInTheDocument()
+    expect(within(row("DTI or SEC registration")).getByText("No file yet")).toBeInTheDocument()
+    expect(screen.getByText("1 of 3 required papers added")).toBeInTheDocument()
   })
 
   it("lets a Tax & Financial paper be replaced but not opened", async () => {
@@ -160,6 +175,7 @@ describe("the supplier page", () => {
     await user.click(screen.getByRole("button", { name: "Submit application" }))
     const alert = await screen.findByRole("alert")
     expect(within(alert).getByText("Bank certificate")).toBeInTheDocument()
+    expect(within(row("Bank certificate")).getByText("Still missing")).toBeInTheDocument()
   })
 
   it("warns about a missing expiry date beside the paper and before Submit, without blocking", async () => {
@@ -182,11 +198,12 @@ describe("the supplier page", () => {
   it("is read-only once submitted", async () => {
     view = { ...view, status: "submitted", can_edit: false, papers: view.papers.map((p) => ({ ...p, can_edit: false })) }
     await open()
-    expect(screen.getByText("Submitted")).toBeInTheDocument()
+    expect(screen.getByText("Submitted", { selector: "span.rounded-full" })).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Submit application" })).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Save details" })).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Choose file" })).not.toBeInTheDocument()
-    expect(screen.getByLabelText("Address")).toBeDisabled()
+    expect(screen.queryByLabelText("Address")).not.toBeInTheDocument()
+    expect(screen.getByText("1 Pier Road")).toBeInTheDocument()
   })
 })
 

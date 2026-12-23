@@ -20,8 +20,8 @@ export const checkAccreditationSize = (name, bytes) => {
   if (bytes > ACCREDITATION_MAX_BYTES) throw new Error(`${name} is over 10 MB. Send a smaller scan or photo.`);
 };
 
-export const ACCREDITATION_VERDICT_LABELS = { ok: "OK", needs_fix: "Needs fix" };
-export const ACCREDITATION_VERDICT_THEMES = { ok: STATUS_THEME.GREEN, needs_fix: STATUS_THEME.ORANGE };
+export const ACCREDITATION_VERDICT_LABELS = { ok: "Approved", needs_fix: "Declined" };
+export const ACCREDITATION_VERDICT_THEMES = { ok: STATUS_THEME.GREEN, needs_fix: STATUS_THEME.RED };
 /** The answers of a staff-only paper with a result (CRIF). */
 export const ACCREDITATION_RESULTS = [
   { value: "pass", label: "Pass" },

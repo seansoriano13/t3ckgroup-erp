@@ -2,7 +2,7 @@
 -- 20270126110000_1549_accreditation_review.sql
 --
 -- Supplier Accreditation, review (#1549, spec #1547): reviewers answer each paper
--- OK or Needs fix, send the application back (Returned) or reject it; the
+-- Approved or Declined, send the application back (Returned) or reject it; the
 -- applicant re-sends only the flagged papers; the CRIF check is uploaded and
 -- answered by staff; Purchasing is alerted on a submission.
 --
@@ -125,10 +125,10 @@ begin
     raise exception 'accreditation: a newer file was sent for this paper; reload and check that one' using errcode = 'AC409';
   end if;
   if p_verdict is null or p_verdict not in ('ok', 'needs_fix') then
-    raise exception 'accreditation: pick OK or Needs fix' using errcode = '22023';
+    raise exception 'accreditation: pick Approve or Decline' using errcode = '22023';
   end if;
   if p_verdict = 'needs_fix' and v_note is null then
-    raise exception 'accreditation: say what needs fixing' using errcode = '22023';
+    raise exception 'accreditation: write your remarks' using errcode = '22023';
   end if;
   if p_verdict = 'ok' then
     v_note := null;
@@ -146,9 +146,9 @@ begin
   -- The note is written for the applicant; it never carries a file name.
   perform public._accreditation_event(v_id, 'verdict', v_actor, 'staff',
     v_paper.label || ': '
-    || case v_file.verdict when 'ok' then 'OK' when 'needs_fix' then 'Needs fix' else 'not checked' end
+    || case v_file.verdict when 'ok' then 'Approved' when 'needs_fix' then 'Declined' else 'not checked' end
     || ' to '
-    || case p_verdict when 'ok' then 'OK' else 'Needs fix: ' || v_note end);
+    || case p_verdict when 'ok' then 'Approved' else 'Declined: ' || v_note end);
 end;
 $function$
 ;
@@ -181,7 +181,7 @@ begin
   select string_agg(p.label, ', ' order by p.group_no, p.sort) into v_labels
     from accreditation_papers p where p.accreditation_id = p_id and p.flagged;
   if v_labels is null then
-    raise exception 'accreditation: mark a paper Needs fix first' using errcode = '22023';
+    raise exception 'accreditation: decline a paper first' using errcode = '22023';
   end if;
 
   perform public._accreditation_move(p_id, 'returned', v_actor, 'To re-send: ' || v_labels);

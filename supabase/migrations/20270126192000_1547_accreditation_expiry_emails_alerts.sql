@@ -132,7 +132,7 @@ begin
           update accreditation_paper_files
              set verdict = 'needs_fix', verdict_note = v_key, verdict_by = null, verdict_at = now()
            where id = v_file.file_id;
-          perform public._accreditation_event(v_id, 'verdict', null, 'system', v_file.label || ': Needs fix: ' || v_key);
+          perform public._accreditation_event(v_id, 'verdict', null, 'system', v_file.label || ': Declined: ' || v_key);
         end loop;
         -- Tell the people who review the groups of the papers that ran out.
         insert into notifications (recipient_id, sender_id, type, title, message, reference_id)

@@ -314,7 +314,7 @@ $function$
 -- alone, warned about, and tried again the next day. Cancelled invites are left.
 --   Approved, a required paper or the certificate past its date -> Expired
 --   Approved, a required paper ending within 30 days             -> one reminder email
---   For Approval, a required paper past its date                 -> Under Review, Needs fix
+--   For Approval, a required paper past its date                 -> Under Review, Declined
 --   Expired, another required paper now past its date            -> asked for too
 CREATE OR REPLACE FUNCTION public.accreditation_daily(p_today date DEFAULT NULL::date)
  RETURNS jsonb
@@ -389,7 +389,7 @@ begin
           update accreditation_paper_files
              set verdict = 'needs_fix', verdict_note = v_key, verdict_by = null, verdict_at = now()
            where id = v_file.file_id;
-          perform public._accreditation_event(v_id, 'verdict', null, 'system', v_file.label || ': Needs fix: ' || v_key);
+          perform public._accreditation_event(v_id, 'verdict', null, 'system', v_file.label || ': Declined: ' || v_key);
         end loop;
         v_reopened := v_reopened + 1;
       end if;
