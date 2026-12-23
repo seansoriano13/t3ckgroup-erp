@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import AccreditationActions from "@/components/accreditation/AccreditationActions";
 import AccreditationPapers from "@/components/accreditation/AccreditationPapers";
+import InviteActions from "@/components/accreditation/InviteActions";
 import InviteLinkField from "@/components/accreditation/InviteLinkField";
 import { accreditationKeys } from "@/components/accreditation/accreditationKeys";
 import PropertyPills from "@/components/record/PropertyPills";
@@ -17,6 +18,7 @@ import {
   ACCREDITATION_STATUS_THEMES,
   APPLICANT_KIND_LABELS,
 } from "@/constants/accreditation";
+import { STATUS_THEME } from "@/constants/statusTheme";
 import { accreditationService } from "@/services/accreditationService";
 import { formatDate } from "@/utils/formatDate";
 
@@ -58,10 +60,12 @@ export default function AccreditationRecord({ id, onClose }) {
   // The list's status changes with the record's.
   const reload = () => queryClient.invalidateQueries({ queryKey: accreditationKeys.list });
   const answers = new Map((summary ?? []).map((s) => [s.paper_id, s]));
-  const reviewGroups = access?.review ?? [];
 
   const bankHidden = access && !access.open.includes(2);
-  const next = app && (NEXT[app.status] ?? ACCREDITATION_STATUS_LABELS[app.status]);
+  const cancelled = Boolean(app?.invite?.cancelled_at);
+  // Nothing is reviewed once the invite is cancelled.
+  const reviewGroups = cancelled ? [] : (access?.review ?? []);
+  const next = app && (cancelled ? "Invite cancelled: the link no longer works" : (NEXT[app.status] ?? ACCREDITATION_STATUS_LABELS[app.status]));
 
   return (
     <ModalShell
@@ -78,7 +82,11 @@ export default function AccreditationRecord({ id, onClose }) {
         <div className="space-y-6 pb-2">
           <RecordHeader
             name={app.invite?.company_name}
-            badge={{ label: ACCREDITATION_STATUS_LABELS[app.status], theme: ACCREDITATION_STATUS_THEMES[app.status] }}
+            badge={
+              cancelled
+                ? { label: "Cancelled", theme: STATUS_THEME.GREY }
+                : { label: ACCREDITATION_STATUS_LABELS[app.status], theme: ACCREDITATION_STATUS_THEMES[app.status] }
+            }
             line={`Invited ${formatDate(app.invite?.created_at)}${app.invite?.creator?.name ? ` by ${app.invite.creator.name}` : ""}`}
           />
           <RecordWithRail
@@ -95,7 +103,12 @@ export default function AccreditationRecord({ id, onClose }) {
                     onChanged={reload}
                   />
                 )}
-                {access?.invite && <InviteLinkField token={token} />}
+                {access?.invite && !cancelled && (
+                  <>
+                    <InviteLinkField token={token} />
+                    <InviteActions accreditationId={id} invite={app.invite} />
+                  </>
+                )}
               </div>
             }
           >

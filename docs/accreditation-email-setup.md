@@ -42,8 +42,8 @@ you switch to live.
 
 ## Before switching to live
 
-Turning the sender on sends everything still waiting, however old. Look at the queue first,
-in the Supabase SQL editor:
+Turning the sender on sends everything still waiting from the last 7 days; older rows are
+marked `skipped` and never sent. Look at the queue first, in the Supabase SQL editor:
 
 ```sql
 select kind, status, count(*), min(created_at) from accreditation_emails group by 1, 2;
@@ -53,7 +53,8 @@ select kind, status, count(*), min(created_at) from accreditation_emails group b
 
 The same table shows each email's `status`, `attempts`, `sent_to` and `last_error`. A failed
 send is tried five times over about five and a half hours, then marked `failed`. To try it
-again after fixing the cause:
+again after fixing the cause (a row older than 7 days will be skipped, so use Resend on the
+application instead):
 
 ```sql
 update accreditation_emails set status = 'queued', attempts = 0, next_attempt_at = now()

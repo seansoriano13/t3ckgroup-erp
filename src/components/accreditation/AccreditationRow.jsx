@@ -1,7 +1,9 @@
 import AccreditationStatusBadge from "@/components/accreditation/AccreditationStatusBadge";
+import StatusBadge from "@/components/StatusBadge";
 import { IdentityText } from "@/components/purchasing/list/IdentityCell";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { APPLICANT_KIND_LABELS } from "@/constants/accreditation";
+import { STATUS_THEME } from "@/constants/statusTheme";
 import { listDate } from "@/utils/listDates";
 
 /** One row of the Accreditations list; the whole row opens the application. */
@@ -34,7 +36,16 @@ export default function AccreditationRow({ row, onOpen, search = "" }) {
         </span>
       </TableCell>
       <TableCell>
-        <AccreditationStatusBadge status={row.status} />
+        <span className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">
+          {row.invite?.first_opened_at ? listDate(row.invite.first_opened_at) : "Never opened"}
+        </span>
+      </TableCell>
+      <TableCell>
+        {row.invite?.cancelled_at ? (
+          <StatusBadge status="Cancelled" theme={STATUS_THEME.GREY} />
+        ) : (
+          <AccreditationStatusBadge status={row.status} />
+        )}
       </TableCell>
     </TableRow>
   );
