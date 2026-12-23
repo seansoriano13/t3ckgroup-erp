@@ -1,5 +1,6 @@
 import { useState, useMemo } from "react"
 import DeptSubDeptSelector from "./DeptSubDeptSelector"
+import { assignableDepartments, currentDepartment } from "@/utils/compareDepartment"
 import { Input } from "@/components/ui/input";
 import { FieldBox } from "@/components/ui/FieldBox";
 
@@ -22,9 +23,7 @@ export default function CategoryForm({
   const uniqueDepts = useMemo(() => {
     const fromCategories = rawCategories.map((c) => c.department)
     const fromEmployees = rawEmployees.map((e) => e.department)
-    return [...new Set([...fromCategories, ...fromEmployees])]
-      .filter((d) => typeof d === "string" && d.trim())
-      .sort()
+    return assignableDepartments([...fromCategories, ...fromEmployees])
   }, [rawCategories, rawEmployees])
 
   const uniqueSubDepts = useMemo(() => {
@@ -46,7 +45,9 @@ export default function CategoryForm({
 
   const handleSubmit = (e) => {
     e.preventDefault()
-    onSubmit(formData)
+    // As on the employee form (#1851).
+    const moved = formData.department !== initialData?.department
+    onSubmit(moved ? { ...formData, department: currentDepartment(formData.department) } : formData)
   }
 
   return (

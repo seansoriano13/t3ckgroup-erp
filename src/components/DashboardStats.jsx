@@ -61,9 +61,8 @@ export default function DashboardStats({ selectedRange }) {
       const deptStr = (t.creator?.department || "").toLowerCase();
       if (
         t.status === TASK_STATUS.DELETED ||
-        t.creator?.isSuperAdmin ||
+        t.creator?.is_super_admin ||
         roleStr.includes("admin") ||
-        deptStr.includes("super admin") ||
         deptStr.includes("management")
       ) {
         return false;

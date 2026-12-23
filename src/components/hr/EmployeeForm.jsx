@@ -7,6 +7,7 @@ import DeptSubDeptSelector from "./DeptSubDeptSelector"
 import Dropdown from "../ui/Dropdown"
 import { getAllOverridableEntries } from "@/constants/navigation"
 import { getPermissionContext } from "@/utils/permissions"
+import { assignableDepartments, currentDepartment } from "@/utils/compareDepartment"
 import { FieldBox } from "@/components/ui/FieldBox";
 
 export default function EmployeeForm({
@@ -87,7 +88,7 @@ export default function EmployeeForm({
     if (!fromCategories.includes("SALES")) {
       fromCategories.push("SALES")
     }
-    return fromCategories
+    return assignableDepartments(fromCategories)
   }, [rawCategories])
 
   const uniqueSubDepts = useMemo(() => {
@@ -143,7 +144,9 @@ export default function EmployeeForm({
 
   const handleSubmit = (e) => {
     e.preventDefault()
-    onSubmit(formData)
+    // A newly set "Super Admin" is saved as Executive (#1851); one nobody touched stays until HR moves it.
+    const moved = formData.department !== initialData?.department
+    onSubmit(moved ? { ...formData, department: currentDepartment(formData.department) } : formData)
   }
 
   return (

@@ -9,6 +9,7 @@ import toast from "react-hot-toast";
 import Select from "react-select";
 import { defaultSelectStyles } from "../styles/selectStyles";
 import { getPermissionContext } from "../utils/permissions";
+import { EXECUTIVE_DEPARTMENT } from "../utils/compareDepartment";
 import { Button } from "./ui/button";
 import { FieldBox } from "@/components/ui/FieldBox";
 import { layerZ } from "@/lib/layers";
@@ -206,7 +207,7 @@ export default function RoleSwitcher() {
 
   const handleReset = () => {
     const adminConfig = {
-      department: "SUPER ADMIN",
+      department: EXECUTIVE_DEPARTMENT,
       sub_department: "ALL",
       is_head: true,
       is_hr: true,
