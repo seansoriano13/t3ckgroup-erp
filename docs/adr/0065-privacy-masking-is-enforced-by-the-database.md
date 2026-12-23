@@ -29,6 +29,9 @@ employee.
 ## Consequences
 
 - A head who is not on the list no longer sees Sales totals or their team's amounts.
+  *Changed on 2026-12-23:* everyone sees their own Commission Department's total, and the holder of its
+  manager position also sees each person in it. The database still leaves out the rest. A department total
+  gives away nothing new, since the percentages are open to all.
 - A person's own amount and the percentages are enough to work the contract value back. The
   policy shows people both, and the SOR record already shows the value to those who open it.
   Who can open an SOR, and what the record shows, do not change.
