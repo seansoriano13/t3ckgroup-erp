@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
+import toast from "react-hot-toast";
 import MemosPage from "@/pages/memos/index";
 import { memoFileProblem, memoPictureProblem, memoService } from "@/services/memoService";
 import { privateFileService } from "@/services/privateFileService";
@@ -26,7 +27,10 @@ vi.mock("@/components/profile/SignatureCaptureModal", () => ({
     ) : null,
 }));
 vi.mock("@/services/signatureService", () => ({
-  signatureService: { getSignatureUrl: vi.fn(async (p) => `https://files.test/${p}`) },
+  signatureService: {
+    getSignatureUrl: vi.fn(async (p) => `https://files.test/${p}`),
+    downloadSignature: vi.fn(async () => new Blob(["sig"], { type: "image/png" })),
+  },
 }));
 
 // The pages themselves are drawn in a real browser only; here the document is always readable.
@@ -674,6 +678,55 @@ describe("Memos page", () => {
       expect(text).toContain('"HR-2026-023","Dress code","1","Ben Cruz","Sales","Not signed",""');
       expect(text).toContain('"Ana Reyes","Sales","Signed","2026-12-10 10:30"');
       click.mockRestore();
+    });
+  });
+
+  describe("printing", () => {
+    function openWindow() {
+      const win = { document: { open: vi.fn(), write: vi.fn(), close: vi.fn(), images: [], querySelectorAll: () => [] }, print: vi.fn(), close: vi.fn() };
+      vi.spyOn(window, "open").mockReturnValue(win);
+      return win;
+    }
+
+    it("lets HR print the Memo with who signed and who has not", async () => {
+      mockUser.current = hr;
+      const ben = makeEmployee({ name: "Ben Cruz", department: "Sales" });
+      const m = memo({ number: "HR-2026-041", subject: "Dress code", poster: hr, signed: [ana], toSign: [ben] });
+      const win = openWindow();
+      const user = setupUser();
+
+      renderPage(`/memos?record=${m.id}`);
+      await user.click(await screen.findByRole("button", { name: "Print" }));
+
+      await waitFor(() => expect(win.print).toHaveBeenCalled(), { timeout: 3000 });
+      const html = win.document.write.mock.calls.at(-1)[0];
+      expect(html).toContain("HR-2026-041");
+      expect(html.indexOf("Ana Reyes")).toBeLessThan(html.indexOf("Ben Cruz"));
+      expect(await screen.findByRole("button", { name: "Print" })).toBeEnabled();
+    });
+
+    it("closes the window and says why when the Memo cannot be read", async () => {
+      mockUser.current = hr;
+      const m = memo({ number: "HR-2026-042", subject: "Dress code", poster: hr, toSign: [ana] });
+      const win = openWindow();
+      const user = setupUser();
+      renderPage(`/memos?record=${m.id}`);
+      const button = await screen.findByRole("button", { name: "Print" });
+      const list = vi.spyOn(memoService, "signingList").mockRejectedValue(new Error("No connection."));
+
+      await user.click(button);
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith("No connection."));
+      expect(win.close).toHaveBeenCalled();
+      expect(win.print).not.toHaveBeenCalled();
+      list.mockRestore();
+    });
+
+    it("has no Print for anyone else", async () => {
+      mockUser.current = ana;
+      const m = memo({ number: "HR-2026-043", subject: "Dress code", poster: hr, toSign: [ana] });
+      renderPage(`/memos?record=${m.id}`);
+      await screen.findByRole("region", { name: "Signatures" });
+      expect(screen.queryByRole("button", { name: "Print" })).not.toBeInTheDocument();
     });
   });
 

@@ -290,12 +290,18 @@ export function printIntoWindow(printWindow, html) {
 const FONT_SETTLE_MS = 750;
 export const IMAGE_WAIT_MAX_MS = 15000;
 
+/** Every <img> of the document, also the ones inside a shadow root (a Memo's Word pages). */
+function imagesOf(doc) {
+  const hosts = [...(doc?.querySelectorAll?.('[data-word-pages]') ?? [])];
+  return [...(doc?.images ?? []), ...hosts.flatMap((host) => [...(host.shadowRoot?.querySelectorAll('img') ?? [])])];
+}
+
 /**
  * Resolves when every <img> in the document has loaded or failed, or after `maxMs`, whichever is first.
  * Never rejects: a broken picture must not stop the print.
  */
 export function waitForImages(doc, maxMs = IMAGE_WAIT_MAX_MS) {
-  const pending = [...(doc?.images ?? [])].filter((img) => !img.complete);
+  const pending = imagesOf(doc).filter((img) => !img.complete);
   if (pending.length === 0) return Promise.resolve();
   return new Promise((resolve) => {
     let left = pending.length;

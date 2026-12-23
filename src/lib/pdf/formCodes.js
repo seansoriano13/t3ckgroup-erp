@@ -22,6 +22,7 @@ export const TG_FORMS = {
   leave: { name: 'Leave Request', code: 'TG-11', revision: '', department: 'Human resources' },
   overtime: { name: 'Overtime Request', code: 'TG-12', revision: '', department: 'Human resources' },
   undertime: { name: 'Undertime Request', code: 'TG-13', revision: '', department: 'Human resources' },
+  memo: { name: 'Memo', code: '', revision: '', department: 'Human resources' },
 };
 
 /**
