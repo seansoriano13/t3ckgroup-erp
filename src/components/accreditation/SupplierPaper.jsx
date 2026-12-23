@@ -9,9 +9,9 @@ import { accreditationSupplierService as service } from "@/services/accreditatio
 
 /**
  * One paper on the supplier page: what it is, whether it is required, the file sent for it and, on a
- * paper that expires, its expiry date. #1549 adds the reviewer's note on a Returned paper.
+ * paper that expires, its expiry date. `note` is the reviewer's note on a Returned paper (#1549).
  */
-export default function SupplierPaper({ token, paper, onChanged }) {
+export default function SupplierPaper({ token, paper, note, onChanged }) {
   const [error, setError] = useState(null);
   const file = paper.file;
   const fail = (e) => setError(e.message);
@@ -42,6 +42,12 @@ export default function SupplierPaper({ token, paper, onChanged }) {
           {paper.required ? "Required" : "Optional"}
         </span>
       </div>
+      {note && (
+        <p className="text-sm text-foreground">
+          <span className="font-semibold text-destructive">Needs fix: </span>
+          <span>{note}</span>
+        </p>
+      )}
       <p className="break-all text-xs text-muted-foreground">{file ? file.name : "No file yet"}</p>
       <div className="flex flex-wrap items-center gap-2">
         {paper.can_edit && (

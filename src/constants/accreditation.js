@@ -9,6 +9,26 @@ export const ACCREDITATION_MAX_BYTES = 10 * 1024 * 1024;
 export const ACCREDITATION_MIME_TYPES = ["application/pdf", "image/jpeg", "image/png"];
 export const ACCREDITATION_ACCEPT = ".pdf,.jpg,.jpeg,.png";
 
+/** Throws the sentence to show for a file of the wrong type. */
+export const checkAccreditationFile = (file) => {
+  if (!ACCREDITATION_MIME_TYPES.includes(file.type)) {
+    throw new Error(`${file.name} is not a PDF, JPG or PNG. Save or scan it as one of those, then try again.`);
+  }
+};
+/** Checked after a photo is shrunk, so a large photo that shrinks is accepted. */
+export const checkAccreditationSize = (name, bytes) => {
+  if (bytes > ACCREDITATION_MAX_BYTES) throw new Error(`${name} is over 10 MB. Send a smaller scan or photo.`);
+};
+
+export const ACCREDITATION_VERDICT_LABELS = { ok: "OK", needs_fix: "Needs fix" };
+export const ACCREDITATION_VERDICT_THEMES = { ok: STATUS_THEME.GREEN, needs_fix: STATUS_THEME.ORANGE };
+/** The answers of a staff-only paper with a result (CRIF). */
+export const ACCREDITATION_RESULTS = [
+  { value: "pass", label: "Pass" },
+  { value: "flag", label: "Flag" },
+  { value: "not_done", label: "Not done" },
+];
+
 /** Kinds that can be picked. The database also leaves room for "dealer", not offered yet. */
 export const APPLICANT_KINDS = ["supplier", "construction_supplier"];
 export const APPLICANT_KIND_LABELS = {

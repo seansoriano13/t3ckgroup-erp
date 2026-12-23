@@ -1,5 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
+import AccreditationActions from "@/components/accreditation/AccreditationActions";
 import AccreditationPapers from "@/components/accreditation/AccreditationPapers";
 import InviteLinkField from "@/components/accreditation/InviteLinkField";
 import { accreditationKeys } from "@/components/accreditation/accreditationKeys";
@@ -22,6 +23,8 @@ import { formatDate } from "@/utils/formatDate";
 const NEXT = {
   draft: "Waiting for the supplier to submit",
   submitted: "Waiting for review",
+  under_review: "Waiting for review",
+  returned: "Waiting for the supplier to re-send",
 };
 
 const historyLine = (event) => {
@@ -46,6 +49,17 @@ export default function AccreditationRecord({ id, onClose }) {
     enabled: Boolean(inviteId && access?.invite),
   });
 
+  const { data: summary } = useQuery({
+    queryKey: accreditationKeys.summary(id),
+    queryFn: () => accreditationService.reviewSummary(id),
+    enabled: Boolean(app),
+  });
+  const queryClient = useQueryClient();
+  // The list's status changes with the record's.
+  const reload = () => queryClient.invalidateQueries({ queryKey: accreditationKeys.list });
+  const answers = new Map((summary ?? []).map((s) => [s.paper_id, s]));
+  const reviewGroups = access?.review ?? [];
+
   const bankHidden = access && !access.open.includes(2);
   const next = app && (NEXT[app.status] ?? ACCREDITATION_STATUS_LABELS[app.status]);
 
@@ -69,10 +83,18 @@ export default function AccreditationRecord({ id, onClose }) {
           />
           <RecordWithRail
             status={next}
-            mine={false}
+            mine={reviewGroups.length > 0 && (app.status === "submitted" || app.status === "under_review")}
             rail={
               <div className="space-y-3 rounded-xl border border-border bg-card p-4">
                 <p className="text-sm font-bold text-foreground">{next}</p>
+                {reviewGroups.length > 0 && (
+                  <AccreditationActions
+                    id={id}
+                    status={app.status}
+                    hasNeedsFix={(summary ?? []).some((s) => s.verdict === "needs_fix")}
+                    onChanged={reload}
+                  />
+                )}
                 {access?.invite && <InviteLinkField token={token} />}
               </div>
             }
@@ -104,7 +126,15 @@ export default function AccreditationRecord({ id, onClose }) {
               </dl>
             </section>
 
-            <AccreditationPapers papers={app.papers} openGroups={access?.open ?? []} />
+            <AccreditationPapers
+              applicationId={id}
+              status={app.status}
+              papers={app.papers}
+              summary={answers}
+              openGroups={access?.open ?? []}
+              reviewGroups={reviewGroups}
+              onChanged={reload}
+            />
 
             <section className="space-y-1">
               <h3 className="text-sm font-bold text-foreground">History</h3>

@@ -1,20 +1,35 @@
 import { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
 
-import { Button } from "@/components/ui/button";
+import PaperRow from "@/components/accreditation/AccreditationPaperRow";
+import ReasonDialog from "@/components/accreditation/ReasonDialog";
 import { ACCREDITATION_GROUPS } from "@/constants/accreditation";
-import { accreditationService } from "@/services/accreditationService";
-import { formatDateOnly } from "@/utils/formatDate";
+import { accreditationService as service } from "@/services/accreditationService";
+
+/** Statuses in which a paper is still being checked (the database refuses the rest). */
+const OPEN_FOR_VERDICT = ["submitted", "under_review"];
+const OPEN_FOR_EXPIRY = ["submitted", "under_review", "returned"];
 
 /**
- * The application's papers in their three groups. A group this person may not open shows no file
- * name (the database returns none). #1549 puts the verdicts on these rows.
+ * The application's papers in their three groups, with each paper's verdict. A group this person may
+ * not open shows no file name (the database returns none); `summary` still says how it was answered.
  */
-export default function AccreditationPapers({ papers, openGroups }) {
+export default function AccreditationPapers({ applicationId, status, papers, summary, openGroups, reviewGroups, onChanged }) {
   const [error, setError] = useState(null);
+  const [flagging, setFlagging] = useState(null);
+  const run = useMutation({
+    mutationFn: (action) => action(),
+    onMutate: () => setError(null),
+    onSuccess: onChanged,
+    onError: (e) => {
+      setError(e.message);
+      onChanged();
+    },
+  });
   const openFile = async (path) => {
     setError(null);
     try {
-      window.open(await accreditationService.openUrl(path), "_blank", "noopener,noreferrer");
+      window.open(await service.openUrl(path), "_blank", "noopener,noreferrer");
     } catch (e) {
       setError(e.message);
     }
@@ -30,40 +45,45 @@ export default function AccreditationPapers({ papers, openGroups }) {
       {ACCREDITATION_GROUPS.map((group) => {
         const inGroup = papers.filter((p) => p.group_no === group.no);
         if (inGroup.length === 0) return null;
-        const mayOpen = openGroups.includes(group.no);
+        const mayReview = reviewGroups.includes(group.no);
         return (
           <section key={group.no} className="space-y-1">
             <h3 className="text-sm font-bold text-foreground">{group.label}</h3>
             <ul className="divide-y divide-border rounded-xl border border-border">
               {inGroup.map((paper) => (
-                <li key={paper.id} data-testid={`paper-${paper.label}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm text-foreground">
-                      {paper.label}
-                      {!paper.required && <span className="text-muted-foreground"> (optional)</span>}
-                    </p>
-                    <p className="break-all text-xs text-muted-foreground">
-                      {mayOpen ? (
-                        <>
-                          <span>{paper.file?.file_name ?? "No file"}</span>
-                          {paper.file?.expiry_date && <span>{` · expires ${formatDateOnly(paper.file.expiry_date)}`}</span>}
-                        </>
-                      ) : (
-                        <span title="Only the roles set to open this group see its files.">Hidden</span>
-                      )}
-                    </p>
-                  </div>
-                  {mayOpen && paper.file && (
-                    <Button type="button" variant="outline" size="sm" onClick={() => openFile(paper.file.path)}>
-                      Open
-                    </Button>
-                  )}
-                </li>
+                <PaperRow
+                  key={paper.id}
+                  paper={paper}
+                  answer={summary.get(paper.id)}
+                  mayOpen={openGroups.includes(group.no)}
+                  mayVerdict={mayReview && !paper.staff_only && OPEN_FOR_VERDICT.includes(status)}
+                  mayDate={mayReview && !paper.staff_only && OPEN_FOR_EXPIRY.includes(status)}
+                  mayStaff={mayReview && paper.staff_only && status !== "rejected"}
+                  busy={run.isPending}
+                  onOpen={openFile}
+                  onOk={() => run.mutate(() => service.setVerdict(paper.file.id, "ok"))}
+                  onNeedsFix={() => setFlagging(paper)}
+                  onExpiry={(date) => run.mutate(() => service.setExpiry(paper.file.id, date))}
+                  onUpload={(file) => run.mutate(() => service.uploadStaffFile(applicationId, paper.id, file))}
+                  onResult={(result) => run.mutate(() => service.setResult(paper.id, result))}
+                />
               ))}
             </ul>
           </section>
         );
       })}
+      <ReasonDialog
+        open={Boolean(flagging)}
+        onOpenChange={(open) => !open && setFlagging(null)}
+        title="Needs fix"
+        description={flagging ? `The supplier reads this note on their link: ${flagging.label}.` : undefined}
+        label="What needs fixing"
+        confirmLabel="Mark Needs fix"
+        onConfirm={(note) => {
+          const fileId = flagging.file.id;
+          run.mutate(() => service.setVerdict(fileId, "needs_fix", note));
+        }}
+      />
     </div>
   );
 }

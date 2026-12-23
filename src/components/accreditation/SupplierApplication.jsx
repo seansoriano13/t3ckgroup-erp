@@ -48,6 +48,14 @@ export default function SupplierApplication({ token }) {
     retry: false,
   });
   const reload = () => queryClient.invalidateQueries({ queryKey });
+  const returned = data?.status === "returned";
+  const rejected = data?.status === "rejected";
+  const { data: review, error: reviewError } = useQuery({
+    queryKey: ["accreditation-supplier", token, "review", data?.status],
+    queryFn: () => service.review(token),
+    enabled: returned || rejected,
+    retry: false,
+  });
 
   // What the person has typed and not yet saved; a reload never wipes it.
   const [edits, setEdits] = useState({});
@@ -73,8 +81,9 @@ export default function SupplierApplication({ token }) {
   });
   const submit = useMutation({
     // Submitting saves the typed details first, so nothing on screen is left behind.
+    // A Returned application takes papers only.
     mutationFn: async () => {
-      await service.save(token, values());
+      if (data.can_edit) await service.save(token, values());
       return service.submit(token);
     },
     onMutate: reset,
@@ -86,14 +95,14 @@ export default function SupplierApplication({ token }) {
   });
 
   if (!token || error?.reason === "not_found") return <DeadLink />;
-  if (error) {
+  if (error || reviewError) {
     return (
       <Frame>
-        <QueryError title={error.message} onRetry={refetch} />
+        <QueryError title={(error ?? reviewError).message} onRetry={refetch} />
       </Frame>
     );
   }
-  if (isPending) {
+  if (isPending || ((returned || rejected) && !review)) {
     return (
       <Frame>
         <PageLoading label="your application" />
@@ -102,6 +111,10 @@ export default function SupplierApplication({ token }) {
   }
 
   const current = values();
+  const notes = new Map((review?.flagged ?? []).map((f) => [f.paper_id, f.note]));
+  // Returned: only the flagged papers, each with its note.
+  const shown = returned ? data.papers.filter((p) => notes.has(p.id)) : data.papers;
+  const canSend = data.can_edit || returned;
 
   return (
     <Frame>
@@ -116,10 +129,20 @@ export default function SupplierApplication({ token }) {
         <p className="text-sm text-muted-foreground">
           {data.can_edit
             ? "Fill in your details, attach your papers, then submit. You can save and come back later with the same link."
-            : "Keep this link: it shows where your application stands."}
+            : returned
+              ? "Some papers need fixing. Replace the files below, then send them again."
+              : "Keep this link: it shows where your application stands."}
         </p>
       </header>
 
+      {review?.rejected_reason && (
+        <section className="space-y-1 rounded-xl border border-border bg-card p-3">
+          <h2 className="text-sm font-bold text-foreground">Why it was rejected</h2>
+          <p className="break-words text-sm text-foreground">{review.rejected_reason}</p>
+        </section>
+      )}
+
+      {!returned && (
       <form
         className="space-y-3"
         onSubmit={(e) => {
@@ -152,23 +175,24 @@ export default function SupplierApplication({ token }) {
           </div>
         )}
       </form>
+      )}
 
       {ACCREDITATION_GROUPS.map((group) => {
-        const papers = data.papers.filter((p) => p.group_no === group.no);
+        const papers = shown.filter((p) => p.group_no === group.no);
         if (papers.length === 0) return null;
         return (
           <section key={group.no} className="space-y-2">
             <h2 className="text-base font-bold text-foreground">{group.label}</h2>
             <ul className="space-y-2">
               {papers.map((paper) => (
-                <SupplierPaper key={paper.id} token={token} paper={paper} onChanged={reload} />
+                <SupplierPaper key={paper.id} token={token} paper={paper} note={notes.get(paper.id)} onChanged={reload} />
               ))}
             </ul>
           </section>
         );
       })}
 
-      {data.can_edit && (
+      {canSend && (
         <div className="space-y-3 pb-8">
           <p className="text-xs text-muted-foreground">PDF, JPG or PNG, up to 10 MB each.</p>
           {problem && (
@@ -184,7 +208,7 @@ export default function SupplierApplication({ token }) {
             </div>
           )}
           <Button type="button" className="w-full" disabled={submit.isPending} onClick={() => submit.mutate()}>
-            Submit application
+            {returned ? "Send again" : "Submit application"}
           </Button>
         </div>
       )}

@@ -1,6 +1,6 @@
 import { supabase } from "../lib/supabase";
 import { resizePhoto } from "../utils/resizePhoto";
-import { ACCREDITATION_BUCKET, ACCREDITATION_MAX_BYTES, ACCREDITATION_MIME_TYPES } from "../constants/accreditation";
+import { ACCREDITATION_BUCKET, checkAccreditationFile, checkAccreditationSize } from "../constants/accreditation";
 
 /**
  * The applicant's side of Supplier Accreditation (#1548): no login, every call carries the invite token.
@@ -45,6 +45,9 @@ const signedLink = async (body) => {
 export const accreditationSupplierService = {
   open: (token) => call("accreditation_supplier_open", { p_token: token }),
 
+  /** Returned: the flagged papers and their notes. Rejected: the reason. */
+  review: (token) => call("accreditation_supplier_review", { p_token: token }),
+
   save: (token, details) => call("accreditation_supplier_save", { p_token: token, p_details: details }),
 
   setExpiry: (token, paperId, date) =>
@@ -54,13 +57,9 @@ export const accreditationSupplierService = {
 
   /** Checks the type, shrinks a photo, checks the size, uploads through a signed link, then records it. */
   async upload(token, paperId, file) {
-    if (!ACCREDITATION_MIME_TYPES.includes(file.type)) {
-      throw new Error(`${file.name} is not a PDF, JPG or PNG. Save or scan it as one of those, then try again.`);
-    }
+    checkAccreditationFile(file);
     const toSend = await resizePhoto(file);
-    if (toSend.size > ACCREDITATION_MAX_BYTES) {
-      throw new Error(`${file.name} is over 10 MB. Send a smaller scan or photo.`);
-    }
+    checkAccreditationSize(file.name, toSend.size);
     const slot = await signedLink({ token, action: "upload", paperId, mimeType: file.type, sizeBytes: toSend.size });
     const { error } = await supabase.storage
       .from(ACCREDITATION_BUCKET)

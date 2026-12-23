@@ -137,3 +137,45 @@ describe("the supplier page", () => {
     expect(screen.getByLabelText("Address")).toBeDisabled()
   })
 })
+
+describe("a Returned or Rejected application", () => {
+  const sent = (over) => ({ name: "old.pdf", size: 4, expiry_date: null, ...over })
+
+  beforeEach(() => {
+    view = {
+      ...view,
+      status: "returned",
+      can_edit: false,
+      papers: view.papers.map((p) => ({ ...p, can_edit: p.label === "Bank certificate", file: sent() })),
+    }
+    stubRpc("accreditation_supplier_review", () => ({
+      ok: true,
+      flagged: [{ paper_id: view.papers[2].id, note: "Too blurry to read" }],
+      rejected_reason: null,
+    }))
+  })
+
+  it("shows only the flagged papers with their notes", async () => {
+    await open()
+    expect(await screen.findByText("Too blurry to read")).toBeInTheDocument()
+    expect(within(row("Bank certificate")).getByRole("button", { name: "Replace file" })).toBeInTheDocument()
+    expect(screen.queryByTestId("paper-Mayor's Permit")).not.toBeInTheDocument()
+    expect(screen.queryByTestId("paper-DTI or SEC registration")).not.toBeInTheDocument()
+    expect(screen.queryByLabelText("Address")).not.toBeInTheDocument()
+  })
+
+  it("sends the papers again without saving details", async () => {
+    const user = setupUser()
+    await open()
+    await user.click(await screen.findByRole("button", { name: "Send again" }))
+    await waitFor(() => expect(calls.map(([name]) => name)).toEqual(["submit"]))
+  })
+
+  it("shows why it was rejected", async () => {
+    view = { ...view, status: "rejected", papers: view.papers.map((p) => ({ ...p, can_edit: false })) }
+    stubRpc("accreditation_supplier_review", () => ({ ok: true, flagged: [], rejected_reason: "Not a registered business" }))
+    await open()
+    expect(await screen.findByText("Not a registered business")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Send again" })).not.toBeInTheDocument()
+  })
+})

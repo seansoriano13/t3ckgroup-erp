@@ -1,5 +1,6 @@
 import { supabase } from "../lib/supabase";
-import { ACCREDITATION_BUCKET } from "../constants/accreditation";
+import { resizePhoto } from "../utils/resizePhoto";
+import { ACCREDITATION_BUCKET, checkAccreditationFile, checkAccreditationSize } from "../constants/accreditation";
 
 /**
  * The staff side of Supplier Accreditation (#1548). Reads are plain selects (RLS decides who sees
@@ -44,7 +45,12 @@ export const accreditationService = {
     ]);
     // Only the files of groups this person may open come back.
     const files = papers.length
-      ? await read(supabase.from("accreditation_paper_files").select("*").in("paper_id", papers.map((p) => p.id)))
+      ? await read(
+          supabase
+            .from("accreditation_paper_files")
+            .select("*, reviewer:employees!accreditation_paper_files_verdict_by_fkey(name)")
+            .in("paper_id", papers.map((p) => p.id)),
+        )
       : [];
     const current = new Map(files.filter((f) => !f.replaced_at && !f.removed_at).map((f) => [f.paper_id, f]));
     return {
@@ -67,6 +73,32 @@ export const accreditationService = {
         p_odoo_supplier_id: odooSupplierId ?? null,
       }),
     ),
+
+  /** `[{ paper_id, has_file, verdict }]`, also for groups whose files this person cannot open. */
+  reviewSummary: (id) => read(supabase.rpc("accreditation_review_summary", { p_id: id })),
+
+  setVerdict: (fileId, verdict, note) =>
+    read(supabase.rpc("accreditation_set_verdict", { p_file_id: fileId, p_verdict: verdict, p_note: note ?? null })),
+
+  sendBack: (id) => read(supabase.rpc("accreditation_send_back", { p_id: id })),
+
+  reject: (id, reason) => read(supabase.rpc("accreditation_reject", { p_id: id, p_reason: reason })),
+
+  setExpiry: (fileId, date) => read(supabase.rpc("accreditation_set_expiry", { p_file_id: fileId, p_expiry_date: date || null })),
+
+  setResult: (paperId, result) => read(supabase.rpc("accreditation_set_result", { p_paper_id: paperId, p_result: result })),
+
+  /** A staff-only paper's file (CRIF): stored under the storage rule, then recorded. */
+  async uploadStaffFile(applicationId, paperId, file) {
+    checkAccreditationFile(file);
+    const toSend = await resizePhoto(file);
+    checkAccreditationSize(file.name, toSend.size);
+    const extension = { "application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png" }[file.type];
+    const path = `${applicationId}/${crypto.randomUUID()}.${extension}`;
+    const { error } = await supabase.storage.from(ACCREDITATION_BUCKET).upload(path, toSend, { contentType: file.type });
+    if (error) throw new Error(error.message);
+    await read(supabase.rpc("accreditation_staff_add_file", { p_paper_id: paperId, p_path: path, p_file_name: file.name }));
+  },
 
   inviteToken: (inviteId) => read(supabase.rpc("accreditation_invite_token", { p_invite_id: inviteId })),
 

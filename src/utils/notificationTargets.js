@@ -115,6 +115,9 @@ const ipasTarget = ({ notif, navigate }) => navigate(`/purchasing/ipas/${encodeU
 const ipasChatTarget = ({ notif, navigate }) =>
   navigate(`/purchasing/ipas/${encodeURIComponent(notif.reference_id)}?view=chat`);
 
+const accreditationTarget = ({ notif, navigate }) =>
+  navigate(`/purchasing/accreditations/${encodeURIComponent(notif.reference_id)}`);
+
 const transmittalTarget = ({ notif, navigate }) =>
   navigate(`/purchasing/transmittals/${encodeURIComponent(notif.reference_id)}`);
 /** #1566: a Transmittal chat message or mention opens the slip with the chat box focused. */
@@ -208,6 +211,8 @@ export const NOTIFICATION_TARGETS = {
   COSTING_SUPPLIER_LACKS_CERT: { module: "sors", icon: "Briefcase", target: technicalSheetTarget },
 
   // ---- purchasing ----
+  // #1549: a supplier submitted, or re-sent, its accreditation papers.
+  ACCREDITATION_SUBMITTED: { module: "purchasing", icon: "FileText", target: accreditationTarget },
   PURCHASE_REQUEST_OPENED: { module: "purchasing", icon: "FileText", target: purchaseRequestTarget() },
   PURCHASE_REQUEST_MESSAGE: {
     module: "purchasing",

@@ -3,7 +3,7 @@
  * database rules (who reads, who opens which group) are covered by the policy tests.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { screen, waitFor, within } from "@testing-library/react"
+import { fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { MemoryRouter, Route, Routes } from "react-router"
 
 import AccreditationsPage from "@/pages/purchasing/accreditations/index.jsx"
@@ -18,6 +18,7 @@ vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ user: auth.user, isA
 
 let app
 let calls
+let summary
 let access
 
 beforeEach(() => {
@@ -53,6 +54,18 @@ beforeEach(() => {
   }
   db.seed("accreditation_events", { accreditation_id: app.id, actor_kind: "supplier", action: "status", from_status: "draft", to_status: "submitted", created_at: "2027-01-20T02:00:00.000Z" })
 
+  summary = () =>
+    db.rows("accreditation_papers").map((paper) => {
+      const file = db.rows("accreditation_paper_files").find((f) => f.paper_id === paper.id && !f.replaced_at)
+      return { paper_id: paper.id, has_file: Boolean(file), verdict: file?.verdict ?? null }
+    })
+  stubRpc("accreditation_review_summary", () => summary())
+  for (const name of ["set_verdict", "send_back", "reject", "set_expiry", "set_result", "staff_add_file"]) {
+    stubRpc(`accreditation_${name}`, (args) => {
+      calls.push([name, args])
+      return null
+    })
+  }
   stubRpc("accreditation_my_access", () => access)
   stubRpc("accreditation_invite_token", () => "a".repeat(64))
   stubRpc("accreditation_invite_create", (args) => {
@@ -124,7 +137,101 @@ describe("the accreditation record", () => {
     expect(await within(dialog).findByText("1 Pier Road")).toBeInTheDocument()
     expect(within(dialog).getByText(/Supplier · Draft to Submitted/)).toBeInTheDocument()
     // Narrower than a laptop, the move card sits behind its button, as on an IPAS.
-    await setupUser().click(within(dialog).getByRole("button", { name: /Next move/ }))
+    await setupUser().click(within(dialog).getByRole("button", { name: /Next move|Your move/ }))
     await waitFor(() => expect(screen.getByRole("button", { name: "Copy supplier link" })).toBeEnabled())
+  })
+})
+
+describe("reviewing", () => {
+  const record = async () => {
+    open(`/purchasing/accreditations/${app.id}`)
+    return screen.findByRole("dialog")
+  }
+  // db.rows() hands back copies; these change the stored row.
+  const permitFile = () => db.internal.rowsOf("accreditation_paper_files")[0]
+  const setStatus = (status) => (db.internal.rowsOf("accreditations")[0].status = status)
+
+  it("offers OK and Needs fix only on a group this person reviews", async () => {
+    access = { invite: false, open: [1, 2, 3], review: [2] }
+    const dialog = await record()
+    const permit = await within(dialog).findByTestId("paper-Mayor's Permit")
+    expect(within(permit).getByText("Not checked")).toBeInTheDocument()
+    expect(within(permit).queryByRole("button", { name: "OK" })).not.toBeInTheDocument()
+  })
+
+  it("marks a paper OK, or Needs fix with a note", async () => {
+    const user = setupUser()
+    const dialog = await record()
+    const permit = await within(dialog).findByTestId("paper-Mayor's Permit")
+    await user.click(within(permit).getByRole("button", { name: "OK" }))
+    await waitFor(() => expect(calls).toHaveLength(1))
+    expect(calls[0]).toEqual(["set_verdict", { p_file_id: permitFile().id, p_verdict: "ok", p_note: null }])
+
+    await user.click(within(permit).getByRole("button", { name: "Needs fix" }))
+    const ask = await screen.findByRole("dialog", { name: "Needs fix" })
+    const confirm = within(ask).getByRole("button", { name: "Mark Needs fix" })
+    expect(confirm).toBeDisabled()
+    await user.type(within(ask).getByLabelText("What needs fixing"), "Expired copy")
+    await user.click(confirm)
+    await waitFor(() => expect(calls).toHaveLength(2))
+    expect(calls[1][1]).toEqual({ p_file_id: permitFile().id, p_verdict: "needs_fix", p_note: "Expired copy" })
+  })
+
+  it("shows the verdict, its note and who gave it", async () => {
+    const reviewer = makeEmployee({ name: "Fina Books", department: "OPERATIONS" })
+    Object.assign(permitFile(), { verdict: "needs_fix", verdict_note: "Wrong year", verdict_by: reviewer.id, verdict_at: "2027-01-21T02:00:00.000Z" })
+    setStatus("under_review")
+    const dialog = await record()
+    const permit = await within(dialog).findByTestId("paper-Mayor's Permit")
+    expect(within(permit).getByText("Needs fix", { selector: "span.rounded-full" })).toBeInTheDocument()
+    expect(within(permit).getByText(/Wrong year/)).toBeInTheDocument()
+    expect(within(permit).getByText(/Fina Books/)).toBeInTheDocument()
+  })
+
+  it("sends back and rejects with a reason", async () => {
+    setStatus("under_review")
+    permitFile().verdict = "needs_fix"
+    const user = setupUser()
+    const dialog = await record()
+    await within(dialog).findByTestId("paper-Mayor's Permit")
+    await user.click(within(dialog).getByRole("button", { name: /Next move|Your move/ }))
+    await user.click(await screen.findByRole("button", { name: "Send back to supplier" }))
+    await user.click(within(await screen.findByRole("dialog", { name: "Send back to the supplier?" })).getByRole("button", { name: "Send back" }))
+    await waitFor(() => expect(calls[0]).toEqual(["send_back", { p_id: app.id }]))
+
+    await user.click(screen.getByRole("button", { name: "Reject application" }))
+    const ask = await screen.findByRole("dialog", { name: "Reject this application?" })
+    await user.type(within(ask).getByLabelText("Reason"), "Not registered")
+    await user.click(within(ask).getByRole("button", { name: "Reject" }))
+    await waitFor(() => expect(calls[1]).toEqual(["reject", { p_id: app.id, p_reason: "Not registered" }]))
+  })
+
+  it("lets the reviewer correct a paper's expiry date", async () => {
+    db.internal.rowsOf("accreditation_papers")[0].expires = true
+    const dialog = await record()
+    const permit = await within(dialog).findByTestId("paper-Mayor's Permit")
+    const date = await within(permit).findByLabelText("Expiry date")
+    fireEvent.change(date, { target: { value: "2028-03-31" } })
+    fireEvent.blur(date)
+    await waitFor(() => expect(calls[0]).toEqual(["set_expiry", { p_file_id: permitFile().id, p_expiry_date: "2028-03-31" }]))
+  })
+
+  it("uploads the CRIF check and records its result", async () => {
+    const type = db.seed("accreditation_document_types", { label: "CRIF check", group_no: 3, asked_of: ["supplier"] })
+    const paper = db.seed("accreditation_papers", {
+      accreditation_id: app.id, doc_type_id: type.id, label: "CRIF check", group_no: 3, required: false, staff_only: true, has_result: true,
+    })
+    const user = setupUser()
+    const dialog = await record()
+    const crif = await within(dialog).findByTestId("paper-CRIF check")
+    expect(within(crif).getByText("No result")).toBeInTheDocument()
+    await chooseOption(user, within(crif).getByRole("combobox", { name: "CRIF check result" }), "Flag")
+    await waitFor(() => expect(calls[0]).toEqual(["set_result", { p_paper_id: paper.id, p_result: "flag" }]))
+    fireEvent.change(crif.querySelector('input[type="file"]'), {
+      target: { files: [new File(["%PDF"], "crif.pdf", { type: "application/pdf" })] },
+    })
+    await waitFor(() => expect(calls[1]?.[0]).toBe("staff_add_file"))
+    expect(calls[1][1]).toMatchObject({ p_paper_id: paper.id, p_file_name: "crif.pdf" })
+    expect(calls[1][1].p_path.startsWith(`${app.id}/`)).toBe(true)
   })
 })
