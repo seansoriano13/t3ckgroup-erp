@@ -431,12 +431,6 @@ async function getLineRelease(lineId) {
   return data;
 }
 
-/** Approves the whole release once no line is waiting; nothing on it changes afterwards. */
-async function approveRelease(releaseId) {
-  const { error } = await supabase.rpc("commission_approve_release", { p_release_id: releaseId });
-  if (error) throw error;
-}
-
 /** Makes a Draft: `kind` is may, november or catch_up (no year). Gives back its id. */
 async function createRelease(kind, year = null) {
   const { data, error } = await supabase.rpc("commission_create_release", { p_kind: kind, p_year: year });
@@ -563,7 +557,6 @@ export const commissionService = {
   getReleases,
   getRelease,
   getLineRelease,
-  approveRelease,
   createRelease,
   setReleaseAdjustment,
   setReleaseLineAside,

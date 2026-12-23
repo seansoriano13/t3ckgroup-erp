@@ -15,7 +15,7 @@ export const formatPercent = (value) => `${Number(Number(value).toFixed(2))}%`;
 /** Said to a viewer in the normal view, with the longer wording on hover. */
 export const OWN_AMOUNTS_ONLY = "You see your own amounts only.";
 export const FULL_VIEW_WHO =
-  "Contract values, pool and Department totals and other people's amounts show only to a Super Admin, the Commission Management list and Finance access.";
+  "Contract values, pool and Department totals and other people's amounts show only to a Super Admin, the Commission Management list, the Commission Final Approvers and Finance access.";
 
 /** One person's total across the shares that carry their amount. */
 export const ownAmount = (shares = [], employeeId) =>

@@ -213,7 +213,6 @@ describe("reading directly", () => {
         expect(rows.filter((r) => r.signed_in).map((r) => r.proname).sort()).toEqual(
             [
                 "commission_answer_dispute",
-                "commission_approve_release",
                 "commission_confirm_receipt",
                 "commission_create_release",
                 "commission_dashboard",

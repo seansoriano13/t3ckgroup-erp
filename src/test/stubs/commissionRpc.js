@@ -24,7 +24,6 @@ export function stubCommissionRpc({ dashboard = null, breakdown = null, conditio
   answer("commission_set_adjustment", null)
   answer("commission_set_line_aside", null)
   answer("commission_line_release", release?.id ?? null)
-  answer("commission_approve_release", null)
   answer("commission_release_card", card)
   answer("commission_release_confirmations", confirmations)
   answer("commission_follow_up_releases", followUp)

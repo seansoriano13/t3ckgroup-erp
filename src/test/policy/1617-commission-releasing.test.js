@@ -9,7 +9,7 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest"
 import { ids, clientFor, ensureCastLoaded } from "./support/cast.js"
 import { serviceClient, sql } from "./support/stack.js"
 import { makeSor } from "./support/rows.js"
-import { ok, useCommissionSetup } from "./support/commission.js"
+import { approveWholeRelease, clearFinalApproval, ok, useCommissionSetup } from "./support/commission.js"
 import { purgeEngine } from "./support/approvalContract.js"
 
 const svc = () => serviceClient()
@@ -50,7 +50,7 @@ async function approvedRelease({ sors = 2, before, approve = true } = {}) {
         if (before) await before(id)
         await done(call("checkByTwo", "approval_answer", { p_type: "commission_line", p_record: id, p_step: "approve", p_answer: "approved" }))
     }
-    if (approve) await done(call("checkByTwo", "commission_approve_release", { p_release_id: releaseId }))
+    if (approve) await approveWholeRelease(releaseId)
     return { releaseId, sorIds, lines: lines.map((l) => l.id) }
 }
 
@@ -84,6 +84,7 @@ afterAll(async () => {
     await svc().from("ipas_signer_lists").delete().eq("list_key", LIST)
     await restore()
     await purgeEngine("commission_line")
+    await clearFinalApproval()
 })
 
 describe("marking a Commission Release Released", () => {
@@ -108,7 +109,7 @@ describe("marking a Commission Release Released", () => {
     it("needs an Approved release, a reference number and a date", async () => {
         const { releaseId } = await approvedRelease({ sors: 1, approve: false })
         expect((await release("finance", releaseId)).error?.code).toBe("AP409")
-        await done(call("checkByTwo", "commission_approve_release", { p_release_id: releaseId }))
+        await approveWholeRelease(releaseId)
         expect((await release("finance", releaseId, { p_reference: "  " })).error?.code).toBe("22023")
         expect((await release("finance", releaseId, { p_released_on: null })).error?.code).toBe("22023")
         expect((await release("finance", releaseId, { p_proof_url: "javascript:alert(1)" })).error?.code).toBe("22023")

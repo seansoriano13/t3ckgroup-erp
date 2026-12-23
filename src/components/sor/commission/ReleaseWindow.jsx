@@ -1,12 +1,8 @@
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import toast from "react-hot-toast";
+import { useQuery } from "@tanstack/react-query";
 import { commissionService } from "../../../services/commissionService";
 import { usePaging } from "../../../hooks/usePaging";
 import { formatPHP } from "../../../constants/sor";
-import { manilaDayOf } from "@/lib/manilaDate.js";
-import { Button } from "../../ui/button";
-import ConfirmDialog from "../../ui/ConfirmDialog";
 import NumbersStrip from "../../record/NumbersStrip";
 import LinerList from "../../record/LinerList";
 import StatusBadge from "../../StatusBadge";
@@ -14,12 +10,11 @@ import ModalShell from "../../ui/ModalShell";
 import PageLoading from "../../ui/PageLoading";
 import RecordNotFound from "../../ui/RecordNotFound";
 import { TablePager } from "../../ui/TablePager";
-import { RELEASE_STATUS, formatContractDate, releaseCoverage, releaseName } from "./commissionView";
+import FinalApproval from "./FinalApproval";
+import { RELEASE_STATUS, releaseCoverage, releaseName } from "./commissionView";
 import { Segmented } from "./parts";
 import ReleaseLine from "./ReleaseLine";
-import { refreshCommission } from "./refreshCommission";
 import ReleaseConfirmations from "./ReleaseConfirmations";
-import Releasing from "./Releasing";
 
 const VIEWS = [
   { value: "in_release", label: "On this release" },
@@ -48,60 +43,6 @@ const rowFor = (line, canManage, focusLineId) => ({
   children: <ReleaseLine line={line} canManage={canManage} />,
 });
 
-/** Approving the whole release: only when no line is waiting. */
-function Approval({ release }) {
-  const queryClient = useQueryClient();
-  const [asking, setAsking] = useState(false);
-  const approve = useMutation({
-    mutationFn: () => commissionService.approveRelease(release.id),
-    onSuccess: () => toast.success("Release approved."),
-    onError: (err) => toast.error(err.message),
-    onSettled: () => refreshCommission(queryClient, "release"),
-  });
-
-  if (release.status !== "draft") {
-    return (
-      <div className="space-y-3">
-        <p className="text-sm text-muted-foreground">
-          Approved by {release.approvedBy?.name} on {formatContractDate(manilaDayOf(release.approvedAt))}. Nothing on it changes.
-        </p>
-        <Releasing release={release} />
-      </div>
-    );
-  }
-  if (!release.canManage) return null;
-
-  const says = release.waitingCount > 0
-    ? `Lines waiting for approval: ${release.waitingCount}`
-    : release.approvedCount > 0
-      ? "No line is waiting."
-      : "No line is approved: nobody gets an amount.";
-
-  return (
-    <div className="flex flex-wrap items-center justify-end gap-3">
-      <p className="text-xs text-muted-foreground">{says}</p>
-      <Button type="button" size="sm" disabled={release.waitingCount > 0 || approve.isPending} onClick={() => setAsking(true)}>
-        Approve release
-      </Button>
-      {asking && (
-        <ConfirmDialog
-          open
-          onOpenChange={setAsking}
-          title={`Approve ${releaseName(release)}`}
-          description={
-            release.approvedCount
-              ? "Its lines, adjustments and Release Conditions can no longer change. This cannot be undone."
-              : "No line is approved, so nobody gets an amount. The release cannot be reopened."
-          }
-          confirmLabel="Approve release"
-          tone="approve"
-          onConfirm={() => approve.mutate()}
-        />
-      )}
-    </div>
-  );
-}
-
 function Lines({ release, focusLineId }) {
   const focus = release.lines.find((l) => l.id === focusLineId);
   const [view, setView] = useState(focus?.status ?? "in_release");
@@ -128,7 +69,7 @@ function Lines({ release, focusLineId }) {
           { label: "SORs", value: current.length },
         ]}
       />
-      <Approval release={release} />
+      <FinalApproval release={release} />
       {release.status === "released" && <ReleaseConfirmations releaseId={release.id} />}
       <Segmented
         label="Lines"

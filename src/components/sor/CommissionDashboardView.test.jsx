@@ -257,7 +257,7 @@ describe("CommissionDashboardView", () => {
       unmount();
 
       commissionService.getCommissionDashboardData.mockResolvedValue(dashboardData());
-      for (const user of [superAdmin, { ...aliceUser, isCommissionManagement: true }, { ...aliceUser, accessRights: { finance: "full" } }]) {
+      for (const user of [superAdmin, { ...aliceUser, isCommissionManagement: true }, { ...aliceUser, isCommissionFinalApprover: true }, { ...aliceUser, accessRights: { finance: "full" } }]) {
         asUser(user);
         const view = renderView({ path: "/sors/commission?tab=formula" });
         await screen.findByText("Split rules");
