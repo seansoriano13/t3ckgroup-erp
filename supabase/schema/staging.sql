@@ -14005,7 +14005,7 @@ begin
        or (
          e.call_sign is null
          and e.name = '201'
-         and e.is_super_admin
+         and public._employee_has_access(e.id, 'super_admin')
          and not exists (
            select 1 from public.employees c
             where c.call_sign = '201' and not coalesce(c.is_deleted, false)
@@ -14028,12 +14028,10 @@ declare
   v_added integer;
 begin
   insert into public.ipas_signer_lists (list_key, employee_id)
-  select 's6_approved', e.id
-    from public.employees e
-   where e.has_finance_flow
-     and not coalesce(e.is_deleted, false)
-     and not exists (
-       select 1 from public.ipas_signer_lists l where l.list_key = 's6_approved' and l.employee_id = e.id
+  select 's6_approved', p.id
+    from public._access_people('finance') as p(id)
+   where not exists (
+       select 1 from public.ipas_signer_lists l where l.list_key = 's6_approved' and l.employee_id = p.id
      );
   get diagnostics v_added = row_count;
   return v_added;
@@ -16428,8 +16426,9 @@ begin
       into v_heads
     from public.employees e
     where e.is_head
-      and e.has_purchasing_flow
-      and e.is_deleted is not true;
+      and exists (select 1 from public._access_held h
+                   where h.employee_id = e.id and h.level = 'full'
+                     and h.right_key = 'purchasing');
     return v_heads;
   end if;
 
