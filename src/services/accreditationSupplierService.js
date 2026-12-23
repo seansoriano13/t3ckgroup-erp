@@ -22,6 +22,7 @@ const MESSAGES = {
   not_editable: "This application can no longer be changed here.",
   bad_file: "That file was not accepted. Use a PDF, JPG or PNG up to 10 MB.",
   missing: "Some required papers are still missing.",
+  not_approved: "There is no certificate to show for this application.",
   failed: "Something went wrong. Please try again.",
 };
 
@@ -47,6 +48,9 @@ export const accreditationSupplierService = {
 
   /** Returned: the flagged papers and their notes. Rejected: the reason. */
   review: (token) => call("accreditation_supplier_review", { p_token: token }),
+
+  /** The Certificate of Accreditation of an Approved application. */
+  certificate: (token) => call("accreditation_supplier_certificate", { p_token: token }),
 
   save: (token, details) => call("accreditation_supplier_save", { p_token: token, p_details: details }),
 

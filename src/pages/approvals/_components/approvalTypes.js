@@ -1,4 +1,4 @@
-import { CalendarClock, CalendarDays, ClipboardCheck, FileText, Gavel, ListChecks, PackageCheck, ShoppingCart, Truck, Users } from "lucide-react";
+import { BadgeCheck, CalendarClock, CalendarDays, ClipboardCheck, FileText, Gavel, ListChecks, PackageCheck, ShoppingCart, Truck, Users } from "lucide-react";
 import { itemToRecordKey, withRecord } from "../../../utils/recordLink";
 import { getPermissionContext, userIsRequestApprover } from "../../../utils/permissions";
 import { isStaleSince } from "../../../utils/approvalQueue.js";
@@ -8,6 +8,7 @@ import { ApprovedHoursAnswerDetail, OvertimeAnswerDetail, TimeOffRowSlot, Undert
 import { ActivitySlot } from "./ActivitySlot";
 import { TaskAnswerDetail, TaskSlot } from "./TaskSlot";
 import { GroupTaskSlot } from "./GroupTaskSlot";
+import { AccreditationSlot } from "./AccreditationSlot";
 
 /**
  * What the Approval Center knows about each engine Approval type (#1513): the page that used to be its
@@ -339,6 +340,29 @@ APPROVAL_TYPES.bid_decision = {
   why: () => "You are on the decider list, or a Super Admin. Open the Costing Matrix to decide Go, No-go or Revise, with a reason. A Go locks the sheet.",
   openPath: (id) => `/costing-matrix/${id}`,
   openRecord: (params) => new URLSearchParams(params),
+};
+
+/**
+ * Supplier Accreditation (#1550): one step, asked of the Accreditation approver list, once every required paper is OK.
+ * Approving issues the Certificate of Accreditation. No row answers in one click: the papers are looked at first.
+ */
+APPROVAL_TYPES.accreditation = {
+  key: "accreditation",
+  queue: "accreditations",
+  path: "/approvals/all",
+  label: "Supplier Accreditations",
+  singular: "Supplier Accreditation",
+  icon: BadgeCheck,
+  personLabel: "Supplier",
+  isApprover: (user) => !!(user?.is_accreditation_approver ?? user?.isAccreditationApprover),
+  oneClick: [],
+  labels: { approved: "Approve", declined: "Reject" },
+  reasonLabel: "Reason",
+  reasonPlaceholder: "Reason (needed to reject). The supplier will read it.",
+  why: () => "You are on the Accreditation approver list. Approving issues the certificate; a rejection ends the application, and the supplier reads your reason.",
+  openPath: (id) => `/purchasing/accreditations/${id}`,
+  openRecord: (params) => new URLSearchParams(params),
+  Slot: AccreditationSlot,
 };
 
 /**

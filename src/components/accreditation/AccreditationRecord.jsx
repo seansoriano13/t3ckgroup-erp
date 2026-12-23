@@ -2,9 +2,12 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import AccreditationActions from "@/components/accreditation/AccreditationActions";
 import AccreditationPapers from "@/components/accreditation/AccreditationPapers";
+import AccreditationYourMove from "@/components/accreditation/AccreditationYourMove";
+import CertificateButton from "@/components/accreditation/CertificateButton";
 import InviteActions from "@/components/accreditation/InviteActions";
 import InviteLinkField from "@/components/accreditation/InviteLinkField";
 import { accreditationKeys } from "@/components/accreditation/accreditationKeys";
+import { useRecordApproval } from "@/components/approval/useRecordApproval";
 import PropertyPills from "@/components/record/PropertyPills";
 import RecordHeader from "@/components/record/RecordHeader";
 import RecordWithRail from "@/components/record/RecordWithRail";
@@ -14,19 +17,21 @@ import QueryError from "@/components/ui/QueryError";
 import RecordNotFound from "@/components/ui/RecordNotFound";
 import {
   ACCREDITATION_DETAIL_FIELDS,
+  ACCREDITATION_GROUPS,
   ACCREDITATION_STATUS_LABELS,
   ACCREDITATION_STATUS_THEMES,
   APPLICANT_KIND_LABELS,
 } from "@/constants/accreditation";
 import { STATUS_THEME } from "@/constants/statusTheme";
 import { accreditationService } from "@/services/accreditationService";
-import { formatDate } from "@/utils/formatDate";
+import { formatDate, formatDateOnly } from "@/utils/formatDate";
 
 const NEXT = {
   draft: "Waiting for the supplier to submit",
   submitted: "Waiting for review",
   under_review: "Waiting for review",
   returned: "Waiting for the supplier to re-send",
+  for_approval: "Waiting for approval",
 };
 
 const historyLine = (event) => {
@@ -56,15 +61,30 @@ export default function AccreditationRecord({ id, onClose }) {
     queryFn: () => accreditationService.reviewSummary(id),
     enabled: Boolean(app),
   });
+  // The approval, from For Approval on. Asked: this person is the one who answers it now.
+  const decided = app?.status === "for_approval" || app?.status === "approved" || app?.status === "rejected";
+  const { askedStep } = useRecordApproval("accreditation", id, decided);
+  const { data: hasApprover } = useQuery({
+    queryKey: accreditationKeys.hasApprover,
+    queryFn: accreditationService.hasApprover,
+    enabled: app?.status === "for_approval",
+  });
   const queryClient = useQueryClient();
   // The list's status changes with the record's.
   const reload = () => queryClient.invalidateQueries({ queryKey: accreditationKeys.list });
   const answers = new Map((summary ?? []).map((s) => [s.paper_id, s]));
 
-  const bankHidden = access && !access.open.includes(2);
+  // An approver opens every group of the application they are asked about.
+  const openGroups = askedStep ? ACCREDITATION_GROUPS.map((g) => g.no) : (access?.open ?? []);
+  const bankHidden = access && !openGroups.includes(2);
   const cancelled = Boolean(app?.invite?.cancelled_at);
   // Nothing is reviewed once the invite is cancelled.
   const reviewGroups = cancelled ? [] : (access?.review ?? []);
+  // Every required paper is OK and it still has not gone for approval: something holds it.
+  const held =
+    app?.status === "under_review" &&
+    !cancelled &&
+    app.papers.filter((p) => p.required && !p.staff_only).every((p) => answers.get(p.id)?.verdict === "ok");
   const next = app && (cancelled ? "Invite cancelled: the link no longer works" : (NEXT[app.status] ?? ACCREDITATION_STATUS_LABELS[app.status]));
 
   return (
@@ -91,10 +111,31 @@ export default function AccreditationRecord({ id, onClose }) {
           />
           <RecordWithRail
             status={next}
-            mine={reviewGroups.length > 0 && (app.status === "submitted" || app.status === "under_review")}
+            mine={Boolean(askedStep) || (reviewGroups.length > 0 && (app.status === "submitted" || app.status === "under_review"))}
             rail={
               <div className="space-y-3 rounded-xl border border-border bg-card p-4">
                 <p className="text-sm font-bold text-foreground">{next}</p>
+                {held && (
+                  <p className="text-xs text-muted-foreground">
+                    Not sent for approval yet: a paper is still marked Needs fix, or a required paper has expired.
+                  </p>
+                )}
+                {app.status === "for_approval" && !cancelled && hasApprover === false && (
+                  <p role="status" className="text-xs font-semibold text-destructive">
+                    No approver is set, so nobody can approve this. A Super Admin adds one in Settings &gt; Approvers.
+                  </p>
+                )}
+                {app.status === "approved" && !cancelled && app.certificate_number && (
+                  <CertificateButton
+                    certificate={() => ({
+                      company_name: app.details.registered_name || app.invite?.company_name,
+                      kind: app.kind,
+                      certificate_number: app.certificate_number,
+                      approved_on: app.approved_on,
+                      valid_until: app.valid_until,
+                    })}
+                  />
+                )}
                 {reviewGroups.length > 0 && (
                   <AccreditationActions
                     id={id}
@@ -112,12 +153,20 @@ export default function AccreditationRecord({ id, onClose }) {
               </div>
             }
           >
+            {decided && !cancelled && <AccreditationYourMove id={id} />}
+
             <PropertyPills
               items={[
                 { label: "Kind", value: APPLICANT_KIND_LABELS[app.kind] },
                 { label: "Email", value: app.invite?.email },
                 { label: "Odoo", value: app.invite?.odoo_supplier_id ? "Linked supplier" : "New supplier" },
                 { label: "Link", value: app.invite?.first_opened_at ? "Opened" : "Never opened" },
+                ...(app.certificate_number
+                  ? [
+                      { label: "Certificate", value: app.certificate_number },
+                      { label: "Valid until", value: formatDateOnly(app.valid_until) },
+                    ]
+                  : []),
               ]}
             />
 
@@ -144,7 +193,7 @@ export default function AccreditationRecord({ id, onClose }) {
               status={app.status}
               papers={app.papers}
               summary={answers}
-              openGroups={access?.open ?? []}
+              openGroups={openGroups}
               reviewGroups={reviewGroups}
               onChanged={reload}
             />

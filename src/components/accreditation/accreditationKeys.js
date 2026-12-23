@@ -6,5 +6,6 @@ export const accreditationKeys = {
   documentTypes: ["accreditation-document-types"],
   groupAccess: ["accreditation-group-access"],
   batchCandidates: ["accreditation-batch-candidates"],
+  hasApprover: ["accreditation-has-approver"],
   token: (inviteId) => ["accreditation-invite-token", inviteId],
 };

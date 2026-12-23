@@ -1,3 +1,4 @@
+import { accreditationKeys } from "../accreditation/accreditationKeys";
 import { approvalQueueKey, purchaseRequestKeys } from "../purchase-request/queryKeys";
 import { ipasKey, ipasPendingPrefix, markIpasListStale } from "../ipas/ipasKeys";
 import { transmittalKeys } from "../transmittals/transmittalKeys";
@@ -17,6 +18,9 @@ export function refreshAfterAnswer(queryClient, { typeKey, recordId }) {
     queryClient.invalidateQueries({ queryKey: ipasKey(recordId) });
     queryClient.invalidateQueries({ queryKey: ipasPendingPrefix });
     markIpasListStale(queryClient);
+  }
+  if (typeKey === "accreditation") {
+    queryClient.invalidateQueries({ queryKey: accreditationKeys.list });
   }
   if (typeKey === "transmittal") {
     queryClient.invalidateQueries({ queryKey: transmittalKeys.all });

@@ -98,3 +98,7 @@ export const ACCREDITATION_DETAIL_FIELDS = [
 
 /** The private link. The token is in the fragment, so it reaches no server log or error tracker. */
 export const accreditationLink = (token, origin = window.location.origin) => `${origin}/accreditation#${token}`;
+
+/** Who may approve an accreditation (#1550): a list of Settings > Approvers. It gives no IPAS right. */
+export const ACCREDITATION_APPROVERS_LIST = "accreditation_approvers";
+export const ACCREDITATION_APPROVERS_LIST_LABEL = "Supplier Accreditation · Approver";
