@@ -335,7 +335,7 @@ Standalone tables holding the names and allocation percentages the Commission Po
 _Avoid_: Department, Position, Role (when meaning the employee-record fields)
 
 **Position Holder**:
-An employee named as holding a Commission Position. Set once per person and used on every SOR, unless one SOR names someone else for it. Several holders of one Position split its share evenly unless other percentages are typed.
+An employee named as holding a Commission Position. Set once per person, with the days it started and ended, and used on every SOR whose Contract Date falls in them, unless one SOR names someone else for it. Several holders of one Position split its share evenly unless other percentages are typed.
 _Avoid_: Assignee, Member
 
 **Commission Split**:
@@ -401,11 +401,11 @@ An employee's own confirmation that they got their amount from a Released Commis
 _Avoid_: Proof of Payment, Receipt
 
 **KPI Score**:
-One person's result for a Commission Cycle, out of 100: half from the grades on their tasks and Group Tasks, half from finishing on time. The policy's table turns it into the part of their commission they get. A head's is given by 201, never by the head.
+One person's result for a Commission Cycle, out of 100: half from the grades on their tasks and Group Tasks, half from finishing Group Tasks by their Due Date (an ordinary task has no due date). The policy's table turns it into the part of their commission they get. A release uses one score per person, from the latest finished cycle. A head's grades come from 201. The person may question it for 7 days after the cycle ends, and 201 may change it with a reason the person can read.
 _Avoid_: Rating, Performance grade, Grade (that is one task's)
 
 **Negligence Case**:
-A recorded fault on one SOR that takes a part off the commission of the person at fault, on that SOR only, at the rate of their Commission Department for its level (Minor, Moderate, Major, Critical). It names the whole department only when 101 and 201 find that no one person is to blame. A head or HR files it with proof, the person has 5 days to answer, and 201 decides; a Critical one also needs 101.
+A recorded fault on one SOR that takes a part off the commission of the person at fault, on that SOR only, at the rate of their Commission Department for its level (Minor, Moderate, Major, Critical). It names the whole department only when 101 and 201 find that no one person is to blame. A head or HR files it with proof, the person has 5 days to answer, and 201 decides; a Critical one also needs 101. One found after the commission was paid is taken from that person's next release, never asked back in cash.
 _Avoid_: Penalty (alone), Violation, Offense
 
 **Warranty Hold** (on paper, "Retention"):
@@ -413,7 +413,7 @@ The part of a contract the client keeps back until the warranty ends. An SOR cou
 _Avoid_: Retention (alone: it is also a Stage), Commission retention
 
 **Sales Target Deduction**:
-The part taken off every Sales share in the May release when the company misses its yearly sales target, counted once a year on 31 March by Contract Date.
+The part taken off every Sales share in the May release when the company misses its yearly sales target, counted once a year on 31 March by Contract Date. Retail sales count toward neither the target nor commission.
 _Avoid_: Quota penalty, Sales quota
 
 **Commission Adjustment**:
