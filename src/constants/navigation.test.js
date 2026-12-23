@@ -580,6 +580,18 @@ describe("navigation registry", () => {
       "hasBugReportAccess",
     ];
 
+    /** Each flag but Head, which is a fact on the employee, and the right it is answered from. */
+    const RIGHT_OF = {
+      isSuperAdmin: "super_admin",
+      isHr: "hr",
+      canManageLeaves: "leave_management",
+      hasSalesFlow: "sales",
+      hasTaskFlow: "task_flow",
+      hasPurchasingFlow: "purchasing",
+      hasRetailAccess: "retail",
+      hasBugReportAccess: "bug_reports",
+    };
+
     function* flagCombinations() {
       const total = 2 ** FLAGS.length;
       for (let mask = 0; mask < total; mask++) {
@@ -628,7 +640,9 @@ describe("navigation registry", () => {
       const rows = [];
 
       for (const user of userMatrix()) {
-        const ctx = buildUserPermissionContext(user);
+        const { isHead, department, subDepartment } = user;
+        const accessRights = Object.fromEntries(Object.entries(RIGHT_OF).filter(([flag]) => user[flag]).map(([, right]) => [right, "full"]));
+        const ctx = buildUserPermissionContext({ isHead, department, subDepartment, accessRights });
         // A flag-gated link (All, #1513) is decided by the badge hook at run time, not by the rule here.
         const permittedLinks = links
           .filter((link) => !link.requiresBadge && link.isPermitted(ctx))
