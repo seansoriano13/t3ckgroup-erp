@@ -13,18 +13,45 @@ export function useGroupRefusals(employeeId = null) {
   return useQuery({ queryKey: accessKeys.refusals(employeeId), queryFn: () => accessService.getRefusals(employeeId) });
 }
 
-/** Adds or removes at once: `change.mutate({ employeeId, groupId, on })`. */
-export function useChangeMember() {
+/** A change to who holds what: the Access page and the staff lists read it again. */
+function useAccessMutation({ mutationFn, saved, failed }) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ employeeId, groupId, on }) =>
-      on ? accessService.addMember(employeeId, groupId) : accessService.removeMember(employeeId, groupId),
-    onSuccess: () => toast.success("Access saved."),
-    onError: (error) => toast.error(error.message || "Could not change the access."),
+    mutationFn,
+    onSuccess: () => toast.success(saved),
+    onError: (error) => toast.error(error.message || failed),
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: accessKeys.all });
       queryClient.invalidateQueries({ queryKey: ["allEmployees"] });
       queryClient.invalidateQueries({ queryKey: ["employees"] });
     },
+  });
+}
+
+/** Makes or changes a group: `save.mutate({ id, name, description, rights })`. */
+export function useSaveGroup() {
+  return useAccessMutation({
+    mutationFn: (group) => accessService.saveGroup(group),
+    saved: "Access Group saved.",
+    failed: "Could not save the Access Group.",
+  });
+}
+
+/** `remove.mutate(groupId)`. */
+export function useRemoveGroup() {
+  return useAccessMutation({
+    mutationFn: (groupId) => accessService.removeGroup(groupId),
+    saved: "Access Group removed.",
+    failed: "Could not remove the Access Group.",
+  });
+}
+
+/** Adds or removes at once: `change.mutate({ employeeId, groupId, on })`. */
+export function useChangeMember() {
+  return useAccessMutation({
+    mutationFn: ({ employeeId, groupId, on }) =>
+      on ? accessService.addMember(employeeId, groupId) : accessService.removeMember(employeeId, groupId),
+    saved: "Access saved.",
+    failed: "Could not change the access.",
   });
 }
