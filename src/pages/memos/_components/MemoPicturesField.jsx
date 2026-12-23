@@ -58,7 +58,7 @@ export default function MemoPicturesField({ pictures, disabled }) {
       </div>
 
       {items.length > 0 && (
-        <SortableStageList items={items} onReorder={pictures.reorder} disabled={disabled}>
+        <SortableStageList items={items} onReorder={(next) => !disabled && pictures.reorder(next)}>
           <ul className="mt-3 space-y-2 lg:max-h-[34dvh] lg:overflow-y-auto lg:overscroll-contain">
             {items.map((p, i) => (
               <li key={p.id}>
