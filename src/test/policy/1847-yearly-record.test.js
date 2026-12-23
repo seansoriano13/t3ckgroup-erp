@@ -207,6 +207,32 @@ describe("making a record", () => {
         const gone = await (await as("superAdmin")).rpc("yearly_record_download", { p_run_id: old.id })
         expect(gone.error?.message).toMatch(/replaced/)
     })
+
+    it("lists a file's path before the upload, and removes an upload of a run that stopped meanwhile", async () => {
+        const { data: runId } = await start(YEAR)
+        const deps = workerDeps()
+        const bucket = deps.admin.storage.from()
+        const file = async () =>
+            (await sql().query("select status, path, removed_at from public.yearly_record_files where run_id = $1 and module = 'sors'", [runId])).rows[0]
+        let atUpload
+        deps.admin.storage = {
+            from: () => ({
+                ...bucket,
+                upload: async (path, bytes) => {
+                    atUpload = await file()
+                    await sql().query("update public.yearly_record_runs set status = 'failed' where id = $1", [runId])
+                    return bucket.upload(path, bytes)
+                },
+            }),
+        }
+        await makeNextFile(deps, runId)
+
+        expect(atUpload).toMatchObject({ status: "working", path: `${runId}/sors.xlsx` })
+        expect(deps.files.size).toBe(0)
+        expect((await file()).removed_at).not.toBeNull()
+        const refused = await (await as("superAdmin")).rpc("yearly_record_download", { p_run_id: runId })
+        expect(refused.error).not.toBeNull()
+    })
 })
 
 describe("what the files hold, read from the real tables", () => {

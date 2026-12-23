@@ -57,6 +57,7 @@ export async function makeNextFile(deps: Pick<YearlyRecordDeps, "admin" | "next"
   try {
     const { sheets, counts } = await buildYearlyModule(admin, claim.module, claim.year);
     const bytes = buildXlsx({ sheets });
+    // The path yearly_record_claim recorded for this file.
     const path = `${runId}/${claim.module}.xlsx`;
     const { error } = await admin.storage.from(BUCKET).upload(path, bytes, { contentType: XLSX_MIME, upsert: true });
     if (error) throw new Error(error.message);
@@ -66,6 +67,8 @@ export async function makeNextFile(deps: Pick<YearlyRecordDeps, "admin" | "next"
       p_row_counts: counts,
       p_bytes: bytes.length,
     });
+    // The run stopped while this file was being made: nothing will offer it.
+    if (more === null) await removeFiles(admin, [path]);
   } catch (error: any) {
     console.error(`yearly-record: the ${yearlyModuleName(claim.module)} file failed`, error);
     const paths = await rpc(admin, "yearly_record_fail", { p_run_id: runId, p_file_id: claim.file_id, p_error: String(error?.message ?? error) });

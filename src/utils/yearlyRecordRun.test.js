@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
-import { handleYearlyRecord } from "../../supabase/functions/_shared/yearlyRecordRun.ts"
+import { supabase } from "@/lib/supabase"
+import { handleYearlyRecord, makeNextFile } from "../../supabase/functions/_shared/yearlyRecordRun.ts"
 
 // #1847: what the yearly-record function lets through. The database's own checks are the policy tier's.
 
@@ -57,5 +58,23 @@ describe("the yearly-record function", () => {
 
     expect(res.status).toBe(403)
     expect(d.signed).not.toHaveBeenCalled()
+  })
+})
+
+describe("making a file", () => {
+  it("removes the upload when the run stopped meanwhile", async () => {
+    const remove = vi.fn(async () => ({ error: null }))
+    const answers = { yearly_record_claim: [{ file_id: "f1", module: "tasks", year: 2026 }], yearly_record_file_done: null }
+    const admin = {
+      from: (table) => supabase.from(table),
+      rpc: vi.fn(async (fn) => ({ data: answers[fn] ?? null })),
+      storage: { from: () => ({ upload: async () => ({ error: null }), remove }) },
+    }
+    const next = vi.fn()
+    await makeNextFile({ admin, next }, "r1")
+
+    expect(remove).toHaveBeenCalledWith(["r1/tasks.xlsx"])
+    expect(admin.rpc).toHaveBeenCalledWith("yearly_record_files_removed", { p_paths: ["r1/tasks.xlsx"] })
+    expect(next).not.toHaveBeenCalled()
   })
 })

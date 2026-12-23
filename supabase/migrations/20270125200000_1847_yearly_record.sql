@@ -213,7 +213,9 @@ begin
   select * into v_file from public.yearly_record_files f
    where f.run_id = p_run_id and f.status = 'pending' order by f.position limit 1;
   if v_file.id is null then return; end if;
-  update public.yearly_record_files f set status = 'working' where f.id = v_file.id;
+  -- The path is recorded before the upload, so a run that stops meanwhile leaves no unlisted file.
+  update public.yearly_record_files f set status = 'working', path = p_run_id || '/' || v_file.module || '.xlsx'
+   where f.id = v_file.id;
   update public.yearly_record_runs r set heartbeat_at = now() where r.id = p_run_id;
   return query select v_file.id, v_file.module, v_run.year;
 end $$;
