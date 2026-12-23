@@ -18,6 +18,16 @@ export function facilityEventText(event) {
       return detail.from === "skipped" ? "marked it clean after it was skipped" : "marked it clean";
     case "unticked":
       return "undid the clean mark";
+    case "reported":
+      return "reported that it needs cleaning";
+    case "report_joined":
+      return "added to the report";
+    case "report_closed":
+      return detail.how === "tick" ? "closed the report by marking it clean" : "marked the report clean";
+    case "report_reopened":
+      return "reopened the report by undoing the clean mark";
+    case "report_taken_back":
+      return "took back their report";
     case "area_added":
       return "added the area";
     case "area_changed":

@@ -23,6 +23,8 @@ const BUCKETS = {
   // Blank company forms (#1841): private, any type, 100 MB.
   "company-forms": { maxBytes: 104857600, allowedMimeTypes: null },
   "pms-evidence": { maxBytes: 52428800, allowedMimeTypes: null },
+  // Facility report photos (#1856): private, images only, 10 MB.
+  "facility-photos": { maxBytes: 10485760, allowedMimeTypes: ["image/jpeg", "image/png", "image/webp"] },
 }
 
 export const storageObjects = new Map() // `${bucket}/${path}` -> { bytes: ArrayBuffer, contentType }

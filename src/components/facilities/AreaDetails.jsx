@@ -4,6 +4,7 @@ import QueryError from "@/components/ui/QueryError";
 import { formatManilaDateTime, formatManilaTime } from "@/lib/manilaDate";
 import { facilityEventText } from "@/utils/facilityHistory";
 import { floorLabel, weekdaysText } from "@/utils/facilityStatus";
+import AreaReport, { ReportPhotos } from "./AreaReport";
 import AreaStatus from "./AreaStatus";
 import { useAreaHistory } from "./useFacilities";
 
@@ -19,6 +20,8 @@ function AreaHistory({ areaId }) {
           <p className="text-sm text-foreground [overflow-wrap:anywhere]">
             {event.actor?.name ?? "Someone"} {facilityEventText(event)}
           </p>
+          {event.detail?.note && <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{event.detail.note}</p>}
+          <ReportPhotos photos={event.detail?.photos} className="my-1" />
           <p className="text-xs text-muted-foreground">{formatManilaDateTime(event.created_at)}</p>
         </li>
       ))}
@@ -27,7 +30,7 @@ function AreaHistory({ areaId }) {
 }
 
 /** One area: where it stands on the day, the action, and its history. The same in the panel and in the window. */
-export default function AreaDetails({ area, row, status, past, canTick, onTick }) {
+export default function AreaDetails({ area, row, report, status, past, canTick, onTick }) {
   const done = row?.status === "clean";
   return (
     <div data-testid="area-details" className="space-y-4">
@@ -45,7 +48,8 @@ export default function AreaDetails({ area, row, status, past, canTick, onTick }
           </p>
         )}
       </div>
-      {canTick && (
+      <AreaReport key={area.id} area={area} report={report} past={past} canTick={canTick} />
+      {canTick && !report && (
         <Button
           type="button"
           variant={done ? "outline" : "primary"}

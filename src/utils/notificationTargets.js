@@ -135,6 +135,9 @@ const leaveApprovalTarget = ({ notif, navigate }) =>
 const myRequestTarget = ({ notif, navigate }) =>
   navigate(`/offsets?record=${encodeURIComponent(notif.reference_id)}`);
 
+const facilityAreaTarget = ({ notif, navigate }) =>
+  navigate(`/facilities?area=${encodeURIComponent(notif.reference_id)}`);
+
 const bugReportTarget = ({ notif, navigate }) =>
   navigate(`/bug-reports?record=${encodeURIComponent(notif.reference_id)}`);
 
@@ -333,6 +336,10 @@ export const NOTIFICATION_TARGETS = {
   MEETING_REMINDER: { module: "meetings", icon: "Clock", target: calendarMeetingTarget },
   // An Activity's Status was set or cleared (how it went: "Delivered", "Done"); the click opens the Activity.
   ACTIVITY_STATUS: { module: "meetings", icon: "CheckCircle2", target: calendarMeetingTarget },
+
+  // #1856: a report that an area needs cleaning, and the news that it is done. reference_id is the area.
+  FACILITY_REPORT: { module: "other", icon: "SprayCan", target: facilityAreaTarget },
+  FACILITY_REPORT_DONE: { module: "other", icon: "SprayCan", target: facilityAreaTarget },
 
   // ---- chat ----
   // (chat mentions live with the record they belong to: TASK_MENTION, PURCHASE_REQUEST_MENTION, ...)
