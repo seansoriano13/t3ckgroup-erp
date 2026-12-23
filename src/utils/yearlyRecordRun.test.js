@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from "vitest"
-import { supabase } from "@/lib/supabase"
 import { handleYearlyRecord, makeNextFile } from "../../supabase/functions/_shared/yearlyRecordRun.ts"
 
 // #1847: what the yearly-record function lets through. The database's own checks are the policy tier's.
@@ -61,12 +60,18 @@ describe("the yearly-record function", () => {
   })
 })
 
+/** A table with no rows, however it is asked. */
+const emptyTable = () => {
+  const query = new Proxy({}, { get: (_, key) => (key === "then" ? (answer) => answer({ data: [], error: null }) : () => query) })
+  return query
+}
+
 describe("making a file", () => {
   it("removes the upload when the run stopped meanwhile", async () => {
     const remove = vi.fn(async () => ({ error: null }))
     const answers = { yearly_record_claim: [{ file_id: "f1", module: "tasks", year: 2026 }], yearly_record_file_done: null }
     const admin = {
-      from: (table) => supabase.from(table),
+      from: emptyTable,
       rpc: vi.fn(async (fn) => ({ data: answers[fn] ?? null })),
       storage: { from: () => ({ upload: async () => ({ error: null }), remove }) },
     }
