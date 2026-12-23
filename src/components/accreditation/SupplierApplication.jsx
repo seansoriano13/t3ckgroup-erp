@@ -54,10 +54,13 @@ export default function SupplierApplication({ token }) {
   const reload = () => queryClient.invalidateQueries({ queryKey });
   const returned = data?.status === "returned";
   const rejected = data?.status === "rejected";
+  const expired = data?.status === "expired";
+  // Returned and Expired ask only for the flagged papers.
+  const flaggedOnly = returned || expired;
   const { data: review, error: reviewError } = useQuery({
     queryKey: ["accreditation-supplier", token, "review", data?.status],
     queryFn: () => service.review(token),
-    enabled: returned || rejected,
+    enabled: flaggedOnly || rejected,
     retry: false,
   });
 
@@ -102,6 +105,8 @@ export default function SupplierApplication({ token }) {
     onError: (e) => {
       setMissing(e.missing ?? []);
       setProblem(e.message);
+      // A paper that ran out since the page was opened is now asked for too.
+      reload();
     },
   });
 
@@ -113,7 +118,7 @@ export default function SupplierApplication({ token }) {
       </Frame>
     );
   }
-  if (isPending || ((returned || rejected) && !review)) {
+  if (isPending || ((flaggedOnly || rejected) && !review)) {
     return (
       <Frame>
         <PageLoading label="your application" />
@@ -123,9 +128,10 @@ export default function SupplierApplication({ token }) {
 
   const current = values();
   const notes = new Map((review?.flagged ?? []).map((f) => [f.paper_id, f.note]));
-  // Returned: only the flagged papers, each with its note.
-  const shown = returned ? data.papers.filter((p) => notes.has(p.id)) : data.papers;
-  const canSend = data.can_edit || returned;
+  // Returned (each with its note) or Expired: only the flagged papers.
+  const shown = flaggedOnly ? data.papers.filter((p) => notes.has(p.id)) : data.papers;
+  const unsent = new Set((review?.flagged ?? []).filter((f) => f.sent === false).map((f) => f.paper_id));
+  const canSend = data.can_edit || flaggedOnly;
 
   return (
     <Frame>
@@ -142,7 +148,11 @@ export default function SupplierApplication({ token }) {
             ? "Fill in your details, attach your papers, then submit. You can save and come back later with the same link."
             : returned
               ? "Some papers need fixing. Replace the files below, then send them again."
-              : "Keep this link: it shows where your application stands."}
+              : expired
+                ? shown.length > 0
+                  ? "Your accreditation has expired. Send current copies of the papers below to renew it."
+                  : "Your accreditation has expired. No paper needs sending again: press the button to ask for renewal."
+                : "Keep this link: it shows where your application stands."}
         </p>
       </header>
 
@@ -155,7 +165,7 @@ export default function SupplierApplication({ token }) {
         </section>
       )}
 
-      {!returned && (
+      {!flaggedOnly && (
       <form
         className="space-y-3"
         onSubmit={(e) => {
@@ -204,7 +214,14 @@ export default function SupplierApplication({ token }) {
             <h2 className="text-base font-bold text-foreground">{group.label}</h2>
             <ul className="space-y-2">
               {papers.map((paper) => (
-                <SupplierPaper key={paper.id} token={token} paper={paper} note={notes.get(paper.id)} onChanged={reload} />
+                <SupplierPaper
+                  key={paper.id}
+                  token={token}
+                  paper={paper}
+                  note={notes.get(paper.id)}
+                  dateLocked={unsent.has(paper.id)}
+                  onChanged={reload}
+                />
               ))}
             </ul>
           </section>
@@ -227,7 +244,7 @@ export default function SupplierApplication({ token }) {
             </div>
           )}
           <Button type="button" className="w-full" disabled={submit.isPending} onClick={() => submit.mutate()}>
-            {returned ? "Send again" : "Submit application"}
+            {returned ? "Send again" : expired ? "Send for renewal" : "Submit application"}
           </Button>
         </div>
       )}

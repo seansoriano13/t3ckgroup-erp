@@ -235,3 +235,40 @@ describe("reviewing", () => {
     expect(calls[1][1].p_path.startsWith(`${app.id}/`)).toBe(true)
   })
 })
+
+describe("a Returned application nobody answers (#1553)", () => {
+  const returnedDaysAgo = (days) =>
+    Object.assign(db.internal.rowsOf("accreditations")[0], {
+      status: "returned",
+      returned_at: new Date(Date.now() - days * 86400000).toISOString(),
+    })
+  const FLAG = "No reply for 60 days"
+  const listRow = async () => (await screen.findByText("Harbor Trading")).closest("tr")
+
+  it("is flagged to a reviewer in the list and the record", async () => {
+    returnedDaysAgo(60)
+    open()
+    expect(await within(await listRow()).findByText(FLAG)).toBeInTheDocument()
+  })
+
+  it("is flagged in the record window", async () => {
+    returnedDaysAgo(75)
+    open(`/purchasing/accreditations/${app.id}`)
+    expect(await within(await screen.findByRole("dialog")).findByText(FLAG)).toBeInTheDocument()
+  })
+
+  it("is not flagged before 60 days", async () => {
+    returnedDaysAgo(59)
+    open(`/purchasing/accreditations/${app.id}`)
+    const dialog = await screen.findByRole("dialog")
+    await within(dialog).findByTestId("paper-Mayor's Permit")
+    expect(screen.queryByText(FLAG)).not.toBeInTheDocument()
+  })
+
+  it("is not flagged to someone who reviews nothing", async () => {
+    access = { invite: false, open: [1, 2, 3], review: [] }
+    returnedDaysAgo(90)
+    open()
+    expect(within(await listRow()).queryByText(FLAG)).not.toBeInTheDocument()
+  })
+})

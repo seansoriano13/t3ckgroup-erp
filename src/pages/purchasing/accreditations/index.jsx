@@ -216,7 +216,7 @@ function AccreditationList() {
               </TableHeader>
               <TableBody>
                 {paging.rows.map((row) => (
-                  <AccreditationRow key={row.id} row={row} search={search} onOpen={(id) => navigate(`/purchasing/accreditations/${id}`)} />
+                  <AccreditationRow key={row.id} row={row} search={search} reviewer={(access?.review?.length ?? 0) > 0} onOpen={(id) => navigate(`/purchasing/accreditations/${id}`)} />
                 ))}
               </TableBody>
             </Table>

@@ -99,6 +99,13 @@ function words(kind: string, company: string): Words {
         detailLabel: "Reason",
         button: "See your application",
       };
+    case "expiry_reminder":
+      return {
+        subject: `Supplier accreditation: a paper expires soon (${company})`,
+        intro: `A required paper in the accreditation of ${company} expires soon. Please get the renewed paper ready: once it expires, the accreditation turns Expired and your private link will ask for the new one.`,
+        detailLabel: "Expiring",
+        button: "See your application",
+      };
     default:
       throw new Error(`No email is written for the kind "${kind}"`);
   }

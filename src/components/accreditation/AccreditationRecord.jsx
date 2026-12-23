@@ -6,6 +6,7 @@ import AccreditationYourMove from "@/components/accreditation/AccreditationYourM
 import CertificateButton from "@/components/accreditation/CertificateButton";
 import InviteActions from "@/components/accreditation/InviteActions";
 import InviteLinkField from "@/components/accreditation/InviteLinkField";
+import NoReplyFlag from "@/components/accreditation/NoReplyFlag";
 import { accreditationKeys } from "@/components/accreditation/accreditationKeys";
 import { useRecordApproval } from "@/components/approval/useRecordApproval";
 import PropertyPills from "@/components/record/PropertyPills";
@@ -32,6 +33,7 @@ const NEXT = {
   under_review: "Waiting for review",
   returned: "Waiting for the supplier to re-send",
   for_approval: "Waiting for approval",
+  expired: "Waiting for the supplier to renew",
 };
 
 const historyLine = (event) => {
@@ -154,6 +156,7 @@ export default function AccreditationRecord({ id, onClose }) {
             }
           >
             {decided && !cancelled && <AccreditationYourMove id={id} />}
+            {reviewGroups.length > 0 && <NoReplyFlag application={app} />}
 
             <PropertyPills
               items={[

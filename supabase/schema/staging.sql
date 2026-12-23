@@ -163,7 +163,8 @@ create table if not exists public."accreditations" (
   "valid_until" date,
   "decided_by" uuid,
   "decided_at" timestamp with time zone,
-  "decision_reason" text
+  "decision_reason" text,
+  "returned_at" timestamp with time zone
 );
 
 create table if not exists public."activity_general_settings" (
@@ -6364,6 +6365,24 @@ AS $function$
   values (p_id, p_actor, coalesce(p_by, case when p_actor is null then 'supplier' else 'staff' end), p_action, p_note, p_from, p_to);
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._accreditation_flag_renewal(p_id uuid, p_today date, p_fallback boolean)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  -- Internal: no client can call this; the caller function checks the actor.
+  if p_fallback and not exists (select 1 from public._accreditation_past_papers(p_id, p_today)) then
+    update accreditation_papers set flagged = true
+     where accreditation_id = p_id and required and expires and not staff_only and not flagged;
+  else
+    update accreditation_papers set flagged = true
+     where id in (select d.paper_id from public._accreditation_past_papers(p_id, p_today) d) and not flagged;
+  end if;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._accreditation_gate(p_token text, p_ip text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -6546,6 +6565,10 @@ begin
   if not public._accreditation_move_allowed(v_from, p_to) then
     raise exception 'accreditation: cannot move from % to %', v_from, p_to using errcode = 'AC409';
   end if;
+  -- Only the daily job takes an application back from the approver (a paper ran out).
+  if v_from = 'for_approval' and p_to = 'under_review' and coalesce(p_by, '') <> 'system' then
+    raise exception 'accreditation: cannot move from % to %', v_from, p_to using errcode = 'AC409';
+  end if;
 
   -- Before the history line, so the approved email goes out with the certificate made.
   if p_to = 'approved' then
@@ -6556,6 +6579,7 @@ begin
      set status = p_to,
          updated_at = now(),
          submitted_at = case when p_to = 'submitted' then now() else submitted_at end,
+         returned_at = case when p_to = 'returned' then now() else returned_at end,
          -- The approver's answer stands while it describes the status; a new round starts empty.
          decided_by = case when v_from = 'for_approval' or p_to = 'expired' then decided_by end,
          decided_at = case when v_from = 'for_approval' or p_to = 'expired' then decided_at end,
@@ -6582,6 +6606,7 @@ AS $function$
       ('under_review', 'for_approval'),
       ('for_approval', 'approved'),
       ('for_approval', 'rejected'),
+      ('for_approval', 'under_review'),
       ('under_review', 'rejected'),
       ('returned', 'rejected'),
       ('approved', 'expired'),
@@ -6604,6 +6629,19 @@ AS $function$
   );
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._accreditation_past_papers(p_id uuid, p_today date)
+ RETURNS TABLE(paper_id uuid, file_id uuid, label text, expiry_date date)
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  select p.id, f.id, p.label, f.expiry_date
+    from accreditation_papers p
+    join accreditation_paper_files f on f.paper_id = p.id and f.replaced_at is null and f.removed_at is null
+   where p.accreditation_id = p_id and p.required and p.expires and not p.staff_only and f.expiry_date < p_today
+   order by p.group_no, p.sort;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._accreditation_paper_editable(p_id uuid, p_paper_id uuid)
  RETURNS boolean
  LANGUAGE sql
@@ -6614,7 +6652,7 @@ AS $function$
     select 1 from accreditations a
     join accreditation_papers p on p.accreditation_id = a.id
     where a.id = p_id and p.id = p_paper_id and not p.staff_only
-      and (a.status = 'draft' or (a.status = 'returned' and p.flagged))
+      and (a.status = 'draft' or (a.status in ('returned', 'expired') and p.flagged))
   );
 $function$
 ;
@@ -18323,6 +18361,93 @@ AS $function$
   );
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.accreditation_daily(p_today date DEFAULT NULL::date)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_today date := coalesce(p_today, (now() at time zone 'Asia/Manila')::date);
+  v_id uuid;
+  v_app accreditations;
+  v_past text;
+  v_file record;
+  v_key text;
+  v_expired integer := 0;
+  v_reopened integer := 0;
+  v_reminded integer := 0;
+  v_failed integer := 0;
+begin
+  -- The caller is the scheduled job (or the service role): no client has EXECUTE.
+  for v_id in
+    select a.id from accreditations a
+      join accreditation_invites i on i.id = a.invite_id and i.cancelled_at is null
+     where a.status in ('approved', 'for_approval', 'expired')
+     order by a.created_at
+  loop
+    begin
+      -- The order an approver's answer locks in: the approval, then the application.
+      perform 1 from approvals where type_key = 'accreditation' and record_id = v_id and state = 'waiting' for update;
+      select a.* into v_app from accreditations a
+        join accreditation_invites i on i.id = a.invite_id and i.cancelled_at is null
+       where a.id = v_id
+         for update of a;
+      select string_agg(d.label || ' (' || to_char(d.expiry_date, 'FMMon FMDD, YYYY') || ')', ', ')
+        into v_past from public._accreditation_past_papers(v_id, v_today) d;
+
+      if v_app.status = 'approved' and (v_past is not null or v_app.valid_until < v_today) then
+        perform public._accreditation_flag_renewal(v_id, v_today, true);
+        perform public._accreditation_move(v_id, 'expired', null,
+          coalesce('Past its date: ' || v_past,
+                   'The certificate was valid until ' || to_char(v_app.valid_until, 'FMMon FMDD, YYYY')), 'system');
+        v_expired := v_expired + 1;
+
+      elsif v_app.status = 'approved' then
+        for v_file in
+          select f.id, f.expiry_date, p.label
+            from accreditation_papers p
+            join accreditation_paper_files f on f.paper_id = p.id and f.replaced_at is null and f.removed_at is null
+           where p.accreditation_id = v_id and p.required and p.expires and not p.staff_only
+             and f.expiry_date between v_today and v_today + 30
+           order by p.group_no, p.sort
+        loop
+          -- Once per file and date: a renewed paper is a new file.
+          v_key := 'reminder:' || v_file.id || ':' || v_file.expiry_date;
+          if not exists (select 1 from accreditation_emails where dedupe_key = v_key) then
+            perform public._accreditation_queue_email(v_id, 'expiry_reminder', v_key,
+              v_file.label || ': ' || to_char(v_file.expiry_date, 'FMMon FMDD, YYYY'));
+            v_reminded := v_reminded + 1;
+          end if;
+        end loop;
+
+      elsif v_app.status = 'expired' then
+        perform public._accreditation_flag_renewal(v_id, v_today, false);
+
+      elsif v_app.status = 'for_approval' and v_past is not null then
+        perform public._accreditation_move(v_id, 'under_review', null,
+          'A paper ran out while waiting for approval: ' || v_past, 'system');
+        update approvals set state = 'cancelled', closed_at = now()
+         where type_key = 'accreditation' and record_id = v_id and state = 'waiting';
+        for v_file in select * from public._accreditation_past_papers(v_id, v_today) loop
+          v_key := 'Expired on ' || to_char(v_file.expiry_date, 'FMMon FMDD, YYYY') || '. Send a current one.';
+          update accreditation_paper_files
+             set verdict = 'needs_fix', verdict_note = v_key, verdict_by = null, verdict_at = now()
+           where id = v_file.file_id;
+          perform public._accreditation_event(v_id, 'verdict', null, 'system', v_file.label || ': Needs fix: ' || v_key);
+        end loop;
+        v_reopened := v_reopened + 1;
+      end if;
+    exception when others then
+      v_failed := v_failed + 1;
+      raise warning 'accreditation_daily: application % failed: % (%)', v_id, sqlerrm, sqlstate;
+    end;
+  end loop;
+
+  return jsonb_build_object('expired', v_expired, 'reopened', v_reopened, 'reminded', v_reminded, 'failed', v_failed);
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.accreditation_email_claim(p_limit integer)
  RETURNS TABLE(id uuid, kind text, to_email text, company_name text, token text, detail text, attempts integer)
  LANGUAGE plpgsql
@@ -19085,10 +19210,14 @@ begin
       select jsonb_agg(jsonb_build_object(
         'paper_id', p.id,
         'note', (select f.verdict_note from accreditation_paper_files f
-                  where f.paper_id = p.id and f.verdict = 'needs_fix'
-                  order by f.verdict_at desc limit 1)))
+                  where f.paper_id = p.id and f.verdict = 'needs_fix' and v_status = 'returned'
+                  order by f.verdict_at desc limit 1),
+        -- Whether a new file is in: an answered one is the old one.
+        'sent', exists (select 1 from accreditation_paper_files f
+                         where f.paper_id = p.id and f.replaced_at is null and f.removed_at is null
+                           and f.verdict is null)))
         from accreditation_papers p
-       where p.accreditation_id = v_id and p.flagged and not p.staff_only and v_status = 'returned'
+       where p.accreditation_id = v_id and p.flagged and not p.staff_only and v_status in ('returned', 'expired')
     ), '[]'::jsonb),
     'rejected_reason', (
       select e.note from accreditation_events e
@@ -19177,7 +19306,11 @@ begin
   end if;
   select * into v_paper from accreditation_papers where id = p_paper_id;
   select id, expiry_date into v_file, v_old from accreditation_paper_files where paper_id = p_paper_id and replaced_at is null;
-  if v_file is null or not v_paper.expires then
+  -- An Expired paper's answered file keeps its date: renewing means sending a new one.
+  if v_file is null or not v_paper.expires
+     or exists (select 1 from accreditation_paper_files f
+                  join accreditations a on a.id = v_id and a.status = 'expired'
+                 where f.id = v_file and f.verdict is not null) then
     return jsonb_build_object('ok', false, 'reason', 'not_editable');
   end if;
   if v_old is distinct from p_expiry_date then
@@ -19200,6 +19333,7 @@ declare
   v_id uuid;
   v_status text;
   v_missing jsonb;
+  v_today date := (now() at time zone 'Asia/Manila')::date;
 begin
   -- The caller is the holder of the token.
   if not (v_gate ->> 'ok')::boolean then
@@ -19207,34 +19341,49 @@ begin
   end if;
   v_id := (v_gate ->> 'accreditation_id')::uuid;
   select status into v_status from accreditations where id = v_id for update;
-  if v_status not in ('draft', 'returned') then
+  if v_status not in ('draft', 'returned', 'expired') then
     return jsonb_build_object('ok', false, 'reason', 'not_editable');
   end if;
   -- A Draft only; a submitted application keeps its paper list.
   perform public._accreditation_sync_papers(v_id);
 
-  -- Draft: every required paper attached. Returned: every flagged paper re-sent.
+  -- A paper that ran out since the job last looked is asked for too.
+  if v_status = 'expired' then
+    perform public._accreditation_flag_renewal(v_id, v_today, false);
+  end if;
+
+  -- Draft: every required paper attached. Returned or Expired: every flagged paper re-sent.
   select jsonb_agg(p.label order by p.group_no, p.sort) into v_missing
     from accreditation_papers p
    where p.accreditation_id = v_id and not p.staff_only
      and case when v_status = 'draft' then p.required else p.flagged end
      and not exists (select 1 from accreditation_paper_files f
                       where f.paper_id = p.id and f.replaced_at is null and f.removed_at is null
-                        and f.verdict is distinct from 'needs_fix');
+                        and case when v_status = 'expired'
+                                 -- A new file (not yet answered) that has not itself run out.
+                                 then f.verdict is null and coalesce(f.expiry_date >= v_today, true)
+                                 else f.verdict is distinct from 'needs_fix' end);
   if v_missing is not null then
     return jsonb_build_object('ok', false, 'reason', 'missing', 'missing', v_missing);
   end if;
 
   update accreditation_papers set flagged = false where accreditation_id = v_id and flagged;
-  perform public._accreditation_move(v_id, 'submitted', null);
+  perform public._accreditation_move(v_id, case when v_status = 'expired' then 'under_review' else 'submitted' end, null);
 
   insert into notifications (recipient_id, sender_id, type, title, message, reference_id)
   select e.id, null, 'ACCREDITATION_SUBMITTED', 'Accreditation submitted',
-         i.company_name || case when v_status = 'draft' then ' submitted its application' else ' re-sent its papers' end,
+         i.company_name || case v_status when 'draft' then ' submitted its application'
+                                         when 'expired' then ' asked to renew its accreditation'
+                                         else ' re-sent its papers' end,
          v_id
     from employees e
     cross join (accreditations a join accreditation_invites i on i.id = a.invite_id)
    where a.id = v_id and coalesce(e.has_purchasing_flow, false) and not coalesce(e.is_deleted, false);
+
+  -- A renewal with no paper to check goes straight on to the approver; otherwise this does nothing.
+  if v_status = 'expired' then
+    perform public._accreditation_try_for_approval(v_id, null);
+  end if;
 
   return jsonb_build_object('ok', true);
 end;
