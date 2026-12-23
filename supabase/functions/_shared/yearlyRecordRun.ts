@@ -41,11 +41,11 @@ async function removeFiles(admin: any, paths: string[] | null) {
 }
 
 /**
- * Every Excel file of the run is made. #1848 puts its stage (the PDFs) here,
- * before the run is published as the year's current record.
+ * Every Excel file of the run is made. The run now waits for the PDF job (#1848,
+ * scripts/yearly-record/), which needs a browser and publishes the record when done.
  */
 async function afterExcel(admin: any, runId: string) {
-  await removeFiles(admin, await rpc(admin, "yearly_record_publish", { p_run_id: runId }));
+  await rpc(admin, "yearly_record_excel_done", { p_run_id: runId });
 }
 
 /** Makes the run's next file, then asks for the one after it. */
@@ -77,7 +77,7 @@ export async function makeNextFile(deps: Pick<YearlyRecordDeps, "admin" | "next"
     try {
       await afterExcel(admin, runId);
     } catch (error: any) {
-      console.error("yearly-record: could not finish the run", error);
+      console.error("yearly-record: could not hand the run to the PDF job", error);
       await removeFiles(admin, await rpc(admin, "yearly_record_fail", { p_run_id: runId, p_file_id: null, p_error: String(error?.message ?? error) }));
     }
   }
@@ -119,7 +119,8 @@ export async function handleYearlyRecord(req: Request, deps: YearlyRecordDeps): 
     if (error) return json({ error: error.message }, error.code === "42501" ? 403 : 400);
     const files = [];
     for (const file of data ?? []) {
-      const name = `yearly-record-${file.year}-${file.name}.xlsx`;
+      // An Excel file, or a zip of PDFs (#1848): the download keeps the stored file's extension.
+      const name = `yearly-record-${file.year}-${file.name}${file.path.slice(file.path.lastIndexOf("."))}`;
       const signed = await deps.admin.storage.from(BUCKET).createSignedUrl(file.path, LINK_SECONDS, { download: name });
       if (signed.error) return json({ error: `The ${file.name} file could not be opened.` }, 500);
       // The path only: the function's own address for Storage is not the browser's on the local stack.

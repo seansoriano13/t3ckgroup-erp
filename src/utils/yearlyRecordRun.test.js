@@ -44,6 +44,13 @@ describe("the yearly-record function", () => {
     expect(d.signed).toHaveBeenCalledWith("r1/sors.xlsx", 600, { download: "yearly-record-2026-SORs.xlsx" })
   })
 
+  it("keeps a zip of PDFs named as a zip", async () => {
+    const d = deps({ download: { data: [{ year: 2026, name: "IPAS PDFs", path: "r1/pdf_ipas_1.zip" }] } })
+    const res = await handleYearlyRecord(post({ action: "download", runId: "r1" }), d)
+
+    expect((await res.json()).files[0].name).toBe("yearly-record-2026-IPAS PDFs.zip")
+  })
+
   it("signs nothing when the database refuses", async () => {
     const d = deps({ download: { error: { code: "42501", message: "Only Super Admins can download a yearly record." } } })
     const res = await handleYearlyRecord(post({ action: "download", runId: "r1" }), d)

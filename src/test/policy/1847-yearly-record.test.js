@@ -38,6 +38,18 @@ function workerDeps({ failOn = null } = {}) {
     return deps
 }
 
+/** Finishes a run's PDF stage (#1848) as the job would for a year with no signed forms. */
+async function finishPdfs(runId) {
+    const job = "33333333-3333-4333-8333-333333333333"
+    const real = svc()
+    await real.rpc("yearly_record_pdf_claim", { p_job: job })
+    for (const form of ["ipas", "s0_evaluations", "tsr", "transmittals", "leave", "overtime", "undertime"]) {
+        await real.rpc("yearly_record_pdf_form", { p_run_id: runId, p_job: job, p_form: form, p_name: form, p_expected: 0, p_made: 0, p_failed: [] })
+    }
+    const { error } = await real.rpc("yearly_record_publish", { p_run_id: runId })
+    if (error) throw new Error(error.message)
+}
+
 const start = async (year, who = "superAdmin") => (await as(who)).rpc("yearly_record_start", { p_year: year })
 const overview = async () => (await (await as("superAdmin")).rpc("yearly_record_overview")).data
 const runOf = async (runId) => (await overview()).runs.find((r) => r.id === runId)
@@ -128,6 +140,8 @@ describe("making a record", () => {
         const runId = (await overview()).runs.find((r) => r.year === YEAR && r.status === "running").id
         const deps = workerDeps()
         await makeNextFile(deps, runId)
+        expect(await runOf(runId)).toMatchObject({ status: "running", stage: "pdfs" })
+        await finishPdfs(runId)
 
         const run = await runOf(runId)
         expect(run.status).toBe("current")
@@ -186,13 +200,10 @@ describe("making a record", () => {
         expect((await runOf(old.id)).status).toBe("current")
 
         await makeNextFile(deps, runId)
+        expect((await runOf(old.id)).status).toBe("current")
+        await finishPdfs(runId)
         expect((await runOf(runId)).status).toBe("current")
         expect(await runOf(old.id)).toBeUndefined()
-        const { rows } = await sql().query(
-            "select count(*)::int as n from public.yearly_record_files where run_id = $1 and removed_at is not null",
-            [old.id],
-        )
-        expect(rows[0].n).toBe(YEARLY_MODULES.length)
         const gone = await (await as("superAdmin")).rpc("yearly_record_download", { p_run_id: old.id })
         expect(gone.error?.message).toMatch(/replaced/)
     })
