@@ -117,44 +117,44 @@ export default function AccreditationRecord({ id, onClose }) {
               <div className="space-y-3">
                 {decided && !cancelled && <AccreditationYourMove id={id} />}
                 <div className="space-y-3 rounded-xl border border-border bg-card p-4">
-                <p className="text-sm font-bold text-foreground">{next}</p>
-                {held && (
-                  <WhyMark
-                    label="Not sent yet"
-                    why="Not sent for approval yet: a paper is still marked Needs fix, or a required paper has expired."
-                  />
-                )}
-                {app.status === "for_approval" && !cancelled && hasApprover === false && (
-                  <p role="status" className="text-xs font-semibold text-destructive">
-                    No approver is set, so nobody can approve this. A Super Admin adds one in Settings &gt; Approvers.
-                  </p>
-                )}
-                {app.status === "approved" && !cancelled && app.certificate_number && (
-                  <CertificateButton
-                    certificate={() => ({
-                      company_name: app.details.registered_name || app.invite?.company_name,
-                      kind: app.kind,
-                      certificate_number: app.certificate_number,
-                      approved_on: app.approved_on,
-                      valid_until: app.valid_until,
-                    })}
-                  />
-                )}
-                {reviewGroups.length > 0 && (
-                  <AccreditationActions
-                    id={id}
-                    status={app.status}
-                    hasNeedsFix={(summary ?? []).some((s) => s.verdict === "needs_fix")}
-                    onChanged={reload}
-                  />
-                )}
-                {access?.invite && !cancelled && (
-                  <>
-                    <InviteLinkField token={token} />
-                    <OdooSupplierLink accreditationId={id} invite={app.invite} />
-                    <InviteActions accreditationId={id} invite={app.invite} status={app.status} />
-                  </>
-                )}
+                  <p className="text-sm font-bold text-foreground">{next}</p>
+                  {held && (
+                    <WhyMark
+                      label="Not sent yet"
+                      why="Not sent for approval yet: a paper is still marked Needs fix, or a required paper has expired."
+                    />
+                  )}
+                  {app.status === "for_approval" && !cancelled && hasApprover === false && (
+                    <p role="status" className="text-xs font-semibold text-destructive">
+                      No approver is set, so nobody can approve this. A Super Admin adds one in Settings &gt; Approvers.
+                    </p>
+                  )}
+                  {app.status === "approved" && !cancelled && app.certificate_number && (
+                    <CertificateButton
+                      certificate={() => ({
+                        company_name: app.details.registered_name || app.invite?.company_name,
+                        kind: app.kind,
+                        certificate_number: app.certificate_number,
+                        approved_on: app.approved_on,
+                        valid_until: app.valid_until,
+                      })}
+                    />
+                  )}
+                  {reviewGroups.length > 0 && (
+                    <AccreditationActions
+                      id={id}
+                      status={app.status}
+                      hasNeedsFix={(summary ?? []).some((s) => s.verdict === "needs_fix")}
+                      onChanged={reload}
+                    />
+                  )}
+                  {access?.invite && !cancelled && (
+                    <>
+                      <InviteLinkField token={token} />
+                      <OdooSupplierLink accreditationId={id} invite={app.invite} />
+                      <InviteActions accreditationId={id} invite={app.invite} status={app.status} />
+                    </>
+                  )}
                 </div>
               </div>
             }

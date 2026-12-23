@@ -36,7 +36,7 @@ beforeEach(() => {
   }))
 })
 
-const record = async ({ rail = true } = {}) => {
+const record = async () => {
   renderWithProviders(
     <MemoryRouter>
       <AccreditationRecord id={app.id} onClose={() => {}} />
@@ -45,7 +45,7 @@ const record = async ({ rail = true } = {}) => {
   const dialog = await screen.findByRole("dialog")
   await within(dialog).findByText("Harbor Trading", { selector: "h2" })
   // Narrower than a laptop, the move card sits behind its button, as on an IPAS.
-  if (rail) await setupUser().click(within(dialog).getByRole("button", { name: /Next move|Your move/ }))
+  await setupUser().click(within(dialog).getByRole("button", { name: /Next move|Your move/ }))
   return dialog
 }
 
@@ -69,8 +69,9 @@ describe("an application waiting for approval", () => {
       sent = args
       return {}
     })
-    const dialog = await record({ rail: false })
-    await setupUser().click(await within(dialog).findByRole("button", { name: "Approve" }))
+    await record()
+    // Approve is in the move card with the rest, as on an IPAS.
+    await setupUser().click(await screen.findByRole("button", { name: "Approve" }))
     await waitFor(() => expect(sent).toMatchObject({ p_type: "accreditation", p_record: app.id, p_step: "approve", p_answer: "approved" }))
   })
 })
