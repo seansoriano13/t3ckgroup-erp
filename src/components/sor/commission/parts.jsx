@@ -7,11 +7,23 @@ import { flowStageTone } from "../../../constants/salesFlow";
 import { salesFlowService } from "../../../services/salesFlowService";
 import { Button } from "../../ui/button";
 import { SelectField } from "../../ui/SelectField";
-import { DATE_PRESETS, SPLIT_PROJECT_TYPES, TONE } from "./commissionView";
+import { Tooltip } from "../../ui/Tooltip";
+import { DATE_PRESETS, SPLIT_PROJECT_TYPES, TONE, paidIfRegular } from "./commissionView";
 
 /** A small colour key. `tone` is a TONE key; `color` is any CSS colour. */
 export function Swatch({ tone, color, className }) {
   return <span aria-hidden className={cn("inline-block h-2 w-2 shrink-0 rounded-full", className)} style={{ background: color ?? TONE[tone]?.solid }} />;
+}
+
+/** A person's estimated amount, with when it is paid on hover (#1902). `mine` is the viewer's own. */
+export function EstimatedAmount({ mine = false, className, children }) {
+  return (
+    <Tooltip content={paidIfRegular(mine)}>
+      <span tabIndex={0} className={cn("rounded-sm tabular-nums text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50", className)}>
+        {children}
+      </span>
+    </Tooltip>
+  );
 }
 
 /** Two-way switch (e.g. Realized / Projected). */

@@ -13,8 +13,9 @@ import { Button } from "../../ui/button";
 import ConfirmDialog from "../../ui/ConfirmDialog";
 import { Input } from "../../ui/input";
 import { Tooltip } from "../../ui/Tooltip";
-import { formatContractDate, formatDay, releaseName } from "./commissionView";
+import { employmentLabel, formatContractDate, formatDay, releaseName } from "./commissionView";
 import Releasing from "./Releasing";
+import { useNotRegular } from "./useNotRegular";
 
 const APPROVAL = "commission_release";
 const PLACES = APPROVER_LIST_PLACES[COMMISSION_FINAL_APPROVERS_LIST];
@@ -36,6 +37,19 @@ function waitsFor(release, people) {
   if (release.waitingCount > 0) return `Lines waiting for approval: ${release.waitingCount}`;
   if (people.some((p) => !p.employee)) return "Two Commission Final Approvers are needed. A Super Admin sets them in Settings > Approvers.";
   return `Waiting for ${people.filter((p) => !p.approved).map((p) => p.employee.name).join(" and ")}.`;
+}
+
+/** Who is not paid if the release is approved now (#1902), read again when the question opens. */
+function NotPaid({ check }) {
+  if (check.isFetching) return <p className="text-sm text-muted-foreground">Checking who is not Regular…</p>;
+  if (check.error) return <p className="text-sm text-amber-11">Couldn&apos;t check who is not Regular. Anyone who is not is still not paid.</p>;
+  const people = check.data?.people ?? [];
+  if (people.length === 0) return null;
+  return (
+    <p className="max-h-40 overflow-y-auto text-sm text-amber-11">
+      Not Regular today, so the company keeps their share: {people.map((p) => `${p.employee.name} (${employmentLabel(p)})`).join(", ")}
+    </p>
+  );
 }
 
 function Person({ person }) {
@@ -66,6 +80,7 @@ function Waiting({ release }) {
   const [reason, setReason] = useState("");
   const { people, canAnswer, canTakeBack, history, fingerprint } = release.finalApproval;
   const isLast = people.some((p) => p.approved);
+  const notRegular = useNotRegular();
 
   const act = useMutation({
     mutationFn: (move) =>
@@ -111,7 +126,7 @@ function Waiting({ release }) {
           busy={act.isPending}
           lines={LINES}
           answerWord={{ approved: "Approved" }}
-          movesAt={(_step, move) => [move("approve", Check, "Approve release", "approve", "Both Final Approvers approve it.", () => setAsking("approve"))]}
+          movesAt={(_step, move) => [move("approve", Check, "Approve release", "approve", "Both Final Approvers approve it.", () => { notRegular.refetch(); setAsking("approve"); })]}
         />
       )}
       {canTakeBack && (
@@ -128,10 +143,11 @@ function Waiting({ release }) {
           title={asking === "takeBack" ? `Take approval back: ${releaseName(release)}` : `Approve ${releaseName(release)}`}
           description={asking === "takeBack" ? "The release waits for your approval again." : says}
           confirmLabel={asking === "takeBack" ? "Take my approval back" : "Approve release"}
-          confirmDisabled={asking === "takeBack" && !reason.trim()}
+          confirmDisabled={asking === "takeBack" ? !reason.trim() : notRegular.isFetching}
           tone={asking === "takeBack" ? "default" : "approve"}
           onConfirm={() => act.mutate(asking)}
         >
+          {asking === "approve" && <NotPaid check={notRegular} />}
           {asking === "takeBack" && <Input aria-label="Reason" placeholder="Why?" value={reason} onChange={(e) => setReason(e.target.value)} />}
         </ConfirmDialog>
       )}

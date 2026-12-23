@@ -15,6 +15,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from ".
 import { CUTOFF_HELP, CYCLE_HELP, RELEASE_STATUS, formatContractDate, releaseCycle, releaseName } from "./commissionView";
 import FollowUpReleases from "./FollowUpReleases";
 import { Segmented } from "./parts";
+import NotRegularList from "./NotRegularList";
 import ReleaseWindow from "./ReleaseWindow";
 import { refreshCommission } from "./refreshCommission";
 
@@ -98,7 +99,13 @@ export default function ReleaseList() {
 
   if (error) return <p className="text-sm text-muted-foreground">Couldn&apos;t load the releases.</p>;
   if (!data) return null;
-  if (!data.canSee) return <FollowUpReleases />;
+  if (!data.canSee)
+    return (
+      <>
+        <NotRegularList />
+        <FollowUpReleases />
+      </>
+    );
 
   return (
     <section aria-label="Releases" className="space-y-3">

@@ -5,7 +5,7 @@ import { stubRpc } from "@/test/msw/server"
  * answers, and gets back the arguments each call was made with. The figures and Privacy Masking are
  * proven on real Postgres in the policy tier (1612-commission-*.test.js), not here.
  */
-export function stubCommissionRpc({ dashboard = null, breakdown = null, conditions = null, readiness = null, releases = null, release = null, card = null, confirmations = null, followUp = [], person = null, taskSummary = null } = {}) {
+export function stubCommissionRpc({ dashboard = null, breakdown = null, conditions = null, readiness = null, releases = null, release = null, card = null, confirmations = null, followUp = [], person = null, taskSummary = null, notRegular = null, employment = { status: "Regular", regular: true } } = {}) {
   const calls = []
   const answer = (name, value) =>
     stubRpc(name, (args) => {
@@ -33,5 +33,7 @@ export function stubCommissionRpc({ dashboard = null, breakdown = null, conditio
   answer("commission_answer_dispute", null)
   answer("commission_person", person)
   answer("commission_task_summary", taskSummary)
+  answer("commission_draft_not_regular", notRegular)
+  answer("commission_person_employment", employment)
   return calls
 }

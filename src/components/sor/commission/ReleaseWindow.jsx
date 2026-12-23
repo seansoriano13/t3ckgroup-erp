@@ -11,6 +11,7 @@ import PageLoading from "../../ui/PageLoading";
 import RecordNotFound from "../../ui/RecordNotFound";
 import { TablePager } from "../../ui/TablePager";
 import FinalApproval from "./FinalApproval";
+import NotRegularList from "./NotRegularList";
 import { RELEASE_STATUS, releaseName } from "./commissionView";
 import { Segmented } from "./parts";
 import ReleaseDates from "./ReleaseDates";
@@ -32,7 +33,7 @@ const badgeFor = (line) => {
   return undefined;
 };
 
-const rowFor = (line, canManage, focusLineId) => ({
+const rowFor = (line, { canManage, isDraft, focusLineId }) => ({
   key: line.id,
   defaultOpen: line.id === focusLineId,
   // Each open line reads its Approval.
@@ -41,7 +42,7 @@ const rowFor = (line, canManage, focusLineId) => ({
   sub: [line.sorNo, line.projectTitle].filter(Boolean).join(" · "),
   quantity: line.status === "in_release" && !line.unrated ? formatPHP(line.releaseAmount) : undefined,
   badge: badgeFor(line),
-  children: <ReleaseLine line={line} canManage={canManage} />,
+  children: <ReleaseLine line={line} canManage={canManage} isDraft={isDraft} />,
 });
 
 function Lines({ release, focusLineId }) {
@@ -70,6 +71,7 @@ function Lines({ release, focusLineId }) {
           { label: "SORs", value: current.length },
         ]}
       />
+      {release.status === "draft" && <NotRegularList release={release} />}
       <FinalApproval release={release} />
       {release.status === "released" && <ReleaseConfirmations releaseId={release.id} />}
       <Segmented
@@ -78,7 +80,7 @@ function Lines({ release, focusLineId }) {
         value={view}
         onChange={setView}
       />
-      <LinerList label="Release lines" rows={paging.rows.map((line) => rowFor(line, canManage, focusLineId))} />
+      <LinerList label="Release lines" rows={paging.rows.map((line) => rowFor(line, { canManage, isDraft: release.status === "draft", focusLineId }))} />
       {lines.length > 0 && <TablePager {...paging} noun="SORs" />}
     </div>
   );

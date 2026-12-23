@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import Avatar from "../../Avatar";
 import { formatPHP } from "../../../constants/sor";
 import { FULL_VIEW_WHO, MASK, OWN_AMOUNTS_ONLY, TONE, compactPHP, formatContractDate, formatPercent, projectTypeInfo, shareRoleLabel } from "./commissionView";
-import { DealStageBadge, Swatch, SplitBar } from "./parts";
+import { DealStageBadge, EstimatedAmount, Swatch, SplitBar } from "./parts";
 import ReleaseConditions from "./ReleaseConditions";
 
 function Figure({ label, value, tone }) {
@@ -94,7 +94,7 @@ export default function DealCommissionModal({ deal, onClose, access }) {
                         <span className="text-muted-foreground">
                           {s.position} · {s.department} · {formatPercent(s.percent)}
                         </span>
-                        <span className="font-medium tabular-nums text-foreground">{formatPHP(s.amount)}</span>
+                        <EstimatedAmount mine className="font-medium">{formatPHP(s.amount)}</EstimatedAmount>
                       </li>
                     ))}
                   </ul>
@@ -138,9 +138,11 @@ export default function DealCommissionModal({ deal, onClose, access }) {
                           </span>
                         </span>
                       </span>
-                      <span className="shrink-0 text-sm font-medium tabular-nums text-foreground">
-                        {s.amount != null ? formatPHP(s.amount) : MASK}
-                      </span>
+                      {s.amount != null ? (
+                        <EstimatedAmount mine={s.employee?.id === access.user?.id} className="shrink-0 text-sm font-medium">{formatPHP(s.amount)}</EstimatedAmount>
+                      ) : (
+                        <span className="shrink-0 text-sm font-medium text-foreground">{MASK}</span>
+                      )}
                     </li>
                   ))}
                 </ul>

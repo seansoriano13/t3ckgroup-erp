@@ -12,11 +12,12 @@ import { Button } from "../../ui/button";
 import EmptyState from "../../ui/EmptyState";
 import PageLoading from "../../ui/PageLoading";
 import PageShell from "../../ui/PageShell";
+import { Tooltip } from "../../ui/Tooltip";
 import PersonPicker from "./PersonPicker";
 import ReleaseCard from "./ReleaseCard";
 import TaskSummary from "./TaskSummary";
 import { Pager, Segmented } from "./parts";
-import { formatContractDate, partLabel } from "./commissionView";
+import { formatContractDate, paidIfRegular, partLabel } from "./commissionView";
 
 const PAGE_SIZE = 10;
 
@@ -24,6 +25,11 @@ const PAGE_SIZE = 10;
 function Shares({ data }) {
   const [scope, setScope] = useState("realized");
   const [page, setPage] = useState(0);
+  const employeeId = data.isMine ? null : data.employee?.id;
+  const { data: employment } = useQuery({
+    queryKey: ["commissionPerson", employeeId, "employment"],
+    queryFn: () => commissionService.getPersonEmployment(employeeId),
+  });
   const rows = data[scope];
   const total = rows.reduce((sum, row) => sum + row.amount, 0);
   const safePage = Math.min(page, Math.max(0, Math.ceil(rows.length / PAGE_SIZE) - 1));
@@ -33,9 +39,16 @@ function Shares({ data }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold text-foreground">Commission Shares</h2>
-          <p className="text-xs text-muted-foreground" title="Live figures. A release fixes the amounts that are paid.">
-            An estimate · {formatPHP(total)} in all
-          </p>
+          <Tooltip content={`Live figures. A release fixes the amounts that are paid. ${paidIfRegular(data.isMine)}`}>
+            <p tabIndex={0} className="w-fit rounded-sm text-xs text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
+              An estimate · {formatPHP(total)} in all
+            </p>
+          </Tooltip>
+          {employment && !employment.regular && (
+            <p className="text-xs text-amber-11">
+              {data.isMine ? "Your" : "Their"} employment status {employment.status ? `is ${employment.status}` : "is blank"}. {paidIfRegular(data.isMine)}
+            </p>
+          )}
         </div>
         <Segmented
           label="Scope"

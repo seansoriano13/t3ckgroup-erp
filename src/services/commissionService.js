@@ -532,6 +532,23 @@ async function getFollowUpReleases() {
   return data;
 }
 
+/**
+ * Who has a share on the Draft and is not Regular today (#1902), by name and status only: the full view and HR.
+ * Null when there is no Draft, or for anyone else.
+ */
+async function getDraftNotRegular() {
+  const { data, error } = await supabase.rpc("commission_draft_not_regular");
+  if (error) throw error;
+  return data;
+}
+
+/** The employment status beside a person's estimate (`status`, `regular`): the caller's own unless named. */
+async function getPersonEmployment(employeeId = null) {
+  const { data, error } = await supabase.rpc("commission_person_employment", employeeId ? { p_employee_id: employeeId } : {});
+  if (error) throw error;
+  return data;
+}
+
 /** Changes to the company holders, or to one SOR's own set, newest first. Full view only. */
 async function listCommissionChanges(opportunityId = null) {
   const query = supabase
@@ -584,4 +601,6 @@ export const commissionService = {
   answerDispute,
   getReleaseConfirmations,
   getFollowUpReleases,
+  getDraftNotRegular,
+  getPersonEmployment,
 };

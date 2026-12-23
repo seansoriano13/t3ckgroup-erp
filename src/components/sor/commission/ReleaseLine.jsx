@@ -10,7 +10,8 @@ import { formatPHP } from "../../../constants/sor";
 import { Button } from "../../ui/button";
 import ConfirmDialog from "../../ui/ConfirmDialog";
 import { Input } from "../../ui/input";
-import { formatContractDate, formatDay as day, formatPercent, partLabel } from "./commissionView";
+import { employmentLabel, formatContractDate, formatDay as day, formatPercent, partLabel } from "./commissionView";
+import { useNotRegular } from "./useNotRegular";
 
 const ASIDE = {
   held_back: { label: "Hold back", done: "Held back", says: "The line leaves this release and joins the next draft. It cannot be brought back to this one." },
@@ -96,7 +97,22 @@ function Fact({ label, value }) {
   );
 }
 
-function Person({ person, canManage, onAsk }) {
+/** Kept for their status on an Approved release; on a Draft, what happens if it stays as it is (#1902). */
+function StatusNote({ person, warning, regularOn }) {
+  if (person.parts.length === 0) return null;
+  if (person.notRegular) {
+    const { keptAmount } = person.notRegular;
+    return (
+      <p className="text-xs text-amber-11" title={`Status that day: ${employmentLabel(person.notRegular)}`}>
+        Kept by the company: not Regular on {formatContractDate(regularOn)} ({formatPHP(keptAmount)})
+      </p>
+    );
+  }
+  if (!warning) return null;
+  return <p className="text-xs text-amber-11">{employmentLabel(warning)}. Not paid unless they are Regular when the release is approved.</p>;
+}
+
+function Person({ person, warning, regularOn, canManage, onAsk }) {
   const { employee, parts, amount, releaseAmount, adjustment } = person;
   return (
     <li aria-label={employee.name} className="space-y-1 py-2.5">
@@ -116,6 +132,7 @@ function Person({ person, canManage, onAsk }) {
           {formatPercent(adjustment.percent)} off · {adjustment.by?.name}, {day(adjustment.at)}: {adjustment.reason} (was {formatPHP(amount)})
         </p>
       )}
+      <StatusNote person={person} warning={warning} regularOn={regularOn} />
       {canManage && (
         <div className="flex flex-wrap justify-end gap-2">
           {adjustment && (
@@ -133,9 +150,10 @@ function Person({ person, canManage, onAsk }) {
 }
 
 /** One line of a release: its figures and every person's share, with the Draft's line actions. */
-export default function ReleaseLine({ line, canManage }) {
+export default function ReleaseLine({ line, canManage, isDraft }) {
   const queryClient = useQueryClient();
   const [ask, setAsk] = useState(null);
+  const notRegular = useNotRegular({ enabled: isDraft }).data;
   const approve = useMutation({
     // The fingerprint of the figures on screen: the database refuses if they have moved since.
     mutationFn: () =>
@@ -187,7 +205,14 @@ export default function ReleaseLine({ line, canManage }) {
           )}
           <ul className="divide-y divide-border/60">
             {line.people.map((person) => (
-              <Person key={person.employee.id} person={person} canManage={canChange} onAsk={setAsk} />
+              <Person
+                key={person.employee.id}
+                person={person}
+                warning={isDraft ? notRegular?.people.find((p) => p.employee.id === person.employee.id) : undefined}
+                regularOn={line.regularOn}
+                canManage={canChange}
+                onAsk={setAsk}
+              />
             ))}
           </ul>
         </>
