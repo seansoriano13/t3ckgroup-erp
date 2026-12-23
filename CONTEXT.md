@@ -375,13 +375,21 @@ The estimated future Commission Pool derived from pipeline opportunities before 
 _Avoid_: Forecasted Bonus, Unearned Pool
 
 **Privacy Masking**:
-What a standard employee may see of commission: only their own peso amount per SOR and per Commission Release, never a contract value, a pool total, or anyone else's amount. Percentages may show, since the policy publishes them. Super Admin, Management (the **Commission Management list**) and Finance & Accounting (Finance access, not a department name) see everything. The database leaves the other amounts out of the data (ADR 0065).
+What a standard employee may see of commission: their own peso amount per SOR and per Commission Release, and their Commission Department's total; never a contract value, a pool total, or a co-worker's amount. A head also sees each person in their Commission Department. Percentages may show, since the policy publishes them. Super Admin, Management (the **Commission Management list**) and Finance & Accounting (Finance access, not a department name) see everything. The database leaves the other amounts out of the data (ADR 0065).
 
 **Commission Management list**:
 The approver list of who counts as Management for commission. A Super Admin edits it in Settings > Approvers. It gives no other right.
 
+**Commission Cycle**:
+Half of the commission year, like a school semester: 1 April to 30 September, released in November, and 1 October to 31 March, released in May. An SOR belongs to the cycle its Contract Date falls in, whenever the client pays.
+_Avoid_: Semester, Quarter, Coverage
+
+**Collection Cut-off**:
+The last day a client's payment counts for a Commission Release: 30 April for May, 31 October for November. An SOR collected later joins the next release; it is never dropped.
+_Avoid_: Deadline, Cutoff period
+
 **Commission Release**:
-One of the company's two yearly releases of commission: May (covering October to March) and November (covering April to September), plus a one-time 2026 catch-up. Holds one line per project whose Release Conditions are all met and whose Full Collection date falls in its coverage. Moves Draft → Approved → Released; approving keeps a fixed copy of each line's figures, so later rate changes never move them.
+One of the company's two yearly releases of commission, May and November, plus a one-time 2026 catch-up. Holds one line per project whose Release Conditions are all met, whose Commission Cycle has reached its release, and whose Full Collection date is on or before the Collection Cut-off. Only an employee who is Regular on the day the release is approved is paid; the company keeps anyone else's share. 101 and 201 both approve the whole release. Moves Draft → Approved → Released; approving keeps a fixed copy of each line's figures, so later rate changes never move them.
 _Avoid_: Payout, Disbursement, Payroll
 
 **Release Conditions**:
@@ -391,6 +399,18 @@ _Avoid_: Gates, Requirements
 **Received Confirmation**:
 An employee's own confirmation that they got their amount from a Released Commission Release. Together with the reference number Finance types when releasing, it is what makes the record trustworthy; the app never sees the bank.
 _Avoid_: Proof of Payment, Receipt
+
+**KPI Score**:
+One person's result for a Commission Cycle, out of 100: half from the grades on their tasks and Group Tasks, half from finishing on time. The policy's table turns it into the part of their commission they get. A head's is given by 201, never by the head.
+_Avoid_: Rating, Performance grade, Grade (that is one task's)
+
+**Negligence Case**:
+A recorded fault on one SOR that takes a part off the commission of the person at fault, on that SOR only, at the rate of their Commission Department for its level (Minor, Moderate, Major, Critical). It names the whole department only when 101 and 201 find that no one person is to blame.
+_Avoid_: Penalty (alone), Violation, Offense
+
+**Sales Target Deduction**:
+The part taken off every Sales share in the May release when the company misses its yearly sales target, counted once a year on 31 March by Contract Date.
+_Avoid_: Quota penalty, Sales quota
 
 **Commission Adjustment**:
 A percentage and a reason Management types onto a draft Commission Release line, for KPI eligibility, a sales quota deduction or a negligence penalty.
