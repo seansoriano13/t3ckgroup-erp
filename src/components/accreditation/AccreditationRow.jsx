@@ -1,5 +1,6 @@
 import AccreditationStatusBadge from "@/components/accreditation/AccreditationStatusBadge";
 import NoReplyFlag from "@/components/accreditation/NoReplyFlag";
+import { hasNoReply } from "@/components/accreditation/noReply";
 import { IdentityText } from "@/components/purchasing/list/IdentityCell";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { APPLICANT_KIND_LABELS } from "@/constants/accreditation";
@@ -7,6 +8,7 @@ import { listDate } from "@/utils/listDates";
 
 /** One row of the Accreditations list; the whole row opens the application. */
 export default function AccreditationRow({ row, onOpen, search = "", reviewer = false }) {
+  const flagged = reviewer && hasNoReply(row);
   return (
     <TableRow
       tabIndex={0}
@@ -39,7 +41,8 @@ export default function AccreditationRow({ row, onOpen, search = "", reviewer = 
           {row.invite?.first_opened_at ? listDate(row.invite.first_opened_at) : "Never opened"}
         </span>
       </TableCell>
-      <TableCell>
+      {/* Two badges beside the name would squeeze it on a phone, so the pair takes a line of its own there. */}
+      <TableCell phone={flagged ? "meta" : undefined} label={flagged ? "" : undefined}>
         <span className="inline-flex flex-wrap items-center gap-1">
           <AccreditationStatusBadge application={row} />
           {reviewer && <NoReplyFlag application={row} />}

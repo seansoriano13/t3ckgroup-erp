@@ -40,7 +40,8 @@ export default function AccreditationPaperRow({
   return (
     <li data-testid={`paper-${paper.label}`} className="space-y-1 px-3 py-2">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <div className="min-w-0 flex-1">
+        {/* Its own line on a phone: beside the badge and Open the name was a narrow column. */}
+        <div className="min-w-0 flex-1 max-sm:basis-full">
           <p className="text-sm text-foreground">
             {paper.label}
             {!paper.required && <span className="text-muted-foreground"> (optional)</span>}
