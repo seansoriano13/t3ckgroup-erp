@@ -61,8 +61,15 @@ describe("renderEmail", () => {
     expect(mail.subject).not.toMatch(/[\r\n]/);
   });
 
+  it("names the paper and its date in an expiry reminder", () => {
+    const mail = renderEmail(row({ kind: "expiry_reminder", detail: "Mayor's Permit: Jan 5, 2027" }), ENV.ACCREDITATION_APP_URL);
+    expect(mail.subject).toContain("expires soon");
+    expect(mail.text).toContain("Mayor's Permit: Jan 5, 2027");
+    expect(mail.text).toContain("/accreditation#");
+  });
+
   it("refuses a kind it has no words for", () => {
-    expect(() => renderEmail(row({ kind: "expiry_reminder" }), ENV.ACCREDITATION_APP_URL)).toThrow(/expiry_reminder/);
+    expect(() => renderEmail(row({ kind: "farewell" }), ENV.ACCREDITATION_APP_URL)).toThrow(/farewell/);
   });
 });
 

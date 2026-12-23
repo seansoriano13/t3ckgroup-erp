@@ -1,4 +1,5 @@
 import AccreditationStatusBadge from "@/components/accreditation/AccreditationStatusBadge";
+import NoReplyFlag from "@/components/accreditation/NoReplyFlag";
 import StatusBadge from "@/components/StatusBadge";
 import { IdentityText } from "@/components/purchasing/list/IdentityCell";
 import { TableCell, TableRow } from "@/components/ui/table";
@@ -7,7 +8,7 @@ import { STATUS_THEME } from "@/constants/statusTheme";
 import { listDate } from "@/utils/listDates";
 
 /** One row of the Accreditations list; the whole row opens the application. */
-export default function AccreditationRow({ row, onOpen, search = "" }) {
+export default function AccreditationRow({ row, onOpen, search = "", reviewer = false }) {
   return (
     <TableRow
       tabIndex={0}
@@ -44,7 +45,10 @@ export default function AccreditationRow({ row, onOpen, search = "" }) {
         {row.invite?.cancelled_at ? (
           <StatusBadge status="Cancelled" theme={STATUS_THEME.GREY} />
         ) : (
-          <AccreditationStatusBadge status={row.status} />
+          <span className="inline-flex flex-wrap items-center gap-1">
+            <AccreditationStatusBadge status={row.status} />
+            {reviewer && <NoReplyFlag application={row} />}
+          </span>
         )}
       </TableCell>
     </TableRow>

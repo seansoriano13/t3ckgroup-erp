@@ -214,3 +214,46 @@ describe("a Returned or Rejected application", () => {
     expect(screen.queryByRole("button", { name: "Send again" })).not.toBeInTheDocument()
   })
 })
+
+describe("an Expired application", () => {
+  const old = { name: "old.pdf", size: 4, expiry_date: "2026-01-05" }
+  let flagged
+
+  beforeEach(() => {
+    view = {
+      ...view,
+      status: "expired",
+      can_edit: false,
+      papers: view.papers.map((p) => ({ ...p, can_edit: p.label === "Mayor's Permit", file: { ...old } })),
+    }
+    flagged = [{ paper_id: view.papers[1].id, sent: false }]
+    stubRpc("accreditation_supplier_review", () => ({ ok: true, flagged, rejected_reason: null }))
+  })
+
+  it("asks only for the papers to renew, without the company details", async () => {
+    await open()
+    expect(await screen.findByText(/accreditation has expired/i)).toBeInTheDocument()
+    expect(within(row("Mayor's Permit")).getByRole("button", { name: "Replace file" })).toBeInTheDocument()
+    expect(screen.queryByTestId("paper-DTI or SEC registration")).not.toBeInTheDocument()
+    expect(screen.queryByLabelText("Address")).not.toBeInTheDocument()
+    // The date of the expired file is not the supplier's to change.
+    expect(within(row("Mayor's Permit")).getByLabelText("Expiry date")).toBeDisabled()
+  })
+
+  it("takes the new file's expiry date and sends for renewal without saving details", async () => {
+    const user = setupUser()
+    flagged[0].sent = true
+    await open()
+    expect(await within(row("Mayor's Permit")).findByLabelText("Expiry date")).toBeEnabled()
+    await user.click(screen.getByRole("button", { name: "Send for renewal" }))
+    await waitFor(() => expect(calls.map(([name]) => name)).toEqual(["submit"]))
+  })
+
+  it("lets the supplier ask for renewal when no paper needs sending", async () => {
+    flagged = []
+    view.papers = view.papers.map((p) => ({ ...p, can_edit: false }))
+    await open()
+    expect(await screen.findByRole("button", { name: "Send for renewal" })).toBeInTheDocument()
+    expect(screen.queryByTestId("paper-Mayor's Permit")).not.toBeInTheDocument()
+  })
+})

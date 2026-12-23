@@ -31,6 +31,7 @@ export default function AccreditationPaperRow({
   onResult,
 }) {
   const file = paper.file;
+  const removed = Boolean(file?.removed_at);
   const verdict = file?.verdict ?? answer?.verdict;
   const hasFile = Boolean(file) || Boolean(answer?.has_file);
   const resultLabel = ACCREDITATION_RESULTS.find((r) => r.value === paper.result)?.label;
@@ -46,8 +47,8 @@ export default function AccreditationPaperRow({
           <p className="break-all text-xs text-muted-foreground">
             {mayOpen ? (
               <>
-                <span>{file?.file_name ?? "No file"}</span>
-                {file?.expiry_date && !mayDate && <span>{` · expires ${formatDateOnly(file.expiry_date)}`}</span>}
+                <span>{removed ? `File removed ${formatDate(file.removed_at)}` : (file?.file_name ?? "No file")}</span>
+                {file?.expiry_date && !mayDate && !removed && <span>{` · expires ${formatDateOnly(file.expiry_date)}`}</span>}
               </>
             ) : (
               <span title="Only the roles set to open this group see its files.">Hidden</span>
@@ -61,7 +62,7 @@ export default function AccreditationPaperRow({
           />
         )}
         {paper.has_result && <StatusBadge label={resultLabel ?? "No result"} theme={RESULT_THEMES[paper.result] ?? STATUS_THEME.GREY} />}
-        {mayOpen && file && (
+        {mayOpen && file && !removed && (
           <Button type="button" variant="outline" size="sm" onClick={() => onOpen(file.path)}>
             Open
           </Button>

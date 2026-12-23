@@ -18,8 +18,9 @@ const fileLine = ({ file, can_open }) =>
 /**
  * One paper on the supplier page: what it is, whether it is required, the file sent for it and, on a
  * paper that expires, its expiry date. `note` is the reviewer's note on a Returned paper (#1549).
+ * `dateLocked`: the file of an Expired paper not yet replaced keeps its date (#1553).
  */
-export default function SupplierPaper({ token, paper, note, onChanged }) {
+export default function SupplierPaper({ token, paper, note, dateLocked = false, onChanged }) {
   const [error, setError] = useState(null);
   const file = paper.file;
   const fail = (e) => setError(e.message);
@@ -77,7 +78,9 @@ export default function SupplierPaper({ token, paper, note, onChanged }) {
         <Input
           type="date"
           label="Expiry date"
-          disabled={!paper.can_edit}
+          disabled={!paper.can_edit || dateLocked}
+          // A replaced file brings its own date.
+          key={file.uploaded_at}
           defaultValue={file.expiry_date ?? ""}
           // Saved on leaving the field, so typing a year is not sent digit by digit.
           onBlur={(e) => {

@@ -22,7 +22,7 @@ export const accreditationService = {
     read(
       supabase
         .from("accreditations")
-        .select(`id, kind, status, submitted_at, created_at, ${INVITE}`)
+        .select(`id, kind, status, submitted_at, returned_at, created_at, ${INVITE}`)
         .order("created_at", { ascending: false }),
     ),
 
@@ -31,7 +31,7 @@ export const accreditationService = {
     const application = await read(
       supabase
         .from("accreditations")
-        .select(`id, kind, status, details, submitted_at, created_at, certificate_number, approved_on, valid_until, ${INVITE}`)
+        .select(`id, kind, status, details, submitted_at, returned_at, created_at, certificate_number, approved_on, valid_until, ${INVITE}`)
         .eq("id", id)
         .maybeSingle(),
     );
@@ -56,7 +56,8 @@ export const accreditationService = {
             .in("paper_id", papers.map((p) => p.id)),
         )
       : [];
-    const current = new Map(files.filter((f) => !f.replaced_at && !f.removed_at).map((f) => [f.paper_id, f]));
+    // A file the cleanup job removed (#1556) still shows, as removed: its row and answer stay.
+    const current = new Map(files.filter((f) => !f.replaced_at).map((f) => [f.paper_id, f]));
     return {
       ...application,
       details: { ...application.details, ...(bank?.details ?? {}) },
