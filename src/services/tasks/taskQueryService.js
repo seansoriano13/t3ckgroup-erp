@@ -249,7 +249,7 @@ export const taskQueryService = {
       .select(
         `
         *,
-        creator:employees!tasks_logged_by_fk(name, department, sub_department, email, avatar_path),
+        creator:employees!tasks_logged_by_fk(name, department, sub_department, email, is_super_admin, avatar_path),
         editor:employees!tasks_edited_by_fk(name, avatar_path),
         evaluator:employees!tasks_evaluated_by_fkey(name, avatar_path),
         reportedToHead:employees!tasks_reported_to_fkey(name, avatar_path),
