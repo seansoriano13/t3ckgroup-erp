@@ -7,7 +7,7 @@ vi.mock('../../services/signatureService', () => ({ signatureService: { download
 vi.mock('../../services/transmittalService', () => ({ transmittalService: {} }));
 vi.mock('./htmlPrinter', async (load) => ({ ...(await load()), printIntoWindow }));
 
-import { loadPrintedForms, PRINTED_FORMS_WAIT_MS } from './printedForms';
+import { loadPrintedForms, readPrintedForms, PRINTED_FORMS_WAIT_MS } from './printedForms';
 import { buildPrintableDocument } from './htmlPrinter';
 import { buildQuadDocument } from './quadPrototype';
 import { buildTG11ViewModel, buildTG12ViewModel, buildTG13ViewModel } from './formViewModel';
@@ -20,7 +20,7 @@ import { buildTransmittalDocument } from './transmittalDocument';
 import { buildTransmittalViewModel } from './transmittalViewModel';
 import { buildTsrDocument } from './tsrDocument';
 import { buildTsrViewModel } from './tsrViewModel';
-import { printTsr } from './tsrPrinter';
+import { buildTsrHtml, printTsr } from './tsrPrinter';
 import { buildMemoDocument } from './memoDocument';
 import { TG_FORMS } from './formCodes';
 
@@ -141,5 +141,18 @@ describe('codes outside the header', () => {
     const none = { leave: { code: '' }, overtime: { code: '' }, undertime: { code: '' } };
     expect(PRINTS.leave(none)).toContain('<div class="blank">Blank Leave Request</div>');
     expect(PRINTS.leave(none)).toContain('<title>HR forms</title>');
+  });
+});
+
+describe('the yearly record\'s strict read of the list (#1848)', () => {
+  it('answers as a print does', async () => {
+    list.mockResolvedValue(rows('TG-99', 'Rev 2'));
+    await expect(readPrintedForms()).resolves.toEqual(await loadPrintedForms());
+  });
+
+  it('throws when the list cannot be read, so the record fails', async () => {
+    list.mockRejectedValue(new Error('refused'));
+    await expect(readPrintedForms()).rejects.toThrow('refused');
+    await expect(buildTsrHtml(tsrRecord, { strict: true })).rejects.toThrow('refused');
   });
 });

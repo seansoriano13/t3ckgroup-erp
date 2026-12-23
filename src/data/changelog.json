@@ -1,9 +1,9 @@
 [
     {
         "date": "2026-12-23",
-        "time": "13:30",
+        "time": "15:45",
         "title": "Supplier Accreditation",
-        "version": "1.102.0",
+        "version": "1.103.0",
         "changes": [
             "Purchasing can invite a supplier, one at a time or in a batch from IPAS records, with a private link. The supplier needs no account to fill in its details and send its papers.",
             "Purchasing and Finance check each paper for the groups they handle, approve it or decline it with remarks, send an application back, or reject it with a reason.",
@@ -11,6 +11,20 @@
             "An IPAS now shows whether its supplier is Accredited, Expired or Not accredited. It is a warning only: nothing is blocked.",
             "An accreditation turns Expired when a required paper or the certificate runs out, and the supplier renews it through the same link.",
             "Supplier emails (invites, status changes and reminders) start only once the email service is set up. Until then, copy the supplier link and send it yourself. It stays on the application, and the Accreditations list has a Copy link button."
+        ]
+    },
+    {
+        "date": "2026-12-23",
+        "time": "13:57",
+        "title": "Yearly record: Excel files and signed forms",
+        "version": "1.102.0",
+        "modules": [
+            "admin.flowCanvas"
+        ],
+        "changes": [
+            "Settings has a new Yearly record section for Super Admins: pick a year and make one Excel file for each part of the app, then download them one by one or all together. Nothing is removed from the app.",
+            "The record also holds a PDF of each approved or signed form of that year: IPAS, Transmittals, S0 Evaluations, Technical Service Reports, and leave, overtime and undertime. The Excel files come first and the PDFs start within the hour. Any form that could not be made is listed by its number.",
+            "Each time a record is made or downloaded, a history line says who did it and when."
         ]
     },
     {
@@ -137,6 +151,15 @@
             "The Accomplishment Report summary is one bar and one row of counts that add up to the total. Before, the bar left some tasks out, so its total did not match All tasks.",
             "Heads: HR verified now counts only tasks HR has verified. Before, it also counted tasks still waiting on HR.",
             "HR: unsubmitted tasks with an end time still ahead now count as Incomplete. Before, they were counted nowhere."
+        ]
+    },
+    {
+        "date": "2026-12-23",
+        "time": "14:25",
+        "title": "The Create button shows right after an SOR moves",
+        "version": "1.88.3",
+        "changes": [
+            "When an SOR moves to a stage whose task waits for a decision, such as S0 Evaluation, the Skip and Create buttons now show right away for the people who decide. Before, they stayed hidden until the page was reloaded."
         ]
     },
     {
