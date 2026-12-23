@@ -45,12 +45,14 @@ export default function CommissionCalculator({ access, splits }) {
   const r = deal
     ? { vat: deal.rates?.vatPercent ?? rates.vat, withholding: deal.rates?.withholdingPercent ?? rates.withholding, pool: deal.rates?.poolPercent ?? rates.pool }
     : rates;
+  // A loaded SOR may carry its own Department Allocation.
+  const salesShare = deal?.departmentShares?.find((d) => d.isSales)?.allocationPercent ?? salesPercent;
   const f = walkFormula({
     contractValue,
     vatPercent: r.vat,
     withholdingPercent: r.withholding,
     poolPercent: r.pool,
-    salesPercent,
+    salesPercent: salesShare,
     splits: splitRows(splits[projectType], projectType),
   });
 
@@ -127,7 +129,7 @@ export default function CommissionCalculator({ access, splits }) {
             <Operation op="=" amount={formatPHP(f.commissionable)} label="Commissionable Revenue" strong />
             <Operation op="×" amount={`${r.pool}%`} label="Pool rate" tone="pool" />
             <Operation op="=" amount={formatPHP(f.pool)} label="Commission Pool" strong />
-            <Operation op="×" amount={`${salesPercent}%`} label="Sales share" hint={`${100 - salesPercent}% to the other departments`} tone="sales" />
+            <Operation op="×" amount={`${salesShare}%`} label="Sales share" hint={`${100 - salesShare}% to the other departments`} tone="sales" />
           </ol>
           <div className="mt-4 rounded-xl bg-muted/60 p-4">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3">

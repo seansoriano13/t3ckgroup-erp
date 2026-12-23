@@ -202,7 +202,7 @@ describe("reading directly", () => {
         }
     })
 
-    it("lets a signed-in caller run only the three public functions", async () => {
+    it("lets a signed-in caller run only the public functions", async () => {
         const { rows } = await sql().query(
             `select p.proname, has_function_privilege('anon', p.oid, 'execute') as anon,
                     has_function_privilege('authenticated', p.oid, 'execute') as signed_in
@@ -211,7 +211,13 @@ describe("reading directly", () => {
         )
         expect(rows.filter((r) => r.anon).map((r) => r.proname)).toEqual([])
         expect(rows.filter((r) => r.signed_in).map((r) => r.proname).sort()).toEqual(
-            ["commission_dashboard", "commission_full_view", "commission_sor_breakdown"],
+            [
+                "commission_dashboard",
+                "commission_full_view",
+                "commission_set_position_holders",
+                "commission_set_sor_departments",
+                "commission_sor_breakdown",
+            ],
         )
     })
 })

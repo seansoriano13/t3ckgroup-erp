@@ -220,7 +220,7 @@ export default function PoolTab({ access, departments }) {
                         <TableCell className="text-right font-medium tabular-nums text-foreground">{formatPHP(d.commissionPool)}</TableCell>
                       </>
                     ) : (
-                      <TableCell className="text-right font-medium tabular-nums text-foreground">{formatPHP(ownAmount(d.salesRoleShares, user?.id))}</TableCell>
+                      <TableCell className="text-right font-medium tabular-nums text-foreground">{formatPHP(ownAmount([...d.salesRoleShares, ...(d.positionShares ?? [])], user?.id))}</TableCell>
                     )}
                     <TableCell className="text-right tabular-nums text-muted-foreground md:max-lg:hidden">{d.contractDate ?? "—"}</TableCell>
                   </TableRow>

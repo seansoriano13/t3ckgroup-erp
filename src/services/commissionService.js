@@ -327,6 +327,68 @@ async function getCommissionDashboardData({
   return data;
 }
 
+/**
+ * Position Holders (#1613): the company set, or one SOR's own set. `percent`
+ * is null where the holders split the Position evenly.
+ */
+async function getPositionHolders(opportunityId = null) {
+  const query = supabase
+    .from("commission_position_holders")
+    .select("position_id, employee_id, percent, employee:employees(name, is_deleted)");
+  const { data, error } = await (opportunityId
+    ? query.eq("opportunity_id", opportunityId)
+    : query.is("opportunity_id", null));
+  if (error) throw error;
+
+  return data
+    .map((row) => ({
+      positionId: row.position_id,
+      employeeId: row.employee_id,
+      name: row.employee?.name ?? "Former employee",
+      removed: row.employee?.is_deleted === true,
+      percent: row.percent == null ? null : Number(row.percent),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * Replaces one Position's holders, for the company or for one SOR. An empty
+ * list removes them. The database decides who may (Super Admin; for an SOR
+ * also the Commission Management list) and records the change.
+ */
+async function setPositionHolders(positionId, holders, opportunityId = null) {
+  const { error } = await supabase.rpc("commission_set_position_holders", {
+    p_position_id: positionId,
+    p_holders: holders,
+    p_opportunity_id: opportunityId,
+  });
+  if (error) throw error;
+}
+
+/** Sets an SOR's own Department Allocation; an empty list goes back to the company set. */
+async function setSorDepartments(opportunityId, allocations) {
+  const { error } = await supabase.rpc("commission_set_sor_departments", {
+    p_opportunity_id: opportunityId,
+    p_allocations: allocations,
+  });
+  if (error) throw error;
+}
+
+/** Changes to the company holders, or to one SOR's own set, newest first. Full view only. */
+async function listCommissionChanges(opportunityId = null) {
+  const query = supabase
+    .from("commission_change_log")
+    .select("id, subject, label, old_value, new_value, created_at, actor:employees(name)")
+    .order("created_at", { ascending: false })
+    .limit(20);
+  const { data, error } = await (opportunityId
+    ? query.eq("opportunity_id", opportunityId)
+    : query.is("opportunity_id", null));
+  if (error) throw error;
+
+  return data;
+}
+
 export const commissionService = {
   getEffectiveRates,
   getEffectiveRetentionPercent,
@@ -341,4 +403,8 @@ export const commissionService = {
   savePositionAllocations,
   saveSplitsForProjectType,
   isSalesDirector,
+  getPositionHolders,
+  setPositionHolders,
+  setSorDepartments,
+  listCommissionChanges,
 };

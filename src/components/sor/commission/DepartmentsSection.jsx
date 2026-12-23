@@ -8,6 +8,8 @@ import { Input } from "../../ui/input";
 import { isPercentInRange } from "../../../utils/commission";
 import { compactPHP } from "./commissionView";
 import { Meter, Swatch, UsageRow, UsageSection } from "./parts";
+import HoldersEditor from "./HoldersEditor";
+import ChangeHistory from "./ChangeHistory";
 
 const INPUT_CLASS = "text-right tabular-nums";
 
@@ -19,6 +21,48 @@ function Total({ total, className = "" }) {
     <span className={`text-xs tabular-nums ${isHundred(total) ? "text-muted-foreground" : "font-semibold text-destructive"} ${className}`}>
       Total {total.toFixed(2)}%{!isHundred(total) && " — must be 100%"}
     </span>
+  );
+}
+
+/**
+ * The Position Holders of one Commission Position, company-wide. A Super Admin
+ * changes them here. The Department Reserve Fund is a fund and takes none.
+ */
+function PositionHolders({ position, holders, canEdit }) {
+  const queryClient = useQueryClient();
+  const [editing, setEditing] = useState(false);
+  const save = useMutation({
+    mutationFn: (next) => commissionService.setPositionHolders(position.id, next),
+    onSuccess: () => {
+      for (const key of ["commissionHolders", "commissionChanges", "commissionDashboard", "commissionBreakdown"]) {
+        queryClient.invalidateQueries({ queryKey: [key] });
+      }
+      toast.success(`${position.name} holders updated.`);
+      setEditing(false);
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  if (position.name.trim().toLowerCase() === "department reserve fund") {
+    return <p className="text-xs text-muted-foreground">Fund, never paid to a person</p>;
+  }
+  if (editing) {
+    return <HoldersEditor positionName={position.name} saved={holders.filter((h) => !h.removed)} saving={save.isPending} onSave={(next) => save.mutate(next)} onCancel={() => setEditing(false)} />;
+  }
+
+  return (
+    <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+      <span title="Holders split the Position's share evenly unless percentages are typed">
+        {holders.length === 0
+          ? "No holder: unattributed"
+          : holders.map((h) => `${h.name}${h.removed ? " (removed)" : ""}${h.percent == null ? "" : ` ${h.percent}%`}`).join(", ")}
+      </span>
+      {canEdit && (
+        <Button type="button" variant="ghost" size="sm" aria-label={`Edit ${position.name} holders`} onClick={() => setEditing(true)}>
+          Holders
+        </Button>
+      )}
+    </div>
   );
 }
 
@@ -35,6 +79,12 @@ function PositionsDetail({ department, canEdit, actorId }) {
     queryFn: () => commissionService.getPositions(department.id),
   });
 
+  const { data: holders } = useQuery({
+    queryKey: ["commissionHolders", "company"],
+    queryFn: () => commissionService.getPositionHolders(),
+    enabled: !department.isSales,
+  });
+
   const rows = draft ?? positions;
   const total = sumOf(rows.map((r) => r.allocationPercent));
   const dirty = draft !== null;
@@ -46,6 +96,9 @@ function PositionsDetail({ department, canEdit, actorId }) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["commissionPositions", department.id] });
       queryClient.invalidateQueries({ queryKey: ["commissionDashboard"] });
+      queryClient.invalidateQueries({ queryKey: ["commissionBreakdown"] });
+      queryClient.invalidateQueries({ queryKey: ["commissionHolders"] });
+      queryClient.invalidateQueries({ queryKey: ["commissionChanges"] });
       toast.success(`${department.name} positions updated.`);
       setDraft(null);
     },
@@ -62,9 +115,14 @@ function PositionsDetail({ department, canEdit, actorId }) {
         ) : (
           <div className="grid flex-1 gap-x-8 gap-y-2 sm:grid-cols-2">
             {positions.map((p) => (
-              <div key={p.id} className="flex items-center justify-between gap-3 text-sm">
-                <span className="text-muted-foreground">{p.name}</span>
-                <span className="font-medium tabular-nums text-foreground">{p.allocationPercent}%</span>
+              <div key={p.id} className="space-y-1">
+                <div className="flex items-center justify-between gap-3 text-sm">
+                  <span className="text-muted-foreground">{p.name}</span>
+                  <span className="font-medium tabular-nums text-foreground">{p.allocationPercent}%</span>
+                </div>
+                {!department.isSales && holders && (
+                  <PositionHolders position={p} holders={holders.filter((h) => h.positionId === p.id)} canEdit={canEdit} />
+                )}
               </div>
             ))}
           </div>
@@ -182,7 +240,7 @@ export default function DepartmentsSection({ departments, canViewAllFinancials, 
                 valueSub={canViewAllFinancials ? compactPHP(d.amount) : "Restricted"}
                 open={openName === d.name}
                 onToggle={() => setOpenName((n) => (n === d.name ? null : d.name))}
-                detail={id ? <PositionsDetail department={{ id, name: d.name }} canEdit={canEdit} actorId={actorId} /> : undefined}
+                detail={id ? <PositionsDetail department={{ id, name: d.name, isSales: d.isSales }} canEdit={canEdit} actorId={actorId} /> : undefined}
               />
             );
           })}
@@ -191,6 +249,11 @@ export default function DepartmentsSection({ departments, canViewAllFinancials, 
           <Total total={total} />
           <Button type="button" variant="ghost" size="sm" onClick={() => setDraft(null)}>Cancel</Button>
           <Button type="button" size="sm" disabled={!dirty || !isHundred(total) || !records.every((r) => isPercentInRange(values(r))) || save.isPending} onClick={() => save.mutate()}>Save allocations</Button>
+        </div>
+      )}
+      {canViewAllFinancials && (
+        <div className="px-4 py-3 empty:hidden">
+          <ChangeHistory />
         </div>
       )}
     </UsageSection>

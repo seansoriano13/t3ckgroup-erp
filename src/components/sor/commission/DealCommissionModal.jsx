@@ -47,6 +47,9 @@ export default function DealCommissionModal({ deal, onClose, access }) {
   const exVat = vat != null ? contract / (1 + vat / 100) : contract;
   const money = (n) => (canViewAllFinancials ? formatPHP(n) : MASK);
   const shares = deal?.salesRoleShares || [];
+  const positionShares = deal?.positionShares || [];
+  // An SOR can carry its own Department Allocation, so its Sales percentage comes from the SOR itself.
+  const dealSalesPercent = deal?.departmentShares?.find((d) => d.isSales)?.allocationPercent ?? salesPercent;
   const fund = deal?.salesShareAmount || 0;
   const meta = deal ? [deal.sorCode || deal.opportunityNo, projectTypeInfo(deal.projectType)?.long ?? deal.projectType, deal.projectTitle].filter(Boolean) : [];
 
@@ -75,6 +78,28 @@ export default function DealCommissionModal({ deal, onClose, access }) {
                 <Figure label="Sales fund" tone="sales" value={canViewAllFinancials ? compactPHP(fund) : MASK} />
               </div>
 
+              {(deal.usesOwnDepartments || deal.usesOwnHolders) && (
+                <p className="rounded-lg bg-amber-3 px-3 py-2 text-xs text-amber-11">
+                  This SOR uses its own {[deal.usesOwnDepartments && "Department Allocation", deal.usesOwnHolders && "Position Holders"].filter(Boolean).join(" and ")}.
+                </p>
+              )}
+
+              {positionShares.length > 0 && (
+                <section>
+                  <h4 className="mb-2 text-sm font-semibold text-foreground">Your Position Holder share</h4>
+                  <ul className="divide-y divide-border">
+                    {positionShares.map((s) => (
+                      <li key={`${s.department}-${s.position}`} className="flex items-center justify-between gap-4 py-2 text-sm">
+                        <span className="text-muted-foreground">
+                          {s.position} · {s.department} · {formatPercent(s.percent)}
+                        </span>
+                        <span className="font-medium tabular-nums text-foreground">{formatPHP(s.amount)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+
               <section>
                 <h4 className="mb-2 text-sm font-semibold text-foreground">How the pool is worked out</h4>
                 <Step op="" label="Contract value" value={money(contract)} />
@@ -91,7 +116,7 @@ export default function DealCommissionModal({ deal, onClose, access }) {
               <section>
                 <div className="mb-3 flex items-baseline justify-between">
                   <h4 className="text-sm font-semibold text-foreground">Who gets the Sales fund</h4>
-                  <span className="text-xs text-muted-foreground">{salesPercent}% of the pool</span>
+                  <span className="text-xs text-muted-foreground">{dealSalesPercent}% of the pool</span>
                 </div>
                 <SplitBar parts={barParts} className="h-2" />
                 <ul className="mt-3 divide-y divide-border">

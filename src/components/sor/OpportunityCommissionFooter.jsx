@@ -7,6 +7,7 @@ import { formatPHP } from "../../constants/sor";
 import Spinner from "../ui/Spinner";
 import { Button } from "../ui/button";
 import { CAPTION_BASE } from "@/lib/captionStyle";
+import SorPositionHolders from "./commission/SorPositionHolders";
 import { FULL_VIEW_WHO, MASK, OWN_AMOUNTS_ONLY, formatPercent } from "./commission/commissionView";
 
 function useSafeNavigate() {
@@ -196,6 +197,8 @@ export default function OpportunityCommissionFooter({ opportunity, onClose }) {
           )}
         </div>
       )}
+
+      {!isLoading && !error && breakdown && <SorPositionHolders opportunityId={opportunity.id} breakdown={breakdown} />}
     </div>
   );
 }
