@@ -17,7 +17,7 @@ import PageLoading from "@/components/ui/PageLoading";
 import PageShell from "@/components/ui/PageShell";
 import QueryError from "@/components/ui/QueryError";
 import TabGroup from "@/components/ui/TabGroup";
-import { SortHead, Table, TableBody, TableHeader, TableRow } from "@/components/ui/table";
+import { SortHead, Table, TableBody, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { TablePager } from "@/components/ui/TablePager";
 import {
   ACCREDITATION_CLOSED_STATUSES,
@@ -214,11 +214,16 @@ function AccreditationList() {
                       {h.label}
                     </SortHead>
                   ))}
+                  {access?.invite && (
+                    <TableHead phone="meta" className={HEAD}>
+                      Supplier link
+                    </TableHead>
+                  )}
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {paging.rows.map((row) => (
-                  <AccreditationRow key={row.id} row={row} search={search} reviewer={(access?.review?.length ?? 0) > 0} onOpen={(id) => navigate(`/purchasing/accreditations/${id}`)} />
+                  <AccreditationRow key={row.id} row={row} search={search} reviewer={(access?.review?.length ?? 0) > 0} inviter={Boolean(access?.invite)} onOpen={(id) => navigate(`/purchasing/accreditations/${id}`)} />
                 ))}
               </TableBody>
             </Table>

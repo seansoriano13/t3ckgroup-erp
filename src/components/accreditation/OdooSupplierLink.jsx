@@ -6,7 +6,6 @@ import toast from "react-hot-toast";
 import CanvassSupplierField from "@/components/CanvassSupplierField";
 import { accreditationKeys } from "@/components/accreditation/accreditationKeys";
 import { Button } from "@/components/ui/button";
-import { FieldBox } from "@/components/ui/FieldBox";
 import ModalShell from "@/components/ui/ModalShell";
 import { accreditationService } from "@/services/accreditationService";
 
@@ -50,18 +49,18 @@ export default function OdooSupplierLink({ accreditationId, invite }) {
           discardWhat="change"
           actions={
             <Button disabled={!supplier || save.isPending} onClick={() => save.mutate()}>
-              {save.isPending ? "Saving…" : "Save"}
+              {save.isPending ? "Savingâ€¦" : "Save"}
             </Button>
           }
         >
-          <FieldBox label="Odoo supplier" bare>
-            <CanvassSupplierField
-              label="Odoo supplier"
-              value={name}
-              onTyped={(typed) => setForm({ name: typed, supplier: null })}
-              onPicked={(picked) => setForm({ name: picked.name, supplier: picked })}
-            />
-          </FieldBox>
+          <CanvassSupplierField
+            card
+            label="Odoo supplier"
+            placeholder="Type a name, then pick it"
+            value={name}
+            onTyped={(typed) => setForm({ name: typed, supplier: null })}
+            onPicked={(picked) => setForm({ name: picked.name, supplier: picked })}
+          />
         </ModalShell>
       )}
     </>

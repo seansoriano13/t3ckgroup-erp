@@ -1,4 +1,5 @@
 import AccreditationStatusBadge from "@/components/accreditation/AccreditationStatusBadge";
+import CopyLinkCell from "@/components/accreditation/CopyLinkCell";
 import NoReplyFlag from "@/components/accreditation/NoReplyFlag";
 import { hasNoReply } from "@/components/accreditation/noReply";
 import { IdentityText } from "@/components/purchasing/list/IdentityCell";
@@ -7,7 +8,7 @@ import { APPLICANT_KIND_LABELS } from "@/constants/accreditation";
 import { listDate } from "@/utils/listDates";
 
 /** One row of the Accreditations list; the whole row opens the application. */
-export default function AccreditationRow({ row, onOpen, search = "", reviewer = false }) {
+export default function AccreditationRow({ row, onOpen, search = "", reviewer = false, inviter = false }) {
   const flagged = reviewer && hasNoReply(row);
   return (
     <TableRow
@@ -48,6 +49,7 @@ export default function AccreditationRow({ row, onOpen, search = "", reviewer = 
           {reviewer && <NoReplyFlag application={row} />}
         </span>
       </TableCell>
+      {inviter && <TableCell>{row.invite && !row.invite.cancelled_at ? <CopyLinkCell invite={row.invite} /> : <span className="text-xs text-muted-foreground">—</span>}</TableCell>}
     </TableRow>
   );
 }

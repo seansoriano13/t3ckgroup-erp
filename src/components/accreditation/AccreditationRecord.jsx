@@ -150,7 +150,6 @@ export default function AccreditationRecord({ id, onClose }) {
                   )}
                   {access?.invite && !cancelled && (
                     <>
-                      <InviteLinkField token={token} />
                       <OdooSupplierLink accreditationId={id} invite={app.invite} />
                       <InviteActions accreditationId={id} invite={app.invite} status={app.status} />
                     </>
@@ -175,6 +174,13 @@ export default function AccreditationRecord({ id, onClose }) {
                   : []),
               ]}
             />
+
+            {access?.invite && !cancelled && (
+              <section className="space-y-2">
+                <h3 className="text-sm font-bold text-foreground">Supplier link</h3>
+                <InviteLinkField token={token} />
+              </section>
+            )}
 
             <section className="space-y-2">
               <h3 className="text-sm font-bold text-foreground">Company details</h3>

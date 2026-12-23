@@ -95,6 +95,32 @@ describe("the list", () => {
   })
 })
 
+describe("the supplier link on the list", () => {
+  it("copies a supplier's link again without opening the application", async () => {
+    const user = setupUser()
+    const write = vi.spyOn(navigator.clipboard, "writeText")
+    open()
+    await user.click(await screen.findByRole("button", { name: "Copy supplier link for Harbor Trading" }))
+    await waitFor(() => expect(write).toHaveBeenCalledWith(`${window.location.origin}/accreditation#${"a".repeat(64)}`))
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+  })
+
+  it("is offered only to someone who may invite, and never for a cancelled invite", async () => {
+    seed("Old Address Co", { cancelled_at: "2027-01-06T02:00:00.000Z" })
+    const user = setupUser()
+    const view = open()
+    await screen.findByRole("button", { name: "Copy supplier link for Harbor Trading" })
+    await user.click(screen.getByRole("tab", { name: /Closed/ }))
+    await screen.findByText("Old Address Co")
+    expect(screen.queryByRole("button", { name: /Copy supplier link/ })).not.toBeInTheDocument()
+    view.unmount()
+    access = { invite: false, open: [1, 2, 3], review: [2] }
+    open()
+    await screen.findByText("Harbor Trading")
+    expect(screen.queryByRole("button", { name: /Copy supplier link/ })).not.toBeInTheDocument()
+  })
+})
+
 describe("batch invite", () => {
   it("sends only the picked suppliers, each with its email and kind", async () => {
     const user = setupUser()

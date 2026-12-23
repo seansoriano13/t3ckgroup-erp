@@ -10,7 +10,7 @@
             "Approvers set in Settings > Approvers approve or reject a fully checked application. Approving makes a numbered Certificate of Accreditation that can be printed.",
             "An IPAS now shows whether its supplier is Accredited, Expired or Not accredited. It is a warning only: nothing is blocked.",
             "An accreditation turns Expired when a required paper or the certificate runs out, and the supplier renews it through the same link.",
-            "Supplier emails (invites, status changes and reminders) start only once the email service is set up. Until then, copy the supplier link from the record and send it yourself."
+            "Supplier emails (invites, status changes and reminders) start only once the email service is set up. Until then, copy the supplier link and send it yourself. It stays on the application, and the Accreditations list has a Copy link button."
         ]
     },
     {

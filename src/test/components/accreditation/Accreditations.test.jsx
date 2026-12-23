@@ -107,6 +107,7 @@ describe("the Accreditations list", () => {
     expect(await within(dialog).findByDisplayValue(`${window.location.origin}/accreditation#${"c".repeat(64)}`)).toBeInTheDocument()
     expect(calls).toEqual([{ p_kind: "construction_supplier", p_company_name: "Bay Hardware Corp", p_email: "sales@bay.test", p_odoo_supplier_id: 42 }])
     expect(within(dialog).getByText(/The link is queued to be emailed to sales@bay.test\. You can also copy it/)).toBeInTheDocument()
+    expect(within(dialog).getByRole("button", { name: "Open application" })).toBeInTheDocument()
   })
 
   it("does not offer Invite to someone who may not invite", async () => {
@@ -181,9 +182,8 @@ describe("the accreditation record", () => {
     const dialog = await record()
     expect(await within(dialog).findByText("1 Pier Road")).toBeInTheDocument()
     expect(within(dialog).getByText(/Supplier · Draft to Submitted/)).toBeInTheDocument()
-    // Narrower than a laptop, the move card sits behind its button, as on an IPAS.
-    await setupUser().click(within(dialog).getByRole("button", { name: /Next move|Your move/ }))
-    await waitFor(() => expect(screen.getByRole("button", { name: "Copy supplier link" })).toBeEnabled())
+    // In the record itself, not behind the Next move button.
+    await waitFor(() => expect(within(dialog).getByRole("button", { name: "Copy supplier link" })).toBeEnabled())
   })
 })
 
