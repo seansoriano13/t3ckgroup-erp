@@ -389,7 +389,7 @@ The last day a client's payment counts for a Commission Release: 30 April for Ma
 _Avoid_: Deadline, Cutoff period
 
 **Commission Release**:
-One of the company's two yearly releases of commission, May and November, plus a one-time 2026 catch-up. Holds one line per project whose Release Conditions are all met, whose Commission Cycle has reached its release, and whose Full Collection date is on or before the Collection Cut-off. Only an employee who is Regular on the day the release is approved is paid; the company keeps anyone else's share. 101 and 201 both approve the whole release. Moves Draft → Approved → Released; approving keeps a fixed copy of each line's figures, so later rate changes never move them.
+One of the company's two yearly releases of commission, May and November, plus a one-time 2026 catch-up. Holds one line per project whose Release Conditions are all met, whose Commission Cycle has reached its release, and whose Full Collection date is on or before the Collection Cut-off. Only an employee who is Regular on the day the release is approved is paid; the company keeps anyone else's share. The **Commission Final Approvers**, 101 and 201, both approve the whole release. Moves Draft → Approved → Released; approving keeps a fixed copy of each line's figures, so later rate changes never move them.
 _Avoid_: Payout, Disbursement, Payroll
 
 **Release Conditions**:
@@ -401,7 +401,7 @@ An employee's own confirmation that they got their amount from a Released Commis
 _Avoid_: Proof of Payment, Receipt
 
 **KPI Score**:
-One person's result for a Commission Cycle, out of 100: half from the grades on their tasks and Group Tasks, half from finishing Group Tasks by their Due Date (an ordinary task has no due date). The policy's table turns it into the part of their commission they get. A release uses one score per person, from the latest finished cycle. A head's grades come from 201. The person may question it for 7 days after the cycle ends, and 201 may change it with a reason the person can read.
+One person's result for a Commission Cycle, out of 100: half from the grades on their tasks and Group Tasks, half from marking their part of a Group Task done by its Due Date (an ordinary task has no due date). The policy's table turns it into the part of their commission they get. A release uses one score per person, from the latest finished cycle. 201 gives a head's score, and anyone's with too few grades, with a reason. The person may question it for 7 days after the cycle ends, and 201 may change it with a reason the person can read.
 _Avoid_: Rating, Performance grade, Grade (that is one task's)
 
 **Negligence Case**:
