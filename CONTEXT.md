@@ -375,7 +375,7 @@ The estimated future Commission Pool derived from pipeline opportunities before 
 _Avoid_: Forecasted Bonus, Unearned Pool
 
 **Privacy Masking**:
-What a standard employee may see of commission: their own peso amount per SOR and per Commission Release, and their Commission Department's total; never a contract value, a pool total, or a co-worker's amount. A head also sees each person in their Commission Department. Percentages may show, since the policy publishes them. Super Admin, Management (the **Commission Management list**) and Finance & Accounting (Finance access, not a department name) see everything. The database leaves the other amounts out of the data (ADR 0065).
+What a standard employee may see of commission: their own peso amount per SOR and per Commission Release, and their Commission Department's total; never a contract value, a pool total, or a co-worker's amount. A head, meaning the holder of their Commission Department's manager position (the Sales Director for Sales), also sees each person in it. Percentages may show, since the policy publishes them. Super Admin, Management (the **Commission Management list**) and Finance & Accounting (Finance access, not a department name) see everything. The database leaves the other amounts out of the data (ADR 0065).
 
 **Commission Management list**:
 The approver list of who counts as Management for commission. A Super Admin edits it in Settings > Approvers. It gives no other right.
@@ -405,8 +405,12 @@ One person's result for a Commission Cycle, out of 100: half from the grades on 
 _Avoid_: Rating, Performance grade, Grade (that is one task's)
 
 **Negligence Case**:
-A recorded fault on one SOR that takes a part off the commission of the person at fault, on that SOR only, at the rate of their Commission Department for its level (Minor, Moderate, Major, Critical). It names the whole department only when 101 and 201 find that no one person is to blame.
+A recorded fault on one SOR that takes a part off the commission of the person at fault, on that SOR only, at the rate of their Commission Department for its level (Minor, Moderate, Major, Critical). It names the whole department only when 101 and 201 find that no one person is to blame. A head or HR files it with proof, the person has 5 days to answer, and 201 decides; a Critical one also needs 101.
 _Avoid_: Penalty (alone), Violation, Offense
+
+**Warranty Hold** (on paper, "Retention"):
+The part of a contract the client keeps back until the warranty ends. An SOR counts as fully collected without it. The same part of each person's commission waits, and joins the first release after the client returns the money.
+_Avoid_: Retention (alone: it is also a Stage), Commission retention
 
 **Sales Target Deduction**:
 The part taken off every Sales share in the May release when the company misses its yearly sales target, counted once a year on 31 March by Contract Date.
