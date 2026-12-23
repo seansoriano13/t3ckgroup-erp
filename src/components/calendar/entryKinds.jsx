@@ -1,6 +1,8 @@
-import { CalendarCheck, ListChecks, CalendarClock, CalendarDays, CalendarOff, ClipboardList, Hourglass, PartyPopper, Timer, Users, Wrench } from 'lucide-react';
+import { CalendarCheck, Flag, ListChecks, CalendarClock, CalendarDays, CalendarOff, ClipboardList, Hourglass, PartyPopper, Timer, Users, Wrench } from 'lucide-react';
 import MeetingDetail, { MeetingDetailActions } from './MeetingDetail.jsx';
 import SorDateDetail from './SorDateDetail.jsx';
+import DueDateDetail from './DueDateDetail.jsx';
+import { DUE_KIND, isFinishedDue } from './dueDate.js';
 import { ACTIVITY_COLORS } from '@/constants/activityColors';
 
 /**
@@ -24,15 +26,16 @@ export const LAYERS = [
   { key: 'timeOff', label: 'Time Off', icon: CalendarDays },
   { key: 'overtime', label: 'Overtime', icon: Timer },
   { key: 'sorDates', label: 'SOR dates', icon: CalendarCheck },
+  { key: 'dueDates', label: 'Due Dates', icon: Flag },
 ];
 
 /** The name people read for a layer: the `meetings` layer holds Activities. */
 export const layerLabel = (layer) => (layer.key === 'meetings' ? 'Activities' : layer.label);
 
-export const DEFAULT_LAYERS = { meetings: true, timeOff: true, overtime: true, sorDates: true };
+export const DEFAULT_LAYERS = { meetings: true, timeOff: true, overtime: true, sorDates: true, dueDates: true };
 
 /** The preset for the filtered views (HR's Time Off & Overtime tab, My Requests): no Meetings. */
-export const TIME_OFF_OVERTIME_LAYERS = { meetings: false, timeOff: true, overtime: true, sorDates: false };
+export const TIME_OFF_OVERTIME_LAYERS = { meetings: false, timeOff: true, overtime: true, sorDates: false, dueDates: false };
 
 export const ENTRY_KINDS = {
   MEETING: {
@@ -95,6 +98,16 @@ export const ENTRY_KINDS = {
     bar: 'bg-orange-5',
     Detail: SorDateDetail,
   },
+  // A Group Task's Due Date (#1840). It puts itself there; the GROUP_TASK Activity type is filed by hand.
+  [DUE_KIND]: {
+    layer: 'dueDates',
+    label: 'Due Date',
+    icon: Flag,
+    chip: 'bg-cyan-2 text-cyan-11 border-cyan-6',
+    dot: 'bg-cyan-9',
+    bar: 'bg-cyan-5',
+    Detail: DueDateDetail,
+  },
 };
 
 /**
@@ -136,6 +149,8 @@ export function activityTypeOf(entry) {
  */
 export function styleOf(entry) {
   const def = kindOf(entry?.kind);
+  // A finished task stays on its day, drawn quietly.
+  if (def && isFinishedDue(entry)) return { ...def, chip: 'bg-mauve-2 text-muted-foreground border-mauve-6', dot: 'bg-mauve-8' };
   if (!def || entry.kind !== 'MEETING') return def;
   return { ...def, ...ACTIVITY_TYPES[activityTypeOf(entry)] };
 }
