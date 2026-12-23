@@ -9,7 +9,7 @@ describe("Bid Decision in the Approval Center", () => {
   it("is for the decider list and Super Admins only", () => {
     expect(def.isApprover({ isFinalAcquire: true })).toBe(true);
     expect(def.isApprover({ is_final_acquire: true })).toBe(true);
-    expect(def.isApprover({ isSuperAdmin: true })).toBe(true);
+    expect(def.isApprover({ accessRights: { super_admin: "full" } })).toBe(true);
     expect(def.isApprover({ isOnEvaluationList: true })).toBe(false);
     expect(def.isApprover({ isRequestApprover: true })).toBe(false);
   });

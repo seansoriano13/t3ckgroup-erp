@@ -292,7 +292,7 @@ describe("AuthContext", () => {
       makeEmployee({ name: "Ana Reyes", email: "ana@t3ckgroup.test" })
       localStorage.setItem(
         "t3ck_user_profile",
-        JSON.stringify({ email: "ana@t3ckgroup.test", name: "Ana Reyes (cached)" }),
+        JSON.stringify({ email: "ana@t3ckgroup.test", name: "Ana Reyes (cached)", accessRights: { sales: "full" } }),
       )
       const signOut = vi.spyOn(supabase.auth, "signOut")
       stubAuthState(sessionFor("ana@t3ckgroup.test"))
@@ -304,6 +304,20 @@ describe("AuthContext", () => {
       expect(navigate).not.toHaveBeenCalled()
       expect(sessionStorage.getItem("t3ck_inactive_notice")).toBeNull()
       expect(screen.getByTestId("connection-problem")).toHaveTextContent("false")
+    })
+
+    it("does not use a profile saved before Access Groups, which says nothing about access", async () => {
+      makeEmployee({ name: "Ana Reyes", email: "ana@t3ckgroup.test" })
+      localStorage.setItem(
+        "t3ck_user_profile",
+        JSON.stringify({ email: "ana@t3ckgroup.test", name: "Ana Reyes (cached)" }),
+      )
+      stubAuthState(sessionFor("ana@t3ckgroup.test"))
+
+      renderAuth()
+
+      await waitFor(() => expect(screen.getByTestId("connection-problem")).toHaveTextContent("true"))
+      expect(screen.getByTestId("name")).toHaveTextContent("anonymous")
     })
 
     it("with no saved profile, keeps the session and shows the connection problem instead", async () => {

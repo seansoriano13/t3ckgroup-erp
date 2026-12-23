@@ -141,7 +141,7 @@ describe("Accreditation Documents in Purchasing settings", () => {
   })
 
   it("lets a Super Admin move a paper out of Tax & Financial", async () => {
-    const user = open({ accessRights: { super_admin: "full" } })
+    const user = open({ isSuperAdmin: true })
 
     await user.click(await screen.findByRole("tab", { name: "Tax & Financial" }))
     await pick(user, "Bank certificate: group", "Legal & Business")
