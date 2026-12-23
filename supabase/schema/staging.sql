@@ -18002,7 +18002,7 @@ begin
     select f.path into v_path
       from accreditation_paper_files f
       join accreditation_papers p on p.id = f.paper_id
-     where p.id = p_paper_id and p.accreditation_id = v_id and not p.staff_only
+     where p.id = p_paper_id and p.accreditation_id = v_id and not p.staff_only and p.group_no <> 2
        and f.replaced_at is null and f.removed_at is null;
     if v_path is not null then
       return jsonb_build_object('ok', true, 'path', v_path);
@@ -18039,12 +18039,24 @@ begin
       'status', a.status,
       'submitted_at', a.submitted_at,
       'can_edit', public._accreditation_details_editable(a.id),
-      'details', a.details || coalesce((select b.details from accreditation_bank_details b where b.accreditation_id = a.id), '{}'::jsonb),
+      'details', a.details,
+      -- Which bank fields are saved, never their values; of the account number, the last 4 digits.
+      'bank', coalesce((
+        select jsonb_object_agg(v.key,
+                 case when v.key = 'account_number' and length(regexp_replace(v.value, '[^0-9]', '', 'g')) > 4
+                      then jsonb_build_object('last4', right(regexp_replace(v.value, '[^0-9]', '', 'g'), 4))
+                      else '{}'::jsonb end)
+          from accreditation_bank_details b
+         cross join lateral jsonb_each_text(b.details) v
+         where b.accreditation_id = a.id and v.value <> ''
+      ), '{}'::jsonb),
       'papers', coalesce((
         select jsonb_agg(jsonb_build_object(
           'id', p.id, 'label', p.label, 'group_no', p.group_no, 'required', p.required, 'expires', p.expires,
           'can_edit', public._accreditation_paper_editable(a.id, p.id),
-          'file', (select jsonb_build_object('name', f.file_name, 'type', f.mime_type, 'size', f.size_bytes,
+          -- A Tax & Financial (group 2) file is never opened through the token.
+          'can_open', p.group_no <> 2,
+          'file', (select jsonb_build_object('name', f.file_name, 'size', f.size_bytes,
                                              'uploaded_at', f.uploaded_at, 'expiry_date', f.expiry_date)
                      from accreditation_paper_files f
                     where f.paper_id = p.id and f.replaced_at is null and f.removed_at is null)
@@ -18093,7 +18105,8 @@ begin
     continue when p_details is null or not p_details ? v_field.key;
     v_old := coalesce(case when v_field.bank then v_bank else v_plain end ->> v_field.key, '');
     v_new := left(btrim(coalesce(p_details ->> v_field.key, '')), 500);
-    continue when v_old = v_new;
+    -- The link never shows a saved bank value, so a blank one means "leave it".
+    continue when v_old = v_new or (v_field.bank and v_new = '');
     if v_field.bank then
       v_bank := v_bank || jsonb_build_object(v_field.key, v_new);
       -- Bank values stay out of the history: staff who cannot open group 2 read it.
