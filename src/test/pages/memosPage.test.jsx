@@ -5,6 +5,7 @@ import MemosPage from "@/pages/memos/index";
 import { memoFileProblem, memoPictureProblem, memoService } from "@/services/memoService";
 import { privateFileService } from "@/services/privateFileService";
 import { renderWithProviders, setupUser } from "@/test/support";
+import * as pictureEdit from "@/utils/pictureEdit";
 import { makeEmployee, makeHrEmployee } from "@/test/factories";
 import { db } from "@/test/db/store";
 import { stubRpc } from "@/test/msw/server";
@@ -82,7 +83,7 @@ function memo({ number, subject, body = "Please read.", poster, toSign = [], sig
     posted_at: new Date().toISOString(),
     ...extra,
   });
-  const v = db.seed("memo_versions", { memo_id: m.id, version: 1, subject, body, pdf_path: file ? `hr/${file}` : null, pdf_name: file, pictures: pictures.map((name) => ({ path: `hr/${name}`, name })), created_by: poster.id });
+  const v = db.seed("memo_versions", { memo_id: m.id, version: 1, subject, body, pdf_path: file ? `hr/${file}` : null, pdf_name: file, pictures: pictures.map((p) => (typeof p === "string" ? { path: `hr/${p}`, name: p } : p)), created_by: poster.id });
   for (const who of toSign) db.seed("memo_acknowledgements", { memo_id: m.id, version_id: v.id, employee_id: who.id, signed_at: null });
   for (const who of signed)
     db.seed("memo_acknowledgements", { memo_id: m.id, version_id: v.id, employee_id: who.id, signed_at: "2026-12-10T02:30:00Z", signature_path: "ana/sig.png" });
@@ -438,6 +439,106 @@ describe("Memos page", () => {
       await user.click(screen.getByRole("button", { name: "Retry" }));
       fireEvent.load(await screen.findByAltText("Picture 1 of 1: a.png"));
       await waitFor(() => expect(screen.getByRole("button", { name: "Sign" })).toBeEnabled());
+    });
+
+    describe("cropping and turning", () => {
+      const TURNED = { rotate: 90, flipH: false, flipV: false, crop: { x: 0, y: 0, w: 1, h: 1 } };
+      const stored = { path: "hr/cut.png", name: "a.png", source: "hr/a.png", edit: TURNED };
+      const openEditor = async (user, form, name) => {
+        await user.click(within(form).getByRole("button", { name: `Crop or rotate ${name}` }));
+        const editor = await screen.findByRole("dialog", { name: `Edit ${name}` });
+        const img = within(editor).getByAltText(name);
+        Object.defineProperty(img, "naturalWidth", { value: 400 });
+        Object.defineProperty(img, "naturalHeight", { value: 300 });
+        fireEvent.load(img);
+        return editor;
+      };
+      const openEdit = async (user, m) => {
+        renderPage(`/memos?record=${m.id}`);
+        await user.click(await screen.findByRole("button", { name: /^Edit$/ }));
+        return editForm();
+      };
+      const save = async (user, form, kind = /Small fix/) => {
+        await user.click(within(form).getByRole("radio", { name: kind }));
+        await user.click(within(form).getByRole("button", { name: "Save" }));
+      };
+      let calls;
+
+      beforeEach(() => {
+        mockUser.current = hr;
+        calls = [];
+        stubRpc("edit_memo_small", (args) => (calls.push(args), null));
+        vi.spyOn(pictureEdit, "renderPictureEdit").mockImplementation(async (_image, _edit, { name }) => new File(["cut"], name, { type: "image/png" }));
+      });
+
+      it("edits a picture uploaded before this existed, and keeps it as the original", async () => {
+        const m = memo({ number: "HR-2026-050", subject: "Party", body: "", pictures: ["a.png"], poster: hr });
+        const user = setupUser();
+        const form = await openEdit(user, m);
+        const editor = await openEditor(user, form, "a.png");
+        await user.click(within(editor).getByRole("button", { name: "Rotate right" }));
+        await user.click(within(editor).getByRole("button", { name: "Apply" }));
+        await save(user, form);
+        await waitFor(() => expect(calls).toHaveLength(1));
+        expect(calls[0].p_pictures).toEqual([{ path: `${hr.id}/new-a.png`, name: "a.png", source: "hr/a.png", edit: TURNED }]);
+        expect(memoService.documentBlob).toHaveBeenCalledWith("hr/a.png");
+      });
+
+      it("uploads the untouched original at full size next to an edited new picture", async () => {
+        const m = memo({ number: "HR-2026-051", subject: "Party", body: "", pictures: ["a.png"], poster: hr });
+        const user = setupUser();
+        const form = await openEdit(user, m);
+        const file = picture("b.png");
+        await pickInto(user, form, [file]);
+        const editor = await openEditor(user, form, "b.png");
+        await user.click(within(editor).getByRole("button", { name: "Square" }));
+        await user.click(within(editor).getByRole("button", { name: "Flip side to side" }));
+        await user.click(within(editor).getByRole("button", { name: "Apply" }));
+        await save(user, form);
+        await waitFor(() => expect(calls).toHaveLength(1));
+        const [kept, edited] = calls[0].p_pictures;
+        expect(kept).toEqual({ path: "hr/a.png", name: "a.png" });
+        expect(edited).toMatchObject({ name: "b.png", source: `${hr.id}/new-b.png`, edit: { rotate: 0, flipH: true, flipV: false } });
+        expect(edited.edit.crop).toEqual({ x: 0.125, y: 0, w: 0.75, h: 1 });
+        expect(privateFileService.upload).toHaveBeenCalledWith("memo-pdfs", hr.id, file, { keepSize: true });
+      });
+
+      it("opens an edited picture from its original and can go back to it", async () => {
+        const m = memo({ number: "HR-2026-052", subject: "Party", body: "", pictures: [stored], poster: hr });
+        const user = setupUser();
+        const form = await openEdit(user, m);
+        const editor = await openEditor(user, form, "a.png");
+        expect(memoService.documentBlob).toHaveBeenCalledWith("hr/a.png");
+        await user.click(within(editor).getByRole("button", { name: "Reset to original" }));
+        await user.click(within(editor).getByRole("button", { name: "Apply" }));
+        await save(user, form);
+        await waitFor(() => expect(calls).toHaveLength(1));
+        expect(calls[0].p_pictures).toEqual([{ path: "hr/a.png", name: "a.png" }]);
+        expect(pictureEdit.renderPictureEdit).not.toHaveBeenCalled();
+      });
+
+      it("sends an edited picture back unchanged when only something else is edited", async () => {
+        const m = memo({ number: "HR-2026-053", subject: "Party", body: "", pictures: [stored], poster: hr });
+        const user = setupUser();
+        const form = await openEdit(user, m);
+        await user.type(within(form).getByLabelText("Subject", { exact: false }), " 2026");
+        await save(user, form);
+        await waitFor(() => expect(calls).toHaveLength(1));
+        expect(calls[0].p_pictures).toEqual([stored]);
+        expect(privateFileService.upload).not.toHaveBeenCalled();
+      });
+
+      it("changes nothing when the editor is closed without Apply", async () => {
+        const m = memo({ number: "HR-2026-054", subject: "Party", body: "", pictures: ["a.png"], poster: hr });
+        const user = setupUser();
+        const form = await openEdit(user, m);
+        const editor = await openEditor(user, form, "a.png");
+        await user.click(within(editor).getByRole("button", { name: "Rotate left" }));
+        await user.click(within(editor).getByRole("button", { name: "Cancel" }));
+        await save(user, form);
+        await waitFor(() => expect(calls).toHaveLength(1));
+        expect(calls[0].p_pictures).toEqual([{ path: "hr/a.png", name: "a.png" }]);
+      });
     });
 
     it("says why a picture is refused", () => {
