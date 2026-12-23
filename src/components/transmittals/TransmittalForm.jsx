@@ -10,7 +10,7 @@ import { transmittalService } from "@/services/transmittalService";
 import { ipasService } from "@/services/ipasService";
 import { companyService } from "@/services/companyService";
 import { TRANSMITTAL_LINE_KIND, TRANSMITTAL_OPTION_LIST, TRANSMITTAL_STATE } from "@/constants/transmittals";
-import { matchCompany, slipGaps, storedClaims, withOwnClaims } from "@/utils/transmittals";
+import { matchCompany, quantityToFill, slipGaps, storedClaims, withOwnClaims } from "@/utils/transmittals";
 import FillFromIpas from "./form/FillFromIpas";
 import LineLiner from "./form/LineLiner";
 import PoLineBrowser from "./form/PoLineBrowser";
@@ -73,7 +73,7 @@ function poLineFromPick(pick) {
     odooPoLineId: pick.odooPoLineId,
     description: pick.productName ?? "",
     unit: pick.unit ?? "",
-    quantity: pick.quantity == null ? "" : String(pick.quantity),
+    quantity: quantityToFill(pick),
     sorId: pick.sors.length === 1 ? pick.sors[0].id : null,
     sorOptions: pick.sors.map((s) => ({ id: s.id, label: s.sales_reference })),
     serialNumbers: "",
@@ -163,10 +163,11 @@ export default function TransmittalForm({ existing = null, defaultOrigin = "", o
   const removeLine = (key) => setLines((prev) => prev.filter((line) => line.key !== key));
 
   // The first P0 line sets the Company, unless one was already picked.
-  // A reopened slip: the picker's "left" counts this slip's own stored lines, so give them back.
+  // A reopened slip: "left" counts this slip's own stored lines, so give them back. The picker does it for
+  // the lines it lists; "Fill from an IPAS" hands over lines as read, so they get it here, once.
   const ownClaims = useMemo(() => storedClaims(existing), [existing]);
   const addPickedLine = (pick) => {
-    setLines((prev) => [...prev, poLineFromPick(withOwnClaims(pick, ownClaims))]);
+    setLines((prev) => [...prev, poLineFromPick(pick)]);
     setHeader((prev) => (prev.entity ? prev : { ...prev, entity: matchCompany(companyNames, pick.entity) }));
   };
   const togglePick = (pick) =>
@@ -345,7 +346,7 @@ export default function TransmittalForm({ existing = null, defaultOrigin = "", o
     <div className="grid gap-8 pb-1 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
       <aside className="min-w-0">
         <SectionTitle title="Live P0 lines" note="Click a line to put it on the slip. Click it again to take it off." />
-        <FillFromIpas onFill={addPicks} initialNumber={fromIpas} />
+        <FillFromIpas onFill={(picks) => addPicks(picks.map((pick) => withOwnClaims(pick, ownClaims)))} initialNumber={fromIpas} />
         <PoLineBrowser lines={lines} onToggle={togglePick} onAddAll={addPicks} onAddTyped={addTyped} ownClaims={ownClaims} />
       </aside>
 

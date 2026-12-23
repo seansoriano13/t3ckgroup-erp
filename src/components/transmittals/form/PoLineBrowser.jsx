@@ -39,9 +39,10 @@ function PickRow({ pick, active, onSlip, onToggle, onHover }) {
       className={cn("h-auto w-full justify-start gap-3 rounded-lg px-3 py-2 text-left whitespace-normal", active && "bg-muted", pick.left === 0 && !onSlip && "opacity-60")}
     >
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13px] font-semibold text-foreground">
-          {pickedLineLabel(pick)}
-          {leftLabel(pick) && <span className="ml-2 font-normal text-muted-foreground" data-testid="pick-left">{leftLabel(pick)}</span>}
+        {/* A long item name is cut before what is left ever is. */}
+        <span className="flex items-baseline gap-2 text-[13px]">
+          <span className="min-w-0 truncate font-semibold text-foreground">{pickedLineLabel(pick)}</span>
+          {leftLabel(pick) && <span className="shrink-0 font-normal text-muted-foreground" data-testid="pick-left">{leftLabel(pick)}</span>}
         </span>
         <span className="block truncate text-[12px] font-normal text-muted-foreground">
           <span className="font-mono">{pick.poNumber}</span> · {pick.ipasNumber}

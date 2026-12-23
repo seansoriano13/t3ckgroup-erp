@@ -40,6 +40,8 @@ describe("a reopened draft's own P0 lines", () => {
     await user.click(pick);
     await user.click(await screen.findByRole("button", { name: /Cutter/, pressed: false }));
 
+    // Given back once: filling 8 of a line of 4 would mean the slip's own 4 were counted twice.
+    expect(screen.getByLabelText("Quantity")).toHaveValue(4);
     expect(screen.queryByText(/more than this P0 line has left/)).toBeNull();
     expect(screen.getByRole("button", { name: "Submit" })).toBeEnabled();
   });
