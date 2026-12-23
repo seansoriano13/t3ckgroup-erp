@@ -15,6 +15,7 @@ import { audienceLabel, memoService } from "@/services/memoService";
 import { signatureService } from "@/services/signatureService";
 import AudienceDialog from "./AudienceDialog";
 import EditMemoDialog from "./EditMemoDialog";
+import PrintMemoButton from "./PrintMemoButton";
 import SigningList from "./SigningList";
 import { saveBlob } from "./memoExport";
 import { formatWhen } from "./memoFormat";
@@ -221,13 +222,14 @@ function OpenMemo({ memo, index, total, onStep, onClose, canEdit }) {
               {memo.edited_at && <Fact label="Edited">{formatWhen(memo.edited_at)}</Fact>}
             </dl>
             {canEdit && (
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
                   <Pencil size={14} /> Edit
                 </Button>
                 <Button variant="outline" size="sm" onClick={() => setAudience(true)}>
                   <Users size={14} /> Who it is for
                 </Button>
+                <PrintMemoButton memo={memo} />
               </div>
             )}
           </div>

@@ -454,7 +454,7 @@ $function$;
 revoke all on function public.activity_is_approver(uuid) from public, anon, authenticated;
 grant execute on function public.activity_is_approver(uuid) to service_role;
 
-CREATE OR REPLACE FUNCTION public.calendar_entries(p_from date, p_to date, p_include_pending boolean DEFAULT false)
+CREATE OR REPLACE FUNCTION public.calendar_record_entries(p_from date, p_to date, p_include_pending boolean DEFAULT false)
  RETURNS TABLE(kind text, id uuid, group_id uuid, starts_at timestamp with time zone, ends_at timestamp with time zone, all_day boolean, manila_date date, employee jsonb, status text, hours numeric, venue text, title text, details jsonb)
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
@@ -705,8 +705,8 @@ begin
   order by q.manila_date, q.starts_at, q.id;
 end;
 $function$;
-revoke all on function public.calendar_entries(date, date, boolean) from public, anon;
-grant execute on function public.calendar_entries(date, date, boolean) to authenticated, service_role;
+revoke all on function public.calendar_record_entries(date, date, boolean) from public, anon;
+grant execute on function public.calendar_record_entries(date, date, boolean) to authenticated;
 
 CREATE OR REPLACE FUNCTION public.cancel_meeting_request(p_request_id uuid, p_reason text DEFAULT NULL::text)
  RETURNS jsonb

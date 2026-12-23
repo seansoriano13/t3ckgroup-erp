@@ -227,6 +227,12 @@ export const SEED_EXCLUDED_TABLES = {
     "The default meal-break windows (#759) are inserted by the migration itself, so a seed would only replace them with whatever the remote held.",
   calendar_venues:
     "The two Venues (#619) are inserted by the migration itself, so a seed would only replace them with whatever the remote held.",
+  company_forms:
+    "The forms the app prints (#1841) are inserted by the migration itself, and the blank files sit in private storage the seed does not copy.",
+  company_form_revisions:
+    "The earlier revisions of a company form (#1841). Belongs to company_forms, which the seed leaves out.",
+  company_form_events:
+    "The history of a company form (#1841). Belongs to company_forms, which the seed leaves out.",
   memos:
     "Memos (#1580) are posted by HR to real people and carry a private PDF. A local stack posts its own.",
   memo_versions:

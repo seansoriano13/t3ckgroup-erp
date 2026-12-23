@@ -24,7 +24,7 @@ const FUNCTIONS = [
     "_approval_activity_staff",
     "_approval_timeoff_row_person_on_step",
     "activity_is_approver",
-    "calendar_entries",
+    "calendar_record_entries",
     "can_manage_activity_settings",
     "can_manage_group_tasks",
     "can_manage_venues",

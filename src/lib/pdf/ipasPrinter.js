@@ -16,6 +16,7 @@ import { ipasService } from '../../services/ipasService';
 import { signatureService } from '../../services/signatureService';
 import { buildIpasDocument } from './ipasDocument';
 import { buildIpasViewModel } from './ipasViewModel';
+import { loadPrintedForms } from './printedForms';
 import { printIntoWindow } from './htmlPrinter';
 
 const PLACEHOLDER =
@@ -92,8 +93,8 @@ export async function prepareIpasForPrint(id, { filingCopy = false, printedBy = 
  */
 export async function printIpas(id, { printWindow, filingCopy = false, printedBy = null } = {}) {
   try {
-    const vm = await prepareIpasForPrint(id, { filingCopy, printedBy });
-    await printIntoWindow(printWindow, buildIpasDocument(vm));
+    const [vm, forms] = await Promise.all([prepareIpasForPrint(id, { filingCopy, printedBy }), loadPrintedForms()]);
+    await printIntoWindow(printWindow, buildIpasDocument(vm, { forms }));
   } catch (error) {
     try {
       printWindow?.close();

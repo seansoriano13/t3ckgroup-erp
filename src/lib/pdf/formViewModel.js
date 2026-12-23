@@ -204,7 +204,6 @@ export function buildTG11ViewModel(record) {
 
   return {
     recordNo: getRecordNumber(record),
-    formLabel: 'TG-11',
     formKey: 'leave',
     date: fields[0].v,
     kind: 'Application for Leave / Offset Form',
@@ -237,7 +236,6 @@ export function buildTG12ViewModel(record) {
 
   return {
     recordNo: getRecordNumber(record),
-    formLabel: 'TG-12',
     formKey: 'overtime',
     date: fields[0].v,
     kind: 'Overtime Authorization Form',
@@ -278,7 +276,6 @@ export function buildTG13ViewModel(record) {
 
   return {
     recordNo: getRecordNumber(record),
-    formLabel: 'TG-13',
     formKey: 'undertime',
     date: fields[0].v,
     kind: 'Undertime Request Form',

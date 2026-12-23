@@ -1,6 +1,19 @@
 [
     {
         "date": "2026-12-23",
+        "time": "10:20",
+        "title": "Due Dates on the Calendar, and one list of company forms",
+        "version": "1.100.0",
+        "changes": [
+            "The Calendar now shows the Due Date of every Group Task you are on, by itself. Click one to see its status and members and to open the task. An overdue one says so.",
+            "You can switch Due Dates off in the Calendar's Filters. If you can open Group Tasks you are not on, a switch there shows those too.",
+            "Files has a new Forms tab: every company form with its code, its revision and a blank copy to download.",
+            "HR can add a form, put up a new revision and retire a form there. Earlier revisions and the history are kept.",
+            "Printed forms now take their code and revision from that list, so HR can fill one in without waiting for an update."
+        ]
+    },
+    {
+        "date": "2026-12-23",
         "time": "08:53",
         "title": "Slips fill in what's left, and a clearer HR Dashboard",
         "version": "1.99.0",
@@ -96,6 +109,26 @@
             "The Accomplishment Report summary is one bar and one row of counts that add up to the total. Before, the bar left some tasks out, so its total did not match All tasks.",
             "Heads: HR verified now counts only tasks HR has verified. Before, it also counted tasks still waiting on HR.",
             "HR: unsubmitted tasks with an end time still ahead now count as Incomplete. Before, they were counted nowhere."
+        ]
+    },
+    {
+        "date": "2026-12-23",
+        "time": "09:45",
+        "title": "Print a Memo with its signatures",
+        "version": "1.88.2",
+        "changes": [
+            "HR can print a Memo or save it as a PDF: open the Memo and press Print. The Memo's file and pictures come first, then who signed and who has not, with the date, time and signature.",
+            "It has the same header, footer and layout as the other company forms."
+        ]
+    },
+    {
+        "date": "2026-12-23",
+        "time": "09:07",
+        "title": "Crop and rotate Memo pictures",
+        "version": "1.88.1",
+        "changes": [
+            "HR can crop, rotate, flip and zoom a Memo picture, while adding it or later with Edit. Press Crop beside the picture.",
+            "The original is kept, so a crop can be changed or undone at any time. Only HR and Super Admin can open it."
         ]
     },
     {

@@ -16,6 +16,7 @@ import { employeeService } from '../../services/employeeService';
 import { signatureService } from '../../services/signatureService';
 import { buildCostingMatrixDocument } from './costingMatrixDocument';
 import { buildCostingMatrixViewModel } from './costingMatrixViewModel';
+import { loadPrintedForms } from './printedForms';
 import { blobToDataUrl, openPrintWindow, printIntoWindow } from './htmlPrinter';
 
 /** Opens the window the matrix will print into. Call it synchronously in the click. Null when a popup blocker refused. */
@@ -86,8 +87,11 @@ export async function prepareCostingMatrixForPrint(opportunityId, { opportunity 
  */
 export async function printCostingMatrix(opportunityId, { printWindow, opportunity = {}, printedBy = null } = {}) {
   try {
-    const vm = await prepareCostingMatrixForPrint(opportunityId, { opportunity, printedBy });
-    await printIntoWindow(printWindow, buildCostingMatrixDocument(vm));
+    const [vm, forms] = await Promise.all([
+      prepareCostingMatrixForPrint(opportunityId, { opportunity, printedBy }),
+      loadPrintedForms(),
+    ]);
+    await printIntoWindow(printWindow, buildCostingMatrixDocument(vm, { forms }));
   } catch (error) {
     try {
       printWindow?.close();
