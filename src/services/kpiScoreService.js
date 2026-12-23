@@ -1,6 +1,6 @@
 import { supabase } from "../lib/supabase";
 
-// The KPI Score (#1906, ADR 0067). The database works it out and decides who may read whose; no amounts here.
+// The KPI Score (#1906, #1907, ADR 0067). The database works it out and decides who may read whose; no amounts here.
 
 const call = async (name, args = {}) => {
   const { data, error } = await supabase.rpc(name, args);
@@ -17,6 +17,15 @@ export const kpiScoreService = {
 
   /** Which scores the viewer may list: "all", "people" or null. */
   getAccess: () => call("commission_kpi_access"),
+
+  /** Questions the caller's own score, once per cycle, until 7 days after it ends. */
+  question: (cycle, note) => call("commission_question_kpi_score", { p_cycle: cycle, p_note: note }),
+
+  /** Types or changes a score, with a reason the person reads. The Commission Final Approver who decides it only. */
+  setScore: (employeeId, cycle, score, reason) => call("commission_set_kpi_score", { p_employee_id: employeeId, p_cycle: cycle, p_score: score, p_reason: reason }),
+
+  /** Answers a question and keeps the score. */
+  answer: (employeeId, cycle, answer) => call("commission_answer_kpi_question", { p_employee_id: employeeId, p_cycle: cycle, p_answer: answer }),
 
   /** What each grade is worth, best first: `[{ grade, points }]`; empty until a Super Admin sets it. */
   async getGradePoints() {

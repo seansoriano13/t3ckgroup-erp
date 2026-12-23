@@ -1,4 +1,4 @@
-// Pure helpers for the KPI Score screens (#1906).
+// Pure helpers for the KPI Score screens (#1906, #1907).
 import { parseManilaDate } from "@/lib/manilaDate.js";
 import { formatContractDate } from "./commissionView";
 
@@ -25,8 +25,12 @@ export const formatHalf = (value) => (value == null ? "—" : String(Number(Numb
 
 const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-/** Why there is no score yet, in words; null when there is one. */
-export function noScoreReason({ reason, grades }) {
+/** The Final Approver who decides a score, by name where one is set. */
+export const deciderName = (decider) => decider?.name ?? "A Commission Final Approver";
+
+/** Why there is no score yet, in words; null when there is one. A head's is never worked out by the app. */
+export function noScoreReason({ reason, grades, standing }) {
+  if (reason === "head") return standing ? `A head's score is typed by ${standing.decider?.name ?? "a Commission Final Approver"}` : "The app works out no score for a head";
   if (reason === "no_grade_points") return "What each grade is worth is not set yet";
   if (reason === "few_grades") return `Needs ${grades.needed} grades, has ${grades.count}`;
   return null;
@@ -60,3 +64,36 @@ export function movedNote(task) {
 /** Each move of a Due Date in one line. */
 export const describeMove = (move) =>
   `${move.from ? formatContractDate(move.from) : "No date"} to ${move.to ? formatContractDate(move.to) : "no date"}, moved ${formatContractDate(move.on)}${move.by ? ` by ${move.by}` : ""}${move.counts ? "" : " (too late to count)"}`;
+
+export const isWholeScore = (text) => /^\d{1,3}$/.test(text.trim()) && Number(text) <= 100;
+
+/** One step of how a score became final, without who and when. */
+export function describeStep({ action, old, new: now, note }) {
+  const said = {
+    typed: `typed ${now}`,
+    changed: `changed ${old} to ${now}`,
+    questioned: "asked a question",
+    answered: old == null ? "answered" : `answered and kept ${old}`,
+    fixed: `fixed at ${now}`,
+  }[action];
+  return note ? `${said}: ${note}` : said;
+}
+
+/** What still has to be done to a score, for the Scores list. */
+export const OPEN = {
+  question: { label: "Question", theme: "amber", title: "They questioned this score. It waits for an answer." },
+  to_type: { label: "To type", theme: "amber", title: "The app gives no score here: a Commission Final Approver types it." },
+};
+const FIXED = { label: "Fixed", theme: "gray", title: "Later grades and tasks don't move it." };
+export const standingBadge = ({ open, fixed }) => OPEN[open] ?? (fixed ? FIXED : null);
+
+/** "4 to type, 1 question", or "". */
+export const openNote = ({ toType, questions }) => [toType > 0 && `${toType} to type`, questions > 0 && count(questions, "question")].filter(Boolean).join(", ");
+
+export const countOpen = (people) => ({ toType: people.filter((p) => p.open === "to_type").length, questions: people.filter((p) => p.open === "question").length });
+
+/** What is open first: the viewer's own to do, then the rest, questions before scores to type. The order is kept otherwise. */
+export const openFirst = (people) => {
+  const rank = (p) => (OPEN[p.open] ? (p.canDecide ? 0 : 2) + (p.open === "question" ? 0 : 1) : 4);
+  return [...people].sort((a, b) => rank(a) - rank(b));
+};

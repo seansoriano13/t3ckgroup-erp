@@ -161,6 +161,14 @@ const commissionCardTarget = ({ notif, navigate }) =>
 const commissionReleaseTarget = ({ notif, navigate }) =>
   navigate(`/sors/commission?tab=releases&release=${encodeURIComponent(notif.reference_id)}`);
 
+/** #1907: a person's own KPI Score (reference: the cycle's first day), and the Scores list, on one person when it names one (`cycle~person`). */
+const kpiScoreTarget = ({ notif, navigate }) =>
+  navigate(`/sors/commission/mine?cycle=${encodeURIComponent(notif.reference_id)}`);
+const kpiScoresTarget = ({ notif, navigate }) => {
+  const [cycle, person] = notif.reference_id.split("~");
+  navigate(`/sors/commission?${new URLSearchParams({ tab: "scores", cycle, ...(person && { person }) })}`);
+};
+
 export const NOTIFICATION_TARGETS = {
   // ---- tasks ----
   // #1521: tasks in the approval engine.
@@ -206,6 +214,11 @@ export const NOTIFICATION_TARGETS = {
   COMMISSION_RELEASED: { module: "sors", icon: "Briefcase", target: commissionCardTarget },
   COMMISSION_NOT_RECEIVED: { module: "sors", icon: "Briefcase", target: commissionReleaseTarget },
   COMMISSION_DISPUTE_ANSWERED: { module: "sors", icon: "Briefcase", target: commissionCardTarget },
+  // #1907: KPI Scores: told, and decided, to the person; to type, and a question, to the Final Approver who decides.
+  KPI_SCORE_READY: { module: "sors", icon: "Target", target: kpiScoreTarget },
+  KPI_SCORE_DECIDED: { module: "sors", icon: "Target", target: kpiScoreTarget },
+  KPI_SCORES_TO_TYPE: { module: "sors", icon: "Target", target: kpiScoresTarget },
+  KPI_SCORE_QUESTION: { module: "sors", icon: "Target", target: kpiScoresTarget },
   OPPORTUNITY_STAGE_REVERTED: { module: "sors", icon: "TrendingUp", target: sorTarget },
   OPPORTUNITY_ACTION_DECISION_DUE: { module: "sors", icon: "Briefcase", target: sorTarget },
   OPPORTUNITY_COSTING_INCHARGE_NEEDED: { module: "sors", icon: "Briefcase", target: sorTarget },

@@ -229,6 +229,12 @@ export const SEED_EXCLUDED_TABLES = {
     "Commission Computations (#1605): clients, contract values and the names of the people paid. Confidential; a local stack makes its own.",
   commission_computation_events:
     "The history of commission_computations, which the seed leaves out. It repeats their amounts and names.",
+  commission_kpi_cycles:
+    "Which cycles' KPI Scores are decided, and when people were told (#1907). The migration starts a local stack at its own running cycle.",
+  commission_kpi_records:
+    "KPI Scores people decided (#1907): real people's scores, questions, answers and reasons. Confidential.",
+  commission_kpi_events:
+    "The history of commission_kpi_records, which the seed leaves out. It repeats the same scores and notes.",
   access_log:
     "Access engine (#1831): the history of real changes by real people. A local stack makes its own.",
   access_stamps:
