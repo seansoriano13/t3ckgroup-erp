@@ -1,0 +1,52 @@
+name: Recovery restore drill
+
+# Restores the newest real recovery copy on a throwaway runner and checks it (#1835). Steps and results:
+# docs/runbooks/restore-from-recovery-copy.md. Start it by pushing a `recovery-proof/<anything>` branch.
+# Only reads the outside storage; never touches prod. Uploads nothing: this repository and log are public.
+
+on:
+  push:
+    branches: ["recovery-proof/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: recovery-proof
+
+jobs:
+  drill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      # The new stack's sign-in and storage tables must be at least as new as prod's.
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.7.0
+
+      - name: Install dependencies and the browser
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm exec playwright install --with-deps chromium
+
+      - name: Restore the real copy and check it
+        env:
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_REGION: ${{ vars.R2_REGION }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: node scripts/ci/recovery-proof.mjs

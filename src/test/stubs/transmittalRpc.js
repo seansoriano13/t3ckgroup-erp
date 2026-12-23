@@ -79,7 +79,11 @@ export function stubTransmittalRpcs({ actorId, purchasing = false, superAdmin = 
       )
   })
 
-  /** What a P0 line has left: its quantity less live slips' lines (not `excludeId`'s), an NA line not counted. */
+  /**
+   * What a P0 line has left: its quantity less what live slips (not `excludeId`'s) delivered. A line
+   * counts its quantity received where one was recorded, else its quantity; a line whose latest rating
+   * (Technical's once it has one, else the Warehouse's) is NA counts nothing.
+   */
   const poLineLeft = (ipas, poLine, excludeId) => {
     const live = new Set(
       rowsOf("transmittals")
@@ -92,10 +96,9 @@ export function stubTransmittalRpcs({ actorId, purchasing = false, superAdmin = 
           live.has(l.transmittal_id) &&
           l.ipas_id === ipas.id &&
           l.odoo_po_line_id === poLine.line_id &&
-          l.wh_rating !== "na" &&
-          l.tech_rating !== "na",
+          (l.tech_rating ?? l.wh_rating) !== "na",
       )
-      .reduce((sum, l) => sum + Number(l.quantity), 0)
+      .reduce((sum, l) => sum + Number(l.quantity_received ?? l.quantity), 0)
     return Number(poLine.quantity) - carried
   }
 

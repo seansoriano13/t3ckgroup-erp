@@ -3,6 +3,10 @@ import { dropUnchangedBalances, employeeService } from "./employeeService"
 import { db } from "@/test/db/store"
 import { waitForNetworkIdle } from "@/test/network"
 import { makeCategory, makeEmployee, makeSuperAdmin, makeTask } from "@/test/factories"
+import { http, HttpResponse } from "msw"
+import { server } from "@/test/msw/server"
+
+const BASE_URL = import.meta.env.VITE_SUPABASE_URL
 
 /**
  * The employee directory is the app's identity source: it decides who is a
@@ -135,6 +139,25 @@ describe("employeeService", () => {
       makeEmployee({ email: "gone@t3ckgroup.test", is_deleted: true })
 
       expect(await employeeService.getEmployeeByEmail("gone@t3ckgroup.test")).toBeNull()
+    })
+
+    // A slow or unreachable database is not an answer about the person, so it
+    // must not read as "no such employee" (which signs them out as not active).
+    it("throws, rather than answering null, when the database times out", async () => {
+      makeEmployee({ email: "ana@t3ckgroup.test" })
+      server.use(
+        http.get(`${BASE_URL}/rest/v1/employees`, () =>
+          HttpResponse.json(
+            { code: "57014", message: "canceling statement due to statement timeout", details: null, hint: null },
+            { status: 500 },
+          ),
+        ),
+      )
+
+      await expect(employeeService.getEmployeeByEmail("ana@t3ckgroup.test")).rejects.toMatchObject({
+        name: "EmployeeLookupError",
+        code: "57014",
+      })
     })
 
     it("lists everyone except deactivated accounts", async () => {

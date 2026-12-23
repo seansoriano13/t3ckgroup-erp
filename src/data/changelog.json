@@ -1,6 +1,93 @@
 [
     {
         "date": "2026-12-23",
+        "time": "08:04",
+        "title": "The SOR layout preview is gone (Staging)",
+        "version": "1.97.0",
+        "env": "staging",
+        "changes": [
+            "Staging only: the Layout preview bar at the bottom of the SOR window is gone. Every SOR opens in the Summary · two columns layout, the one production already uses.",
+            "Staging checks no longer start failing on January 1, when the layout preview passed its end date."
+        ]
+    },
+    {
+        "date": "2026-12-22",
+        "time": "22:26",
+        "title": "Full leave details for approvers, and fewer approval notices",
+        "version": "1.96.0",
+        "changes": [
+            "Department heads and HR now see the whole request before approving leave, Offset, overtime or undertime: each day and its times, the reason, the attached files, and for SIL and Offset the balance before and after.",
+            "Each approver now gets one notice per time off request. Before, everyone in HR's Time off team was told when the request was filed and again when the head answered. The head is told at their step, and HR when it reaches HR."
+        ]
+    },
+    {
+        "date": "2026-12-22",
+        "time": "21:14",
+        "title": "Short deliveries keep what's still owed",
+        "version": "1.95.0",
+        "modules": [
+            "purchasing"
+        ],
+        "changes": [
+            "When the Warehouse records that fewer items arrived than the slip says, the PO line now shows the missing items as still to deliver. Before, it showed nothing left, and a slip for the missing items got an over-claim warning.",
+            "A line the Warehouse rated NA and Technical then passed as good now counts as delivered, the same as in Order Monitoring."
+        ]
+    },
+    {
+        "date": "2026-12-22",
+        "time": "21:41",
+        "title": "A slow server no longer signs you out",
+        "version": "1.93.0",
+        "changes": [
+            "When the server is slow or out of reach, you stay signed in. Before, the portal could sign active staff out and say their account was not active.",
+            "If the portal can't load your profile yet, it says it can't reach the server, keeps trying by itself, and has a Try again button.",
+            "Signing in while the server is slow now says to check your connection and try again, instead of \"not active\"."
+        ]
+    },
+    {
+        "date": "2026-12-22",
+        "time": "21:45",
+        "title": "Waiting on you counts every waiting task",
+        "version": "1.92.0",
+        "changes": [
+            "Heads: \"Waiting on you\" on the Dashboard now counts every task waiting for your grade, from any month and from anyone who reports to you. Before, it counted only the picked month and your own department, so it could show 0 while Needs me today showed tasks to grade.",
+            "HR: \"Waiting on HR\" now counts every graded task waiting to be verified, from any month. Before, it counted only the picked month."
+        ]
+    },
+    {
+        "date": "2026-12-22",
+        "time": "21:15",
+        "title": "SOR numbers on the Commission screens",
+        "version": "1.91.0",
+        "changes": [
+            "Every deal on the Commission Dashboard, the deal details window, the calculator's SOR picker and the CSV download now shows its SOR number. Before, most deals showed no number or an old S0 number.",
+            "The CSV download keeps the old S0 number in its own column, next to the SOR number."
+        ]
+    },
+    {
+        "date": "2026-12-22",
+        "time": "16:41",
+        "title": "Saves go out once",
+        "version": "1.90.0",
+        "changes": [
+            "When the server is slow, a save is no longer sent a second or third time. Before, a slow save could make a duplicate leave request, sign-off or log.",
+            "If a save takes too long, the message now says it may still have gone through, so you can refresh and check before trying again."
+        ]
+    },
+    {
+        "date": "2026-12-22",
+        "time": "16:29",
+        "title": "Needs me today, and a clearer task summary",
+        "version": "1.89.0",
+        "changes": [
+            "The Dashboard now opens with \"Needs me today\": what waits on you (tasks to grade, time off to approve, IPAS to sign or pay, memos to sign and more), each one tap from its page.",
+            "The Accomplishment Report summary is one bar and one row of counts that add up to the total. Before, the bar left some tasks out, so its total did not match All tasks.",
+            "Heads: HR verified now counts only tasks HR has verified. Before, it also counted tasks still waiting on HR.",
+            "HR: unsubmitted tasks with an end time still ahead now count as Incomplete. Before, they were counted nowhere."
+        ]
+    },
+    {
+        "date": "2026-12-23",
         "time": "08:35",
         "title": "Pictures on Memos",
         "version": "1.88.0",
