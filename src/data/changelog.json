@@ -1,5 +1,16 @@
 [
     {
+        "date": "2026-12-23",
+        "time": "08:04",
+        "title": "The SOR layout preview is gone (Staging)",
+        "version": "1.97.0",
+        "env": "staging",
+        "changes": [
+            "Staging only: the Layout preview bar at the bottom of the SOR window is gone. Every SOR opens in the Summary · two columns layout, the one production already uses.",
+            "Staging checks no longer start failing on January 1, when the layout preview passed its end date."
+        ]
+    },
+    {
         "date": "2026-12-22",
         "time": "22:26",
         "title": "Full leave details for approvers, and fewer approval notices",
