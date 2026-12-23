@@ -1,6 +1,15 @@
 [
     {
         "date": "2026-12-23",
+        "time": "14:25",
+        "title": "The Create button shows right after an SOR moves",
+        "version": "1.88.3",
+        "changes": [
+            "When an SOR moves to a stage whose task waits for a decision, such as S0 Evaluation, the Skip and Create buttons now show right away for the people who decide. Before, they stayed hidden until the page was reloaded."
+        ]
+    },
+    {
+        "date": "2026-12-23",
         "time": "09:45",
         "title": "Print a Memo with its signatures",
         "version": "1.88.2",
