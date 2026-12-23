@@ -22,6 +22,7 @@ import LeaveCategoriesConfig from "../../components/hr/LeaveCategoriesConfig";
 import MealBreakConfig from "../../components/hr/MealBreakConfig";
 import VenueManager from "../../components/settings/VenueManager";
 import ActivitySettings from "../../components/settings/ActivitySettings";
+import FacilityAreaManager from "../../components/settings/FacilityAreaManager";
 import DayShiftConfig from "../../components/settings/DayShiftConfig";
 import LeadSourceManager from "../../components/settings/LeadSourceManager";
 import EmployeeGroupManager from "../../components/settings/EmployeeGroupManager";
@@ -281,6 +282,7 @@ const TAB_DEFS = [
   { value: "general", group: "Personal", label: "General", isPermitted: () => true, Panel: GeneralPanel },
   { value: "hr", group: "People and schedule", label: "HR & Schedule", isPermitted: (ctx) => ctx.isSuperAdmin || ctx.isHr, Panel: HrPanel },
   { value: "venues", group: "People and schedule", label: "Venues", isPermitted: (ctx) => ctx.isSuperAdmin || ctx.isHr, Panel: VenueManager },
+  { value: "facilities", group: "People and schedule", label: "Facilities", isPermitted: (ctx) => ctx.isSuperAdmin || ctx.isHr, Panel: FacilityAreaManager },
   { value: "activities", group: "People and schedule", label: "Activities", isPermitted: (ctx) => ctx.isSuperAdmin || ctx.isHr, Panel: ActivitySettings },
   { value: "sales", group: "Sales and purchasing", label: "Sales Configuration", isPermitted: (ctx) => ctx.isSuperAdmin, Panel: SalesPanel },
   { value: "purchasing", group: "Sales and purchasing", label: "Purchasing", isPermitted: (ctx) => canReadIpas(ctx), Panel: PurchasingPanel },

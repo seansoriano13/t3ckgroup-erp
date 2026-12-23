@@ -1,4 +1,4 @@
-import { Briefcase, Bug, Clock, Landmark, ListCheck, Shield, ShoppingBag, ShoppingCart, Truck, Users, Workflow } from "lucide-react";
+import { Briefcase, Bug, Clock, Landmark, ListCheck, Shield, ShoppingBag, ShoppingCart, SprayCan, Truck, Users, Workflow } from "lucide-react";
 
 import { ACCESS_SWITCHES } from "../../constants/accessSwitches";
 
@@ -15,6 +15,7 @@ export const STARTING_GROUPS = {
   finance: { icon: Landmark, description: "Read every IPAS, record payments and charges, see bank details", tint: "bg-blue-3 text-blue-10" },
   logistics: { icon: Truck, description: "Read every IPAS, set its status and Direct delivery (no bank details)", tint: "bg-green-3 text-green-10" },
   task_flow: { icon: ListCheck, description: "Enable task logging and monitoring", tint: "bg-fuchsia-100 text-fuchsia-600" },
+  facilities: { icon: SprayCan, description: "Tick areas clean on the Facilities page", tint: "bg-green-3 text-green-10" },
 };
 
 /** The order the cards are listed in; groups made on screen follow, by name. */
