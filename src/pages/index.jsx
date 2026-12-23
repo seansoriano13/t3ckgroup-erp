@@ -34,7 +34,7 @@ export default function Dashboard() {
   const { data: opportunities = [] } = useQuery({
     queryKey: ["opportunities"],
     queryFn: () => opportunityService.getOpportunities(),
-    enabled: ctx.hasSalesFlow || isPrivileged,
+    enabled: ctx.canViewSales || isPrivileged,
   });
 
   // --- GLOBAL RANGE SELECTION ---
