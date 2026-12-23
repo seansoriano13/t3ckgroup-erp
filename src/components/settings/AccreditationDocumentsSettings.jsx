@@ -11,6 +11,8 @@ import { SelectField } from "../ui/SelectField";
 import PageLoading from "../ui/PageLoading";
 import QueryError from "../ui/QueryError";
 import StatusBadge from "../StatusBadge";
+import { Tooltip } from "../ui/Tooltip";
+import WhyMark from "../accreditation/WhyMark";
 import EditValueDialog from "../ipas/EditValueDialog";
 import { accreditationKeys } from "../accreditation/accreditationKeys";
 import { ACCREDITATION_GROUPS, APPLICANT_KINDS, APPLICANT_KIND_LABELS } from "../../constants/accreditation";
@@ -97,13 +99,19 @@ export default function AccreditationDocumentsSettings({ isSuperAdmin = false })
 
   return (
     <div className="space-y-4" data-testid="accreditation-documents-settings">
-      <TabGroup
-        variant="pill"
-        size="sm"
-        activeTab={group}
-        onChange={setGroup}
-        tabs={ACCREDITATION_GROUPS.map((g) => ({ value: g.no, label: g.short }))}
-      />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <TabGroup
+          variant="pill"
+          size="sm"
+          activeTab={group}
+          onChange={setGroup}
+          tabs={ACCREDITATION_GROUPS.map((g) => ({ value: g.no, label: g.short }))}
+        />
+        <WhyMark
+          label="Retiring"
+          why="A retired paper is no longer asked for. Submitted applications keep the papers they were asked for. Papers are never deleted."
+        />
+      </div>
 
       <form
         className="flex items-center gap-2 max-md:flex-wrap"
@@ -211,10 +219,8 @@ export default function AccreditationDocumentsSettings({ isSuperAdmin = false })
                   </span>
                 ))}
                 {/* The reason is on the wrapper: a disabled picker shows no hover text of its own. */}
-                <span
-                  className="flex items-center gap-1.5 text-xs text-muted-foreground"
-                  title={isSuperAdmin ? undefined : GROUP_LOCK_WHY}
-                >
+                <Tooltip content={isSuperAdmin ? undefined : GROUP_LOCK_WHY}>
+                <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
                   Group
                   <SelectField
                     size="sm"
@@ -226,6 +232,7 @@ export default function AccreditationDocumentsSettings({ isSuperAdmin = false })
                     aria-label={`${type.label}: group`}
                   />
                 </span>
+                </Tooltip>
                 <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
                   Has expiry date
                   <Switch
@@ -241,11 +248,6 @@ export default function AccreditationDocumentsSettings({ isSuperAdmin = false })
           ))}
         </ul>
       )}
-
-      <p className="text-xs text-muted-foreground">
-        A retired paper is no longer asked for. Submitted applications keep the papers they were asked for. Papers are
-        never deleted.
-      </p>
 
       <EditValueDialog
         open={renaming !== null}

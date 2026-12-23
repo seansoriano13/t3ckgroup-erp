@@ -162,6 +162,23 @@ describe("the supplier page", () => {
     expect(within(alert).getByText("Bank certificate")).toBeInTheDocument()
   })
 
+  it("warns about a missing expiry date beside the paper and before Submit, without blocking", async () => {
+    view.papers[1].file = { name: "permit.pdf", size: 4, uploaded_at: "2027-01-20T02:00:00Z", expiry_date: null }
+    const user = setupUser()
+    await open()
+    expect(within(row("Mayor's Permit")).getByText(/Enter the expiry date of this file/)).toBeInTheDocument()
+    expect(screen.getByRole("status")).toHaveTextContent("Mayor's Permit")
+    await user.click(screen.getByRole("button", { name: "Submit application" }))
+    await waitFor(() => expect(calls.map(([name]) => name)).toContain("submit"))
+  })
+
+  it("says replacing a dated file means entering the date again", async () => {
+    view.papers[1].file = { name: "permit.pdf", size: 4, uploaded_at: "2027-01-20T02:00:00Z", expiry_date: "2028-01-01" }
+    await open()
+    expect(within(row("Mayor's Permit")).getByText("If you replace the file, enter its expiry date again.")).toBeInTheDocument()
+    expect(screen.queryByRole("status")).not.toBeInTheDocument()
+  })
+
   it("is read-only once submitted", async () => {
     view = { ...view, status: "submitted", can_edit: false, papers: view.papers.map((p) => ({ ...p, can_edit: false })) }
     await open()

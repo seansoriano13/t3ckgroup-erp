@@ -78,6 +78,7 @@ export default function AccreditationPapers({ applicationId, status, papers, sum
         title="Needs fix"
         description={flagging ? `The supplier reads this note on their link: ${flagging.label}.` : undefined}
         label="What needs fixing"
+        placeholder={flagging?.group_no === 2 ? "Purchasing and the supplier can read this note." : undefined}
         confirmLabel="Mark Needs fix"
         onConfirm={(note) => {
           const fileId = flagging.file.id;

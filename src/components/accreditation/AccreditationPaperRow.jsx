@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { FileInput } from "@/components/ui/FileInput";
 import { Input } from "@/components/ui/input";
 import { SelectField } from "@/components/ui/SelectField";
+import { Tooltip } from "@/components/ui/Tooltip";
 import {
   ACCREDITATION_ACCEPT,
   ACCREDITATION_RESULTS,
@@ -51,7 +52,9 @@ export default function AccreditationPaperRow({
                 {file?.expiry_date && !mayDate && !removed && <span>{` · expires ${formatDateOnly(file.expiry_date)}`}</span>}
               </>
             ) : (
-              <span title="Only the roles set to open this group see its files.">Hidden</span>
+              <Tooltip content="Only the roles set to open this group see its files.">
+                <span>Hidden</span>
+              </Tooltip>
             )}
           </p>
         </div>

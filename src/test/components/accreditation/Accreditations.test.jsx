@@ -106,6 +106,7 @@ describe("the Accreditations list", () => {
     await user.click(within(dialog).getByRole("button", { name: "Create invite" }))
     expect(await within(dialog).findByDisplayValue(`${window.location.origin}/accreditation#${"c".repeat(64)}`)).toBeInTheDocument()
     expect(calls).toEqual([{ p_kind: "construction_supplier", p_company_name: "Bay Hardware Corp", p_email: "sales@bay.test", p_odoo_supplier_id: 42 }])
+    expect(within(dialog).getByText(/The link is queued to be emailed to sales@bay.test\. You can also copy it/)).toBeInTheDocument()
   })
 
   it("does not offer Invite to someone who may not invite", async () => {
@@ -128,8 +129,52 @@ describe("the accreditation record", () => {
     expect(within(permit).getByText("permit.pdf")).toBeInTheDocument()
     expect(within(permit).getByRole("button", { name: "Open" })).toBeInTheDocument()
     const bank = within(dialog).getByTestId("paper-Bank certificate")
-    expect(within(bank).getByText("Hidden")).toHaveAttribute("title")
+    await setupUser().hover(within(bank).getByText("Hidden"))
+    expect(await screen.findByText("Only the roles set to open this group see its files.")).toBeInTheDocument()
     expect(within(bank).queryByRole("button", { name: "Open" })).not.toBeInTheDocument()
+  })
+
+  it("shows the note of each status move in the history", async () => {
+    db.seed("accreditation_events", {
+      accreditation_id: app.id, actor_kind: "staff", action: "status", from_status: "under_review", to_status: "rejected",
+      note: "Not a registered business", created_at: "2027-01-22T02:00:00.000Z",
+    })
+    const dialog = await record()
+    expect(await within(dialog).findByText("Not a registered business")).toBeInTheDocument()
+  })
+
+  it("lets Purchasing change the Odoo supplier with the supplier search", async () => {
+    stubRpc("accreditation_set_odoo_supplier", (args) => {
+      calls.push(["odoo", args])
+      return { ok: true }
+    })
+    const user = setupUser()
+    const dialog = await record()
+    await within(dialog).findByTestId("paper-Mayor's Permit")
+    await user.click(within(dialog).getByRole("button", { name: /Next move|Your move/ }))
+    await user.click(await screen.findByRole("button", { name: "Change Odoo supplier" }))
+    const ask = await screen.findByRole("dialog", { name: /Change Odoo supplier/ })
+    await user.type(within(ask).getByRole("combobox", { name: "Odoo supplier" }), "Bay")
+    await user.pointer({ keys: "[MouseLeft]", target: await within(ask).findByRole("button", { name: "Bay Hardware Corp" }) })
+    await user.click(within(ask).getByRole("button", { name: "Save" }))
+    await waitFor(() =>
+      expect(calls).toEqual([["odoo", { p_invite_id: app.invite_id, p_odoo_supplier_id: 42, p_supplier_name: "Bay Hardware Corp" }]]),
+    )
+  })
+
+  it("says why an application with every paper OK has not been sent, on a short mark", async () => {
+    db.internal.rowsOf("accreditations")[0].status = "under_review"
+    stubRpc("accreditation_review_summary", () =>
+      db.rows("accreditation_papers").map((paper) => ({ paper_id: paper.id, has_file: true, verdict: "ok" })),
+    )
+    const user = setupUser()
+    const dialog = await record()
+    await within(dialog).findByTestId("paper-Mayor's Permit")
+    await user.click(within(dialog).getByRole("button", { name: /Next move|Your move/ }))
+    const mark = await screen.findByRole("button", { name: "Not sent yet" })
+    expect(screen.queryByText(/Not sent for approval yet/)).not.toBeInTheDocument()
+    await user.hover(mark)
+    expect(await screen.findByText(/Not sent for approval yet/)).toBeInTheDocument()
   })
 
   it("shows the details, the history and the link to copy again", async () => {
@@ -175,6 +220,19 @@ describe("reviewing", () => {
     await user.click(confirm)
     await waitFor(() => expect(calls).toHaveLength(2))
     expect(calls[1][1]).toEqual({ p_file_id: permitFile().id, p_verdict: "needs_fix", p_note: "Expired copy" })
+  })
+
+  it("says who reads the note on a Tax & Financial paper", async () => {
+    access = { invite: false, open: [1, 2, 3], review: [1, 2, 3] }
+    db.internal.rowsOf("accreditation_paper_files").push({
+      ...permitFile(), id: "bank-file", paper_id: db.internal.rowsOf("accreditation_papers")[1].id, file_name: "bank.pdf",
+    })
+    const user = setupUser()
+    const dialog = await record()
+    const bank = await within(dialog).findByTestId("paper-Bank certificate")
+    await user.click(await within(bank).findByRole("button", { name: "Needs fix" }))
+    const ask = await screen.findByRole("dialog", { name: "Needs fix" })
+    expect(within(ask).getByPlaceholderText("Purchasing and the supplier can read this note.")).toBeInTheDocument()
   })
 
   it("shows the verdict, its note and who gave it", async () => {

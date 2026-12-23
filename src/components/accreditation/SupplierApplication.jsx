@@ -132,6 +132,8 @@ export default function SupplierApplication({ token }) {
   const shown = flaggedOnly ? data.papers.filter((p) => notes.has(p.id)) : data.papers;
   const unsent = new Set((review?.flagged ?? []).filter((f) => f.sent === false).map((f) => f.paper_id));
   const canSend = data.can_edit || flaggedOnly;
+  // A warning only: submitting is not blocked, and the certificate then runs for a year at most.
+  const undated = shown.filter((p) => p.expires && p.can_edit && !unsent.has(p.id) && p.file && !p.file.expiry_date);
 
   return (
     <Frame>
@@ -241,6 +243,16 @@ export default function SupplierApplication({ token }) {
                   ))}
                 </ul>
               )}
+            </div>
+          )}
+          {undated.length > 0 && (
+            <div role="status" className="rounded-xl border border-border bg-card p-3 text-sm text-foreground">
+              <p className="font-semibold">These papers have no expiry date. You can still send, but please check them.</p>
+              <ul className="mt-1 list-disc pl-5">
+                {undated.map((p) => (
+                  <li key={p.id}>{p.label}</li>
+                ))}
+              </ul>
             </div>
           )}
           <Button type="button" className="w-full" disabled={submit.isPending} onClick={() => submit.mutate()}>

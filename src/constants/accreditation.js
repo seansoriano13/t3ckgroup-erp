@@ -67,6 +67,15 @@ export const ACCREDITATION_STATUS_THEMES = {
   rejected: STATUS_THEME.RED,
   expired: STATUS_THEME.RED,
 };
+/**
+ * The state word and colour of an application (`{ status, invite }`). A cancelled invite reads
+ * Cancelled, whatever status its application was left in.
+ */
+export const accreditationState = ({ status, invite }) =>
+  invite?.cancelled_at
+    ? { label: "Cancelled", theme: STATUS_THEME.GREY }
+    : { label: ACCREDITATION_STATUS_LABELS[status], theme: ACCREDITATION_STATUS_THEMES[status] };
+
 /** The list's Closed tab; every other status is Open. */
 export const ACCREDITATION_CLOSED_STATUSES = ["approved", "rejected", "expired"];
 
@@ -75,6 +84,11 @@ export const ACCREDITATION_GROUPS = [
   { no: 2, label: "Tax & Financial Documents", short: "Tax & Financial" },
   { no: 3, label: "Company Profile, Capabilities & Compliance", short: "Company Profile" },
 ];
+
+/** The groups whose files the viewer may open. An approver who is asked opens every group. */
+export const viewerOpenGroups = (access, asked) => (asked ? ACCREDITATION_GROUPS.map((g) => g.no) : (access?.open ?? []));
+
+export const validEmail = (email) => /^[^@\s]+@[^@\s]+$/.test(email.trim());
 
 /**
  * The company details the applicant fills in. Mirrors _accreditation_detail_fields() in the database.

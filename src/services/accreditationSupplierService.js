@@ -21,6 +21,7 @@ const MESSAGES = {
   rate_limited: "Too many tries. Please wait a minute, then try again.",
   not_editable: "This application can no longer be changed here.",
   bad_file: "That file was not accepted. Use a PDF, JPG or PNG up to 10 MB.",
+  too_many_uploads: "Too many uploads were started and not finished. Please try again in two days.",
   missing: "Some required papers are still missing.",
   not_approved: "There is no certificate to show for this application.",
   failed: "Something went wrong. Please try again.",

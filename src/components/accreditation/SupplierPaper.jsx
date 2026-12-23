@@ -74,6 +74,13 @@ export default function SupplierPaper({ token, paper, note, dateLocked = false, 
           </Button>
         )}
       </div>
+      {paper.expires && file && !dateLocked && paper.can_edit && (
+        <p className={`text-xs ${file.expiry_date ? "text-muted-foreground" : "font-semibold text-destructive"}`}>
+          {file.expiry_date
+            ? "If you replace the file, enter its expiry date again."
+            : "Enter the expiry date of this file. A replaced file needs its date entered again."}
+        </p>
+      )}
       {paper.expires && file && (
         <Input
           type="date"

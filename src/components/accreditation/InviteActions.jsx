@@ -15,7 +15,7 @@ const REFUSALS = {
 };
 
 /** Resend and Cancel for one invite (#1555). The database decides who may, and refuses a second email. */
-export default function InviteActions({ accreditationId, invite }) {
+export default function InviteActions({ accreditationId, invite, status }) {
   const queryClient = useQueryClient();
   const [confirming, setConfirming] = useState(false);
   const run = (action, done) => ({
@@ -45,7 +45,9 @@ export default function InviteActions({ accreditationId, invite }) {
         open={confirming}
         onOpenChange={setConfirming}
         title="Cancel this invite?"
-        description={`The link sent to ${invite.email} stops working at once. This cannot be undone; you can invite the supplier again.`}
+        description={`The link sent to ${invite.email} stops working at once.${
+          status === "approved" ? " It also removes Accredited and the certificate." : ""
+        } This cannot be undone; you can invite the supplier again.`}
         confirmLabel="Cancel invite"
         cancelLabel="Keep it"
         tone="destructive"

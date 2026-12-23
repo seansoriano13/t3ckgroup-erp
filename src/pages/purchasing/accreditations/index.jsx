@@ -25,6 +25,7 @@ import {
   ACCREDITATION_STATUS_LABELS,
   APPLICANT_KINDS,
   APPLICANT_KIND_LABELS,
+  accreditationState,
 } from "@/constants/accreditation";
 import { useAuth } from "@/context/AuthContext";
 import { usePaging } from "@/hooks/usePaging";
@@ -111,7 +112,7 @@ function AccreditationList() {
         r.invite?.creator?.name ?? "",
         r.submitted_at ? listDate(r.submitted_at) : "",
         r.invite?.first_opened_at ? listDate(r.invite.first_opened_at) : "Never opened",
-        r.invite?.cancelled_at ? "Cancelled" : ACCREDITATION_STATUS_LABELS[r.status],
+        accreditationState(r).label,
       ]),
     [sorted],
   );
@@ -203,10 +204,11 @@ function AccreditationList() {
           />
         )}
         {!isError && sorted.length > 0 && (
-          <>
-            <Table tableId="accreditations" stackOnPhone>
+          // No overflow-hidden here: the table's "Reset columns" sits just above this card (as on the IPAS list).
+          <div className="rounded-xl border border-border bg-card [&_thead_tr]:rounded-t-xl [&_th:first-child]:rounded-tl-xl [&_th:last-child]:rounded-tr-xl">
+            <Table tableId="accreditations" resetAbove stackOnPhone>
               <TableHeader>
-                <TableRow>
+                <TableRow className="bg-muted/40 hover:bg-muted/40">
                   {HEADINGS.map((h) => (
                     <SortHead key={h.key} phone={h.phone} sortKey={h.key} sort={sort} onSort={toggle} className={`${HEAD} ${h.className ?? ""}`}>
                       {h.label}
@@ -221,7 +223,7 @@ function AccreditationList() {
               </TableBody>
             </Table>
             <TablePager {...paging} noun="applications" />
-          </>
+          </div>
         )}
       </PageShell>
       <NewInviteDialog open={inviting} onOpenChange={setInviting} />

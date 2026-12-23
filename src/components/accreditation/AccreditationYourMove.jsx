@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, X } from "lucide-react";
 import toast from "react-hot-toast";
 
-import ReasonDialog from "@/components/accreditation/ReasonDialog";
+import RejectDialog from "@/components/accreditation/RejectDialog";
 import ApprovalYourMove from "@/components/approval/ApprovalYourMove";
 import { refreshAfterAnswer } from "@/components/approval/afterAnswer";
 import { approvalService } from "@/services/approvalService";
@@ -45,14 +45,9 @@ export default function AccreditationYourMove({ id }) {
         movesAt={movesAt}
         answerWord={{ approved: "Approved", declined: "Rejected" }}
       />
-      <ReasonDialog
+      <RejectDialog
         open={rejecting}
         onOpenChange={setRejecting}
-        title="Reject this application?"
-        description="The supplier reads the reason on their link. This cannot be undone."
-        label="Reason"
-        confirmLabel="Reject"
-        tone="destructive"
         onConfirm={(reason) => answer.mutate({ verdict: "declined", reason })}
       />
     </>

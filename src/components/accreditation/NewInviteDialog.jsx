@@ -9,7 +9,7 @@ import { FieldBox } from "@/components/ui/FieldBox";
 import { Input } from "@/components/ui/input";
 import ModalShell from "@/components/ui/ModalShell";
 import { SelectField } from "@/components/ui/SelectField";
-import { APPLICANT_KINDS, APPLICANT_KIND_LABELS } from "@/constants/accreditation";
+import { APPLICANT_KINDS, APPLICANT_KIND_LABELS, validEmail } from "@/constants/accreditation";
 import { accreditationService } from "@/services/accreditationService";
 
 const EMPTY = { kind: "supplier", companyName: "", email: "", odooSupplierId: null };
@@ -27,7 +27,7 @@ export default function NewInviteDialog({ open, onOpenChange }) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: accreditationKeys.list }),
   });
   const set = (patch) => setForm((prev) => ({ ...prev, ...patch }));
-  const ready = form.companyName.trim() !== "" && /^[^@\s]+@[^@\s]+$/.test(form.email.trim());
+  const ready = form.companyName.trim() !== "" && validEmail(form.email);
 
   const change = (next) => {
     if (!next) {
@@ -56,8 +56,8 @@ export default function NewInviteDialog({ open, onOpenChange }) {
       {create.data ? (
         <div className="space-y-3">
           <p className="text-sm text-muted-foreground">
-            Invite made for {form.companyName}. No email is sent yet: copy the link and send it yourself. It opens
-            without a login, so send it only to the supplier.
+            Invite made for {form.companyName}. The link is queued to be emailed to {form.email.trim()}. You can also
+            copy it and send it yourself. It opens without a login, so send it only to the supplier.
           </p>
           <InviteLinkField token={create.data.token} />
         </div>

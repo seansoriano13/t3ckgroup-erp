@@ -8,9 +8,9 @@ import { cn } from "@/lib/utils";
  * `reference` is the number ("TG03_0007") or a word ("Direct"); `mono` (default
  * true) sets it in mono, pass false for a word. `badge` is `{ label, theme?,
  * status? }` for StatusBadge. `line` is the one quiet line (who prepared it and
- * when). `after` is a node beside the badge, for a second mark that is not the record's own state.
+ * when).
  */
-export default function RecordHeader({ reference, name, badge, after, line, mono = true, className }) {
+export default function RecordHeader({ reference, name, badge, line, mono = true, className }) {
   return (
     <header className={cn("space-y-1 laptop:space-y-0.5", className)}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -20,7 +20,6 @@ export default function RecordHeader({ reference, name, badge, after, line, mono
           {name && <span>{name}</span>}
         </h2>
         {badge && <StatusBadge label={badge.label} theme={badge.theme} status={badge.status} />}
-        {after}
       </div>
       {line && <p className="text-[13px] text-muted-foreground">{line}</p>}
     </header>

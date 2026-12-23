@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 
-import ReasonDialog from "@/components/accreditation/ReasonDialog";
+import RejectDialog from "@/components/accreditation/RejectDialog";
 import { Button } from "@/components/ui/button";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { accreditationService as service } from "@/services/accreditationService";
 
 /** The reviewer's moves on the whole application: send it back, or reject it (#1549). */
@@ -21,11 +22,14 @@ export default function AccreditationActions({ id, status, hasNeedsFix, onChange
   return (
     <div className="space-y-2">
       {status === "under_review" && (
-        <span className="block" title={hasNeedsFix ? undefined : "Mark a paper Needs fix first."}>
-          <Button type="button" className="w-full" disabled={!hasNeedsFix || run.isPending} onClick={() => setAsking("return")}>
-            Send back to supplier
-          </Button>
-        </span>
+        // The reason is on the wrapper: a disabled button shows no hover text of its own.
+        <Tooltip content={hasNeedsFix ? undefined : "Mark a paper Needs fix first."}>
+          <span className="block">
+            <Button type="button" className="w-full" disabled={!hasNeedsFix || run.isPending} onClick={() => setAsking("return")}>
+              Send back to supplier
+            </Button>
+          </span>
+        </Tooltip>
       )}
       <Button type="button" variant="outline" className="w-full" disabled={run.isPending} onClick={() => setAsking("reject")}>
         Reject application
@@ -43,14 +47,9 @@ export default function AccreditationActions({ id, status, hasNeedsFix, onChange
         confirmLabel="Send back"
         onConfirm={() => run.mutate(() => service.sendBack(id))}
       />
-      <ReasonDialog
+      <RejectDialog
         open={asking === "reject"}
         onOpenChange={(open) => !open && setAsking(null)}
-        title="Reject this application?"
-        description="The supplier reads the reason on their link. This cannot be undone."
-        label="Reason"
-        confirmLabel="Reject"
-        tone="destructive"
         onConfirm={(reason) => run.mutate(() => service.reject(id, reason))}
       />
     </div>

@@ -63,7 +63,7 @@ function renderDetail(id) {
 
 const record = () => screen.findByRole("dialog", { name: /TGIPAS_050/ });
 
-describe("the accreditation badge on the IPAS record", () => {
+describe("the accreditation pill on the IPAS record", () => {
   let asked;
   const answer = (badge) => stubRpc("accreditation_ipas_badge", (args) => (asked.push(args), badge));
 
@@ -95,6 +95,16 @@ describe("the accreditation badge on the IPAS record", () => {
     await user.hover(badge);
     expect(await screen.findByText(reason)).toBeInTheDocument();
   });
+
+  it("says on hover that a renewal is being checked", async () => {
+    const row = ipasRow()
+    answer({ state: "expired", renewing: true, valid_until: "2026-10-01", accreditation_id: null })
+    const user = setupUser()
+    renderDetail(row.id)
+
+    await user.hover(await within(await record()).findByText("Expired"))
+    expect(await screen.findByText(/A renewal is being checked/)).toBeInTheDocument()
+  })
 
   it("opens the accreditation record for a reader, and Close there returns to the IPAS", async () => {
     const row = ipasRow();

@@ -4,7 +4,7 @@ import AccreditationPapers from "@/components/accreditation/AccreditationPapers"
 import { accreditationKeys } from "@/components/accreditation/accreditationKeys";
 import { useRecordApproval } from "@/components/approval/useRecordApproval";
 import { DetailRow, DetailSection } from "@/components/ui/DetailParts";
-import { ACCREDITATION_GROUPS, APPLICANT_KIND_LABELS } from "@/constants/accreditation";
+import { APPLICANT_KIND_LABELS, viewerOpenGroups } from "@/constants/accreditation";
 import { accreditationService } from "@/services/accreditationService";
 
 /**
@@ -34,7 +34,7 @@ export function AccreditationSlot({ item }) {
         status={app.status}
         papers={app.papers}
         summary={new Map((summary.data ?? []).map((s) => [s.paper_id, s]))}
-        openGroups={askedStep ? ACCREDITATION_GROUPS.map((g) => g.no) : (access.data?.open ?? [])}
+        openGroups={viewerOpenGroups(access.data, askedStep)}
         reviewGroups={[]}
         onChanged={() => {}}
       />

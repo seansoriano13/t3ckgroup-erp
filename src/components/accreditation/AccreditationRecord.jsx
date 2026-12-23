@@ -7,6 +7,8 @@ import CertificateButton from "@/components/accreditation/CertificateButton";
 import InviteActions from "@/components/accreditation/InviteActions";
 import InviteLinkField from "@/components/accreditation/InviteLinkField";
 import NoReplyFlag from "@/components/accreditation/NoReplyFlag";
+import OdooSupplierLink from "@/components/accreditation/OdooSupplierLink";
+import WhyMark from "@/components/accreditation/WhyMark";
 import { accreditationKeys } from "@/components/accreditation/accreditationKeys";
 import { useRecordApproval } from "@/components/approval/useRecordApproval";
 import PropertyPills from "@/components/record/PropertyPills";
@@ -16,14 +18,15 @@ import ModalShell from "@/components/ui/ModalShell";
 import PageLoading from "@/components/ui/PageLoading";
 import QueryError from "@/components/ui/QueryError";
 import RecordNotFound from "@/components/ui/RecordNotFound";
+import { Tooltip } from "@/components/ui/Tooltip";
 import {
   ACCREDITATION_DETAIL_FIELDS,
   ACCREDITATION_GROUPS,
   ACCREDITATION_STATUS_LABELS,
-  ACCREDITATION_STATUS_THEMES,
   APPLICANT_KIND_LABELS,
+  accreditationState,
+  viewerOpenGroups,
 } from "@/constants/accreditation";
-import { STATUS_THEME } from "@/constants/statusTheme";
 import { accreditationService } from "@/services/accreditationService";
 import { formatDate, formatDateOnly } from "@/utils/formatDate";
 
@@ -36,6 +39,7 @@ const NEXT = {
   expired: "Waiting for the supplier to renew",
 };
 
+/** Who did what. A status line's note (reason, return note, certificate, expiry) is shown under it. */
 const historyLine = (event) => {
   const who = event.actor?.name ?? (event.actor_kind === "system" ? "System" : "Supplier");
   if (event.action === "status") {
@@ -76,8 +80,7 @@ export default function AccreditationRecord({ id, onClose }) {
   const reload = () => queryClient.invalidateQueries({ queryKey: accreditationKeys.list });
   const answers = new Map((summary ?? []).map((s) => [s.paper_id, s]));
 
-  // An approver opens every group of the application they are asked about.
-  const openGroups = askedStep ? ACCREDITATION_GROUPS.map((g) => g.no) : (access?.open ?? []);
+  const openGroups = viewerOpenGroups(access, askedStep);
   const bankHidden = access && !openGroups.includes(2);
   const cancelled = Boolean(app?.invite?.cancelled_at);
   // Nothing is reviewed once the invite is cancelled.
@@ -104,23 +107,22 @@ export default function AccreditationRecord({ id, onClose }) {
         <div className="space-y-6 pb-2">
           <RecordHeader
             name={app.invite?.company_name}
-            badge={
-              cancelled
-                ? { label: "Cancelled", theme: STATUS_THEME.GREY }
-                : { label: ACCREDITATION_STATUS_LABELS[app.status], theme: ACCREDITATION_STATUS_THEMES[app.status] }
-            }
+            badge={accreditationState(app)}
             line={`Invited ${formatDate(app.invite?.created_at)}${app.invite?.creator?.name ? ` by ${app.invite.creator.name}` : ""}`}
           />
           <RecordWithRail
             status={next}
             mine={Boolean(askedStep) || (reviewGroups.length > 0 && (app.status === "submitted" || app.status === "under_review"))}
             rail={
-              <div className="space-y-3 rounded-xl border border-border bg-card p-4">
+              <div className="space-y-3">
+                {decided && !cancelled && <AccreditationYourMove id={id} />}
+                <div className="space-y-3 rounded-xl border border-border bg-card p-4">
                 <p className="text-sm font-bold text-foreground">{next}</p>
                 {held && (
-                  <p className="text-xs text-muted-foreground">
-                    Not sent for approval yet: a paper is still marked Needs fix, or a required paper has expired.
-                  </p>
+                  <WhyMark
+                    label="Not sent yet"
+                    why="Not sent for approval yet: a paper is still marked Needs fix, or a required paper has expired."
+                  />
                 )}
                 {app.status === "for_approval" && !cancelled && hasApprover === false && (
                   <p role="status" className="text-xs font-semibold text-destructive">
@@ -149,13 +151,14 @@ export default function AccreditationRecord({ id, onClose }) {
                 {access?.invite && !cancelled && (
                   <>
                     <InviteLinkField token={token} />
-                    <InviteActions accreditationId={id} invite={app.invite} />
+                    <OdooSupplierLink accreditationId={id} invite={app.invite} />
+                    <InviteActions accreditationId={id} invite={app.invite} status={app.status} />
                   </>
                 )}
+                </div>
               </div>
             }
           >
-            {decided && !cancelled && <AccreditationYourMove id={id} />}
             {reviewGroups.length > 0 && <NoReplyFlag application={app} />}
 
             <PropertyPills
@@ -181,7 +184,9 @@ export default function AccreditationRecord({ id, onClose }) {
                     <dt className="text-xs text-muted-foreground">{field.label}</dt>
                     <dd className="break-words text-sm text-foreground">
                       {field.bank && bankHidden ? (
-                        <span title="Only the roles set to open Tax & Financial Documents see bank details.">Hidden</span>
+                        <Tooltip content="Only the roles set to open Tax & Financial Documents see bank details.">
+                          <span>Hidden</span>
+                        </Tooltip>
                       ) : (
                         app.details[field.key] || "—"
                       )}
@@ -208,6 +213,7 @@ export default function AccreditationRecord({ id, onClose }) {
                   <li key={event.id} className="text-xs text-muted-foreground">
                     <span className="text-foreground">{historyLine(event)}</span>
                     {event.created_at && ` · ${formatDate(event.created_at)}`}
+                    {event.action === "status" && event.note && <span className="block break-words">{event.note}</span>}
                   </li>
                 ))}
               </ul>

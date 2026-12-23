@@ -1,4 +1,5 @@
 import StatusBadge from "@/components/StatusBadge";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { STATUS_THEME } from "@/constants/statusTheme";
 import { manilaToday } from "@/lib/manilaDate";
 import { daysBetweenManila } from "@/utils/orderStanding";
@@ -14,10 +15,10 @@ export default function NoReplyFlag({ application }) {
   if (status !== "returned" || !since || invite?.cancelled_at) return null;
   if (daysBetweenManila(since, manilaToday()) < DAYS) return null;
   return (
-    <StatusBadge
-      label={`No reply for ${DAYS} days`}
-      theme={STATUS_THEME.AMBER}
-      title={`Returned ${DAYS} days ago or more and not re-sent. Nothing closes on its own.`}
-    />
+    <Tooltip content={`Returned ${DAYS} days ago or more and not re-sent. Nothing closes on its own.`}>
+      <span className="inline-flex">
+        <StatusBadge label={`No reply for ${DAYS} days`} theme={STATUS_THEME.AMBER} />
+      </span>
+    </Tooltip>
   );
 }

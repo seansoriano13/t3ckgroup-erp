@@ -4,7 +4,7 @@ import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import { Textarea } from "@/components/ui/textarea";
 
 /** A confirmation that cannot go ahead without a written reason. */
-export default function ReasonDialog({ open, onOpenChange, title, description, label, confirmLabel, tone, onConfirm }) {
+export default function ReasonDialog({ open, onOpenChange, title, description, label, placeholder, confirmLabel, tone, onConfirm }) {
   const [text, setText] = useState("");
   const change = (next) => {
     if (!next) setText("");
@@ -21,7 +21,7 @@ export default function ReasonDialog({ open, onOpenChange, title, description, l
       confirmDisabled={!text.trim()}
       onConfirm={() => onConfirm(text.trim())}
     >
-      <Textarea label={label} maxLength={500} value={text} onChange={(e) => setText(e.target.value)} />
+      <Textarea label={label} placeholder={placeholder} maxLength={500} value={text} onChange={(e) => setText(e.target.value)} />
     </ConfirmDialog>
   );
 }

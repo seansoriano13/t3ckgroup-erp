@@ -148,8 +148,21 @@ describe("resend and cancel on the record", () => {
     await user.click(await screen.findByRole("button", { name: "Cancel invite" }))
     expect(calls).toEqual([])
     const confirm = await screen.findByRole("dialog", { name: "Cancel this invite?" })
+    expect(confirm).not.toHaveTextContent("certificate")
     await user.click(within(confirm).getByRole("button", { name: "Cancel invite" }))
     await waitFor(() => expect(calls).toEqual([["cancel", { p_invite_id: harbor.invite_id }]]))
+  })
+
+  it("says cancelling an Approved application also removes Accredited and the certificate", async () => {
+    db.internal.rowsOf("accreditations").find((row) => row.id === harbor.id).status = "approved"
+    const user = setupUser()
+    open(`/purchasing/accreditations/${harbor.id}`)
+    const dialog = await screen.findByRole("dialog")
+    await user.click(await within(dialog).findByRole("button", { name: /Next move|Your move/ }))
+    await user.click(await screen.findByRole("button", { name: "Cancel invite" }))
+    expect(await screen.findByRole("dialog", { name: "Cancel this invite?" })).toHaveTextContent(
+      "It also removes Accredited and the certificate.",
+    )
   })
 
   it("offers neither for a cancelled invite", async () => {

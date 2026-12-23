@@ -9,12 +9,11 @@ import ModalShell from "@/components/ui/ModalShell";
 import PageLoading from "@/components/ui/PageLoading";
 import QueryError from "@/components/ui/QueryError";
 import { SelectField } from "@/components/ui/SelectField";
-import { APPLICANT_KINDS, APPLICANT_KIND_LABELS } from "@/constants/accreditation";
+import { APPLICANT_KINDS, APPLICANT_KIND_LABELS, validEmail } from "@/constants/accreditation";
 import { accreditationService } from "@/services/accreditationService";
 
 const KIND_OPTIONS = APPLICANT_KINDS.map((value) => ({ value, label: APPLICANT_KIND_LABELS[value] }));
 const EMPTY_ROW = { picked: false, email: "", kind: "supplier" };
-const validEmail = (email) => /^[^@\s]+@[^@\s]+$/.test(email.trim());
 
 /** The body mounts with the dialog, so each opening reads the list afresh. */
 function BatchForm({ onClose }) {
@@ -62,7 +61,7 @@ function BatchForm({ onClose }) {
       {send.data ? (
         <div className="space-y-2 text-sm">
           <p className="text-foreground">
-            {made} {made === 1 ? "invite" : "invites"} made. Each has its invite email queued.
+            {made} {made === 1 ? "invite" : "invites"} made. Each link is queued to be emailed, and can also be copied from its record.
           </p>
           {send.data.skipped.length > 0 && (
             <div className="text-muted-foreground">

@@ -982,9 +982,10 @@ planned online store. Not a supplier.
 _Avoid_: Reseller, Partner, Customer (alone)
 
 **Accreditation Status**:
-Where an Accreditation stands: Submitted, Under Review, Returned (the applicant
-must fix and send again), For Approval, Approved, Rejected, or Expired (a required
-document passed its expiry date).
+Where an Accreditation stands: Draft (invited, not yet submitted), Submitted, Under
+Review, Returned (the applicant must fix and send again), For Approval, Approved,
+Rejected, or Expired (a required document passed its expiry date). One whose invite
+was cancelled reads Cancelled.
 _Avoid_: In Progress, For Review, Pending
 
 **Accreditation Document**:

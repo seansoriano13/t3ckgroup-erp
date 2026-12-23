@@ -111,6 +111,16 @@ export const accreditationService = {
     await read(supabase.rpc("accreditation_staff_add_file", { p_paper_id: paperId, p_path: path, p_file_name: file.name }));
   },
 
+  /** `{ ok, reason }`: picks or changes the invite's Odoo supplier. */
+  setOdooSupplier: (inviteId, supplier) =>
+    read(
+      supabase.rpc("accreditation_set_odoo_supplier", {
+        p_invite_id: inviteId,
+        p_odoo_supplier_id: supplier.id,
+        p_supplier_name: supplier.name,
+      }),
+    ),
+
   inviteToken: (inviteId) => read(supabase.rpc("accreditation_invite_token", { p_invite_id: inviteId })),
 
   /** `{ ok, reason }`: the link stops working at once. */
