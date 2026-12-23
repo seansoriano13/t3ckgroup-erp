@@ -4129,12 +4129,8 @@ create policy "commission_departments_write" on public."commission_departments"
   as permissive
   for all
   to authenticated
-  using ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND e.is_super_admin))))
-  with check ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND e.is_super_admin))));
+  using (( SELECT is_super_admin() AS is_super_admin))
+  with check (( SELECT is_super_admin() AS is_super_admin));
 create policy "commission_positions_read" on public."commission_positions"
   as permissive
   for select
@@ -4144,12 +4140,8 @@ create policy "commission_positions_write" on public."commission_positions"
   as permissive
   for all
   to authenticated
-  using ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND e.is_super_admin))))
-  with check ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND e.is_super_admin))));
+  using (( SELECT is_super_admin() AS is_super_admin))
+  with check (( SELECT is_super_admin() AS is_super_admin));
 create policy "commission_rates_read" on public."commission_rates"
   as permissive
   for select
@@ -4159,12 +4151,8 @@ create policy "commission_rates_write" on public."commission_rates"
   as permissive
   for all
   to authenticated
-  using ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND e.is_super_admin))))
-  with check ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND e.is_super_admin))));
+  using (( SELECT is_super_admin() AS is_super_admin))
+  with check (( SELECT is_super_admin() AS is_super_admin));
 create policy "commission_splits_read" on public."commission_splits"
   as permissive
   for select
@@ -4174,14 +4162,10 @@ create policy "commission_splits_write" on public."commission_splits"
   as permissive
   for all
   to authenticated
-  using (((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND e.is_super_admin))) OR (EXISTS ( SELECT 1
+  using ((( SELECT is_super_admin() AS is_super_admin) OR (EXISTS ( SELECT 1
    FROM sales_opportunities so
   WHERE (so.sales_director_id = get_employee_id())))))
-  with check (((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND e.is_super_admin))) OR (EXISTS ( SELECT 1
+  with check ((( SELECT is_super_admin() AS is_super_admin) OR (EXISTS ( SELECT 1
    FROM sales_opportunities so
   WHERE (so.sales_director_id = get_employee_id())))));
 create policy "Allow authenticated users to delete committee roles" on public."committee_roles"
@@ -4332,12 +4316,8 @@ create policy "companies_write" on public."companies"
   as permissive
   for all
   to authenticated
-  using ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin)))))
-  with check ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin)))));
+  using ((( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin)))
+  with check ((( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin)));
 create policy "costing_bid_decisions_read" on public."costing_bid_decisions"
   as permissive
   for select
@@ -4566,12 +4546,8 @@ create policy "crm_pipeline_stages_write" on public."crm_pipeline_stages"
   as permissive
   for all
   to authenticated
-  using ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND e.is_super_admin))))
-  with check ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND e.is_super_admin))));
+  using (( SELECT is_super_admin() AS is_super_admin))
+  with check (( SELECT is_super_admin() AS is_super_admin));
 create policy "currency_rate_currencies_read" on public."currency_rate_currencies"
   as permissive
   for select
@@ -4801,16 +4777,12 @@ create policy "group_task_templates_delete" on public."group_task_templates"
   as permissive
   for delete
   to authenticated
-  using (((created_by = get_employee_id()) OR (EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_head OR e.is_super_admin))))));
+  using (((created_by = get_employee_id()) OR ( SELECT is_head() AS is_head) OR ( SELECT is_super_admin() AS is_super_admin)));
 create policy "group_task_templates_insert" on public."group_task_templates"
   as permissive
   for insert
   to authenticated
-  with check (((created_by = get_employee_id()) OR (EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_head OR e.is_super_admin))))));
+  with check (((created_by = get_employee_id()) OR ( SELECT is_head() AS is_head) OR ( SELECT is_super_admin() AS is_super_admin)));
 create policy "group_task_templates_read" on public."group_task_templates"
   as permissive
   for select
@@ -4820,12 +4792,8 @@ create policy "group_task_templates_update" on public."group_task_templates"
   as permissive
   for update
   to authenticated
-  using (((created_by = get_employee_id()) OR (EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_head OR e.is_super_admin))))))
-  with check (((created_by = get_employee_id()) OR (EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_head OR e.is_super_admin))))));
+  using (((created_by = get_employee_id()) OR ( SELECT is_head() AS is_head) OR ( SELECT is_super_admin() AS is_super_admin)))
+  with check (((created_by = get_employee_id()) OR ( SELECT is_head() AS is_head) OR ( SELECT is_super_admin() AS is_super_admin)));
 create policy "hr_day_shift_config_read" on public."hr_day_shift_config"
   as permissive
   for select
@@ -4835,12 +4803,8 @@ create policy "hr_day_shift_config_write" on public."hr_day_shift_config"
   as permissive
   for all
   to authenticated
-  using ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND e.is_super_admin))))
-  with check ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND e.is_super_admin))));
+  using (( SELECT is_super_admin() AS is_super_admin))
+  with check (( SELECT is_super_admin() AS is_super_admin));
 create policy "hr_leave_categories_read" on public."hr_leave_categories"
   as permissive
   for select
@@ -4850,12 +4814,8 @@ create policy "hr_leave_categories_write" on public."hr_leave_categories"
   as permissive
   for all
   to authenticated
-  using ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin)))))
-  with check ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin)))));
+  using ((( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin)))
+  with check ((( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin)));
 create policy "ipas_read" on public."ipas"
   as permissive
   for select
@@ -5002,23 +4962,17 @@ create policy "lwop_leaves_insert" on public."lwop_leaves"
   as permissive
   for insert
   to authenticated
-  with check (((employee_id = get_employee_id()) OR (EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves))))));
+  with check (((employee_id = get_employee_id()) OR ( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin) OR ( SELECT can_manage_leaves() AS can_manage_leaves)));
 create policy "lwop_leaves_select" on public."lwop_leaves"
   as permissive
   for select
   to public
-  using (((employee_id = get_employee_id()) OR (EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves))))));
+  using (((employee_id = get_employee_id()) OR ( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin) OR ( SELECT can_manage_leaves() AS can_manage_leaves)));
 create policy "lwop_leaves_update" on public."lwop_leaves"
   as permissive
   for update
   to authenticated
-  using ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves)))));
+  using ((( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin) OR ( SELECT can_manage_leaves() AS can_manage_leaves)));
 create policy "lwop_leaves_withdraw" on public."lwop_leaves"
   as permissive
   for update
@@ -5141,23 +5095,17 @@ create policy "offset_leaves_insert" on public."offset_leaves"
   as permissive
   for insert
   to authenticated
-  with check (((employee_id = get_employee_id()) OR (EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves))))));
+  with check (((employee_id = get_employee_id()) OR ( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin) OR ( SELECT can_manage_leaves() AS can_manage_leaves)));
 create policy "offset_leaves_select" on public."offset_leaves"
   as permissive
   for select
   to public
-  using (((employee_id = get_employee_id()) OR (EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves))))));
+  using (((employee_id = get_employee_id()) OR ( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin) OR ( SELECT can_manage_leaves() AS can_manage_leaves)));
 create policy "offset_leaves_update" on public."offset_leaves"
   as permissive
   for update
   to authenticated
-  using ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves)))));
+  using ((( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin) OR ( SELECT can_manage_leaves() AS can_manage_leaves)));
 create policy "offset_leaves_withdraw" on public."offset_leaves"
   as permissive
   for update
@@ -5241,9 +5189,7 @@ create policy "HR can view all overtime" on public."overtime_requests"
   as permissive
   for select
   to public
-  using ((EXISTS ( SELECT 1
-   FROM employees
-  WHERE ((employees.id = auth.uid()) AND (employees.is_hr = true)))));
+  using (( SELECT auth_uid_is_hr() AS auth_uid_is_hr));
 create policy "overtime_requests_head_select" on public."overtime_requests"
   as permissive
   for select
@@ -5258,23 +5204,17 @@ create policy "overtime_requests_insert" on public."overtime_requests"
   as permissive
   for insert
   to authenticated
-  with check (((employee_id = get_employee_id()) OR (EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves))))));
+  with check (((employee_id = get_employee_id()) OR ( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin) OR ( SELECT can_manage_leaves() AS can_manage_leaves)));
 create policy "overtime_requests_select" on public."overtime_requests"
   as permissive
   for select
   to authenticated
-  using (((employee_id = get_employee_id()) OR (EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves))))));
+  using (((employee_id = get_employee_id()) OR ( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin) OR ( SELECT can_manage_leaves() AS can_manage_leaves)));
 create policy "overtime_requests_update" on public."overtime_requests"
   as permissive
   for update
   to authenticated
-  using ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves)))));
+  using ((( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin) OR ( SELECT can_manage_leaves() AS can_manage_leaves)));
 create policy "overtime_requests_withdraw" on public."overtime_requests"
   as permissive
   for update
@@ -5564,19 +5504,13 @@ create policy "hr_read_revenue_activity_logs" on public."revenue_activity_logs"
   as permissive
   for select
   to public
-  using ((EXISTS ( SELECT 1
-   FROM employees
-  WHERE ((employees.id = auth.uid()) AND (employees.is_hr = true)))));
+  using (( SELECT auth_uid_is_hr() AS auth_uid_is_hr));
 create policy "super_admin_all_revenue_activity_logs" on public."revenue_activity_logs"
   as permissive
   for all
   to public
-  using ((EXISTS ( SELECT 1
-   FROM employees
-  WHERE ((employees.id = auth.uid()) AND (employees.is_super_admin = true)))))
-  with check ((EXISTS ( SELECT 1
-   FROM employees
-  WHERE ((employees.id = auth.uid()) AND (employees.is_super_admin = true)))));
+  using (( SELECT auth_uid_is_super_admin() AS auth_uid_is_super_admin))
+  with check (( SELECT auth_uid_is_super_admin() AS auth_uid_is_super_admin));
 create policy "sale_types_read" on public."sale_types"
   as permissive
   for select
@@ -5698,23 +5632,17 @@ create policy "sil_leaves_insert" on public."sil_leaves"
   as permissive
   for insert
   to authenticated
-  with check (((employee_id = get_employee_id()) OR (EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves))))));
+  with check (((employee_id = get_employee_id()) OR ( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin) OR ( SELECT can_manage_leaves() AS can_manage_leaves)));
 create policy "sil_leaves_select" on public."sil_leaves"
   as permissive
   for select
   to public
-  using (((employee_id = get_employee_id()) OR (EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves))))));
+  using (((employee_id = get_employee_id()) OR ( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin) OR ( SELECT can_manage_leaves() AS can_manage_leaves)));
 create policy "sil_leaves_update" on public."sil_leaves"
   as permissive
   for update
   to authenticated
-  using ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves)))));
+  using ((( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin) OR ( SELECT can_manage_leaves() AS can_manage_leaves)));
 create policy "sil_leaves_withdraw" on public."sil_leaves"
   as permissive
   for update
@@ -6010,23 +5938,17 @@ create policy "undertime_requests_insert" on public."undertime_requests"
   as permissive
   for insert
   to authenticated
-  with check (((employee_id = get_employee_id()) OR (EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves))))));
+  with check (((employee_id = get_employee_id()) OR ( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin) OR ( SELECT can_manage_leaves() AS can_manage_leaves)));
 create policy "undertime_requests_select" on public."undertime_requests"
   as permissive
   for select
   to authenticated
-  using (((employee_id = get_employee_id()) OR (EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves))))));
+  using (((employee_id = get_employee_id()) OR ( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin) OR ( SELECT can_manage_leaves() AS can_manage_leaves)));
 create policy "undertime_requests_update" on public."undertime_requests"
   as permissive
   for update
   to authenticated
-  using ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves)))));
+  using ((( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin) OR ( SELECT can_manage_leaves() AS can_manage_leaves)));
 create policy "undertime_requests_withdraw" on public."undertime_requests"
   as permissive
   for update
@@ -7401,7 +7323,8 @@ AS $function$
     select 1 from public.employees e
      where e.id = p_actor
        and not coalesce(e.is_deleted, false)
-       and (coalesce(e.is_super_admin, false)
+       and (exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full' and h.right_key = 'super_admin')
             or exists (select 1 from public.costing_signer_lists l where l.list_key = 'final_acquire' and l.employee_id = e.id)));
 $function$
 ;
@@ -7429,7 +7352,8 @@ AS $function$
   -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
   select e.id from public.employees e
    where not coalesce(e.is_deleted, false)
-     and (coalesce(e.is_super_admin, false)
+     and (exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full' and h.right_key = 'super_admin')
           or exists (select 1 from public.costing_signer_lists l where l.list_key = 'final_acquire' and l.employee_id = e.id));
 $function$
 ;
@@ -8198,7 +8122,9 @@ begin
   end if;
   -- The engine's own check: the old guard relies on the caller's identity, which does not apply here.
   if not exists (select 1 from public.employees e where e.id = p_actor and not coalesce(e.is_deleted, false)
-                  and (coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false))) then
+                  and exists (select 1 from public._access_held h
+                   where h.employee_id = e.id and h.level = 'full'
+                     and h.right_key in ('hr', 'super_admin'))) then
     raise exception 'Only HR can verify a Group Task' using errcode = '42501';
   end if;
   if t.status = 'HR_VERIFIED' then
@@ -8239,7 +8165,10 @@ AS $function$
   -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
   select coalesce((
     select coalesce(t.evaluator_id, t.created_by) = e.id
-           or coalesce(e.is_head, false) or coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false)
+           or coalesce(e.is_head, false)
+           or exists (select 1 from public._access_held h
+                   where h.employee_id = e.id and h.level = 'full'
+                     and h.right_key in ('hr', 'super_admin'))
       from public.committee_tasks t
       join public.employees e on e.id = p_actor and not coalesce(e.is_deleted, false)
      where t.id = p_record
@@ -8255,7 +8184,9 @@ AS $function$
   -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
   select coalesce((
     select t.created_by = me.id or t.evaluator_id = me.id
-           or coalesce(me.is_hr, false) or coalesce(me.is_super_admin, false)
+           or exists (select 1 from public._access_held h
+                   where h.employee_id = me.id and h.level = 'full'
+                     and h.right_key in ('hr', 'super_admin'))
            or exists (select 1 from public.committee_task_members m where m.committee_task_id = t.id and m.employee_id = me.id)
       from public.committee_tasks t
       join public.employees me on me.id = public.get_employee_id()
@@ -8400,8 +8331,12 @@ AS $function$
   -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
   select coalesce((
     select case
-      when coalesce(e.is_super_admin, false) then true
-      when p_step = 'verify' then coalesce(e.is_hr, false)
+      when exists (select 1 from public._access_held h
+                   where h.employee_id = e.id and h.level = 'full'
+                     and h.right_key = 'super_admin') then true
+      when p_step = 'verify' then exists (select 1 from public._access_held h
+                   where h.employee_id = e.id and h.level = 'full'
+                     and h.right_key = 'hr')
       else coalesce(t.evaluator_id, t.created_by) = e.id
     end
       from public.committee_tasks t
@@ -8442,7 +8377,9 @@ begin
     return query
       select e.id
         from public.committee_tasks t
-        join public.employees e on not coalesce(e.is_deleted, false) and coalesce(e.is_hr, false)
+        join public.employees e on not coalesce(e.is_deleted, false) and exists (select 1 from public._access_held h
+                   where h.employee_id = e.id and h.level = 'full'
+                     and h.right_key = 'hr')
        where t.id = p_record and t.status = 'HR_PENDING';
   end if;
 end;
@@ -9631,7 +9568,9 @@ begin
       select 1 from public.employees e
        where e.id = p_actor and not coalesce(e.is_deleted, false)
          and ((p_step->>'who_kind' = 'head' and v_head = p_actor)
-              or coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false) or coalesce(e.can_manage_leaves, false)));
+              or exists (select 1 from public._access_held h
+                   where h.employee_id = e.id and h.level = 'full'
+                     and h.right_key in ('hr', 'super_admin', 'leave_management'))));
   end if;
   raise exception '_approval_person_on_step: who kind % is not built yet', p_step->>'who_kind' using errcode = '0A000';
 end;
@@ -10001,7 +9940,8 @@ begin
   select n.answered_by into v_answerer from public.approval_answers n
    where n.approval_id = v_id and n.step_key = p_step and n.cleared_at is null
    order by n.answered_at desc, n.id desc limit 1;
-  if v_answerer is distinct from v_actor and not coalesce((select e.is_super_admin from public.employees e where e.id = v_actor), false)
+  if v_answerer is distinct from v_actor and not exists (select 1 from public._access_held h
+                    where h.employee_id = v_actor and h.level = 'full' and h.right_key = 'super_admin')
      -- >>> TYPE BRANCH: ipas_order, ipas_payments, ipas_costs (#1518). Undo approval asks only for the list, not "never the submitter".
      and not (v_type.anyone_takes_back and (public._approval_person_on_step(v_step, p_record, v_actor)
                                             or public._approval_ipas_may_answer_no(p_type, v_actor)
@@ -10201,7 +10141,9 @@ AS $function$
   -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
   select coalesce((
     select t.logged_by = me.id or t.reported_to = me.id or t.evaluated_by = me.id
-           or coalesce(me.is_hr, false) or coalesce(me.is_super_admin, false)
+           or exists (select 1 from public._access_held h
+                   where h.employee_id = me.id and h.level = 'full'
+                     and h.right_key in ('hr', 'super_admin'))
            or (coalesce(me.is_head, false) and not (me.department is distinct from c.department))
       from public.tasks t
       join public.employees c on c.id = t.logged_by
@@ -10336,7 +10278,10 @@ AS $function$
     join public.employees c on c.id = t.logged_by
     left join public.employees r
       on r.id = t.reported_to and not coalesce(r.is_deleted, false)
-     and (coalesce(r.is_head, false) or coalesce(r.is_super_admin, false))
+     and (coalesce(r.is_head, false)
+          or exists (select 1 from public._access_held h
+                   where h.employee_id = r.id and h.level = 'full'
+                     and h.right_key = 'super_admin'))
     join public.employees e on not coalesce(e.is_deleted, false) and e.id is distinct from t.logged_by
    where t.id = p_record
      and t.status in ('INCOMPLETE', 'AWAITING APPROVAL')
@@ -10370,8 +10315,12 @@ AS $function$
   select coalesce((
     select case
       when t.logged_by = e.id then false
-      when coalesce(e.is_super_admin, false) then true
-      when p_step = 'verify' then coalesce(e.is_hr, false)
+      when exists (select 1 from public._access_held h
+                   where h.employee_id = e.id and h.level = 'full'
+                     and h.right_key = 'super_admin') then true
+      when p_step = 'verify' then exists (select 1 from public._access_held h
+                   where h.employee_id = e.id and h.level = 'full'
+                     and h.right_key = 'hr')
       else
         (r.id is not null and r.id = e.id and coalesce(e.is_head, false))
         or (t.evaluated_by = e.id and coalesce(e.is_head, false))
@@ -10385,7 +10334,10 @@ AS $function$
       join public.employees c on c.id = t.logged_by
       left join public.employees r
         on r.id = t.reported_to and not coalesce(r.is_deleted, false)
-       and (coalesce(r.is_head, false) or coalesce(r.is_super_admin, false))
+       and (coalesce(r.is_head, false)
+            or exists (select 1 from public._access_held h
+                   where h.employee_id = r.id and h.level = 'full'
+                     and h.right_key = 'super_admin'))
       join public.employees e on e.id = p_actor and not coalesce(e.is_deleted, false)
      where t.id = p_record
   ), false);
@@ -10432,7 +10384,10 @@ AS $function$
   -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
   select e.id
     from public.tasks t
-    join public.employees e on not coalesce(e.is_deleted, false) and coalesce(e.is_hr, false) and e.id is distinct from t.logged_by
+    join public.employees e on not coalesce(e.is_deleted, false) and exists (select 1 from public._access_held h
+                   where h.employee_id = e.id and h.level = 'full'
+                     and h.right_key = 'hr')
+      and e.id is distinct from t.logged_by
    where t.id = p_record
      and t.status = 'COMPLETED' and not coalesce(t.hr_verified, false) and t.evaluated_by is not null;
 $function$
@@ -10759,7 +10714,9 @@ begin
     select 1 from public.employees e
      where e.id = p_actor and not coalesce(e.is_deleted, false)
        and ((p_step->>'who_kind' = 'head' and v_head = p_actor)
-            or coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false) or coalesce(e.can_manage_leaves, false)));
+            or exists (select 1 from public._access_held h
+                   where h.employee_id = e.id and h.level = 'full'
+                     and h.right_key in ('hr', 'super_admin', 'leave_management'))));
 end;
 $function$
 ;
@@ -18242,8 +18199,9 @@ CREATE OR REPLACE FUNCTION public.activity_is_approver(p_employee_id uuid)
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-  select coalesce((select coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false)
-                   from public.employees e where e.id = p_employee_id), false);
+  select exists (select 1 from public._access_held h
+                   where h.employee_id = p_employee_id and h.level = 'full'
+                     and h.right_key in ('hr', 'super_admin'));
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.activity_needs_hr(p_activity_type text, p_venue_id uuid, p_filer_id uuid DEFAULT NULL::uuid)
@@ -18375,7 +18333,8 @@ begin
     select e.id, v_me, 'BUG_REPORT_NOTE', 'Reply on a bug report',
            left(split_part(v_body, E'\n', 1), 140), p_report_id::text
     from employees e
-    where (e.is_super_admin or e.has_bug_report_access)
+    where exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full' and h.right_key in ('super_admin', 'bug_reports'))
       and not coalesce(e.is_deleted, false)
       and e.id <> v_me;
   else
@@ -18905,6 +18864,28 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.auth_uid_is_hr()
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select exists (select 1 from public._access_held h
+                  where h.employee_id = auth.uid() and h.level = 'full'
+                    and h.right_key = 'hr');
+$function$
+;
+CREATE OR REPLACE FUNCTION public.auth_uid_is_super_admin()
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select exists (select 1 from public._access_held h
+                  where h.employee_id = auth.uid() and h.level = 'full'
+                    and h.right_key = 'super_admin');
+$function$
+;
 CREATE OR REPLACE FUNCTION public.bug_report_trim(p_text text)
  RETURNS text
  LANGUAGE sql
@@ -18933,13 +18914,11 @@ begin
     return;
   end if;
 
-  select coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false) or coalesce(e.can_manage_leaves, false),
-         coalesce(e.is_super_admin, false)
+  select coalesce(bool_or(h.right_key in ('hr', 'super_admin', 'leave_management')), false),
+         coalesce(bool_or(h.right_key = 'super_admin'), false)
     into v_hr, v_super
-    from public.employees e
-    where e.id = v_viewer;
-  v_hr := coalesce(v_hr, false);
-  v_super := coalesce(v_super, false);
+    from public._access_held h
+    where h.employee_id = v_viewer and h.level = 'full';
   v_pending := v_hr and coalesce(p_include_pending, false);
 
   return query
@@ -19492,9 +19471,9 @@ begin
     raise exception 'Sign in to cancel an Activity.' using errcode = '42501';
   end if;
 
-  select coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false)
-    into v_is_hr from public.employees e where e.id = v_actor;
-  v_is_hr := coalesce(v_is_hr, false);
+  v_is_hr := exists (select 1 from public._access_held h
+                   where h.employee_id = v_actor and h.level = 'full'
+                     and h.right_key in ('hr', 'super_admin'));
 
   select * into v_req from public.meeting_requests where id = p_request_id for update;
   if not found then
@@ -20957,7 +20936,9 @@ begin
 
   -- Reach: Super Admins and HR convert any task; a head only tasks they own, receive or that
   -- belong to their department.
-  if not (public.is_super_admin() or exists (select 1 from public.employees where id = v_me and is_hr)) then
+  if not exists (select 1 from public._access_held h
+                   where h.employee_id = v_me and h.level = 'full'
+                     and h.right_key in ('hr', 'super_admin')) then
     select department into v_my_dept from public.employees where id = v_me;
     select department into v_owner_dept from public.employees where id = v_task.logged_by;
     if v_task.logged_by is distinct from v_me
@@ -21135,7 +21116,8 @@ AS $function$
       where e.id = p_actor
         and not coalesce(e.is_deleted, false)
         and (
-          coalesce(e.is_super_admin, false)
+          exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full' and h.right_key = 'super_admin')
           or public._employee_has_purchasing_access(e.id)
           or m.created_by = e.id
           or m.sales_incharge_id = e.id
@@ -21150,7 +21132,8 @@ AS $function$
       where e.id = p_actor
         and not coalesce(e.is_deleted, false)
         and (
-          coalesce(e.is_super_admin, false)
+          exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full' and h.right_key = 'super_admin')
           or public._employee_has_purchasing_access(e.id)
           or public.sor_is_deal_team(o, e.id)
           or exists (select 1 from public.costing_signer_lists l where l.list_key = 'final_acquire' and l.employee_id = e.id)
@@ -27949,7 +27932,9 @@ AS $function$
         or exists (
           select 1 from public.employees e
           where e.id = public.get_employee_id()
-            and (e.is_head or e.is_super_admin)
+            and (e.is_head or exists (select 1 from public._access_held h
+                   where h.employee_id = e.id and h.level = 'full'
+                     and h.right_key = 'super_admin'))
         )
       )
   )
@@ -28222,11 +28207,9 @@ AS $function$
   select public.get_employee_id() is not null
     and (
       (storage.foldername(p_name))[1] = public.get_employee_id()::text
-      or exists (
-        select 1 from public.employees e
-         where e.id = public.get_employee_id()
-           and (e.is_hr or e.is_super_admin or e.can_manage_leaves)
-      )
+      or exists (select 1 from public._access_held h
+                   where h.employee_id = public.get_employee_id() and h.level = 'full'
+                     and h.right_key in ('hr', 'super_admin', 'leave_management'))
     );
 $function$
 ;
@@ -34759,7 +34742,9 @@ AS $function$
        or exists (
          with me as (
            select e.id,
-                  (coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false) or coalesce(e.can_manage_leaves, false)) as wide
+                  exists (select 1 from public._access_held h
+                   where h.employee_id = e.id and h.level = 'full'
+                     and h.right_key in ('hr', 'super_admin', 'leave_management')) as wide
              from public.employees e
             where e.id = public.get_employee_id()
          ),
@@ -34794,8 +34779,9 @@ CREATE OR REPLACE FUNCTION public.protect_task_verification()
 AS $function$BEGIN
   IF OLD.hr_verified IS DISTINCT FROM NEW.hr_verified THEN
     IF NOT EXISTS (
-      SELECT 1 FROM public.employees
-      WHERE email = (auth.jwt() ->> 'email') AND (is_hr = true OR is_super_admin = true)
+      SELECT 1 FROM public.employees e
+      JOIN public._access_held h ON h.employee_id = e.id
+      WHERE e.email = (auth.jwt() ->> 'email') AND h.level = 'full' AND h.right_key IN ('hr', 'super_admin')
     ) THEN
       RAISE EXCEPTION 'UNAUTHORIZED: Only HR or Super Administrators can modify the verification status of a task.';
     END IF;
@@ -39240,7 +39226,9 @@ begin
   end if;
   select * into v_me from public.employees where id = v_actor;
   if not (v_req.applicant_id = v_actor or v_req.facilitator_id = v_actor
-          or coalesce(v_me.is_hr, false) or coalesce(v_me.is_super_admin, false)
+          or exists (select 1 from public._access_held h
+                   where h.employee_id = v_actor and h.level = 'full'
+                     and h.right_key in ('hr', 'super_admin'))
           or exists (select 1 from public.meeting_request_participants mp
                       where mp.request_id = p_request_id and mp.employee_id = v_actor)) then
     raise exception 'Only the person who filed this Activity, its Lead, its Participants, HR or a Super Admin can set its Status.'
@@ -39343,7 +39331,9 @@ declare
   v_word public.activity_status_words%rowtype;
 begin
   select * into v_me from public.employees where id = v_actor;
-  if v_actor is null or not (coalesce(v_me.is_hr, false) or coalesce(v_me.is_super_admin, false)) then
+  if v_actor is null or not exists (select 1 from public._access_held h
+                   where h.employee_id = v_actor and h.level = 'full'
+                     and h.right_key in ('hr', 'super_admin')) then
     raise exception 'Only HR or a Super Admin can tidy the list of Activity Statuses.' using errcode = '42501';
   end if;
   select * into v_word from public.activity_status_words where id = p_word_id for update;
@@ -39938,10 +39928,12 @@ $function$
 ;
 CREATE OR REPLACE FUNCTION public.sor_can_edit_opportunity(p_opportunity_id uuid)
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
+begin
+  return (
   select exists (
     select 1 from public.sales_opportunities o
     where o.id = p_opportunity_id
@@ -39954,7 +39946,8 @@ AS $function$
         or exists (
           select 1 from public.employees e
           where e.id = public.get_employee_id()
-            and (e.is_head or e.is_super_admin)
+            and (e.is_head or exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full' and h.right_key = 'super_admin'))
         )
         or (
           public.sor_always_edits(o, public.get_employee_id())
@@ -39965,6 +39958,8 @@ AS $function$
         )
       )
   )
+  );
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.sor_can_view_journey(p_opportunity_id uuid)
@@ -41582,7 +41577,8 @@ AS $function$
     -- Only someone who could post here may ask who a Mention would open for.
     and public.sor_access_level(p_opportunity_id) in ('full', 'participant')
     and coalesce(e.is_deleted, false) = false
-    and not coalesce(e.is_super_admin, false)
+    and not exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full' and h.right_key = 'super_admin')
     -- Already reaches this Stage as Deal Team / Always sees. Someone on the
     -- Deal Team shut out of a Restricted Stage does not, so a Mention opens it.
     -- sor_is_deal_team is NULL, not false, when some Deal Team columns are empty.
@@ -42099,7 +42095,8 @@ begin
     return new;
   end if;
 
-  select (e.is_head or e.is_super_admin)
+  select (e.is_head or exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full' and h.right_key = 'super_admin'))
     into is_manager
     from public.employees e
    where e.id = actor;
@@ -43585,8 +43582,8 @@ AS $function$
   with allowed as (
     select public.sor_access_level(p_opportunity_id) in ('full', 'participant') as ok
   )
-  select e.id from public.employees e, allowed
-  where allowed.ok and e.is_super_admin
+  select h.employee_id from public._access_held h, allowed
+  where allowed.ok and h.level = 'full' and h.right_key = 'super_admin'
 
   union
 
@@ -43771,7 +43768,8 @@ begin
   select e.id, v_reporter, 'BUG_REPORT_SUBMITTED', 'New bug report',
          left(split_part(v_description, E'\n', 1), 140), v_id::text
   from employees e
-  where (e.is_super_admin or e.has_bug_report_access)
+  where exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full' and h.right_key in ('super_admin', 'bug_reports'))
     and not coalesce(e.is_deleted, false)
     and e.id <> v_reporter;
 
@@ -44039,9 +44037,7 @@ begin
     return new;
   end if;
   v_me := public.get_employee_id();
-  select coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false) or coalesce(e.can_manage_leaves, false)
-    into v_wide
-    from public.employees e where e.id = v_me;
+  v_wide := public.is_hr() or public.is_super_admin() or public.can_manage_leaves();
 
   -- The employee's copy: their own file, or (HR filing for them) the employee's file.
   if new.employee_signature_version is not null
@@ -44086,8 +44082,7 @@ begin
   if v_me is null or old.employee_id is distinct from v_me then
     return new;
   end if;
-  if exists (select 1 from public.employees e
-             where e.id = v_me and (e.is_hr or e.is_super_admin or e.can_manage_leaves)) then
+  if public.is_hr() or public.is_super_admin() or public.can_manage_leaves() then
     return new;
   end if;
   if old.leave_group_id is null then
@@ -46178,7 +46173,8 @@ begin
     raise exception 'Not signed in.';
   end if;
   select * into v_actor_row from employees where id = v_actor;
-  v_is_super := coalesce(v_actor_row.is_super_admin, false);
+  v_is_super := exists (select 1 from public._access_held h
+                    where h.employee_id = v_actor and h.level = 'full' and h.right_key = 'super_admin');
 
   select * into v_target from flow_snapshots where id = p_target_snapshot_id;
   if not found then
