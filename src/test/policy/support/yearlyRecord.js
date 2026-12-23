@@ -8,6 +8,8 @@ import { sql } from "./stack.js"
 
 /** The made-up signature file every signer points at. The storage service serves it, or a stand-in does. */
 export const SIGNATURE_PATH = "yearly-fixture/signature.png"
+/** A made-up Packing List file on the seeded slip, served the same way. */
+export const PACKING_PATH = "yearly-fixture/packing-list.pdf"
 
 async function write(work) {
     const client = await sql().connect()
@@ -78,7 +80,7 @@ export async function seedYearlyForms(year, people) {
             tender_line_id: tender.id, position: 1, name: "Sample pump set", quantity: 2, unit: "unit", brand: "Samplex", po_rfq_no: `P0${tag}1`,
         })
         await insert(client, "costing_component_costs", { component_id: component.id, acquire_unit: 41000, final_acquire_unit: 40000 })
-        await insert(client, "costing_signoffs", { matrix_id: matrix.id, role: "final_approved", signed_by: signer, signed_at: signedAt })
+        await insert(client, "costing_signoffs", { matrix_id: matrix.id, role: "final_approved", signed_by: signer, signed_at: signedAt, signature_version: SIGNATURE_PATH })
 
         const ipas = await insert(client, "ipas", {
             po_number: `P0${tag}1`, priority: "medium", source: "local", purpose: "project", state: "filed", filed_at: signedAt,
@@ -91,8 +93,8 @@ export async function seedYearlyForms(year, people) {
         })
         await insert(client, "ipas_sors", { ipas_id: ipas.id, opportunity_id: sor.id })
         await insert(client, "ipas_bank_details", { ipas_id: ipas.id, bank_name: "Sample Bank", account_name: "Sample Supplier Inc.", account_number: "000123456789" })
-        await insert(client, "ipas_signoffs", { ipas_id: ipas.id, section: 1, role: "prepared", signed_by: maker, signed_at: signedAt })
-        await insert(client, "ipas_signoffs", { ipas_id: ipas.id, section: 1, role: "approved", signed_by: signer, signed_at: signedAt })
+        await insert(client, "ipas_signoffs", { ipas_id: ipas.id, section: 1, role: "prepared", signed_by: maker, signed_at: signedAt, signature_version: SIGNATURE_PATH })
+        await insert(client, "ipas_signoffs", { ipas_id: ipas.id, section: 1, role: "approved", signed_by: signer, signed_at: signedAt, signature_version: SIGNATURE_PATH })
 
         const slip = await insert(client, "transmittals", {
             number: `TG03-${tag}`, origin: "purchasing", priority: "medium", entity: "Sample Trading", prepared_by: maker, prepared_on: `${year}-03-02`,
@@ -102,6 +104,9 @@ export async function seedYearlyForms(year, people) {
         await insert(client, "transmittal_lines", {
             transmittal_id: slip.id, position: 1, kind: "typed", description: "Sample pump set", quantity: 2, unit: "unit", opportunity_id: sor.id,
             wh_rating: "gc", tech_rating: "gc", quantity_received: 2,
+        })
+        await insert(client, "transmittal_packing_files", {
+            transmittal_id: slip.id, storage_path: PACKING_PATH, file_name: "sample-packing-list.pdf", mime_type: "application/pdf", size_bytes: 1000,
         })
         for (const stage of ["warehouse_checking", "warehouse_releasing", "technical_inspection"]) {
             await insert(client, "transmittal_stages", {
@@ -114,6 +119,8 @@ export async function seedYearlyForms(year, people) {
         const approved = {
             employee_id: employee, created_at: at, status: "APPROVED", hr_processed_by: signer, hr_processed_at: signedAt,
             head_id: maker, head_status: "APPROVED", head_decided_at: signedAt, reason: "Sample reason for the form",
+            employee_signature_version: SIGNATURE_PATH, employee_signature_timestamp: at,
+            head_signature_version: SIGNATURE_PATH, hr_signature_version: SIGNATURE_PATH, hr_signature_timestamp: signedAt,
         }
         const group = randomUUID()
         const leave = []
@@ -142,7 +149,7 @@ export async function purgeYearlyForms(seed) {
         await client.query("delete from public.sil_leaves where id = any($1::uuid[])", [seed.leaveIds])
         await client.query("delete from public.overtime_requests where id = $1", [seed.overtimeId])
         await client.query("delete from public.undertime_requests where id = $1", [seed.undertimeId])
-        for (const table of ["transmittal_stages", "transmittal_lines"]) {
+        for (const table of ["transmittal_stages", "transmittal_lines", "transmittal_packing_files"]) {
             await client.query(`delete from public.${table} where transmittal_id = $1`, [seed.slipId])
         }
         await client.query("delete from public.transmittals where id = $1", [seed.slipId])
