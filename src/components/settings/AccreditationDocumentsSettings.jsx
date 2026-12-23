@@ -29,6 +29,10 @@ const MARK_OPTIONS = [
 /** A staff-only paper never blocks the applicant, so it is never Required. */
 const STAFF_MARK_OPTIONS = MARK_OPTIONS.filter((o) => o.value !== "required");
 const GROUP_OPTIONS = ACCREDITATION_GROUPS.map((g) => ({ value: String(g.no), label: g.short }));
+/** Tax & Financial holds bank and tax papers: moving one into or out of it is a Super Admin's (the database refuses). */
+const LOCKED_GROUP = 2;
+const GROUP_LOCK_WHY = `Only a Super Admin can move a paper into or out of ${ACCREDITATION_GROUPS[LOCKED_GROUP - 1].short}.`;
+const PURCHASING_GROUP_OPTIONS = GROUP_OPTIONS.map((o) => ({ ...o, disabled: o.value === String(LOCKED_GROUP) }));
 const NEW_MARKS = { supplier: "optional", construction_supplier: "optional" };
 
 /**
@@ -36,7 +40,7 @@ const NEW_MARKS = { supplier: "optional", construction_supplier: "optional" };
  * reorder, move to another group, mark what each applicant kind is asked, and retire. Papers are never
  * deleted. A submitted application keeps the papers it was asked for; a Draft follows this list.
  */
-export default function AccreditationDocumentsSettings() {
+export default function AccreditationDocumentsSettings({ isSuperAdmin = false }) {
   const queryClient = useQueryClient();
   const [group, setGroup] = useState(1);
   const [label, setLabel] = useState("");
@@ -206,13 +210,17 @@ export default function AccreditationDocumentsSettings() {
                     />
                   </span>
                 ))}
-                <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                {/* The reason is on the wrapper: a disabled picker shows no hover text of its own. */}
+                <span
+                  className="flex items-center gap-1.5 text-xs text-muted-foreground"
+                  title={isSuperAdmin ? undefined : GROUP_LOCK_WHY}
+                >
                   Group
                   <SelectField
                     size="sm"
-                    options={GROUP_OPTIONS}
+                    options={isSuperAdmin ? GROUP_OPTIONS : PURCHASING_GROUP_OPTIONS}
                     value={String(type.group_no)}
-                    disabled={busy}
+                    disabled={busy || (!isSuperAdmin && type.group_no === LOCKED_GROUP)}
                     onChange={(value) => toGroup.mutate({ id: type.id, value: Number(value) })}
                     className="w-auto"
                     aria-label={`${type.label}: group`}

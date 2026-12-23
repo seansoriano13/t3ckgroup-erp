@@ -18,9 +18,9 @@ const seed = () =>
 
 const paper = async (label) => (await accreditationSettingsService.listTypes()).find((t) => t.label === label)
 const rows = () => screen.findAllByTestId("accreditation-type-row")
-const open = () => {
+const open = (props) => {
   seed()
-  renderWithProviders(<AccreditationDocumentsSettings />)
+  renderWithProviders(<AccreditationDocumentsSettings {...props} />)
   return setupUser()
 }
 const pick = async (user, name, option) => {
@@ -115,5 +115,36 @@ describe("Accreditation Documents in Purchasing settings", () => {
 
     expect(await screen.findByRole("option", { name: "Optional" })).toBeInTheDocument()
     expect(screen.queryByRole("option", { name: "Required" })).not.toBeInTheDocument()
+  })
+
+  const WHY = "Only a Super Admin can move a paper into or out of Tax & Financial."
+
+  it("lets only a Super Admin move a paper out of Tax & Financial, and says why on hover", async () => {
+    const user = open()
+
+    await user.click(await screen.findByRole("tab", { name: "Tax & Financial" }))
+
+    const group = await screen.findByRole("combobox", { name: "Bank certificate: group" })
+    expect(group).toBeDisabled()
+    expect(screen.getByTitle(WHY)).toContainElement(group)
+    expect(screen.queryByText(WHY)).not.toBeInTheDocument()
+  })
+
+  it("does not let Purchasing move a paper into Tax & Financial", async () => {
+    const user = open()
+
+    await user.click(await screen.findByRole("combobox", { name: "Mayor's Permit: group" }))
+
+    expect(await screen.findByRole("option", { name: "Tax & Financial" })).toHaveAttribute("aria-disabled", "true")
+    expect(screen.getByRole("option", { name: "Company Profile" })).not.toHaveAttribute("aria-disabled", "true")
+  })
+
+  it("lets a Super Admin move a paper out of Tax & Financial", async () => {
+    const user = open({ isSuperAdmin: true })
+
+    await user.click(await screen.findByRole("tab", { name: "Tax & Financial" }))
+    await pick(user, "Bank certificate: group", "Legal & Business")
+
+    await waitFor(async () => expect((await paper("Bank certificate")).group_no).toBe(1))
   })
 })

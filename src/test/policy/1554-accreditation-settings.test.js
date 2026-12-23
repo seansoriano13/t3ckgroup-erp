@@ -91,6 +91,32 @@ describe("who edits the paper list", () => {
     })
 })
 
+describe("moving a paper into or out of Tax & Financial", () => {
+    const groupOf = async (id) => (await svc().from(TYPES).select("group_no").eq("id", id).single()).data.group_no
+
+    it("is refused for Purchasing, both ways, and allowed for a Super Admin", async () => {
+        const bank = await typeByKey("bank_certificate")
+        const permit = await typeByKey("mayors_permit")
+        expect((await updateType(PURCHASER, bank.id, { group_no: 1 })).error).not.toBeNull()
+        expect((await updateType(PURCHASER, permit.id, { group_no: 2 })).error).not.toBeNull()
+        expect([await groupOf(bank.id), await groupOf(permit.id)]).toEqual([2, 1])
+
+        expect((await updateType("superAdmin", permit.id, { group_no: 2 })).data).toHaveLength(1)
+        expect((await updateType("superAdmin", permit.id, { group_no: 1 })).data).toHaveLength(1)
+    })
+
+    it("leaves Purchasing every other edit, adding a Tax & Financial paper and moving between 1 and 3 included", async () => {
+        const added = await addType(PURCHASER, { label: `${PREFIX} Tax clearance`, group_no: 2 })
+        expect(added.error).toBeNull()
+        const bank = await typeByKey("bank_certificate")
+        expect((await updateType(PURCHASER, bank.id, { expires: true })).data).toHaveLength(1)
+        await updateType(PURCHASER, bank.id, { expires: false })
+        const permit = await typeByKey("mayors_permit")
+        expect((await updateType(PURCHASER, permit.id, { group_no: 3 })).data).toHaveLength(1)
+        await updateType(PURCHASER, permit.id, { group_no: 1 })
+    })
+})
+
 describe("drafts follow the list; submitted applications do not", () => {
     it("keeps a submitted application's papers through rename, retire, mark and add", async () => {
         const submitted = await invite()
@@ -136,7 +162,7 @@ describe("drafts follow the list; submitted applications do not", () => {
         const bank = await typeByKey("bank_certificate")
         const path = await sendPaper(app.token, papers.find((p) => p.label === bank.label).id)
 
-        await updateType(PURCHASER, bank.id, { group_no: 1 })
+        expect((await updateType("superAdmin", bank.id, { group_no: 1 })).data).toHaveLength(1)
         await openAsSupplier(app.token)
 
         expect((await snapshot(app.accreditation_id)).find((p) => p.doc_type_id === bank.id).group_no).toBe(2)

@@ -6388,6 +6388,21 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._accreditation_group_2_guard()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+begin
+  -- Trigger only. Signed-in callers only: a migration or the service role may move a paper.
+  if old.group_no <> new.group_no and 2 in (old.group_no, new.group_no)
+     and current_user in ('authenticated', 'anon') and not coalesce(public.is_super_admin(), false) then
+    raise exception 'Only a Super Admin can move a paper into or out of Tax & Financial.' using errcode = '42501';
+  end if;
+  return new;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._accreditation_group_access_history()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -47573,6 +47588,7 @@ $function$
 -- Triggers
 -- ============================================================
 
+CREATE TRIGGER accreditation_document_types_group_2_guard BEFORE UPDATE ON public.accreditation_document_types FOR EACH ROW EXECUTE FUNCTION _accreditation_group_2_guard();
 CREATE TRIGGER accreditation_document_types_history AFTER INSERT OR UPDATE ON public.accreditation_document_types FOR EACH ROW EXECUTE FUNCTION _accreditation_document_types_history();
 CREATE TRIGGER accreditation_events_queue_email AFTER INSERT ON public.accreditation_events FOR EACH ROW EXECUTE FUNCTION _accreditation_email_on_event();
 CREATE TRIGGER accreditation_group_access_history AFTER UPDATE ON public.accreditation_group_access FOR EACH ROW EXECUTE FUNCTION _accreditation_group_access_history();

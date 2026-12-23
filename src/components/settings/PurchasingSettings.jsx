@@ -74,7 +74,7 @@ export default function PurchasingSettings({ isSuperAdmin = false, readOnly = fa
         description="The papers a supplier is asked to send, by group, and what each kind of applicant must send."
       >
         <div className="p-4 sm:p-5">
-          <AccreditationDocumentsSettings />
+          <AccreditationDocumentsSettings isSuperAdmin={isSuperAdmin} />
         </div>
       </SettingsCard>
 
