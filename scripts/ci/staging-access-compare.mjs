@@ -34,6 +34,24 @@ async function take(name) {
   return run
 }
 
+/** What reading each creator's access adds to a list of 1,000 tasks. This branch only. */
+async function timeTaskLists() {
+  const client = new pg.Client({ connectionString: url, ssl: { rejectUnauthorized: false } })
+  await client.connect()
+  try {
+    await client.query("begin read only")
+    for (const [name, column] of [["without access", "e.is_head"], ["with access", "public.full_access(e)"]]) {
+      const sql = `explain (analyze, format json) select t.id, ${column} from
+        (select id, logged_by from public.tasks limit 1000) t join public.employees e on e.id = t.logged_by`
+      await client.query(sql)
+      const plan = (await client.query(sql)).rows[0]["QUERY PLAN"][0]
+      say(`Task list ${name}: ${plan.Plan["Actual Rows"]} rows in ${Math.round(plan["Execution Time"])} ms`)
+    }
+  } finally {
+    await client.end()
+  }
+}
+
 async function main() {
   if (!url?.includes(STAGING_REF)) throw new Error("STAGING_DB_URL is not staging's address.")
   const mine = readdirSync("supabase/migrations").flatMap((file) => file.match(/^\d{14}(?=_.*\.sql$)/) ?? [])
@@ -51,6 +69,8 @@ async function main() {
     await new Promise((resolve) => setTimeout(resolve, POLL_MS))
   }
   const after = await take("After")
+
+  await timeTaskLists()
 
   const { differences, notes } = compareRuns(before, after)
   const tableMoved = (d) => d.subject in before.tables && before.tables[d.subject] !== after.tables[d.subject]
