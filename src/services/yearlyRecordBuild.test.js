@@ -65,10 +65,13 @@ describe("the yearly record's files", () => {
     makeOpportunity({ archived_at: IN_2026, client_name: "Client C", created_at: IN_2026 })
     makeOpportunity({ is_deleted: true, created_at: IN_2026 })
     makeOpportunity({ is_scratch: true, created_at: IN_2026 })
+    db.seed("crm_lead_sources", { value: "REPEAT_CLIENT", label: "Repeat Client" })
+    makeOpportunity({ client_name: "Client D", lead_source: "REPEAT_CLIENT", created_at: IN_2026 })
 
     const rows = await read("sors")
-    expect(rows.map((r) => r.Client).sort()).toEqual(["Client A", "Client B", "Client C"])
+    expect(rows.map((r) => r.Client).sort()).toEqual(["Client A", "Client B", "Client C", "Client D"])
     expect(rows.find((r) => r.Client === "Client A")).toMatchObject({ "Deal owner": "Person A", Stage: "Awarded", Retail: "No" })
+    expect(rows.find((r) => r.Client === "Client D")["Lead source"]).toBe("Repeat Client")
     expect(await read("sors", "Items")).toMatchObject([{ Product: "Item A", Quantity: 3 }])
   })
 
@@ -77,14 +80,18 @@ describe("the yearly record's files", () => {
     const matrix = db.seed("costing_matrices", { opportunity_id: sor.id, created_at: IN_2026 })
     const line = db.seed("costing_tender_lines", { matrix_id: matrix.id, position: 1, tender_specification: "Spec A", quantity: 2 })
     db.seed("costing_tender_line_prices", { tender_line_id: line.id, abc_unit: 100 })
-    const part = db.seed("costing_components", { tender_line_id: line.id, position: 1, name: "Part A" })
+    const part = db.seed("costing_components", {
+      tender_line_id: line.id, position: 1, name: "Part A", status: "source_out", availability: "for_order", source: "import",
+    })
     db.seed("costing_component_costs", { component_id: part.id, acquire_unit: 40 })
     const scratch = makeOpportunity({ is_scratch: true })
     db.seed("costing_matrices", { opportunity_id: scratch.id, created_at: IN_2026 })
 
     expect(await read("s0_evaluations")).toMatchObject([{ S0: "S00001" }])
     expect(await read("s0_evaluations", "Lines")).toMatchObject([{ "Tender specification": "Spec A", "ABC unit price": 100 }])
-    expect(await read("s0_evaluations", "Components")).toMatchObject([{ Component: "Part A", "Acquire unit cost": 40 }])
+    expect(await read("s0_evaluations", "Components")).toMatchObject([
+      { Component: "Part A", "Acquire unit cost": 40, Status: "Source Out", Availability: "For Order", Source: "Import" },
+    ])
   })
 
   it("holds Purchase Requests and Canvasses, without deleted requests", async () => {
@@ -137,7 +144,7 @@ describe("the yearly record's files", () => {
     const task = db.seed("committee_tasks", { title: "Fair", created_by: author.id, status: "HR_VERIFIED", created_at: IN_2026 })
     db.seed("committee_task_members", { committee_task_id: task.id, employee_id: author.id, task_description: "Booth", status: "DONE" })
 
-    expect(await read("group_tasks")).toMatchObject([{ Title: "Fair", "Created by": "Person A", Status: "HR VERIFIED" }])
+    expect(await read("group_tasks")).toMatchObject([{ Title: "Fair", "Created by": "Person A", Status: "HR verified" }])
     expect(await read("group_tasks", "Members")).toMatchObject([{ "Group Task": "Fair", Member: "Person A", "Task description": "Booth" }])
   })
 

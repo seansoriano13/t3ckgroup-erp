@@ -105,6 +105,27 @@ export const WORDS = {
   transmittalPriority: { high: "High", medium: "Medium", low: "Low" },
   rating: { gc: "GC", na: "NA" },
   taskPriority: { LOW: "Low", MEDIUM: "Medium", HIGH: "High" },
+  compliance: { complies: "Complies", deviates: "Deviates" },
+  componentStatus: { source_out: "Source Out", stockable: "Stockable" },
+  componentAvailability: { available: "Available", for_order: "For Order" },
+  componentSource: { local: "Local", import: "Import" },
+  taskStatus: {
+    INCOMPLETE: "Incomplete",
+    "AWAITING APPROVAL": "Awaiting approval",
+    COMPLETED: "Completed",
+    "NOT APPROVED": "Not approved",
+    ON_HOLD: "On hold",
+    CANCELLED: "Cancelled",
+    DELETED: "Deleted",
+  },
+  groupTaskStatus: {
+    ACTIVE: "Active",
+    AWAITING_EVALUATION: "Awaiting evaluation",
+    HR_PENDING: "HR pending",
+    HR_VERIFIED: "HR verified",
+    ON_HOLD: "On hold",
+    CANCELLED: "Cancelled",
+  },
   activityStage: {
     PENDING_HEAD: "Waiting for head",
     PENDING_HR: "Waiting for HR",
@@ -254,6 +275,8 @@ const BUILDERS: Record<string, (db: any, year: number) => Promise<any[]>> = {
     const sors = (await createdIn(db, "sales_opportunities", year)).filter((s) => !s.is_deleted && !s.is_scratch);
     const person = await names(db, "employees");
     const stage = await names(db, "flow_stages");
+    // Lead Sources are a list people edit: the screen shows its label.
+    const sources = byId(await readAll(() => db.from("crm_lead_sources").select("value, label"), "value"), "value");
     const items = grouped(await readFor(db, "sales_opportunity_items", "opportunity_id", sors.map((s) => s.id)), "opportunity_id");
     return [
       sheet("SORs", [
@@ -267,7 +290,7 @@ const BUILDERS: Record<string, (db: any, year: number) => Promise<any[]>> = {
         ["Project title", (s) => s.project_title],
         ["Project type", (s) => word(WORDS.projectType, s.project_type)],
         ["Stage", (s) => stage(s.flow_stage_id) ?? word(WORDS.stage, s.status)],
-        ["Lead source", (s) => text(s.lead_source)],
+        ["Lead source", (s) => sources.get(s.lead_source)?.label ?? text(s.lead_source)],
         ["Lead source detail", (s) => s.lead_source_detail],
         ["ITB number", (s) => s.itb_number],
         ["Expected value", (s) => num(s.expected_value)],
@@ -328,7 +351,7 @@ const BUILDERS: Record<string, (db: any, year: number) => Promise<any[]>> = {
         ["Technical in charge", (m) => person(m.technical_incharge_id)],
         ["Purchasing in charge", (m) => person(m.purchasing_incharge_id)],
         ["Compliance officer", (m) => person(m.compliance_officer_id)],
-        ["Compliance", (m) => word({}, m.compliance)],
+        ["Compliance", (m) => word(WORDS.compliance, m.compliance)],
         ["Compliance note", (m) => m.compliance_note],
         ["ABC total", (m) => num(m.abc_total)],
         ["Offer total", (m) => num(m.offer_total)],
@@ -351,9 +374,9 @@ const BUILDERS: Record<string, (db: any, year: number) => Promise<any[]>> = {
         ["Brand", (c) => c.brand],
         ["Quantity", (c) => num(c.quantity)],
         ["Unit", (c) => c.unit],
-        ["Status", (c) => word({}, c.status)],
-        ["Availability", (c) => word({}, c.availability)],
-        ["Source", (c) => c.source],
+        ["Status", (c) => word(WORDS.componentStatus, c.status)],
+        ["Availability", (c) => word(WORDS.componentAvailability, c.availability)],
+        ["Source", (c) => word(WORDS.componentSource, c.source)],
         ["PO / RFQ no.", (c) => c.po_rfq_no],
         ["Acquire unit cost", (c) => num(costs.get(c.id)?.acquire_unit)],
         ["Final acquire unit cost", (c) => num(costs.get(c.id)?.final_acquire_unit)],
@@ -591,7 +614,7 @@ const BUILDERS: Record<string, (db: any, year: number) => Promise<any[]>> = {
         ["Task description", (t) => t.task_description],
         ["Checklist", (t) => checklistText(t.checklist)],
         ["Priority", (t) => word(WORDS.taskPriority, t.priority)],
-        ["Status", (t) => word({}, t.status)],
+        ["Status", (t) => word(WORDS.taskStatus, t.status)],
         ["Start", (t) => manilaStamp(t.start_at)],
         ["End", (t) => manilaStamp(t.end_at)],
         ["Grade", (t) => num(t.grade)],
@@ -619,7 +642,7 @@ const BUILDERS: Record<string, (db: any, year: number) => Promise<any[]>> = {
         ["Created by", (t) => person(t.created_by)],
         ["Start date", (t) => day(t.start_date)],
         ["Due date", (t) => manilaStamp(t.due_date)],
-        ["Status", (t) => word({}, t.status)],
+        ["Status", (t) => word(WORDS.groupTaskStatus, t.status)],
         ["Evaluator", (t) => person(t.evaluator_id)],
         ["HR verified", (t) => yesNo(Boolean(t.hr_verified))],
         ["HR verified by", (t) => person(t.hr_verified_by)],
@@ -632,7 +655,7 @@ const BUILDERS: Record<string, (db: any, year: number) => Promise<any[]>> = {
         ["Member", (m) => person(m.employee_id)],
         ["Role", (m) => text(m.custom_role) ?? m.role],
         ["Task description", (m) => m.task_description],
-        ["Status", (m) => word({}, m.status)],
+        ["Status", (m) => text(m.status)],
         ["Grade", (m) => num(m.grade)],
         ["Grade remarks", (m) => m.grade_remarks],
         ["Graded by", (m) => person(m.rated_by)],

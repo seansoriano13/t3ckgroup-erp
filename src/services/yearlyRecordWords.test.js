@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest"
 import { WORDS, REPLACED_REASON } from "../../supabase/functions/_shared/yearlyRecord.ts"
 import { PROJECT_TYPE_LABELS, STAGE_LABELS } from "@/constants/sor"
+import { COMPLIANCE_LABEL, COMPONENT_AVAILABILITY_LABEL, COMPONENT_SOURCE_LABEL, COMPONENT_STATUS_LABEL } from "@/constants/costing"
+import { GROUP_TASK_STATUS_OPTIONS, TASK_STATUS_OPTIONS } from "@/constants/activityLogStatusOptions"
+import { APPROVAL_LABELS } from "@/components/purchase-request/queueList"
 import { ITEM_STATUS_LABELS } from "@/constants/purchaseRequest"
 import {
   IPAS_PAYMENT_KIND_LABELS,
@@ -16,6 +19,8 @@ import { PRIORITY_OPTIONS } from "@/constants/task"
 import { ACTIVITY_TYPE_LABEL, MEETING_STATUS_LABEL, MEETING_TYPE_LABEL } from "@/services/meetingRequestService"
 import meetingSource from "@/services/meetingRequestService.js?raw"
 import { statusOf } from "@/pages/hr/offsets/_components/leaveDisplay"
+
+const labels = (options) => Object.fromEntries(options.filter((o) => o.value !== "ALL").map((o) => [o.value, o.label]))
 
 // The edge function cannot import from src/, so the yearly record (#1847) keeps its own copy of the words the
 // screens use. These fail when a screen's word changes and the copy does not.
@@ -35,7 +40,14 @@ describe("the yearly record's words are the screens' words", () => {
     ["transmittalOrigin", TRANSMITTAL_ORIGIN_LABELS],
     ["transmittalPriority", TRANSMITTAL_PRIORITY_LABELS],
     ["rating", TRANSMITTAL_RATING_LABELS],
-    ["taskPriority", Object.fromEntries(PRIORITY_OPTIONS.map((o) => [o.value, o.label]))],
+    ["taskPriority", labels(PRIORITY_OPTIONS)],
+    ["taskStatus", labels(TASK_STATUS_OPTIONS)],
+    ["groupTaskStatus", labels(GROUP_TASK_STATUS_OPTIONS)],
+    ["approval", APPROVAL_LABELS],
+    ["compliance", COMPLIANCE_LABEL],
+    ["componentStatus", COMPONENT_STATUS_LABEL],
+    ["componentAvailability", COMPONENT_AVAILABILITY_LABEL],
+    ["componentSource", COMPONENT_SOURCE_LABEL],
     ["activityStage", MEETING_STATUS_LABEL],
     ["activityType", ACTIVITY_TYPE_LABEL],
     ["meetingType", MEETING_TYPE_LABEL],
