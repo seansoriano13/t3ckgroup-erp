@@ -6,6 +6,7 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest"
 import { ids, clientFor, ensureCastLoaded } from "./support/cast.js"
 import { serviceClient, sql } from "./support/stack.js"
+import { FIXTURE_FUNCTIONS } from "./support/switchFixtures.js"
 import { switchReaders } from "./support/switchReaders.js"
 import { trySetAccess } from "./support/access.js"
 
@@ -21,9 +22,10 @@ const MODULE = /purchas|canvass|ipas|transmittal|packing|opex|currency|finance|l
 describe("no rule or function of these modules reads an old switch", () => {
     it("finds readers in the catalogue at all, and leaves the allowed ones out", async () => {
         const all = await switchReaders()
-        expect(all.map((r) => r.name)).toContain("_access_switches")
-        const rest = await switchReaders({ allow: ["_access_switches"] })
-        expect(rest.map((r) => r.name)).not.toContain("_access_switches")
+        const [known] = FIXTURE_FUNCTIONS
+        expect(all.map((r) => r.name)).toContain(known)
+        const rest = await switchReaders({ allow: [known] })
+        expect(rest.map((r) => r.name)).not.toContain(known)
         expect(rest).toHaveLength(all.length - 1)
     })
 

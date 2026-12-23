@@ -164,9 +164,9 @@ describe("a new employee and their groups", () => {
         expect(await rowOf(address)).toBeUndefined()
     })
 
-    it("ignores switches sent with the person", async () => {
+    it("ignores what is not a column, as an older copy of the app sends the switches", async () => {
         const address = email("switches")
-        const { error } = await create(clients.hr, address, [], { is_super_admin: true, has_finance_flow: true })
+        const { error } = await create(clients.hr, address, [], { an_old_switch: true })
         expect(error).toBeNull()
         expect(await rowOf(address)).toMatchObject({ is_super_admin: false, has_finance_flow: false })
     })

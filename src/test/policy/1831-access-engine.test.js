@@ -1,12 +1,10 @@
 /**
  * #1831 (spec #1830, ADR 0064): the access engine. Rights, Access Groups, who is
- * in each, and the old switches on `employees` kept filled from them.
+ * in each, and what it says about other people (`full_access`, #1853).
  *
- * Every question is asked by a signed-in person. The service role only seeds
- * (which is itself one of the write paths under test), and `sql()` only builds
+ * Every question is asked by a signed-in person. The service role only seeds, and `sql()` only builds
  * what has no screen yet: a group of one's own (#1837).
  */
-import fs from "node:fs"
 import { describe, it, expect, beforeAll, afterAll } from "vitest"
 import { createClient } from "@supabase/supabase-js"
 import { API_URL, ANON_KEY, serviceClient, sql } from "./support/stack.js"
@@ -16,20 +14,6 @@ const RIGHTS = [
     "bug_reports", "finance", "flow_editor", "hr", "leave_management", "logistics",
     "purchasing", "retail", "sales", "super_admin", "task_flow",
 ]
-const SWITCH = {
-    sales: "has_sales_flow",
-    retail: "has_retail_access",
-    bug_reports: "has_bug_report_access",
-    purchasing: "has_purchasing_flow",
-    finance: "has_finance_flow",
-    logistics: "has_logistics_flow",
-    task_flow: "has_task_flow",
-    leave_management: "can_manage_leaves",
-    flow_editor: "can_edit_sales_flows",
-    hr: "is_hr",
-    super_admin: "is_super_admin",
-}
-
 /** key -> the switches the person is created with. */
 const PEOPLE = {
     admin: { is_super_admin: true },
@@ -137,11 +121,12 @@ async function setGroups(actor, who, list) {
     return change(actor, who, list.filter((g) => !held.includes(g)), held.filter((g) => !list.includes(g)))
 }
 
-/** The switches as HR reads them off the employee. */
-async function switches(who) {
-    const { data, error } = await clients.hr.from("employees").select(Object.values(SWITCH).join(", ")).eq("id", ids[who]).single()
+/** What the person holds in full, as the app reads it off somebody else's row (#1853). */
+async function heldInFull(who) {
+    const { data, error } = await clients.hr.from("employees").select("accessRights:full_access").eq("id", ids[who]).single()
     if (error) throw new Error(error.message)
-    return Object.entries(SWITCH).filter(([, column]) => data[column]).map(([right]) => right).sort()
+    expect(Object.values(data.accessRights).every((level) => level === "full")).toBe(true)
+    return Object.keys(data.accessRights).sort()
 }
 
 async function history(who) {
@@ -166,21 +151,6 @@ describe("rights and starting groups", () => {
             .not("key", "is", null)
         expect(starting.map((g) => g.key).sort()).toEqual(RIGHTS)
         for (const g of starting) expect(g.access_group_rights).toEqual([{ right_key: g.key, level: "full" }])
-    })
-
-    it("has every active person in the groups that match their switches", async () => {
-        const { rows } = await sql().query(`
-            select e.email, s.key
-              from public.employees e
-              cross join (values ${Object.keys(SWITCH).map((k) => `('${k}')`).join(",")}) s(key)
-             where e.is_deleted is not true
-               and coalesce((to_jsonb(e) ->> (case s.key ${Object.entries(SWITCH).map(([k, c]) => `when '${k}' then '${c}'`).join(" ")} end))::boolean, false)
-                   <> exists (select 1 from public.access_group_members m
-                                join public.access_groups g on g.id = m.group_id
-                               where m.employee_id = e.id and g.key = s.key)
-               and e.email like '%@${FIXTURE_DOMAIN}'
-               and e.email not like 'access-%'`)
-        expect(rows).toEqual([])
     })
 })
 
@@ -243,8 +213,8 @@ describe("View only", () => {
         expect(await rpc("watcher", "my_access")).toMatchObject({ data: { finance: "view", purchasing: "view" } })
     })
 
-    it("leaves the old switch off and the old helpers saying no", async () => {
-        expect(await switches("watcher")).toEqual([])
+    it("is not Full access, and the old helpers say no", async () => {
+        expect(await heldInFull("watcher")).toEqual([])
         for (const helper of ["has_finance_access", "has_purchasing_access", "ipas_can_read_bank_details"]) {
             expect([helper, (await rpc("watcher", helper)).data]).toEqual([helper, false])
         }
@@ -256,26 +226,26 @@ describe("View only", () => {
 })
 
 describe("adding and removing a person", () => {
-    it("fills the old switch, and empties it again", async () => {
+    it("gives the right, and takes it away again", async () => {
         expect(await add("hr", "target", groups.purchasing)).toMatchObject({ ok: true })
-        expect(await switches("target")).toEqual(["purchasing"])
+        expect(await heldInFull("target")).toEqual(["purchasing"])
         expect(await has("target", "purchasing")).toBe(true)
 
         expect(await remove("hr", "target", groups.purchasing)).toMatchObject({ ok: true })
-        expect(await switches("target")).toEqual([])
+        expect(await heldInFull("target")).toEqual([])
         expect(await has("target", "purchasing")).toBe(false)
     })
 
     it("keeps a right another group still gives", async () => {
         const second = await makeGroup("Retail and Logistics", { retail: "full", logistics: "full" })
         expect(await setGroups("hr", "pair", [groups.retail, second])).toMatchObject({ ok: true })
-        expect(await switches("pair")).toEqual(["logistics", "retail"])
+        expect(await heldInFull("pair")).toEqual(["logistics", "retail"])
 
         expect(await remove("hr", "pair", groups.retail)).toMatchObject({ ok: true })
-        expect(await switches("pair")).toEqual(["logistics", "retail"])
+        expect(await heldInFull("pair")).toEqual(["logistics", "retail"])
 
         expect(await remove("hr", "pair", second)).toMatchObject({ ok: true })
-        expect(await switches("pair")).toEqual([])
+        expect(await heldInFull("pair")).toEqual([])
     })
 
     it("keeps a group somebody else gave in between", async () => {
@@ -283,18 +253,18 @@ describe("adding and removing a person", () => {
         // The form was opened here; another person adds a group before it is saved.
         expect(await add("admin", "target", groups.logistics)).toMatchObject({ ok: true })
         expect(await change("hr", "target", [groups.sales], [groups.retail])).toMatchObject({ ok: true })
-        expect(await switches("target")).toEqual(["logistics", "sales"])
+        expect(await heldInFull("target")).toEqual(["logistics", "sales"])
         expect(await change("hr", "target", [], [groups.logistics, groups.sales])).toMatchObject({ ok: true })
-        expect(await switches("target")).toEqual([])
+        expect(await heldInFull("target")).toEqual([])
     })
 
     it("follows when a group starts or stops giving a right", async () => {
         const own = await makeGroup("Changing", { retail: "full" })
         expect(await add("hr", "pair", own)).toMatchObject({ ok: true })
         await sql().query(`insert into public.access_group_rights values ($1, 'logistics', 'full')`, [own])
-        expect(await switches("pair")).toEqual(["logistics", "retail"])
+        expect(await heldInFull("pair")).toEqual(["logistics", "retail"])
         await sql().query(`delete from public.access_groups where id = $1`, [own])
-        expect(await switches("pair")).toEqual([])
+        expect(await heldInFull("pair")).toEqual([])
     })
 })
 
@@ -306,7 +276,7 @@ describe("who may change who is in a group", () => {
             expect(await remove("hr", "target", groups[right])).toMatchObject({ ok: true })
         }
         expect(await setGroups("hr", "hr", [groups.hr, groups.finance])).toMatchObject({ ok: false, code: "42501" })
-        expect(await switches("hr")).toEqual(["hr"])
+        expect(await heldInFull("hr")).toEqual(["hr"])
     })
 
     it("changes nothing when one of the groups is refused", async () => {
@@ -315,7 +285,7 @@ describe("who may change who is in a group", () => {
         expect(await change("hr", "hr", [groups.sales, groups.finance], [groups.retail])).toMatchObject({
             ok: false, code: "42501",
         })
-        expect(await switches("hr")).toEqual(["hr", "retail"])
+        expect(await heldInFull("hr")).toEqual(["hr", "retail"])
         expect(await history("hr")).toHaveLength(before)
         expect(await remove("admin", "hr", groups.retail)).toMatchObject({ ok: true })
     })
@@ -335,7 +305,7 @@ describe("who may change who is in a group", () => {
             expect(await remove("hr", "target", group)).toMatchObject({ ok: false, code: "42501" })
             expect(await remove("admin", "target", group)).toMatchObject({ ok: true })
         }
-        expect(await switches("target")).toEqual([])
+        expect(await heldInFull("target")).toEqual([])
     })
 
     it("refuses anyone else", async () => {
@@ -358,75 +328,6 @@ describe("who may change who is in a group", () => {
             const { data, error } = await clients.several.from(table).select("*")
             expect([table, error, data]).toEqual([table, null, []])
         }
-    })
-})
-
-describe("the old switches are the engine's to write", () => {
-    const patch = async (who, target, values) => {
-        const { data, error } = await clients[who].from("employees").update(values).eq("id", ids[target]).select("id")
-        return error ? { ok: false, code: error.code } : { ok: true, affected: data.length }
-    }
-
-    it("refuses a signed-in person changing one, whoever they are", async () => {
-        for (const column of Object.values(SWITCH)) {
-            expect([column, await patch("admin", "target", { [column]: true })])
-                .toEqual([column, { ok: false, code: "42501" }])
-        }
-        expect(await patch("hr", "target", { has_retail_access: true })).toMatchObject({ code: "42501" })
-        expect(await patch("hr", "hr", { has_finance_flow: true })).toMatchObject({ code: "42501" })
-        expect(await patch("hr", "hr", { is_hr: false })).toMatchObject({ code: "42501" })
-        expect(await patch("several", "several", { has_logistics_flow: true })).toMatchObject({ code: "42501" })
-        expect(await switches("target")).toEqual([])
-    })
-
-    it("lets unchanged values through with the rest of the form", async () => {
-        expect(await patch("hr", "several", {
-            name: "Several Rights", has_finance_flow: true, has_purchasing_flow: true, has_logistics_flow: false,
-        })).toEqual({ ok: true, affected: 1 })
-    })
-
-    it("lets the role simulator switch their own, and the groups follow", async () => {
-        expect(await patch("simulator", "simulator", { is_super_admin: true })).toEqual({ ok: true, affected: 1 })
-        expect(await has("simulator", "super_admin")).toBe(true)
-        expect(await patch("simulator", "simulator", { is_super_admin: false })).toEqual({ ok: true, affected: 1 })
-        expect(await has("simulator", "super_admin")).toBe(false)
-        expect(await patch("simulator", "target", { is_hr: true })).toMatchObject({ code: "42501" })
-    })
-})
-
-describe("writes with nobody signed in", () => {
-    it("still give and take access", async () => {
-        const svc = serviceClient()
-        await svc.from("employees").update({ is_hr: true, can_manage_leaves: true }).eq("id", ids.target).throwOnError()
-        expect(await has("target", "hr")).toBe(true)
-        expect((await rpc("target", "can_manage_leaves")).data).toBe(true)
-
-        await svc.from("employees").update({ is_hr: false, can_manage_leaves: false }).eq("id", ids.target).throwOnError()
-        expect(await has("target", "hr")).toBe(false)
-        expect(await switches("target")).toEqual([])
-        expect((await history("target")).at(-1)).toMatchObject({ action: "removed", actor_id: null })
-    })
-})
-
-describe("an employee a signed-in person creates", () => {
-    const create = (who, key, extra) =>
-        clients[who].from("employees").insert(employeeRow(email(key), extra)).select("id").single()
-
-    it("is put in the groups for their switches", async () => {
-        const { data, error } = await create("hr", "hired", { has_finance_flow: true, has_task_flow: true })
-        expect(error).toBeNull()
-        ids.hired = data.id
-        expect(await switches("hired")).toEqual(["finance", "task_flow"])
-        const lines = await history("hired")
-        expect(lines.map((l) => [l.group_name, l.action, l.actor_id]).sort()).toEqual([
-            ["Finance", "added", ids.hr],
-            ["Task Flow", "added", ids.hr],
-        ])
-    })
-
-    it("cannot be given what the creator may not give", async () => {
-        const { error } = await create("hr", "boss", { is_super_admin: true })
-        expect(error.code).toBe("42501")
     })
 })
 
@@ -459,53 +360,5 @@ describe("history", () => {
         await remove("hr", "one", groups.finance)
         await setGroups("hr", "one", [groups.retail])
         expect(await history("one")).toHaveLength(before)
-    })
-})
-
-describe("the migration", () => {
-    const MISMATCHES = `
-        select e.email, s.key
-          from public.employees e
-          cross join lateral jsonb_each(public._access_switches(e)) s
-         where (s.value = 'true'::jsonb) <> exists (
-                 select 1 from public.access_group_members m
-                   join public.access_group_rights r on r.group_id = m.group_id
-                  where m.employee_id = e.id and r.right_key = s.key and r.level = 'full')`
-
-    /** Runs `work` in a transaction that is always rolled back. */
-    async function rolledBack(work) {
-        const client = await sql().connect()
-        try {
-            await client.query("begin")
-            await work(client)
-        } finally {
-            await client.query("rollback")
-            client.release()
-        }
-    }
-    const file = () => fs.readFileSync("supabase/migrations/20270125090000_1831_access_engine.sql", "utf8")
-
-    it("puts everyone who already has switches into the matching groups", async () => {
-        await rolledBack(async (client) => {
-            // As prod is on the day: switches set, nobody in any group.
-            await client.query("set local session_replication_role = replica")
-            await client.query("delete from public.access_group_members")
-            await client.query("set local session_replication_role = origin")
-            expect((await client.query(MISMATCHES)).rows.length).toBeGreaterThan(0)
-            await client.query(file())
-            expect((await client.query(MISMATCHES)).rows).toEqual([])
-        })
-    })
-
-    it("runs a second time without error or any change", async () => {
-        const count = `select (select count(*) from public.access_group_members)::int as members,
-                              (select count(*) from public.access_group_rights)::int as rights,
-                              (select count(*) from public.access_groups)::int as groups,
-                              (select count(*) from public.access_log)::int as lines`
-        await rolledBack(async (client) => {
-            const before = (await client.query(count)).rows[0]
-            await client.query(file())
-            expect((await client.query(count)).rows[0]).toEqual(before)
-        })
     })
 })
