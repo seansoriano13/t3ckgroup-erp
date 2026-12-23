@@ -61,9 +61,10 @@ const spot = (label, value) =>
  * @param opts.note       a short mark after the date (a state, "Filing copy" goes in `numberHtml`)
  * @param opts.numberHtml extra, already escaped markup beside the number
  * @param opts.continued  true on a sheet that continues the form
+ * @param opts.forms      the code and revision from the Forms list (loadPrintedForms)
  */
-export function tgHeaderHtml(formKey, { number, date = '', note = '', numberHtml = '', continued = false } = {}) {
-  const form = getTgForm(formKey);
+export function tgHeaderHtml(formKey, { number, date = '', note = '', numberHtml = '', continued = false, forms } = {}) {
+  const form = getTgForm(formKey, forms);
   const under = [date, note].filter(Boolean).map(esc).join(' · ');
   return `<div class="tgh">
     <span class="tgh-mark">${MARK}</span>

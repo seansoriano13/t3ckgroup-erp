@@ -155,4 +155,18 @@ describe("Files page, Forms tab", () => {
     await user.click(within(confirm).getByRole("button", { name: "Retire" }));
     await waitFor(() => expect(seen).toEqual([{ p_form_id: form.id }]));
   });
+
+  it("cannot retire a form the app prints, and says why on hover only (#1843)", async () => {
+    asHr();
+    const user = setupUser();
+    seedForm({ print_key: "leave" });
+    renderPage();
+    await user.click(await screen.findByText("Leave Request"));
+    const retire = await screen.findByRole("button", { name: "Retire form" });
+    expect(retire).toBeDisabled();
+    const why = "The app prints this form, so it cannot be retired.";
+    expect(screen.queryByText(why)).not.toBeInTheDocument();
+    await user.hover(retire.parentElement);
+    expect(await screen.findByText(why)).toBeInTheDocument();
+  });
 });

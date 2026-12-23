@@ -90,7 +90,7 @@ function FormHistory({ formId }) {
 
 /**
  * HR and Super Admin add a form (no `form`), or open one to change its details, put up a new revision, see what it
- * was before, or retire it (#1841).
+ * was before, or retire it (#1841). A form the app prints cannot be retired (#1843).
  */
 export default function FormDialog({ form, onClose }) {
   const queryClient = useQueryClient();
@@ -139,10 +139,19 @@ export default function FormDialog({ form, onClose }) {
         onSubmit={submit}
         footerStart={
           form && (
-            <Tooltip content="Takes the form off the list. Its history is kept.">
-              <Button type="button" variant="destructive" size="sm" onClick={() => setRetiring(true)} disabled={busy}>
-                Retire form
-              </Button>
+            <Tooltip
+              content={
+                form.print_key
+                  ? "The app prints this form, so it cannot be retired."
+                  : "Takes the form off the list. Its history is kept."
+              }
+            >
+              {/* The span keeps the reason reachable: a disabled button gets no hover or focus. */}
+              <span className="inline-flex" tabIndex={form.print_key ? 0 : undefined}>
+                <Button type="button" variant="destructive" size="sm" onClick={() => setRetiring(true)} disabled={busy || !!form.print_key}>
+                  Retire form
+                </Button>
+              </span>
             </Tooltip>
           )
         }

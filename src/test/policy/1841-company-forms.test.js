@@ -171,3 +171,19 @@ describe("retiring", () => {
         expect((await rpc("hr", "edit_company_form", { p_form_id: id, p_name: "x" })).error?.code).toBe("22023")
     })
 })
+
+describe("retiring a form the app prints (#1843)", () => {
+    it("is refused for HR and Super Admin, and the form stays on the list with no new history", async () => {
+        const { data: printed } = await svc().from("company_forms").select("id").eq("print_key", "leave").single()
+        const before = (await history(printed.id)).length
+
+        for (const who of ["hr", "superAdmin"]) {
+            const { error } = await rpc(who, "retire_company_form", { p_form_id: printed.id })
+            expect(error?.code, who).toBe("22023")
+            expect(error?.message, who).toBe("The app prints this form, so it cannot be retired.")
+        }
+
+        expect((await form("ordinary", printed.id))?.retired_at).toBeNull()
+        expect(await history(printed.id)).toHaveLength(before)
+    })
+})

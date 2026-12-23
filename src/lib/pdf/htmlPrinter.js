@@ -2,6 +2,7 @@ import { getFormType } from './formTypeRegistry';
 import { pairIntoSheets } from './layout';
 import { signatureService } from '../../services/signatureService';
 import { sigBlock, escapeHtml as esc } from './sigBlock';
+import { getTgForm } from './formCodes';
 import { TG_FOOTER_MIN_MARGIN_MM, printedLine, tgFooterHtml, tgFormCss, tgHeaderHtml, tgPageCountBoxCss } from './tgForm';
 import { formatManilaDate } from '../manilaDate';
 import QRCode from 'qrcode';
@@ -22,10 +23,10 @@ export function hrPrintedLine({ printedAt = null, printedBy = null } = {}) {
 }
 
 /** One half-sheet form. Escapes every value it is given (the brand mark and our own markup stay as they are). Exported so the live preview can render a single form outside the paired-sheet layout if it ever needs to. */
-export function formHTML(d, { printed = '', page = 1, pages = 1 } = {}) {
+export function formHTML(d, { printed = '', page = 1, pages = 1, forms } = {}) {
   const key = d.formKey;
   return '<div class="form">'
-    + tgHeaderHtml(key, { number: d.recordNo, date: d.date ?? '' })
+    + tgHeaderHtml(key, { number: d.recordNo, date: d.date ?? '', forms })
     + '<div class="head">'
     + '<div class="l"><div class="kind">' + esc(d.kind) + '</div><div class="who">' + esc(d.name) + '</div><div class="meta">' + esc(d.meta) + '</div>'
     + '<div class="company"><span class="k">Name of Company</span> ' + (d.company ? '<b>' + esc(d.company) + '</b>' : '<span class="companyblank"></span>') + '</div></div>'
@@ -78,6 +79,20 @@ function sheetFootersCss(groups) {
   return groups.map((_, i) => tgPageCountBoxCss(sheetPageName(i + 1))).join('\n');
 }
 
+/** What the unused half of a sheet is called: the form's code, or its name when it has none. */
+function blankLabel(key, forms) {
+  const form = getTgForm(key, forms);
+  return form.code || form.name;
+}
+
+/** The print's title, which the browser suggests as the file name. */
+function hrTitle(forms) {
+  const codes = ['leave', 'overtime', 'undertime'].map((key) => getTgForm(key, forms).code).filter(Boolean);
+  if (codes.length === 0) return 'HR forms';
+  const last = codes.pop();
+  return codes.length ? `${codes.join(', ')} & ${last}` : last;
+}
+
 /**
  * Renders an ordered list of hydrated view models into the paired-sheet
  * markup that both the live Document Center preview and the final
@@ -88,10 +103,10 @@ export function buildSheetsHtml(mappedData, opts = {}) {
   const printed = hrPrintedLine(opts);
   const sheets = pairIntoSheets(mappedData);
   return sheets.map((sheet, i) => {
-    const foot = { printed, page: i + 1, pages: sheets.length };
+    const foot = { printed, page: i + 1, pages: sheets.length, forms: opts.forms };
     const bottomHtml = sheet.bottom
       ? '<div class="land b">' + formHTML(sheet.bottom, foot) + '</div>'
-      : '<div class="land b"><div class="blank">Blank ' + esc(sheet.top.formLabel) + '</div></div>';
+      : '<div class="land b"><div class="blank">Blank ' + esc(blankLabel(sheet.top.formKey, opts.forms)) + '</div></div>';
     return '<div class="paper" style="' + sheetPageStyle(i + 1) + '">'
       + '<div class="land a">' + formHTML(sheet.top, foot) + '</div>'
       + bottomHtml
@@ -104,7 +119,7 @@ export function buildSheetsHtml(mappedData, opts = {}) {
  * The full printable HTML document — same document the browser prints and the PDF export converts. No client-side
  * script: pairing and rendering are already resolved.
  *
- * `opts` says who printed it and when (`printedAt`, `printedBy`). `layout` lets another arrangement of the same
+ * `opts` says who printed it and when (`printedAt`, `printedBy`), and the Forms list's codes (`forms`). `layout` lets another arrangement of the same
  * forms (the four-to-a-sheet one) reuse this document: its `perSheet`, its sheets' markup, extra CSS and a script.
  */
 export function buildPrintableDocument(mappedData, opts = {}, { perSheet = 2, sheetsHtml = null, extraCss = '', extraBody = '' } = {}) {
@@ -113,7 +128,7 @@ export function buildPrintableDocument(mappedData, opts = {}, { perSheet = 2, sh
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>TG-11, TG-12 &amp; TG-13</title>
+<title>${esc(hrTitle(opts.forms))}</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Geist:wght@400;500;600&family=Spectral:ital,wght@0,400;0,500;0,600;1,400&display=swap">
 <style>
@@ -249,25 +264,12 @@ export async function hydrateRecordsForPrint(records) {
 }
 
 /**
- * Opens the browser's native print dialog against an already-composed
- * document — no network call, no paid conversion API. This is the Document
- * Center's only print action; the browser's own "Save as PDF" destination
- * covers the case where HR wants a file rather than paper.
- */
-export function printComposedHtml(html) {
-  const printWindow = window.open('', '_blank');
-  if (!printWindow) {
-    throw new Error('Popup blocked! Please allow popups to print.');
-  }
-  return printIntoWindow(printWindow, html);
-}
-
-/**
  * Writes an already-composed document into a window the caller opened and
- * prints it. Split from `printComposedHtml` for a print that has to fetch first
- * (the IPAS refreshes from Odoo): the caller opens the window synchronously in
- * the click, where a popup blocker allows it, then writes into it when the
- * document is ready.
+ * prints it: the browser's native print dialog, with no network call and no paid
+ * conversion API ("Save as PDF" there covers a file). Every print fetches first
+ * (the Forms list; the IPAS also refreshes from Odoo), so the caller opens the
+ * window synchronously in the click, where a popup blocker allows it, then writes
+ * into it when the document is ready.
  */
 export function printIntoWindow(printWindow, html) {
   printWindow.document.open();
