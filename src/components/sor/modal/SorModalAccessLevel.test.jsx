@@ -126,6 +126,58 @@ describe("SorModal — access level", () => {
     expect(pesosIn(view.textContent)).toEqual([])
   })
 
+  const showLocked = (accessLevel, viewer) => {
+    authUser = { id: makeEmployee().id }
+    const deal = makeOpportunity({ status: "LEAD" })
+    stubRpc("sor_access_contact", () => [{ deal_owner_name: "Dana Owner" }])
+    stubRpc("sor_locked_summary", () => (accessLevel === "locked" ? [{ sales_reference: "S00077", project_title: "Tents for a camp", current_stage_name: "Delivery", is_restricted: false }] : []))
+    stubRpc("commission_sor_view", () => {
+      if (!viewer) throw Object.assign(new Error(), { pgrst: { code: "42501", message: "You can't see the commission on this SOR." } })
+      return sorCommissionView(viewer)
+    })
+    renderWithProviders(
+      <MemoryRouter>
+        <OpportunityDetailsModal isOpen onClose={() => {}} opportunity={null} opportunityId={deal.id} accessLevel={accessLevel} />
+      </MemoryRouter>,
+    )
+    return deal
+  }
+
+  it("opens the locked window with the commission of a won SOR for someone with no access, and nothing more (#1905)", async () => {
+    const deal = showLocked("none", "noShare")
+    const zoom = await screen.findByRole("region", { name: "How the commission is worked out" })
+    const drawer = zoom.closest('[data-slot="drawer-content"]')
+    expect(drawer).not.toBeNull()
+    for (const text of ["SOR-1", "Tents for a camp", "Sample Camp Club", "Delivery", "May 4, 2027"]) expect(drawer).toHaveTextContent(text)
+    expect(screen.getByText(/You have no share on this SOR/)).toBeInTheDocument()
+    expect(pesosIn(drawer.textContent)).toEqual([])
+    await waitForNetworkIdle()
+    // Never had access: no visits of theirs, no way further in, nothing of the SOR's own record.
+    expect(screen.queryByText("Your visits")).not.toBeInTheDocument()
+    expect(screen.queryByText("You're not on this SOR.")).not.toBeInTheDocument()
+    expect(screen.queryByText(deal.project_title)).not.toBeInTheDocument()
+    for (const name of ["Products", "History", "PMS", /^Notes/, "Edit SOR"]) expect(screen.queryByRole("button", { name })).not.toBeInTheDocument()
+  })
+
+  it("shows someone with a share their own amount there (#1905)", async () => {
+    showLocked("none", "kiko")
+    expect(pesosIn((await screen.findByRole("region", { name: "Commission" })).textContent).length).toBeGreaterThan(0)
+    expect(screen.queryByText(/You have no share/)).not.toBeInTheDocument()
+  })
+
+  it("adds the commission under a locked viewer's own visits once it is won, and not before (#1905)", async () => {
+    showLocked("locked", "noShare")
+    expect(await screen.findByRole("region", { name: "How the commission is worked out" })).toBeInTheDocument()
+    expect(screen.getByText("Your visits")).toBeInTheDocument()
+    expect(screen.getByText("S00077")).toBeInTheDocument()
+  })
+
+  it("stays closed when the database refuses the commission (#1905)", async () => {
+    showLocked("none", null)
+    expect(await screen.findByText("You're not on this SOR.")).toBeInTheDocument()
+    expect(screen.queryByRole("region", { name: "Commission" })).not.toBeInTheDocument()
+  })
+
   it("says an SOR that does not exist cannot be found (#474)", async () => {
     authUser = { id: makeEmployee().id }
     stubRpc("sor_access_contact", () => [])

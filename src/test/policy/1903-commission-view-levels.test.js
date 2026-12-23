@@ -172,7 +172,9 @@ describe("everyone", () => {
             expect(pesosIn(await dashboard(key)), key).toEqual([])
             expect(await levels(key), key).toEqual([])
         }
-        expect((await call("hr", "commission_sor_breakdown", { p_opportunity_id: mine })).error?.code).toBe("42501")
+        // Every employee may see a won SOR's percentages (#1905); a deleted one may not.
+        expect(pesosIn(await breakdown("hr", mine))).toEqual([])
+        expect((await call("deleted", "commission_sor_breakdown", { p_opportunity_id: mine })).error?.code).toBe("42501")
         // Whoever registered an SOR can open it without a share: percentages only.
         const id = await sor(WON, {}, ids.stageParticipant)
         extra.push(id)

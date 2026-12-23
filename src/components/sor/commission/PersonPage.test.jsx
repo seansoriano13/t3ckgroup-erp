@@ -92,6 +92,7 @@ describe("a normal employee's own page", () => {
     const { unmount } = show({ user: plain, data: page({ realized: rows(false) }) }).view;
     expect(await screen.findByRole("region", { name: "Your department" })).toHaveTextContent("Sales total₱2,001.00");
     expect(screen.queryByText("All commissions")).not.toBeInTheDocument();
+    expect(screen.getByText("Won projects")).toHaveAttribute("href", "/sors/commission?tab=projects");
     unmount();
     show({ user: plain, data: page({ realized: rows(true) }) });
     expect(await screen.findByText("All commissions")).toHaveAttribute("href", "/sors/commission?tab=pool");
@@ -151,6 +152,19 @@ describe("a full viewer", () => {
     expect(await screen.findByText("Dina Owner's average member grade")).toBeInTheDocument();
     expect(calls.find((c) => c.name === "commission_person").args).toEqual({ p_employee_id: "e-1" });
     await waitFor(() => expect(calls.find((c) => c.name === "commission_release_card")?.args).toEqual({ p_release_id: "rel-1", p_employee_id: "e-1" }));
+  });
+});
+
+describe("the way to the SOR (#1905)", () => {
+  it("opens the same SOR window as the won projects, on its Commission view", async () => {
+    const opened = vi.fn();
+    window.addEventListener("OPEN_ENTITY_DETAILS", opened);
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Open SOR-001" }));
+    window.removeEventListener("OPEN_ENTITY_DETAILS", opened);
+    expect(opened.mock.calls.map(([event]) => event.detail)).toEqual([{ id: "o-1", type: "OPPORTUNITY", view: "commission" }]);
+    // The row's own zoom stays shut.
+    expect(screen.queryByRole("region", { name: "How the commission is worked out" })).not.toBeInTheDocument();
   });
 });
 

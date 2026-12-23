@@ -173,7 +173,7 @@ export const NAV_MODULES = {
         label: "Commission",
         link: "/sors/commission",
         icon: Percent,
-        // Everyone has a commission page (#1618); the screen sends a normal employee to theirs.
+        // Open to every employee (#1905): the won projects, and their own commission from there.
         isPermitted: () => true,
         exactMatch: true,
       },

@@ -52,6 +52,7 @@ export function sorCommissionView(viewer, { cuts = {}, settled = false, missing 
   }));
   return {
     opportunityId: "sor-1",
+    sor: { sorNo: "SOR-1", projectTitle: "Tents for a camp", clientName: "Sample Camp Club", stage: "Delivery" },
     contractDate: "2027-05-04",
     collectedOn: missing.includes("full_collection") ? null : "2027-08-19",
     schedule: { cycleStart: "2027-04-01", cycleEnd: "2027-09-30", release: { id: "rel-1", kind: "november", year: 2027, status: settled ? "approved" : "draft" }, onRelease: missing.length === 0, paidOutside: false, waiting: [], lateFor: null },

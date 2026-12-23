@@ -14,13 +14,15 @@ function Fact({ label, help, children }) {
 
 const NOT_YET = <span className="font-medium text-muted-foreground">Not yet</span>;
 
-function ReleaseName({ schedule }) {
+/** The release an SOR is on, or will join: `expected` says which of the two, where no label beside it does. */
+export function ReleaseName({ schedule, expected = false }) {
   if (!schedule) return "Never released";
   if (schedule.paidOutside) return "Paid outside a release";
   const status = schedule.onRelease && RELEASE_STATUS[schedule.release.status];
   return (
     <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">
       {releaseName(schedule.release)}
+      {expected && !schedule.onRelease && <span className="text-xs font-normal text-muted-foreground">expected</span>}
       {status && <StatusBadge theme={status.theme} label={status.label} />}
     </span>
   );

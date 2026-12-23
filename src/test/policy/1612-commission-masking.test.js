@@ -174,11 +174,22 @@ describe("normal view", () => {
         expect(data).not.toHaveProperty("totalCommissionPool")
     })
 
-    it("refuses the breakdown of an SOR the person has no share in and cannot open", async () => {
+    it("gives the breakdown of a won SOR without a single amount to anyone with no share, and refuses one with no Contract Date", async () => {
+        // Every employee may see a won SOR's commission since #1905 (1905-won-projects.test.js).
         for (const key of ["ordinary", "outsider", "hr"]) {
             const { data, error } = await breakdown(key)
-            expect(data, key).toBeNull()
-            expect(error.code, key).toBe("42501")
+            expect(error, key).toBeNull()
+            for (const object of objectsIn(data)) for (const hidden of [...HIDDEN_KEYS, "amount"]) expect(object, key).not.toHaveProperty(hidden)
+        }
+        await ok(svc().from("sales_opportunities").update({ contract_date: null }).eq("id", sorId), "no Contract Date")
+        try {
+            for (const key of ["ordinary", "outsider", "hr"]) {
+                const { data, error } = await breakdown(key)
+                expect(data, key).toBeNull()
+                expect(error.code, key).toBe("42501")
+            }
+        } finally {
+            await ok(svc().from("sales_opportunities").update({ contract_date: "2026-02-10" }).eq("id", sorId), "back")
         }
     })
 
@@ -251,6 +262,7 @@ describe("reading directly", () => {
                 "commission_task_summary",
                 "commission_tick_condition",
                 "commission_undo_condition",
+                "commission_won_projects",
             ],
         )
     })

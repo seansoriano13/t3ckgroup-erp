@@ -34,6 +34,7 @@ vi.mock("../../services/commissionService", () => ({
     getReleaseReadiness: vi.fn(),
     getSorReleaseConditions: vi.fn(),
     getReleases: vi.fn(),
+    getWonProjects: vi.fn(async () => ({ fullView: false, total: 0, rows: [] })),
   },
 }));
 
@@ -693,11 +694,26 @@ describe("where the Commission page lands each viewer (#1618)", () => {
     commissionService.listRateHistory.mockResolvedValue([]);
   });
 
-  it("sends a normal employee from the menu entry to their own page", async () => {
+  it("opens the won projects for a normal employee, with a way to their own page and no tab above their level (#1905)", async () => {
     asUser(aliceUser);
     renderView({ path: "/sors/commission" });
-    expect(await screen.findByText("Own commission page")).toBeInTheDocument();
-    expect(commissionService.getCommissionDashboardData).not.toHaveBeenCalled();
+    expect(await screen.findByRole("region", { name: "Won projects" })).toBeInTheDocument();
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Projects", "Pool", "Formula"]);
+    expect(screen.getByRole("tab", { name: "Projects" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("My commission")).toHaveAttribute("href", "/sors/commission/mine");
+    fireEvent.click(screen.getByRole("tab", { name: "Pool" }));
+    expect(await screen.findByText("SOR-001")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Projects" }));
+    expect(await screen.findByRole("region", { name: "Won projects" })).toBeInTheDocument();
+  });
+
+  it("keeps the Pool first for the full view, with the won projects beside it", async () => {
+    asUser(superAdmin);
+    renderView({ path: "/sors/commission" });
+    expect(await screen.findByText("SOR-001")).toBeInTheDocument();
+    expect(screen.getAllByRole("tab", { name: /^(Pool|Projects|Formula)$/ }).map((t) => t.textContent)).toEqual(["Pool", "Projects", "Formula"]);
+    fireEvent.click(screen.getByRole("tab", { name: "Projects" }));
+    expect(await screen.findByRole("region", { name: "Won projects" })).toBeInTheDocument();
   });
 
   it("keeps the full view, HR and Operations holders on the dashboard, with a way to their own page", async () => {
