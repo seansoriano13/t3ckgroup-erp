@@ -6,7 +6,7 @@ import ModalShell from "../../ui/ModalShell";
 import RecordNotFound from "../../ui/RecordNotFound";
 import { TablePager } from "../../ui/TablePager";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ui/table";
-import { formatContractDate, releaseCoverage, releaseName } from "./commissionView";
+import { formatContractDate, releaseCycle, releaseName } from "./commissionView";
 import ReleaseConfirmations from "./ReleaseConfirmations";
 
 /**
@@ -33,7 +33,8 @@ export default function FollowUpReleases() {
         <TableHeader>
           <TableRow>
             <TableHead phone="title">Release</TableHead>
-            <TableHead>Coverage</TableHead>
+            <TableHead>Cycle</TableHead>
+            <TableHead>Cut-off</TableHead>
             <TableHead>Released on</TableHead>
           </TableRow>
         </TableHeader>
@@ -41,7 +42,8 @@ export default function FollowUpReleases() {
           {paging.rows.map((r) => (
             <TableRow key={r.id} onClick={() => open(r.id)} className="cursor-pointer">
               <TableCell className="font-medium text-foreground">{releaseName(r)}</TableCell>
-              <TableCell className="text-muted-foreground">{releaseCoverage(r)}</TableCell>
+              <TableCell className="text-muted-foreground">{releaseCycle(r)}</TableCell>
+              <TableCell className="tabular-nums text-muted-foreground">{formatContractDate(r.collectionCutoff)}</TableCell>
               <TableCell className="tabular-nums text-muted-foreground">{formatContractDate(r.releasedOn)}</TableCell>
             </TableRow>
           ))}

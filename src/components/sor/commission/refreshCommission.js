@@ -4,8 +4,8 @@ const HOLDERS = ["commissionHolders", "commissionChanges", "commissionDashboard"
 const MOVED_BY = {
   // A Release Condition, or a line's approval (which is its Management Approval).
   conditions: ["commissionConditions", "commissionReadiness", "commissionReleases", "commissionRelease"],
-  // A release approved or marked Released.
-  release: ["commissionRelease", "commissionReleases", "commissionFollowUp"],
+  // A release made, approved or marked Released, or its cut-off moved. The SORs still waiting move with it.
+  release: ["commissionRelease", "commissionReleases", "commissionFollowUp", "commissionReadiness", "commissionConditions"],
   confirmation: ["commissionReleaseCard", "commissionConfirmations"],
   // Position Holders, or one SOR's own Department Allocation.
   holders: HOLDERS,

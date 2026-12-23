@@ -14,8 +14,9 @@ import ModalShell from "../../ui/ModalShell";
 import PageLoading from "../../ui/PageLoading";
 import RecordNotFound from "../../ui/RecordNotFound";
 import { TablePager } from "../../ui/TablePager";
-import { RELEASE_STATUS, formatContractDate, releaseCoverage, releaseName } from "./commissionView";
+import { RELEASE_STATUS, formatContractDate, releaseName } from "./commissionView";
 import { Segmented } from "./parts";
+import ReleaseDates from "./ReleaseDates";
 import ReleaseLine from "./ReleaseLine";
 import { refreshCommission } from "./refreshCommission";
 import ReleaseConfirmations from "./ReleaseConfirmations";
@@ -116,7 +117,7 @@ function Lines({ release, focusLineId }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="text-lg font-semibold text-foreground">{releaseName(release)}</p>
-          <p className="text-xs text-muted-foreground">{releaseCoverage(release)}</p>
+          <ReleaseDates release={release} canManage={canManage} />
         </div>
         <StatusBadge {...RELEASE_STATUS[release.status]} />
       </div>

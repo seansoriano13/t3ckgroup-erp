@@ -9,16 +9,33 @@ import ModalShell from "../../ui/ModalShell";
 import PageLoading from "../../ui/PageLoading";
 import { TablePager } from "../../ui/TablePager";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ui/table";
-import { formatContractDate, missingLabel } from "./commissionView";
+import { formatContractDate, missingLabel, releaseName, waitingReasons } from "./commissionView";
 import { Segmented } from "./parts";
 import ReleaseConditions from "./ReleaseConditions";
 import ReleaseList from "./ReleaseList";
 
 const sorTitle = (row) => [row.sorNo, row.projectTitle].filter(Boolean).join(" · ");
 
+/** Ready means nothing holds it: no missing condition, and no wait for its cycle or a later release (#1899). */
+const isReady = (row) => row.ready && !row.waiting?.length;
+
+/** The release an SOR is on or will join, and why it is not an earlier one. */
+function NextRelease({ row }) {
+  const says = row.paidOutside ? "Paid outside the app" : row.release ? releaseName(row.release) : "None yet";
+  const how = row.paidOutside || !row.release ? undefined : row.onRelease ? "It is on this release." : "The release it joins if nothing changes.";
+  return (
+    <>
+      <p className="text-foreground" title={how}>{says}</p>
+      {waitingReasons(row).map((reason) => (
+        <p key={reason} className="text-xs text-muted-foreground">{reason}</p>
+      ))}
+    </>
+  );
+}
+
 /**
- * The Releases tab: the Commission Releases (#1615), then (#1614) the SORs with a Contract Date that are not ready, and what each is
- * missing. A row opens its Release Conditions (`?conditions=<sor id>`). An Operations Position
+ * The Releases tab: the Commission Releases (#1615), then (#1614) the SORs with a Contract Date that are not ready, what each is
+ * missing, and which release it waits for (#1899). A row opens its Release Conditions (`?conditions=<sor id>`). An Operations Position
  * Holder with no wider view gets only the SORs waiting for their tick.
  */
 export default function ReleasesTab() {
@@ -29,7 +46,7 @@ export default function ReleasesTab() {
     queryFn: () => commissionService.getReleaseReadiness(),
   });
   const mine = data?.scope === "mine";
-  const rows = (data?.rows ?? []).filter((r) => r.ready === (!mine && ready));
+  const rows = (data?.rows ?? []).filter((r) => isReady(r) === (!mine && ready));
   const paging = usePaging(rows);
   const openRow = data?.rows.find((r) => r.opportunityId === recordId);
   const heading = mine ? "Waiting for your Project Completion tick" : ready ? "Ready" : "Not ready yet";
@@ -66,6 +83,7 @@ export default function ReleasesTab() {
                   <TableHead phone="title">SOR</TableHead>
                   <TableHead>Contract Date</TableHead>
                   <TableHead>Missing</TableHead>
+                  {!mine && <TableHead>Release</TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -77,6 +95,11 @@ export default function ReleasesTab() {
                     </TableCell>
                     <TableCell className="tabular-nums text-muted-foreground">{formatContractDate(r.contractDate)}</TableCell>
                     <TableCell className="text-muted-foreground">{r.missing.map(missingLabel).join(", ") || "Nothing"}</TableCell>
+                    {!mine && (
+                      <TableCell>
+                        <NextRelease row={r} />
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))}
               </TableBody>

@@ -232,6 +232,7 @@ describe("reading directly", () => {
                 "commission_set_adjustment",
                 "commission_set_line_aside",
                 "commission_set_position_holders",
+                "commission_set_release_cutoff",
                 "commission_set_sor_departments",
                 "commission_sor_breakdown",
                 "commission_sor_conditions",
