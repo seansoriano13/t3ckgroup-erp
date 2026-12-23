@@ -360,38 +360,44 @@ describe("SideNav Component", () => {
       </MemoryRouter>
     );
     expect(screen.getByTestId("mobile-top-bar")).toHaveTextContent("HR Management");
-  });  // The windows' code is not in the first download (#first-load): nothing mounts until asked for.
-  it("mounts no chat window until one is asked for", () => {
-    renderSideNav({ id: "u-chat", name: "Chat Tester" });
-    expect(screen.queryByTestId("chat-window")).not.toBeInTheDocument();
-  });
-
-  it("loads the chat window when the address names a chat", async () => {
-    vi.spyOn(AuthContext, "useAuth").mockReturnValue({ user: { id: "u-chat", name: "Chat Tester" }, isAuthLoading: false });
-    renderWithProviders(
-      <MemoryRouter initialEntries={["/tasks?chat=task:42"]}>
-        <SideNav />
-      </MemoryRouter>
-    );
-    expect(await screen.findByTestId("chat-window")).toBeInTheDocument();
-  });
-
-  it("loads the chat window on an open request and passes that first request on", async () => {
-    chatMock.requests.length = 0;
-    renderSideNav({ id: "u-chat", name: "Chat Tester" });
-    const detail = { entityId: "t-1", entityType: "TASK", entityTitle: "Fix the gate" };
-    act(() => {
-      window.dispatchEvent(new CustomEvent("OPEN_CHAT_MODAL", { detail }));
+  });  // The windows' code is not in the first download: nothing mounts until asked for.
+  describe("windows loaded on demand", () => {
+    beforeEach(() => {
+      window.matchMedia = (query) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} });
     });
-    expect(await screen.findByTestId("chat-window")).toBeInTheDocument();
-    await vi.waitFor(() => expect(chatMock.requests).toEqual([detail]));
-  });
 
-  it("shows the Role Switcher only to role simulators", async () => {
-    const { unmount } = renderSideNav({ id: "u-plain", name: "Plain" });
-    expect(screen.queryByTestId("role-switcher")).not.toBeInTheDocument();
-    unmount();
-    renderSideNav({ id: "u-sim", name: "Sim", isRoleSimulator: true });
-    expect(await screen.findByTestId("role-switcher")).toBeInTheDocument();
+    it("mounts no chat window until one is asked for", () => {
+      renderSideNav({ id: "u-chat", name: "Chat Tester" });
+      expect(screen.queryByTestId("chat-window")).not.toBeInTheDocument();
+    });
+
+    it("loads the chat window when the address names a chat", async () => {
+      vi.spyOn(AuthContext, "useAuth").mockReturnValue({ user: { id: "u-chat", name: "Chat Tester" }, isAuthLoading: false });
+      renderWithProviders(
+        <MemoryRouter initialEntries={["/tasks?chat=task:42"]}>
+          <SideNav />
+        </MemoryRouter>
+      );
+      expect(await screen.findByTestId("chat-window")).toBeInTheDocument();
+    });
+
+    it("loads the chat window on an open request and passes that first request on", async () => {
+      chatMock.requests.length = 0;
+      renderSideNav({ id: "u-chat", name: "Chat Tester" });
+      const detail = { entityId: "t-1", entityType: "TASK", entityTitle: "Fix the gate" };
+      act(() => {
+        window.dispatchEvent(new CustomEvent("OPEN_CHAT_MODAL", { detail }));
+      });
+      expect(await screen.findByTestId("chat-window")).toBeInTheDocument();
+      await vi.waitFor(() => expect(chatMock.requests).toEqual([detail]));
+    });
+
+    it("shows the Role Switcher only to role simulators", async () => {
+      const { unmount } = renderSideNav({ id: "u-plain", name: "Plain" });
+      expect(screen.queryByTestId("role-switcher")).not.toBeInTheDocument();
+      unmount();
+      renderSideNav({ id: "u-sim", name: "Sim", isRoleSimulator: true });
+      expect(await screen.findByTestId("role-switcher")).toBeInTheDocument();
+    });
   });
 });

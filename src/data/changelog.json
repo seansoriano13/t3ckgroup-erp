@@ -1,6 +1,16 @@
 [
     {
         "date": "2026-12-23",
+        "time": "08:46",
+        "title": "The ERP opens faster",
+        "version": "1.98.0",
+        "changes": [
+            "The ERP now downloads less when it first opens, so it starts faster, most of all on a slow connection.",
+            "Windows such as Chat, Log Task and task details now load the first time you open one. You may see the thin loading bar at the top for a moment the first time."
+        ]
+    },
+    {
+        "date": "2026-12-23",
         "time": "08:04",
         "title": "The SOR layout preview is gone (Staging)",
         "version": "1.97.0",

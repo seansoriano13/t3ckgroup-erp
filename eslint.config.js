@@ -76,6 +76,15 @@ export default defineConfig([
     },
   },
   {
+    // entryKinds.jsx passes ACTIVITY_TYPES on from activityTypes.js. The Fast
+    // Refresh rule reads any re-exported capitalised name as a possible
+    // component; this one is a plain object of names and colours.
+    files: ['src/components/calendar/entryKinds.jsx'],
+    rules: {
+      'react-refresh/only-export-components': ['error', { allowConstantExport: true, allowExportNames: ['ACTIVITY_TYPES'] }],
+    },
+  },
+  {
     // Standalone maintenance scripts. These are run with `node`, never bundled,
     // so they get Node's globals and none of the Fast Refresh rules.
     files: ['*.{js,mjs}', 'scripts/**/*.{js,mjs}'],
