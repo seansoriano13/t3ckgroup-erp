@@ -236,6 +236,8 @@ export function stubIpasRpcs({
       .sort()
 
   // #550: a signed-in caller can no longer hand over a copy; the old RPC refuses.
+  // No badge by default (#1552); ipasAccreditationBadgePages.test.jsx answers it.
+  stubRpc("accreditation_ipas_badge", () => null)
   stubRpc("ipas_create", () => refuse("42501", "ipas_create: an IPAS is raised through the server, which reads the PO from Odoo itself"))
 
   // What ipas_raise_from_odoo does with the verdict the server heard from Odoo.

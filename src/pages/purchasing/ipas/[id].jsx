@@ -24,6 +24,7 @@ import IpasJourney from "../../../components/ipas/record/IpasJourney";
 import IpasChat from "../../../components/ipas/IpasChat";
 import { journeyFor } from "../../../components/ipas/record/journey";
 import RecordHeader from "../../../components/record/RecordHeader";
+import IpasAccreditationBadge from "../../../components/ipas/record/IpasAccreditationBadge";
 import PropertyPills from "../../../components/record/PropertyPills";
 import RecordWithRail from "../../../components/record/RecordWithRail";
 import { ipasBadge, ipasLine, ipasPills } from "../../../components/ipas/record/recordFacts";
@@ -1167,7 +1168,7 @@ function IpasPage({ onClose }) {
             onEdit={(askId, values) => editAsk.mutateAsync({ askId, ...values })}
             onWithdraw={(askId) => withdrawAsk.mutateAsync(askId)}
           />
-          <RecordHeader reference={ipas.number} name={ipas.supplier} badge={ipasBadge(ipas)} line={ipasLine(ipas)} />
+          <RecordHeader reference={ipas.number} name={ipas.supplier} badge={ipasBadge(ipas)} after={<IpasAccreditationBadge ipas={ipas} />} line={ipasLine(ipas)} />
 
           {/* Top to bottom: the money, then every section as a block that opens in place; Your move is the rail beside them. */}
           {/* Rows: the money summary keeps its own height, the sections row takes whatever the tall rail adds (no gap between them). */}
