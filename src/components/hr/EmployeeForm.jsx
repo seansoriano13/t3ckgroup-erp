@@ -10,7 +10,7 @@ import { getPermissionContext } from "@/utils/permissions"
 import { assignableDepartments, currentDepartment } from "@/utils/compareDepartment"
 import { FieldBox } from "@/components/ui/FieldBox";
 import AccessGroupPicker from "@/components/access/AccessGroupPicker"
-import { switchesFromGroups } from "@/components/access/accessGroups"
+import { heldRights, switchesFromGroups } from "@/components/access/accessGroups"
 
 export default function EmployeeForm({
   initialData,
@@ -124,7 +124,8 @@ export default function EmployeeForm({
   // What the groups picked above would permit, live — the override list only
   // ever shows entries they already grant, since hiding one they deny would
   // be a no-op and confusing to present as a choice.
-  const ctx = getPermissionContext({ ...formData, ...switchesFromGroups(pickedGroups) })
+  const accessRights = Object.fromEntries(heldRights(pickedGroups).map((r) => [r.key, r.level]))
+  const ctx = getPermissionContext({ ...formData, ...switchesFromGroups(pickedGroups), accessRights })
   const permittedEntries = getAllOverridableEntries().filter((entry) => entry.isPermitted(ctx))
 
   const toggleHiddenKey = (key) =>

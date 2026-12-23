@@ -195,12 +195,21 @@ export function isViewOnlyIpas(ctx) {
 
 /**
  * Whether the person `ctx` describes gets the SORS register's own views (List,
- * Board, Overview, Deleted) and Register SOR: Super Admins, HR, Sales access
- * and Purchasing access. Everyone else still opens SORS, but sees only My
- * work, the SORs they were called into. A screen's convenience: `sor_read`
- * decides which rows anyone actually gets.
+ * Board, Overview, Deleted): Super Admins, HR, Sales (View only is enough) and
+ * Purchasing access. Everyone else still opens SORS, but sees only My work, the
+ * SORs they were called into. A screen's convenience: `sor_read` decides which
+ * rows anyone actually gets.
  */
 export function canReadSorRegister(ctx) {
+  return !!(ctx?.isSuperAdmin || ctx?.isHr || ctx?.canViewSales || ctx?.hasPurchasingFlow);
+}
+
+/**
+ * Whether the SORS page offers Register SOR: Full access to Sales or
+ * Purchasing, HR or a Super Admin. Mirrors `public.can_register_sor()`, which
+ * is what actually enforces it (#1850).
+ */
+export function canRegisterSor(ctx) {
   return !!(ctx?.isSuperAdmin || ctx?.isHr || ctx?.hasSalesFlow || ctx?.hasPurchasingFlow);
 }
 

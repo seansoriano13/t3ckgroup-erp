@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest"
 import { MOCK } from "../../scripts/lib/mockCast.mjs"
 import { getFilteredNavigationGroups, getFilteredQuickActions } from "@/constants/navigation"
-import { getPermissionContext } from "./permissions"
+import { canReadSorRegister, canRegisterSor, getPermissionContext } from "./permissions"
+import { tabsFor } from "./notificationMeta"
 
 /** Old switch column -> the right that gives it, as the engine copies them (#1831). */
 const RIGHT_OF = {
@@ -75,5 +76,35 @@ describe("rights give what the old switches gave (#1839)", () => {
   it.each([undefined, null])("a profile with rights %s is answered from the switches", (accessRights) => {
     const ctx = getPermissionContext({ accessRights, hasSalesFlow: true, has_finance_flow: true, isHr: true })
     expect(ctx).toMatchObject({ hasSalesFlow: true, canViewFinance: true, isHr: true, isSuperAdmin: false })
+  })
+})
+
+describe("View only on Sales (#1850)", () => {
+  const viewer = { id: "p1", accessRights: { sales: "view" } }
+  const full = { id: "p1", accessRights: { sales: "full" } }
+  const quickActionIds = (user) => getFilteredQuickActions(user).flatMap((g) => g.items.map((i) => i.id))
+  const links = (user) => getFilteredNavigationGroups(user).flatMap((g) => g.links.map((l) => l.link))
+
+  it("opens the SOR register without registering", () => {
+    expect(canReadSorRegister(getPermissionContext(viewer))).toBe(true)
+    expect(canRegisterSor(getPermissionContext(viewer))).toBe(false)
+    expect(canRegisterSor(getPermissionContext(full))).toBe(true)
+  })
+
+  it.each(["purchasing", "hr", "super_admin"])("Full %s still registers", (right) => {
+    expect(canRegisterSor(getPermissionContext({ accessRights: { sales: "view", [right]: "full" } }))).toBe(true)
+  })
+
+  it("has neither the Commission Dashboard nor the Register SOR quick action", () => {
+    expect(links(viewer)).not.toContain("/sors/commission")
+    expect(quickActionIds(viewer)).not.toContain("sor")
+    expect(quickActionIds(full)).toContain("sor")
+  })
+})
+
+describe("the bell for View only on Sales (#1850)", () => {
+  it("shows the SORS and Purchasing tabs", () => {
+    const tabs = tabsFor(getPermissionContext({ accessRights: { sales: "view" } })).map((t) => t.value)
+    expect(tabs).toEqual(expect.arrayContaining(["SORS", "PURCHASING"]))
   })
 })
