@@ -48,6 +48,7 @@ import {
   IPAS_STATUS,
   IPAS_STATUSES,
 } from "../constants/ipas";
+import { ACCREDITATION_APPROVERS_LIST } from "../constants/accreditation";
 import { PO_NUMBER_HINT, isValidPoNumber, normalizePoNumber } from "../constants/procurement";
 import {
   ipasCurrency,
@@ -1785,7 +1786,9 @@ export const ipasService = {
     if (error) throw error;
 
     // The Transmittal staff lists (#252) live in the same table.
-    const lists = Object.fromEntries([...IPAS_SIGNER_LISTS, IPAS_PAYERS_LIST, REQUEST_APPROVERS_LIST, ...TRANSMITTAL_STAFF_LISTS].map((key) => [key, []]));
+    const lists = Object.fromEntries(
+      [...IPAS_SIGNER_LISTS, IPAS_PAYERS_LIST, REQUEST_APPROVERS_LIST, ACCREDITATION_APPROVERS_LIST, ...TRANSMITTAL_STAFF_LISTS].map((key) => [key, []]),
+    );
     for (const row of data || []) {
       if (!lists[row.list_key]) continue;
       lists[row.list_key].push({
@@ -1806,7 +1809,8 @@ export const ipasService = {
    * Nobody's past sign-offs change. Returns the list as `getSignerLists` gives it.
    */
   async setSignerList(listKey, employeeIds = []) {
-    requireOneOf(listKey, [...IPAS_SIGNER_LISTS, IPAS_PAYERS_LIST, REQUEST_APPROVERS_LIST, ...TRANSMITTAL_STAFF_LISTS], "That isn't a sign-off list.");
+    const known = [...IPAS_SIGNER_LISTS, IPAS_PAYERS_LIST, REQUEST_APPROVERS_LIST, ACCREDITATION_APPROVERS_LIST, ...TRANSMITTAL_STAFF_LISTS];
+    requireOneOf(listKey, known, "That isn't a sign-off list.");
     const wanted = [...new Set((employeeIds || []).filter(Boolean))];
 
     const { error } = await supabase.rpc("ipas_set_signer_list", {

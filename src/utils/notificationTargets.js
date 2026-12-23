@@ -213,6 +213,9 @@ export const NOTIFICATION_TARGETS = {
   // ---- purchasing ----
   // #1549: a supplier submitted, or re-sent, its accreditation papers.
   ACCREDITATION_SUBMITTED: { module: "purchasing", icon: "FileText", target: accreditationTarget },
+  // #1550: the approvers are asked in the record; the reviewers hear the answer.
+  ACCREDITATION_APPROVAL_NEEDED: { module: "purchasing", icon: "FileText", target: accreditationTarget },
+  ACCREDITATION_APPROVAL_ANSWERED: { module: "purchasing", icon: "CheckCircle2", target: accreditationTarget },
   PURCHASE_REQUEST_OPENED: { module: "purchasing", icon: "FileText", target: purchaseRequestTarget() },
   PURCHASE_REQUEST_MESSAGE: {
     module: "purchasing",

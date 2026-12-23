@@ -8,6 +8,7 @@ import {
   ipasSectionNo,
 } from "./ipas";
 import { TRANSMITTAL_STAFF_LIST, TRANSMITTAL_STAFF_LIST_LABELS } from "./transmittals";
+import { ACCREDITATION_APPROVERS_LIST, ACCREDITATION_APPROVERS_LIST_LABEL } from "./accreditation";
 import { COSTING_SIGNER_LIST, COSTING_SIGNER_LIST_LABEL } from "./costing";
 
 /**
@@ -23,6 +24,7 @@ export const APPROVER_LIST_LABELS = {
   [REQUEST_APPROVERS_LIST]: REQUEST_APPROVERS_LIST_LABEL,
   ...TRANSMITTAL_STAFF_LIST_LABELS,
   ...COSTING_SIGNER_LIST_LABEL,
+  [ACCREDITATION_APPROVERS_LIST]: ACCREDITATION_APPROVERS_LIST_LABEL,
 };
 
 /** Shown on hover beside each list: who is on it, and what that lets them do. */
@@ -44,6 +46,7 @@ export const APPROVER_LIST_WHO = {
   [COSTING_SIGNER_LIST.FINAL_ACQUIRE]: "Decides the Bid Decision, writes the markup factor, and reads the summary and the margin. A Super Admin is not on it unless added here.",
   [COSTING_SIGNER_LIST.EVALUATION]: "Approves an S0 Evaluation once for the whole matrix. A Super Admin approves only when on this list, and the Technical in-charge never approves their own SOR.",
   [COSTING_SIGNER_LIST.MARKUP]: "Changes the default multiplier and any row's multiplier. Nobody else can; the database refuses them.",
+  [ACCREDITATION_APPROVERS_LIST]: "Approves or rejects a Supplier Accreditation whose papers are all checked; approving issues the certificate. Sees that application and its papers, and gives no IPAS right.",
 };
 
 /** The lists that live in `costing_signer_lists`; every other list lives in `ipas_signer_lists`. */
@@ -67,6 +70,7 @@ export const APPROVER_GROUPS = [
         label: "IPAS Filing",
         lists: [IPAS_SIGNER_LIST.S7_RECEIVED, IPAS_SIGNER_LIST.S7_NOTED, IPAS_SIGNER_LIST.S7_CHECKED, IPAS_SIGNER_LIST.S7_APPROVED],
       },
+      { key: "accreditation", label: "Supplier Accreditation", typeKey: "accreditation", lists: [ACCREDITATION_APPROVERS_LIST] },
       {
         key: "transmittal",
         label: "Transmittal",

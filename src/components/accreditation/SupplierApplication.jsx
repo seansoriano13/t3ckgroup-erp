@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link2Off } from "lucide-react";
 
+import CertificateButton from "@/components/accreditation/CertificateButton";
 import SupplierPaper from "@/components/accreditation/SupplierPaper";
 import StatusBadge from "@/components/StatusBadge";
 import { Button } from "@/components/ui/button";
@@ -144,6 +145,8 @@ export default function SupplierApplication({ token }) {
               : "Keep this link: it shows where your application stands."}
         </p>
       </header>
+
+      {data.status === "approved" && <CertificateButton className="w-full" certificate={() => service.certificate(token)} />}
 
       {review?.rejected_reason && (
         <section className="space-y-1 rounded-xl border border-border bg-card p-3">

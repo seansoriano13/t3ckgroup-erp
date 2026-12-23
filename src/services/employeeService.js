@@ -1,6 +1,7 @@
 import { supabase } from "../lib/supabase";
 import { systemAuditLogService } from "./systemAuditLogService";
 import { IPAS_PAYERS_LIST, IPAS_SIGNER_LISTS, REQUEST_APPROVERS_LIST } from "../constants/ipas";
+import { ACCREDITATION_APPROVERS_LIST } from "../constants/accreditation";
 import { TRANSMITTAL_STAFF_LIST, TRANSMITTAL_STAFF_LISTS } from "../constants/transmittals";
 
 async function prepareEmailForSave(email, currentEmployeeId = null) {
@@ -67,6 +68,7 @@ async function ipasListMembership(employee) {
     isTransmittalCheckBy: false,
     isTransmittalTechnical: false,
     isRequestApprover: false,
+    isAccreditationApprover: false,
   };
   try {
     const { data, error } = await supabase.from("ipas_signer_lists").select("list_key").eq("employee_id", employee.id);
@@ -75,7 +77,9 @@ async function ipasListMembership(employee) {
     // member of only those is not an IPAS signer.
     const keys = (data || []).map((row) => row.list_key);
     // The Payers list (#1223) reads nothing and signs nothing: it is not an IPAS sign-off list.
-    const ipasKeys = keys.filter((key) => !TRANSMITTAL_STAFF_LISTS.includes(key) && key !== IPAS_PAYERS_LIST && key !== REQUEST_APPROVERS_LIST);
+    // The Accreditation approvers (#1550) read the application they approve, never the IPAS.
+    const notIpas = [...TRANSMITTAL_STAFF_LISTS, IPAS_PAYERS_LIST, REQUEST_APPROVERS_LIST, ACCREDITATION_APPROVERS_LIST];
+    const ipasKeys = keys.filter((key) => !notIpas.includes(key));
     const readsAnyway = employee.has_purchasing_flow || employee.has_finance_flow || employee.has_logistics_flow || employee.is_super_admin;
     return {
       isIpasSigner: !readsAnyway && ipasKeys.length > 0,
@@ -89,6 +93,8 @@ async function ipasListMembership(employee) {
       isTransmittalTechnical: keys.includes(TRANSMITTAL_STAFF_LIST.TECHNICAL),
       // On the Request approver list (#1495): the Approval Center's Purchase Requests tab.
       isRequestApprover: keys.includes(REQUEST_APPROVERS_LIST),
+      // On the Accreditation approver list (#1550): asked in the Approval Center.
+      isAccreditationApprover: keys.includes(ACCREDITATION_APPROVERS_LIST),
     };
   } catch {
     return none;
@@ -270,6 +276,7 @@ export const employeeService = {
       isTransmittalCheckBy: ipasLists.isTransmittalCheckBy,
       isTransmittalTechnical: ipasLists.isTransmittalTechnical,
       isRequestApprover: ipasLists.isRequestApprover,
+      isAccreditationApprover: ipasLists.isAccreditationApprover,
       // On the Costing Matrix's Final Acquire list: decides Bid Decisions (#320).
       isFinalAcquire,
       // Sees the money side of at least one Costing Matrix: Bid Decisions and the Costing Matrix page.

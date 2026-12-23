@@ -29,7 +29,11 @@ export const accreditationService = {
   /** One application with everything this person may see, or null. */
   async get(id) {
     const application = await read(
-      supabase.from("accreditations").select(`id, kind, status, details, submitted_at, created_at, ${INVITE}`).eq("id", id).maybeSingle(),
+      supabase
+        .from("accreditations")
+        .select(`id, kind, status, details, submitted_at, created_at, certificate_number, approved_on, valid_until, ${INVITE}`)
+        .eq("id", id)
+        .maybeSingle(),
     );
     if (!application) return null;
     const [papers, bank, events] = await Promise.all([
@@ -73,6 +77,9 @@ export const accreditationService = {
         p_odoo_supplier_id: odooSupplierId ?? null,
       }),
     ),
+
+  /** Whether anyone is on the Accreditation approver list. */
+  hasApprover: () => read(supabase.rpc("accreditation_has_approver")),
 
   /** `[{ paper_id, has_file, verdict }]`, also for groups whose files this person cannot open. */
   reviewSummary: (id) => read(supabase.rpc("accreditation_review_summary", { p_id: id })),
