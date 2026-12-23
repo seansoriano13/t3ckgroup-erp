@@ -27,6 +27,8 @@ export const SEED_TABLES = [
   "commission_cut_start",
   // What a decided Negligence Case takes off a share (#1910); after commission_departments, which it points at.
   "commission_negligence_rates",
+  // The deduction table of the yearly sales target (#1911); points at nothing.
+  "commission_sales_target_bands",
   "commission_splits",
   "companies",
   "hr_leave_categories",
@@ -250,6 +252,8 @@ export const SEED_EXCLUDED_TABLES = {
     "KPI Scores people decided (#1907): real people's scores, questions, answers and reasons. Confidential.",
   commission_kpi_reviews:
     "What people with a KPI Score in the lowest row are paid (#1908): real people's percentages and reasons. Confidential.",
+  commission_sales_targets:
+    "The company's sales target per year (#1911): a business amount only the full view may see. Confidential.",
   commission_kpi_events:
     "The history of commission_kpi_records, which the seed leaves out. It repeats the same scores and notes.",
   access_log:

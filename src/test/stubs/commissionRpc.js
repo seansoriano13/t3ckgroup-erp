@@ -5,7 +5,7 @@ import { stubRpc } from "@/test/msw/server"
  * answers, and gets back the arguments each call was made with. The figures and Privacy Masking are
  * proven on real Postgres in the policy tier (1612-commission-*.test.js), not here.
  */
-export function stubCommissionRpc({ dashboard = null, sorView = null, wonProjects = null, conditions = null, readiness = null, releases = null, release = null, card = null, confirmations = null, followUp = [], person = null, taskSummary = null, notRegular = null, employment = { status: "Regular", regular: true }, kpiScore = null, kpiScores = null, kpiAccess = null, negligenceCases = { files: [], cases: [] }, negligenceCase = null } = {}) {
+export function stubCommissionRpc({ dashboard = null, sorView = null, wonProjects = null, conditions = null, readiness = null, releases = null, release = null, card = null, confirmations = null, followUp = [], person = null, taskSummary = null, notRegular = null, employment = { status: "Regular", regular: true }, kpiScore = null, kpiScores = null, kpiAccess = null, salesTarget = null, negligenceCases = { files: [], cases: [] }, negligenceCase = null } = {}) {
   const calls = []
   const answer = (name, value) =>
     stubRpc(name, (args) => {
@@ -45,6 +45,9 @@ export function stubCommissionRpc({ dashboard = null, sorView = null, wonProject
   answer("commission_set_kpi_score", null)
   answer("commission_answer_kpi_question", null)
   for (const name of ["commission_set_kpi_bands", "commission_set_cut_start", "commission_propose_kpi_keep", "commission_agree_kpi_keep"]) answer(name, null)
+  answer("commission_sales_target", salesTarget)
+  answer("commission_set_sales_target", null)
+  answer("commission_set_sales_target_bands", null)
   answer("commission_negligence_cases", negligenceCases)
   answer("commission_negligence_case", negligenceCase)
   answer("commission_file_negligence_case", "case-new")
