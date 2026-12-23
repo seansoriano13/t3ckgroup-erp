@@ -5636,7 +5636,7 @@ create policy "sor_insert" on public."sales_opportunities"
   as permissive
   for insert
   to authenticated
-  with check ((registered_by = get_employee_id()));
+  with check (((registered_by = get_employee_id()) AND ( SELECT can_register_sor() AS can_register_sor)));
 create policy "sor_read" on public."sales_opportunities"
   as permissive
   for select
@@ -19443,6 +19443,19 @@ begin
         )
       )
   );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.can_register_sor()
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  return (select exists (select 1 from public._access_held h
+                    where h.employee_id = public.get_employee_id() and h.level = 'full'
+                      and h.right_key in ('sales', 'purchasing', 'hr', 'super_admin')));
 end;
 $function$
 ;
