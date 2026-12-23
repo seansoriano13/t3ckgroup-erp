@@ -1,10 +1,11 @@
 import { useRef } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { Wand2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { opportunityService } from "@/services/opportunityService";
+import { usePendingActionDecisions } from "./usePendingActionDecisions";
 
 /**
  * Story 14: "the card show[s] the title and assignees the action would
@@ -32,11 +33,7 @@ export default function PendingActionDecisions({ opportunity, actorId, onChanged
   const opportunityId = opportunity?.id;
   const queryClient = useQueryClient();
 
-  const { data: pending = [] } = useQuery({
-    queryKey: ["pendingActionDecisions", opportunityId, actorId],
-    queryFn: () => opportunityService.getPendingActionsForActor(opportunityId, actorId),
-    enabled: !!opportunityId && !!actorId,
-  });
+  const { data: pending = [] } = usePendingActionDecisions(opportunityId, actorId);
 
   // Set once the decision is actually sent, so a refusal raised before any request does not refetch.
   const sentRef = useRef(false);
