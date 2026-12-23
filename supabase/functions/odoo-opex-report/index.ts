@@ -26,6 +26,7 @@
 import { callerEmail } from "../_shared/caller.ts";
 import { callOdoo, corsHeaders, odooRetryStats, isConfigured, jsonResponse, normalizePoNumber, normalizeReference } from "../_shared/odoo.ts";
 import { readOpexReport } from "../_shared/odooOpexRead.ts";
+import { mayReadOpex } from "../_shared/opexAccess.ts";
 import { createStepTimer, type StepTimer } from "../_shared/stepTimer.ts";
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.8";
@@ -78,11 +79,11 @@ Deno.serve(async (req) => {
   const { data: employee } = await timed("employee", async () =>
     await admin
       .from("employees")
-      .select("id, is_super_admin, has_finance_flow, is_deleted")
+      .select("id, is_deleted")
       .eq("email", email)
       .maybeSingle()
   );
-  if (!employee || employee.is_deleted || !(employee.is_super_admin || employee.has_finance_flow)) {
+  if (!employee || employee.is_deleted || !(await timed("access", () => mayReadOpex(admin, employee.id)))) {
     return jsonResponse({ success: false, refused: true, message: "OPEX Reports are for Finance access and Super Admins." });
   }
 
