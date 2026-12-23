@@ -92,7 +92,7 @@ describe("saving and sending papers", () => {
         })
         expect(saved.data).toEqual({ ok: true })
         const view = await openAsSupplier(token)
-        expect(view.details).toEqual({ address: "1 Pier Road", account_number: "000-111-222" })
+        expect(view.details).toEqual({ address: "1 Pier Road" })
         const buyer = await staff()
         const { data: row } = await buyer.from("accreditations").select("details").eq("id", id).single()
         expect(row.details).toEqual({ address: "1 Pier Road" })
@@ -102,6 +102,55 @@ describe("saving and sending papers", () => {
         expect(events[0].note).toContain('Address: "" to "1 Pier Road"')
         expect(events[0].note).toContain("Account number changed")
         expect(events[0].note).not.toContain("000-111-222")
+    })
+
+    it("never gives a bank value back to the link, in any status, and keeps it on a blank save", async () => {
+        const { token, accreditation_id: id } = await invite()
+        const save = async (details) => (await anon().rpc("accreditation_supplier_save", { p_token: token, p_details: details })).data
+        await save({ bank_name: "Fixture Bank", account_name: "Harbor Trading", account_number: "0012-3456-7890" })
+        const stored = async () => (await svc().from("accreditation_bank_details").select("details").eq("accreditation_id", id).single()).data.details
+        const before = await stored()
+        const check = async () => {
+            const view = await openAsSupplier(token)
+            expect(view.bank).toEqual({ bank_name: {}, account_name: {}, account_number: { last4: "7890" } })
+            for (const secret of ["Fixture Bank", "0012-3456", "001234567890"]) expect(JSON.stringify(view)).not.toContain(secret)
+        }
+        await check()
+
+        expect(await save({ bank_name: "", account_name: "  ", account_number: "", address: "2 Quay" })).toEqual({ ok: true })
+        expect(await stored()).toEqual(before)
+
+        for (const status of ["submitted", "under_review", "returned", "submitted", "under_review", "for_approval", "approved", "expired"]) {
+            const { error } = await svc().rpc("_accreditation_move", { p_id: id, p_to: status, p_actor: ids.superAdmin })
+            expect(error, status).toBeNull()
+            await check()
+        }
+    })
+
+    it("shows only the last four digits, and none of a number that short", async () => {
+        const { token } = await invite()
+        await anon().rpc("accreditation_supplier_save", { p_token: token, p_details: { account_number: "4321" } })
+        expect((await openAsSupplier(token)).bank).toEqual({ account_number: {} })
+    })
+
+    it("lets a group 2 paper be sent and replaced, but never opened by the token", async () => {
+        const { token, accreditation_id: id } = await invite()
+        const paper = (await openAsSupplier(token)).papers.find((p) => p.group_no === 2)
+        await sendPaper(token, paper.id, { name: "old.pdf" })
+        await sendPaper(token, paper.id, { name: "new.pdf" })
+        const check = async () => {
+            const shown = (await openAsSupplier(token)).papers.find((p) => p.id === paper.id)
+            expect(shown.can_open).toBe(false)
+            expect(Object.keys(shown.file).sort()).toEqual(["expiry_date", "name", "size", "uploaded_at"])
+            expect(shown.file.name).toBe("new.pdf")
+            expect(await ticket(token, "open", paper.id)).toEqual({ ok: false, reason: "bad_paper" })
+        }
+        await check()
+        for (const status of ["submitted", "under_review", "returned", "submitted", "under_review", "for_approval", "approved", "expired"]) {
+            await resetAccreditationLimiter()
+            await svc().rpc("_accreditation_move", { p_id: id, p_to: status, p_actor: ids.superAdmin })
+            await check()
+        }
     })
 
     it("keeps the old file when a paper is re-sent", async () => {
@@ -136,7 +185,9 @@ describe("saving and sending papers", () => {
     it("opens only its own files", async () => {
         const mine = await invite()
         const theirs = await invite({ company: "[policy-tier] Other Co" })
+        // A group 1 paper: group 2 files open for no token at all.
         const theirPaper = (await openAsSupplier(theirs.token)).papers[0]
+        expect(theirPaper.group_no).toBe(1)
         const path = await sendPaper(theirs.token, theirPaper.id)
         expect(await ticket(mine.token, "open", theirPaper.id)).toEqual({ ok: false, reason: "bad_paper" })
         expect(await ticket(theirs.token, "open", theirPaper.id)).toEqual({ ok: true, path })

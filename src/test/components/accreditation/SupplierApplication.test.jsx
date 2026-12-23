@@ -22,6 +22,7 @@ const paper = (id, label, group_no, over = {}) => ({
   required: true,
   expires: false,
   can_edit: true,
+  can_open: true,
   file: null,
   ...over,
 })
@@ -35,10 +36,11 @@ beforeEach(() => {
     status: "draft",
     can_edit: true,
     details: { address: "1 Pier Road" },
+    bank: {},
     papers: [
       paper(1, "DTI or SEC registration", 1),
       paper(2, "Mayor's Permit", 1, { expires: true }),
-      paper(3, "Bank certificate", 2),
+      paper(3, "Bank certificate", 2, { can_open: false }),
       paper(4, "List of major clients", 3, { required: false }),
     ],
   }
@@ -116,6 +118,39 @@ describe("the supplier page", () => {
     await user.click(screen.getByRole("button", { name: "Save details" }))
     await waitFor(() => expect(calls[0]?.[0]).toBe("save"))
     expect(calls[0][1].p_details).toMatchObject({ registered_name: "Harbor Inc", address: "1 Pier Road" })
+  })
+
+  it("never shows saved bank details, and leaves them alone when saving", async () => {
+    view.bank = { bank_name: {}, account_number: { last4: "4321" } }
+    const user = setupUser()
+    await open()
+    expect(screen.getByLabelText("Bank name")).toHaveValue("")
+    expect(screen.getByLabelText("Bank name")).toHaveAttribute("placeholder", "Saved")
+    expect(screen.getByLabelText("Account number")).toHaveAttribute("placeholder", "Saved, ends in 4321")
+    expect(screen.getByLabelText("Account name")).not.toHaveAttribute("placeholder")
+    await user.click(screen.getByRole("button", { name: "Save details" }))
+    await waitFor(() => expect(calls[0]?.[0]).toBe("save"))
+    expect(calls[0][1].p_details).toMatchObject({ bank_name: "", account_number: "" })
+  })
+
+  it("clears a typed bank value once it is saved", async () => {
+    const user = setupUser()
+    await open()
+    await user.type(screen.getByLabelText("Account number"), "000-1111")
+    await user.click(screen.getByRole("button", { name: "Save details" }))
+    await waitFor(() => expect(screen.getByLabelText("Account number")).toHaveValue(""))
+    expect(calls[0][1].p_details.account_number).toBe("000-1111")
+  })
+
+  it("lets a Tax & Financial paper be replaced but not opened", async () => {
+    view.papers[2].file = { name: "bank.pdf", size: 2048, uploaded_at: "2027-01-20T02:00:00.000Z" }
+    view.papers[1].file = { name: "permit.pdf", size: 4 }
+    await open()
+    const bank = within(row("Bank certificate"))
+    expect(bank.getByText(/bank\.pdf · 2 KB · Jan 20, 2027/)).toBeInTheDocument()
+    expect(bank.getByRole("button", { name: "Replace file" })).toBeInTheDocument()
+    expect(bank.queryByRole("button", { name: "View" })).not.toBeInTheDocument()
+    expect(within(row("Mayor's Permit")).getByRole("button", { name: "View" })).toBeInTheDocument()
   })
 
   it("names the missing papers when Submit is refused", async () => {

@@ -6,6 +6,14 @@ import { FileInput } from "@/components/ui/FileInput";
 import { Input } from "@/components/ui/input";
 import { ACCREDITATION_ACCEPT } from "@/constants/accreditation";
 import { accreditationSupplierService as service } from "@/services/accreditationSupplierService";
+import { formatBytes } from "@/utils/attachments";
+import { formatDateWith } from "@/utils/formatDate";
+
+// A file the link cannot open (group 2) shows its size and the day it was sent, to tell it apart.
+const fileLine = ({ file, can_open }) =>
+  can_open
+    ? file.name
+    : `${file.name} · ${formatBytes(file.size)} · ${formatDateWith(file.uploaded_at, { month: "short", day: "numeric", year: "numeric", timeZone: "Asia/Manila" })}`;
 
 /**
  * One paper on the supplier page: what it is, whether it is required, the file sent for it and, on a
@@ -48,7 +56,7 @@ export default function SupplierPaper({ token, paper, note, onChanged }) {
           <span>{note}</span>
         </p>
       )}
-      <p className="break-all text-xs text-muted-foreground">{file ? file.name : "No file yet"}</p>
+      <p className="break-all text-xs text-muted-foreground">{file ? fileLine(paper) : "No file yet"}</p>
       <div className="flex flex-wrap items-center gap-2">
         {paper.can_edit && (
           <FileInput
@@ -59,7 +67,7 @@ export default function SupplierPaper({ token, paper, note, onChanged }) {
             {upload.isPending ? "Uploading..." : file ? "Replace file" : "Choose file"}
           </FileInput>
         )}
-        {file && (
+        {file && paper.can_open && (
           <Button type="button" variant="ghost" disabled={view.isPending} onClick={() => view.mutate()}>
             View
           </Button>

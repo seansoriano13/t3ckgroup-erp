@@ -106,6 +106,9 @@ describe("Returned and re-send", () => {
         expect((await rpc("ordinary", "accreditation_send_back", { p_id: app.id })).error).not.toBeNull()
         expect((await rpc(PURCHASER, "accreditation_send_back", { p_id: app.id })).error).toBeNull()
         expect(await status(app.id)).toBe("returned")
+        const { data: mail } = await svc().from("accreditation_emails").select("detail")
+            .eq("accreditation_id", app.id).eq("kind", "returned").single()
+        expect(mail.detail).toBe("Bank certificate: Too blurry to read")
 
         await resetAccreditationLimiter()
         expect(await asSupplier("review", { p_token: app.token })).toEqual({

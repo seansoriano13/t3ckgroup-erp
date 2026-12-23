@@ -18,6 +18,9 @@ import {
 } from "@/constants/accreditation";
 import { accreditationSupplierService as service } from "@/services/accreditationSupplierService";
 
+const BANK_KEYS = ACCREDITATION_DETAIL_FIELDS.filter((f) => f.bank).map((f) => f.key);
+const savedHint = (saved) => saved && (saved.last4 ? `Saved, ends in ${saved.last4}` : "Saved");
+
 const Frame = ({ children }) => (
   <main className="h-dvh overflow-y-auto bg-mauve-2">
     <div className="mx-auto max-w-2xl space-y-6 p-4 md:py-8">{children}</div>
@@ -65,6 +68,9 @@ export default function SupplierApplication({ token }) {
 
   const values = () =>
     Object.fromEntries(ACCREDITATION_DETAIL_FIELDS.map((f) => [f.key, edits[f.key] ?? data?.details?.[f.key] ?? ""]));
+  // A saved bank value is never shown on the link, so a typed one leaves the screen once saved.
+  const clearBank = () =>
+    setEdits((prev) => Object.fromEntries(Object.entries(prev).filter(([key]) => !BANK_KEYS.includes(key))));
   const reset = () => {
     setProblem(null);
     setMissing([]);
@@ -73,9 +79,10 @@ export default function SupplierApplication({ token }) {
   const save = useMutation({
     mutationFn: () => service.save(token, values()),
     onMutate: reset,
-    onSuccess: () => {
+    onSuccess: async () => {
       setSaved(true);
-      return reload();
+      await reload();
+      clearBank();
     },
     onError: (e) => setProblem(e.message),
   });
@@ -87,7 +94,10 @@ export default function SupplierApplication({ token }) {
       return service.submit(token);
     },
     onMutate: reset,
-    onSuccess: reload,
+    onSuccess: async () => {
+      await reload();
+      clearBank();
+    },
     onError: (e) => {
       setMissing(e.missing ?? []);
       setProblem(e.message);
@@ -159,6 +169,7 @@ export default function SupplierApplication({ token }) {
               maxLength={500}
               disabled={!data.can_edit}
               value={current[field.key]}
+              placeholder={field.bank ? savedHint(data.bank?.[field.key]) : undefined}
               onChange={(e) => {
                 setSaved(false);
                 setEdits((prev) => ({ ...prev, [field.key]: e.target.value }));
@@ -166,6 +177,11 @@ export default function SupplierApplication({ token }) {
             />
           ))}
         </div>
+        {Object.keys(data.bank ?? {}).length > 0 && (
+          <p className="text-xs text-muted-foreground">
+            Saved bank details are not shown again on this link.{data.can_edit ? " Leave a field blank to keep it." : ""}
+          </p>
+        )}
         {data.can_edit && (
           <div className="flex items-center gap-3">
             <Button type="submit" variant="outline" disabled={save.isPending}>
