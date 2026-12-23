@@ -14,6 +14,7 @@ import PoolTab from "./commission/PoolTab";
 import FormulaTab from "./commission/FormulaTab";
 import ComputationTab from "./commission/ComputationTab";
 import ReleasesTab from "./commission/ReleasesTab";
+import SalesTarget from "./commission/SalesTarget";
 import ScoresTab from "./commission/ScoresTab";
 import WonProjectsTab from "./commission/WonProjectsTab";
 import { getPermissionContext } from "../../utils/permissions";
@@ -30,6 +31,7 @@ const FORMULA = { value: "formula", label: "Formula" };
  * `?tab=computation` works out one commission by hand (the full view only),
  * `?tab=releases` the Release Conditions of the SORs (for those who see or tick them),
  * `?tab=scores` the KPI Scores (the full view, HR and heads);
+ * a line above the first two says how far the yearly sales target is, to Sales and the full view (#1911);
  * a SOR link arrives with `?record=<sor id>` and opens that SOR's
  * receipt on the Pool tab.
  *
@@ -109,6 +111,7 @@ export default function CommissionDashboardView() {
       }
       tabs={<TabGroup variant="underline" tabs={tabs} activeTab={tab} onChange={setTab} />}
     >
+      {(tab === "projects" || tab === "pool") && <SalesTarget />}
       {body}
     </PageShell>
   );

@@ -30,7 +30,9 @@ const MOVED_BY = {
   // A score questioned, answered, typed or changed (#1907).
   kpiScore: ["commissionKpi", "commissionKpiScores", ...CUTS],
   // The KPI table, or the day cuts start (#1908).
-  kpiTable: ["commissionKpiBands", "commissionCutStart", "commissionKpi", "commissionKpiScores", "commissionChanges", ...CUTS],
+  kpiTable: ["commissionKpiBands", "commissionCutStart", "commissionSalesTarget", "commissionKpi", "commissionKpiScores", "commissionChanges", ...CUTS],
+  // The sales target of a year, or its deduction table (#1911).
+  salesTarget: ["commissionSalesTarget", "commissionSalesTargetBands", "commissionChanges", ...CUTS],
   departments: ["commissionDepartments", "commissionDashboard", "commissionSorView", WON_PROJECTS],
 };
 

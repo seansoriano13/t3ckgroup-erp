@@ -726,6 +726,17 @@ describe("where the Commission page lands each viewer (#1618)", () => {
     }
   });
 
+  it("has the sales target above the Pool and the projects, and not on the other tabs", async () => {
+    asUser(superAdmin);
+    stubCommissionRpc({ salesTarget: { fullView: true, targets: [], years: [{ yearStart: "2027-04-01", year: "Apr 2027 to Mar 2028", releaseYear: 2028, isOver: false, result: 62, take: 20, target: 200000, sold: 125000 }] } });
+    renderView({ path: "/sors/commission" });
+    expect(await screen.findByRole("region", { name: "Sales target" })).toHaveTextContent("62%");
+    fireEvent.click(screen.getByRole("tab", { name: "Projects" }));
+    expect(await screen.findByRole("region", { name: "Sales target" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Computation" }));
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Sales target" })).not.toBeInTheDocument());
+  });
+
   it("opens a person's page from the People list for the full view", async () => {
     asUser(superAdmin);
     renderView();

@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { commissionService } from "../../../services/commissionService";
 import { formatManilaDateTime } from "../../../lib/manilaDate";
 import { holderDays } from "../../../utils/commissionHolders";
+import { formatPHP } from "../../../constants/sor";
 import { formatContractDate, formatPercent } from "./commissionView";
 
 /** "Ana Cruz 60% (until Jun 30, 2026)": the days only where the holder has some. */
@@ -11,13 +12,17 @@ const describeOne = (v) => {
   // The KPI table and the day cuts start (#1908).
   if ("keep" in v) return `${v.from} to ${v.to} ${v.keep == null ? "decided per person" : `pays ${v.keep}%`}`;
   if (v.startsOn) return formatContractDate(v.startsOn);
+  // The sales target of a year and its deduction table (#1911).
+  if ("target" in v) return formatPHP(v.target);
+  if ("take" in v) return `${v.from}% to ${v.to}% takes off ${v.take}%`;
   const days = holderDays(v);
   return `${v.name}${v.percent == null ? "" : ` ${formatPercent(v.percent)}`}${days && ` (${days})`}`;
 };
 const describe = (values, empty) => (values.length === 0 ? empty : values.map(describeOne).join(", "));
 
 /**
- * Who changed Position Holders, a department's manager position, what a grade is worth, the KPI table, the day cuts start (and, on an SOR, its own Department Allocation),
+ * Who changed Position Holders, a department's manager position, what a grade is worth, the KPI table, the day cuts start,
+ * the sales target and its deduction table (and, on an SOR, its own Department Allocation),
  * when, from what to what. The database gives it to the full view only.
  */
 export default function ChangeHistory({ opportunityId = null }) {
@@ -26,7 +31,7 @@ export default function ChangeHistory({ opportunityId = null }) {
     queryFn: () => commissionService.listCommissionChanges(opportunityId),
   });
   if (changes.length === 0) return null;
-  const empty = (c) => (c.subject === "manager_position" ? "none" : ["grade_points", "kpi_bands"].includes(c.subject) ? "not set" : opportunityId ? "company set" : "no one");
+  const empty = (c) => (c.subject === "manager_position" ? "none" : ["grade_points", "kpi_bands", "sales_target", "sales_target_bands"].includes(c.subject) ? "not set" : opportunityId ? "company set" : "no one");
 
   return (
     <div className="space-y-1">

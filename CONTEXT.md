@@ -417,7 +417,7 @@ The part of a contract the client keeps back until the warranty ends. An SOR cou
 _Avoid_: Retention (alone: it is also a Stage), Commission retention
 
 **Sales Target Deduction**:
-The part taken off every Sales share in the May release when the company misses its yearly sales target, counted once a year on 31 March by Contract Date. Retail sales count toward neither the target nor commission.
+The part taken off every Sales share in the May release when the company misses its yearly sales target, counted once a year from 1 April to 31 March by Contract Date. The result is the contract value sold as a percentage of the target, rounded down to a whole percent, and the policy's **deduction table** says what each result below 100% takes off. Both are typed on the Formula tab. Late sales count until that May release is approved. Retail sales count toward neither the target nor commission. Sales sees the percentage, and only the full view the amounts.
 _Avoid_: Quota penalty, Sales quota
 
 **Commission Adjustment**:
