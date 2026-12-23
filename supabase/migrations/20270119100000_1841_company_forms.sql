@@ -77,7 +77,8 @@ values
   ('tsr', 'Technical Service Report', null, 'Technical'),
   ('leave', 'Leave Request', 'TG-11', 'Human resources'),
   ('overtime', 'Overtime Request', 'TG-12', 'Human resources'),
-  ('undertime', 'Undertime Request', 'TG-13', 'Human resources')
+  ('undertime', 'Undertime Request', 'TG-13', 'Human resources'),
+  ('memo', 'Memo', null, 'Human resources')
 on conflict (print_key) do nothing;
 
 create or replace function public.company_form_is_keeper()

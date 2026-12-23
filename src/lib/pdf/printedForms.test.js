@@ -21,8 +21,10 @@ import { buildTransmittalViewModel } from './transmittalViewModel';
 import { buildTsrDocument } from './tsrDocument';
 import { buildTsrViewModel } from './tsrViewModel';
 import { printTsr } from './tsrPrinter';
+import { buildMemoDocument } from './memoDocument';
+import { TG_FORMS } from './formCodes';
 
-const KEYS = ['ipas', 'canvass', 's0Evaluation', 'transmittal', 'tsr', 'leave', 'overtime', 'undertime'];
+const KEYS = ['ipas', 'canvass', 's0Evaluation', 'transmittal', 'tsr', 'leave', 'overtime', 'undertime', 'memo'];
 const rows = (code, revision) => KEYS.map((key) => ({ print_key: key, code, revision }));
 
 const hr = (builder, type) => ({
@@ -60,6 +62,8 @@ const PRINTS = {
   leave: (forms) => buildPrintableDocument([hr(buildTG11ViewModel, 'SIL')], { forms }),
   overtime: (forms) => buildPrintableDocument([hr(buildTG12ViewModel, 'OVERTIME')], { forms }),
   undertime: (forms) => buildPrintableDocument([hr(buildTG13ViewModel, 'UNDERTIME')], { forms }),
+  memo: (forms) =>
+    buildMemoDocument({ number: 'HR-1', subject: 'S', version: 1, postedOn: '', printed: '', body: '', facts: [], total: 0, signed: [], notSigned: [] }, [], { forms }),
   'leave, four to a sheet': (forms) => buildQuadDocument([hr(buildTG11ViewModel, 'SIL')], { forms }),
 };
 
@@ -94,6 +98,10 @@ describe.each(Object.entries(PRINTS))('the printed %s', (name, print) => {
     expect(spot(html, 'code')).toBe(HELD[name] ?? '');
     expect(spot(html, 'rev')).toBe('');
   });
+});
+
+it('covers every form the app prints', () => {
+  expect(Object.keys(PRINTS)).toEqual(expect.arrayContaining(Object.keys(TG_FORMS)));
 });
 
 describe('reading the list for a print', () => {

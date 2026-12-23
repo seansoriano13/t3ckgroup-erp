@@ -55,7 +55,8 @@ function FormRow({ form, onOpen }) {
       <TableCell label="Code" className="whitespace-nowrap font-mono text-xs">{orNotSet(form.code)}</TableCell>
       <TableCell label="Revision" className="whitespace-nowrap text-xs">{orNotSet(form.revision)}</TableCell>
       <TableCell label="Department" className="text-xs">{orNotSet(form.department)}</TableCell>
-      <TableCell label="Blank form" className="whitespace-nowrap text-right text-xs">
+      {/* The card shows three label lines at most, so on a phone the file sits top right. */}
+      <TableCell phone="badge" label="Blank form" className="whitespace-nowrap text-right text-xs">
         {form.file_path ? <FormDownload file={form} label={`Download ${form.name}`} /> : orNotSet(null)}
       </TableCell>
     </TableRow>
