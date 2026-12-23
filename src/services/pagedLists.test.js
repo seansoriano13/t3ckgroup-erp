@@ -2,8 +2,6 @@ import { describe, expect, it } from "vitest"
 import { db } from "@/test/db/store"
 import { stubRpc } from "@/test/msw/server"
 import {
-  makeCommissionRate,
-  makeCommissionSplit,
   makeEmployee,
   makeFlowSnapshot,
   makeFlowStage,
@@ -22,7 +20,6 @@ import {
 import { fetchAllRows, fetchAllRowsIn, ID_CHUNK, PAGE_SIZE } from "@/lib/fetchAllRows"
 import { supabase } from "@/lib/supabase"
 import { opportunityService } from "./opportunityService"
-import { commissionService } from "./commissionService"
 import { purchasingDashboardService } from "./purchasingDashboardService"
 import { silService } from "./silService"
 import { offsetService } from "./offsetService"
@@ -109,28 +106,6 @@ describe("lists longer than one page", () => {
     const owner = makeEmployee()
     times(MORE_THAN_A_PAGE, () => makeOpportunity({ registered_by: owner.id, is_retail: true }))
     expect(await opportunityService.getRetailOpportunities()).toHaveLength(MORE_THAN_A_PAGE)
-  })
-
-  it("Commission dashboard counts every deal", async () => {
-    makeCommissionRate({ rate_type: "VAT", percent: 12, effective_from: "2000-01-01" })
-    makeCommissionRate({ rate_type: "WITHHOLDING", percent: 8, effective_from: "2000-01-01" })
-    makeCommissionRate({ rate_type: "POOL", percent: 1, effective_from: "2000-01-01" })
-    makeCommissionSplit({ project_type: "SSP", share_role: "deal_owner", percent: 100 })
-    const owner = makeEmployee()
-    times(MORE_THAN_A_PAGE, (i) =>
-      makeOpportunity({
-        sales_reference: `S0${String(i).padStart(4, "0")}`,
-        registered_by: owner.id,
-        deal_owner_id: owner.id,
-        project_type: "SSP",
-        status: "AWARDED",
-        contract_date: "2026-01-10",
-        expected_value: 1000,
-      }),
-    )
-    const dashboard = await commissionService.getCommissionDashboardData({ scope: "REALIZED" })
-    expect(dashboard.wonDealsCount).toBe(MORE_THAN_A_PAGE)
-    expect(dashboard.totalContractValue).toBe(MORE_THAN_A_PAGE * 1000)
   })
 
   it("Purchasing Dashboard", async () => {

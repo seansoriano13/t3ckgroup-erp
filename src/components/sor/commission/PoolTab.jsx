@@ -10,7 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import Avatar from "../../Avatar";
 import HighlightText from "../../HighlightText";
 import { formatPHP } from "../../../constants/sor";
-import { MASK, TONE, compactPHP, downloadLedgerCsv, monthlyPool, projectTypeInfo } from "./commissionView";
+import { FULL_VIEW_WHO, MASK, OWN_AMOUNTS_ONLY, TONE, compactPHP, downloadLedgerCsv, monthlyPool, ownAmount, projectTypeInfo } from "./commissionView";
 import { DealStageBadge, Pager, Swatch } from "./parts";
 import ReportFigure from "../../ui/ReportFigure";
 import TabGroup from "../../ui/TabGroup";
@@ -40,7 +40,7 @@ function ChartTooltip({ active, payload, canSee }) {
  */
 export default function PoolTab({ access, departments }) {
   const navigate = useNavigate();
-  const { dashboard, rates, user, canViewAllFinancials, canViewSalesAmounts } = access;
+  const { dashboard, rates, user, canViewAllFinancials } = access;
   const [list, setList] = useState("deals");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
@@ -72,14 +72,15 @@ export default function PoolTab({ access, departments }) {
           {unrated.length === 1 ? "it" : "them"}.
         </p>
       )}
+      {!canViewAllFinancials && (
+        <p className="text-sm text-muted-foreground" title={FULL_VIEW_WHO}>{OWN_AMOUNTS_ONLY}</p>
+      )}
       <ReportFigure
         label="Commission Pool"
         figure={canViewAllFinancials ? formatPHP(dashboard.totalCommissionPool) : MASK}
         note={`An estimate · ${rates.pool}% of ${canViewAllFinancials ? compactPHP(dashboard.totalCommissionableRevenue) : "Commissionable Revenue"}`}
         stats={[
-          // #1110: one rule. The total comes back 0 when the amount is hidden from this viewer, so 0 is masked too
-          // (a real ₱0 fund reads as masked; the data has no way to tell the two apart).
-          { label: "Sales fund", value: canViewSalesAmounts && dashboard.salesDeptTotal > 0 ? formatPHP(dashboard.salesDeptTotal) : MASK },
+          { label: "Sales fund", value: canViewAllFinancials ? formatPHP(dashboard.salesDeptTotal) : MASK },
           {
             label: "With a Contract Date",
             value: (
@@ -129,7 +130,7 @@ export default function PoolTab({ access, departments }) {
               </span>
               <span className="shrink-0 tabular-nums text-foreground">
                 <span className="font-semibold">{d.allocationPercent}%</span>
-                {(canViewAllFinancials || (d.isSales && canViewSalesAmounts)) && <span className="ml-2 text-muted-foreground">{compactPHP(d.amount)}</span>}
+                {canViewAllFinancials && <span className="ml-2 text-muted-foreground">{compactPHP(d.amount)}</span>}
               </span>
             </li>
           ))}
@@ -185,15 +186,21 @@ export default function PoolTab({ access, departments }) {
                 <TableHead phone="title">SOR</TableHead>
                 <TableHead phone="badge">Stage</TableHead>
                 <TableHead className="md:max-lg:hidden">Deal Owner</TableHead>
-                <TableHead className="text-right">Contract Value</TableHead>
-                <TableHead className="text-right">Pool</TableHead>
+                {canViewAllFinancials ? (
+                  <>
+                    <TableHead className="text-right">Contract Value</TableHead>
+                    <TableHead className="text-right">Pool</TableHead>
+                  </>
+                ) : (
+                  <TableHead className="text-right">Your commission</TableHead>
+                )}
                 <TableHead className="text-right md:max-lg:hidden" phone="hide">Contract Date</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {pageRows.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="py-10 text-center text-muted-foreground">No SORs match.</TableCell>
+                  <TableCell colSpan={canViewAllFinancials ? 6 : 5} className="py-10 text-center text-muted-foreground">No SORs match.</TableCell>
                 </TableRow>
               ) : (
                 pageRows.map((d) => (
@@ -207,8 +214,14 @@ export default function PoolTab({ access, departments }) {
                     </TableCell>
                     <TableCell><DealStageBadge deal={d} /></TableCell>
                     <TableCell className="text-muted-foreground md:max-lg:hidden">{d.participants?.dealOwner?.name ?? "—"}</TableCell>
-                    <TableCell className="text-right tabular-nums text-foreground">{formatPHP(d.contractValue)}</TableCell>
-                    <TableCell className="text-right font-medium tabular-nums text-foreground">{canViewAllFinancials ? formatPHP(d.commissionPool) : MASK}</TableCell>
+                    {canViewAllFinancials ? (
+                      <>
+                        <TableCell className="text-right tabular-nums text-foreground">{formatPHP(d.contractValue)}</TableCell>
+                        <TableCell className="text-right font-medium tabular-nums text-foreground">{formatPHP(d.commissionPool)}</TableCell>
+                      </>
+                    ) : (
+                      <TableCell className="text-right font-medium tabular-nums text-foreground">{formatPHP(ownAmount(d.salesRoleShares, user?.id))}</TableCell>
+                    )}
                     <TableCell className="text-right tabular-nums text-muted-foreground md:max-lg:hidden">{d.contractDate ?? "—"}</TableCell>
                   </TableRow>
                 ))
@@ -221,14 +234,14 @@ export default function PoolTab({ access, departments }) {
               <TableRow>
                 <TableHead phone="title">Person</TableHead>
                 <TableHead className="text-right">Won</TableHead>
-                <TableHead>Share of the Sales fund</TableHead>
+                {canViewAllFinancials && <TableHead>Share of the Sales fund</TableHead>}
                 <TableHead className="text-right" phone="badge">Commission</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {pageRows.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={4} className="py-10 text-center text-muted-foreground">No one is credited in this period.</TableCell>
+                  <TableCell colSpan={canViewAllFinancials ? 4 : 3} className="py-10 text-center text-muted-foreground">No one is credited in this period.</TableCell>
                 </TableRow>
               ) : (
                 pageRows.map((e) => {
@@ -244,16 +257,18 @@ export default function PoolTab({ access, departments }) {
                         </span>
                       </TableCell>
                       <TableCell className="text-right tabular-nums text-muted-foreground">{e.wonDealsCount}</TableCell>
-                      <TableCell>
-                        <span className="flex items-center gap-3">
-                          <span className="h-1.5 w-32 overflow-hidden rounded-full bg-muted">
-                            <span className="block h-full rounded-full" style={{ width: `${share}%`, background: TONE.sales.solid }} />
+                      {canViewAllFinancials && (
+                        <TableCell>
+                          <span className="flex items-center gap-3">
+                            <span className="h-1.5 w-32 overflow-hidden rounded-full bg-muted">
+                              <span className="block h-full rounded-full" style={{ width: `${share}%`, background: TONE.sales.solid }} />
+                            </span>
+                            <span className="text-xs tabular-nums text-muted-foreground">{share.toFixed(1)}%</span>
                           </span>
-                          <span className="text-xs tabular-nums text-muted-foreground">{share.toFixed(1)}%</span>
-                        </span>
-                      </TableCell>
+                        </TableCell>
+                      )}
                       <TableCell className="text-right font-medium tabular-nums text-foreground">
-                        {canViewSalesAmounts || isMe ? formatPHP(e.totalCommissionShare) : MASK}
+                        {formatPHP(e.totalCommissionShare)}
                       </TableCell>
                     </TableRow>
                   );

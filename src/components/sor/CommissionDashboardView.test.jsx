@@ -84,6 +84,7 @@ const beta = deal({
 });
 
 const dashboardData = (dealLedger = [alpha, beta]) => ({
+  fullView: true,
   totalDealsCount: dealLedger.length,
   wonDealsCount: dealLedger.length,
   totalCommissionableRevenue: 2464285.71,
@@ -102,6 +103,28 @@ const dashboardData = (dealLedger = [alpha, beta]) => ({
   ],
   dealLedger,
 });
+
+/**
+ * What the database serves Alice in the normal view (ADR 0064): her own amounts and the percentages.
+ * Every other amount is an absent key.
+ */
+const ownShare = (share) => (share.employee.id === alice.id ? share : { role: share.role, employee: share.employee, percent: share.percent });
+function aliceData() {
+  const full = dashboardData();
+  return {
+    fullView: false,
+    totalDealsCount: 2,
+    wonDealsCount: 2,
+    departmentTotals: full.departmentTotals.map((d) => ({ name: d.name, allocationPercent: d.allocationPercent, isSales: d.isSales })),
+    salesEmployees: [{ employeeId: alice.id, name: alice.name, avatarPath: null, wonDealsCount: 2, totalDealsCount: 2, totalCommissionShare: 7392.85 }],
+    dealLedger: full.dealLedger.map((d) => {
+      const rest = { ...d, salesRoleShares: d.salesRoleShares.map(ownShare) };
+      for (const key of ["contractValue", "commissionableRevenue", "commissionPool", "salesShareAmount", "unattributedSalesAmount"]) delete rest[key];
+      return rest;
+    }),
+    unratedDeals: [],
+  };
+}
 
 const SPLITS = {
   SSP: [{ shareRole: "deal_owner", percent: 80 }, { shareRole: "sales_director", percent: 20 }],
@@ -166,20 +189,37 @@ describe("CommissionDashboardView", () => {
       expect(screen.getByRole("button", { name: /Export CSV/i })).toBeInTheDocument();
     });
 
-    it("masks the pool and peers' amounts for a standard sales rep, but shows their own", async () => {
+    it("shows a standard sales rep their own amounts, and no one else's", async () => {
+      commissionService.getCommissionDashboardData.mockResolvedValue(aliceData());
       asUser(aliceUser);
       renderView();
 
       await screen.findByText("SOR-001");
-      expect(screen.queryByText("₱24,642.86")).not.toBeInTheDocument();
+      expect(screen.getByText("You see your own amounts only.")).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /Export CSV/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole("columnheader", { name: "Contract Value" })).not.toBeInTheDocument();
+      expect(screen.getByRole("columnheader", { name: "Your commission" })).toBeInTheDocument();
+      expect(screen.getByText("₱4,107.14")).toBeInTheDocument();
+      expect(screen.getByText("₱3,285.71")).toBeInTheDocument();
 
       fireEvent.click(screen.getByRole("tab", { name: /People/ }));
-      expect(screen.getByText("₱9,035.71")).toBeInTheDocument();
-      expect(screen.queryByText("₱3,285.71")).not.toBeInTheDocument();
+      expect(screen.getByText("₱7,392.85")).toBeInTheDocument();
+      expect(screen.queryByRole("columnheader", { name: /Share of the Sales fund/ })).not.toBeInTheDocument();
+    });
+
+    it("shows a normal viewer no SOR value or Commission Pool in the receipt", async () => {
+      commissionService.getCommissionDashboardData.mockResolvedValue(aliceData());
+      asUser(aliceUser);
+      renderView({ path: "/sors/commission?record=opp-2" });
+
+      const dialog = await screen.findByRole("dialog");
+      expect(dialog).toHaveTextContent("₱3,285.71");
+      expect(dialog).not.toHaveTextContent(/₱(2,000,000|2\.00M|16,4|16\.4k|4,928)/);
+      expect(within(dialog).getByText(/Deal Owner · 60%/)).toBeInTheDocument();
     });
 
     it("leaves out the pool chart for someone who cannot see amounts (#1420)", async () => {
+      commissionService.getCommissionDashboardData.mockResolvedValue(aliceData());
       asUser(aliceUser);
       const { container } = renderView();
 
@@ -187,17 +227,22 @@ describe("CommissionDashboardView", () => {
       expect(container.querySelector(".recharts-responsive-container")).toBeNull();
     });
 
-    it("masks the Sales fund the same way for a Sales Director with no visible amount and a Sales Executive", async () => {
-      commissionService.getCommissionDashboardData.mockResolvedValue({ ...dashboardData([]), salesDeptTotal: 0 });
-      const director = { id: "user-dir", name: "Dina Director", is_head: true, department: "Sales" };
-      for (const who of [director, aliceUser]) {
-        asUser(who);
-        const view = renderView();
-        const label = await screen.findByText("Sales fund");
-        expect(label.parentElement).toHaveTextContent("••••••");
-        expect(label.parentElement).not.toHaveTextContent("₱0.00");
-        view.unmount();
-      }
+    it("masks the Sales fund for anyone without the full view, a head included", async () => {
+      commissionService.getCommissionDashboardData.mockResolvedValue(aliceData());
+      asUser({ id: "user-dir", name: "Dina Director", is_head: true, department: "Sales" });
+      renderView();
+
+      const label = await screen.findByText("Sales fund");
+      expect(label.parentElement).toHaveTextContent("••••••");
+    });
+
+    it("offers no real SOR to the calculator without the full view", async () => {
+      commissionService.getCommissionDashboardData.mockResolvedValue(aliceData());
+      asUser(aliceUser);
+      renderView({ path: "/sors/commission?tab=formula" });
+
+      await screen.findByLabelText("Contract value");
+      expect(screen.queryByText("Or load a real SOR")).not.toBeInTheDocument();
     });
 
     it("filters SORs by search", async () => {

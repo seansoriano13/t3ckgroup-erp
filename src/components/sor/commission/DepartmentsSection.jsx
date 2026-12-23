@@ -109,7 +109,7 @@ function PositionsDetail({ department, canEdit, actorId }) {
  * its positions. A Super Admin edits the allocations here — in place, not on a
  * separate admin page — and the set must always add to 100.
  */
-export default function DepartmentsSection({ departments, canViewAllFinancials, canViewSalesAmounts, canEdit, actorId }) {
+export default function DepartmentsSection({ departments, canViewAllFinancials, canEdit, actorId }) {
   const queryClient = useQueryClient();
   const [openName, setOpenName] = useState(null);
   const [draft, setDraft] = useState(null);
@@ -179,7 +179,7 @@ export default function DepartmentsSection({ departments, canViewAllFinancials, 
                 sub={d.isSales ? "Paid out by role on each SOR" : "Company reserve"}
                 meter={<Meter value={d.allocationPercent} color={d.color} />}
                 value={`${d.allocationPercent}%`}
-                valueSub={canViewAllFinancials || (d.isSales && canViewSalesAmounts) ? compactPHP(d.amount) : "Restricted"}
+                valueSub={canViewAllFinancials ? compactPHP(d.amount) : "Restricted"}
                 open={openName === d.name}
                 onToggle={() => setOpenName((n) => (n === d.name ? null : d.name))}
                 detail={id ? <PositionsDetail department={{ id, name: d.name }} canEdit={canEdit} actorId={actorId} /> : undefined}

@@ -1,4 +1,6 @@
 import {
+  COMMISSION_MANAGEMENT_LIST,
+  COMMISSION_MANAGEMENT_LIST_LABEL,
   IPAS_PAYERS_LIST,
   IPAS_PAYERS_LIST_LABEL,
   IPAS_SIGNER_LIST,
@@ -21,6 +23,7 @@ export const APPROVER_LIST_LABELS = {
   ...IPAS_SIGNER_LIST_LABELS,
   [IPAS_PAYERS_LIST]: IPAS_PAYERS_LIST_LABEL,
   [REQUEST_APPROVERS_LIST]: REQUEST_APPROVERS_LIST_LABEL,
+  [COMMISSION_MANAGEMENT_LIST]: COMMISSION_MANAGEMENT_LIST_LABEL,
   ...TRANSMITTAL_STAFF_LIST_LABELS,
   ...COSTING_SIGNER_LIST_LABEL,
 };
@@ -37,6 +40,7 @@ export const APPROVER_LIST_WHO = {
   [IPAS_SIGNER_LIST.LOGISTICS_SIGNED]: `Signs section ${ipasSectionNo(8)}, Logistics, once the goods are at their location. Filing waits for it.`,
   [IPAS_PAYERS_LIST]: "Pays what is asked for on an IPAS. Gets a bell on each new ask and sees the For payment count. Gives no other right.",
   [REQUEST_APPROVERS_LIST]: "Approves every Purchase Request: yes or no for the whole request. Gets a bell on each new request and reads every Purchase Request. Never stops the Buyer, and gives no IPAS right.",
+  [COMMISSION_MANAGEMENT_LIST]: "Sees every commission figure, as a Super Admin and Finance access do. Gives no IPAS right.",
   [TRANSMITTAL_STAFF_LIST.WAREHOUSE]: "Signs a Transmittal's Warehouse checking and releasing; may raise one and sign Received in Odoo. Reads Transmittals, not the IPAS.",
   [TRANSMITTAL_STAFF_LIST.TECHNICAL]: "Signs a Transmittal's Technical inspection and is the TCA in-charge. Reads Transmittals, not the IPAS.",
   [TRANSMITTAL_STAFF_LIST.LOGISTICS]: "May raise a Transmittal. Reads Transmittals, not the IPAS.",
@@ -81,6 +85,11 @@ export const APPROVER_GROUPS = [
       { key: "bid_decision", label: "Bid Decision", typeKey: "bid_decision", lists: [COSTING_SIGNER_LIST.FINAL_ACQUIRE] },
       { key: "s0_evaluation", label: "S0 Evaluation approval", lists: [COSTING_SIGNER_LIST.EVALUATION] },
     ],
+  },
+  {
+    module: "commission",
+    title: "Commission",
+    entries: [{ key: "commission_releases", label: "Commission Releases", lists: [COMMISSION_MANAGEMENT_LIST] }],
   },
 ];
 

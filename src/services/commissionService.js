@@ -1,13 +1,8 @@
 import { supabase } from "../lib/supabase";
-import { fetchAllRows } from "../lib/fetchAllRows";
 import {
   RATE_TYPES,
   assertPercentagesInRange,
   assertPercentagesSumTo100,
-  calculateCommissionBreakdown,
-  splitSalesShareForRoles,
-  resolveEffectiveRatesFromList,
-  aggregateOpportunityCommissions,
 } from "../utils/commission";
 import { getCurrentLocalDate } from "../utils/formatDate";
 
@@ -301,133 +296,35 @@ async function saveSplitsForProjectType(projectType, splits, actorId) {
 }
 
 /**
- * The full Commission Pool breakdown for one opportunity: Commissionable
- * Revenue, the Pool, the Department split, and the Sales role split (or, for
- * a Single Salesperson Project, the whole Sales share attributed to the deal
- * owner). Rates are resolved as of the opportunity's Contract Date once it
- * has one (set automatically at Awarded — see opportunityService.updateStatus);
- * before that, as of today, so the figure stays a live, moving estimate.
+ * One SOR's commission, worked out by the database (ADR 0064): Commissionable
+ * Revenue, the Pool, the Department split and the Sales role split, with only
+ * the amounts the caller may see. `fullView` says which view came back; in the
+ * normal view every other amount is an absent key.
  */
 async function getCommissionBreakdownForOpportunity(opportunityId) {
-  const { data: opportunity, error } = await supabase
-    .from("sales_opportunities")
-    .select(
-      `id, expected_value, project_type, contract_date,
-       deal_owner:employees!sales_opportunities_deal_owner_id_fkey(id, name, avatar_path),
-       closing_sales:employees!sales_opportunities_closing_sales_id_fkey(id, name, avatar_path),
-       support_1:employees!sales_opportunities_support_sales_1_id_fkey(id, name, avatar_path),
-       support_2:employees!sales_opportunities_support_sales_2_id_fkey(id, name, avatar_path),
-       sales_director:employees!sales_opportunities_sales_director_id_fkey(id, name, avatar_path)`,
-    )
-    .eq("id", opportunityId)
-    .single();
+  const { data, error } = await supabase.rpc("commission_sor_breakdown", { p_opportunity_id: opportunityId });
   if (error) throw error;
 
-  const asOfDate = opportunity.contract_date ?? getCurrentLocalDate();
-  const [rates, departments] = await Promise.all([getEffectiveRates(asOfDate), getDepartments()]);
-
-  const breakdown = calculateCommissionBreakdown({
-    contractValue: Number(opportunity.expected_value) || 0,
-    ...rates,
-    departments,
-  });
-
-  // Identified by `key`, not `name` — a Super Admin can freely rename a
-  // Commission Department (see saveDepartmentAllocations), so matching on
-  // the display name would silently break this the moment "Sales" is
-  // renamed to anything else.
-  const salesIndex = departments.findIndex((department) => department.key === "sales");
-  const salesShare = salesIndex === -1 ? null : breakdown.departmentShares[salesIndex];
-  if (salesShare) {
-    breakdown.departmentShares = breakdown.departmentShares.map((share, i) =>
-      i === salesIndex ? { ...share, isSales: true } : share,
-    );
-  }
-
-  let salesRoleShares = [];
-  if (salesShare) {
-    const splits = await getSplitsForProjectType(opportunity.project_type);
-    salesRoleShares = splitSalesShareForRoles(salesShare.amount, splits, {
-      deal_owner: opportunity.deal_owner ?? null,
-      closing_salesperson: opportunity.closing_sales ?? null,
-      supporting_salespeople: [opportunity.support_1, opportunity.support_2],
-      sales_director: opportunity.sales_director ?? null,
-    });
-  }
-
-  return {
-    opportunityId: opportunity.id,
-    projectType: opportunity.project_type,
-    contractDate: opportunity.contract_date,
-    rateAsOfDate: asOfDate,
-    ...breakdown,
-    salesRoleShares,
-  };
+  return data;
 }
 
 /**
- * Aggregates all opportunity commission metrics across the whole company
- * for the Commission Dashboard.
+ * The Commission Dashboard's figures, added up by the database for the caller
+ * (ADR 0064). Without the full view the ledger holds only the SORs they have a
+ * share on, and no total of anyone else's money.
  */
 async function getCommissionDashboardData({
   scope = "REALIZED",
   dateFilter = null,
 } = {}) {
-  const [opportunities, ratesResult, departments, splitsSsp, splitsCp, splitsStrategic] = await Promise.all([
-    // Read in pages: the server stops a list at 1,000 rows without an error,
-    // which left the older deals out of every total.
-    fetchAllRows(() => supabase
-      .from("sales_opportunities")
-      .select(
-        `id, opportunity_no, sor_code, serial_no, project_title, client_name, expected_value, status, project_type, contract_date, created_at, sale_type_id, flow_stage_id,
-         deal_owner:employees!sales_opportunities_deal_owner_id_fkey(id, name, avatar_path),
-         closing_sales:employees!sales_opportunities_closing_sales_id_fkey(id, name, avatar_path),
-         support_1:employees!sales_opportunities_support_sales_1_id_fkey(id, name, avatar_path),
-         support_2:employees!sales_opportunities_support_sales_2_id_fkey(id, name, avatar_path),
-         sales_director:employees!sales_opportunities_sales_director_id_fkey(id, name, avatar_path),
-         flow_snapshot:flow_snapshots(snapshot_data)`,
-      )
-      .neq("is_deleted", true)
-      // Issue #36, migration 0046 — a Scratch SOR carries a value and a
-      // Contract Date like any other deal, so the flag is the only thing
-      // keeping it out of the company's booked money.
-      .eq("is_scratch", false)
-      // Issue #170/#171 — a retail order has no Contract Date, so it was
-      // leaking in full into the Forecast scope while being invisible to
-      // Realized. The flag removes it from both instead of fixing one.
-      .eq("is_retail", false)
-      .order("contract_date", { ascending: false, nullsFirst: false })
-      .order("created_at", { ascending: false })
-      .order("id", { ascending: true })),
-    supabase
-      .from("commission_rates")
-      .select("rate_type, percent, effective_from")
-      .order("effective_from", { ascending: false }),
-    getDepartments(),
-    getSplitsForProjectType("SSP"),
-    getSplitsForProjectType("CP"),
-    getSplitsForProjectType("STRATEGIC"),
-  ]);
-
-  if (ratesResult.error) throw ratesResult.error;
-
-  const rateList = ratesResult.data || [];
-  const ratesResolver = (asOfDate) => resolveEffectiveRatesFromList(rateList, asOfDate);
-
-  const splitsByProjectType = {
-    SSP: splitsSsp,
-    CP: splitsCp,
-    STRATEGIC: splitsStrategic,
-  };
-
-  return aggregateOpportunityCommissions({
-    opportunities,
-    ratesResolver,
-    departments,
-    splitsByProjectType,
-    scope,
-    dateFilter,
+  const { data, error } = await supabase.rpc("commission_dashboard", {
+    p_scope: scope,
+    p_start: dateFilter?.startDate ?? null,
+    p_end: dateFilter?.endDate ?? null,
   });
+  if (error) throw error;
+
+  return data;
 }
 
 export const commissionService = {

@@ -353,7 +353,10 @@ The estimated future Commission Pool derived from pipeline opportunities before 
 _Avoid_: Forecasted Bonus, Unearned Pool
 
 **Privacy Masking**:
-What a standard employee may see of commission: only their own peso amount per SOR and per Commission Release, never a contract value, a pool total, or anyone else's amount. Percentages may show, since the policy publishes them. Super Admin, Management, and Finance & Accounting see everything.
+What a standard employee may see of commission: only their own peso amount per SOR and per Commission Release, never a contract value, a pool total, or anyone else's amount. Percentages may show, since the policy publishes them. Super Admin, Management (the **Commission Management list**) and Finance & Accounting (Finance access, not a department name) see everything. The database leaves the other amounts out of the data (ADR 0064).
+
+**Commission Management list**:
+The approver list of who counts as Management for commission. A Super Admin edits it in Settings > Approvers. It gives no other right.
 
 **Commission Release**:
 One of the company's two yearly releases of commission: May (covering October to March) and November (covering April to September), plus a one-time 2026 catch-up. Holds one line per project whose Release Conditions are all met and whose Full Collection date falls in its coverage. Moves Draft → Approved → Released; approving keeps a fixed copy of each line's figures, so later rate changes never move them.

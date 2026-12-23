@@ -9,6 +9,18 @@ import { getCurrentLocalDate } from "../../../utils/formatDate";
 /** What Privacy Masking shows in place of an amount the viewer may not see. */
 export const MASK = "••••••";
 
+/** A percentage as screens show it: at most two decimals, no trailing zeros. */
+export const formatPercent = (value) => `${Number(Number(value).toFixed(2))}%`;
+
+/** Said to a viewer in the normal view, with the longer wording on hover. */
+export const OWN_AMOUNTS_ONLY = "You see your own amounts only.";
+export const FULL_VIEW_WHO =
+  "Contract values, pool and Department totals and other people's amounts show only to a Super Admin, the Commission Management list and Finance access.";
+
+/** One person's total across the shares that carry their amount. */
+export const ownAmount = (shares = [], employeeId) =>
+  shares.filter((s) => s.employee?.id === employeeId).reduce((sum, s) => sum + (s.amount || 0), 0);
+
 export const DATE_PRESETS = [
   { value: "ALL", label: "All time" },
   { value: "THIS_MONTH", label: "This month" },

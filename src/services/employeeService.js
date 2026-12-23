@@ -1,6 +1,6 @@
 import { supabase } from "../lib/supabase";
 import { systemAuditLogService } from "./systemAuditLogService";
-import { IPAS_PAYERS_LIST, IPAS_SIGNER_LISTS, REQUEST_APPROVERS_LIST } from "../constants/ipas";
+import { COMMISSION_MANAGEMENT_LIST, IPAS_PAYERS_LIST, IPAS_SIGNER_LISTS, REQUEST_APPROVERS_LIST } from "../constants/ipas";
 import { TRANSMITTAL_STAFF_LIST, TRANSMITTAL_STAFF_LISTS } from "../constants/transmittals";
 
 async function prepareEmailForSave(email, currentEmployeeId = null) {
@@ -74,8 +74,10 @@ async function ipasListMembership(employee) {
     // The Transmittal staff lists (#252) read Transmittals, not the IPAS: a
     // member of only those is not an IPAS signer.
     const keys = (data || []).map((row) => row.list_key);
-    // The Payers list (#1223) reads nothing and signs nothing: it is not an IPAS sign-off list.
-    const ipasKeys = keys.filter((key) => !TRANSMITTAL_STAFF_LISTS.includes(key) && key !== IPAS_PAYERS_LIST && key !== REQUEST_APPROVERS_LIST);
+    // The Payers list (#1223) reads nothing and signs nothing: it is not an IPAS sign-off list. Nor are
+    // the Request approver list or the Commission Management list (#1612).
+    const otherLists = [...TRANSMITTAL_STAFF_LISTS, IPAS_PAYERS_LIST, REQUEST_APPROVERS_LIST, COMMISSION_MANAGEMENT_LIST];
+    const ipasKeys = keys.filter((key) => !otherLists.includes(key));
     const readsAnyway = employee.has_purchasing_flow || employee.has_finance_flow || employee.has_logistics_flow || employee.is_super_admin;
     return {
       isIpasSigner: !readsAnyway && ipasKeys.length > 0,

@@ -5,7 +5,7 @@ import { Button } from "../../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../../ui/dialog";
 import Avatar from "../../Avatar";
 import { formatPHP } from "../../../constants/sor";
-import { MASK, TONE, compactPHP, formatContractDate, projectTypeInfo, shareRoleLabel } from "./commissionView";
+import { FULL_VIEW_WHO, MASK, OWN_AMOUNTS_ONLY, TONE, compactPHP, formatContractDate, formatPercent, projectTypeInfo, shareRoleLabel } from "./commissionView";
 import { DealStageBadge, Swatch, SplitBar } from "./parts";
 
 function Figure({ label, value, tone }) {
@@ -38,8 +38,7 @@ function Step({ op, label, value, kind }) {
 export default function DealCommissionModal({ deal, onClose, access }) {
   const titleRef = useRef(null);
   const navigate = useNavigate();
-  const { user, canViewAllFinancials, canViewSalesAmounts, salesPercent } = access;
-  const seeDeal = deal && (canViewSalesAmounts || deal.participants?.dealOwner?.id === user?.id);
+  const { canViewAllFinancials, salesPercent } = access;
 
   const vat = deal?.rates?.vatPercent;
   const withholding = deal?.rates?.withholdingPercent;
@@ -51,9 +50,11 @@ export default function DealCommissionModal({ deal, onClose, access }) {
   const fund = deal?.salesShareAmount || 0;
   const meta = deal ? [deal.sorCode || deal.opportunityNo, projectTypeInfo(deal.projectType)?.long ?? deal.projectType, deal.projectTitle].filter(Boolean) : [];
 
+  const unattributed = deal?.unattributedSalesPercent || 0;
+
   const barParts = [
-    ...shares.map((s, i) => ({ key: `${s.role}${i}`, percent: fund ? (s.amount / fund) * 100 : 0, color: TONE[s.role]?.solid })),
-    ...(deal?.unattributedSalesAmount > 0 ? [{ key: "unattributed", percent: (deal.unattributedSalesAmount / fund) * 100, color: "var(--mauve-6)" }] : []),
+    ...shares.map((s, i) => ({ key: `${s.role}${i}`, percent: s.percent || 0, color: TONE[s.role]?.solid })),
+    ...(unattributed > 0 ? [{ key: "unattributed", percent: unattributed, color: "var(--mauve-6)" }] : []),
   ];
 
   return (
@@ -69,19 +70,22 @@ export default function DealCommissionModal({ deal, onClose, access }) {
 
             <div className="min-h-0 space-y-6 overflow-y-auto px-6 pb-6 max-md:!flex-1 max-md:!shrink md:max-h-[62dvh]">
               <div className="grid grid-cols-3 divide-x divide-border rounded-xl border border-border">
-                <Figure label="Contract" value={compactPHP(contract)} />
+                <Figure label="Contract" value={canViewAllFinancials ? compactPHP(contract) : MASK} />
                 <Figure label="Pool" tone="pool" value={canViewAllFinancials ? compactPHP(deal.commissionPool) : MASK} />
-                <Figure label="Sales fund" tone="sales" value={seeDeal ? compactPHP(fund) : MASK} />
+                <Figure label="Sales fund" tone="sales" value={canViewAllFinancials ? compactPHP(fund) : MASK} />
               </div>
 
               <section>
                 <h4 className="mb-2 text-sm font-semibold text-foreground">How the pool is worked out</h4>
-                <Step op="" label="Contract value" value={formatPHP(contract)} />
+                <Step op="" label="Contract value" value={money(contract)} />
                 <Step op="−" label={`VAT ${vat ?? "—"}%`} value={money(contract - exVat)} />
                 <Step op="−" label={`Withholding ${withholding ?? "—"}%`} value={money(exVat - (deal.commissionableRevenue || 0))} />
                 <Step op="=" label="Commissionable Revenue" value={money(deal.commissionableRevenue)} kind="subtotal" />
                 <Step op="×" label="Pool rate" value={`${pool ?? "—"}%`} />
                 <Step op="=" label="Commission Pool" value={money(deal.commissionPool)} kind="total" />
+                {!canViewAllFinancials && (
+                  <p className="mt-2 text-xs text-muted-foreground" title={FULL_VIEW_WHO}>{OWN_AMOUNTS_ONLY}</p>
+                )}
               </section>
 
               <section>
@@ -104,19 +108,19 @@ export default function DealCommissionModal({ deal, onClose, access }) {
                           <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
                             <Swatch tone={s.role} />
                             {shareRoleLabel(s.role)}
-                            {s.percent != null && ` · ${s.percent}%`}
+                            {s.percent != null && ` · ${formatPercent(s.percent)}`}
                           </span>
                         </span>
                       </span>
                       <span className="shrink-0 text-sm font-medium tabular-nums text-foreground">
-                        {seeDeal || s.employee?.id === user?.id ? formatPHP(s.amount) : MASK}
+                        {s.amount != null ? formatPHP(s.amount) : MASK}
                       </span>
                     </li>
                   ))}
                 </ul>
-                {deal.unattributedSalesAmount > 0 && (
+                {unattributed > 0 && (
                   <p className="mt-2 rounded-lg bg-amber-3 px-3 py-2 text-xs text-amber-11">
-                    {seeDeal ? formatPHP(deal.unattributedSalesAmount) : MASK} isn&apos;t going to anyone yet — a role on this SOR has no one assigned.
+                    {canViewAllFinancials ? formatPHP(deal.unattributedSalesAmount) : `${formatPercent(unattributed)} of the Sales fund`} isn&apos;t going to anyone yet — a role on this SOR has no one assigned.
                   </p>
                 )}
               </section>
