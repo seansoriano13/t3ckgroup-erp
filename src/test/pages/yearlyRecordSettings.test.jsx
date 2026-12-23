@@ -57,6 +57,7 @@ describe("Settings > Yearly record", () => {
     stubEdgeFunction("yearly-record", invoked)
     open()
 
+    await waitFor(async () => expect(await button("Make yearly record")).toBeEnabled())
     await setupUser().click(await button("Make yearly record"))
 
     await waitFor(() => expect(invoked).toHaveBeenCalled())

@@ -157,12 +157,9 @@ export default function YearlyRecordSettings() {
     onSettled: () => queryClient.invalidateQueries({ queryKey: KEY }),
   });
 
-  if (isPending) return <PageLoading label="yearly records" />;
-  if (isError) return <QueryError title="The yearly records could not be loaded." onRetry={refetch} />;
-
   // Runs come newest first within a year, so the first one seen is the latest try.
   const byYear = new Map();
-  for (const run of data.runs) {
+  for (const run of data?.runs ?? []) {
     const entry = byYear.get(run.year) ?? byYear.set(run.year, { latest: run }).get(run.year);
     if (run.status === "current") entry.current = run;
   }
@@ -179,11 +176,14 @@ export default function YearlyRecordSettings() {
             value={year}
             onChange={setYear}
           />
-          <Button disabled={make.isPending || making} onClick={() => make.mutate(year)}>
+          <Button disabled={!data || make.isPending || making} onClick={() => make.mutate(year)}>
             Make yearly record
           </Button>
         </div>
       </SettingsCard>
+
+      {isPending && <PageLoading label="yearly records" />}
+      {isError && <QueryError title="The yearly records could not be loaded." onRetry={refetch} />}
 
       {[...byYear].map(([y, { latest, current }]) => (
         <YearCard
@@ -196,22 +196,24 @@ export default function YearlyRecordSettings() {
         />
       ))}
 
-      <SettingsCard title="History" className="overflow-hidden">
-        {data.events.length === 0 ? (
-          <EmptyState title="Nothing yet" />
-        ) : (
-          <ul className="divide-y divide-border">
-            {data.events.map((event) => (
-              <li key={event.id} className="px-5 py-2.5">
-                <p className="text-sm text-foreground">{event.detail}</p>
-                <p className="text-xs text-muted-foreground">
-                  {event.actor ?? "Someone"} · {formatManilaDateTime(event.created_at)}
-                </p>
-              </li>
-            ))}
-          </ul>
-        )}
-      </SettingsCard>
+      {data && (
+        <SettingsCard title="History" className="overflow-hidden">
+          {data.events.length === 0 ? (
+            <EmptyState title="Nothing yet" />
+          ) : (
+            <ul className="divide-y divide-border">
+              {data.events.map((event) => (
+                <li key={event.id} className="px-5 py-2.5">
+                  <p className="text-sm text-foreground">{event.detail}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {event.actor ?? "Someone"} · {formatManilaDateTime(event.created_at)}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </SettingsCard>
+      )}
     </>
   );
 }

@@ -6,6 +6,7 @@
 // database (is_super_admin, yearly_record_download).
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.8";
+import { isAuthorizedCaller } from "../_shared/cronAuth.ts";
 import { handleYearlyRecord, type YearlyRecordDeps } from "../_shared/yearlyRecordRun.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
@@ -15,7 +16,7 @@ const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "
 declare const EdgeRuntime: { waitUntil(work: Promise<unknown>): void };
 
 const deps: YearlyRecordDeps = {
-  serviceRoleKey: SUPABASE_SERVICE_ROLE_KEY,
+  isItself: (authorization) => isAuthorizedCaller(authorization, { serviceRoleKey: SUPABASE_SERVICE_ROLE_KEY }),
   admin: createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY),
   caller: (authorization) =>
     createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { global: { headers: { Authorization: authorization } } }),

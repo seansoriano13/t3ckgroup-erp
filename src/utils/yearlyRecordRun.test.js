@@ -9,7 +9,7 @@ const post = (body, authorization = "Bearer user-token") =>
 const deps = ({ superAdmin = true, download } = {}) => {
   const signed = vi.fn(async (path) => ({ data: { signedUrl: `http://kong:8000/storage/v1/object/sign/yearly-records/${path}?token=t` } }))
   return {
-    serviceRoleKey: "service-key",
+    isItself: (authorization) => authorization === "Bearer service-key",
     admin: { rpc: vi.fn(async () => ({ data: [] })), storage: { from: () => ({ createSignedUrl: signed }) } },
     caller: () => ({
       rpc: vi.fn(async (fn) => (fn === "is_super_admin" ? { data: superAdmin } : download)),

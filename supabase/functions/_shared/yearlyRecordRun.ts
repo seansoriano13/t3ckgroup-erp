@@ -6,7 +6,6 @@
 // leaves the run with no sign of life, which the database reports as stopped
 // after 5 minutes; making the year again replaces it.
 
-import { isAuthorizedCaller } from "./cronAuth.ts";
 import { buildXlsx, XLSX_MIME } from "./xlsx.js";
 import { buildYearlyModule, yearlyModuleName } from "./yearlyRecord.ts";
 
@@ -15,7 +14,8 @@ export const BUCKET = "yearly-records";
 export const LINK_SECONDS = 10 * 60;
 
 export interface YearlyRecordDeps {
-  serviceRoleKey: string;
+  /** Whether the request is this function calling itself (it carries the service-role key). */
+  isItself: (authorization: string) => boolean;
   /** Service-role client: reads everything, writes storage, runs the worker's functions. */
   admin: any;
   /** A client acting as whoever sent `authorization`, so the database checks them. */
@@ -106,8 +106,7 @@ export async function handleYearlyRecord(req: Request, deps: YearlyRecordDeps): 
   const authorization = req.headers.get("Authorization") || "";
 
   if (action === "run") {
-    const itself = isAuthorizedCaller(authorization, { serviceRoleKey: deps.serviceRoleKey });
-    if (!itself) {
+    if (!deps.isItself(authorization)) {
       const { data } = await deps.caller(authorization).rpc("is_super_admin");
       if (data !== true) return json({ error: "Only Super Admins can make a yearly record." }, 403);
     }
