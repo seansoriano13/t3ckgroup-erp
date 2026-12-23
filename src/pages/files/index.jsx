@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { FolderOpen, Search } from "lucide-react";
 import toast from "react-hot-toast";
 import PageShell from "@/components/ui/PageShell";
+import TabGroup from "@/components/ui/TabGroup";
 import PageLoading from "@/components/ui/PageLoading";
 import QueryError from "@/components/ui/QueryError";
 import EmptyState from "@/components/ui/EmptyState";
@@ -18,6 +19,7 @@ import { formatBytes } from "@/utils/attachments";
 import { formatDateWith } from "@/utils/formatDate";
 import { FILE_MODULES, fileLibraryService, moduleLabel } from "@/services/fileLibraryService";
 import { transmittalService } from "@/services/transmittalService";
+import FormsTab from "./_components/FormsTab";
 
 const HEAD = "text-label font-bold uppercase tracking-wider";
 const ALL = "ALL";
@@ -92,11 +94,36 @@ function FileRow({ file, onOpenRecord }) {
   );
 }
 
+const TABS = [
+  { value: "files", label: "Files" },
+  { value: "forms", label: "Forms" },
+];
+
 /**
- * Files (spec #1399, #1402): the files people attached in modules, newest first, opened from one place. Nothing is
- * copied here; the database lists only files from records the person can open.
+ * Files (spec #1399, #1402): the files people attached, and on a second tab the company forms (#1841). The open tab
+ * is in the address (`?tab=forms`).
  */
 export default function FilesPage() {
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("tab") === "forms" ? "forms" : "files";
+  const tabs = (
+    <TabGroup
+      variant="underline"
+      size="md"
+      activeTab={tab}
+      // The other params belong to the tab being left.
+      onChange={(next) => setParams(next === "files" ? {} : { tab: next }, { replace: true })}
+      tabs={TABS}
+    />
+  );
+  return tab === "forms" ? <FormsTab tabs={tabs} /> : <AttachedFiles tabs={tabs} />;
+}
+
+/**
+ * The files people attached in modules, newest first, opened from one place. Nothing is
+ * copied here; the database lists only files from records the person can open.
+ */
+function AttachedFiles({ tabs }) {
   const navigate = useNavigate();
   const [text, setText] = useState("");
   const [query, setQuery] = useState("");
@@ -134,6 +161,7 @@ export default function FilesPage() {
     <PageShell
       title="Files"
       description="Files people attached across the app. You only see files from records you can open."
+      tabs={tabs}
       toolbar={
         <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
           <Input
