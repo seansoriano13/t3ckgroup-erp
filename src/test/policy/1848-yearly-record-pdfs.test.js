@@ -138,12 +138,12 @@ const call = async (fn, args) => {
 }
 const overview = async () => (await (await as("superAdmin")).rpc("yearly_record_overview")).data
 const runOf = async (runId) => (await overview()).runs.find((r) => r.id === runId)
-const start = async () => (await (await as("superAdmin")).rpc("yearly_record_start", { p_year: RUN_YEAR }))
+const start = async (year = RUN_YEAR) => (await (await as("superAdmin")).rpc("yearly_record_start", { p_year: year }))
 const age = (runId, interval) => sql().query(`update public.yearly_record_runs set heartbeat_at = now() - interval '${interval}' where id = $1`, [runId])
 
 /** A run whose Excel files are made, waiting for the job. */
-async function waitingRun() {
-    const { data: runId, error } = await start()
+async function waitingRun(year = RUN_YEAR) {
+    const { data: runId, error } = await start(year)
     if (error) throw new Error(error.message)
     for (;;) {
         const [claim] = await call("yearly_record_claim", { p_run_id: runId })
@@ -199,6 +199,31 @@ describe("the PDF stage of a run", () => {
         expect(await runOf(runId)).toMatchObject({ status: "failed", failed_file: "PDFs" })
         expect((await record(runId, job, FORMS[0])).error?.message).toMatch(/not this job/)
         expect((await runOf(next)).status).toBe("running")
+    })
+
+    it("does not stop a run that only waits behind the one the job works on", async () => {
+        // The run the last test left: finished with, so that this one starts from no running run.
+        await sql().query("update public.yearly_record_runs set status = 'failed' where year = $1 and status = 'running'", [RUN_YEAR])
+        const mine = await waitingRun()
+        expect((await call("yearly_record_pdf_claim", { p_job: job }))[0].run_id).toBe(mine)
+        const behind = await waitingRun(YEAR)
+        await age(behind, "181 minutes")
+
+        // Another job's sign of life refreshes nothing.
+        expect(await call("yearly_record_pdf_beat", { p_run_id: mine, p_job: other })).toBe(false)
+        expect((await runOf(behind)).stalled).toBe(true)
+        expect(await call("yearly_record_pdf_beat", { p_run_id: mine, p_job: job })).toBe(true)
+        expect(await runOf(behind)).toMatchObject({ waiting: true, stalled: false })
+
+        // The answer is about the caller's own run, whatever waits.
+        await call("yearly_record_fail", { p_run_id: mine, p_file_id: null, p_error: "x" })
+        await age(behind, "181 minutes")
+        expect(await call("yearly_record_pdf_beat", { p_run_id: mine, p_job: job })).toBe(false)
+        expect((await runOf(behind)).stalled).toBe(true)
+
+        // The next test expects a waiting run of its own year.
+        await call("yearly_record_fail", { p_run_id: behind, p_file_id: null, p_error: "x" })
+        await waitingRun()
     })
 
     it("keeps each form's count and failed numbers, lists the zips, and then becomes current", async () => {

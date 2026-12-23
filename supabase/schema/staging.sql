@@ -47712,10 +47712,17 @@ CREATE OR REPLACE FUNCTION public.yearly_record_pdf_beat(p_run_id uuid, p_job uu
  SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
+declare v_mine boolean;
 begin
   update public.yearly_record_runs set heartbeat_at = now()
    where id = p_run_id and pdf_job = p_job and status = 'running';
-  return found;
+  v_mine := found;
+  -- A run waiting behind this one is not stopped: the job is alive and will get to it.
+  if v_mine then
+    update public.yearly_record_runs set heartbeat_at = now()
+     where status = 'running' and stage = 'pdfs' and pdf_job is null;
+  end if;
+  return v_mine;
 end $function$
 ;
 CREATE OR REPLACE FUNCTION public.yearly_record_pdf_claim(p_job uuid)

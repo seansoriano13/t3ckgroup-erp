@@ -39,7 +39,7 @@ rows and files.
 
 | The screen says | What to do |
 |---|---|
-| The PDFs did not start | The job did not run for three hours. Check the workflow's page, then make the record again. |
+| The PDFs did not start | No job picked the record up or was working on another for three hours. Check the workflow's page, then make the record again. |
 | Making the PDFs stopped part way | The job was cut off. Make the record again. |
 | The PDFs could not be made | The stage could not run at all. The message on hover says why. The last good record is still there. |
 | Some PDFs could not be made, so the last record was kept | The new try made fewer PDFs of a form, and failed more, than the current record, so the current record and its files stay. Print the listed numbers from the app to find the cause, then make the record again. The job's workflow run shows as failed. |

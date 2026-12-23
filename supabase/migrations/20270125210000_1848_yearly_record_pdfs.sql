@@ -553,10 +553,17 @@ end $$;
 -- A sign of life. False when the run is no longer this job's: it must stop.
 create or replace function public.yearly_record_pdf_beat(p_run_id uuid, p_job uuid)
 returns boolean language plpgsql security definer set search_path = public, pg_temp as $$
+declare v_mine boolean;
 begin
   update public.yearly_record_runs set heartbeat_at = now()
    where id = p_run_id and pdf_job = p_job and status = 'running';
-  return found;
+  v_mine := found;
+  -- A run waiting behind this one is not stopped: the job is alive and will get to it.
+  if v_mine then
+    update public.yearly_record_runs set heartbeat_at = now()
+     where status = 'running' and stage = 'pdfs' and pdf_job is null;
+  end if;
+  return v_mine;
 end $$;
 
 -- Internal: the job's writes are refused once the run is not its own.
