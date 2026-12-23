@@ -26,6 +26,7 @@ vi.mock("../../services/commissionService", () => ({
     savePositionAllocations: vi.fn(),
     getReleaseReadiness: vi.fn(),
     getSorReleaseConditions: vi.fn(),
+    getReleases: vi.fn(),
   },
 }));
 
@@ -540,6 +541,7 @@ describe("CommissionDashboardView Releases tab", () => {
     commissionService.listRateHistory.mockResolvedValue([]);
     commissionService.getCommissionDashboardData.mockResolvedValue(aliceData());
     commissionService.getReleaseReadiness.mockResolvedValue(readiness());
+    commissionService.getReleases.mockResolvedValue({ canSee: false, canManage: false, releases: [] });
     commissionService.getSorReleaseConditions.mockResolvedValue({ opportunityId: "opp-9", eligible: true, ready: false, missing: [], conditions: [] });
   });
 

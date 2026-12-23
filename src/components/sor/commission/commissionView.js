@@ -237,5 +237,19 @@ export const RELEASE_CONDITIONS = {
 };
 
 /** What an SOR still lacks, in words. */
+export const releaseName = ({ kind, year }) =>
+  kind === "catch_up" ? `${year} catch-up` : `${kind === "may" ? "May" : "November"} ${year}`;
+
+export const releaseCoverage = ({ coverageStart, coverageEnd }) =>
+  coverageStart
+    ? `${formatContractDate(coverageStart)} to ${formatContractDate(coverageEnd)}`
+    : `Up to ${formatContractDate(coverageEnd)}`;
+
+export const RELEASE_STATUS = {
+  draft: { label: "Draft", theme: "amber" },
+  approved: { label: "Approved", theme: "blue" },
+  released: { label: "Released", theme: "green" },
+};
+
 export const missingLabel = (key) =>
   RELEASE_CONDITIONS[key]?.label ?? (key === "contract_date" ? "Contract Date" : "Contract value");

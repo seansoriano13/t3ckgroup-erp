@@ -409,6 +409,45 @@ async function getReleaseReadiness() {
   return data;
 }
 
+// Commission Releases (#1615). The database serves them to the full view only (`canSee`), and takes
+// changes from a Super Admin or the Commission Management list (`canManage`).
+async function getReleases() {
+  const { data, error } = await supabase.rpc("commission_releases");
+  if (error) throw error;
+  return data;
+}
+
+/** One release with its lines; a Draft's figures are live. */
+async function getRelease(releaseId) {
+  const { data, error } = await supabase.rpc("commission_release", { p_release_id: releaseId });
+  if (error) throw error;
+  return data;
+}
+
+/** Makes a Draft: `kind` is may, november or catch_up (no year). Gives back its id. */
+async function createRelease(kind, year = null) {
+  const { data, error } = await supabase.rpc("commission_create_release", { p_kind: kind, p_year: year });
+  if (error) throw error;
+  return data;
+}
+
+/** Sets or, with `percent` null, removes one person's Commission Adjustment on one line. */
+async function setReleaseAdjustment(lineId, employeeId, percent, reason) {
+  const { error } = await supabase.rpc("commission_set_adjustment", {
+    p_line_id: lineId,
+    p_employee_id: employeeId,
+    p_percent: percent,
+    p_reason: reason,
+  });
+  if (error) throw error;
+}
+
+/** `how` is held_back (joins the next Draft) or paid_outside (never released). */
+async function setReleaseLineAside(lineId, how, reason) {
+  const { error } = await supabase.rpc("commission_set_line_aside", { p_line_id: lineId, p_how: how, p_reason: reason });
+  if (error) throw error;
+}
+
 async function listCommissionChanges(opportunityId = null) {
   const query = supabase
     .from("commission_change_log")
@@ -445,4 +484,9 @@ export const commissionService = {
   tickReleaseCondition,
   undoReleaseCondition,
   getReleaseReadiness,
+  getReleases,
+  getRelease,
+  createRelease,
+  setReleaseAdjustment,
+  setReleaseLineAside,
 };

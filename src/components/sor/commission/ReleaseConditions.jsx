@@ -29,7 +29,7 @@ function Condition({ opportunityId, condition }) {
     },
     onError: (err) => toast.error(err.message),
     onSettled: () => {
-      for (const key of ["commissionConditions", "commissionReadiness"]) queryClient.invalidateQueries({ queryKey: [key] });
+      for (const key of ["commissionConditions", "commissionReadiness", "commissionReleases", "commissionRelease"]) queryClient.invalidateQueries({ queryKey: [key] });
     },
   });
 
