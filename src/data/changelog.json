@@ -3,7 +3,7 @@
         "date": "2026-12-23",
         "time": "14:06",
         "title": "Commission Releases, Position Holders and your own commission page",
-        "version": "1.102.0",
+        "version": "1.103.0",
         "modules": [
             "sales.commissionDashboard"
         ],
@@ -14,6 +14,20 @@
             "Each SOR shows its Release Conditions: Full Collection, Finance Validation, Project Completion, HR Clearance and Management Approval, with who and when.",
             "Management can draft the May, November and 2026 catch-up releases, adjust or hold back a line, approve each line, then approve the release.",
             "Finance marks a release Released with a reference number and date. Each person then confirms Received, or says Not received with a note."
+        ]
+    },
+    {
+        "date": "2026-12-23",
+        "time": "13:57",
+        "title": "Yearly record: Excel files and signed forms",
+        "version": "1.102.0",
+        "modules": [
+            "admin.flowCanvas"
+        ],
+        "changes": [
+            "Settings has a new Yearly record section for Super Admins: pick a year and make one Excel file for each part of the app, then download them one by one or all together. Nothing is removed from the app.",
+            "The record also holds a PDF of each approved or signed form of that year: IPAS, Transmittals, S0 Evaluations, Technical Service Reports, and leave, overtime and undertime. The Excel files come first and the PDFs start within the hour. Any form that could not be made is listed by its number.",
+            "Each time a record is made or downloaded, a history line says who did it and when."
         ]
     },
     {
@@ -140,6 +154,15 @@
             "The Accomplishment Report summary is one bar and one row of counts that add up to the total. Before, the bar left some tasks out, so its total did not match All tasks.",
             "Heads: HR verified now counts only tasks HR has verified. Before, it also counted tasks still waiting on HR.",
             "HR: unsubmitted tasks with an end time still ahead now count as Incomplete. Before, they were counted nowhere."
+        ]
+    },
+    {
+        "date": "2026-12-23",
+        "time": "14:25",
+        "title": "The Create button shows right after an SOR moves",
+        "version": "1.88.3",
+        "changes": [
+            "When an SOR moves to a stage whose task waits for a decision, such as S0 Evaluation, the Skip and Create buttons now show right away for the people who decide. Before, they stayed hidden until the page was reloaded."
         ]
     },
     {
