@@ -71,6 +71,7 @@ language plpgsql
 security definer
 set search_path to 'public'
 as $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated (caller = other definers).
 declare
   v_added integer;
 begin

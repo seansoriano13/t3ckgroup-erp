@@ -446,6 +446,7 @@ CREATE OR REPLACE FUNCTION public.activity_is_approver(p_employee_id uuid)
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated (caller = other definers).
   select exists (select 1 from public._access_held h
                    where h.employee_id = p_employee_id and h.level = 'full'
                      and h.right_key in ('hr', 'super_admin'));

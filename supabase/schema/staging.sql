@@ -11978,13 +11978,15 @@ $function$
 ;
 CREATE OR REPLACE FUNCTION public._employee_has_purchasing_access(p_employee_id uuid)
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select exists (select 1 from public._access_held h
-                  where h.employee_id = p_employee_id and h.level = 'full'
-                    and h.right_key = 'purchasing');
+begin
+  return (select exists (select 1 from public._access_held h
+                    where h.employee_id = p_employee_id and h.level = 'full'
+                      and h.right_key = 'purchasing'));
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._flag_short_available_items()
@@ -12698,27 +12700,30 @@ $function$
 ;
 CREATE OR REPLACE FUNCTION public._ipas_employee_can_read(p_employee_id uuid)
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
+
   -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
-  select exists (
-    select 1 from employees e
-    where e.id = p_employee_id
-      and not coalesce(e.is_deleted, false)
-      and (
-        exists (select 1 from _access_held h
-                 where h.employee_id = e.id and h.level = 'full'
-                   and h.right_key in ('purchasing', 'finance', 'logistics', 'super_admin'))
-        or exists (
-          select 1 from ipas_signer_lists l
-           where l.employee_id = e.id
-             and l.list_key not in ('payers', 'request_approvers')
-             and l.list_key not like 'transmittal\_%' escape '\'
+begin
+  return (select exists (
+      select 1 from employees e
+      where e.id = p_employee_id
+        and not coalesce(e.is_deleted, false)
+        and (
+          exists (select 1 from _access_held h
+                   where h.employee_id = e.id and h.level = 'full'
+                     and h.right_key in ('purchasing', 'finance', 'logistics', 'super_admin'))
+          or exists (
+            select 1 from ipas_signer_lists l
+             where l.employee_id = e.id
+               and l.list_key not in ('payers', 'request_approvers')
+               and l.list_key not like 'transmittal\_%' escape '\'
+          )
         )
-      )
-  );
+    ));
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._ipas_file_name_from_url(p_url text)
@@ -13950,6 +13955,7 @@ CREATE OR REPLACE FUNCTION public._ipas_seed_payers()
  SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated (caller = other definers).
 declare
   v_added integer;
 begin
@@ -18199,6 +18205,7 @@ CREATE OR REPLACE FUNCTION public.activity_is_approver(p_employee_id uuid)
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated (caller = other definers).
   select exists (select 1 from public._access_held h
                    where h.employee_id = p_employee_id and h.level = 'full'
                      and h.right_key in ('hr', 'super_admin'));
@@ -18866,13 +18873,15 @@ $function$
 ;
 CREATE OR REPLACE FUNCTION public.auth_uid_is_hr()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
-  select exists (select 1 from public._access_held h
-                  where h.employee_id = auth.uid() and h.level = 'full'
-                    and h.right_key = 'hr');
+begin
+  return (select exists (select 1 from public._access_held h
+                    where h.employee_id = auth.uid() and h.level = 'full'
+                      and h.right_key = 'hr'));
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.auth_uid_is_super_admin()
@@ -19152,111 +19161,129 @@ $function$
 ;
 CREATE OR REPLACE FUNCTION public.can_edit_sales_flows()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
-  select exists (select 1 from public._access_held h
-                  where h.employee_id = e.id and h.level = 'full'
-                    and h.right_key = 'flow_editor')
-    from public.employees e where e.email = auth.jwt() ->> 'email';
+begin
+  return (select exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full'
+                      and h.right_key = 'flow_editor')
+      from public.employees e where e.email = auth.jwt() ->> 'email');
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.can_handle_retail_queue()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select exists (select 1 from public._access_held h
-                  where h.employee_id = public.get_employee_id() and h.level = 'full'
-                    and h.right_key in ('super_admin', 'retail'));
+begin
+  return (select exists (select 1 from public._access_held h
+                    where h.employee_id = public.get_employee_id() and h.level = 'full'
+                      and h.right_key in ('super_admin', 'retail')));
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.can_manage_activity_settings()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-  select exists (select 1 from public._access_held h
-                  where h.employee_id = public.get_employee_id() and h.level = 'full'
-                    and h.right_key in ('hr', 'super_admin'));
+begin
+  return (select exists (select 1 from public._access_held h
+                    where h.employee_id = public.get_employee_id() and h.level = 'full'
+                      and h.right_key in ('hr', 'super_admin')));
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.can_manage_group_tasks()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select coalesce(
-    (select e.is_head
-         or exists (select 1 from public._access_held h
-                  where h.employee_id = e.id and h.level = 'full'
-                    and h.right_key in ('hr', 'super_admin'))
-       from public.employees e
-      where e.id = public.get_employee_id() and e.is_deleted is not true),
-    false
-  )
+begin
+  return (select coalesce(
+      (select e.is_head
+           or exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full'
+                      and h.right_key in ('hr', 'super_admin'))
+         from public.employees e
+        where e.id = public.get_employee_id() and e.is_deleted is not true),
+      false
+    ));
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.can_manage_leaves()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
-  select exists (select 1 from public._access_held h
-                  where h.employee_id = e.id and h.level = 'full'
-                    and h.right_key = 'leave_management')
-    from public.employees e where e.email = auth.jwt() ->> 'email';
+begin
+  return (select exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full'
+                      and h.right_key = 'leave_management')
+      from public.employees e where e.email = auth.jwt() ->> 'email');
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.can_manage_venues()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select exists (select 1 from public._access_held h
-                  where h.employee_id = public.get_employee_id() and h.level = 'full'
-                    and h.right_key in ('hr', 'super_admin'));
+begin
+  return (select exists (select 1 from public._access_held h
+                    where h.employee_id = public.get_employee_id() and h.level = 'full'
+                      and h.right_key in ('hr', 'super_admin')));
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.can_read_bug_reports()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select exists (select 1 from public._access_held h
-                  where h.employee_id = public.get_employee_id() and h.level = 'full'
-                    and h.right_key in ('super_admin', 'bug_reports'));
+begin
+  return (select exists (select 1 from public._access_held h
+                    where h.employee_id = public.get_employee_id() and h.level = 'full'
+                      and h.right_key in ('super_admin', 'bug_reports')));
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.can_read_purchase_request(p_request_id uuid)
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select not exists (
-      select 1 from purchase_requests r
-      where r.id = p_request_id and r.deleted_at is not null
-    )
-    and (
-      coalesce(is_super_admin(), false)
-      or is_purchase_request_member(p_request_id)
-      or public._is_request_approver(get_employee_id())
-      or (
-        has_purchasing_access()
-        and exists (
-          select 1 from purchase_requests r
-          where r.id = p_request_id and r.buyer_id is null
+begin
+  return (
+    select not exists (
+        select 1 from purchase_requests r
+        where r.id = p_request_id and r.deleted_at is not null
+      )
+      and (
+        coalesce(is_super_admin(), false)
+        or is_purchase_request_member(p_request_id)
+        or public._is_request_approver(get_employee_id())
+        or (
+          has_purchasing_access()
+          and exists (
+            select 1 from purchase_requests r
+            where r.id = p_request_id and r.buyer_id is null
+          )
         )
       )
-    );
+  );
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.cancel_activity_series_from(p_request_id uuid, p_reason text DEFAULT NULL::text)
@@ -28130,35 +28157,41 @@ $function$
 ;
 CREATE OR REPLACE FUNCTION public.has_finance_access()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select exists (select 1 from public._access_held h
-                  where h.employee_id = public.get_employee_id() and h.level = 'full'
-                    and h.right_key = 'finance');
+begin
+  return (select exists (select 1 from public._access_held h
+                    where h.employee_id = public.get_employee_id() and h.level = 'full'
+                      and h.right_key = 'finance'));
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.has_logistics_access()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select exists (select 1 from public._access_held h
-                  where h.employee_id = public.get_employee_id() and h.level = 'full'
-                    and h.right_key = 'logistics');
+begin
+  return (select exists (select 1 from public._access_held h
+                    where h.employee_id = public.get_employee_id() and h.level = 'full'
+                      and h.right_key = 'logistics'));
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.has_purchasing_access()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select exists (select 1 from public._access_held h
-                  where h.employee_id = public.get_employee_id() and h.level = 'full'
-                    and h.right_key = 'purchasing');
+begin
+  return (select exists (select 1 from public._access_held h
+                    where h.employee_id = public.get_employee_id() and h.level = 'full'
+                      and h.right_key = 'purchasing'));
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.hook_before_user_created(event jsonb)
@@ -28689,49 +28722,53 @@ $function$
 ;
 CREATE OR REPLACE FUNCTION public.ipas_can_read()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select exists (
-    select 1 from employees e
-    where e.id = get_employee_id()
-      and not coalesce(e.is_deleted, false)
-      and (
-        exists (select 1 from _access_held h
-                 where h.employee_id = e.id and h.level = 'full'
-                   and h.right_key in ('purchasing', 'finance', 'logistics', 'super_admin'))
-        or exists (
-          select 1 from ipas_signer_lists l
-           where l.employee_id = e.id
-             and l.list_key not in ('payers', 'request_approvers')
-             and l.list_key not like 'transmittal\_%' escape '\'
+begin
+  return (select exists (
+      select 1 from employees e
+      where e.id = get_employee_id()
+        and not coalesce(e.is_deleted, false)
+        and (
+          exists (select 1 from _access_held h
+                   where h.employee_id = e.id and h.level = 'full'
+                     and h.right_key in ('purchasing', 'finance', 'logistics', 'super_admin'))
+          or exists (
+            select 1 from ipas_signer_lists l
+             where l.employee_id = e.id
+               and l.list_key not in ('payers', 'request_approvers')
+               and l.list_key not like 'transmittal\_%' escape '\'
+          )
         )
-      )
-  );
+    ));
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.ipas_can_read_bank_details()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select exists (
-    select 1 from employees e
-    where e.id = get_employee_id()
-      and not coalesce(e.is_deleted, false)
-      and (
-        exists (select 1 from _access_held h
-                 where h.employee_id = e.id and h.level = 'full'
-                   and h.right_key in ('purchasing', 'finance', 'super_admin'))
-        or exists (
-          select 1 from ipas_signer_lists l
-          where l.employee_id = e.id
-            and l.list_key in ('s1_approved', 's3_approved')
+begin
+  return (select exists (
+      select 1 from employees e
+      where e.id = get_employee_id()
+        and not coalesce(e.is_deleted, false)
+        and (
+          exists (select 1 from _access_held h
+                   where h.employee_id = e.id and h.level = 'full'
+                     and h.right_key in ('purchasing', 'finance', 'super_admin'))
+          or exists (
+            select 1 from ipas_signer_lists l
+            where l.employee_id = e.id
+              and l.list_key in ('s1_approved', 's3_approved')
+          )
         )
-      )
-  );
+    ));
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.ipas_can_set_markup()
@@ -32758,14 +32795,16 @@ $function$
 ;
 CREATE OR REPLACE FUNCTION public.is_hr()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
-  select exists (select 1 from public._access_held h
-                  where h.employee_id = e.id and h.level = 'full'
-                    and h.right_key = 'hr')
-    from public.employees e where e.email = auth.jwt() ->> 'email';
+begin
+  return (select exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full'
+                      and h.right_key = 'hr')
+      from public.employees e where e.email = auth.jwt() ->> 'email');
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.is_purchase_request_member(p_request_id uuid)
@@ -32801,14 +32840,16 @@ $function$
 ;
 CREATE OR REPLACE FUNCTION public.is_super_admin()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
-  select exists (select 1 from public._access_held h
-                  where h.employee_id = e.id and h.level = 'full'
-                    and h.right_key = 'super_admin')
-    from public.employees e where e.email = auth.jwt() ->> 'email';
+begin
+  return (select exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full'
+                      and h.right_key = 'super_admin')
+      from public.employees e where e.email = auth.jwt() ->> 'email');
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.lock_sales_flow(p_flow_id uuid, p_actor_id uuid, p_snapshot_data jsonb, p_note text DEFAULT NULL::text)
