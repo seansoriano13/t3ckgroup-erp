@@ -16,7 +16,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest"
 import { createClient } from "@supabase/supabase-js"
 import { API_URL, ANON_KEY, serviceClient } from "./support/stack.js"
 import { FIXTURE_DOMAIN, CAST_PASSWORD } from "./support/cast.js"
-import { tryUpdate, RLS_VIOLATION } from "./support/access.js"
+import { tryUpdate, RLS_VIOLATION, trySetAccess } from "./support/access.js"
 
 const HR_EMAIL = `self-allow-hr@${FIXTURE_DOMAIN}`
 const SUPER_ADMIN_EMAIL = `self-allow-super-admin@${FIXTURE_DOMAIN}`
@@ -223,10 +223,12 @@ describe("HR and Super Admin are unchanged", () => {
     it("lets a Super Admin edit another person and grant a flag", async () => {
         const result = await tryUpdate(clients.superAdmin, "employees", ids.ordinary, {
             department: "SALES",
-            can_edit_sales_flows: true,
         })
         expect(result.ok, result.message).toBe(true)
         expect(result.affected).toBe(1)
+        // #1831: a flag is granted through the access engine.
+        const flag = await trySetAccess(clients.superAdmin, ids.ordinary, "flow_editor", true)
+        expect(flag.ok, flag.message).toBe(true)
         await serviceClient()
             .from("employees")
             .update({ department: "OPERATIONS", can_edit_sales_flows: false })

@@ -54,7 +54,7 @@ export function buildQuadSheetsHtml(mappedData, opts = {}) {
   const printed = hrPrintedLine(opts);
   const pages = groupIntoSheets(mappedData, 4);
   return pages.map((group, i) => {
-    const foot = { printed, page: i + 1, pages: pages.length };
+    const foot = { printed, page: i + 1, pages: pages.length, forms: opts.forms };
     const cells = [0, 1, 2, 3].map((n) => {
       const d = group[n];
       return '<div class="cell' + (n > 1 ? ' low' : '') + '">' + (d

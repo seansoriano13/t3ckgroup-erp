@@ -1,4 +1,4 @@
--- 20270119100000_1848_yearly_record_pdfs.sql
+-- 20270125210000_1848_yearly_record_pdfs.sql
 -- #1848 (spec #1845): the yearly record also holds a PDF of each signed form of the year.
 --
 --   * After the Excel files, a run waits in stage 'pdfs' for a job that runs a browser (GitHub, hourly). The job
@@ -11,9 +11,12 @@
 --   * The read functions the printed forms use also answer the service role. Nobody else's answer changes.
 -- Safe to run twice.
 
+-- plpgsql, so a helper that calls it keeps its query plan (#1830).
 create or replace function public._is_service_role()
-returns boolean language sql stable set search_path = '' as $$
-  select coalesce(auth.role(), '') = 'service_role';
+returns boolean language plpgsql stable set search_path = '' as $$
+begin
+  return coalesce(auth.role(), '') = 'service_role';
+end;
 $$;
 revoke all on function public._is_service_role() from public, anon, authenticated;
 grant execute on function public._is_service_role() to service_role;
@@ -61,25 +64,27 @@ $function$;
 
 CREATE OR REPLACE FUNCTION public.ipas_can_read_bank_details()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select public._is_service_role() or exists (
-    select 1 from employees e
-    where e.id = get_employee_id()
-      and not coalesce(e.is_deleted, false)
-      and (
-        coalesce(e.has_purchasing_flow, false)
-        or coalesce(e.has_finance_flow, false)
-        or coalesce(e.is_super_admin, false)
-        or exists (
-          select 1 from ipas_signer_lists l
-          where l.employee_id = e.id
-            and l.list_key in ('s1_approved', 's3_approved')
+begin
+  return (select public._is_service_role() or exists (
+      select 1 from employees e
+      where e.id = get_employee_id()
+        and not coalesce(e.is_deleted, false)
+        and (
+          exists (select 1 from _access_held h
+                   where h.employee_id = e.id and h.level = 'full'
+                     and h.right_key in ('purchasing', 'finance', 'super_admin'))
+          or exists (
+            select 1 from ipas_signer_lists l
+            where l.employee_id = e.id
+              and l.list_key in ('s1_approved', 's3_approved')
+          )
         )
-      )
-  );
+    ));
+end;
 $function$;
 
 CREATE OR REPLACE FUNCTION public.transmittal_line_refs(p_transmittal_id uuid)

@@ -127,6 +127,9 @@ scratch/
 
 backups/
 
+# Access check runs and comparisons (scripts/access-check.mjs). They name people.
+access-reports/
+
 # Personal learning notes
 learning/
 scripts/seed-purchasing-dashboard.manifest.json

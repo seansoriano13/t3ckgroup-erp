@@ -3,11 +3,16 @@
  * (people are ids, departments are names). Nothing chosen means no filter.
  */
 
+import { kindOf } from './entryKinds.jsx';
+
 export const NO_PEOPLE = { onlyMe: false, people: [], departments: [] };
 
 export const hasPeopleFilter = (sel) => Boolean(sel.onlyMe) || sel.people.length > 0 || sel.departments.length > 0;
 
-/** Everyone the loaded entries mention (filer, Lead, Participants), sorted by name: [{ id, name, department }]. */
+/** Who an entry belongs to, by its kind (entryKinds); null for no one. */
+const peopleOf = (entry) => (kindOf(entry.kind)?.people ?? ((e) => [e.employee]))(entry);
+
+/** Everyone the loaded entries mention (filer, Lead, Participants, Group Task members), sorted by name: [{ id, name, department }]. */
 export function peopleOptions(entries) {
   const byId = new Map();
   const add = (p) => {
@@ -16,11 +21,7 @@ export function peopleOptions(entries) {
     if (!known) byId.set(p.id, { id: p.id, name: p.name ?? '', department: p.department ?? null });
     else if (!known.department && p.department) known.department = p.department;
   };
-  for (const e of entries ?? []) {
-    add(e.employee);
-    add(e.details?.facilitator);
-    for (const p of e.details?.participants ?? []) add(p);
-  }
+  for (const e of entries ?? []) for (const p of peopleOf(e) ?? []) add(p);
   return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
@@ -41,14 +42,14 @@ export function selectedIds(sel, options, viewerId) {
 
 /**
  * Entries that belong to a chosen person. Time Off and overtime belong to the
- * person they are for; an Activity to whoever filed it, leads it or is a Participant.
+ * person they are for; an Activity to whoever filed it, leads it or is a Participant; a
+ * Group Task's Due Date to the task's members.
  * An SOR date belongs to no person, so this filter leaves it in (its layer toggle hides it).
  */
 export function filterByPeople(entries, ids) {
   if (!ids) return entries;
   return entries.filter((e) => {
-    if (e.kind === 'SOR_DATE' || ids.has(e.employee?.id)) return true;
-    if (e.kind !== 'MEETING') return false;
-    return ids.has(e.details?.facilitator?.id) || (e.details?.participants ?? []).some((p) => ids.has(p.id));
+    const people = peopleOf(e);
+    return !people || people.some((p) => ids.has(p?.id));
   });
 }

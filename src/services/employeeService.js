@@ -46,6 +46,21 @@ async function prepareEmailForSave(email, currentEmployeeId = null) {
 }
 
 /**
+ * The form's changes of Access Groups on an existing employee (#1836): only the ones it added and
+ * removed, so a change somebody else made meanwhile stays. The database refuses who may not.
+ */
+async function saveGroupChanges(employeeId, { addGroupIds = [], removeGroupIds = [] }) {
+  if (addGroupIds.length === 0 && removeGroupIds.length === 0) return;
+
+  const { error } = await supabase.rpc("access_change_person_groups", {
+    p_employee: employeeId,
+    p_add: addGroupIds,
+    p_remove: removeGroupIds,
+  });
+  if (error) throw error;
+}
+
+/**
  * Where the employee stands on the IPAS sign-off lists (#242, #247):
  *   isIpasSigner    on any list and no other access reads the IPAS for them
  *                   (Purchasing access, Finance access or Super Admin already
@@ -221,6 +236,20 @@ export class EmployeeLookupError extends Error {
   }
 }
 
+/**
+ * The signed-in person's rights and levels, or null when they could not be
+ * read: the permission helper then answers from the old switches, so a failed
+ * call locks nobody out (ADR 0064).
+ */
+async function myAccessRights() {
+  try {
+    const { data, error } = await supabase.rpc("my_access");
+    return error ? null : (data ?? null);
+  } catch {
+    return null;
+  }
+}
+
 export const employeeService = {
   async getEmployeeByEmail(email) {
     const { data, error } = await supabase
@@ -239,6 +268,7 @@ export const employeeService = {
       throw new EmployeeLookupError(error);
     }
 
+    const accessRights = await myAccessRights();
     const ipasLists = await ipasListMembership(data);
     const isFinalAcquire = await onFinalAcquireList(data);
     const isCostingOpen = await costingOpenAnywhere();
@@ -253,6 +283,7 @@ export const employeeService = {
       department: data.department,
       subDepartment: data.sub_department,
       role: data.role,
+      accessRights,
       isHead: data.is_head,
       isHr: data.is_hr,
       isSuperAdmin: data.is_super_admin,
@@ -444,47 +475,30 @@ export const employeeService = {
 
   async createEmployee(employeeData) {
     const cleanEmail = await prepareEmailForSave(employeeData.email);
-    const { data, error } = await supabase
-      .from("employees")
-      .insert([
-        {
-          email: cleanEmail,
-          name: employeeData.name,
-          department: employeeData.department,
-          sub_department: employeeData.subDepartment,
-          role: employeeData.role,
-          is_head: employeeData.isHead,
-          is_hr: employeeData.isHr,
-          is_super_admin: employeeData.isSuperAdmin,
-          can_manage_leaves: employeeData.canManageLeaves,
-          // Only a Super Admin may set this; the database refuses anyone else.
-          can_edit_sales_flows: !!employeeData.canEditSalesFlows,
-          has_sales_flow: employeeData.has_sales_flow,
-          has_task_flow: employeeData.has_task_flow,
-          has_purchasing_flow: employeeData.has_purchasing_flow,
-          has_finance_flow: employeeData.has_finance_flow ?? false,
-          has_logistics_flow: employeeData.has_logistics_flow ?? false,
-          call_sign: cleanCallSign(employeeData.call_sign),
-          // Open for Sales by default; an explicit choice from the form wins.
-          has_retail_access:
-            employeeData.has_retail_access ??
-            String(employeeData.department ?? "").trim().toUpperCase() === "SALES",
-          // Open for the IT Team by default; an explicit choice from the form wins.
-          has_bug_report_access:
-            employeeData.has_bug_report_access ??
-            String(employeeData.subDepartment ?? "").trim().toUpperCase() === "IT",
-          hidden_nav_keys: employeeData.hiddenNavKeys || [],
-          employment_status: employeeData.employment_status || null,
-          sil_hours_balance: employeeData.sil_hours_balance || 0,
-          offset_hours_balance: employeeData.offset_hours_balance || 0,
-          company_id: employeeData.companyId || null,
-          updated_at: new Date().toISOString(),
-          updated_by: employeeData?.updatedBy || null,
-        },
-      ])
-      .select()
-      .single();
+    // The employee and their Access Groups together, or neither (#1836). The old
+    // switches are filled from the groups by the database.
+    const { data: id, error: createError } = await supabase.rpc("access_create_employee", {
+      p_employee: {
+        email: cleanEmail,
+        name: employeeData.name,
+        department: employeeData.department,
+        sub_department: employeeData.subDepartment,
+        role: employeeData.role,
+        is_head: !!employeeData.isHead,
+        call_sign: cleanCallSign(employeeData.call_sign),
+        hidden_nav_keys: employeeData.hiddenNavKeys || [],
+        employment_status: employeeData.employment_status || null,
+        sil_hours_balance: employeeData.sil_hours_balance || 0,
+        offset_hours_balance: employeeData.offset_hours_balance || 0,
+        company_id: employeeData.companyId || null,
+        updated_at: new Date().toISOString(),
+        updated_by: employeeData?.updatedBy || null,
+      },
+      p_groups: employeeData.groupIds ?? [],
+    });
+    if (createError) throw createError;
 
+    const { data, error } = await supabase.from("employees").select("*").eq("id", id).single();
     if (error) throw error;
     systemAuditLogService.addSystemEvent(
       "EMPLOYEE",
@@ -506,6 +520,9 @@ export const employeeService = {
       .single();
     if (beforeErr) throw beforeErr;
 
+    // First, so a refused change of access saves nothing at all.
+    await saveGroupChanges(id, employeeData);
+
     const { data, error } = await supabase
       .from("employees")
       .update({
@@ -515,22 +532,9 @@ export const employeeService = {
         sub_department: employeeData.subDepartment,
         role: employeeData.role,
         is_head: employeeData.isHead,
-        is_hr: employeeData.isHr,
-        is_super_admin: employeeData.isSuperAdmin,
-        can_manage_leaves: employeeData.canManageLeaves,
-        // Only touched when the caller says so. The database refuses a change
-        // from anyone but a Super Admin.
-        can_edit_sales_flows: employeeData.canEditSalesFlows !== undefined ? !!employeeData.canEditSalesFlows : undefined,
-        has_sales_flow: employeeData.has_sales_flow,
-        has_task_flow: employeeData.has_task_flow,
-        has_purchasing_flow: employeeData.has_purchasing_flow,
-        has_finance_flow: employeeData.has_finance_flow,
-        has_logistics_flow: employeeData.has_logistics_flow,
         // Only touched when the caller says so: HR and Super Admins set it
         // (the database keeps it as it was for anyone else).
         call_sign: employeeData.call_sign !== undefined ? cleanCallSign(employeeData.call_sign) : undefined,
-        has_retail_access: employeeData.has_retail_access,
-        has_bug_report_access: employeeData.has_bug_report_access,
         hidden_nav_keys: employeeData.hiddenNavKeys !== undefined ? employeeData.hiddenNavKeys : undefined,
         employment_status: employeeData.employment_status || null,
         sil_hours_balance: employeeData.sil_hours_balance !== undefined ? employeeData.sil_hours_balance : undefined,

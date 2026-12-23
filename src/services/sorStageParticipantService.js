@@ -1,6 +1,7 @@
 import { supabase } from "../lib/supabase";
 import { notificationService } from "./notificationService";
 import { canRemoveParticipant } from "../utils/sorPermissions";
+import { SUPER_ADMIN_COLUMN } from "../utils/personAccess";
 
 /**
  * Issue #294 — the Stage Participant access window's lifecycle: opened by a
@@ -104,7 +105,7 @@ export const sorStageParticipantService = {
 
     const { data: actor, error: actorError } = await supabase
       .from("employees")
-      .select("id, is_super_admin")
+      .select(`id, ${SUPER_ADMIN_COLUMN}`)
       .eq("id", actorId)
       .single();
     if (actorError) throw actorError;

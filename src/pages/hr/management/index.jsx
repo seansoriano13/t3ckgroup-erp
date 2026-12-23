@@ -26,6 +26,8 @@ import { useEmployeeAvatarMap } from "../../../hooks/useEmployeeAvatarMap";
 import { Button } from "@/components/ui/button";
 import HRFormModal from "../../../components/hr/HRFormModal";
 import EmployeeForm from "../../../components/hr/EmployeeForm";
+import { useAccessOverview, useGroupRefusals } from "@/components/access/useAccess";
+import { accessKeys } from "@/components/access/accessKeys";
 import EmployeeFilterBar from "../../../components/hr/EmployeeFilterBar";
 import FilterBar from "../../../components/ui/FilterBar";
 import { confirmActionToast, confirmDeleteToast } from "../../../components/ui/CustomToast";
@@ -40,6 +42,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useIsPhone } from "@/hooks/useScreenBand";
+import { getPermissionContext } from "../../../utils/permissions";
+import { isSuperAdminRow, isHrRow, canManageLeavesRow } from "../../../utils/personAccess";
 
 /** Super Admins only: copies the employee UUID so it never has to be shown. */
 function CopyIdButton({ id, className = "", iconOnPhone = false }) {
@@ -150,12 +154,12 @@ export default function EmployeeManagement() {
     list = list.filter((e) => matchesCompanyFilter(e.companyId, companyFilter));
     if (roleFlagFilter !== "ALL") {
       list = list.filter((e) => {
-        if (roleFlagFilter === "SUPER_ADMIN") return e.isSuperAdmin;
-        if (roleFlagFilter === "HR") return e.isHr;
+        if (roleFlagFilter === "SUPER_ADMIN") return isSuperAdminRow(e);
+        if (roleFlagFilter === "HR") return isHrRow(e);
         if (roleFlagFilter === "HEAD") return e.isHead;
-        if (roleFlagFilter === "LEAVE_MANAGER") return e.canManageLeaves;
+        if (roleFlagFilter === "LEAVE_MANAGER") return canManageLeavesRow(e);
         if (roleFlagFilter === "STANDARD")
-          return !e.isSuperAdmin && !e.isHr && !e.isHead && !e.canManageLeaves;
+          return !isSuperAdminRow(e) && !isHrRow(e) && !e.isHead && !canManageLeavesRow(e);
         return true;
       });
     }
@@ -419,7 +423,7 @@ export default function EmployeeManagement() {
                               </p>
 
                               {/* -ml-2 cancels the button padding so the icon lines up under the name. */}
-                              {!!user?.isSuperAdmin && emp.id && <CopyIdButton id={emp.id} className="-ml-2" />}
+                              {getPermissionContext(user).isSuperAdmin && emp.id && <CopyIdButton id={emp.id} className="-ml-2" />}
                             </div>
                           </div>
                         </TableCell>
@@ -496,19 +500,19 @@ export default function EmployeeManagement() {
                         </TableCell>
                         <TableCell className={`text-xs ${WIDE_ONLY}`}>
                           <div className="flex gap-1">
-                          {emp.isSuperAdmin && (
+                          {isSuperAdminRow(emp) && (
                             <StatusBadge theme="violet"><Shield size={11} /> Super Admin</StatusBadge>
                           )}
-                          {emp.isHr && (
+                          {isHrRow(emp) && (
                             <StatusBadge theme="blue" label="HR" />
                           )}
                           {emp.isHead && (
                             <StatusBadge theme="amber" label="Head" />
                           )}
-                          {emp.canManageLeaves && (
+                          {canManageLeavesRow(emp) && (
                             <StatusBadge theme="orange" label="Leave Mgr" />
                           )}
-                          {!emp.isSuperAdmin && !emp.isHr && !emp.isHead && !emp.canManageLeaves && (
+                          {!isSuperAdminRow(emp) && !isHrRow(emp) && !emp.isHead && !canManageLeavesRow(emp) && (
                             <StatusBadge theme="mauve" label="Standard" />
                           )}
                           {emp.isIssuedPassword && (
@@ -522,7 +526,7 @@ export default function EmployeeManagement() {
                           </div>
                         </TableCell>
                         <TableCell label="" className={`${STICKY_ACTIONS} space-x-2 bg-card group-hover:bg-muted`}>
-                          {!!user?.isSuperAdmin && emp.isIssuedPassword && (
+                          {getPermissionContext(user).isSuperAdmin && emp.isIssuedPassword && (
                             <Button
                               variant="ghost"
                               size="icon"
@@ -622,6 +626,13 @@ function EmployeeFormModal({ isOpen, employee, onClose }) {
     queryFn: () => companyService.getCompanies(),
   });
 
+  const access = useAccessOverview();
+  const refusals = useGroupRefusals(employee?.id ?? null);
+  const initialGroupIds = useMemo(
+    () => (access.data?.members ?? []).filter((m) => m.employeeId === employee?.id).map((m) => m.groupId),
+    [access.data, employee?.id],
+  );
+
   const mutation = useMutation({
     mutationFn: (data) => {
       const payload = { ...data };
@@ -634,6 +645,7 @@ function EmployeeFormModal({ isOpen, employee, onClose }) {
     },
     onSuccess: async (data) => {
       queryClient.invalidateQueries({ queryKey: ["allEmployees"] });
+      queryClient.invalidateQueries({ queryKey: accessKeys.all });
       toast.success(isEditing ? "Employee updated." : "Employee added.");
       onClose();
 
@@ -718,7 +730,7 @@ function EmployeeFormModal({ isOpen, employee, onClose }) {
         isEditing ? (
           <span className="inline-flex items-center gap-2">
             Update details & access
-            {!!user?.isSuperAdmin && employee.id && <CopyIdButton id={employee.id} iconOnPhone />}
+            {getPermissionContext(user).isSuperAdmin && employee.id && <CopyIdButton id={employee.id} iconOnPhone />}
           </span>
         ) : (
           "Define system access & roles"
@@ -729,16 +741,24 @@ function EmployeeFormModal({ isOpen, employee, onClose }) {
       isPending={mutation.isPending}
       submitLabel={isEditing ? "Update Employee" : "Add Employee"}
     >
-      <EmployeeForm
-        key={employee ? employee.id : "new-employee"}
-        initialData={employee}
-        onSubmit={handleSubmit}
-        rawCategories={rawCategories}
-        rawEmployees={employees}
-        rawCompanies={companies}
-        canGrantLeaveManagement={!!user?.isSuperAdmin}
-        canGrantFlowEditor={!!user?.isSuperAdmin}
-      />
+      {/* The form starts from the groups they are in, so it waits for them. */}
+      {access.isLoading || refusals.isLoading ? (
+        <PageLoading label="access" />
+      ) : access.isError || refusals.isError ? (
+        <QueryError title="Access Groups could not be loaded." onRetry={() => { access.refetch(); refusals.refetch(); }} />
+      ) : (
+        <EmployeeForm
+          key={employee ? employee.id : "new-employee"}
+          initialData={employee}
+          onSubmit={handleSubmit}
+          rawCategories={rawCategories}
+          rawEmployees={employees}
+          rawCompanies={companies}
+          accessGroups={access.data.groups}
+          initialGroupIds={initialGroupIds}
+          groupRefusals={refusals.data}
+        />
+      )}
     </HRFormModal>
   );
 }

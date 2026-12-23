@@ -6,6 +6,7 @@ import { plainLogError } from "../../lib/activityLogSearch";
 import { activitySearchFilter } from "../activityLogSearchFilter";
 import { withMentionsInText } from "../../utils/mentions";
 import { clipText } from "../../utils/clipText";
+import { STAFF_BADGE_COLUMNS, isHrRow, isSuperAdminRow } from "../../utils/personAccess";
 
 export const taskActivityService = {
   /**
@@ -19,7 +20,7 @@ export const taskActivityService = {
       .select(
         `
         *,
-        author:employees!task_activity_author_id_fkey(name, is_head, is_hr, is_super_admin, avatar_path)
+        author:employees!task_activity_author_id_fkey(name, ${STAFF_BADGE_COLUMNS}, avatar_path)
       `,
       )
       .eq("task_id", taskId)
@@ -33,8 +34,8 @@ export const taskActivityService = {
       authorId: entry.author_id,
       authorName: entry.author?.name || null,
       authorIsHead: entry.author?.is_head || false,
-      authorIsHr: entry.author?.is_hr || false,
-      authorIsSuperAdmin: entry.author?.is_super_admin || false,
+      authorIsHr: isHrRow(entry.author),
+      authorIsSuperAdmin: isSuperAdminRow(entry.author),
       type: entry.type,
       content: entry.content,
       metadata: entry.metadata,
@@ -54,7 +55,7 @@ export const taskActivityService = {
       .from("task_activity")
       .select(`
         *,
-        author:employees!task_activity_author_id_fkey(name, is_head, is_hr, is_super_admin, avatar_path)
+        author:employees!task_activity_author_id_fkey(name, ${STAFF_BADGE_COLUMNS}, avatar_path)
       `)
       .eq("task_id", taskId)
       .limit(limit);
@@ -68,8 +69,8 @@ export const taskActivityService = {
       authorId: entry.author_id,
       authorName: entry.author?.name || null,
       authorIsHead: entry.author?.is_head || false,
-      authorIsHr: entry.author?.is_hr || false,
-      authorIsSuperAdmin: entry.author?.is_super_admin || false,
+      authorIsHr: isHrRow(entry.author),
+      authorIsSuperAdmin: isSuperAdminRow(entry.author),
       type: entry.type,
       content: entry.content,
       metadata: entry.metadata,
@@ -84,7 +85,7 @@ export const taskActivityService = {
       .from("task_activity")
       .select(`
         *,
-        author:employees!task_activity_author_id_fkey(name, is_head, is_hr, is_super_admin, avatar_path)
+        author:employees!task_activity_author_id_fkey(name, ${STAFF_BADGE_COLUMNS}, avatar_path)
       `)
       .eq("task_id", taskId)
       .neq("type", "COMMENT")
@@ -96,8 +97,8 @@ export const taskActivityService = {
       authorId: entry.author_id,
       authorName: entry.author?.name || null,
       authorIsHead: entry.author?.is_head || false,
-      authorIsHr: entry.author?.is_hr || false,
-      authorIsSuperAdmin: entry.author?.is_super_admin || false,
+      authorIsHr: isHrRow(entry.author),
+      authorIsSuperAdmin: isSuperAdminRow(entry.author),
       type: entry.type,
       content: entry.content,
       metadata: entry.metadata,
@@ -146,7 +147,7 @@ export const taskActivityService = {
           created_at,
           creator:employees!tasks_logged_by_fk(name, department, sub_department)
         ),
-        author:employees!task_activity_author_id_fkey(name, is_head, is_hr, is_super_admin, avatar_path)
+        author:employees!task_activity_author_id_fkey(name, ${STAFF_BADGE_COLUMNS}, avatar_path)
       `,
       )
       .order("created_at", { ascending: false });
@@ -187,8 +188,8 @@ export const taskActivityService = {
       authorId: entry.author_id,
       authorName: entry.author?.name || null,
       authorIsHead: entry.author?.is_head || false,
-      authorIsHr: entry.author?.is_hr || false,
-      authorIsSuperAdmin: entry.author?.is_super_admin || false,
+      authorIsHr: isHrRow(entry.author),
+      authorIsSuperAdmin: isSuperAdminRow(entry.author),
     }));
   },
 
@@ -213,7 +214,7 @@ export const taskActivityService = {
         metadata: metadata || null,
       })
       .select(
-        `*, author:employees!task_activity_author_id_fkey(name, is_head, is_hr, is_super_admin, avatar_path)`,
+        `*, author:employees!task_activity_author_id_fkey(name, ${STAFF_BADGE_COLUMNS}, avatar_path)`,
       )
       .single();
 
@@ -290,8 +291,8 @@ export const taskActivityService = {
       authorId: data.author_id,
       authorName: data.author?.name || null,
       authorIsHead: data.author?.is_head || false,
-      authorIsHr: data.author?.is_hr || false,
-      authorIsSuperAdmin: data.author?.is_super_admin || false,
+      authorIsHr: isHrRow(data.author),
+      authorIsSuperAdmin: isSuperAdminRow(data.author),
       type: data.type,
       content: data.content,
       metadata: data.metadata,
@@ -455,7 +456,7 @@ export const taskActivityService = {
             const { data } = await supabase
               .from("task_activity")
               .select(
-                `*, author:employees!task_activity_author_id_fkey(name, is_head, is_hr, is_super_admin, avatar_path)`,
+                `*, author:employees!task_activity_author_id_fkey(name, ${STAFF_BADGE_COLUMNS}, avatar_path)`,
               )
               .eq("id", payload.new.id)
               .single();
@@ -467,8 +468,8 @@ export const taskActivityService = {
                 authorId: data.author_id,
                 authorName: data.author?.name || null,
                 authorIsHead: data.author?.is_head || false,
-                authorIsHr: data.author?.is_hr || false,
-                authorIsSuperAdmin: data.author?.is_super_admin || false,
+                authorIsHr: isHrRow(data.author),
+                authorIsSuperAdmin: isSuperAdminRow(data.author),
                 type: data.type,
                 content: data.content,
                 metadata: data.metadata,
@@ -502,7 +503,7 @@ export const taskActivityService = {
             const { data } = await supabase
               .from("task_activity")
               .select(
-                `*, author:employees!task_activity_author_id_fkey(name, is_head, is_hr, is_super_admin, avatar_path)`,
+                `*, author:employees!task_activity_author_id_fkey(name, ${STAFF_BADGE_COLUMNS}, avatar_path)`,
               )
               .eq("id", payload.new.id)
               .single();
@@ -514,8 +515,8 @@ export const taskActivityService = {
                 authorId: data.author_id,
                 authorName: data.author?.name || null,
                 authorIsHead: data.author?.is_head || false,
-                authorIsHr: data.author?.is_hr || false,
-                authorIsSuperAdmin: data.author?.is_super_admin || false,
+                authorIsHr: isHrRow(data.author),
+                authorIsSuperAdmin: isSuperAdminRow(data.author),
                 type: data.type,
                 content: data.content,
                 metadata: data.metadata,

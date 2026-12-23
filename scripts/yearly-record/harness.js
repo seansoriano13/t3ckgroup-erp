@@ -1,13 +1,15 @@
 /**
  * The page the PDF job (#1848) opens: it composes one record's print with the app's own print modules, as the
  * app's Print button would, and hands back the HTML. Nothing here writes: no refresh from Odoo, no
- * "printed" stamp. Anything the print would leave out quietly (a signature, a Packing List file) is an error.
+ * "printed" stamp. Anything the print would leave out quietly (a signature, a Packing List file, the Forms
+ * list's code and revision) is an error.
  */
 import { buildCostingMatrixDocument } from "../../src/lib/pdf/costingMatrixDocument";
 import { prepareCostingMatrixForPrint } from "../../src/lib/pdf/costingMatrixPrinter";
 import { hydrateRecordsForPrint } from "../../src/lib/pdf/htmlPrinter";
 import { buildIpasDocument } from "../../src/lib/pdf/ipasDocument";
 import { prepareIpasForPrint } from "../../src/lib/pdf/ipasPrinter";
+import { readPrintedForms } from "../../src/lib/pdf/printedForms";
 import { buildQuadDocument } from "../../src/lib/pdf/quadPrototype";
 import { buildTransmittalHtml } from "../../src/lib/pdf/transmittalPrinter";
 import { buildTsrHtml } from "../../src/lib/pdf/tsrPrinter";
@@ -37,7 +39,8 @@ async function timeOff({ table, rows }) {
   const found = rowsRead.get(table).filter((row) => wanted.has(row.id));
   if (found.length !== wanted.size) throw new Error("The application is not all there.");
   const [application] = groupLeaveRows(found.map((row) => ({ ...row, type })));
-  return buildQuadDocument(await hydrateRecordsForPrint([application]), { printedAt: new Date().toISOString() });
+  const [mapped, forms] = await Promise.all([hydrateRecordsForPrint([application]), readPrintedForms()]);
+  return buildQuadDocument(mapped, { printedAt: new Date().toISOString(), forms });
 }
 
 const FORMS = {
@@ -45,16 +48,21 @@ const FORMS = {
     // Only a filed IPAS prints without asking Odoo (which could clear approvals).
     const { data, error } = await supabase.from("ipas").select("state").eq("id", id).maybeSingle();
     if (error || data?.state !== "filed") throw new Error("The IPAS is not filed.");
-    return buildIpasDocument(await prepareIpasForPrint(id));
+    const [vm, forms] = await Promise.all([prepareIpasForPrint(id), readPrintedForms()]);
+    return buildIpasDocument(vm, { forms });
   },
   async s0_evaluations({ id }) {
     const opportunity = await costingMatrixService.getHeader(id);
-    return buildCostingMatrixDocument(await prepareCostingMatrixForPrint(id, { opportunity: opportunity ?? {} }));
+    const [vm, forms] = await Promise.all([
+      prepareCostingMatrixForPrint(id, { opportunity: opportunity ?? {} }),
+      readPrintedForms(),
+    ]);
+    return buildCostingMatrixDocument(vm, { forms });
   },
   async tsr({ id }) {
     const tsr = await transmittalService.getTsr(id);
     if (!tsr) throw new Error("The slip has no Technical Service Report.");
-    return buildTsrHtml(tsr);
+    return buildTsrHtml(tsr, { strict: true });
   },
   transmittals: ({ id }) => buildTransmittalHtml(id, { strict: true }),
   leave: timeOff,

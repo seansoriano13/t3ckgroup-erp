@@ -14,6 +14,7 @@ import { transmittalService } from '../../services/transmittalService';
 import { signatureService } from '../../services/signatureService';
 import { buildTsrDocument } from './tsrDocument';
 import { buildTsrViewModel } from './tsrViewModel';
+import { loadPrintedForms, readPrintedForms } from './printedForms';
 import { blobToDataUrl, openPrintWindow, printIntoWindow } from './htmlPrinter';
 
 /** Opens the window the TSR will print into. Call it synchronously in the click. Null when a popup blocker refused. */
@@ -59,12 +60,15 @@ export async function hydrateSignatures(tsr) {
   }
 }
 
-/** One TSR as an HTML document. `withPhotographs` embeds the pictures (the filing copy). */
-export async function buildTsrHtml(tsr, { withPhotographs = false, printedBy = null, now = new Date() } = {}) {
-  await hydrateSignatures(tsr);
+/**
+ * One TSR as an HTML document. `withPhotographs` embeds the pictures (the filing copy). `strict`: a Forms list
+ * that can't be read fails the print (the yearly record, #1848).
+ */
+export async function buildTsrHtml(tsr, { withPhotographs = false, printedBy = null, now = new Date(), strict = false } = {}) {
+  const [forms] = await Promise.all([strict ? readPrintedForms() : loadPrintedForms(), hydrateSignatures(tsr)]);
   const vm = buildTsrViewModel(tsr, { printedAt: now.toISOString(), printedBy });
   const photos = withPhotographs ? await hydratePicturesForPrint(tsr.evidence ?? []) : [];
-  return buildTsrDocument(vm, { withPhotographs, photos });
+  return buildTsrDocument(vm, { withPhotographs, photos, forms });
 }
 
 /**

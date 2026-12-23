@@ -21,6 +21,7 @@ import { useFileAttachments } from "@/hooks/useFileAttachments";
 import { usePagedChat } from "@/hooks/usePagedChat";
 import { useTableRealtime } from "@/hooks/useTableRealtime";
 import { ALLOWED_EXTENSIONS_STRING } from "@/utils/attachments";
+import { getPermissionContext, isViewOnlyIpas } from "@/utils/permissions";
 import { formatDateWith } from "@/utils/formatDate";
 import { ipasChatService } from "@/services/ipasChatService";
 import { refusal } from "@/components/purchase-request/requestHooks";
@@ -145,6 +146,8 @@ const Message = memo(function Message({ message, highlighted = false }) {
  */
 export default function IpasChat({ ipasId, focusOnMount = false, className = "" }) {
   const { user } = useAuth();
+  // View only reads the chat and posts nothing (#1849).
+  const canPost = !isViewOnlyIpas(getPermissionContext(user));
   const queryClient = useQueryClient();
   const attachments = useFileAttachments();
   const { files, isUploading } = attachments;
@@ -254,7 +257,7 @@ export default function IpasChat({ ipasId, focusOnMount = false, className = "" 
           <EmptyState
             icon={MessagesSquare}
             title="No messages yet"
-            description="Talk about this IPAS here. Type @ to mention someone."
+            description={canPost ? "Talk about this IPAS here. Type @ to mention someone." : "Nothing has been said about this IPAS."}
             className="py-10"
           />
         ) : (
@@ -266,78 +269,80 @@ export default function IpasChat({ ipasId, focusOnMount = false, className = "" 
         )}
       </ChatScroller>
 
-      <form
-        className="shrink-0 border-t border-border/50 px-4 py-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          handlePost();
-        }}
-      >
-        <FileInput ref={fileInputRef} multiple accept={ALLOWED_EXTENSIONS_STRING} onFiles={attachments.addFiles} />
-        <BrochureLibraryPicker compact disabled={isPosting} onPick={attachments.addLinked} />
-        <FileLibraryPicker compact disabled={isPosting} onPick={attachments.addLinked} />
-        {files.length > 0 && (
-          <div className="mb-2">
-            <AttachmentPreviews files={files} onRemove={attachments.removeFile} disabled={isPosting} />
-          </div>
-        )}
-        <UploadProgress attachments={attachments} className="mb-2" />
-        <div className="flex w-full min-w-0 max-w-full flex-col rounded-2xl border border-border bg-card p-1.5 ring-mauve-8/20 transition-shadow focus-within:ring-2">
-          <MentionTextarea
-            rows={2}
-            aria-label="Message"
-            value={text}
-            onChange={setText}
-            people={people}
-            mentions={mentions}
-            onMentionsChange={setMentions}
-            onPaste={attachments.addFromPaste}
-            onEnterSubmit={handlePost}
-            autoFocus={focusOnMount}
-            disabled={isPosting}
-            placeholder="Message about this IPAS — type @ to mention someone"
-            className="custom-scrollbar block w-full resize-none border-none bg-transparent px-3 py-2.5 text-sm shadow-none outline-none focus-visible:ring-0 disabled:opacity-50"
-          />
-          <div className="flex items-center justify-between px-2 pb-0.5 pt-1">
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                title={`Attach files (max ${attachments.max})`}
-                aria-label="Attach files"
-                disabled={isPosting || files.length >= attachments.max}
-                onClick={() => fileInputRef.current?.open()}
-                className="h-auto w-auto text-muted-foreground transition-colors hover:bg-transparent hover:text-foreground disabled:opacity-40"
-              >
-                <Paperclip size={15} />
-              </Button>
-              <EmojiPicker onSelect={(emoji) => setText((prev) => prev + emoji)} disabled={isPosting} />
-              <span className="flex items-center gap-1 text-[10px] font-medium text-muted-foreground">
-                <Clock size={10} /> Enter to send
-              </span>
+      {canPost && (
+        <form
+          className="shrink-0 border-t border-border/50 px-4 py-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            handlePost();
+          }}
+        >
+          <FileInput ref={fileInputRef} multiple accept={ALLOWED_EXTENSIONS_STRING} onFiles={attachments.addFiles} />
+          <BrochureLibraryPicker compact disabled={isPosting} onPick={attachments.addLinked} />
+          <FileLibraryPicker compact disabled={isPosting} onPick={attachments.addLinked} />
+          {files.length > 0 && (
+            <div className="mb-2">
+              <AttachmentPreviews files={files} onRemove={attachments.removeFile} disabled={isPosting} />
             </div>
-            <Button
-              type="submit"
-              size="sm"
-              disabled={(!text.trim() && files.length === 0) || isPosting}
-              className="h-8 gap-2 rounded-xl px-4 font-bold"
-            >
-              {isUploading ? (
-                <>
-                  <Spinner size="sm" /> Uploading
-                </>
-              ) : isPosting ? (
-                "..."
-              ) : (
-                <>
-                  Send <Send size={14} />
-                </>
-              )}
-            </Button>
+          )}
+          <UploadProgress attachments={attachments} className="mb-2" />
+          <div className="flex w-full min-w-0 max-w-full flex-col rounded-2xl border border-border bg-card p-1.5 ring-mauve-8/20 transition-shadow focus-within:ring-2">
+            <MentionTextarea
+              rows={2}
+              aria-label="Message"
+              value={text}
+              onChange={setText}
+              people={people}
+              mentions={mentions}
+              onMentionsChange={setMentions}
+              onPaste={attachments.addFromPaste}
+              onEnterSubmit={handlePost}
+              autoFocus={focusOnMount}
+              disabled={isPosting}
+              placeholder="Message about this IPAS — type @ to mention someone"
+              className="custom-scrollbar block w-full resize-none border-none bg-transparent px-3 py-2.5 text-sm shadow-none outline-none focus-visible:ring-0 disabled:opacity-50"
+            />
+            <div className="flex items-center justify-between px-2 pb-0.5 pt-1">
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  title={`Attach files (max ${attachments.max})`}
+                  aria-label="Attach files"
+                  disabled={isPosting || files.length >= attachments.max}
+                  onClick={() => fileInputRef.current?.open()}
+                  className="h-auto w-auto text-muted-foreground transition-colors hover:bg-transparent hover:text-foreground disabled:opacity-40"
+                >
+                  <Paperclip size={15} />
+                </Button>
+                <EmojiPicker onSelect={(emoji) => setText((prev) => prev + emoji)} disabled={isPosting} />
+                <span className="flex items-center gap-1 text-[10px] font-medium text-muted-foreground">
+                  <Clock size={10} /> Enter to send
+                </span>
+              </div>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={(!text.trim() && files.length === 0) || isPosting}
+                className="h-8 gap-2 rounded-xl px-4 font-bold"
+              >
+                {isUploading ? (
+                  <>
+                    <Spinner size="sm" /> Uploading
+                  </>
+                ) : isPosting ? (
+                  "..."
+                ) : (
+                  <>
+                    Send <Send size={14} />
+                  </>
+                )}
+              </Button>
+            </div>
           </div>
-        </div>
-      </form>
+        </form>
+      )}
     </section>
   );
 }

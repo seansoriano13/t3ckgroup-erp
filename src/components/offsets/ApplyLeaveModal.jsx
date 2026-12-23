@@ -30,6 +30,7 @@ import { FieldBox } from "@/components/ui/FieldBox";
 import { SelectField } from "@/components/ui/SelectField";
 import WarningLine from "@/components/ui/WarningLine";
 import { useIsPhone } from "@/hooks/useScreenBand";
+import { getPermissionContext } from "../../utils/permissions";
 const DEFAULT_DAY_HOURS = 8;
 
 /** A red line under a field that failed the submit check, lined up with the field's left edge. */
@@ -323,7 +324,8 @@ export default function ApplyLeaveModal({ isOpen, onClose, onSuccess, showEmploy
 
   // Recording an absence also records the head's decision, which only HR or a
   // Super Admin may do; a leave manager who is neither files the LWOP for review.
-  const canRecordForEmployee = !!(user?.isHr || user?.is_hr || user?.isSuperAdmin || user?.is_super_admin);
+  const { isHr, isSuperAdmin } = getPermissionContext(user);
+  const canRecordForEmployee = isHr || isSuperAdmin;
   const canRecordAbsent = showEmployeeSelector && leavePay === 'lwop' && canRecordForEmployee;
   const employeeId = showEmployeeSelector ? selectedEmployeeId : user.id;
   const employeeName = showEmployeeSelector ? selectedEmployeeName : user.name;

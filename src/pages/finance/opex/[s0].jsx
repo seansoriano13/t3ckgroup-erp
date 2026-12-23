@@ -15,8 +15,8 @@ export default function OpexReportPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const { s0: param } = useParams();
-  const { isSuperAdmin, hasFinanceFlow } = getPermissionContext(user);
-  if (user && !(isSuperAdmin || hasFinanceFlow)) return <Navigate to="/" replace />;
+  const { isSuperAdmin, canViewFinance } = getPermissionContext(user);
+  if (user && !(isSuperAdmin || canViewFinance)) return <Navigate to="/" replace />;
   const s0 = normalizeS0(param);
   if (!s0) return <Navigate to="/finance/opex" replace />;
   return (

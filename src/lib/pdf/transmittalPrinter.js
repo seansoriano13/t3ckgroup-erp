@@ -14,6 +14,7 @@ import { transmittalService } from '../../services/transmittalService';
 import { signatureService } from '../../services/signatureService';
 import { buildTransmittalDocument } from './transmittalDocument';
 import { buildTransmittalViewModel } from './transmittalViewModel';
+import { loadPrintedForms, readPrintedForms } from './printedForms';
 import { buildPackingListHtml, loadPackingListPages, PACKING_PAGES_CSS } from './packingListPages';
 import { supabase } from '../supabase';
 import { PACKING_LIST_BUCKET } from '../../services/transmittalService';
@@ -75,23 +76,24 @@ async function packingListExtra(transmittal) {
 
 /**
  * The whole print of one Transmittal as an HTML document: the slip and its Packing List sheets. `strict` is for
- * a print nobody looks at before it is kept (the yearly record, #1848): a failed read of the roster or the
- * checklist fails the print instead of leaving them blank.
+ * a print nobody looks at before it is kept (the yearly record, #1848): a failed read of the roster, the
+ * checklist or the Forms list fails the print instead of leaving them blank.
  */
 export async function buildTransmittalHtml(id, { printedBy = null, now = new Date(), strict = false } = {}) {
   // The roster and checklist are print furniture: a failed read leaves them blank.
   const blankUnlessStrict = (read) => (strict ? read : read.catch(() => []));
-  const [transmittal, checkByRoster, referenceOptions] = await Promise.all([
+  const [transmittal, checkByRoster, referenceOptions, forms] = await Promise.all([
     transmittalService.get(id),
     blankUnlessStrict(transmittalService.checkByRoster()),
     blankUnlessStrict(transmittalService.referenceOptions()),
+    strict ? readPrintedForms() : loadPrintedForms(),
   ]);
   if (!transmittal) throw new Error("That Transmittal isn't there, or you don't have access to it.");
   await hydrateSignatures(transmittal);
   transmittal.checkByRoster = checkByRoster;
   transmittal.referenceOptions = referenceOptions;
   const extra = await packingListExtra(transmittal);
-  return buildTransmittalDocument(buildTransmittalViewModel(transmittal, { printedAt: now.toISOString(), printedBy }), extra);
+  return buildTransmittalDocument(buildTransmittalViewModel(transmittal, { printedAt: now.toISOString(), printedBy }), { ...extra, forms });
 }
 
 /** Prints one Transmittal into `printWindow`. Closes the window and rethrows on failure, so no blank tab is left. */

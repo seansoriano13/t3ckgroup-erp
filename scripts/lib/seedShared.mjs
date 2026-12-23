@@ -25,6 +25,11 @@ export const SEED_TABLES = [
   "hr_leave_categories",
   "hr_day_shift_config",
   "employees",
+  // The access engine (#1831): who is in which Access Group. After employees.
+  "access_rights",
+  "access_groups",
+  "access_group_rights",
+  "access_group_members",
   "employee_groups",
   "employee_group_members",
   "employee_group_teams",
@@ -200,6 +205,10 @@ export const SEED_TABLES = [
 
 /** Tables the migrations build that the seed deliberately leaves out, each with why. */
 export const SEED_EXCLUDED_TABLES = {
+  access_log:
+    "Access engine (#1831): the history of real changes by real people. A local stack makes its own.",
+  access_stamps:
+    "Access engine (#1836): only a signal that someone's access just changed. Nothing to copy.",
   yearly_record_runs:
     "Yearly records made on the source database (#1847). Their files are in that database's private storage, which a local stack does not have.",
   yearly_record_files: "The files of yearly_record_runs, excluded with it.",
@@ -223,6 +232,12 @@ export const SEED_EXCLUDED_TABLES = {
     "The default meal-break windows (#759) are inserted by the migration itself, so a seed would only replace them with whatever the remote held.",
   calendar_venues:
     "The two Venues (#619) are inserted by the migration itself, so a seed would only replace them with whatever the remote held.",
+  company_forms:
+    "The forms the app prints (#1841) are inserted by the migration itself, and the blank files sit in private storage the seed does not copy.",
+  company_form_revisions:
+    "The earlier revisions of a company form (#1841). Belongs to company_forms, which the seed leaves out.",
+  company_form_events:
+    "The history of a company form (#1841). Belongs to company_forms, which the seed leaves out.",
   memos:
     "Memos (#1580) are posted by HR to real people and carry a private PDF. A local stack posts its own.",
   memo_versions:

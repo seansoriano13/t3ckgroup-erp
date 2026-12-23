@@ -17,6 +17,7 @@ import { canvassService } from '../../services/canvassService';
 import { signatureService } from '../../services/signatureService';
 import { buildCanvassDocument } from './canvassDocument';
 import { buildCanvassViewModel } from './canvassViewModel';
+import { loadPrintedForms } from './printedForms';
 import { blobToDataUrl, openPrintWindow, printIntoWindow } from './htmlPrinter';
 
 /** Opens the window the Canvass will print into. Call it synchronously in the click. Null when a popup blocker refused. */
@@ -132,8 +133,8 @@ export async function prepareCanvassForPrint(subject, { printedBy = null, now = 
  */
 export async function printCanvass(subject, { printWindow, printedBy = null } = {}) {
   try {
-    const vm = await prepareCanvassForPrint(subject, { printedBy });
-    await printIntoWindow(printWindow, buildCanvassDocument(vm));
+    const [vm, forms] = await Promise.all([prepareCanvassForPrint(subject, { printedBy }), loadPrintedForms()]);
+    await printIntoWindow(printWindow, buildCanvassDocument(vm, { forms }));
   } catch (error) {
     try {
       printWindow?.close();

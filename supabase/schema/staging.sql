@@ -16,7 +16,7 @@
 -- ============================================================
 
 create extension if not exists "btree_gist" with schema "public";
-create extension if not exists "pg_cron" with schema "pg_catalog";
+create extension if not exists "pg_cron" with schema "extensions";
 create extension if not exists "pg_net" with schema "extensions";
 create extension if not exists "pg_stat_statements" with schema "extensions";
 create extension if not exists "pgcrypto" with schema "extensions";
@@ -27,6 +27,48 @@ create extension if not exists "uuid-ossp" with schema "extensions";
 -- Tables
 -- ============================================================
 
+
+create table if not exists public."access_group_members" (
+  "group_id" uuid not null,
+  "employee_id" uuid not null,
+  "added_at" timestamp with time zone not null default now()
+);
+
+create table if not exists public."access_group_rights" (
+  "group_id" uuid not null,
+  "right_key" text not null,
+  "level" text not null default 'full'::text
+);
+
+create table if not exists public."access_groups" (
+  "id" uuid not null default gen_random_uuid(),
+  "key" text,
+  "name" text not null,
+  "created_at" timestamp with time zone not null default now(),
+  "description" text
+);
+
+create table if not exists public."access_log" (
+  "id" uuid not null default gen_random_uuid(),
+  "employee_id" uuid,
+  "group_id" uuid not null,
+  "group_name" text,
+  "action" text not null,
+  "actor_id" uuid,
+  "created_at" timestamp with time zone not null default now(),
+  "detail" text
+);
+
+create table if not exists public."access_rights" (
+  "key" text not null,
+  "label" text not null,
+  "has_view" boolean not null default false
+);
+
+create table if not exists public."access_stamps" (
+  "employee_id" uuid not null,
+  "changed_at" timestamp with time zone not null default now()
+);
 
 create table if not exists public."activity_general_settings" (
   "id" boolean not null default true,
@@ -357,6 +399,44 @@ create table if not exists public."companies" (
   "sort_order" integer not null,
   "created_at" timestamp with time zone not null default now(),
   "updated_at" timestamp with time zone not null default now()
+);
+
+create table if not exists public."company_form_events" (
+  "id" uuid not null default gen_random_uuid(),
+  "form_id" uuid not null,
+  "actor_id" uuid,
+  "action" text not null,
+  "line" text not null,
+  "changes" jsonb not null default '{}'::jsonb,
+  "created_at" timestamp with time zone not null default now()
+);
+
+create table if not exists public."company_form_revisions" (
+  "id" uuid not null default gen_random_uuid(),
+  "form_id" uuid not null,
+  "code" text,
+  "revision" text,
+  "file_path" text,
+  "file_name" text,
+  "used_from" timestamp with time zone,
+  "used_until" timestamp with time zone not null default now(),
+  "replaced_by" uuid
+);
+
+create table if not exists public."company_forms" (
+  "id" uuid not null default gen_random_uuid(),
+  "print_key" text,
+  "name" text not null,
+  "code" text,
+  "revision" text,
+  "department" text,
+  "file_path" text,
+  "file_name" text,
+  "revision_since" timestamp with time zone,
+  "created_at" timestamp with time zone not null default now(),
+  "created_by" uuid,
+  "retired_at" timestamp with time zone,
+  "retired_by" uuid
 );
 
 create table if not exists public."costing_bid_decisions" (
@@ -2466,6 +2546,12 @@ create table if not exists public."yearly_record_runs" (
 -- Constraints (primary key, unique, foreign key, check)
 -- ============================================================
 
+alter table access_group_members add constraint "access_group_members_pkey" PRIMARY KEY (group_id, employee_id);
+alter table access_group_rights add constraint "access_group_rights_pkey" PRIMARY KEY (group_id, right_key);
+alter table access_groups add constraint "access_groups_pkey" PRIMARY KEY (id);
+alter table access_log add constraint "access_log_pkey" PRIMARY KEY (id);
+alter table access_rights add constraint "access_rights_pkey" PRIMARY KEY (key);
+alter table access_stamps add constraint "access_stamps_pkey" PRIMARY KEY (employee_id);
 alter table activity_general_settings add constraint "activity_general_settings_pkey" PRIMARY KEY (id);
 alter table activity_series add constraint "activity_series_pkey" PRIMARY KEY (id);
 alter table activity_status_words add constraint "activity_status_words_pkey" PRIMARY KEY (id);
@@ -2495,6 +2581,9 @@ alter table committee_task_references add constraint "committee_task_references_
 alter table committee_task_tags add constraint "committee_task_tags_pkey" PRIMARY KEY (committee_task_id, tag_id);
 alter table committee_tasks add constraint "committee_tasks_pkey" PRIMARY KEY (id);
 alter table companies add constraint "companies_pkey" PRIMARY KEY (id);
+alter table company_form_events add constraint "company_form_events_pkey" PRIMARY KEY (id);
+alter table company_form_revisions add constraint "company_form_revisions_pkey" PRIMARY KEY (id);
+alter table company_forms add constraint "company_forms_pkey" PRIMARY KEY (id);
 alter table costing_bid_decisions add constraint "costing_bid_decisions_pkey" PRIMARY KEY (id);
 alter table costing_column_bands add constraint "costing_column_bands_pkey" PRIMARY KEY (table_name, column_name);
 alter table costing_column_tiers add constraint "costing_column_tiers_pkey" PRIMARY KEY (table_name, column_name);
@@ -2648,6 +2737,7 @@ alter table yearly_record_events add constraint "yearly_record_events_pkey" PRIM
 alter table yearly_record_files add constraint "yearly_record_files_pkey" PRIMARY KEY (id);
 alter table yearly_record_pdf_forms add constraint "yearly_record_pdf_forms_pkey" PRIMARY KEY (run_id, form);
 alter table yearly_record_runs add constraint "yearly_record_runs_pkey" PRIMARY KEY (id);
+alter table access_groups add constraint "access_groups_key_key" UNIQUE (key);
 alter table approval_steps add constraint "approval_steps_type_key_position_key" UNIQUE (type_key, "position");
 alter table approvals add constraint "approvals_type_key_record_id_round_key" UNIQUE (type_key, record_id, round);
 alter table categories add constraint "categories_category_id_key" UNIQUE (category_id);
@@ -2658,6 +2748,7 @@ alter table commission_rates add constraint "commission_rates_unique_type_date" 
 alter table commission_splits add constraint "commission_splits_unique_role" UNIQUE (project_type, share_role);
 alter table committee_roles add constraint "committee_roles_role_name_key" UNIQUE (role_name);
 alter table committee_task_references add constraint "committee_task_references_task_kind_record_key" UNIQUE (committee_task_id, kind, record_id);
+alter table company_forms add constraint "company_forms_print_key_key" UNIQUE (print_key);
 alter table costing_matrices add constraint "costing_matrices_opportunity_key" UNIQUE (opportunity_id);
 alter table costing_signer_lists add constraint "costing_signer_lists_unique" UNIQUE (list_key, employee_id);
 alter table currency_rates add constraint "currency_rates_currency_day_key" UNIQUE (currency, rate_date);
@@ -2711,6 +2802,8 @@ alter table transmittal_stages add constraint "transmittal_stages_key" UNIQUE (t
 alter table transmittals add constraint "transmittals_number_key" UNIQUE (number);
 alter table undertime_requests add constraint "undertime_requests_verification_token_key" UNIQUE (verification_token);
 alter table yearly_record_files add constraint "yearly_record_files_run_id_module_key" UNIQUE (run_id, module);
+alter table access_group_rights add constraint "access_group_rights_level_check" CHECK ((level = ANY (ARRAY['view'::text, 'full'::text])));
+alter table access_log add constraint "access_log_action_check" CHECK (((action = ANY (ARRAY['added'::text, 'removed'::text, 'group_made'::text, 'group_renamed'::text, 'group_described'::text, 'group_rights_changed'::text, 'group_removed'::text])) AND ((employee_id IS NOT NULL) OR (action ~~ 'group\_%'::text))));
 alter table activity_general_settings add constraint "activity_general_default_chk" CHECK (((default_start < default_end) AND (default_start >= earliest_start) AND (default_end <= latest_end)));
 alter table activity_general_settings add constraint "activity_general_one_meeting_type_chk" CHECK ((meeting_onsite OR meeting_online OR meeting_hybrid));
 alter table activity_general_settings add constraint "activity_general_settings_id_check" CHECK (id);
@@ -2748,6 +2841,8 @@ alter table commission_splits add constraint "commission_splits_percent_range" C
 alter table commission_splits add constraint "commission_splits_project_type_chk" CHECK ((project_type = ANY (ARRAY['SSP'::text, 'CP'::text, 'STRATEGIC'::text])));
 alter table commission_splits add constraint "commission_splits_share_role_chk" CHECK ((share_role = ANY (ARRAY['deal_owner'::text, 'supporting_salesperson'::text, 'closing_salesperson'::text, 'sales_director'::text])));
 alter table committee_task_references add constraint "committee_task_references_kind_check" CHECK ((kind = ANY (ARRAY['PURCHASE_REQUEST'::text, 'SOR'::text, 'IPAS'::text, 'CANVASS'::text])));
+alter table company_form_events add constraint "company_form_events_action_check" CHECK ((action = ANY (ARRAY['ADDED'::text, 'EDITED'::text, 'NEW_REVISION'::text, 'RETIRED'::text])));
+alter table company_forms add constraint "company_forms_name_check" CHECK ((btrim(name) <> ''::text));
 alter table costing_bid_decisions add constraint "costing_bid_decisions_cleared_chk" CHECK (((cleared_at IS NULL) = (cleared_reason IS NULL)));
 alter table costing_bid_decisions add constraint "costing_bid_decisions_reason_chk" CHECK ((length(btrim(reason)) > 0));
 alter table costing_bid_decisions add constraint "costing_bid_decisions_verdict_chk" CHECK ((verdict = ANY (ARRAY['go'::text, 'no_go'::text, 'revise'::text])));
@@ -3074,6 +3169,11 @@ alter table yearly_record_pdf_forms add constraint "yearly_record_pdf_forms_adds
 alter table yearly_record_pdf_forms add constraint "yearly_record_pdf_forms_form" CHECK ((form = ANY (ARRAY['ipas'::text, 's0_evaluations'::text, 'tsr'::text, 'transmittals'::text, 'leave'::text, 'overtime'::text, 'undertime'::text])));
 alter table yearly_record_runs add constraint "yearly_record_runs_stage_check" CHECK ((stage = ANY (ARRAY['excel'::text, 'pdfs'::text])));
 alter table yearly_record_runs add constraint "yearly_record_runs_status_check" CHECK ((status = ANY (ARRAY['running'::text, 'current'::text, 'replaced'::text, 'failed'::text])));
+alter table access_group_members add constraint "access_group_members_employee_id_fkey" FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE;
+alter table access_group_members add constraint "access_group_members_group_id_fkey" FOREIGN KEY (group_id) REFERENCES access_groups(id) ON DELETE CASCADE;
+alter table access_group_rights add constraint "access_group_rights_group_id_fkey" FOREIGN KEY (group_id) REFERENCES access_groups(id) ON DELETE CASCADE;
+alter table access_group_rights add constraint "access_group_rights_right_key_fkey" FOREIGN KEY (right_key) REFERENCES access_rights(key);
+alter table access_stamps add constraint "access_stamps_employee_id_fkey" FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE;
 alter table activity_series add constraint "activity_series_filed_by_fkey" FOREIGN KEY (filed_by) REFERENCES employees(id);
 alter table activity_status_words add constraint "activity_status_words_created_by_fkey" FOREIGN KEY (created_by) REFERENCES employees(id);
 alter table activity_status_words add constraint "activity_status_words_hidden_by_fkey" FOREIGN KEY (hidden_by) REFERENCES employees(id);
@@ -3115,6 +3215,12 @@ alter table committee_tasks add constraint "committee_tasks_opportunity_id_fkey"
 alter table committee_tasks add constraint "committee_tasks_stage_action_id_fkey" FOREIGN KEY (stage_action_id) REFERENCES flow_stage_actions(id) ON DELETE SET NULL;
 alter table committee_tasks add constraint "committee_tasks_stage_visit_id_fkey" FOREIGN KEY (stage_visit_id) REFERENCES sor_stage_visits(id) ON DELETE SET NULL;
 alter table committee_tasks add constraint "committee_tasks_template_id_fkey" FOREIGN KEY (template_id) REFERENCES group_task_templates(id) ON DELETE SET NULL;
+alter table company_form_events add constraint "company_form_events_actor_id_fkey" FOREIGN KEY (actor_id) REFERENCES employees(id) ON DELETE SET NULL;
+alter table company_form_events add constraint "company_form_events_form_id_fkey" FOREIGN KEY (form_id) REFERENCES company_forms(id) ON DELETE CASCADE;
+alter table company_form_revisions add constraint "company_form_revisions_form_id_fkey" FOREIGN KEY (form_id) REFERENCES company_forms(id) ON DELETE CASCADE;
+alter table company_form_revisions add constraint "company_form_revisions_replaced_by_fkey" FOREIGN KEY (replaced_by) REFERENCES employees(id) ON DELETE SET NULL;
+alter table company_forms add constraint "company_forms_created_by_fkey" FOREIGN KEY (created_by) REFERENCES employees(id) ON DELETE SET NULL;
+alter table company_forms add constraint "company_forms_retired_by_fkey" FOREIGN KEY (retired_by) REFERENCES employees(id) ON DELETE SET NULL;
 alter table costing_bid_decisions add constraint "costing_bid_decisions_decided_by_fkey" FOREIGN KEY (decided_by) REFERENCES employees(id) ON DELETE SET NULL;
 alter table costing_bid_decisions add constraint "costing_bid_decisions_matrix_id_fkey" FOREIGN KEY (matrix_id) REFERENCES costing_matrices(id) ON DELETE CASCADE;
 alter table costing_bid_decisions add constraint "costing_bid_decisions_unlocked_by_fkey" FOREIGN KEY (unlocked_by) REFERENCES employees(id) ON DELETE SET NULL;
@@ -3501,6 +3607,9 @@ alter table meeting_requests add constraint "meeting_requests_venue_clash" TRIGG
 -- Indexes (excluding those backing constraints)
 -- ============================================================
 
+CREATE INDEX access_group_members_employee_idx ON public.access_group_members USING btree (employee_id);
+CREATE UNIQUE INDEX access_groups_name_key ON public.access_groups USING btree (lower(btrim(name)));
+CREATE INDEX access_log_employee_idx ON public.access_log USING btree (employee_id, created_at DESC);
 CREATE UNIQUE INDEX activity_status_words_lower_word ON public.activity_status_words USING btree (lower(word));
 CREATE INDEX activity_templates_owner_idx ON public.activity_templates USING btree (owner_id);
 CREATE INDEX activity_templates_shared_idx ON public.activity_templates USING btree (name) WHERE shared;
@@ -3519,6 +3628,9 @@ CREATE INDEX committee_tasks_opportunity_id_idx ON public.committee_tasks USING 
 CREATE INDEX committee_tasks_stage_visit_id_idx ON public.committee_tasks USING btree (stage_visit_id);
 CREATE INDEX committee_tasks_template_idx ON public.committee_tasks USING btree (template_id);
 CREATE UNIQUE INDEX companies_sort_order_key ON public.companies USING btree (sort_order);
+CREATE INDEX company_form_events_form_idx ON public.company_form_events USING btree (form_id, created_at DESC);
+CREATE INDEX company_form_revisions_form_idx ON public.company_form_revisions USING btree (form_id, used_until DESC);
+CREATE INDEX company_forms_file_path_idx ON public.company_forms USING btree (file_path) WHERE (file_path IS NOT NULL);
 CREATE UNIQUE INDEX costing_bid_decisions_live_key ON public.costing_bid_decisions USING btree (matrix_id) WHERE (cleared_at IS NULL);
 CREATE INDEX costing_bid_decisions_matrix_idx ON public.costing_bid_decisions USING btree (matrix_id, decided_at);
 CREATE INDEX costing_components_line_idx ON public.costing_components USING btree (tender_line_id, "position");
@@ -3762,6 +3874,12 @@ CREATE UNIQUE INDEX yearly_record_runs_one_running ON public.yearly_record_runs 
 -- Row Level Security (enable/force)
 -- ============================================================
 
+alter table public."access_group_members" enable row level security;
+alter table public."access_group_rights" enable row level security;
+alter table public."access_groups" enable row level security;
+alter table public."access_log" enable row level security;
+alter table public."access_rights" enable row level security;
+alter table public."access_stamps" enable row level security;
 alter table public."activity_general_settings" enable row level security;
 alter table public."activity_series" enable row level security;
 alter table public."activity_status_words" enable row level security;
@@ -3791,6 +3909,9 @@ alter table public."committee_task_references" enable row level security;
 alter table public."committee_task_tags" enable row level security;
 alter table public."committee_tasks" enable row level security;
 alter table public."companies" enable row level security;
+alter table public."company_form_events" enable row level security;
+alter table public."company_form_revisions" enable row level security;
+alter table public."company_forms" enable row level security;
 alter table public."costing_bid_decisions" enable row level security;
 alter table public."costing_column_bands" enable row level security;
 alter table public."costing_column_tiers" enable row level security;
@@ -3949,6 +4070,36 @@ alter table public."yearly_record_runs" enable row level security;
 -- RLS Policies
 -- ============================================================
 
+create policy "access_group_members_read" on public."access_group_members"
+  as permissive
+  for select
+  to authenticated
+  using ((( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin)));
+create policy "access_group_rights_read" on public."access_group_rights"
+  as permissive
+  for select
+  to authenticated
+  using ((( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin)));
+create policy "access_groups_read" on public."access_groups"
+  as permissive
+  for select
+  to authenticated
+  using ((( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin)));
+create policy "access_log_read" on public."access_log"
+  as permissive
+  for select
+  to authenticated
+  using ((( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin)));
+create policy "access_rights_read" on public."access_rights"
+  as permissive
+  for select
+  to authenticated
+  using ((( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin)));
+create policy "access_stamps_own_read" on public."access_stamps"
+  as permissive
+  for select
+  to authenticated
+  using ((employee_id = ( SELECT get_employee_id() AS get_employee_id)));
 create policy "activity_general_settings_read" on public."activity_general_settings"
   as permissive
   for select
@@ -4104,12 +4255,8 @@ create policy "commission_departments_write" on public."commission_departments"
   as permissive
   for all
   to authenticated
-  using ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND e.is_super_admin))))
-  with check ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND e.is_super_admin))));
+  using (( SELECT is_super_admin() AS is_super_admin))
+  with check (( SELECT is_super_admin() AS is_super_admin));
 create policy "commission_positions_read" on public."commission_positions"
   as permissive
   for select
@@ -4119,12 +4266,8 @@ create policy "commission_positions_write" on public."commission_positions"
   as permissive
   for all
   to authenticated
-  using ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND e.is_super_admin))))
-  with check ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND e.is_super_admin))));
+  using (( SELECT is_super_admin() AS is_super_admin))
+  with check (( SELECT is_super_admin() AS is_super_admin));
 create policy "commission_rates_read" on public."commission_rates"
   as permissive
   for select
@@ -4134,12 +4277,8 @@ create policy "commission_rates_write" on public."commission_rates"
   as permissive
   for all
   to authenticated
-  using ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND e.is_super_admin))))
-  with check ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND e.is_super_admin))));
+  using (( SELECT is_super_admin() AS is_super_admin))
+  with check (( SELECT is_super_admin() AS is_super_admin));
 create policy "commission_splits_read" on public."commission_splits"
   as permissive
   for select
@@ -4149,14 +4288,10 @@ create policy "commission_splits_write" on public."commission_splits"
   as permissive
   for all
   to authenticated
-  using (((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND e.is_super_admin))) OR (EXISTS ( SELECT 1
+  using ((( SELECT is_super_admin() AS is_super_admin) OR (EXISTS ( SELECT 1
    FROM sales_opportunities so
   WHERE (so.sales_director_id = get_employee_id())))))
-  with check (((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND e.is_super_admin))) OR (EXISTS ( SELECT 1
+  with check ((( SELECT is_super_admin() AS is_super_admin) OR (EXISTS ( SELECT 1
    FROM sales_opportunities so
   WHERE (so.sales_director_id = get_employee_id())))));
 create policy "Allow authenticated users to delete committee roles" on public."committee_roles"
@@ -4307,12 +4442,23 @@ create policy "companies_write" on public."companies"
   as permissive
   for all
   to authenticated
-  using ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin)))))
-  with check ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin)))));
+  using ((( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin)))
+  with check ((( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin)));
+create policy "company_form_events_select" on public."company_form_events"
+  as permissive
+  for select
+  to authenticated
+  using (( SELECT company_form_is_keeper() AS company_form_is_keeper));
+create policy "company_form_revisions_select" on public."company_form_revisions"
+  as permissive
+  for select
+  to authenticated
+  using (( SELECT company_form_is_keeper() AS company_form_is_keeper));
+create policy "company_forms_select" on public."company_forms"
+  as permissive
+  for select
+  to authenticated
+  using ((((retired_at IS NULL) AND (( SELECT get_employee_id() AS get_employee_id) IS NOT NULL)) OR ( SELECT company_form_is_keeper() AS company_form_is_keeper)));
 create policy "costing_bid_decisions_read" on public."costing_bid_decisions"
   as permissive
   for select
@@ -4541,12 +4687,8 @@ create policy "crm_pipeline_stages_write" on public."crm_pipeline_stages"
   as permissive
   for all
   to authenticated
-  using ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND e.is_super_admin))))
-  with check ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND e.is_super_admin))));
+  using (( SELECT is_super_admin() AS is_super_admin))
+  with check (( SELECT is_super_admin() AS is_super_admin));
 create policy "currency_rate_currencies_read" on public."currency_rate_currencies"
   as permissive
   for select
@@ -4776,16 +4918,12 @@ create policy "group_task_templates_delete" on public."group_task_templates"
   as permissive
   for delete
   to authenticated
-  using (((created_by = get_employee_id()) OR (EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_head OR e.is_super_admin))))));
+  using (((created_by = get_employee_id()) OR ( SELECT is_head() AS is_head) OR ( SELECT is_super_admin() AS is_super_admin)));
 create policy "group_task_templates_insert" on public."group_task_templates"
   as permissive
   for insert
   to authenticated
-  with check (((created_by = get_employee_id()) OR (EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_head OR e.is_super_admin))))));
+  with check (((created_by = get_employee_id()) OR ( SELECT is_head() AS is_head) OR ( SELECT is_super_admin() AS is_super_admin)));
 create policy "group_task_templates_read" on public."group_task_templates"
   as permissive
   for select
@@ -4795,12 +4933,8 @@ create policy "group_task_templates_update" on public."group_task_templates"
   as permissive
   for update
   to authenticated
-  using (((created_by = get_employee_id()) OR (EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_head OR e.is_super_admin))))))
-  with check (((created_by = get_employee_id()) OR (EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_head OR e.is_super_admin))))));
+  using (((created_by = get_employee_id()) OR ( SELECT is_head() AS is_head) OR ( SELECT is_super_admin() AS is_super_admin)))
+  with check (((created_by = get_employee_id()) OR ( SELECT is_head() AS is_head) OR ( SELECT is_super_admin() AS is_super_admin)));
 create policy "hr_day_shift_config_read" on public."hr_day_shift_config"
   as permissive
   for select
@@ -4810,12 +4944,8 @@ create policy "hr_day_shift_config_write" on public."hr_day_shift_config"
   as permissive
   for all
   to authenticated
-  using ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND e.is_super_admin))))
-  with check ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND e.is_super_admin))));
+  using (( SELECT is_super_admin() AS is_super_admin))
+  with check (( SELECT is_super_admin() AS is_super_admin));
 create policy "hr_leave_categories_read" on public."hr_leave_categories"
   as permissive
   for select
@@ -4825,12 +4955,8 @@ create policy "hr_leave_categories_write" on public."hr_leave_categories"
   as permissive
   for all
   to authenticated
-  using ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin)))))
-  with check ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin)))));
+  using ((( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin)))
+  with check ((( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin)));
 create policy "ipas_read" on public."ipas"
   as permissive
   for select
@@ -4886,7 +5012,7 @@ create policy "ipas_messages_insert" on public."ipas_messages"
   as permissive
   for insert
   to authenticated
-  with check (((author_id = get_employee_id()) AND (NOT (metadata ? 'event'::text)) AND ipas_can_read()));
+  with check (((author_id = get_employee_id()) AND (NOT (metadata ? 'event'::text)) AND ipas_can_post()));
 create policy "ipas_messages_read" on public."ipas_messages"
   as permissive
   for select
@@ -4928,6 +5054,11 @@ create policy "ipas_signer_list_log_read" on public."ipas_signer_list_log"
   for select
   to authenticated
   using (COALESCE(is_super_admin(), false));
+create policy "ipas_signer_lists_hr_read" on public."ipas_signer_lists"
+  as permissive
+  for select
+  to authenticated
+  using (( SELECT is_hr() AS is_hr));
 create policy "ipas_signer_lists_own_read" on public."ipas_signer_lists"
   as permissive
   for select
@@ -4972,23 +5103,17 @@ create policy "lwop_leaves_insert" on public."lwop_leaves"
   as permissive
   for insert
   to authenticated
-  with check (((employee_id = get_employee_id()) OR (EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves))))));
+  with check (((employee_id = get_employee_id()) OR ( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin) OR ( SELECT can_manage_leaves() AS can_manage_leaves)));
 create policy "lwop_leaves_select" on public."lwop_leaves"
   as permissive
   for select
   to public
-  using (((employee_id = get_employee_id()) OR (EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves))))));
+  using (((employee_id = get_employee_id()) OR ( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin) OR ( SELECT can_manage_leaves() AS can_manage_leaves)));
 create policy "lwop_leaves_update" on public."lwop_leaves"
   as permissive
   for update
   to authenticated
-  using ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves)))));
+  using ((( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin) OR ( SELECT can_manage_leaves() AS can_manage_leaves)));
 create policy "lwop_leaves_withdraw" on public."lwop_leaves"
   as permissive
   for update
@@ -5111,65 +5236,149 @@ create policy "offset_leaves_insert" on public."offset_leaves"
   as permissive
   for insert
   to authenticated
-  with check (((employee_id = get_employee_id()) OR (EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves))))));
+  with check (((employee_id = get_employee_id()) OR ( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin) OR ( SELECT can_manage_leaves() AS can_manage_leaves)));
 create policy "offset_leaves_select" on public."offset_leaves"
   as permissive
   for select
   to public
-  using (((employee_id = get_employee_id()) OR (EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves))))));
+  using (((employee_id = get_employee_id()) OR ( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin) OR ( SELECT can_manage_leaves() AS can_manage_leaves)));
 create policy "offset_leaves_update" on public."offset_leaves"
   as permissive
   for update
   to authenticated
-  using ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves)))));
+  using ((( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin) OR ( SELECT can_manage_leaves() AS can_manage_leaves)));
 create policy "offset_leaves_withdraw" on public."offset_leaves"
   as permissive
   for update
   to authenticated
   using (((employee_id = get_employee_id()) AND (status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text]))))
   with check (((employee_id = get_employee_id()) AND (status = 'CANCELLED'::text)));
-create policy "opex_left_out_expenses_finance" on public."opex_left_out_expenses"
+create policy "opex_left_out_expenses_delete" on public."opex_left_out_expenses"
   as permissive
-  for all
+  for delete
   to authenticated
-  using ((has_finance_access() OR COALESCE(is_super_admin(), false)))
-  with check ((has_finance_access() OR COALESCE(is_super_admin(), false)));
-create policy "opex_line_prices_finance" on public."opex_line_prices"
+  using ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_left_out_expenses_insert" on public."opex_left_out_expenses"
   as permissive
-  for all
+  for insert
   to authenticated
-  using ((has_finance_access() OR COALESCE(is_super_admin(), false)))
-  with check ((has_finance_access() OR COALESCE(is_super_admin(), false)));
-create policy "opex_report_p0s_finance" on public."opex_report_p0s"
+  with check ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_left_out_expenses_read" on public."opex_left_out_expenses"
   as permissive
-  for all
+  for select
   to authenticated
-  using ((has_finance_access() OR COALESCE(is_super_admin(), false)))
-  with check ((has_finance_access() OR COALESCE(is_super_admin(), false)));
-create policy "opex_report_snapshots_finance" on public."opex_report_snapshots"
+  using ((( SELECT can_view_finance() AS can_view_finance) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_left_out_expenses_update" on public."opex_left_out_expenses"
   as permissive
-  for all
+  for update
   to authenticated
-  using ((has_finance_access() OR COALESCE(is_super_admin(), false)))
-  with check ((has_finance_access() OR COALESCE(is_super_admin(), false)));
-create policy "opex_reports_finance" on public."opex_reports"
+  using ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")))
+  with check ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_line_prices_delete" on public."opex_line_prices"
   as permissive
-  for all
+  for delete
   to authenticated
-  using ((has_finance_access() OR COALESCE(is_super_admin(), false)))
-  with check ((has_finance_access() OR COALESCE(is_super_admin(), false)));
-create policy "opex_typed_costs_finance" on public."opex_typed_costs"
+  using ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_line_prices_insert" on public."opex_line_prices"
   as permissive
-  for all
+  for insert
   to authenticated
-  using ((has_finance_access() OR COALESCE(is_super_admin(), false)))
-  with check ((has_finance_access() OR COALESCE(is_super_admin(), false)));
+  with check ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_line_prices_read" on public."opex_line_prices"
+  as permissive
+  for select
+  to authenticated
+  using ((( SELECT can_view_finance() AS can_view_finance) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_line_prices_update" on public."opex_line_prices"
+  as permissive
+  for update
+  to authenticated
+  using ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")))
+  with check ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_report_p0s_delete" on public."opex_report_p0s"
+  as permissive
+  for delete
+  to authenticated
+  using ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_report_p0s_insert" on public."opex_report_p0s"
+  as permissive
+  for insert
+  to authenticated
+  with check ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_report_p0s_read" on public."opex_report_p0s"
+  as permissive
+  for select
+  to authenticated
+  using ((( SELECT can_view_finance() AS can_view_finance) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_report_p0s_update" on public."opex_report_p0s"
+  as permissive
+  for update
+  to authenticated
+  using ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")))
+  with check ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_report_snapshots_delete" on public."opex_report_snapshots"
+  as permissive
+  for delete
+  to authenticated
+  using ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_report_snapshots_insert" on public."opex_report_snapshots"
+  as permissive
+  for insert
+  to authenticated
+  with check ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_report_snapshots_read" on public."opex_report_snapshots"
+  as permissive
+  for select
+  to authenticated
+  using ((( SELECT can_view_finance() AS can_view_finance) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_report_snapshots_update" on public."opex_report_snapshots"
+  as permissive
+  for update
+  to authenticated
+  using ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")))
+  with check ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_reports_delete" on public."opex_reports"
+  as permissive
+  for delete
+  to authenticated
+  using ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_reports_insert" on public."opex_reports"
+  as permissive
+  for insert
+  to authenticated
+  with check ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_reports_read" on public."opex_reports"
+  as permissive
+  for select
+  to authenticated
+  using ((( SELECT can_view_finance() AS can_view_finance) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_reports_update" on public."opex_reports"
+  as permissive
+  for update
+  to authenticated
+  using ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")))
+  with check ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_typed_costs_delete" on public."opex_typed_costs"
+  as permissive
+  for delete
+  to authenticated
+  using ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_typed_costs_insert" on public."opex_typed_costs"
+  as permissive
+  for insert
+  to authenticated
+  with check ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_typed_costs_read" on public."opex_typed_costs"
+  as permissive
+  for select
+  to authenticated
+  using ((( SELECT can_view_finance() AS can_view_finance) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_typed_costs_update" on public."opex_typed_costs"
+  as permissive
+  for update
+  to authenticated
+  using ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")))
+  with check ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
 create policy "order_ageing_rules_insert" on public."order_ageing_rules"
   as permissive
   for insert
@@ -5211,9 +5420,7 @@ create policy "HR can view all overtime" on public."overtime_requests"
   as permissive
   for select
   to public
-  using ((EXISTS ( SELECT 1
-   FROM employees
-  WHERE ((employees.id = auth.uid()) AND (employees.is_hr = true)))));
+  using (( SELECT auth_uid_is_hr() AS auth_uid_is_hr));
 create policy "overtime_requests_head_select" on public."overtime_requests"
   as permissive
   for select
@@ -5228,23 +5435,17 @@ create policy "overtime_requests_insert" on public."overtime_requests"
   as permissive
   for insert
   to authenticated
-  with check (((employee_id = get_employee_id()) OR (EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves))))));
+  with check (((employee_id = get_employee_id()) OR ( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin) OR ( SELECT can_manage_leaves() AS can_manage_leaves)));
 create policy "overtime_requests_select" on public."overtime_requests"
   as permissive
   for select
   to authenticated
-  using (((employee_id = get_employee_id()) OR (EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves))))));
+  using (((employee_id = get_employee_id()) OR ( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin) OR ( SELECT can_manage_leaves() AS can_manage_leaves)));
 create policy "overtime_requests_update" on public."overtime_requests"
   as permissive
   for update
   to authenticated
-  using ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves)))));
+  using ((( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin) OR ( SELECT can_manage_leaves() AS can_manage_leaves)));
 create policy "overtime_requests_withdraw" on public."overtime_requests"
   as permissive
   for update
@@ -5534,19 +5735,13 @@ create policy "hr_read_revenue_activity_logs" on public."revenue_activity_logs"
   as permissive
   for select
   to public
-  using ((EXISTS ( SELECT 1
-   FROM employees
-  WHERE ((employees.id = auth.uid()) AND (employees.is_hr = true)))));
+  using (( SELECT auth_uid_is_hr() AS auth_uid_is_hr));
 create policy "super_admin_all_revenue_activity_logs" on public."revenue_activity_logs"
   as permissive
   for all
   to public
-  using ((EXISTS ( SELECT 1
-   FROM employees
-  WHERE ((employees.id = auth.uid()) AND (employees.is_super_admin = true)))))
-  with check ((EXISTS ( SELECT 1
-   FROM employees
-  WHERE ((employees.id = auth.uid()) AND (employees.is_super_admin = true)))));
+  using (( SELECT auth_uid_is_super_admin() AS auth_uid_is_super_admin))
+  with check (( SELECT auth_uid_is_super_admin() AS auth_uid_is_super_admin));
 create policy "sale_types_read" on public."sale_types"
   as permissive
   for select
@@ -5601,7 +5796,7 @@ create policy "sor_insert" on public."sales_opportunities"
   as permissive
   for insert
   to authenticated
-  with check ((registered_by = get_employee_id()));
+  with check (((registered_by = get_employee_id()) AND ( SELECT can_register_sor() AS can_register_sor)));
 create policy "sor_read" on public."sales_opportunities"
   as permissive
   for select
@@ -5668,23 +5863,17 @@ create policy "sil_leaves_insert" on public."sil_leaves"
   as permissive
   for insert
   to authenticated
-  with check (((employee_id = get_employee_id()) OR (EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves))))));
+  with check (((employee_id = get_employee_id()) OR ( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin) OR ( SELECT can_manage_leaves() AS can_manage_leaves)));
 create policy "sil_leaves_select" on public."sil_leaves"
   as permissive
   for select
   to public
-  using (((employee_id = get_employee_id()) OR (EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves))))));
+  using (((employee_id = get_employee_id()) OR ( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin) OR ( SELECT can_manage_leaves() AS can_manage_leaves)));
 create policy "sil_leaves_update" on public."sil_leaves"
   as permissive
   for update
   to authenticated
-  using ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves)))));
+  using ((( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin) OR ( SELECT can_manage_leaves() AS can_manage_leaves)));
 create policy "sil_leaves_withdraw" on public."sil_leaves"
   as permissive
   for update
@@ -5930,7 +6119,7 @@ create policy "transmittal_messages_insert" on public."transmittal_messages"
   as permissive
   for insert
   to authenticated
-  with check (((author_id = get_employee_id()) AND (NOT (metadata ? 'event'::text)) AND transmittal_can_read(transmittal_id)));
+  with check (((author_id = get_employee_id()) AND (NOT (metadata ? 'event'::text)) AND transmittal_can_post(transmittal_id)));
 create policy "transmittal_messages_read" on public."transmittal_messages"
   as permissive
   for select
@@ -5980,23 +6169,17 @@ create policy "undertime_requests_insert" on public."undertime_requests"
   as permissive
   for insert
   to authenticated
-  with check (((employee_id = get_employee_id()) OR (EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves))))));
+  with check (((employee_id = get_employee_id()) OR ( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin) OR ( SELECT can_manage_leaves() AS can_manage_leaves)));
 create policy "undertime_requests_select" on public."undertime_requests"
   as permissive
   for select
   to authenticated
-  using (((employee_id = get_employee_id()) OR (EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves))))));
+  using (((employee_id = get_employee_id()) OR ( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin) OR ( SELECT can_manage_leaves() AS can_manage_leaves)));
 create policy "undertime_requests_update" on public."undertime_requests"
   as permissive
   for update
   to authenticated
-  using ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves)))));
+  using ((( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin) OR ( SELECT can_manage_leaves() AS can_manage_leaves)));
 create policy "undertime_requests_withdraw" on public."undertime_requests"
   as permissive
   for update
@@ -6028,6 +6211,477 @@ create policy "yearly_record_runs_super_admin_read" on public."yearly_record_run
 -- Functions
 -- ============================================================
 
+CREATE OR REPLACE FUNCTION public._access_assert_may_change(p_actor uuid, p_employee uuid, p_rights text[])
+ RETURNS void
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+declare
+  v_refusal text := public._access_refusal(p_actor, p_employee, p_rights);
+begin
+  if v_refusal is not null then
+    raise exception '%', v_refusal using errcode = '42501';
+  end if;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._access_assert_may_edit_groups()
+ RETURNS uuid
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: it is the check. EXECUTE is revoked from anon and authenticated below.
+declare
+  v_actor uuid := public.get_employee_id();
+begin
+  if v_actor is null or not public._employee_has_access(v_actor, 'super_admin') then
+    raise exception 'Only a Super Admin makes, changes or removes an Access Group.'
+      using errcode = '42501';
+  end if;
+  return v_actor;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._access_assert_super_admin_left()
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the triggers).
+begin
+  if auth.jwt() ->> 'email' is null then
+    return;
+  end if;
+  -- Held to the end of the transaction, so of two people removing each other the
+  -- second looks only after the first has committed, and is refused.
+  perform pg_advisory_xact_lock(hashtext('access.super_admin'));
+  if not exists (select 1 from public._access_held h
+                  where h.right_key = 'super_admin' and h.level = 'full') then
+    raise exception 'Someone must stay a Super Admin. Put another person in the Super Admin group first.'
+      using errcode = '23514';
+  end if;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._access_copy_switches()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid;
+  v_new jsonb;
+  v_old jsonb := '{}';
+  v_on text[];
+  v_off text[];
+  v_missing text;
+  v_before text;
+begin
+  if coalesce(current_setting('access.engine', true), '') = 'on' then
+    return null;
+  end if;
+
+  v_new := public._access_switches(new);
+  if tg_op = 'UPDATE' then
+    v_old := public._access_switches(old);
+  end if;
+
+  select coalesce(array_agg(key) filter (where value = 'true'::jsonb
+                    and v_old -> key is distinct from value), '{}'),
+         coalesce(array_agg(key) filter (where value = 'false'::jsonb
+                    and v_old -> key = 'true'::jsonb), '{}')
+    into v_on, v_off
+    from jsonb_each(v_new);
+
+  -- has_task_flow is true by default, so a new row asks for it without anyone
+  -- choosing to: with no group to give it, it is just left off.
+  if tg_op = 'INSERT' and not exists (
+    select 1 from public.access_groups g
+      join public.access_group_rights r on r.group_id = g.id
+     where g.key = 'task_flow' and r.right_key = 'task_flow' and r.level = 'full'
+  ) then
+    v_on := array_remove(v_on, 'task_flow');
+  end if;
+
+  select a.label into v_missing
+    from unnest(v_on) k
+    join public.access_rights a on a.key = k
+   where not exists (
+     select 1 from public.access_groups g
+       join public.access_group_rights r on r.group_id = g.id
+      where g.key = k and r.right_key = k and r.level = 'full')
+   limit 1;
+  if v_missing is not null then
+    raise exception 'The starting % group was removed or no longer gives %. Put the person in an Access Group that does.',
+      v_missing, v_missing using errcode = '23514';
+  end if;
+
+  if tg_op = 'INSERT' and v_on <> '{}' then
+    v_actor := public.get_employee_id();
+    if v_actor is not null and not exists (
+      select 1 from public.employees where id = v_actor and is_role_simulator
+    ) then
+      perform public._access_assert_may_change(v_actor, new.id, v_on || array(
+        select r.right_key from public.access_groups g
+          join public.access_group_rights r on r.group_id = g.id
+         where g.key = any(v_on)));
+    end if;
+  end if;
+
+  v_before := coalesce(current_setting('access.copying', true), '');
+  perform set_config('access.copying', 'on', true);
+  insert into public.access_group_members (group_id, employee_id)
+  select g.id, new.id from public.access_groups g where g.key = any(v_on)
+  on conflict do nothing;
+  delete from public.access_group_members m
+   using public.access_groups g
+   where g.id = m.group_id and g.key = any(v_off) and m.employee_id = new.id;
+  perform set_config('access.copying', v_before, true);
+
+  perform public._access_sync(new.id);
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._access_fill_from_switches()
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+begin
+  perform set_config('access.copying', 'on', true);
+  insert into public.access_group_members (group_id, employee_id)
+  select g.id, e.id
+    from public.employees e
+    cross join lateral jsonb_each(public._access_switches(e)) s
+    join public.access_groups g on g.key = s.key
+   where s.value = 'true'::jsonb
+     and not exists (
+       select 1 from public.access_group_members m
+         join public.access_group_rights r on r.group_id = m.group_id
+        where m.employee_id = e.id and r.right_key = s.key and r.level = 'full')
+  on conflict do nothing;
+  perform set_config('access.copying', '', true);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._access_group_log(p_actor uuid, p_group uuid, p_name text, p_action text, p_detail text, p_sentence text)
+ RETURNS void
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  insert into public.access_log (group_id, group_name, action, actor_id, detail, created_at)
+  values (p_group, p_name, p_action, p_actor, p_detail, clock_timestamp());
+
+  insert into public.system_audit_logs (author_id, type, entity_type, entity_id, content, metadata)
+  select p_actor, 'SYSTEM', 'HR_SETTINGS', p_group::text,
+         coalesce((select a.name from public.employees a where a.id = p_actor), 'Someone') || ' ' || p_sentence,
+         jsonb_build_object('event', 'ACCESS_' || upper(p_action), 'groupId', p_group);
+$function$
+;
+CREATE OR REPLACE FUNCTION public._access_group_right_level()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  if new.level = 'view' and not coalesce(
+    (select has_view from public.access_rights where key = new.right_key), false)
+  then
+    raise exception 'The % right has one level: Full access.', new.right_key
+      using errcode = '23514';
+  end if;
+  return new;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._access_group_rights_changed()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_groups uuid[];
+begin
+  v_groups := case tg_op
+    when 'INSERT' then array[new.group_id]
+    when 'DELETE' then array[old.group_id]
+    else array[old.group_id, new.group_id] end;
+  perform public._access_sync(m.employee_id)
+     from (select distinct employee_id from public.access_group_members
+            where group_id = any(v_groups) order by employee_id) m;
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._access_group_rights_stamp()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_groups uuid[];
+begin
+  v_groups := case tg_op
+    when 'INSERT' then array[new.group_id]
+    when 'DELETE' then array[old.group_id]
+    else array[old.group_id, new.group_id] end;
+  perform public._access_stamp(m.employee_id)
+     from (select distinct employee_id from public.access_group_members
+            where group_id = any(v_groups) order by employee_id) m;
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._access_lock_group(p_group uuid)
+ RETURNS access_groups
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+declare
+  v_group public.access_groups;
+begin
+  perform 1 from public.employees e
+    where e.id in (select m.employee_id from public.access_group_members m where m.group_id = p_group)
+    order by e.id
+    for no key update;
+  select * into v_group from public.access_groups where id = p_group for update;
+  if not found then
+    raise exception 'That Access Group does not exist.' using errcode = 'P0002';
+  end if;
+  return v_group;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._access_member_changed()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_row public.access_group_members;
+  v_actor uuid := public.get_employee_id();
+  v_group text;
+  v_action text := case when tg_op = 'INSERT' then 'added' else 'removed' end;
+begin
+  if tg_op = 'INSERT' then v_row := new; else v_row := old; end if;
+  select name into v_group from public.access_groups where id = v_row.group_id;
+
+  -- The clock, not the transaction's start: a change that waited on a lock is later.
+  insert into public.access_log (employee_id, group_id, group_name, action, actor_id, created_at)
+  values (v_row.employee_id, v_row.group_id, v_group, v_action, v_actor, clock_timestamp());
+
+  -- The Activity Log too, for what a person did (the employee may be going away).
+  if v_actor is not null then
+    insert into public.system_audit_logs (author_id, type, entity_type, entity_id, content, metadata)
+    select v_actor, 'SYSTEM', 'EMPLOYEE', e.id::text,
+           format('%s %s %s %s the %s Access Group.',
+                  coalesce((select a.name from public.employees a where a.id = v_actor), 'Someone'),
+                  v_action, e.name, case when tg_op = 'INSERT' then 'to' else 'from' end,
+                  coalesce(v_group, 'deleted')),
+           jsonb_build_object('event', 'ACCESS_GROUP_' || upper(v_action),
+                              'employeeId', e.id, 'groupId', v_row.group_id)
+      from public.employees e
+     where e.id = v_row.employee_id;
+  end if;
+
+  -- A caller making several changes syncs once, at the end.
+  if coalesce(current_setting('access.copying', true), '') <> 'on' then
+    perform public._access_sync(v_row.employee_id);
+  end if;
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._access_member_stamp()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  perform public._access_stamp(case when tg_op = 'DELETE' then old.employee_id else new.employee_id end);
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._access_people(p_right text, p_level text DEFAULT 'full'::text)
+ RETURNS SETOF uuid
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+begin
+  -- Raises on an unknown right or level, even when nobody holds it.
+  perform public._employee_has_access(null, p_right, p_level);
+  return query
+    select distinct h.employee_id
+      from public._access_held h
+     where h.right_key = p_right
+       and (h.level = 'full' or p_level = 'view');
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._access_refusal(p_actor uuid, p_employee uuid, p_rights text[])
+ RETURNS text
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+begin
+  if public._employee_has_access(p_actor, 'super_admin') then
+    return null;
+  end if;
+  if not public._employee_has_access(p_actor, 'hr') then
+    return 'Only HR and Super Admins change who is in an Access Group.';
+  end if;
+  if p_rights && array['super_admin', 'leave_management', 'flow_editor'] then
+    return 'Only a Super Admin gives or takes Super Admin, leave management or Flow editor access.';
+  end if;
+  if p_actor = p_employee and p_rights && array['purchasing', 'finance', 'logistics'] then
+    return 'You cannot change your own Purchasing, Finance or Logistics access.';
+  end if;
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._access_rights_text(p_group uuid)
+ RETURNS text
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  select coalesce(string_agg(a.label || case when r.level = 'view' then ' (View only)' else '' end,
+                             ', ' order by a.label), 'nothing')
+    from public.access_group_rights r
+    join public.access_rights a on a.key = r.right_key
+   where r.group_id = p_group;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._access_stamp(p_employee uuid)
+ RETURNS void
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the triggers).
+  -- Nothing for an employee on the way out: the select finds no row.
+  insert into public.access_stamps (employee_id, changed_at)
+  select e.id, clock_timestamp() from public.employees e where e.id = p_employee
+  on conflict (employee_id) do update set changed_at = excluded.changed_at;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._access_super_admin_guard()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_touches boolean;
+begin
+  if tg_table_name = 'access_group_members' then
+    v_touches := exists (select 1 from public.access_group_rights r
+                          where r.group_id = old.group_id and r.right_key = 'super_admin');
+  elsif tg_table_name = 'access_group_rights' then
+    v_touches := old.right_key = 'super_admin';
+  else
+    v_touches := exists (select 1 from public.access_group_members m
+                           join public.access_group_rights r on r.group_id = m.group_id
+                          where m.employee_id = new.id and r.right_key = 'super_admin');
+  end if;
+  if v_touches then
+    perform public._access_assert_super_admin_left();
+  end if;
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._access_switches(e employees)
+ RETURNS jsonb
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select jsonb_build_object(
+    'sales', coalesce(e.has_sales_flow, false),
+    'retail', coalesce(e.has_retail_access, false),
+    'bug_reports', coalesce(e.has_bug_report_access, false),
+    'purchasing', coalesce(e.has_purchasing_flow, false),
+    'finance', coalesce(e.has_finance_flow, false),
+    'logistics', coalesce(e.has_logistics_flow, false),
+    'task_flow', coalesce(e.has_task_flow, false),
+    'leave_management', coalesce(e.can_manage_leaves, false),
+    'flow_editor', coalesce(e.can_edit_sales_flows, false),
+    'hr', coalesce(e.is_hr, false),
+    'super_admin', coalesce(e.is_super_admin, false));
+$function$
+;
+CREATE OR REPLACE FUNCTION public._access_sync(p_employee uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_full text[];
+  v_before text;
+begin
+  -- Two changes for one person wait here; the next statement then sees the other's.
+  perform 1 from public.employees where id = p_employee for no key update;
+  if not found then
+    return;
+  end if;
+
+  select coalesce(array_agg(distinct r.right_key), '{}')
+    into v_full
+    from public.access_group_members m
+    join public.access_group_rights r on r.group_id = m.group_id
+   where m.employee_id = p_employee and r.level = 'full';
+
+  v_before := coalesce(current_setting('access.engine', true), '');
+  perform set_config('access.engine', 'on', true);
+
+  -- A switch that is off keeps its null or false.
+  update public.employees e set
+    has_sales_flow = case when 'sales' = any(v_full) then true when e.has_sales_flow then false else e.has_sales_flow end,
+    has_retail_access = 'retail' = any(v_full),
+    has_bug_report_access = 'bug_reports' = any(v_full),
+    has_purchasing_flow = 'purchasing' = any(v_full),
+    has_finance_flow = 'finance' = any(v_full),
+    has_logistics_flow = 'logistics' = any(v_full),
+    has_task_flow = case when 'task_flow' = any(v_full) then true when e.has_task_flow then false else e.has_task_flow end,
+    can_manage_leaves = 'leave_management' = any(v_full),
+    can_edit_sales_flows = 'flow_editor' = any(v_full),
+    is_hr = case when 'hr' = any(v_full) then true when e.is_hr then false else e.is_hr end,
+    is_super_admin = case when 'super_admin' = any(v_full) then true when e.is_super_admin then false else e.is_super_admin end
+   where e.id = p_employee
+     and exists (
+       select 1 from jsonb_each(public._access_switches(e)) s
+        where (s.value = 'true'::jsonb) <> (s.key = any(v_full)));
+
+  perform set_config('access.engine', v_before, true);
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._activity_series_follow(p_anchor uuid, p_to text, p_action text, p_actor uuid, p_note text)
  RETURNS integer
  LANGUAGE plpgsql
@@ -6403,10 +7057,9 @@ CREATE OR REPLACE FUNCTION public._approval_activity_staff()
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
-  select e.id from public.employees e
-   where not coalesce(e.is_deleted, false)
-     and (coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false));
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated (caller = other definers).
+  select public._access_people('hr')
+  union select public._access_people('super_admin');
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._approval_activity_step_people(p_record uuid)
@@ -6922,7 +7575,8 @@ AS $function$
     select 1 from public.employees e
      where e.id = p_actor
        and not coalesce(e.is_deleted, false)
-       and (coalesce(e.is_super_admin, false)
+       and (exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full' and h.right_key = 'super_admin')
             or exists (select 1 from public.costing_signer_lists l where l.list_key = 'final_acquire' and l.employee_id = e.id)));
 $function$
 ;
@@ -6950,7 +7604,8 @@ AS $function$
   -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
   select e.id from public.employees e
    where not coalesce(e.is_deleted, false)
-     and (coalesce(e.is_super_admin, false)
+     and (exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full' and h.right_key = 'super_admin')
           or exists (select 1 from public.costing_signer_lists l where l.list_key = 'final_acquire' and l.employee_id = e.id));
 $function$
 ;
@@ -7719,7 +8374,9 @@ begin
   end if;
   -- The engine's own check: the old guard relies on the caller's identity, which does not apply here.
   if not exists (select 1 from public.employees e where e.id = p_actor and not coalesce(e.is_deleted, false)
-                  and (coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false))) then
+                  and exists (select 1 from public._access_held h
+                   where h.employee_id = e.id and h.level = 'full'
+                     and h.right_key in ('hr', 'super_admin'))) then
     raise exception 'Only HR can verify a Group Task' using errcode = '42501';
   end if;
   if t.status = 'HR_VERIFIED' then
@@ -7760,7 +8417,10 @@ AS $function$
   -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
   select coalesce((
     select coalesce(t.evaluator_id, t.created_by) = e.id
-           or coalesce(e.is_head, false) or coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false)
+           or coalesce(e.is_head, false)
+           or exists (select 1 from public._access_held h
+                   where h.employee_id = e.id and h.level = 'full'
+                     and h.right_key in ('hr', 'super_admin'))
       from public.committee_tasks t
       join public.employees e on e.id = p_actor and not coalesce(e.is_deleted, false)
      where t.id = p_record
@@ -7776,7 +8436,9 @@ AS $function$
   -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
   select coalesce((
     select t.created_by = me.id or t.evaluator_id = me.id
-           or coalesce(me.is_hr, false) or coalesce(me.is_super_admin, false)
+           or exists (select 1 from public._access_held h
+                   where h.employee_id = me.id and h.level = 'full'
+                     and h.right_key in ('hr', 'super_admin'))
            or exists (select 1 from public.committee_task_members m where m.committee_task_id = t.id and m.employee_id = me.id)
       from public.committee_tasks t
       join public.employees me on me.id = public.get_employee_id()
@@ -7921,8 +8583,12 @@ AS $function$
   -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
   select coalesce((
     select case
-      when coalesce(e.is_super_admin, false) then true
-      when p_step = 'verify' then coalesce(e.is_hr, false)
+      when exists (select 1 from public._access_held h
+                   where h.employee_id = e.id and h.level = 'full'
+                     and h.right_key = 'super_admin') then true
+      when p_step = 'verify' then exists (select 1 from public._access_held h
+                   where h.employee_id = e.id and h.level = 'full'
+                     and h.right_key = 'hr')
       else coalesce(t.evaluator_id, t.created_by) = e.id
     end
       from public.committee_tasks t
@@ -7963,7 +8629,9 @@ begin
     return query
       select e.id
         from public.committee_tasks t
-        join public.employees e on not coalesce(e.is_deleted, false) and coalesce(e.is_hr, false)
+        join public.employees e on not coalesce(e.is_deleted, false) and exists (select 1 from public._access_held h
+                   where h.employee_id = e.id and h.level = 'full'
+                     and h.right_key = 'hr')
        where t.id = p_record and t.status = 'HR_PENDING';
   end if;
 end;
@@ -9152,7 +9820,9 @@ begin
       select 1 from public.employees e
        where e.id = p_actor and not coalesce(e.is_deleted, false)
          and ((p_step->>'who_kind' = 'head' and v_head = p_actor)
-              or coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false) or coalesce(e.can_manage_leaves, false)));
+              or exists (select 1 from public._access_held h
+                   where h.employee_id = e.id and h.level = 'full'
+                     and h.right_key in ('hr', 'super_admin', 'leave_management'))));
   end if;
   raise exception '_approval_person_on_step: who kind % is not built yet', p_step->>'who_kind' using errcode = '0A000';
 end;
@@ -9522,7 +10192,8 @@ begin
   select n.answered_by into v_answerer from public.approval_answers n
    where n.approval_id = v_id and n.step_key = p_step and n.cleared_at is null
    order by n.answered_at desc, n.id desc limit 1;
-  if v_answerer is distinct from v_actor and not coalesce((select e.is_super_admin from public.employees e where e.id = v_actor), false)
+  if v_answerer is distinct from v_actor and not exists (select 1 from public._access_held h
+                    where h.employee_id = v_actor and h.level = 'full' and h.right_key = 'super_admin')
      -- >>> TYPE BRANCH: ipas_order, ipas_payments, ipas_costs (#1518). Undo approval asks only for the list, not "never the submitter".
      and not (v_type.anyone_takes_back and (public._approval_person_on_step(v_step, p_record, v_actor)
                                             or public._approval_ipas_may_answer_no(p_type, v_actor)
@@ -9722,7 +10393,9 @@ AS $function$
   -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
   select coalesce((
     select t.logged_by = me.id or t.reported_to = me.id or t.evaluated_by = me.id
-           or coalesce(me.is_hr, false) or coalesce(me.is_super_admin, false)
+           or exists (select 1 from public._access_held h
+                   where h.employee_id = me.id and h.level = 'full'
+                     and h.right_key in ('hr', 'super_admin'))
            or (coalesce(me.is_head, false) and not (me.department is distinct from c.department))
       from public.tasks t
       join public.employees c on c.id = t.logged_by
@@ -9857,7 +10530,10 @@ AS $function$
     join public.employees c on c.id = t.logged_by
     left join public.employees r
       on r.id = t.reported_to and not coalesce(r.is_deleted, false)
-     and (coalesce(r.is_head, false) or coalesce(r.is_super_admin, false))
+     and (coalesce(r.is_head, false)
+          or exists (select 1 from public._access_held h
+                   where h.employee_id = r.id and h.level = 'full'
+                     and h.right_key = 'super_admin'))
     join public.employees e on not coalesce(e.is_deleted, false) and e.id is distinct from t.logged_by
    where t.id = p_record
      and t.status in ('INCOMPLETE', 'AWAITING APPROVAL')
@@ -9891,8 +10567,12 @@ AS $function$
   select coalesce((
     select case
       when t.logged_by = e.id then false
-      when coalesce(e.is_super_admin, false) then true
-      when p_step = 'verify' then coalesce(e.is_hr, false)
+      when exists (select 1 from public._access_held h
+                   where h.employee_id = e.id and h.level = 'full'
+                     and h.right_key = 'super_admin') then true
+      when p_step = 'verify' then exists (select 1 from public._access_held h
+                   where h.employee_id = e.id and h.level = 'full'
+                     and h.right_key = 'hr')
       else
         (r.id is not null and r.id = e.id and coalesce(e.is_head, false))
         or (t.evaluated_by = e.id and coalesce(e.is_head, false))
@@ -9906,7 +10586,10 @@ AS $function$
       join public.employees c on c.id = t.logged_by
       left join public.employees r
         on r.id = t.reported_to and not coalesce(r.is_deleted, false)
-       and (coalesce(r.is_head, false) or coalesce(r.is_super_admin, false))
+       and (coalesce(r.is_head, false)
+            or exists (select 1 from public._access_held h
+                   where h.employee_id = r.id and h.level = 'full'
+                     and h.right_key = 'super_admin'))
       join public.employees e on e.id = p_actor and not coalesce(e.is_deleted, false)
      where t.id = p_record
   ), false);
@@ -9953,7 +10636,10 @@ AS $function$
   -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
   select e.id
     from public.tasks t
-    join public.employees e on not coalesce(e.is_deleted, false) and coalesce(e.is_hr, false) and e.id is distinct from t.logged_by
+    join public.employees e on not coalesce(e.is_deleted, false) and exists (select 1 from public._access_held h
+                   where h.employee_id = e.id and h.level = 'full'
+                     and h.right_key = 'hr')
+      and e.id is distinct from t.logged_by
    where t.id = p_record
      and t.status = 'COMPLETED' and not coalesce(t.hr_verified, false) and t.evaluated_by is not null;
 $function$
@@ -9964,10 +10650,10 @@ CREATE OR REPLACE FUNCTION public._approval_time_off_staff()
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
-  select e.id from public.employees e
-   where not coalesce(e.is_deleted, false)
-     and (coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false) or coalesce(e.can_manage_leaves, false));
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated (caller = other definers).
+  select public._access_people('hr')
+  union select public._access_people('super_admin')
+  union select public._access_people('leave_management');
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._approval_timeoff_row(p_table text, p_record uuid)
@@ -10280,7 +10966,9 @@ begin
     select 1 from public.employees e
      where e.id = p_actor and not coalesce(e.is_deleted, false)
        and ((p_step->>'who_kind' = 'head' and v_head = p_actor)
-            or coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false) or coalesce(e.can_manage_leaves, false)));
+            or exists (select 1 from public._access_held h
+                   where h.employee_id = e.id and h.level = 'full'
+                     and h.right_key in ('hr', 'super_admin', 'leave_management'))));
 end;
 $function$
 ;
@@ -11513,18 +12201,44 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._employee_has_access(p_employee uuid, p_right text, p_level text DEFAULT 'full'::text)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+ SET plan_cache_mode TO 'force_generic_plan'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+begin
+  if exists (
+    select 1 from public._access_held h
+     where h.employee_id = p_employee
+       and h.right_key = p_right
+       and (h.level = 'full' or p_level = 'view')
+  ) and p_level in ('view', 'full') then
+    return true;
+  end if;
+  if coalesce(p_level, '') not in ('view', 'full') then
+    raise exception 'Unknown access level: %', p_level using errcode = '22023';
+  end if;
+  if not exists (select 1 from public.access_rights a where a.key = p_right) then
+    raise exception 'Unknown right: %', p_right using errcode = '22023';
+  end if;
+  return false;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._employee_has_purchasing_access(p_employee_id uuid)
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select exists (
-    select 1 from employees e
-    where e.id = p_employee_id
-      and e.has_purchasing_flow
-      and not coalesce(e.is_deleted, false)
-  );
+begin
+  return (select exists (select 1 from public._access_held h
+                    where h.employee_id = p_employee_id and h.level = 'full'
+                      and h.right_key = 'purchasing'));
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._flag_short_available_items()
@@ -12238,27 +12952,30 @@ $function$
 ;
 CREATE OR REPLACE FUNCTION public._ipas_employee_can_read(p_employee_id uuid)
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select exists (
-    select 1 from employees e
-    where e.id = p_employee_id
-      and not coalesce(e.is_deleted, false)
-      and (
-        coalesce(e.has_purchasing_flow, false)
-        or coalesce(e.has_finance_flow, false)
-        or coalesce(e.has_logistics_flow, false)
-        or coalesce(e.is_super_admin, false)
-        or exists (
-          select 1 from ipas_signer_lists l
-           where l.employee_id = e.id
-             and l.list_key not in ('payers', 'request_approvers')
-             and l.list_key not like 'transmittal\_%' escape '\'
+
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+begin
+  return (select exists (
+      select 1 from employees e
+      where e.id = p_employee_id
+        and not coalesce(e.is_deleted, false)
+        and (
+          exists (select 1 from _access_held h
+                   where h.employee_id = e.id and h.level = 'full'
+                     and h.right_key in ('purchasing', 'finance', 'logistics', 'super_admin'))
+          or exists (
+            select 1 from ipas_signer_lists l
+             where l.employee_id = e.id
+               and l.list_key not in ('payers', 'request_approvers')
+               and l.list_key not like 'transmittal\_%' escape '\'
+          )
         )
-      )
-  );
+    ));
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._ipas_file_name_from_url(p_url text)
@@ -13490,6 +14207,7 @@ CREATE OR REPLACE FUNCTION public._ipas_seed_payers()
  SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated (caller = other definers).
 declare
   v_added integer;
 begin
@@ -13502,7 +14220,7 @@ begin
        or (
          e.call_sign is null
          and e.name = '201'
-         and e.is_super_admin
+         and public._employee_has_access(e.id, 'super_admin')
          and not exists (
            select 1 from public.employees c
             where c.call_sign = '201' and not coalesce(c.is_deleted, false)
@@ -13525,12 +14243,10 @@ declare
   v_added integer;
 begin
   insert into public.ipas_signer_lists (list_key, employee_id)
-  select 's6_approved', e.id
-    from public.employees e
-   where e.has_finance_flow
-     and not coalesce(e.is_deleted, false)
-     and not exists (
-       select 1 from public.ipas_signer_lists l where l.list_key = 's6_approved' and l.employee_id = e.id
+  select 's6_approved', p.id
+    from public._access_people('finance') as p(id)
+   where not exists (
+       select 1 from public.ipas_signer_lists l where l.list_key = 's6_approved' and l.employee_id = p.id
      );
   get diagnostics v_added = row_count;
   return v_added;
@@ -14419,11 +15135,13 @@ $function$
 ;
 CREATE OR REPLACE FUNCTION public._is_service_role()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE
  SET search_path TO ''
 AS $function$
-  select coalesce(auth.role(), '') = 'service_role';
+begin
+  return coalesce(auth.role(), '') = 'service_role';
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._lc_ipas_for_po(p_po_number text)
@@ -15934,8 +16652,9 @@ begin
       into v_heads
     from public.employees e
     where e.is_head
-      and e.has_purchasing_flow
-      and e.is_deleted is not true;
+      and exists (select 1 from public._access_held h
+                   where h.employee_id = e.id and h.level = 'full'
+                     and h.right_key = 'purchasing');
     return v_heads;
   end if;
 
@@ -17383,6 +18102,252 @@ AS $function$
   end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.access_add_member(p_employee uuid, p_group uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- The caller is checked by access_change_person_groups.
+begin
+  perform public.access_change_person_groups(p_employee, array[p_group], '{}');
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.access_change_person_groups(p_employee uuid, p_add uuid[], p_remove uuid[])
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_add uuid[];
+  v_remove uuid[];
+  v_rights text[];
+begin
+  if v_actor is null then
+    raise exception 'Only HR and Super Admins change who is in an Access Group.'
+      using errcode = '42501';
+  end if;
+  perform 1 from public.employees where id = p_employee for no key update;
+  if not found then
+    raise exception 'That employee does not exist.' using errcode = 'P0002';
+  end if;
+  perform 1 from public.access_groups g
+    where g.id = any(p_add || p_remove)
+       or g.id in (select m.group_id from public.access_group_members m where m.employee_id = p_employee)
+    order by g.id
+    for key share;
+  if exists (select 1 from unnest(p_add) w
+              where not exists (select 1 from public.access_groups g where g.id = w)) then
+    raise exception 'That Access Group does not exist.' using errcode = 'P0002';
+  end if;
+
+  select coalesce(array_agg(distinct w), '{}') into v_add
+    from unnest(p_add) w
+   where w <> all(coalesce(p_remove, '{}'))
+     and not exists (select 1 from public.access_group_members m
+                      where m.employee_id = p_employee and m.group_id = w);
+  select coalesce(array_agg(m.group_id), '{}') into v_remove
+    from public.access_group_members m
+   where m.employee_id = p_employee and m.group_id = any(p_remove);
+  select coalesce(array_agg(r.right_key), '{}') into v_rights
+    from public.access_group_rights r
+   where r.group_id = any(v_add || v_remove);
+
+  perform public._access_assert_may_change(v_actor, p_employee, v_rights);
+
+  perform set_config('access.copying', 'on', true);
+  insert into public.access_group_members (group_id, employee_id)
+  select w, p_employee from unnest(v_add) w
+  on conflict do nothing;
+  delete from public.access_group_members
+   where employee_id = p_employee and group_id = any(v_remove);
+  perform set_config('access.copying', '', true);
+
+  perform public._access_sync(p_employee);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.access_create_employee(p_employee jsonb, p_groups uuid[])
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_row jsonb;
+  v_columns text;
+  v_id uuid;
+begin
+  v_row := coalesce(p_employee, '{}'::jsonb) || jsonb_build_object(
+    'has_sales_flow', false, 'has_retail_access', false, 'has_bug_report_access', false,
+    'has_purchasing_flow', false, 'has_finance_flow', false, 'has_logistics_flow', false,
+    'has_task_flow', false, 'can_manage_leaves', false, 'can_edit_sales_flows', false,
+    'is_hr', false, 'is_super_admin', false);
+
+  -- Only the columns sent, so the rest keep their defaults.
+  select string_agg(quote_ident(a.attname), ', ') into v_columns
+    from pg_catalog.pg_attribute a
+   where a.attrelid = 'public.employees'::regclass
+     and a.attnum > 0 and not a.attisdropped
+     and v_row ? a.attname::text;
+
+  execute format(
+    'insert into public.employees (%1$s)
+     select %1$s from jsonb_populate_record(null::public.employees, $1)
+     returning id', v_columns)
+    into v_id using v_row;
+
+  perform public.access_change_person_groups(v_id, p_groups, '{}');
+  return v_id;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.access_group_choices(p_employee uuid DEFAULT NULL::uuid)
+ RETURNS TABLE(group_id uuid, refusal text)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+begin
+  if not (public._employee_has_access(v_actor, 'hr') or public._employee_has_access(v_actor, 'super_admin')) then
+    raise exception 'Only HR and Super Admins change who is in an Access Group.'
+      using errcode = '42501';
+  end if;
+  return query
+    select g.id,
+           public._access_refusal(v_actor, p_employee, array(
+             select r.right_key from public.access_group_rights r where r.group_id = g.id))
+      from public.access_groups g;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.access_remove_group(p_group uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public._access_assert_may_edit_groups();
+  v_group public.access_groups := public._access_lock_group(p_group);
+  v_gave text;
+begin
+  if v_group.key in ('super_admin', 'hr') then
+    raise exception 'The % group cannot be removed.', v_group.name using errcode = '23514';
+  end if;
+  v_gave := public._access_rights_text(p_group);
+  delete from public.access_group_members where group_id = p_group;
+  perform public._access_group_log(v_actor, p_group, v_group.name, 'group_removed', v_gave,
+    format('removed the %s Access Group, which gave %s.', v_group.name, v_gave));
+  delete from public.access_groups where id = p_group;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.access_remove_member(p_employee uuid, p_group uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- The caller is checked by access_change_person_groups.
+begin
+  perform public.access_change_person_groups(p_employee, '{}', array[p_group]);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.access_save_group(p_group uuid, p_name text, p_description text DEFAULT NULL::text, p_rights jsonb DEFAULT NULL::jsonb)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public._access_assert_may_edit_groups();
+  v_name text := btrim(coalesce(p_name, ''), E' \t\r\n');
+  v_description text := nullif(btrim(coalesce(p_description, ''), E' \t\r\n'), '');
+  v_old public.access_groups;
+  v_id uuid := p_group;
+  v_before text;
+  v_after text;
+  v_bad text;
+begin
+  if v_name = '' then
+    raise exception 'Give the Access Group a name.' using errcode = '23514';
+  end if;
+  if p_rights is not null then
+    if jsonb_typeof(p_rights) <> 'object' then
+      raise exception 'Send what the group gives as right and level pairs.' using errcode = '22023';
+    end if;
+    select w.key into v_bad from jsonb_each_text(p_rights) w
+     where not exists (select 1 from public.access_rights a where a.key = w.key) limit 1;
+    if v_bad is not null then
+      raise exception 'Unknown right: %', v_bad using errcode = '22023';
+    end if;
+    select w.value into v_bad from jsonb_each_text(p_rights) w
+     where coalesce(w.value, '') not in ('view', 'full') limit 1;
+    if found then
+      raise exception 'Unknown access level: %', v_bad using errcode = '22023';
+    end if;
+  end if;
+
+  if p_group is not null then
+    v_old := public._access_lock_group(p_group);
+    if p_rights is not null and v_old.key in ('super_admin', 'hr')
+       and p_rights ->> v_old.key is distinct from 'full' then
+      raise exception 'The % group always gives %.',
+        v_old.name, (select label from public.access_rights where key = v_old.key)
+        using errcode = '23514';
+    end if;
+    v_before := public._access_rights_text(p_group);
+  end if;
+
+  begin
+    if p_group is null then
+      insert into public.access_groups (name, description) values (v_name, v_description)
+      returning id into v_id;
+    else
+      update public.access_groups set name = v_name, description = v_description where id = p_group;
+    end if;
+  exception when unique_violation then
+    raise exception 'There is already an Access Group called %.', v_name using errcode = '23505';
+  end;
+
+  if p_rights is not null then
+    delete from public.access_group_rights where group_id = v_id and not p_rights ? right_key;
+    insert into public.access_group_rights (group_id, right_key, level)
+    select v_id, w.key, w.value from jsonb_each_text(p_rights) w
+    on conflict (group_id, right_key) do update set level = excluded.level
+      where access_group_rights.level is distinct from excluded.level;
+  end if;
+  v_after := public._access_rights_text(v_id);
+
+  if p_group is null then
+    perform public._access_group_log(v_actor, v_id, v_name, 'group_made', v_after,
+      format('made the %s Access Group, giving %s.', v_name, v_after));
+    return v_id;
+  end if;
+  if v_old.name <> v_name then
+    perform public._access_group_log(v_actor, v_id, v_name, 'group_renamed', v_old.name || ' → ' || v_name,
+      format('renamed the %s Access Group to %s.', v_old.name, v_name));
+  end if;
+  if v_old.description is distinct from v_description then
+    perform public._access_group_log(v_actor, v_id, v_name, 'group_described',
+      coalesce(v_old.description, 'none') || ' → ' || coalesce(v_description, 'none'),
+      format('changed the description of the %s Access Group from %s to %s.', v_name,
+             coalesce('"' || v_old.description || '"', 'none'), coalesce('"' || v_description || '"', 'none')));
+  end if;
+  if v_before <> v_after then
+    perform public._access_group_log(v_actor, v_id, v_name, 'group_rights_changed', v_before || ' → ' || v_after,
+      format('changed what the %s Access Group gives: %s → %s.', v_name, v_before, v_after));
+  end if;
+  return v_id;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.activity_booked_dates(p_items jsonb, p_exclude_series uuid DEFAULT NULL::uuid)
  RETURNS TABLE(item_date date, venue_id uuid, holder_id uuid, purpose text, starts_at timestamp with time zone, ends_at timestamp with time zone, applicant_name text, venue_name text)
  LANGUAGE sql
@@ -17540,8 +18505,10 @@ CREATE OR REPLACE FUNCTION public.activity_is_approver(p_employee_id uuid)
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-  select coalesce((select coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false)
-                   from public.employees e where e.id = p_employee_id), false);
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated (caller = other definers).
+  select exists (select 1 from public._access_held h
+                   where h.employee_id = p_employee_id and h.level = 'full'
+                     and h.right_key in ('hr', 'super_admin'));
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.activity_needs_hr(p_activity_type text, p_venue_id uuid, p_filer_id uuid DEFAULT NULL::uuid)
@@ -17673,7 +18640,8 @@ begin
     select e.id, v_me, 'BUG_REPORT_NOTE', 'Reply on a bug report',
            left(split_part(v_body, E'\n', 1), 140), p_report_id::text
     from employees e
-    where (e.is_super_admin or e.has_bug_report_access)
+    where exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full' and h.right_key in ('super_admin', 'bug_reports'))
       and not coalesce(e.is_deleted, false)
       and e.id <> v_me;
   else
@@ -17685,6 +18653,46 @@ begin
       and not coalesce(e.is_deleted, false);
   end if;
 
+  return v_id;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.add_company_form(p_name text, p_code text DEFAULT NULL::text, p_revision text DEFAULT NULL::text, p_department text DEFAULT NULL::text, p_file_path text DEFAULT NULL::text, p_file_name text DEFAULT NULL::text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_name text := btrim(coalesce(p_name, ''));
+  v_code text := nullif(btrim(p_code), '');
+  v_revision text := nullif(btrim(p_revision), '');
+  v_department text := nullif(btrim(p_department), '');
+  v_path text := nullif(btrim(p_file_path), '');
+  v_file text := nullif(btrim(p_file_name), '');
+  v_id uuid;
+begin
+  if v_actor is null or not public.company_form_is_keeper() then
+    raise exception 'Only HR and Super Admin can change the forms list.' using errcode = '42501';
+  end if;
+  if v_name = '' then
+    raise exception 'A form needs a name.' using errcode = '22023';
+  end if;
+  if (v_path is null) <> (v_file is null) then
+    raise exception 'The file did not upload properly. Pick it again.' using errcode = '22023';
+  end if;
+
+  insert into public.company_forms (name, code, revision, department, file_path, file_name, revision_since, created_by)
+  values (v_name, v_code, v_revision, v_department, v_path, v_file, now(), v_actor)
+  returning id into v_id;
+
+  perform public.company_form_log(
+    v_id, 'ADDED',
+    format('added the form “%s” (code %s, revision %s, department %s, file %s).',
+           v_name, coalesce(v_code, 'Not set'), coalesce(v_revision, 'Not set'),
+           coalesce(v_department, 'Not set'), coalesce(v_file, 'Not set')),
+    jsonb_build_object('name', v_name, 'code', v_code, 'revision', v_revision, 'department', v_department, 'file', v_file));
   return v_id;
 end;
 $function$
@@ -18203,6 +19211,30 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.auth_uid_is_hr()
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  return (select exists (select 1 from public._access_held h
+                    where h.employee_id = auth.uid() and h.level = 'full'
+                      and h.right_key = 'hr'));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.auth_uid_is_super_admin()
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select exists (select 1 from public._access_held h
+                  where h.employee_id = auth.uid() and h.level = 'full'
+                    and h.right_key = 'super_admin');
+$function$
+;
 CREATE OR REPLACE FUNCTION public.bug_report_trim(p_text text)
  RETURNS text
  LANGUAGE sql
@@ -18216,6 +19248,55 @@ AS $function$
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.calendar_entries(p_from date, p_to date, p_include_pending boolean DEFAULT false)
+ RETURNS TABLE(kind text, id uuid, group_id uuid, starts_at timestamp with time zone, ends_at timestamp with time zone, all_day boolean, manila_date date, employee jsonb, status text, hours numeric, venue text, title text, details jsonb)
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  select q.* from (
+    select r.* from public.calendar_record_entries(p_from, p_to, p_include_pending) r
+
+    union all
+
+    -- ---- GROUP_TASK_DUE: the Due Date of a Group Task the caller can open (#1840) ----
+    -- One all-day row on the Due Date's Manila day. On hold and cancelled tasks give none; a finished one
+    -- stays. `mine` says the caller is a member, the creator or the Evaluator: the screen holds the others
+    -- back behind a switch. Not the GROUP_TASK Activity type, which is a `MEETING` row filed by hand.
+    select
+      'GROUP_TASK_DUE'::text,
+      ct.id,
+      ct.id,
+      ct.due_date,
+      ct.due_date,
+      true,
+      (ct.due_date at time zone 'Asia/Manila')::date,
+      null::jsonb,
+      'APPROVED'::text,
+      null::numeric,
+      null::text,
+      ct.title,
+      jsonb_build_object(
+        'task_status', ct.status,
+        'mine', coalesce(ct.created_by = me.id, false)
+                or coalesce(ct.evaluator_id = me.id, false)
+                or ct.id in (select public.my_committee_task_ids()),
+        'members', coalesce((
+          select jsonb_agg(jsonb_build_object('id', e.id, 'name', e.name, 'department', e.department) order by e.name, e.id)
+            from public.employees e
+           where e.id in (select m.employee_id from public.committee_task_members m where m.committee_task_id = ct.id)
+        ), '[]'::jsonb)
+      )
+    from public.committee_tasks ct
+    cross join (select public.get_employee_id() as id) me
+    where me.id is not null
+      and ct.due_date is not null
+      and ct.status not in ('ON_HOLD', 'CANCELLED')
+      and (ct.due_date at time zone 'Asia/Manila')::date between p_from and p_to
+  ) q
+  order by q.manila_date, q.starts_at, q.id;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.calendar_record_entries(p_from date, p_to date, p_include_pending boolean DEFAULT false)
  RETURNS TABLE(kind text, id uuid, group_id uuid, starts_at timestamp with time zone, ends_at timestamp with time zone, all_day boolean, manila_date date, employee jsonb, status text, hours numeric, venue text, title text, details jsonb)
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
@@ -18231,13 +19312,11 @@ begin
     return;
   end if;
 
-  select coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false) or coalesce(e.can_manage_leaves, false),
-         coalesce(e.is_super_admin, false)
+  select coalesce(bool_or(h.right_key in ('hr', 'super_admin', 'leave_management')), false),
+         coalesce(bool_or(h.right_key = 'super_admin'), false)
     into v_hr, v_super
-    from public.employees e
-    where e.id = v_viewer;
-  v_hr := coalesce(v_hr, false);
-  v_super := coalesce(v_super, false);
+    from public._access_held h
+    where h.employee_id = v_viewer and h.level = 'full';
   v_pending := v_hr and coalesce(p_include_pending, false);
 
   return query
@@ -18471,111 +19550,174 @@ $function$
 ;
 CREATE OR REPLACE FUNCTION public.can_edit_sales_flows()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
-  SELECT can_edit_sales_flows FROM public.employees WHERE email = auth.jwt() ->> 'email';
+begin
+  return (select exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full'
+                      and h.right_key = 'flow_editor')
+      from public.employees e where e.email = auth.jwt() ->> 'email');
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.can_handle_retail_queue()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select exists (
-    select 1 from employees e
-    where e.id = get_employee_id()
-      and (e.is_super_admin or e.has_retail_access)
-  );
+begin
+  return (select exists (select 1 from public._access_held h
+                    where h.employee_id = public.get_employee_id() and h.level = 'full'
+                      and h.right_key in ('super_admin', 'retail')));
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.can_manage_activity_settings()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-  select coalesce(
-    (select coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false)
-       from public.employees e where e.id = public.get_employee_id()),
-    false
-  );
+begin
+  return (select exists (select 1 from public._access_held h
+                    where h.employee_id = public.get_employee_id() and h.level = 'full'
+                      and h.right_key in ('hr', 'super_admin')));
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.can_manage_group_tasks()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select coalesce(
-    (select e.is_head or e.is_hr or e.is_super_admin
-       from public.employees e
-      where e.id = public.get_employee_id()),
-    false
-  )
+begin
+  return (select coalesce(
+      (select e.is_head
+           or exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full'
+                      and h.right_key in ('hr', 'super_admin'))
+         from public.employees e
+        where e.id = public.get_employee_id() and e.is_deleted is not true),
+      false
+    ));
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.can_manage_leaves()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
-  SELECT can_manage_leaves FROM public.employees WHERE email = auth.jwt() ->> 'email';
+begin
+  return (select exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full'
+                      and h.right_key = 'leave_management')
+      from public.employees e where e.email = auth.jwt() ->> 'email');
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.can_manage_venues()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select coalesce(
-    (select coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false)
-       from public.employees e
-      where e.id = public.get_employee_id()),
-    false
-  );
+begin
+  return (select exists (select 1 from public._access_held h
+                    where h.employee_id = public.get_employee_id() and h.level = 'full'
+                      and h.right_key in ('hr', 'super_admin')));
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.can_read_bug_reports()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select exists (
-    select 1 from employees e
-    where e.id = get_employee_id()
-      and (e.is_super_admin or e.has_bug_report_access)
-  );
+begin
+  return (select exists (select 1 from public._access_held h
+                    where h.employee_id = public.get_employee_id() and h.level = 'full'
+                      and h.right_key in ('super_admin', 'bug_reports')));
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.can_read_purchase_request(p_request_id uuid)
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select not exists (
-      select 1 from purchase_requests r
-      where r.id = p_request_id and r.deleted_at is not null
-    )
-    and (
-      coalesce(is_super_admin(), false)
-      or is_purchase_request_member(p_request_id)
-      or public._is_request_approver(get_employee_id())
-      or (
-        has_purchasing_access()
-        and exists (
-          select 1 from purchase_requests r
-          where r.id = p_request_id and r.buyer_id is null
+begin
+  return (
+    select not exists (
+        select 1 from purchase_requests r
+        where r.id = p_request_id and r.deleted_at is not null
+      )
+      and (
+        coalesce(is_super_admin(), false)
+        or is_purchase_request_member(p_request_id)
+        or public._is_request_approver(get_employee_id())
+        or (
+          has_purchasing_access()
+          and exists (
+            select 1 from purchase_requests r
+            where r.id = p_request_id and r.buyer_id is null
+          )
+        )
+        or (
+          not coalesce(has_purchasing_access(), false)
+          and exists (select 1 from public._access_held h
+                       where h.employee_id = public.get_employee_id()
+                         and h.right_key = 'purchasing')
         )
       )
-    );
+  );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.can_register_sor()
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  return (select exists (select 1 from public._access_held h
+                    where h.employee_id = public.get_employee_id() and h.level = 'full'
+                      and h.right_key in ('sales', 'purchasing', 'hr', 'super_admin')));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.can_view_finance()
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  return (select exists (select 1 from public._access_held h
+                    where h.employee_id = public.get_employee_id()
+                      and h.right_key = 'finance'));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.can_view_purchasing()
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  return (select exists (select 1 from public._access_held h
+                    where h.employee_id = public.get_employee_id()
+                      and h.right_key = 'purchasing'));
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.cancel_activity_series_from(p_request_id uuid, p_reason text DEFAULT NULL::text)
@@ -18790,9 +19932,9 @@ begin
     raise exception 'Sign in to cancel an Activity.' using errcode = '42501';
   end if;
 
-  select coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false)
-    into v_is_hr from public.employees e where e.id = v_actor;
-  v_is_hr := coalesce(v_is_hr, false);
+  v_is_hr := exists (select 1 from public._access_held h
+                   where h.employee_id = v_actor and h.level = 'full'
+                     and h.right_key in ('hr', 'super_admin'));
 
   select * into v_req from public.meeting_requests where id = p_request_id for update;
   if not found then
@@ -20216,6 +21358,46 @@ begin
   return new;
 end $function$
 ;
+CREATE OR REPLACE FUNCTION public.company_form_file_is_current(p_name text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public', 'storage'
+AS $function$
+  select exists (
+    select 1 from public.company_forms f
+     where f.file_path = p_name and f.retired_at is null
+  );
+$function$
+;
+CREATE OR REPLACE FUNCTION public.company_form_is_keeper()
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select coalesce(public.is_hr(), false) or coalesce(public.is_super_admin(), false);
+$function$
+;
+CREATE OR REPLACE FUNCTION public.company_form_log(p_form_id uuid, p_action text, p_line text, p_changes jsonb)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_name text := coalesce((select e.name from public.employees e where e.id = v_actor), 'Someone');
+begin
+  insert into public.company_form_events (form_id, actor_id, action, line, changes)
+  values (p_form_id, v_actor, p_action, p_line, p_changes);
+
+  insert into public.system_audit_logs (author_id, type, entity_type, entity_id, content, metadata)
+  values (v_actor, 'SYSTEM', 'COMPANY_FORM', p_form_id::text, v_name || ' ' || p_line,
+          jsonb_build_object('action', p_action, 'changes', p_changes));
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.convert_task_to_group_task(p_task_id uuid, p_member_ids uuid[] DEFAULT '{}'::uuid[])
  RETURNS uuid
  LANGUAGE plpgsql
@@ -20255,7 +21437,9 @@ begin
 
   -- Reach: Super Admins and HR convert any task; a head only tasks they own, receive or that
   -- belong to their department.
-  if not (public.is_super_admin() or exists (select 1 from public.employees where id = v_me and is_hr)) then
+  if not exists (select 1 from public._access_held h
+                   where h.employee_id = v_me and h.level = 'full'
+                     and h.right_key in ('hr', 'super_admin')) then
     select department into v_my_dept from public.employees where id = v_me;
     select department into v_owner_dept from public.employees where id = v_task.logged_by;
     if v_task.logged_by is distinct from v_me
@@ -20433,7 +21617,8 @@ AS $function$
       where e.id = p_actor
         and not coalesce(e.is_deleted, false)
         and (
-          coalesce(e.is_super_admin, false)
+          exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full' and h.right_key = 'super_admin')
           or public._employee_has_purchasing_access(e.id)
           or m.created_by = e.id
           or m.sales_incharge_id = e.id
@@ -20448,7 +21633,8 @@ AS $function$
       where e.id = p_actor
         and not coalesce(e.is_deleted, false)
         and (
-          coalesce(e.is_super_admin, false)
+          exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full' and h.right_key = 'super_admin')
           or public._employee_has_purchasing_access(e.id)
           or public.sor_is_deal_team(o, e.id)
           or exists (select 1 from public.costing_signer_lists l where l.list_key = 'final_acquire' and l.employee_id = e.id)
@@ -24853,6 +26039,63 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.edit_company_form(p_form_id uuid, p_name text, p_code text DEFAULT NULL::text, p_revision text DEFAULT NULL::text, p_department text DEFAULT NULL::text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_form public.company_forms;
+  v_name text := btrim(coalesce(p_name, ''));
+  v_code text := nullif(btrim(p_code), '');
+  v_revision text := nullif(btrim(p_revision), '');
+  v_department text := nullif(btrim(p_department), '');
+  v_parts text[] := '{}';
+  v_changes jsonb := '{}'::jsonb;
+  r record;
+begin
+  if public.get_employee_id() is null or not public.company_form_is_keeper() then
+    raise exception 'Only HR and Super Admin can change the forms list.' using errcode = '42501';
+  end if;
+  select * into v_form from public.company_forms where id = p_form_id for update;
+  if not found or v_form.retired_at is not null then
+    raise exception 'This form is no longer on the list.' using errcode = '22023';
+  end if;
+  if v_name = '' then
+    raise exception 'A form needs a name.' using errcode = '22023';
+  end if;
+
+  for r in
+    select * from (values
+      (1, 'name', v_form.name, v_name),
+      (2, 'code', v_form.code, v_code),
+      (3, 'revision', v_form.revision, v_revision),
+      (4, 'department', v_form.department, v_department)
+    ) as t(place, field, was, is_now)
+    order by t.place
+  loop
+    if r.was is distinct from r.is_now then
+      v_parts := v_parts || format('%s “%s” → “%s”', r.field, coalesce(r.was, 'Not set'), coalesce(r.is_now, 'Not set'));
+      v_changes := v_changes || jsonb_build_object(r.field, jsonb_build_object('from', r.was, 'to', r.is_now));
+    end if;
+  end loop;
+  -- Saved with nothing changed: nothing happened, so no history line.
+  if cardinality(v_parts) = 0 then
+    return;
+  end if;
+
+  update public.company_forms
+     set name = v_name, code = v_code, revision = v_revision, department = v_department
+   where id = p_form_id;
+
+  perform public.company_form_log(
+    p_form_id, 'EDITED',
+    format('changed the form “%s”: %s.', v_form.name, array_to_string(v_parts, '; ')),
+    v_changes);
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.edit_meeting_request(p_request_id uuid, p_venue_id uuid, p_starts_at timestamp with time zone, p_ends_at timestamp with time zone, p_facilitator_id uuid, p_purpose text, p_guests text[] DEFAULT '{}'::text[], p_participant_ids uuid[] DEFAULT '{}'::uuid[], p_head_id uuid DEFAULT NULL::uuid, p_meeting_type text DEFAULT NULL::text, p_meeting_link text DEFAULT NULL::text, p_guest_emails text[] DEFAULT '{}'::text[], p_activity_type text DEFAULT NULL::text, p_days jsonb DEFAULT NULL::jsonb)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -25236,8 +26479,7 @@ BEGIN
     RETURN NEW;
   END IF;
 
-  -- OLD is the caller's own row, so its flags are the caller's.
-  v_privileged := (OLD.is_super_admin IS TRUE OR OLD.is_hr IS TRUE);
+  v_privileged := public.has_access('super_admin') OR public.has_access('hr');
   v_simulator  := (OLD.is_role_simulator IS TRUE);
 
   -- A leave function moving this person's balance (see below).
@@ -27248,7 +28490,9 @@ AS $function$
         or exists (
           select 1 from public.employees e
           where e.id = public.get_employee_id()
-            and (e.is_head or e.is_super_admin)
+            and (e.is_head or exists (select 1 from public._access_held h
+                   where h.employee_id = e.id and h.level = 'full'
+                     and h.right_key = 'super_admin'))
         )
       )
   )
@@ -27433,41 +28677,52 @@ begin
 end;
 $function$
 ;
-CREATE OR REPLACE FUNCTION public.has_finance_access()
+CREATE OR REPLACE FUNCTION public.has_access(p_right text, p_level text DEFAULT 'full'::text)
  RETURNS boolean
  LANGUAGE sql
  STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select public._employee_has_access(public.get_employee_id(), p_right, p_level);
+$function$
+;
+CREATE OR REPLACE FUNCTION public.has_finance_access()
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select exists (
-    select 1 from employees e
-    where e.id = get_employee_id()
-      and e.has_finance_flow
-      and not coalesce(e.is_deleted, false)
-  );
+begin
+  return (select exists (select 1 from public._access_held h
+                    where h.employee_id = public.get_employee_id() and h.level = 'full'
+                      and h.right_key = 'finance'));
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.has_logistics_access()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select exists (
-    select 1 from employees e
-    where e.id = get_employee_id()
-      and e.has_logistics_flow
-      and not coalesce(e.is_deleted, false)
-  );
+begin
+  return (select exists (select 1 from public._access_held h
+                    where h.employee_id = public.get_employee_id() and h.level = 'full'
+                      and h.right_key = 'logistics'));
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.has_purchasing_access()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select public._employee_has_purchasing_access(get_employee_id());
+begin
+  return (select exists (select 1 from public._access_held h
+                    where h.employee_id = public.get_employee_id() and h.level = 'full'
+                      and h.right_key = 'purchasing'));
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.hook_before_user_created(event jsonb)
@@ -27516,11 +28771,9 @@ AS $function$
   select public.get_employee_id() is not null
     and (
       (storage.foldername(p_name))[1] = public.get_employee_id()::text
-      or exists (
-        select 1 from public.employees e
-         where e.id = public.get_employee_id()
-           and (e.is_hr or e.is_super_admin or e.can_manage_leaves)
-      )
+      or exists (select 1 from public._access_held h
+                   where h.employee_id = public.get_employee_id() and h.level = 'full'
+                     and h.right_key in ('hr', 'super_admin', 'leave_management'))
     );
 $function$
 ;
@@ -27998,52 +29251,83 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.ipas_can_post()
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  return (select exists (
+      select 1 from employees e
+      where e.id = get_employee_id()
+        and not coalesce(e.is_deleted, false)
+        and (
+          exists (select 1 from _access_held h
+                   where h.employee_id = e.id
+                     and h.level = 'full'
+                     and h.right_key in ('purchasing', 'finance', 'logistics', 'super_admin'))
+          or exists (
+            select 1 from ipas_signer_lists l
+             where l.employee_id = e.id
+               and l.list_key not in ('payers', 'request_approvers')
+               and l.list_key not like 'transmittal\_%' escape '\'
+          )
+        )
+    ));
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.ipas_can_read()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select exists (
-    select 1 from employees e
-    where e.id = get_employee_id()
-      and not coalesce(e.is_deleted, false)
-      and (
-        coalesce(e.has_purchasing_flow, false)
-        or coalesce(e.has_finance_flow, false)
-        or coalesce(e.has_logistics_flow, false)
-        or coalesce(e.is_super_admin, false)
-        or exists (
-          select 1 from ipas_signer_lists l
-           where l.employee_id = e.id
-             and l.list_key not in ('payers', 'request_approvers')
-             and l.list_key not like 'transmittal\_%' escape '\'
+begin
+  return (select exists (
+      select 1 from employees e
+      where e.id = get_employee_id()
+        and not coalesce(e.is_deleted, false)
+        and (
+          exists (select 1 from _access_held h
+                   where h.employee_id = e.id
+                     and (h.right_key in ('purchasing', 'finance')
+                          or (h.level = 'full' and h.right_key in ('logistics', 'super_admin'))))
+          or exists (
+            select 1 from ipas_signer_lists l
+             where l.employee_id = e.id
+               and l.list_key not in ('payers', 'request_approvers')
+               and l.list_key not like 'transmittal\_%' escape '\'
+          )
         )
-      )
-  );
+    ));
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.ipas_can_read_bank_details()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select public._is_service_role() or exists (
-    select 1 from employees e
-    where e.id = get_employee_id()
-      and not coalesce(e.is_deleted, false)
-      and (
-        coalesce(e.has_purchasing_flow, false)
-        or coalesce(e.has_finance_flow, false)
-        or coalesce(e.is_super_admin, false)
-        or exists (
-          select 1 from ipas_signer_lists l
-          where l.employee_id = e.id
-            and l.list_key in ('s1_approved', 's3_approved')
+begin
+  return (select public._is_service_role() or exists (
+      select 1 from employees e
+      where e.id = get_employee_id()
+        and not coalesce(e.is_deleted, false)
+        and (
+          exists (select 1 from _access_held h
+                   where h.employee_id = e.id and h.level = 'full'
+                     and h.right_key in ('purchasing', 'finance', 'super_admin'))
+          or exists (
+            select 1 from ipas_signer_lists l
+            where l.employee_id = e.id
+              and l.list_key in ('s1_approved', 's3_approved')
+          )
         )
-      )
-  );
+    ));
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.ipas_can_set_markup()
@@ -29248,7 +30532,7 @@ begin
   if v_actor is null then
     raise exception 'ipas_record_odoo_copy: not signed in' using errcode = '42501';
   end if;
-  if not public.ipas_can_read() then
+  if not public.ipas_can_post() then
     raise exception 'ipas_record_odoo_copy: you can''t read IPAS' using errcode = '42501';
   end if;
 
@@ -32072,11 +33356,16 @@ $function$
 ;
 CREATE OR REPLACE FUNCTION public.is_hr()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
-  SELECT is_hr FROM public.employees WHERE email = auth.jwt() ->> 'email';
+begin
+  return (select exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full'
+                      and h.right_key = 'hr')
+      from public.employees e where e.email = auth.jwt() ->> 'email');
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.is_purchase_request_member(p_request_id uuid)
@@ -32112,11 +33401,16 @@ $function$
 ;
 CREATE OR REPLACE FUNCTION public.is_super_admin()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
-  SELECT is_super_admin FROM public.employees WHERE email = auth.jwt() ->> 'email';
+begin
+  return (select exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full'
+                      and h.right_key = 'super_admin')
+      from public.employees e where e.email = auth.jwt() ->> 'email');
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.lock_sales_flow(p_flow_id uuid, p_actor_id uuid, p_snapshot_data jsonb, p_note text DEFAULT NULL::text)
@@ -32689,10 +33983,14 @@ CREATE OR REPLACE FUNCTION public.memo_clean_pictures(p_pictures jsonb)
  SET search_path TO 'public', 'pg_temp'
 AS $function$
 declare
-  v_clean jsonb;
+  v_clean jsonb := '[]'::jsonb;
+  v_picture jsonb;
+  v_edit jsonb;
+  v_crop jsonb;
+  v_one jsonb;
 begin
   if p_pictures is null then
-    return '[]'::jsonb;
+    return v_clean;
   end if;
   if jsonb_typeof(p_pictures) <> 'array' then
     raise exception 'The pictures must be a list.' using errcode = '22023';
@@ -32700,21 +33998,45 @@ begin
   if jsonb_array_length(p_pictures) > 20 then
     raise exception 'A Memo can have at most 20 pictures.' using errcode = '22023';
   end if;
-  if exists (
-    select 1 from jsonb_array_elements(p_pictures) as x(picture)
-     where jsonb_typeof(x.picture) <> 'object' or btrim(coalesce(x.picture ->> 'path', '')) = ''
-  ) then
-    raise exception 'A picture is missing its file.' using errcode = '22023';
-  end if;
-  select coalesce(
-           jsonb_agg(
-             jsonb_build_object(
-               'path', x.picture ->> 'path',
-               'name', coalesce(nullif(btrim(x.picture ->> 'name'), ''), 'Picture')
-             ) order by x.place
-           ), '[]'::jsonb)
-    into v_clean
-    from jsonb_array_elements(p_pictures) with ordinality as x(picture, place);
+
+  for v_picture in select x.picture from jsonb_array_elements(p_pictures) with ordinality as x(picture, place) order by x.place loop
+    if jsonb_typeof(v_picture) <> 'object' or btrim(coalesce(v_picture ->> 'path', '')) = '' then
+      raise exception 'A picture is missing its file.' using errcode = '22023';
+    end if;
+    v_one := jsonb_build_object(
+      'path', v_picture ->> 'path',
+      'name', coalesce(nullif(btrim(v_picture ->> 'name'), ''), 'Picture')
+    );
+
+    v_edit := nullif(v_picture -> 'edit', 'null'::jsonb);
+    if v_edit is not null or btrim(coalesce(v_picture ->> 'source', '')) <> '' then
+      v_crop := v_edit -> 'crop';
+      if btrim(coalesce(v_picture ->> 'source', '')) = ''
+         or jsonb_typeof(v_edit) is distinct from 'object'
+         or jsonb_typeof(v_crop) is distinct from 'object'
+         or coalesce(v_edit ->> 'rotate', '') not in ('0', '90', '180', '270')
+         or jsonb_typeof(v_edit -> 'flipH') is distinct from 'boolean'
+         or jsonb_typeof(v_edit -> 'flipV') is distinct from 'boolean'
+         or jsonb_typeof(v_crop -> 'x') is distinct from 'number'
+         or jsonb_typeof(v_crop -> 'y') is distinct from 'number'
+         or jsonb_typeof(v_crop -> 'w') is distinct from 'number'
+         or jsonb_typeof(v_crop -> 'h') is distinct from 'number'
+      then
+        raise exception 'A picture''s edit is not complete.' using errcode = '22023';
+      end if;
+      v_one := v_one || jsonb_build_object(
+        'source', v_picture ->> 'source',
+        'edit', jsonb_build_object(
+          'rotate', (v_edit ->> 'rotate')::integer,
+          'flipH', v_edit -> 'flipH',
+          'flipV', v_edit -> 'flipV',
+          'crop', jsonb_build_object('x', v_crop -> 'x', 'y', v_crop -> 'y', 'w', v_crop -> 'w', 'h', v_crop -> 'h')
+        )
+      );
+    end if;
+
+    v_clean := v_clean || jsonb_build_array(v_one);
+  end loop;
   return v_clean;
 end;
 $function$
@@ -32738,7 +34060,21 @@ AS $function$
     and exists (
       select 1 from public.memo_versions v
        where v.pdf_path = p_name
-          or v.pictures @> jsonb_build_array(jsonb_build_object('path', p_name))
+          or (public.memo_is_poster() and v.pictures @> jsonb_build_array(jsonb_build_object('source', p_name)))
+          or (
+            v.pictures @> jsonb_build_array(jsonb_build_object('path', p_name))
+            -- Shown whole in an earlier Version, cropped in the current one: the whole picture closes to readers.
+            and (
+              public.memo_is_poster()
+              or not exists (
+                select 1
+                  from public.memos m
+                  join public.memo_versions now_shown on now_shown.memo_id = m.id and now_shown.version = m.current_version
+                 where m.id = v.memo_id
+                   and now_shown.pictures @> jsonb_build_array(jsonb_build_object('source', p_name))
+              )
+            )
+          )
     );
 $function$
 ;
@@ -32889,6 +34225,22 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.my_access()
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select coalesce(jsonb_object_agg(x.right_key, x.level), '{}'::jsonb)
+    from (
+      select h.right_key,
+             case when bool_or(h.level = 'full') then 'full' else 'view' end as level
+        from public._access_held h
+       where h.employee_id = public.get_employee_id()
+       group by h.right_key
+    ) x;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.my_activities_today()
  RETURNS TABLE(request_id uuid, day_id uuid, activity_type text, purpose text, meeting_type text, meeting_link text, starts_at timestamp with time zone, ends_at timestamp with time zone)
  LANGUAGE sql
@@ -32964,6 +34316,54 @@ AS $function$
     (select count(*) from mine where chat_key is null and not coalesce(is_read, false))
     + (select count(distinct chat_key) from mine where chat_key is not null and not coalesce(is_read, false))
   )::integer;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.new_company_form_revision(p_form_id uuid, p_revision text DEFAULT NULL::text, p_file_path text DEFAULT NULL::text, p_file_name text DEFAULT NULL::text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_form public.company_forms;
+  v_revision text := nullif(btrim(p_revision), '');
+  v_path text := nullif(btrim(p_file_path), '');
+  v_file text := nullif(btrim(p_file_name), '');
+begin
+  if v_actor is null or not public.company_form_is_keeper() then
+    raise exception 'Only HR and Super Admin can change the forms list.' using errcode = '42501';
+  end if;
+  select * into v_form from public.company_forms where id = p_form_id for update;
+  if not found or v_form.retired_at is not null then
+    raise exception 'This form is no longer on the list.' using errcode = '22023';
+  end if;
+  if (v_path is null) <> (v_file is null) then
+    raise exception 'The file did not upload properly. Pick it again.' using errcode = '22023';
+  end if;
+  if v_path is null and v_revision is null then
+    raise exception 'A new revision needs its file or its revision number.' using errcode = '22023';
+  end if;
+
+  -- A form that had neither a file nor a revision has nothing to keep.
+  if v_form.file_path is not null or v_form.revision is not null then
+    insert into public.company_form_revisions (form_id, code, revision, file_path, file_name, used_from, used_until, replaced_by)
+    values (p_form_id, v_form.code, v_form.revision, v_form.file_path, v_form.file_name, v_form.revision_since, now(), v_actor);
+  end if;
+
+  update public.company_forms
+     set revision = v_revision, file_path = v_path, file_name = v_file, revision_since = now()
+   where id = p_form_id;
+
+  perform public.company_form_log(
+    p_form_id, 'NEW_REVISION',
+    format('put up a new revision of “%s”: revision “%s” → “%s”; file “%s” → “%s”.',
+           v_form.name, coalesce(v_form.revision, 'Not set'), coalesce(v_revision, 'Not set'),
+           coalesce(v_form.file_name, 'Not set'), coalesce(v_file, 'Not set')),
+    jsonb_build_object(
+      'revision', jsonb_build_object('from', v_form.revision, 'to', v_revision),
+      'file', jsonb_build_object('from', v_form.file_name, 'to', v_file)));
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.oid_dist(oid, oid)
@@ -33793,7 +35193,6 @@ CREATE OR REPLACE FUNCTION public.prevent_privileged_flags_on_insert()
 AS $function$
 DECLARE
   v_caller_id                UUID;
-  v_caller_is_super_admin    BOOLEAN;
   v_caller_is_role_simulator BOOLEAN;
 BEGIN
   IF NEW.is_super_admin IS NOT TRUE
@@ -33811,14 +35210,13 @@ BEGIN
     RETURN NEW;
   END IF;
 
-  SELECT is_super_admin, is_role_simulator
-  INTO   v_caller_is_super_admin, v_caller_is_role_simulator
-  FROM   public.employees
-  WHERE  id = v_caller_id;
-
-  IF v_caller_is_super_admin IS TRUE THEN
+  IF public._employee_has_access(v_caller_id, 'super_admin') THEN
     RETURN NEW;
   END IF;
+
+  SELECT is_role_simulator INTO v_caller_is_role_simulator
+  FROM   public.employees
+  WHERE  id = v_caller_id;
 
   -- Role simulator access skips the update checks, so only a Super Admin may create it.
   IF NEW.is_role_simulator IS TRUE THEN
@@ -33867,12 +35265,20 @@ DECLARE
   v_caller_is_role_simulator BOOLEAN;
   v_is_privileged            BOOLEAN;
 BEGIN
+  -- The engine filling the switches from the Access Groups (#1831).
+  IF current_setting('access.engine', true) = 'on' THEN
+    RETURN NEW;
+  END IF;
+
   v_caller_id := public.get_employee_id();
 
-  SELECT is_super_admin, is_hr, can_manage_leaves, is_role_simulator
-  INTO   v_caller_is_super_admin, v_caller_is_hr, v_caller_can_manage_leaves, v_caller_is_role_simulator
+  SELECT is_role_simulator INTO v_caller_is_role_simulator
   FROM   public.employees
   WHERE  id = v_caller_id;
+
+  v_caller_is_super_admin    := public._employee_has_access(v_caller_id, 'super_admin');
+  v_caller_is_hr             := public._employee_has_access(v_caller_id, 'hr');
+  v_caller_can_manage_leaves := public._employee_has_access(v_caller_id, 'leave_management');
 
   v_is_privileged := (v_caller_is_super_admin IS TRUE OR v_caller_is_hr IS TRUE);
 
@@ -33922,67 +35328,26 @@ BEGIN
       USING ERRCODE = '42501';
   END IF;
 
+  -- Access switches are written by the engine only (#1831). Unchanged values
+  -- pass: the employee form sends them all. The staging role simulator keeps
+  -- switching their own.
+  IF v_caller_id IS NOT NULL
+     AND NOT (v_caller_is_role_simulator IS TRUE AND OLD.id = v_caller_id)
+     AND public._access_switches(NEW) IS DISTINCT FROM public._access_switches(OLD)
+  THEN
+    RAISE EXCEPTION
+      'Insufficient privileges: access is changed through Access Groups, not on the employee.'
+      USING ERRCODE = '42501';
+  END IF;
+
   IF v_caller_is_role_simulator IS TRUE THEN
     RETURN NEW;
   END IF;
 
-  -- The self-update allowlist lives in employees_self_update_allowlist() below.
+  -- The self-update allowlist lives in employees_self_update_allowlist().
 
-  IF NOT v_is_privileged THEN
-    IF NEW.is_super_admin IS DISTINCT FROM OLD.is_super_admin THEN
-      NEW.is_super_admin := OLD.is_super_admin;
-    END IF;
-    IF NEW.is_hr IS DISTINCT FROM OLD.is_hr THEN
-      NEW.is_hr := OLD.is_hr;
-    END IF;
-    IF NEW.is_head IS DISTINCT FROM OLD.is_head THEN
-      NEW.is_head := OLD.is_head;
-    END IF;
-  END IF;
-
-  IF NEW.is_super_admin = TRUE
-     AND OLD.is_super_admin = FALSE
-     AND NOT (v_caller_is_super_admin IS TRUE)
-  THEN
-    RAISE EXCEPTION
-      'Insufficient privileges: only a super-admin can grant super-admin status.'
-      USING ERRCODE = '42501';
-  END IF;
-
-  IF NEW.can_manage_leaves IS DISTINCT FROM OLD.can_manage_leaves
-     AND NOT (v_caller_is_super_admin IS TRUE)
-  THEN
-    RAISE EXCEPTION
-      'Insufficient privileges: only a super-admin can change leave-management access.'
-      USING ERRCODE = '42501';
-  END IF;
-
-  IF NEW.can_edit_sales_flows IS DISTINCT FROM OLD.can_edit_sales_flows
-     AND NOT (v_caller_is_super_admin IS TRUE)
-  THEN
-    RAISE EXCEPTION
-      'Insufficient privileges: only a super-admin can change Flow editor access.'
-      USING ERRCODE = '42501';
-  END IF;
-
-  -- Purchasing and Finance access (#242). Only a Super Admin or HR grants
-  -- them, and HR cannot grant themselves (a Super Admin may). A caller with no
-  -- employee row is the service role or a migration, and is trusted.
-  IF v_caller_id IS NOT NULL
-     AND (
-       NOT v_is_privileged
-       OR (OLD.id = v_caller_id AND NOT (v_caller_is_super_admin IS TRUE))
-     )
-  THEN
-    IF NEW.has_purchasing_flow IS DISTINCT FROM OLD.has_purchasing_flow THEN
-      NEW.has_purchasing_flow := OLD.has_purchasing_flow;
-    END IF;
-    IF NEW.has_finance_flow IS DISTINCT FROM OLD.has_finance_flow THEN
-      NEW.has_finance_flow := OLD.has_finance_flow;
-    END IF;
-    IF NEW.has_logistics_flow IS DISTINCT FROM OLD.has_logistics_flow THEN
-      NEW.has_logistics_flow := OLD.has_logistics_flow;
-    END IF;
+  IF NOT v_is_privileged AND NEW.is_head IS DISTINCT FROM OLD.is_head THEN
+    NEW.is_head := OLD.is_head;
   END IF;
 
   -- Call sign (#247). Only HR and Super Admins set one, their own included.
@@ -34069,7 +35434,9 @@ AS $function$
        or exists (
          with me as (
            select e.id,
-                  (coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false) or coalesce(e.can_manage_leaves, false)) as wide
+                  exists (select 1 from public._access_held h
+                   where h.employee_id = e.id and h.level = 'full'
+                     and h.right_key in ('hr', 'super_admin', 'leave_management')) as wide
              from public.employees e
             where e.id = public.get_employee_id()
          ),
@@ -34104,8 +35471,9 @@ CREATE OR REPLACE FUNCTION public.protect_task_verification()
 AS $function$BEGIN
   IF OLD.hr_verified IS DISTINCT FROM NEW.hr_verified THEN
     IF NOT EXISTS (
-      SELECT 1 FROM public.employees
-      WHERE email = (auth.jwt() ->> 'email') AND (is_hr = true OR is_super_admin = true)
+      SELECT 1 FROM public.employees e
+      JOIN public._access_held h ON h.employee_id = e.id
+      WHERE e.email = (auth.jwt() ->> 'email') AND h.level = 'full' AND h.right_key IN ('hr', 'super_admin')
     ) THEN
       RAISE EXCEPTION 'UNAUTHORIZED: Only HR or Super Administrators can modify the verification status of a task.';
     END IF;
@@ -36293,8 +37661,8 @@ CREATE OR REPLACE FUNCTION public.purchasing_dashboard_rows()
 AS $function$
   with gate as (
     select (
-      coalesce(public.has_purchasing_access(), false)
-      or coalesce(public.has_finance_access(), false)
+      coalesce(public.can_view_purchasing(), false)
+      or coalesce(public.can_view_finance(), false)
       or coalesce(public.is_super_admin(), false)
     ) as ok
   ),
@@ -38206,6 +39574,36 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.retire_company_form(p_form_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_form public.company_forms;
+begin
+  if v_actor is null or not public.company_form_is_keeper() then
+    raise exception 'Only HR and Super Admin can change the forms list.' using errcode = '42501';
+  end if;
+  select * into v_form from public.company_forms where id = p_form_id for update;
+  if not found or v_form.retired_at is not null then
+    raise exception 'This form is no longer on the list.' using errcode = '22023';
+  end if;
+  if v_form.print_key is not null then
+    raise exception 'The app prints this form, so it cannot be retired.' using errcode = '22023';
+  end if;
+
+  update public.company_forms set retired_at = now(), retired_by = v_actor where id = p_form_id;
+
+  perform public.company_form_log(
+    p_form_id, 'RETIRED',
+    format('retired the form “%s”.', v_form.name),
+    jsonb_build_object('code', v_form.code, 'revision', v_form.revision));
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.sales_opportunities_broadcast_change()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -38550,7 +39948,9 @@ begin
   end if;
   select * into v_me from public.employees where id = v_actor;
   if not (v_req.applicant_id = v_actor or v_req.facilitator_id = v_actor
-          or coalesce(v_me.is_hr, false) or coalesce(v_me.is_super_admin, false)
+          or exists (select 1 from public._access_held h
+                   where h.employee_id = v_actor and h.level = 'full'
+                     and h.right_key in ('hr', 'super_admin'))
           or exists (select 1 from public.meeting_request_participants mp
                       where mp.request_id = p_request_id and mp.employee_id = v_actor)) then
     raise exception 'Only the person who filed this Activity, its Lead, its Participants, HR or a Super Admin can set its Status.'
@@ -38653,7 +40053,9 @@ declare
   v_word public.activity_status_words%rowtype;
 begin
   select * into v_me from public.employees where id = v_actor;
-  if v_actor is null or not (coalesce(v_me.is_hr, false) or coalesce(v_me.is_super_admin, false)) then
+  if v_actor is null or not exists (select 1 from public._access_held h
+                   where h.employee_id = v_actor and h.level = 'full'
+                     and h.right_key in ('hr', 'super_admin')) then
     raise exception 'Only HR or a Super Admin can tidy the list of Activity Statuses.' using errcode = '42501';
   end if;
   select * into v_word from public.activity_status_words where id = p_word_id for update;
@@ -39204,7 +40606,7 @@ AS $function$
     from public.sales_opportunities o
    where o.id = any(p_opportunity_ids)
      and o.date_of_award is not null
-     and (coalesce(public.has_purchasing_access(), false) or coalesce(public.is_super_admin(), false));
+     and (coalesce(public.can_view_purchasing(), false) or coalesce(public.is_super_admin(), false));
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.sor_award_notice_recipients(p_opportunity_id uuid)
@@ -39248,10 +40650,12 @@ $function$
 ;
 CREATE OR REPLACE FUNCTION public.sor_can_edit_opportunity(p_opportunity_id uuid)
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
+begin
+  return (
   select exists (
     select 1 from public.sales_opportunities o
     where o.id = p_opportunity_id
@@ -39264,7 +40668,8 @@ AS $function$
         or exists (
           select 1 from public.employees e
           where e.id = public.get_employee_id()
-            and (e.is_head or e.is_super_admin)
+            and (e.is_head or exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full' and h.right_key = 'super_admin'))
         )
         or (
           public.sor_always_edits(o, public.get_employee_id())
@@ -39275,6 +40680,8 @@ AS $function$
         )
       )
   )
+  );
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.sor_can_view_journey(p_opportunity_id uuid)
@@ -39640,8 +41047,8 @@ AS $function$
        and o.id = any (coalesce(p_opportunity_ids, '{}'::uuid[]))
        and not o.is_deleted
        and (
-         coalesce(public.has_purchasing_access(), false)
-         or coalesce(public.has_finance_access(), false)
+         coalesce(public.can_view_purchasing(), false)
+         or coalesce(public.can_view_finance(), false)
          or coalesce(public.is_super_admin(), false)
          or coalesce(public.sor_access_level(o.id), 'none') <> 'none'
        )
@@ -40892,7 +42299,8 @@ AS $function$
     -- Only someone who could post here may ask who a Mention would open for.
     and public.sor_access_level(p_opportunity_id) in ('full', 'participant')
     and coalesce(e.is_deleted, false) = false
-    and not coalesce(e.is_super_admin, false)
+    and not exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full' and h.right_key = 'super_admin')
     -- Already reaches this Stage as Deal Team / Always sees. Someone on the
     -- Deal Team shut out of a Restricted Stage does not, so a Mention opens it.
     -- sor_is_deal_team is NULL, not false, when some Deal Team columns are empty.
@@ -41409,7 +42817,8 @@ begin
     return new;
   end if;
 
-  select (e.is_head or e.is_super_admin)
+  select (e.is_head or exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full' and h.right_key = 'super_admin'))
     into is_manager
     from public.employees e
    where e.id = actor;
@@ -42895,8 +44304,8 @@ AS $function$
   with allowed as (
     select public.sor_access_level(p_opportunity_id) in ('full', 'participant') as ok
   )
-  select e.id from public.employees e, allowed
-  where allowed.ok and e.is_super_admin
+  select h.employee_id from public._access_held h, allowed
+  where allowed.ok and h.level = 'full' and h.right_key = 'super_admin'
 
   union
 
@@ -43081,7 +44490,8 @@ begin
   select e.id, v_reporter, 'BUG_REPORT_SUBMITTED', 'New bug report',
          left(split_part(v_description, E'\n', 1), 140), v_id::text
   from employees e
-  where (e.is_super_admin or e.has_bug_report_access)
+  where exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full' and h.right_key in ('super_admin', 'bug_reports'))
     and not coalesce(e.is_deleted, false)
     and e.id <> v_reporter;
 
@@ -43349,9 +44759,7 @@ begin
     return new;
   end if;
   v_me := public.get_employee_id();
-  select coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false) or coalesce(e.can_manage_leaves, false)
-    into v_wide
-    from public.employees e where e.id = v_me;
+  v_wide := public.is_hr() or public.is_super_admin() or public.can_manage_leaves();
 
   -- The employee's copy: their own file, or (HR filing for them) the employee's file.
   if new.employee_signature_version is not null
@@ -43396,8 +44804,7 @@ begin
   if v_me is null or old.employee_id is distinct from v_me then
     return new;
   end if;
-  if exists (select 1 from public.employees e
-             where e.id = v_me and (e.is_hr or e.is_super_admin or e.can_manage_leaves)) then
+  if public.is_hr() or public.is_super_admin() or public.can_manage_leaves() then
     return new;
   end if;
   if old.leave_group_id is null then
@@ -43589,6 +44996,24 @@ begin
 
   return jsonb_build_object('id', v_id, 'transmittal_id', p_transmittal_id);
 end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.transmittal_can_post(p_transmittal_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select public.ipas_can_post()
+    or public.transmittal_on_list('transmittal_warehouse')
+    or public.transmittal_on_list('transmittal_technical')
+    or public.transmittal_on_list('transmittal_logistics')
+    or public.transmittal_on_list('transmittal_check_by')
+    or exists (
+      select 1 from public.transmittals t
+       where t.id = p_transmittal_id
+         and t.prepared_by = public.get_employee_id()
+    );
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.transmittal_can_prepare()
@@ -45490,7 +46915,8 @@ begin
     raise exception 'Not signed in.';
   end if;
   select * into v_actor_row from employees where id = v_actor;
-  v_is_super := coalesce(v_actor_row.is_super_admin, false);
+  v_is_super := exists (select 1 from public._access_held h
+                    where h.employee_id = v_actor and h.level = 'full' and h.right_key = 'super_admin');
 
   select * into v_target from flow_snapshots where id = p_target_snapshot_id;
   if not found then
@@ -46523,6 +47949,13 @@ end $function$
 -- Triggers
 -- ============================================================
 
+CREATE TRIGGER access_group_members_changed AFTER INSERT OR DELETE ON public.access_group_members FOR EACH ROW EXECUTE FUNCTION _access_member_changed();
+CREATE TRIGGER access_group_members_stamp AFTER INSERT OR DELETE ON public.access_group_members FOR EACH ROW EXECUTE FUNCTION _access_member_stamp();
+CREATE TRIGGER access_group_members_super_admin_left AFTER DELETE ON public.access_group_members FOR EACH ROW EXECUTE FUNCTION _access_super_admin_guard();
+CREATE TRIGGER access_group_right_level BEFORE INSERT OR UPDATE ON public.access_group_rights FOR EACH ROW EXECUTE FUNCTION _access_group_right_level();
+CREATE TRIGGER access_group_rights_changed AFTER INSERT OR DELETE OR UPDATE ON public.access_group_rights FOR EACH ROW EXECUTE FUNCTION _access_group_rights_changed();
+CREATE TRIGGER access_group_rights_stamp AFTER INSERT OR DELETE OR UPDATE ON public.access_group_rights FOR EACH ROW EXECUTE FUNCTION _access_group_rights_stamp();
+CREATE TRIGGER access_group_rights_super_admin_left AFTER DELETE OR UPDATE ON public.access_group_rights FOR EACH ROW EXECUTE FUNCTION _access_super_admin_guard();
 CREATE TRIGGER activity_general_settings_touch BEFORE UPDATE ON public.activity_general_settings FOR EACH ROW EXECUTE FUNCTION activity_general_settings_touch();
 CREATE TRIGGER trg_activity_templates_touch BEFORE UPDATE ON public.activity_templates FOR EACH ROW EXECUTE FUNCTION activity_templates_touch();
 CREATE TRIGGER activity_type_settings_guard BEFORE UPDATE ON public.activity_type_settings FOR EACH ROW EXECUTE FUNCTION activity_type_settings_guard();
@@ -46633,6 +48066,9 @@ CREATE TRIGGER costing_tender_line_product_guard BEFORE UPDATE OF odoo_product_i
 CREATE TRIGGER costing_tender_line_removal_guard BEFORE DELETE ON public.costing_tender_lines FOR EACH ROW EXECUTE FUNCTION costing_tender_line_removal_guard();
 CREATE TRIGGER costing_tender_lines_bid_approval_observe AFTER INSERT OR DELETE ON public.costing_tender_lines FOR EACH ROW EXECUTE FUNCTION _approval_bid_observe();
 CREATE TRIGGER costing_tender_lines_cleanup BEFORE DELETE ON public.costing_tender_lines FOR EACH ROW EXECUTE FUNCTION costing_tender_lines_cleanup();
+CREATE TRIGGER access_copy_switches_on_insert AFTER INSERT ON public.employees FOR EACH ROW EXECUTE FUNCTION _access_copy_switches();
+CREATE TRIGGER access_copy_switches_on_update AFTER UPDATE ON public.employees FOR EACH ROW WHEN ((((((((((((old.has_sales_flow IS DISTINCT FROM new.has_sales_flow) OR (old.has_retail_access IS DISTINCT FROM new.has_retail_access)) OR (old.has_bug_report_access IS DISTINCT FROM new.has_bug_report_access)) OR (old.has_purchasing_flow IS DISTINCT FROM new.has_purchasing_flow)) OR (old.has_finance_flow IS DISTINCT FROM new.has_finance_flow)) OR (old.has_logistics_flow IS DISTINCT FROM new.has_logistics_flow)) OR (old.has_task_flow IS DISTINCT FROM new.has_task_flow)) OR (old.can_manage_leaves IS DISTINCT FROM new.can_manage_leaves)) OR (old.can_edit_sales_flows IS DISTINCT FROM new.can_edit_sales_flows)) OR (old.is_hr IS DISTINCT FROM new.is_hr)) OR (old.is_super_admin IS DISTINCT FROM new.is_super_admin))) EXECUTE FUNCTION _access_copy_switches();
+CREATE TRIGGER access_employee_deleted_super_admin_left AFTER UPDATE ON public.employees FOR EACH ROW WHEN (((new.is_deleted IS TRUE) AND (old.is_deleted IS NOT TRUE))) EXECUTE FUNCTION _access_super_admin_guard();
 CREATE TRIGGER employees_signature_path_guard BEFORE INSERT OR UPDATE OF signature_path ON public.employees FOR EACH ROW EXECUTE FUNCTION employees_signature_path_guard();
 CREATE TRIGGER purchase_request_access_changed AFTER UPDATE OF has_purchasing_flow, is_deleted ON public.employees FOR EACH ROW WHEN (((old.has_purchasing_flow IS DISTINCT FROM new.has_purchasing_flow) OR (old.is_deleted IS DISTINCT FROM new.is_deleted))) EXECUTE FUNCTION _purchase_request_purchasing_access_changed();
 CREATE TRIGGER purchase_request_access_granted_on_insert AFTER INSERT ON public.employees FOR EACH ROW EXECUTE FUNCTION _purchase_request_purchasing_access_changed();
@@ -46857,3 +48293,11 @@ CREATE TRIGGER undertime_requests_time_off_guard BEFORE INSERT OR UPDATE ON publ
 -- Views
 -- ============================================================
 
+create or replace view public."_access_held" as
+SELECT m.employee_id,
+    r.right_key,
+    r.level
+   FROM ((access_group_members m
+     JOIN access_group_rights r ON ((r.group_id = m.group_id)))
+     JOIN employees e ON ((e.id = m.employee_id)))
+  WHERE (e.is_deleted IS NOT TRUE);

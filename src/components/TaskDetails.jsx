@@ -152,15 +152,11 @@ export default function TaskDetails({
   }, [isOpen, activeTask, user])
 
   // Role Checks
-  const isHr =
-    user?.is_hr === true ||
-    user?.isHr === true ||
-    user?.is_super_admin === true ||
-    user?.isSuperAdmin === true
-  const isHead = user?.is_head === true || user?.isHead === true
+  const access = getPermissionContext(user);
+  const isHr = access.isHr || access.isSuperAdmin;
+  const isHead = access.isHead
   const isManagement = isHr || isHead
-  const isSuperAdmin =
-    user?.is_super_admin === true || user?.isSuperAdmin === true
+  const isSuperAdmin = access.isSuperAdmin;
 
   // A task on hold or cancelled is a frozen record: it opens for reading
   // (including its chat) but nothing on it can move — no edits, no

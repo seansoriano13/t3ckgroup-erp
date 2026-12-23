@@ -2,21 +2,13 @@ import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { parseManilaDate } from '@/lib/manilaDate.js';
-import { activityTypeOf, styleOf } from './entryKinds.jsx';
-import { formatEntryTime } from './entryFormat.js';
+import { activityTypeOf, kindOf, styleOf } from './entryKinds.jsx';
 import { monthWeeks } from './monthWeeks.js';
-import { shortName } from './entrySpan.js';
 import { KindDot, SeriesMark } from './calendarParts.jsx';
 import { StatusTag } from './ActivityStatus.jsx';
+import { dueTextClass } from './dueDate.js';
 
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-
-const lineText = (e) => {
-  const who = shortName(e.employee?.name);
-  if (e.kind === 'MEETING' || e.kind === 'SOR_DATE') return e.title;
-  if (e.kind === 'UNDERTIME' || e.kind === 'OVERTIME') return `${who} ${e.kind === 'UNDERTIME' ? 'undertime' : 'overtime'}`;
-  return `${who} · ${styleOf(e)?.label ?? ''}`;
-};
 
 const dayName = (ymd) => format(parseManilaDate(ymd), 'EEE, MMM d');
 
@@ -99,13 +91,13 @@ export default function CalendarAgenda({ anchor, entries, onOpenEntry, todayYmd,
                   <Button
                     variant="ghost"
                     onClick={() => onOpenEntry(e)}
-                    className={cn('h-auto w-full justify-start gap-2 px-3 py-2 text-left', e.status === 'PENDING' && 'italic text-muted-foreground')}
+                    className={cn('h-auto w-full justify-start gap-2 px-3 py-2 text-left', e.status === 'PENDING' && 'italic text-muted-foreground', dueTextClass(e))}
                   >
                     <KindDot kind={e.kind} entry={e} />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium">{lineText(e)}</span>
+                      <span className="block truncate text-sm font-medium">{kindOf(e.kind).lineText(e)}</span>
                       <span className="block truncate text-xs text-muted-foreground">
-                        {styleOf(e)?.label} · {formatEntryTime(e)}
+                        {styleOf(e)?.label} · {kindOf(e.kind).when(e)}
                       </span>
                     </span>
                     {e.kind === 'MEETING' && <StatusTag status={e.details?.activity_status} className="max-w-[40%]" />}

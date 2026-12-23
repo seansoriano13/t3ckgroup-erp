@@ -40,7 +40,7 @@ import { isArchivedSor } from "../../utils/archivedSors";
 import ArchivedOpportunitiesView from "../../components/sor/ArchivedOpportunitiesView";
 import DeletedOpportunitiesView from "../../components/sor/DeletedOpportunitiesView";
 import { useMySorWork } from "../../components/sor/useMySorWork";
-import { canReadSorRegister, getPermissionContext } from "../../utils/permissions";
+import { canReadSorRegister, canRegisterSor, getPermissionContext } from "../../utils/permissions";
 import { opportunityService } from "../../services/opportunityService";
 import { employeeService } from "../../services/employeeService";
 import { useAuth } from "../../context/AuthContext";
@@ -222,8 +222,9 @@ export default function OpportunitiesPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
+  const access = getPermissionContext(user);
   const isPrivileged =
-    user?.is_head || user?.isHead || user?.is_hr || user?.isHr || user?.isSuperAdmin;
+    access.isHead || access.isHr || access.isSuperAdmin;
 
   const [search, setSearch] = useState("");
   // The Dashboard drill-downs link here as `/sors?employee=<id>&status=<stage>` (or `?scope=mine`), so the filter
@@ -254,7 +255,8 @@ export default function OpportunitiesPage() {
   // Who can read the register itself (`sor_read`). Everyone else, someone
   // called into an SOR from another team, gets only My work: the register's
   // list would come back empty for them.
-  const hasRegister = canReadSorRegister(getPermissionContext(user));
+  const hasRegister = canReadSorRegister(access);
+  const canRegister = canRegisterSor(access);
   const [chosenView, setView] = useState(() => {
     if (searchParams.get(SCOPE_PARAM) === "mine" || isLegacyMineLink(searchParams)) return "mine";
     if (searchParams.get("employee")) return "list";
@@ -355,7 +357,7 @@ export default function OpportunitiesPage() {
     queryFn: () => employeeService.getAllEmployees(),
   });
 
-  const isSuperAdmin = !!(user?.is_super_admin || user?.isSuperAdmin);
+  const { isSuperAdmin } = access;
 
   // Every Lead Source, active or not (SA10): a source switched off still
   // names the SORs that carry it, and still filters them.
@@ -944,10 +946,12 @@ export default function OpportunitiesPage() {
           hasRegister && (
             <>
               <SorsViewTabs view={view} onChange={changeView} />
-              <Button onClick={() => setFormOpen(true)}>
-                <Plus size={16} strokeWidth={2.5} />
-                Register SOR
-              </Button>
+              {canRegister && (
+                <Button onClick={() => setFormOpen(true)}>
+                  <Plus size={16} strokeWidth={2.5} />
+                  Register SOR
+                </Button>
+              )}
             </>
           )
         }
@@ -1021,9 +1025,11 @@ export default function OpportunitiesPage() {
                 : "No SORs match these filters"
             }
             description={
-              opportunities.length === 0
-                ? "Register a lead to claim ownership of it."
-                : "A search or filter is hiding every opportunity."
+              opportunities.length > 0
+                ? "A search or filter is hiding every opportunity."
+                : canRegister
+                  ? "Register a lead to claim ownership of it."
+                  : undefined
             }
             action={
               opportunities.length > 0 ? (
@@ -1238,7 +1244,7 @@ export default function OpportunitiesPage() {
       </PageShell>
 
       <OpportunityFormModal
-        isOpen={formOpen}
+        isOpen={formOpen && canRegister}
         onClose={() => setFormOpen(false)}
         onSubmit={(payload) => createMutation.mutate(payload)}
         isPending={createMutation.isPending}

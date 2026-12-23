@@ -23,7 +23,8 @@ import EntryDetail from '@/components/calendar/EntryDetail';
 import { KindKey, LayoutSwitch, NavArrows } from '@/components/calendar/calendarParts.jsx';
 import CalendarFilters from '@/components/calendar/CalendarFilters';
 import { NO_PEOPLE, filterByPeople, peopleOptions, selectedIds } from '@/components/calendar/peopleFilter.js';
-import { DEFAULT_LAYERS, visibleEntries } from '@/components/calendar/entryKinds.jsx';
+import { DEFAULT_LAYERS, layersFor, visibleEntries } from '@/components/calendar/entryKinds.jsx';
+import { isDueDate, isRestDueDate } from '@/components/calendar/dueDate.js';
 import { withSpan } from '@/components/calendar/entrySpan.js';
 import { GANTT_WEEKS, ganttDays, layoutRange, layoutTitle, parseCalendarParams, shiftDate } from '@/components/calendar/calendarNav.js';
 import { useCalendarLayers } from '@/components/calendar/useCalendarLayers';
@@ -112,6 +113,8 @@ export default function Calendar({ presetLayers = null, onWithdraw = null, onPic
   const [activityTypes, setActivityTypes] = useState([]);
   const toggleActivityType = (key) => setActivityTypes((cur) => (cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key]));
   const [people, setPeople] = useState(NO_PEOPLE);
+  // Due Dates of Group Tasks the viewer is not on stay back until asked for.
+  const [showRest, setShowRest] = useState(false);
   const todayYmd = manilaToday();
 
   const { data: venues = [] } = useQuery({
@@ -125,14 +128,20 @@ export default function Calendar({ presetLayers = null, onWithdraw = null, onPic
   const { data, isLoading, error, refetch } = useCalendarEntries({ from, to, includePending });
 
   const all = data ?? [];
-  const options = peopleOptions(all);
-  const entries = filterByPeople(visibleEntries(all, layers, activityTypes), selectedIds(people, options, user?.id));
+  const offered = showRest ? all : all.filter((e) => !isRestDueDate(e));
+  // With the layer off, a task's members are not people to pick from.
+  const options = peopleOptions(layers.dueDates ? offered : offered.filter((e) => !isDueDate(e)));
+  const entries = filterByPeople(visibleEntries(offered, layers, activityTypes), selectedIds(people, options, user?.id));
+  // The switch shows only when it would change something, and stays while on so it can be turned off.
+  const canShowRest = Boolean(layers.dueDates) && (showRest || all.some(isRestDueDate));
   const baseline = { ...DEFAULT_LAYERS, ...presetLayers };
+  const offeredLayers = layersFor(presetLayers);
   const clearAllFilters = () => {
     Object.keys(baseline).forEach((key) => Boolean(layers[key]) !== Boolean(baseline[key]) && toggleLayer(key));
     setActivityTypes([]);
     setPeople(NO_PEOPLE);
     setShowPending(false);
+    setShowRest(false);
   };
   // The open entry is the address's `?entry=<kind>:<id>`: opening writes it (a new
   // history step, or a replace when another entry is already open), closing clears it.
@@ -229,8 +238,9 @@ export default function Calendar({ presetLayers = null, onWithdraw = null, onPic
         <CalendarFilters
           layers={layers}
           baseline={baseline}
+          offeredLayers={offeredLayers}
           toggleLayer={toggleLayer}
-          all={all}
+          all={offered}
           activityTypes={activityTypes}
           toggleActivityType={toggleActivityType}
           clearActivityTypes={() => setActivityTypes([])}
@@ -241,6 +251,9 @@ export default function Calendar({ presetLayers = null, onWithdraw = null, onPic
           canSeePending={canSeePending}
           showPending={showPending}
           setShowPending={setShowPending}
+          canShowRest={canShowRest}
+          showRest={showRest}
+          setShowRest={setShowRest}
           onClearAll={clearAllFilters}
         />
         {!gantt && !fullScreen && !phone && (
@@ -330,7 +343,7 @@ export default function Calendar({ presetLayers = null, onWithdraw = null, onPic
           {toolbar}
           {entryMissing && <p className="text-sm text-muted-foreground" role="status">Not found. This entry is no longer on the Calendar.</p>}
           {body}
-          <KindKey />
+          <KindKey offered={offeredLayers} />
         </div>
       ) : (
         <section className={cn('flex min-w-0 flex-col gap-4', fill && 'min-h-0 flex-1')}>
@@ -338,7 +351,7 @@ export default function Calendar({ presetLayers = null, onWithdraw = null, onPic
           {entryMissing && <p className="text-sm text-muted-foreground" role="status">Not found. This entry is no longer on the Calendar.</p>}
           {ganttHidden && <p className="text-sm text-muted-foreground">Gantt needs a wider screen.</p>}
           {body}
-          <KindKey />
+          <KindKey offered={offeredLayers} />
         </section>
       )}
       <EntryDetail entry={selected} onClose={closeEntry} entries={entries} viewerId={user?.id} onWithdraw={onWithdraw} />

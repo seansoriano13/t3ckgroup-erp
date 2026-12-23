@@ -1,20 +1,44 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ImageOff, ImagePlus, Trash2 } from "lucide-react";
+import { Crop, ImageOff, ImagePlus, Trash2 } from "lucide-react";
+import toast from "react-hot-toast";
 import { DragGrip, SortableStageList, SortableStageRow } from "@/components/flow-canvas/SortableStageList";
+import PictureEditor from "@/components/memos/PictureEditor";
 import { Button } from "@/components/ui/button";
 import { FileInput } from "@/components/ui/FileInput";
 import { Image } from "@/components/ui/image";
 import { cn } from "@/lib/utils";
 import { MEMO_MAX_PICTURES, MEMO_PICTURE_ACCEPT, memoService } from "@/services/memoService";
 
+/** The editor for one picture, on its untouched original: the picked file, or the one the Memo keeps. */
+function EditPicture({ picture, onApply, onClose }) {
+  const local = picture.original ?? (picture.edit ? null : picture.file) ?? null;
+  const path = local ? null : (picture.source ?? picture.path);
+  const { data, isError } = useQuery({
+    queryKey: ["memoPictureOriginal", path],
+    queryFn: () => memoService.documentBlob(path),
+    enabled: !!path,
+    staleTime: Infinity,
+  });
+  useEffect(() => {
+    if (!isError) return;
+    toast.error("This picture could not be opened. Try again.");
+    onClose();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isError]);
+  const blob = local ?? data;
+  return blob ? <PictureEditor blob={blob} name={picture.name} edit={picture.edit} onApply={onApply} onClose={onClose} /> : null;
+}
+
 /**
- * The pictures half of the Memo form: add several, drag to reorder, replace or remove each one. `pictures` is
+ * The pictures half of the Memo form: add several, drag to reorder, crop and turn, replace or remove each one. `pictures` is
  * what useMemoPictures returns.
  */
 export default function MemoPicturesField({ pictures, disabled }) {
   const { items } = pictures;
   const [over, setOver] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+  const editing = items.find((p) => p.id === editingId);
   const stored = items.filter((p) => p.path);
   const { data: links = [] } = useQuery({
     queryKey: ["memoPictureThumbs", stored.map((p) => p.path).sort()],
@@ -78,6 +102,17 @@ export default function MemoPicturesField({ pictures, disabled }) {
                     <p className="truncate text-sm font-medium text-foreground">{p.name}</p>
                     {p.broken && <p className="text-xs text-red-11">This picture could not be opened. Replace or remove it.</p>}
                   </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={disabled || p.broken}
+                    aria-label={`Crop or rotate ${p.name}`}
+                    title="Crop, rotate, flip"
+                    onClick={() => setEditingId(p.id)}
+                  >
+                    <Crop /> <span className="max-sm:hidden">Crop</span>
+                  </Button>
                   <FileInput
                     accept={MEMO_PICTURE_ACCEPT}
                     onFiles={(files) => pictures.replace(p.id, files)}
@@ -104,6 +139,18 @@ export default function MemoPicturesField({ pictures, disabled }) {
             ))}
           </ul>
         </SortableStageList>
+      )}
+
+      {editing && (
+        <EditPicture
+          key={editing.id}
+          picture={editing}
+          onClose={() => setEditingId(null)}
+          onApply={(file, edit) => {
+            pictures.change(editing.id, file, edit);
+            setEditingId(null);
+          }}
+        />
       )}
     </section>
   );

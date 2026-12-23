@@ -47,3 +47,25 @@ views of the same Calendar, not separate calendars.
   field of a colleague's record?".
 - The fake database in the unit tests does not run SQL, so the function's
   privacy rule is covered by the policy test tier (`pnpm test:db`).
+
+## Two functions since Group Task Due Dates (#1840)
+
+`calendar_entries` is still the browser's one read, but it is now SECURITY
+INVOKER and unions two parts:
+
+- `calendar_record_entries`, SECURITY DEFINER: every earlier kind (Time Off,
+  overtime, Activities, SOR dates). It decides inside itself who gets what.
+- the `GROUP_TASK_DUE` branch, which reads `committee_tasks` as the caller.
+
+The split exists because who may open a Group Task is decided by that table's
+read rules, the same ones the Group Tasks page goes through. A definer function
+skips them, so it would have to write the rule out a second time and drift from
+it. A new kind whose visibility is a table's own read rules goes beside the Due
+Date branch; a later change to an earlier kind goes in
+`calendar_record_entries`. Never replace `calendar_entries` with the body of an
+earlier kind's migration: that drops the Due Dates and the invoker rights.
+
+On the browser side the registry also says how an entry reads (its line, tooltip,
+second line and whose it is). The day panel and the Gantt still lay each kind
+out by hand, and a filtered view leaves out the layers marked for the Calendar
+page only.

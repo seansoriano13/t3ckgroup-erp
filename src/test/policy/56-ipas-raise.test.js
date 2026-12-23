@@ -15,7 +15,7 @@ import { CAST_KEYS, FIXTURE_DOMAIN, ids, clientFor, anonymousClient, ensureCastL
 import { serviceClient, sql, rlsStatus } from "./support/stack.js"
 import { makeSor } from "./support/rows.js"
 import { purgeFixtureIpas, raiseAsPurchaser, raiseIpas } from "./support/ipas.js"
-import { canRead, tryInsert, tryUpdate, tryDelete, RLS_VIOLATION } from "./support/access.js"
+import { canRead, tryInsert, tryUpdate, tryDelete, RLS_VIOLATION, trySetAccess } from "./support/access.js"
 
 const svc = () => serviceClient()
 
@@ -512,7 +512,7 @@ describe("who reads an IPAS", () => {
         expect((await client.rpc("ipas_can_read")).data).toBe(true)
     })
 
-    it.each(NON_READERS)("refuses %s: no IPAS, no SORs, no history, no sign-off lists", async (who) => {
+    it.each(NON_READERS)("refuses %s: no IPAS, no SORs, no history, and no sign-off lists but to HR", async (who) => {
         const client = await clientFor(who)
         expect(await canRead(client, "ipas", ipas.id), `${who} read an IPAS`).toBe(false)
         const all = await client.from("ipas").select("id")
@@ -521,8 +521,10 @@ describe("who reads an IPAS", () => {
         expect(sors.data).toEqual([])
         const events = await client.from("ipas_events").select("id")
         expect(events.data).toEqual([])
+        // HR sees who is on the lists, for the Access page (#1836), and nothing else.
         const lists = await client.from("ipas_signer_lists").select("id")
-        expect(lists.data).toEqual([])
+        if (who === "hr") expect(lists.data.length).toBeGreaterThan(0)
+        else expect(lists.data).toEqual([])
         expect((await client.rpc("ipas_can_read")).data).toBe(false)
     })
 
@@ -729,28 +731,30 @@ describe("Purchasing and Finance access are granted by HR or a Super Admin", () 
 
     it("lets HR and a Super Admin grant them to someone else", async () => {
         try {
-            const byHr = await tryUpdate(await clientFor("hr"), "employees", ids.ordinary, { has_finance_flow: true })
+            const byHr = await trySetAccess(await clientFor("hr"), ids.ordinary, "finance", true)
             expect(byHr.ok, byHr.message).toBe(true)
             expect((await flagsOf(ids.ordinary)).has_finance_flow).toBe(true)
             expect((await (await clientFor("ordinary")).rpc("ipas_can_read")).data).toBe(true)
 
-            const bySuperAdmin = await tryUpdate(await clientFor("superAdmin"), "employees", ids.ordinary, {
-                has_finance_flow: false,
-                has_purchasing_flow: true,
-            })
-            expect(bySuperAdmin.ok, bySuperAdmin.message).toBe(true)
+            const off = await trySetAccess(await clientFor("superAdmin"), ids.ordinary, "finance", false)
+            expect(off.ok, off.message).toBe(true)
+            const on = await trySetAccess(await clientFor("superAdmin"), ids.ordinary, "purchasing", true)
+            expect(on.ok, on.message).toBe(true)
             expect(await flagsOf(ids.ordinary)).toEqual({ has_purchasing_flow: true, has_finance_flow: false })
         } finally {
             await reset(ids.ordinary)
         }
     })
 
-    it("reverts HR granting themselves either flag, but not a Super Admin", async () => {
+    it("refuses HR granting themselves either flag, but not a Super Admin", async () => {
         try {
+            for (const right of ["finance", "purchasing"]) {
+                expect((await trySetAccess(await clientFor("hr"), ids.hr, right, true)).code).toBe("42501")
+            }
             await tryUpdate(await clientFor("hr"), "employees", ids.hr, { has_finance_flow: true, has_purchasing_flow: true })
             expect(await flagsOf(ids.hr)).toEqual({ has_purchasing_flow: false, has_finance_flow: false })
 
-            await tryUpdate(await clientFor("superAdmin"), "employees", ids.superAdmin, { has_finance_flow: true })
+            await trySetAccess(await clientFor("superAdmin"), ids.superAdmin, "finance", true)
             expect((await flagsOf(ids.superAdmin)).has_finance_flow).toBe(true)
         } finally {
             await reset(ids.hr)
