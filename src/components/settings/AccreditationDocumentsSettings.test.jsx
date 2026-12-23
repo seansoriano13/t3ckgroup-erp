@@ -126,8 +126,9 @@ describe("Accreditation Documents in Purchasing settings", () => {
 
     const group = await screen.findByRole("combobox", { name: "Bank certificate: group" })
     expect(group).toBeDisabled()
-    expect(screen.getByTitle(WHY)).toContainElement(group)
     expect(screen.queryByText(WHY)).not.toBeInTheDocument()
+    await user.hover(group.parentElement)
+    expect(await screen.findByText(WHY)).toBeInTheDocument()
   })
 
   it("does not let Purchasing move a paper into Tax & Financial", async () => {

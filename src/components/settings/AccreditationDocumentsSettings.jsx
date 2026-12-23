@@ -114,13 +114,13 @@ export default function AccreditationDocumentsSettings({ isSuperAdmin = false })
       </div>
 
       <form
-        className="flex items-center gap-2 max-md:flex-wrap"
+        className="flex flex-wrap items-center gap-2"
         onSubmit={(e) => {
           e.preventDefault();
           if (!busy && label.trim()) add.mutate();
         }}
       >
-        <div className="flex-1 max-md:basis-full">
+        <div className="min-w-0 basis-full">
           <Input
             value={label}
             maxLength={PAPER_NAME_MAX}
@@ -130,15 +130,16 @@ export default function AccreditationDocumentsSettings({ isSuperAdmin = false })
           />
         </div>
         {APPLICANT_KINDS.map((kind) => (
-          <SelectField
-            key={kind}
-            options={MARK_OPTIONS}
-            value={marks[kind]}
-            onChange={(value) => setMarks((m) => ({ ...m, [kind]: value }))}
-            className="w-auto data-[size=default]:h-10"
-            aria-label={`New paper: ${APPLICANT_KIND_LABELS[kind]}`}
-            title={APPLICANT_KIND_LABELS[kind]}
-          />
+          <span key={kind} className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            {APPLICANT_KIND_LABELS[kind]}
+            <SelectField
+              options={MARK_OPTIONS}
+              value={marks[kind]}
+              onChange={(value) => setMarks((m) => ({ ...m, [kind]: value }))}
+              className="w-auto data-[size=default]:h-10"
+              aria-label={`New paper: ${APPLICANT_KIND_LABELS[kind]}`}
+            />
+          </span>
         ))}
         <Button type="submit" className="gap-1.5" disabled={busy || label.trim() === ""}>
           <Plus size={14} />
@@ -181,7 +182,7 @@ export default function AccreditationDocumentsSettings({ isSuperAdmin = false })
 
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5">
                 <span
-                  className={`block min-w-0 max-w-full truncate text-[13px] font-medium ${
+                  className={`min-w-0 break-words text-[13px] font-medium ${
                     type.active ? "text-foreground" : "text-muted-foreground line-through"
                   }`}
                 >
@@ -220,18 +221,18 @@ export default function AccreditationDocumentsSettings({ isSuperAdmin = false })
                 ))}
                 {/* The reason is on the wrapper: a disabled picker shows no hover text of its own. */}
                 <Tooltip content={isSuperAdmin ? undefined : GROUP_LOCK_WHY}>
-                <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  Group
-                  <SelectField
-                    size="sm"
-                    options={isSuperAdmin ? GROUP_OPTIONS : PURCHASING_GROUP_OPTIONS}
-                    value={String(type.group_no)}
-                    disabled={busy || (!isSuperAdmin && type.group_no === LOCKED_GROUP)}
-                    onChange={(value) => toGroup.mutate({ id: type.id, value: Number(value) })}
-                    className="w-auto"
-                    aria-label={`${type.label}: group`}
-                  />
-                </span>
+                  <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                    Group
+                    <SelectField
+                      size="sm"
+                      options={isSuperAdmin ? GROUP_OPTIONS : PURCHASING_GROUP_OPTIONS}
+                      value={String(type.group_no)}
+                      disabled={busy || (!isSuperAdmin && type.group_no === LOCKED_GROUP)}
+                      onChange={(value) => toGroup.mutate({ id: type.id, value: Number(value) })}
+                      className="w-auto"
+                      aria-label={`${type.label}: group`}
+                    />
+                  </span>
                 </Tooltip>
                 <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
                   Has expiry date
