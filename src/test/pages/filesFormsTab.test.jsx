@@ -5,6 +5,7 @@ import FilesPage from "@/pages/files/index";
 import { renderWithProviders, setupUser } from "@/test/support";
 import { stubRpc, seedStorageObject } from "@/test/msw/server";
 import { insertRow } from "@/test/db/store";
+import { supabase } from "@/lib/supabase";
 
 const auth = vi.hoisted(() => ({ user: { id: "e1" } }));
 vi.mock("@/context/AuthContext", () => ({
@@ -168,5 +169,106 @@ describe("Files page, Forms tab", () => {
     expect(screen.queryByText(why)).not.toBeInTheDocument();
     await user.hover(retire.parentElement);
     expect(await screen.findByText(why)).toBeInTheDocument();
+  });
+
+  const retiredSwitch = () => screen.queryByRole("switch", { name: "Show retired" });
+  const seedRetired = () => seedForm({ name: "Old Form", file_path: "hr/old.pdf", file_name: "old.pdf", retired_at: "2026-12-01T00:00:00Z" });
+
+  it("HR shows retired forms on asking and opens one read-only, with its revisions, files and history", async () => {
+    asHr();
+    const form = seedRetired();
+    insertRow("company_form_revisions", { form_id: form.id, revision: "1", file_path: "hr/one.pdf", file_name: "one.pdf", used_until: "2026-11-02T01:00:00Z" });
+    insertRow("company_form_events", { form_id: form.id, action: "RETIRED", line: "retired the form “Old Form”." });
+    seedForm();
+    renderPage();
+    const user = setupUser();
+    await screen.findByText("Leave Request");
+    expect(retiredSwitch()).not.toBeChecked();
+    expect(screen.queryByText("Old Form")).not.toBeInTheDocument();
+    await user.click(retiredSwitch());
+    const row = await rowOf("Old Form");
+    expect(within(row).getByText("Retired")).toBeInTheDocument();
+    await user.click(screen.getByText("Old Form"));
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByRole("button", { name: "Download old.pdf" })).toBeInTheDocument();
+    expect(await within(dialog).findByRole("button", { name: "Download one.pdf" })).toBeInTheDocument();
+    expect(await within(dialog).findByText(/retired the form “Old Form”\./)).toBeInTheDocument();
+    expect(within(dialog).getByLabelText(/^Name/)).toHaveAttribute("readonly");
+    for (const name of ["Save details", "Retire form", "Put up new revision", "Pick file"])
+      expect(within(dialog).queryByRole("button", { name })).not.toBeInTheDocument();
+    expect(within(dialog).queryByLabelText("New revision number")).not.toBeInTheDocument();
+  });
+
+  it("opens a retired form from its link for HR", async () => {
+    asHr();
+    const form = seedRetired();
+    renderPage(`/files?tab=forms&form=${form.id}`);
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByLabelText(/^Name/)).toHaveValue("Old Form");
+  });
+
+  it("gives everyone else no retired control, no retired form and no way in by link", async () => {
+    const form = seedRetired();
+    seedForm();
+    renderPage(`/files?tab=forms&form=${form.id}`);
+    await screen.findByText("Leave Request");
+    expect(retiredSwitch()).not.toBeInTheDocument();
+    expect(screen.queryByText("Old Form")).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  const openForm = async (over) => {
+    asHr();
+    const form = seedForm(over);
+    renderPage();
+    const user = setupUser();
+    await user.click(await screen.findByText("Leave Request"));
+    return { form, user, dialog: await screen.findByRole("dialog") };
+  };
+  const pickFile = (user) => user.upload(document.querySelector('input[type="file"]'), new File(["%PDF"], "v2.pdf", { type: "application/pdf" }));
+  const noFile = /the blank form will be “Not set”/;
+  const noNumber = /the revision will be “Not set”/;
+
+  it("warns, before the new revision goes up, what would become Not set", async () => {
+    const { user, dialog } = await openForm({ revision: "1", file_path: "hr/one.pdf", file_name: "one.pdf" });
+    expect(within(dialog).queryByText(noFile)).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(noNumber)).not.toBeInTheDocument();
+    const number = within(dialog).getByLabelText("New revision number");
+    await user.type(number, "2");
+    expect(within(dialog).getByText(noFile)).toBeInTheDocument();
+    expect(within(dialog).queryByText(noNumber)).not.toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Put up new revision" })).toBeEnabled();
+    await pickFile(user);
+    expect(within(dialog).queryByText(noFile)).not.toBeInTheDocument();
+    await user.clear(number);
+    expect(within(dialog).getByText(noNumber)).toBeInTheDocument();
+  });
+
+  it("does not warn about a file or revision the form never had", async () => {
+    const { user, dialog } = await openForm();
+    await user.type(within(dialog).getByLabelText("New revision number"), "2");
+    expect(within(dialog).queryByText(noFile)).not.toBeInTheDocument();
+  });
+
+  it("keeps unsaved details through a new revision, and saving them does not bring the old revision back", async () => {
+    stubRpc("new_company_form_revision", async (args) => {
+      await supabase.from("company_forms").update({ revision: args.p_revision }).eq("id", args.p_form_id);
+      return null;
+    });
+    const saved = calls("edit_company_form");
+    const { form, user, dialog } = await openForm({ revision: "1" });
+    const code = within(dialog).getByLabelText(/^Code/);
+    await user.clear(code);
+    await user.type(code, "TG-99");
+    const number = within(dialog).getByLabelText("New revision number");
+    await user.type(number, "2");
+    await user.click(within(dialog).getByRole("button", { name: "Put up new revision" }));
+    await waitFor(() => expect(within(dialog).getByLabelText(/^Revision$/)).toHaveValue("2"));
+    expect(number).toHaveValue("");
+    expect(code).toHaveValue("TG-99");
+    await user.click(within(dialog).getByRole("button", { name: "Save details" }));
+    await waitFor(() =>
+      expect(saved).toEqual([{ p_form_id: form.id, p_name: "Leave Request", p_code: "TG-99", p_revision: "2", p_department: "Human resources" }]),
+    );
   });
 });

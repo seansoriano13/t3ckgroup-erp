@@ -7,6 +7,8 @@ import PageLoading from "@/components/ui/PageLoading";
 import QueryError from "@/components/ui/QueryError";
 import EmptyState from "@/components/ui/EmptyState";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import StatusBadge from "@/components/StatusBadge";
 import { Input } from "@/components/ui/input";
 import { SortHead, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { TablePager } from "@/components/ui/TablePager";
@@ -46,7 +48,10 @@ function FormRow({ form, onOpen }) {
     : {};
   return (
     <TableRow {...openable}>
-      <TableCell phone="title" className="text-sm font-semibold text-foreground">{form.name}</TableCell>
+      <TableCell phone="title" className="text-sm font-semibold text-foreground">
+        {form.name}
+        {form.retired_at && <StatusBadge theme="mauve" label="Retired" className="ml-2" />}
+      </TableCell>
       <TableCell label="Code" className="whitespace-nowrap font-mono text-xs">{orNotSet(form.code)}</TableCell>
       <TableCell label="Revision" className="whitespace-nowrap text-xs">{orNotSet(form.revision)}</TableCell>
       <TableCell label="Department" className="text-xs">{orNotSet(form.department)}</TableCell>
@@ -57,24 +62,30 @@ function FormRow({ form, onOpen }) {
   );
 }
 
-/** The Forms tab of the Files page (#1841): every company form, its code, revision and blank file. */
+/**
+ * The Forms tab of the Files page (#1841): every company form, its code, revision and blank file. HR and Super
+ * Admin can also show the retired ones, which open read-only.
+ */
 export default function FormsTab({ tabs }) {
   const { user } = useAuth();
   const { isHr, isSuperAdmin } = getPermissionContext(user);
   const canKeep = !!(isHr || isSuperAdmin);
   const { recordId, open, close } = useRecordParam("form");
   const [text, setText] = useState("");
+  const [showRetired, setShowRetired] = useState(false);
 
   const { data: forms = [], isLoading, isError, refetch } = useQuery({
-    queryKey: ["companyForms", user?.id],
-    queryFn: () => companyFormsService.list(),
+    queryKey: ["companyForms", user?.id, canKeep],
+    // Keepers load the retired ones too, so a link to one opens with "Show retired" off.
+    queryFn: () => companyFormsService.list({ retired: canKeep }),
   });
 
   const found = useMemo(() => {
+    const listed = showRetired ? forms : forms.filter((f) => !f.retired_at);
     const needle = text.trim().toLowerCase();
-    if (!needle) return forms;
-    return forms.filter((f) => [f.name, f.code, f.department].some((v) => v?.toLowerCase().includes(needle)));
-  }, [forms, text]);
+    if (!needle) return listed;
+    return listed.filter((f) => [f.name, f.code, f.department].some((v) => v?.toLowerCase().includes(needle)));
+  }, [forms, text, showRetired]);
   const { sorted, sort, toggle } = useTableSort(found, SORT);
   const paging = usePaging(sorted);
 
@@ -102,18 +113,33 @@ export default function FormsTab({ tabs }) {
           )
         }
         toolbar={
-          <Input
-            value={text}
-            onChange={(e) => {
-              setText(e.target.value);
-              paging.setPage(1);
-            }}
-            icon={Search}
-            placeholder="Search by name, code or department"
-            aria-label="Search forms"
-            containerClassName="w-full sm:w-72"
-            className="h-9 rounded-lg text-[13px] text-ellipsis"
-          />
+          <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2">
+            <Input
+              value={text}
+              onChange={(e) => {
+                setText(e.target.value);
+                paging.setPage(1);
+              }}
+              icon={Search}
+              placeholder="Search by name, code or department"
+              aria-label="Search forms"
+              containerClassName="w-full sm:w-72"
+              className="h-9 rounded-lg text-[13px] text-ellipsis"
+            />
+            {canKeep && (
+              <div className="flex items-center gap-2 text-sm font-medium">
+                <span aria-hidden>Show retired</span>
+                <Switch
+                  checked={showRetired}
+                  onCheckedChange={(on) => {
+                    setShowRetired(on);
+                    paging.setPage(1);
+                  }}
+                  aria-label="Show retired"
+                />
+              </div>
+            )}
+          </div>
         }
       >
         {isLoading && <PageLoading label="forms" />}

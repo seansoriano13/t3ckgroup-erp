@@ -72,6 +72,7 @@ function PeopleFilter({ people, onChange, options, departments, viewerId }) {
 export default function CalendarFilters({
   layers,
   baseline,
+  offeredLayers,
   toggleLayer,
   all,
   activityTypes,
@@ -107,7 +108,7 @@ export default function CalendarFilters({
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
         <p className="text-label font-bold uppercase tracking-wider text-muted-foreground">Layers</p>
-        <LayerToggles layers={layers} toggleLayer={toggleLayer} all={all} />
+        <LayerToggles layers={layers} toggleLayer={toggleLayer} all={all} offered={offeredLayers} />
       </div>
       {layers.meetings && (
         <div className="flex flex-col gap-2">

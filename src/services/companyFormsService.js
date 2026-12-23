@@ -25,11 +25,13 @@ const text = (value) => String(value ?? "").trim() || null;
  */
 export const companyFormsService = {
   /**
-   * The forms on the list, by name. `print_key` is the key of the printed form (TG_FORMS) that a row stands for,
+   * The forms on the list, by name. `retired: true` adds the retired ones, which only HR and Super Admin get back. `print_key` is the key of the printed form (TG_FORMS) that a row stands for,
    * or null; its `code` and `revision` are what that printout should carry (#1843).
    */
-  async list() {
-    const { data, error } = await supabase.from("company_forms").select("*").is("retired_at", null).order("name");
+  async list({ retired = false } = {}) {
+    let query = supabase.from("company_forms").select("*");
+    if (!retired) query = query.is("retired_at", null);
+    const { data, error } = await query.order("name");
     if (error) throw new Error(error.message);
     return data ?? [];
   },

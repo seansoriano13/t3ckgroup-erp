@@ -10,6 +10,7 @@ import { FieldBox } from "@/components/ui/FieldBox";
 import { FileInput } from "@/components/ui/FileInput";
 import { Input } from "@/components/ui/input";
 import { Tooltip } from "@/components/ui/Tooltip";
+import WarningLine from "@/components/ui/WarningLine";
 import { useAuth } from "@/context/AuthContext";
 import { companyFormsService } from "@/services/companyFormsService";
 import { formatDateWith } from "@/utils/formatDate";
@@ -90,12 +91,15 @@ function FormHistory({ formId }) {
 
 /**
  * HR and Super Admin add a form (no `form`), or open one to change its details, put up a new revision, see what it
- * was before, or retire it (#1841). A form the app prints cannot be retired (#1843).
+ * was before, or retire it (#1841). A form the app prints cannot be retired (#1843). A retired form opens
+ * read-only; there is no way back onto the list.
  */
 export default function FormDialog({ form, onClose }) {
   const queryClient = useQueryClient();
   const { user } = useAuth();
-  const [values, setValues] = useState(() => Object.fromEntries(FIELDS.map((f) => [f.key, form?.[f.key] ?? ""])));
+  // Only what was typed is held; the rest follows the form, so a new revision never gets saved back over.
+  const [edits, setEdits] = useState({});
+  const values = Object.fromEntries(FIELDS.map((f) => [f.key, edits[f.key] ?? form?.[f.key] ?? ""]));
   const [file, setFile] = useState(null);
   const [newRevision, setNewRevision] = useState("");
   const [retiring, setRetiring] = useState(false);
@@ -103,15 +107,18 @@ export default function FormDialog({ form, onClose }) {
 
   const changed = FIELDS.some((f) => values[f.key] !== (form?.[f.key] ?? ""));
   const nameOk = values.name.trim() !== "";
+  const retired = !!form?.retired_at;
+  // A new revision is being put together: say what it would leave empty.
+  const starting = !!file || !!newRevision.trim();
 
-  const run = async (action, done) => {
+  const run = async (action, done, after = onClose) => {
     setBusy(true);
     try {
       await action();
       await queryClient.invalidateQueries({ queryKey: ["companyForms"] });
       if (form) await queryClient.invalidateQueries({ queryKey: ["companyFormHistory", form.id] });
       toast.success(done);
-      onClose();
+      after();
     } catch (err) {
       toast.error(err.message || "The forms list could not be changed.");
     } finally {
@@ -121,10 +128,28 @@ export default function FormDialog({ form, onClose }) {
 
   const submit = (e) => {
     e.preventDefault();
-    if (!nameOk) return;
+    if (!nameOk || retired) return;
     if (form) run(() => companyFormsService.edit(form.id, values), "Saved.");
     else run(() => companyFormsService.add({ ...values, file, employeeId: user?.id }), "Form added.");
   };
+
+  // The dialog stays open, so details typed and not yet saved are still there.
+  const putUpRevision = () =>
+    run(
+      async () => {
+        await companyFormsService.newRevision(form.id, { revision: newRevision, file, employeeId: user?.id });
+        // Right at once, so the old number is not on screen to be saved back even if the reload fails.
+        queryClient.setQueriesData({ queryKey: ["companyForms"] }, (forms) =>
+          forms?.map((f) => (f.id === form.id ? { ...f, revision: newRevision.trim() || null } : f)),
+        );
+      },
+      "New revision put up.",
+      () => {
+        setFile(null);
+        setNewRevision("");
+        setEdits((cur) => ({ ...cur, revision: undefined }));
+      },
+    );
 
   return (
     <>
@@ -137,8 +162,10 @@ export default function FormDialog({ form, onClose }) {
         dirty={!busy && (changed || !!file || !!newRevision)}
         discardWhat="change"
         onSubmit={submit}
+        cancelLabel={retired ? "Close" : undefined}
         footerStart={
-          form && (
+          form &&
+          !retired && (
             <Tooltip
               content={
                 form.print_key
@@ -156,18 +183,22 @@ export default function FormDialog({ form, onClose }) {
           )
         }
         actions={
-          <Button type="submit" variant="primary" disabled={busy || !nameOk || (!!form && !changed)}>
-            {form ? "Save details" : "Add form"}
-          </Button>
+          !retired && (
+            <Button type="submit" variant="primary" disabled={busy || !nameOk || (!!form && !changed)}>
+              {form ? "Save details" : "Add form"}
+            </Button>
+          )
         }
       >
+        {retired && <p className="text-xs text-muted-foreground">Retired {formatWhen(form.retired_at)}.</p>}
         <div className="grid gap-3 sm:grid-cols-2">
           {FIELDS.map((f) => (
             <FieldBox key={f.key} label={f.label} required={f.required} bare htmlFor={`company-form-${f.key}`}>
               <Input
                 id={`company-form-${f.key}`}
                 value={values[f.key]}
-                onChange={(e) => setValues((cur) => ({ ...cur, [f.key]: e.target.value }))}
+                onChange={(e) => setEdits((cur) => ({ ...cur, [f.key]: e.target.value }))}
+                readOnly={retired}
                 maxLength={200}
                 placeholder={f.required ? undefined : "Not set"}
                 disabled={busy}
@@ -191,35 +222,42 @@ export default function FormDialog({ form, onClose }) {
                 <span className="min-w-0 truncate">{form.file_name || "Not set"}</span>
                 {form.file_path && <FormDownload file={form} label={`Download ${form.file_name}`} />}
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <FilePick file={file} onPick={setFile} disabled={busy} />
-                <Input
-                  value={newRevision}
-                  onChange={(e) => setNewRevision(e.target.value)}
-                  // Enter here must not save the details above.
-                  onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
-                  aria-label="New revision number"
-                  placeholder="New revision number"
-                  containerClassName="w-48"
-                  disabled={busy}
-                />
-                <Tooltip content="The current file and revision move to Earlier revisions.">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={busy || (!file && !newRevision.trim())}
-                    onClick={() =>
-                      run(
-                        () => companyFormsService.newRevision(form.id, { revision: newRevision, file, employeeId: user?.id }),
-                        "New revision put up.",
-                      )
-                    }
-                  >
-                    Put up new revision
-                  </Button>
-                </Tooltip>
-              </div>
+              {!retired && (
+                <>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <FilePick file={file} onPick={setFile} disabled={busy} />
+                    <Input
+                      value={newRevision}
+                      onChange={(e) => setNewRevision(e.target.value)}
+                      // Enter here must not save the details above.
+                      onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
+                      aria-label="New revision number"
+                      placeholder="New revision number"
+                      containerClassName="w-48"
+                      disabled={busy}
+                    />
+                    <Tooltip content="The current file and revision move to Earlier revisions.">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={busy || (!file && !newRevision.trim())}
+                        onClick={putUpRevision}
+                      >
+                        Put up new revision
+                      </Button>
+                    </Tooltip>
+                  </div>
+                  <div role="status">
+                    <WarningLine>
+                      {starting && !file && form.file_path && "No file picked, so the blank form will be “Not set”."}
+                    </WarningLine>
+                    <WarningLine>
+                      {starting && !newRevision.trim() && form.revision && "No revision number typed, so the revision will be “Not set”."}
+                    </WarningLine>
+                  </div>
+                </>
+              )}
             </section>
             <FormHistory formId={form.id} />
           </>

@@ -3,11 +3,14 @@
  * (people are ids, departments are names). Nothing chosen means no filter.
  */
 
-import { DUE_KIND } from './dueDate.js';
+import { kindOf } from './entryKinds.jsx';
 
 export const NO_PEOPLE = { onlyMe: false, people: [], departments: [] };
 
 export const hasPeopleFilter = (sel) => Boolean(sel.onlyMe) || sel.people.length > 0 || sel.departments.length > 0;
+
+/** Who an entry belongs to, by its kind (entryKinds); null for no one. */
+const peopleOf = (entry) => (kindOf(entry.kind)?.people ?? ((e) => [e.employee]))(entry);
 
 /** Everyone the loaded entries mention (filer, Lead, Participants, Group Task members), sorted by name: [{ id, name, department }]. */
 export function peopleOptions(entries) {
@@ -18,12 +21,7 @@ export function peopleOptions(entries) {
     if (!known) byId.set(p.id, { id: p.id, name: p.name ?? '', department: p.department ?? null });
     else if (!known.department && p.department) known.department = p.department;
   };
-  for (const e of entries ?? []) {
-    add(e.employee);
-    add(e.details?.facilitator);
-    for (const p of e.details?.participants ?? []) add(p);
-    for (const p of e.details?.members ?? []) add(p);
-  }
+  for (const e of entries ?? []) for (const p of peopleOf(e) ?? []) add(p);
   return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
@@ -51,9 +49,7 @@ export function selectedIds(sel, options, viewerId) {
 export function filterByPeople(entries, ids) {
   if (!ids) return entries;
   return entries.filter((e) => {
-    if (e.kind === 'SOR_DATE' || ids.has(e.employee?.id)) return true;
-    if (e.kind === DUE_KIND) return (e.details?.members ?? []).some((p) => ids.has(p.id));
-    if (e.kind !== 'MEETING') return false;
-    return ids.has(e.details?.facilitator?.id) || (e.details?.participants ?? []).some((p) => ids.has(p.id));
+    const people = peopleOf(e);
+    return !people || people.some((p) => ids.has(p?.id));
   });
 }

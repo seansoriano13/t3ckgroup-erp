@@ -179,7 +179,9 @@ describe("Due Dates on the Calendar", () => {
     expect(within(row).getByRole("button", { name: /^Due: Trade show stand/ })).toBeInTheDocument();
   });
 
-  it("stays off the Time Off & Overtime view", async () => {
+  it("leaves no trace on the Time Off & Overtime view: no entry, toggle, switch or colour key", async () => {
+    const user = userEvent.setup();
+    mocks.entries = [due("t1", "Trade show stand"), due("t2", "Someone else's job", { mine: false })];
     renderWithProviders(
       <MemoryRouter initialEntries={[`/x?date=${day}`]}>
         <Calendar presetLayers={TIME_OFF_OVERTIME_LAYERS} />
@@ -187,6 +189,12 @@ describe("Due Dates on the Calendar", () => {
     );
     await screen.findByTestId(`day-${day}`);
     expect(screen.queryByText(/Trade show stand/)).toBeNull();
+    expect(within(screen.getByLabelText("Colour key")).queryByText("Due Date")).toBeNull();
+    expect(within(screen.getByLabelText("Colour key")).getByText("SOR date")).toBeInTheDocument();
+    await openFilters(user);
+    expect(screen.queryByRole("button", { name: "Due Dates" })).toBeNull();
+    expect(screen.getByRole("button", { name: "SOR dates" })).toBeInTheDocument();
+    expect(restSwitch()).toBeNull();
   });
 });
 

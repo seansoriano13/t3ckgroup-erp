@@ -13,7 +13,7 @@ export const isDueDate = (entry) => entry?.kind === DUE_KIND;
 export const isRestDueDate = (entry) => isDueDate(entry) && entry.details?.mine === false;
 
 // The Group Task screens call both of HR's steps "Completed".
-const FINISHED = new Set([GROUP_TASK_STATUS.HR_PENDING, GROUP_TASK_STATUS.HR_VERIFIED, 'COMPLETED']);
+const FINISHED = new Set([GROUP_TASK_STATUS.HR_PENDING, GROUP_TASK_STATUS.HR_VERIFIED]);
 const STATUS_LABEL = { [GROUP_TASK_STATUS.ACTIVE]: 'Active', [GROUP_TASK_STATUS.AWAITING_EVALUATION]: 'Awaiting Evaluation' };
 
 export const isFinishedDue = (entry) => isDueDate(entry) && FINISHED.has(entry.details?.task_status);

@@ -257,10 +257,24 @@ _Avoid_: Announcement, Broadcast, Notice
 An employee's e-signature on a Memo, saying they have read and understood it. A small fix to a Memo keeps the acknowledgements; a new version asks everyone again. Anyone who can open a Memo can see who has signed it and who has not; the signatures themselves are for HR only.
 _Avoid_: Read receipt, Seen
 
+### Company Forms
+
+**Forms list**:
+The company's one list of its paper forms, on the Forms tab of the Files page: each form's name, code, revision, department and blank file. Everyone reads it and downloads the blank; HR and Super Admins keep it. A form the app prints takes its printed code and revision from here. A missing value reads "Not set".
+_Avoid_: Form library, Templates, Document control
+
+**Revision** (of a form):
+Which issue of a form is current, typed as the company writes it on the paper, with the blank file that goes with it. Putting up a new revision replaces both; the earlier one is kept with the dates it was in use, for HR and Super Admins to open. Correcting a typo in a form's details is not a new revision.
+_Avoid_: Version
+
+**Retired form**:
+A form taken off the Forms list because the company no longer uses it. Nothing is deleted: HR and Super Admins can still show it, read-only, with its earlier revisions, files and history. It cannot be put back, and a form the app prints cannot be retired.
+_Avoid_: Deleted form, Archived form
+
 ### Meetings & Calendar
 
 **Calendar**:
-The one company-wide calendar every dated record shows on: Activities, Time Off and overtime, and the SOR dates a Sales Flow marks "Show on Calendar" (seen only by those who can read the SOR); more kinds later. HR's view and an employee's own view are filtered views of it, never separate calendars.
+The one company-wide calendar every dated record shows on: Activities, Time Off and overtime, the SOR dates a Sales Flow marks "Show on Calendar" (seen only by those who can read the SOR), and the Due Dates of Group Tasks; more kinds later. Each thing drawn on it is a Calendar entry. A Group Task's Due Date shows by itself, without anyone filing it, to the task's members, creator and Evaluator; others who can open the task see it only on asking. It is not the Activity filed with "Add to Calendar", and a task can show both. HR's view and an employee's own view are filtered views of it, never separate calendars.
 _Avoid_: TG Calendar, Central Calendar, Leave Calendar
 
 **Activity**:
