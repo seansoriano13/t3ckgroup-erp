@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render, screen, waitFor } from "@testing-library/react"
 import { setupUser } from "@/test/support"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -56,7 +57,10 @@ const sessionFor = (email, metadata = {}) => ({
   user: { id: "auth-1", email, user_metadata: metadata },
 })
 
-const renderAuth = () => render(<AuthProvider><Probe /></AuthProvider>)
+const renderAuth = (client) => {
+  const tree = <AuthProvider><Probe /></AuthProvider>
+  return render(client ? <QueryClientProvider client={client}>{tree}</QueryClientProvider> : tree)
+}
 
 /**
  * jsdom's Location methods cannot be spied on, so the whole object is swapped
@@ -393,12 +397,12 @@ describe("AuthContext", () => {
       document.dispatchEvent(new Event("visibilitychange"))
     }
 
-    async function signedIn(email = "ana@t3ckgroup.test") {
+    async function signedIn(email = "ana@t3ckgroup.test", client) {
       makeEmployee({ name: "Ana Reyes", email })
       const lookup = await lookupSpy()
       const session = sessionFor(email)
       const auth = stubAuthState(session)
-      renderAuth()
+      renderAuth(client)
       await waitFor(() => expect(screen.getByTestId("name")).toHaveTextContent("Ana Reyes"))
       return { lookup, session, auth }
     }
@@ -432,6 +436,21 @@ describe("AuthContext", () => {
 
       await setupUser().click(screen.getByRole("button", { name: "Log out" }))
       await waitFor(() => expect(remove).toHaveBeenCalledWith(channel))
+    })
+
+    it("drops what was loaded under the old access when it changes (#1849)", async () => {
+      let announce
+      const channel = { on: vi.fn((type, filter, callback) => { announce = callback; return channel }), subscribe: vi.fn(() => channel) }
+      vi.spyOn(supabase, "channel").mockReturnValue(channel)
+      vi.spyOn(supabase, "removeChannel").mockResolvedValue("ok")
+      const client = new QueryClient()
+      client.setQueryData(["ipas", "bank-details"], { account_number: "1849" })
+      await signedIn("ana@t3ckgroup.test", client)
+      expect(client.getQueryData(["ipas", "bank-details"])).toBeDefined()
+
+      await announce()
+
+      await waitFor(() => expect(client.getQueryData(["ipas", "bank-details"])).toBeUndefined())
     })
 
     it("does not read it again when the tab comes back within ten minutes", async () => {

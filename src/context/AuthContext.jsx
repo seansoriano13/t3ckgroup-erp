@@ -1,4 +1,5 @@
 import { useEffect, useRef, createContext, useState, useContext } from "react";
+import { QueryClientContext } from "@tanstack/react-query";
 import { employeeService } from "../services/employeeService.js";
 import { storageService } from "../services/storageService.js";
 import toast from "react-hot-toast";
@@ -269,10 +270,15 @@ export const AuthProvider = ({ children }) => {
   // Access given or taken while signed in (#1836): read the profile again. A read already
   // running may have started before the change, so wait for it first. Signing out drops
   // the subscription with the user.
+  const queryClient = useContext(QueryClientContext);
   useAccessStamp(user?.id, async () => {
     await inflightRef.current?.promise;
     const sessionUser = sessionUserRef.current;
-    if (sessionUser) resolveEmployee(sessionUser, mountedRef.current, { force: true });
+    if (!sessionUser) return;
+    await resolveEmployee(sessionUser, mountedRef.current, { force: true });
+    // What was loaded under the old access: drop what no screen shows, read again what one does.
+    queryClient?.removeQueries({ type: "inactive" });
+    queryClient?.invalidateQueries();
   });
 
   const handleLogin = async (googleEmail) => {

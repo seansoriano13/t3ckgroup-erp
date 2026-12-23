@@ -122,9 +122,15 @@ function LineButton({ className, ...props }) {
 }
 
 /** A project record (a Request, a Canvass, a Costing Matrix, a Transmittal) as one line. */
-function RecordLine({ row, today, onOpen }) {
+function RecordLine({ row, today, onOpen, canOpenSor }) {
+  // An S0 Evaluation lives on its SOR: plain text for someone who cannot open that.
+  const opens = canOpenSor || row.target_kind !== "costing_matrix";
+  const Line = opens ? LineButton : "div";
   return (
-    <LineButton onClick={() => onOpen(row)} className="flex-wrap items-center gap-x-3 gap-y-1 px-2.5 py-1.5 text-sm">
+    <Line
+      onClick={opens ? () => onOpen(row) : undefined}
+      className={cn("flex-wrap items-center gap-x-3 gap-y-1 px-2.5 py-1.5 text-sm", !opens && "flex")}
+    >
       <span className="min-w-0 flex-1 basis-40 truncate font-medium" title={rowLabel(row)}>
         {rowLabel(row)}
       </span>
@@ -133,7 +139,7 @@ function RecordLine({ row, today, onOpen }) {
         {row.target_kind === "costing_matrix" && row.item_count === 0 ? "Bid Decision pending" : pluralize(row.item_count, "item")}
       </span>
       <Age days={ageDays(row.since, today)} />
-    </LineButton>
+    </Line>
   );
 }
 
@@ -174,7 +180,7 @@ function OrderLine({ order, labelOf, onOpen, search }) {
  * One SOR's whole purchase as a stage-by-stage checklist, each record under
  * the stage it is in. Records are one-line liners, never a table inside a row.
  */
-export function StageChecklist({ sor, labelOf, today, search, onOpenRow, onOpenOrder }) {
+export function StageChecklist({ sor, labelOf, today, search, onOpenRow, onOpenOrder, canOpenSor = true }) {
   const states = stageStates(sor);
   const projectRows = sor.rows.filter((row) => row.target_kind !== "ipas");
   const ordersIn = (key) => {
@@ -203,7 +209,7 @@ export function StageChecklist({ sor, labelOf, today, search, onOpenRow, onOpenO
               {(rows.length > 0 || orders.length > 0) && (
                 <div className="mt-1 flex flex-col">
                   {rows.map((row) => (
-                    <RecordLine key={`${row.target_kind}-${row.target_id}`} row={row} today={today} onOpen={onOpenRow} />
+                    <RecordLine key={`${row.target_kind}-${row.target_id}`} row={row} today={today} onOpen={onOpenRow} canOpenSor={canOpenSor} />
                   ))}
                   {orders.map((order) => (
                     <OrderLine key={order.id} order={order} labelOf={labelOf} onOpen={onOpenOrder} search={search} />
