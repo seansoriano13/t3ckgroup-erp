@@ -172,7 +172,7 @@ export const NAV_MODULES = {
         label: "Commission Dashboard",
         link: "/sors/commission",
         icon: Percent,
-        isPermitted: (ctx) => ctx.isSuperAdmin || ctx.isHr || ctx.canViewSales,
+        isPermitted: (ctx) => ctx.isSuperAdmin || ctx.isHr || ctx.hasSalesFlow,
         exactMatch: true,
       },
       // Issues #170-#174 put the Retail Queue and Retail totals in the

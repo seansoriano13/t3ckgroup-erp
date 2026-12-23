@@ -95,8 +95,8 @@ describe("View only on Sales (#1850)", () => {
     expect(canRegisterSor(getPermissionContext({ accessRights: { sales: "view", [right]: "full" } }))).toBe(true)
   })
 
-  it("has the Commission Dashboard and no Register SOR quick action", () => {
-    expect(links(viewer)).toContain("/sors/commission")
+  it("has neither the Commission Dashboard nor the Register SOR quick action", () => {
+    expect(links(viewer)).not.toContain("/sors/commission")
     expect(quickActionIds(viewer)).not.toContain("sor")
     expect(quickActionIds(full)).toContain("sor")
   })
