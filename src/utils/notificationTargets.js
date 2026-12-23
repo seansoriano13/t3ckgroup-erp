@@ -160,6 +160,8 @@ const commissionCardTarget = ({ notif, navigate }) =>
   navigate(`/sors/commission/mine?release=${encodeURIComponent(notif.reference_id)}`);
 const commissionReleaseTarget = ({ notif, navigate }) =>
   navigate(`/sors/commission?tab=releases&release=${encodeURIComponent(notif.reference_id)}`);
+const negligenceCaseTarget = ({ notif, navigate }) =>
+  navigate(`/sors/commission/cases/${encodeURIComponent(notif.reference_id)}`);
 
 export const NOTIFICATION_TARGETS = {
   // ---- tasks ----
@@ -205,6 +207,12 @@ export const NOTIFICATION_TARGETS = {
   // #1617: releasing and Received Confirmations.
   COMMISSION_RELEASED: { module: "sors", icon: "Briefcase", target: commissionCardTarget },
   COMMISSION_NOT_RECEIVED: { module: "sors", icon: "Briefcase", target: commissionReleaseTarget },
+  // #1909: a Negligence Case, told only to the people named, who filed it and who decides.
+  NEGLIGENCE_CASE_FILED: { module: "sors", icon: "Briefcase", target: negligenceCaseTarget },
+  NEGLIGENCE_CASE_REMINDER: { module: "sors", icon: "Clock", target: negligenceCaseTarget },
+  NEGLIGENCE_CASE_NEEDED: { module: "sors", icon: "Briefcase", target: negligenceCaseTarget },
+  NEGLIGENCE_CASE_DECIDED: { module: "sors", icon: "Briefcase", target: negligenceCaseTarget },
+  NEGLIGENCE_CASE_WITHDRAWN: { module: "sors", icon: "Briefcase", target: negligenceCaseTarget },
   COMMISSION_DISPUTE_ANSWERED: { module: "sors", icon: "Briefcase", target: commissionCardTarget },
   OPPORTUNITY_STAGE_REVERTED: { module: "sors", icon: "TrendingUp", target: sorTarget },
   OPPORTUNITY_ACTION_DECISION_DUE: { module: "sors", icon: "Briefcase", target: sorTarget },

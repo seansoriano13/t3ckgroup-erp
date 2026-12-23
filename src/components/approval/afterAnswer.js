@@ -22,6 +22,7 @@ export function refreshAfterAnswer(queryClient, { typeKey, recordId }) {
   }
   if (typeKey === "commission_line") refreshCommission(queryClient, "conditions");
   if (typeKey === "commission_release") refreshCommission(queryClient, "release");
+  if (typeKey === "negligence_case") refreshCommission(queryClient, "negligence");
   if (typeKey === "accreditation") {
     queryClient.invalidateQueries({ queryKey: accreditationKeys.list });
   }

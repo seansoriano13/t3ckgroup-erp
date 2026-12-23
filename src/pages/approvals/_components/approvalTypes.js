@@ -1,4 +1,4 @@
-import { BadgeCheck, CalendarClock, CalendarDays, ClipboardCheck, FileText, Gavel, HandCoins, ListChecks, PackageCheck, ShoppingCart, Truck, Users } from "lucide-react";
+import { BadgeCheck, CalendarClock, CalendarDays, ClipboardCheck, FileText, Gavel, HandCoins, ListChecks, PackageCheck, Scale, ShoppingCart, Truck, Users } from "lucide-react";
 import { itemToRecordKey, withRecord } from "../../../utils/recordLink";
 import { getPermissionContext, userIsRequestApprover } from "../../../utils/permissions";
 import { isStaleSince } from "../../../utils/approvalQueue.js";
@@ -384,6 +384,26 @@ APPROVAL_TYPES.commission_release = {
   labels: { approved: "Approve" },
   why: () => "You are one of the two Commission Final Approvers. Both of you approve a release before it is final. Open it to check its lines and approve it.",
   openPath: (id) => `/sors/commission?tab=releases&release=${id}`,
+  openRecord: (params) => new URLSearchParams(params),
+};
+
+/**
+ * A Negligence Case (#1909): the first Commission Final Approver decides, and the second agrees or sends it back where
+ * both are needed. Nobody stands in for them, not even a Super Admin. The proof, the answer and the buttons are on the case.
+ */
+APPROVAL_TYPES.negligence_case = {
+  key: "negligence_case",
+  queue: "negligenceCases",
+  path: "/approvals/all",
+  label: "Negligence Cases",
+  singular: "Negligence Case",
+  icon: Scale,
+  personLabel: "Filed by",
+  isApprover: (user) => getPermissionContext(user).isCommissionFinalApprover,
+  oneClick: [],
+  answerElsewhere: ["decide", "second"],
+  why: () => "You are a Commission Final Approver, and this case is not about you. Open it to read the proof and the answer, and decide.",
+  openPath: (id) => `/sors/commission/cases/${id}`,
   openRecord: (params) => new URLSearchParams(params),
 };
 
