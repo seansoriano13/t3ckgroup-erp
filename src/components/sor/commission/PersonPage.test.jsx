@@ -1,0 +1,132 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router";
+import PersonPage from "./PersonPage";
+import * as AuthContext from "../../../context/AuthContext";
+import { stubCommissionRpc } from "@/test/stubs/commissionRpc";
+import { stubRpc } from "@/test/msw/server";
+
+const dina = { id: "e-1", name: "Dina Owner", department: "Sales", has_sales_flow: true };
+const boss = { id: "e-9", name: "Admin Boss", is_super_admin: true };
+
+const page = (overrides) => ({
+  employee: { id: "e-1", name: "Dina Owner" },
+  isMine: true,
+  fullView: false,
+  realized: [{ id: "o-1", sorCode: "SOR-001", projectTitle: "Ropes", clientName: "Acme", contractDate: "2026-02-10", parts: [{ role: "deal_owner", percent: 80 }], amount: 410.71 }],
+  projected: [{ id: "o-2", sorCode: "SOR-002", projectTitle: "Nets", clientName: "Bravo", contractDate: null, parts: [{ department: "Operations", position: "Driver", percent: 100 }], amount: 821.43 }],
+  unrated: [],
+  releases: [{ id: "rel-1", kind: "may", year: 2026 }],
+  ...overrides,
+});
+
+const card = {
+  id: "rel-1", kind: "may", year: 2026, releasedOn: "2026-05-15", referenceNo: "CHK-1001",
+  employee: { id: "e-1", name: "Dina Owner" }, isMine: true, total: 410.71, state: "waiting", canConfirm: true, history: [],
+  lines: [{ lineId: "l-1", sorNo: "SOR-001", clientName: "Acme", projectTitle: "Ropes", parts: [{ role: "deal_owner", percent: 80 }], adjustedPercent: null, amount: 410.71 }],
+};
+
+const summary = {
+  start: "2025-10-01", end: "2026-03-31", isDefault: true, release: { kind: "may", year: 2026 },
+  tasks: { count: 7, graded: 5, averageGrade: 4.2 },
+  groupTasks: { count: 4, graded: 3, averageGrade: 3.5, onTime: 2, dueCount: 3, noDueDate: 1, noRecord: 0 },
+};
+
+function show({ user = dina, props = {}, data = page(), shown = card } = {}) {
+  vi.spyOn(AuthContext, "useAuth").mockReturnValue({ user });
+  const calls = stubCommissionRpc({ person: data, card: shown, taskSummary: summary });
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter>
+        <PersonPage {...props} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  return calls;
+}
+
+beforeEach(() => vi.restoreAllMocks());
+
+describe("a normal employee's own page", () => {
+  it("shows their shares, Realized then Projected", async () => {
+    const calls = show();
+    expect(await screen.findByRole("heading", { name: /^My\s*commission$/ })).toBeInTheDocument();
+    const shares = within(await screen.findByRole("region", { name: "Commission Shares" }));
+    expect(shares.getByText("SOR-001")).toBeInTheDocument();
+    expect(shares.queryByText("SOR-002")).not.toBeInTheDocument();
+    expect(shares.getAllByText("₱410.71").length).toBeGreaterThan(0);
+    fireEvent.click(shares.getByRole("button", { name: "Projected" }));
+    expect(shares.getByText("SOR-002")).toBeInTheDocument();
+    expect(shares.getByText(/Operations: Driver 100%/)).toBeInTheDocument();
+    expect(calls.find((c) => c.name === "commission_person").args).toEqual({});
+  });
+
+  it("has their release card with the confirm buttons, and no one to pick", async () => {
+    const calls = show();
+    fireEvent.click(await screen.findByRole("button", { name: "Received" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Confirm Received" }));
+    await waitFor(() => expect(calls.find((c) => c.name === "commission_confirm_receipt")?.args).toMatchObject({ p_release_id: "rel-1", p_received: true }));
+    expect(screen.queryByRole("button", { name: /open a person/i })).not.toBeInTheDocument();
+  });
+
+  it("marks the release a notification points at", async () => {
+    show({ props: { releaseId: "rel-1" } });
+    expect(await screen.findByRole("region", { name: "May 2026 release" })).toBeInTheDocument();
+    expect(screen.getByTestId("release-rel-1")).toHaveAttribute("aria-current", "true");
+  });
+
+  it("still opens a linked release they have no amount on", async () => {
+    show({ props: { releaseId: "rel-1" }, data: page({ releases: [] }) });
+    stubRpc("commission_release_card", () => {
+      throw Object.assign(new Error(), { pgrst: { code: "P0002", message: "There is no amount for you on this Commission Release." } });
+    });
+    expect(await screen.findByText("There is no amount for you on this Commission Release.")).toBeInTheDocument();
+  });
+
+  it("summarises their tasks for the current release, and asks again for another period", async () => {
+    const calls = show();
+    const tasks = within(await screen.findByRole("region", { name: "Task summary" }));
+    expect(await tasks.findByText("4.2")).toBeInTheDocument();
+    expect(tasks.getByText("2 of 3")).toBeInTheDocument();
+    expect(tasks.getByText(/1 with no due date/)).toBeInTheDocument();
+    expect(tasks.getByText("Your average member grade")).toBeInTheDocument();
+    expect(tasks.getByText(/May 2026/)).toBeInTheDocument();
+    // Each date keeps a set width, so the two sit side by side on desktop and wrap on a phone.
+    for (const label of ["From", "To"]) expect(tasks.getByLabelText(label).parentElement).toHaveClass("w-40");
+    fireEvent.change(tasks.getByLabelText("From"), { target: { value: "2026-01-01" } });
+    await waitFor(() =>
+      expect(calls.filter((c) => c.name === "commission_task_summary").at(-1).args).toEqual({ p_start: "2026-01-01", p_end: "2026-03-31" }),
+    );
+  });
+});
+
+describe("a full viewer", () => {
+  it("opens someone else's page by name, with a way to another person", async () => {
+    const calls = show({ user: boss, props: { employeeId: "e-1" }, data: page({ isMine: false, fullView: true }), shown: { ...card, isMine: false, canConfirm: false } });
+    expect(await screen.findByRole("heading", { name: /^Dina Owner.s\s*commission$/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /open a person/i })).toBeInTheDocument();
+    expect(screen.getByText("My commission")).toHaveAttribute("href", "/sors/commission/mine");
+    expect(await screen.findByText("Dina Owner's average member grade")).toBeInTheDocument();
+    expect(calls.find((c) => c.name === "commission_person").args).toEqual({ p_employee_id: "e-1" });
+    await waitFor(() => expect(calls.find((c) => c.name === "commission_release_card")?.args).toEqual({ p_release_id: "rel-1", p_employee_id: "e-1" }));
+  });
+});
+
+describe("a refused page", () => {
+  it("says why and shows nothing else", async () => {
+    vi.spyOn(AuthContext, "useAuth").mockReturnValue({ user: dina });
+    stubRpc("commission_person", () => {
+      throw Object.assign(new Error("You can see only your own commission."), { code: "42501" });
+    });
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter>
+          <PersonPage employeeId="e-2" />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText("Couldn't load this page")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Task summary" })).not.toBeInTheDocument();
+  });
+});

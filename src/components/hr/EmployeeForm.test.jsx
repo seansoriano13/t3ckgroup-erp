@@ -33,30 +33,34 @@ async function renderForm(props = {}) {
 }
 
 describe("EmployeeForm hidden-from-navigation editor", () => {
-  it("only lists entries the current toggles permit", async () => {
-    await renderForm({ initialData: { has_sales_flow: false } })
+  // "Retail" is the group's own switch; a second one is the menu entry it permits.
+  const retailEntries = () => screen.getAllByText("Retail").length - 1
 
-    // Sales flow off: Sales entries aren't offered as things to hide.
-    expect(screen.queryByText("Commission Dashboard")).not.toBeInTheDocument()
-    // Dashboard and My Leaves are permitted unconditionally.
+  it("only lists entries the current toggles permit", async () => {
+    await renderForm()
+
+    // No Retail group: the Retail entry isn't offered as a thing to hide.
+    expect(retailEntries()).toBe(0)
+    // Dashboard, My Leaves and the Commission Dashboard (#1618) are permitted unconditionally.
     expect(screen.getByText("Dashboard")).toBeInTheDocument()
     expect(screen.getByText("My Requests")).toBeInTheDocument()
+    expect(screen.getByText("Commission Dashboard")).toBeInTheDocument()
   })
 
   it("adds an entry to the offered list live when a group that permits it is picked", async () => {
     const { user } = await renderForm()
 
-    expect(screen.queryByText("Commission Dashboard")).not.toBeInTheDocument()
+    expect(retailEntries()).toBe(0)
 
-    await user.click(screen.getByRole("switch", { name: "Sales" }))
+    await user.click(screen.getByRole("switch", { name: "Retail" }))
 
-    expect(screen.getByText("Commission Dashboard")).toBeInTheDocument()
+    expect(retailEntries()).toBe(1)
   })
 
   it("reads the groups an employee is in, not the switches on their record", async () => {
-    await renderForm({ initialData: { id: "e1", has_sales_flow: false }, initialGroupIds: [groupIdOf("sales")] })
+    await renderForm({ initialData: { id: "e1", has_retail_access: false }, initialGroupIds: [groupIdOf("retail")] })
 
-    expect(screen.getByText("Commission Dashboard")).toBeInTheDocument()
+    expect(retailEntries()).toBe(1)
   })
 
   it("toggling an entry off includes its key in the saved hiddenNavKeys", async () => {

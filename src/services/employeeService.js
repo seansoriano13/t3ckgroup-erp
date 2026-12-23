@@ -1,6 +1,6 @@
 import { supabase } from "../lib/supabase";
 import { systemAuditLogService } from "./systemAuditLogService";
-import { IPAS_PAYERS_LIST, IPAS_SIGNER_LISTS, REQUEST_APPROVERS_LIST } from "../constants/ipas";
+import { COMMISSION_MANAGEMENT_LIST, IPAS_PAYERS_LIST, IPAS_SIGNER_LISTS, REQUEST_APPROVERS_LIST } from "../constants/ipas";
 import { TRANSMITTAL_STAFF_LIST, TRANSMITTAL_STAFF_LISTS } from "../constants/transmittals";
 
 async function prepareEmailForSave(email, currentEmployeeId = null) {
@@ -82,6 +82,7 @@ async function ipasListMembership(employee) {
     isTransmittalCheckBy: false,
     isTransmittalTechnical: false,
     isRequestApprover: false,
+    isCommissionManagement: false,
   };
   try {
     const { data, error } = await supabase.from("ipas_signer_lists").select("list_key").eq("employee_id", employee.id);
@@ -89,8 +90,10 @@ async function ipasListMembership(employee) {
     // The Transmittal staff lists (#252) read Transmittals, not the IPAS: a
     // member of only those is not an IPAS signer.
     const keys = (data || []).map((row) => row.list_key);
-    // The Payers list (#1223) reads nothing and signs nothing: it is not an IPAS sign-off list.
-    const ipasKeys = keys.filter((key) => !TRANSMITTAL_STAFF_LISTS.includes(key) && key !== IPAS_PAYERS_LIST && key !== REQUEST_APPROVERS_LIST);
+    // The Payers list (#1223) reads nothing and signs nothing: it is not an IPAS sign-off list. Nor are
+    // the Request approver list or the Commission Management list (#1612).
+    const otherLists = [...TRANSMITTAL_STAFF_LISTS, IPAS_PAYERS_LIST, REQUEST_APPROVERS_LIST, COMMISSION_MANAGEMENT_LIST];
+    const ipasKeys = keys.filter((key) => !otherLists.includes(key));
     const readsAnyway = employee.has_purchasing_flow || employee.has_finance_flow || employee.has_logistics_flow || employee.is_super_admin;
     return {
       isIpasSigner: !readsAnyway && ipasKeys.length > 0,
@@ -104,6 +107,8 @@ async function ipasListMembership(employee) {
       isTransmittalTechnical: keys.includes(TRANSMITTAL_STAFF_LIST.TECHNICAL),
       // On the Request approver list (#1495): the Approval Center's Purchase Requests tab.
       isRequestApprover: keys.includes(REQUEST_APPROVERS_LIST),
+      // On the Commission Management list (#1612): the Commission Releases tab.
+      isCommissionManagement: keys.includes(COMMISSION_MANAGEMENT_LIST),
     };
   } catch {
     return none;
@@ -123,6 +128,22 @@ async function onFinalAcquireList(employee) {
       .eq("employee_id", employee.id)
       .eq("list_key", "final_acquire");
     return !error && (data || []).length > 0;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Does the employee hold an Operations Commission Position, company-wide or on some SOR (#1614)? They tick Project
+ * Completion, from the Commission Dashboard. A failure reads as "no": a convenience for the navigation, never the gate.
+ */
+async function holdsOperationsPosition(employee) {
+  try {
+    const { data, error } = await supabase
+      .from("commission_position_holders")
+      .select("position:commission_positions(department:commission_departments(key))")
+      .eq("employee_id", employee.id);
+    return !error && (data || []).some((row) => row.position?.department?.key === "operations");
   } catch {
     return false;
   }
@@ -276,6 +297,7 @@ export const employeeService = {
     const isTechnicalIncharge = await onTechnicalInchargeSomewhere(data);
     const isOnEvaluationList = await onEvaluationList(data);
     const isComplianceOfficer = await complianceOfficerSomewhere(data);
+    const isOperationsHolder = await holdsOperationsPosition(data);
     return {
       id: data.id,
       email: data.email,
@@ -301,6 +323,9 @@ export const employeeService = {
       isTransmittalCheckBy: ipasLists.isTransmittalCheckBy,
       isTransmittalTechnical: ipasLists.isTransmittalTechnical,
       isRequestApprover: ipasLists.isRequestApprover,
+      // The Commission Releases tab (#1614).
+      isCommissionManagement: ipasLists.isCommissionManagement,
+      isOperationsHolder,
       // On the Costing Matrix's Final Acquire list: decides Bid Decisions (#320).
       isFinalAcquire,
       // Sees the money side of at least one Costing Matrix: Bid Decisions and the Costing Matrix page.

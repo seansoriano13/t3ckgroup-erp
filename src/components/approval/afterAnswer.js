@@ -2,6 +2,7 @@ import { approvalQueueKey, purchaseRequestKeys } from "../purchase-request/query
 import { ipasKey, ipasPendingPrefix, markIpasListStale } from "../ipas/ipasKeys";
 import { transmittalKeys } from "../transmittals/transmittalKeys";
 import { approvalRecordKey } from "./approvalKeys";
+import { refreshCommission } from "../sor/commission/refreshCommission";
 
 /**
  * After an answer in the Approval Center: the queue, the record's approval, and the record's own
@@ -18,6 +19,7 @@ export function refreshAfterAnswer(queryClient, { typeKey, recordId }) {
     queryClient.invalidateQueries({ queryKey: ipasPendingPrefix });
     markIpasListStale(queryClient);
   }
+  if (typeKey === "commission_line") refreshCommission(queryClient, "conditions");
   if (typeKey === "transmittal") {
     queryClient.invalidateQueries({ queryKey: transmittalKeys.all });
     queryClient.invalidateQueries({ queryKey: ["transmittalCheckByQueue"] });

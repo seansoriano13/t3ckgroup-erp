@@ -1,6 +1,23 @@
 [
     {
         "date": "2026-12-23",
+        "time": "14:06",
+        "title": "Commission Releases, Position Holders and your own commission page",
+        "version": "1.103.0",
+        "modules": [
+            "sales.commissionDashboard"
+        ],
+        "changes": [
+            "Everyone now has a commission page: your share on each SOR, your released amounts, and a summary of your tasks. Open Commission Dashboard in the menu.",
+            "Your commission is private. You see only your own amounts and the percentages. Super Admin, the Commission Management list and Finance see everything.",
+            "A Super Admin can name who holds each commission Position, so shares outside Sales reach real people. One SOR can use its own split and holders.",
+            "Each SOR shows its Release Conditions: Full Collection, Finance Validation, Project Completion, HR Clearance and Management Approval, with who and when.",
+            "Management can draft the May, November and 2026 catch-up releases, adjust or hold back a line, approve each line, then approve the release.",
+            "Finance marks a release Released with a reference number and date. Each person then confirms Received, or says Not received with a note."
+        ]
+    },
+    {
+        "date": "2026-12-23",
         "time": "13:57",
         "title": "Yearly record: Excel files and signed forms",
         "version": "1.102.0",

@@ -3,7 +3,7 @@ import { Divide, Equal, Minus, X as Times } from "lucide-react";
 import { Input } from "../../ui/input";
 import { SelectField } from "../../ui/SelectField";
 import { formatPHP } from "../../../constants/sor";
-import { MASK, TONE, formatContractDate, projectTypeInfo, shareRoleLabel, splitRows, walkFormula } from "./commissionView";
+import { TONE, formatContractDate, projectTypeInfo, shareRoleLabel, splitRows, walkFormula } from "./commissionView";
 import { ProjectTypeSwitch, SplitBar, Swatch } from "./parts";
 
 const OP_ICON = { "−": Minus, "÷": Divide, "×": Times, "=": Equal };
@@ -29,12 +29,12 @@ function Operation({ op, amount, label, hint, strong, tone }) {
 }
 
 /**
- * Try the formula on any contract value, or load a real SOR. A typed value is
- * hypothetical, so its amounts always show; a loaded SOR's follow Privacy
- * Masking and use the rates its Contract Date anchored. Nothing is saved.
+ * Try the formula on any contract value, or, in the full view, load a real SOR,
+ * which uses the rates its Contract Date anchored. The normal view has no SOR
+ * values to load (ADR 0065). Nothing is saved.
  */
 export default function CommissionCalculator({ access, splits }) {
-  const { dashboard, rates, salesPercent, user, canViewAllFinancials, canViewSalesAmounts } = access;
+  const { dashboard, rates, salesPercent, canViewAllFinancials } = access;
   const ledger = dashboard.dealLedger || [];
   const [raw, setRaw] = useState("1,000,000");
   const [projectType, setProjectType] = useState("CP");
@@ -45,18 +45,17 @@ export default function CommissionCalculator({ access, splits }) {
   const r = deal
     ? { vat: deal.rates?.vatPercent ?? rates.vat, withholding: deal.rates?.withholdingPercent ?? rates.withholding, pool: deal.rates?.poolPercent ?? rates.pool }
     : rates;
+  // A loaded SOR may carry its own Department Allocation.
+  const salesShare = deal?.departmentShares?.find((d) => d.isSales)?.allocationPercent ?? salesPercent;
   const f = walkFormula({
     contractValue,
     vatPercent: r.vat,
     withholdingPercent: r.withholding,
     poolPercent: r.pool,
-    salesPercent,
+    salesPercent: salesShare,
     splits: splitRows(splits[projectType], projectType),
   });
 
-  const seeCompany = !deal || canViewAllFinancials;
-  const seeSales = !deal || canViewSalesAmounts || deal.participants?.dealOwner?.id === user?.id;
-  const amount = (n, see) => (see ? formatPHP(n) : MASK);
   const namesFor = (role) =>
     (deal?.salesRoleShares || []).filter((s) => s.role === role).map((s) => s.employee?.name).filter(Boolean).join(", ") || "Unassigned";
 
@@ -72,7 +71,9 @@ export default function CommissionCalculator({ access, splits }) {
     <section>
       <div className="mb-3">
         <h3 className="text-base font-semibold text-foreground">Try it</h3>
-        <p className="mt-0.5 text-sm text-muted-foreground">Type any contract value, or load a real SOR. Nothing is saved.</p>
+        <p className="mt-0.5 text-sm text-muted-foreground">
+          {canViewAllFinancials ? "Type any contract value, or load a real SOR." : "Type any contract value."} Nothing is saved.
+        </p>
       </div>
       <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <div className="min-w-0 space-y-5 border-b border-border p-4 sm:p-6 lg:border-b-0 lg:border-r">
@@ -105,33 +106,35 @@ export default function CommissionCalculator({ access, splits }) {
             />
             <p className="mt-1.5 text-xs text-muted-foreground">{projectTypeInfo(projectType)?.blurb}</p>
           </div>
-          <div>
-            <p className="mb-1.5 text-sm font-medium text-muted-foreground">Or load a real SOR</p>
-            <SelectField
-              value={dealId}
-              onChange={loadDeal}
-              placeholder={ledger.length ? "Choose a SOR…" : "No SORs in this period"}
-              options={ledger.map((d) => ({ value: d.id, label: `${d.sorCode || d.opportunityNo || "—"} · ${d.clientName}` }))}
-              className="w-full"
-            />
-            {deal && <p className="mt-1.5 text-xs text-muted-foreground">Using the rates in force on {formatContractDate(deal.contractDate) ?? "today"}.</p>}
-          </div>
+          {canViewAllFinancials && (
+            <div>
+              <p className="mb-1.5 text-sm font-medium text-muted-foreground">Or load a real SOR</p>
+              <SelectField
+                value={dealId}
+                onChange={loadDeal}
+                placeholder={ledger.length ? "Choose a SOR…" : "No SORs in this period"}
+                options={ledger.map((d) => ({ value: d.id, label: `${d.sorCode || d.opportunityNo || "—"} · ${d.clientName}` }))}
+                className="w-full"
+              />
+              {deal && <p className="mt-1.5 text-xs text-muted-foreground">Using the rates in force on {formatContractDate(deal.contractDate) ?? "today"}.</p>}
+            </div>
+          )}
         </div>
 
         <div className="min-w-0 p-4 sm:p-6">
           <ol className="relative">
             <span aria-hidden className="absolute bottom-3 left-[11px] top-3 w-px bg-border" />
-            <Operation op="−" amount={amount(f.vatAmount, seeCompany)} label={`VAT ${r.vat}%`} hint="divided out" tone="tax" />
-            <Operation op="−" amount={amount(f.withholdingAmount, seeCompany)} label={`Withholding ${r.withholding}%`} hint="of the VAT-free amount" tone="tax" />
-            <Operation op="=" amount={amount(f.commissionable, seeCompany)} label="Commissionable Revenue" strong />
+            <Operation op="−" amount={formatPHP(f.vatAmount)} label={`VAT ${r.vat}%`} hint="divided out" tone="tax" />
+            <Operation op="−" amount={formatPHP(f.withholdingAmount)} label={`Withholding ${r.withholding}%`} hint="of the VAT-free amount" tone="tax" />
+            <Operation op="=" amount={formatPHP(f.commissionable)} label="Commissionable Revenue" strong />
             <Operation op="×" amount={`${r.pool}%`} label="Pool rate" tone="pool" />
-            <Operation op="=" amount={amount(f.pool, seeCompany)} label="Commission Pool" strong />
-            <Operation op="×" amount={`${salesPercent}%`} label="Sales share" hint={`${100 - salesPercent}% to the other departments`} tone="sales" />
+            <Operation op="=" amount={formatPHP(f.pool)} label="Commission Pool" strong />
+            <Operation op="×" amount={`${salesShare}%`} label="Sales share" hint={`${100 - salesShare}% to the other departments`} tone="sales" />
           </ol>
           <div className="mt-4 rounded-xl bg-muted/60 p-4">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3">
               <span className="text-sm font-medium text-foreground">Sales fund</span>
-              <span className="text-xl font-semibold tabular-nums tracking-tight text-foreground">{amount(f.sales, seeSales)}</span>
+              <span className="text-xl font-semibold tabular-nums tracking-tight text-foreground">{formatPHP(f.sales)}</span>
             </div>
             <SplitBar className="mt-3 h-2" parts={f.roles.map((x) => ({ key: x.role, percent: x.percent, color: TONE[x.role].solid }))} />
             <ul className="mt-3 space-y-2">
@@ -143,7 +146,7 @@ export default function CommissionCalculator({ access, splits }) {
                     <span className="text-muted-foreground">{x.percent}%</span>
                     {deal && <span className="truncate text-xs text-muted-foreground">· {namesFor(x.role)}</span>}
                   </span>
-                  <span className="shrink-0 font-medium tabular-nums text-foreground">{amount(x.amount, seeSales)}</span>
+                  <span className="shrink-0 font-medium tabular-nums text-foreground">{formatPHP(x.amount)}</span>
                 </li>
               ))}
               {f.roles.length === 0 && <li className="text-sm text-muted-foreground">No split is set for this Project Type.</li>}

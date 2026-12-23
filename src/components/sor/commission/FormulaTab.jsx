@@ -110,7 +110,7 @@ function SplitDetail({ projectType, splits, canEdit, actorId }) {
  * rules on any contract value.
  */
 export default function FormulaTab({ access, departments }) {
-  const { rates, rateHistory, salesPercent, canViewAllFinancials, canViewSalesAmounts } = access;
+  const { rates, rateHistory, salesPercent, canViewAllFinancials } = access;
   const { splits } = useCommissionSplits();
   const { user, isSuperAdmin, hasAccess: canEditSplits } = useSalesDirectorAccess();
   const [open, setOpen] = useState({});
@@ -123,7 +123,6 @@ export default function FormulaTab({ access, departments }) {
         <DepartmentsSection
           departments={departments}
           canViewAllFinancials={canViewAllFinancials}
-          canViewSalesAmounts={canViewSalesAmounts}
           canEdit={isSuperAdmin}
           actorId={user?.id}
         />

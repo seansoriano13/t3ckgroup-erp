@@ -14,7 +14,7 @@ vi.mock('../../../services/salesFlowService', () => ({
   },
 }));
 
-const access = { user: { id: 'u1' }, canViewAllFinancials: true, canViewSalesAmounts: true, salesPercent: 10 };
+const access = { user: { id: 'u1' }, canViewAllFinancials: true, salesPercent: 10 };
 const baseDeal = { id: 'd1', sorCode: 'S1', contractValue: 1000, participants: {}, rates: {}, salesRoleShares: [] };
 
 function show(deal) {
