@@ -111,7 +111,8 @@ runApprovalContract({
     no: "declined",
     asked: APPROVER,
     notAsked: "ordinary",
-    cannotRead: "outsider",
+    // Not `outsider`: earlier files give that cast member Purchasing access, which may read these.
+    cannotRead: "ordinary",
     canChange: false,
     setup: async () => {
         await setPurchaser(true)
