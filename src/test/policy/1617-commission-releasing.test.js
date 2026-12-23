@@ -1,6 +1,6 @@
 /**
  * Releasing a Commission Release and the Received Confirmations (#1617).
- * 20270125100000_1617_commission_releasing.sql
+ * 20270128150000_1617_commission_releasing.sql
  *
  * checkByTwo is on the Commission Management list; finance has Finance access; dealOwner owns every
  * SOR and head is its Sales Director, so both have an amount on every line.

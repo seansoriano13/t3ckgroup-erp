@@ -3,6 +3,7 @@ import { HIDDEN_TASK_STATUS_FILTER, TASK_STATUS } from "../../constants/status";
 import { countChecklist } from "../../utils/checklist";
 import { fetchAllRowsIn } from "../../lib/fetchAllRows";
 import { quoteFilterValue } from "../../lib/activityLogSearch";
+import { SUPER_ADMIN_COLUMN, isSuperAdminRow } from "../../utils/personAccess";
 
 /**
  * Backward-compatible field resolution for the checklist/description split.
@@ -129,10 +130,10 @@ async function fetchRows(buildQuery, window) {
 
 const TASK_LIST_SELECT = `
         *,
-        creator:employees!tasks_logged_by_fk(name, department, sub_department, email, is_super_admin, avatar_path),
+        creator:employees!tasks_logged_by_fk(name, department, sub_department, email, ${SUPER_ADMIN_COLUMN}, avatar_path),
         editor:employees!tasks_edited_by_fk(name, avatar_path),
         evaluator:employees!tasks_evaluated_by_fkey(name, avatar_path),
-        reportedToHead:employees!tasks_reported_to_fkey(name, avatar_path, is_head, is_super_admin, is_deleted),
+        reportedToHead:employees!tasks_reported_to_fkey(name, avatar_path, is_head, ${SUPER_ADMIN_COLUMN}, is_deleted),
         opportunity:sales_opportunities(client_name, sales_reference),
         categories(description)
 `;
@@ -147,7 +148,7 @@ const TASK_LIST_SELECT_BY_TEAM = TASK_LIST_SELECT.replace(
 /** Can the head a task names still grade it? Unknown (not loaded) counts as yes. */
 function reportedToCanGrade(head) {
   if (!head || head.is_deleted === undefined) return true;
-  return !head.is_deleted && Boolean(head.is_head || head.is_super_admin);
+  return !head.is_deleted && Boolean(head.is_head || isSuperAdminRow(head));
 }
 
 function mapTaskRow(task) {
@@ -249,7 +250,7 @@ export const taskQueryService = {
       .select(
         `
         *,
-        creator:employees!tasks_logged_by_fk(name, department, sub_department, email, avatar_path),
+        creator:employees!tasks_logged_by_fk(name, department, sub_department, email, ${SUPER_ADMIN_COLUMN}, avatar_path),
         editor:employees!tasks_edited_by_fk(name, avatar_path),
         evaluator:employees!tasks_evaluated_by_fkey(name, avatar_path),
         reportedToHead:employees!tasks_reported_to_fkey(name, avatar_path),
@@ -415,7 +416,7 @@ export const taskQueryService = {
       .select(
         `
         *, 
-        creator:employees!tasks_logged_by_fk(name, department, sub_department, email, is_super_admin, avatar_path),
+        creator:employees!tasks_logged_by_fk(name, department, sub_department, email, ${SUPER_ADMIN_COLUMN}, avatar_path),
         editor:employees!tasks_edited_by_fk(name, avatar_path),
         opportunity:sales_opportunities(client_name, sales_reference),
         evaluator:employees!tasks_evaluated_by_fkey(name, avatar_path),

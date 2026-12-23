@@ -1,7 +1,7 @@
 # Commission Pool Calculation Rulings & Strategic Split Architecture
 
 ## Status
-Accepted. Decision 5 is superseded by [ADR 0064](0064-privacy-masking-is-enforced-by-the-database.md).
+Accepted. Decision 5 is superseded by [ADR 0065](0065-privacy-masking-is-enforced-by-the-database.md).
 
 ## Context
 The Commission Pool module computes live, derived commission figures across all registered Sales Opportunity Records (SORs) per regulation `CCPR-2026-001`. A comprehensive architectural review surfaced discrepancies between the written regulation and software implementation regarding the Withholding Tax (ITR) calculation, the Strategic project split role model, stage progression constraints, Department Reserve Fund position seeds, and monetary privacy enforcement.

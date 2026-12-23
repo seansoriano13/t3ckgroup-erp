@@ -40,8 +40,8 @@ stable
 set search_path = public
 as $$
   select public._commission_full_view(p_employee_id)
-      or exists (select 1 from employees e
-                  where e.id = p_employee_id and e.is_hr and not coalesce(e.is_deleted, false));
+      or exists (select 1 from public._access_held h
+                    where h.employee_id = p_employee_id and h.level = 'full' and h.right_key in ('hr'));
 $$;
 
 -- Who may tick (and undo) one condition of one SOR.
@@ -55,11 +55,15 @@ as $$
   select exists (
     select 1 from employees e
      where e.id = p_employee_id and not coalesce(e.is_deleted, false)
-       and (coalesce(e.is_super_admin, false)
+       and (exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full' and h.right_key in ('super_admin'))
             or case p_condition
-                 when 'full_collection' then coalesce(e.has_finance_flow, false)
-                 when 'finance_validation' then coalesce(e.has_finance_flow, false)
-                 when 'hr_clearance' then coalesce(e.is_hr, false)
+                 when 'full_collection' then exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full' and h.right_key in ('finance'))
+                 when 'finance_validation' then exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full' and h.right_key in ('finance'))
+                 when 'hr_clearance' then exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full' and h.right_key in ('hr'))
                  when 'project_completion' then exists (
                    select 1 from public._commission_sor_holders(p_opportunity_id) h
                      join commission_positions p on p.id = h.position_id

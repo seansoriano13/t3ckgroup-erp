@@ -5,6 +5,7 @@ import { taskActivityService } from "./taskActivityService";
 import { TASK_STATUS } from "../../constants/status";
 import { parseChecklist } from "../../utils/checklist";
 import { clipText } from "../../utils/clipText";
+import { STAFF_BADGE_COLUMNS, isHrRow, isSuperAdminRow } from "../../utils/personAccess";
 
 /**
  * Extracts a readable plain-text snippet from a task description.
@@ -1120,7 +1121,7 @@ export const taskMutationService = {
   async deleteTask(taskId, userId) {
     const { data: userRole } = await supabase
       .from("employees")
-      .select("is_super_admin, is_head, is_hr")
+      .select(STAFF_BADGE_COLUMNS)
       .eq("id", userId)
       .single();
 
@@ -1133,13 +1134,13 @@ export const taskMutationService = {
     if (!task) throw new Error("Task not found");
 
     const isManager =
-      userRole?.is_super_admin || userRole?.is_head || userRole?.is_hr;
+      isSuperAdminRow(userRole) || userRole?.is_head || isHrRow(userRole);
 
     if (task.logged_by !== userId && !isManager) {
       throw new Error("Unauthorized to delete this task");
     }
 
-    if (task.hr_verified === true && !userRole?.is_super_admin) {
+    if (task.hr_verified === true && !isSuperAdminRow(userRole)) {
       throw new Error("Cannot delete tasks that are already verified by HR.");
     }
 
@@ -1186,11 +1187,11 @@ export const taskMutationService = {
 
     const { data: admin } = await supabase
       .from("employees")
-      .select("is_super_admin, is_head, name")
+      .select(`${STAFF_BADGE_COLUMNS}, name`)
       .eq("id", adminId)
       .single();
 
-    if (!admin?.is_super_admin && !admin?.is_head) {
+    if (!isSuperAdminRow(admin) && !admin?.is_head) {
       throw new Error(
         "Unauthorized: Only Admins/Heads can bulk approve tasks.",
       );
@@ -1204,11 +1205,11 @@ export const taskMutationService = {
 
     const { data: admin } = await supabase
       .from("employees")
-      .select("is_super_admin, is_head, name")
+      .select(`${STAFF_BADGE_COLUMNS}, name`)
       .eq("id", adminId)
       .single();
 
-    if (!admin?.is_super_admin && !admin?.is_head) {
+    if (!isSuperAdminRow(admin) && !admin?.is_head) {
       throw new Error("Unauthorized: Only Admins/Heads can bulk reject tasks.");
     }
 
@@ -1226,11 +1227,11 @@ export const taskMutationService = {
 
     const { data: hr } = await supabase
       .from("employees")
-      .select("is_hr, is_super_admin, name")
+      .select(`${STAFF_BADGE_COLUMNS}, name`)
       .eq("id", hrId)
       .single();
 
-    if (!hr?.is_hr && !hr?.is_super_admin) {
+    if (!isHrRow(hr) && !isSuperAdminRow(hr)) {
       throw new Error("Unauthorized: Only HR/Admins can bulk verify tasks.");
     }
 

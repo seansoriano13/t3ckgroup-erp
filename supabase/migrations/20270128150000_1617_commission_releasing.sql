@@ -88,7 +88,8 @@ as $$
   select exists (
     select 1 from employees e
      where e.id = p_employee_id and not coalesce(e.is_deleted, false)
-       and (coalesce(e.is_super_admin, false) or coalesce(e.has_finance_flow, false)));
+       and exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full' and h.right_key in ('super_admin', 'finance')));
 $$;
 
 create or replace function public.commission_mark_released(
@@ -265,7 +266,8 @@ begin
              || public._commission_release_name(v_release) || ' Commission Release.',
            p_release_id::text
       from employees e
-     where (coalesce(e.is_hr, false) or coalesce(e.has_finance_flow, false))
+     where exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full' and h.right_key in ('hr', 'finance'))
        and not coalesce(e.is_deleted, false) and e.id <> v_actor;
   end if;
 end;

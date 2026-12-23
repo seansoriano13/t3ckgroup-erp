@@ -604,7 +604,8 @@ begin
   select n.answered_by into v_answerer from public.approval_answers n
    where n.approval_id = v_id and n.step_key = p_step and n.cleared_at is null
    order by n.answered_at desc, n.id desc limit 1;
-  if v_answerer is distinct from v_actor and not coalesce((select e.is_super_admin from public.employees e where e.id = v_actor), false)
+  if v_answerer is distinct from v_actor and not exists (select 1 from public._access_held h
+                    where h.employee_id = v_actor and h.level = 'full' and h.right_key = 'super_admin')
      -- >>> TYPE BRANCH: ipas_order, ipas_payments, ipas_costs (#1518). Undo approval asks only for the list, not "never the submitter".
      and not (v_type.anyone_takes_back and (public._approval_person_on_step(v_step, p_record, v_actor)
                                             or public._approval_ipas_may_answer_no(p_type, v_actor)

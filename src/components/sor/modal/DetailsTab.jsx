@@ -22,6 +22,7 @@ import { useAuth } from "../../../context/AuthContext";
 import { Input } from "@/components/ui/input";
 import { FieldBox } from "@/components/ui/FieldBox";
 import { formatSorDate } from "../../../utils/sorDate";
+import { getPermissionContext } from "../../../utils/permissions";
 
 function Detail({ label, children, isEditing, control, required = false, wrapperClass = "w-full" }) {
   if (isEditing) {
@@ -167,7 +168,7 @@ function formatLongDate(dateString) {
  */
 export default function DetailsTab({ ctx }) {
   const { user } = useAuth();
-  const isSuperAdmin = user?.is_super_admin === true || user?.isSuperAdmin === true;
+  const { isSuperAdmin } = getPermissionContext(user);
   const {
     opportunity,
     isEditing,

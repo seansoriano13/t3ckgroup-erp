@@ -8,7 +8,7 @@ import { getPresetDateRange, rateTimeline, SPLIT_PROJECT_TYPES } from "./commiss
 /**
  * Everything the Commission Dashboard's two tabs read: the ledger for the
  * chosen scope and period, the live Commission Rates, and the Commission Split
- * for each Project Type. The database decides which amounts come back (ADR 0064).
+ * for each Project Type. The database decides which amounts come back (ADR 0065).
  */
 export function useCommissionDashboard() {
   const { user } = useAuth();

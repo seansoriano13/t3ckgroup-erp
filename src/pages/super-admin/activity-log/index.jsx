@@ -35,6 +35,7 @@ import { Activity, CheckSquare, Square } from "lucide-react";
 import StatusBadge from "@/components/StatusBadge.jsx";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CAPTION_BASE } from "@/lib/captionStyle";
+import { getPermissionContext } from "../../../utils/permissions";
 
 const PAGE_SIZE = 50;
 
@@ -206,7 +207,7 @@ const ACTIVITY_SORT = {
 export default function SuperAdminActivityLogPage() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
-  const isSA = user?.isSuperAdmin || user?.is_super_admin;
+  const { isSuperAdmin: isSA } = getPermissionContext(user);
   const visibleTabs = useMemo(() => TABS.filter((t) => !t.saOnly || isSA), [isSA]);
   const [activeTab, setActiveTab] = useState(() => (isSA ? "TASKS" : "HR"));
   const [page, setPage] = useState(0);

@@ -10,6 +10,7 @@ import { sorStageParticipantService } from "./sorStageParticipantService";
 import { employeeGroupService } from "./employeeGroupService";
 import { checklistForRole } from "./groupRoleService";
 import { normaliseTeam } from "../utils/resolvePeople";
+import { inHeadsDepartment } from "../utils/departmentReach";
 
 /**
  * Group Task members from a Team or an Employee Group: its people today, copied
@@ -418,7 +419,7 @@ export const groupTaskService = {
       if (ct.created_by === userId) return true; // Created by this head
       if (ct.evaluator_id === userId) return true; // Rates this task
       // A Head can find a held task of their department to reopen it.
-      if (isHead && ct.status === "ON_HOLD" && department && ct.creator?.department === department) return true;
+      if (isHead && ct.status === "ON_HOLD" && department && inHeadsDepartment(department, ct.creator?.department)) return true;
       return ct.members.some((m) => m.employee_id === userId); // Is a member
     });
   },

@@ -53,7 +53,7 @@ import { suggestStatus } from "../../../utils/ipasStatusSuggestion";
 import { openPrintWindow, printIpas } from "../../../lib/pdf/ipasPrinter";
 import { undoableSuccessToast } from "../../../components/ui/CustomToast";
 import { useAuth } from "../../../context/AuthContext";
-import { getPermissionContext } from "../../../utils/permissions";
+import { getPermissionContext, isViewOnlyIpas } from "../../../utils/permissions";
 import { ipasErrorMessage, odooRefreshMoved } from "../../../utils/ipas";
 import { askLine, askPurposeLocks, askWhat } from "../../../utils/ipasPaymentAsk";
 import { isBlankCharge } from "../../../utils/ipasDocuments";
@@ -171,7 +171,10 @@ function IpasPage({ onClose }) {
   const chatFocus = searchParams.get("view") === "chat";
   const queryClient = useQueryClient();
   const { user } = useAuth();
-  const { hasPurchasingFlow, hasFinanceFlow, hasLogisticsFlow, isSuperAdmin } = getPermissionContext(user);
+  const permissions = getPermissionContext(user);
+  const { hasPurchasingFlow, hasFinanceFlow, hasLogisticsFlow, isSuperAdmin } = permissions;
+  // View only reads the stored copy: refreshing it writes, and the database refuses them (#1849).
+  const viewOnly = isViewOnlyIpas(permissions);
   const by = user ? { id: user.id, name: user.name, avatarPath: user.avatarPath ?? user.avatar_path ?? null } : null;
 
   // UI first: apply `edit` to the cached IPAS at once and return what undoes it. The
@@ -260,7 +263,7 @@ function IpasPage({ onClose }) {
   const refresh = useQuery({
     queryKey: ipasRefreshKey(id),
     queryFn: () => ipasService.refresh(id),
-    enabled: isRecordId(id),
+    enabled: isRecordId(id) && !viewOnly,
     staleTime: 0,
     gcTime: 0,
     retry: false,

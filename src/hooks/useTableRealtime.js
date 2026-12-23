@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "../lib/supabase";
 
@@ -76,4 +76,28 @@ export function useTableRealtime(table, { invalidateKeys = [], debounceMs = 0, o
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [table, keysSignature, debounceMs, queryClient, onSignal]);
+}
+
+/**
+ * Calls `onChange` when a row matching `filter` changes (`postgres_changes`, so the table's
+ * row-level security decides who hears it). Needs no query client, and each mount opens a
+ * channel of its own. A falsy `filter` listens to nothing.
+ */
+export function useRowRealtime(table, filter, onChange) {
+  const handler = useRef(onChange);
+  useEffect(() => {
+    handler.current = onChange;
+  });
+
+  useEffect(() => {
+    if (!filter) return undefined;
+    // A fresh topic each time: removing a channel is not instant, and a topic still open cannot be joined again.
+    const channel = supabase
+      .channel(`${table}-row:${Math.random().toString(36).slice(2)}`)
+      .on("postgres_changes", { event: "*", schema: "public", table, filter }, () => handler.current())
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [table, filter]);
 }

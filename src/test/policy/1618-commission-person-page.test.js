@@ -1,6 +1,6 @@
 /**
  * Each person's commission page and task summary (#1618).
- * 20270126100000_1618_commission_person_page.sql
+ * 20270128160000_1618_commission_person_page.sql
  *
  * dealOwner owns every SOR and head is its Sales Director; technical holds the Warehouse Position;
  * checkByTwo is on the Commission Management list; finance has Finance access.

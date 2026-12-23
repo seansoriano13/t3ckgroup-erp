@@ -31,7 +31,7 @@ function Operation({ op, amount, label, hint, strong, tone }) {
 /**
  * Try the formula on any contract value, or, in the full view, load a real SOR,
  * which uses the rates its Contract Date anchored. The normal view has no SOR
- * values to load (ADR 0064). Nothing is saved.
+ * values to load (ADR 0065). Nothing is saved.
  */
 export default function CommissionCalculator({ access, splits }) {
   const { dashboard, rates, salesPercent, canViewAllFinancials } = access;

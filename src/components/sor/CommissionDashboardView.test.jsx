@@ -111,7 +111,7 @@ const dashboardData = (dealLedger = [alpha, beta]) => ({
 });
 
 /**
- * What the database serves Alice in the normal view (ADR 0064): her own amounts and the percentages.
+ * What the database serves Alice in the normal view (ADR 0065): her own amounts and the percentages.
  * Every other amount is an absent key.
  */
 const ownShare = (share) => (share.employee.id === alice.id ? share : { role: share.role, employee: share.employee, percent: share.percent });

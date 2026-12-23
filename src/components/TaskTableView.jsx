@@ -32,6 +32,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { getPermissionContext } from "../utils/permissions";
 
 const formatDate = (dateString) => {
   if (!dateString) return "—";
@@ -157,12 +158,9 @@ export default function TaskTableView({
     return sortedTasks.slice(start, start + pageSize);
   }, [sortedTasks, shownPage, pageSize]);
 
-  const isHr =
-    user?.is_hr === true ||
-    user?.isHr === true ||
-    user?.is_super_admin === true ||
-    user?.isSuperAdmin === true;
-  const isHead = user?.is_head === true || user?.isHead === true;
+  const access = getPermissionContext(user);
+  const isHr = access.isHr || access.isSuperAdmin;
+  const isHead = access.isHead;
   const isManagement = isHr || isHead;
 
   const renderSortIcon = (field) => {

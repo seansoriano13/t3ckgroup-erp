@@ -1,7 +1,7 @@
 /**
  * Approving a Commission Release (#1616): the shared Approval contract with the release line's fixture,
  * then the fixed copy, taking an approval back, approving the whole release and what is locked after.
- * 20270124100000_1616_commission_release_approval.sql
+ * 20270128140000_1616_commission_release_approval.sql
  *
  * checkByTwo is on the Commission Management list and is asked; superAdmin may approve without being
  * asked; finance sees every figure but approves nothing; dealOwner owns every SOR.

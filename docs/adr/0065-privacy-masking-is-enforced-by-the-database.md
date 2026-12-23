@@ -1,4 +1,4 @@
-# ADR 0064: Privacy Masking is enforced by the database
+# ADR 0065: Privacy Masking is enforced by the database
 
 ## Status
 Accepted (2026-12-23), from the grilling session of 2026-12-09 (spec #1605, ticket #1612).

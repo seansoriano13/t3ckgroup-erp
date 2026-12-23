@@ -371,7 +371,7 @@ The estimated future Commission Pool derived from pipeline opportunities before 
 _Avoid_: Forecasted Bonus, Unearned Pool
 
 **Privacy Masking**:
-What a standard employee may see of commission: only their own peso amount per SOR and per Commission Release, never a contract value, a pool total, or anyone else's amount. Percentages may show, since the policy publishes them. Super Admin, Management (the **Commission Management list**) and Finance & Accounting (Finance access, not a department name) see everything. The database leaves the other amounts out of the data (ADR 0064).
+What a standard employee may see of commission: only their own peso amount per SOR and per Commission Release, never a contract value, a pool total, or anyone else's amount. Percentages may show, since the policy publishes them. Super Admin, Management (the **Commission Management list**) and Finance & Accounting (Finance access, not a department name) see everything. The database leaves the other amounts out of the data (ADR 0065).
 
 **Commission Management list**:
 The approver list of who counts as Management for commission. A Super Admin edits it in Settings > Approvers. It gives no other right.

@@ -171,7 +171,9 @@ as $$
     select 1 from employees e
     where e.id = p_employee_id
       and not coalesce(e.is_deleted, false)
-      and (coalesce(e.is_super_admin, false) or public._ipas_on_list('commission_management', e.id))
+      and (exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full' and h.right_key in ('super_admin'))
+           or public._ipas_on_list('commission_management', e.id))
   );
 $$;
 
@@ -563,7 +565,8 @@ declare
   v_total numeric;
 begin
   if p_opportunity_id is null then
-    if v_actor is null or not exists (select 1 from employees e where e.id = v_actor and e.is_super_admin and not coalesce(e.is_deleted, false)) then
+    if v_actor is null or not exists (select 1 from public._access_held h
+                    where h.employee_id = v_actor and h.level = 'full' and h.right_key in ('super_admin')) then
       raise exception 'Only a Super Admin can name Position Holders.' using errcode = '42501';
     end if;
   elsif not public._commission_can_override(v_actor) then

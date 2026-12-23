@@ -25,6 +25,11 @@ export const SEED_TABLES = [
   "hr_leave_categories",
   "hr_day_shift_config",
   "employees",
+  // The access engine (#1831): who is in which Access Group. After employees.
+  "access_rights",
+  "access_groups",
+  "access_group_rights",
+  "access_group_members",
   "employee_groups",
   "employee_group_members",
   "employee_group_teams",
@@ -216,6 +221,10 @@ export const SEED_EXCLUDED_TABLES = {
     "The history of commission_releases, which the seed leaves out. It carries adjustment percentages, reasons and reference numbers.",
   commission_release_confirmations:
     "Received Confirmations and disputes (#1617): real people's notes about their own money. They follow commission_releases, which the seed leaves out.",
+  access_log:
+    "Access engine (#1831): the history of real changes by real people. A local stack makes its own.",
+  access_stamps:
+    "Access engine (#1836): only a signal that someone's access just changed. Nothing to copy.",
   sor_stage_notices:
     "Stage notices (#1401): a record of notices already sent to real people. A local stack makes its own.",
   approval_types:

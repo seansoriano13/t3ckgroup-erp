@@ -46,7 +46,7 @@ export default function OpportunityCommissionFooter({ opportunity, onClose }) {
 
   const salesRoleShares = breakdown?.salesRoleShares || [];
   const salesDept = breakdown?.departmentShares?.find((d) => d.isSales);
-  // The database decides the view (ADR 0064): in the normal view the amounts are not in the data at all.
+  // The database decides the view (ADR 0065): in the normal view the amounts are not in the data at all.
   const fullView = breakdown?.fullView === true;
   const poolPercent = breakdown?.rates?.poolPercent;
 

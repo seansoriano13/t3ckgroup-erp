@@ -1,9 +1,9 @@
 [
     {
         "date": "2026-12-23",
-        "time": "12:10",
+        "time": "14:06",
         "title": "Commission Releases, Position Holders and your own commission page",
-        "version": "1.101.0",
+        "version": "1.102.0",
         "modules": [
             "sales.commissionDashboard"
         ],
@@ -14,6 +14,20 @@
             "Each SOR shows its Release Conditions: Full Collection, Finance Validation, Project Completion, HR Clearance and Management Approval, with who and when.",
             "Management can draft the May, November and 2026 catch-up releases, adjust or hold back a line, approve each line, then approve the release.",
             "Finance marks a release Released with a reference number and date. Each person then confirms Received, or says Not received with a note."
+        ]
+    },
+    {
+        "date": "2026-12-23",
+        "time": "13:01",
+        "title": "Access Groups: who can open what, on one page",
+        "version": "1.101.0",
+        "changes": [
+            "Settings has a new Access page for HR and Super Admins. Pick a person to see everything they can open and change it there, or pick an Access Group to see who is in it.",
+            "Access is now given by group. Everyone starts in the groups that match what they had, so you open the same pages as before.",
+            "Super Admins can make a new Access Group. Purchasing, Finance and Sales can be given as Full access or View only, for someone who follows the work without changing it.",
+            "When someone's access changes, their screen updates right away. They no longer have to sign out.",
+            "The Access page keeps a history of who changed what, and when.",
+            "The Super Admin department is now called Executive."
         ]
     },
     {

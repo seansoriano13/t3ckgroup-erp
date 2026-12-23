@@ -1,4 +1,4 @@
--- #1612 (spec #1605, ADR 0064): Privacy Masking is done by the database.
+-- #1612 (spec #1605, ADR 0065): Privacy Masking is done by the database.
 --
 -- Commission figures are worked out here and served by two functions, which give each caller only what
 -- they may see. Full view: Super Admin, the Commission Management list, or Finance access. Everyone
@@ -101,57 +101,78 @@ $$;
 
 -- The list gives commission rights only: no IPAS read.
 create or replace function public.ipas_can_read()
-returns boolean
-language sql
-security definer
-stable
-set search_path = public
-as $$
-  select exists (
-    select 1 from employees e
-    where e.id = get_employee_id()
-      and not coalesce(e.is_deleted, false)
-      and (
-        coalesce(e.has_purchasing_flow, false)
-        or coalesce(e.has_finance_flow, false)
-        or coalesce(e.has_logistics_flow, false)
-        or coalesce(e.is_super_admin, false)
-        or exists (
-          select 1 from ipas_signer_lists l
-           where l.employee_id = e.id
-             and l.list_key not in ('payers', 'request_approvers', 'commission_management')
-             and l.list_key not like 'transmittal\_%' escape '\'
+returns boolean language plpgsql stable security definer set search_path = public
+as $function$
+begin
+  return (select exists (
+      select 1 from employees e
+      where e.id = get_employee_id()
+        and not coalesce(e.is_deleted, false)
+        and (
+          exists (select 1 from _access_held h
+                   where h.employee_id = e.id
+                     and (h.right_key in ('purchasing', 'finance')
+                          or (h.level = 'full' and h.right_key in ('logistics', 'super_admin'))))
+          or exists (
+            select 1 from ipas_signer_lists l
+             where l.employee_id = e.id
+               and l.list_key not in ('payers', 'request_approvers', 'commission_management')
+               and l.list_key not like 'transmittal\_%' escape '\'
+          )
         )
-      )
-  );
-$$;
+    ));
+end;
+$function$;
 
 create or replace function public._ipas_employee_can_read(p_employee_id uuid)
-returns boolean
-language sql
-security definer
-stable
-set search_path = public
-as $$
-  select exists (
-    select 1 from employees e
-    where e.id = p_employee_id
-      and not coalesce(e.is_deleted, false)
-      and (
-        coalesce(e.has_purchasing_flow, false)
-        or coalesce(e.has_finance_flow, false)
-        or coalesce(e.has_logistics_flow, false)
-        or coalesce(e.is_super_admin, false)
-        or exists (
-          select 1 from ipas_signer_lists l
-           where l.employee_id = e.id
-             and l.list_key not in ('payers', 'request_approvers', 'commission_management')
-             and l.list_key not like 'transmittal\_%' escape '\'
-        )
-      )
-  );
-$$;
+returns boolean language plpgsql stable security definer set search_path = public
+as $function$
 
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+begin
+  return (select exists (
+      select 1 from employees e
+      where e.id = p_employee_id
+        and not coalesce(e.is_deleted, false)
+        and (
+          exists (select 1 from _access_held h
+                   where h.employee_id = e.id and h.level = 'full'
+                     and h.right_key in ('purchasing', 'finance', 'logistics', 'super_admin'))
+          or exists (
+            select 1 from ipas_signer_lists l
+             where l.employee_id = e.id
+               and l.list_key not in ('payers', 'request_approvers', 'commission_management')
+               and l.list_key not like 'transmittal\_%' escape '\'
+          )
+        )
+    ));
+end;
+$function$;
+
+
+create or replace function public.ipas_can_post()
+returns boolean language plpgsql stable security definer set search_path = public, pg_temp
+as $function$
+begin
+  return (select exists (
+      select 1 from employees e
+      where e.id = get_employee_id()
+        and not coalesce(e.is_deleted, false)
+        and (
+          exists (select 1 from _access_held h
+                   where h.employee_id = e.id
+                     and h.level = 'full'
+                     and h.right_key in ('purchasing', 'finance', 'logistics', 'super_admin'))
+          or exists (
+            select 1 from ipas_signer_lists l
+             where l.employee_id = e.id
+               and l.list_key not in ('payers', 'request_approvers', 'commission_management')
+               and l.list_key not like 'transmittal\_%' escape '\'
+          )
+        )
+    ));
+end;
+$function$;
 
 -- ---------------------------------------------------------------------------
 -- Who sees every figure
@@ -168,8 +189,8 @@ as $$
     where e.id = p_employee_id
       and not coalesce(e.is_deleted, false)
       and (
-        coalesce(e.is_super_admin, false)
-        or coalesce(e.has_finance_flow, false)
+        exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full' and h.right_key in ('super_admin', 'finance'))
         or public._ipas_on_list('commission_management', e.id)
       )
   );

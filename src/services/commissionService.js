@@ -5,6 +5,7 @@ import {
   assertPercentagesSumTo100,
 } from "../utils/commission";
 import { getCurrentLocalDate } from "../utils/formatDate";
+import { SUPER_ADMIN_COLUMN, isSuperAdminRow } from "../utils/personAccess";
 
 /** Refuses a list of percentages that is out of range or does not sum to 100, before anything is written. */
 function assertValidPercentages(list, { label }) {
@@ -29,12 +30,12 @@ const CREATABLE_RATE_TYPES = [...RATE_TYPE_LIST, RATE_TYPES.RETENTION];
 async function requireSuperAdmin(actorId) {
   const { data, error } = await supabase
     .from("employees")
-    .select("is_super_admin")
+    .select(SUPER_ADMIN_COLUMN)
     .eq("id", actorId)
     .single();
   if (error) throw error;
 
-  if (!data?.is_super_admin) {
+  if (!isSuperAdminRow(data)) {
     throw new Error("Only a Super Admin can make this change.");
   }
 }
@@ -68,12 +69,12 @@ async function isSalesDirector(actorId) {
 async function requireSalesDirectorOrSuperAdmin(actorId) {
   const { data, error } = await supabase
     .from("employees")
-    .select("is_super_admin")
+    .select(SUPER_ADMIN_COLUMN)
     .eq("id", actorId)
     .single();
   if (error) throw error;
 
-  if (data?.is_super_admin) return;
+  if (isSuperAdminRow(data)) return;
   if (await isSalesDirector(actorId)) return;
 
   throw new Error("Only a Sales Director or Super Admin can edit the Commission Split.");
@@ -296,7 +297,7 @@ async function saveSplitsForProjectType(projectType, splits, actorId) {
 }
 
 /**
- * One SOR's commission, worked out by the database (ADR 0064): Commissionable
+ * One SOR's commission, worked out by the database (ADR 0065): Commissionable
  * Revenue, the Pool, the Department split and the Sales role split, with only
  * the amounts the caller may see. `fullView` says which view came back; in the
  * normal view every other amount is an absent key.
@@ -310,7 +311,7 @@ async function getCommissionBreakdownForOpportunity(opportunityId) {
 
 /**
  * The Commission Dashboard's figures, added up by the database for the caller
- * (ADR 0064). Without the full view the ledger holds only the SORs they have a
+ * (ADR 0065). Without the full view the ledger holds only the SORs they have a
  * share on, and no total of anyone else's money.
  */
 async function getCommissionDashboardData({

@@ -5,6 +5,7 @@ import { employeeService } from "../../services/employeeService";
 import { DEAL_TEAM_ROLES } from "../../utils/resolvePeople";
 import { costingKeys } from "./costingKeys";
 import { refusalMessage } from "./gridFormat";
+import { isPurchaserRow } from "../../utils/personAccess";
 
 /**
  * Writes from a control of the Costing Matrix grid (a button, not a cell): run it, refresh the
@@ -79,7 +80,7 @@ export function useInchargeOptions(opportunity) {
     const option = (e) => ({ value: e.id, label: e.name });
     return {
       salesOptions: employees.filter((e) => team.has(e.id)).map(option),
-      purchasingOptions: employees.filter((e) => e.has_purchasing_flow).map(option),
+      purchasingOptions: employees.filter(isPurchaserRow).map(option),
       technicalOptions: employees.filter(isTechnicalEmployee).map(option),
       complianceOfficerOptions: employees.filter(isAdminEmployee).map(option),
       nameOf: (id) => employees.find((e) => e.id === id)?.name ?? null,

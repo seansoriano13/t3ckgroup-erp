@@ -275,3 +275,17 @@ describe("Procurement Queue", () => {
     expect(screen.queryByRole("button", { name: "Open full" })).not.toBeInTheDocument()
   })
 })
+
+describe("View only on the Procurement Queue (#1849)", () => {
+  it("lists every request with the Buyer filter, and nothing only a purchaser does", async () => {
+    authUser = { id: me.id, name: me.name, accessRights: { purchasing: "view" } }
+    renderAt()
+
+    expect(await rowFor("S01001")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Any buyer" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /Deleted/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /^Take/ })).not.toBeInTheDocument()
+    // Anyone may still ask for something to be bought.
+    expect(screen.getByRole("button", { name: /New Purchase Request/ })).toBeInTheDocument()
+  })
+})

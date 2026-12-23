@@ -20,6 +20,7 @@ import { useAuth } from "../../context/AuthContext";
 import { costingMatrixService } from "../../services/costingMatrixService";
 import { technicalKeys } from "../../utils/technicalList";
 import { useIsPhone } from "@/hooks/useScreenBand";
+import { getPermissionContext } from "../../utils/permissions";
 
 /**
  * One SOR's Technical sheet (#877, #908), shown in a record window over the Technical list. The Technical in-charge
@@ -97,9 +98,9 @@ export default function TechnicalSheet({ opportunityId, onBack }) {
   const lines = matrix?.tenderLines ?? [];
   const canWriteVerdict = Boolean(user?.id) && user.id === (matrix?.matrix?.technical_incharge_id ?? null);
   // Compliance Requirements (#1582): the named Compliance Officer or a Super Admin writes it; the database refuses anyone else.
-  const canWriteRequirements = Boolean(user?.id) && (user.id === (matrix?.matrix?.compliance_officer_id ?? null) || Boolean(user?.isSuperAdmin ?? user?.is_super_admin));
+  const canWriteRequirements = Boolean(user?.id) && (user.id === (matrix?.matrix?.compliance_officer_id ?? null) || getPermissionContext(user).isSuperAdmin);
   // Purchasing's answer for the supplier (#1589): the Purchasing side or a Super Admin; the database refuses anyone else.
-  const canAnswerSupplier = (matrix?.allBands ?? matrix?.bands ?? []).includes(COSTING_BAND.PURCHASING) || Boolean(user?.isSuperAdmin ?? user?.is_super_admin);
+  const canAnswerSupplier = (matrix?.allBands ?? matrix?.bands ?? []).includes(COSTING_BAND.PURCHASING) || getPermissionContext(user).isSuperAdmin;
   const allIds = lines.flatMap((line) => line.components.map((component) => component.id));
   const checkedIds = allIds.filter((id) => checked.has(id));
   const allChecked = allIds.length > 0 && checkedIds.length === allIds.length;

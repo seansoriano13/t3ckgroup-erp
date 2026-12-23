@@ -26,6 +26,9 @@ import TabGroup from "../../components/ui/TabGroup";
 import PageLoading from "@/components/ui/PageLoading";
 import Dot from "../../components/ui/Dot";
 import { openRecordWindow } from "@/utils/recordLink";
+import { getPermissionContext } from "../../utils/permissions";
+import { isSuperAdminRow } from "../../utils/personAccess";
+import { isDepartmentWideHead } from "../../utils/departmentReach";
 
 // Every mutation and the realtime hook below need the page's own list and the
 // dashboard's shared task list to agree on freshness after any change.
@@ -110,13 +113,14 @@ export default function TasksPage() {
   const [searchParams] = useSearchParams();
 
   // --- ROLE CHECKS ---
-  const isSA = user?.is_super_admin === true || user?.isSuperAdmin === true;
-  const isHr = user?.is_hr === true || user?.isHr === true || isSA;
-  const isHead = user?.is_head === true || user?.isHead === true;
+  const access = getPermissionContext(user);
+  const isSA = access.isSuperAdmin;
+  const isHr = access.isHr || isSA;
+  const isHead = access.isHead;
   const isManagement = isHr || isHead;
   const userSubDept = user?.sub_department || user?.subDepartment;
 
-  const isDeptWideHead = isHead && (!userSubDept || userSubDept.trim() === "");
+  const isDeptWideHead = isHead && isDepartmentWideHead(userSubDept);
 
   // Pagination
   const ITEMS_PER_GROUP = 6; // tasks shown per status group per page
@@ -324,7 +328,7 @@ export default function TasksPage() {
     if (!isManagement) {
       return user ? [{ id: user.id, name: user.name }] : [];
     }
-    let pool = allEmployees.filter((e) => !e.is_super_admin);
+    let pool = allEmployees.filter((e) => !isSuperAdminRow(e));
     if (deptFilter !== "ALL")
       pool = pool.filter((e) => e.department === deptFilter);
     if (subDeptFilter !== "ALL")
