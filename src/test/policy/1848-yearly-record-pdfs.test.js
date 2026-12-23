@@ -7,6 +7,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest"
 import { ids, clientFor, ensureCastLoaded } from "./support/cast.js"
 import { serviceClient, sql } from "./support/stack.js"
 import { seedYearlyForms, purgeYearlyForms, changePastTriggers } from "./support/yearlyRecord.js"
+import { runPdfJobs } from "../../../scripts/yearly-record/job.mjs"
 import { getRecordNumber } from "../../lib/pdf/formViewModel.js"
 
 // Years no other fixture creates records in.
@@ -249,5 +250,147 @@ describe("the PDF stage of a run", () => {
         ]) {
             expect((await admin.rpc(fn, args)).error).not.toBeNull()
         }
+    })
+})
+
+/** The names and contents of a stored zip. */
+function unzip(bytes) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+    const entries = {}
+    for (let at = 0; view.getUint32(at, true) === 0x04034b50; ) {
+        const size = view.getUint32(at + 18, true)
+        const nameLength = view.getUint16(at + 26, true)
+        const name = new TextDecoder().decode(bytes.subarray(at + 30, at + 30 + nameLength))
+        entries[name] = new TextDecoder().decode(bytes.subarray(at + 30 + nameLength, at + 30 + nameLength + size))
+        at += 30 + nameLength + size
+    }
+    return entries
+}
+
+describe("the job", () => {
+    const stored = new Map()
+    const logged = []
+    let engines = 0
+
+    /** The real database, with Storage and the browser stood in for. */
+    const job = ({ render = async (form, r) => `pdf of ${form} ${r.number}`, createEngine, ...options } = {}) => {
+        const real = svc()
+        const db = {
+            rpc: (f, a) => real.rpc(f, a),
+            storage: {
+                from: () => ({
+                    upload: async (path, bytes) => (stored.set(path, bytes), { error: null }),
+                    remove: async (paths) => (paths.forEach((p) => stored.delete(p)), { error: null }),
+                }),
+            },
+        }
+        return runPdfJobs({
+            db,
+            createEngine: createEngine ?? (async () => {
+                engines += 1
+                return { render: async (form, r) => new TextEncoder().encode(await render(form, r)), close: async () => {} }
+            }),
+            log: (line) => logged.push(line),
+            ...options,
+        })
+    }
+    const excelRun = async () => {
+        const { data: runId, error } = await (await as("superAdmin")).rpc("yearly_record_start", { p_year: YEAR })
+        if (error) throw new Error(error.message)
+        for (;;) {
+            const [claim] = await call("yearly_record_claim", { p_run_id: runId })
+            if (!claim) break
+            const path = `${runId}/${claim.module}.xlsx`
+            stored.set(path, new Uint8Array([1]))
+            await call("yearly_record_file_done", { p_file_id: claim.file_id, p_path: path, p_row_counts: {}, p_bytes: 1 })
+        }
+        await call("yearly_record_excel_done", { p_run_id: runId })
+        return runId
+    }
+    const zipsOf = (runId) => [...stored].filter(([path]) => path.startsWith(runId) && path.endsWith(".zip"))
+    const everyFile = (runId) => Object.assign({}, ...zipsOf(runId).map(([, bytes]) => unzip(bytes)))
+
+    it("does nothing, and starts no browser, when no record waits", async () => {
+        await sql().query("update public.yearly_record_runs set status = 'failed' where status = 'running' and stage = 'pdfs'")
+        engines = 0
+        expect(await job()).toEqual({ runs: 0, failedRuns: 0, made: 0, failed: 0 })
+        expect(engines).toBe(0)
+    })
+
+    let first
+    it("makes one PDF per signed record, in a folder per form, and publishes the run", async () => {
+        first = await excelRun()
+        logged.length = 0
+        expect(await job()).toEqual({ runs: 1, failedRuns: 0, made: 7, failed: 0 })
+
+        const run = await runOf(first)
+        expect(run.status).toBe("current")
+        for (const form of run.forms) expect(form).toMatchObject({ expected: 1, made: 1, failed: [] })
+        const names = Object.keys(everyFile(first)).sort()
+        expect(names.map((n) => n.split("/")[0])).toEqual(["IPAS", "Leave", "Overtime", "S0 Evaluations", "Technical Service Reports", "Transmittals", "Undertime"])
+        expect(names).toContain(`IPAS/${seed.ipasNumber}.pdf`)
+        expect(names).toContain(`Transmittals/${seed.slipNumber}.pdf`)
+        expect(names.find((n) => n.startsWith("Leave/"))).toMatch(new RegExp(`^Leave/LV-${YEAR}-[0-9A-F]{4}_${seed.leaveGroup.slice(0, 8)}\\.pdf$`))
+        expect(run.files.filter((f) => f.row_counts?.PDFs).map((f) => f.name)).toContain("IPAS PDFs")
+    })
+
+    it("logs totals only", async () => {
+        const text = logged.join("\n")
+        expect(text).toContain("PDFs made: 7. Could not be made: 0.")
+        for (const secret of [seed.ipasNumber, seed.slipNumber, `S0${YEAR}1`, seed.ipasId, "Sample"]) expect(text).not.toContain(secret)
+    })
+
+    it("lists a record that fails by number, finishes the rest, and replaces the earlier files", async () => {
+        const runId = await excelRun()
+        const result = await job({ render: async (form, r) => {
+            if (form === "ipas") throw new Error(`could not draw ${r.number} for Sample Supplier`)
+            return "pdf"
+        } })
+        expect(result).toEqual({ runs: 1, failedRuns: 0, made: 6, failed: 1 })
+        const run = await runOf(runId)
+        expect(run.status).toBe("current")
+        expect(run.forms[0]).toMatchObject({ form: "ipas", expected: 1, made: 0, failed: [seed.ipasNumber] })
+        expect(run.files.some((f) => f.name === "IPAS PDFs")).toBe(false)
+        expect([...stored.keys()].filter((path) => path.startsWith(first))).toEqual([])
+        expect(logged.join("\n")).not.toContain("Sample")
+    })
+
+    it("splits a form's zip before it passes the part size", async () => {
+        const runId = await excelRun()
+        const { rows } = await sql().query(
+            "insert into public.overtime_requests (employee_id, created_at, date, hours, status) values ($1, $2, $3, 1, 'APPROVED_PAID') returning id",
+            [ids.outsider, `${YEAR}-05-01T00:00:00Z`, `${YEAR}-05-01`],
+        )
+        try {
+            await job({ partBytes: 50, render: async () => "x".repeat(40) })
+            const run = await runOf(runId)
+            expect(run.files.map((f) => f.name).filter((n) => n.startsWith("Overtime"))).toEqual(["Overtime PDFs", "Overtime PDFs part 2"])
+        } finally {
+            await changePastTriggers("delete from public.overtime_requests where id = $1", [rows[0].id])
+        }
+    })
+
+    it.each([
+        ["the browser cannot start", { createEngine: async () => { throw new Error("no browser") } }],
+        ["no record at all can be made", { render: async () => { throw new Error("fonts") } }],
+        ["the browser dies part way", { render: async (form) => { if (form === "leave") throw Object.assign(new Error("gone"), { fatal: true }); return "pdf" } }],
+    ])("fails the run and keeps the last good record when %s", async (_why, options) => {
+        const good = (await overview()).runs.find((r) => r.year === YEAR && r.status === "current")
+        const runId = await excelRun()
+        expect(await job(options)).toMatchObject({ runs: 1, failedRuns: 1 })
+        expect(await runOf(runId)).toMatchObject({ status: "failed", failed_file: "PDFs" })
+        expect((await runOf(good.id)).status).toBe("current")
+        expect([...stored.keys()].filter((path) => path.startsWith(runId))).toEqual([])
+        expect([...stored.keys()].some((path) => path.startsWith(good.id))).toBe(true)
+    })
+
+    it("stops quietly when the run is taken from it", async () => {
+        const runId = await excelRun()
+        const result = await job({ render: async () => {
+            await sql().query("update public.yearly_record_runs set status = 'failed' where id = $1", [runId])
+            return "pdf"
+        } })
+        expect(result).toMatchObject({ runs: 1, failedRuns: 1 })
+        expect(zipsOf(runId)).toEqual([])
     })
 })

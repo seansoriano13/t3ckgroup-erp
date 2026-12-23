@@ -59,16 +59,21 @@ export async function hydrateSignatures(tsr) {
   }
 }
 
+/** One TSR as an HTML document. `withPhotographs` embeds the pictures (the filing copy). */
+export async function buildTsrHtml(tsr, { withPhotographs = false, printedBy = null, now = new Date() } = {}) {
+  await hydrateSignatures(tsr);
+  const vm = buildTsrViewModel(tsr, { printedAt: now.toISOString(), printedBy });
+  const photos = withPhotographs ? await hydratePicturesForPrint(tsr.evidence ?? []) : [];
+  return buildTsrDocument(vm, { withPhotographs, photos });
+}
+
 /**
  * Prints one TSR into `printWindow`. `withPhotographs` embeds the pictures
  * (the filing copy). Closes the window and rethrows on failure.
  */
 export async function printTsr(tsr, { printWindow, withPhotographs = false, printedBy = null, now = new Date() } = {}) {
   try {
-    await hydrateSignatures(tsr);
-    const vm = buildTsrViewModel(tsr, { printedAt: now.toISOString(), printedBy });
-    const photos = withPhotographs ? await hydratePicturesForPrint(tsr.evidence ?? []) : [];
-    await printIntoWindow(printWindow, buildTsrDocument(vm, { withPhotographs, photos }));
+    await printIntoWindow(printWindow, await buildTsrHtml(tsr, { withPhotographs, printedBy, now }));
   } catch (error) {
     try {
       printWindow?.close();
