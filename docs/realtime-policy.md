@@ -73,7 +73,7 @@ person, touched by the database when their Access Groups or those groups' rights
 change. It uses `postgres_changes` with own-row row-level security: there is
 nothing in it but a time. Its reason is push-urgency: access given or taken must
 reach a signed-in person without signing out. `AuthContext` reads the profile
-again through `useAccessStamp`.
+again through `useRowRealtime("access_stamps", ...)`, filtered to their own row.
 
 ## Consumers use the shared hook
 
@@ -81,6 +81,10 @@ New consumers subscribe via `useTableRealtime` (`src/hooks/useTableRealtime.js`)
 rather than hand-writing another `.channel()` call. It takes a table name and
 the query keys to invalidate when a change arrives, and handles subscribing on
 mount and tearing the channel down on unmount.
+
+The same file has `useRowRealtime(table, filter, onChange)` for a `postgres_changes`
+table where one row matters: it takes the row filter and a callback instead of
+query keys, and each mount opens its own channel.
 
 A channel that is not a table stream is outside what this hook can express:
 it takes a table name and the query keys to invalidate when a row changes, and

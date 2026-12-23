@@ -507,8 +507,7 @@ export function selectHrVerified(tasks = [], userId) {
  * figure all count this, so the three always show the same number.
  */
 export function selectTasksWaitingOn(tasks = [], user) {
-    const { isSuperAdmin, isHr } = getPermissionContext(user);
-    const isHead = !!(user?.is_head || user?.isHead);
+    const { isSuperAdmin, isHr, isHead } = getPermissionContext(user);
     const ctx = {
         userId: user?.id,
         userDept: user?.department,

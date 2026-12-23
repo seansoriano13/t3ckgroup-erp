@@ -10,7 +10,7 @@
 
 -- Holds the right at any level, View only included. For reading only.
 create or replace function public.can_view_purchasing()
-returns boolean language plpgsql stable security definer set search_path = public
+returns boolean language plpgsql stable security definer set search_path = public, pg_temp
 as $function$
 begin
   return (select exists (select 1 from public._access_held h
@@ -19,7 +19,7 @@ begin
 end;
 $function$;
 create or replace function public.can_view_finance()
-returns boolean language plpgsql stable security definer set search_path = public
+returns boolean language plpgsql stable security definer set search_path = public, pg_temp
 as $function$
 begin
   return (select exists (select 1 from public._access_held h
@@ -36,7 +36,7 @@ grant execute on function public.can_view_finance() to authenticated, service_ro
 
 -- Full access or a sign-off list: may write in an IPAS chat and record the Odoo copy.
 create or replace function public.ipas_can_post()
-returns boolean language plpgsql stable security definer set search_path = public
+returns boolean language plpgsql stable security definer set search_path = public, pg_temp
 as $function$
 begin
   return (select exists (
@@ -88,7 +88,7 @@ end;
 $function$;
 
 create or replace function public.transmittal_can_post(p_transmittal_id uuid)
-returns boolean language sql stable security definer set search_path = public
+returns boolean language sql stable security definer set search_path = public, pg_temp
 as $function$
   select public.ipas_can_post()
     or public.transmittal_on_list('transmittal_warehouse')

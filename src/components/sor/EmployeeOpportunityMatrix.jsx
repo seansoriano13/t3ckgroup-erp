@@ -126,8 +126,7 @@ export default function EmployeeOpportunityMatrix({
     return [...legacy, ...flowSegments];
   }, [pipelineStages, opportunities, flowStagesIndex]);
   const { user } = useAuth();
-  const { isHr } = getPermissionContext(user);
-  const isHead = user?.is_head === true || user?.isHead === true;
+  const { isHr, isHead } = getPermissionContext(user);
   const userDepartment = user?.department;
   const [searchTerm, setSearchTerm] = useState("");
   const [layoutMode, setLayoutMode] = useState("grid"); // "list" | "leaderboard" | "grid"

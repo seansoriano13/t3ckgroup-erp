@@ -100,7 +100,7 @@ export function useApprovalRoles() {
   return {
     user,
     isSuperAdmin: ctx.isSuperAdmin,
-    isHead: user?.is_head === true || user?.isHead === true,
+    isHead: ctx.isHead,
     // DB-driven only: super admins do not inherit HR.
     isHr: ctx.isHr,
     // On the section 1 or 3 approval list; a Super Admin only when on one.

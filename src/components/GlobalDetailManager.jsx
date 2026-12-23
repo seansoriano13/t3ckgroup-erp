@@ -102,8 +102,7 @@ export default function GlobalDetailManager() {
   // Counts every open, so a mention clicked while its request is already open still refreshes the Chat.
   const [purchaseRequestOpenCount, setPurchaseRequestOpenCount] = useState(0);
 
-  const { isSuperAdmin, isHr } = getPermissionContext(user);
-  const isHead = user?.is_head === true || user?.isHead === true;
+  const { isSuperAdmin, isHr, isHead } = getPermissionContext(user);
   const canManage = isHead || isSuperAdmin;
 
   useEffect(() => {

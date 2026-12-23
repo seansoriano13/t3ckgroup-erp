@@ -24,8 +24,7 @@ export default function GroupTaskTemplatesPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
-  const { isSuperAdmin } = getPermissionContext(user);
-  const isHead = user?.is_head === true || user?.isHead === true;
+  const { isSuperAdmin, isHead } = getPermissionContext(user);
   const canManage = isHead || isSuperAdmin;
 
   const [statusFilter, setStatusFilter] = useState("ACTIVE"); // ACTIVE | ARCHIVED

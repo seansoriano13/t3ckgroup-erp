@@ -325,7 +325,9 @@ describe("the last Super Admin", () => {
     it("cannot be taken out, one way or another", async () => {
         await only("admin")
         expect((await leave(clients.admin, "admin", groups.super_admin)).error?.message).toMatch(LAST)
-        const set = await clients.admin.rpc("access_set_person_groups", { p_employee: ids.admin, p_groups: [] })
+        const set = await clients.admin.rpc("access_change_person_groups", {
+            p_employee: ids.admin, p_add: [], p_remove: [groups.super_admin],
+        })
         expect(set.error?.message).toMatch(LAST)
         const gone = await clients.admin.from("employees").update({ is_deleted: true }).eq("id", ids.admin)
         expect(gone.error?.message).toMatch(LAST)

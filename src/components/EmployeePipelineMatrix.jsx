@@ -32,13 +32,12 @@ const PREVIEW_COUNT = 8;
 export default function EmployeePipelineMatrix({ selectedRange }) {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { isHr, isSuperAdmin } = getPermissionContext(user);
+  const { isHr, isSuperAdmin, isHead } = getPermissionContext(user);
 
   const handleDeepLink = (e, status, empId) => {
     e.stopPropagation();
     navigate(tasksHref({ status, employee: empId }));
   };
-  const isHead = user?.is_head === true || user?.isHead === true;
 
   const userDepartment = user?.department;
   const [searchTerm, setSearchTerm] = useState("");

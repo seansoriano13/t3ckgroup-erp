@@ -186,7 +186,8 @@ $function$;
 -- Latest before this: 20270125090000_1831_access_engine. One addition: the groups
 -- are held still while who may give them is decided, so a right put into a group
 -- at the same moment is not handed out unchecked.
-create or replace function public.access_set_person_groups(p_employee uuid, p_groups uuid[])
+create or replace function public.access_change_person_groups(
+  p_employee uuid, p_add uuid[], p_remove uuid[])
 returns void
 language plpgsql
 security definer
@@ -194,7 +195,6 @@ set search_path = public, pg_temp
 as $function$
 declare
   v_actor uuid := public.get_employee_id();
-  v_wanted uuid[] := coalesce(p_groups, '{}');
   v_add uuid[];
   v_remove uuid[];
   v_rights text[];
@@ -208,22 +208,23 @@ begin
     raise exception 'That employee does not exist.' using errcode = 'P0002';
   end if;
   perform 1 from public.access_groups g
-    where g.id = any(v_wanted)
+    where g.id = any(p_add || p_remove)
        or g.id in (select m.group_id from public.access_group_members m where m.employee_id = p_employee)
     order by g.id
     for key share;
-  if exists (select 1 from unnest(v_wanted) w
+  if exists (select 1 from unnest(p_add) w
               where not exists (select 1 from public.access_groups g where g.id = w)) then
     raise exception 'That Access Group does not exist.' using errcode = 'P0002';
   end if;
 
   select coalesce(array_agg(distinct w), '{}') into v_add
-    from unnest(v_wanted) w
-   where not exists (select 1 from public.access_group_members m
+    from unnest(p_add) w
+   where w <> all(coalesce(p_remove, '{}'))
+     and not exists (select 1 from public.access_group_members m
                       where m.employee_id = p_employee and m.group_id = w);
   select coalesce(array_agg(m.group_id), '{}') into v_remove
     from public.access_group_members m
-   where m.employee_id = p_employee and m.group_id <> all(v_wanted);
+   where m.employee_id = p_employee and m.group_id = any(p_remove);
   select coalesce(array_agg(r.right_key), '{}') into v_rights
     from public.access_group_rights r
    where r.group_id = any(v_add || v_remove);
@@ -298,7 +299,7 @@ end;
 $function$;
 
 -- Holds a group and everyone in it until the change is written. People first:
--- the same order as access_set_person_groups.
+-- the same order as access_change_person_groups.
 create or replace function public._access_lock_group(p_group uuid)
 returns public.access_groups
 language plpgsql
@@ -448,8 +449,8 @@ revoke all on function public._access_group_log(uuid, uuid, text, text, text, te
 revoke all on function public._access_assert_may_edit_groups() from public, anon, authenticated;
 revoke all on function public._access_lock_group(uuid) from public, anon, authenticated;
 
-revoke all on function public.access_set_person_groups(uuid, uuid[]) from public, anon;
-grant execute on function public.access_set_person_groups(uuid, uuid[]) to authenticated, service_role;
+revoke all on function public.access_change_person_groups(uuid, uuid[], uuid[]) from public, anon;
+grant execute on function public.access_change_person_groups(uuid, uuid[], uuid[]) to authenticated, service_role;
 revoke all on function public.access_save_group(uuid, text, text, jsonb) from public, anon;
 grant execute on function public.access_save_group(uuid, text, text, jsonb) to authenticated, service_role;
 revoke all on function public.access_remove_group(uuid) from public, anon;

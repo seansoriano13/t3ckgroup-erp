@@ -3,7 +3,7 @@ import { QueryClientContext } from "@tanstack/react-query";
 import { employeeService } from "../services/employeeService.js";
 import { storageService } from "../services/storageService.js";
 import toast from "react-hot-toast";
-import { useAccessStamp } from "../hooks/useAccessStamp.js";
+import { useRowRealtime } from "../hooks/useTableRealtime.js";
 import { supabase } from "../lib/supabase.js";
 import { isRecoveryActive } from "../lib/recoveryFlag.js";
 import { isResetPasswordPath } from "../lib/recoveryLink.js";
@@ -271,7 +271,7 @@ export const AuthProvider = ({ children }) => {
   // running may have started before the change, so wait for it first. Signing out drops
   // the subscription with the user.
   const queryClient = useContext(QueryClientContext);
-  useAccessStamp(user?.id, async () => {
+  useRowRealtime("access_stamps", user?.id && `employee_id=eq.${user.id}`, async () => {
     await inflightRef.current?.promise;
     const sessionUser = sessionUserRef.current;
     if (!sessionUser) return;

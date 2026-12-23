@@ -46,6 +46,8 @@ person can open.
 ## Consequences
 
 - For a while access is held twice, in the groups and in the switches.
+- A deleted person's old switches stay as they were, as before the engine, while the engine answers
+  no, so whatever reads a switch must also check `is_deleted`.
 - The starting groups are found by their `key`, which never changes; their names can.
 - The helpers run once per row in policies, so each asks its question in one query over the
   `_access_held` view: a function calling a function is planned again on every call.

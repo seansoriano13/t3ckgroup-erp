@@ -126,7 +126,16 @@ const has = async (who, right, level = "full") => {
 }
 const add = (actor, who, group) => rpc(actor, "access_add_member", { p_employee: ids[who], p_group: group })
 const remove = (actor, who, group) => rpc(actor, "access_remove_member", { p_employee: ids[who], p_group: group })
-const setGroups = (actor, who, list) => rpc(actor, "access_set_person_groups", { p_employee: ids[who], p_groups: list })
+const change = (actor, who, adds, removes = []) =>
+    rpc(actor, "access_change_person_groups", { p_employee: ids[who], p_add: adds, p_remove: removes })
+const heldBy = async (who) =>
+    (await sql().query(`select group_id from public.access_group_members where employee_id = $1`, [ids[who]]))
+        .rows.map((r) => r.group_id)
+/** Leaves the person in exactly `list`, as the difference from what they hold. */
+async function setGroups(actor, who, list) {
+    const held = await heldBy(who)
+    return change(actor, who, list.filter((g) => !held.includes(g)), held.filter((g) => !list.includes(g)))
+}
 
 /** The switches as HR reads them off the employee. */
 async function switches(who) {
@@ -269,6 +278,16 @@ describe("adding and removing a person", () => {
         expect(await switches("pair")).toEqual([])
     })
 
+    it("keeps a group somebody else gave in between", async () => {
+        expect(await add("hr", "target", groups.retail)).toMatchObject({ ok: true })
+        // The form was opened here; another person adds a group before it is saved.
+        expect(await add("admin", "target", groups.logistics)).toMatchObject({ ok: true })
+        expect(await change("hr", "target", [groups.sales], [groups.retail])).toMatchObject({ ok: true })
+        expect(await switches("target")).toEqual(["logistics", "sales"])
+        expect(await change("hr", "target", [], [groups.logistics, groups.sales])).toMatchObject({ ok: true })
+        expect(await switches("target")).toEqual([])
+    })
+
     it("follows when a group starts or stops giving a right", async () => {
         const own = await makeGroup("Changing", { retail: "full" })
         expect(await add("hr", "pair", own)).toMatchObject({ ok: true })
@@ -288,6 +307,17 @@ describe("who may change who is in a group", () => {
         }
         expect(await setGroups("hr", "hr", [groups.hr, groups.finance])).toMatchObject({ ok: false, code: "42501" })
         expect(await switches("hr")).toEqual(["hr"])
+    })
+
+    it("changes nothing when one of the groups is refused", async () => {
+        expect(await add("admin", "hr", groups.retail)).toMatchObject({ ok: true })
+        const before = (await history("hr")).length
+        expect(await change("hr", "hr", [groups.sales, groups.finance], [groups.retail])).toMatchObject({
+            ok: false, code: "42501",
+        })
+        expect(await switches("hr")).toEqual(["hr", "retail"])
+        expect(await history("hr")).toHaveLength(before)
+        expect(await remove("admin", "hr", groups.retail)).toMatchObject({ ok: true })
     })
 
     it("lets HR give themselves the other rights, and a Super Admin give themselves any", async () => {

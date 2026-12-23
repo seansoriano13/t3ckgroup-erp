@@ -481,11 +481,11 @@ describe("employeeService", () => {
         { name: "Ria", email: null, has_retail_access: false, has_finance_flow: true, addGroupIds: [], removeGroupIds: [] },
         actor.id,
       )
-      expect(sent).not.toContain("POST rpc/access_set_person_groups")
+      expect(sent).not.toContain("POST rpc/access_change_person_groups")
       expect(db.rows("employees").find((e) => e.id === employee.id)).toMatchObject({ has_retail_access: true, has_finance_flow: false })
 
       await employeeService.updateEmployee(employee.id, { name: "Ria", email: null, addGroupIds: [groupId("finance")] }, actor.id)
-      expect(sent).toContain("POST rpc/access_set_person_groups")
+      expect(sent).toContain("POST rpc/access_change_person_groups")
     })
   })
 

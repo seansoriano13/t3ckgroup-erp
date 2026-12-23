@@ -1,5 +1,29 @@
 import { supabase } from "../lib/supabase";
-import { fetchAllRows } from "../lib/fetchAllRows";
+import { fetchAllRows, fetchAllRowsIn } from "../lib/fetchAllRows";
+
+const LOG_COLUMNS = "id, employee_id, group_id, group_name, action, detail, actor_id, created_at";
+
+async function latestLines(limit) {
+  const { data, error } = await supabase.from("access_log").select(LOG_COLUMNS).order("created_at", { ascending: false }).limit(limit);
+  if (error) throw error;
+  return data ?? [];
+}
+
+/** A group's own lines name no person, so each is kept only if this one was in the group then. */
+async function personLines(employeeId, limit) {
+  const own = await fetchAllRows(() =>
+    supabase.from("access_log").select(LOG_COLUMNS).eq("employee_id", employeeId).order("created_at").order("id"),
+  );
+  const groupIds = [...new Set(own.map((r) => r.group_id))];
+  const changes = await fetchAllRowsIn(groupIds, (chunk) =>
+    supabase.from("access_log").select(LOG_COLUMNS).eq("action", "group_rights_changed").in("group_id", chunk).order("created_at").order("id"),
+  );
+  const when = (row) => Date.parse(row.created_at);
+  // `own` is oldest first: the last line before the change says whether they were in.
+  const wasIn = (change) =>
+    own.findLast((r) => r.group_id === change.group_id && when(r) <= when(change))?.action === "added";
+  return [...own, ...changes.filter(wasIn)].sort((a, b) => when(b) - when(a)).slice(0, limit);
+}
 
 /**
  * The Access page (#1836, ADR 0064): rights, Access Groups, who is in each and the history.
@@ -76,17 +100,13 @@ export const accessService = {
     if (error) throw error;
   },
 
-  /** Newest first. A change with nobody signed in (a migration, a seed) has no actor: "System". */
+  /**
+   * Newest first. A change with nobody signed in (a migration, a seed) has no actor: "System".
+   * With `employeeId`: their groups put in and taken out, and what a group gives changing while
+   * they were in it, as far as the history tells.
+   */
   async getLog({ employeeId = null, limit = 50 } = {}) {
-    let query = supabase
-      .from("access_log")
-      .select("id, employee_id, group_name, action, detail, actor_id, created_at")
-      .order("created_at", { ascending: false })
-      .limit(limit);
-    if (employeeId) query = query.eq("employee_id", employeeId);
-    const { data, error } = await query;
-    if (error) throw error;
-
+    const data = employeeId ? await personLines(employeeId, limit) : await latestLines(limit);
     const ids = [...new Set((data ?? []).flatMap((r) => [r.employee_id, r.actor_id]).filter(Boolean))];
     let names = {};
     if (ids.length) {

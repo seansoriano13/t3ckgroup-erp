@@ -286,8 +286,9 @@ begin
   if tg_op = 'INSERT' then v_row := new; else v_row := old; end if;
   select name into v_group from public.access_groups where id = v_row.group_id;
 
-  insert into public.access_log (employee_id, group_id, group_name, action, actor_id)
-  values (v_row.employee_id, v_row.group_id, v_group, v_action, v_actor);
+  -- The clock, not the transaction's start: a change that waited on a lock is later.
+  insert into public.access_log (employee_id, group_id, group_name, action, actor_id, created_at)
+  values (v_row.employee_id, v_row.group_id, v_group, v_action, v_actor, clock_timestamp());
 
   -- The Activity Log too, for what a person did (the employee may be going away).
   if v_actor is not null then
@@ -445,7 +446,10 @@ create trigger access_copy_switches_on_update
 
 -- Changing who is in a group --------------------------------------------------
 
-create or replace function public.access_set_person_groups(p_employee uuid, p_groups uuid[])
+-- What to add and what to take away, never the whole list: a group somebody else
+-- gave in the meantime stays.
+create or replace function public.access_change_person_groups(
+  p_employee uuid, p_add uuid[], p_remove uuid[])
 returns void
 language plpgsql
 security definer
@@ -453,7 +457,6 @@ set search_path = public, pg_temp
 as $function$
 declare
   v_actor uuid := public.get_employee_id();
-  v_wanted uuid[] := coalesce(p_groups, '{}');
   v_add uuid[];
   v_remove uuid[];
   v_rights text[];
@@ -466,18 +469,19 @@ begin
   if not found then
     raise exception 'That employee does not exist.' using errcode = 'P0002';
   end if;
-  if exists (select 1 from unnest(v_wanted) w
+  if exists (select 1 from unnest(p_add) w
               where not exists (select 1 from public.access_groups g where g.id = w)) then
     raise exception 'That Access Group does not exist.' using errcode = 'P0002';
   end if;
 
   select coalesce(array_agg(distinct w), '{}') into v_add
-    from unnest(v_wanted) w
-   where not exists (select 1 from public.access_group_members m
+    from unnest(p_add) w
+   where w <> all(coalesce(p_remove, '{}'))
+     and not exists (select 1 from public.access_group_members m
                       where m.employee_id = p_employee and m.group_id = w);
   select coalesce(array_agg(m.group_id), '{}') into v_remove
     from public.access_group_members m
-   where m.employee_id = p_employee and m.group_id <> all(v_wanted);
+   where m.employee_id = p_employee and m.group_id = any(p_remove);
   select coalesce(array_agg(r.right_key), '{}') into v_rights
     from public.access_group_rights r
    where r.group_id = any(v_add || v_remove);
@@ -502,13 +506,9 @@ language plpgsql
 security definer
 set search_path = public, pg_temp
 as $function$
-  -- The caller is checked by access_set_person_groups.
+  -- The caller is checked by access_change_person_groups.
 begin
-  -- The row lock keeps the list still until it is written back.
-  perform 1 from public.employees where id = p_employee for no key update;
-  perform public.access_set_person_groups(p_employee, array(
-    select group_id from public.access_group_members where employee_id = p_employee
-  ) || p_group);
+  perform public.access_change_person_groups(p_employee, array[p_group], '{}');
 end;
 $function$;
 
@@ -518,13 +518,9 @@ language plpgsql
 security definer
 set search_path = public, pg_temp
 as $function$
-  -- The caller is checked by access_set_person_groups.
+  -- The caller is checked by access_change_person_groups.
 begin
-  perform 1 from public.employees where id = p_employee for no key update;
-  perform public.access_set_person_groups(p_employee, array(
-    select group_id from public.access_group_members
-     where employee_id = p_employee and group_id is distinct from p_group
-  ));
+  perform public.access_change_person_groups(p_employee, '{}', array[p_group]);
 end;
 $function$;
 
@@ -992,12 +988,12 @@ revoke all on function public._access_copy_switches() from public, anon, authent
 
 revoke all on function public.has_access(text, text) from public, anon;
 revoke all on function public.my_access() from public, anon;
-revoke all on function public.access_set_person_groups(uuid, uuid[]) from public, anon;
+revoke all on function public.access_change_person_groups(uuid, uuid[], uuid[]) from public, anon;
 revoke all on function public.access_add_member(uuid, uuid) from public, anon;
 revoke all on function public.access_remove_member(uuid, uuid) from public, anon;
 grant execute on function public.has_access(text, text) to authenticated, service_role;
 grant execute on function public.my_access() to authenticated, service_role;
-grant execute on function public.access_set_person_groups(uuid, uuid[]) to authenticated, service_role;
+grant execute on function public.access_change_person_groups(uuid, uuid[], uuid[]) to authenticated, service_role;
 grant execute on function public.access_add_member(uuid, uuid) to authenticated, service_role;
 grant execute on function public.access_remove_member(uuid, uuid) to authenticated, service_role;
 

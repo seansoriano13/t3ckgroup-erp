@@ -4,6 +4,7 @@ import PageLoading from "@/components/ui/PageLoading";
 import QueryError from "@/components/ui/QueryError";
 import { Switch } from "@/components/ui/switch";
 import { Tooltip } from "@/components/ui/Tooltip";
+import LockHint from "@/components/access/LockHint";
 import { useAuth } from "@/context/AuthContext";
 import { getPermissionContext } from "@/utils/permissions";
 import { APPROVER_GROUPS, APPROVER_LIST_LABELS, APPROVER_LIST_WHO, OTHER_APPROVER_LISTS } from "@/constants/approvers";
@@ -32,7 +33,8 @@ export default function SignOffLists({ person }) {
   return (
     <SettingsCard
       title="Sign-off lists"
-      description={isSuperAdmin ? "What they can approve. The same lists as Settings > Approvers." : "What they can approve. Only a Super Admin changes these."}
+      description={isSuperAdmin ? "What they can approve. The same lists as Settings > Approvers." : "What they can approve."}
+      action={!isSuperAdmin && <LockHint reason="Only a Super Admin changes these." size={14} />}
       data-testid="access-signoff-lists"
     >
       {isLoading ? (

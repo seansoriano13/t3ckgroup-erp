@@ -9,8 +9,7 @@ export function useLogTaskData(isOpen, user) {
   const [availableHeads, setAvailableHeads] = useState([]);
   const [isLoadingData, setIsLoadingData] = useState(true);
 
-  const { isHr, isSuperAdmin } = getPermissionContext(user);
-  const isHead = user?.is_head === true || user?.isHead === true;
+  const { isHr, isSuperAdmin, isHead } = getPermissionContext(user);
 
   useEffect(() => {
     if (!user || !isOpen) return;

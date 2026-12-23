@@ -72,8 +72,8 @@ export function stubAccessRpc({ actorId = null, refusals = () => ({}) } = {}) {
   }
   const groupsOf = (employeeId) => rows("access_group_members").filter((m) => m.employee_id === employeeId).map((m) => m.group_id)
 
-  stubRpc("access_set_person_groups", ({ p_employee, p_groups }) => {
-    setGroups(p_employee, p_groups)
+  stubRpc("access_change_person_groups", ({ p_employee, p_add, p_remove }) => {
+    setGroups(p_employee, [...groupsOf(p_employee), ...p_add].filter((id) => !p_remove.includes(id)))
     return null
   })
   stubRpc("access_add_member", ({ p_employee, p_group }) => {

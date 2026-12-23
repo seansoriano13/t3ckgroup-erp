@@ -1,3 +1,5 @@
+import { ACCESS_SWITCHES } from '../../constants/accessSwitches.js'
+
 /**
  * #1839 (spec #1830): the app asks the access engine, so no file reads an old
  * access switch. Ask `getPermissionContext` (utils/permissions.js) about the
@@ -7,32 +9,8 @@
  * string, so selects and filters too), and a camelCase switch read off anything
  * that is not a permission context (`user.isHr`, `const { isHr } = user`).
  */
-const COLUMNS = [
-  'is_super_admin',
-  'is_hr',
-  'can_manage_leaves',
-  'can_edit_sales_flows',
-  'has_sales_flow',
-  'has_task_flow',
-  'has_purchasing_flow',
-  'has_finance_flow',
-  'has_logistics_flow',
-  'has_retail_access',
-  'has_bug_report_access',
-]
-const FIELDS = new Set([
-  'isSuperAdmin',
-  'isHr',
-  'canManageLeaves',
-  'canEditSalesFlows',
-  'hasSalesFlow',
-  'hasTaskFlow',
-  'hasPurchasingFlow',
-  'hasFinanceFlow',
-  'hasLogisticsFlow',
-  'hasRetailAccess',
-  'hasBugReportAccess',
-])
+const COLUMNS = Object.values(ACCESS_SWITCHES).map((s) => s.column)
+const FIELDS = new Set(Object.values(ACCESS_SWITCHES).map((s) => s.field))
 // `has_retail_access` is a column; a longer word holding it (an RPC name) is not.
 const COLUMN = new RegExp(`(?<![A-Za-z0-9_])(${COLUMNS.join('|')})(?![A-Za-z0-9_])`)
 /** What a permission context (the helper's answer) is called. */
@@ -41,11 +19,10 @@ const CONTEXT_NAME = /(ctx|context|perms|permissions|access|roles)$/i
 /** The files that are the engine's own side, each with why it names a switch. */
 export const EXCEPTIONS = {
   'src/lib/linting/no-access-switches.js': 'this rule names what it refuses',
-  'src/utils/permissions.js': 'the helper: answers from the switches when a profile has no rights (until #1853)',
+  'src/constants/accessSwitches.js': 'the one list of the switches, for the helper, the group preview and this rule',
   'src/utils/personAccess.js': "the questions asked about other people's rows",
   'src/services/employeeService.js': 'maps the employee row and writes it for the employee form',
   'src/components/RoleSwitcher.jsx': "writes the role simulator's switches, which the database copies into groups",
-  'src/components/access/accessGroups.js': 'says which switches a set of Access Groups fills, to preview them',
 }
 
 export const DISABLE_MESSAGE =
