@@ -44,6 +44,7 @@ function Shares({ data }) {
   });
   const rows = data[scope];
   const total = rows.reduce((sum, row) => sum + row.amount, 0);
+  const paid = rows.reduce((sum, row) => sum + (row.cut ? row.cut.paid : row.amount), 0);
   const safePage = Math.min(page, Math.max(0, Math.ceil(rows.length / PAGE_SIZE) - 1));
 
   return (
@@ -53,7 +54,7 @@ function Shares({ data }) {
           <h2 className="text-sm font-semibold text-foreground">Commission Shares</h2>
           <Tooltip content={`Live figures. A release fixes the amounts that are paid. ${paidIfRegular(data.isMine)}`}>
             <p tabIndex={0} className="w-fit rounded-sm text-xs text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
-              An estimate · {formatPHP(total)} in all
+              An estimate · {formatPHP(total)} in all{rows.some((row) => row.cut) && `, ${formatPHP(paid)} after cuts`}
             </p>
           </Tooltip>
           {employment && !employment.regular && (

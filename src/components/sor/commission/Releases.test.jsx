@@ -39,7 +39,11 @@ const release = {
             { department: "Operations", position: "Driver", positionPercent: 100, percent: 100, amount: 200 },
           ],
           amount: 610.71,
-          releaseAmount: 499.21,
+          releaseAmount: 412.23,
+          cuts: [
+            { key: "kpi", percent: 25, amount: 152.68, reason: "A score of 15. Both Commission Final Approvers agreed to pay 75% of the share.", detail: { score: 15, review: { percent: 75, reason: "Two teams at once" } } },
+            { key: "adjustment", percent: 10, amount: 45.8, reason: "Missed quota" },
+          ],
           adjustment: { percent: 10, reason: "Missed quota", at: "2027-04-02T03:00:00Z", by: { name: "Mara" } },
         },
       ],
@@ -181,8 +185,12 @@ describe("Commission Releases", () => {
     const person = screen.getByRole("listitem", { name: "Dina Owner" });
     expect(within(person).getByText(/Deal Owner 80%/)).toBeInTheDocument();
     expect(within(person).getByText(/Driver 100%/)).toBeInTheDocument();
-    expect(within(person).getByText("₱499.21")).toBeInTheDocument();
-    expect(within(person).getByText(/10% off · Mara.*Missed quota/)).toBeInTheDocument();
+    expect(within(person).getByText("₱412.23")).toBeInTheDocument();
+    // Each cut in the order it applies, with its reason and what it takes off.
+    const cuts = within(within(person).getByRole("list", { name: "Cuts of Dina Owner" })).getAllByRole("listitem");
+    expect(cuts[0]).toHaveTextContent("Before cuts₱610.71");
+    expect(cuts[1]).toHaveTextContent("KPI Score 25% off · A score of 15. Both Commission Final Approvers agreed to pay 75% of the share. Reason: Two teams at once−₱152.68");
+    expect(cuts[2]).toHaveTextContent(/^10% off · Mara.*Missed quota−₱45\.80$/);
     expect(screen.getAllByText("₱111.50").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Kept by company").length).toBeGreaterThan(0);
   });
@@ -361,6 +369,37 @@ describe("Commission Releases", () => {
   });
 });
 
+describe("what is open before the final approval (#1908)", () => {
+  const open = [
+    { kind: "kpi_table", text: "The KPI table is not typed yet. A Super Admin types it on the Formula tab." },
+    { kind: "kpi_to_type", employee: { id: "e-1", name: "Dina Owner" }, text: "Dina Owner has no KPI Score yet. Fay has to type it." },
+    { kind: "negligence_open", opportunityId: "opp-1", text: "A case on SOR-001 is not decided." },
+  ];
+
+  it("lists each thing with the way to settle it, and offers no approval", async () => {
+    show({ detail: { ...ready({ canAnswer: false }), open }, path: openRelease });
+    const list = within(await screen.findByRole("region", { name: "Before final approval" }));
+    for (const { text } of open) expect(list.getByText(text)).toBeInTheDocument();
+    expect(list.getByRole("link", { name: "Formula tab" })).toHaveAttribute("href", "/sors/commission?tab=formula");
+    expect(list.getByRole("link", { name: "Open score" })).toHaveAttribute("href", "/sors/commission?tab=scores&cycle=2026-10-01&person=e-1");
+    expect(list.getByRole("button", { name: "Open SOR" })).toBeInTheDocument();
+    expect(screen.getByText("Still open: 3. See the list above.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Approve release" })).not.toBeInTheDocument();
+  });
+
+  it("is not there when nothing is open", async () => {
+    show({ detail: { ...ready(), open: [] }, path: openRelease });
+    expect(await screen.findByRole("button", { name: "Approve release" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Before final approval" })).not.toBeInTheDocument();
+  });
+
+  it("says that the cuts are not fixed yet on an approved line of a Draft", async () => {
+    show({ detail: ready(), path: openRelease });
+    await openLine();
+    expect(await screen.findByText("Approved. Its shares are fixed. The cuts are fixed when the whole release is approved.")).toBeInTheDocument();
+  });
+});
+
 describe("who is not Regular (#1902)", () => {
   const item = (name) => within(screen.getByRole("region", { name: "Not Regular" })).getByRole("listitem", { name });
 
@@ -384,7 +423,7 @@ describe("who is not Regular (#1902)", () => {
     await openLine();
     const person = screen.getAllByRole("listitem", { name: "Dina Owner" }).at(-1);
     expect(within(person).getByText("Probationary. Not paid unless they are Regular when the release is approved.")).toBeInTheDocument();
-    expect(within(person).getByText("₱499.21")).toBeInTheDocument();
+    expect(within(person).getByText("₱412.23")).toBeInTheDocument();
   });
 
   it("shows nothing when everyone is Regular", async () => {
@@ -408,11 +447,11 @@ describe("who is not Regular (#1902)", () => {
 
   it("says on an Approved line what the company kept, and on which day", async () => {
     const [dina] = release.lines[0].people;
-    const line = { ...approvedLine, regularOn: "2027-05-05", people: [{ ...dina, releaseAmount: 0, notRegular: { status: "Probationary", removed: false, keptAmount: 499.21 } }] };
+    const line = { ...approvedLine, regularOn: "2027-05-05", people: [{ ...dina, releaseAmount: 0, notRegular: { status: "Probationary", removed: false, keptAmount: 412.23 }, cuts: [...dina.cuts, { key: "not_regular", amount: 412.23, reason: "Not a Regular employee when the release was approved" }] }] };
     const calls = show({ detail: { ...release, status: "approved", approvedAt: "2027-05-05T03:00:00Z", lines: [line] }, path: openRelease, statuses: notRegular });
     await openLine();
     const person = screen.getByRole("listitem", { name: "Dina Owner" });
-    expect(within(person).getByText(/Kept by the company: not Regular on .*May.*2027 \(₱499\.21\)/)).toBeInTheDocument();
+    expect(within(person).getByText(/Kept by the company: not Regular on .*May.*2027 \(₱412\.23\)/)).toBeInTheDocument();
     expect(within(person).getByText("₱0.00")).toBeInTheDocument();
     expect(within(person).queryByText(/Not paid unless/)).not.toBeInTheDocument();
     expect(sent(calls, "commission_draft_not_regular")).toBeUndefined();

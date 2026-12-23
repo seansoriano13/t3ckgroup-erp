@@ -413,12 +413,12 @@ describe("CommissionDashboardView", () => {
     it("is there for whoever the database lets list scores, and opens from its link", async () => {
       asUser(aliceUser);
       const cycles = [{ start: "2026-10-01", end: "2027-03-31" }];
-      stubCommissionRpc({ kpiAccess: "people", kpiScores: { cycleStart: "2026-10-01", cycleEnd: "2027-03-31", cycles, level: "people", people: [] } });
+      stubCommissionRpc({ kpiAccess: "people", kpiScores: { cycleStart: "2026-10-01", cycleEnd: "2027-03-31", cycles, cutsFrom: "2027-04-01", level: "people", people: [] } });
       const { unmount } = renderView();
       expect(await screen.findByRole("tab", { name: /Scores/ })).toBeInTheDocument();
       unmount();
       renderView({ path: "/sors/commission?tab=scores" });
-      expect(await screen.findByRole("region", { name: "KPI Scores" })).toHaveTextContent("Your people. Shown only. It changes no amount yet.");
+      expect(await screen.findByRole("region", { name: "KPI Scores" })).toHaveTextContent("Your people. Shown only. Scores count for commission in cycles that start on or after Apr 1, 2027.");
     });
 
     it("is not there for anyone else", async () => {

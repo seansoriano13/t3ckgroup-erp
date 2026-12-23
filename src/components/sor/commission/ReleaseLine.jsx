@@ -10,7 +10,7 @@ import { formatPHP } from "../../../constants/sor";
 import { Button } from "../../ui/button";
 import ConfirmDialog from "../../ui/ConfirmDialog";
 import { Input } from "../../ui/input";
-import { employmentLabel, formatContractDate, formatDay as day, formatPercent, partLabel } from "./commissionView";
+import { cutName, employmentLabel, formatContractDate, formatDay as day, formatPercent, partLabel } from "./commissionView";
 import { useNotRegular } from "./useNotRegular";
 
 const ASIDE = {
@@ -112,8 +112,34 @@ function StatusNote({ person, warning, regularOn }) {
   return <p className="text-xs text-amber-11">{employmentLabel(warning)}. Not paid unless they are Regular when the release is approved.</p>;
 }
 
+/** What was taken off, in the order it applies, each from what the one before left (#1908). StatusNote says the last one, not Regular. */
+function Cuts({ person }) {
+  const cuts = (person.cuts ?? []).filter((cut) => cut.key !== "not_regular");
+  if (cuts.length === 0) return null;
+  const { adjustment, amount, parts } = person;
+  return (
+    <ul aria-label={`Cuts of ${person.employee.name}`} className="space-y-1 text-xs text-amber-11">
+      {parts.length > 1 && (
+        <li className="flex justify-between gap-2 text-muted-foreground">
+          <span>Before cuts</span>
+          <span className="font-mono tabular-nums">{formatPHP(amount)}</span>
+        </li>
+      )}
+      {cuts.map((cut, i) => (
+        <li key={i} className="flex justify-between gap-2">
+          <span className="min-w-0 break-words">
+            {cut.key === "adjustment" && adjustment ? `${formatPercent(cut.percent)} off · ${adjustment.by?.name}, ${day(adjustment.at)}: ${cut.reason}` : `${cutName(cut)} off · ${cut.reason}`}
+            {cut.detail?.review && ` Reason: ${cut.detail.review.reason}`}
+          </span>
+          <span className="shrink-0 font-mono tabular-nums">−{formatPHP(cut.amount)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function Person({ person, warning, regularOn, canManage, onAsk }) {
-  const { employee, parts, amount, releaseAmount, adjustment } = person;
+  const { employee, parts, releaseAmount, adjustment } = person;
   return (
     <li aria-label={employee.name} className="space-y-1 py-2.5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -127,11 +153,7 @@ function Person({ person, warning, regularOn, canManage, onAsk }) {
         </p>
       ))}
       {parts.length === 0 && <p className="text-xs text-muted-foreground">No share on this SOR any more.</p>}
-      {adjustment && (
-        <p className="text-xs text-amber-11">
-          {formatPercent(adjustment.percent)} off · {adjustment.by?.name}, {day(adjustment.at)}: {adjustment.reason} (was {formatPHP(amount)})
-        </p>
-      )}
+      <Cuts person={person} />
       <StatusNote person={person} warning={warning} regularOn={regularOn} />
       {canManage && (
         <div className="flex flex-wrap justify-end gap-2">
@@ -222,10 +244,10 @@ export default function ReleaseLine({ line, canManage, isDraft }) {
         type={APPROVAL}
         recordId={line.id}
         busy={approve.isPending}
-        lines={LINES}
+        lines={isDraft ? { ...LINES, done: "Approved. Its shares are fixed. The cuts are fixed when the whole release is approved." } : LINES}
         answerWord={{ approved: "Approved" }}
         movesAt={(_step, move) => [
-          move("approve", Check, "Approve line", "approve", "Keeps a fixed copy of these figures.", () => approve.mutate(), line.unrated),
+          move("approve", Check, "Approve line", "approve", "Keeps a fixed copy of these shares and rates.", () => approve.mutate(), line.unrated),
         ]}
       />
       {canChange && (

@@ -11,9 +11,10 @@ import Spinner from "../../ui/Spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ui/table";
 import { TablePager } from "../../ui/TablePager";
 import { Tooltip } from "../../ui/Tooltip";
+import KpiReview from "./KpiReview";
 import KpiStanding from "./KpiStanding";
 import { formatContractDate } from "./commissionView";
-import { SHOWN_ONLY, TIMING, cycleName, cycleOptions, describeMove, formatHalf, gradesNote, leftOutNote, movedNote, noScoreReason, onTimeNote, scoreHelp } from "./kpiView";
+import { TIMING, countsNote, cycleName, cycleOptions, describeMove, formatHalf, gradesNote, leftOutNote, movedNote, noScoreReason, onTimeNote, scoreHelp } from "./kpiView";
 
 /** The Due Date that counts, and what happened to it. */
 function Due({ task }) {
@@ -108,7 +109,7 @@ export default function KpiScore({ employeeId = null, initialCycle = null, listL
           <Tooltip content={scoreHelp(!employeeId)}>
             <h2 tabIndex={0} className="w-fit rounded-sm text-sm font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50">KPI Score</h2>
           </Tooltip>
-          <p className="text-xs text-muted-foreground">{SHOWN_ONLY}</p>
+          {data && <p className="text-xs text-muted-foreground">{countsNote(data)}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {listLink && access && (
@@ -139,6 +140,7 @@ export default function KpiScore({ employeeId = null, initialCycle = null, listL
             ]}
           />
           {leftOut && <p className="text-xs text-muted-foreground">Group Tasks not counted for on time: {leftOut}.</p>}
+          <KpiReview key={`review-${data.employee.id}-${data.cycleStart}`} data={data} />
           <KpiStanding key={`standing-${data.employee.id}-${data.cycleStart}`} data={data} />
           <Behind key={`${data.employee.id}-${data.cycleStart}`} tasks={data.tasks} />
         </>

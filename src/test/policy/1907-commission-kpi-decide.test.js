@@ -409,7 +409,7 @@ describe("telling people", () => {
         const { people } = await done(call("hr", "commission_kpi_scores", { p_cycle: last.start }))
         const count = (open) => people.filter((p) => p.open === open).length
         expect(count("to_type")).toBeGreaterThan(0)
-        expect(await all("hr")).toEqual({ start: last.start, end: last.end, toType: count("to_type"), questions: count("question") })
+        expect(await all("hr")).toEqual({ start: last.start, end: last.end, toType: count("to_type"), questions: count("question"), reviews: 0 })
         expect(await all("outsider")).toBeUndefined()
         await today(last.eighth)
         expect(await own()).toBeUndefined()

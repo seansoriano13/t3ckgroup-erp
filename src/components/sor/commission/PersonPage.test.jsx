@@ -25,7 +25,7 @@ const page = (overrides) => ({
 const card = {
   id: "rel-1", kind: "may", year: 2026, releasedOn: "2026-05-15", referenceNo: "CHK-1001",
   employee: { id: "e-1", name: "Dina Owner" }, isMine: true, total: 410.71, state: "waiting", canConfirm: true, history: [],
-  lines: [{ lineId: "l-1", sorNo: "SOR-001", clientName: "Acme", projectTitle: "Ropes", parts: [{ role: "deal_owner", percent: 80 }], adjustedPercent: null, amount: 410.71 }],
+  lines: [{ lineId: "l-1", sorNo: "SOR-001", clientName: "Acme", projectTitle: "Ropes", parts: [{ role: "deal_owner", percent: 80 }], share: 410.71, cuts: [], amount: 410.71 }],
 };
 
 const summary = {
@@ -48,6 +48,19 @@ function show({ user = dina, props = {}, data = page(), shown = card, employment
 }
 
 beforeEach(() => vi.restoreAllMocks());
+
+describe("the cuts on a release (#1908)", () => {
+  it("shows what is left of an SOR and of the total, and nothing where nothing is cut", async () => {
+    const cut = { paid: 308.03, settled: false, cuts: [{ key: "kpi", percent: 25, amount: 102.68, reason: "A score of 65." }] };
+    const { view } = show({ data: page({ realized: [{ ...page().realized[0], cut }, { ...page().realized[0], id: "o-3", sorCode: "SOR-003", amount: 100 }] }) });
+    expect(await screen.findByText("An estimate · ₱510.71 in all, ₱408.03 after cuts")).toBeInTheDocument();
+    expect(screen.getByText("₱308.03 after cuts")).toHaveAttribute("title", "KPI Score 25%: less ₱102.68");
+    expect(screen.getAllByText(/after cuts/)).toHaveLength(2);
+    view.unmount();
+    show();
+    expect(await screen.findByText("An estimate · ₱410.71 in all")).toBeInTheDocument();
+  });
+});
 
 describe("when an estimate is paid (#1902)", () => {
   it("says so on hover to everyone, and in words to someone who is not Regular", async () => {

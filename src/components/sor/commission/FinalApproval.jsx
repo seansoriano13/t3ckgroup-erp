@@ -36,6 +36,7 @@ const HISTORY = {
 function waitsFor(release, people) {
   if (release.waitingCount > 0) return `Lines waiting for approval: ${release.waitingCount}`;
   if (people.some((p) => !p.employee)) return "Two Commission Final Approvers are needed. A Super Admin sets them in Settings > Approvers.";
+  if (release.open?.length > 0) return `Still open: ${release.open.length}. See the list above.`;
   return `Waiting for ${people.filter((p) => !p.approved).map((p) => p.employee.name).join(" and ")}.`;
 }
 
@@ -88,15 +89,16 @@ function Waiting({ release }) {
         ? approvalService.takeBack({ type: APPROVAL, recordId: release.id, step: "approve", reason: reason.trim() })
         : // What is on screen: the database refuses if the release has changed since.
           approvalService.answer({ type: APPROVAL, recordId: release.id, step: "approve", answer: "approved", seenState: "waiting", detail: { fingerprint } }),
-    onSuccess: (_data, move) => toast.success(move === "takeBack" ? "Approval taken back." : "Release approved."),
+    // The first of two, or the other yes no longer stood: it is still a Draft.
+    onSuccess: (data, move) => toast.success(move === "takeBack" ? "Approval taken back." : data?.state === "approved" ? "Release approved." : "Your approval is saved. The other one is still needed."),
     onError: (err) => toast.error(err.message),
     onSettled: () => refreshAfterAnswer(queryClient, { typeKey: APPROVAL, recordId: release.id }),
   });
 
   const nobodyPaid = release.approvedCount ? "" : "No line is approved, so nobody gets an amount. ";
   const says = isLast
-    ? `${nobodyPaid}Yours is the second approval: its lines, adjustments and Release Conditions can no longer change. This cannot be undone.`
-    : `${nobodyPaid}It stays a Draft until both of you have approved it. If a line changes before then, you are asked again.`;
+    ? `${nobodyPaid}Yours is the second approval: its lines, cuts, adjustments and Release Conditions can no longer change. This cannot be undone.`
+    : `${nobodyPaid}It stays a Draft until both of you have approved it. If a line or a cut changes before then, you are asked again.`;
 
   return (
     <div className="space-y-3">

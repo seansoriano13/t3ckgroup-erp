@@ -16,7 +16,7 @@ import { SelectField } from "../../ui/SelectField";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ui/table";
 import { TablePager } from "../../ui/TablePager";
 import KpiScore from "./KpiScore";
-import { SHOWN_ONLY, countOpen, cycleName, cycleOptions, formatHalf, noScoreReason, openFirst, openNote, standingBadge } from "./kpiView";
+import { countOpen, countsNote, cycleName, cycleOptions, formatHalf, noScoreReason, openFirst, openNote, standingBadge } from "./kpiView";
 
 /**
  * The KPI Scores of one cycle (#1906), no amounts: everyone for the full view and HR, a head's own people for a
@@ -58,7 +58,7 @@ export default function ScoresTab() {
         <div>
           <h2 className="text-sm font-semibold text-foreground">KPI Scores</h2>
           <p className="text-xs text-muted-foreground">
-            {data.level === "people" ? "Your people. " : ""}{SHOWN_ONLY}
+            {data.level === "people" ? "Your people. " : ""}{countsNote(data)}
           </p>
           {data.people.some((p) => p.reason === "no_grade_points") && (
             <p className="text-xs text-amber-11">No scores yet: a Super Admin has to set what each grade is worth, on the Formula tab.</p>

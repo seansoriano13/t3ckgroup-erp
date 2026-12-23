@@ -12,6 +12,7 @@ import RecordNotFound from "../../ui/RecordNotFound";
 import { TablePager } from "../../ui/TablePager";
 import FinalApproval from "./FinalApproval";
 import NotRegularList from "./NotRegularList";
+import OpenBeforeApproval from "./OpenBeforeApproval";
 import { RELEASE_STATUS, releaseName } from "./commissionView";
 import { Segmented } from "./parts";
 import ReleaseDates from "./ReleaseDates";
@@ -72,6 +73,7 @@ function Lines({ release, focusLineId }) {
         ]}
       />
       {release.status === "draft" && <NotRegularList release={release} />}
+      <OpenBeforeApproval release={release} />
       <FinalApproval release={release} />
       {release.status === "released" && <ReleaseConfirmations releaseId={release.id} />}
       <Segmented

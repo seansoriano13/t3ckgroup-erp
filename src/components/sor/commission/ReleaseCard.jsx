@@ -12,7 +12,7 @@ import { Input } from "../../ui/input";
 import PageLoading from "../../ui/PageLoading";
 import { APPROVE_CLASS } from "../../ui/approveClass";
 import StatusBadge from "../../StatusBadge";
-import { CONFIRMATION_STATE, formatContractDate, formatPercent, partLabel, releaseCycle, releaseName } from "./commissionView";
+import { CONFIRMATION_STATE, cutName, formatContractDate, partLabel, releaseCycle, releaseName } from "./commissionView";
 import ConfirmationHistory from "./ConfirmationHistory";
 import DepartmentTotals from "./DepartmentTotals";
 import { refreshCommission } from "./refreshCommission";
@@ -110,8 +110,13 @@ export default function ReleaseCard({ releaseId, employeeId = null }) {
               <p className="text-sm font-medium text-foreground">{line.clientName}</p>
               <p className="text-xs text-muted-foreground">{[line.sorNo, line.projectTitle].filter(Boolean).join(" · ")}</p>
               <p className="text-xs text-muted-foreground">{line.parts.map(partLabel).join(", ")}</p>
-              {line.adjustedPercent != null && (
-                <p className="text-xs text-amber-11" title="Commission Adjustment">{formatPercent(line.adjustedPercent)} off</p>
+              {line.cuts?.length > 0 && (
+                <>
+                  <p className="text-xs text-muted-foreground">Before cuts: {formatPHP(line.share)}</p>
+                  {line.cuts.map((cut, i) => (
+                    <p key={i} className="break-words text-xs text-amber-11">{cutName(cut)}: less {formatPHP(cut.amount)}. {cut.reason}</p>
+                  ))}
+                </>
               )}
             </div>
             <p className="font-mono text-sm tabular-nums text-foreground">{formatPHP(line.amount)}</p>

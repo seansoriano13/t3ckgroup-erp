@@ -6,7 +6,7 @@ import { useAuth } from "../../../context/AuthContext";
 import { formatPHP } from "../../../constants/sor";
 import { Button } from "../../ui/button";
 import Spinner from "../../ui/Spinner";
-import { formatContractDate, partLabel } from "./commissionView";
+import { cutName, formatContractDate, partLabel } from "./commissionView";
 import { ReleaseDatesList } from "./ReleaseFacts";
 import { openSorWindow } from "./openSorWindow";
 import { useSorCommission } from "./useSorCommission";
@@ -62,7 +62,14 @@ export default function ShareRow({ row, employeeId }) {
         </TableCell>
         <TableCell className="text-xs text-muted-foreground">{row.parts.map(partLabel).join(", ")}</TableCell>
         <TableCell className="text-right tabular-nums text-muted-foreground">{row.contractDate ? formatContractDate(row.contractDate) : "—"}</TableCell>
-        <TableCell className="text-right font-medium tabular-nums text-foreground">{formatPHP(row.amount)}</TableCell>
+        <TableCell className="text-right font-medium tabular-nums text-foreground">
+          {formatPHP(row.amount)}
+          {row.cut && (
+            <span className="block text-xs font-normal text-amber-11" title={row.cut.cuts.map((cut) => `${cutName(cut)}: less ${formatPHP(cut.amount)}`).join("\n")}>
+              {formatPHP(row.cut.paid)} after cuts
+            </span>
+          )}
+        </TableCell>
       </TableRow>
       {open && (
         <TableRow id={panel}>
