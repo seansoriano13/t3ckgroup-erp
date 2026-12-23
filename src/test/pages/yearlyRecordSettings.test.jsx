@@ -116,4 +116,57 @@ describe("Settings > Yearly record", () => {
     expect(await screen.findByText("Stopped part way. Make it again.")).toBeInTheDocument()
     expect(await button("Make yearly record")).toBeEnabled()
   })
+
+  const pdfRun = (over) => run({ id: "r2", status: "running", stage: "pdfs", finished_at: null, forms: [], ...over })
+
+  it("says the PDFs start within the hour while the job has not picked the record up", async () => {
+    show([pdfRun({ waiting: true })])
+    open()
+
+    expect(await screen.findByText("The Excel files are made. The PDFs start within the hour.")).toBeInTheDocument()
+    expect(await button("Make yearly record")).toBeDisabled()
+  })
+
+  it("shows how far the PDFs are", async () => {
+    show([pdfRun({ waiting: false, forms: [{ form: "ipas", name: "IPAS", expected: 1, made: 1, failed: [] }] })])
+    open()
+
+    expect(await screen.findByText("Making the PDFs: 1 of 7 forms done…")).toBeInTheDocument()
+  })
+
+  it.each([
+    ["waiting", { waiting: true }, "The PDFs did not start. Make it again."],
+    ["working", { waiting: false }, "Making the PDFs stopped part way. Make it again."],
+  ])("says when the PDFs have stopped while %s", async (_when, over, text) => {
+    show([pdfRun({ ...over, stalled: true })])
+    open()
+
+    expect(await screen.findByText(text)).toBeInTheDocument()
+    expect(await button("Make yearly record")).toBeEnabled()
+  })
+
+  it("says when the PDFs could not be made", async () => {
+    show([run({ id: "r2", status: "failed", stage: "pdfs", failed_file: "PDFs", error: "no browser" }), run()])
+    open()
+
+    expect(await screen.findByText("The PDFs could not be made.")).toBeInTheDocument()
+  })
+
+  it("counts the PDFs of a record and lists the ones that could not be made, by number", async () => {
+    show([
+      run({
+        files: [file("SORs"), file("IPAS PDFs", { row_counts: { PDFs: 1 } })],
+        forms: [
+          { form: "ipas", name: "IPAS", expected: 3, made: 1, failed: ["TGIPAS_007", "TGIPAS_009"] },
+          { form: "leave", name: "Leave", expected: 0, made: 0, failed: [] },
+        ],
+      }),
+    ])
+    open()
+
+    expect(await screen.findByText("1 PDF")).toBeInTheDocument()
+    expect(screen.getByText("IPAS: 2 of 3 PDFs could not be made")).toBeInTheDocument()
+    expect(screen.getByRole("list", { name: "IPAS records without a PDF", hidden: true })).toHaveTextContent("TGIPAS_007TGIPAS_009")
+    expect(screen.queryByText(/Leave:/)).not.toBeInTheDocument()
+  })
 })

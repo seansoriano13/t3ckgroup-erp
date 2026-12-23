@@ -1,9 +1,10 @@
 import { supabase } from "../lib/supabase"
 
 /**
- * The yearly record (#1847): the records created in a year, as one Excel file per module, in private storage.
+ * The yearly record (#1847): the records created in a year, as one Excel file per module and (#1848) zips of
+ * the signed forms in PDF, in private storage.
  * The database checks Super Admin and writes the history lines; the yearly-record edge function makes the
- * files and the download links. Nothing is worked out here.
+ * Excel files and the download links, and a GitHub job the PDFs. Nothing is worked out here.
  */
 
 /** An edge function's refusal comes as a response; its `error` text is the message to show. */
