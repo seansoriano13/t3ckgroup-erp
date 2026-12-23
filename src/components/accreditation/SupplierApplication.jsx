@@ -1,0 +1,193 @@
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link2Off } from "lucide-react";
+
+import SupplierPaper from "@/components/accreditation/SupplierPaper";
+import StatusBadge from "@/components/StatusBadge";
+import { Button } from "@/components/ui/button";
+import EmptyState from "@/components/ui/EmptyState";
+import { Input } from "@/components/ui/input";
+import PageLoading from "@/components/ui/PageLoading";
+import QueryError from "@/components/ui/QueryError";
+import {
+  ACCREDITATION_DETAIL_FIELDS,
+  ACCREDITATION_GROUPS,
+  ACCREDITATION_STATUS_LABELS,
+  ACCREDITATION_STATUS_THEMES,
+  APPLICANT_KIND_LABELS,
+} from "@/constants/accreditation";
+import { accreditationSupplierService as service } from "@/services/accreditationSupplierService";
+
+const Frame = ({ children }) => (
+  <main className="h-dvh overflow-y-auto bg-mauve-2">
+    <div className="mx-auto max-w-2xl space-y-6 p-4 md:py-8">{children}</div>
+  </main>
+);
+
+const DeadLink = () => (
+  <Frame>
+    <EmptyState
+      icon={Link2Off}
+      title="This link does not work"
+      description="Check that you opened the whole link. If it still does not work, ask your Purchasing contact for it again."
+    />
+  </Frame>
+);
+
+/**
+ * The supplier's private page (#1548): no login. The invite token in the address is the only thing
+ * that says whose application this is.
+ */
+export default function SupplierApplication({ token }) {
+  const queryClient = useQueryClient();
+  const queryKey = ["accreditation-supplier", token];
+  const { data, error, isPending, refetch } = useQuery({
+    queryKey,
+    queryFn: () => service.open(token),
+    enabled: Boolean(token),
+    retry: false,
+  });
+  const reload = () => queryClient.invalidateQueries({ queryKey });
+
+  // What the person has typed and not yet saved; a reload never wipes it.
+  const [edits, setEdits] = useState({});
+  const [saved, setSaved] = useState(false);
+  const [missing, setMissing] = useState([]);
+  const [problem, setProblem] = useState(null);
+
+  const values = () =>
+    Object.fromEntries(ACCREDITATION_DETAIL_FIELDS.map((f) => [f.key, edits[f.key] ?? data?.details?.[f.key] ?? ""]));
+  const reset = () => {
+    setProblem(null);
+    setMissing([]);
+    setSaved(false);
+  };
+  const save = useMutation({
+    mutationFn: () => service.save(token, values()),
+    onMutate: reset,
+    onSuccess: () => {
+      setSaved(true);
+      return reload();
+    },
+    onError: (e) => setProblem(e.message),
+  });
+  const submit = useMutation({
+    // Submitting saves the typed details first, so nothing on screen is left behind.
+    mutationFn: async () => {
+      await service.save(token, values());
+      return service.submit(token);
+    },
+    onMutate: reset,
+    onSuccess: reload,
+    onError: (e) => {
+      setMissing(e.missing ?? []);
+      setProblem(e.message);
+    },
+  });
+
+  if (!token || error?.reason === "not_found") return <DeadLink />;
+  if (error) {
+    return (
+      <Frame>
+        <QueryError title={error.message} onRetry={refetch} />
+      </Frame>
+    );
+  }
+  if (isPending) {
+    return (
+      <Frame>
+        <PageLoading label="your application" />
+      </Frame>
+    );
+  }
+
+  const current = values();
+
+  return (
+    <Frame>
+      <header className="space-y-1">
+        <p className="text-label font-bold uppercase tracking-wider text-muted-foreground">
+          Supplier Accreditation · {APPLICANT_KIND_LABELS[data.kind]}
+        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-xl font-black tracking-tight text-foreground">{data.company_name}</h1>
+          <StatusBadge label={ACCREDITATION_STATUS_LABELS[data.status]} theme={ACCREDITATION_STATUS_THEMES[data.status]} />
+        </div>
+        <p className="text-sm text-muted-foreground">
+          {data.can_edit
+            ? "Fill in your details, attach your papers, then submit. You can save and come back later with the same link."
+            : "Keep this link: it shows where your application stands."}
+        </p>
+      </header>
+
+      <form
+        className="space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save.mutate();
+        }}
+      >
+        <h2 className="text-base font-bold text-foreground">Company details</h2>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {ACCREDITATION_DETAIL_FIELDS.map((field) => (
+            <Input
+              key={field.key}
+              label={field.label}
+              maxLength={500}
+              disabled={!data.can_edit}
+              value={current[field.key]}
+              onChange={(e) => {
+                setSaved(false);
+                setEdits((prev) => ({ ...prev, [field.key]: e.target.value }));
+              }}
+            />
+          ))}
+        </div>
+        {data.can_edit && (
+          <div className="flex items-center gap-3">
+            <Button type="submit" variant="outline" disabled={save.isPending}>
+              Save details
+            </Button>
+            {saved && <span className="text-sm text-muted-foreground">Saved</span>}
+          </div>
+        )}
+      </form>
+
+      {ACCREDITATION_GROUPS.map((group) => {
+        const papers = data.papers.filter((p) => p.group_no === group.no);
+        if (papers.length === 0) return null;
+        return (
+          <section key={group.no} className="space-y-2">
+            <h2 className="text-base font-bold text-foreground">{group.label}</h2>
+            <ul className="space-y-2">
+              {papers.map((paper) => (
+                <SupplierPaper key={paper.id} token={token} paper={paper} onChanged={reload} />
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+
+      {data.can_edit && (
+        <div className="space-y-3 pb-8">
+          <p className="text-xs text-muted-foreground">PDF, JPG or PNG, up to 10 MB each.</p>
+          {problem && (
+            <div role="alert" className="rounded-xl border border-border bg-card p-3 text-sm text-destructive">
+              <p className="font-semibold">{problem}</p>
+              {missing.length > 0 && (
+                <ul className="mt-1 list-disc pl-5">
+                  {missing.map((label) => (
+                    <li key={label}>{label}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+          <Button type="button" className="w-full" disabled={submit.isPending} onClick={() => submit.mutate()}>
+            Submit application
+          </Button>
+        </div>
+      )}
+    </Frame>
+  );
+}

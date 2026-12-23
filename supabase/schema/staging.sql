@@ -28,6 +28,106 @@ create extension if not exists "uuid-ossp" with schema "extensions";
 -- ============================================================
 
 
+create table if not exists public."accreditation_bank_details" (
+  "accreditation_id" uuid not null,
+  "details" jsonb not null default '{}'::jsonb
+);
+
+create table if not exists public."accreditation_document_types" (
+  "id" uuid not null default gen_random_uuid(),
+  "key" text,
+  "label" text not null,
+  "group_no" smallint not null,
+  "asked_of" text[] not null default ARRAY['supplier'::text, 'construction_supplier'::text],
+  "required_for" text[] not null default '{}'::text[],
+  "expires" boolean not null default false,
+  "staff_only" boolean not null default false,
+  "has_result" boolean not null default false,
+  "sort" integer not null default 0,
+  "active" boolean not null default true,
+  "created_at" timestamp with time zone not null default now()
+);
+
+create table if not exists public."accreditation_events" (
+  "id" uuid not null default gen_random_uuid(),
+  "accreditation_id" uuid not null,
+  "actor_id" uuid,
+  "actor_kind" text not null,
+  "action" text not null,
+  "from_status" text,
+  "to_status" text,
+  "note" text,
+  "created_at" timestamp with time zone not null default clock_timestamp()
+);
+
+create table if not exists public."accreditation_group_access" (
+  "group_no" smallint not null,
+  "role" text not null,
+  "can_open" boolean not null default false,
+  "can_review" boolean not null default false
+);
+
+create table if not exists public."accreditation_invite_tokens" (
+  "invite_id" uuid not null,
+  "token" text not null
+);
+
+create table if not exists public."accreditation_invites" (
+  "id" uuid not null default gen_random_uuid(),
+  "company_name" text not null,
+  "email" text not null,
+  "odoo_supplier_id" bigint,
+  "created_by" uuid,
+  "created_at" timestamp with time zone not null default now(),
+  "first_opened_at" timestamp with time zone,
+  "cancelled_at" timestamp with time zone,
+  "cancelled_by" uuid
+);
+
+create table if not exists public."accreditation_paper_files" (
+  "id" uuid not null default gen_random_uuid(),
+  "paper_id" uuid not null,
+  "path" text not null,
+  "file_name" text not null,
+  "mime_type" text not null,
+  "size_bytes" bigint not null,
+  "expiry_date" date,
+  "uploaded_at" timestamp with time zone not null default now(),
+  "replaced_at" timestamp with time zone,
+  "removed_at" timestamp with time zone
+);
+
+create table if not exists public."accreditation_papers" (
+  "id" uuid not null default gen_random_uuid(),
+  "accreditation_id" uuid not null,
+  "doc_type_id" uuid not null,
+  "label" text not null,
+  "group_no" smallint not null,
+  "required" boolean not null default false,
+  "expires" boolean not null default false,
+  "staff_only" boolean not null default false,
+  "has_result" boolean not null default false,
+  "sort" integer not null default 0
+);
+
+create table if not exists public."accreditation_rate_limits" (
+  "ip_address" text not null,
+  "window_start" timestamp with time zone not null default now(),
+  "request_count" integer not null default 0,
+  "wrong_count" integer not null default 0
+);
+
+create table if not exists public."accreditations" (
+  "id" uuid not null default gen_random_uuid(),
+  "invite_id" uuid not null,
+  "kind" text not null,
+  "status" text not null default 'draft'::text,
+  "details" jsonb not null default '{}'::jsonb,
+  "submitted_at" timestamp with time zone,
+  "created_at" timestamp with time zone not null default now(),
+  "updated_at" timestamp with time zone not null default now()
+);
+
 create table if not exists public."activity_general_settings" (
   "id" boolean not null default true,
   "meeting_onsite" boolean not null default true,
@@ -2418,6 +2518,16 @@ create table if not exists public."verification_rate_limits" (
 -- Constraints (primary key, unique, foreign key, check)
 -- ============================================================
 
+alter table accreditation_bank_details add constraint "accreditation_bank_details_pkey" PRIMARY KEY (accreditation_id);
+alter table accreditation_document_types add constraint "accreditation_document_types_pkey" PRIMARY KEY (id);
+alter table accreditation_events add constraint "accreditation_events_pkey" PRIMARY KEY (id);
+alter table accreditation_group_access add constraint "accreditation_group_access_pkey" PRIMARY KEY (group_no, role);
+alter table accreditation_invite_tokens add constraint "accreditation_invite_tokens_pkey" PRIMARY KEY (invite_id);
+alter table accreditation_invites add constraint "accreditation_invites_pkey" PRIMARY KEY (id);
+alter table accreditation_paper_files add constraint "accreditation_paper_files_pkey" PRIMARY KEY (id);
+alter table accreditation_papers add constraint "accreditation_papers_pkey" PRIMARY KEY (id);
+alter table accreditation_rate_limits add constraint "accreditation_rate_limits_pkey" PRIMARY KEY (ip_address);
+alter table accreditations add constraint "accreditations_pkey" PRIMARY KEY (id);
 alter table activity_general_settings add constraint "activity_general_settings_pkey" PRIMARY KEY (id);
 alter table activity_series add constraint "activity_series_pkey" PRIMARY KEY (id);
 alter table activity_status_words add constraint "activity_status_words_pkey" PRIMARY KEY (id);
@@ -2596,6 +2706,11 @@ alter table transmittal_stages add constraint "transmittal_stages_pkey" PRIMARY 
 alter table transmittals add constraint "transmittals_pkey" PRIMARY KEY (id);
 alter table undertime_requests add constraint "undertime_requests_pkey" PRIMARY KEY (id);
 alter table verification_rate_limits add constraint "verification_rate_limits_pkey" PRIMARY KEY (ip_address);
+alter table accreditation_document_types add constraint "accreditation_document_types_key_key" UNIQUE (key);
+alter table accreditation_invite_tokens add constraint "accreditation_invite_tokens_token_key" UNIQUE (token);
+alter table accreditation_paper_files add constraint "accreditation_paper_files_path_key" UNIQUE (path);
+alter table accreditation_papers add constraint "accreditation_papers_one_per_type" UNIQUE (accreditation_id, doc_type_id);
+alter table accreditations add constraint "accreditations_invite_id_key" UNIQUE (invite_id);
 alter table approval_steps add constraint "approval_steps_type_key_position_key" UNIQUE (type_key, "position");
 alter table approvals add constraint "approvals_type_key_record_id_round_key" UNIQUE (type_key, record_id, round);
 alter table categories add constraint "categories_category_id_key" UNIQUE (category_id);
@@ -2658,6 +2773,19 @@ alter table transmittal_sors add constraint "transmittal_sors_key" UNIQUE (trans
 alter table transmittal_stages add constraint "transmittal_stages_key" UNIQUE (transmittal_id, stage);
 alter table transmittals add constraint "transmittals_number_key" UNIQUE (number);
 alter table undertime_requests add constraint "undertime_requests_verification_token_key" UNIQUE (verification_token);
+alter table accreditation_document_types add constraint "accreditation_document_types_group_no_check" CHECK (((group_no >= 1) AND (group_no <= 3)));
+alter table accreditation_document_types add constraint "accreditation_document_types_label_check" CHECK (((btrim(label) <> ''::text) AND (char_length(label) <= 200)));
+alter table accreditation_document_types add constraint "accreditation_document_types_required_chk" CHECK ((required_for <@ asked_of));
+alter table accreditation_document_types add constraint "accreditation_document_types_staff_chk" CHECK (((NOT staff_only) OR (required_for = '{}'::text[])));
+alter table accreditation_events add constraint "accreditation_events_actor_kind_check" CHECK ((actor_kind = ANY (ARRAY['supplier'::text, 'staff'::text, 'system'::text])));
+alter table accreditation_group_access add constraint "accreditation_group_access_group_no_check" CHECK (((group_no >= 1) AND (group_no <= 3)));
+alter table accreditation_group_access add constraint "accreditation_group_access_review_chk" CHECK ((can_open OR (NOT can_review)));
+alter table accreditation_group_access add constraint "accreditation_group_access_role_check" CHECK ((role = ANY (ARRAY['purchasing'::text, 'finance'::text])));
+alter table accreditation_invites add constraint "accreditation_invites_company_name_check" CHECK (((btrim(company_name) <> ''::text) AND (char_length(company_name) <= 200)));
+alter table accreditation_invites add constraint "accreditation_invites_email_check" CHECK (((btrim(email) <> ''::text) AND (char_length(email) <= 200)));
+alter table accreditation_papers add constraint "accreditation_papers_group_no_check" CHECK (((group_no >= 1) AND (group_no <= 3)));
+alter table accreditations add constraint "accreditations_kind_check" CHECK ((kind = ANY (ARRAY['supplier'::text, 'construction_supplier'::text, 'dealer'::text])));
+alter table accreditations add constraint "accreditations_status_check" CHECK ((status = ANY (ARRAY['draft'::text, 'submitted'::text, 'under_review'::text, 'returned'::text, 'for_approval'::text, 'approved'::text, 'rejected'::text, 'expired'::text])));
 alter table activity_general_settings add constraint "activity_general_default_chk" CHECK (((default_start < default_end) AND (default_start >= earliest_start) AND (default_end <= latest_end)));
 alter table activity_general_settings add constraint "activity_general_one_meeting_type_chk" CHECK ((meeting_onsite OR meeting_online OR meeting_hybrid));
 alter table activity_general_settings add constraint "activity_general_settings_id_check" CHECK (id);
@@ -3015,6 +3143,16 @@ alter table undertime_requests add constraint "undertime_requests_date_range_che
 alter table undertime_requests add constraint "undertime_requests_head_status_check" CHECK ((head_status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text])));
 alter table undertime_requests add constraint "undertime_requests_hours_range_check" CHECK (((hours > (0)::numeric) AND (hours <= (24)::numeric))) NOT VALID;
 alter table undertime_requests add constraint "undertime_requests_status_check" CHECK ((status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text, 'CANCELLED'::text])));
+alter table accreditation_bank_details add constraint "accreditation_bank_details_accreditation_id_fkey" FOREIGN KEY (accreditation_id) REFERENCES accreditations(id) ON DELETE CASCADE;
+alter table accreditation_events add constraint "accreditation_events_accreditation_id_fkey" FOREIGN KEY (accreditation_id) REFERENCES accreditations(id) ON DELETE CASCADE;
+alter table accreditation_events add constraint "accreditation_events_actor_id_fkey" FOREIGN KEY (actor_id) REFERENCES employees(id) ON DELETE SET NULL;
+alter table accreditation_invite_tokens add constraint "accreditation_invite_tokens_invite_id_fkey" FOREIGN KEY (invite_id) REFERENCES accreditation_invites(id) ON DELETE CASCADE;
+alter table accreditation_invites add constraint "accreditation_invites_cancelled_by_fkey" FOREIGN KEY (cancelled_by) REFERENCES employees(id) ON DELETE SET NULL;
+alter table accreditation_invites add constraint "accreditation_invites_created_by_fkey" FOREIGN KEY (created_by) REFERENCES employees(id) ON DELETE SET NULL;
+alter table accreditation_paper_files add constraint "accreditation_paper_files_paper_id_fkey" FOREIGN KEY (paper_id) REFERENCES accreditation_papers(id) ON DELETE CASCADE;
+alter table accreditation_papers add constraint "accreditation_papers_accreditation_id_fkey" FOREIGN KEY (accreditation_id) REFERENCES accreditations(id) ON DELETE CASCADE;
+alter table accreditation_papers add constraint "accreditation_papers_doc_type_id_fkey" FOREIGN KEY (doc_type_id) REFERENCES accreditation_document_types(id);
+alter table accreditations add constraint "accreditations_invite_id_fkey" FOREIGN KEY (invite_id) REFERENCES accreditation_invites(id) ON DELETE CASCADE;
 alter table activity_series add constraint "activity_series_filed_by_fkey" FOREIGN KEY (filed_by) REFERENCES employees(id);
 alter table activity_status_words add constraint "activity_status_words_created_by_fkey" FOREIGN KEY (created_by) REFERENCES employees(id);
 alter table activity_status_words add constraint "activity_status_words_hidden_by_fkey" FOREIGN KEY (hidden_by) REFERENCES employees(id);
@@ -3437,6 +3575,11 @@ alter table meeting_requests add constraint "meeting_requests_venue_clash" TRIGG
 -- Indexes (excluding those backing constraints)
 -- ============================================================
 
+CREATE INDEX accreditation_events_accreditation_idx ON public.accreditation_events USING btree (accreditation_id, created_at);
+CREATE INDEX accreditation_invites_odoo_idx ON public.accreditation_invites USING btree (odoo_supplier_id);
+CREATE UNIQUE INDEX accreditation_paper_files_current_key ON public.accreditation_paper_files USING btree (paper_id) WHERE (replaced_at IS NULL);
+CREATE INDEX accreditation_paper_files_paper_idx ON public.accreditation_paper_files USING btree (paper_id);
+CREATE INDEX accreditations_status_idx ON public.accreditations USING btree (status);
 CREATE UNIQUE INDEX activity_status_words_lower_word ON public.activity_status_words USING btree (lower(word));
 CREATE INDEX activity_templates_owner_idx ON public.activity_templates USING btree (owner_id);
 CREATE INDEX activity_templates_shared_idx ON public.activity_templates USING btree (name) WHERE shared;
@@ -3696,6 +3839,16 @@ CREATE INDEX undertime_requests_head_id_idx ON public.undertime_requests USING b
 -- Row Level Security (enable/force)
 -- ============================================================
 
+alter table public."accreditation_bank_details" enable row level security;
+alter table public."accreditation_document_types" enable row level security;
+alter table public."accreditation_events" enable row level security;
+alter table public."accreditation_group_access" enable row level security;
+alter table public."accreditation_invite_tokens" enable row level security;
+alter table public."accreditation_invites" enable row level security;
+alter table public."accreditation_paper_files" enable row level security;
+alter table public."accreditation_papers" enable row level security;
+alter table public."accreditation_rate_limits" enable row level security;
+alter table public."accreditations" enable row level security;
 alter table public."activity_general_settings" enable row level security;
 alter table public."activity_series" enable row level security;
 alter table public."activity_status_words" enable row level security;
@@ -3879,6 +4032,48 @@ alter table public."verification_rate_limits" enable row level security;
 -- RLS Policies
 -- ============================================================
 
+create policy "accreditation_bank_details_read" on public."accreditation_bank_details"
+  as permissive
+  for select
+  to authenticated
+  using (accreditation_can_open_group((2)::smallint));
+create policy "accreditation_document_types_read" on public."accreditation_document_types"
+  as permissive
+  for select
+  to authenticated
+  using (accreditation_can_read());
+create policy "accreditation_events_read" on public."accreditation_events"
+  as permissive
+  for select
+  to authenticated
+  using (accreditation_can_read());
+create policy "accreditation_group_access_read" on public."accreditation_group_access"
+  as permissive
+  for select
+  to authenticated
+  using (accreditation_can_read());
+create policy "accreditation_invites_read" on public."accreditation_invites"
+  as permissive
+  for select
+  to authenticated
+  using (accreditation_can_read());
+create policy "accreditation_paper_files_read" on public."accreditation_paper_files"
+  as permissive
+  for select
+  to authenticated
+  using ((EXISTS ( SELECT 1
+   FROM accreditation_papers p
+  WHERE ((p.id = accreditation_paper_files.paper_id) AND accreditation_can_open_group(p.group_no)))));
+create policy "accreditation_papers_read" on public."accreditation_papers"
+  as permissive
+  for select
+  to authenticated
+  using (accreditation_can_read());
+create policy "accreditations_read" on public."accreditations"
+  as permissive
+  for select
+  to authenticated
+  using (accreditation_can_read());
 create policy "activity_general_settings_read" on public."activity_general_settings"
   as permissive
   for select
@@ -5938,6 +6133,203 @@ create policy "undertime_requests_withdraw" on public."undertime_requests"
 -- Functions
 -- ============================================================
 
+CREATE OR REPLACE FUNCTION public._accreditation_client_ip()
+ RETURNS text
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  -- The LAST entry of x-forwarded-for: the one the caller cannot set.
+  select coalesce(nullif(btrim((string_to_array(
+           coalesce(nullif(current_setting('request.headers', true), '')::json ->> 'x-forwarded-for', ''), ','
+         ))[greatest(array_length(string_to_array(
+           coalesce(nullif(current_setting('request.headers', true), '')::json ->> 'x-forwarded-for', ''), ','), 1), 1)]), ''), 'unknown');
+$function$
+;
+CREATE OR REPLACE FUNCTION public._accreditation_detail_fields()
+ RETURNS TABLE(key text, label text, bank boolean)
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+  values
+    ('registered_name', 'Registered name', false),
+    ('trade_name', 'Trade name', false),
+    ('address', 'Address', false),
+    ('tin', 'TIN', false),
+    ('contact_person', 'Contact person', false),
+    ('position', 'Position', false),
+    ('phone', 'Phone', false),
+    ('email', 'Email', false),
+    ('website', 'Website', false),
+    ('line_of_business', 'Line of business', false),
+    ('bank_name', 'Bank name', true),
+    ('account_name', 'Account name', true),
+    ('account_number', 'Account number', true);
+$function$
+;
+CREATE OR REPLACE FUNCTION public._accreditation_details_editable(p_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  select exists (select 1 from accreditations where id = p_id and status = 'draft');
+$function$
+;
+CREATE OR REPLACE FUNCTION public._accreditation_event(p_id uuid, p_action text, p_actor uuid, p_by text, p_note text DEFAULT NULL::text, p_from text DEFAULT NULL::text, p_to text DEFAULT NULL::text)
+ RETURNS void
+ LANGUAGE sql
+ SET search_path TO 'public'
+AS $function$
+  insert into accreditation_events (accreditation_id, actor_id, actor_kind, action, note, from_status, to_status)
+  values (p_id, p_actor, coalesce(p_by, case when p_actor is null then 'supplier' else 'staff' end), p_action, p_note, p_from, p_to);
+$function$
+;
+CREATE OR REPLACE FUNCTION public._accreditation_gate(p_token text, p_ip text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_limit accreditation_rate_limits;
+  v_invite uuid;
+  v_id uuid;
+begin
+  -- The caller is an outsider holding (maybe) a token.
+  insert into accreditation_rate_limits (ip_address) values (p_ip) on conflict (ip_address) do nothing;
+  select * into v_limit from accreditation_rate_limits where ip_address = p_ip for update;
+  if v_limit.window_start < now() - interval '1 minute' then
+    v_limit.window_start := now();
+    v_limit.request_count := 0;
+    v_limit.wrong_count := 0;
+  end if;
+  if v_limit.request_count >= 120 or v_limit.wrong_count >= 10 then
+    return jsonb_build_object('ok', false, 'reason', 'rate_limited');
+  end if;
+
+  select i.id, a.id into v_invite, v_id
+    from accreditation_invite_tokens t
+    join accreditation_invites i on i.id = t.invite_id and i.cancelled_at is null
+    join accreditations a on a.invite_id = i.id
+   where t.token = p_token;
+
+  update accreditation_rate_limits
+     set window_start = v_limit.window_start,
+         request_count = v_limit.request_count + 1,
+         wrong_count = v_limit.wrong_count + case when v_id is null then 1 else 0 end
+   where ip_address = p_ip;
+
+  if v_id is null then
+    return jsonb_build_object('ok', false, 'reason', 'not_found');
+  end if;
+  return jsonb_build_object('ok', true, 'accreditation_id', v_id, 'invite_id', v_invite);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._accreditation_move(p_id uuid, p_to text, p_actor uuid, p_note text DEFAULT NULL::text, p_by text DEFAULT NULL::text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_from text;
+begin
+  -- Internal: no client can call this; the caller function checks the actor.
+  select status into v_from from accreditations where id = p_id for update;
+  if not found then
+    raise exception 'accreditation: no such application' using errcode = 'AC404';
+  end if;
+  if not public._accreditation_move_allowed(v_from, p_to) then
+    raise exception 'accreditation: cannot move from % to %', v_from, p_to using errcode = 'AC409';
+  end if;
+
+  update accreditations
+     set status = p_to,
+         updated_at = now(),
+         submitted_at = case when p_to = 'submitted' then now() else submitted_at end
+   where id = p_id;
+
+  perform public._accreditation_event(p_id, 'status', p_actor, p_by, p_note, v_from, p_to);
+  -- Later slices hook here (status emails, #1551).
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._accreditation_move_allowed(p_from text, p_to text)
+ RETURNS boolean
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+  select (p_from, p_to) in (
+    values
+      ('draft', 'submitted'),
+      ('submitted', 'under_review'),
+      ('under_review', 'returned'),
+      ('returned', 'submitted'),
+      ('under_review', 'for_approval'),
+      ('for_approval', 'approved'),
+      ('for_approval', 'rejected'),
+      ('under_review', 'rejected'),
+      ('returned', 'rejected'),
+      ('approved', 'expired'),
+      ('expired', 'under_review')
+  );
+$function$
+;
+CREATE OR REPLACE FUNCTION public._accreditation_paper_editable(p_id uuid, p_paper_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  select exists (
+    select 1 from accreditations a
+    join accreditation_papers p on p.accreditation_id = a.id
+    where a.id = p_id and p.id = p_paper_id and not p.staff_only and a.status = 'draft'
+  );
+$function$
+;
+CREATE OR REPLACE FUNCTION public._accreditation_sync_papers(p_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_kind text;
+begin
+  -- Internal: no client can call this; the caller function checks the actor.
+  select kind into v_kind from accreditations where id = p_id and status = 'draft';
+  if not found then
+    return;
+  end if;
+
+  insert into accreditation_papers (accreditation_id, doc_type_id, label, group_no, required, expires, staff_only, has_result, sort)
+  select p_id, t.id, t.label, t.group_no, v_kind = any (t.required_for), t.expires, t.staff_only, t.has_result, t.sort
+    from accreditation_document_types t
+   where t.active and v_kind = any (t.asked_of)
+  on conflict (accreditation_id, doc_type_id) do update
+    set label = excluded.label, group_no = excluded.group_no, required = excluded.required,
+        expires = excluded.expires, staff_only = excluded.staff_only, has_result = excluded.has_result,
+        sort = excluded.sort;
+
+  -- A paper no longer asked for goes, unless a file was sent for it: then it
+  -- stays, no longer required.
+  delete from accreditation_papers p
+   where p.accreditation_id = p_id
+     and not exists (select 1 from accreditation_document_types t
+                      where t.id = p.doc_type_id and t.active and v_kind = any (t.asked_of))
+     and not exists (select 1 from accreditation_paper_files f where f.paper_id = p.id);
+  update accreditation_papers p set required = false
+   where p.accreditation_id = p_id
+     and not exists (select 1 from accreditation_document_types t
+                      where t.id = p.doc_type_id and t.active and v_kind = any (t.asked_of));
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._activity_series_follow(p_anchor uuid, p_to text, p_action text, p_actor uuid, p_note text)
  RETURNS integer
  LANGUAGE plpgsql
@@ -17236,6 +17628,429 @@ begin
   end loop;
 
   return v_warnings || public._transmittal_over_claims(p_transmittal_id);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_can_invite()
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select exists (
+    select 1 from employees e
+    where e.id = get_employee_id()
+      and not coalesce(e.is_deleted, false)
+      and (coalesce(e.has_purchasing_flow, false) or coalesce(e.is_super_admin, false))
+  );
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_can_open_file(p_path text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- The caller opens a stored file only through the paper that records it.
+  select exists (
+    select 1 from accreditation_paper_files f
+    join accreditation_papers p on p.id = f.paper_id
+    where f.path = p_path and f.removed_at is null and public.accreditation_can_open_group(p.group_no)
+  );
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_can_open_group(p_group smallint)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select exists (
+    select 1 from employees e
+    where e.id = get_employee_id()
+      and not coalesce(e.is_deleted, false)
+      and (
+        coalesce(e.is_super_admin, false)
+        or exists (
+          select 1 from accreditation_group_access a
+          where a.group_no = p_group and a.can_open
+            and ((a.role = 'purchasing' and coalesce(e.has_purchasing_flow, false))
+              or (a.role = 'finance' and coalesce(e.has_finance_flow, false)))
+        )
+      )
+  );
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_can_read()
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- The caller opens at least one group.
+  select public.accreditation_can_open_group(1::smallint)
+      or public.accreditation_can_open_group(2::smallint)
+      or public.accreditation_can_open_group(3::smallint);
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_can_review_group(p_group smallint)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select exists (
+    select 1 from employees e
+    where e.id = get_employee_id()
+      and not coalesce(e.is_deleted, false)
+      and (
+        coalesce(e.is_super_admin, false)
+        or exists (
+          select 1 from accreditation_group_access a
+          where a.group_no = p_group and a.can_review
+            and ((a.role = 'purchasing' and coalesce(e.has_purchasing_flow, false))
+              or (a.role = 'finance' and coalesce(e.has_finance_flow, false)))
+        )
+      )
+  );
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_invite_create(p_kind text, p_company_name text, p_email text, p_odoo_supplier_id bigint DEFAULT NULL::bigint)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$
+declare
+  v_actor uuid := get_employee_id();
+  v_name text := btrim(coalesce(p_company_name, ''));
+  v_email text := btrim(coalesce(p_email, ''));
+  v_token text := encode(extensions.gen_random_bytes(32), 'hex');
+  v_invite uuid;
+  v_id uuid;
+begin
+  if not public.accreditation_can_invite() then
+    raise exception 'accreditation: Purchasing access is needed to invite' using errcode = '42501';
+  end if;
+  if p_kind is null or p_kind not in ('supplier', 'construction_supplier') then
+    raise exception 'accreditation: pick Supplier or Construction Supplier' using errcode = '22023';
+  end if;
+  if v_name = '' or v_email !~ '^[^@\s]+@[^@\s]+$' then
+    raise exception 'accreditation: a company name and an email address are needed' using errcode = '22023';
+  end if;
+
+  insert into accreditation_invites (company_name, email, odoo_supplier_id, created_by)
+  values (v_name, v_email, p_odoo_supplier_id, v_actor)
+  returning id into v_invite;
+  insert into accreditation_invite_tokens (invite_id, token) values (v_invite, v_token);
+  insert into accreditations (invite_id, kind) values (v_invite, p_kind) returning id into v_id;
+  perform public._accreditation_sync_papers(v_id);
+  perform public._accreditation_event(v_id, 'invited', v_actor, 'staff', 'Invited ' || v_name || ' (' || v_email || ')', null, 'draft');
+  -- The invite email is queued here (#1551).
+
+  return jsonb_build_object('invite_id', v_invite, 'accreditation_id', v_id, 'token', v_token);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_invite_token(p_invite_id uuid)
+ RETURNS text
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- Only a caller who may invite gets it.
+  select t.token
+    from accreditation_invite_tokens t
+    join accreditation_invites i on i.id = t.invite_id
+   where i.id = p_invite_id and i.cancelled_at is null and public.accreditation_can_invite();
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_my_access()
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- The caller's own rights, for the screens.
+  select jsonb_build_object(
+    'invite', public.accreditation_can_invite(),
+    'open', coalesce((select jsonb_agg(g order by g) from generate_series(1, 3) g
+                       where public.accreditation_can_open_group(g::smallint)), '[]'::jsonb),
+    'review', coalesce((select jsonb_agg(g order by g) from generate_series(1, 3) g
+                         where public.accreditation_can_review_group(g::smallint)), '[]'::jsonb)
+  );
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_supplier_add_file(p_token text, p_paper_id uuid, p_path text, p_file_name text, p_expiry_date date DEFAULT NULL::date)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_gate jsonb := public._accreditation_gate(p_token, public._accreditation_client_ip());
+  v_id uuid;
+  v_size bigint;
+  v_mime text;
+  v_name text := left(btrim(coalesce(p_file_name, '')), 200);
+  v_paper accreditation_papers;
+  v_replaced text;
+begin
+  -- The caller is the holder of the token.
+  if not (v_gate ->> 'ok')::boolean then
+    return v_gate;
+  end if;
+  v_id := (v_gate ->> 'accreditation_id')::uuid;
+  perform 1 from accreditations where id = v_id for update;
+  if not public._accreditation_paper_editable(v_id, p_paper_id) then
+    return jsonb_build_object('ok', false, 'reason', 'not_editable');
+  end if;
+  select * into v_paper from accreditation_papers where id = p_paper_id;
+
+  if p_path is null or p_path !~ ('^' || v_id::text || '/[A-Za-z0-9-]+\.(pdf|jpg|png)$') then
+    return jsonb_build_object('ok', false, 'reason', 'bad_file');
+  end if;
+  select (o.metadata ->> 'size')::bigint, o.metadata ->> 'mimetype' into v_size, v_mime
+    from storage.objects o
+   where o.bucket_id = 'accreditation-papers' and o.name = p_path;
+  if v_size is null or v_size < 1 or v_size > 10485760
+     or v_mime is null or v_mime not in ('application/pdf', 'image/jpeg', 'image/png')
+     or exists (select 1 from accreditation_paper_files where path = p_path) then
+    return jsonb_build_object('ok', false, 'reason', 'bad_file');
+  end if;
+  if v_name = '' then
+    v_name := 'file';
+  end if;
+
+  update accreditation_paper_files set replaced_at = now()
+   where paper_id = p_paper_id and replaced_at is null
+  returning file_name into v_replaced;
+  insert into accreditation_paper_files (paper_id, path, file_name, mime_type, size_bytes, expiry_date)
+  values (p_paper_id, p_path, v_name, v_mime, v_size, case when v_paper.expires then p_expiry_date end);
+
+  -- The paper only, never the file name: staff who cannot open the group read this.
+  perform public._accreditation_event(v_id, 'file', null, 'supplier',
+    v_paper.label || case when v_replaced is null then ': file added' else ': file replaced' end);
+  return jsonb_build_object('ok', true);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_supplier_file_ticket(p_token text, p_action text, p_paper_id uuid, p_client_ip text, p_mime_type text DEFAULT NULL::text, p_size_bytes bigint DEFAULT NULL::bigint)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_gate jsonb := public._accreditation_gate(p_token, coalesce(nullif(p_client_ip, ''), 'unknown'));
+  v_id uuid;
+  v_path text;
+begin
+  -- The caller is the edge function, acting for the holder of the token.
+  if not (v_gate ->> 'ok')::boolean then
+    return v_gate;
+  end if;
+  v_id := (v_gate ->> 'accreditation_id')::uuid;
+
+  if p_action = 'upload' then
+    if not public._accreditation_paper_editable(v_id, p_paper_id) then
+      return jsonb_build_object('ok', false, 'reason', 'not_editable');
+    end if;
+    if p_mime_type is null or p_mime_type not in ('application/pdf', 'image/jpeg', 'image/png')
+       or p_size_bytes is null or p_size_bytes < 1 or p_size_bytes > 10485760 then
+      return jsonb_build_object('ok', false, 'reason', 'bad_file');
+    end if;
+    v_path := v_id::text || '/' || gen_random_uuid()::text
+      || case p_mime_type when 'application/pdf' then '.pdf' when 'image/jpeg' then '.jpg' else '.png' end;
+    return jsonb_build_object('ok', true, 'path', v_path);
+  end if;
+
+  if p_action = 'open' then
+    select f.path into v_path
+      from accreditation_paper_files f
+      join accreditation_papers p on p.id = f.paper_id
+     where p.id = p_paper_id and p.accreditation_id = v_id and not p.staff_only
+       and f.replaced_at is null and f.removed_at is null;
+    if v_path is not null then
+      return jsonb_build_object('ok', true, 'path', v_path);
+    end if;
+  end if;
+  return jsonb_build_object('ok', false, 'reason', 'bad_paper');
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_supplier_open(p_token text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_gate jsonb := public._accreditation_gate(p_token, public._accreditation_client_ip());
+  v_id uuid;
+begin
+  -- The caller is the holder of the token.
+  if not (v_gate ->> 'ok')::boolean then
+    return v_gate;
+  end if;
+  v_id := (v_gate ->> 'accreditation_id')::uuid;
+  update accreditation_invites set first_opened_at = now()
+   where id = (v_gate ->> 'invite_id')::uuid and first_opened_at is null;
+  perform public._accreditation_sync_papers(v_id);
+
+  return (
+    select jsonb_build_object(
+      'ok', true,
+      'company_name', i.company_name,
+      'kind', a.kind,
+      'status', a.status,
+      'submitted_at', a.submitted_at,
+      'can_edit', public._accreditation_details_editable(a.id),
+      'details', a.details || coalesce((select b.details from accreditation_bank_details b where b.accreditation_id = a.id), '{}'::jsonb),
+      'papers', coalesce((
+        select jsonb_agg(jsonb_build_object(
+          'id', p.id, 'label', p.label, 'group_no', p.group_no, 'required', p.required, 'expires', p.expires,
+          'can_edit', public._accreditation_paper_editable(a.id, p.id),
+          'file', (select jsonb_build_object('name', f.file_name, 'type', f.mime_type, 'size', f.size_bytes,
+                                             'uploaded_at', f.uploaded_at, 'expiry_date', f.expiry_date)
+                     from accreditation_paper_files f
+                    where f.paper_id = p.id and f.replaced_at is null and f.removed_at is null)
+        ) order by p.group_no, p.sort, p.label)
+          from accreditation_papers p
+         where p.accreditation_id = a.id and not p.staff_only
+      ), '[]'::jsonb)
+    )
+      from accreditations a
+      join accreditation_invites i on i.id = a.invite_id
+     where a.id = v_id
+  );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_supplier_save(p_token text, p_details jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_gate jsonb := public._accreditation_gate(p_token, public._accreditation_client_ip());
+  v_id uuid;
+  v_plain jsonb;
+  v_bank jsonb;
+  v_field record;
+  v_old text;
+  v_new text;
+  v_changes text[] := '{}';
+begin
+  -- The caller is the holder of the token.
+  if not (v_gate ->> 'ok')::boolean then
+    return v_gate;
+  end if;
+  v_id := (v_gate ->> 'accreditation_id')::uuid;
+  select details into v_plain from accreditations where id = v_id for update;
+  if not public._accreditation_details_editable(v_id) then
+    return jsonb_build_object('ok', false, 'reason', 'not_editable');
+  end if;
+  select details into v_bank from accreditation_bank_details where accreditation_id = v_id;
+  v_bank := coalesce(v_bank, '{}'::jsonb);
+
+  -- Only the known fields, as text. A field not sent is left as it was.
+  for v_field in select * from public._accreditation_detail_fields() loop
+    continue when p_details is null or not p_details ? v_field.key;
+    v_old := coalesce(case when v_field.bank then v_bank else v_plain end ->> v_field.key, '');
+    v_new := left(btrim(coalesce(p_details ->> v_field.key, '')), 500);
+    continue when v_old = v_new;
+    if v_field.bank then
+      v_bank := v_bank || jsonb_build_object(v_field.key, v_new);
+      -- Bank values stay out of the history: staff who cannot open group 2 read it.
+      v_changes := v_changes || (v_field.label || ' changed');
+    else
+      v_plain := v_plain || jsonb_build_object(v_field.key, v_new);
+      v_changes := v_changes || (v_field.label || ': "' || v_old || '" to "' || v_new || '"');
+    end if;
+  end loop;
+
+  if cardinality(v_changes) > 0 then
+    update accreditations set details = v_plain, updated_at = now() where id = v_id;
+    insert into accreditation_bank_details (accreditation_id, details) values (v_id, v_bank)
+    on conflict (accreditation_id) do update set details = excluded.details;
+    perform public._accreditation_event(v_id, 'details', null, 'supplier', array_to_string(v_changes, '; '));
+  end if;
+  return jsonb_build_object('ok', true);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_supplier_set_expiry(p_token text, p_paper_id uuid, p_expiry_date date)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_gate jsonb := public._accreditation_gate(p_token, public._accreditation_client_ip());
+  v_id uuid;
+  v_paper accreditation_papers;
+  v_old date;
+  v_file uuid;
+begin
+  -- The caller is the holder of the token.
+  if not (v_gate ->> 'ok')::boolean then
+    return v_gate;
+  end if;
+  v_id := (v_gate ->> 'accreditation_id')::uuid;
+  perform 1 from accreditations where id = v_id for update;
+  if not public._accreditation_paper_editable(v_id, p_paper_id) then
+    return jsonb_build_object('ok', false, 'reason', 'not_editable');
+  end if;
+  select * into v_paper from accreditation_papers where id = p_paper_id;
+  select id, expiry_date into v_file, v_old from accreditation_paper_files where paper_id = p_paper_id and replaced_at is null;
+  if v_file is null or not v_paper.expires then
+    return jsonb_build_object('ok', false, 'reason', 'not_editable');
+  end if;
+  if v_old is distinct from p_expiry_date then
+    update accreditation_paper_files set expiry_date = p_expiry_date where id = v_file;
+    perform public._accreditation_event(v_id, 'expiry', null, 'supplier',
+      v_paper.label || ': expiry date ' || coalesce(v_old::text, 'none') || ' to ' || coalesce(p_expiry_date::text, 'none'));
+  end if;
+  return jsonb_build_object('ok', true);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_supplier_submit(p_token text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_gate jsonb := public._accreditation_gate(p_token, public._accreditation_client_ip());
+  v_id uuid;
+  v_status text;
+  v_missing jsonb;
+begin
+  -- The caller is the holder of the token.
+  if not (v_gate ->> 'ok')::boolean then
+    return v_gate;
+  end if;
+  v_id := (v_gate ->> 'accreditation_id')::uuid;
+  select status into v_status from accreditations where id = v_id for update;
+  if v_status <> 'draft' then
+    return jsonb_build_object('ok', false, 'reason', 'not_editable');
+  end if;
+  perform public._accreditation_sync_papers(v_id);
+
+  select jsonb_agg(p.label order by p.group_no, p.sort) into v_missing
+    from accreditation_papers p
+   where p.accreditation_id = v_id and p.required and not p.staff_only
+     and not exists (select 1 from accreditation_paper_files f
+                      where f.paper_id = p.id and f.replaced_at is null and f.removed_at is null);
+  if v_missing is not null then
+    return jsonb_build_object('ok', false, 'reason', 'missing', 'missing', v_missing);
+  end if;
+
+  perform public._accreditation_move(v_id, 'submitted', null);
+  return jsonb_build_object('ok', true);
 end;
 $function$
 ;

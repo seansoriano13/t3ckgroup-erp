@@ -5,6 +5,7 @@ import { components, hooks, utils } from '@generouted/react-router/client'
 
 export type Path =
   | `/`
+  | `/accreditation`
   | `/approvals`
   | `/approvals/all`
   | `/approvals/bid-decisions`
@@ -40,6 +41,8 @@ export type Path =
   | `/opportunities/commission-formula`
   | `/profile`
   | `/purchasing`
+  | `/purchasing/accreditations`
+  | `/purchasing/accreditations/:id`
   | `/purchasing/canvasses`
   | `/purchasing/dashboard`
   | `/purchasing/ipas`
@@ -74,6 +77,7 @@ export type Params = {
   '/costing-matrix/:id': { id: string }
   '/finance/opex/:s0': { s0: string }
   '/flow-versions/:snapshotId': { snapshotId: string }
+  '/purchasing/accreditations/:id': { id: string }
   '/purchasing/ipas/:id': { id: string }
   '/purchasing/packing-lists/:id': { id: string }
   '/purchasing/pms/:id': { id: string }

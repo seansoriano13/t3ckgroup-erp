@@ -1,0 +1,139 @@
+/**
+ * The supplier page (#1548): a logged-out company opens its private link, sees the papers in three
+ * groups, sends files within the limits and submits. The database functions are stubbed; the policy
+ * tests cover them.
+ */
+import { beforeEach, describe, expect, it } from "vitest"
+import { fireEvent, screen, waitFor, within } from "@testing-library/react"
+
+import SupplierApplication from "@/components/accreditation/SupplierApplication.jsx"
+import { stubEdgeFunction, stubRpc } from "@/test/msw/server"
+import { storageObjects } from "@/test/msw/storage"
+import { renderWithProviders, setupUser } from "@/test/support"
+
+const TOKEN = "a".repeat(64)
+let view
+let calls
+
+const paper = (id, label, group_no, over = {}) => ({
+  id: `00000000-0000-4000-8000-00000000000${id}`,
+  label,
+  group_no,
+  required: true,
+  expires: false,
+  can_edit: true,
+  file: null,
+  ...over,
+})
+
+beforeEach(() => {
+  calls = []
+  view = {
+    ok: true,
+    company_name: "Harbor Trading",
+    kind: "supplier",
+    status: "draft",
+    can_edit: true,
+    details: { address: "1 Pier Road" },
+    papers: [
+      paper(1, "DTI or SEC registration", 1),
+      paper(2, "Mayor's Permit", 1, { expires: true }),
+      paper(3, "Bank certificate", 2),
+      paper(4, "List of major clients", 3, { required: false }),
+    ],
+  }
+  stubRpc("accreditation_supplier_open", (args) => (args.p_token === TOKEN ? view : { ok: false, reason: "not_found" }))
+  for (const name of ["save", "add_file", "set_expiry", "submit"]) {
+    stubRpc(`accreditation_supplier_${name}`, (args) => {
+      calls.push([name, args])
+      return { ok: true }
+    })
+  }
+  stubEdgeFunction("accreditation-files", (body) => {
+    calls.push(["ticket", body])
+    return { ok: true, path: "app-1/file.pdf", uploadToken: "signed" }
+  })
+})
+
+const open = async (token = TOKEN) => {
+  renderWithProviders(<SupplierApplication token={token} />)
+  await screen.findByRole("heading", { name: "Harbor Trading" })
+}
+const row = (label) => screen.getByTestId(`paper-${label}`)
+const pick = (label, file) => fireEvent.change(row(label).querySelector('input[type="file"]'), { target: { files: [file] } })
+const pdf = (name = "permit.pdf", size = 4) => new File([new Uint8Array(size)], name, { type: "application/pdf" })
+
+describe("the supplier page", () => {
+  it("lists the papers in three groups with required ones marked", async () => {
+    await open()
+    expect(screen.getByRole("heading", { name: "Legal & Business Registration" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "Tax & Financial Documents" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "Company Profile, Capabilities & Compliance" })).toBeInTheDocument()
+    expect(within(row("Mayor's Permit")).getByText("Required")).toBeInTheDocument()
+    expect(within(row("List of major clients")).getByText("Optional")).toBeInTheDocument()
+  })
+
+  it("shows what was saved when the link is opened again", async () => {
+    view.papers[1].file = { name: "permit.pdf", size: 4, expiry_date: "2027-12-31" }
+    await open()
+    expect(screen.getByLabelText("Address")).toHaveValue("1 Pier Road")
+    expect(within(row("Mayor's Permit")).getByText("permit.pdf")).toBeInTheDocument()
+    expect(within(row("Mayor's Permit")).getByLabelText("Expiry date")).toHaveValue("2027-12-31")
+  })
+
+  it("says a wrong or missing link does not work", async () => {
+    renderWithProviders(<SupplierApplication token={"b".repeat(64)} />)
+    expect(await screen.findByText("This link does not work")).toBeInTheDocument()
+  })
+
+  it("says so without asking the server when there is no token", () => {
+    renderWithProviders(<SupplierApplication token="" />)
+    expect(screen.getByText("This link does not work")).toBeInTheDocument()
+  })
+
+  it("refuses a file that is not PDF, JPG or PNG, and one over 10 MB, and says why", async () => {
+    await open()
+    pick("Mayor's Permit", new File(["x"], "photo.heic", { type: "image/heic" }))
+    expect(await screen.findByText(/photo.heic is not a PDF, JPG or PNG/)).toBeInTheDocument()
+    pick("Mayor's Permit", pdf("big.pdf", 10 * 1024 * 1024 + 1))
+    expect(await screen.findByText(/big.pdf is over 10 MB/)).toBeInTheDocument()
+    expect(calls).toEqual([])
+  })
+
+  it("uploads a paper through a signed link and records it", async () => {
+    await open()
+    pick("Mayor's Permit", pdf())
+    await waitFor(() => expect(calls.map(([name]) => name)).toEqual(["ticket", "add_file"]))
+    expect(calls[0][1]).toMatchObject({ token: TOKEN, action: "upload", mimeType: "application/pdf", sizeBytes: 4 })
+    expect(calls[1][1]).toMatchObject({ p_token: TOKEN, p_path: "app-1/file.pdf", p_file_name: "permit.pdf" })
+    expect(storageObjects.has("accreditation-papers/app-1/file.pdf")).toBe(true)
+  })
+
+  it("saves the company details", async () => {
+    const user = setupUser()
+    await open()
+    await user.type(screen.getByLabelText("Registered name"), "Harbor Inc")
+    await user.click(screen.getByRole("button", { name: "Save details" }))
+    await waitFor(() => expect(calls[0]?.[0]).toBe("save"))
+    expect(calls[0][1].p_details).toMatchObject({ registered_name: "Harbor Inc", address: "1 Pier Road" })
+  })
+
+  it("names the missing papers when Submit is refused", async () => {
+    stubRpc("accreditation_supplier_submit", () => ({ ok: false, reason: "missing", missing: ["Bank certificate"] }))
+    const user = setupUser()
+    await open()
+    await user.click(screen.getByRole("button", { name: "Submit application" }))
+    const alert = await screen.findByRole("alert")
+    expect(within(alert).getByText("Bank certificate")).toBeInTheDocument()
+  })
+
+  it("is read-only once submitted", async () => {
+    view = { ...view, status: "submitted", can_edit: false, papers: view.papers.map((p) => ({ ...p, can_edit: false })) }
+    await open()
+    expect(screen.getByText("Submitted")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Submit application" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Save details" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Choose file" })).not.toBeInTheDocument()
+    expect(screen.getByLabelText("Address")).toBeDisabled()
+  })
+})

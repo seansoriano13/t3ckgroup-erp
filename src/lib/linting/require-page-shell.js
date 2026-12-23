@@ -33,7 +33,7 @@ const messages = {
 
 const PAGES = /(?:^|\/)src\/pages\/(.+)$/
 // Mirrors src/pages/_app.jsx, which renders these bare, without the app frame.
-const OUTSIDE_APP_FRAME = ['login/', 'reset-password/', 'verify/']
+const OUTSIDE_APP_FRAME = ['login/', 'reset-password/', 'verify/', 'accreditation/']
 
 function isRoutedPage(filePath) {
   const route = filePath.replaceAll('\\', '/').match(PAGES)?.[1]

@@ -1,0 +1,125 @@
+import { useQuery } from "@tanstack/react-query";
+
+import AccreditationPapers from "@/components/accreditation/AccreditationPapers";
+import InviteLinkField from "@/components/accreditation/InviteLinkField";
+import { accreditationKeys } from "@/components/accreditation/accreditationKeys";
+import PropertyPills from "@/components/record/PropertyPills";
+import RecordHeader from "@/components/record/RecordHeader";
+import RecordWithRail from "@/components/record/RecordWithRail";
+import ModalShell from "@/components/ui/ModalShell";
+import PageLoading from "@/components/ui/PageLoading";
+import QueryError from "@/components/ui/QueryError";
+import RecordNotFound from "@/components/ui/RecordNotFound";
+import {
+  ACCREDITATION_DETAIL_FIELDS,
+  ACCREDITATION_STATUS_LABELS,
+  ACCREDITATION_STATUS_THEMES,
+  APPLICANT_KIND_LABELS,
+} from "@/constants/accreditation";
+import { accreditationService } from "@/services/accreditationService";
+import { formatDate } from "@/utils/formatDate";
+
+const NEXT = {
+  draft: "Waiting for the supplier to submit",
+  submitted: "Waiting for review",
+};
+
+const historyLine = (event) => {
+  const who = event.actor?.name ?? (event.actor_kind === "system" ? "System" : "Supplier");
+  if (event.action === "status") {
+    return `${who} · ${ACCREDITATION_STATUS_LABELS[event.from_status]} to ${ACCREDITATION_STATUS_LABELS[event.to_status]}`;
+  }
+  return `${who} · ${event.note ?? event.action}`;
+};
+
+/** One application, as a record window over the list (#1548). */
+export default function AccreditationRecord({ id, onClose }) {
+  const { data: app, isPending, isError, refetch } = useQuery({
+    queryKey: accreditationKeys.record(id),
+    queryFn: () => accreditationService.get(id),
+  });
+  const { data: access } = useQuery({ queryKey: accreditationKeys.access, queryFn: accreditationService.myAccess });
+  const inviteId = app?.invite?.id;
+  const { data: token } = useQuery({
+    queryKey: accreditationKeys.token(inviteId),
+    queryFn: () => accreditationService.inviteToken(inviteId),
+    enabled: Boolean(inviteId && access?.invite),
+  });
+
+  const bankHidden = access && !access.open.includes(2);
+  const next = app && (NEXT[app.status] ?? ACCREDITATION_STATUS_LABELS[app.status]);
+
+  return (
+    <ModalShell
+      open
+      exitFirst
+      size="record"
+      onOpenChange={(open) => !open && onClose()}
+      crumbs={["Accreditations", app?.invite?.company_name ?? "Application"]}
+    >
+      {isPending && <PageLoading label="application" />}
+      {isError && <QueryError title="The application could not be loaded." onRetry={refetch} />}
+      {!isPending && !isError && !app && <RecordNotFound recordType="application" onBack={onClose} />}
+      {app && (
+        <div className="space-y-6 pb-2">
+          <RecordHeader
+            name={app.invite?.company_name}
+            badge={{ label: ACCREDITATION_STATUS_LABELS[app.status], theme: ACCREDITATION_STATUS_THEMES[app.status] }}
+            line={`Invited ${formatDate(app.invite?.created_at)}${app.invite?.creator?.name ? ` by ${app.invite.creator.name}` : ""}`}
+          />
+          <RecordWithRail
+            status={next}
+            mine={false}
+            rail={
+              <div className="space-y-3 rounded-xl border border-border bg-card p-4">
+                <p className="text-sm font-bold text-foreground">{next}</p>
+                {access?.invite && <InviteLinkField token={token} />}
+              </div>
+            }
+          >
+            <PropertyPills
+              items={[
+                { label: "Kind", value: APPLICANT_KIND_LABELS[app.kind] },
+                { label: "Email", value: app.invite?.email },
+                { label: "Odoo", value: app.invite?.odoo_supplier_id ? "Linked supplier" : "New supplier" },
+                { label: "Link", value: app.invite?.first_opened_at ? "Opened" : "Never opened" },
+              ]}
+            />
+
+            <section className="space-y-2">
+              <h3 className="text-sm font-bold text-foreground">Company details</h3>
+              <dl className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
+                {ACCREDITATION_DETAIL_FIELDS.map((field) => (
+                  <div key={field.key} className="min-w-0">
+                    <dt className="text-xs text-muted-foreground">{field.label}</dt>
+                    <dd className="break-words text-sm text-foreground">
+                      {field.bank && bankHidden ? (
+                        <span title="Only the roles set to open Tax & Financial Documents see bank details.">Hidden</span>
+                      ) : (
+                        app.details[field.key] || "—"
+                      )}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+
+            <AccreditationPapers papers={app.papers} openGroups={access?.open ?? []} />
+
+            <section className="space-y-1">
+              <h3 className="text-sm font-bold text-foreground">History</h3>
+              <ul className="space-y-1">
+                {app.events.map((event) => (
+                  <li key={event.id} className="text-xs text-muted-foreground">
+                    <span className="text-foreground">{historyLine(event)}</span>
+                    {event.created_at && ` · ${formatDate(event.created_at)}`}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </RecordWithRail>
+        </div>
+      )}
+    </ModalShell>
+  );
+}
