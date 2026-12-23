@@ -29,6 +29,13 @@ person can open.
 6. **Each change leaves a history line** (ADR 0061) in `access_log`, and in the Activity Log when a
    person made it.
 
+7. **A Super Admin makes and changes groups on screen** (#1837). The Super Admin and HR groups cannot be
+   removed or lose their own right. Nobody signed in can leave no active Super Admin, by any route; the
+   database takes one lock and checks after the change.
+8. **A starting group may be removed or changed.** An old switch turned on for a right its starting group
+   no longer gives is refused with an error rather than dropped. A new row's default Task Flow is just
+   left off.
+
 ## Considered options
 
 - **One role per person.** Rejected: most people need a mix, and every mix would become a new role.

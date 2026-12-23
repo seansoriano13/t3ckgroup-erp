@@ -44,17 +44,19 @@ create table if not exists public."access_groups" (
   "id" uuid not null default gen_random_uuid(),
   "key" text,
   "name" text not null,
-  "created_at" timestamp with time zone not null default now()
+  "created_at" timestamp with time zone not null default now(),
+  "description" text
 );
 
 create table if not exists public."access_log" (
   "id" uuid not null default gen_random_uuid(),
-  "employee_id" uuid not null,
+  "employee_id" uuid,
   "group_id" uuid not null,
   "group_name" text,
   "action" text not null,
   "actor_id" uuid,
-  "created_at" timestamp with time zone not null default now()
+  "created_at" timestamp with time zone not null default now(),
+  "detail" text
 );
 
 create table if not exists public."access_rights" (
@@ -2706,7 +2708,7 @@ alter table transmittal_stages add constraint "transmittal_stages_key" UNIQUE (t
 alter table transmittals add constraint "transmittals_number_key" UNIQUE (number);
 alter table undertime_requests add constraint "undertime_requests_verification_token_key" UNIQUE (verification_token);
 alter table access_group_rights add constraint "access_group_rights_level_check" CHECK ((level = ANY (ARRAY['view'::text, 'full'::text])));
-alter table access_log add constraint "access_log_action_check" CHECK ((action = ANY (ARRAY['added'::text, 'removed'::text])));
+alter table access_log add constraint "access_log_action_check" CHECK (((action = ANY (ARRAY['added'::text, 'removed'::text, 'group_made'::text, 'group_renamed'::text, 'group_described'::text, 'group_rights_changed'::text, 'group_removed'::text])) AND ((employee_id IS NOT NULL) OR (action ~~ 'group\_%'::text))));
 alter table activity_general_settings add constraint "activity_general_default_chk" CHECK (((default_start < default_end) AND (default_start >= earliest_start) AND (default_end <= latest_end)));
 alter table activity_general_settings add constraint "activity_general_one_meeting_type_chk" CHECK ((meeting_onsite OR meeting_online OR meeting_hybrid));
 alter table activity_general_settings add constraint "activity_general_settings_id_check" CHECK (id);
@@ -3492,6 +3494,7 @@ alter table meeting_requests add constraint "meeting_requests_venue_clash" TRIGG
 -- ============================================================
 
 CREATE INDEX access_group_members_employee_idx ON public.access_group_members USING btree (employee_id);
+CREATE UNIQUE INDEX access_groups_name_key ON public.access_groups USING btree (lower(btrim(name)));
 CREATE INDEX access_log_employee_idx ON public.access_log USING btree (employee_id, created_at DESC);
 CREATE UNIQUE INDEX activity_status_words_lower_word ON public.activity_status_words USING btree (lower(word));
 CREATE INDEX activity_templates_owner_idx ON public.activity_templates USING btree (owner_id);
@@ -6051,6 +6054,46 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._access_assert_may_edit_groups()
+ RETURNS uuid
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: it is the check. EXECUTE is revoked from anon and authenticated below.
+declare
+  v_actor uuid := public.get_employee_id();
+begin
+  if v_actor is null or not public._employee_has_access(v_actor, 'super_admin') then
+    raise exception 'Only a Super Admin makes, changes or removes an Access Group.'
+      using errcode = '42501';
+  end if;
+  return v_actor;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._access_assert_super_admin_left()
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the triggers).
+begin
+  if auth.jwt() ->> 'email' is null then
+    return;
+  end if;
+  -- Held to the end of the transaction, so of two people removing each other the
+  -- second looks only after the first has committed, and is refused.
+  perform pg_advisory_xact_lock(hashtext('access.super_admin'));
+  if not exists (select 1 from public._access_held h
+                  where h.right_key = 'super_admin' and h.level = 'full') then
+    raise exception 'Someone must stay a Super Admin. Put another person in the Super Admin group first.'
+      using errcode = '23514';
+  end if;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._access_copy_switches()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -6063,6 +6106,7 @@ declare
   v_old jsonb := '{}';
   v_on text[];
   v_off text[];
+  v_missing text;
   v_before text;
 begin
   if coalesce(current_setting('access.engine', true), '') = 'on' then
@@ -6081,12 +6125,38 @@ begin
     into v_on, v_off
     from jsonb_each(v_new);
 
+  -- has_task_flow is true by default, so a new row asks for it without anyone
+  -- choosing to: with no group to give it, it is just left off.
+  if tg_op = 'INSERT' and not exists (
+    select 1 from public.access_groups g
+      join public.access_group_rights r on r.group_id = g.id
+     where g.key = 'task_flow' and r.right_key = 'task_flow' and r.level = 'full'
+  ) then
+    v_on := array_remove(v_on, 'task_flow');
+  end if;
+
+  select a.label into v_missing
+    from unnest(v_on) k
+    join public.access_rights a on a.key = k
+   where not exists (
+     select 1 from public.access_groups g
+       join public.access_group_rights r on r.group_id = g.id
+      where g.key = k and r.right_key = k and r.level = 'full')
+   limit 1;
+  if v_missing is not null then
+    raise exception 'The starting % group was removed or no longer gives %. Put the person in an Access Group that does.',
+      v_missing, v_missing using errcode = '23514';
+  end if;
+
   if tg_op = 'INSERT' and v_on <> '{}' then
     v_actor := public.get_employee_id();
     if v_actor is not null and not exists (
       select 1 from public.employees where id = v_actor and is_role_simulator
     ) then
-      perform public._access_assert_may_change(v_actor, new.id, v_on);
+      perform public._access_assert_may_change(v_actor, new.id, v_on || array(
+        select r.right_key from public.access_groups g
+          join public.access_group_rights r on r.group_id = g.id
+         where g.key = any(v_on)));
     end if;
   end if;
 
@@ -6127,6 +6197,22 @@ begin
   on conflict do nothing;
   perform set_config('access.copying', '', true);
 end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._access_group_log(p_actor uuid, p_group uuid, p_name text, p_action text, p_detail text, p_sentence text)
+ RETURNS void
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  insert into public.access_log (group_id, group_name, action, actor_id, detail, created_at)
+  values (p_group, p_name, p_action, p_actor, p_detail, clock_timestamp());
+
+  insert into public.system_audit_logs (author_id, type, entity_type, entity_id, content, metadata)
+  select p_actor, 'SYSTEM', 'HR_SETTINGS', p_group::text,
+         coalesce((select a.name from public.employees a where a.id = p_actor), 'Someone') || ' ' || p_sentence,
+         jsonb_build_object('event', 'ACCESS_' || upper(p_action), 'groupId', p_group);
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._access_group_right_level()
@@ -6183,6 +6269,28 @@ begin
      from (select distinct employee_id from public.access_group_members
             where group_id = any(v_groups) order by employee_id) m;
   return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._access_lock_group(p_group uuid)
+ RETURNS access_groups
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+declare
+  v_group public.access_groups;
+begin
+  perform 1 from public.employees e
+    where e.id in (select m.employee_id from public.access_group_members m where m.group_id = p_group)
+    order by e.id
+    for no key update;
+  select * into v_group from public.access_groups where id = p_group for update;
+  if not found then
+    raise exception 'That Access Group does not exist.' using errcode = 'P0002';
+  end if;
+  return v_group;
 end;
 $function$
 ;
@@ -6280,6 +6388,20 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._access_rights_text(p_group uuid)
+ RETURNS text
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  select coalesce(string_agg(a.label || case when r.level = 'view' then ' (View only)' else '' end,
+                             ', ' order by a.label), 'nothing')
+    from public.access_group_rights r
+    join public.access_rights a on a.key = r.right_key
+   where r.group_id = p_group;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._access_stamp(p_employee uuid)
  RETURNS void
  LANGUAGE sql
@@ -6291,6 +6413,32 @@ AS $function$
   insert into public.access_stamps (employee_id, changed_at)
   select e.id, clock_timestamp() from public.employees e where e.id = p_employee
   on conflict (employee_id) do update set changed_at = excluded.changed_at;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._access_super_admin_guard()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_touches boolean;
+begin
+  if tg_table_name = 'access_group_members' then
+    v_touches := exists (select 1 from public.access_group_rights r
+                          where r.group_id = old.group_id and r.right_key = 'super_admin');
+  elsif tg_table_name = 'access_group_rights' then
+    v_touches := old.right_key = 'super_admin';
+  else
+    v_touches := exists (select 1 from public.access_group_members m
+                           join public.access_group_rights r on r.group_id = m.group_id
+                          where m.employee_id = new.id and r.right_key = 'super_admin');
+  end if;
+  if v_touches then
+    perform public._access_assert_super_admin_left();
+  end if;
+  return null;
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._access_switches(e employees)
@@ -17755,6 +17903,28 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.access_remove_group(p_group uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public._access_assert_may_edit_groups();
+  v_group public.access_groups := public._access_lock_group(p_group);
+  v_gave text;
+begin
+  if v_group.key in ('super_admin', 'hr') then
+    raise exception 'The % group cannot be removed.', v_group.name using errcode = '23514';
+  end if;
+  v_gave := public._access_rights_text(p_group);
+  delete from public.access_group_members where group_id = p_group;
+  perform public._access_group_log(v_actor, p_group, v_group.name, 'group_removed', v_gave,
+    format('removed the %s Access Group, which gave %s.', v_group.name, v_gave));
+  delete from public.access_groups where id = p_group;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.access_remove_member(p_employee uuid, p_group uuid)
  RETURNS void
  LANGUAGE plpgsql
@@ -17768,6 +17938,95 @@ begin
     select group_id from public.access_group_members
      where employee_id = p_employee and group_id is distinct from p_group
   ));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.access_save_group(p_group uuid, p_name text, p_description text DEFAULT NULL::text, p_rights jsonb DEFAULT NULL::jsonb)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public._access_assert_may_edit_groups();
+  v_name text := btrim(coalesce(p_name, ''), E' \t\r\n');
+  v_description text := nullif(btrim(coalesce(p_description, ''), E' \t\r\n'), '');
+  v_old public.access_groups;
+  v_id uuid := p_group;
+  v_before text;
+  v_after text;
+  v_bad text;
+begin
+  if v_name = '' then
+    raise exception 'Give the Access Group a name.' using errcode = '23514';
+  end if;
+  if p_rights is not null then
+    if jsonb_typeof(p_rights) <> 'object' then
+      raise exception 'Send what the group gives as right and level pairs.' using errcode = '22023';
+    end if;
+    select w.key into v_bad from jsonb_each_text(p_rights) w
+     where not exists (select 1 from public.access_rights a where a.key = w.key) limit 1;
+    if v_bad is not null then
+      raise exception 'Unknown right: %', v_bad using errcode = '22023';
+    end if;
+    select w.value into v_bad from jsonb_each_text(p_rights) w
+     where coalesce(w.value, '') not in ('view', 'full') limit 1;
+    if found then
+      raise exception 'Unknown access level: %', v_bad using errcode = '22023';
+    end if;
+  end if;
+
+  if p_group is not null then
+    v_old := public._access_lock_group(p_group);
+    if p_rights is not null and v_old.key in ('super_admin', 'hr')
+       and p_rights ->> v_old.key is distinct from 'full' then
+      raise exception 'The % group always gives %.',
+        v_old.name, (select label from public.access_rights where key = v_old.key)
+        using errcode = '23514';
+    end if;
+    v_before := public._access_rights_text(p_group);
+  end if;
+
+  begin
+    if p_group is null then
+      insert into public.access_groups (name, description) values (v_name, v_description)
+      returning id into v_id;
+    else
+      update public.access_groups set name = v_name, description = v_description where id = p_group;
+    end if;
+  exception when unique_violation then
+    raise exception 'There is already an Access Group called %.', v_name using errcode = '23505';
+  end;
+
+  if p_rights is not null then
+    delete from public.access_group_rights where group_id = v_id and not p_rights ? right_key;
+    insert into public.access_group_rights (group_id, right_key, level)
+    select v_id, w.key, w.value from jsonb_each_text(p_rights) w
+    on conflict (group_id, right_key) do update set level = excluded.level
+      where access_group_rights.level is distinct from excluded.level;
+  end if;
+  v_after := public._access_rights_text(v_id);
+
+  if p_group is null then
+    perform public._access_group_log(v_actor, v_id, v_name, 'group_made', v_after,
+      format('made the %s Access Group, giving %s.', v_name, v_after));
+    return v_id;
+  end if;
+  if v_old.name <> v_name then
+    perform public._access_group_log(v_actor, v_id, v_name, 'group_renamed', v_old.name || ' → ' || v_name,
+      format('renamed the %s Access Group to %s.', v_old.name, v_name));
+  end if;
+  if v_old.description is distinct from v_description then
+    perform public._access_group_log(v_actor, v_id, v_name, 'group_described',
+      coalesce(v_old.description, 'none') || ' → ' || coalesce(v_description, 'none'),
+      format('changed the description of the %s Access Group from %s to %s.', v_name,
+             coalesce('"' || v_old.description || '"', 'none'), coalesce('"' || v_description || '"', 'none')));
+  end if;
+  if v_before <> v_after then
+    perform public._access_group_log(v_actor, v_id, v_name, 'group_rights_changed', v_before || ' → ' || v_after,
+      format('changed what the %s Access Group gives: %s → %s.', v_name, v_before, v_after));
+  end if;
+  return v_id;
 end;
 $function$
 ;
@@ -17792,6 +18051,11 @@ begin
   if not found then
     raise exception 'That employee does not exist.' using errcode = 'P0002';
   end if;
+  perform 1 from public.access_groups g
+    where g.id = any(v_wanted)
+       or g.id in (select m.group_id from public.access_group_members m where m.employee_id = p_employee)
+    order by g.id
+    for key share;
   if exists (select 1 from unnest(v_wanted) w
               where not exists (select 1 from public.access_groups g where g.id = w)) then
     raise exception 'That Access Group does not exist.' using errcode = 'P0002';
@@ -46560,9 +46824,11 @@ $function$
 
 CREATE TRIGGER access_group_members_changed AFTER INSERT OR DELETE ON public.access_group_members FOR EACH ROW EXECUTE FUNCTION _access_member_changed();
 CREATE TRIGGER access_group_members_stamp AFTER INSERT OR DELETE ON public.access_group_members FOR EACH ROW EXECUTE FUNCTION _access_member_stamp();
+CREATE TRIGGER access_group_members_super_admin_left AFTER DELETE ON public.access_group_members FOR EACH ROW EXECUTE FUNCTION _access_super_admin_guard();
 CREATE TRIGGER access_group_right_level BEFORE INSERT OR UPDATE ON public.access_group_rights FOR EACH ROW EXECUTE FUNCTION _access_group_right_level();
 CREATE TRIGGER access_group_rights_changed AFTER INSERT OR DELETE OR UPDATE ON public.access_group_rights FOR EACH ROW EXECUTE FUNCTION _access_group_rights_changed();
 CREATE TRIGGER access_group_rights_stamp AFTER INSERT OR DELETE OR UPDATE ON public.access_group_rights FOR EACH ROW EXECUTE FUNCTION _access_group_rights_stamp();
+CREATE TRIGGER access_group_rights_super_admin_left AFTER DELETE OR UPDATE ON public.access_group_rights FOR EACH ROW EXECUTE FUNCTION _access_super_admin_guard();
 CREATE TRIGGER activity_general_settings_touch BEFORE UPDATE ON public.activity_general_settings FOR EACH ROW EXECUTE FUNCTION activity_general_settings_touch();
 CREATE TRIGGER trg_activity_templates_touch BEFORE UPDATE ON public.activity_templates FOR EACH ROW EXECUTE FUNCTION activity_templates_touch();
 CREATE TRIGGER activity_type_settings_guard BEFORE UPDATE ON public.activity_type_settings FOR EACH ROW EXECUTE FUNCTION activity_type_settings_guard();
@@ -46675,6 +46941,7 @@ CREATE TRIGGER costing_tender_lines_bid_approval_observe AFTER INSERT OR DELETE 
 CREATE TRIGGER costing_tender_lines_cleanup BEFORE DELETE ON public.costing_tender_lines FOR EACH ROW EXECUTE FUNCTION costing_tender_lines_cleanup();
 CREATE TRIGGER access_copy_switches_on_insert AFTER INSERT ON public.employees FOR EACH ROW EXECUTE FUNCTION _access_copy_switches();
 CREATE TRIGGER access_copy_switches_on_update AFTER UPDATE ON public.employees FOR EACH ROW WHEN ((((((((((((old.has_sales_flow IS DISTINCT FROM new.has_sales_flow) OR (old.has_retail_access IS DISTINCT FROM new.has_retail_access)) OR (old.has_bug_report_access IS DISTINCT FROM new.has_bug_report_access)) OR (old.has_purchasing_flow IS DISTINCT FROM new.has_purchasing_flow)) OR (old.has_finance_flow IS DISTINCT FROM new.has_finance_flow)) OR (old.has_logistics_flow IS DISTINCT FROM new.has_logistics_flow)) OR (old.has_task_flow IS DISTINCT FROM new.has_task_flow)) OR (old.can_manage_leaves IS DISTINCT FROM new.can_manage_leaves)) OR (old.can_edit_sales_flows IS DISTINCT FROM new.can_edit_sales_flows)) OR (old.is_hr IS DISTINCT FROM new.is_hr)) OR (old.is_super_admin IS DISTINCT FROM new.is_super_admin))) EXECUTE FUNCTION _access_copy_switches();
+CREATE TRIGGER access_employee_deleted_super_admin_left AFTER UPDATE ON public.employees FOR EACH ROW WHEN (((new.is_deleted IS TRUE) AND (old.is_deleted IS NOT TRUE))) EXECUTE FUNCTION _access_super_admin_guard();
 CREATE TRIGGER employees_signature_path_guard BEFORE INSERT OR UPDATE OF signature_path ON public.employees FOR EACH ROW EXECUTE FUNCTION employees_signature_path_guard();
 CREATE TRIGGER purchase_request_access_changed AFTER UPDATE OF has_purchasing_flow, is_deleted ON public.employees FOR EACH ROW WHEN (((old.has_purchasing_flow IS DISTINCT FROM new.has_purchasing_flow) OR (old.is_deleted IS DISTINCT FROM new.is_deleted))) EXECUTE FUNCTION _purchase_request_purchasing_access_changed();
 CREATE TRIGGER purchase_request_access_granted_on_insert AFTER INSERT ON public.employees FOR EACH ROW EXECUTE FUNCTION _purchase_request_purchasing_access_changed();

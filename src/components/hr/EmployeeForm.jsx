@@ -44,11 +44,15 @@ export default function EmployeeForm({
   // the groups they are in, or Task Flow alone for a new employee.
   const [groupToggles, setGroupToggles] = useState({})
   const isNew = !initialData?.id
-  const startsIn = (group) => (isNew ? group.key === "task_flow" : initialGroupIds.includes(group.id))
+  // A default is a starting group found by key. One that was removed, no longer
+  // gives its own right, or is locked for the viewer is simply not picked.
+  const isDefault = (group, key) =>
+    group.key === key && group.rights.some((r) => r.key === key) && !groupRefusals[group.id]
+  const startsIn = (group) => (isNew ? isDefault(group, "task_flow") : initialGroupIds.includes(group.id))
   const pickedGroups = accessGroups.filter((g) => groupToggles[g.id] ?? startsIn(g))
   const toggleGroup = (id, on) => setGroupToggles((prev) => ({ ...prev, [id]: on }))
   const giveByDefault = (key) => {
-    const group = accessGroups.find((g) => g.key === key)
+    const group = accessGroups.find((g) => isDefault(g, key))
     if (group) toggleGroup(group.id, true)
   }
 

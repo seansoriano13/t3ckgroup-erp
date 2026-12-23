@@ -199,3 +199,102 @@ describe("Settings > Access: by group and history", () => {
     expect(await screen.findByTestId("access-history-entry")).toHaveTextContent("System added Ana Reyes to Sales");
   });
 });
+
+describe("Settings > Access: making and changing a group (#1837)", () => {
+  const groupNamed = (name) => db.rows("access_groups").find((g) => g.name === name);
+  const rightsOf = (id) =>
+    Object.fromEntries(db.rows("access_group_rights").filter((r) => r.group_id === id).map((r) => [r.right_key, r.level]));
+
+  it("offers HR nothing to change a group with", async () => {
+    mockUser.current = makeHrEmployee({ name: "Hr Viewer" });
+    const { groupId } = stubAccessRpc();
+    renderSettings(`?tab=access&view=group&group=${groupId("retail")}`);
+
+    const rights = await card("access-group-rights");
+    expect(within(rights).getByText("Full access")).toBeInTheDocument();
+    for (const name of ["New group", "Edit", "Remove"]) {
+      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+    }
+  });
+
+  it("lets a Super Admin make a group from the list of rights, with a level where there are two", async () => {
+    mockUser.current = makeSuperAdmin({ name: "Root Access" });
+    stubAccessRpc();
+    const user = setupUser();
+    renderSettings("?tab=access&view=group");
+
+    await user.click(await screen.findByRole("button", { name: "New group" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByLabelText(/^Name/), "Finance viewers");
+    await user.type(within(dialog).getByLabelText("Short description"), "Looks only.");
+    await user.click(within(dialog).getByRole("switch", { name: "Finance" }));
+    await user.click(within(dialog).getByRole("switch", { name: "Retail" }));
+    expect(within(dialog).queryByRole("combobox", { name: "Retail level" })).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole("combobox", { name: "Finance level" }));
+    await user.click(await screen.findByRole("option", { name: "View only" }));
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(groupNamed("Finance viewers")).toMatchObject({ description: "Looks only." }));
+    expect(rightsOf(groupNamed("Finance viewers").id)).toEqual({ finance: "view", retail: "full" });
+    const rights = await card("access-group-rights");
+    expect(await within(rights).findByText("View only")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId("loc")).toHaveTextContent(`group=${groupNamed("Finance viewers").id}`));
+  });
+
+  it("renames and changes a group, and keeps the Super Admin group its right", async () => {
+    mockUser.current = makeSuperAdmin({ name: "Root Access" });
+    const { groupId } = stubAccessRpc();
+    const user = setupUser();
+    renderSettings(`?tab=access&view=group&group=${groupId("super_admin")}`);
+
+    const rights = await card("access-group-rights");
+    expect(within(rights).queryByRole("button", { name: "Remove" })).not.toBeInTheDocument();
+    await user.click(within(rights).getByRole("button", { name: "Edit" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("switch", { name: "Super Admin" })).toHaveAttribute("aria-disabled", "true");
+    const name = within(dialog).getByLabelText(/^Name/);
+    await user.clear(name);
+    await user.type(name, "Owners");
+    await user.click(within(dialog).getByRole("switch", { name: "HR" }));
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(groupNamed("Owners")?.id).toBe(groupId("super_admin")));
+    expect(rightsOf(groupId("super_admin"))).toEqual({ super_admin: "full", hr: "full" });
+  });
+
+  it("says how many people are in a group before removing it", async () => {
+    mockUser.current = makeSuperAdmin({ name: "Root Access" });
+    const ana = makeEmployee({ name: "Ana Reyes" });
+    const { groupId } = seedAccess(ana, ["retail"]);
+    const retail = groupId("retail");
+    const user = setupUser();
+    renderSettings(`?tab=access&view=group&group=${retail}`);
+
+    await within(await card("access-group-people")).findByText("Ana Reyes");
+    await user.click(screen.getByRole("button", { name: "Remove" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("1 person is in it.");
+    await user.click(within(dialog).getByRole("button", { name: "Remove group" }));
+
+    await waitFor(() => expect(db.rows("access_groups").some((g) => g.id === retail)).toBe(false));
+    expect(groupsOf(ana.id)).toEqual([]);
+    await waitFor(() => expect(screen.queryByTestId("access-group-rights")).not.toBeInTheDocument());
+  });
+
+  it("shows what happened to a group in the history", async () => {
+    mockUser.current = makeHrEmployee({ name: "Hr Viewer" });
+    stubAccessRpc();
+    db.seed("access_log", {
+      group_id: "00000000-0000-4000-8000-00000000abcd",
+      group_name: "Viewers",
+      action: "group_rights_changed",
+      detail: "Retail → Finance (View only), Retail",
+      actor_id: null,
+    });
+    renderSettings("?tab=access&view=history");
+
+    expect(await screen.findByTestId("access-history-entry")).toHaveTextContent(
+      "System changed what Viewers gives: Retail → Finance (View only), Retail",
+    );
+  });
+});

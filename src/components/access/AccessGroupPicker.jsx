@@ -3,7 +3,7 @@ import { Lock, Shield } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { cn } from "@/lib/utils";
-import { inCardOrder, rightsSummary, STARTING_GROUPS } from "./accessGroups";
+import { cardText, inCardOrder, STARTING_GROUPS } from "./accessGroups";
 
 /**
  * The one Access Group picker (#1836), on the Access page and the employee form: every group as a
@@ -28,7 +28,7 @@ export default function AccessGroupPicker({ groups, selected, refusals = {}, onT
 }
 
 function GroupSwitch({ group, checked, refusal, disabled, onChange }) {
-  const { icon: Icon = Shield, description = rightsSummary(group), tint = "bg-blue-3 text-blue-10" } = STARTING_GROUPS[group.key] ?? {};
+  const { icon: Icon = Shield, tint = "bg-blue-3 text-blue-10" } = STARTING_GROUPS[group.key] ?? {};
   const fixed = disabled || Boolean(refusal);
   return (
     <div
@@ -61,7 +61,7 @@ function GroupSwitch({ group, checked, refusal, disabled, onChange }) {
               </Tooltip>
             )}
           </p>
-          <p className="text-xs text-muted-foreground">{description}</p>
+          <p className="text-xs text-muted-foreground">{cardText(group)}</p>
         </div>
       </div>
       <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
